@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "eeeeffffgggg/EZLM-SZ",
+  "slug": "eeeeffffgggg-ezlm-sz",
+  "author": "eeeeffffgggg",
+  "url": "https://huggingface.co/eeeeffffgggg/EZLM-SZ",
+  "created_at": "2026-12-31T18:15:08.000Z",
+  "updated_at": "2026-12-31T18:16:37.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 730910,
+  "parameters_human": "730910",
+  "storage_bytes": 2929256,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

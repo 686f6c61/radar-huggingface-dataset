@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen-aligner",
   "created_at": "2026-05-30T02:26:00.000Z",
-  "updated_at": "2026-12-25T23:46:43.000Z",
+  "updated_at": "2026-12-30T14:06:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 35,
+  "downloads_30d": 69,
   "trending_score": 0,
   "parameters": 917728896,
   "parameters_human": "917.7M",

@@ -2,102 +2,98 @@
 
 ## Resumen
 
-Gemma-4-31B-Offscript-LoRA es un adaptador LoRA (PEFT) publicado por el usuario andyoneal sobre el modelo base google/gemma-4-31B-it. Su propósito es resolver un problema concreto en chats de rol: cuando el usuario regenera una respuesta ("swipe"), el modelo base tiende a repetir los mismos acontecimientos con distinta redacción. Offscript fuerza variación real en lo que sucede, no solo en cómo se dice.
+Gemma-4-31B-Offscript-LoRA es un adaptador LoRA de bajo rango desarrollado por el usuario andyoneal sobre el modelo base google/gemma-4-31B-it. Resuelve un problema concreto de los chats de rol y escritura creativa: cuando el usuario genera varias respuestas alternativas ("swipes") a un mismo mensaje, el modelo base tiende a repetir los mismos acontecimientos con distintas palabras. Offscript fuerza al modelo a explorar direcciones narrativas distintas manteniendo los ajustes de muestreo por defecto.
 
-Es la continuación en 31B del anterior Offscript 12B, con un método de entrenamiento nuevo y una mezcla más amplia de conversaciones: prosa de estilo novela, fichas de personaje y system prompts largos. El adaptador pesa 1,2 GB en el repositorio (el archivo GGUF cuantizado a q8_0 ocupa 260 MB y el f16, 490 MB), por lo que se superpone a un modelo de 31B sin duplicar los pesos completos.
+Se trata de un adaptador PEFT (no un modelo completo) publicado en formato safetensors y también convertido a GGUF para su uso con llama.cpp. El repositorio ocupa 1,2 GB y se apoya en el modelo base de 31B parámetros de Google, por lo que hereda su ventana de contexto, su arquitectura y sus capacidades multilingües, aunque el entrenamiento del adaptador se ha realizado únicamente en inglés.
 
-Es relevante para desarrolladores que construyen interfaces con regeneración de respuestas o generación de ramas narrativas, y que trabajan con el ecosistema Gemma 4 mediante transformers + PEFT o llama.cpp. El autor advierte de que la variación se consigue sin subir la temperatura (se recomienda la configuración de muestreo nativa de Gemma).
+Es relevante ahora porque llega como continuación del anterior Offscript 12B, con un método de entrenamiento nuevo y una mezcla de datos más amplia (prosa estilo novela, character cards y system prompts largos). Es un ejemplo de especialización mediante destilación de datos sintéticos sobre un modelo grande, con evaluación cuantitativa mediante un juez automático.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre google/gemma-4-31B-it; la arquitectura del modelo base no se detalla en la informacion disponible |
-| Parametros totales | 31B en el modelo base (el adaptador LoRA no declara recuento de parametros; el tamano del repo es de 1,2 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF q8_0 (260 MB) y GGUF f16 (490 MB) para el adaptador; el modelo base admite cuantizacion Q4_K_M (probado con base de 4 bits en MLX) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (adapter PEFT) y GGUF (adaptador cuantizado) |
+| Arquitectura | LoRA (PEFT) sobre transformer google/gemma-4-31B-it |
+| Parametros totales | No disponible (el alcance del recuento de parámetros no está verificado; no debe inferirse del tamaño del repo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (heredada del modelo base google/gemma-4-31B-it) |
+| Tipos de cuantizacion | Adaptador en safetensors; GGUF q8_0 (260 MB) y GGUF f16 (490 MB) |
+| Idiomas soportados | Inglés (en) para el adaptador; el modelo base puede tener más, no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA) y GGUF (adapter) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA entrenado con PEFT sobre el modelo de base google/gemma-4-31B-it, con relacion base_model_relation: adapter. El entrenamiento utilizó el dataset andyoneal/Offscript-31B-Lessons y se describe como destilación aplicada a chats de rol; el autor indica un método de entrenamiento nuevo respecto a la versión 12B, aunque no detalla hiperparámetros, rango del LoRA ni número de tokens.
+El adaptador se aplica como LoRA sobre google/gemma-4-31B-it, cargado mediante `PeftModel.from_pretrained` en transformers o mediante `--lora` en llama.cpp. El entrenamiento emplea el dataset andyoneal/Offscript-31B-Lessons, descrito por el autor como destilación, con una mezcla de chats que incluye prosa estilo novela, character cards y system prompts largos. Parte de los datos proviene de Sonnet3.5-Charcard-Roleplay (dataset de Gryphe), aunque el ejemplo de la model card pertenece a un chat no usado en entrenamiento.
 
-El objetivo de entrenamiento es explícito: reducir la repetición de "beats" narrativos entre swipes consecutivos manteniendo la prosa del modelo base. El autor señala que el texto sigue siendo el de Gemma y que muchas respuestas empiezan de forma parecida; lo que cambia es la acción desarrollada. El adaptador se aplica con fuerza 1.0 y muestreo nativo de Gemma (temperature 1.0, top-k 64, top-p 0.95). El soporte del modo de razonamiento ("thinking") funciona, pero según el autor aporta aproximadamente la mitad de la ganancia en variación. No hay información disponible sobre RLHF, DPO ni sobre la composición exacta del dataset de entrenamiento.
+El método de entrenamiento es distinto al del Offscript 12B anterior, aunque el autor no detalla la técnica exacta. Se sabe que una versión temprana aplicada a mitad de intensidad y solo en las capas 20 a 59 no producía más variedad que el modelo base, lo que indica que el rango de capas e intensidad importan. La fuerza recomendada es 1.0.
 
 ## Capacidades
 
-- Generación de texto creativo y narrativo en inglés, orientada a chats de rol y ficción interactiva.
-- Prosa de estilo novela, manejo de fichas de personaje y system prompts largos (el autor probó presets largos de rol).
-- Variación de respuesta entre regeneraciones ("swipes") manteniendo el muestreo estándar del modelo base.
-- Compatibilidad con el modo de razonamiento del modelo base, con ganancia de variación reducida.
-- Capacidad multimodal heredada del modelo base: el ejemplo de usage carga el modelo con AutoModelForImageTextToText, pero no se detallan capacidades de visión en la ficha del adaptador.
-- No hay información sobre tool calling, function calling ni comportamiento de agentes en la información disponible.
+- Generación de texto orientada a rol y escritura creativa, con aumento de la divergencia entre respuestas alternativas a un mismo turno.
+- Mantiene las capacidades del modelo base Gemma 4 31B (razonamiento general, código, matemáticas, visión multimodal según el pipeline `AutoModelForImageTextToText` usado en el ejemplo), aunque el adaptador solo se ha entrenado para la tarea de rol.
+- Compatible con el modo thinking del modelo base: funciona, pero según el autor aporta aproximadamente la mitad de la mejora en variedad.
+- Respeta los ajustes de muestreo nativos de Gemma: temperatura 1.0, top-k 64, top-p 0.95.
+- Compatible con llama.cpp (GGUF) y con transformers + PEFT.
 
 ## Casos de uso
 
-- Interfaces de rol con regeneración de respuestas: en apps tipo SillyTavern o frontends propios, el adaptador hace que cada regenerate planteé una situación distinta, evitando que el usuario repita swipes hasta que el modelo "diga algo nuevo".
-- Escritura asistida de ficción interactiva: generación de varias ramas de una escena a partir de la misma entrada, útiles para explorar alternativas narrativas antes de fijar un borrador.
-- Pruebas A/B de narrativa conversacional: al reducir la similitud entre respuestas consecutivas, sirve para evaluar cómo reacciona un público a decisiones distintas del personaje sobre el mismo estímulo.
-- Personajes con system prompts extensos: el autor probó concretamente presets largos de rol, donde la repetición es más probable por la presión del contexto.
-- Despliegue local con llama.cpp: el adaptador GGUF q8_0 (260 MB) se acopla sobre un GGUF de gemma-4-31B-it con un flag --lora, encajando en pipelines de inferencia local sin servidor de tercios.
-- Conversaciones largas de rol en producción: el autor midió variación en chats de 15 turnos, lo que resulta relevante para aplicaciones con historial extenso donde la repetición se agrava con la longitud.
-- Evaluación comparativa de modelos de rol: como adaptador ligero, permite medir el efecto aislado de una técnica sobre una base concreta sin reentrenar el 31B completo.
+- Escritura de rol interactivo con múltiples swipes: utilizar el modelo con el adaptador activo permite que cada respuesta alternativa plantee una situación distinta, evitando que el usuario reciba la misma escena reformulada.
+- Novelas interactivas y storytelling ramificado: dar al autor varias continuaciones realmente divergentes para elegir la dirección de la trama.
+- Simuladores conversacionales con personajes (character cards): con system prompts largos el adaptador reduce del 86% al 35% la tasa de swipes redundantes según el juez, lo que mejora la experiencia de juego.
+- Generación de variantes en pipelines creativos: en lugar de ejecutar el modelo base varias veces para obtener diversidad, un único muestreo con Offscript a temperatura estándar produce salidas divergentes.
+- Chats largos de rol (más de 15 turnos): el adaptador mantiene la divergencia en conversaciones extensas (76% a 24% según la evaluación del autor).
+- Despliegue local en cuantización 4-bit (MLX): el adaptador conserva su efecto sobre una base cuantizada (81% a 40%), útil para entornos de consumo con memoria limitada.
+- Experimentación en investigación: caso de estudio de cómo un adaptador de bajo rango puede modificar el comportamiento estilístico/estructural de un modelo grande sin reentrenarlo.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación en la que un juez (Claude Haiku 5.5) lee pares de swipes y determina si ambos dejan al usuario en la misma situación (mismo evento, decisión o petición a la que responder). Se compara el modelo base con el adaptador sobre conversaciones no vistas en entrenamiento:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica una evaluación interna con un juez automático (Claude Haiku 5.5) sobre pares de swipes, midiendo el porcentaje de pares en los que ambos dejan al usuario en la misma situación (menor es mejor):
 
-| Test | Base | Offscript |
-|---|---:|---:|
+| Test | Stock | Offscript |
+|---|--:|--:|
 | 80 chats nuevos | 87% | 44% |
-| 20 chats con preset largo de rol | 86% | 35% |
+| 20 chats con preset de rol largo | 86% | 35% |
 | 12 chats largos, turno 15 | 76% | 24% |
-| 12 chats sobre base de 4 bits (MLX) | 81% | 40% |
+| 12 chats sobre base 4-bit (MLX) | 81% | 40% |
 | 32 chats con thinking activado | 87% | 64% |
 
-Son porcentajes de veces que el juez consideró que ambos swipes dejan al usuario en la misma situación; un valor menor indica más variación. El autor aclara que es la opinión de un único juez, que conviene fiarse más de la diferencia que de las cifras exactas y que los números del modelo 12B no son comparables por proceder de otros chats. No hay datos de MMLU, HumanEval ni GSM8K en la información disponible.
+El propio autor advierte que es la opinión de un solo juez y que conviene fiarse más de la diferencia que de las cifras exactas. Los números del Offscript 12B no son comparables porque usan chats distintos.
 
 ## Requisitos de hardware
 
-- El adaptador GGUF q8_0 ocupa 260 MB y la versión f16, 490 MB; el requisito real depende del modelo base de 31B. No se publica VRAM estimada.
-- Para el base de 31B, el propio autor indica que llama.cpp acepta un GGUF Q4_K_M y que probó un base cuantizado a 4 bits en MLX, pero no aporta cifras de memoria. Las cifras de VRAM concretas para el 31B no están disponibles en la información proporcionada.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: no disponible en la información proporcionada para el base de 31B; el adaptador por sí solo cabría en cualquier GPU.
-- Opciones de despliegue documentadas: llama.cpp/llama-server con --lora sobre un GGUF del base, y transformers + PEFT (AutoModelForImageTextToText con dtype torch.bfloat16 y device_map="auto"). No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. La versión de llama.cpp con el adaptador consta como no probada todavía ("not yet tested") según el autor.
+- El repositorio ocupa 1,2 GB; el adaptador GGUF q8_0 pesa 260 MB y el f16 490 MB.
+- Para inferencia se necesita cargar el modelo base gemma-4-31B-it en cuantización (por ejemplo Q4_K_M en GGUF o bfloat16 en transformers), más el adaptador. El modelo base en bf16 no cabe en GPUs de consumo.
+- GPU recomendadas para el base en precisión alta: A100 80 GB o H100; con cuantización Q4 puede caber en GPUs de 24-48 GB (RTX 4090, A6000) con suficiente margen, aunque no se proporcionan cifras exactas de VRAM.
+- También se ha probado en base 4-bit con MLX, lo que sugiere viabilidad en equipos Apple Silicon de gama alta.
+- Opciones de despliegue: llama.cpp (`llama-server -m gemma-4-31B-it-Q4_K_M.gguf --lora offscript-31b-q8_0.gguf`) y transformers + PEFT (`PeftModel.from_pretrained`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Variacion en swipes (juez) | Disponibilidad |
-|---|---:|---|---|---:|---|
-| Gemma-4-31B-Offscript-LoRA | Base 31B + LoRA | No disponible | Apache-2.0 | 44% en 80 chats nuevos | Hugging Face (0 descargas, 0 likes en el momento del registro) |
-| google/gemma-4-31B-it (base) | 31B | No disponible | No disponible en la informacion proporcionada | 87% en 80 chats nuevos | Hugging Face (modelo base) |
-| andyoneal/Gemma-4-12B-Offscript-LoRA | Base 12B + LoRA | No disponible | No disponible en la informacion proporcionada | No comparable (otros chats) | Hugging Face |
-| Otros adaptadores para rol en Gemma 4 | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Base | Tamaño | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma-4-31B-Offscript-LoRA | google/gemma-4-31B-it | LoRA sobre 31B | Variedad en swipes de rol | Apache 2.0 | Hugging Face |
+| Gemma-4-12B-Offscript-LoRA | google/gemma-4-12B-it | LoRA sobre 12B | Variedad en swipes de rol | No disponible en la información | Hugging Face |
+| google/gemma-4-31B-it (base) | — | 31B | Modelo generalista | No disponible en la información | Hugging Face |
 
-La comparación directa más informativa es frente al propio gemma-4-31B-it, porque el adaptador existe precisamente para modificar su comportamiento. La única alternativa mencionada por el autor es la versión 12B anterior, cuyos resultados no son comparables según su propia advertencia.
+No hay más modelos comparables descritos en la información proporcionada. El 12B es el predecesor directo; el autor indica que sus métricas no son comparables con las del 31B por usar chats distintos. Como referencia, el modelo base sirve como línea de control en la tabla de evaluación.
 
 ## Limitaciones y advertencias
 
-- La evaluación depende de un único juez automático (Claude Haiku 5.5); no hay evaluación humana ni resultados de benchmarks estándar publicados.
-- El adaptador tiene 0 descargas y 0 likes en el momento del registro; no hay evidencia de uso en producción.
-- El modo de razonamiento reduce la ganancia de variación aproximadamente a la mitad (64% frente a 44%).
-- Bajar la fuerza del adaptador puede anular su efecto: el autor probó una versión anterior a media fuerza y solo en las capas 20 a 59, sin más variación que el base.
-- Según el autor, el uso con llama.cpp no estaba probado todavía al publicar la ficha.
-- El modelo está orientado únicamente al inglés; no se declaran otros idiomas.
-- Las respuestas pueden empezar de forma parecida entre swipes aunque el contenido diverja; la variación no es total.
-- El autor señala un coste en forma de menos preguntas al final de las respuestas, aunque el texto de la model card se corta en ese punto y no se detalla el alcance del efecto.
-- Riesgo de alucinación y sesgos: no hay información disponible específica para este adaptador.
-- Licencia Apache-2.0 declarada para el adaptador; conviene revisar las condiciones de licencia del modelo base google/gemma-4-31B-it antes de uso comercial, ya que no se detallan en la información proporcionada.
-- La información del repositorio no verifica el recuento de parámetros; no se deben inferir tamaños de pesos ni requisitos de VRAM a partir de ese dato.
+- Sesgos: no se documentan; al ser un LoRA, hereda los sesgos de google/gemma-4-31B-it.
+- Riesgo de alucinación: no evaluado para esta ficha; al ser un adaptador especializado en rol, no está validado para tareas factuales.
+- Idioma: el adaptador se ha entrenado solo en inglés; su efecto en otros idiomas no está verificado.
+- Licencia: Apache 2.0 según la model card; conviene verificar que la licencia del modelo base permita el uso comercial en el caso concreto.
+- El autor advierte de que bajar la fuerza del adaptador a 0.5 puede anular su efecto (una versión temprana a media fuerza no superaba al base).
+- El modo thinking funciona pero reduce aproximadamente a la mitad la ganancia en variedad.
+- El coste del adaptador, según el autor, incluye "menos preguntas" (la información sobre este punto está truncada en la model card); conviene revisar la model card completa antes de producción.
+- Los datos de evaluación provienen de un único juez automático; no hay validación humana publicada.
+- El recuento de parámetros no está verificado y no debe deducirse del tamaño del repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/andyoneal/Gemma-4-31B-Offscript-LoRA
+- Hugging Face: https://huggingface.co/andyoneal/Gemma-4-31B-Offscript-LoRA
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- Predecesor Offscript 12B: https://huggingface.co/andyoneal/Gemma-4-12B-Offscript-LoRA
 - Dataset de entrenamiento: https://huggingface.co/datasets/andyoneal/Offscript-31B-Lessons
-- Versión anterior 12B: https://huggingface.co/andyoneal/Gemma-4-12B-Offscript-LoRA
-- Dataset de chats usado en los ejemplos: https://huggingface.co/datasets/Gryphe/Sonnet3.5-Charcard-Roleplay
+- Dataset del ejemplo de la model card: https://huggingface.co/datasets/Gryphe/Sonnet3.5-Charcard-Roleplay

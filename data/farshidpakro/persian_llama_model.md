@@ -1,78 +1,87 @@
 # Farshidpakro/Persian_Llama_Model
 
 ## Resumen
-Farshidpakro/Persian_Llama_Model es un repositorio publicado en Hugging Face por el usuario Farshidpakro, etiquetado como modelo de Llama orientado al idioma persa y distribuido bajo licencia Apache 2.0. El repositorio se creó y actualizó el 28 de diciembre de 2026 y no registra descargas ni "likes" en el momento de la consulta.
 
-La información disponible es mínima: la model card solo contiene la declaración de licencia, sin descripción de arquitectura, datos de entrenamiento, tokenizador, idiomas declarados ni resultados de evaluación. Tampoco se especifica el pipeline de la tarea. Por tanto, no es posible confirmar tamaño, contexto ni capacidades técnicas concretas a partir de las fuentes proporcionadas.
+Persian_Llama_Model es un modelo de lenguaje causal en persa (farsi) desarrollado por Farshidpakro y publicado en Hugging Face el 28 de diciembre de 2026. Se basa en la arquitectura LLaMA (transformer decoder-only) y se ha entrenado desde cero sobre un corpus exclusivamente en persa, con el objetivo de especializar toda su capacidad en patrones linguisticos persas en lugar de repartirla entre multiples idiomas.
 
-Su relevancia es limitada por el momento: se trata de un artefacto sin documentación técnica publicada, por lo que cualquier evaluación seria requiere inspeccionar directamente los archivos del repositorio (pesos, config.json, tokenizer) antes de considerarlo en un flujo de trabajo.
+El modelo se publica como modelo base (base language model): no ha recibido ajuste por instrucciones ni fine-tuning conversacional supervisado, por lo que su uso principal es como punto de partida para investigacion en PLN persa, preentrenamiento adicional y fine-tuning especifico de dominio. El repositorio ocupa 1,2 GB y contiene pesos en safetensors compatibles con la libreria transformers.
+
+Es relevante ahora porque los modelos compactos especializados en idiomas con menos recursos, como el persa, permiten experimentar y desplegar en hardware modesto sin depender de modelos multilingues mucho mayores. Conviene senalar una discrepancia de documentacion: la model card indica "aproximadamente 500 millones de parametros", mientras que los metadatos del Hub registran 307.954.688 parametros en los pesos completos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no consta que sea MoE) |
+| Arquitectura | Transformer decoder-only basada en LLaMA (llama-for-causal-lm) |
+| Parametros totales | 307.954.688 segun metadatos del Hub; la model card declara "aproximadamente 500 millones" |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles en la model card (el nombre del repositorio sugiere persa, sin confirmar) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (los pesos se distribuyen en safetensors; la model card usa fp16 en el ejemplo de inferencia) |
+| Idiomas soportados | Persa (farsi, codigo `fa`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-No se ha publicado información sobre la arquitectura en la model card. El nombre del repositorio contiene "Llama", lo que sugiere una adaptación, ajuste fino o reempaquetado de la familia Llama, pero no se documenta si se trata de un modelo entrenado desde cero, un fine-tuning o una mera conversión de formato.
 
-Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas (decodificación especulativa, atención lineal, etc.). Todo ello queda como "no disponible".
+El modelo sigue la familia de arquitecturas LLaMA: un transformer decoder-only para modelado autorregresivo del lenguaje, que predice el siguiente token a partir de los tokens previos. La configuracion compacta (del orden de 300 a 500 millones de parametros segun la fuente) esta pensada como base ligera para experimentacion en persa. No se documentan innovaciones tecnicas adicionales como atencion lineal, decodificacion especulativa o modulos hibridos.
+
+El entrenamiento se realizo desde cero con la libreria Hugging Face Transformers y PyTorch, sobre un corpus textual exclusivamente persa. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO; por tanto, esos datos se consideran no disponibles. Tampoco se aplico instruction tuning ni fine-tuning conversacional supervisado. El autor menciona una precision cercana a 1,0 sobre los datos de entrenamiento, cifra que el propio autor advierte que corresponde al conjunto de entrenamiento y no debe interpretarse como precision verificada en datos no vistos.
 
 ## Capacidades
-- Generación de texto: no confirmada explícitamente por falta de documentación.
-- Razonamiento, código y matemáticas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; el nombre sugiere enfoque en persa, sin evidencia documental.
-- Capacidades especiales (modo de pensamiento, visión, audio): no disponible.
+
+- Generacion de texto en persa mediante modelado autorregresivo del lenguaje.
+- Aprendizaje de vocabulario, gramatica, estructuras oracionales y relaciones contextuales del persa, segun la model card.
+- Base para preentrenamiento adicional y fine-tuning en tareas o dominios especificos del persa.
+- No dispone de instruction tuning ni de ajuste conversacional: no esta disenado para seguir instrucciones de forma fiable.
+- Sin soporte documentado de tool calling, function calling ni comportamiento de agente.
+- Sin capacidades multimodales (vision, audio) documentadas.
+- Capacidad multilingue no disponible: el entrenamiento es exclusivamente en persa.
 
 ## Casos de uso
-Dado que no hay documentación técnica ni benchmarks, los siguientes escenarios son hipótesis condicionadas a que el modelo funcione como un LLM de propósito general; deben validarse antes de cualquier uso real:
 
-- Evaluación exploratoria en investigación: cargar los pesos en un entorno aislado para inspeccionar configuración, tokenizador y comportamiento básico antes de decidir si merece la pena integrarlo en experimentos.
-- Procesamiento de texto en persa (hipotético): si el ajuste está orientado a persa, podría emplearse en tareas de resumen o clasificación de documentos en ese idioma, previa validación cualitativa.
-- Prototipado interno de chatbots: útil únicamente como banco de pruebas en entornos de desarrollo sin requisitos de producción, hasta disponer de métricas de calidad.
-- Generación de datos sintéticos en persa (hipotético): para aumentar corpus de entrenamiento de otros modelos, siempre que se verifique la calidad y se respete la licencia Apache 2.0.
-- Fine-tuning posterior: al estar bajo Apache 2.0, podría servir como base para ajustes específicos si los pesos son compatibles con las herramientas estándar (a confirmar inspeccionando el repositorio).
-- Docencia y experimentación con despliegue local: como ejemplo práctico de carga de modelos de Hugging Face en entornos educativos, sin garantías de rendimiento.
+- Investigacion en modelado del lenguaje en persa: el modelo sirve como linea base compacta para estudiar perplexidad, vocabulario y estructuras gramaticales del persa en entornos academicos con recursos limitados.
+- Preentrenamiento continuado (continued pretraining): al ser un modelo base entrenado solo en persa, puede seguir entrenandose con corpus adicionales (legal, medico, periodistico) para adaptarlo a dominios concretos.
+- Fine-tuning para clasificacion o etiquetado de texto persa: partiendo de los pesos base se pueden anadir cabeceras de clasificacion para tareas como analisis de sentimiento o deteccion de temas en noticias persas.
+- Generacion de texto persa en experimentos controlados: el ejemplo de la model card muestra generacion libre con muestreo (temperatura 0,7, top_p 0,9), util para prototipos de completado de texto en persa.
+- Base para desarrollar un asistente conversacional en persa: requiere una fase posterior de instruction tuning o SFT, ya que el modelo actual no sigue instrucciones de forma fiable.
+- Experimentacion docente y de laboratorio: con unos 300 millones de parametros y safetensors, es viable ejecutarlo en una unica GPU de consumo para practicas de carga de modelos, tokenizacion y generacion con Transformers.
+- Evaluacion comparativa de tokenizadores y arquitecturas LLaMA aplicadas a alfabetos no latinos, como el arabe-persa.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La unica referencia de rendimiento es la precision cercana a 1,0 reportada por el autor sobre los datos de entrenamiento, que no constituye una evaluacion valida de generalizacion.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible (depende del tamaño de los pesos, no documentado).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no confirmadas; dependerá del formato de pesos real del repositorio.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia en fp16: aproximadamente 0,6 GB solo para pesos (307.954.688 parametros a 2 bytes); con cache KV y overhead del runtime, del orden de 1 a 2 GB para secuencias moderadas. Si se toma la cifra de 500 millones de la model card, serian unos 1 GB solo en pesos.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien cabe en GPUs de datacenter como A100 o H100, aunque estan sobredimensionadas para este tamano.
+- Cabe en GPU de consumo: si, con holgura, en practicamente cualquier GPU con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU con latencia mayor.
+- Opciones de despliegue: Hugging Face Transformers (metodo documentado en la model card), text-generation-inference (el repo incluye el tag text-generation-inference) y endpoints compatibles del Hub. No se documentan conversiones a GGUF ni soporte verificado en llama.cpp u Ollama.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-No es posible establecer una comparativa rigurosa sin datos de arquitectura ni benchmarks. A modo orientativo, se comparan únicamente metadatos disponibles:
 
-| Modelo | Parametros | Contexto | Licencia | Documentacion |
-|---|---|---|---|---|
-| Farshidpakro/Persian_Llama_Model | No disponible | No disponible | Apache 2.0 | Mínima (solo licencia) |
-| Llama 3.x (Meta) | Según variante (8B, 70B, 405B) | Hasta 128K en versiones recientes | Llama Community License | Extensa, con benchmarks |
-| Modelos persas especializados (p. ej., variantes de LLM ajustadas a persa) | Variable | Variable | Variable | Habitualmente documentada |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Farshidpakro/Persian_Llama_Model | 307.954.688 (Hub) / ~500M (model card) | No disponible | Persa | Apache 2.0 | Modelo base, sin instruction tuning, entrenado desde cero |
+| Modelos LLaMA pequenos de Meta | No disponible en esta ficha | No disponible | Multilingue | Licencia propia de Meta | No comparables directamente por licencia y datos no verificados aqui |
+| Otros modelos persas open source | No disponible | No disponible | Persa | No disponible | No se dispone de datos verificados en la informacion proporcionada |
 
-La comparación detallada con alternativas concretas queda como "no disponible" hasta conocer el tamaño y la naturaleza real del modelo.
+No se dispone de datos verificados de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
-- Ausencia total de documentación técnica: no hay información sobre arquitectura, datos ni evaluación, lo que impide estimar calidad o sesgos.
-- Riesgo de alucinación: desconocido; sin benchmarks no se puede medir.
-- Sesgos: no evaluados ni documentados.
-- Idioma: aunque el nombre alude a persa, no se declara oficialmente en la model card.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene verificar que los pesos derivados cumplan las condiciones de cualquier modelo base subyacente (si lo hubiera), algo no aclarado en el repositorio.
-- Repositorio sin descargas ni "likes": no hay señal de validación por parte de la comunidad; su fiabilidad no está contrastada.
-- Recomendación: inspeccionar los archivos del repositorio (config.json, tokenizer, tamaño de safetensors) antes de cualquier uso en producción o investigación seria.
+
+- Al ser un modelo base sin instruction tuning, no seguira instrucciones de forma fiable y puede generar texto incompleto o repetitivo.
+- Riesgo de alucinacion y de errores gramaticales o factuales en las salidas, segun admite la propia model card.
+- La precision cercana a 1,0 reportada corresponde a los datos de entrenamiento; no hay evaluacion independiente de generalizacion.
+- Discrepancia entre el tamano declarado en la model card (aproximadamente 500 millones) y los parametros de los pesos en el Hub (307.954.688); conviene verificar la configuracion real antes de planificar recursos.
+- Solo soporta persa; no hay capacidades multilingues documentadas.
+- Longitud de contexto no documentada, lo que impide planificar casos de uso con contexto largo.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al entrenarse sobre un corpus persa no especificado, pueden existir sesgos derivados de la composicion del dataset.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia; aun asi, el modelo no esta listo para produccion conversacional sin fine-tuning previo.
+- Repositorio con muy poca traccion (76 descargas, 1 like) y publicado pocos dias antes de esta ficha; no hay evidencia de uso en produccion ni de mantenimiento continuado.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/Farshidpakro/Persian_Llama_Model
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+
+- Modelo en Hugging Face: https://huggingface.co/Farshidpakro/Persian_Llama_Model
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

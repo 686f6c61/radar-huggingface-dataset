@@ -1,96 +1,92 @@
 # hypermnesic/Mistral-Small-24B-TS2
 
 ## Resumen
-Mistral-Small-24B-TS2 es un checkpoint derivado de mistralai/Mistral-Small-24B-Instruct-2501 al que se ha aplicado Toposynthesis (TS2), un metodo de poda estructurada de anchura guiada por uso con compactacion fisica directa de los tensores MLP. El autor, hypermnesic, elimina fisicamente el 20 % de las unidades MLP (se conservan 26.214 de 32.768 por capa en las 40 capas), generando un safetensors autonomo de 37.296,7 MB en BF16 que no necesita mascara dispersa en inferencia.
 
-El modelo mantiene la arquitectura y el entrenamiento del Mistral-Small-24B-Instruct-2501 original (transformer denso de 24B, etiquetado como 19.545.625.600 parametros en los metadatos del Hub), pero con menos parametros activos en las capas MLP, lo que reduce huella de memoria y coste de despliegue. Su relevancia para el publico hispanohablante es limitada pero concreta: es un ejemplo reproducible de reduccion de modelo local-first combinable con cuantizacion posterior (INT8/INT4/GGUF), orientado a evaluacion tecnica mas que a uso general en castellano, ya que solo declara frances e ingles.
+Mistral-Small-24B-TS2 es un checkpoint derivado de Mistral-Small-24B-Instruct-2501 mediante Toposynthesis (TS²), un metodo de poda estructurada guiada por uso que compacta fisicamente los tensores MLP. En lugar de aplicar una mascara dispersa en inferencia, el autor elimina de forma permanente el 20 % de las unidades MLP (26.214 de 32.768 por capa en las 40 capas), generando un checkpoint safetensors independiente de 37.296,7 MB en BF16.
 
-Es un modelo de generacion de texto, no multimodal, con 162 descargas y 0 likes en el Hub en el momento de la consulta, creado el 25 de diciembre de 2026 y actualizado el 27 de diciembre de 2026. La ficha tecnica completa depende en gran medida de los datos heredados del modelo base, ya que el autor no publica card extendida ni benchmarks estandar.
+El modelo conserva la arquitectura y el comportamiento base de Mistral-Small-24B-Instruct, pero reduce la huella de memoria sin requerir kernels dispersos y manteniendo la compatibilidad con cuantizacion posterior (INT8, INT4, GGUF). Segun los metadatos del Hub, los pesos completos suman 19.545.625.600 parametros y el repositorio ocupa 39,1 GB.
+
+Su relevancia actual reside en el enfoque "local-first": ofrece una alternativa de reduccion de peso aplicable antes de cuantizar, orientada a despliegues en hardware de consumo o entornos con VRAM limitada. El autor lo posiciona junto a RAG y QLoRA como herramienta de adaptacion local. Cuenta con 174 descargas y 0 likes; la informacion publica disponible sobre entrenamiento, benchmarks o requisitos de hardware es escasa.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso derivado de Mistral-Small-24B-Instruct-2501, con poda estructurada de anchura en capas MLP (40 capas, 26.214 de 32.768 unidades MLP conservadas por capa) |
-| Parametros totales | 19.545.625.600 segun metadatos del Hub (etiquetado como 24B en el nombre del checkpoint) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No se distribuye cuantizado; el autor indica que el checkpoint es combinable con cuantizacion posterior INT8/INT4/GGUF |
-| Idiomas soportados | Frances, ingles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, 37.296,7 MB) |
-| Tamano del repositorio | 39,1 GB |
-| Biblioteca | transformers |
-| Pipeline | text-generation |
-| Modelo base | mistralai/Mistral-Small-24B-Instruct-2501 |
-| Fecha de creacion | 2026-12-25 |
-| Ultima actualizacion | 2026-12-27 |
+| Arquitectura | Transformer (derivada de Mistral-Small-24B-Instruct-2501, con MLP compactados fisicamente) |
+| Parametros totales | 19.545.625.600 (metadatos del Hub; checkpoint base de 24B con 20 % de unidades MLP eliminadas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BF16 nativo; compatible con cuantizacion posterior INT8, INT4 y GGUF |
+| Idiomas soportados | Frances (fr) e ingles (en) |
+| Licencia | Apache 2.0 (pesos modificados derivados de Mistral-Small-24B-Instruct-2501) |
+| Formato de pesos | safetensors (37.296,7 MB en BF16) |
 
 ## Arquitectura y entrenamiento
-El checkpoint parte de Mistral-Small-24B-Instruct-2501 y aplica Toposynthesis (TS2), descrito por el autor como un metodo de poda estructurada de anchura guiada por uso con compactacion fisica directa de los tensores MLP. En concreto, se eliminan fisicamente el 20 % de las unidades MLP: se conservan 26.214 de 32.768 por capa en las 40 capas. Al ser una compactacion fisica, el resultado es un safetensors autonomo en BF16 sin mascara dispersa en inferencia, directamente combinable con cuantizacion posterior como INT8, INT4 o GGUF.
 
-El autor no detalla en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO; esos datos corresponderian al modelo base. La evaluacion presentada por el autor es de igual presupuesto (20 % de unidades MLP eliminadas) sobre un conjunto de validacion no visto, comparando la version TS2 con una referencia completa y con poda por magnitud.
+El checkpoint parte de Mistral-Small-24B-Instruct-2501, un transformer denso de 24.000 millones de parametros y 40 capas. La modificacion aplicada es Toposynthesis (TS²), una poda estructurada de anchura guiada por uso con compactacion fisica de los tensores MLP: se conservan 26.214 de las 32.768 unidades por capa en las 40 capas, es decir, una reduccion del 20 %. Al eliminar las unidades en lugar de enmascararlas, la inferencia no necesita kernels dispersos y el checkpoint resultante es autonomo.
+
+No se dispone de informacion sobre el proceso de entrenamiento adicional tras la poda (numero de tokens de recuperacion, si hubo fine-tuning, RLHF o DPO), ni sobre la composicion del conjunto de validacion usado en la evaluacion. La evaluacion se realizo sobre un conjunto de validacion retenido comparando la NLL y la divergencia KL frente al modelo completo. El autor indica que la extension del metodo a arquitecturas distintas es objeto de trabajo interno.
 
 ## Capacidades
-- Generacion de texto en frances e ingles, heredada del checkpoint Instruct del modelo base.
-- Razonamiento y respuesta a instrucciones propias de un modelo Instruct.
-- Generacion de codigo y matematicas en la medida en que lo soporta el modelo base; el autor no publica evaluaciones especificas.
-- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada; el modelo base es Instruct, pero el autor no lo documenta para este checkpoint.
-- Capacidades de agente y razonamiento multi-paso: no documentadas por el autor.
-- Capacidades multilingues limitadas a frances e ingles declarados.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles segun la informacion proporcionada.
-- Compatibilidad con text-generation-inference y endpoints compatibles (etiquetas del Hub).
+
+- Generacion de texto en frances e ingles, heredada del modelo instruct base.
+- Razonamiento conversacional multi-turno y seguimiento de instrucciones en el checkpoint base.
+- Compatibilidad con tool calling y function calling en la medida en que lo permite Mistral-Small-24B-Instruct-2501 (no verificado en el checkpoint podado).
+- Capacidades de codigo y matematicas heredadas del base, sin evaluacion especifica publicada para esta version.
+- Reduccion de huella de memoria sin kernels dispersos, combinable con cuantizacion posterior (INT8, INT4, GGUF).
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
-- Evaluacion de tecnicas de compresion estructural: el checkpoint sirve como referencia reproducible para medir NLL y KL frente al modelo completo en un presupuesto fijo del 20 % de unidades MLP eliminadas.
-- Despliegue local en estaciones de trabajo con VRAM limitada: al reducir la anchura MLP y permitir cuantizacion posterior INT8/INT4/GGUF, se puede montar un asistente de texto en frances o ingles en equipos que no admiten el modelo completo en BF16.
-- Linea base para pipelines de adaptacion local: el autor lo situa junto a RAG y ajuste eficiente como QLoRA, aplicandolo antes de cuantizacion posterior en flujos de adaptacion de modelos.
-- Investigacion sobre combinacion poda-cuantizacion: permite estudiar la interaccion entre poda estructurada de MLP y cuantizacion INT8/INT4/GGUF sin gestionar mascaras dispersas.
-- Prototipado de aplicaciones de generacion de texto en ingles y frances con requisitos de privacidad y ejecucion local.
-- Comparacion de distribuciones de salida: el valor de KL frente al modelo completo (0,7267) permite usar el checkpoint para analizar deriva de comportamiento respecto al original.
+
+- Despliegue local en GPU de consumo: tras aplicar cuantizacion INT4 o GGUF, el checkpoint puede ejecutarse en equipos con 16 GB de VRAM o menos donde la version BF16 completa (37.296,7 MB) no cabe en una RTX 5080, reduciendo el coste de memoria sin perder la compatibilidad con transformers.
+- Asistente conversacional en frances e ingles: el modelo mantiene la capacidad instruct del base para dialogos multi-turno, y su menor tamano facilita la ejecucion en portatiles con GPU integrada o CPU via llama.cpp una vez cuantizado.
+- Generacion de codigo en pipelines locales: si se conserva el soporte de tool calling del base, puede integrarse en flujos de desarrollo con modelos servidos localmente para autocompletar o revisar codigo en entornos sin conexion.
+- Investigacion en reduccion de modelos: el checkpoint sirve como referencia reproducida de poda estructurada para comparar NLL y KL frente a alternativas como la poda por magnitud (4.4409 NLL frente a 3.5874 de TS² en el dato publicado).
+- Prototipado de RAG en entornos con VRAM limitada: combinado con cuantizacion INT4, permite ejecutar recuperacion aumentada en un unico equipo antes de escalar a infraestructura mayor.
+- Evaluacion de trade-offs de compresion: como herramienta de estudio para medir el impacto de la eliminacion del 20 % de unidades MLP en tareas downstream, antes de decidir si aplicar poda similar a otros modelos.
 
 ## Benchmarks y rendimiento
-El autor publica una evaluacion de igual presupuesto (20 % de unidades MLP eliminadas) sobre un conjunto de validacion no visto, con formato de NLL y divergencia KL frente al modelo completo.
 
-| Variante | NLL de referencia completa | NLL con poda por magnitud | NLL de TS2 | KL frente a completa | Tamano de exportacion |
-|---|---:|---:|---:|---:|---:|
+Datos publicados por el autor en la model card (conjunto de validacion retenido, 20 % de unidades MLP eliminadas):
+
+| Variante | NLL referencia completa | NLL poda por magnitud | NLL TS² | KL frente a completo | Tamano de exportacion |
+| --- | ---: | ---: | ---: | ---: | ---: |
 | Mistral-Small-24B-TS2 | 3,1847 | 4,4409 | 3,5874 | 0,7267 | 37.296,7 MB |
 
-Valores mas bajos de NLL y KL indican mejor calidad. Los datos muestran que TS2 queda por encima del NLL de la referencia completa (3,5874 frente a 3,1847) pero por debajo del de la poda por magnitud (4,4409) al mismo presupuesto de eliminacion.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en BF16: no disponible de forma oficial; como referencia orientativa, un checkpoint de 19,5 mil millones de parametros en BF16 ocupa alrededor de 39 GB en pesos, por lo que requiere hardware profesional para ejecucion sin cuantizar.
-- Con cuantizacion posterior INT8 se estima aproximadamente la mitad del peso en memoria, y con INT4/GGUF de 4 bits aproximadamente una cuarta parte; el autor no publica mediciones especificas de VRAM.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, un modelo de este perfil encaja en A100 80 GB o H100 en BF16 y en GPU profesionales con al menos 40-48 GB; para consumer GPU (RTX 4090 de 24 GB, por ejemplo) haria falta cuantizacion INT4/GGUF.
-- Encaje en GPU de consumo: no confirmado por el autor; plausible solo con cuantizacion de 4 bits y contexto reducido.
-- Opciones de despliegue: transformers y text-generation-inference; el autor indica que el checkpoint es combinable con cuantizacion GGUF, lo que abre la puerta a llama.cpp, Ollama o LM Studio, aunque no se documenta un flujo concreto.
-- Latencia y throughput: no publicados.
+
+- VRAM para inferencia en BF16: el checkpoint ocupa 37.296,7 MB en disco; el autor indica explicitamente que supera los 16 GB de una NVIDIA GeForce RTX 5080, por lo que no se publica cifra de throughput en una sola GPU sin cuantizar.
+- GPU recomendadas: no disponibles en la informacion publicada; el modelo base de 24B suele requerir multiples GPU o cuantizacion para hardware de consumo.
+- Compatibilidad con GPU de consumo: solo mediante cuantizacion posterior (INT4/GGUF) o descarga parcial a CPU; no cabe en una RTX 5080 en BF16.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference y endpoints compatibles segun las etiquetas del Hub; llama.cpp/Ollama no se mencionan explicitamente pero el autor indica compatibilidad con GGUF tras cuantizacion.
+- Latencia y throughput: no disponibles; el autor declara no publicar cifras de inferencia en una sola GPU sin cuantizar.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mistral-Small-24B-TS2 | 19.545.625.600 en metadatos del Hub; 20 % de unidades MLP eliminadas | No disponible | NLL 3,5874 en validacion propia, KL 0,7267 frente al completo | Apache 2.0 | Hugging Face, 162 descargas, 0 likes |
-| Mistral-Small-24B-Instruct-2501 | 24B (modelo base) | No disponible en la informacion proporcionada | NLL 3,1847 segun la evaluacion del autor | Apache 2.0 | Hugging Face, modelo base popular del ecosistema Mistral |
-| Modelo mistralai/Mistral-Small-24B-Instruct-2501 con poda por magnitud (20 % MLP) | 26.214 de 32.768 unidades MLP por capa | No disponible | NLL 4,4409 segun la evaluacion del autor | Apache 2.0 (derivado) | No se publica un checkpoint; es la referencia de comparacion del autor |
-| Otras alternativas de 20-24B densos (por ejemplo, familias Llama o Qwen de tamano equivalente) | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
 
-En la informacion proporcionada no constan otras alternativas comparadas por el autor. La comparativa se limita al modelo base y a la variante de poda por magnitud que el propio autor usa como referencia.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| --- | --- | --- | --- | --- | --- |
+| Mistral-Small-24B-TS2 | 19.545.625.600 (20 % MLP podado) | no disponible | Apache 2.0 | Hugging Face (174 descargas) | Poda estructurada TS², NLL 3,5874 |
+| Mistral-Small-24B-Instruct-2501 | 24B | no disponible en la informacion proporcionada | Apache 2.0 | Hugging Face (modelo base) | Referencia completa, NLL 3,1847 en la misma evaluacion |
+| Poda por magnitud del mismo checkpoint | 24B con 20 % MLP podado | no disponible | Apache 2.0 | interna (referencia del autor) | NLL 4,4409; peor que TS² a igual presupuesto |
+
+No se han identificado otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- La poda estructural introduce una degradacion medible: NLL de 3,5874 frente a 3,1847 del modelo completo y divergencia KL de 0,7267, lo que implica deriva de comportamiento respecto al modelo original.
-- Solo se declaran frances e ingles; el castellano no figura como idioma soportado y no hay evaluaciones en espanol.
-- No se han publicado benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que no es posible comparar su rendimiento con modelos contemporaneos usando cifras conocidas.
-- La model card es muy breve y no documenta datos de entrenamiento, contexto, cuantizaciones validadas, tool calling ni comportamiento en produccion.
-- Adopcion muy baja (162 descargas, 0 likes) y fecha de creacion reciente (25 de diciembre de 2026), sin evidencia comunitaria de calidad ni de estabilidad en despliegues.
-- Riesgo de alucinacion no evaluado por el autor; se hereda el riesgo habitual de los modelos generativos de 24B con poda adicional.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero conviene conservar la atribucion al modelo base y revisar los terminos del proyecto hypermnesic.
-- El checkpoint no distribuye cuantizaciones oficiales; la combinacion con INT8/INT4/GGUF la cita el autor como posible, no como validada ni medida.
-- Existen etiquetas de razonamiento en el ecosistema Instruct de Mistral, pero la informacion proporcionada no indica si este checkpoint las conserva ni como se comporta con ellas.
-- Los metadatos del Hub indican 19.545.625.600 parametros frente a la denominacion "24B" del nombre del checkpoint; hay que verificar la cifra real antes de dimensionar despliegues.
+
+- La eliminacion del 20 % de unidades MLP degrada la calidad respecto al modelo completo: NLL sube de 3,1847 a 3,5874 y la KL frente al modelo completo es 0,7267, lo que indica una divergencia de distribucion no trivial.
+- No se han publicado evaluaciones en tareas downstream (razonamiento, codigo, matematicas) ni verificacion del soporte real de tool calling tras la poda.
+- Sesgos conocidos: no documentados; hereda los del modelo base Mistral-Small-24B-Instruct-2501.
+- Riesgo de alucinacion: no evaluado especificamente para este checkpoint; al provenir de un modelo instruct, se mantiene el riesgo habitual.
+- Idiomas: la model card declara solo frances e ingles; el comportamiento en castellano no esta verificado.
+- Longitud de contexto: no declarada en la informacion proporcionada; no asumir la del base sin verificacion.
+- Licencia: Apache 2.0 con la indicacion del autor de que se trata de pesos modificados; conviene revisar los terminos del modelo base antes de uso comercial.
+- El checkpoint BF16 no cabe en 16 GB de VRAM; en produccion sera necesario cuantizar o repartir en varias unidades.
+- El proyecto tiene muy poca traccion publica (174 descargas, 0 likes) y la documentacion de entrenamiento es minima; usar con cautela en produccion.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/hypermnesic/Mistral-Small-24B-TS2
-- Modelo base: mistralai/Mistral-Small-24B-Instruct-2501
+
+- Hugging Face: https://huggingface.co/hypermnesic/Mistral-Small-24B-TS2
 - Sitio del autor: https://hypermnesic.ai
-- Paper, repositorio de codigo o demo: no disponibles en la informacion proporcionada
+- Modelo base: https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501

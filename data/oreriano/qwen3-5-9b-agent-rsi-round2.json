@@ -5,7 +5,7 @@
   "author": "oreriano",
   "url": "https://huggingface.co/oreriano/qwen3.5-9b-agent-rsi-round2",
   "created_at": "2026-12-14T02:54:04.000Z",
-  "updated_at": "2026-12-14T02:56:14.000Z",
+  "updated_at": "2026-12-27T14:57:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 42,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 9409813744,
   "parameters_human": "9.41B",

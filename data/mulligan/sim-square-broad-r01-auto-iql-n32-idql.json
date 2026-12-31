@@ -5,13 +5,14 @@
   "author": "mulligan",
   "url": "https://huggingface.co/mulligan/sim-square-broad-r01-auto-iql-n32-idql",
   "created_at": "2026-09-28T20:14:58.000Z",
-  "updated_at": "2026-10-05T07:13:43.000Z",
+  "updated_at": "2026-12-25T20:40:26.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "robotics",
   "library": null,
   "languages": [],
   "tags": [
+    "arxiv:2610.05882",
     "robotics",
     "mulligan",
     "sim-square-broad",
@@ -40,5 +41,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "MulliganTV.fr",
+      "url": "https://www.mulligantv.fr/fr",
+      "snippet": "La reférence pour tous les tournois Lorcana en France et dans le monde, Site de la Mulligan French League"
+    },
+    {
+      "title": "Mulligan Concept - Manual Therapy",
+      "url": "https://bmulligan.com/",
+      "snippet": "First developed by Brian Mulligan ONZM, F.N.Z.S.P. (Hon), Dip. M.T., in Wellington, New Zealand, this simple yet effective manual …"
+    },
+    {
+      "title": "L'approche Concept Mulligan | Mulligan Concept of Manual Therapy",
+      "url": "https://www.mulliganconcept.net/fr/concepto-mulligan",
+      "snippet": "Le Concept Mulligan de mobilisation avec mouvement est une approche de traitement de thérapie manuelle unique qui combine la …"
+    },
+    {
+      "title": "Concept Mulligan en thérapie manuelle - Acces Formation",
+      "url": "https://www.accesformation.fr/post/conceptmulligan",
+      "snippet": "May 29, 2026 · Qu'est-ce que le concept Mulligan ? Le concept Mulligan est une approche en thérapie manuelle qui propose des …"
+    },
+    {
+      "title": "Concept Mulligan — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Concept_Mulligan",
+      "snippet": "Le concept Mulligan est une technique de thérapie manuelle pouvant être pratiquée par les masseur-kinésithérapeutes et les …"
+    }
+  ]
 }

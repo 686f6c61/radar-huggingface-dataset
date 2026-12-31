@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "renderoverse/drasna-pokemon",
+  "renamed_at": "2026-12-31T17:28:54.481Z",
   "benchmarks": [],
   "sources": []
 }

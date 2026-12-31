@@ -2,106 +2,117 @@
 
 ## Resumen
 
-Phi-4-reasoning-vision-15B-i1-GGUF es la versión cuantizada en formato GGUF del modelo multimodal microsoft/Phi-4-reasoning-vision-15B, publicada por el usuario ggufvault. Se trata de un modelo de visión-lenguaje (pipeline image-text-to-text) de aproximadamente 15,12 B de parámetros con arquitectura Phi4ForCausalLMV (denominada phi4-siglip), que combina un codificador visual SigLIP con un decodificador de lenguaje derivado de la familia Phi-4-reasoning de Microsoft. El modelo está pensado para tareas que requieren razonamiento sobre imágenes: OCR, análisis de gráficos, matemáticas visuales, grounding de interfaz gráfica y diálogo multimodal.
+Phi-4-reasoning-vision-15B-i1-GGUF es la cuantización GGUF del modelo multimodal microsoft/Phi-4-reasoning-vision-15B, publicada por el usuario ggufvault el 22 de diciembre de 2026. El modelo original es un modelo de lenguaje y visión (image-text-to-text) de 14.659.507.200 parámetros de pesos completos (15,12 mil millones según la model card), construido sobre la arquitectura Phi4ForCausalLMV (phi4-siglip) y con una ventana de contexto máxima de 32.768 tokens.
 
-La relevancia de esta publicación concreta reside en que ofrece cuantizaciones IQ4_NL e IQ4_XS generadas con llama.cpp e iMatrix (calibración ponderada con el corpus vlm_multimodal), lo que permite ejecutar un modelo multimodal de 15 B en hardware de consumo mediante Ollama, llama.cpp, LM Studio, Jan u Open WebUI. El contexto máximo es de 32.768 tokens, la licencia es MIT y el idioma declarado es únicamente inglés. El repositorio ocupa 17,7 GB e incluye los ficheros mmproj necesarios para el procesamiento de imagen.
+El modelo está diseñado para razonamiento multimodal con cadena de pensamiento, reconocimiento óptico de caracteres (OCR), análisis de gráficos y grounding de elementos de interfaz gráfica (GUI), lo que lo hace relevante para casos de computer-use y automatización de agentes. Esta publicación concreta ofrece cuantizaciones iMatrix IQ4_NL e IQ4_XS generadas con llama.cpp, pensadas para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI, con archivos separados mmproj para el componente de visión.
 
-Esta ficha describe la variante cuantizada i1-GGUF; los benchmarks y cifras de rendimiento proceden del modelo base de Microsoft, no de una evaluación independiente de las cuantizaciones.
+La relevancia actual estriba en que permite ejecutar un modelo de razonamiento visual de ~15B en hardware de consumo con cuantización de 4 bits, manteniendo capacidades de grounding de GUI (88,2 en ScreenSpot-V2) y OCR (76 en OCRBench) que en modelos de su tamaño son competitivas frente a alternativas como Gemma-3-12B o Kimi-VL-A3B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Phi4ForCausalLMV (phi4-siglip), transformer multimodal con codificador visual SigLIP |
-| Parametros totales | 15,12 B (14.659.507.200 parámetros según metadatos del Hub) |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Phi4ForCausalLMV (phi4-siglip) |
+| Parametros totales | 14.659.507.200 (15,12B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS (edición i1-GGUF con iMatrix); las K-quants estáticas Q8_0, Q6_K, Q5_K_M y Q4_K_M están en un repositorio separado |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS (iMatrix; Q8_0, Q6_K, Q5_K_M, Q4_K_M en repo separado) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp), con ficheros mmproj para la torre de visión |
+| Formato de pesos | GGUF (llama.cpp / mmproj) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura Phi4ForCausalLMV, una combinación de codificador visual SigLIP y decodificador de lenguaje de la familia Phi-4-reasoning. El pipeline declarado es image-text-to-text y el modelo acepta entradas de imagen y texto para generar respuestas de texto. La ventana de contexto es de 32.768 tokens y la plantilla de chat es ChatML (compatible con modo thinking y con `--jinja` en llama.cpp), con tokens de parada `<|im_end|>` y `<|im_start|>`.
+El modelo base emplea la arquitectura Phi4ForCausalLMV, una variante multimodal del transformer Phi-4 que incorpora un codificador visual tipo SigLIP (de ahí la etiqueta phi4-siglip). El modelo combina el procesamiento de texto e imagen en un único flujo de árbol de decisión autoregresivo con plantilla ChatML y soporte de modo de razonamiento (etiquetas think). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO en el modelo original; la información proporcionada solo menciona el linaje upstream (microsoft/Phi-4-reasoning) y la plantilla de chat de 2.619 caracteres.
 
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el modelo base. La información disponible sobre entrenamiento se limita a la calibración de la cuantización: el corpus vlm_multimodal, compuesto por sondas de OCR, GUI y gráficos, Bartowski v5 y teknium/OpenHermes-2.5, con el perfil de protección de tensores kaggle_27b_q8. La cuantización se realizó con llama.cpp e iMatrix, un método de cuantización ponderada por importancia que protege los tensores más sensibles del modelo.
+Esta publicación GGUF no reentrena el modelo, sino que lo cuantiza con iMatrix ponderado (perfil kaggle_27b_q8) usando un corpus de calibración denominado vlm_multimodal, compuesto por sondas de OCR/GUI/gráficos, Bartowski v5 y teknium/OpenHermes-2.5. El purpose declarado de la calibración es preservar la calidad en prompts de layout OCR, análisis de gráficos, grounding de coordenadas y diálogo multimodal. El repo incluye el archivo mmproj necesario para el codificador visual.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal sobre imágenes y texto.
-- Razonamiento matemático visual: resolución de problemas de matemáticas presentados en imágenes (MathVista, MathVerse, MathVision).
-- OCR y comprensión de documentos: extracción y comprensión de texto en imágenes (OCRBench).
-- Análisis de gráficos y diagramas: interpretación de ChartQA y figuras científicas (AI2D).
-- Grounding de interfaz gráfica y computer-use: localización de elementos en pantallas (ScreenSpot-V2), orientado a agentes que operan interfaces.
-- Modo thinking: la plantilla ChatML es compatible con razonamiento en cadena de pensamiento y permite forzar o desactivar el modo thinking.
-- Diálogo multimodal multi-turno con contexto de hasta 32.768 tokens.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de audio: no disponibles.
-- Capacidades multilingües: limitadas al inglés según los metadatos.
+- Generación de texto y razonamiento multimodal (imagen + texto).
+- Razonamiento con cadena de pensamiento, activable o desactivable (modo thinking y force nothink).
+- Reconocimiento óptico de caracteres (OCR) y comprensión de layout de documentos.
+- Análisis de gráficos (ChartQA) y razonamiento matemático sobre imágenes.
+- Grounding de GUI (ScreenSpot-V2): detección de coordenadas de elementos de interfaz para computer-use.
+- Comprensión de imagen general (AI2D, MMMU, MMStar).
+- Conversación multi-turno mediante plantilla ChatML con tokens de parada `<|im_end|>` y `<|im_start|>`.
+- Soporte para tool calling y function calling: no disponible en la información; no se menciona explícitamente.
 
 ## Casos de uso
 
-- Digitalización y extracción de documentos: el modelo puede procesar imágenes de facturas, formularios o documentos escaneados y extraer texto estructurado gracias a sus capacidades de OCR (OCRBench 76 en el modelo base) y a su ventana de 32.768 tokens para documentos largos.
-- Automatización de agentes de computer-use: con un rendimiento de 88,2 en ScreenSpot-V2, el modelo puede localizar botones, campos y elementos de interfaz en capturas de pantalla, lo que permite construir agentes que operan aplicaciones de escritorio o web.
-- Análisis de gráficos financieros y científicos: la puntuación de 83,3 en ChartQA y 84,8 en AI2D lo hacen adecuado para interpretar gráficos de barras, líneas y diagramas científicos en pipelines de análisis automatizado.
-- Tutoría y resolución de problemas matemáticos visuales: con 75,2 en MathVista, puede resolver ejercicios presentados como imagen, útil en plataformas educativas que reciben fotos de problemas.
-- Asistente de accesibilidad: descripción de imágenes y lectura de contenido visual para usuarios con discapacidad visual, ejecutándose localmente con cuantización IQ4 en hardware de consumo.
-- Despliegue local en estaciones de trabajo sin conexión: al ser GGUF con cuantización IQ4, puede integrarse en Ollama o LM Studio para prototipado y demos de aplicaciones multimodales en equipos con GPU de consumo, sin depender de APIs externas.
-- Clasificación y revisión de contenido visual en pipelines internos: análisis de capturas y documentos en entornos con requisitos de privacidad, aprovechando la licencia MIT para uso comercial.
+- Automatización de agentes de computer-use: el modelo puntúa 88,2 en ScreenSpot-V2, lo que permite localizar botones, campos de texto y menús por coordenadas en pantallas reales para automatizar flujos de escritorio o web.
+- Procesamiento de documentos con OCR: con 76 en OCRBench, el modelo puede extraer texto y estructura de facturas, formularios y capturas de pantalla, sirviendo como extractor local en pipelines de digitalización.
+- Análisis de gráficos empresariales: con 83,3 en ChartQA, el modelo puede responder preguntas sobre gráficos de barras, líneas o tablas en informes para asistir a equipos de análisis sin depender de APIs externas.
+- Asistente de matemáticas visuales: con 75,2 en MathVista, puede resolver problemas matemáticos presentados en imágenes (diagramas geométricos, ecuaciones), útil en plataformas educativas.
+- Verificación visual de QA en CI: el modelo puede comparar capturas de pantalla de aplicaciones antes y después de un despliegue para detectar regresiones visuales en pipelines de CI/CD.
+- Chat multimodal local en escritorio: con cuantización IQ4 en 4 bits, cabe en GPUs de consumo y puede integrarse en LM Studio u Ollama para preguntas sobre imágenes en entornos con requisitos de privacidad.
+- Extracción de información de interfaces para documentos: a partir de capturas de aplicaciones, el modelo puede describir el contenido y producir documentación técnica de una UI.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados corresponden al modelo base microsoft/Phi-4-reasoning-vision-15B antes de la cuantización, según la model card. No se han publicado evaluaciones independientes de las cuantizaciones IQ4_NL e IQ4_XS.
+En la model card figuran los resultados del modelo base (no cuantizado) copiados de microsoft/Phi-4-reasoning-vision-15B:
 
-| Benchmark | Phi-4-reasoning-vision-15B | Force nothink | Force thinking | Kimi-VL-A3B-Instruct | gemma-3-12b-it | Qwen3-VL-8B-Instruct-32K | Qwen3-VL-32B-Instruct-32K |
-|---|---|---|---|---|---|---|---|
-| AI2D_TEST | 84,8 | 84,7 | 79,7 | 84,6 | 80,4 | 83 | 85 |
-| ChartQA_TEST | 83,3 | 76,5 | 82,9 | 87 | 39 | 83,2 | 84 |
-| HallusionBench | 64,4 | 63,1 | 63,9 | 65,2 | 65,3 | 74,1 | 74,9 |
-| MathVerse_MINI | 44,9 | 43,8 | 53,1 | 41,7 | 29,8 | 57,4 | 64,2 |
-| MathVision_MINI | 36,2 | 34,2 | 36,2 | 28,3 | 31,9 | 50 | 60,5 |
-| MathVista_MINI | 75,2 | 68,7 | 74,1 | 67,1 | 57,4 | 76,4 | 81,8 |
-| MMMU_VAL | 54,3 | 52 | 55 | 52 | 50 | 64,6 | 70,6 |
-| MMStar | 64,5 | 63,3 | 63,9 | 60 | 59,4 | 69,9 | 74,3 |
-| OCRBench | 76 | 75,6 | 73,7 | 86,5 | 75,3 | 90 | 88,5 |
-| ScreenSpot_v2 | 88,2 | 88,3 | 88,1 | 89,8 | 3,5 | 91,5 | 93,9 |
+| Benchmark | Phi-4-reasoning-vision-15B | force nothink | Kimi-VL-A3B-Instruct | gemma-3-12b-it | Qwen3-VL-8B-Instruct-32K |
+|---|---:|---:|---:|---:|---:|
+| AI2D_TEST | 84,8 | 84,7 | 84,6 | 80,4 | 83 |
+| ChartQA_TEST | 83,3 | 76,5 | 87 | 39 | 83,2 |
+| HallusionBench | 64,4 | 63,1 | 65,2 | 65,3 | 74,1 |
+| MathVerse_MINI | 44,9 | 43,8 | 41,7 | 29,8 | 57,4 |
+| MathVision_MINI | 36,2 | 34,2 | 28,3 | 31,9 | 50 |
+| MathVista_MINI | 75,2 | 68,7 | 67,1 | 57,4 | 76,4 |
+| MMMU_VAL | 54,3 | 52 | 52 | 50 | 64,6 |
+| MMStar | 64,5 | 63,3 | 60 | 59,4 | 69,9 |
+| OCRBench | 76 | 75,6 | 86,5 | 75,3 | 90 |
+| ScreenSpot_v2 | 88,2 | 88,3 | 89,8 | 3,5 | 91,5 |
+
+| Benchmark | Phi-4-reasoning-vision-15B | force thinking | Kimi-VL-A3B-Thinking | gemma3-12b-it | Qwen3-VL-8B-Thinking-40K |
+|---|---:|---:|---:|---:|---:|
+| AI2D_TEST | 84,8 | 79,7 | 81,2 | 80,4 | 83,9 |
+| ChartQA_TEST | 83,3 | 82,9 | 73,3 | 39 | 78,6 |
+| HallusionBench | 64,4 | 63,9 | 70,6 | 65,3 | 73 |
+| MathVerse_MINI | 44,9 | 53,1 | 61 | 29,8 | 73,3 |
+| MathVision_MINI | 36,2 | 36,2 | 50,3 | 31,9 | 50,7 |
+| MathVista_MINI | 75,2 | 74,1 | 78,6 | 57,4 | 79,5 |
+| MMMU_VAL | 54,3 | 55 | 60,2 | 50 | 65,3 |
+| MMStar | 64,5 | 63,9 | 69,6 | 59,4 | 72,3 |
+| OCRBench | 76 | 73,7 | 79,9 | 75,3 | 82 |
+| ScreenSpot_v2 | 88,2 | 88,1 | 81,8 | 3,5 | 92,7 |
+
+No se han publicado resultados de benchmarks para la versión cuantizada i1-GGUF en la información disponible; los anteriores corresponden al modelo base sin cuantizar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantización IQ4_NL o IQ4_XS, el peso del modelo ocupa aproximadamente 8-9 GB; sumando la torre de visión (mmproj) y la caché KV para 32K de contexto, se recomienda un mínimo de 12 GB de VRAM.
-- GPU recomendadas: RTX 4090 (24 GB) para contexto completo a 32K; RTX 4080 o 4070 Ti (16 GB) para contexto reducido; A100 o H100 si se necesita mayor throughput o batching.
-- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) usando IQ4_XS y contextos moderados.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, según la model card. Para la torre de visión es necesario cargar el fichero mmproj correspondiente.
+- El repo ocupa 17,7 GB, lo que incluye los archivos GGUF IQ4_NL e IQ4_XS más el mmproj para visión.
+- VRAM estimada para inferencia: aproximadamente 9-11 GB para IQ4_NL/IQ4_XS del modelo de ~15B con overhead de contexto; el mmproj añade varios cientos de MB.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB) y RTX 3090 (24 GB) para cuantizaciones de 4 bits con contexto amplio; A100/H100 para despliegue en servidor con lotes y contexto completo de 32K.
+- Cabe en GPU de consumo: sí, en tarjetas de 12 GB o más con cuantización IQ4 (posible en 12 GB con contexto reducido).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, y transformers.
 - Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Punto fuerte relativo |
+| Modelo | Parámetros | Contexto | Licencia | Rendimiento destacado (base) |
 |---|---|---|---|---|
-| Phi-4-reasoning-vision-15B (este, cuantizado IQ4) | 15,12 B | 32K | MIT | Equilibrio entre tamaño y rendimiento; ScreenSpot-V2 88,2 y ChartQA 83,3 destacados en su rango |
-| Qwen3-VL-8B-Instruct-32K | ~8 B | 32K | no disponible en la información | Mejor OCRBench (90) y MMMU (64,6) con menor tamaño |
-| Kimi-VL-A3B-Instruct | ~3 B activos (MoE) | no disponible | no disponible en la información | OCRBench 86,5 y ChartQA 87 con menos parámetros activos |
-| gemma-3-12b-it | ~12 B | no disponible | no disponible en la información | Muy bajo en ScreenSpot-V2 (3,5), sin capacidades de grounding |
+| Phi-4-reasoning-vision-15B | 15,12B | 32.768 | MIT | ScreenSpot-V2 88,2; OCRBench 76; ChartQA 83,3 |
+| Gemma-3-12B-it | 12B | no disponible | no disponible | ScreenSpot-V2 3,5; ChartQA 39; OCRBench 75,3 |
+| Kimi-VL-A3B-Instruct | ~A3B | no disponible | no disponible | OCRBench 86,5; ChartQA 87; ScreenSpot-V2 89,8 |
+| Qwen3-VL-8B-Instruct-32K | 8B | 32K | no disponible | MMMU 64,6; OCRBench 90; ScreenSpot-V2 91,5 |
 
-El modelo de ggufvault compite dentro del segmento de 12-15 B multimodales; frente a Qwen3-VL-8B pierde en MMMU y OCRBench, pero mantiene ventaja en ChartQA y en grounding de interfaz, y ofrece licencia MIT explícita.
+El modelo se sitúa por delante de Gemma-3-12B en grounding de GUI y gráficos, por detrás de Kimi-VL y Qwen3-VL en OCR y MMMU, y con una ventaja clara en licencia MIT frente a alternativas si sus licencias no fuesen permisivas para uso comercial. La versión cuantizada permite ejecución local, mientras que muchos de los modelos comparables no tienen GGUF oficiales de este tamaño.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo declara soporte únicamente en inglés; el rendimiento en castellano no está garantizado ni documentado.
-- Riesgo de alucinación: como todo modelo de visión-lenguaje, puede generar descripciones o extracciones de texto incorrectas, especialmente en imágenes de baja calidad o documentos densos; se recomienda verificación en flujos de producción.
-- Sesgos: no se documentan análisis de sesgos en la información disponible.
-- Cuantización: las cuantizaciones IQ4_NL e IQ4_XS introducen pérdida de precisión respecto al modelo base; los benchmarks mostrados corresponden al modelo sin cuantizar y no garantizan el mismo rendimiento tras la cuantización.
-- Licencia: MIT, permisiva para uso comercial, pero conviene revisar las condiciones del modelo base de Microsoft por si impusieran requisitos adicionales no reflejados en los metadatos.
-- Restricciones de contexto: la ventana de 32.768 tokens limita el número de imágenes o la longitud de documentos procesables en una sola petición; las imágenes de alta resolución consumen muchos tokens.
-- Dependencia de mmproj: el despliegue en llama.cpp requiere cargar correctamente el fichero mmproj; sin él, el modelo no procesa imágenes.
-- Datos de evaluación: no hay benchmarks publicados de la versión cuantizada; las cifras proceden del modelo base.
+- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse en inglés y probablemente con datos web, es esperable sesgo hacia contenidos en inglés y hacia distribuciones de entrenamiento típicas.
+- Riesgo de alucinación: presente en tareas de razonamiento visual y matemáticas, con caída notable en MathVision_MINI (36,2 en modo normal) y MathVerse_MINI (44,9).
+- Limitaciones de contexto o idioma: solo inglés (en); ventana de 32.768 tokens, reducida frente a modelos con 128K+ en tareas de múltiples imágenes.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero es responsabilidad del usuario verificar las licencias de los datasets de calibración y del modelo base.
+- Caveats de producción: la cuantización IQ4 puede degradar ligeramente la precisión respecto al modelo base; los benchmarks publicados son del modelo base sin cuantizar, no de esta versión. Requiere el archivo mmproj para visión y no está verificado un soporte completo de tool calling.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta cuantización): https://huggingface.co/ggufvault/Phi-4-reasoning-vision-15B-i1-GGUF
-- Repositorio de K-quants estáticas: https://huggingface.co/ggufvault/Phi-4-reasoning-vision-15B-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/Phi-4-reasoning-vision-15B-i1-GGUF
 - Modelo base: https://huggingface.co/microsoft/Phi-4-reasoning-vision-15B
 - Linaje upstream: https://huggingface.co/microsoft/Phi-4-reasoning
+- Versión de cuantizaciones K-Quants: https://huggingface.co/ggufvault/Phi-4-reasoning-vision-15B-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

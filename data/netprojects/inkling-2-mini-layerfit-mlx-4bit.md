@@ -2,114 +2,100 @@
 
 ## Resumen
 
-Inkling-2-Mini-LayerFit-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo Inkling 2 Mini de Thinking Machines, optimizada especificamente para Apple Silicon. El modelo base es un transformer de mezcla de expertos (MoE) con arquitectura "looped": 26,4B parametros totales, aproximadamente 3,4B activos por token, 24 capas de las cuales las doce centrales se ejecutan tres veces (48 pasadas de capa por token), y una ventana de contexto de hasta 1M de tokens con entrada de texto e imagen.
+Inkling-2-Mini-LayerFit-MLX-4bit es una cuantización en 4 bits del modelo multimodal Inkling-2-Mini de Thinking Machines, optimizada específicamente para Apple Silicon mediante la librería MLX. El modelo base es una arquitectura looped mixture-of-experts (MoE) de 26,4 mil millones de parámetros totales con aproximadamente 3,4 mil millones activos por token, 24 capas (las doce centrales se ejecutan tres veces, lo que da 48 pasadas de capa por token), entrada de texto e imagen y hasta 1M de tokens de contexto. Esta build concreta ha sido generada por netprojects aplicando lo que denominan LayerFit, una receta de cuantización de precisión mixta por capas que mantiene los expertos enrutados NVFP4 originales de las capas 0-19 y aplica 5 o 6 bits affine a los expertos MXFP8 de las capas 20-23, mientras que atención, embeddings y capa de salida quedan en 8 bits y el codificador visual en 4 bits.
 
-El trabajo de cuantizacion lo firma netprojects y utiliza su metodo LayerFit, que asigna formato y numero de bits por grupo de capas midiendo el impacto de cada decision sobre la salida del modelo, en lugar de aplicar una receta uniforme. El resultado ocupa 16,5 GB (mas 0,64 GB del borrador de decodificacion especulativa DSpark) y conserva el 98,6% de coincidencia de siguiente token con la implementacion de referencia de Thinking Machines, con una KL media de 0,0023 frente a 0,0291 de una cuantizacion 4-bit plana del mismo tamano.
-
-Su relevancia practica es que permite ejecutar un modelo MoE de 26,4B con vision y contexto de hasta 1M en Macs de 32-48 GB usando MLX-VLM estandar, con tool calling funcional y decodificacion especulativa incluida.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE multimodal de 26,4B parámetros en Macs de 32 GB y 48 GB con una fidelidad del 98,6 % de coincidencia en el siguiente token respecto a la implementación de referencia en Transformers. Incluye además el borrador de decodificación especulativa DSpark (mtp.safetensors, 0,64 GB) y el codificador de visión, y es compatible con MLX-VLM 0.8.1+ estándar y con LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas repetidas ("looped"): 24 capas, las 12 centrales se ejecutan 3 veces (48 pasadas por token) |
-| Parametros totales | 26,4B |
-| Parametros activos | ~3,4B por token |
+| Arquitectura | Looped mixture-of-experts (MoE) multimodal texto-imagen, 24 capas con 12 capas centrales repetidas 3 veces (48 pasadas de capa por token) |
+| Parametros totales | 26,4 mil millones |
+| Parametros activos | ~3,4 mil millones por token |
 | Longitud de contexto | Hasta 1M tokens |
-| Tipos de cuantizacion | 4-bit LayerFit (receta mixta por capa): expertos enrutados de capas 0-19 en NVFP4 nativo sin cambios; expertos de capas 20-23 en 5 o 6 bits afines (grupo 64); atencion, embeddings y capa de salida en 8 bits; encoder de vision en 4 bits |
+| Tipos de cuantizacion | LayerFit de precisión mixta por capas: expertos enrutados NVFP4 nativos sin error (capas 0-19), 5/6 bits affine group 64 para los expertos de capas 20-23, 8 bits affine group 64 para atención, embeddings y capa de salida, y 4 bits affine group 64 para el codificador visual |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (formato MLX), incluye borrador MTP `mtp.safetensors` de 0,64 GB |
+| Formato de pesos | safetensors (librería `mlx`), más `mtp.safetensors` para el borrador especulativo DSpark |
+| Tamaño del repositorio | 17,2 GB (16,5 GB de pesos + 0,64 GB de borrador, según la model card) |
+| Pipeline | image-text-to-text |
+| Base | thinkingmachines/Inkling-2-Mini (revisión `6e7c824`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE "looped" de Thinking Machines: 24 capas en las que las doce centrales se recorren tres veces, lo que da 48 pasadas de capa por token con solo 24 capas fisicas. De los 26,4B de parametros, unos 3,4B estan activos por token gracias al enrutado disperso de expertos. El modelo acepta texto e imagen y soporta contextos de hasta 1M de tokens.
+El modelo base es un MoE "looped" de Thinking Machines: 24 capas de las cuales las doce del medio se reutilizan tres veces (48 pasadas de capa por token), con 26,4B parámetros totales y unos 3,4B activos por token. La build MLX preserva intactos los expertos enrutados en NVFP4 de las capas 0-19 en el formato nativo `nvfp4` de MLX (sin error de cuantización) y aplica 5 o 6 bits affine con grupo 64 a los expertos MXFP8 de las capas 20-23. La atención, los embeddings y la capa de salida se mantienen en 8 bits affine con grupo 64, y el codificador visual en 4 bits affine con grupo 64. La receta completa por capas está en `quant-recipe.json`.
 
-La cuantizacion de netprojects se basa en LayerFit, una busqueda de receta por capa que mide cuanto cambia la salida del modelo con cada eleccion de formato y bits, y concentra el presupuesto de precision donde mas importa. En esta build, los expertos enrutados de las capas 0-19 se mantienen byte a byte en el NVFP4 original (sin error anadido), los de las capas 20-23 pasan a 5-6 bits afines, y atencion, embeddings y capa de salida quedan en 8 bits. El encoder de vision se cuantiza a 4 bits. Ademas se incluye el borrador de decodificacion especulativa DSpark (`mtp.safetensors`) para acelerar la generacion. La receta completa por capa esta en `quant-recipe.json` del repositorio. No hay informacion disponible sobre el dataset de entrenamiento del modelo base, el numero de tokens ni si hubo RLHF o DPO.
+El autor indica que el modelo base fue entrenado por Thinking Machines y cuantizado por netprojects mediante su búsqueda LayerFit, que mide el impacto individual de cada elección de bits por capa y busca la receta que minimiza la divergencia KL con el modelo original a tamaño fijo. En el mismo tamaño de 16,5 GB, LayerFit reduce el KL medio de 0,0291 (build 4-bit plano) a 0,0023 (92 % menos). Se incluye un borrador de decodificación especulativa DSpark (0,64 GB) para acelerar la generación y un codificador de visión para entrada de imagen. No se ofrecen en la información disponible detalles sobre los datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Entrada de imagen (pipeline image-text-to-text) con encoder de vision incluido.
-- Contexto de hasta 1M tokens, adecuado para documentos largos y conversaciones extensas.
-- Tool calling / function calling: funciona con MLX-VLM 0.8.1 o superior desde PyPI.
-- Decodificacion especulativa mediante el borrador DSpark incluido (`mtp.safetensors`), con el runtime opcional inkling2-mlx v0.2.9 para decodificacion mas rapida.
-- Razonamiento matematico: 48/50 en GSM8K (50 preguntas) segun la evaluacion del autor de la cuantizacion.
-- Capacidades multilingues: no disponible (no se detallan idiomas).
-- Compatible con LM Studio y con el ecosistema MLX en Apple Silicon.
+- Generación de texto y razonamiento multi-paso, con soporte explícito de tool calling/function calling según la model card ("tool calls included").
+- Entrada multimodal: texto e imagen (pipeline `image-text-to-text`, codificador visual incluido).
+- Razonamiento matemático: la model card reporta 48/50 en GSM8K con 50 preguntas.
+- Ventana de contexto de hasta 1M tokens.
+- Compatible con decodificación especulativa mediante el borrador DSpark (`mtp.safetensors`).
+- Utilizable con agentes y pipelines multi-paso por el soporte de tool calling y contexto largo.
+- Soporte multilingüe: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente local en Mac para analisis de documentos largos: con hasta 1M tokens de contexto, el modelo puede ingerir informes, contratos o bases de codigo extensas y responder preguntas sobre ellas sin trocear el contenido, todo en local.
-- Atencion al cliente automatizada: conversaciones multi-turno con memoria larga y tool calling para consultar sistemas internos, ejecutandose en hardware Apple Silicon sin depender de la nube.
-- Analisis de imagenes y documentos escaneados: el encoder de vision permite extraer informacion de capturas, formularios o diagramas y combinarla con razonamiento textual en el mismo prompt.
-- Generacion de codigo asistida en el IDE: el soporte de tool calling y la integracion con MLX-VLM permiten conectarlo a agentes de edicion de codigo que invocan funciones y ejecutan pasos encadenados.
-- Prototipado de agentes multi-paso en local: la combinacion de MoE con 3,4B activos y decodificacion especulativa DSpark reduce el coste por token, lo que hace viable iterar sobre flujos de agentes en una maquina de 32-48 GB.
-- Investigacion sobre cuantizacion y evaluacion de modelos: el repositorio publica la receta por capa (`quant-recipe.json`), metricas KL frente al modelo original y comparativas entre builds de 2, 2.5, 3, 4 y 4/8 bits, lo que lo convierte en una referencia reproducible para estudiar cuantizacion mixta.
-- Despliegue de chat multimodal en LM Studio: al cargar en stock MLX-VLM, se puede usar como backend conversacional con vision en estaciones de trabajo Mac.
+- Asistente local en Mac de 32 GB o 48 GB: ejecutar un MoE de 26,4B con calidad cercana al original (98,6 % de coincidencia en el siguiente token) sin infraestructura de GPU, ideal para desarrollo, prototipado y privacidad de datos.
+- Procesamiento de documentos largos y pipelines RAG: gracias a la ventana de 1M tokens, encajar libros completos, contratos o informes extensos en una sola llamada para extracción y resumen.
+- Agentes con tool calling en local: usar el modelo como planificador y ejecutor de funciones dentro de un flujo agentic sobre macOS, con soporte de tool calls verificado por el autor.
+- Análisis de imágenes y documentos escaneados: el codificador de visión a 4 bits permite incorporar tickets, capturas de pantalla o PDFs rasterizados en flujos OCR/razonamiento sin servicios externos.
+- Banca de pruebas y evaluación de cuantizaciones: el repositorio expone la receta por capas y varias builds (2, 2.5, 3 y 4 bits) con métricas KL y GSM8K, útiles como referencia reproducible para estudiar el impacto de la precisión por capa.
+- Despliegue en LM Studio para productividad personal: el modelo está etiquetado para LM Studio y MLX-VLM 0.8.1+, lo que permite cargarlo directamente sin escribir código de inferencia.
+- Tutor matemático y resolución de problemas paso a paso: los 48/50 en GSM8K sugieren buena capacidad aritmética en conversación con formato think, útil para asistencia educativa local.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor de la cuantizacion (comparados con la implementacion de referencia de Thinking Machines en Transformers sobre los pesos originales):
+Los datos disponibles son los publicados por el autor de la cuantización respecto a la implementación de referencia de Thinking Machines en Transformers (pesos originales):
 
-| Build | Tamano | Coincidencia de siguiente token | KL vs referencia | GSM8K (50 preguntas) | Memoria pico con prompt de 8K tokens |
+| Build | Tamaño | Coincidencia siguiente token | KL vs referencia | GSM8K (50 preguntas) | Memoria pico con prompt de 8K tokens |
 |---|---|---|---|---|---|
-| 4/8-bit (minimo error, 64 GB+) | 19,5 GB + 0,64 GB draft | 98,4% | 0,0018 | 47/50 | 27,8 GB |
-| LayerFit 3-bit | 14,1 GB + 0,64 GB draft | 95,9% | 0,0157 | 48/50 | 21,4 GB |
-| LayerFit 2.5-bit | 10,8 GB + 0,64 GB draft | 91,0% | 0,0656 | 46/50 | 18,25 GB |
-| LayerFit 2-bit (16 GB Macs) | 9,5 GB + 0,64 GB draft | 90,2% | 0,1066 | 47/50 | 17,05 GB |
-| LayerFit 4-bit (esta build) | 16,5 GB + 0,64 GB draft | 98,6% | 0,0023 | 48/50 | 23,6 GB |
+| Inkling-2-Mini-MLX-4-8bit | 19,5 GB + 0,64 GB borrador | 98,4 % | 0,0018 | 47/50 | 27,8 GB |
+| Inkling-2-Mini-LayerFit-MLX-3bit | 14,1 GB + 0,64 GB | 95,9 % | 0,0157 | 48/50 | 21,4 GB |
+| Inkling-2-Mini-LayerFit-MLX-2.5bit | 10,8 GB + 0,64 GB | 91,0 % | 0,0656 | 46/50 | 18,25 GB |
+| Inkling-2-Mini-LayerFit-MLX-2bit | 9,5 GB + 0,64 GB | 90,2 % | 0,1066 | 47/50 | 17,05 GB |
+| **Inkling-2-Mini-LayerFit-MLX-4bit (esta build)** | 16,5 GB + 0,64 GB | **98,6 %** | **0,0023** | 48/50 | 23,6 GB |
 
-Comparativa a igual tamano (16,5 GB) frente a una cuantizacion 4-bit plana:
-
-| Build | Coincidencia de siguiente token | KL vs referencia |
-|---|---|---|
-| 4-bit plana, 16,5 GB | 95,9% | 0,0291 |
-| LayerFit 4-bit, 16,5 GB | 98,6% | 0,0023 (92% menor) |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) del modelo base en la informacion disponible.
+Comparativa con un 4-bit plano al mismo tamaño de 16,5 GB: 95,9 % de coincidencia y KL 0,0291, frente al 98,6 % y KL 0,0023 de LayerFit. No se han publicado otros benchmarks (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria pico medida por el autor: 23,6 GB con un prompt de 8K tokens para esta build de 16,5 GB.
-- Macs recomendados segun el autor: 32 GB y 48 GB (la build mas rapida); 64 GB o mas para la build 4/8-bit de menor error (19,5 GB, 27,8 GB de pico).
-- No cabe en Macs de 16 GB en esta build; para 16 GB existe la variante 2-bit (9,5 GB, 17,05 GB de pico) y para 24 GB la 2.5-bit (10,8 GB, 18,25 GB de pico).
-- El autor recomienda que la descarga no supere el 60% de la memoria del equipo; para 16 GB sugiere ajustar `sudo sysctl iogpu.wired_limit_mb=12800` (efectivo hasta reiniciar).
-- Despliegue: MLX-VLM 0.8.1 o superior desde PyPI (tool calling incluido), runtime opcional inkling2-mlx v0.2.9 para decodificacion especulativa, y LM Studio.
-- GPU CUDA (A100, H100, RTX 4090) y backends como vLLM, llama.cpp u Ollama: no disponibles para este formato MLX; estan orientados a Apple Silicon.
-- Latencia y throughput concretos: no disponibles.
+- El autor recomienda esta build para Macs de 32 GB y 48 GB como opción más rápida; en 32 GB es la build "recomendada".
+- Memoria pico medida con un prompt de 8K tokens: 23,6 GB. La build está pensada para que la descarga no supere el 60 % de la memoria del equipo, dejando margen para macOS y prompts largos.
+- Alternativas por tamaño de máquina: 16 GB (build 2-bit, 9,5 GB, considerada "stretch" con `iogpu.wired_limit_mb=12800`), 24 GB (2,5 bits, 10,8 GB), 32 GB (3 bits, 14,1 GB), 32/48 GB (esta 4-bit, 16,5 GB) y 64 GB o más (4/8 bits, 19,5 GB, menor error).
+- Despliegue: MLX-VLM 0.8.1+ estándar desde PyPI, LM Studio, y la librería opcional `inkling2-mlx` v0.2.9 del autor para una decodificación más rápida. No está soportado en vLLM, llama.cpp, Ollama ni TGI porque los pesos son exclusivamente MLX para Apple Silicon.
+- Latencia y throughput: no disponibles en la información proporcionada, aunque se espera mejora al usar el borrador especulativo DSpark opcional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Inkling-2-Mini-LayerFit-MLX-4bit (esta build) | 26,4B totales, ~3,4B activos | Hasta 1M tokens | Apache 2.0 | MLX (Apple Silicon), 16,5 GB |
-| thinkingmachines/Inkling-2-Mini (modelo base) | 26,4B totales, ~3,4B activos | Hasta 1M tokens | Apache 2.0 | Pesos originales en Transformers; sin cuantizar |
-| netprojects/Inkling-2-Mini-MLX-4-8bit | 26,4B totales, ~3,4B activos | Hasta 1M tokens | Apache 2.0 | MLX, 19,5 GB; menor error (KL 0,0018) pero requiere 64 GB+ |
-| netprojects/Inkling-2-Mini-LayerFit-MLX-3bit | 26,4B totales, ~3,4B activos | Hasta 1M tokens | Apache 2.0 | MLX, 14,1 GB; menor huella, KL 0,0157 |
-
-No se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada.
+| Inkling-2-Mini-LayerFit-MLX-4bit | 26,4B totales / ~3,4B activos | Hasta 1M tokens | Apache 2.0 | 16,5 GB + 0,64 GB borrador, solo Apple Silicon, multimodal |
+| Inkling-2-Mini-MLX-4-8bit (misma familia) | 26,4B totales / ~3,4B activos | Hasta 1M tokens | Apache 2.0 | 19,5 GB, KL 0,0018, requiere 64 GB de memoria |
+| Inkling-2-Mini-LayerFit-MLX-3bit (misma familia) | 26,4B totales / ~3,4B activos | Hasta 1M tokens | Apache 2.0 | 14,1 GB, KL 0,0157, para Macs de 32 GB |
+| Otros MoE multimodales de tamaño similar | No disponible | No disponible | No disponible | No se ofrecen comparativas con modelos de otros fabricantes en la información disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce error respecto al modelo original: KL media de 0,0023 y 98,6% de coincidencia de siguiente token, lo que implica divergencias en generaciones largas.
-- La build esta pensada exclusivamente para Apple Silicon con MLX; no es directamente utilizable en GPUs NVIDIA/AMD ni con vLLM, llama.cpp u Ollama.
-- El recuento de parametros del repositorio no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
-- El repositorio fue reemplazado por una nueva build LayerFit v0.7 el 29 de noviembre de 2026, por lo que los hashes y resultados pueden variar respecto a versiones anteriores.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de sesgo ni de robustez.
-- Idiomas soportados no disponibles: no se puede garantizar calidad multilingue fuera de los idiomas de entrenamiento del modelo base.
-- El contexto de 1M tokens es el maximo teorico del modelo base; la memoria pico medida corresponde a prompts de 8K tokens, y prompts mucho mas largos requieren mas RAM.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base de Thinking Machines.
-- El borrador especulativo DSpark anade 0,64 GB y requiere el runtime inkling2-mlx para aprovecharse; con MLX-VLM estandar funciona sin el.
+- La build es específica de Apple Silicon y de la librería MLX: no es portable a CUDA, ROCm ni a runtimes basados en GGUF.
+- Aunque la pérdida en quality es pequeña (KL 0,0023,GSM8K 48/50), sigue siendo un modelo cuantizado; para trabajo crítico conviene validar con una evaluación propia sobre datos del dominio.
+- La model card no documenta idiomas soportados ni evaluaciones de sesgo o alucinación, por lo que se recomienda asumir sesgos propios del corpus de entrenamiento original y supervisar las salidas en producción.
+- La ventana publicitada de 1M tokens no viene con benchmarks de recuperación en el extremo de la ventana; la memoria pico medida corresponde a 8K tokens, no a contextos máximos.
+- La licencia Apache 2.0 permite uso comercial sin restricciones si se conservan los avisos de copyright y licencia, pero los términos del modelo base de Thinking Machines deben verificarse por separado (en la model card el modelo base no aparece con licencia distinta, aunque conviene confirmarlo en su repositorio).
+- El repositorio se actualizó el 29 de noviembre de 2026 reemplazando los archivos por una nueva versión de LayerFit v0.7; versiones anteriores pueden no ser reproducibles a partir de la versión actual.
+- La decodificación especulativa requiere cargar el borrador DSpark (0,64 GB adicionales), lo que incrementa la memoria total en uso.
+- Advertencia de la propia model card para Macs de 16 GB: la build 2-bit recomendada para ese caso requiere cerrar aplicaciones y limitar los prompts a pocos miles de tokens.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/netprojects/Inkling-2-Mini-LayerFit-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/netprojects/Inkling-2-Mini-LayerFit-MLX-4bit
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Runtime inkling2-mlx: https://github.com/internet-projects/inkling2-mlx
-- Build 4/8-bit (minimo error): https://huggingface.co/netprojects/Inkling-2-Mini-MLX-4-8bit
-- Build 3-bit: https://huggingface.co/netprojects/Inkling-2-Mini-LayerFit-MLX-3bit
-- Build 2.5-bit: https://huggingface.co/netprojects/Inkling-2-Mini-LayerFit-MLX-2.5bit
-- Build 2-bit para 16 GB: https://huggingface.co/netprojects/Inkling-2-Mini-LayerFit-MLX-2bit
-- Otros modelos de netprojects para Mac: https://huggingface.co/netprojects
+- Librería opcional `inkling2-mlx` v0.2.9: https://github.com/internet-projects/inkling2-mlx
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Otras builds LayerFit de Inkling 2 Mini: https://huggingface.co/netprojects/Inkling-2-Mini-LayerFit-MLX-3bit · https://huggingface.co/netprojects/Inkling-2-Mini-LayerFit-MLX-2.5bit · https://huggingface.co/netprojects/Inkling-2-Mini-LayerFit-MLX-2bit
+- Build 4/8-bit de menor error: https://huggingface.co/netprojects/Inkling-2-Mini-MLX-4-8bit
+- Repositorio de netprojects: https://huggingface.co/netprojects

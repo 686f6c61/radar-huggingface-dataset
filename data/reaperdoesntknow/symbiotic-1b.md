@@ -2,55 +2,54 @@
 
 ## Resumen
 
-Symbiotic-1B (presentado como SymbioticLM-1B en la model card) es un modelo ligero de generacion de texto desarrollado por reaperdoesntknow, dentro de la iniciativa Convergent Intelligence LLC, Research Division. Se trata de un ajuste fino del modelo base Qwen/Qwen3-0.6B que incorpora una capa simbolica propietaria: memoria episodica persistente, modulos simbolicos de 1024 dimensiones (ThoughtDynamicsLNN, CrystallineProcessor, LiquidThoughtProcessor y HelicalDNAProcessor) y un modo de simulacion simbolica denominado Dream Mode.
+Symbiotic-1B es un modelo de generacion de texto desarrollado por reaperdoesntknow (Convergent Intelligence LLC: Research Division) y publicado en Hugging Face. Se presenta como un ajuste fino del modelo base Qwen/Qwen3-0.6B, con 596.049.920 parametros, y se describe en su model card como una arquitectura hibrida simbolico-transformer orientada a razonamiento simbolico en entornos con recursos limitados (CPU e inferencia embebida).
 
-El objetivo declarado es el razonamiento simbolico y la generacion explicativa en entornos con recursos limitados, como agentes de investigacion, asistentes ligeros o procesamiento logico en CPU y dispositivos embebidos. Con 596 millones de parametros (permite el despliegue en consumer GPU e incluso en CPU), el modelo es relevante por su enfoque hibrido simbolico-transformer y por su marco teorico subyacente, el Discrepancy Calculus.
+La propuesta diferencial del autor es la fusion del backbone transformer rotatorio de Qwen con un pipeline de procesamiento simbolico y una memoria episodica persistente. La model card menciona modulos como ThoughtDynamicsLNN, CrystallineProcessor (DNAConv GNN), LiquidThoughtProcessor y HelicalDNAProcessor, ademas de una memoria de 2048 vectores simbolicos con recuperacion contextual y un "Dream Mode" de simulacion simbolica. El modelo se enmarca en el framework Discrepancy Calculus (DISC) del mismo autor.
 
-El modelo esta publicado con licencia AFL-3.0, soporta unicamente ingles y se distribuye en formato safetensors y PyTorch, con un tokenizador que incluye tokens simbolicos especiales como etiquetas THM, LEM y D_IF.
+Es relevante como ejemplo de modelo compacto de menos de 600 millones de parametros con tokenizacion extendida mediante tokens simbolicos especiales (`<THM>`, `<LEM>`, `<D_IF>`), pensado para agentes educativos, generacion de explicaciones basadas en grafos y planificacion procedural. La insignia de descargas en el Hub es de 2468, aunque conviene matizar que la propia model card recoge cifras mucho menores para el resto del portafolio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer rotary (base Qwen3) + pipeline simbolico hibrido con memoria episodica |
-| Parametros totales | 596.049.920 (según metadatos del Hub) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors/PyTorch; no se documentan GGUF ni AWQ/GPTQ) |
+| Arquitectura | Transformer rotatorio (Qwen3) con pipeline simbolico adicional; la model card la describe como hibrida simbolico-transformer |
+| Parametros totales | 596.049.920 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | Ingles (en) |
-| Licencia | AFL-3.0 (Academic Free License 3.0) |
-| Formato de pesos | safetensors y PyTorch (model.bin) |
-| Dimension simbolica | 1024 |
-| Memoria simbolica | 2048 vectores con recuperacion entropica y contextual |
-| Tamano del repositorio | 3,5 GB |
-| Modelo base | Qwen/Qwen3-0.6B |
+| Licencia | afl-3.0 |
+| Formato de pesos | safetensors, PyTorch (model.bin), memoria serializada (memory.pt) |
+
+Datos adicionales de la model card: dimension simbolica de 1024, memoria de 2048 vectores simbolicos, tokenizador con tokens simbolicos anadidos (`<THM>`, `<LEM>`, `<D_IF>`), biblioteca transformers, pipeline text-generation, tamano del repositorio de 3,5 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone transformer rotary de Qwen3-0.6B y le anade un pipeline de procesamiento simbolico con cuatro modulos propietarios: ThoughtDynamicsLNN, CrystallineProcessor (GNN basada en DNAConv), LiquidThoughtProcessor y HelicalDNAProcessor. Sobre ellos se sustenta una memoria episodica persistente de 2048 vectores simbolicos con recuperacion entropica y contextual, asi como un Dream Mode con ThoughtGenerator que simula razonamiento simbolico antes de responder.
+El modelo parte de Qwen/Qwen3-0.6B como base y le anade una capa de procesamiento simbolico. Segun la model card, el backbone es un transformer rotatorio de Qwen complementado con cuatro modulos simbolicos: ThoughtDynamicsLNN, CrystallineProcessor (un GNN basado en DNAConv), LiquidThoughtProcessor y HelicalDNAProcessor. Sobre ellos se apoya una memoria episodica de 2048 vectores simbolicos con recuperacion entropica y contextual, almacenada en el fichero `memory.pt`, y un modo de "sueno" (Dream Mode) que simula pensamiento mediante un ThoughtGenerator.
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron etapas de RLHF o DPO. El dataset citado es 0xZee/dataset-CoT-Advanced-Calculus-268, orientado a cadenas de pensamiento de calculo avanzado. El marco teorico que el autor asocia al entrenamiento es el Discrepancy Calculus, que trata las singularidades de entrenamiento (mesetas de loss, colapso de modo, olvido catastrofico) como senales estructurales. El tokenizador incorpora tokens simbolicos especiales (etiquetas THM, LEM, D_IF) mapeados a logica.
+El dataset de ajuste declarado en las etiquetas del Hub es 0xZee/dataset-CoT-Advanced-Calculus-268, un conjunto de cadena de pensamiento sobre calculo avanzado de 268 ejemplos. La model card no documenta el numero total de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco detalla hiperparametros, regimen de entrenamiento ni proceso de curacion de la memoria simbolica. El autor enmarca el desarrollo en el framework Discrepancy Calculus (DISC), que trata las singularidades de entrenamiento (plateaus de perdida, colapso de modo, olvido catastrofico) como senales estructurales, e introduce conceptos como el operador de discrepancia, los jump sets y el ghost imprinting; se trata de material teorico del autor y no de una especificacion verificable del procedimiento de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto en ingles con soporte de razonamiento simbolico y cadenas de pensamiento.
-- Razonamiento matematico y modelado matematico, apoyado en el dataset de CoT de calculo avanzado.
-- Memoria episodica persistente: recuperacion de vectores simbolicos con criterios entropicos y contextuales.
-- Dream Mode: simulacion simbolica previa a la respuesta para consultas complejas.
-- Generacion de codigo de pequeno alcance.
-- Planificacion procedimental y generacion de explicaciones basadas en grafos.
-- Uso como agente educativo con memoria.
-- Sin soporte confirmado de tool calling, function calling ni multimodalidad (no aparece en la documentacion).
+- Generacion de texto en ingles con ajuste orientado a razonamiento simbolico y calculo.
+- Razonamiento matematico de dominio acotado, en particular calculo avanzado, apoyado en el dataset CoT declarado.
+- Generacion de explicaciones basadas en grafos, segun los usos previstos de la model card.
+- Planificacion procedural y modelado matematico en tareas acotadas.
+- Generacion de codigo a pequena escala (la model card lo cita como uso previsto, sin detalles de evaluacion).
+- Inferencia optimizada para CPU y entornos embebidos, gracias al tamano compacto del modelo.
+- Soporte de tokens simbolicos especiales (`<THM>`, `<LEM>`, `<D_IF>`) integrados en el tokenizador para estructurar la salida logica.
+- Memoria episodica simbolica persistente con recuperacion entropica y contextual.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de pensamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Agentes de investigacion en entornos con recursos limitados: el modelo puede ejecutarse en CPU y mantener memoria episodica para recuperar hechos de interacciones previas en sesiones de investigacion.
-- Asistente educativo con memoria: la memoria de 2048 vectores simbolicos permite recordar el progreso del estudiante y adaptar explicaciones de calculo avanzado.
-- Generacion de explicaciones basadas en grafos: los modulos CrystallineProcessor y DNAConv GNN permiten estructurar explicaciones en forma de grafo para dominios logicos.
-- Planificacion procedimental: el modelo puede descomponer tareas en pasos ordenados gracias al Dream Mode y al ThoughtGenerator.
-- Modelado matematico ligero: adecuado para tareas de calculo simbólico o resolucion de ecuaciones sencillas en entornos sin GPU.
-- Generacion de codigo de pequeno alcance: util como autocompletado en editores ligeros o scripts de automatizacion en dispositivos de bajos recursos.
-- Inference en dispositivos embebidos: al tener 596 millones de parametros y soporte CPU, puede integrarse en sistemas con VRAM nula o muy reducida.
+- Agentes educativos con memoria: el modelo puede mantener un registro simbolico de conceptos y relaciones entre turnos gracias a su memoria de 2048 vectores, lo que permite tutorizacion de calculo con trazabilidad del razonamiento previo.
+- Inferencia en CPU y dispositivos embebidos: con menos de 600 millones de parametros y orientacion explicita a CPU, es viable desplegarlo en portatiles, Raspberry Pi o entornos sin GPU para tareas de razonamiento acotado.
+- Generacion de explicaciones basadas en grafos: los modulos GNN y los tokens simbolicos permiten estructurar explicaciones como nodos y aristas, util en documentacion tecnica de dominio matematico.
+- Prototipado de investigacion sobre arquitecturas hibridas: sirve como banco de pruebas para evaluar el framework Discrepancy Calculus y la combinacion de transformer con memoria simbolica en un tamano manejable.
+- Modelado matematico asistido en pipelines ligeros: para derivar, integrar o explicar pasos de calculo en herramientas de apoyo donde no se requiere un modelo grande.
+- Generacion de codigo auxiliar de corta longitud: la model card lo contempla para pequenos fragmentos; encaja como autocompletado local en entornos con recursos limitados.
+- Filtrado y clasificacion con etiquetas logicas: los tokens especiales permiten forzar salidas estructuradas (teorema, lema, definicion) en tareas de extraccion y anotacion.
 
 ## Benchmarks y rendimiento
 
@@ -58,44 +57,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,2-1,5 GB en FP16 (596 M parametros); aproximadamente 0,6-0,8 GB si se cuantiza a 8 bits, aunque no se documentan formatos de cuantizacion.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente; cabe en RTX 3060, RTX 4060, RTX 4090, asi como en A100 y H100 (ampliamente sobredimensionadas).
-- Cabe en consumer GPU: si, en practicamente cualquier GPU moderna, e incluso en CPU gracias a su tamano.
-- Opciones de despliegue: transformers (libreria principal); compatible con text-generation-inference y endpoints compatibles según los tags del Hub. No se documenta soporte para llama.cpp, Ollama ni vLLM (no hay pesos GGUF).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp32, ~2,4 GB de pesos) y en bf16/fp16 (~1,2 GB de pesos): no disponible como dato oficial; no se documentan cuantizaciones publicadas en el repositorio.
+- GPU recomendadas: no disponibles; el autor orienta el modelo a CPU y entornos embebidos.
+- Cabe en GPU de consumo: si, por tamano (menos de 600 millones de parametros) encaja en cualquier GPU consumer moderna con varios GB de VRAM; no obstante, no hay confirmacion oficial de compatibilidad.
+- Opciones de despliegue: transformers (biblioteca declarada) y text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`). No se ofrecen ficheros GGUF en el repositorio, por lo que llama.cpp u Ollama requeririan conversion propia.
+- El repositorio incluye `model.bin`, `model.safetensors` y `memory.pt`, cargados junto al tokenizador extendido.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Symbiotic-1B | 596 M | No disponible | AFL-3.0 | Qwen3-0.6B + capa simbolica y memoria |
-| Qwen/Qwen3-0.6B | 600 M (aprox.) | No disponible | Apache-2.0 (según modelo base) | Transformer puro |
-| SmolLM2-360M | 360 M | No disponible | Apache-2.0 | Transformer ligero para edge |
-| Qwen3-1.7B | 1,7 B | No disponible | Apache-2.0 | Transformer mas grande de la misma familia |
+| Symbiotic-1B | 596.049.920 | no disponible | afl-3.0 | Hugging Face (transformers, safetensors) |
+| Qwen/Qwen3-0.6B (modelo base) | ~0,6B | no disponible en la informacion | no disponible en la informacion | Hugging Face |
+| Symbiotic-8B (mismo autor) | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen3-1.7B-Thinking-Distil (mismo autor) | no disponible | no disponible | no disponible | Hugging Face |
 
-No hay datos de benchmarks publicados para establece una comparacion de rendimiento numerica entre estos modelos.
+No hay datos de benchmarks que permitan comparar rendimiento con el modelo base ni con otras alternativas del mismo rango de tamano.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta ingles; no se documenta soporte multilingue.
-- La model card declara menor fluidez en lenguaje libre que variantes mas grandes.
-- La precision simbolica depende de la curacion de la memoria: sin mantenimiento, la recuperacion de vectores puede degradarse.
-- El Dream Mode requiere calentamiento o semilla simbolica para consultas complejas, segun el autor.
-- No se publican benchmarks, por lo que no hay evidencia cuantitativa de calidad frente a Qwen3-0.6B u otros modelos pequenos.
-- La licencia AFL-3.0 es permisiva pero incluye clausulas de atribucion y patentes; conviene revisar compatibilidad con requisitos de uso comercial y corporativo.
-- Riesgo de alucinacion propio de los modelos pequenos; la capa simbolica no garantiza correccion formal.
-- No se documentan soporte de tool calling ni agentes multi-paso estandar, lo que limita la integracion en pipelines modernos de agentes.
-- El repositorio incluye archivos propietarios (memory.pt, modulos simbolicos) cuya reproducibilidad y compatibilidad con el ecosistema transformers estandar no esta verificada.
+- La model card reconoce menor fluidez en lenguaje libre que las variantes mas grandes del mismo proyecto.
+- La precision simbolica depende de la curacion de la memoria: sin mantenimiento de los vectores episodicos, el rendimiento logico puede degradarse.
+- El modo de "sueno" requiere calentamiento (warm-up) o sembrado simbolico para consultas complejas.
+- Riesgo de alucinacion en dominio matematico: el ajuste se declara sobre un dataset de solo 268 ejemplos de calculo avanzado, lo que limita la generalizacion fuera de ese dominio.
+- Idioma: solo ingles declarado; no se garantiza rendimiento en castellano ni en otros idiomas.
+- Licencia AFL-3.0 (Academic Free License 3.0): conviene revisar sus terminos de atribucion y patent grant antes de un uso comercial en produccion; no es una licencia permisiva al estilo MIT o Apache-2.0.
+- Los modulos simbolicos y la memoria persistente (`memory.pt`) anaden dependencias de carga no estandar respecto a un despliegue transformers convencional; verificar compatibilidad con text-generation-inference y vLLM antes de produccion.
+- Las afirmaciones teoricas del framework Discrepancy Calculus y el termino "ghost imprinting" no cuentan con validacion independiente en la informacion disponible.
+- La discrepancia entre el nombre "1B" y los 596 millones de parametros reales debe tenerse en cuenta al planificar recursos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Symbiotic-1B
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
 - Dataset de entrenamiento: https://huggingface.co/datasets/0xZee/dataset-CoT-Advanced-Calculus-268
-- Discrepancy Calculus: https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus (DOI: 10.57967/hf/8194)
-- Structure Over Scale: https://huggingface.co/reaperdoesntknow/Structure-Over-Scale (DOI: 10.57967/hf/8165)
-- Three Teachers to Dual Cognition: https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy (DOI: 10.57967/hf/8184)
+- Discrepancy Calculus: Foundations and Core Theory (DOI: 10.57967/hf/8194): https://huggingface.co/reaperdoesntknow/Discrepancy_Calculus
+- Structure Over Scale (DOI: 10.57967/hf/8165): https://huggingface.co/reaperdoesntknow/Structure-Over-Scale
+- Three Teachers to Dual Cognition (DOI: 10.57967/hf/8184): https://huggingface.co/reaperdoesntknow/DualMind_Methodolgy
+- Perfil del autor y portafolio: https://huggingface.co/reaperdoesntknow
 - Symbiotic-8B: https://huggingface.co/reaperdoesntknow/Symbiotic-8B
 - Symiotic-14B: https://huggingface.co/reaperdoesntknow/Symiotic-14B
 - Symbiotic-Beta: https://huggingface.co/reaperdoesntknow/Symbiotic-Beta
-- Portfolio del autor: https://huggingface.co/reaperdoesntknow
+- Coleccion DistilQwen: https://huggingface.co/collections/reaperdoesntknow/distilqwen-69bf40ec669117e3f069ef1c

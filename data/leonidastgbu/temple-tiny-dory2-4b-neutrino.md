@@ -2,91 +2,104 @@
 
 ## Resumen
 
-Temple-Tiny-Dory2-4B-Neutrino es un modelo de la familia Temple publicado por el usuario LeonidasTGBU en Hugging Face, distribuido en formato safetensors y con licencia Apache 2.0. Se trata de una variante "SuperTern-v3.5 vq4d_256" (v2) que ocupa 2,523 GB en el repositorio frente a los 8,232 GB de la version BF16 equivalente, con una similitud coseno media de 0,9469 en 443 capas lineales. El nombre comercial indica "4B", pero los metadatos del Hub registran 1.665.613.888 parametros totales, por lo que la relacion entre denominacion y tamano real no esta documentada.
+Temple-Tiny-Dory2-4B-Neutrino es una variante cuantizada del modelo Dory2-4B, desarrollada por el usuario LeonidasTGBU dentro del proyecto Temple Models y con soporte para Runa OS. Se trata de un modelo de tipo transformer con 1.665.613.888 parámetros en pesos completos, publicado en safetensors y bajo licencia Apache 2.0. La variante Neutrino aplica una compresión propia denominada SuperTern-v3.5 con configuración `vq4d_256`, reduciendo el peso del modelo de 8,232 GB a 2,523 GB (3,26 veces menor) en 443 capas lineales, con una similitud coseno media de 0,94686 respecto al original.
 
-El modelo se enmarca en el ecosistema de tags del autor: dory2, runa-os, temple-models, supertern-v3.5, dflash y engram-v2. La model card reporta una mejora sobre la version base en tres benchmarks estandar (ARC-Challenge, PIQA y WinoGrande), con un incremento medio de 4,24 puntos porcentuales, y menciona una aceleracion proyectada de 3,56x mediante "DFlash" hasta 536,15 tok/s.
-
-Su relevancia actual es limitada y experimental: el repositorio registra 0 descargas y 0 likes, no declara pipeline ni idiomas soportados y el grueso de la informacion disponible proviene de la propia model card del autor, sin paper, blog ni evaluacion independiente asociada.
+El modelo resuelve el problema de desplegar modelos de razonamiento y código en entornos con recursos limitados mediante una cuantización agresiva que conserva buena parte de las capacidades del original. El paquete suma varias piezas propias: un borrador especulativo DFlash-2, un mecanismo Cuckoo Engram-v2, cuantización KV-QAT en INT4 y un bucle WS-Loop con k=3 que reduce la pérdida de 0,95749 a 0,92220. Su relevancia actual está en el equilibrio entre tamaño (2,5 GB en disco) y rendimiento en tareas de razonamiento, matemáticas y llamada a herramientas, aunque con degradaciones marcadas en algunos benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el autor la etiqueta como dory2 / supertern-v3.5 vq4d_256) |
-| Parametros totales | 1.665.613.888 (metadatos del Hub) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | vq4d_256 (variante SuperTern-v3.5); no se detallan otros formatos |
-| Idiomas soportados | No disponibles |
+| Arquitectura | No disponible en detalle; el modelo original es de tipo transformer (etiqueta `dory2-4b`) y la variante Neutrino aplica cuantización SuperTern-v3.5 (`vq4d_256`) sobre 443 capas lineales |
+| Parametros totales | 1.665.613.888 (según metadatos del Hub); la etiqueta del nombre indica Dory2-4B |
+| Parametros activos | No disponible (no se declara MoE) |
+| Longitud de contexto | No disponible (existe una suite de evaluación a 16K pero sin longitud oficial declarada) |
+| Tipos de cuantizacion | NVFP4 (variante NVFP4A16), Neutrino SuperTern-v3.5 `vq4d_256`, KV-QAT INT4 y BF16 en la versión de referencia |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 2,5 GB (variante vq4d_256 de 2,523 GB) |
+| Formato de pesos | safetensors (repo de 2,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion publicada no describe la arquitectura interna: no se especifica si es un transformer denso, un MoE o una arquitectura hibrida, ni el numero de capas, dimensiones ocultas o cabezas de atencion. Las etiquetas del autor apuntan a una arquitectura propia denominada "dory2" combinada con una tecnica de cuantizacion o destilacion llamada "SuperTern-v3.5" en configuracion vq4d_256, aplicada sobre 443 capas lineales con una similitud coseno media de 0,9469 respecto a la version BF16 de 8,232 GB. Esa compresion reduce el tamano de los pesos 3,26 veces.
+La información pública no detalla la arquitectura interna del modelo base Dory2-4B ni su composición exacta de capas más allá de los metadatos. La variante Neutrino emplea un proceso propio del autor, SuperTern-v3.5, que cuantiza 443 matrices lineales y reduce el tamaño de 8,232 GB a 2,523 GB (factor 3,26x) con una similitud coseno media de 0,94686 frente al modelo original. La variante NVFP4A16 cuantiza 342 capas lineales a 4,171 GB (1,97x de reducción) manteniendo una similitud coseno media de 0,99560 y sin deriva (`n_drift=0`).
 
-Tampoco se detallan datos de entrenamiento: no consta el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT. La model card menciona una variante "p1_nothink_33k_live", lo que sugiere una fase de ajuste posterior con una ventana de entrenamiento o de contexto asociada a 33k, aunque el dato no se explicita. El tag "dflash" se vincula a un mecanismo de aceleracion de decodificacion cuyos detalles tecnicos no se describen.
+No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset ni la presencia de RLHF o DPO. Sí se documentan componentes auxiliares: un borrador especulativo DFlash-2 con reducción de MSE de 13,30340 a 2,55654 (coseno 0,8828), un módulo Cuckoo Engram-v2 con ganancia de NLL de +2,2147 y ganancia causal frente a datos barajados de +0,1028, un sidecar KV-QAT INT4 en `sidecars/kv_qat_fhead_sidecar.safetensors` y un bucle WS-Loop con k=3 que redujo el NLL de 0,95749 a 0,92220 (`max_abs_gamma=0,109756`). El autor incluye una puerta de verificación `verify_ship_gate.py --on` que reporta PASS con 0 fallos.
 
 ## Capacidades
 
-- Generacion de texto basica y respuesta a tareas de razonamiento evaluadas en ARC-Challenge, PIQA y WinoGrande.
-- No se documentan capacidades de codigo, matematicas, vision, audio ni multimodalidad.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el repositorio no declara idiomas.
-- Mecanismo de aceleracion "DFlash" con una velocidad proyectada de 536,15 tok/s y un factor de 3,56x sobre la base, segun medidas del propio autor.
-- Variante "nothink" (etiquetas think desactivadas) en la version ajustada p1_nothink_33k_live.
+- Generación de texto general, con resultados de coherencia de 52/64 sondeos en Coherency-v2 sin fugas (0 leaks) en las variantes BF16 y NVFP4, y 13/64 en Neutrino.
+- Razonamiento de conocimiento en opción múltiple (ARC-Challenge y GPQA-Diamond) con degradación notable en Neutrino.
+- Razonamiento matemático (GSM8K flexible-extract y MATH-500) en BF16 y NVFP4.
+- Generación de código en Python evaluada con HumanEval+ y MBPP+ (pass@1).
+- Seguimiento de instrucciones medido con IFEval en modo prompt_strict.
+- Llamada a herramientas y function calling: BFCL Tool AST Exact alcanza 95,00% en BF16 y 72,50% en NVFP4, con una caída severa a 2,50% en Neutrino.
+- Componentes de inferencia: decodificación especulativa con DFlash-2, bucle de baja pérdida WS-Loop k=3, atención con KV-QAT INT4 y memoria Cuckoo Engram-v2.
+- Capacidades multilingües: no disponibles según los metadatos del repositorio.
+- No se documenta soporte de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Evaluacion experimental de tecnicas de compresion de pesos: el caso mas directo es reproducir la comparativa BF16 (8,232 GB) frente a vq4d_256 (2,523 GB) con similitud coseno de 0,9469 para validar el metodo SuperTern-v3.5 sobre 443 capas lineales.
-- Investigacion sobre aceleracion de decodificacion: el tag dflash y la cifra de 536,15 tok/s permiten probar estrategias de decodificacion especulativa o paralela en entornos de laboratorio.
-- Prototipado de modelos ligeros en entornos con poca memoria: al ocupar 2,5 GB en disco, el modelo puede cargarse en GPU de consumo para pruebas de generacion de texto, siempre que no se requiera contexto largo ni multilinguismo.
-- Benchmarking academico de razonamiento basico: sirve para reproducir las cifras declaradas en ARC-Challenge (45,82%), PIQA (76,12%) y WinoGrande (66,38%) y contrastarlas con implementaciones propias.
-- Estudio de linaje de modelos "Temple" y del ecosistema runa-os: util para analizar como el autor encadena variantes (SuperTern, dflash, engram-v2) y que impacto tienen en calidad y tamano.
-- Base para ajuste fino ligero en tareas cerradas: al ser Apache 2.0 y safetensors, puede servir como punto de partida para experimentos de fine-tuning en dominios muy acotados, asumiendo la ausencia de datos sobre contexto e idiomas.
+- Demos y prototipos locales de razonamiento: la variante Neutrino ocupa 2,5 GB y puede cargarse en GPUs de gama media-baja o incluso CPU con cuantización adicional, suficiente para pruebas de concepto con ARC-Challenge (26,62%) y GPQA-Diamond (18,18%).
+- Investigación sobre cuantización extrema: el modelo es un caso de estudio reproducible de SuperTern-v3.5, con métricas de similitud coseno (0,94686) y deriva (0) que permiten comparar contra NVFP4A16 (coseno 0,99560).
+- Integración de llamada a herramientas en agentes experimentales: la variante BF16 logra 95,00% en BFCL Tool AST Exact, adecuada para pruebas de pipelines de function calling con esquemas estructurados.
+- Experimentos de decodificación especulativa: el borrador DFlash-2 (MSE 13,30340 → 2,55654, coseno 0,8828) sirve para estudiar aceleración de inferencia en modelos pequeños.
+- Evaluación de matemáticas en entornos educativos o de investigación: la variante BF16 obtiene 61,71% en GSM8K y 28,40% en MATH-500, útil para líneas base en problemas aritméticos de nivel escolar y preuniversitario.
+- Generación de código asistida en entornos de bajo presupuesto: BF16 alcanza 35,37% en HumanEval+ y 37,57% en MBPP+, aplicable a sugerencias cortas de código en herramientas ligeras.
+- Estudio de seguimiento de instrucciones en formato estricto: IFEval prompt_strict en torno al 25% en BF16 y NVFP4, útil para analizar la degradación del control instruccional con cuantización.
+- Benchmark de contextos largos: la suite 16K Long-Horizon v2 reporta 0/6 (0,00%) en BF16 y NVFP4, lo que permite documentar los límites del modelo en tareas multi-paso de ventana extendida.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card, comparando la version base (base_native) con la version v2 (p1_nothink_33k_live):
-
-| Benchmark / metrica | Antes (base) | Despues (v2) | Diferencia |
+| Benchmark (full split) | v2 BF16 (`-Complete`) | v2 NVFP4 (`-NVFP4`) | v2 Neutrino (`-Neutrino`) |
 |---|---:|---:|---:|
-| ARC-Challenge (acc_norm) | 39,68% | 45,82% | +6,14 pp |
-| PIQA (acc_norm) | 72,52% | 76,12% | +3,59 pp |
-| WinoGrande (acc) | 63,38% | 66,38% | +3,00 pp |
-| Macro de los 3 benchmarks | 58,53% | 62,77% | +4,24 pp |
-| Velocidad proyectada DFlash | 1,00x | 3,56x (536,15 tok/s) | supera el umbral de 300 tok/s |
-| Tamano SuperTern-v3.5 (vq4d_256) | 8,232 GB (BF16) | 2,523 GB | 3,26x mas pequeno |
+| ARC-Challenge (`1172`, acc_norm) | 45,73% | 44,97% | 26,62% |
+| GPQA-Diamond (`198`, zeroshot) | 28,28% | 25,25% | 18,18% |
+| GSM8K (`1319`, flexible-extract) | 61,71% | 54,21% | — |
+| MATH-500 (`500`, HuggingFaceH4/MATH-500) | 28,40% | 26,40% | — |
+| IFEval (`541`, prompt_strict) | 24,95% | 25,14% | — |
+| HumanEval+ (`164`, pass@1) | 35,37% | 23,78% | — |
+| MBPP+ (`378`, pass@1) | 37,57% | 31,48% | — |
+| BFCL (`40`, Tool AST Exact) | 95,00% | 72,50% | 2,50% |
+| Coherency-v2 (`64` sondeos, 0 leaks) | 52/64 | 52/64 | 13/64 |
+| 16K Long-Horizon Suite v2 | 0/6 (0,00%) | 0/6 (0,00%) | — |
 
-No se han publicado resultados de benchmarks independientes ni comparaciones con modelos de terceros en la informacion disponible.
+Métricas internas de los componentes añadidos: Cuckoo Engram-v2 con `nll_gain=+2,2147` y `causal_gain_vs_shuffled=+0,1028` (passed=True); DFlash-2 con MSE de 13,30340 a 2,55654 y coseno 0,8828; KV-QAT INT4 con passed=True; WS-Loop k=3 con NLL de 0,95749 a 0,92220 y `max_abs_gamma=0,109756`; Super NVFP4A16 con reducción de 8,232 GB a 4,171 GB (1,97x, 342 lineales, coseno 0,99560, `n_drift=0`); Neutrino SuperTern-v3.5 con reducción de 8,232 GB a 2,523 GB (3,26x, 443 lineales, coseno 0,94686).
+
+No se han publicado comparaciones con modelos de terceros en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia basada en el tamano del repositorio, la variante vq4d_256 de 2,523 GB requeriria aproximadamente entre 3 y 4 GB de VRAM para pesos mas cache de atencion, y la version BF16 de 8,232 GB alrededor de 9-10 GB.
-- GPU recomendadas: no especificadas por el autor. Por tamano, la variante comprimida seria apta para RTX 3060/4060 de 8 GB o superiores; la BF16 encajaria en RTX 4070/4080/4090 de 16-24 GB o en A100/H100 sin problema.
-- Cabe en GPU de consumo: si, previsiblemente, en cualquier GPU con 8 GB o mas para la variante vq4d_256.
-- Opciones de despliegue: no se documentan; al estar en safetensors, seria compatible con cargadores estandar de transformers siempre que la arquitectura dory2 este implementada, y con vLLM o TGI solo si existe soporte para dicha arquitectura. No hay GGUF ni integracion con Ollama publicada.
-- Latencia y throughput: unica cifra disponible, 536,15 tok/s proyectados con DFlash (factor 3,56x); no se indica el hardware con el que se midio.
+- VRAM estimada: la variante Neutrino pesa 2,523 GB en disco; con overhead de activaciones y contextos cortos (menos de 4K tokens) la inferencia en FP16/BF16 de los tensores no cuantizados puede requerir entre 3 y 4 GB de VRAM. La variante NVFP4 ocupa 4,171 GB y probablemente demande 5-6 GB en carga. La versión BF16 completa, 8,232 GB en disco, necesita al menos 10-12 GB de VRAM.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 o superiores para las variantes NVFP4 y BF16. La variante Neutrino cabe en GPUs de 4-6 GB como GTX 1650, RTX 3050 6 GB o Tesla T4.
+- Cabe en GPU consumer: sí, en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y GPUs de 8 GB o más para NVFP4 y BF16. Neutrino cabe incluso en 4 GB.
+- Opciones de despliegue: el formato safetensors requiere cargadores compatibles; si el stack soporta NVFP4 o SuperTern-v3.5, usar el runner del autor (`verify_ship_gate.py` y `sidecars/kv_qat_fhead_sidecar.safetensors`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. DFlash-2 aporta un borrador especulativo que reduce el error de predicción (MSE 13,30340 → 2,55654), pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de terceros que permitan establecer una comparativa fiable de parametros, contexto, rendimiento y licencia.
+| Modelo | Parámetros | Contexto | Rendimiento (BF16/HF) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Temple-Tiny-Dory2-4B-Neutrino | 1.665.613.888 (pesos Hub); etiqueta Dory2-4B | No disponible | ARC 26,62%; GPQA 18,18%; BFCL 2,50% | Apache 2.0 | Hugging Face |
+| Temple-Tiny-Dory2-4B v2 BF16 (`-Complete`) | Mismo base, 8,232 GB en disco | No disponible | ARC 45,73%; GSM8K 61,71%; HumanEval+ 35,37%; BFCL 95,00% | Apache 2.0 (inferida del autor) | Hugging Face (según model card) |
+| Temple-Tiny-Dory2-4B v2 NVFP4 (`-NVFP4`) | Mismo base, 4,171 GB en disco | No disponible | ARC 44,97%; GSM8K 54,21%; HumanEval+ 23,78%; BFCL 72,50% | Apache 2.0 (inferida del autor) | Hugging Face (según model card) |
+| Modelos de terceros (p. ej. Llama, Qwen, Mistral en rango 1B-4B) | No disponible en la información | No disponible | No disponible | No disponible | No disponible |
+
+La información disponible no incluye comparaciones con modelos de terceros de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Trazabilidad muy baja: el repositorio tiene 0 descargas y 0 likes, no declara pipeline ni idiomas, y toda la evidencia de calidad procede de la propia model card del autor.
-- Discrepancia de tamano: el nombre indica "4B" pero los metadatos del Hub registran 1.665.613.888 parametros totales; conviene verificar el conteo real antes de planificar despliegues.
-- Ausencia de datos sobre contexto e idiomas: no se puede asumir un soporte multilinguingue ni una ventana de contexto superior a la estandar.
-- Los benchmarks declarados (ARC-Challenge, PIQA, WinoGrande) tienen valores moderados en terminos absolutos (macro de 62,77%) y no hay evaluaciones independientes que los confirmen.
-- El rendimiento de 536,15 tok/s es una proyeccion ("Wave-A DFlash Projected Speedup") y no una medicion reproducible publicada; el hardware de referencia no se indica.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; en modelos pequenos y sin datos de ajuste detallados es una advertencia habitual.
-- Sesgos conocidos: no documentados. La ausencia de informacion sobre el dataset de entrenamiento impide evaluar sesgos de genero, idioma o dominio.
-- Licencia Apache 2.0: permite uso comercial y modificaciones con atribucion, pero no se detallan terminos adicionales del autor ni condiciones de uso responsable.
-- Soporte de herramientas incierto: no hay evidencia de compatibilidad con llama.cpp, Ollama, vLLM ni de implementacion publica de la arquitectura dory2, lo que puede bloquear el despliegue en produccion.
+- La variante Neutrino degrada severamente varias capacidades: ARC-Challenge cae de 45,73% a 26,62%, GPQA-Diamond de 28,28% a 18,18%, Coherency-v2 de 52/64 a 13/64 y BFCL Tool AST Exact de 95,00% a 2,50%. No es apta para producción con function calling.
+- No se publican resultados para GSM8K, MATH-500, IFEval, HumanEval+ ni MBPP+ en Neutrino.
+- La suite 16K Long-Horizon reporta 0/6 (0,00%) en BF16 y NVFP4: la ventana extendida no está demostrada y las tareas multi-paso de contexto largo fallan sistemáticamente.
+- IFEval está en torno al 25%, lo que indica seguimiento de instrucciones débil en todos los formatos.
+- No se han documentado idiomas soportados ni datos de sesgo; el modelo podría ser principalmente en inglés.
+- Riesgo de alucinación no cuantificado; GPQA-Diamond por debajo del 30% incluso en BF16 sugiere fiabilidad limitada en razonamiento especializado.
+- La licencia es Apache 2.0 (permite uso comercial), pero no se detallan los términos de los componentes propios SuperTern-v3.5, DFlash-2, Cuckoo Engram-v2, KV-QAT y WS-Loop.
+- No se documenta compatibilidad con runners estándar (vLLM, llama.cpp, Ollama, TGI); los safetensors parecen requerir el stack específico del autor.
+- El repositorio tiene 31 descargas y 1 like: es un modelo experimental de bajo uso verificado por terceros.
+- Sin longitud de contexto oficial declarada, el despliegue en producción debe fijar un límite conservador.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Tiny-Dory2-4B-Neutrino
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

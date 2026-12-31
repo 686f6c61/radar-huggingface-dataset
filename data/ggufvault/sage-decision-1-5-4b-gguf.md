@@ -2,61 +2,59 @@
 
 ## Resumen
 
-Sage-Decision-1.5-4B es un modelo multimodal de tipo image-text-to-text orientado a la toma de decisiones y la prediccion estructurada, desarrollado originalmente por InternLM y publicado como `internlm/Sage-Decision-1.5-4B`. Esta ficha corresponde a la version cuantizada a GGUF elaborada por ggufvault bajo el identificador `ggufvault/Sage-Decision-1.5-4B-GGUF`, pensada para despliegue local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+Sage-Decision-1.5-4B-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal internlm/Sage-Decision-1.5-4B, publicada por el usuario ggufvault. El modelo base es un modelo de 4.205.751.296 parametros (etiquetado como 4.54B en la model card) orientado a toma de decisiones y prediccion estructurada, con capacidad de vision (pipeline image-text-to-text) y una arquitectura derivada de Qwen3.5 (clase Qwen3_5ForConditionalGeneration).
 
-Segun la model card del repositorio, el modelo cuenta con 4.54B parametros (4.205.751.296 en los metadatos del Hub) y su arquitectura es `Qwen3_5ForConditionalGeneration`, con linaje upstream en `Qwen/Qwen3.5-4B`. La cuantizacion se realiza mediante conversion estatica K-Quant en llama.cpp en los formatos Q8_0, Q6_K, Q5_K_M y Q4_K_M, con calibracion sobre un corpus hibrido multi-dominio (chat, tool calling, codigo y chain-of-thought).
+Esta publicacion resuelve el problema de desplegar el modelo base en entornos locales sin GPU de gran memoria: ofrece conversiones estaticas K-Quant generadas con llama.cpp en tres niveles (Q6_K, Q5_K_M y Q4_K_M), listas para ejecutarse en Ollama, llama.cpp, LM Studio, Jan y Open WebUI. La relevancia actual radica en que un modelo de 4B con capacidades de vision y decision estructurada puede correr en hardware de consumo, algo historicamente reservado a modelos mucho mayores.
 
-Su relevancia actual reside en que ofrece una via practica para ejecutar un modelo de decision multimodal de ~4B parametros en hardware de consumo, con soporte de plantilla ChatML lista para razonamiento y llamadas a herramientas, y una licencia apache-2.0 que facilita el uso comercial. El repositorio acumulaba 1.912 descargas en el momento de elaborar esta ficha.
+La ficha se centra en la version GGUF; los datos de arquitectura, entrenamiento y benchmarks proceden de la model card del modelo base, ya que la publicacion cuantizada no aporta informacion adicional propia mas alla del proceso de cuantizacion y la calibracion empleada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (family Qwen3.5), multimodal image-text-to-text |
-| Parametros totales | 4.54B segun model card (4.205.751.296 en metadatos del Hub) |
-| Parametros activos | no disponible |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, linaje Qwen3.5) |
+| Parametros totales | 4.205.751.296 (4.54B segun model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF estaticos K-Quant: Q8_0, Q6_K, Q5_K_M, Q4_K_M; iQuants ponderados (IQ4_NL, IQ4_XS, IQ3_M, etc.) en repositorio separado `ggufvault/Sage-Decision-1.5-4B-i1-GGUF` |
+| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); variantes iMatrix IQ4_NL, IQ4_XS, IQ3_M en repositorio separado |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (proyeccion multimodal mmproj incluida), accesible tambien via transformers |
-| Plantilla de chat | ChatML (Qwen, preparada para thinking), 7.756 caracteres, lista para `--jinja` |
-| Tokens de parada | `<|im_end|>`, `<|im_start|>` |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 | Tamano del repositorio | 10.1 GB |
-| Metodo de cuantizacion | Conversion K-Quant estatica via llama.cpp |
-| Corpus de calibracion | `bartowski_v6` (GGUFVault v6 Hybrid: chat, tool, codigo y CoT) |
+| Plantilla de chat | ChatML (Qwen / Thinking-Ready), 7.756 caracteres, compatible con --jinja |
+| Proyector multimodal | mmproj incluido (vision) |
+| Tokens de parada | `<|im_end|>`, `<|im_start|>` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada en la model card es `Qwen3_5ForConditionalGeneration`, correspondiente a la familia Qwen3.5 y configurada para entrada de texto e imagen (`image-text-to-text`), con proyeccion multimodal en formato `mmproj` para su uso en runtimes compatible con llama.cpp. El modelo base proviene de `internlm/Sage-Decision-1.5-4B`, que a su vez deriva de `Qwen/Qwen3.5-4B`; no se especifica si se emplea un mecanismo de mezcla de expertos, decodificacion especulativa ni atencion lineal en la informacion disponible. La plantilla de chat es ChatML con soporte de etiquetas think, lo que permite activar modos de razonamiento explicitos.
+La arquitectura corresponde a la clase Qwen3_5ForConditionalGeneration, un transformer multimodal con torre de vision y proyector mmproj que permite entrada image-text-to-text. El modelo base procede del linaje Qwen/Qwen3.5-4B y ha sido ajustado por internlm para tareas de toma de decisiones y prediccion estructurada. La plantilla de chat es ChatML con soporte de modo de razonamiento (etiquetas think) y de llamadas a herramientas mediante bloques `<tool_call>` en JSON.
 
-En cuanto a los datos de entrenamiento del modelo base, la model card no detalla el numero de tokens, la composicion del dataset ni si se aplicaron fases de RLHF o DPO. Lo unico documentado de forma concreta corresponde al proceso de cuantizacion: la calibracion usa el corpus `bartowski_v6`, una mezcla estratificada multi-dominio que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, orientada a cubrir conversacion multi-turno, llamadas a funciones y herramientas, razonamiento matematico y fragmentos de codigo. Esta eleccion busca que las cuantizaciones pierdan la menor fidelidad posible en tareas de decision y uso de herramientas.
+El proceso de cuantizacion de esta publicacion es una conversion estatica K-Quant mediante llama.cpp (Q8_0 / Q6_K / Q5_K_M / Q4_K_M). La calibracion se realizo con el corpus "bartowski_v6 — GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)", compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Este mix estratificado cubre conversacion multi-turno, function/tool calling, razonamiento matematico con cadena de pensamiento y fragmentos de codigo. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion completa del dataset original ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multi-turno con plantilla ChatML.
-- Comprension de imagenes (pipeline image-text-to-text, con fichero `mmproj` para llama.cpp).
-- Toma de decisiones y prediccion estructurada, eje central del modelo segun sus etiquetas y benchmarks.
-- Soporte de tool calling / function calling mediante bloques `<tool_call>` con argumentos JSON.
-- Compatible con plantillas Jinja (`--jinja`) y con el bloque `<tools>` en el mensaje de sistema.
-- Modo de razonamiento explicito mediante etiquetas think, heredado del linaje Qwen3.5.
-- Capacidades multilingues: no disponible (sin lista de idiomas en la informacion proporcionada).
-- Integracion directa en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
-- Compatibilidad con endpoints de la libreria transformers y con el formato de pesos GGUF.
+- Generacion de texto conversacional multi-turno con plantilla ChatML.
+- Razonamiento y toma de decisiones estructurada, especialidad declarada del modelo (tags decision-making y structured-prediction).
+- Vision: entrada image-text-to-text con soporte de imagenes mediante tokens `<|vision_start|>`, `<|image_pad|>` y `<|vision_end|>`; la plantilla Jinja contempla tambien videos.
+- Soporte de tool calling / function calling mediante bloques `<tool_call>` con argumentos en JSON.
+- Modo de razonamiento (thinking) integrado en la plantilla, con etiquetas think.
+- Capacidades de codigo y matematicas evidenciadas por el corpus de calibracion (gsm8k, instrucciones de codigo Python).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Compatibilidad con endpoints y despliegue local via llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
 ## Casos de uso
 
-- **Asistentes de decision estructurada en local**: el modelo esta entrenado especificamente para tareas de decision y prediccion estructurada, por lo que puede recibir contexto textual o visual y devolver una decision en formato JSON o similar, util en sistemas de triaje o clasificacion con requisitos de privacidad.
-- **Atencion al cliente con soporte visual**: gracias al pipeline image-text-to-text y al fichero `mmproj`, puede integrarse en flujos donde el usuario adjunta capturas o fotos (tickets, productos, errores) y el modelo responde con contexto multi-turno.
-- **Agentes con function calling**: la plantilla incluye soporte nativo de bloques `<tool_call>` y `<tools>`, lo que permite construir agentes que invocan APIs externas como calendarios, bases de datos o servicios de busqueda dentro de un bucle multi-paso.
-- **Automatizacion de tareas con razonamiento matematico**: el 88.20 obtenido en el indice Tools y el 51.59 en Knowledge del modelo base lo hacen adecuado para resolver problemas de logica y aritmetica intermedios en flujos de validacion o generacion de informes.
-- **Generacion de codigo asistida en entornos aislados**: con codigo como parte del corpus de calibracion y soporte de tool calling, puede usarse en pipelines de CI/CD para revisar diffs o generar snippets sin salida a internet.
-- **Prototipado de aplicaciones multimodales en hardware de consumo**: al estar cuantizado en Q4_K_M y formatos superiores, permite experimentar con vision + lenguaje en GPUs de gama media o en CPU con llama.cpp, sin necesidad de infraestructura de servidor.
-- **Modo thinking para revisiones extensas**: la plantilla ChatML lista para thinking permite activar un modo de razonamiento paso a paso para tareas de analisis de documentos o verificación de hipótesis.
+- Asistente local de toma de decisiones estructuradas: el modelo puede recibir un contexto de negocio y devolver decisiones en formato estructurado (JSON) gracias a su especializacion en structured-prediction y su soporte de tool calling, ejecutandose en un portatil con GPU de consumo en cuantizacion Q4_K_M.
+- Atencion al cliente con soporte visual: al aceptar entrada image-text-to-text, puede gestionar conversaciones donde el usuario adjunta capturas o fotos (por ejemplo, incidencias de producto) y responder de forma contextualizada en local, sin enviar datos a la nube.
+- Clasificacion y enrutado de tickets con vision: en un pipeline de soporte, el modelo analiza texto e imagenes adjuntas y emite la categoria y prioridad en JSON, integrándose como nodo previo a un sistema de ticketing.
+- Agentes multi-paso con herramientas: la plantilla ChatML con bloques `<tool_call>` permite construir agentes que consulten APIs (calendario, bases de datos, busqueda) y encadenen varias llamadas antes de responder, con la ventaja de un modelo de 4B desplegable en local.
+- Verificacion de documentos y formularios: extraccion de campos clave a partir de imagenes de recibos, facturas o formularios, devolviendo predicciones estructuradas; adecuado por su combinacion de vision y structured-prediction en un tamano manejable.
+- Prototipado rapido en LM Studio u Ollama: para desarrolladores que quieren evaluar un modelo multimodal de decision sin infraestructura, los GGUF Q4_K_M / Q5_K_M permiten arrancar con un solo comando y medir latencia real antes de escalar.
+- Automatizacion de QA visual en CI: comparar capturas de interfaz generadas en pruebas con criterios definidos y emitir un veredicto estructurado, aprovechando el soporte de imagenes y la salida controlada.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card del autor y corresponden al modelo base antes de cuantizacion. Se presenta la comparativa completa de la familia Sage-Decision-1.5 junto con modelos de referencia y las versiones pequenas de Intern-Decision.
+Los datos disponibles corresponden al modelo base (pre-cuantizacion), copiados de la model card de internlm/Sage-Decision-1.5-4B. No se han publicado mediciones especificas de las versiones GGUF en la informacion disponible.
 
 | Modelo | Public Decision Index 0.3 ↑ | Public Vision Decision Index 0.3 ↑ | Knowledge | Language | Retrieval | Tools | Arts |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -73,45 +71,48 @@ Los datos provienen de la model card del autor y corresponden al modelo base ant
 | Sage-Decision-1.5-9B | 70.60 | 76.24 | 55.79 | 73.39 | 75.26 | 88.29 | 60.04 |
 | Sage-Decision-1.5-27B | 73.76 | 79.35 | 62.99 | 76.03 | 76.14 | 89.01 | 63.11 |
 
-No se han publicado en la informacion disponible mediciones especificas para las variantes GGUF cuantizadas; los numeros anteriores corresponden al modelo base sin cuantizar.
+Lectura de los datos: la variante 4B de Sage-Decision-1.5 supera en Decision Index (68.63) y Vision Decision Index (75.61) a los modelos de referencia GPT-6 Luna, Microsoft Decision 1.1, Gemini Decision 1 y Jev 1.14, y mejora de forma marcada a las generaciones anteriores Intern-Decision-4B (25.48 / 61.83). En Tools alcanza 88.20, cerca de la variante 9B (88.29). Las cifras corresponden al modelo base sin cuantizar; la degradacion por cuantizacion K-Quant no esta medida en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamano del repositorio completo: 10.1 GB (contiene todos los formatos GGUF, no una sola cuantizacion).
-- Con 4.2B a 4.54B parametros, una cuantizacion Q4_K_M ocupa del orden de 2,5-3 GB de pesos; Q5_K_M entre 3 y 3,5 GB; Q6_K entre 3,5 y 4 GB; Q8_0 en torno a 4,5-5 GB. Debe anadirse el fichero `mmproj` para uso multimodal.
-- Cabe en GPU de consumo: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080 y RTX 4090 24 GB pueden cargar el modelo completo en Q4_K_M o Q6_K con margen para el proyector de vision y el contexto.
-- Para despliegues en servidor, GPU como A100 40/80 GB o H100 resultan sobredimensionadas para este tamano, pero permiten alto throughput con loteo concurrente.
-- Opciones de despliegue: llama.cpp (CLI y servidor), Ollama, LM Studio, Jan, Open WebUI y transformers con el checkpoint GGUF.
-- Variantes iQuant (IQ4_NL, IQ4_XS, IQ3_M, etc.) disponibles en el repositorio `ggufvault/Sage-Decision-1.5-4B-i1-GGUF` para entornos con restricciones de memoria.
+- VRAM estimada para inferencia: para 4.54B parametros, aproximadamente 9-10 GB en Q6_K, 7-8 GB en Q5_K_M y 5,5-6,5 GB en Q4_K_M (estimacion a partir del tamano de pesos; no confirmada por el autor). Hay que sumar la memoria del proyector mmproj cuando se usa vision.
+- GPU recomendadas: RTX 4090 (24 GB) para Q6_K con vision y contexto amplio; RTX 3090 / 4080 en Q4_K_M o Q5_K_M; A100 y H100 solo si se busca alto throughput en servidor.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en Q4_K_M (sin vision simultanea de alto volumen) y en 12-16 GB con Q5_K_M o Q6_K.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repositorio incluye plantilla Jinja compatible con --jinja y esta marcado como endpoints_compatible.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Indice Decision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sage-Decision-1.5-4B (base y GGUF) | 4.54B | no disponible | 68.63 / Vision 75.61 | apache-2.0 | Hugging Face (modelo base y cuantizaciones) |
-| Sage-Decision-1.5-2B | 2B (aprox.) | no disponible | 59.18 / Vision 68.62 | apache-2.0 | Hugging Face via internlm |
-| Sage-Decision-1.5-9B | 9B (aprox.) | no disponible | 70.60 / Vision 76.24 | apache-2.0 | Hugging Face via internlm |
-| Intern-Decision-4B | 4B (aprox.) | no disponible | 25.48 / Vision 61.83 | no disponible | Hugging Face via internlm |
-| Gemini Decision 1 | no disponible | no disponible | 60.82 / Vision 73.34 | propietaria | API |
+| Modelo | Parametros | Contexto | Decision Index 0.3 | Vision Decision Index 0.3 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Sage-Decision-1.5-4B (este, GGUF) | 4.54B | no disponible | 68.63 | 75.61 | apache-2.0 | GGUF en Hugging Face |
+| Sage-Decision-1.5-2B | 2B | no disponible | 59.18 | 68.62 | no disponible | modelo base en Hugging Face |
+| Sage-Decision-1.5-9B | 9B | no disponible | 70.60 | 76.24 | no disponible | modelo base en Hugging Face |
+| Intern-Decision-4B | 4B | no disponible | 25.48 | 61.83 | no disponible | modelo base en Hugging Face |
+| Qwen3.5-4B | 4B | no disponible | no disponible | no disponible | no disponible | modelo base en Hugging Face |
 
-Dentro de la propia familia, Sage-Decision-1.5-4B representa el punto de equilibrio entre la 2B y las 9B/27B, superando al modelo propietario Gemini Decision 1 en el indice global y acercandose a Microsoft Decision 1.1 y Jev 1.14 en vision. Otros modelos comparables de la misma categoria y mismo tamano no estan disponibles en la informacion consultada.
+La comparativa con modelos de proposito general (Qwen3.5-4B) no es posible en las metricas de decision porque la model card no reporta resultados de esos modelos en el Decision Index. Frente a las alternativas de la misma familia, el 4B ofrece un equilibrio claro: 68.63 en Decision Index, a 2 puntos del 9B y muy por encima del Intern-Decision-4B de generacion anterior.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones K-Quant introducen perdida de calidad frente al modelo base; no se han publicado evaluaciones especificas sobre Q4_K_M o Q6_K, por lo que el impacto real debe medirse en la tarea concreta.
-- Riesgo de alucinacion propio de un modelo de 4B, especialmente en Knowledge (51.59) y Arts (58.00), que son los indices mas bajos de la familia.
-- La lista de idiomas soportados no esta documentada; el uso fuera de ingles debe validarse empiricamente.
-- Longitud de contexto no especificada en la informacion disponible; conviene verificar el limite efectivo en el GGUF antes de disenar flujos con contextos largos.
-- La licencia apache-2.0 permite uso comercial con atribucion; el modelo base conserva la misma licencia, pero el autor de la cuantizacion debe acreditarse cuando corresponda.
-- Aunque el modelo soporta tool calling, los argumentos generados deben validarse contra un esquema JSON en produccion para mitigar llamadas mal formadas.
-- La inversion de mayusculas y minusculas en los nombres de los tokens de parada (`<|im_end|>`, `<|im_start|>`) debe respetarse en la configuracion del runtime.
+- No se dispone de informacion sobre sesgos conocidos del modelo base ni del proceso de cuantizacion.
+- Riesgo de alucinacion: inherente a modelos de 4B; los benchmarks muestran Knowledge de 51.59, el area mas debil, por lo que las respuestas factuales deben verificarse.
+- La cuantizacion K-Quant introduce degradacion de precision no medida en esta publicacion; para tareas de structured-prediction sensible conviene evaluar Q6_K frente a Q4_K_M.
+- Contexto maximo no documentado: no se conoce la ventana real de tokens, lo que impide planificar cargas de contexto largo sin pruebas previas.
+- Idiomas soportados no especificados; la plantilla y los corpus de calibracion sugieren predominio de ingles, por lo que el rendimiento en castellano debe validarse empiricamente.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero la ficha no detalla si el modelo base impone condiciones adicionales; conviene revisar la model card de internlm/Sage-Decision-1.5-4B.
+- El proyector multimodal (mmproj) consume memoria adicional y requiere configuracion especifica en llama.cpp y Ollama; el despliegue de vision no es tan directo como el de texto.
+- La plantilla Jinja incluye logica de conteo de imagenes y videos y lanza excepciones si un mensaje de sistema contiene imagenes; los pipelines deben respetar esa restriccion.
+- Repositorio publicado por un tercero (ggufvault) y no por el autor original: la trazabilidad de la conversion debe verificarse antes de uso en produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Sage-Decision-1.5-4B-GGUF
-- Repositorio iQuant ponderado: https://huggingface.co/ggufvault/Sage-Decision-1.5-4B-i1-GGUF
 - Modelo base: https://huggingface.co/internlm/Sage-Decision-1.5-4B
-- Linaje upstream: https://huggingface.co/Qwen/Qwen3.5-4B
-- Perfil del autor de la cuantizacion: https://huggingface.co/ggufvault
+- Linaje Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Variantes iMatrix iQuants: https://huggingface.co/ggufvault/Sage-Decision-1.5-4B-i1-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Dataset de calibracion (OpenHermes-2.5): https://huggingface.co/datasets/teknium/OpenHermes-2.5
+- Dataset de calibracion (GSM8K): https://huggingface.co/datasets/openai/gsm8k
+- Dataset de calibracion (Python code instructions): https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

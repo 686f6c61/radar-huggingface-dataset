@@ -2,126 +2,131 @@
 
 ## Resumen
 
-Nemotron-3.5-Embed-8B-MLX-4bit es una conversión a formato MLX del modelo de embeddings multimodal `nvidia/Nemotron-3.5-Embed-8B-BF16`, publicada por NetProjects (Paris Michalas) para su ejecución en Apple Silicon. El modelo original lo desarrolla NVIDIA y está diseñado para recuperación de información (retrieval): proyecta consultas de texto y documentos —tanto texto como imágenes de página— en un mismo espacio vectorial, lo que permite búsqueda semántica sobre corpus mixtos.
+Nemotron-3.5-Embed-8B-mlx-4bit es una conversion a formato MLX del modelo de embeddings nvidia/Nemotron-3.5-Embed-8B-BF16, realizada por NetProjects para ejecutarse en Apple Silicon. Se trata de un modelo de recuperacion de informacion (retrieval) que proyecta consultas de texto y documentos, ya sean texto o imagenes de pagina, en un mismo espacio vectorial, lo que permite busqueda semantica sobre corpus heterogeneos (texto e imagenes de documentos escaneados).
 
-La conversión cuantiza únicamente la torre de lenguaje a 4 bits (cuantización afín, group size 64), manteniendo en bf16 el codificador visual y el proyector, y calculando en float32 las normas, el mean pooling y la normalización L2. El resultado ocupa 5,0 GB frente a los aproximadamente 16 GB que requeriría el modelo en bf16, lo que lo hace viable en equipos Apple Silicon de gama alta.
+La conversion cuantiza a 4 bits la torre de lenguaje con cuantizacion afin de grupo 64, y mantiene en bf16 el codificador de vision, el proyector, las capas de normalizacion y las operaciones de mean pooling y normalizacion L2 (calculadas en float32). El resultado ocupa unos 5,0 GB en disco y conserva el soporte de Matryoshka (vectores reducibles a dimensioes menores como 1024 o 512) y de hasta 32.768 tokens de contexto.
 
-Es relevante ahora porque permite ejecutar localmente un modelo de embeddings de 8.381 millones de parámetros con soporte de contexto de hasta 32.768 tokens y capacidades multimodales (texto e imagen de página) en hardware de consumo Apple, con una fidelidad medida respecto al original de 0,9836 de coseno medio en SciFact y un nDCG@10 de 0,7732 en ViDoRe v3 Computer Science, prácticamente idéntico al 0,7736 publicado por NVIDIA.
+Su relevancia radica en que permite ejecutar localmente en Mac con Apple Silicon un modelo de embeddings de 8B de parametros para recuperacion multimodal y de documentos largos, con resultados medidos que practicamente igualan a los del modelo original en float32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (torre de lenguaje + codificador visual + proyector), derivada de mistralai/Ministral-3-8B-Instruct-2512-BF16; tag de Hugging Face `mistral3` |
-| Parametros totales | 8.381.155.328 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer multimodal (tower de lenguaje Mistral3 + vision encoder y proyector) |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | 4-bit afín con group size 64 en la torre de lenguaje; bf16 en vision encoder y proyector; float32 en normas, mean pooling y normalización L2 |
-| Idiomas soportados | en (inglés) |
-| Licencia | OpenMDW License Agreement 1.1 (`openmdw-1.1`); modelo base construido sobre Ministral-3-8B-Instruct-2512-BF16 (Apache-2.0) |
-| Formato de pesos | safetensors (MLX); repositorio de 5,4 GB, build de 5,0 GB |
+| Tipos de cuantizacion | 4 bits afines, grupo 64 (solo tower de lenguaje); vision encoder, proyector y normas en bf16; pooling y L2 en float32 |
+| Idiomas soportados | ingles (en) |
+| Licencia | OpenMDW License Agreement, version 1.1 (other) |
+| Formato de pesos | safetensors (MLX), repositorio de 5,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de embeddings multimodal construido sobre la arquitectura Mistral 3 (tag `mistral3`), con una torre de lenguaje derivada de Ministral-3-8B-Instruct-2512-BF16 y un codificador visual con proyector que permite procesar imágenes de página como documentos. La salida es un vector normalizado L2 obtenido mediante mean pooling calculado en float32. Soporta vectores Matryoshka, de modo que pueden truncarse a dimensiones menores (1024 o 512) con pérdida controlada de calidad.
+El modelo es un derivado cuantizado de nvidia/Nemotron-3.5-Embed-8B-BF16, construido sobre mistralai/Ministral-3-8B-Instruct-2512-BF16 (Apache-2.0). La arquitectura combina una torre de lenguaje de tipo transformer Mistral3 con un codificador de vision y un proyector, lo que le permite recibir consultas de texto y documentos de texto o imagenes de pagina (una imagen por documento). El proceso de embedding incluye mean pooling y normalizacion L2, y soporta representaciones Matryoshka, es decir, vectores de dimensionalidad reducible.
 
-La información disponible no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original de NVIDIA; la model card de esta conversión se limita a describir el proceso de cuantización y validación. La innovación técnica destacable de este build es la preservación selectiva de precisión: solo se cuantiza la torre de lenguaje, manteniendo el pipeline de visión y las operaciones numéricas críticas en bf16/float32, lo que explica la alta fidelidad respecto al original. La tokenización es idéntica a la del modelo de referencia en todas las entradas probadas.
+La cuantizacion a 4 bits se aplica unicamente a la torre de lenguaje con cuantizacion afin de grupo 64; el codificador de vision, el proyector, las normas y las operaciones numericas de pooling y normalizacion se mantienen en bf16/float32 para preservar la fidelidad de representacion. La conversion parte de la revision upstream 781e779ee4ca9c2d2a4f38321993556baeab49a1. No se disponible informacion sobre datos de entrenamiento, composicion del dataset ni procesos de RLHF/DPO desde la informacion proporcionada; la model card solo documenta el proceso de conversion, el formato y los resultados de fidelidad respecto al modelo original.
 
 ## Capacidades
 
-- Generación de embeddings de texto para búsqueda semántica y sentence similarity.
-- Embeddings multimodales: consultas de texto y documentos que pueden ser texto, imagen de página o una combinación de texto e imagen (por ejemplo, una figura con su pie).
-- Recuperación sobre documentos largos, con ventana de hasta 32.768 tokens.
-- Vectores Matryoshka: truncado a 1024 o 512 dimensiones para reducir coste de almacenamiento y latencia de búsqueda.
-- Similitud coseno directa gracias a la normalización L2 de las salidas.
-- Servidor local compatible con endpoints estilo OpenAI (`/v1/embeddings`) y estilo Cohere/Jina (`/v1/rerank`), con imágenes en data URL o base64.
-- Procesamiento de una imagen por documento.
-- No soporta tool calling, agentes ni razonamiento multi-step: es un modelo de feature extraction, no un modelo generativo conversacional.
-- Capacidad multilingüe limitada al inglés según la model card.
+- Generacion de embeddings de texto para frases, documentos y consultas.
+- Recuperacion multimodal: textos contra imagenes de pagina (por ejemplo, PDFs escaneados o tablas), una imagen por documento.
+- Sentence-similarity y busqueda semantica con similitud coseno (vectores L2-normalizados).
+- Representaciones Matryoshka: reduccion de dimensionalidad (512, 1024, etc.) para tradeoffs memoria/recall.
+- Soporte de contexto largo: hasta 32.768 tokens por documento.
+- Formato de entrada tipado: validacion de consultas con «query: ...» y documentos con «passage: ...» mediante la plantilla de chat de NVIDIA.
+- Despliegue local con libreria MLX mediante la clase Embedder y servidor OpenAI-style (/v1/embeddings) y Cohere/Jina-style (/v1/rerank).
+- Soporte de imagenes en rutas, bytes, PIL.Image o data URL/base64.
+- No dispone de capacidades de generacion autoregresiva, vision generativa ni tool calling; se limita a extraccion de caracteristicas (feature-extraction).
 
 ## Casos de uso
 
-- Búsqueda semántica sobre documentación técnica: indexar manuales y artículos con `passage: …` y consultar con `query: …`; los 32.768 tokens de contexto permiten indexar documentos completos sin troceado agresivo.
-- Recuperación sobre PDFs escaneados y páginas maquetadas: el codificador visual permite embeber la imagen de la página directamente, útil para corpus donde el OCR es costoso o poco fiable.
-- RAG local en Mac: desplegar el servidor MLX con endpoint `/v1/embeddings` en un Apple Silicon y alimentar un pipeline de generación aumentada sin enviar datos a la nube.
-- Búsqueda en bases de conocimiento con figuras y tablas: al aceptar entradas `{"text": "Figure 3", "image": "chart.png"}`, se pueden recuperar gráficos por su contenido visual y su pie de figura.
-- Reranking de resultados: el endpoint `/v1/rerank` permite reordenar candidatos de un retrieval inicial de menor coste, mejorando la precisión final.
-- Indexación a gran escala con vectores reducidos: usar la salida Matryoshka a 512 dimensiones (nDCG@10 de 0,6678 en ViDoRe v3 CS) para almacenar millones de vectores con menor huella de memoria, reservando 1024 o la dimensión completa para la fase de reranking.
-- Deduplicación y clustering de documentos: la similitud coseno entre embeddings permite agrupar documentos near-duplicate en corpus editoriales o científicos.
+- Busqueda semantica de documentos empresariales: el modelo indexa como vectores tanto el texto como las imagenes de pagina (escaneos, tablas, figuras), permitiendo que una consulta de texto recupere informacion de documentos heterogeneos con nDCG@10 medido de 0,7732 en ViDoRe v3 CS.
+- RAG sobre corpus en ingles: su ventana de 32.768 tokens permite indexar fragmentos largos sin trocear en exceso, y sus embeddings admiten retrieval contra una base vectorial (FAISS, Qdrant, Chroma) con normalizacion L2 para usar producto escalar.
+- Recuperacion de paginas de libros tecnicos o papers: con una imagen por documento, el modelo indexa paginas concretas y localiza visualmente figuras o tablas a partir de consultas textuales.
+- Re-ranking y filtrado de resultados: el servidor incluido expone /v1/rerank con estilo Cohere/Jina, util para reordenar candidatos recuperados por un retriever ligero antes de pasarlos a un LLM.
+- Asistentes de busqueda en dispositivos Apple: al ejecutarse con MLX en Apple Silicon, permite embeddings privados en local sin enviar contenido sensible a la nube, con un pico de memoria medido de 5,04 GB a 506 tokens.
+- Deduplicacion y clustering semantico de documentos: la similitud coseno sobre vectores L2-normalizados permite detectar duplicados o agrupar documentos de forma eficiente en memoria.
+- Reduccion de dimension con Matryoshka: para sistemas con restricciones de almacenamiento o latencia, se pueden generar vectores de 512 o 1024 dimensiones con caida controlada de calidad (0,6678 y 0,7479 de nDCG@10 respectivamente en ViDoRe v3 CS).
 
 ## Benchmarks y rendimiento
 
-Fidelidad respecto al código de NVIDIA en float32 (medido en este build):
+Resultados medidos en esta build. La referencia es el codigo de transformers de NVIDIA en float32.
 
-| Test set | Entradas | Coseno min / medio | Mismo top-1 | Solapamiento top-10 |
+Fidelidad respecto a NVIDIA:
+
+| Conjunto de prueba | Entradas | Coseno a NVIDIA (min / media) | Top-1 coincidente | Solapamiento top-10 |
 |---|---|---|---|---|
-| SciFact (queries y abstracts) | 200 | 0,9786 / 0,9836 | 39/40 | 0,95 |
-| Documentos largos (4K+ tokens) e imágenes de página | 52 (3 largos, 8 imagen) | 0,9702 / 0,9831 | 10/10 | 0,95 |
+| SciFact (consultas y abstracts) | 200 | 0,9786 / 0,9836 | 39/40 | 0,95 |
+| Documentos largos (4K+ tokens) e imagenes de pagina | 52 (3 largos, 8 imagenes) | 0,9702 / 0,9831 | 10/10 | 0,95 |
 
-El coseno más bajo en imágenes de página fue 0,9702 y en documentos de más de 4K tokens, 0,9940.
+Coseno minimo en imagenes de pagina: 0,9702; en documentos de 4K+ tokens: 0,9940. La tokenizacion es identica a la original en todas las entradas.
 
-Recuperación sobre imágenes de página, ViDoRe v3 Computer Science (inglés), 1.360 imágenes, nDCG@10 según MTEB:
+Recuperacion de imagenes de pagina (ViDoRe v3 Computer Science, ingles, nDCG@10):
 
-| Configuración | nDCG@10 | Recall@100 |
+| Configuracion | nDCG@10 | Recall@100 |
 |---|---|---|
-| Este build | 0,7732 | 0,9783 |
-| Puntuación publicada por NVIDIA (modelo original, MTEB) | 0,7736 | no disponible |
-| Este build, Matryoshka 1024-d | 0,7479 | no disponible |
-| Este build, Matryoshka 512-d | 0,6678 | no disponible |
+| Esta build | 0,7732 | 0,9783 |
+| Puntuacion publicada de NVIDIA (MTEB) | 0,7736 | — |
+| Esta build, vectores Matryoshka 1024-d | 0,7479 | — |
+| Esta build, vectores Matryoshka 512-d | 0,6678 | — |
 
-Recuperación de texto, SciFact (BEIR), primeras 100 queries de test contra abstracts relevantes más aleatorios (1.000 en total): nDCG@10 de 0,9080, frente a 0,9134 del modelo original con el mismo código.
+Recuperacion de texto (SciFact BEIR slice): nDCG@10 de 0,9080 (original: 0,9134) sobre 100 consultas de test.
 
-Rendimiento medido (documentos por segundo, con otros servidores de modelo detenidos):
+Velocidad (texto, documentos/segundo):
 
 | Tokens por entrada | Batch | Docs/s | Tokens/s | Memoria pico |
 |---|---|---|---|---|
 | 506 | 1 | 6,36 | 3.221 | 5,04 GB |
 | 506 | 16 | 5,34 | 2.704 | 5,75 GB |
 | 506 | 64 | 5,35 | 2.709 | 8,59 GB |
-| 4.090 | 1 | 0,58 | 2.384 | 5,46 GB |
-| 4.090 | 16 | 0,58 | 2.379 | 12,78 GB |
-| 4.090 | 64 | 0,58 | 2.363 | 37,71 GB |
+| 4096 | 1 | 0,58 | 2.384 | 5,46 GB |
+| 4096 | 16 | 0,58 | 2.379 | 12,78 GB |
+| 4096 | 64 | 0,58 | 2.363 | 37,71 GB |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no es un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: 5,04 GB de pico con entradas de 506 tokens y batch 1; 8,59 GB con batch 64; 37,71 GB con entradas de 4.090 tokens y batch 64.
-- Hardware de referencia: Apple M5 Max con 128 GB de memoria unificada, donde se construyó y validó el modelo.
-- Cabe en equipos Apple Silicon de gama alta; el repositorio ocupa 5,4 GB en disco y el build 5,0 GB. No está pensado para GPU NVIDIA: el formato es MLX y no se distribuyen pesos GGUF ni safetensors estándar.
-- Despliegue: librería `mlx`, `mlx-lm` y `mlx-vlm`, más el paquete `nemotron-retrieval-mlx` (instalable desde GitHub) que expone la clase `Embedder` y un servidor local con endpoints `/v1/embeddings` y `/v1/rerank`.
-- Throughput medido: 6,36 documentos/s con entradas de 506 tokens y batch 1; 0,58 documentos/s con entradas de 4.090 tokens. El throughput en tokens se mantiene estable en torno a 2.300-3.200 tokens/s independientemente del batch.
-- No se dispone de datos de latencia para GPU NVIDIA ni para CUDA en esta información.
+- VRAM/memoria unificada estimada: pico medido de 5,04 GB para 506 tokens con batch 1; 5,75 GB con batch 16; 8,59 GB con batch 64; 37,71 GB con batch 64 a 4096 tokens. Tamanio en disco: 5,0 GB (repo de 5,4 GB).
+- Plataforma objetivo: Apple Silicon con MLX. El modelo se construyo y probo en Apple M5 Max con 128 GB de memoria unificada.
+- GPU recomendadas: no hay datos para GPU CUDA en la informacion proporcionada; el formato MLX esta orientado a Apple Silicon. Las pruebas de velocidad se realizaron en Apple M5 Max.
+- Cabe en Mac con al menos ~6-9 GB de memoria unificada disponible para inferencia de texto; para imagenes y documentos largos se requiere mas margen (hasta ~38 GB con batch 64 a 4096 tokens).
+- Opciones de despliegue: MLX (clase Embedder de nemotron_mlx), servidor local incluido (python -m nemotron_mlx.server con /v1/embeddings y /v1/rerank), y librerias subyacentes MLX, mlx-lm y mlx-vlm.
+- Latencia y throughput: 6,36 docs/s (3.221 tokens/s) a 506 tokens batch 1; 0,58 docs/s (2.384 tokens/s) a 4096 tokens batch 1 en Apple M5 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Embed-8B-MLX-4bit (este) | 8.381 M | 32.768 tokens | Sí (texto + imagen de página) | OpenMDW 1.1 | MLX safetensors 4-bit |
-| nvidia/Nemotron-3.5-Embed-8B-BF16 | 8.381 M | 32.768 tokens | Sí | OpenMDW 1.1 | safetensors bf16 |
-| Ministral-3-8B-Instruct-2512-BF16 | no disponible | no disponible | no disponible | Apache-2.0 | safetensors bf16 |
+| Nemotron-3.5-Embed-8B-mlx-4bit (esta build) | 8B (no verificado) | 32.768 tokens | safetensors MLX 4-bit | OpenMDW 1.1 | Hugging Face / NetProjects |
+| nvidia/Nemotron-3.5-Embed-8B-BF16 (original) | 8B (no verificado) | 32.768 tokens | safetensors BF16 | OpenMDW 1.1 | Hugging Face / NVIDIA |
+| mistralai/Ministral-3-8B-Instruct-2512-BF16 (base) | 8B | no disponible | safetensors BF16 | Apache-2.0 | Hugging Face / Mistral AI |
 
-La comparación con alternativas de la misma categoría (modelos de embeddings de 7-8B con soporte multimodal) no está disponible en la información proporcionada; no se aportan datos de otros modelos de retrieval multimodal con los que contrastar parámetros, contexto o rendimiento.
+La diferenciacion clave frente al original es el formato (MLX 4-bit) y la plataforma (Apple Silicon), con calidad practicamente equivalente en retrieval (Msmarco nDCG@10 0,7732 frente a 0,7736) y menor huella de memoria. No se dispone de datos de otros modelos de embeddings comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según la model card (`language: en`); el rendimiento en otros idiomas no está validado.
-- Es un modelo de embeddings, no generativo: no produce texto, no soporta tool calling, agentes ni razonamiento multi-step.
-- Procesa una sola imagen por documento; no admite múltiples imágenes en una misma entrada.
-- La cuantización a 4 bits introduce una degradación medible: coseno mínimo de 0,9702 frente al original en imágenes de página y nDCG@10 de 0,9080 frente a 0,9134 en SciFact. El truncado Matryoshka a 512 dimensiones degrada notablemente la recuperación multimodal (0,6678 frente a 0,7732).
-- El uso de memoria crece de forma acusada con entradas largas y batches grandes: 37,71 GB con 4.090 tokens y batch 64.
-- Licencia OpenMDW 1.1, no Apache-2.0: conviene revisar sus términos antes de uso comercial, ya que impone condiciones específicas distintas de las licencias permisivas habituales. El modelo base Ministral-3-8B-Instruct-2512-BF16 sí es Apache-2.0, según el NOTICE.
-- Este repositorio no está afiliado a NVIDIA; los créditos del modelo son de NVIDIA y NetProjects solo cambia formato y precisión. Para producción en GPU NVIDIA debe usarse el modelo original.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero sí de recuperación incorrecta: la similitud semántica puede devolver documentos relacionados temáticamente pero no relevantes, especialmente con vectores truncados.
-- No se han publicado datos sobre sesgos del corpus de entrenamiento en la información disponible.
+- Idioma: solo ingles (en); no hay soporte declarado para castellano ni otros idiomas, por lo que su rendimiento en textos en espanol no esta garantizado ni documentado.
+- Tipo de modelo: no es generativo; solo genera embeddings, por lo que no puede usarse para chat, respuesta a preguntas ni generacion de codigo. Requiere un LLM adicional para tareas de RAG generativo.
+- Fidelidad: la cuantizacion 4-bit introduce degradacion pequena pero medida; el coseno minimo observado es de 0,9702 en imagenes de pagina. No se garantiza que coincida exactamente con el original en todos los casos.
+- Matryoshka: reducir a 512 dimensiones implica una caida notable de calidad en viDoRe (nDCG@10 de 0,6678 frente a 0,7732), por lo que hay que validar el tradeoff en cada caso.
+- Procesamiento de imagenes: se admite una imagen por documento; no hay soporte documentado para multiples imagenes por documento.
+- Licencia: OpenMDW License Agreement 1.1; el modelo base Ministral-3-8B es Apache-2.0 y se incluye un archivo NOTICE. Es responsabilidad del usuario revisar los terminos de OpenMDW 1.1 para uso comercial; esta build no esta afiliada a NVIDIA.
+- Entorno: el build esta destinado a Apple Silicon con MLX; no es directamente ejecutable en CUDA/GPU NVIDIA sin reconvertir o usar el original en BF16.
+- Riesgo de alucinacion indirecta: al ser un modelo de retrieval, los embeddings no "alucinan" texto, pero un retriever con baja precision puede devolver pasajes irrelevantes que degraden los resultados de un sistema RAG posterior.
+- Sesgos y datos de entrenamiento: no hay informacion disponible sobre los datos de entrenamiento del modelo base en la documentacion proporcionada, por lo que no se pueden evaluar sesgos especificos.
+- El recuento de parametros del repositorio no esta verificado; el tamano de los pesos no debe inferirse a partir del mismo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/netprojects/Nemotron-3.5-Embed-8B-mlx-4bit
-- Modelo base de NVIDIA: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-BF16
-- Repositorio de código: https://github.com/internet-projects/nemotron-retrieval-mlx
+- Repositorio Hugging Face: https://huggingface.co/netprojects/Nemotron-3.5-Embed-8B-mlx-4bit
+- Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-BF16
+- Codigo de conversion y servidor: https://github.com/internet-projects/nemotron-retrieval-mlx
+- No está disponible un paper técnico del modelo base en la información proporcionada.
 - MLX: https://github.com/ml-explore/mlx
 - mlx-lm: https://github.com/ml-explore/mlx-lm
 - mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- NetProjects: https://netprojects.com
-- Colección de builds MLX de NetProjects: https://huggingface.co/collections/netprojects/netprojects-mlx-builds-6ae3b2683a59a1b4fc4c0c3a
+- Coleccion NetProjects MLX builds: https://huggingface.co/collections/netprojects/netprojects-mlx-builds-6ae3b2683a59a1b4fc4c0c3a
 - Todos los modelos de NetProjects: https://huggingface.co/netprojects
-- Licencia OpenMDW 1.1: incluida como archivo `LICENSE` en el repositorio del modelo
+- Sitio del autor de la conversion: https://netprojects.com

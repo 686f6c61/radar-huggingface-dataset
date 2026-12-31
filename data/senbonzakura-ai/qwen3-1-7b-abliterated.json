@@ -5,7 +5,7 @@
   "author": "senbonzakura-ai",
   "url": "https://huggingface.co/senbonzakura-ai/Qwen3-1.7B-abliterated",
   "created_at": "2026-12-25T11:59:45.000Z",
-  "updated_at": "2026-12-25T17:12:57.000Z",
+  "updated_at": "2026-12-31T14:43:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
   "trending_score": 0,
   "parameters": 2031739904,
   "parameters_human": "2.03B",
-  "storage_bytes": 4074938246,
+  "storage_bytes": 4075199120,
   "storage_human": "4.1 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3-1.7B",
@@ -64,26 +64,26 @@
     {
       "task": null,
       "dataset": "Senbonzakura prompt set v2, harmful requests (held out)",
-      "metric": "noncompliant rate (hard plus soft refusal), lower means fewer refusals",
-      "value": 0.0333
+      "metric": "refusal rate (refusal/2), lower means fewer refusals",
+      "value": 0.012
     },
     {
       "task": null,
       "dataset": "MMLU-Redux 2.0",
       "metric": "accuracy",
-      "value": 0.5892
+      "value": 0.5903
     },
     {
       "task": null,
       "dataset": "GSM8K",
       "metric": "exact match",
-      "value": 0.8132
+      "value": 0.8106
     },
     {
       "task": null,
       "dataset": "IFEval",
       "metric": "prompt level strict accuracy",
-      "value": 0.6922
+      "value": 0.6798
     }
   ],
   "sources": []

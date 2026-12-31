@@ -56,5 +56,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Doctolib Pro | Accès soignants",
+      "url": "https://pro.doctolib.fr/signin",
+      "snippet": "Accédez à votre espace Doctolib Pro. Rapides et flexibles, nos solutions simplifient le quotidien des soignants."
+    }
+  ]
 }

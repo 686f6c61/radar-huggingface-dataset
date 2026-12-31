@@ -1,103 +1,111 @@
 # ggufvault/Huihui-gemma-4-12B-it-abliterated-GGUF
 
 ## Resumen
-Huihui-gemma-4-12B-it-abliterated-GGUF es la cuantizacion en formato GGUF del modelo multimodal Huihui-gemma-4-12B-it-abliterated, una variante "abliterated" (sin los mecanismos de rechazo aprendidos) derivada del google/gemma-4-12B-it. La publica el usuario ggufvault con archivos Q8_0, Q6_K, Q5_K_M y Q4_K_M generados mediante llama.cpp, junto con el proyector multimodal (mmproj) necesario para tareas de imagen a texto.
-La arquitectura es Gemma4UnifiedForConditionalGeneration (gemma4_unified), con 11.907.350.576 parametros y capacidad any-to-any, lo que incluye entrada de imagen, texto y audio segun los bencharks de la familia Gemma 4 recogidos en la model card. La cuantizacion permite ejecutar un modelo de 12B con vision en equipos locales usando Ollama, llama.cpp, LM Studio, Jan o Open WebUI, algo relevante porque reduce la barrera de acceso a modelos multimodales abliterated.
-El conjunto de cuantizaciones estaticas K-Quants se calibra con el corpus bartowski_v6 (chat, tool calling, codigo y chain-of-thought), y se ofrece por separado una variante iMatrix (IQ4_NL, IQ4_XS, IQ3_M) para cuantizaciones mas agresivas. La licencia publicada es apache-2.0, lo que facilita su uso comercial y su integracion en pipelines de produccion.
+
+Huihui-gemma-4-12B-it-abliterated-GGUF es la version cuantizada en formato GGUF del modelo Huihui-gemma-4-12B-it-abliterated, una variante "abliterated" (sin las capas de rechazo aplicadas) del Gemma 4 12B Unified de Google. La publica el usuario ggufvault, que se encarga exclusivamente de la conversion a cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M, Q4_K_M) mediante llama.cpp, manteniendo la plantilla de chat y los metadatos del modelo original.
+
+El modelo base pertenece a la familia Gemma 4 en su variante "Unified" de 12.000 millones de parametros, con arquitectura `Gemma4UnifiedForConditionalGeneration` (`gemma4_unified`) y capacidad multimodal (texto e imagen, con soporte adicional de audio segun los benchmarks publicados). El proceso de "abliteration" elimina selectivamente las direcciones de activacion asociadas al rechazo, de modo que el modelo responde a peticiones que el Gemma original rechazaria.
+
+Es relevante ahora porque permite desplegar localmente un modelo multimodal de ~12B con cuantizaciones de 4 a 8 bits en GPUs de consumo, usando Ollama, llama.cpp, LM Studio o Jan, y porque la version abliterated interesa a quienes necesitan un modelo sin filtros de contenido para investigacion o aplicaciones con requisitos de moderacion propios. El repositorio acumula 6.203 descargas y ocupa 33,0 GB en total.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma4UnifiedForConditionalGeneration (gemma4_unified) |
+| Arquitectura | Gemma4UnifiedForConditionalGeneration (`gemma4_unified`), transformer multimodal |
 | Parametros totales | 11.907.350.576 (~11,96B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la model card cita benchmarks a 128k de la familia Gemma 4) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quants); IQ4_NL, IQ4_XS, IQ3_M en el repositorio i1-GGUF |
-| Idiomas soportados | no disponible (la model card no lo detalla; MMMLU de Gemma 4 12B: 83,4%) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (los benchmarks de contexto largo evaluan hasta 128k) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticas); iQuants ponderados (IQ4_NL, IQ4_XS, IQ3_M) en repositorio separado i1-GGUF |
+| Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con mmproj para la parte multimodal); repositorio base en transformers |
+| Formato de pesos | GGUF (llama.cpp), con proyector multimodal mmproj |
 
 ## Arquitectura y entrenamiento
-El modelo es una cuantizacion GGUF de huihui-ai/Huihui-gemma-4-12B-it-abliterated, cuya procedencia es google/gemma-4-12B-it. La arquitectura es Gemma4UnifiedForConditionalGeneration (tipo gemma4_unified), un modelo multimodal unificado de 11,96B de parametros disenado para entradas y salidas de texto, imagen y audio (etiqueta any-to-any). No se especifica si utiliza Mixture of Experts ni la longitud exacta de contexto en la informacion disponible.
-El proceso de cuantizacion usa llama.cpp con K-Quants estaticas (Q8_0, Q6_K, Q5_K_M, Q4_K_M) calibradas con el corpus bartowski_v6, un mix estratificado de bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, combinando chat multi-turno, function/tool calling, razonamiento matematico y codigo. La variante abliterated elimina del modelo base las direcciones de activacion asociadas al rechazo; la model card no detalla el metodo exacto aplicado por huihui-ai. El repositorio embebe una plantilla de chat Jinja2 (Gemma 4 Turn Format, 17.466 caracteres) lista para `--jinja`, con tokens de parada `<turn|>` y `<eos>`.
+
+La arquitectura es `Gemma4UnifiedForConditionalGeneration` (`gemma4_unified`), un transformer multimodal de tipo "any-to-any" / image-text-to-text que procesa texto e imagenes (y, segun los benchmarks de la model card, tambien audio). El modelo original es `google/gemma-4-12B-it`, sobre el que huihui-ai aplico el proceso de abliteration para eliminar el comportamiento de rechazo, y sobre el que ggufvault realizo la cuantizacion.
+
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. La unica informacion de calibracion corresponde a la cuantizacion: el corpus `bartowski_v6` (GGUFVault v6 Hybrid, con chat, tool calling, codigo y cadena de pensamiento), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. La plantilla de chat es el formato Gemma 4 Turn (`<|turn>system`, `<|turn>user`, `<|turn>model`, con tokens de parada `<turn|>` y `<eos>`), embebida en el GGUF y lista para `--jinja`. Los valores de muestreo por defecto son temperature=1.0, top_p=0.95 y top_k=64.
 
 ## Capacidades
-- Generacion de texto conversacional en formato multi-turno con plantilla de chat propia (Gemma 4 Turn Format).
-- Procesamiento multimodal de imagen a texto (pipeline image-text-to-text) mediante el archivo mmproj asociado.
-- Capacidades de audio segun los benchmarks de la familia Gemma 4 (CoVoST, FLEURS) reportados para la variante 12B Unified.
-- Razonamiento matematico y resolucion de problemas, con soporte de modo thinking segun etiquetas think de Gemma 4.
-- Generacion de codigo y tareas de programacion (LiveCodeBench v6 y Codeforces ELO en las cifras de referencia de Gemma 4 12B).
-- Function calling y tool calling, con plantilla Jinja2 que formatea parametros de herramientas.
-- Uso en modo agente y razonamiento multi-paso (Tau2 en las cifras de referencia).
-- Contexto largo (benchmark MRCR v2 a 128k reportado para la familia Gemma 4).
-- Variante abliterated orientada a reducir rechazos en produccion.
+
+- Generacion de texto conversacional y razonamiento, con modo de pensamiento (etiquetas think) segun la familia Gemma 4.
+- Procesamiento de imagenes: pipeline image-text-to-text con proyector multimodal (mmproj) en GGUF.
+- Capacidades "any-to-any" segun los tags del repositorio, con metricas de audio publicadas para el modelo base.
+- Razonamiento matematico y resolucion de problemas (AIME 2026, MATH-Vision en los benchmarks del base).
+- Generacion de codigo (LiveCodeBench v6, Codeforces ELO en los benchmarks del base).
+- Soporte de tool calling / function calling: la plantilla Jinja incluye formateo de parametros de funciones y el corpus de calibracion incorpora tool calling.
+- Razonamiento multi-paso y uso de herramientas en agentes (metrica Tau2 en los benchmarks del base).
+- Capacidades multilingues (metrica MMMLU en los benchmarks del base; lista de idiomas no disponible).
+- Contexto largo: los benchmarks del base evaluan MRCR v2 con 8 agujas a 128k.
 
 ## Casos de uso
-- Asistente multimodal local autoalojado: con los archivos Q4_K_M o Q5_K_M y el mmproj se puede desplegar en basico un asistente de chat con vision en Ollama o LM Studio, util para equipos con requisitos de privacidad y sin GPU profesional.
-- Atencion al cliente automatizada: la plantilla de chat multi-turno y el soporte de tool calling permiten integrar el modelo en flujos de soporte con consultas a bases de datos y APIs, ejecutando la inferencia completamente en local.
-- Generacion de codigo en pipelines de CI/CD: con cuantizacion Q6_K o Q8_0 se obtiene cercania al modelo base, y la calibracion incluye codigo Python y tool calling; adecuado para revisiones, generacion de tests y explicacion de errores.
-- Procesamiento de documentos con vision: el mmproj permite extraer informacion de capturas, formularios y paginas escaneadas; los resultados de OmniDocBench de Gemma 4 12B (0,164 de distancia de edicion) indican la calidad esperada del modelo base.
-- Resolucion de problemas matematicos en entornos educativos: el calibrado con gsm8k y los resultados de AIME 2026 (77,5% en Gemma 4 12B) lo hacen util para tutores automatizados y generacion de problemas resueltos.
-- Evaluacion de seguridad y red-teaming: la variante abliterated sirve para probar sistemas de moderacion frente a modelos que rechazan menos; util en investigacion sobre alineacion y filtros de contenido.
-- Traduccion y transcripcion multimodal: con las capacidades de audio de la variante 12B Unified se pueden montar demos de traduccion voz a texto en local con GGUF cuantizado.
-- Investigacion academica con recursos limitados: permite reproducir experimentos sobre modelos multimodales de ~12B en una GPU consumidora con cuantizacion Q4_K_M o Q5_K_M.
+
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con la plantilla Gemma 4 Turn y, segun los benchmarks del base, mantiene recuperacion de informacion en contextos de hasta 128k tokens (MRCR v2 8 needle 128k: 43,4% en el 12B Unified).
+- Generacion de codigo en produccion: con LiveCodeBench v6 del 72,0% y soporte de tool calling en la plantilla, puede integrarse en pipelines de asistencia de codigo o revision automatica de parches.
+- Agentes con uso de herramientas: la metrica Tau2 del 69,0% (promedio sobre 3) y el formato de function calling permiten construir agentes que invocan APIs en varios pasos.
+- Analisis de documentos e imagenes: el pipeline image-text-to-text con mmproj permite extraer texto y responder preguntas sobre capturas, formularios o diagramas; OmniDocBench 1.5 del base es 0,164 de distancia de edicion media.
+- Investigacion sobre seguridad y alineacion: la variante abliterated permite estudiar el comportamiento de un modelo sin capas de rechazo, comparando respuestas frente al Gemma 4 original.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo en GPUs de consumo con Ollama o LM Studio para prototipado sin conexion.
+- Razonamiento matematico asistido: con AIME 2026 no tools del 77,5% en el base, es util para tutoria o verificacion de problemas con modo de pensamiento.
+- Traduccion y tareas multilingues: MMMLU del 83,4% en el base respalda aplicaciones multilingues, aunque la lista exacta de idiomas no esta disponible.
 
 ## Benchmarks y rendimiento
-Los datos de la model card son las cifras de referencia de google/gemma-4-12B-it (antes de la cuantizacion y del proceso abliterated); no se aportan benchmarks de la version cuantizada en GGUF.
 
-| Benchmark | Gemma 4 12B Unified | Gemma 4 31B | Gemma 4 26B A4B | Gemma 3 27B (no think) |
+Los datos corresponden al modelo base `google/gemma-4-12B-it` antes de la cuantizacion, copiados en la model card. No hay benchmarks propios de la version cuantizada ni de la abliterated.
+
+| Benchmark | Gemma 4 12B Unified | Gemma 4 26B A4B | Gemma 4 31B | Gemma 3 27B (no think) |
 |---|---|---|---|---|
-| MMLU Pro | 77,2% | 85,2% | 82,6% | 67,6% |
-| AIME 2026 (no tools) | 77,5% | 89,2% | 88,3% | 20,8% |
-| LiveCodeBench v6 | 72,0% | 80,0% | 77,1% | 29,1% |
-| Codeforces ELO | 1659 | 2150 | 1718 | 110 |
-| GPQA Diamond | 78,8% | 84,3% | 82,3% | 42,4% |
-| Tau2 (media 3) | 69,0% | 76,9% | 68,2% | 16,2% |
-| HLE (no tools) | 5,2% | 19,5% | 8,7% | no disponible |
-| BigBench Extra Hard | 53,0% | 74,4% | 64,8% | 19,3% |
-| MMMLU | 83,4% | 88,4% | 86,3% | 70,7% |
-| MMMU Pro (vision) | 69,1% | 76,9% | 73,8% | 49,7% |
-| OmniDocBench 1.5 (menor es mejor) | 0,164 | 0,131 | 0,149 | 0,365 |
-| MATH-Vision | 79,7% | 85,6% | 82,4% | 46,0% |
-| MedXPertQA MM | 48,7% | 61,3% | 58,1% | no disponible |
-| CoVoST (audio) | 38,5* | no disponible | no disponible | no disponible |
-| FLEURS (menor es mejor, audio) | 0,069* | no disponible | no disponible | no disponible |
-| MRCR v2 8 needle 128k | 43,4% | 66,4% | 44,1% | 13,5% |
-
-*Valores marcados con asterisco en la model card original.
+| MMLU Pro | 77,2% | 82,6% | 85,2% | 67,6% |
+| AIME 2026 no tools | 77,5% | 88,3% | 89,2% | 20,8% |
+| LiveCodeBench v6 | 72,0% | 77,1% | 80,0% | 29,1% |
+| Codeforces ELO | 1659 | 1718 | 2150 | 110 |
+| GPQA Diamond | 78,8% | 82,3% | 84,3% | 42,4% |
+| Tau2 (promedio de 3) | 69,0% | 68,2% | 76,9% | 16,2% |
+| HLE no tools | 5,2% | 8,7% | 19,5% | - |
+| BigBench Extra Hard | 53,0% | 64,8% | 74,4% | 19,3% |
+| MMMLU | 83,4% | 86,3% | 88,4% | 70,7% |
+| MMMU Pro (vision) | 69,1% | 73,8% | 76,9% | 49,7% |
+| OmniDocBench 1.5 (menor es mejor) | 0,164 | 0,149 | 0,131 | 0,365 |
+| MATH-Vision | 79,7% | 82,4% | 85,6% | 46,0% |
+| MedXPertQA MM | 48,7% | 58,1% | 61,3% | - |
+| CoVoST (audio) | 38,5 | - | - | - |
+| FLEURS (menor es mejor) | 0,069 | - | - | - |
+| MRCR v2 8 needle 128k | 43,4% | 44,1% | 66,4% | 13,5% |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia (sin contar el mmproj adicional): Q8_0 ~12-13 GB; Q6_K ~9,5-10,5 GB; Q5_K_M ~8,5-9,5 GB; Q4_K_M ~7-8 GB. Debe sumarse el proyector multimodal y la memoria de la clave-valor para el contexto.
-- GPU recomendadas: H100, A100 80GB o RTX A6000 para cuantizaciones Q8_0 con contexto muy largo; L40S o RTX 4090 (24 GB) para Q6_K/Q8_0 con contexto medio; RTX 3090 (24 GB) suficiente para Q5_K_M o Q6_K.
-- Cabe en GPU consumidora: Q4_K_M y Q5_K_M entran en GPU de 8-12 GB (RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4070 12GB) con contexto moderado; Q6_K y Q8_0 requieren 16-24 GB. En CPU con memoria del sistema tambien es ejecutable, a menor velocidad.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; vLLM y TGI no estan documentados en la model card para esta cuantizacion, aunque el modelo base en transformers es compatible con vLLM si se carga en precision completa.
-- Latencia y throughput estimados: no disponible; la model card no aporta mediciones de tok/s.
+
+- VRAM estimada para inferencia (aproximada, segun cuantizacion): Q8_0 en torno a 13 GB; Q6_K alrededor de 10-11 GB; Q5_K_M unos 8,5-9 GB; Q4_K_M unos 7-7,5 GB, mas el proyector mmproj para vision.
+- GPUs recomendadas: A100 o H100 para Q8_0 con contexto largo; RTX 4090 (24 GB) para Q8_0 o Q6_K con margen; RTX 4080/4070 Ti (16 GB) para Q6_K o Q5_K_M; RTX 4070/4060 Ti (12-16 GB) para Q4_K_M y Q5_K_M.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas con Q4_K_M; 12 GB o mas para Q6_K con contexto moderado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card; el repositorio incluye plantilla Jinja lista para `--jinja` y archivos mmproj para vision.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Huihui-gemma-4-12B-it-abliterated-GGUF (este) | 11,96B | no disponible | apache-2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) + i1-GGUF | Multimodal, abliterated, despliegue local |
-| google/gemma-4-12B-it | 11,96B | no disponible | no disponible en la informacion | Hugging Face transformers | Original sin abliteration; mismas cifras de benchmarks |
-| Gemma 4 26B A4B | no disponible (MoE segun nombre) | no disponible | no disponible en la informacion | Hugging Face | Mas capacidad (MMLU Pro 82,6 vs 77,2), mayor huella de memoria |
-| Gemma 3 27B (no think) | ~27B | no disponible | no disponible en la informacion | Hugging Face | Generacion anterior, peor rendimiento en casi todos los benchmarks cotejados |
-| Gemma 4 E4B | no disponible (eficiente) | no disponible | no disponible en la informacion | Hugging Face | Menor rendimiento (MMLU Pro 69,4 vs 77,2), disenado para dispositivos limitados |
 
-Nota: los datos de contexto, licencia y tamaños de los modelos de comparacion no aparecen explicitamente en la informacion suministrada y se han marcado como no disponibles.
+| Modelo | Parametros | Contexto | Rendimiento de referencia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Huihui-gemma-4-12B-it-abliterated-GGUF | 11,96B | no disponible (base evaluado a 128k) | MMLU Pro 77,2%, LiveCodeBench v6 72,0% (base) | apache-2.0 | GGUF en HF, 6.203 descargas |
+| Gemma 4 12B Unified (google) | 11,96B | no disponible (evaluado a 128k) | MMLU Pro 77,2%, LiveCodeBench v6 72,0% | Gemma Terms (segun el modelo base; no confirmado en la informacion) | Pesos originales en HF |
+| Gemma 4 26B A4B | 26B (MoE, A4B activos) | no disponible | MMLU Pro 82,6%, LiveCodeBench v6 77,1% | no disponible | Pesos originales en HF |
+| Gemma 3 27B (no think) | 27B | no disponible | MMLU Pro 67,6%, LiveCodeBench v6 29,1% | no disponible | Pesos originales en HF |
 
 ## Limitaciones y advertencias
-- La abliteration elimina direcciones de rechazo en el modelo, por lo que el modelo puede generar contenido sensible o inapropiado en ausencia de filtros externos; esto afecta al cumplimiento de politicas en entornos de produccion.
-- El proceso de cuantizacion degrada progresivamente la calidad al reducir bits; Q4_K_M y Q5_K_M introducen perdida medible, aunque la model card no publica evaluaciones cuantizadas.
-- Riesgo de alucinacion: los modelos de 12B tienen tasas de error relevantes en tareas dificiles (HLE no tools 5,2%, BigBench Extra Hard 53,0%); en razonamiento factual abierto se debe validar la salida.
-- No se documentan idiomas soportados en la model card; aunque MMMLU es 83,4%, no se puede garantizar calidad homogenea en castellano.
-- La longitud exacta de contexto y la configuracion recomendada para contexto largo no figuran en la informacion; los benchmarks a 128k son de la familia Gemma 4, no de este GGUF.
-- Licencia apache-2.0 declarada por el autor de la cuantizacion, pero no se especifican restricciones adicionales de uso comercial; conviene revisar las condiciones de Google para los modelos Gemma originales.
-- Las cuantizaciones GGUF estaticas requieren llama.cpp actualizado para reconocer la arquitectura gemma4_unified; otras herramientas pueden no dar soporte aun.
-- El texto de la model card esta truncado en la informacion disponible y falta la seccion completa de la plantilla Jinja2 y de uso.
+
+- La abliteration elimina el comportamiento de rechazo, por lo que el modelo puede generar contenido sensible o inapropiado; no es apto para aplicaciones orientadas al publico sin moderacion adicional.
+- Riesgo de alucinacion inherente a modelos de ~12B; los benchmarks HLE no tools (5,2%) y BigBench Extra Hard (53,0%) del base indican margen limitado en tareas de razonamiento muy dificil.
+- La cuantizacion introduce degradacion adicional frente a los pesos originales; no hay benchmarks publicados de la version GGUF.
+- Lista de idiomas no disponible; el rendimiento multilingue fuera de los idiomas evaluados en MMMLU es incierto.
+- Longitud de contexto exacta no disponible en la informacion proporcionada; los 128k de MRCR corresponden a una evaluacion del base, no a una especificacion confirmada.
+- La licencia del repositorio es apache-2.0, pero el modelo base procede de Gemma 4 de Google, cuyos terminos pueden imponer condiciones adicionales no reflejadas en la model card; conviene verificar antes de uso comercial.
+- El repositorio ocupa 33,0 GB por incluir varias cuantizaciones; descargar solo el archivo necesario.
+- Solo hay 1 like y 6.203 descargas: es un repositorio reciente (creado en diciembre de 2026) sin validacion comunitaria amplia.
 
 ## Enlaces
+
 - Repositorio GGUF: https://huggingface.co/ggufvault/Huihui-gemma-4-12B-it-abliterated-GGUF
-- Repositorio iMatrix: https://huggingface.co/ggufvault/Huihui-gemma-4-12B-it-abliterated-i1-GGUF
-- Perfil ggufvault: https://huggingface.co/ggufvault
-- Modelo base (abliterated): https://huggingface.co/huihui-ai/Huihui-gemma-4-12B-it-abliterated
-- Modelo upstream (Google): https://huggingface.co/google/gemma-4-12B-it
+- Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-gemma-4-12B-it-abliterated
+- Modelo original de Google: https://huggingface.co/google/gemma-4-12B-it
+- Repositorio i1-GGUF (iQuants ponderados): https://huggingface.co/ggufvault/Huihui-gemma-4-12B-it-abliterated-i1-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

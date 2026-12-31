@@ -2,91 +2,102 @@
 
 ## Resumen
 
-Antinet/maintenance-fault-matcher-tr es un adaptador LoRA experimental publicado por Antinet sobre el modelo Qwen3-4B en su version cuantizada a 4 bits para MLX (mlx-community/Qwen3-4B-4bit). Su proposito es ordenar por relevancia las fallas de un manual tecnico a partir de una descripcion escrita en turco cotidiano por un tecnico de mantenimiento, de modo que la causa mas probable aparezca entre las tres primeras opciones.
+Antinet/maintenance-fault-matcher-tr es un adaptador LoRA de 29 MB entrenado sobre Qwen3-4B en su versión cuantizada a 4 bits para MLX. Su función es actuar como ranker de diagnóstico de averías industriales: dado un texto libre en turco escrito por un técnico y una lista de nombres de fallos extraída del manual de la máquina, el adaptador ordena los fallos por relevancia para que el técnico elija entre los tres primeros. El problema que resuelve es el mapeo entre lenguaje cotidiano (por ejemplo "la junta de la puerta se ha endurecido y no encaja bien") y la nomenclatura formal del manual ("desgaste de junta de puerta"), sin que el modelo genere texto libre.
 
-El adaptador ocupa 29 MB y la libreria base (2,3 GB) se descarga en el primer uso. No permite generacion libre: el script incluido puntua la probabilidad de cada nombre de falla de una lista proporcionada por el usuario y resta la puntuacion base de una frase neutra, de forma que la salida es siempre un nombre de la lista.
-
-Es relevante porque demuestra un caso de uso muy acotado de adaptacion LoRA para ranking de texto en un dominio industrial, con un metodo de puntuacion que evita alucinaciones al restringir la salida a un catalogo cerrado. Su estado es experimental y solo funciona en Mac con Apple silicon.
+El proyecto procede de un autor individual (Antinet) y está en estado experimental: todas las frases de entrenamiento y de evaluación fueron escritas por sistemas de IA (Claude para entrenamiento, OpenAI Codex para el examen independiente), ninguna proviene de técnicos reales y no se ha probado en un taller real. La relevancia reside en el planteamiento: no se pide generación libre, sino que se extrae la log-probabilidad del modelo para cada nombre de la lista y se resta la mitad de la probabilidad que obtiene cada nombre con una frase neutra ("hay una avería en la máquina"), garantizando que la salida sea siempre un ítem de la lista del usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen3-4B (transformer denso) en version 4-bit MLX |
-| Parametros totales | 4B en el modelo base; adaptador LoRA de 29 MB (rango 8 en 16 capas) |
-| Parametros activos | No aplica: modelo denso, no MoE |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4-bit (MLX; la version base usa mlx-community/Qwen3-4B-4bit) |
-| Idiomas soportados | Turco (tr) |
+| Arquitectura | adaptador LoRA (rank 8 en 16 capas) sobre Qwen3-4B 4-bit en MLX; tarea de ranking de texto |
+| Parametros totales | modelo base Qwen3-4B (tamaño del adaptador: 29 MB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | base cuantizado a 4 bits (formato MLX); el adaptador se distribuye sin cuantizar |
+| Idiomas soportados | turco (tr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Adaptador LoRA para MLX (el modelo base en formato MLX 4-bit) |
+| Formato de pesos | MLX (requiere `mlx` y `huggingface_hub`); el repositorio contiene solo el adaptador, el base se descarga en el primer uso (2,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con LoRA (rango 8 sobre 16 capas) sobre Qwen3-4B en 4 bits para MLX. El entrenamiento uso 500 pasos, batch 4, tasa de aprendizaje 5e-5 con mlx-lm en un MacBook Air M4 de 16 GB. El conjunto de entrenamiento consta de 680 frases escritas por Claude, un modelo de IA, que cubren 170 fallas de 17 maquinas (transportador, caldera, fresadora CNC, carretilla elevadora, grua, turbina eolica, entre otras). Cada frase se uso tres veces con una lista de fallas distinta.
+El sistema se compone de Qwen3-4B (transformer denso de Qwen) cuantizado a 4 bits para MLX, con un adaptador LoRA de rango 8 aplicado a 16 capas. El adaptador se entrenó con mlx-lm en un MacBook Air (M4, 16 GB de RAM) durante 500 pasos, con tamaño de lote 4 y tasa de aprendizaje 5e-5. No hubo RLHF, DPO ni etapas de post-entrenamiento convencionales; el ajuste es supervisado sobre pares de frase y lista de fallos.
 
-El metodo de inferencia no es generacion de texto sino ranking por probabilidad: `match_fault.py` consulta la probabilidad que el modelo asigna a cada nombre de falla de la lista y descuenta la mitad de la puntuacion que obtiene esa misma falla para una frase neutra ("Makinede bir arıza var."). Asi la respuesta pertenece siempre al catalogo del manual. En una prueba nueva de 80 frases sobre 4 maquinas (ascensor, brazo robotico, prensa hidraulica, camara frigorifica) con 10 fallas cada una, el adaptador acerto la falla correcta en primer lugar en 59 casos frente a 47 sin adaptador, y en el top-3 en 71 frente a 65.
+Los datos de entrenamiento son 680 frases turcas que describen averías de 170 fallos en 17 máquinas (cinta transportadora, caldera, fresadora CNC, carretilla elevadora, grúa, aerogenerador, entre otras). Las frases las generó el modelo Claude para este proyecto y cada una se utilizó tres veces con listas de fallos distintas. En inferencia, el script `match_fault.py` no permite generación libre: lee la verosimilitud asignada a cada nombre de fallo de la lista y le resta la mitad de la verosimilitud que ese mismo nombre obtiene con una frase neutra de referencia; el resultado es siempre un nombre de la lista proporcionada, incluso si la máquina nunca apareció en el entrenamiento.
 
 ## Capacidades
 
-- Ranking de fallas de una lista cerrada (pipeline text-ranking) a partir de una descripcion libre en turco.
-- Emparejamiento semantico entre sintomas descritos coloquialmente y nombres de fallas de un manual.
-- Soporte de listas de fallas de maquinas no vistas en entrenamiento.
-- Salida restringida al catalogo: la respuesta es siempre un nombre de la lista, sin generacion libre.
-- Solo idioma turco.
-- Sin capacidades de vision, audio, tool calling ni modo de razonamiento exponico.
+- Ranking de fallos por verosimilitud frente a una descripción de avería en turco conversacional.
+- Funciona con listas de fallos de máquinas no vistas en entrenamiento: el catálogo lo aporta el usuario en un fichero de texto plano.
+- Salida restringida al conjunto de nombres suministrado (nunca produce texto arbitrario ni nombres inventados fuera de la lista).
+- Descomposición por descuento: el motor de puntuación corrige la verosimilitud base de cada nombre para neutralizar nombres que el modelo favorece a priori.
+- No soporta tool calling, razonamiento multi-paso ni uso como agente; el pipeline es de `text-ranking` puro.
+- Idioma único de trabajo: turco.
+- No tiene visión, audio ni modo de pensamiento expuesto al usuario.
+- Ejecutable en Mac con Apple Silicon mediante CLI (`match_fault.py`).
 
 ## Casos de uso
 
-- Triaje de averias en taller: el tecnico describe un sintoma en turco y el modelo devuelve una terna de fallas ordenada para consultar el manual antes de intervenir.
-- Asistente de mantenimiento en entorno industrial: integrar el script en una app interna que presente las tres primeras causas sugeridas junto al procedimiento asociado del manual.
-- Indexacion de guias de servicio: usar el ranking para ordenar secciones del manual por relevancia ante una consulta de sintoma.
-- Formacion de tecnicos: generar ejercicios donde el aprendiz describe fallas y el modelo valida si la causa identificada coincide con la esperada del material didactico.
-- Clasificacion de tickets de mantenimiento: pre-clasificar tickets escritos por operadores hacia una taxonomia de fallas cerrada.
-- Apoyo a sistemas de orden de trabajo: proponer causa probable en la orden para revision del responsable tecnico.
-- Prototipado: experimentar con ranking de texto en un catalogo propio sin entrenar modelos de zero-shot.
+- Diagnóstico asistido en mano de obra de mantenimiento: el técnico describe el síntoma en turco coloquial y el sistema devuelve los tres fallos más probables del manual, reduciendo el tiempo de búsqueda en catálogos extensos.
+- Integración en aplicaciones de mantenimiento móvil: el adaptador corre en local sobre un Mac o un dispositivo Apple Silicon, lo que permite usarlo en talleres sin conectividad externa.
+- Triage sobre catálogos de manuales propios: el usuario carga un `faults.txt` con la terminología exacta de su manual y el modelo puntúa cada entrada frente a la descripción, sin necesidad de reentrenar.
+- Priorización en sistemas de tickets: en un flujo de recibos de avería redactados por operarios, el ranker puede asignar automáticamente una categoría inicial de la taxonomía antes de la revisión humana.
+- Entrenamiento de operarios y simulaciones: como herramienta de validación de preguntas y respuestas donde se compara la descripción del alumno con los nombres del manual.
+- Prototipos de búsqueda semántica restringida: usar el descuento por verosimilitud base como mecanismo reutilizable en otros dominios donde se quiera un ranking forzado a un vocabulario cerrado.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del adaptador en 80 frases nuevas sobre 4 maquinas no vistas (10 fallas cada una):
+Los datos publicados son específicos del dominio y de la propia tarea de ranking, no benchmarks generales (MMLU, HumanEval, GSM8K): no se han publicado resultados de benchmarks estandar en la informacion disponible.
 
-| Metodo | Acierto en 1.a posicion | Acierto en top-3 |
-|---|---:|---:|
-| Grupos de letras compartidas, sin modelo | 22 (28%) | 43 (54%) |
-| Qwen3-4B sin adaptador | 47 (59%) | 65 (81%) |
-| Con este adaptador | 59 (74%) | 71 (89%) |
+| Examen | Sistema | Acierto en primera posicion | Acierto en tres primeras |
+|---|---|---:|---:|
+| Examen independiente (100 frases, 5 máquinas, 10 fallos cada una) | Grupos por letras compartidas, sin modelo | 30 | 54 |
+| Examen independiente | Qwen3-4B sin adaptador | 56 | 77 |
+| Examen independiente | Con este adaptador | 70 | 88 |
+| Primer examen (80 frases, 4 máquinas, 10 fallos cada una) | Grupos por letras compartidas, sin modelo | 22 (28 %) | 43 (54 %) |
+| Primer examen | Qwen3-4B sin adaptador | 47 (59 %) | 65 (81 %) |
+| Primer examen | Con este adaptador | 59 (74 %) | 71 (89 %) |
+| Preguntas previas (145 frases, 10 máquinas) | Qwen3-4B sin adaptador | 109 | 138 |
+| Preguntas previas | Con este adaptador | 108 | 138 |
 
-El adaptador gano 16 frases y perdio 4 en primera posicion (test de signos, p = 0,01) y gano 9 y perdio 3 en top-3 (p = 0,15, posible azar). En un conjunto anterior de 145 frases sobre 10 maquinas distintas, el adaptador no aporto mejora: 108 aciertos en primera posicion frente a 109 sin adaptador, y 138 frente a 138 en top-3; esas frases se usaron ademas para ajustar el metodo de ranking y elegir entre dos checkpoints.
+Pruebas de signos publicadas por el autor: en el examen independiente el adaptador gana 18 frases y pierde 4 en primera posición (p = 0,004) y gana 17 frente a 6 en las tres primeras (p = 0,03). En el primer examen, 16 frente a 4 (p = 0,01) y 9 frente a 3 (p = 0,15). Las preguntas previas, donde el adaptador no mejoró, se usaron para calibrar el método de ranking con el modelo base y para elegir entre dos checkpoints de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el modelo base en 4 bits ocupa 2,3 GB; el adaptador suma 29 MB. Requiere Mac con Apple silicon (MLX).
-- GPU recomendadas: MacBook Air M4 de 16 GB es suficiente (configuracion de entrenamiento e inferencia probada).
-- Compatibilidad con GPU consumer x86/NVIDIA: no disponible en la informacion proporcionada.
-- Opciones de despliegue: mlx y mlx-lm (script `match_fault.py` incluido); vLLM, llama.cpp, Ollama y TGI no estan documentados en la informacion proporcionada.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada: el modelo base 4-bit MLX ocupa 2,3 GB; el adaptador añade 29 MB. En la práctica requiere un Mac con Apple Silicon y memoria unificada suficiente para cargar el modelo 4-bit (precisión de un MacBook Air M4 de 16 GB donde se entrenó).
+- GPU recomendadas: exclusivamente Apple Silicon para el formato MLX; no hay conversión GGUF ni safetensors del adaptador publicada.
+- Caben en GPU de consumo: no en GPU discrete NVIDIA/AMD en su forma actual; sí en las configuraciones de Apple Silicon más modestas del rango M4.
+- Opciones de despliegue: `huggingface_hub` + `mlx-lm` + script `match_fault.py` en local; vLLM, llama.cpp, Ollama y TGI no están soportados por el formato MLX.
+- Latencia y throughput estimados: no disponible. No se publican mediciones de tiempo por frase ni de tokens/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Ranking de texto turco industrial | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Antinet/maintenance-fault-matcher-tr | 4B + LoRA 29 MB | No disponible | Si (eval. propia, top-3 89%) | Apache 2.0 | Hugging Face, experimental |
-| Qwen3-4B (base) | 4B | No disponible | Si, 59% top-1 en la misma evaluacion, sin adaptacion | Apache 2.0 (modelo base) | Hugging Face |
-| Otros adaptadores de ranking en turco | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Antinet/maintenance-fault-matcher-tr | LoRA rank 8 sobre Qwen3-4B (4-bit MLX) | no disponible | 70/88 en tres primeras (examen independiente de 100 frases) | Apache 2.0 | Hugging Face, solo MLX |
+| Qwen3-4B base (sin adaptador) | 4.000 millones | no disponible | 56/77 en el mismo examen | Apache 2.0 | Hugging Face, múltiples formatos |
+| Ranking por grupos de letras compartidas (baseline sin modelo) | 0 (heurística) | n/a | 30/54 en el mismo examen | n/a | Implementación propia del autor |
+| Sistemas comerciales de ticket triage médico/industrial | no disponible | no disponible | no disponible | propietaria | SaaS |
+
+No se han identificado en la información proporcionada adaptadores equivalentes de ranking de fallos industriales en turco. La comparación útil más directa es frente a Qwen3-4B sin adaptador, que el adaptador supera en los dos exámenes con máquinas no vistas pero iguala en las 145 preguntas previas usadas para calibración.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: no se ha probado en un taller real; todas las frases de prueba fueron creadas para el proyecto.
-- No aporta mejora si la maquina no es del tipo visto en entrenamiento (0 de mejora en 145 frases de 10 maquinas distintas).
-- Si la falla real no esta en la lista, las tres primeras son erroneas; debe ofrecerse "ninguna de estas".
-- Confunde fallas semanticamente cercanas y puede omitir una falla si el sintoma usa un nombre de pieza que no relaciona con ella.
-- Solo identifica el nombre de la falla; las acciones a tomar deben leerse en el manual.
-- No debe usarse en solitario para decisiones de seguridad.
-- Solo turco; no se documenta soporte multilingue.
-- Requiere Mac con Apple silicon; no hay version documentada para GPU x86.
+- Estado experimental explícito: las frases de entrenamiento y del examen independiente las generaron sistemas de IA (Claude y OpenAI Codex), ninguna proviene de técnicos reales y no se ha validado en taller.
+- Sesgo de dominio: en las 145 frases previas sobre 10 máquinas el adaptador no aportó mejora (108 frente a 109 en primera posición), lo que sugiere que el efecto depende del vocabulario y de la distribución del entrenamiento.
+- Ranking forzado: el sistema siempre ordena los nombres recibidos; si el fallo real no está en el manual, las tres primeras posiciones son incorrectas. Se recomienda incluir siempre "ninguno de estos".
+- Confusión entre fallos semánticamente próximos y fallos indicados de forma indirecta: un ejemplo documentado es que un pasamanos de escalera mecánica que se mueve más despacio que los peldaños quedó en novena posición de diez.
+- Solo devuelve el nombre del fallo; las acciones correctivas deben leerse del manual. No debe usarse de forma aislada para decisiones de seguridad.
+- Sesgos de idioma y escriba: turco exclusivamente; no se documenta comportamiento fuera de ese idioma.
+- Licencia Apache 2.0 heredada del modelo base; sin restricciones adicionales documentadas, pero el autor no ofrece garantías de adecuación a producción.
+- Riesgo de alucinación no aplica en la forma habitual porque la salida se restringe a la lista, pero sí riesgo de desempate falso: el método de descuento por verosimilitud base no garantiza que la primera posición sea la correcta.
+- Repositorio pequeño (0,0 GB) y sin datos de latencia ni de throughput publicados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Antinet/maintenance-fault-matcher-tr
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Version base 4-bit MLX: https://huggingface.co/mlx-community/Qwen3-4B-4bit
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Variante 4-bit MLX del base: https://huggingface.co/mlx-community/Qwen3-4B-4bit
+- Repositorio Qwen3 — página oficial del proyecto: no disponible en la información proporcionada (referencia indirecta al modelo base)
+- Artículo técnico del adaptador: no disponible en la información proporcionada
+- Demo online: no disponible en la información proporcionada

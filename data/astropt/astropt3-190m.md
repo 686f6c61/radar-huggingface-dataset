@@ -2,101 +2,106 @@
 
 ## Resumen
 
-AstroPTv3 190M es un modelo autoregresivo, solo decoder, concebido como "large observation model" para astronomía. Lo desarrolla el proyecto abierto UniverseTBD y forma parte de una escalera de escalado (scaling ladder) en la que esta es la variante de 190 millones de parámetros entrenada durante 100.000 pasos. Manipula de forma conjunta 55 modalidades de un mismo objeto astronómico: 12 bandas de imagen calibradas, 1 imagen RGB de visualización, 2 familias de espectros y 40 escalares de catálogo, todo ello a través de una formulación intercalada de tokens continuos.
+AstroPTv3 190M es un modelo multimodal de tipo "large observation model" especializado en astronomía, desarrollado por el proyecto abierto UniverseTBD. Se trata de un transformer decoder-only de 188,96 millones de parámetros en su backbone (237,40 millones en total, incluyendo los flujos de normalización JetFormer por modalidad y los codificadores/decodificadores de modalidad) entrenado de forma autorregresiva sobre secuencias intercaladas de imágenes, espectros y valores escalares de catálogo del mismo objeto astronómico.
 
-El modelo no es un generador de texto generalista: es una ficha especializada en modelar observaciones astronómicas multimodales. Cada bloque de imagen, espectro o escalar se representa como una secuencia de parches continuos y se modela con normalizing flows JetFormer específicos por modalidad y cabezas de mezcla de gaussianas, en lugar de discretizar y tokenizar los valores. El backbone del transformer es de 188,96 M de parámetros (12 capas, dimensión 768, GQA 6:2), y el total con flujos y codificadores/decodificadores asciende a 237,40 M.
+El modelo cubre 55 modalidades: 12 bandas de imagen calibradas (Legacy Survey North DR11, Legacy Survey South DR10 y HSC PDR3), 1 imagen RGB de visualización, 2 tipos de espectros (DESI DR1 y SDSS DR17) y 40 escalares de catálogo procedentes de 7 catálogos. Es relevante ahora porque representa el eslabón de 190M de la escalera de escalado de AstroPTv3 entrenada durante 100.000 pasos, con todos los checkpoints intermedios publicados siguiendo el calendario de Pythia, lo que permite estudiar dinámicas de entrenamiento y hacer generación condicional entre modalidades (por ejemplo, predecir espectros a partir de imágenes o viceversa) sin necesidad de pipelines específicos por tarea.
 
-Su relevancia radica en que propone una arquitectura reutilizable para predecir y completar observaciones astronómicas con una única distribución conjunta, lo que permite muestrear y condicionar objetos nuevos a partir de datos reales de DESI, SDSS, Legacy Survey y HSC. El entrenamiento se realizó en 64 GPU A100-40GB (NERSC Perlmutter) sobre 209,72 B de tokens brutos, con pesos en bfloat16 y licencia CC-BY-SA-4.0.
+La arquitectura emplea atención con GQA 3:1, NoPE en cada cuarta capa y flujos normalizantes JetFormer con cabezas de mezcla gaussiana para modelar tokens continuos. El entrenamiento consumió 209,72B tokens brutos (180,88B no-padding, 45,28B frescos no-padding) sobre 64 GPU A100-40GB de NERSC Perlmutter en 19,3 horas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (backbone) con normalizing flows JetFormer y cabezas de mezcla de gaussianas por modalidad; NoPE cada 4 capas |
-| Parametros totales | 237.399.424 (237,40 M) |
+| Arquitectura | Transformer decoder-only con flujos normalizantes JetFormer por modalidad y cabezas de mezcla gaussiana |
+| Parametros totales | 237.399.424 (188,96M backbone + 44,74M flujos JetFormer + 3,70M codificadores/decodificadores y embeddings) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible (checkpoints en bfloat16 safetensors) |
-| Idiomas soportados | No disponible; el modelo no procesa texto natural, sino modalidades astronomicas |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoint publicado en bfloat16; no se documentan cuantizaciones GGUF/INT8/INT4) |
+| Idiomas soportados | No disponible (modelo multimodal sobre datos astronómicos, no orientado a lenguaje natural) |
 | Licencia | cc-by-sa-4.0 |
-| Formato de pesos | safetensors (bfloat16, 453 MB por checkpoint) |
+| Formato de pesos | safetensors (bfloat16, ~453 MB por checkpoint; repositorio total 52,3 GB por las 110 ramas de checkpoints) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer decoder-only de 12 capas con hidden size 768, 6 cabezas de consulta y 2 de clave (GQA 3:1, head_dim=128), FFN de tamaño intermedio 6144 (8×) y sin RoPE en cada cuarta capa (NoPE). La originalidad del modelo está en cómo tokeniza los datos continuos: en lugar de discretizar imágenes, espectros y escalares, usa normalizing flows JetFormer específicos por modalidad (44,74 M de parámetros, hidden 192, profundidad 4, 8 pasos, 8 cabezas) que transforman las observaciones a un espacio latente modelable con una cabeza de mezcla gaussiana. Además, hay codificadores, decodificadores y embeddings de caja y posición (3,70 M).
+El backbone es un transformer decoder-only de 188.959.488 parámetros con 12 capas, tamaño oculto 768, 6 cabezas de consulta y 2 de clave/valor (GQA 3:1, `head_dim=128`), tamaño intermedio 6144 (FFN 8x) y sin codificación posicional (NoPE) en cada cuarta capa. Los tokens continuos se modelan mediante flujos normalizantes JetFormer por modalidad (44.740.480 parámetros: dimensión oculta 192, profundidad 4, 8 pasos, 8 cabezas) con cabezas de mezcla gaussiana, lo que permite tratar imágenes, espectros y escalares como secuencias autorregresivas intercaladas del mismo objeto.
 
-El entrenamiento usó 100.000 pasos sobre 64× A100-40GB en NERSC Perlmutter (19,3 h), con batch global de 2.097.152 tokens por paso. Se consumieron 209,72 B de tokens brutos, 180,88 B de tokens de no relleno al 86,25% de empaquetado con eco 4×, de los que 45,28 B son tokens frescos. El optimizador fue AdamW (β₁=0,9, β₂=0,95, wd=0,1, grad clip 1,0), con LR máximo 6e-4, 2k pasos de warmup lineal, constancia hasta el paso 80k y decaimiento WSD lineal hasta 0,0 en los últimos 20k. El ruido latente se redujo de 0,1 a 0,0. Los 110 checkpoints de la agenda Pythia se publican como ramas con nombres de 6 dígitos.
+El entrenamiento se realizó durante 100.000 pasos con AdamW (`β₁=0.9, β₂=0.95, wd=0.1`, grad clip 1.0), LR pico 6e-4, 2k de warmup lineal, constante hasta 80k y decaimiento WSD lineal hasta 0.0 en los últimos 20k, semilla 42 y ruido latente de 0.1 a 0.0. El lote global fue de 512 x 4096 = 2.097.152 tokens por paso, con 81,17M de objetos frescos muestreados y 86,25% de empaquetado con eco 4x. Se entrenó en bfloat16 sobre 64 A100-40GB de NERSC Perlmutter durante 19,3 horas en un único segmento. Las 55 modalidades incluyen 12 bandas calibradas (parches 8x8 sobre 96x96, peso de muestreo ancla North:South 2:3), una imagen RGB de visualización (parches 4x4x3 sobre 96x96 con `pre_flow_noise_max=0.20`) y espectros de 64 bins.
 
 ## Capacidades
 
-- Modelado multidistribucional de observaciones astronómicas: imágenes calibradas (12 bandas), imagen RGB de visualización, espectros y 40 escalares de catálogo de un mismo objeto.
-- Generación condicional y marginal (muestreo) de objetos astronómicos completos mediante `astro/scripts/generate.py`.
-- Capacidad de completar (imputar) modalidades faltantes a partir de las disponibles, gracias al modelado conjunto autoregresivo.
-- Regresión y modelado probabilístico de escalares de catálogo (redshift, fotometría).
-- Representación de parches continuos con normalizing flows, sin tokenización discreta de valores reales.
-- No se declaran capacidades de texto natural, tool calling, agentes o multilingüe (no disponibles).
-- No se declara soporte de razonamiento de varios pasos ni modo thinking.
+- Generación autorregresiva multimodal intercalada de imágenes, espectros y valores escalares de catálogo de un mismo objeto astronómico.
+- Generación condicional cruzada: predicción de imágenes RGB y banda r a partir de espectros, y predicción de espectros a partir de imágenes, con varias muestras a temperatura 1.0.
+- Modelado de 55 modalidades simultáneas dentro de una única secuencia, incluyendo 12 bandas fotométricas calibradas en múltiples surveys.
+- Representación de valores escalares de catálogo (redshift Z, fotometría y otras magnitudes) condicionada a la observación multimodal.
+- Generación incondicional de objetos astronómicos sintéticos.
+- No se documentan capacidades de lenguaje natural, tool calling, function calling ni razonamiento multi-paso sobre texto.
 
 ## Casos de uso
 
-- Estimación y muestreo de redshift a partir de fotometría: el modelo modela `val/Z_loss`, `val/sdss_Z_loss` y `val/legacy_south_photometry_loss` de forma conjunta, por lo que puede condicionar la generación de un redshift a las bandas fotométricas disponible emulando la distribución de redshift de DESI y SDSS.
-- Completado de espectros a partir de imagen: al estar intercaladas las modalidades img→espectro→escalar, es posible generar un espectro plausible condicionado a la imagen calibrada del objeto para inspección o búsqueda.
-- Simulación de observaciones sintéticas para entrenamiento de clasificadores: muestrear objetos nuevos (imagen + espectro + escalares) para aumentar datos de un pipeline de selección morfológica o de tipos espectrales.
-- Análisis de cobertura de Legacy Survey North/South y HSC: como el modelo separa explicitamente las modalidades y sus pérdidas, puede usarse para cuantificar la coherencia entre bandas calibradas y detectar objetos con anomalías de color o brillo.
-- Selección de candidatos en estudios de galaxias: el modelo puede puntuar la verosimilitud de las observaciones de un objeto dado (`val/galaxies_loss`) y priorizar objetos atípicos para inspección visual en `galaxies-with-hats`.
-- Benchmarking interno de pipelines de reducción y calibración: comparar las métricas de pérdida del modelo frente a la verosimilitud de datos calibrados para detectar sesgos en las bandas de entrada.
+- Generación condicional de imagen a partir de espectro: dada la espectroscopía DESI o SDSS de una galaxia, el modelo predice su imagen en bandas fotométricas y RGB para contrastar modelos de población estelar y morfología.
+- Generación condicional de espectro a partir de imagen: a partir de bandas fotométricas calibradas, predecir el espectro correspondiente para priorizar objetivos en estudios espectroscópicos masivos.
+- Completado de catálogo multimoda: dado un objeto con solo fotometría o solo espectroscopía parcial, generar las modalidades faltantes y usar la predicción como imputación en pipelines de clasificación o selección de objetivos.
+- Estimación de redshift condicionada a imagen y espectro: usar el modelo como componente de un ensemble para predecir el redshift escalar (`val/gwh_redshift_loss` = -3.12 en la validación) cuando no hay cobertura espectroscópica completa.
+- Estudio de dinámicas de escalado: la disponibilidad de 110 checkpoints intermedios (Pythia schedule) permite investigar cómo emergen capacidades de generación cruzada a lo largo del entrenamiento, desde 1k hasta 100k pasos.
+- Aumento de datos astronómicos: generar objetos sintéticos coherentes entre sus 12 bandas, RGB, espectro y escalares para entrenar otros modelos (clasificadores morfológicos, modelos de redshift) en regímenes con pocos datos reales.
+- Benchmarking de modelos astronómicos: usar el panel fijo de validación de 1.024 objetos (incluyendo 128 slots HSC reservados) como referencia para comparar futuros modelos observacionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta pérdidas de validación en un panel fijo de 1.024 objetos apartados (con 128 posiciones reservadas para HSC), a continua 100.000:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Como referencia objetiva, el panel fijo de validación de 1.024 objetos a 100.000 pasos reporta:
 
-| Metrica | Valor (step 100.000) |
+| Metrica | Valor |
 |---|---|
-| `val/image_family_loss` | -0,0710 nats/dim |
-| `val/galaxies_loss` | -94,7 por token de 48 dims (-1,97 nats/dim) |
-| `val/legacy_north_r_loss` | -92,7 |
-| `val/hsc_r_loss` | -22,1 |
-| `val/spectrum_family_loss` | -0,708 nats/dim |
-| `val/spectra_loss` (DESI DR1) | -42,6 |
-| `val/sdss_spectra_loss` (SDSS DR17) | -72,8 |
-| `val/scalar_family_loss` | -4,06 |
-| `val/Z_loss` (DESI) | -3,80 |
-| `val/sdss_Z_loss` | -3,27 |
-| `val/gwh_redshift_loss` | -3,12 |
-| `val/photometry_loss` | -3,55 |
-| `val/legacy_south_photometry_loss` | -4,20 |
+| `val/image_family_loss` | -0.0710 nats/dim |
+| `val/galaxies_loss` | -94.7 por token de 48 dim / -1.97 nats/dim |
+| `val/legacy_north_r_loss` | -92.7 |
+| `val/hsc_r_loss` | -22.1 |
+| `val/spectrum_family_loss` | -0.708 nats/dim |
+| `val/spectra_loss` (DESI DR1) | -42.6 |
+| `val/sdss_spectra_loss` (SDSS DR17) | -72.8 |
+| `val/scalar_family_loss` | -4.06 |
+| `val/Z_loss` (DESI) | -3.80 |
+| `val/sdss_Z_loss` | -3.27 |
+| `val/gwh_redshift_loss` | -3.12 |
+| `val/photometry_loss` | -3.55 |
+| `val/legacy_south_photometry_loss` | -4.20 |
+
+Comparativa con modelos similares: no disponible en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 237,40 M de parámetros totales en bfloat16, el peso ronda los 453 MB por checkpoint; sumando activaciones y flujos, es cómodo en una GPU con ≥8 GB de VRAM en fp16/bf16.
-- GPU recomendadas: A100-40GB (entrenamiento, 64 GPU en Perlmutter), H100; para inferencia local bastan RTX 3090 o RTX 4090.
-- Cabe en GPU de consumo: sí, en RTX 3060/4060 con 8 GB o superior en bf16, y en configuraciones menores si se aplica cuantización (no se publican recetas de cuantización).
-- Opciones de despliegue: integración con `transformers` mediante `AutoModel.from_pretrained` (paquete `astropt3` del repositorio UniverseTBD/astroPT3 en el commit `80a4a63`), más `astro/scripts/generate.py` con la configuración `astro/configs/nanotron/astropt3-190m.yaml`. No se declaran soporte para vLLM, llama.cpp, Ollama ni TGI (los tags del Hub incluyen `endpoints_compatible`, que indica compatibilidad con endpoints de inferencia).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint bfloat16 ocupa ~453 MB; con estados de activación y caché de contexto típicos, la inferencia requiere del orden de 1-2 GB de VRAM, aunque no se documentan medidas exactas. Para generar muestras condicionales, el script de generación necesita cargar además los flujos JetFormer y codificadores/decodificadores (~50 MB adicionales).
+- GPU recomendadas: el modelo cabe sin problemas en GPU de consumo (RTX 3060 12GB, RTX 4070, RTX 4090). Para replicar el entrenamiento se usaron 64 A100-40GB; para fine-tuning se recomienda al menos una A100, H100 o H200 por el coste de los flujos y del cómputo autorregresivo sobre secuencias multimodales.
+- Cabe en GPU consumer: sí, con margen amplio para inferencia y para cuantizaciones experimentales en bfloat16 o float16.
+- Opciones de despliegue: la librería transformers con el paquete `astropt3` instalado desde el repositorio (instalación vía `pip install "git+...#subdirectory=astro"`), uso de `AutoModel.from_pretrained("astropt/astropt3-190m")`, y generación mediante `astro/scripts/generate.py` con el fichero de configuración `astro/configs/nanotron/astropt3-190m.yaml`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que la salida incluye tokens continuos con flujos normalizantes y no es un modelo de lenguaje puro.
+- Latencia y throughput: no disponibles. Como referencia, el entrenamiento procesó 2.097.152 tokens por paso sobre 64 A100-40GB en un total de 19,3 horas para 100.000 pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AstroPTv3 190M | 237,40 M totales (188,96 M backbone) | No disponible | 55 (imagen, espectro, escalares) | CC-BY-SA-4.0 | Hugging Face, checkpoints Pythia |
-| AstroPTv3 (otras escalas) | No disponible en la informacion proporcionada | No disponible | 55 | CC-BY-SA-4.0 | No disponible |
-| Otros modelos astronómicos multimodales | No disponible | No disponible | No disponible | No disponible | No disponible |
+No disponible. Los metadatos identifican como modelos hermanos el AstroPTv3 15M (enlace incluido en la model card) y la escalera de 100k pasos a la que pertenece este checkpoint, pero no se proporcionan especificaciones de esos modelos ni de alternativas como AstroPTv1 o modelos de foundation astronómicos como Gaia o modelos de survey multibanda.
 
-No se dispone en la información proporcionada de modelos comparables del mismo tamaño o categoría con datos que permitan una comparación cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| AstroPTv3 190M | 237,4M totales / 188,96M backbone | no disponible | cc-by-sa-4.0 | safetensors bfloat16 | Hugging Face (53 descargas) |
+| AstroPTv3 15M | no disponible | no disponible | no disponible | no disponible | Hugging Face (enlace en model card) |
+| Alternativas de foundation astronómico | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos; la formulación probabilística con mezclas gaussianas puede sobrerrepresentar las regiones del espacio de observaciones más frecuentes en el dataset del Multimodal Universe.
-- Riesgo de alucinación: los normalizing flows y cabezas de mezcla pueden generar objetos sintéticos verosímiles estadísticamente pero no correspondientes a observaciones reales; cualquier muestra debe etiquetarse como sintética.
-- No hay información sobre rendimiento en idiomas (no aplica) ni sobre longitud de contexto, por lo que no se puede garantizar el manejo de objetos con un número arbitrario de modalidades intercaladas.
-- La licencia CC-BY-SA-4.0 exige atribución y compartir derivados bajo la misma licencia, lo que puede ser limitante en un producto comercial cerrado.
-- Los checkpoints anteriores al paso 100.000 son instantáneas en mitad de la agenda, no ejecuciones más cortas convergidas: no deben interpretarse como modelos más pequeños o más rápidos con calidad equivalente.
-- El panel de validación es de 1.024 objetos y las pérdidas negativas reportadas no son directamente comparables con benchmarks de tareas externas.
-- El tamaño del repositorio (52,2 GB) se debe a los 110 checkpoints; descargar la rama `main` o una revisión concreta evita cargar todo el repo.
+- El modelo está entrenado específicamente sobre datos astronómicos de surveys concretos (Legacy Survey North DR11, Legacy Survey South DR10, HSC PDR3, DESI DR1, SDSS DR17); no es un modelo de lenguaje general y no debe usarse para tareas de texto, código o razonamiento lingüístico.
+- Los resultados de validación son pérdidas de familia, no métricas downstream: no se han publicado benchmarks de clasificación morfológica, estimación de redshift o generación condicional evaluada con métricas estándar astronómicas como RMSE de Z o AUC de selección.
+- Los checkpoints intermedios son instantáneas a mitad del calendario de aprendizaje, no ejecuciones convergidas más cortas; usarlos sin tener en cuenta el LR y el ruido latente vigentes puede producir estimaciones sesgadas.
+- La licencia CC BY-SA 4.0 es copyleft: cualquier obra derivada (incluido fine-tuning o modelos que integren estos pesos) debe distribuirse bajo la misma licencia y con atribución, lo que puede ser restrictivo para uso comercial en productos propietarios.
+- No se documentan sesgos conocidos, límites de contexto ni riesgos específicos de alucinación para este modelo; la ausencia de esa información no implica que no existan. La generación condicional puede producir objetos sintéticos no físicamente plausibles y debe validarse contra simulaciones o datos reales antes de uso científico.
+- El repositorio pesa 52,3 GB por las 110 ramas de checkpoints; para descargar solo la revisión principal conviene usar `revision="main"` o `revision="step100000"` en `snapshot_download`.
+- No se documenta soporte de cuantización ni despliegue en motores de inferencia de alto rendimiento como vLLM o TGI; la integración está limitada al paquete `astropt3` del repositorio UniverseTBD.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/astropt/astropt3-190m
-- Repositorio de código: https://github.com/UniverseTBD/astroPT3/tree/80a4a63f2a5b63fb39210f9e5e9216ef79061da1
+- Modelo hermano AstroPTv3 15M: https://huggingface.co/astropt/astropt3-15m
+- Repositorio de código (UniverseTBD/astroPT3, commit 80a4a63): https://github.com/UniverseTBD/astroPT3/tree/80a4a63f2a5b63fb39210f9e5e9216ef79061da1
+- Dependencia nanotron (commit 5499d0a): https://github.com/huggingface/nanotron/tree/5499d0a
 - Proyecto UniverseTBD: https://universetbd.org
-- Discord del proyecto: https://discord.gg/MNEVegvfJq
+- Discord de UniverseTBD: https://discord.gg/MNEVegvfJq
+- Referencia al logo (DOI): https://doi.org/10.4000/12m9y

@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Nemotron-3.5-Decision-pulsar-k4 es una build no oficial del modelo NVIDIA Nemotron-3.5-Decision-8B-BF16 distribuida por ElytronSystems como contenedor listo para servir en pulsar, su motor de inferencia. Se trata de una cuantizacion EXL3 de 4,0 bpw de los lineales de decodificador (atención q/k/v/o y MLP gate/up/down), con embedding de tokens y normas en BF16 tal como los publica NVIDIA, y una cabeza de salida reducida a las 256 filas con las que el modelo responde. El repositorio ocupa 4,8 GB en disco y declara 4.251.537.664 parámetros de pesos según los metadatos del Hub.
+Nemotron-3.5-Decision-pulsar-k4 es un contenedor de inferencia listo para servir del modelo NVIDIA-Nemotron-3.5-Decision-8B-BF16, cuantizado a EXL3 con 4,0 bits por peso (bpw) y empaquetado en el formato del motor pulsar. Lo publica ElytronSystems, un tercero no afiliado a NVIDIA, y esta pensado para ejecutarse exclusivamente en el motor pulsar (a partir de la version v0.5.9-beta.10). El modelo base es un modelo de decision: lee un estado (texto, documentacion, llamadas a herramientas) y responde preguntas de si/no, de eleccion entre varias opciones o de puntuacion en una escala ordenada, devolviendo en cada caso la probabilidad asociada.
 
-El modelo resuelve tareas de decisión y clasificación sobre un estado textual: responde preguntas de sí/no, elige entre varias opciones o asigna un nivel de una escala ordenada, devolviendo en cada caso una probabilidad. Es relevante para pipelines de enrutamiento, moderación, evaluación de tickets o scoring que necesitan una lectura única de un estado largo con salida calibrada, en lugar de generación libre. La build está pensada para GPUs Turing (sm_75) y no es compatible con el código de NVIDIA: carga únicamente en pulsar (v0.5.9-beta.10 o posterior).
+La relevancia practica del contenedor reside en el ahorro de memoria y en la compatibilidad con GPU antiguas: el repositorio ocupa 9,6 GB, el contenedor pesa 4,8 GB en disco y se ejecuta en una Quadro RTX 6000 (Turing, sm_75) en un solo proceso junto a los contenedores Embed-8B, Rerank-8B y Parse, consumiendo unos 18 GiB de los 24 disponibles. Los pesos cuantizados (decoder linears) suman aproximadamente 4.251.537.664 parametros segun los metadatos del Hub.
+
+La version actual, actualizada el 30 de diciembre de 2026, recuantiza el modelo con calibracion bidireccional (el modelo lee la entrada en ambos sentidos) y reduce el error medio de probabilidad un 28 % respecto a la version anterior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (derivada de ministral3, según tags); cuantización EXL3 en lineales de atención y MLP |
-| Parametros totales | 4.251.537.664 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 16.384 tokens en pulsar (el código original de NVIDIA admite hasta 131.072) |
-| Tipos de cuantizacion | EXL3 4,0 bpw (exllamav3 1.6.4, 250 x 2048 filas de calibración, codebook mul1); embedding, normas y cabeza de salida en BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 (etiqueta `license: other`) |
-| Formato de pesos | Safetensors en contenedor pulsar (4,8 GB en disco) |
+| Arquitectura | Transformer (modelo base Ministral3/Nemotron-3.5-Decision); linears de decoder cuantizados, embeddings, normas y cabeza de salida en BF16 |
+| Parametros totales | 4.251.537.664 en pesos (metadatos Hub); el modelo base es de 8B |
+| Parametros activos | No es MoE; no disponible |
+| Longitud de contexto | Hasta 131.072 tokens por lectura de estado (16.384 antes de pulsar v0.5.9-beta.14) |
+| Tipos de cuantizacion | EXL3 4,0 bpw (codebook `mul1`, exllamav3 1.7.6); pesos de atencion y MLP en EXL3, embeddings, normas y cabeza de salida en BF16 |
+| Idiomas soportados | No disponibles |
+| Licencia | OpenMDW-1.1 (heredada del modelo de NVIDIA) |
+| Formato de pesos | safetensors dentro del contenedor pulsar (libreria `pulsar`, con codigo personalizado) |
 
 ## Arquitectura y entrenamiento
 
-La build parte de `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16` y cuantiza a EXL3 4,0 bpw los lineales del decodificador: atención q/k/v/o y MLP gate/up/down. Los embeddings de tokens y las normas se conservan en BF16 tal como los distribuye NVIDIA, igual que la cabeza de salida, que se recorta a las 256 filas que el modelo utiliza para responder; el resto de filas se descarta. La cuantización se realizó con exllamav3 1.6.4 usando 250 x 2048 filas de calibración y codebook `mul1`, y los pesos se reempaquetaron byte a byte en el contenedor de pulsar. El repositorio incluye un fichero `SHA256SUMS` que cubre todos los ficheros excepto él mismo y `.gitattributes`.
+El modelo es un modelo de decision derivado de NVIDIA-Nemotron-3.5-Decision-8B-BF16, que a su vez se apoya en la familia Ministral3 (segun las etiquetas del repositorio). No se han publicado datos sobre la arquitectura interna detallada ni sobre el proceso de entrenamiento del modelo base en la informacion disponible. Lo que si detalla la model card es el proceso de cuantizacion: los linears del decoder (atencion q/k/v/o y MLP gate/up/down) se cuantizaron con exllamav3 1.7.6, codebook `mul1`, a 4,0 bpw, y se reempaquetaron byte a byte en el contenedor de pulsar. Los embeddings de tokens y las normas se conservan tal como los distribuye NVIDIA en BF16, y la cabeza de salida conserva las 256 filas con las que el modelo responde, tambien en BF16, omitiendo el resto.
 
-No se dispone de información sobre el entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO) en la documentación proporcionada. El modelo expone tres layouts de atención para el cálculo de decisiones: el predeterminado relee el estado completo por cada pregunta; `state_sees_no_questions` lee el estado una sola vez (más rápido, con probabilidades algo distintas); y `state_sees_all_questions`, el tercer layout de NVIDIA, no está soportado en pulsar. El límite de 16.384 tokens es una restricción de pulsar: las entradas más largas se rechazan en lugar de truncarse.
+La innovacion tecnica principal es la calibracion bidireccional: el modelo lee la entrada en ambos sentidos, por lo que las estadisticas de calibracion se recogieron de esa forma, ejecutando el codigo de NVIDIA sobre peticiones de decision reales. La version del 30 de diciembre de 2026 sustituye la calibracion anterior, que era solo de izquierda a derecha. El repositorio incluye un fichero `SHA256SUMS` que cubre todos los ficheros salvo el propio fichero y `.gitattributes`.
 
 ## Capacidades
 
-- Clasificación y decisión sobre texto: preguntas de sí/no (`noul`, devuelve probabilidad de sí), elección entre dos o más opciones (`choice`) y asignación de nivel sobre una escala ordenada (`score`).
-- Salida con probabilidad calibrada por pregunta, adecuada para umbrales configurables en producción.
-- Múltiples preguntas nombradas sobre un mismo estado en una sola petición (`POST /v1/systemone`).
-- Lectura de estados largos de hasta 16.384 tokens por pregunta en pulsar (131.072 en el código de NVIDIA).
-- Modos de lectura optimizados para muchas preguntas sobre el mismo estado (`state_sees_no_questions`), sacrificando ligeramente la fidelidad de las probabilidades.
-- Compatibilidad con el ecosistema pulsar junto a los contenedores Embed-8B, Rerank-8B y Parse del mismo autor.
-- Generación libre, tool calling, capacidades multimodales o de audio: no disponibles en esta build (la cabeza de salida está recortada a 256 filas de decisión).
+- Clasificacion y decision sobre un estado: preguntas de si/no (`noul`), eleccion entre dos o mas opciones (`choice`) y seleccion de un nivel en una escala ordenada (`score`).
+- Devuelve probabilidades calibradas para cada respuesta, lo que permite fijar umbrales de actuacion.
+- Lectura de estados de hasta 131.072 tokens, con rechazo de entradas mas largas (nunca truncado).
+- Multiples preguntas nombradas sobre el mismo estado en una sola peticion (`POST /v1/systemone`).
+- Optimizacion con varias preguntas sobre estados largos mediante `decision_attention_layout: state_sees_no_questions`, que lee el estado una sola vez (con probabilidades ligeramente distintas al modo por defecto).
+- Ejecucion en GPU Turing (sm_75) en un unico proceso pulsar junto a Embed-8B, Rerank-8B y Parse.
+- No dispone de generacion de texto libre, tool calling ni modo pensamiento segun la informacion disponible; su salida es siempre una respuesta con probabilidad.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: una petición `choice` con criterios por equipo (facturación, soporte, etc.) decide el destino con su probabilidad; el modelo encaja porque cada pregunta es una lectura única del estado y el coste por ticket es una pasada de 8B cuantizado.
-- Triage de urgencia en atención al cliente: la pregunta `noul` "¿necesita respuesta hoy?" sobre el texto del ticket permite priorizar colas con un umbral ajustado sobre la probabilidad devuelta.
-- Moderación y política de contenido: preguntas sí/no enumeradas sobre un mismo texto (por ejemplo, múltiples políticas) evaluadas en una sola petición, con el layout `state_sees_no_questions` para reducir el coste cuando el estado es largo.
-- Scoring de leads o solicitudes: la pregunta `score` sobre una escala ordenada (por ejemplo, interés alto/medio/bajo) permite ordenar entradas y aplicar cortes de negocio con la probabilidad asociada.
-- Validación de formularios y documentos: comprobar hechos o cumplimiento de condiciones sobre textos extensos (hasta 16.384 tokens por pregunta) sin generar respuesta libre, lo que reduce el riesgo de deriva textual.
-- Clasificación por lotes en pipelines internos: la combinación de un contenedor de 4,8 GB y ~1.700-1.900 tokens/s en entrada larga sobre una Quadro RTX 6000 permite desplegar decisión junto a embedding y reranking en una única GPU de 24 GB (~18 GiB los cuatro contenedores).
-- Sistemas RAG con etapa de decisión: usar el contenedor junto a Embed-8B y Rerank-8B para decidir si un documento recuperado responde a la consulta antes de generar, todo en un solo proceso pulsar.
+- Triaje de tickets de soporte: con un estado que contiene el ticket, el modelo responde a preguntas como si el caso es urgente (`noul`) y a que equipo asignarlo (`choice` con criterios billing/support), devolviendo probabilidades para enrutar automaticamente con umbrales.
+- Automatizacion de back office con documentacion larga: gracias a sus 131.072 tokens de contexto, puede evaluar un contrato o expediente completo y responder varias preguntas de cumplimiento o puntuacion (`score`) en una sola ejecucion.
+- Moderacion y clasificacion de contenido: plasmar politicas en preguntas de si/no o escalas ordenadas y usar las probabilidades para decidir entre revision automatica y revision humana.
+- Enrutado de llamadas a herramientas: con el estado formado por el historial y las herramientas disponibles, decidir si hay que invocar una herramienta (`noul`) y cual (`choice`).
+- Evaluacion de calidad en pipelines de datos: puntuar muestras en escalas ordenadas para filtrar o priorizar conjuntos de entrenamiento.
+- Sistemas de recuperacion en dos fases: combinado en el mismo proceso pulsar con Embed-8B y Rerank-8B, decidir sobre los resultados recuperados si son relevantes para la consulta del usuario.
+- Despliegue en hardware legado: su ejecucion en Quadro RTX 6000/RTX 5000 (Turing) permite incorporar decisiones basadas en modelos de 8B a infraestructura que no admite kernels modernos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor sí publica una comparación de fidelidad frente al código de NVIDIA en float32 sobre CPU, con 13 preguntas en 8 peticiones de entre 126 y 9.973 tokens:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si publica una evaluacion de calidad de la cuantizacion frente al modelo sin cuantizar, con 580 preguntas no vistas durante la calibracion (texto, documentacion y llamadas a herramientas), decodificando los pesos EXL3 y ejecutandolos en el codigo de NVIDIA en float16:
 
-| Contenedor | Misma respuesta | Peor diferencia de probabilidad | Peor KL |
-|---|---|---|---|
-| BF16, tal como lo distribuye NVIDIA | 13 / 13 | 0,012 | 0,00028 |
-| EXL3 4,0 bpw (esta build) | 13 / 13 | 0,051 | 0,0067 |
+| Pesos | Misma respuesta | KL media | KL peor | Diferencia media de probabilidad | Peor diferencia |
+|---|---|---|---|---|---|
+| Version actual | 566 / 580 | 0,0036 | 0,13 | 0,021 | 0,23 |
+| Version anterior (antes del 2026-12-30) | 561 / 580 | 0,0050 | 0,10 | 0,025 | 0,20 |
 
-El propio autor advierte que 13 preguntas es un conjunto pequeño y que los umbrales deben fijarse con este contenedor sobre datos propios.
+El error medio es aproximadamente un 28 % menor que el de la version anterior (rango del 95 %: 9 % a 43 %); la diferencia en coincidencia de respuestas es demasiado pequena para ser concluyente. Las probabilidades cambian respecto a la version anterior, por lo que los umbrales de actuacion deben recalibrarse con el nuevo contenedor.
+
+En cuanto a velocidad, en una Quadro RTX 6000 el modelo tarda unos 115 ms en una peticion corta con una pregunta y alcanza entre 1.700 y 1.900 tokens/s con entradas largas. Una lectura de 131.072 tokens tarda unos 15 minutos en una Quadro RTX 5000.
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia: el repositorio ocupa 4,8 GB en disco; en el ejemplo del autor, los contenedores Decision, Embed-8B, Rerank-8B y Parse usan juntos unos 18 GiB de una tarjeta de 24 GB.
-- GPU recomendadas: validado en Quadro RTX 6000 (Turing, sm_75); cualquier GPU con soporte EXL3/pulsar y al menos ~6 GB libres para este contenedor.
-- Cabe en GPU de consumo: sí, siempre que la tarjeta soporte el motor pulsar y EXL3; no se especifican modelos de consumo concretos en la documentación.
-- Despliegue: exclusivamente con pulsar v0.5.9-beta.10 o posterior (`pulsar-server -m /ruta/al/repo --host 127.0.0.1 --port 8400`); no es compatible con el código de NVIDIA ni se indica soporte para vLLM, llama.cpp, Ollama o TGI.
-- Rendimiento medido por el autor en una Quadro RTX 6000: unos 115 ms por petición corta con una pregunta y entre 1.700 y 1.900 tokens/s en entradas largas.
+- VRAM: el contenedor pesa 4,8 GB en disco; junto a Embed-8B, Rerank-8B y Parse ocupa unos 18 GiB de una GPU de 24 GiB. No se indica la VRAM aislada del contenedor de Decision.
+- Memoria de trabajo adicional por longitud de lectura: unos 1,1 GB a 16.384 tokens, 1,8 GB a 32.768 tokens y 6,1 GB a 131.072 tokens.
+- GPU probadas por el autor: Quadro RTX 6000 (Turing, sm_75) para el conjunto completo y Quadro RTX 5000 para la medicion de 131.072 tokens. No se mencionan A100, H100 ni RTX 4090.
+- Encaje en GPU consumer: no disponible; la unica referencia es Turing profesional (Quadro RTX).
+- Despliegue: exclusivamente con el motor pulsar (`pulsar-server -m /path/to/this/repo --host 127.0.0.1 --port 8400`), version v0.5.9-beta.10 o posterior. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: unos 115 ms por peticion corta con una pregunta y 1.700-1.900 tokens/s en entradas largas sobre Quadro RTX 6000; lectura completa de 131.072 tokens en unos 15 minutos sobre Quadro RTX 5000.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Motor | Notas |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Decision-pulsar-k4 (este) | 4.251.537.664 (metadatos Hub) | 16.384 en pulsar | Contenedor pulsar, EXL3 4,0 bpw | OpenMDW-1.1 | Hugging Face, solo pulsar |
-| Nemotron-3.5-Decision-pulsar-bf16 | no disponible | 16.384 en pulsar | Contenedor pulsar, BF16 | OpenMDW-1.1 | Hugging Face, solo pulsar |
-| nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16 | no disponible (nombre comercial 8B) | 131.072 | Safetensors BF16 | OpenMDW-1.1 | Hugging Face, código de NVIDIA |
+| ElytronSystems/Nemotron-3.5-Decision-pulsar-k4 | 4,25B en pesos (base 8B) | 131.072 tokens | OpenMDW-1.1 | pulsar | EXL3 4,0 bpw; calibracion bidireccional; 4,8 GB en disco |
+| ElytronSystems/Nemotron-3.5-Decision-pulsar-bf16 | No disponible | 131.072 tokens | OpenMDW-1.1 | pulsar | Mismos pesos sin cuantizar, segun la model card |
+| nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16 | 8B | No disponible | OpenMDW-1.1 | Codigo de NVIDIA | Modelo base oficial; referencia de calidad |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la única comparación publicada es la tabla de fidelidad frente al BF16 de NVIDIA ya mostrada.
+El repositorio hermano Nemotron-3.5-Decision-pulsar-k4 se distingue del bf16 por la cuantizacion EXL3 (menos memoria y ejecucion en Turing) y de la version oficial de NVIDIA por su empaquetado para pulsar. No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Build no oficial, no afiliada ni respaldada por NVIDIA; la model card de NVIDIA (`NVIDIA_MODEL_CARD.md`, incluida en el repo) se mantiene y sus avisos de uso previsto, limitaciones y seguridad aplican a esta build.
-- Solo carga en pulsar v0.5.9-beta.10 o posterior; no funciona con el código original de NVIDIA ni con otros motores.
-- El contexto efectivo en pulsar está limitado a 16.384 tokens por pregunta, frente a los 131.072 del código original; las entradas más largas se rechazan, no se truncan.
-- El layout `state_sees_all_questions` de NVIDIA no está soportado.
-- El recorte de la cabeza de salida a 256 filas elimina la capacidad de generación libre; el modelo solo responde con probabilidades sobre las preguntas definidas.
-- La calibración de umbrales hecha con la versión BF16 no es directamente trasladable: la cuantización EXL3 introduce diferencias de hasta 0,051 en probabilidad y 0,0067 en KL en el conjunto de evaluación del autor, que es pequeño (13 preguntas).
-- El layout `state_sees_no_questions` cambia ligeramente las probabilidades respecto al predeterminado; hay que validar ambos sobre datos propios si se usa.
-- Idiomas soportados no disponibles en la documentación; no se garantiza cobertura multilingüe.
-- Sesgos conocidos y riesgo de alucinación no documentados específicamente en la información disponible; al ser un modelo de decisión con salida probabilística, conviene no interpretar las probabilidades como certezas absolutas.
-- Licencia OpenMDW-1.1: consultar los términos del enlace antes de uso comercial; la etiqueta del Hub es `other` con licencia declarada OpenMDW-1.1.
+- Es una compilacion no oficial, no afiliada ni respaldada por NVIDIA; la model card de NVIDIA (`NVIDIA_MODEL_CARD.md`, incluida en el repositorio) sigue siendo aplicable en cuanto a uso previsto, limitaciones y seguridad.
+- Solo carga en el motor pulsar (v0.5.9-beta.10 o superior); no hay soporte para otros runtimes.
+- Las probabilidades de la version actual difieren de las de la version anterior: cualquier umbral de decision debe revisarse con datos propios.
+- El modo `state_sees_no_questions` produce probabilidades algo distintas al modo por defecto; conviene comparar ambos antes de usarlo en produccion.
+- El tercer layout de atencion de NVIDIA (`state_sees_all_questions`) no esta soportado.
+- Las entradas de mas de 131.072 tokens se rechazan, nunca se recortan; las lecturas muy largas exigen mucha mas memoria (6,1 GB a 131.072 tokens) y tiempo (unos 15 minutos en Quadro RTX 5000).
+- El modelo no genera texto: solo devuelve respuestas con probabilidad, por lo que no sirve para tareas generativas.
+- No hay informacion publicada sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico de este contenedor.
+- Licencia OpenMDW-1.1: consultar sus terminos antes de uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ElytronSystems/Nemotron-3.5-Decision-pulsar-k4
+- Repositorio Hugging Face: https://huggingface.co/ElytronSystems/Nemotron-3.5-Decision-pulsar-k4
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16
-- Versión BF16 del contenedor pulsar: https://huggingface.co/ElytronSystems/Nemotron-3.5-Decision-pulsar-bf16
-- Contenedor Embed-8B: https://huggingface.co/ElytronSystems/Nemotron-3.5-Embed-pulsar-k4
-- Contenedor Rerank-8B: https://huggingface.co/ElytronSystems/Nemotron-3.5-Rerank-pulsar-k4
-- Contenedor Parse: https://huggingface.co/ElytronSystems/Nemotron-3.5-Parse-pulsar-f16
+- Version sin cuantizar del contenedor: https://huggingface.co/ElytronSystems/Nemotron-3.5-Decision-pulsar-bf16
+- Contenedor hermano Embed-8B: https://huggingface.co/ElytronSystems/Nemotron-3.5-Embed-pulsar-k4
+- Contenedor hermano Rerank-8B: https://huggingface.co/ElytronSystems/Nemotron-3.5-Rerank-pulsar-k4
+- Contenedor hermano Parse: https://huggingface.co/ElytronSystems/Nemotron-3.5-Parse-pulsar-f16
 - Motor pulsar: https://github.com/tylerwagler/pulsar
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/

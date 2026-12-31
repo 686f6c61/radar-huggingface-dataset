@@ -1,101 +1,103 @@
 # aidevgen/Citron-Qwen4-35B-A3B-GGUF
 
 ## Resumen
-Citron-Qwen4-35B-A3B-GGUF es una variante cuantizada en formato GGUF del modelo MoE Qwen/Qwen4-35B-A3B, publicada por aidevgen. Se trata de una sonda de investigacion intermedia: aplica la receta de tensores densos de Pomelo y, ademas, reduce todos los tensores de expertos enrutados a Q3_K en las 40 capas MoE activas.
 
-El propio autor indica que la variante ha fallado su puerta de calidad (KL media de 0,1367 frente al limite estricto de 0,024 y al presupuesto laxo de 0,10) y que no esta recomendada para produccion. Se mantiene publica por transparencia de investigacion y usa la licencia aidevgen-community-license-1.0.
+Citron es una variante de investigacion intermedia del modelo Qwen4-35B-A3B de Qwen, cuantizada a GGUF por aidevgen y publicada bajo el identificador `aidevgen/Citron-Qwen4-35B-A3B-GGUF`. Se trata de un experimento de cuantizacion agresiva que combina la receta de tensores densos de Pomelo con la bajada de los expertos enrutados (tensores `ffn_gate_exps`, `ffn_up_exps` y `ffn_down_exps` de las 40 capas MoE activas) a Q3_K, replicando el patron "_e3" ya probado en la variante Lime. El objetivo era comprobar si el recorte adicional de expertos permitia reducir el tamano del modelo sin salirse del presupuesto de calidad aceptable.
 
-El modelo base tiene 56.376.690.560 parametros (35B activos segun el nombre), soporta solo ingles segun la metadata, y se distribuye en dos partes GGUF que suman unos 28 GB.
+El resultado es negativo: la variante falla el quality gate interno de aidevgen con una divergencia KL media de 0,1367 frente al fichero original `Qwen4-35B-A3B-UD-Q4_K_M`, muy por encima del umbral estricto (KL <= 0,024) y tambien del presupuesto laxo de 0,10 aprobado para variantes con perdida. El autor la mantiene publica unicamente por transparencia investigadora y marca explicitamente que no se recomienda para produccion.
+
+Es relevante ahora porque documenta de forma cuantitativa el limite practico de la cuantizacion de expertos en arquitecturas MoE: bajar los expertos enrutados a Q3_K empeora la calidad de forma sustancial independientemente de la receta de tensores densos empleada (Mango o Pomelo), lo que sirve como evidencia para quien disene pipelines de cuantizacion de modelos MoE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (tipo `qwen4exp`), con tensores de hiper-conexion y bloque MTP/next-token-prediction (bloque 40, no usado en el test) |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | 35B (segun el nombre del modelo; valor exacto de activos por token no disponible) |
-| Longitud de contexto | no disponible (el test de calidad se ejecuto con n_ctx=512) |
-| Tipos de cuantizacion | GGUF con mezcla: Q3_K (expertos enrutados `ffn_gate_exps`/`ffn_up_exps`/`ffn_down_exps`), Q4_K (tensores densos, `output.weight`, `ssm_beta_alpha` y tensores `hc_*`), Q5_K (`token_embd.weight` y bloque 40), Q6_K (`attn_q`/`attn_k`/`attn_v`/`attn_output`), Q8_0 (FFN de expertos compartidos `ffn_*_shexp`) |
-| Idiomas soportados | ingles (en) |
-| Licencia | aidevgen-community-license-1.0 (etiqueta `other`) |
-| Formato de pesos | GGUF (dos partes: 16,49 GB + 11,52 GB; repo de 28,0 GB) |
+| Arquitectura | MoE (transformer con mezcla de expertos), arquitectura GGUF `qwen4exp` |
+| Parametros totales | 56.376.690.560 (56,38 mil millones, segun metadatos del Hub) |
+| Parametros activos | no disponible (el nombre indica 35B-A3B, pero la cifra exacta de parametros activos no se detalla en la informacion proporcionada) |
+| Longitud de contexto | no disponible (la prueba de quality gate se ejecuto con n_ctx=512, pero no es la ventana maxima del modelo) |
+| Tipos de cuantizacion | GGUF con mezcla de tipos: Q3_K (expertos enrutados), Q4_K (tensores densos, `output.weight`), Q5_K (`token_embd.weight`, bloque 40/MTP), Q6_K (atención `attn_q/k/v/output`), Q8_0 (expertos compartidos `ffn_*_shexp`) |
+| Idiomas soportados | en (ingles) |
+| Licencia | aidevgen-community-license-1.0 (etiquetada como `other`) |
+| Formato de pesos | GGUF (dos ficheros: 16,49 GB + 11,52 GB, ~28 GB en total) |
 
 ## Arquitectura y entrenamiento
-El modelo base es Qwen4-35B-A3B, un transformer Mixture-of-Experts. La variante Citron es una recuantiacion en GGUF que reutiliza la receta de tensores densos de Pomelo (mismos niveles Q4_K/Q5_K/Q6_K/Q8_0 en tensores densos y de atencion) y anade un recorte adicional: todos los tensores de expertos enrutados de las 40 capas MoE activas pasan a Q3_K, siguiendo el patron `_e3` de la variante Lime.
 
-No hay informacion sobre datos de entrenamiento, tokens vistos, composicion del dataset ni etapas de RLHF/DPO, ya que este repositorio es unicamente de cuantizacion del modelo base. La evaluacion realizada es una puerta de calidad por divergencia KL frente al archivo `Qwen4-35B-A3B-UD-Q4_K_M` original (10 chunks, n_ctx=512).
+El modelo base es Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos (MoE) con 40 capas MoE activas y un bloque adicional (bloque 40) de prediccion del siguiente token (MTP, multi-token prediction) que en esta variante queda en Q5_K y no se utiliza en las pruebas. La cuantizacion emplea un fichero de importancia (imatrix) y una receta mixta de tipos que combina la receta de tensores densos de Pomelo (`ssm_beta_alpha` y tensores de hiperconexion en Q4_K, atencion en Q6_K, expertos compartidos en Q8_0) con la bajada de todos los expertos enrutados a Q3_K, patron heredado de la variante Lime.
+
+No se dispone de informacion sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la informacion proporcionada. La innovacion tecnica destacable de esta variante es precisamente el experimento de cuantizacion: demostrar empiricamente que el recorte de expertos enrutados a Q3_K produce una divergencia KL de 0,1367 (mediana 0,048, percentil 95 de 0,520, maximo 5,14, con cola pesada), lo que indica que una minoria de tokens diverge de forma acusada respecto al modelo original. El porcentaje de mismo token top es del 85,922% y la relacion PPL(Q)/PPL(base) es de 1,020.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles.
-- Razonamiento y codigo segun las capacidades heredadas del modelo base Qwen4-35B-A3B (no documentadas de forma especifica en esta model card).
-- Capacidad multilingue limitada al ingles segun la metadata del modelo.
-- Uso con llama.cpp (b12969 o superior), ik_llama.cpp y aidevgen engine.
-- Compatible con endpoints (`endpoints_compatible`).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento en esta ficha.
+
+- Generacion de texto conversacional en ingles (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B, aunque degradados por la cuantizacion agresiva de expertos.
+- Soporte de decodificacion especulativa mediante el bloque MTP del modelo base (presente en el fichero, aunque no evaluado en esta variante).
+- Capacidad multilingue limitada al ingles segun los metadatos del modelo.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento extendido en la informacion proporcionada.
 
 ## Casos de uso
-- Investigacion de cuantizacion: replicar el protocolo de puerta de calidad KL (10 chunks, n_ctx=512) frente al Q4_K_M original y comparar con Lime (KL 0,1516) para estudiar el efecto de bajar expertos a Q3_K.
-- Estudio de la receta `_e3` sobre distintas estrategias densas: comparar el resulto en Citron (receta Pomelo) con el de Lime (receta Mango).
-- Pruebas de carga y compatibilidad GGUF: validar la carga en llama.cpp b12969+, ik_llama.cpp y aidevgen engine con archivos divididos en dos partes.
-- Experimentos de memoria en CPU: el poder ejecutarse con ~28 GB de pesos y decodificacion especulativa MTP permite probar despliegues en CPU en equipos con suficiente RAM.
-- Pruebas internas de chat para validar los cambios de la version v1.2.5/v1.2.6 del engine (memoria de chat en 4 bits, comparacion con `--chat-bits 16`).
-- Documentacion de casos negativos: ejemplificar en una publicacion o informe como una cuantizacion agresiva de expertos (Q3_K) supera el presupuesto de perdida de calidad.
+
+- Investigacion sobre cuantizacion de modelos MoE: sirve como caso de estudio reproducible para medir el impacto de bajar expertos enrutados a Q3_K frente a recetas que los mantienen en precisiones superiores, usando el protocolo de divergencia KL con 10 chunks y n_ctx=512.
+- Validacion de pipelines de cuantizacion: util para ingenieros que disenen recetas mixtas de tipos GGUF y necesiten un punto de referencia negativo que delimite el presupuesto de calidad aceptable (KL <= 0,10).
+- Comparacion de recetas densas (Mango frente a Pomelo): permite aislar el efecto de la receta de tensores densos cuando los expertos se cuantizan al mismo nivel, ya que Citron (receta Pomelo, KL 0,1367) mejora ligeramente a Lime (receta Mango, KL 0,1516).
+- Pruebas de carga y despliegue en llama.cpp: los ficheros GGUF cargan en llama.cpp b12969 o superior, ik_llama.cpp o el motor de aidevgen, por lo que sirven para validar compatibilidad de la arquitectura `qwen4exp` en distintas versiones del runtime.
+- Experimentos academicos de sensibilidad a la cuantizacion: el patron de cola pesada (max KLD 5,14) es util para estudiar que tipos de tokens se degradan primero al cuantizar expertos.
+- Evaluacion de motores alternativos: permite comparar el comportamiento de llama.cpp, ik_llama.cpp y el motor de aidevgen sobre el mismo fichero cuantizado en escenarios de investigacion.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Solo se reporta la puerta de calidad de divergencia KL:
 
-| Metrica (vs. Qwen4-35B-A3B-UD-Q4_K_M, 10 chunks, n_ctx=512) | Valor |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor indica explicitamente que no se realizo ninguna prueba de precision ni medicion de velocidad para este fichero; solo se ejecuto el quality gate de divergencia KL.
+
+| Metrica (quality gate KL vs. Qwen4-35B-A3B-UD-Q4_K_M) | Valor |
 |---|---|
-| Mean KLD | 0,136695 ± 0,005832 |
-| Same top-token | 85,922% ± 0,689% |
-| Mean PPL(Q)/PPL(base) | 1,020078 ± 0,014029 |
+| Chunks / contexto de prueba | 10 chunks, n_ctx=512 |
+| KLD media | 0,136695 ± 0,005832 |
+| Mismo token top | 85,922% ± 0,689% |
+| PPL(Q)/PPL(base) | 1,020078 ± 0,014029 |
 | KLD mediana | 0,048 |
 | KLD percentil 95 | 0,520 |
-| KLD maximo | 5,14 (heavy-tailed) |
-| Puerta estricta (KL ≤ 0,024, same-top ≥ 93%) | FALLA (~5,7x por encima) |
-| Presupuesto laxo (~0,10) | FALLA (0,137 > 0,10) |
-| Comparacion con Lime | Lime: KL 0,1516, same-top 84,98% |
-
-No se realizaron pruebas de precision ni mediciones de velocidad para este archivo.
+| KLD maxima | 5,14 |
+| Umbral estricto (KL <= 0,024, same-top >= 93%) | Falla (~5,7x por encima) |
+| Umbral laxo (KL <= 0,10) | Falla (0,137 frente a 0,10) |
 
 ## Requisitos de hardware
-- Tamano de descarga: aproximadamente 28 GB (16,49 GB + 11,52 GB en dos partes).
-- VRAM estimada para inferencia: no disponible como cifra oficial; debe reservarse espacio para los ~28 GB de pesos mas contexto y KV cache, o bien usar RAM del sistema.
-- GPU recomendadas: el modelo esta pensado para CPU segun la documentacion del autor ("recommended CPU command"); no se publican GPUs recomendadas especificas.
-- Cabida en GPU de consumo: no disponible; con 28 GB de pesos no cabe en GPUs de consumo actuales de 24 GB sin offload a RAM.
-- Opciones de despliegue: llama.cpp b12969+, ik_llama.cpp, aidevgen engine (v1.2.4+ para los comandos con `--dld-profile exact_fast`) y llama-server (`-ctk f16 -ctv f16`).
-- Latencia y throughput estimados: no disponibles; el autor no realizo mediciones de velocidad para esta variante.
+
+- VRAM/RAM estimada para inferencia: el fichero completo ocupa unos 28 GB (16,49 GB + 11,52 GB), por lo que se necesita al menos esa cantidad de memoria para cargar todos los pesos; con offload parcial a CPU puede ejecutarse en equipos con menos VRAM.
+- GPU recomendadas: no disponible (no se publican mediciones de velocidad ni requisitos especificos de GPU para esta variante).
+- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas de VRAM solo si se usa offload parcial a CPU, dado que el modelo completo supera los 28 GB; en tarjetas de 32 GB o mas (por ejemplo, RTX 5090 o GPUs de datacenter) cabe completo.
+- Opciones de despliegue: llama.cpp b12969 o superior, ik_llama.cpp, el motor de aidevgen (v1.2.7 recomendada) y, segun los tags, endpoints compatibles; no se menciona soporte explicito de vLLM, TGI u Ollama en la informacion proporcionada.
+- Latencia y throughput: no disponibles; el autor no realizo mediciones de velocidad para este fichero.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Receta | KLD vs Q4_K_M | Same top-token | Estado | Licencia |
-|---|---|---|---|---|---|---|
-| Citron (esta ficha) | 56,38B totales (35B activos) | Pomelo + expertos Q3_K | 0,1367 | 85,92% | Falla puerta de calidad | aidevgen-community-license-1.0 |
-| Lime | no disponible | Mango + expertos Q3_K | 0,1516 | 84,98% | Falla puerta de calidad | no disponible |
-| Pomelo | no disponible | Receta densa | no disponible | no disponible | Aparentemente aprobada (receta base de Citron) | no disponible |
-| Mango | no disponible | Receta densa (referencia CPU) | no disponible | no disponible | Recomendada para uso diario en CPU | no disponible |
-| Cherry | no disponible | Referencia GPU | no disponible | no disponible | Recomendada para uso diario en GPU | no disponible |
+| Modelo | Parametros | Contexto | Calidad (KLD vs. base) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Citron (esta variante) | 56,38B totales | no disponible | 0,1367 (falla gate) | aidevgen-community-license-1.0 | Publico en HF, no recomendado para produccion |
+| Lime-Qwen4-35B-A3B-GGUF | 56,38B totales | no disponible | 0,1516 (falla gate) | aidevgen-community-license-1.0 | Publico en HF, variante "_e3" sobre receta Mango |
+| Pomelo-Qwen4-35B-A3B-GGUF | 56,38B totales | no disponible | no disponible en la informacion | aidevgen-community-license-1.0 | Publico en HF, receta densa de referencia |
+| Mango-Qwen4-35B-A3B-GGUF | 56,38B totales | no disponible | no disponible en la informacion | aidevgen-community-license-1.0 | Publico en HF, variante para CPU |
 
 ## Limitaciones y advertencias
-- **Fallo de puerta de calidad**: el autor declara explicitamente que esta variante ha fallado su propia puerta de calidad y no esta recomendada para produccion.
-- Riesgo de divergencia notable en una minoria de tokens: KLD maximo de 5,14 con cola pesada.
-- No se han ejecutado pruebas de precision (accuracy) ni de velocidad.
-- Solo soporta ingles segun la metadata.
-- Licencia `aidevgen-community-license-1.0` (no es una licencia open source estandar; revisar sus terminos antes de cualquier uso comercial).
-- Los comandos recomendados requieren aidevgen engine v1.2.4 o superior; desde v1.2.5 la memoria de chat esta en 4 bits por defecto en la mayoria de perfiles, lo que puede alterar la redaccion de las respuestas.
-- El bloque 40 (MTP) queda en Q5_K y no se usa en la prueba de calidad, por lo que su comportamiento real en decodificacion especulativa no esta documentado para este archivo.
-- El launcher de aidevgen no selecciona Citron automaticamente; solo se ejecuta con el comando avanzado.
+
+- Falla el quality gate de aidevgen: KLD media de 0,1367 frente al umbral estricto de 0,024 y al laxo de 0,10. El autor lo marca explicitamente como no recomendado para produccion.
+- Cola pesada de divergencia: el KLD maximo de 5,14 indica que una minoria de tokens diverge de forma severa respecto al modelo original, lo que puede producir respuestas incorrectas en casos concretos.
+- Solo ingles: los metadatos declaran unicamente el idioma `en`.
+- Sin pruebas de precision ni velocidad: no hay datos de MMLU, HumanEval, GSM8K ni mediciones de latencia o throughput, por lo que el rendimiento real en tareas concretas es desconocido.
+- Licencia restrictiva: aidevgen-community-license-1.0 (etiquetada como `other`); deben revisarse los terminos del fichero LICENSE antes de cualquier uso comercial.
+- Variante de investigacion: no forma parte de las variantes recomendadas por el autor (Mango, Cherry, Durian, Kiwi, Ternberry) y el lanzador de aidevgen no la selecciona automaticamente.
+- Riesgo de alucinacion: no se documenta de forma especifica, pero la degradacion por cuantizacion agresiva de expertos aumenta la probabilidad de errores en tareas de razonamiento y generacion de codigo.
+- Dependencia de version del runtime: requiere llama.cpp b12969 o superior; versiones anteriores no cargaran la arquitectura `qwen4exp`.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/aidevgen/Citron-Qwen4-35B-A3B-GGUF
+
+- Hugging Face: https://huggingface.co/aidevgen/Citron-Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pomelo (variante de referencia): https://huggingface.co/aidevgen/Pomelo-Qwen4-35B-A3B-GGUF
-- Lime (mismo patron `_e3`): https://huggingface.co/aidevgen/Lime-Qwen4-35B-A3B-GGUF
-- Mango (CPU): https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
-- Cherry (GPU): https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
-- Durian (uncensored): https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF
-- Kiwi (1-bit): https://huggingface.co/aidevgen/Kiwi-Qwen4-35B-A3B-1bit-GGUF
-- Ternberry (ternary): https://huggingface.co/aidevgen/Ternberry-Qwen4-35B-A3B-Ternary-GGUF
-- Aidevgen engine (releases): https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
-- Web del autor: https://aidevgen.org
-- Archivo de licencia: https://huggingface.co/aidevgen/Citron-Qwen4-35B-A3B-GGUF/blob/main/LICENSE
+- Variante Pomelo (receta densa de referencia): https://huggingface.co/aidevgen/Pomelo-Qwen4-35B-A3B-GGUF
+- Variante Lime (patron "_e3" sobre receta Mango): https://huggingface.co/aidevgen/Lime-Qwen4-35B-A3B-GGUF
+- Variante Mango (CPU): https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
+- Variante Cherry (GPU): https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
+- Variante Durian (uncensored): https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF
+- Variante Kiwi (1-bit): https://huggingface.co/aidevgen/Kiwi-Qwen4-35B-A3B-1bit-GGUF
+- Variante Ternberry (ternary): https://huggingface.co/aidevgen/Ternberry-Qwen4-35B-A3B-Ternary-GGUF
+- Motor de aidevgen: https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
+- Sitio del autor: https://aidevgen.org

@@ -2,91 +2,94 @@
 
 ## Resumen
 
-lumi-4b-GGUF es una colección de cuantizaciones GGUF en formato k-quant estático (Q8_0, Q6_K, Q5_K_M y Q4_K_M) del modelo ceia-research/lumi-4b, generada por el usuario ggufvault con llama.cpp. El modelo original es un transformer de tipo SSM/híbrido con arquitectura NemotronHForCausalLM (nemotron_h), 3.973.556.832 parámetros (~3,97 B) y una ventana de contexto declarada de 262.144 tokens. Está especializado en portugués y deriva, según la model card, de la línea de modelos nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16.
+lumi-4b-GGUF es la distribucion cuantizada en formato GGUF del modelo lumi-4b, desarrollado por ceia-research y cuantizado por ggufvault para su ejecucion local con llama.cpp, Ollama, LM Studio o Jan. Se trata de un modelo de generacion de texto de 3.973.556.832 parametros (3,97B) orientado al portugues, derivado de la linea de nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 mediante entrenamiento continuado y destilacion de conocimiento.
 
-El propósito de esta publicación es facilitar el despliegue local del modelo mediante runtimes como llama.cpp, Ollama, LM Studio, Jan u Open WebUI, sin necesidad de GPU de datacenter. Incluye una plantilla de chat ChatML compatible con herramientas ("tool calling") y con modo de razonamiento (etiquetas think). La cuantización reduce el peso del repositorio a 10,2 GB en total, repartidos entre las distintas variantes.
+La relevancia de esta version reside en su ventana de contexto de 262.144 tokens y su arquitectura NemotronHForCausalLM, combinadas con cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) que reducen el peso del modelo a un rango manejable en GPU de consumo. El repo ocupa 10,2 GB e incluye plantilla de chat ChatML con soporte de tool calling y un modo de razonamiento configurable, lo que permite integrarlo en flujos agente y de conversacion multi-turno.
 
-Su relevancia radica en que ofrece un modelo conversacional de casi 4 B de parámetros, entrenado con datos académicos, web y de razonamiento en portugués, con contexto de 256 K y cuantizaciones listas para consumidores. Es una opción práctica para equipos que quieren un LLM en portugués ejecutable en hardware modesto, aunque con la advertencia de que la licencia se declara como "other" y deben revisarse sus términos.
+El modelo esta pensado para desarrolladores que necesitan inferencia en portugues en maquinas locales sin depender de API externas, con un equilibrio entre contexto largo y requisitos de VRAM modestos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NemotronHForCausalLM (nemotron_h), híbrida SSM/transformer según la model card; parámetros exactos de arquitectura no disponibles |
-| Parametros totales | 3.973.556.832 (~3,97 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (256 K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (k-quant estático); existe otro repositorio con IQ4_NL, IQ4_XS, IQ3_M |
-| Idiomas soportados | Portugués (pt); no se declaran otros idiomas oficialmente |
+| Arquitectura | NemotronHForCausalLM (`nemotron_h`), transformer causal de la familia Nemotron 3 Nano |
+| Parametros totales | 3.973.556.832 (3,97B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | Estaticas K-Quant: Q8_0, Q6_K, Q5_K_M, Q4_K_M (iQuants IQ4_NL, IQ4_XS, IQ3_M en repo separado) |
+| Idiomas soportados | Portugues (pt), segun metadatos del Hub y model card |
 | Licencia | other |
-| Formato de pesos | GGUF (repositorio etiquetado también con librería transformers) |
+| Formato de pesos | GGUF (safetensors en el modelo base ceia-research/lumi-4b) |
+
+Datos adicionales: libreria `transformers` con `custom_code`, pipeline `text-generation`, plantilla de chat ChatML (Qwen / Thinking-Ready) de 10.503 caracteres embebida en `tokenizer.chat_template`, tokens de parada `<|im_end|>` y `<|im_start|>`, y valores por defecto de generacion `temperature=1.0`, `top_p=1.0`.
 
 ## Arquitectura y entrenamiento
 
-La model card indica que el modelo base es ceia-research/lumi-4b, con arquitectura `nemotron_h` (clase `NemotronHForCausalLM`), 3,97 B de parámetros y contexto máximo de 262.144 tokens. La línea de origen se atribuye a nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16. No se detallan el número exacto de capas, la dimensión oculta ni la proporción de capas SSM frente a atención, por lo que esos datos quedan como no disponibles.
+La arquitectura declarada es `NemotronHForCausalLM` (tipo `nemotron_h`), perteneciente a la familia NVIDIA Nemotron 3 Nano: un modelo causal de 3,97B de parametros con ventana maxima de 262.144 tokens. No se especifica en la informacion disponible si emplea mezcla de expertos (MoE), mezcla hibrida con capas de estado espacial u otros mecanismos, por lo que los parametros activos quedan como no disponibles.
 
-En cuanto al entrenamiento, las etiquetas del repositorio hacen referencia a "continual-pretraining" y "knowledge-distillation", y se listan los datasets HuggingFaceFW/finepdfs-edu, HuggingFaceFW/fineweb-2, Polygl0t/gigaverbo-v2, nvidia/Nemotron-CC-v2.1, nvidia/Nemotron-Pretraining-Specialized-v1.1 y nvidia/Nemotron-Pretraining-SFT-v1. No se publican el número total de tokens, la composición porcentual del corpus ni la existencia de etapas de RLHF o DPO. La model card menciona un ajuste conversacional y una plantilla de chat ChatML "thinking-ready", pero no describe el procedimiento de alineamiento. Los datos de calibración de las cuantizaciones son un corpus propio de ggufvault (bartowski_v6) que combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca.
+El modelo base ceia-research/lumi-4b se ha obtenido en parte mediante entrenamiento continuado (continual-pretraining) y destilacion de conocimiento (knowledge-distillation) sobre corpus listados en la model card: FinePDFs-edu y FineWeb-2 de HuggingFaceFW, GigaVerbo-v2 de Polygl0t, Nemotron-CC-v2.1, Nemotron-Pretraining-Specialized-v1.1 y Nemotron-Pretraining-SFT-v1 de NVIDIA. No se detallan el numero total de tokens vistos, la composicion porcentual del dataset ni el uso explicito de RLHF o DPO; los datos de SFT vienen implícitos en el uso de Nemotron-Pretraining-SFT-v1. La cuantizacion concretada en este repositorio se realizo con llama.cpp y emplea un corpus de calibracion propio llamado `bartowski_v6` con mezcla estratificada de chat, tool calling, CoT matematico (gsm8k) y codigo Python (python_code_instructions_18k_alpaca).
 
 ## Capacidades
 
-- Generación de texto conversacional en portugués con plantilla ChatML y tokens EOS `<|im_end|>` e `<|im_start|>`.
-- Soporte de function calling y tool calling mediante bloques `<tools>` y `<tool_call>` en la plantilla.
-- Modo de razonamiento ("thinking-ready") con las etiquetas think y control de `enable_thinking` en la plantilla Jinja2.
-- Uso en contexto largo: hasta 262.144 tokens declarados.
-- Capacidad de generación de código y matemáticas inferida de los datasets de calibración (gsm8k, python_code_instructions), aunque no se documenta de forma específica en la model card.
-- Multilingüe limitado: los idiomas oficialmente declarados solo incluyen portugués; los benchmarks incluyen figuras en inglés y portugués, pero no hay confirmación de soporte oficial para otros idiomas.
-- No se documenta soporte de visión, audio ni modalidades adicionales.
+- Generacion de texto conversacional en portugues con plantilla ChatML.
+- Modo de razonamiento encadenado (thinking) habilitable mediante la variable `enable_thinking` de la plantilla Jinja; se recomienda truncar el contenido think en turnos anteriores (`truncate_history_thinking`).
+- Tool calling y function calling mediante bloques `<tool_call>` con JSON `{name, arguments}` y definicion de herramientas en `<tools>`.
+- Soporte para conversaciones multi-turno con historial completo en una ventana de 262.144 tokens.
+- Aplicaciones agente con multiples pasos de razonamiento y llamadas a herramientas.
+- Capacidades inferidas del recipe de entrenamiento (code, matematicas, CoT), aunque la model card no detalla evaluaciones por tarea.
+- No se declara soporte de vision, audio ni multimodalidad en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en portugués en local: desplegado con Ollama o llama.cpp, puede gestionar diálogos multi-turno con contexto largo (hasta 256 K), lo que encaja en escenarios de atención al cliente o asistencia interna en organizaciones lusófonas.
-- Soporte técnico automatizado con herramientas: gracias al formato ChatML con tool calling, se puede conectar a APIs internas para consultar tickets, bases de conocimiento o sistemas de facturación sin modificar el modelo.
-- Generación y asistencia de código en portugués: la integración en LM Studio o llama.cpp permite un asistente de programación local que explica código o completa funciones a partir de Python o JavaScript, aunque con un límite de calidad inferior al de modelos de 7 B o más.
-- Resumen y extracción de información de documentos largos: los 262.144 tokens de contexto permiten pasar informes extensos, expedientes judiciales o artículos académicos en portugués y obtener resúmenes o respuestas puntuales.
-- Clasificación y enrutado de consultas de usuario en un pipeline de agentes: el modelo puede actuar como primer filtro de un flujo multiagente, devolviendo decisiones estructuradas y llamadas a herramientas; su tamaño de 4 B mantiene baja la latencia en CPU o GPU de gama media.
-- Chat interno sobre conjuntos de datos privados con RAG: con contexto largo y cuantizaciones Q4_K_M (~2,5-3 GB), cabe en una GPU consumer como RTX 3060 o 4060 Ti de 8-16 GB junto con el índice vectorial.
-- Traducción y tutoría idiomática en portugués: útil para plataformas educativas o de análisis de sentimiento sobre redes sociales en portugués, siempre con validación humana por el riesgo de alucinación.
+- Atencion al cliente en portugues: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 262.144 tokens) alojando el historial completo del cliente y la base de conocimiento en un unico prompt.
+- Asistentes con tool calling en local: los bloques `<tool_call>` y `<tools>` permiten conectar el modelo a funciones de negocio (consulta de pedidos, busqueda documental) sin servidores externos.
+- Generacion y revision de codigo en IDE: la ventana larga permite introducir archivos o varias dependencias en el contexto y el corpus de calibracion incluye codigo Python, lo que favorece tareas de autocompletado y refactorizacion locales.
+- Procesamiento de documentos extensos en portugues: la combinacion de 262K de contexto y una cuantizacion ligera (Q4_K_M) encaja en resumen y extraccion sobre contratos, informes o expedientes judiciales sin troceado.
+- Agentes ofimaticos o de automatizacion: con razonamiento think activable y llamadas a herramientas, el modelo puede planificar y ejecutar cadenas de acciones como consulta a APIs, redaccion de correos o actualizacion de registros.
+- Chatbots escolares o de atencion publica en portugues sobre GPU de consumo: la licencia `other` debe revisarse antes de desplegar, pero la huella (unos pocos GB en Q4_K_M) permite operar el modelo en estaciones de trabajo modestas.
+- Evaluacion comparativa de modelos destilados de Nemotron 3 Nano: util como punto de referencia local para medir cuantizaciones GGUF del mismo modelo base frente a las variantes i1.
 
 ## Benchmarks y rendimiento
 
-La model card incluye dos figuras (pt_benchmarks.svg y en_benchmarks.svg) copiadas del modelo base ceia-research/lumi-4b, pero no se han proporcionado los valores numéricos en la información disponible. No se han publicado resultados concretos de MMLU, HumanEval, GSM8K u otros benchmarks en la información disponible. Tampoco se aportan mediciones de latencia o throughput para las cuantizaciones GGUF.
+La model card enlaza las graficas `pt_benchmarks.svg` y `en_benchmarks.svg` del modelo base ceia-research/lumi-4b, pero no reproduce resultados numericos en texto. No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada (solo pesos): Q4_K_M ~2,5-3 GB, Q5_K_M ~3-3,5 GB, Q6_K ~3,5-4 GB, Q8_0 ~4,5 GB; a esto se suma la caché KV, que crece linealmente con el contexto (importante con 256 K tokens).
-- GPU recomendadas: cualquier GPU con 6-8 GB (RTX 3060, RTX 4060, RTX 2060) para las cuantizaciones Q4_K_M y Q5_K_M con contexto moderado; 12-16 GB (RTX 4070 Ti, RTX 4080) para Q6_K y Q8_0; para el contexto máximo de 256 K se recomienda hardware con 24 GB o más (RTX 3090/4090, L40S, A10, A100).
-- Cabe en GPU de consumo: sí, en RTX 3060/4060 (8 GB) con Q4_K_M y contexto reducido; también puede ejecutarse en CPU con llama.cpp u Ollama, aunque con mayor latencia.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI. El repositorio se declara compatible con endpoints estándar.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (aproximada, no publicada por el autor): entre ~2,5 y 3,5 GB para Q4_K_M, ~3,5-4,5 GB para Q5_K_M y ~5-6 GB para Q6_K, dependiendo de la longitud de contexto activa.
+- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM cubre todos los niveles; GPU de datacenter (A100, H100, L40S, RTX A6000) para maximizar contexto y concurrencia.
+- GPU de consumo: cabe en RTX 4070, RTX 4080, RTX 4090, RTX 3090 y en portatiles con GPU discretas de 6-8 GB si se usa Q4_K_M y contexto contenido.
+- Opciones de despliegue: llama.cpp (backend nativo de estos GGUF), Ollama, LM Studio, Jan, Open WebUI; despliegue servidor via `llama-server` o vLLM solo con pesos safetensors del modelo base.
+- Latencia y throughput: no disponibles (el repo no publica mediciones).
+- Aviso: la ventana de 262.144 tokens excede la VRAM de GPU de consumo si se explota al maximo; requiere tecnicas de KV cache fuera de GPU o atencion por bloques no documentadas en el repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato / Disponibilidad |
-|---|---|---|---|---|---|
-| ggufvault/lumi-4b-GGUF | 3,97 B | 256 K | pt | other | GGUF (Q4-Q8) |
-| ceia-research/lumi-4b (base) | 3,97 B | 256 K | pt | other | pesos completos (transformers) |
-| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 | 4 B (según nombre) | no disponible | no disponible | no disponible | BF16 |
-| GGUF equivalentes de 4 B en portugués | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| ggufvault/lumi-4b-GGUF (Q4_K_M) | 3,97B | 262.144 | pt | other | GGUF | Cuantizacion estatica K-Quant; rama i-Quant separada `lumi-4b-i1-GGUF` |
+| ceia-research/lumi-4b | 3,97B | 262.144 | pt | other | safetensors | Modelo base sin cuantizar; mismas capacidades |
+| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 | ~4B | no disponible en esta ficha | multilingue | no disponible en esta ficha | safetensors | Ancestro de la linea; no es específico de portugues |
 
-No se dispone de datos de rendimiento ni de comparativas cuantitativas publicadas para estos modelos en la información proporcionada; la comparación se limita a características estructurales.
+La comparativa con alternativas externas de 4B orientadas a portugues (por ejemplo derivados de Llama o Qwen ajustados en `pt`) no se puede completar con datos verificables a partir de la informacion disponible; sus cifras de parametros, contexto y licencia deberian consultarse en sus propias fichas antes de fijar una decision.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": no se detallan los términos exactos de uso comercial en la información disponible. Debe revisarse el repositorio base antes de cualquier despliegue en producción.
-- Riesgo de alucinación inherente a los modelos de 4 B, especialmente en contexto muy largo y en tareas factuales sin herramientas externas.
-- Soporte oficial únicamente declarado para portugués; el rendimiento en castellano, inglés u otros idiomas no está verificado aunque se cite el inglés en las figuras de benchmarks.
-- La cuantización Q4_K_M y similares degradan ligeramente la precisión frente al modelo BF16 original; conviene validar la calidad en la tarea concreta antes de producción.
-- Contexto de 256 K: un contexto tan amplio multiplica el uso de memoria de la caché KV y puede minorar la calidad en el seguimiento de instrucciones remotas.
-- La model card incluye una plantilla Jinja2 extensa con lógica de razonamiento y tool calling; si el runtime no soporta `--jinja` o versiones recientes de llama.cpp, la plantilla puede no interpretarse correctamente.
-- El modelo se ofrece como GGUF pero mantiene la etiqueta `custom_code` y la librería `transformers`: algunos entornos pueden requerir configuración adicional.
-- No hay información sobre sesgos específicos ni sobre mecanismos de seguridad implementados.
+- Licencia `other`: se trata de una licencia no estandar. Antes de uso comercial hay que revisar integramente los terminos en el repositorio base ceia-research/lumi-4b y en NVIDIA-Nemotron-3-Nano-4B-BF16, ya que la cadena de dependencias puede imponer condiciones adicionales.
+- El modelo esta declarado exclusivamente para portugues; la calidad en castellano, ingles u otros idiomas puede degradarse y no esta garantizada.
+- No hay benchmarks numericos publicados en la informacion disponible; la calidad real frente al modelo base sin cuantizar y frente a alternativas no se puede cuantificar.
+- La cuantizacion introduce perdida de precision; se recomienda validar Q4_K_M frente a Q8_0 en tareas sensibles (matematicas, tool calling estricto).
+- Riesgo de alucinacion propio de un modelo de ~4B con destilacion: los hechos y citas deben verificarse en produccion.
+- El modo de razonamiento (thinking) duplica el consumo de tokens y puede disparar latencias en contextos largos; hay que habilitar `truncate_history_thinking` para evitar crecimiento descontrolado del historial.
+- `custom_code` en `transformers` implica confianza en el codigo del repositorio base al cargarlo con `trust_remote_code=True`.
+- Contexto real util: aunque el limite es 262.144 tokens, no se documenta la degradacion de calidad mas alla de 32K-128K; conviene medir en el caso de uso concreto.
+- No se declaran capacidades multimodales ni de audio; si el caso de uso las requiere, este modelo no es adecuado.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/lumi-4b-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Repositorio i1 (iQuants): https://huggingface.co/ggufvault/lumi-4b-i1-GGUF
 - Modelo base: https://huggingface.co/ceia-research/lumi-4b
-- Variante con iMatrix iQuants: https://huggingface.co/ggufvault/lumi-4b-i1-GGUF
-- Modelo de origen: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
+- Linea upstream: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Preprint relacionado (uso de builds GGUF Q4_K_M en experimentos de erasure requests): https://www.preprints.org/frontend/manuscript/15df4f5ed5b4d37867dca92f2df0515b/download_pub
+- Graficas de benchmarks del modelo base: https://huggingface.co/ceia-research/lumi-4b/resolve/main/pt_benchmarks.svg y https://huggingface.co/ceia-research/lumi-4b/resolve/main/en_benchmarks.svg

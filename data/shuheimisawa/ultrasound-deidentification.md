@@ -2,100 +2,99 @@
 
 ## Resumen
 
-Ultrasound de-identification es un par de redes neuronales ONNX desarrolladas por shuheimisawa para la desidentificación de imágenes de ecografía en modo B. El primero, `burned_in_text.onnx`, es un detector de texto quemado en la imagen (nombres, fechas, números, ajustes del escáner y letras sueltas) y el segundo, `ultrasound_area.onnx`, segmenta el área de ecografía dentro de una captura de pantalla del escáner. Ambos modelos están pensados para ejecutarse en CPU con OpenCV o ONNX Runtime, sin necesidad de GPU.
+`ultrasound-deidentification` es un conjunto de tres redes neuronales publicadas por el usuario shuheimisawa en Hugging Face, pensadas para apoyar la desidentificación de imágenes de ecografía en modo B (B-mode). No es un modelo generativo ni un LLM: son tres modelos pequeños en formato ONNX que realizan detección de texto quemado en la imagen, segmentación del área de ecografía dentro de una captura del escáner y lectura opcional de etiquetas clínicas escritas por el ecografista.
 
-El problema que resuelven es la eliminación de identificadores personales impresos en la imagen (burned-in text), un paso crítico para el cumplimiento de normativas como HIPAA o el GDPR antes de compartir o publicar datos ecográficos. El modelo de detección de texto tiene 0,44 millones de parámetros (1,8 MB) y el de segmentación de región 17,1 millones de parámetros (18 MB). Ambos tienen licencia Apache 2.0.
+Las tres redes se ejecutan en CPU con OpenCV o ONNX Runtime, sin necesidad de GPU, y suman en total menos de 20 MB de pesos. Están orientadas a un flujo de trabajo de anonimización donde hay que localizar y eliminar identificadores incrustados en píxeles (nombres, fechas, ajustes del escáner) antes de compartir o almacenar imágenes médicas.
 
-La propuesta es relevante porque los modelos convencionales de OCR fallan en texto ecográfico de bajo contraste o muy pequeño, y el autor aporta validaciones exhaustivas sobre datos sintéticos y repositorios públicos como el Clinical Ultrasound Image Repository de la Universidad de Iowa. Aun así, el autor advierte explícitamente de que se trata de un borrador que requiere revisión humana.
+El proyecto es relevante para equipos de informática médica que necesitan un paso de preprocesado ligero, auditable y desplegable localmente, sin depender de servicios en la nube, dentro de pipelines de anonimización sujetos a normativas como HIPAA o el RGPD.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales convolucionales (CNN), formato ONNX; arquitectura concreta no disponible |
-| Parametros totales | burn_in_text: 0,44 M; ultrasound_area: 17,1 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelos de visión, no texto) |
-| Tipos de cuantizacion | No disponible (modelos distribuidos en ONNX float32) |
-| Idiomas soportados | No disponible (detector de texto genérico, sin dependencia de idioma) |
-| Licencia | Apache 2.0 |
+| Arquitectura | No disponible (redes convolucionales en formato ONNX; el autor no detalla la arquitectura interna) |
+| Parámetros totales | 0,44 M (`burned_in_text.onnx`) + 17,1 M (`ultrasound_area.onnx`) + 0,36 M (`label_reader.onnx`) = aproximadamente 17,9 M en total |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelos de visión, no de lenguaje) |
+| Tipos de cuantización | No disponible (los pesos se distribuyen en ONNX; no se especifican variantes cuantizadas) |
+| Idiomas soportados | No disponibles (el lector de etiquetas reconoce caracteres A-Z, 0-9 y '+'; no es un modelo multilingüe) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | ONNX |
+
+Detalle por fichero:
+
+| Fichero | Tarea | Parámetros | Tamaño | Entrada | Salida |
+|---|---|---:|---:|---|---|
+| `burned_in_text.onnx` | Detección de líneas de texto quemado (nombres, fechas, números, ajustes, letras sueltas) | 0,44 M | 1,8 MB | 4 canales, tamaño divisible por 32: RGB (0-255) y variación entre fotogramas de vídeo | Score 0-1 por cada bloque de 4x4 píxeles |
+| `ultrasound_area.onnx` | Segmentación del área de ecografía dentro de una captura | 17,1 M | 18 MB | 2 canales, 256x256 píxeles | Score 0-1 por píxel |
+| `label_reader.onnx` | Comparación de una línea de texto con una lista de etiquetas dada | 0,36 M | 1,5 MB | 1 canal, 32 píxeles de alto, ancho divisible por 16, rango 0-1 | Score por cada dos columnas para 41 clases (nada, espacio, signo, A-Z, 0-9, +, otra letra) |
 
 ## Arquitectura y entrenamiento
 
-Los modelos son redes convolucionales entrenadas para tareas de detección y segmentación. `burned_in_text.onnx` recibe una entrada de 4 canales (RGB y un cuarto canal de variación temporal para secuencias de vídeo) de cualquier tamaño divisible por 32 y devuelve puntuaciones entre 0 y 1 por cada bloque de 4x4 píxeles. `ultrasound_area.onnx` recibe una imagen de 2 canales de 256x256 píxeles (intensidad y máscara) y devuelve una segmentación por píxel con probabilidades entre 0 y 1.
+El autor no publica en la model card detalles sobre la arquitectura interna de las tres redes (número de capas, bloques convolucionales, mecanismos de atención o diseño exacto de las cabezas de salida), ni sobre el dataset de entrenamiento, el número de muestras, ni si se emplearon técnicas como RLHF, DPO o aumentación de datos. Tampoco describe el proceso de optimización ni la función de pérdida.
 
-El texto del modelo indica que el entrenamiento y la evaluación usan un programa complementario (`ultrasound-deidentification`) que añade procesamiento de cabeceras DICOM, búsqueda entre fotogramas de vídeo cine, ajuste de forma de la región y revisión. No se especifica el número de tokens ni la composición exacta del dataset, ni si se usó RLHF o DPO (no aplica). El autor menciona que los modelos se validaron con fuentes de imagen y fuentes tipográficas que no se usaron en entrenamiento.
+Sí se documenta la interfaz de inferencia y el preprocesado que espera cada red: `burned_in_text.onnx` consume cuatro planos (RGB más un plano de diferencia entre fotogramas, que en imagen fija se deja a cero y en vídeo captura la variación de píxel), `ultrasound_area.onnx` recibe la imagen en gris reescalada a 256x256, centrada en un cuadrado con máscara de validez y transformada mediante `sqrt(gris/255) - 0,4`, y `label_reader.onnx` recibe líneas de texto recortadas, en alto 32, normalizadas por percentiles (5 y 99,5) y con texto claro sobre fondo oscuro. La salida del lector de etiquetas se decodifica con CTC (probabilidad logarítmica de una etiqueta mediante suma logarítmica de trayectorias).
+
+La model card referencia el paper arXiv:2206.03001 en los tags, aunque el contenido de la información disponible no confirma si ese paper corresponde al método de estas redes concretas. El proyecto asociado, `ultrasound-deidentification`, añade pasos que las redes no cubren: cabecera DICOM, búsqueda cruzada entre fotogramas de un cine loop, ajuste de la región, revisión humana y comparación con una lista de etiquetas.
 
 ## Capacidades
 
-- Detección de texto quemado en imágenes de ecografía: nombres, fechas, números, ajustes del escáner y letras sueltas.
-- Segmentación del área de ecografía dentro de capturas de pantalla del escáner.
-- Soporte de vídeo cine mediante el cuarto canal de variación temporal (diferencia entre fotogramas).
-- Ejecución en CPU con OpenCV o ONNX Runtime.
-- No incluye OCR: no lee el texto, solo lo marca.
-- No procesa cabeceras DICOM, nombres de archivo ni metadatos.
-- No es un dispositivo médico.
+- Detección de texto quemado en imágenes de ecografía: localiza líneas de texto (nombres, fechas, números, ajustes del escáner, letras sueltas) sin leer su contenido.
+- Segmentación del área de ecografía dentro de capturas de pantalla del escáner, separando la imagen clínica de los bordes de la interfaz.
+- Sugerencia de etiquetas: compara una línea recortada con una lista cerrada de etiquetas (por ejemplo, R1, R2, L1, L2, Valsalva) y devuelve una puntuación por etiqueta, de modo que solo puede resultar una etiqueta de la lista proporcionada.
+- Procesamiento de vídeo: el plano de variación entre fotogramas permite consolidar la detección a lo largo de un cine loop, considerando los 8 fotogramas consecutivos.
+- Ejecución en CPU con OpenCV (`cv2.dnn`) o ONNX Runtime, sin dependencia de GPU.
+- Preprocesado documentado y reproducible para cada red (reescalado, centrado en cuadrado, normalización por percentiles, umbralizado).
+- No incluye generación de texto, razonamiento, tool calling, agentes, visión general ni capacidades multilingües: son modelos de visión especializados.
 
 ## Casos de uso
 
-- **Anonimización previa a la publicación de imágenes ecográficas en repositorios públicos**: el detector marca líneas de texto quemado y el segmentador delimita el área ecográfica; después un revisor humano valida la salida antes de publicar. Es adecuado porque el modelo tiene alta sensibilidad en texto típico (0 identificadores perdidos de 1.700 en el conjunto de prueba).
-- **Cumplimiento de HIPAA/GDPR en entornos sanitarios**: se integra en un pipeline que añade la eliminación de cabeceras DICOM y metadatos, como en el programa `ultrasound-deidentification`. El modelo cubre la parte de texto impreso y el programa el resto.
-- **Procesamiento de vídeos cine**: el cuarto canal de variación temporal permite detectar identificadores que aparecen de forma intermitente entre fotogramas. El programa busca cada 8 fotogramas, calcula mínimos, máximos y variación por píxel.
-- **Borrador automático para revisión humana**: genera una imagen enmascarada (`draft.png`) que el revisor valida, reduciendo el tiempo de anonimización manual. Es adecuado porque el modelo no pretende ser definitivo: el autor exige revisión humana explícita.
-- **Preprocesado en entornos sin GPU**: ambas redes corren en CPU con OpenCV o ONNX Runtime, lo que permite desplegarlas en portátiles o servidores sin aceleración.
-- **Detección de letras sueltas como identificadores**: el modelo marca iniciales, letras de panel o la «P» de la sonda, que el autor considera parte del texto a eliminar. Nueve de cada diez se marcan correctamente según la validación.
-- **Descartar regiones negras no ecográficas**: el segmentador permite sustituir por negro todo lo que no es imagen ecográfica, no solo el texto, lo que elimina marcas de interfaz u otros elementos.
+- Anonimización por lotes de imágenes de ecografía antes de almacenarlas en un PACS o enviarlas a un estudio multicéntrico: las redes localizan y eliminan el texto quemado y los márgenes de interfaz del escáner, y el programa asociado añade la limpieza de la cabecera DICOM.
+- Flujos de trabajo en hospitales con restricciones de conectividad o privacidad: al ejecutarse en CPU con ONNX Runtime y ocupar menos de 20 MB, el pipeline puede desplegarse en estaciones locales sin enviar datos de paciente a servicios externos.
+- Preprocesado de cine loops de ecografía: el plano de variación entre fotogramas y la búsqueda cada 8 fotogramas permiten que un identificador que aparece solo en algunos fotogramas se detecte de forma consistente.
+- Recuperación de metadatos clínicos antes de la anonimización: el lector de etiquetas sugiere etiquetas como R1 o Valsalva escritas por el ecografista, de modo que la información clínica útil se conserva en un fichero paralelo antes de borrar el texto de la imagen.
+- Auditoría y revisión humana: la salida es un borrador (`draft.png`) que un revisor debe validar, por lo que encaja en un flujo con doble comprobación en entornos regulados.
+- Integración en pipelines de investigación con requisitos de trazabilidad: el código de inferencia está documentado en la model card y se puede versionar junto con los pesos ONNX y la lista de etiquetas.
+- Prototipado rápido en Python con OpenCV: el ejemplo de la model card permite obtener una máscara de texto y de región en pocas líneas, útil para evaluar la viabilidad de un sistema de desidentificación antes de invertir en infraestructura.
 
 ## Benchmarks y rendimiento
 
-Resultados de detección de texto (conjunto sintético de 1.600 imágenes y vídeos cine, 35 diseños de escáner imitados; un identificador se considera perdido si más del 10% de sus trazos permanece visible):
-
-| Tipo | Número | Perdidos (IC 95%) |
-|---|---:|---:|
-| Típico: ≥ 10 px de alto, horizontal, contraste claro | 1.700 | 0 (0,0%, 0,0–0,2%) |
-| Difícil: débil, inclinado, vertical, invertido, 5–9 px, en movimiento o en pocos fotogramas | 1.549 | 9 (0,6%, 0,3–1,1%) |
-| Del anterior, débil: contraste de 12 a 56 de 255 (mediana 31) | 245 | 8 (3,3%, 1,7–6,3%) |
-
-En 350 archivos sin identificadores, el modelo eliminó de media el 0,03% de la imagen (máximo 3,5%). En 128 imágenes de informes de casos publicados con 1.393 textos no usados en entrenamiento, se perdieron 21 textos (1,5%). De 185 letras sueltas en imágenes publicadas, 10 no se marcaron. Las curvas ECG, calipers, flechas y escalas no se consideran texto; un segmento de ECG se marcó en 1 de 110 bucles de ecocardiografía.
-
-Resultados de segmentación de región medidos con el programa completo (incluido el ajuste de forma) sobre un fichero DICOM de cada uno de 1.980 pacientes (992 vídeos cine, 988 imágenes fijas) del Clinical Ultrasound Image Repository de la Universidad de Iowa, ninguno usado en entrenamiento. Los errores completos no se detallan en la información disponible.
-
-Tiempo de inferencia en procesador: la red de texto tarda aproximadamente 1,35 veces lo que la versión anterior.
+No se han publicado resultados de benchmarks en la información disponible. El autor menciona que los resultados del proyecto asociado se obtuvieron con el programa `ultrasound-deidentification`, pero no se incluyen métricas (precisión, recall, IoU, tasa de falsos negativos) en la model card.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: los modelos son pequeños (1,8 MB y 18 MB) y están diseñados para CPU; no requieren VRAM significativa.
-- **GPU recomendada**: no es necesaria; el autor indica ejecución en CPU con OpenCV u ONNX Runtime.
-- **Consumer GPU**: cabe en cualquier GPU moderna, aunque su diseño es para CPU.
-- **Opciones de despliegue**: OpenCV (`cv2.dnn.readNet`) o ONNX Runtime; no se mencionan vLLM, llama.cpp ni Ollama porque no son modelos de lenguaje.
-- **Latencia y throughput**: en procesador, la red de texto tarda aproximadamente 1,35 veces la versión anterior; no hay cifras absolutas de latencia. La red de región mide 256x256 y es de 17,1 M de parámetros.
+- VRAM estimada: no aplica; las tres redes se ejecutan en CPU. Los tamaños de pesos son 1,8 MB, 18 MB y 1,5 MB.
+- GPU recomendadas: no disponible; el autor indica explícitamente ejecución en CPU con OpenCV u ONNX Runtime.
+- Compatibilidad con GPU de consumo: no es necesario; cabe en cualquier CPU moderna por la baja carga de parámetros (aproximadamente 17,9 M en total).
+- Opciones de despliegue: OpenCV `cv2.dnn.readNet`, ONNX Runtime y el programa `ultrasound-deidentification` del repositorio de GitHub. No se documentan despliegues con vLLM, llama.cpp, Ollama o TGI, que no aplican a redes de visión.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Memoria de entrada: `ultrasound_area.onnx` trabaja a 256x256 en 2 canales; `burned_in_text.onnx` acepta cualquier tamaño divisible por 32 y en el ejemplo se reescala para que el lado mayor sea al menos 1024 píxeles; `label_reader.onnx` trabaja con alto 32 y ancho divisible por 16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Licencia | Disponibilidad |
-|---|---:|---|---|---|
-| ultrasound-deidentification (este modelo) | 0,44 M + 17,1 M | Detección de texto + segmentación de región en ecografía | Apache 2.0 | Hugging Face ONNX |
-| Modelos genéricos de OCR (p. ej., Tesseract, EasyOCR) | No disponible | OCR de texto en imagen | No disponible | No disponible |
-| Modelos de segmentación tipo SAM | No disponible | Segmentación genérica de objetos | No disponible | No disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no cita alternativas ni benchmarks frente a otros sistemas de desidentificación de ecografía.
 
-No se dispone de benchmarks comparativos directos con estos modelos en la información proporcionada. El autor compara únicamente con la versión anterior de su propia red (8 identificadores difíciles perdidos frente a 9 ahora; 32 textos perdidos en informes de casos frente a 21 ahora) y señala que las imágenes publicadas se usaron para elegir entre versiones.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `shuheimisawa/ultrasound-deidentification` | ≈17,9 M (tres redes) | No aplica | No disponible | Apache-2.0 | Hugging Face y GitHub |
+| Alternativas similares | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- **Revisión humana obligatoria**: el autor indica que una persona debe revisar cada imagen; las redes fallan en algunos identificadores.
-- **No procesa metadatos**: no elimina cabeceras DICOM, nombres de archivo ni metadatos; para ello hace falta el programa `ultrasound-deidentification`.
-- **No es dispositivo médico**: su uso por sí solo no acredita cumplimiento de HIPAA ni del GDPR.
-- **Texto débil**: los identificadores de bajo contraste (12–56 de 255) se pierden hasta en un 3,3% de los casos.
-- **Falsos positivos**: en imágenes sin identificadores se eliminó hasta un 3,5% de la imagen (media 0,03%); se puede marcar un segmento de ECG en ecocardiografía (1 de 110 casos).
-- **Letras sueltas**: no se distinguen de marcas; 10 de 185 letras sueltas no se marcaron, y el dato puede ser ligeramente favorable porque esas imágenes se usaron para elegir versión.
-- **Idiomas no especificados**: no hay dependencia explícita de idioma, pero no se documentan los idiomas soportados.
-- **Licencia**: Apache 2.0 permite uso comercial con atribución, pero no se concede garantía de exactitud.
-- **Tamaño del repositorio**: se indica 0,0 GB, aunque los ficheros suman aproximadamente 19,8 MB.
+- Un revisor humano debe validar cada imagen: las redes omiten algunos identificadores.
+- No procesan la cabecera DICOM, el nombre de fichero ni los metadatos asociados; esos pasos los cubre el programa `ultrasound-deidentification`.
+- No son un dispositivo médico y su uso aislado no establece cumplimiento con HIPAA ni con el RGPD.
+- `burned_in_text.onnx` marca líneas de texto pero no las lee, por lo que no puede distinguir entre texto sensible y texto clínicamente relevante.
+- El lector de etiquetas solo puede devolver etiquetas presentes en la lista que se le pasa; no es un OCR general.
+- El lector de etiquetas asume texto claro sobre fondo oscuro y un recorte ajustado de una sola línea.
+- La detección de texto en imágenes fijas deja el cuarto plano a cero, de modo que pierde la información de variación entre fotogramas que sí usa en vídeo.
+- El autor advierte de que las letras apenas unos niveles de gris por encima del negro son difíciles de detectar y recomienda elevar las zonas casi negras antes de la detección de texto.
+- No hay métricas publicadas de precisión, recall ni falsos negativos, por lo que el rendimiento en un dominio clínico concreto debe medirse antes de producción.
+- El repositorio aparece en Hugging Face con 0 descargas y 0 likes, por lo que no hay evidencia pública de adopción ni de validación externa.
+- La licencia Apache-2.0 permite uso comercial, pero la ausencia de validación regulatoria limita su uso en entornos asistenciales sin controles adicionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shuheimisawa/ultrasound-deidentification
-- Repositorio GitHub: https://github.com/shuheimisawa/ultrasound-deidentification
-- Clinical Ultrasound Image Repository (Universidad de Iowa): https://registry.opendata.aws/clinical-ultrasound-image-data/
-- Paper de referencia: arXiv 2206.03001 (https://arxiv.org/abs/2206.03001)
+- Repositorio del programa asociado: https://github.com/shuheimisawa/ultrasound-deidentification
+- Paper referenciado en los tags: https://arxiv.org/abs/2206.03001

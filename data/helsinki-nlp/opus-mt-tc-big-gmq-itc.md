@@ -2,106 +2,116 @@
 
 ## Resumen
 
-`opus-mt-tc-big-gmq-itc` es un modelo de traduccion automatica neuronal desarrollado por el grupo de investigacion de lenguaje natural de la Universidad de Helsinki (Helsinki-NLP) dentro del proyecto OPUS-MT. Forma parte de la familia "tc-big" (transformer con vocabulario compartido de gran tamano) y cubre la direccion de traduccion desde lenguas germanicas nordicas (danés, islandes y noruego bokmal) hacia lenguas italicas y otras lenguas europeas (catalan, frances, gallego, italiano, portugues, rumano y espanol).
+`opus-mt-tc-big-gmq-itc` es un modelo de traduccion automatica neuronal desarrollado por el grupo Helsinki-NLP (Universidad de Helsinki) dentro de la familia OPUS-MT. Implementa un sistema de traduccion multilingue "muchos a muchos" del grupo germanico (danés, islandés, noruego bokmål, sueco) hacia el grupo italico/romance (catalan, frances, gallego, italiano, portugues, rumano, espanol), cubriendo 11 idiomas en total.
 
-El modelo esta basado en la arquitectura MarianMT, una red transformer encoder-decoder, con 235.775.601 parametros y un vocabulario compartido entre todas las lenguas del par. Su relevancia practica radica en que permite traduccion multilingue many-to-many de alta calidad con un unico checkpoint de ~2,5 GB, entrenado sobre datos de OPUS y evaluado en el benchmark FLORES-101.
+El modelo resuelve el problema de traduccion entre lenguas de baja y media recursos del norte de Europa y lenguas romanicas mediante un unico checkpoint de 235,8 millones de parametros, en lugar de mantener un par de modelos independiente por cada combinacion de idiomas. Forma parte de la iniciativa OPUS-MT de traduccion abierta y se distribuye con licencias permisivas (Apache 2.0 y CC-BY 4.0), lo que facilita su uso comercial y su integracion en pipelines de traduccion.
 
-Se distribuye bajo licencias permisivas (Apache 2.0 y CC-BY 4.0) y esta integrado en la libreria Transformers, por lo que puede desplegarse con codigo estandar de `MarianMTModel` sin dependencias adicionales.
+Es relevante ahora porque la traduccion automatica con modelos ligeros y abiertos sigue siendo una alternativa solida frente a APIs propietarias cuando se necesita privacidad, control de costes o despliegue on-premise, y porque este checkpoint ofrece cobertura de idiomas escandinavos y romanicos en un solo modelo de tamano moderado (2,5 GB en el repositorio).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MarianMT (transformer encoder-decoder seq2seq) |
+| Arquitectura | Marian (transformer encoder-decoder) |
 | Parametros totales | 235.775.601 |
-| Parametros activos | no aplica (modelo denso) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ca, da, es, fr, gl, is, it, nb, pt, ro, sv |
-| Licencia | apache-2.0 y cc-by-4.0 |
+| Licencia | apache-2.0 (etiquetado tambien como cc-by-4.0) |
 | Formato de pesos | safetensors, PyTorch, TensorFlow |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura MarianMT: un transformer encoder-decoder con atencion multipunto y normalizacion de capas, entrenado de forma supervisada sobre pares de frases paralelas extraidos del corpus OPUS (conjunto de corpus publicos multilingues). La variante "tc-big" indica un vocabulario conjunto compartido para todas las lenguas del modelo, lo que permite codificar la direccion de traduccion mediante un token de fuente y reducir el numero de checkpoints necesarios frente al enfoque clasico de un modelo por par de lenguas.
+El modelo emplea la arquitectura Marian, un transformer secuencia-a-secuencia con encoder y decoder, del tipo utilizado en la familia OPUS-MT. El sufijo `tc-big` indica que se trata de una variante "many-to-many" de mayor tamano dentro de la coleccion opus-mt-tc, entrenada de forma conjunta para traducir entre los idiomas del grupo germanico (gmq) y del grupo italico (itc). Los detalles concretos sobre el numero de tokens de entrenamiento, la composicion del dataset y si se aplico RLHF o DPO no estan disponibles en la informacion proporcionada.
 
-La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron etapas de ajuste fino con RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+Los resultados publicados se evaluan sobre el conjunto de test `flores101-devtest`, un benchmark estandar de traduccion multilingue que cubre 101 idiomas. El modelo esta orientado a la direccion germanico -> italico segun los resultados declarados (danés, islandés y noruego bokmål hacia catalan, frances, gallego, italiano, portugues, rumano y espanol).
 
 ## Capacidades
 
-- Traduccion automatica de texto entre danés, islandes, noruego bokmal y las lenguas italicas/espanolas incluidas en su vocabulario (catalan, frances, gallego, italiano, portugues, rumano y espanol).
-- Generacion de texto condicionada por token de direccion de traduccion, tipica de modelos seq2seq Marian.
-- Procesamiento por lotes de frases o parrafos cortos de forma eficiente con `pipeline("translation")`.
-- No se documentan capacidades de tool calling, uso de agentes, razonamiento multi-paso, modo de pensamiento, vision ni audio en la informacion disponible.
-- No se documentan capacidades especializadas adicionales mas alla de la traduccion.
+- Traduccion automatica de texto de muchos a muchos entre 11 idiomas: ca, da, es, fr, gl, is, it, nb, pt, ro y sv.
+- Traduccion especificamente desde idiomas germanicos (danés, islandés, noruego bokmål; sueco listado en el tag de idiomas) hacia idiomas romanicos.
+- Generacion de texto secuencia a secuencia (pipeline `translation` de transformers).
+- Capacidad multilingue en un unico checkpoint, sin necesidad de seleccionar un modelo distinto por par de idiomas.
+- No dispone de tool calling, function calling, modo de razonamiento ni capacidades de vision, audio o agentes: es un modelo estrictamente de traduccion.
+- Soporte de inferencia en PyTorch y TensorFlow a traves de la libreria `transformers`.
+- Compatible con endpoints de inferencia (tag `endpoints_compatible` del Hub).
 
 ## Casos de uso
 
-- Traduccion multilingue automatica de contenidos editoriales: el modelo traduce contenidos en danés, islandes o noruego a espanol, catalan, frances, gallego, italiano, portugues y rumano con un unico pipeline de Transformers.
-- Localizacion de documentacion tecnica: integrar el modelo en un flujo de pre-traduccion para acelerar el trabajo de revisores humanos en productos con presencia en mercados nordicos y del sur de Europa.
-- Traduccion de titulares y resumenes de noticias en tiempo casi real: aprovechando el checkpoint compacto (2,5 GB) y la inferencia CPU/GPU de MarianMT, se puede servir sobre CPU en infraestructuras modestas.
-- Procesamiento de atencion al cliente bilingue: enrutar mensajes de usuarios nordicos hacia agentes hispanohablantes o italicos traduciendo automaticamente cada turno en un chat multi-turno.
-- Generacion de subtitulos y traduccion de transcripciones: convertir transcripciones de audio en danés, islandes o noruego a otras lenguas del catalogo, con latencia reducida respecto a modelos generativos de mayor tamano.
-- Enriquecimiento de corpus academicos y datasets de investigacion: pre-traducir conjuntos multilingues antes de su anotacion o publicacion, dado que el modelo ha sido entrenado sobre OPUS y evaluado en FLORES-101.
-- Traduccion de mensajes en aplicaciones comunitarias o foros: integrar el modelo como endpoint ligero en backends Flask/FastAPI para traduccion bajo demanda de publicaciones de usuarios.
+- Traduccion de documentacion tecnica: el modelo puede traducir guias y manuales entre idiomas nordicos y romanicos con un solo checkpoint, lo que simplifica el mantenimiento de contenido multilingue en un repositorio.
+- Localizacion de sitios web y aplicaciones: integrado en un pipeline batch, traduce cadenas de interfaz desde danés o noruego bokmål hacia espanol, catalan o portugues, evitando depender de APIs externas y manteniendo los datos en el servidor.
+- Atencion al cliente en mercados nordicos: permite traducir consultas de usuarios procedentes de Escandinavia hacia lenguas romance para que un agente humano o un sistema posterior las procese.
+- Normalizacion y enriquecimiento de corpus de investigacion: util como paso de preprocesado para alinear conjuntos de datos comparables entre idiomas del norte de Europa y del sur, por ejemplo en estudios de linguistica computacional.
+- Traduccion de contenido editorial y noticias: con resultados BLEU que permiten un borrador de calidad utilizable en humanos como paso posterior de post-edicion.
+- Generacion de subtitulos o transcripciones traducidas: dado su tamano moderado, permite desplegarlo en un servidor sencillo para traducir lineas de guiones de forma por lotes.
+- Traduccion en entornos con requisitos de privacidad: al ser un modelo abierto y pespues ligero (235,8 M de parametros), puede ejecutarse en infraestructura propia sin enviar texto confidencial a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor sobre `flores101-devtest` (no verificados):
 
-| Tarea | Dataset | BLEU | chr-F |
-|---|---|---|---|
-| Translation dan-cat | flores101-devtest | 33.4 | 0.59224 |
-| Translation dan-fra | flores101-devtest | 38.3 | 0.63387 |
-| Translation dan-glg | flores101-devtest | 26.4 | 0.54446 |
-| Translation dan-ita | flores101-devtest | 25.7 | 0.55237 |
-| Translation dan-por | flores101-devtest | 36.9 | 0.62233 |
-| Translation dan-ron | flores101-devtest | 31.8 | 0.58235 |
-| Translation dan-spa | flores101-devtest | 24.3 | 0.52453 |
-| Translation isl-cat | flores101-devtest | 22.7 | 0.48930 |
-| Translation isl-fra | flores101-devtest | 26.2 | 0.52704 |
-| Translation isl-glg | flores101-devtest | 18.0 | 0.45387 |
-| Translation isl-ita | flores101-devtest | 18.6 | 0.47303 |
-| Translation isl-por | flores101-devtest | 24.9 | 0.51381 |
-| Translation isl-ron | flores101-devtest | 21.6 | 0.48224 |
-| Translation isl-spa | flores101-devtest | 18.1 | 0.45786 |
-| Translation nob-cat | flores101-devtest | 28.9 | 0.55984 |
-| Translation nob-fra | flores101-devtest | 33.8 | 0.60102 |
-| Translation nob-glg | flores101-devtest | 23.4 | 0.52145 |
-| Translation nob-ita | flores101-devtest | 22.2 | 0.52619 |
+| Direccion | BLEU | chr-F |
+|---|---|---|
+| dan-cat | 33,4 | 0,59224 |
+| dan-fra | 38,3 | 0,63387 |
+| dan-glg | 26,4 | 0,54446 |
+| dan-ita | 25,7 | 0,55237 |
+| dan-por | 36,9 | 0,62233 |
+| dan-ron | 31,8 | 0,58235 |
+| dan-spa | 24,3 | 0,52453 |
+| isl-cat | 22,7 | 0,48930 |
+| isl-fra | 26,2 | 0,52704 |
+| isl-glg | 18,0 | 0,45387 |
+| isl-ita | 18,6 | 0,47303 |
+| isl-por | 24,9 | 0,51381 |
+| isl-ron | 21,6 | 0,48224 |
+| isl-spa | 18,1 | 0,45786 |
+| nob-cat | 28,9 | 0,55984 |
+| nob-fra | 33,8 | 0,60102 |
+| nob-glg | 23,4 | 0,52145 |
+| nob-ita | 22,2 | 0,52619 |
+| nob-por | no disponible | no disponible |
 
-(Los valores son los declarados en el model-index de la model card; la informacion disponible no incluye el resto de direcciones como nob-por.)
+El par danés-frances obtiene el mejor resultado (BLEU 38,3) y los pares desde islandés hacia lenguas romanicas son los mas debiles (BLEU 18,0-26,2), lo que es coherente con el menor volumen de datos paralelos disponibles para islandés.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 1 GB de pesos; en FP16/BF16 no disponible en la informacion proporcionada, pero por tamano (235 M de parametros, ~2,5 GB de repo) es ejecutable en consumer GPU.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano cabe con holgura en GPU consumer como RTX 3060, RTX 3090 o RTX 4090 y en GPU de centro de datos como A100 o H100.
-- Cabe en consumer GPU con holgura: si, dado el tamano de 235 M de parametros y el repo de 2,5 GB.
-- Opciones de despliegue: la libreria Transformers (`MarianMTModel`, `pipeline("translation")`) es la opcion documentada; no se documenta soporte explicito para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Inferencia en punto flotante completo (fp32): aproximadamente 0,94 GB de pesos (235,8 M x 4 bytes), sin contar activaciones; en la practica se recomienda al menos 2 GB de VRAM.
+- Inferencia en fp16: alrededor de 0,47 GB de pesos; cabe en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, GTX 1660 o superiores).
+- Cuantizacion a 8 bits: ~0,24 GB de pesos; funciona en GPU con 1-2 GB de VRAM.
+- Se puede ejecutar en CPU para cargas por lotes con latencias mas altas; no se dispone de datos de throughput publicados.
+- Opciones de despliegue: `transformers` (pipeline `translation`), servidores de inferencia compatibles con `transformers` (por ejemplo TGI), exportacion con `onnxruntime`; tambien soporte en TensorFlow.
+- Tamano del repositorio completo: 2,5 GB (incluye pesos en varios formatos).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Helsinki-NLP/opus-mt-tc-big-gmq-itc | 235.775.601 | no disponible | BLEU 18,0-38,3 en FLORES-101 | apache-2.0 / cc-by-4.0 | Hugging Face |
-| Helsinki-NLP/opus-mt (modelos por par) | no disponible | no disponible | no disponible | permisiva (proyecto OPUS) | Hugging Face |
-| MarianMT clasico | no disponible | no disponible | no disponible | permisiva | Hugging Face / MarianNMT |
-| NLLB-200 (familia) | no disponible | no disponible | no disponible | CC-BY-NC | Hugging Face |
+No se dispone de datos de comparacion con otros modelos en la informacion proporcionada. A modo de referencia de la propia familia OPUS-MT, existes checkpoints especificos por par o por direccion (por ejemplo, modelos germanico -> italico mas pequenos o modelos individuales por par de idiomas), pero no se han aportado sus metricas para construir una comparativa. Tampoco se incluyen resultados de modelos como NLLB-200 o M2M-100 en la informacion disponible.
 
-No se dispone de datos concretos de rendimiento de los modelos comparados en la informacion proporcionada, por lo que la comparativa es estructural.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento comparable |
+|---|---|---|---|---|---|
+| opus-mt-tc-big-gmq-itc | 235,8 M | no disponible | apache-2.0 / cc-by-4.0 | Hugging Face | BLEU 18,0-38,3 (FLORES-101) |
+| Otros checkpoints OPUS-MT (por par) | no disponible | no disponible | Apache 2.0 / CC-BY 4.0 | Hugging Face | no disponible |
+| NLLB-200 | no disponible | no disponible | CC-BY-NC (segun version) | Hugging Face | no disponible |
+| M2M-100 | no disponible | no disponible | MIT (segun version) | Hugging Face | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Riesgo de alucinacion: inherente a los modelos seq2seq de traduccion; no se documenta una evaluacion especifica.
-- Limitaciones de contexto o idioma: el modelo solo cubre el conjunto de lenguas indicado (ca, da, es, fr, gl, is, it, nb, pt, ro, sv); no se documenta la longitud maxima de contexto en la informacion disponible.
-- Restricciones de licencia para uso comercial: la licencia dual apache-2.0 / cc-by-4.0 permite uso comercial con atribucion segun los terminos de cada una.
-- Caveats para produccion: no se documentan pasos de verificacion humana, evaluacion de calidad en dominios especificos ni analisis de robustez frente a entradas ruidosas en la informacion disponible.
+- Es un modelo exclusivamente de traduccion: no razona, no genera codigo ni mantiene conversaciones multi-turno.
+- No hay informacion sobre longitud maxima de contexto; los modelos Marian suelen limitar la secuencia de entrada (habitualmente a unos 512 tokens), por lo que textos largos deben dividirse en segmentos.
+- Los resultados de los pares con islandes (BLEU 18-26) son notablemente inferiores a los de danés y noruego bokmål, por lo que la calidad puede ser insuficiente para publicacion sin revision humana en esos pares.
+- Riesgo de alucinacion y omision de contenido en textos largos o dominios muy especializados (terminologia juridica, medica, tecnica).
+- Sesgos de genero, registro y variantes dialectales heredados de los corpus de entrenamiento OPUS; no se han publicado analisis especificos de sesgo para este checkpoint.
+- Aunque la etiqueta de licencia principal es Apache 2.0, el modelo tambien aparece con CC-BY 4.0; conviene revisar la model card completa y los terminos de los datos de entrenamiento OPUS antes de un uso comercial.
+- El modelo no ha sido verificado de forma externa: todas las metricas declaradas tienen `verified: false`.
+- No se dispone de informacion sobre cuantizaciones publicadas (GGUF, 4-bit) ni sobre compatibilidad con llama.cpp.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-gmq-itc
-- Repositorio OPUS-MT (proyecto Helsinki-NLP): https://github.com/Helsinki-NLP/Opus-MT
-- Paper de Marian: https://arxiv.org/abs/1804.00344
-- Datasets OPUS: https://opus.nlpl.eu/
+- Modelo en Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-gmq-itc
+- Organizacion Helsinki-NLP: https://huggingface.co/Helsinki-NLP
+- Repositorio OPUS-MT (proyecto): https://github.com/Helsinki-NLP/OPUS-MT
+- Paper de la familia OPUS-MT: no disponible en la informacion proporcionada
+- Demo: no disponible
+- Flores-101: https://github.com/facebookresearch/flores

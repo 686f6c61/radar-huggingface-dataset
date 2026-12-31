@@ -2,92 +2,105 @@
 
 ## Resumen
 
-NEXI-S1 es un modelo de decisión de muy pequeño tamaño (1,14 millones de parámetros) desarrollado por nexiloopofficial, diseñado específicamente como capa de decisión para agentes de uso de ordenador y navegador (computer-use / browser-use). Recibe un objetivo, el historial de pasos y los candidatos tipados de interfaz de una página (botones, campos de entrada, enlaces con sus acciones asociadas) y devuelve o bien el candidato correcto o bien una abstención explícita.
+NEXI-S1 es un modelo de decisiones tipadas desarrollado por nexiloopofficial: un scorer de atención sobre opciones que, dado un objetivo y K acciones candidatas tipadas, puntúa cada candidato y puede abstenerse cuando el objetivo queda fuera de la distribución de entrenamiento. Se trata de un transformer encoder-only de unos 1,14 millones de parámetros, con vocabulario hash de 4096 palabras y sin dependencia de tokenizer, pensado para ejecutarse en tiempo real sobre CPU.
 
-Su propuesta es sustituir las llamadas a LLM completas que habitualmente se usan como capa de decisión en pilas de agentes (que cuestan segundos y requieren red) por un scorer local de atención sobre opciones que se ejecuta en CPU en aproximadamente 300 ms por decisión con unos 200 MB de RAM. La propiedad diferencial es la abstención condicionada a los candidatos: la cabeza de abstención ve tanto el objetivo como el conjunto de candidatos, de modo que puede declarar que nada en la página sirve al objetivo, algo crítico para el control autónomo de interfaz.
+Su función principal es sustituir heurísticos simples de solapamiento léxico en bucles de control de agentes informáticos (computer-use agents, CUA) y delegar decisiones por paso a un modelo local de 2 ms por forward pass, en lugar de consultar un LLM multimodolar en la nube con latencias de varios segundos por paso. El repositorio y la model card describen dos versiones: una v1 centrada en episodios de navegador y una v2 (2026-12-27) que añade 16 episodios de control de aplicaciones de escritorio (menús, diálogos, selectores de ficheros, pestañas, scroll/zoom, renombrar, papelera, imprimir, undo y portapapeles), así como filas de abstención más difíciles.
 
-El repositorio incluye los pesos (`s1_v1.pt`), la arquitectura (`model.py`), el generador de datos de entrenamiento (`data.py`) y el entrenador (`train.py`). Se publica bajo licencia Apache 2.0.
+Es relevante ahora porque los agentes de escritorio y navegador requieren decidir cientos de acciones por tarea, y la latencia del decisor condiciona el coste y la viabilidad de bucles cerrados. NEXI-S1 demuestra que un clasificador muy pequeño, entrenado sobre distribución sintética, puede alcanzar una precisión de elección y una precisión/recall de abstención cercanas al 100 % en dicha distribución con coste computacional despreciable, aunque el propio autor advierte de que dicha métrica no constituye una comparación justa con APIs de decisión de frontera.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Scorer de atención sobre opciones (option-attention scorer) con codificador sin posiciones (positionless encoder) |
-| Parámetros totales | 1,14 millones (1.14M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos en `s1_v1.pt`; no se documentan formatos cuantizados) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer encoder-only (scorer de atención sobre opciones) |
+| Parámetros totales | 1.136.002 (v1) / ~1,14 M (v2) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos en PyTorch `.pt`; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | no disponible (vocabulario hash de 4096 palabras, sin tokenizer) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`s1_v1.pt`) |
+| Formato de pesos | PyTorch `.pt` (`s1_v1.pt`, `s1_v2.pt`); los pesos no se distribuyen en git y se regeneran con los scripts de entrenamiento del repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un scorer de atención sobre opciones de 1,14M de parámetros. Dado un objetivo, un historial de pasos y una lista de candidatos de interfaz tipados (botones, inputs, enlaces con sus acciones), puntúa cada candidato y decide entre seleccionar uno o abstenerse. La cabeza de abstención está condicionada tanto al objetivo como a los candidatos, lo que permite la abstención consciente del contexto de la página. El codificador es sin posiciones: empareja por contenido de tokens, no por orden de palabras, lo que constituye una limitación explícita reconocida por el autor.
+El modelo es un transformer encoder-only que recibe un objetivo textual y un conjunto de K acciones candidatas tipadas (por ejemplo, `{"id": "b1", "action": "click", "label": "Log in button"}`) y produce una distribución de probabilidad sobre los candidatos más una probabilidad de abstención. En lugar de un tokenizer BPE o SentencePiece, utiliza un vocabulario hash de 4096 palabras, lo que elimina dependencias externas y simplifica el despliegue. La API expuesta devuelve un diccionario con `choice`, `probs`, `abstain_prob` y `abstained`, lo que facilita integrar la abstención como una rama explícita del planificador.
 
-El entrenamiento se realizó sobre datos de episodios sintéticos generados por `data.py`, con el entrenador incluido en `train.py`. No se documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. No se mencionan innovaciones como decodificación especulativa o atención lineal.
+El entrenamiento es enteramente sintético y separable según la model card. La v1 se entrenó aproximadamente 33 minutos sobre 8 núcleos de CPU; la v2 se entrenó en 72 segundos sobre 8 núcleos de CPU, incorporando los episodios de navegador de la v1 más 16 episodios de control de aplicaciones de escritorio y filas adicionales de abstención con objetivos no servibles. La model card no detalla si hubo RLHF, DPO ni otras fases de ajuste; no hay información sobre composición exacta del dataset, número de tokens de entrenamiento ni regularizadores aplicados. El autor reconoce explícitamente que la distribución es sintética y separable y que los resultados al 100 % en held-out son válidos solo dentro de esa distribución.
 
 ## Capacidades
 
-- Selección de candidatos de interfaz: elige el elemento correcto (botón, campo, enlace) entre los candidatos tipados de una página dado un objetivo y el historial de pasos.
-- Abstención condicionada a candidatos: puede declarar que ningún candidato de la página sirve al objetivo, propiedad de seguridad para control autónomo de UI.
-- Decisión local de baja latencia: aproximadamente 300 ms por decisión en CPU, con unos 200 MB de RAM.
-- Integración en bucles de agente: pensado como capa de decisión dentro de un driver de agente de navegador (NEXI-CUA).
-- No se documentan capacidades de generación de texto libre, razonamiento general, código, matemáticas, visión, audio, tool calling genérico, agentes multi-paso autónomos ni multilingüismo más allá de su función de scoring.
+- Puntuación de acciones candidatas tipadas: dada una meta y K candidatos, ordena y selecciona la opción más probable.
+- Abstención ante objetivos fuera de la distribución (OOD), con precisión y recall medidos de 1,0 en v1 y v2.
+- Decisiones de control de aplicaciones de escritorio en v2 (menús, diálogos, selectores de ficheros, pestañas, scroll/zoom, renombrar, papelera, imprimir, undo, portapapeles).
+- Decisiones de control de navegador (heredadas de v1).
+- Inferencia en CPU en tiempo real: 2,10 ms de media y 2,28 ms en p95 en forward pass con batch 1 (v2).
+- Integración como componente de un bucle de agente CUA con latencia de decisión por debajo de 300 ms en el bucle completo.
+- Sin capacidad de generación de texto libre, razonamiento abierto, código, matemáticas, visión ni audio documentada.
+- Sin soporte documentado de tool calling ni de agentes multi-paso fuera de su papel como scorer dentro de un bucle externo.
+- Soporte multilingüe no disponible (vocabulario hash de 4096 palabras).
 
 ## Casos de uso
 
-- Automatización de formularios web: el modelo recibe el objetivo (por ejemplo, rellenar origen y destino de un vuelo) y los campos tipados de la página, y selecciona secuencialmente cada campo correcto; su latencia de ~300 ms en CPU permite bucles de decisión rápidos sin coste de red.
-- Control de interfaz con puerta de seguridad: en flujos con pasos sensibles (pago, datos de tarjeta), la cabeza de abstención puede vetar el avance cuando ningún candidato sirve al objetivo, como se documenta en la prueba de reserva de vuelo Melbourne-Delhi donde el agente se detuvo en el paso de tarjeta sin escribir nada.
-- Agentes de navegador en local sin GPU: al ejecutarse en CPU con ~200 MB de RAM, es adecuado para entornos de escritorio o contenedores sin acelerador, reduciendo el coste frente a llamadas a LLM por cada decisión.
-- Capa de decisión en pilas multi-agente: el driver NEXI-CUA lo integra como capa de decisión dentro de un controlador de navegador multi-agente con puertas de seguridad.
-- Evaluación de políticas de abstención: su métrica de calibración (ECE 0.023 en su distribución sintética) lo hace útil para estudiar cuándo un agente debe detenerse en lugar de actuar.
-- Prototipado de agentes computer-use: al incluir arquitectura, generador de datos y entrenador en el repositorio, permite reproducir y adaptar el pipeline de entrenamiento a dominios propios.
-- Filtrado de candidatos en pipelines de automatización de pruebas: puede puntuar elementos de UI para seleccionar el control objetivo en scripts de prueba de interfaz.
+- Agentes de escritorio locales: NEXI-S1 v2 se emplea como decisor por paso sobre el árbol de accesibilidad (AX) de una aplicación de escritorio, seleccionando entre acciones candidatas como pulsar un menú, activar un diálogo o rellenar un campo, con latencia de 2 ms por forward pass, lo que reduce la dependencia de APIs en la nube durante el bucle.
+- Automatización de tareas repetitivas de ofimática: el modelo puntúa acciones como renombrar un fichero, enviarlo a la papelera, imprimir o deshacer, a partir de una descripción textual de la meta y de la lista de acciones disponibles, integrándose en scripts que ya recogen el AX-tree de la plataforma.
+- Agentes de navegación sobre DOM: sobre las tareas heredadas de la v1, el scorer elige entre botones, enlaces y campos candidatos extraídos del árbol de accesibilidad, con precisión de elección de 1,0000 en held-out n=1000.
+- Abstención segura en planificadores: cuando el objetivo no corresponde a ninguna acción útil de la pantalla actual, NEXI-S1 devuelve `abstained=True` con precisión y recall de 1,0 en la distribución medida, lo que permite escalar la decisión a un LLM de frontera o pedir aclaración al usuario en lugar de elegir arbitrariamente.
+- Control de paneles de administración con acciones tipadas: cualquier flujo en el que el sistema pueda enumerar K candidatos con `action` y `label` (aprobar solicitudes, cambiar de pestaña, exportar datos) puede beneficiarse del scorer como capa de bajo coste.
+- Evaluación y benchmarking de buclas CUA: la model card referencia el benchmark `nexi-cua/bench_cua.py` con 12 tareas DOM, donde S1 obtiene 75 % frente al 67 % del baseline heurístico de solapamiento léxico, y gana las tres tareas de paráfrasis; es utilizable como baseline reproductible para investigadores que comparen decisores locales.
+- Filtrado previo de acciones en robots o interfaces: en entornos con acciones discretas y bien tipadas (tabs, menús, operaciones de fichero) el modelo puede cribar rápidamente un conjunto grande de candidatos antes de pasar a una verificación más costosa.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Resultado | Condición |
-|---|---|---|
-| Precisión de elección (held-out) | 100% | Sobre su propia distribución sintética |
-| Precisión de abstención | 1.0 | Sobre su propia distribución sintética |
-| Recall de abstención | 1.0 | Sobre su propia distribución sintética |
-| ECE | 0.023 | Sobre su propia distribución sintética |
-| NEXI-CUA bench (downstream) | 75% vs 67% baseline de solapamiento de cadenas | Comparativa downstream |
-| Prueba de navegador en vivo v12 | FULL PASS | Cadena completa de reserva Melbourne-Delhi, con veto en el paso de tarjeta |
+Resultados publicados en la model card del autor, medidos el 2026-11-24 y el 2026-12-27 sobre conjunto held-out con semilla disjunta (n=1000 para v1 y n=1350 para v2).
 
-El autor advierte explícitamente de que las métricas de elección y abstención se midieron sobre su propia distribución sintética y que los DOM reales son más ruidosos.
+| Métrica | v1 | v2 |
+|---|---|---|
+| Parámetros | 1.136.002 | ~1.136.002 |
+| `choice_accuracy` | 1,0000 | 0,9972 |
+| Precisión de abstención | 1,0 | 1,0 |
+| Recall de abstención | 1,0 | 1,0 |
+| ECE | 0,0232 | 0,0427 |
+| Latencia de inferencia (batch 1) | no medida | 2,10 ms media / 2,28 ms p95 |
+| Latencia de decisión en bucle CUA | ~300 ms | no disponible |
+| Tiempo de entrenamiento (8 CPU) | ~33 min | 72 s |
+
+Benchmark downstream `nexi-cua/bench_cua.py`, 12 tareas DOM: NEXI-S1 75 % frente al baseline heurístico de solapamiento léxico 67 %; S1 gana las tres tareas de paráfrasis y falla tres tareas registradas en `nexi-cua/results/s1_bench.json`. No se han publicado comparativas numéricas con Jev, TypeSafe ni APIs de decisión de frontera; la model card indica explícitamente que esos números no equivalen a dichas comparaciones.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: unos 200 MB de RAM en CPU; no requiere GPU.
-- GPU recomendadas: no aplica; el modelo está diseñado para ejecutarse en CPU (medido en una máquina de 8 vCPU).
-- Cabe en GPU consumer: sí, aunque su diseño objetivo es CPU; cualquier GPU consumer podría alojarlo por su tamaño de 1,14M de parámetros.
-- Opciones de despliegue: ejecución directa con PyTorch usando `model.py` y `s1_v1.pt`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: aproximadamente 300 ms por decisión en CPU (8 vCPU).
+- Inferencia en CPU sin GPU: el modelo tiene 1,14 M de parámetros y la model card reporta 2,10 ms medios por forward pass con batch 1; cabe en cualquier portátil moderno con varios núcleos.
+- No requiere GPU dedicada; A100, H100 o RTX 4090 no aplican como requisito, y el autor no reporta configuraciones GPU.
+- No hay pesos cuantizados publicados (GGUF, AWQ, GPTQ); el formato es PyTorch `.pt` y la carga se hace con `torch.load(..., map_location="cpu", weights_only=True)`.
+- No hay integraciones documentadas con vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo generativo.
+- En bucle completo, la latencia de decisión en un bucle CUA es de en torno a 300 ms; el autor advierte de que el coste dominante es la recolección del árbol AX (decenas de milisegundos por plataforma) más la actuación, no el forward pass.
+- Tiempo de entrenamiento reproducible: ~33 min (v1) y ~72 s (v2) sobre 8 núcleos de CPU.
+- No se dispone de mediciones de throughput con batch > 1 ni de latencia bajo carga concurrente.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El autor compara el modelo con un baseline de solapamiento de cadenas (string-overlap baseline) en el NEXI-CUA bench (75% frente a 67%), pero no con otros modelos publicados.
+No se dispone de resultados de benchmark públicos que permitan comparar NEXI-S1 numéricamente con otras alternativas de decisor local. La model card menciona Jev, TypeSafe y APIs de decisión de frontera como referencia, pero explícitamente aclara que el held-out al 100 % no prueba paridad con ellos y que sería necesario un benchmark público de decisiones o una evaluación OSWorld propia.
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NEXI-S1 | 1,14M | No disponible | 75% en NEXI-CUA bench; 100% en distribución sintética | Apache 2.0 | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| NEXI-S1 | 1,14 M | no disponible | choice_accuracy 0,9972 (v2), abstain 1,0/1,0, ECE 0,0427 | Apache 2.0 | Hugging Face (pesos no en git, se regeneran) |
+| Baselines heurísticos (`nexi-cua/bench_cua.py`) | — | no aplica | 67 % en 12 tareas DOM | — | en el mismo repositorio |
+| Jev / TypeSafe | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LLMs de frontera con computer use | no disponible | no disponible | no disponible | no disponible | APIs comerciales |
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre datos de episodios sintéticos: la generalización a sitios web reales es trabajo abierto según el propio autor, y los DOM reales son más ruidosos que la distribución de entrenamiento.
-- Codificador sin posiciones: empareja por contenido de tokens, no por orden de palabras, lo que puede afectar a la interpretación de objetivos o historiales con dependencias de orden.
-- Métricas de elección y abstención (100%, 1.0/1.0, ECE 0.023) medidas únicamente sobre su distribución sintética; no deben extrapolarse a producción sin validación propia.
-- No es un LLM general: no genera texto libre ni razona fuera de la tarea de scoring de candidatos; su uso está restringido a capas de decisión sobre opciones tipadas.
-- Longitud de contexto e idiomas soportados no documentados: no hay garantía de comportamiento con historiales largos ni con contenido en idiomas distintos de los usados en los datos sintéticos.
-- Riesgo en control autónomo de UI: aunque la abstención condicionada a candidatos es una propiedad de seguridad, la precisión de esa abstención en dominios reales no está verificada más allá de las pruebas documentadas.
-- Licencia Apache 2.0: permite uso comercial, pero el repositorio no documenta garantías ni soporte.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; tamaño del repo 0.0 GB según la ficha de Hugging Face, lo que puede indicar que los artefactos no están completamente subidos o que la métrica no se ha actualizado.
+- Distribución de entrenamiento sintética y separable: el 100 % de acierto en held-out es válido solo sobre esa distribución y no debe interpretarse como rendimiento en tareas reales de escritorio o navegador.
+- La precisión de elección baja ligeramente entre v1 y v2 (1,0000 → 0,9972) y la calibración empeora (ECE 0,0232 → 0,0427) al añadir tareas de escritorio y abstenciones más difíciles; conviene recalibrar si se despliega en producción.
+- Los pesos no están incluidos en el repositorio: para usar el modelo es obligatorio ejecutar los scripts de entrenamiento del código del autor con la semilla y los datos correspondientes, sin garantía de reproducibilidad exacta.
+- No hay información sobre número de tokens de entrenamiento, composición del dataset, ni procedimientos de seguridad como RLHF o DPO.
+- El soporte de idiomas no está documentado; el vocabulario hash de 4096 palabras puede degradar el comportamiento ante entradas no inglesas o ante vocabulario fuera del rango hash esperado.
+- No soporta generación de texto libre, tool calling ni razonamiento abierto; solo puntúa accioness candidatas predefinidas.
+- La latencia real de un bucle agente no es la de 2 ms del forward pass, sino la latencia de recolección del AX-tree y de la actuación, que depende de la plataforma y puede ser de decenas de milisegundos o más.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero la ausencia de documentación de sesgos y de comportamiento fuera de distribución traslada al integrador la carga de evaluar riesgos.
+- Con 0 descargas y 0 likes en el repositorio al momento de la consulta, el modelo no cuenta con validación externa publicada.
+- No se ha validado frente a OSWorld ni frente a benchmarks públicos estándar; el autor mismo indica que la evaluación queda pendiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nexiloopofficial/nexi-s1
-- Driver NEXI-CUA (GitHub): https://github.com/PupppyLoverr/NEXI-Models-Drivers/tree/main/nexi-cua
-- BENCHMARKS.md del driver (referenciado en la model card): https://github.com/PupppyLoverr/NEXI-Models-Drivers/tree/main/nexi-cua (ruta BENCHMARKS.md dentro del repositorio)
+- Repositorio en Hugging Face: https://huggingface.co/nexiloopofficial/nexi-s1
+- Referencias internas citadas en la model card: `s1/model.py` (clase `S1`), `s1/data_v2.py`, `s1/train_v2.py`, `s1_v1.pt`, `s1_v2.pt`, `nexi-cua/bench_cua.py`, `nexi-cua/results/s1_bench.json`, `docs/GLIDE-CUA-PLAN.md`

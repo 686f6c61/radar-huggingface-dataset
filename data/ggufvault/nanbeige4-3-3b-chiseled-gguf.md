@@ -1,123 +1,137 @@
 # ggufvault/Nanbeige4.3-3B-Chiseled-GGUF
 
 ## Resumen
-Nanbeige4.3-3B-Chiseled-GGUF es la distribucion cuantizada en formato GGUF del modelo Nanbeige4.3-3B-Chiseled, una variante afinada del Nanbeige4.3-3B orientada a razonamiento eficiente, agentes, codigo y matematicas. La publica el usuario ggufvault, que actua como cuantizador sobre el modelo base de WarCollarIndustries, a su vez derivado del Nanbeige4.3-3B original de Nanbeige. La arquitectura declarada es NanbeigeForCausalLM, con 4.169.800.704 parametros (4,17B) y una ventana de contexto maxima de 524.288 tokens.
 
-El valor practico del paquete esta en que traduce el modelo a cuantizaciones K-Quants estaticas (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp, de modo que puede ejecutarse en Ollama, llama.cpp, LM Studio, Jan o Open WebUI sin GPU de datacenter. La variante "Chiseled" del modelo base esta enfocada a reducir el gasto de tokens por respuesta correcta manteniendo o mejorando la precision en suites de razonamiento, matematicas y codigo.
+Nanbeige4.3-3B-Chiseled-GGUF es la distribucion cuantizada en formato GGUF del modelo WarCollarIndustries/Nanbeige4.3-3B-Chiseled, un ajuste fino derivado de Nanbeige/Nanbeige4.3-3B orientado a razonamiento, eficiencia de tokens y uso agente. La publica el usuario ggufvault bajo el identificador ggufvault/Nanbeige4.3-3B-Chiseled-GGUF, con licencia Apache 2.0 y soporte para runtime local mediante llama.cpp, Ollama, LM Studio y Open WebUI.
 
-Es relevante ahora porque el repositorio se publico el 21 de diciembre de 2026 y se actualizo el 28 de diciembre de 2026, con 643 descargas y licencia apache-2.0, lo que permite uso comercial. Ademas, la model card cifra mejoras del modelo base Chiseled frente al Nanbeige4.3-3B original en tokens por respuesta correcta (-33,4%) y fallos por limite de longitud (-51,5%), datos utiles para quien despliega inferencia local con presupuesto de computo ajustado.
+El modelo cuenta con 4.169.800.704 parametros segun los metadatos del Hub y una arquitectura NanbeigeForCausalLM con una ventana de contexto maxima declarada de 524.288 tokens. Su perfil "Chiseled" se centra en reducir la verbosidad: segun las cifras del modelo base, el ajuste pasa del 82,65 % al 85,28 % de acierto en una suite combinada de 2.691 items mientras recorta un 31,3 % los tokens medios de respuesta y reduce un 51,5 % los fallos por limite de tokens.
+
+La pieza resulta relevante para desarrolladores e investigadores que quieren desplegar un LLM compacto de 4B con razonamiento tipo cadena de pensamiento, capacidad de codigo y matematicas, y soporte multilingue ingles-chino, sin depender de GPU de gama alta. El repositorio solo ofrece cuantizaciones K-Quants estaticas (Q8_0, Q6_K, Q5_K_M y Q4_K_M); las variantes ponderadas iMatrix (IQ4_NL, IQ4_XS, IQ3_M, entre otras) se distribuyen en un repositorio hermano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NanbeigeForCausalLM (transformer causal, segun el tag de arquitectura del repositorio) |
-| Parametros totales | 4.169.800.704 (4,17B) |
+| Arquitectura | NanbeigeForCausalLM (transformer causal, segun metadatos del Hub) |
+| Parametros totales | 4.169.800.704 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 524.288 tokens (512K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticas); variantes IQ4_NL, IQ4_XS, IQ3_M en el repositorio hermano i1-GGUF |
-| Idiomas soportados | ingles (en) y chino (zh) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (generado con llama.cpp); el pipeline declarado en el Hub es text-generation con libreria transformers |
-| Plantilla de chat | ChatML (estilo Qwen, compatible con modo thinking), copiada del modelo base; requiere --jinja en llama.cpp |
+| Longitud de contexto | 524.288 tokens (maxima declarada) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticas); iQuants IQ4_NL, IQ4_XS, IQ3_M en repositorio aparte |
+| Idiomas soportados | en, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo base en safetensors via transformers) |
+| Modelo base | WarCollarIndustries/Nanbeige4.3-3B-Chiseled |
+| Linaje upstream | Nanbeige/Nanbeige4.3-3B |
+| Plantilla de chat | ChatML (Qwen / thinking-ready), compatible con --jinja |
+| Temperatura / top_p / top_k por defecto | 0,6 / 0,95 / 20 |
 | Tamano del repositorio | 14,4 GB |
-| Configuracion de muestreo de origen | temperature=0.6, top_p=0.95, top_k=20 |
+| Runtime | llama.cpp, Ollama, LM Studio, Jan, Open WebUI |
 
 ## Arquitectura y entrenamiento
-La model card identifica el modelo como NanbeigeForCausalLM con 4,17B de parametros y una ventana maxima de 524.288 tokens. No se detalla en la informacion disponible el numero de capas, dimensiones ocultas, mecanismo de atencion (por ejemplo, si emplea atencion lineal o sliding window), ni la composicion exacta del corpus de preentrenamiento del Nanbeige4.3-3B original. Tampoco se documenta si el afinamiento del modelo base Chiseled empleo RLHF, DPO u otro metodo de alineamiento.
 
-Lo que si esta documentado es el proceso de cuantizacion del paquete GGUF: conversion con K-Quants estaticas mediante llama.cpp y calibracion con el corpus "bartowski_v6" en su variante GGUFVault v6 Hybrid, que combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Esa mezcla estratificada busca cubrir chat multiturno, function/tool calling, razonamiento matematico encadenado y fragmentos de codigo, de forma que las cuantizaciones preserven el comportamiento en esas cuatro areas. El modelo base Chiseled, segun la propia model card, optimiza la eficiencia de razonamiento: reduce tokens por respuesta correcta y fallos por limite de longitud respecto al Nanbeige4.3-3B original.
+La arquitectura es NanbeigeForCausalLM, un transformer causal de 4,17 B de parametros con soporte de ventana de contexto de 524.288 tokens. El modelo original Nanbeige4.3-3B pasa por un ajuste adicional (etapa "Chiseled", de WarCollarIndustries) que optimiza el comportamiento en razonamiento y agentes midiendo no solo exactitud sino tambien coste en tokens. Los metadatos describen la plantilla de chat como ChatML con capacidad thinking: soporta etiquetas think para activar razonamiento explicito antes de responder.
+
+No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset de ajuste ni el uso de tecnicas concretas como RLHF o DPO en el modelo base "Chiseled". Si se documenta el proceso de cuantizacion: las fichas GGUF se generan con llama.cpp mediante conversion K-Quant estatica y se calibran con el corpus `bartowski_v6` (GGUFVault v6 Hybrid, combinacion de chat multi-turno, tool calling, cadena de pensamiento y codigo compuesto por `bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`).
 
 ## Capacidades
-- Generacion de texto conversacional multiturno con plantilla ChatML (estilo Qwen).
-- Razonamiento encadenado y modo thinking, con etiquetas think en la plantilla de chat heredada del modelo base.
-- Codigo: los tags y los benchmarks del modelo base incluyen HumanEval, MBPP+ y tareas de repositorios de desarrollo.
-- Matematicas: entrenamiento y evaluacion con GSM8K, MATH-500, AIME y problemas de olimpiada de fisica en el conjunto externo no visto.
-- Soporte de tool calling y function calling, segun la composicion del corpus de calibracion (chat + tool + code + CoT).
-- Capacidades agenticas y de razonamiento multi-paso, reflejadas en evaluaciones de repositorios ML multiturno y Terminal-Bench ML.
-- Multilingue limitado a ingles y chino.
-- Instrucciones y formato: evaluacion con IFEval en la suite del modelo base.
-- No se declaran capacidades de vision, audio ni multimodalidad.
+
+- Generacion de texto conversacional en ingles y chino con plantilla ChatML.
+- Razonamiento explicito mediante etiquetas think, con cadena de pensamiento antes de la respuesta final.
+- Razonamiento matemático avanzado: resultados reportados de 90,0 % en AIME y destacada mejora en MATH-500 (86,0 % frente al modelo base en la suite externa de 1.028 items).
+- Generacion y edicion de codigo: 92,7 % en HumanEval (152/164) y mejoras en MBPP+.
+- Instrucciones complejas: 84,0 % en IFEval (frente al 75,0 % del modelo base).
+- Conocimiento general y razonamiento múltiple: 95,9 % en ARC-Challenge, 87,5 % en BBH, 70,0 % en MMLU-Pro.
+- Capacidades agentic: mejora de 1,86x en repositorios ML multi-turno difíciles (59,1 % frente a 31,8 %) y 94,4 % en Terminal-Bench ML.
+- Soporte de tool calling / function calling segun los tags del modelo y la inclusion de datos de herramienta en la calibracion, aunque la model card no detalla el protocolo exacto (se recomienda usar llamadas estilo Qwen/ChatML).
+- Eficiencia de tokens: reduccion del 31,3 % en tokens medios de finalizacion y del 51,5 % en fallos por limite de tokens frente al modelo base.
+- Razonamiento multilingue limitado a ingles y chino segun los metadatos.
 
 ## Casos de uso
-- Asistente de codigo local en el portatil: con Q4_K_M o Q5_K_M el modelo cabe en GPU de consumo y puede usarse con Ollama o LM Studio para autocompletado, explicacion y refactorizacion de fragmentos, aprovechando el rendimiento documentado en HumanEval (92,7% en el modelo base Chiseled).
-- Agente de terminal y tareas de desarrollo: la evaluacion Terminal-Bench ML del modelo base (94,4% en 18 tareas) sugiere uso en agentes que ejecutan comandos y corrigen errores de forma iterativa dentro de entornos controlados.
-- Razonamiento matematico en cuadernos y tutoria automatizada: el modelo resuelve problemas tipo AIME y MATH-500 con un numero reducido de tokens por respuesta, lo que abarata conversaciones largas de resolucion paso a paso.
-- Atencion al cliente bilingue en ingles y chino: la ventana de 524.288 tokens permite mantener historiales largos de conversacion y documentacion de producto en contexto sin trocear.
-- Analisis de repositorios completos: el contexto de 512K permite cargar varios ficheros de codigo o documentacion tecnica y hacer preguntas sobre dependencias, errores o cambios, algo coherente con las pruebas de "Multi-Turn Hard ML Repos" del modelo base.
-- Pipelines de generacion aumentada por recuperacion (RAG) en local: al ejecutarse con llama.cpp/Ollama, se puede integrar en servicios internos sin enviar datos a terceros, con licencia apache-2.0 para uso comercial.
-- Prototipado de agentes con tool calling: la plantilla ChatML con soporte de function calling permite conectar el modelo a APIs internas mediante frameworks compatibles con OpenAI o con el servidor de llama.cpp.
-- Evaluacion de eficiencia de razonamiento: investigadores pueden reproducir las metricas de tokens por respuesta correcta del modelo base usando las cuantizaciones Q8_0 como referencia casi sin perdida y comparar con Q4_K_M.
+
+- **Atencion al cliente automatizada en ingles o chino**: con una ventana de hasta 524.288 tokens el modelo puede mantener conversaciones muy largas con historial extenso y documentos adjuntos sin recortar contexto; la reduccion de verbosidad (-31 % en tokens de media) abarata las respuestas en facturacion por token.
+- **Asistente de programacion local**: un 92,7 % en HumanEval y la cuantizacion Q4_K_M (apta para equipos personales) permiten ejecutar un copiloto de codigo para autocompletado, explicacion de funciones y generacion de tests en un portatil sin datos fuera de la maquina.
+- **Razonamiento matematico asistido**: con un 90 % en AIME y el modo thinking, es adecuado para resolver problemas olímpicos o de calculo paso a paso integrado en herramientas educativas o cuadernos de Jupyter.
+- **Agentes autonomos en entornos de desarrollo**: su mejora en repositorios ML multi-turno y su 94,4 % en Terminal-Bench ML lo hacen util para agentes que ejecutan comandos en terminal, editan archivos y depuran errores con varias iteraciones.
+- **Chat sobre documentacion tecnica extensa**: al soportar contextos de hasta 524K tokens, puede ser la base de un sistema de preguntas y respuestas sobre manuales, contratos o codigo completo cargado en el prompt, sin necesidad de RAG en casos de hasta varios cientos de paginas.
+- **Extraccion de datos estructurados y siguientes acciones (tool calling)**: usando plantilla ChatML y function calling, se puede orquestar un flujo que llame a APIs internas para crear tickets, consultar bases de datos o agendar reuniones desde lenguaje natural.
+- **Evaluacion automatizada y juicio de respuestas**: su modo thinking es util para generar evaluaciones razonadas de otras salidas de LLM en pipelines de RLHF en investigacion academica o industrial.
+- **Despliegue embebido u off-line**: la version Q4_K_M ocupa unos 2,5 GB y cabe en Raspberry Pi 5 con 8/16 GB o en portatiles antiguos, lo que permite asistentes sin conexion para auditoria, sanidad o entornos con requisitos de privacidad estrictos.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden al modelo base WarCollarIndustries/Nanbeige4.3-3B-Chiseled en FP16 (antes de la cuantizacion), copiados en la model card del paquete GGUF. No hay resultados medidos especificamente sobre los ficheros Q8_0, Q6_K, Q5_K_M o Q4_K_M.
+Los datos provienen del modelo base pre-cuantizacion (WarCollarIndustries/Nanbeige4.3-3B-Chiseled). Las cifras aplican a la variante FP16; las cuantizaciones GGUF pueden verse ligeramente por debajo, especialmente en Q4_K_M.
 
-| Suite | Nanbeige4.3-3B (base) | Nanbeige4.3-3B-Chiseled (FP16) | Delta |
+| Suite | Nanbeige4.3-3B base | Chiseled FP16 | Delta |
 |---|---:|---:|---:|
-| 5-Suite combinada (2.691 items) | 2.224 (82,65%) | 2.295 (85,28%) | +71 (+2,63 pp) |
-| Fallos por limite de tokens (2.691) | 270 | 131 | -51,5% |
-| Tokens medios de respuesta (2.691) | 2.675,7 | 1.838,5 | -31,3% |
-| Tokens por respuesta correcta | 3.237,6 | 2.155,7 | -33,4% |
-| Core 8-Bench (1.583) | 1.314 (83,01%) | 1.355 (85,60%) | +41 |
-| AIME (60) | 51 (85,00%) | 54 (90,00%) | +3 |
-| Conjunto practico de desarrollo (112) | 81 (72,32%) | 85 (75,89%) | +4 |
-| Evidencia ML (144) | 111 (77,08%) | 115 (79,86%) | +4 |
-| Suite de 10 dominios no vistos (792) | 667 (84,22%) | 686 (86,62%) | +19 |
-| ML dificil + repos agenticos multiturno (142) | 69 (48,59%) | 85 (59,86%) | +16 |
-| GPQA Diamond 16K (198) | 142 (71,72%) | 145 (73,23%) | +3 |
-| Externo no visto (1.028: MBPP+, MATH-500, Olympiad Phys) | 672 (65,37%) | 686 (66,73%) | +14 |
+| 5-Suite combinada (2.691 items) | 82,65 % (2.224) | 85,28 % (2.295) | +2,63 pp |
+| Fallos por limite de tokens (2.691) | 270 | 131 | -51,5 % |
+| Tokens medios por respuesta | 2.675,7 | 1.838,5 | -31,3 % |
+| Tokens por respuesta correcta | 3.237,6 | 2.155,7 | -33,4 % |
+| Core 8-Bench (1.583) | 83,01 % | 85,60 % | +2,59 pp |
+| AIME (60) | 85,00 % | 90,00 % | +5,00 pp |
+| GPQA Diamond 16K (198) | 71,72 % | 73,23 % | +1,51 pp |
+| 10-Domain Unseen Suite (792) | 84,22 % | 86,62 % | +2,40 pp |
+| Repos ML multi-turno duros (142) | 48,59 % | 59,86 % | +11,27 pp |
+| Suite externa (1.028: MBPP+, MATH-500, Olympiad Phys) | 65,37 % | 66,73 % | +1,36 pp |
 
-| Benchmark | Base (precision / fallos / tokens medios) | Chiseled (precision / fallos / tokens medios) | Ahorro de tokens |
-|---|---|---|---|
-| HumanEval (164) | 91,5% (150/164, 10 fallos, 2.341 t) | 92,7% (152/164, 8 fallos, 1.670 t) | -28,6% |
-| ARC-Challenge (319) | 94,4% (301/319, 6 fallos, 502 t) | 95,9% (306/319, 4 fallos, 300 t) | -40,2% |
-| MMLU-Pro (200) | 67,0% (134/200, 42 fallos, 2.621 t) | 70,0% (140/200, 22 fallos, 1.661 t) | -36,6% |
-| BBH (200) | 84,5% (169/200, 15 fallos, 2.236 t) | 87,5% (175/200, 2 fallos, 1.134 t) | -49,3% |
-| IFEval (200) | 75,0% (150/200, 37 fallos, 2.396 t) | 84,0% (168/200, 14 fallos, 1.723 t) | -28,1% |
-| TruthfulQA (200) | 77,0% (154/200, 34 fallos, 1.675 t) | 76,5% (153/200, 23 fallos, 1.037 t) | -38,1% |
-| AIME (60) | 85,0% (51/60, 13 fallos, 9.906 t) | 90,0% (54/60, 6 fallos, 8.830 t) | -10,9% |
-| ML Single-Turn Hard (102) | 45,1% (46/102, 45 fallos, 5.468 t) | 53,9% (55/102, 22 fallos, 4.278 t) | -21,8% |
-| Multi-Turn Hard ML Repos (22) | 31,8% (7/22) | 59,1% (13/22) | tasa de acierto x1,86 |
-| Terminal-Bench ML (18) | 88,9% (16/18, 5.214 t) | 94,4% (17/18, 4.354 t) | -16,5% |
+| Benchmark individual | Base | Chiseled | Ahorro en tokens |
+|---|---:|---:|---:|
+| HumanEval (164) | 91,5 % | 92,7 % | -28,6 % |
+| ARC-Challenge (319) | 94,4 % | 95,9 % | -40,2 % |
+| MMLU-Pro (200) | 67,0 % | 70,0 % | -36,6 % |
+| BBH (200) | 84,5 % | 87,5 % | -49,3 % |
+| IFEval (200) | 75,0 % | 84,0 % | -28,1 % |
+| TruthfulQA (200) | 77,0 % | 76,5 % | -38,1 % |
+| AIME (60) | 85,0 % | 90,0 % | -10,9 % |
+| ML Single-Turn Hard (102) | 45,1 % | 53,9 % | -21,8 % |
+| Repos ML multi-turno (22) | 31,8 % | 59,1 % | 1,86x tasa de acierto |
+| Terminal-Bench ML (18) | 88,9 % | 94,4 % | -16,5 % |
+
+Nota: no se han publicado resultados de benchmarks especificos para las variantes GGUF cuantizadas (Q8_0, Q6_K, Q5_K_M, Q4_K_M) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible en la informacion proporcionada de forma explicita. Como referencia por tamano, 4,17B de parametros en FP16 ocupan aproximadamente 8,3 GB solo de pesos, en Q8_0 en torno a 4,4-4,6 GB, en Q6_K unos 3,5-3,7 GB, en Q5_K_M aproximadamente 3,1-3,3 GB y en Q4_K_M alrededor de 2,7-2,9 GB; a ello hay que sumar el coste de la cache KV, que crece de forma lineal con el contexto y puede ser muy elevada si se usan los 524.288 tokens completos.
-- GPU recomendadas: no se indican modelos concretos en la informacion disponible. Por tamano, las cuantizaciones Q4_K_M a Q8_0 caben en GPU de consumo con 8-12 GB de VRAM, y el modelo completo en Q8_0 o superior resulta holgado en GPU de 16-24 GB.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas de 8 GB o mas con Q4_K_M y de 12 GB o mas con Q8_0, aunque la model card no publica mediciones de VRAM ni de longitud de contexto efectiva alcanzada.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la propia model card. La libreria declarada en el Hub es transformers, aunque los pesos del repositorio son GGUF.
-- Latencia y throughput estimados: no disponible.
-- Nota de contexto: la ventana de 524.288 tokens es la del modelo base; no se documenta en el repositorio cuanta de esa ventana es operativa con cada cuantizacion ni con que configuracion de cache KV.
+
+- **VRAM estimada (inferencia, sin KV cache masivo)**:
+  - Q8_0: en torno a 4,4 GB (4,17 B * 8 bit + overhead).
+  - Q6_K: ~3,4 GB.
+  - Q5_K_M: ~2,9 GB.
+  - Q4_K_M: ~2,5 GB.
+- **GPU recomendadas**:
+  - Q8_0: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 (rapido), A10G, L4.
+  - Q4_K_M/Q5_K_M: cualquier GPU consumer con 6-8 GB (RTX 3060 8 GB, RTX 4060 8 GB, RTX 3050 8 GB, Apple M1 8 GB unificada).
+- **Cabe en consumer GPU**: si, sin problema, incluso en portatiles con 8 GB de VRAM con cuantizaciones Q4_K_M o Q5_K_M.
+- **Despliegues recomendados**: llama.cpp (CLI o servidor), Ollama, LM Studio, Jan, Open WebUI y servidores compatibles con API OpenAI como vLLM y TGI (estos ultimos cuando se usa la version de pesos en safetensors). Para GGUF especifico, llama.cpp y Ollama son la ruta natural.
+- **Latencia y throughput**: no disponible en la informacion proporcionada. Como orientacion general para un modelo de ~4B en Q4_K_M sobre una RTX 4090 se suelen obtener decenas de tokens por segundo, pero este dato no consta en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
 |---|---|---|---|---|---|
-| Nanbeige4.3-3B-Chiseled-GGUF (este) | 4,17B | 524.288 tokens | apache-2.0 | Hugging Face (ggufvault) | GGUF Q8_0/Q6_K/Q5_K_M/Q4_K_M; ingles y chino; calibracion bartowski_v6 |
-| WarCollarIndustries/Nanbeige4.3-3B-Chiseled | 4,17B (no verificado) | no disponible | no disponible | Hugging Face | Modelo base en FP16 del que se deriva la cuantizacion; incluye benchmarks detallados |
-| Nanbeige/Nanbeige4.3-3B | no disponible | no disponible | no disponible | Hugging Face | Modelo original de Nanbeige; la model card ofrece comparativas conjuntas frente a Chiseled |
-| Otros modelos GGUF de ~3-4B en llama.cpp | no disponible | no disponible | no disponible | no disponible | No se han identificado alternativas concretas en la informacion proporcionada |
+| Nanbeige4.3-3B-Chiseled (GGUF, este) | 4,17 B | 524.288 | Apache 2.0 | en, zh | Optimizado para eficiencia de tokens, thinking y agentes. Benchmarks detallados disponibles. |
+| Qwen2.5-3B-Instruct | ~3,1 B | 32.768 (hasta 128K en variantes) | Apache 2.0 | en, zh y varios | Referencia de la misma familia ChatML/Qwen; menor contexto, sin bench de eficiencia Chiseled. |
+| Llama 3.2 3B Instruct | ~3,2 B | 128K | Llama 3.2 Community License | en y limitados | No permite nombres derivados; restricciones de uso comercial. |
+| Phi-3.5-mini | ~3,8 B | 128K | MIT | en y amplios | Buen rendimiento en logica y codigo; sin modo thinking nativo equivalente. |
 
-Los datos de la comparativa proceden unicamente de los enlaces y referencias de la model card; no hay informacion independiente disponible sobre otros modelos de la misma categoria.
+Las cifras detalladas de benchmarks homogeneos frente a estos modelos no estan disponibles en la informacion proporcionada, por lo que no se incluye una comparativa numerica directa.
 
 ## Limitaciones y advertencias
-- Idiomas: solo se declara soporte de ingles y chino; el comportamiento en castellano no esta verificado ni documentado.
-- Cuantizacion: los benchmarks publicados corresponden al modelo base Chiseled en FP16; no hay mediciones de degradacion para Q4_K_M, Q5_K_M, Q6_K ni Q8_0. El uso de Q4_K_M en tareas sensibles a precision (matematicas, agentes) deberia validarse.
-- Contexto: aunque la ventana es de 524.288 tokens, no se documenta cuantos de ellos son efectivos tras la cuantizacion ni el requisito de cache KV para contextos superiores a decenas de miles de tokens; en GPUs de consumo el contexto practico sera mucho menor.
-- Modo thinking: la plantilla ChatML heredada incorpora etiquetas think; si el cliente o runtime no las gestiona correctamente, pueden aparecer razonamientos incompletos o respuestas truncadas.
-- Riesgo de alucinacion: como en cualquier modelo de 4B, TruthfulQA se situa en el 76,5% en el modelo base Chiseled (ligeramente por debajo del 77,0% del base), por lo que conviene verificar hechos y no confiar en la salida para datos criticos sin comprobacion.
-- Sesgos: no se ha publicado informacion sobre sesgos del modelo base ni del proceso de cuantizacion.
-- Licencia: apache-2.0 permite uso comercial, pero conviene revisar los terminos del modelo base y del modelo upstream de Nanbeige, cuya licencia no figura en la informacion disponible.
-- Trazabilidad: la cuantizacion la realiza un tercero (ggufvault) sobre un modelo afinado por WarCollarIndustries sobre el Nanbeige4.3-3B; el repositorio no especifica la receta exacta de cuantizacion (por ejemplo, flags de llama.cpp) ni hashes verificables.
-- Tamano del repositorio: 14,4 GB, lo que implica la descarga de varios ficheros GGUF; debe seleccionarse la cuantizacion concreta segun la VRAM disponible.
-- Fecha de creacion: repositorio publicado el 21 de diciembre de 2026, sin historial de versiones documentado ni comunidades de usuarios que lo respalden (0 likes en el momento de la consulta).
+
+- **Idiomas**: los metadatos solo declaran soporte para ingles y chino; el rendimiento en castellano u otros idiomas puede degradarse notablemente y no hay evaluaciones al respecto.
+- **Riesgo de alucinacion**: el 76,5 % en TruthfulQA sugiere margen considerable; no usar como fuente de verdad sin verificacion, especialmente en contextos medicos, legales o financieros.
+- **Efecto del ajuste "Chiseled" sobre la creatividad**: la reduccion agresiva de tokens (-31 % de media) puede producir respuestas mas concisas o menos exploratorias en tareas creativas abiertas.
+- **Cuantizacion**: las variantes Q4_K_M y Q5_K_M pierden precision frente a FP16, y la model card no reporta benchmarks sobre las cuantizaciones; evaluar antes de usar en produccion.
+- **Tool calling no documentado en detalle**: los tags indican soporte, pero la model card no describe el protocolo exacto ni el rendimiento medido en function calling; conviene validar en integracion.
+- **Ventana de contexto**: aunque la model card declara 524.288 tokens, a esa longitud el uso de memoria KV y la calidad de atencion pueden degradarse; validar tareas largas.
+- **Licencia Apache 2.0**: permite uso comercial y redistribucion con atribucion; el autor de este repo (ggufvault) no ha añadido restricciones.
+- **Dependencias del modelo base**: para cuestiones legales o de citacion, revisar tambien los terminos de Nanbeige/Nanbeige4.3-3B y WarCollarIndustries/Nanbeige4.3-3B-Chiseled.
+- **Fecha reciente**: el repo se creo el 21 de diciembre de 2026 y se actualizo el 29 de diciembre de 2026, con solo 703 descargas y 0 likes; puede considerarse una publicacion joven con poca validacion comunitaria.
 
 ## Enlaces
-- Repositorio GGUF: https://huggingface.co/ggufvault/Nanbeige4.3-3B-Chiseled-GGUF
-- Modelo base (Chiseled): https://huggingface.co/WarCollarIndustries/Nanbeige4.3-3B-Chiseled
-- Modelo upstream Nanbeige4.3-3B: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Repositorio de cuantizaciones alternativas (i1-GGUF): https://huggingface.co/ggufvault/Nanbeige4.3-3B-Chiseled-i1-GGUF
+
+- Repositorio GGUF principal: https://huggingface.co/ggufvault/Nanbeige4.3-3B-Chiseled-GGUF
+- Repositorio iQuants (IQ4_NL, IQ4_XS, IQ3_M, etc.): https://huggingface.co/ggufvault/Nanbeige4.3-3B-Chiseled-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
+- Modelo base "Chiseled": https://huggingface.co/WarCollarIndustries/Nanbeige4.3-3B-Chiseled
+- Modelo upstream Nanbeige4.3-3B: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Grafica de eficiencia del modelo base: https://huggingface.co/WarCollarIndustries/Nanbeige4.3-3B-Chiseled/resolve/main/assets/efficiency.png
-- Grafica de benchmarks del modelo base: https://huggingface.co/WarCollarIndustries/Nanbeige4.3-3B-Chiseled/resolve/main/assets/benchmark_overview.svg
+- Dataset de calibracion de referencia (composicion citada en la card): Bartowski calibration_datav5, teknium/OpenHermes-2.5, openai/gsm8k, iamtarun/python_code_instructions_18k_alpaca

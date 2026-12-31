@@ -1,0 +1,88 @@
+{
+  "schema": 2,
+  "id": "TaoTern/Taollite-T1-GGUF",
+  "slug": "taotern-taollite-t1-gguf",
+  "author": "TaoTern",
+  "url": "https://huggingface.co/TaoTern/Taollite-T1-GGUF",
+  "created_at": "2026-12-31T12:51:06.000Z",
+  "updated_at": "2026-12-31T15:31:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh",
+    "multilingual"
+  ],
+  "tags": [
+    "gguf",
+    "taotern",
+    "taollite",
+    "taotern-engram-attention",
+    "llama.cpp",
+    "million-token-context",
+    "constant-memory-kv",
+    "moe",
+    "q4_k_m",
+    "long-context",
+    "coding",
+    "reasoning",
+    "text-generation",
+    "en",
+    "zh",
+    "multilingual",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 55520711572,
+  "parameters_human": "55.52B",
+  "storage_bytes": 32908594317,
+  "storage_human": "32.9 GB",
+  "context_length": 1048576,
+  "base_model": "Taotern/Taollite-T1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Graduate-Level Scientific Reasoning",
+      "dataset": "GPQA Diamond",
+      "metric": "Accuracy (159/198, zero truncation)",
+      "value": 80.3
+    },
+    {
+      "task": "Grade School Math",
+      "dataset": "GSM8K",
+      "metric": "Accuracy (293/300)",
+      "value": 97.67
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval",
+      "metric": "Pass@1 (120/164)",
+      "value": 73.17
+    },
+    {
+      "task": "Held-Out Long-Document Perplexity (32K)",
+      "dataset": "Held-Out Natural Web Corpus (32K, 10 docs)",
+      "metric": "32K PPL (Shipped TEA-Natural 8K, beats 8.627 Full-Attn)",
+      "value": 8.595
+    }
+  ],
+  "sources": []
+}

@@ -1,97 +1,102 @@
 # MohsinElis/ParaTrap-detectors
 
 ## Resumen
+ParaTrap-detectors no es un modelo generativo, sino un conjunto de 24 detectores de texto generado por máquina publicados por MohsinElis (Mohsin Ibna Hossain, Tasnim Bari Jenny y Mohammad Mahmudul Hasan) como artefactos de investigación del manuscrito *ParaTrap: How One-Sided Paraphrase Augmentation Teaches Machine-Generated Text Detectors to Recognize the Paraphraser*. Cada detector es un clasificador binario basado en RoBERTa-base (encoder de 12 capas, 768 dimensiones ocultas) con pooling por media y una cabeza lineal; el repo ocupa 6,0 GB en safetensors fp16.
 
-ParaTrap-detectors es un conjunto de 24 clasificadores binarios para la deteccion de texto generado por maquina, publicados por MohsinElis como artefactos de investigacion asociados al manuscrito *ParaTrap: How One-Sided Paraphrase Augmentation Teaches Machine-Generated Text Detectors to Recognize the Paraphraser*. Cada detector parte del encoder FacebookAI/roberta-base y se entrena con un protocolo de validacion cruzada leave-one-domain-out sobre el corpus RAID (ocho dominios: abstracts, books, news, poetry, recipes, reddit, reviews y wiki).
+La relevancia del experimento es metodológica: demuestra que aumentar los datos de entrenamiento con paráfrasis T5 **solo de textos máquina** (condición Aug-M) mejora la detección cuando los textos se reescriben, pero enseña al detector a reconocer al parafraseador y provoca que se marquen como máquina textos humanos reescritos. Frente a una condición simétrica (Aug-HM), la tasa de falsos positivos en humanos reescritos baja del 56,9 % al 7,9 %.
 
-El objetivo del lanzamiento no es ofrecer un detector listo para produccion, sino permitir la verificacion del hallazgo central del articulo: los detectores entrenados unicamente con parafrasis de textos de maquina aprenden a reconocer al parafraseador (T5) en lugar de la maquina, y terminan marcando como generado texto humano parafraseado. El repositorio ocupa 6,0 GB e incluye los pesos en fp16 de los 24 modelos (tres condiciones de entrenamiento por cada uno de los ocho dominios retenidos, con semilla 42).
+Se distribuyen nueve detectores por condición (`sup`, `aug`, `symaug`), cada uno entrenado en siete dominios RAID y evaluado en el dominio retenido (abstracts, books, news, poetry, recipes, reddit, reviews, wiki) con semilla 42. El autor indica que las demás semillas, condiciones y protocolos (641 ejecuciones) están disponibles bajo petición.
 
-La relevancia actual radica en que expone un modo de fallo sistematico en la evaluacion de detectores de texto IA: la mejora aparente en el escenario habitual (solo se reescribe el texto de maquina) se invierte cuando se reescriben ambos textos. El proyecto es de codigo y datos abiertos bajo licencia MIT, con documentacion, codigo de entrenamiento y puntuaciones por texto disponibles publicamente.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder RoBERTa-base con mean pooling sobre tokens y cabeza de clasificacion Linear(768, 256) + GELU + Dropout(0.2) + Linear(256, 1) |
-| Parametros totales | No disponible en la informacion proporcionada (RoBERTa-base como base, sin recuento explicito) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 256 tokens como maximo de entrada; truncado automatico |
-| Tipos de cuantizacion | No disponible (los pesos se publican en fp16; no se documentan formatos cuantizados) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Encoder RoBERTa-base + pooling por media + cabeza Linear(768, 256), GELU, Dropout(0.2), Linear(256, 1) |
+| Parámetros totales | No disponible de forma explícita; equivalente a RoBERTa-base (~125 M) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | 256 tokens (truncado) |
+| Tipos de cuantización | Pesos publicados en fp16; no se documentan cuantizaciones GGUF/INT8/INT4 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (fp16) y config.json por carpeta de modelo |
+| Formato de pesos | safetensors (fp16), con `config.json` por carpeta; inference vía `safetensors.torch` + PyTorch |
+| Pipeline | text-classification |
+| Variantes publicadas | 24 detectores: 3 condiciones (`sup`, `aug`, `symaug`) × 8 dominios retenidos, semilla 42 |
+| Preprocesado | Texto normalizado en espacios (`norm`) antes del tokenizador |
+| Salida | Un logit continuo (mayor = más probable máquina); no probabilidad calibrada |
+| Datasets de entrenamiento | `MohsinElis/ParaTrap` y `liamdugan/raid` |
 
 ## Arquitectura y entrenamiento
+Se parte de `FacebookAI/roberta-base` como encoder. Sobre los tokens se aplica mean pooling y una cabeza MLP de dos capas: Linear(768, 256), GELU, Dropout(0.2) y Linear(256, 1). La entrada se normaliza en espacios y se trunca a 256 tokens; la salida es un único logit. El entrenamiento usa binary cross-entropy, batch size 16 y precisión mixta en 2× NVIDIA T4.
 
-Cada detector es un clasificador binario construido sobre el encoder RoBERTa-base. El flujo es: normalizacion de espacios en blanco del texto de entrada, tokenizacion con el tokenizador de FacebookAI/roberta-base, truncado a 256 tokens, mean pooling sobre la secuencia de tokens de salida y una cabeza MLP con Linear(768, 256), GELU, Dropout(0.2) y Linear(256, 1). La salida es un unico logit: valores mas altos indican mayor probabilidad de texto generado por maquina. El entrenamiento usa entropia cruzada binaria, batch size 16, precision mixta y dos GPU NVIDIA T4.
+El protocolo es leave-one-domain-out (LODO) sobre RAID: cada detector se entrena con los otros siete dominios, incluyendo los 11 generadores, un texto humano y uno máquina por documento fuente, y se evalúa en el dominio retenido. Las tres condiciones de aumento son: `sup` (solo textos originales), `aug` (originales + paráfrasis T5 de los textos máquina) y `symaug` (originales + paráfrasis T5 de humanos y máquina). El paper contiene las medias de tres semillas (42, 1, 2) con intervalos bootstrap; el repo solo publica la semilla 42.
 
-El protocolo experimental es leave-one-domain-out sobre RAID: cada detector se entrena con los otros siete dominios (los 11 generadores de RAID, un texto humano y uno de maquina por documento fuente) y se evalua en el dominio retenido. Existen tres condiciones: `sup` (control, solo textos originales), `aug` (Aug-M, anade parafrasis T5 de los textos de maquina) y `symaug` (Aug-HM, anade parafrasis T5 de los textos humanos y de los de maquina). Los 24 modelos publicados corresponden a las tres condiciones por ocho dominios con semilla 42; el articulo promedia las semillas 42, 1 y 2, y los 641 entrenamientos completos estan disponibles a peticion de los autores.
+No hay RLHF, DPO ni ajuste por preferencias: es un clasificador supervisado puro. La innovación destacada no es arquitectónica, sino experimental y de conjuntos de datos: unificar la evaluación de detectores bajo reescritura paráfrástica y demostrar el fenómeno de *shortcut learning* hacia el parafraseador.
 
 ## Capacidades
-
-- Clasificacion binaria de texto (un logit por entrada) para estimar la probabilidad de que un texto sea generado por maquina.
-- Deteccion sobre textos originales de los dominios de RAID (abstracts, books, news, poetry, recipes, reddit, reviews, wiki).
-- Evaluacion bajo reescritura con parafraseador T5, con el comportamiento diferenciado documentado para las condiciones `sup`, `aug` y `symaug`.
-- Entrada en ingles hasta 256 tokens, con normalizacion de espacios previa al tokenizado.
-- Ejecucion con PyTorch y safetensors, sin dependencias de servicios externos.
-- No soporta tool calling, function calling, razonamiento multi-paso ni agentes: es un clasificador puro, no un modelo generativo.
-- No dispone de capacidades de vision, audio ni modo de pensamiento.
+- Clasificación binaria texto humano vs. texto generado por máquina a partir de un logit.
+- Extracción de scores continuos por documento, lo que permite fijar umbrales operativos (por ejemplo, el umbral que marca el 5 % de textos humanos originales).
+- Detección evaluada bajo tres regímenes: textos originales, textos máquina reescritos y ambos reescritos.
+- Cubre los 11 generadores y ocho dominios de RAID: abstracts, books, news, poetry, recipes, reddit, reviews y wiki (un detector por dominio retenido).
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, audio ni tool calling.
+- Sin modo de razonamiento ni etiquetas think.
+- Monolingüe (inglés) y sin memoria más allá de la ventana de 256 tokens.
 
 ## Casos de uso
-
-- Reproduccion del experimento del articulo: cargar los 24 checkpoints y recalcular las metricas AUROC y la tasa de falsos positivos sobre textos humanos reescritos para verificar el modo de fallo que describe el manuscrito.
-- Analisis de sesgo por dominio: comparar las tasas de marcado de textos humanos en cada uno de los ocho dominios retenidos y detectar dominios donde el detector degrada de forma severa.
-- Investigacion sobre shortcut learning: usar `aug` y `symaug` como pares controlados para estudiar como la aumentacion con parafraseo induce atajos basados en el estilo del parafraseador.
-- Evaluacion de nuevos generadores: puntuar texto producido por generadores no presentes en RAID y medir la caida de AUROC fuera de la distribucion de entrenamiento, truncando las entradas a 256 tokens.
-- Construccion de subsets de evaluacion: usar los ficheros de puntuaciones por texto (`scores/<job id>.jsonl.gz`) del dataset ParaTrap para seleccionar ejemplos dificiles y entrenar un clasificador posterior.
-- Docencia e investigacion metodologica: ilustrar en seminarios por que la evaluacion de detectores debe incluir el escenario donde se reescriben ambos lados, no solo el texto de maquina.
+- Auditoría metodológica de detectores: reproducir el efecto Aug-M frente a Aug-HM con los 24 checkpoints para contrastar el hallazgo central del paper (detección de paráfrasis como señal espuria).
+- Investigación sobre *shortcut learning*: medir cuánto del rendimiento de un detector se explica por reconocer al parafraseador T5 y no por marcar rasgos de generación automática, usando los scores por texto del dataset `MohsinElis/ParaTrap`.
+- Diseño de protocolos de evaluación bajo reescritura: utilizarlos como línea base controlada (`sup`), Aug-M (`aug`) y Aug-HM (`symaug`) en experimentos que comparan nuevas variantes de aumento de datos.
+- Estudios de sesgo y tasa de falsos positivos: analizar la diferencia de tasa de marcado entre ensayos de PERSUADE 2.0 de aprendices de inglés y estudiantes emparejados, documentada en el paper.
+- Estrés de pipelines de detección: introducir reescrituras T5 sobre textos humanos y medir la degradación de especificidad, una métrica útil antes de desplegar cualquier detector en producción.
+- Docencia y seminarios técnicos: la demo interactiva del Space y los scripts del repositorio permiten mostrar de forma práctica por qué un AUROC alto en textos originales no garantiza robustez bajo paráfrasis.
+- Experimentos de calibración de umbral: usar los logits del dominio retenido para fijar umbrales que controlen la tasa de falsos positivos, siempre en contexto de laboratorio y nunca para decisiones sobre personas.
 
 ## Benchmarks y rendimiento
+Medias sobre los ocho dominios retenidos de RAID con el reescritor T5, semilla 42, calculadas a partir de `results/metrics.csv` del repositorio de código:
 
-Media sobre los ocho dominios retenidos, textos de test de RAID, reescritor T5, calculada a partir de `results/metrics.csv` del repositorio de codigo:
-
-| Condicion | AUROC, textos originales | AUROC, maquina reescrita | AUROC, ambos reescritos | Textos humanos reescritos marcados |
+| Condición | AUROC textos originales | AUROC máquina reescrita | AUROC ambos reescritos | Humanos reescritos marcados |
 |---|---:|---:|---:|---:|
 | Control (`sup`) | 0,910 | 0,905 | 0,824 | 16,1 % |
 | Aug-M (`aug`) | 0,941 | 0,982 | 0,780 | 56,9 % |
 | Aug-HM (`symaug`) | 0,924 | 0,886 | 0,873 | 7,9 % |
 
-La ultima columna indica el porcentaje de textos humanos reescritos con T5 que se marcan como generados al fijar el umbral que marca el 5 % de los textos humanos originales de test. Aug-M obtiene el mejor resultado cuando solo se reescribe el texto de maquina y el peor cuando se reescriben ambos. El articulo reporta medias sobre tres semillas con intervalos bootstrap. No se publican resultados de MMLU, HumanEval ni GSM8K, ya que el modelo no es generativo.
+La última columna es la proporción de textos humanos reescritos por T5 marcados en el umbral que marca el 5 % de los textos humanos originales de test. Según la model card, con el umbral elegido sobre los dominios de entrenamiento se marca entre el 22 % y el 32 % de los textos humanos de un dominio no visto (y entre un quinto y un tercio en otras configuraciones). El paper reporta además medias de tres semillas con intervalos bootstrap; esas cifras no están en la información disponible.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible.
 
 ## Requisitos de hardware
-
-- Inferencia: cada detector es una RoBERTa-base (aproximadamente 125 millones de parametros) con pesos fp16, por lo que el uso de VRAM es de unos pocos cientos de MB por modelo; no se proporciona medicion exacta en la informacion disponible.
-- Es viable en GPU de consumo como RTX 3060, RTX 4070 o RTX 4090, asi como en CPU para lotes pequenos.
-- El entrenamiento documentado se realizo con 2x NVIDIA T4 en precision mixta, batch size 16.
-- Opciones de despliegue: PyTorch con `safetensors` y el codigo de `ParaTrap/src` (`build_model`, `norm`); al ser una arquitectura RoBERTa-base estandar, los pesos son convertibles a formatos habituales, aunque no se documentan scripts de exportacion a GGUF, vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Con entradas de 256 tokens maximo y un encoder base, el coste por inferencia es bajo, pero no hay cifras medidas.
+- Inferencia muy ligera: RoBERTa-base (~125 M de parámetros) en fp16, aproximadamente 0,25 GB de pesos por detector; el repo completo ocupa 6,0 GB porque contiene 24 checkpoints.
+- GPU: cualquiera con ≥1 GB de VRAM es suficiente; entrenamiento documentado en 2× NVIDIA T4 con precisión mixta y batch 16. Funciona en GPU consumer (RTX 3060, 4060, 4090) y en CPU para inferencia puntual.
+- Despliegue: PyTorch + safetensors con el código `pirdjobs` del repositorio (función `build_model` y `norm`), tokenizador `FacebookAI/roberta-base`. No se documentan integraciones con vLLM, TGI, Ollama ni llama.cpp; No disponible: no hay pesos GGUF publicados.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El coste por documento es el de un forward pass de RoBERTa-base con entrada de ≤256 tokens.
+- Almacenamiento: prever 6 GB para el conjunto completo de 24 detectores si se descargan en local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Notas |
 |---|---|---|---|---|---|
-| ParaTrap-detectors (`aug`, semilla 42) | RoBERTa-base, sin recuento explicito | 256 tokens | Deteccion de texto IA | MIT | Hugging Face, abierto |
-| ParaTrap-detectors (`symaug`, semilla 42) | RoBERTa-base, sin recuento explicito | 256 tokens | Deteccion de texto IA | MIT | Hugging Face, abierto |
-| Detectores de RAID de referencia | No disponible | No disponible | Deteccion de texto IA | No disponible | Referencia en el articulo de RAID |
-| Detectores basados en RoBERTa-base de terceros | No disponible | No disponible | Deteccion de texto IA | No disponible | No disponible |
+| ParaTrap (`aug`, semilla 42) | ~125 M (RoBERTa-base) | 256 tokens | Detección máquina bajo paráfrasis | MIT | Mejor AUROC con máquina reescrita (0,982), peor especificidad bajo reescritura |
+| ParaTrap (`symaug`, semilla 42) | ~125 M (RoBERTa-base) | 256 tokens | Detección máquina bajo paráfrasis | MIT | Mejor equilibrio con ambos reescritos (0,873) y 7,9 % de humanos reescritos marcados |
+| Detectores de texto generado basados en RoBERTa (literatura) | ~125 M | 512 típico | Detección binaria | Variable | No disponible en la información consultada |
+| Detectores basados en modelos grandes (LLM juez) | >1 B | Variable | Detección binaria | Variable | No disponible en la información consultada |
 
-No se dispone en la informacion proporcionada de resultados de benchmarks de los modelos alternativos, por lo que la comparacion cuantitativa con ellos no esta disponible.
+No se dispone de cifras comparativas verificadas con detectores de terceros en la información proporcionada; la comparativa solo puede hacerse entre las condiciones `sup`, `aug` y `symaug` del propio trabajo.
 
 ## Limitaciones y advertencias
-
-- Artefactos de investigacion, no productos: el autor indica explicitamente que no deben usarse para acusar a nadie de usar un modelo de lenguaje ni para calificar personas o tomar decisiones sobre ellas.
-- Sesgos documentados: con un umbral fijado en los dominios de entrenamiento se marcan entre el 22 % y el 32 % de los textos humanos originales de un dominio no visto; la tasa de marcado difiere entre grupos de escritores. En ensayos emparejados de PERSUADE 2.0 marcaron con menos frecuencia los ensayos de estudiantes de ingles que los de otros estudiantes, lo que no demuestra equidad en otros contextos.
-- Aug-M produce falsos positivos masivos sobre texto humano reescrito (56,9 % en la tabla), que es precisamente el fallo que el articulo documenta.
-- Solo ingles; entradas de mas de 256 tokens se truncan, lo que puede perder la senal en documentos largos.
-- Comportamiento no validado con generadores, dominios o parafraseadores distintos de los de RAID.
-- Licencia MIT: permite uso comercial sin restricciones tecnicas, pero el uso responsable queda condicionado por las advertencias del autor sobre aplicaciones sobre personas.
-- Acceso parcial: los 641 entrenamientos completos con las semillas 1 y 2 no estan en el repositorio; deben solicitarse a los autores.
-- No se documentan cuantizaciones ni scripts de despliegue en servidores de inferencia.
+- Uso previsto exclusivamente como artefacto de investigación: el autor indica explícitamente que no son productos y que no deben usarse para acusar a nadie de usar un modelo de lenguaje, ni para calificar ni para tomar decisiones sobre personas.
+- Falsos positivos elevados en dominios no vistos: con el umbral seleccionado en los dominios de entrenamiento se marcan entre el 22 % y el 32 % de los textos humanos originales del dominio retenido.
+- La condición Aug-M marca la mayoría de los textos humanos reescritos (56,9 %); es el fallo documentado en el paper, no un caso aislado.
+- Sesgo por grupo de escritores: en ensayos emparejados de PERSUADE 2.0, los detectores marcaron con menos frecuencia ensayos de aprendices de inglés que de otros estudiantes; los autores advierten de que esto no garantiza equidad en otros entornos.
+- Monolingüe (inglés) y truncado a 256 tokens: documentos más largos pierden información.
+- Riesgo de generalización limitada: no se ha probado con generadores, dominios o reescritores fuera de RAID más allá de las condiciones descritas; produce exactamente un logit, sin probabilidad calibrada.
+- Riesgo de alucinación: no aplica en sentido generativo porque no produce texto; el riesgo equivalente es la clasificación errónea y la sobreconfianza en logits sin calibrar.
+- Licencia MIT: permite uso comercial con atribución, aunque el autor restringe los usos sociales sensibles en la model card; conviene documentar el cumplimiento y la trazabilidad del dataset de entrenamiento.
+- Solo se publican 9 de las 641 ejecuciones (semilla 42); las variaciones de semilla y condición no están disponibles en el repo.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/MohsinElis/ParaTrap-detectors
-- Copia del dataset (datos, reescrituras y puntuaciones por texto): https://huggingface.co/datasets/MohsinElis/ParaTrap
-- Dataset RAID: https://huggingface.co/datasets/liamdugan/raid
+- Hugging Face: https://huggingface.co/MohsinElis/ParaTrap-detectors
+- Demo interactiva (Space): https://huggingface.co/spaces/MohsinElis/ParaTrap
+- Dataset (datos, reescrituras y scores por texto): https://huggingface.co/datasets/MohsinElis/ParaTrap
+- Código: https://github.com/MIHMahmudEli/ParaTrap
 - Modelo base: https://huggingface.co/FacebookAI/roberta-base
-- Repositorio de codigo: https://github.com/MIHMahmudEli/ParaTrap
+- Dataset RAID: https://huggingface.co/datasets/liamdugan/raid
+- Cita: Hossain, Jenny y Hasan (2026), *ParaTrap: How One-Sided Paraphrase Augmentation Teaches Machine-Generated Text Detectors to Recognize the Paraphraser*, manuscrito en revisión

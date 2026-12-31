@@ -5,7 +5,7 @@
   "author": "netprojects",
   "url": "https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-MLX-6bit",
   "created_at": "2026-11-21T07:17:42.000Z",
-  "updated_at": "2026-12-01T15:15:10.000Z",
+  "updated_at": "2026-12-30T15:45:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -57,5 +57,26 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Sherpa supermarket Méribel 1600 - Méribel",
+      "url": "https://www.meribel.net/en/apidae/sherpa-supermarket-meribel-1600/",
+      "snippet": "Sherpa supermarket Méribel 1600 - toutes les informations : ouverture, adresse, contacts, … - Méribel, cœur des 3 Vallées."
+    },
+    {
+      "title": "Supermarché de Méribel 1600 - Sherpa",
+      "url": "https://www.sherpa.net/magasins/meribel-1600",
+      "snippet": "Sherpa Supermarché de Méribel 1600 73550 : Magasin alimentaire et de produits régionaux. Votre épicerie, boucherie, fromagerie …"
+    },
+    {
+      "title": "Méribel 1600 supermarket - Sherpa",
+      "url": "https://www.sherpa.net/en/stores/meribel-1600",
+      "snippet": "Sherpa Méribel 1600 supermarket 73550 : Food store with regional products. Your mountain grocery, butcher and dairy!"
+    },
+    {
+      "title": "Sherpa Mottaret Supermarket - Méribel",
+      "url": "https://www.meribel.net/en/apidae/sherpa-mottaret-supermarket/",
+      "snippet": "Need to find all your usual groceries even at the ski resort? Your Sherpa Mottaret supermarket is here for you, summer and winter."
+    }
+  ]
 }

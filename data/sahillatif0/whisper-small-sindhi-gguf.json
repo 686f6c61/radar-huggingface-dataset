@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "sahillatif0/whisper-small-sindhi-gguf",
+  "slug": "sahillatif0-whisper-small-sindhi-gguf",
+  "author": "sahillatif0",
+  "url": "https://huggingface.co/sahillatif0/whisper-small-sindhi-gguf",
+  "created_at": "2026-12-31T14:03:20.000Z",
+  "updated_at": "2026-12-31T14:48:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "sd"
+  ],
+  "tags": [
+    "gguf",
+    "whisper",
+    "sindhi",
+    "automatic-speech-recognition",
+    "sd",
+    "base_model:sahillatif0/whisper-small-sindhi",
+    "base_model:quantized:sahillatif0/whisper-small-sindhi",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 1020503136,
+  "storage_human": "1.0 GB",
+  "context_length": 448,
+  "base_model": "sahillatif0/whisper-small-sindhi",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,108 +2,109 @@
 
 ## Resumen
 
-`saraswatisystems/Qwen2.5-Coder-7B-Instruct-AWQ-GPTQ` es una copia cuantizada a 4 bits de `Qwen/Qwen2.5-Coder-7B-Instruct`, el modelo de codigo de 7.000 millones de parametros de Alibaba Cloud. La cuantizacion la ha realizado Saraswati Systems LLP, que ha convertido las capas lineales de los 28 bloques transformer a enteros de 4 bits mediante un cuantizador propio que combina escalado sensible a activaciones al estilo AWQ con redondeo GPTQ. La arquitectura, el entrenamiento y el tokenizador son los del modelo original; no se ha hecho ningun ajuste fino ni reentrenamiento.
+Qwen2.5-Coder-7B-Instruct-AWQ-GPTQ es una reproducción cuantizada a 4 bits de Qwen/Qwen2.5-Coder-7B-Instruct, publicada por Saraswati Systems LLP. La arquitectura, el entrenamiento y el tokenizador son de Alibaba Cloud; el trabajo de este repositorio se limita a la conversión de las capas lineales de los 28 bloques transformer a enteros de 4 bits mediante un cuantizador propio que combina escalado activation-aware al estilo AWQ con redondeo GPTQ.
 
-El interes de esta publicacion es que reduce el peso de los pesos a 5,57 GB en un unico fichero safetensors, con un formato compatible con el cargador estandar de AWQ (`quant_method: awq`, `version: gemm`, 4 bits, tamano de grupo 128 con punto cero), de modo que puede ejecutarse con `transformers` y `gptqmodel` en hardware modesto. El autor la presenta explicitamente como una publicacion de investigacion amateur con pruebas limitadas: los benchmarks publicados se han medido con un motor de inferencia propio, no con `transformers`, y no son comparables con las puntuaciones oficiales de MultiPL-E o HumanEval-X.
+El objetivo es ofrecer una alternativa al build oficial AWQ de Qwen con menos de 6 GB de pesos (5,57 GB en un único archivo safetensors), manteniendo el formato estándar AWQ (`quant_method: awq`, `version: gemm`, 4 bits, group size 128, con punto cero) para que los loaders compatibles con Qwen2.5-Coder-7B-Instruct-AWQ puedan cargarlo sin cambios en los nombres, tipos y formas de los tensores.
 
-## Especificaciones tecnicas
+Es relevante ahora porque permite desplegar un modelo de generación de código de 7B en GPUs de consumo con cuantización de 4 bits mientras se evalúa su fidelidad frente al modelo base. No obstante, se trata de una publicación de investigación con poca validación y solo 42 descargas en el momento de redactar esta ficha.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen2 (28 bloques), decodificador autoregresivo |
-| Parametros totales | No disponible en la informacion proporcionada (el modelo base se denomina 7B; el recuento de parametros del repo no esta verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4 bits, AWQ con redondeo GPTQ, grupo 128 con punto cero (`quant_method: awq`, `version: gemm`) |
-| Idiomas soportados | Ingles (`en` declarado en tags y model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, un unico fichero de 5,57 GB |
+| Arquitectura | Qwen2 (transformer decoder-only) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | 4 bits AWQ/GPTQ (group size 128, con punto cero, `version: gemm`) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (archivo único de 5,57 GB; repo de 5,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion post-entrenamiento del Qwen2.5-Coder-7B-Instruct original. No hay entrenamiento nuevo: Saraswati Systems LLP ha tomado los pesos BF16 del modelo base y ha cuantizado las capas lineales de los 28 bloques transformer a 4 bits. El procedimiento combina escalado de activaciones al estilo AWQ con redondeo GPTQ, y produce tensores con los mismos nombres, tipos y formas que el build oficial `Qwen/Qwen2.5-Coder-7B-Instruct-AWQ`, con la diferencia de que aqui todo esta en un solo fichero en lugar de repartirse en dos.
+El modelo hereda íntegramente la arquitectura y el entrenamiento del Qwen2.5-Coder-7B-Instruct de Alibaba Cloud: un transformer decoder-only con 28 bloques. No se ha hecho ningún fine-tuning ni reentrenamiento. La contribución de Saraswati Systems se reduce a la cuantización: las capas lineales de los 28 bloques se convierten a enteros de 4 bits mediante un cuantizador propio que combina escalado de activaciones activation-aware (estilo AWQ) con redondeo GPTQ.
 
-Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se detallan en la informacion disponible. La model card unicamente documenta el proceso de cuantizacion y las mediciones de fidelidad respecto al modelo base: una divergencia KL media de 0,0104 nats frente a los 0,0124 del build AWQ oficial, medida sobre 2.048 posiciones en 64 conversaciones de codigo reservadas (28.067 tokens), con un 97,8 % de coincidencia en el token top-1 con el modelo base.
+El resultado se serializa en el formato estándar AWQ, con nombres, tipos y formas de tensores idénticos a los del repositorio Qwen/Qwen2.5-Coder-7B-Instruct-AWQ, aunque con los tensores en un solo archivo en lugar de dos. No se dispone de información sobre los datos de calibración empleados, salvo que el autor indica que se obtuvieron de las particiones de validación de los mismos conjuntos que usó para calibrar y que ningún texto aparece en ambos conjuntos.
 
 ## Capacidades
 
-- Generacion de codigo en Python, C++ y Java, segun los benchmarks publicados por el autor.
-- Generacion de texto conversacional en formato chat (`conversational`, `chat` en los tags).
-- Razonamiento y resolucion de problemas de programacion (MBPP, HumanEval-X).
-- Capacidad multilingue limitada al ingles en la metadata del repositorio.
-- Compatibilidad de carga con el ecosistema AWQ de `transformers` y con `gptqmodel`.
-- Etiquetas think: no se mencionan en la informacion disponible para este modelo.
-- Soporte de tool calling, function calling, agentes o vision: no disponible en la informacion proporcionada.
+- Generación de texto y código conversacional, con pipeline `text-generation`.
+- El propietario declara capacidades orientadas a tareas de programación: el modelo base Qwen2.5-Coder-7B-Instruct está diseñado para generación y chat sobre código.
+- La model card no enumera capacidades explícitas de tool calling, agentes, visión, audio ni modo de razonamiento; no se ha verificado ninguna de ellas en este repositorio.
+- Idiomas: solo inglés según la metadata (`en`).
+- Capacidad especial derivada de la cuantización: inferencia con pesos de 4 bits en el formato AWQ estándar.
 
 ## Casos de uso
 
-- Autocompletado y generacion de codigo en el editor: el modelo puede integrarse en extensiones tipo IDE para sugerir funciones y corregir errores, con la ventaja de que en 4 bits ocupa 5,57 GB y puede cargarse en GPU de consumo.
-- Generacion de tests unitarios: a partir de una firma de funcion o de un fragmento de codigo, el modelo produce casos de prueba en Python, C++ o Java, aprovechando su rendimiento medido en MBPP y HumanEval-X.
-- Traduccion entre lenguajes de programacion: los resultados en MultiPL-E (`mbpp-cpp`, `mbpp-java`) y HumanEval-X sugieren uso para portar fragmentos entre Python, C++ y Java en tareas de migracion de codigo.
-- Asistente de chat tecnico en local: al ser una copia cuantizada del modelo Instruct, puede gestionar conversaciones de soporte sobre programacion en entornos sin conexion o con requisitos de privacidad.
-- Prototipado e investigacion en cuantizacion: el repositorio sirve como referencia reproducible para estudiar el efecto de AWQ+GPTQ sobre un modelo de codigo, con metricas de divergencia KL y comparaciones pareadas incluidas.
-- Evaluacion de pipelines de inferencia: util para probar cargadores AWQ, motores propios o integraciones con `transformers` 5.x y `gptqmodel` antes de desplegar el modelo oficial.
-- Despliegue en entornos con VRAM limitada: para tareas de generacion de codigo en estaciones de trabajo con una sola GPU de gama media, donde el modelo BF16 no cabria comodamente.
+- Autocompletado de código en IDE con recursos limitados: un modelo de 4 bits con pesos de 5,57 GB puede cargarse en GPUs de consumo de 8 GB en adelante, permitiendo autocompletado en C++, Java o Python sin servidores de inferencia dedicados (compatibilidad esperada por herencia del Qwen2.5-Coder base; no verificada en esta ficha).
+- Evaluación de la calidad de cuantización en pipelines de investigación: el repositorio incluye mediciones de KL frente al modelo base, por lo que resulta útil como caso de estudio para comparar distintos esquemas de cuantización (AWQ propio frente al AWQ oficial de Qwen) sobre tareas de generación de código.
+- Prototipado de asistentes de programación conversacionales: con pipeline `text-generation` y carga mediante `transformers` y `gptqmodel`, sirve para desarrollo local de chatbots de código sin necesidad de hardware de datacenter.
+- Reproducción de resultados de paquetes de evaluación de código: los resultados de MBPP, MultiPL-E y HumanEval-X se midieron con un motor de inferencia propio, lo que permite a otros equipos reproducir el arnés y contrastar la cuantización sobre tareas tipo pass@1.
+- Integración en servicios de generación de texto: la metadata indica `text-generation-inference` y `endpoints_compatible`, lo que permite desplegarlo en infraestructura compatible con TGI, aunque no hay pruebas publicadas con esos servidores (los datos de uso son solo con `transformers` y `gptqmodel`).
+- Experimentación en entornos sin GPU: el autor probó la carga en CPU con `torch` 2.16.0 y `gptqmodel` 7.15.0, lo que lo hace utilizable para pruebas de formato de pesos o depuración de loaders AWQ en máquinas sin acelerador.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (pass@1, problemas resueltos / problemas planteados, una ejecucion greedy por celda, prompts en formato chat, temperatura 0, maximo 768 tokens nuevos, ejecutor de tests propio):
+El autor publica resultados con su propio motor de inferencia y su propio ejecutor de tests (no con los arneses oficiales de MultiPL-E o HumanEval-X), por lo que no son comparables con cifras publicadas externas.
 
-| Benchmark | Lenguaje | Este modelo | AWQ oficial | Base sin cuantizar |
+| Benchmark | Idioma | Este modelo | AWQ oficial | Base (sin cuantizar) |
 |---|---|---|---|---|
-| MBPP, split de test saneado | Python | 219 / 257 | 215 / 257 | 219 / 257 (una ejecucion) |
-| MultiPL-E `mbpp-cpp` | C++ | 272 / 397 | 260 / 397 | 266 / 397 (una ejecucion) |
-| MultiPL-E `mbpp-java` | Java | 242 / 331 | 244 / 331 | 244 / 331 (una ejecucion) |
-| HumanEval-X | Python | 144 / 164 | 143 / 164 | no ejecutado |
-| HumanEval-X | C++ | 121 / 164 | 118 / 164 | no ejecutado |
-| HumanEval-X | Java | 134 / 164 | 135 / 164 | no ejecutado |
+| MBPP sanitized (pass@1, problemas resueltos/pedidos) | Python | 219/257 | 215/257 | 219/257 (una ejecución) |
+| MultiPL-E mbpp-cpp | C++ | 272/397 | 260/397 | 266/397 (una ejecución) |
+| MultiPL-E mbpp-java | Java | 242/331 | 244/331 | 244/331 (una ejecución) |
+| HumanEval-X | Python | 144/164 | 143/164 | no ejecutado |
+| HumanEval-X | C++ | 121/164 | 118/164 | no ejecutado |
+| HumanEval-X | Java | 134/164 | 135/164 | no ejecutado |
 
-Fidelidad respecto al modelo base (divergencia KL de la distribucion del siguiente token, 2.048 posiciones en 64 conversaciones de codigo reservadas):
+Divergencia respecto al modelo base (medida sobre 2.048 posiciones en 64 conversaciones de código retenidas, 28.067 tokens):
 
-| Metrica | Este modelo | AWQ oficial |
+| Métrica | Este modelo | AWQ oficial |
 |---|---|---|
 | KL media (nats) | 0,0104 | 0,0124 |
-| Mediana | 0,0008 | 0,0014 |
-| Mayor divergencia en una posicion | 1,05 | 0,96 |
+| KL mediana | 0,0008 | 0,0014 |
+| Posición con mayor divergencia | 1,05 | 0,96 |
 | Mismo token top-1 que el base | 97,8 % | 96,5 % |
 
-Advertencias del propio autor: las diferencias entre builds 4 bits son de unos pocos problemas y estan dentro del ruido (las pruebas de signo pareadas no son significativas; la mayor, C++ MBPP, tiene p bilateral de aproximadamente 0,06). Las cifras no son comparables con las puntuaciones publicadas oficialmente porque usan prompts de chat, un ejecutor de tests propio y exclusiones (55 problemas de MultiPL-E Java que requieren `javatuples`, dos problemas de HumanEval-X C++ que requieren Boost). Los resultados de HumanEval-X de este modelo se ejecutaron tres veces el 2026-12-23: C++ y Java fueron identicos y Python oscilo entre 144 y 145.
+Condiciones de las mediciones: una ejecución greedy por celda, temperatura 0, máximo 768 tokens nuevos, muestra única por problema. Las diferencias entre ambos builds de 4 bits no son estadísticamente significativas según el autor (el mayor valor, MBPP en C++, tiene p≈0,06 en un test de signos bilateral). El autor advierte además que la menor KL media no se traduce en mejores puntuaciones de tarea.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,57 GB solo para los pesos en 4 bits; hay que anadir la cache KV y el overhead del runtime, por lo que en la practica se necesita algo mas de 6 GB.
-- GPU recomendadas: el autor solo documenta pruebas en CPU con `torch` 2.16.0, `transformers` 5.27.1, `accelerate` 1.16.0 y `gptqmodel` 7.15.0; no se publican mediciones en GPU concretas.
-- GPU de consumo: por tamano de pesos, cabria en tarjetas con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 3070), siempre que el runtime AWQ/GPTQ sea compatible; no hay confirmacion empirica en la informacion disponible.
-- Opciones de despliegue: `transformers` con `gptqmodel` (ruta AWQ en transformers 5.x), y compatibilidad declarada con `text-generation-inference` y `endpoints_compatible` en los tags del repositorio. No se menciona soporte de llama.cpp, Ollama ni vLLM.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- Pesos: archivo safetensors de 5,57 GB (repositorio de 5,6 GB) en cuantización de 4 bits.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con pesos de 5,57 GB y KV cache, el consumo será mayor que el tamaño de los pesos, pero no se ha publicado una cifra exacta.
+- GPU recomendadas: no disponible; el autor solo indica que las mediciones se hicieron en una sola GPU, sin especificar modelo.
+- GPU de consumo: no disponible de forma explícita; por el tamaño de pesos es plausible en tarjetas de 8 GB o más, pero no está verificado en la información.
+- Opciones de despliegue: probado con `transformers` 5.27.1, `accelerate` 1.16.0 y `gptqmodel` 7.15.0 (en transformers 5.x la ruta AWQ usa gptqmodel, que debe importarse antes de `from_pretrained`). La metadata incluye `text-generation-inference` y `endpoints_compatible`, pero no hay pruebas publicadas con esas integraciones.
+- Se probó la carga en CPU con torch 2.16.0.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Cuantización | Contexto | Licencia | Estado de publicación |
 |---|---|---|---|---|---|
-| Este modelo (saraswatisystems) | 7B (no verificado) | 4 bits AWQ+GPTQ, 5,57 GB, un fichero | no disponible | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen2.5-Coder-7B-Instruct-AWQ | 7B | 4 bits AWQ oficial, dos ficheros | no disponible | Apache 2.0 | Hugging Face, build oficial |
-| Qwen/Qwen2.5-Coder-7B-Instruct | 7B | BF16 sin cuantizar | no disponible | Apache 2.0 | Hugging Face, modelo base |
+| saraswatisystems/Qwen2.5-Coder-7B-Instruct-AWQ-GPTQ | no disponible | 4 bits AWQ/GPTQ, 1 archivo, 5,57 GB | no disponible | apache-2.0 | publicación de investigación, 42 descargas, 0 likes |
+| Qwen/Qwen2.5-Coder-7B-Instruct-AWQ (oficial) | no disponible | 4 bits AWQ, 2 archivos | no disponible | apache-2.0 | build oficial de Qwen |
+| Qwen/Qwen2.5-Coder-7B-Instruct (base) | no disponible | BF16 | no disponible | apache-2.0 | modelo original |
 
-Frente al AWQ oficial, este build obtiene una KL media menor (0,0104 frente a 0,0124) y un 97,8 % de coincidencia top-1 frente al 96,5 %, pero con una mayor divergencia maxima en una sola posicion (1,05 frente a 0,96) y diferencias de rendimiento en tareas dentro del ruido estadistico. Frente al base sin cuantizar, las puntuaciones en MBPP son equivalentes dentro de la significacion estadistica.
+Rendimiento comparado según la tabla del autor: los dos builds de 4 bits empatan dentro del ruido estadístico en MBPP y HumanEval-X, y el build cuantizado por Saraswati Systems muestra una KL media ligeramente menor frente al base (0,0104 frente a 0,0124), con una divergencia máxima por posición algo mayor (1,05 frente a 0,96).
 
 ## Limitaciones y advertencias
 
-- Publicacion amateur: el autor la describe como una "hobby research release" con poca bateria de pruebas; no hay garantia de calidad de produccion.
-- Riesgo de alucinacion: inherente al modelo base y no cuantificado en la informacion disponible.
-- Idiomas: la metadata declara solo ingles; el comportamiento en castellano u otros idiomas no esta documentado.
-- Contexto: la longitud de contexto del modelo base no se indica en la informacion proporcionada, por lo que no puede asumirse.
-- Benchmarks no comparables: los resultados usan prompts de chat, un ejecutor de tests propio y conjuntos recortados; no deben citarse frente a puntuaciones oficiales de MultiPL-E o HumanEval-X.
-- Ruido estadistico: las diferencias frente al AWQ oficial y al base no son significativas; el autor lo reconoce explicitamente.
-- Sesgo de evaluacion: la KL menor de este modelo puede estar favorecida porque los textos de validacion proceden de los mismos datasets que sus textos de calibracion, mientras que la calibracion del build oficial es desconocida.
-- Licencia: Apache 2.0 permite uso comercial, pero el repositorio no incluye garantias ni soporte.
-- Compatibilidad: requiere importar `gptqmodel` antes de `from_pretrained` en `transformers` 5.x; no se documenta soporte en otros motores de inferencia.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni de validacion independiente.
+- Publicación de investigación con poco testing: el propio autor la describe como un lanzamiento hobby con una cantidad pequeña de pruebas, y recomienda leer las advertencias antes de confiar en ella.
+- Métricas no comparables: los benchmarks se midieron con prompt en formato chat, ejecutor de tests propio y sin el arnés oficial de MultiPL-E o HumanEval-X; el ejecutor no añade cabeceras de C++ omitidas por el modelo y dos problemas de C++ de HumanEval-X requieren Boost, que no estaba instalado. El conjunto Java de MultiPL-E se recortó a 331 problemas al excluir los 55 que dependen de `javatuples`.
+- Ruido estadístico: una sola ejecución greedy por celda (salvo HumanEval-X de este modelo, repetida tres veces, y dos repeticiones de las celdas HumanEval-X oficiales). Las diferencias entre builds son de pocos problemas y no significativas.
+- La menor KL media no implica mejor rendimiento en tareas.
+- Idiomas: solo inglés declarado en la metadata; no hay evidencia de soporte multilingüe.
+- Contexto máximo: no indicado en la información disponible.
+- Restricciones de licencia: Apache 2.0, sin restricciones comerciales conocidas en la información disponible, pero el autor no documenta el origen del tokenizador ni del modelo base más allá de la licencia heredada.
+- Sesgos y riesgo de alucinación: el repositorio no documenta sesgos ni evaluaciones de alucinación; no se han aportado datos sobre estos puntos.
+- Sin fine-tuning ni revisión posterior: al ser una cuantización pura, cualquier sesgo o error del modelo base se hereda íntegramente.
+- Integración con servidores: la compatibilidad esperada con loaders de AWQ (incluido TGI) se deduce del formato, pero no está verificada en la documentación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/saraswatisystems/Qwen2.5-Coder-7B-Instruct-AWQ-GPTQ
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Build AWQ oficial: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-AWQ
+- Repositorio Hugging Face: https://huggingface.co/saraswatisystems/Qwen2.5-Coder-7B-Instruct-AWQ-GPTQ
 - Licencia: https://huggingface.co/saraswatisystems/Qwen2.5-Coder-7B-Instruct-AWQ-GPTQ/blob/main/LICENSE
-- Paper de referencia (arXiv:2409.12186): https://arxiv.org/abs/2409.12186
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+- Build AWQ oficial de Qwen: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-AWQ
+- Paper referenciado en los tags (arXiv:2409.12186): https://arxiv.org/abs/2409.12186

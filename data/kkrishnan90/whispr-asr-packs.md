@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Whispr ASR Packs es un repositorio de modelos de reconocimiento automático del habla (ASR) empaquetados en formato ONNX y comprimidos para su ejecución en dispositivos móviles. Lo publica el usuario kkrishnan90 y contiene dos modelos distintos: una variante en bielorruso derivada de sheptai/whisper-small-belarusian-v2 y un modelo multilingüe de 14 idiomas derivado de CohereLabs/cohere-transcribe-2.0-nano.
+`whispr-asr-packs` es un repositorio de modelos de reconocimiento automático del habla (ASR) en formato ONNX, empaquetados y comprimidos por el usuario kkrishnan90 para su ejecución en dispositivos móviles. Agrupa tres bloques diferenciados: un modelo whisper-small adaptado al bielorruso (ventana de 15 segundos, encoder a 4 bits y decoder a 8 bits con caché), el modelo `horizon` de CohereLabs/cohere-transcribe-2.0-nano (14 idiomas, 4 bits en encoder y decoder) y el conjunto `pulse/`, que contiene 37 paquetes de idioma que cubren 73 lenguas procedentes de TelegramMessenger/TinyASR, junto con el detector de voz Silero VAD.
 
-El repositorio resuelve el problema de desplegar transcripción de voz en entornos con recursos limitados: los pesos se cuantizan a 4 y 8 bits y se exportan a ONNX para ejecutarse con ONNX Runtime 1.17 o superior, incluido ONNX Runtime Web. El paquete ocupa aproximadamente 0,5 GB en total y cubre 15 idiomas (bielorruso, árabe, griego, japonés, coreano, vietnamita, chino, inglés, francés, alemán, español, italiano, portugués, neerlandés y polaco).
+El repositorio no introduce pesos nuevos: todas las conversiones son exportaciones a ONNX y compresiones de modelos ya publicados. La relevancia radica en que permite desplegar transcripción multilingüe en móviles y en navegador mediante ONNX Runtime 1.17 (o versiones superiores) y ONNX Runtime Web, sin GPU dedicada, con el tamaño total del repositorio fijado en 2,2 GB.
 
-Es relevante porque demuestra una vía práctica de portar modelos ASR grandes a navegador y móvil sin entrenamiento adicional. No obstante, se trata de conversiones no oficiales, sin aval de los autores originales, con licencia mixta y sin métricas publicadas.
+La licencia es mixta (`license: other`, con archivo `LICENSES.md`): los componentes derivan de fuentes con licencia MIT (bielorruso), Apache 2.0 (horizon y pulse) y MIT para el detector Silero VAD.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Whisper Small y Cohere Transcribe 2.0 Nano; detalles del backbone no especificados en la model card) |
+| Arquitectura | Encoder-decoder tipo transformer (derivada de whisper-small en el paquete bielorruso; arquitectura base de cohere-transcribe-2.0-nano y TinyASR no detallada en la informacion disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sean modelos MoE) |
-| Longitud de contexto | ventana de audio de 15 s en la variante bielorrusa; no disponible para la variante Horizon |
-| Tipos de cuantizacion | 4 bits (encoder de la variante bielorrusa y encoder/decoder de Horizon) y 8 bits (decoder con cache de la variante bielorrusa); ademas un grafo extra `horizon-decoder.cpu.int4.onnx` en 4 bits para CPU |
-| Idiomas soportados | bielorruso (variante `belarusian-small-*`); 14 idiomas en `horizon-*`: ar, el, ja, ko, vi, zh, en, fr, de, es, it, pt, nl, pl |
-| Licencia | mixta: MIT para la variante bielorrusa, Apache 2.0 para Horizon, con fichero LICENSES.md adicional en el repo |
-| Formato de pesos | ONNX (INT4 e INT8) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 15 s de ventana de audio en el paquete bielorruso; no disponible para el resto |
+| Tipos de cuantizacion | 4 bits (encoder bielorruso, encoder y decoder de horizon); 8 bits (decoder bielorruso con cache) |
+| Idiomas soportados | 15 declarados en la model card: be, ar, el, ja, ko, vi, zh, en, fr, de, es, it, pt, nl, pl; el bloque `pulse/` cubre 73 idiomas y `horizon` 14 idiomas |
+| Licencia | Mixta (`other`): MIT en el modelo bielorruso, Apache 2.0 en horizon y pulse, MIT en Silero VAD; detalle en LICENSES.md |
+| Formato de pesos | ONNX (runtime requerido: ONNX Runtime >= 1.17 y ONNX Runtime Web) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos nuevos: son conversiones de modelos existentes a ONNX con cuantizacion. La variante bielorrusa proviene de sheptai/whisper-small-belarusian-v2, un Whisper Small ajustado al bielorruso, exportado a ONNX y comprimido sin entrenamiento adicional; usa un encoder de 4 bits y un decoder de 8 bits con cache, con ventana de audio de 15 s.
+Los archivos del repositorio son conversiones sin entrenamiento adicional: el autor indica explícitamente que en el paquete bielorruso los pesos no se volvieron a entrenar, solo se exportaron a ONNX y se comprimieron. `horizon` parte de los ficheros ONNX publicados de `cohere-transcribe-2.0-nano` en 4 bits, reempaquetados como archivos únicos; se eliminaron las salidas de marcas temporales por palabra y una operación del decoder (GroupQueryAttention) se sustituyó por operaciones básicas para que runtimes más antiguos puedan ejecutarlo, manteniendo la misma salida. El fichero `horizon-decoder.cpu.int4.onnx` es un grafo extra pequeño para uso sin GPU que lee los pesos de `horizon-decoder.webgpu.int4.onnx`, por lo que ambos deben ubicarse en la misma carpeta.
 
-La variante Horizon parte de CohereLabs/cohere-transcribe-2.0-nano, con encoder y decoder en 4 bits. Respecto al original se han introducido dos cambios funcionales: se eliminan las salidas de marcas de tiempo a nivel de palabra y se sustituye la operación GroupQueryAttention del decoder por operaciones básicas para permitir la ejecución en runtimes más antiguos, manteniendo la misma salida. Adicionalmente se incluye `horizon-decoder.cpu.int4.onnx`, un grafo pequeño para uso sin GPU que lee sus pesos de `horizon-decoder.webgpu.int4.onnx`, por lo que ambos ficheros deben permanecer en la misma carpeta. No se especifican datos de entrenamiento, volumen de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO.
+El bloque `pulse/` contiene copias sin modificar de los archivos originales de TelegramMessenger/TinyASR (commit `0b8ad96c`), que se ejecutan con el motor TinyASR, más el detector de voz Silero VAD. No hay información disponible sobre datos de entrenamiento, número de tokens, composición del corpus ni uso de RLHF o DPO en ninguno de los componentes originales, salvo lo que figura en las model cards de las fuentes enlazadas.
 
 ## Capacidades
 
-- Transcripción de voz a texto en bielorruso mediante la variante `belarusian-small-*`, con ventana de audio de 15 s.
-- Transcripción multilingüe en 14 idiomas (árabe, griego, japonés, coreano, vietnamita, chino, inglés, francés, alemán, español, italiano, portugués, neerlandés y polaco) mediante la variante `horizon-*`.
-- Ejecución en navegador mediante ONNX Runtime Web y en dispositivos móviles con ONNX Runtime 1.17 o superior.
-- Ejecución en CPU sin GPU mediante el grafo `horizon-decoder.cpu.int4.onnx`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio generativo ni modo de pensamiento.
-- Las marcas de tiempo a nivel de palabra no están disponibles en la variante Horizon, ya que se eliminaron en la conversión.
+- Reconocimiento automático del habla en 73 idiomas mediante los 37 paquetes de idioma de `pulse/`, en 14 idiomas con `horizon` y en bielorruso con `belarusian-small-*`.
+- Detección de actividad de voz (VAD) mediante Silero VAD para segmentar audio antes de la transcripción.
+- Ejecución en navegador con ONNX Runtime Web y en dispositivos móviles con ONNX Runtime 1.17 o superior.
+- Transcripción con ventana de 15 segundos por segmento en el modelo bielorruso.
+- Ejecución en CPU en `horizon` gracias al grafo `horizon-decoder.cpu.int4.onnx`, además de WebGPU.
+- No se documenta soporte de tool calling, agentes, visión, audio multimodal ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción de voz en navegador: el paquete Horizon puede cargarse con ONNX Runtime Web para dictado o subtitulado en aplicaciones web sin backend de inferencia, gracias a su cuantización de 4 bits y a su tamaño reducido.
-- Aplicaciones móviles de captura de notas: la variante bielorrusa, con ventana de 15 s y pesos de 4/8 bits, permite transcribir segmentos cortos de audio en el propio dispositivo para apps de notas o mensajería en bielorruso.
-- Subtitulado de vídeo multilingüe: con 14 idiomas cubiertos, la variante Horizon puede generar transcripciones en apps de edición o plataformas de vídeo en cliente, evitando enviar audio a servidores externos.
-- Asistentes de voz sin conexión: el grafo `horizon-decoder.cpu.int4.onnx` permite ejecutar el decoder en CPU en equipos sin GPU, útil para asistentes locales en portátiles o dispositivos embebidos.
-- Transcripción en entornos de privacidad estricta: al ejecutarse localmente con ONNX Runtime, el audio no sale del dispositivo, lo que encaja en aplicaciones sanitarias, legales o corporativas con requisitos de confidencialidad.
-- Integración en extensiones de navegador: ONNX Runtime Web y el tamaño del paquete permiten añadir transcripción en una extensión para accesibilidad o dictado en formularios.
-- Prototipado de pipelines ASR multilingües: investigadores pueden evaluar el rendimiento de un Whisper Small ajustado y de un modelo nano de 14 idiomas en el mismo runtime ONNX sin infraestructura GPU.
+- Dictado y notas de voz en aplicaciones móviles fuera de línea: los paquetes en 4 y 8 bits reducen el consumo de memoria lo suficiente para ejecutar ASR en el propio teléfono con ONNX Runtime 1.17, sin enviar audio a servidores.
+- Transcripción en navegador mediante ONNX Runtime Web: los ficheros ONNX de `horizon` permiten montar un cuadro de transcripción en una página web sin backend propio, usando WebGPU cuando esté disponible.
+- Aplicaciones multilingües en Europa del Este y Asia: el paquete bielorruso y los paquetes `pulse/` cubren lenguas con poca representación en los modelos ASR comerciales habituales.
+- Anonimización y accesibilidad en tiempo casi real: combinar Silero VAD para detectar voz con el decodificador en CPU de `horizon` permite subtitular vídeos o reuniones en equipos sin GPU.
+- Procesamiento por lotes en CPU de grabaciones largas: el grafo `horizon-decoder.cpu.int4.onnx` evita el coste de GPU en granjas de servidores cuando el volumen no exige latencia instantánea, manteniendo ambos ficheros del decoder juntos en la misma carpeta.
+- Integración en apps de mensajería o asistentes personales: los paquetes `pulse/` con TinyASR están pensados para ejecutarse con ese motor concreto, lo que facilita incrustar transcripción en clientes de mensajería siguiendo el ejemplo de Telegram.
+- Prototipado e investigación comparativa: al ser conversiones de modelos de referencia (whisper-small, cohere-transcribe-2.0-nano, TinyASR), sirven de base reproducible para comparar cuantizaciones 4/8 bits sobre el mismo conjunto de audio.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +52,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio completo ocupa 0,5 GB, por lo que una cuantización de 4 bits en encoder y decoder debería caber en menos de 1 GB de memoria, aunque la cifra exacta no se documenta.
-- GPU recomendadas: no se especifican; el diseño orientado a dispositivos móviles y ONNX Runtime Web sugiere ejecución en GPUs integradas o aceleración WebGPU, sin requisitos de GPU de datacenter.
-- Ejecución en GPU de consumo: previsiblemente sí en cualquier GPU con soporte de ONNX Runtime, pero no se publican requisitos mínimos.
-- Opciones de despliegue: ONNX Runtime 1.17 o superior y ONNX Runtime Web; se incluye un grafo específico para CPU (`horizon-decoder.cpu.int4.onnx`) y pesos pensados para WebGPU (`horizon-decoder.webgpu.int4.onnx`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; no se aportan medidas.
+- Tamaño total del repositorio: 2,2 GB; conviene descargar solo los paquetes necesarios para cada despliegue.
+- VAD (Silero VAD): pensado para ejecutarse en CPU; no se indica huella de memoria exacta.
+- `horizon-*`: disponible en 4 bits y con ruta específica para CPU (`horizon-decoder.cpu.int4.onnx`), además de variante WebGPU; no se proporciona VRAM exacta.
+- `belarusian-small-*`: encoder a 4 bits y decoder a 8 bits con caché, orientado a móviles; no se indica memoria pico.
+- `pulse/*`: 37 paquetes de idioma ejecutados con el motor TinyASR; no se detalla VRAM ni RAM.
+- Opciones de despliegue documentadas: ONNX Runtime 1.17 o superior, ONNX Runtime Web y el motor TinyASR para `pulse/`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
+- No se indica compatibilidad con GPU de consumo (RTX 4090, etc.); el diseño apunta a móviles, CPU y WebGPU en navegador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Whispr ASR Packs (este repo) | no disponible | 15 s (bielorruso); no disponible (Horizon) | 15 (1 + 14) | Mixta (MIT + Apache 2.0) | ONNX, 0,5 GB |
-| sheptai/whisper-small-belarusian-v2 | Whisper Small (no se detalla cifra) | no disponible | bielorruso | MIT | Hugging Face |
-| CohereLabs/cohere-transcribe-2.0-nano | no disponible | no disponible | 14 | Apache 2.0 | Hugging Face |
-| Whisper Small original (OpenAI) | 244 M (dato de referencia general, no de la model card) | 30 s | multilingüe | MIT | Hugging Face |
+| `kkrishnan90/whispr-asr-packs` | Paquete ONNX de conversiones | 15 declarados; 73 con pulse | 4 y 8 bits | Mixta (MIT, Apache 2.0, MIT VAD) | Hugging Face |
+| `sheptai/whisper-small-belarusian-v2` | Modelo ASR bielorruso (fuente) | Bielorruso | No especificada | MIT | Hugging Face |
+| `CohereLabs/cohere-transcribe-2.0-nano` | Modelo ASR 14 idiomas (fuente) | 14 | No especificada | Apache 2.0 | Hugging Face |
+| `TelegramMessenger/TinyASR` | Motor y paquetes de idioma (fuente) | 73 mediante paquetes | No especificada | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a los modelos de origen citados en la model card; no se han proporcionado datos de rendimiento para comparar calidad de transcripción.
+Parámetros totales, longitud de contexto y rendimiento no están disponibles para ninguno de los modelos de la tabla en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversiones no oficiales: el autor indica explícitamente que no están hechas ni avaladas por los autores originales.
-- Licencia mixta: conviene revisar `LICENSES.md` antes de uso comercial, ya que cada submodelo tiene condiciones distintas (MIT y Apache 2.0) y el repositorio declara licencia "other".
-- Sin marcas de tiempo por palabra en la variante Horizon, lo que limita aplicaciones de alineación fina o subtitulado sincronizado.
-- Ventana de audio de 15 s en la variante bielorrusa: los audios más largos requieren segmentación previa.
-- Riesgo de alucinación propio de modelos ASR, especialmente en audio ruidoso o idiomas poco representados; no se documentan evaluaciones de error (WER).
-- Dependencia de versión: requiere ONNX Runtime 1.17 o superior; en Horizon se sustituyó GroupQueryAttention para compatibilidad con runtimes antiguos, lo que puede afectar al rendimiento frente al original.
-- El grafo `horizon-decoder.cpu.int4.onnx` depende de `horizon-decoder.webgpu.int4.onnx`; si se separan los ficheros, la ejecución en CPU falla.
-- Sin descargas ni valoraciones en el momento de la consulta, lo que reduce la evidencia comunitaria sobre su fiabilidad.
-- No se documentan sesgos conocidos ni cobertura detallada por idioma dentro de los 14 de Horizon.
+- Conversiones no oficiales: el autor declara que no están hechas ni avaladas por los autores originales.
+- Licencia mixta (`other`): es imprescindible revisar `LICENSES.md` antes de un uso comercial, ya que cada componente (bielorruso MIT, horizon y pulse Apache 2.0, Silero VAD MIT) tiene condiciones distintas.
+- En `horizon` se eliminaron las salidas de marcas temporales por palabra y se sustituyó GroupQueryAttention por operaciones básicas; el autor afirma que la salida es idéntica, pero no se acompaña comparación numérica.
+- Dependencia de pares de ficheros: `horizon-decoder.cpu.int4.onnx` necesita `horizon-decoder.webgpu.int4.onnx` en la misma carpeta; borrar uno rompe la ejecución en CPU.
+- El paquete bielorruso está limitado a ventanas de 15 segundos, lo que obliga a segmentar audios largos.
+- Requiere ONNX Runtime 1.17 o superior; runtimes más antiguos pueden fallar.
+- No hay benchmarks publicados ni métricas de error (WER) en la información disponible, por lo que no se puede avalar la precisión frente a los modelos originales.
+- No se documentan sesgos, riesgo de alucinación ni cobertura real por idioma dentro de los 73 de `pulse/` y los 14 de `horizon`.
+- Cero descargas y un solo «like» en el momento de redactar la ficha: el repositorio no tiene validación comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kkrishnan90/whispr-asr-packs
-- Fichero de licencias: https://huggingface.co/kkrishnan90/whispr-asr-packs/blob/main/LICENSES.md
-- Modelo original bielorruso: https://huggingface.co/sheptai/whisper-small-belarusian-v2
-- Modelo original Horizon: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Repositorio Hugging Face: https://huggingface.co/kkrishnan90/whispr-asr-packs
+- Licencias: https://huggingface.co/kkrishnan90/whispr-asr-packs/blob/main/LICENSES.md
+- Modelo origen bielorruso: https://huggingface.co/sheptai/whisper-small-belarusian-v2
+- Modelo origen horizon: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- Motor TinyASR: https://huggingface.co/TelegramMessenger/TinyASR

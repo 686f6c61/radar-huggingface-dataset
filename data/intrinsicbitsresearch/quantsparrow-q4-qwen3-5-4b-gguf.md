@@ -2,104 +2,111 @@
 
 ## Resumen
 
-QuantSparrow Q4 (S4.gguf) es una conversión a GGUF y cuantización Q4_K_M del componente de texto del modelo Qwen3.5-4B, publicada por Intrinsic Bits Research el 28 de diciembre de 2026. El objetivo es ofrecer una versión de aproximadamente 4.200 millones de parámetros con pesos de 2.741.249.440 bytes (unos 2,55 GiB) que quepa en GPUs de 8 GB de VRAM, como una RTX 3070.
+QuantSparrow Q4 (S4.gguf) es una cuantización a GGUF Q4_K_M del modelo Qwen3.5-4B, publicada por IntrinsicBitsResearch el 28 de diciembre de 2026. Se trata de una release de solo texto en formato GGUF pensada para equipos con 8 o 16 GB de VRAM, y se distribuye bajo licencia Apache 2.0. El nombre "Q4" hace referencia al tamaño del modelo (aproximadamente cuatro mil millones de parámetros), mientras que Q4_K_M es el formato de cuantización.
 
-La ficha del autor lo presenta como una "vista previa" (preview) de pesos GGUF orientada a respuestas cortas en chino, con soporte declarado de chino (zh) e inglés (en) y licencia Apache 2.0 heredada del modelo base. Los benchmarks publicados muestran una degradación mínima frente a BF16: 160/200 en IFEval y 172/200 en GSM8K, frente a 165/200 y 174/200 respectivamente en la versión sin cuantizar.
+El archivo principal, S4.gguf, ocupa 2.741.249.440 bytes (unos 2,55 GiB) y el repositorio completo suma 2,7 GB. El modelo base de pesos completos declarado en los metadatos del Hub es de 4.205.751.296 parámetros. La model card documenta pruebas reales en GPUs de consumo: en una RTX 4060 de 8 GB, con 131.072 tokens de entrada, se midió una mediana de 32,32 tok/s de decodificación y 2,75 tok/s de extremo a extremo.
 
-Su relevancia radica en el despliegue local: reduce el peso de un modelo de 4B a ~2,7 GB, aunque la model card advierte de que la compatibilidad con clientes estándar de llama.cpp no está verificada y recomienda un runtime propio (QuantAll Runtime) junto con un backend personalizado de llama.cpp.
+La relevancia de esta release es práctica: permite ejecutar Qwen3.5-4B en hardware doméstico con un pico de memoria de 5,891 GiB, aunque con resultados de calidad por debajo del BF16 en las pruebas publicadas (160/200 frente a 165/200 en IFEval, 172/200 frente a 174/200 en GSM8K) y con una compatibilidad con clientes estándar que el autor declara no verificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Qwen3.5-4B; cuantizacion GGUF del componente de texto) |
+| Arquitectura | Transformer (heredada de Qwen3.5-4B; no se detalla en la informacion disponible) |
 | Parametros totales | 4.205.751.296 (metadatos del Hub) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (unico archivo: `S4.gguf`) |
-| Idiomas soportados | Chino (zh), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (2.741.249.440 bytes; SHA-256 `29008bdf2185b0868079c628ebaace7e3897cb7ead0f8db2e4d1c8c6b2c05115`) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens verificados en pruebas del autor |
+| Tipos de cuantizacion | Q4_K_M (formato de la release; no se publican otras variantes) |
+| Idiomas soportados | zh, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (archivo S4.gguf) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion detallada sobre la arquitectura ni sobre los datos de entrenamiento del modelo base Qwen3.5-4B en la documentacion disponible. La model card explica unicamente el proceso de derivacion: Intrinsic Bits Research convirtio a GGUF el componente de texto de Qwen3.5-4B y lo cuantizo a Q4_K_M para generar `S4.gguf`. El autor advierte de que los metadatos GGUF listan Qwen3.5-4B-Base como modelo padre, mientras que la ficha del Hub referencia Qwen3.5-4B, y que la conversión no fija un id de revision (commit) concreto del modelo original.
+La model card no incluye detalles de arquitectura más allá de indicar que el modelo deriva de Qwen3.5-4B: IntrinsicBitsResearch convirtió a GGUF el componente de texto de Qwen3.5-4B y lo cuantizó a Q4_K_M para producir S4.gguf. Los metadatos del GGUF listan Qwen3.5-4B-Base como modelo padre, y el registro de conversión no fija un commit concreto del repositorio upstream.
 
-Tampoco se documentan procesos de alineamiento (RLHF, DPO) ni innovaciones tecnicas propias del autor, salvo la propia pipeline de cuantizacion de "QuantSparrow" y la existencia de un runtime especifico denominado QuantAll Runtime. El modelo es solo de texto: el contenido multimodal del modelo base no forma parte de esta conversion.
+No se ha publicado información en la model card sobre la arquitectura interna (tipo de atención, capas, dimensiones), el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas propias más allá del propio pipeline de conversión y cuantización.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino e ingles.
-- Seguimiento de instrucciones (evaluado con IFEval con puntuacion estricta a nivel de prompt, limite de 1024 tokens).
-- Razonamiento matemático basico (evaluado con GSM8K con verificacion numerica exacta, limite de 512 tokens).
-- Respuestas cortas ("中文短答") como caso de uso declarado por el autor.
-- No hay soporte documentado de tool calling ni function calling.
-- No hay soporte documentado de agentes ni razonamiento multi-paso.
-- No hay capacidades de vision ni audio: la publicacion es exclusivamente de texto.
-- No se menciona un modo de razonamiento explicito ni el uso de etiquetas think en la documentacion disponible.
+- Generación de texto en chino e inglés, con formato conversacional (tag `conversational`).
+- Razonamiento y matemáticas básicas: la model card reporta 172/200 en GSM8K con el archivo cuantizado.
+- Seguimiento de instrucciones: 160/200 en IFEval con puntuación estricta a nivel de prompt.
+- Modalidad exclusivamente de texto; esta release no incluye visión ni audio.
+- Contexto largo: se ha probado con 131.072 tokens de entrada reales en la RTX 4060.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Capacidades de tool calling, function calling y agentes: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de texto local en tarjetas graficas de 8 GB: con ~2,7 GB de archivo GGUF, el modelo se puede cargar en una RTX 3070 o similar, reservando espacio para el contexto y el runtime, lo que lo hace adecuado para demos y prototipos sin conexión.
-- Evaluacion rapida de cuantizaciones: al publicar resultados comparados frente a BF16 y frente a la cuantizacion de Unsloth en los mismos 200 items por tarea, sirve de referencia para decidir entre variantes Q4_K_M.
-- Chat conversacional en chino para tareas generales de baja latencia: el autor lo enmarca como un modelo de "respuestas cortas en chino", adecuado para consultas breves.
-- Pruebas de integracion con runtimes experimentales: la model card recomienda el ejemplo S4 de QuantAll Runtime junto a un backend llama.cpp personalizado, util para evaluar ese stack.
-- Clasificacion o generacion en pipelines offline de bajo presupuesto: la licencia Apache 2.0 permite uso comercial, sujeto a las obligaciones del NOTICE incluido.
-- Verificacion y pruebas de seguridad de despliegue: al ser una publicacion reciente (28-12-2026) con 0 descargas y 0 likes, es un candidato para pruebas internas de calidad antes de adoptarlo en producción.
-- No se recomienda para tareas de calculo de fechas, horarios o planificacion: el autor reporta acierto 3/20 en preguntas de tiempo y calendario.
+- Resúmenes y consultas sobre documentos extensos en hardware de consumo: el modelo acepta 131.072 tokens de entrada y se ha medido en una RTX 4060 de 8 GB con 5,891 GiB de pico, lo que permite procesar informes largos sin GPU de datacenter.
+- Preguntas y respuestas cortas en chino para aplicaciones locales: la model card documenta 59 respuestas correctas de 100 preguntas en chino en una RTX 3070, un escenario adecuado para asistentes domésticos o sistemas de consulta con vocabulario controlado.
+- Extracción de datos estructurados de registros o tablas con paso previo de búsqueda: aunque la prueba de búsqueda de registros en un ledger dio 12/30 aciertos con 32K y 1/30 con 128K, la recomendación del autor es localizar primero por clave completa y usar el modelo solo para resumir o redactar el resultado.
+- Prototipado y evaluación de pipelines de generación de texto en un único equipo: la cuantización Q4_K_M reduce el peso a 2,74 GB, lo que permite iterar localmente antes de mover el flujo a infraestructura mayor.
+- Despliegue de chat en entornos con GPU de 8 o 16 GB: los tags `endpoints_compatible` y `conversational` indican compatibilidad declarada con servidores de endpoints, aunque con la advertencia de compatibilidad no verificada con clientes estándar.
+- Pruebas de seguimiento de instrucciones en aplicaciones con idioma mixto chino-inglés: con 160/200 en IFEval, el modelo sirve para evaluar formularios y prompts estructurados bilingües antes de fijar una versión en producción.
 
 ## Benchmarks y rendimiento
-
-Los datos provienen de la model card del autor. Cada perfil se ejecuto sobre las mismas 200 preguntas por tarea en una unica H100. IFEval se puntuo de forma estricta a nivel de prompt con limite de 1024 tokens; GSM8K con verificacion numerica exacta y limite de 512 tokens. Las respuestas truncadas se puntuaron tal cual.
 
 | Modelo | IFEval | GSM8K |
 |---|---:|---:|
 | Qwen3.5-4B BF16 | 165/200 | 174/200 |
-| QuantSparrow Q4_K_M | 160/200 | 172/200 |
+| QuantSparrow Q4_K_M (S4) | 160/200 | 172/200 |
 | Unsloth Q4_K_M | 165/200 | 174/200 |
 
-Otro dato reportado por el autor: en una evaluacion de 100 preguntas cortas en chino sobre una RTX 3070, el modelo acerto 59 en el primer intento; en preguntas de tiempo y calendario, 3/20. No se indican mas detalles de ese protocolo.
+Condiciones declaradas: 200 ítems por tarea en una sola H100, IFEval con puntuación estricta a nivel de prompt y límite de 1.024 tokens de generación; GSM8K con verificación del valor numérico final y límite de 512 tokens. Las respuestas truncadas se contabilizan tal como se devolvieron.
+
+Otras mediciones publicadas por el autor:
+
+| Prueba | Resultado |
+|---|---|
+| Preguntas cortas en chino, RTX 3070 | 59/100 correctas al primer intento |
+| Subtema de tiempo y agenda (mismas 100 preguntas) | 3/20 correctas |
+| Búsqueda de registros en ledger, 32K, RTX 3070 | 12/30 aciertos |
+| Búsqueda de registros en ledger, 128K, RTX 3070 | 1/30 aciertos |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 2.741.249.440 bytes (~2,55 GiB), por lo que cabe en GPUs de 8 GB dejando espacio para el contexto y la KV cache (el tamano de la KV cache depende del contexto, no disponible).
-- GPU recomendadas: el autor cita una RTX 3070 (8 GB) como equiparable para el caso de respuestas cortas en chino.
-- GPU para benchmarks: una H100 por perfil.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores como la RTX 3070; no se informa sobre modelos concretos adicionales.
-- Opciones de despliegue: el autor recomienda QuantAll Runtime (preview) y un backend llama.cpp personalizado que hay que obtener por separado; advierte explicitamente de que "la compatibilidad con clientes de uso estandar no esta verificada". No se documenta soporte de vLLM, Ollama ni TGI.
-- Latencia y throughput: no se informan datos medibles en tok/s; solo la puntuacion cualitativa de acierto en la RTX 3070.
+- VRAM estimada: un archivo Q4_K_M de 2.741.249.440 bytes cabe holgadamente en 8 GB; en pruebas con 131.072 tokens de entrada el pico medido en una RTX 4060 de 8 GB fue de 5,891 GiB.
+- Compatibilidad con GPU de consumo: verificada en RTX 4060 8 GB (contexto de 128K) y RTX 3070 (benchmarks y pruebas de ledger). El autor orienta la release a GPUs de 8 y 16 GB.
+- GPUs de datacenter: no se indican recomendaciones específicas, aunque los benchmarks de IFEval y GSM8K se ejecutaron en una sola H100.
+- Opciones de despliegue: el autor recomienda el ejemplo S4 del QuantAll Runtime (preview), que requires un paquete de preview y un backend llama.cpp personalizado descargados aparte. La compatibilidad con clientes estándar de GGUF/llama.cpp no está verificada.
+- Latencia y throughput con 131.072 tokens de entrada y 256 de salida en RTX 4060 (mediana de cinco ejecuciones): 85,31 s hasta el primer token, 32,32 tok/s de decodificación y 2,75 tok/s de extremo a extremo.
+- No hay datos de throughput para lotes, servidores multi-GPU ni motores como vLLM o TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | IFEval (200) | GSM8K (200) | Licencia |
-|---|---:|---|---|---:|---:|---|
-| QuantSparrow Q4 (Qwen3.5-4B) | 4.205.751.296 | Q4_K_M | No disponible | 160 | 172 | Apache 2.0 |
-| Qwen3.5-4B BF16 | 4.205.751.296 | BF16 | No disponible | 165 | 174 | Apache 2.0 (segun ficha) |
-| Qwen3.5-4B Unsloth Q4_K_M | 4.205.751.296 | Q4_K_M | No disponible | 165 | 174 | Apache 2.0 (segun ficha) |
+| Modelo | Parametros | Contexto | IFEval | GSM8K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| QuantSparrow Q4_K_M (S4) | 4.205.751.296 | 131.072 tokens | 160/200 | 172/200 | Apache 2.0 | GGUF, repo propio |
+| Qwen3.5-4B BF16 | no disponible | no disponible | 165/200 | 174/200 | Apache 2.0 (heredada) | Modelo base en Hugging Face |
+| Unsloth Q4_K_M | no disponible | no disponible | 165/200 | 174/200 | Apache 2.0 (heredada) | GGUF de tercero, referenciado en la model card |
 
-No se dispone de datos de otras alternativas comparables (por ejemplo, versiones cuantizadas de otros modelos de ~4B) en la informacion proporcionada. La comparativa se limita a los tres perfiles que el propio autor publica.
+Los datos de contexto y parámetros del modelo base y de Unsloth Q4_K_M no se detallan en la información disponible; solo se ofrecen los resultados de IFEval y GSM8K para la misma batería de 200 ítems.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan; el modelo hereda los del Qwen3.5-4B base, sin analisis publicado por el cuantizador.
-- Riesgo de alucinacion: el autor advierte de que las respuestas con fechas deben verificarse de forma independiente; en preguntas de tiempo y calendario el acierto fue de solo 3/20 en su prueba.
-- Limitacion notoria en calculo temporal y de planificacion: la propia model card lo califica de debil en ese dominio.
-- Solo texto: no incluye las capacidades multimodales del modelo base.
-- Idiomas: solo se declaran chino e ingles; no hay evidencia publicada de rendimiento en castellano.
-- Compatibilidad de despliegue: no verificada con clientes estandar; se recomienda un runtime y un backend llama.cpp personalizados, lo que reduce el soporte de terceros.
-- Trazabilidad del modelo origen: los metadatos GGUF listan Qwen3.5-4B-Base como padre y la ficha referencia Qwen3.5-4B, y la conversion no fija una revision concreta; conviene comprobar deltas frente al modelo original.
-- Licencia: Apache 2.0 permite uso comercial, pero hay que incluir el archivo NOTICE del repo y respetar las condiciones de la licencia del modelo base.
-- Adopcion temprana: 0 descargas y 0 likes en el momento de la consulta; hay poca evidencia de uso en produccion.
+- Calidad inferior al BF16 y a Unsloth Q4_K_M en las pruebas publicadas: 160/200 frente a 165/200 en IFEval y 172/200 frente a 174/200 en GSM8K.
+- Fiabilidad muy baja en preguntas de tiempo y agenda: 3/20 aciertos; la model card recomienda verificar las fechas de forma independiente.
+- Recuperación de registros en contexto largo degradada: 12/30 con 32K y 1/30 con 128K; el propio autor aconseja buscar primero con la clave completa y usar el modelo solo para resumir.
+- Latencia de primer token muy alta en contexto máximo: 85,31 s de mediana con 131.072 tokens de entrada en una RTX 4060, lo que invalida casos de uso interactivos con contexto lleno.
+- Compatibilidad con clientes GGUF estándar no verificada; se requiere un runtime y un backend llama.cpp personalizados para el ejemplo recomendado.
+- Idiomas únicamente zh y en; no se documenta soporte para castellano.
+- Solo texto: no hay capacidades de visión, audio ni multimodalidad en esta release.
+- Trazabilidad de la conversión: los metadatos del GGUF listan Qwen3.5-4B-Base como padre y el registro de conversión no fija una revisión concreta del repositorio upstream, lo que dificulta reproducir exactamente el artefacto.
+- Licencia Apache 2.0: permite uso comercial, pero conviene conservar el aviso NOTICE facilitado por el autor.
+- Con 700 descargas y 1 like en el Hub, la base de usuarios que valide el modelo es todavía muy pequeña.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Qwen3.5-4B-GGUF
-- Archivo de pesos S4.gguf: https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Qwen3.5-4B-GGUF/blob/main/S4.gguf
-- Licencia: https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Qwen3.5-4B-GGUF/blob/main/LICENSE
-- Aviso legal: https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Qwen3.5-4B-GGUF/blob/main/NOTICE
+- Modelo en Hugging Face: https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Qwen3.5-4B-GGUF
+- Archivo S4.gguf: https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Qwen3.5-4B-GGUF/blob/main/S4.gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Familia QuantSparrow: https://huggingface.co/IntrinsicBitsResearch/QuantSparrow
+- Colección QuantSparrow: https://huggingface.co/IntrinsicBitsResearch/QuantSparrow
+- Informe bilingüe (PDF): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantSparrow/QuantSparrow-Report.pdf?v=20261229#page=10
+- Sitio web (castellano-inglés): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantSparrow/?lang=en
 - Sitio web (chino): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantSparrow/?lang=zh
-- Sitio web (ingles): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantSparrow/?lang=en
-- Informe: https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantSparrow/QuantSparrow-Report.pdf?v=20261228-200#page=10
-- QuantAll Runtime: https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantAll-Runtime/?lang=zh#sparrow
+- QuantAll Runtime (preview, en): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantAll-Runtime/?lang=en#sparrow
+- QuantAll Runtime (preview, zh): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantAll-Runtime/?lang=zh#sparrow
+- Informe de backends QuantAll Runtime: https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantAll-Runtime/QuantAll-Runtime-Report.pdf?v=20261229#page=12
+- Vídeo bilingüe de 60 segundos: https://kelvinfkr.github.io/IntrinsicBitsResearch/?cut=bi#quantall

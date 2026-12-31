@@ -1,91 +1,82 @@
 # kyunle/Agent-Venus-35BA3B-NVFP4-DQ8-Basalt
 
 ## Resumen
-
-Agent-Venus-35BA3B-NVFP4-DQ8-Basalt es una publicacion de pesos alojada en Hugging Face bajo el identificador `kyunle/Agent-Venus-35BA3B-NVFP4-DQ8-Basalt`, subida el 28 de diciembre de 2026 por el usuario kyunle. El nombre del repositorio sugiere dos rasgos: un modelo de arquitectura de mezcla de expertos (MoE) con aproximadamente 35 mil millones de parametros totales y unos 3 mil millones activos (denotado por la nomenclatura "35BA3B"), y una cuantizacion especifica NVFP4 combinada con DQ8 ("double quantization" con FP8) y un formato o variante denominada "Basalt".
-
-La model card publicada se limita a la declaracion de licencia MIT; no incluye descripcion del modelo base, datos de entrenamiento, arquitectura detallada ni capacidades. Por lo tanto, toda la informacion tecnica que sigue procede del propio identificador del repositorio y de la metadata de Hugging Face, y se marca explicitamente como no disponible cuando no hay datos confirmados.
-
-El interes de este tipo de artefactos radica en ser una version cuantizada en FP4 de un modelo MoE de clase 35B para despliegue en GPU Blackwell, un formato pensado para reducir huella de memoria y aprovechar los tensores de cuarta generacion de NVIDIA. Es, sin embargo, una publicacion con cero descargas y cero likes en el momento de la consulta, sin documentacion tecnica que permita validar su calidad ni su correspondencia con un modelo base conocido.
+Agent-Venus-35BA3B-NVFP4-DQ8-Basalt es un pack cuantizado en formato basalt del modelo inclusiónAI/Agent-Venus-35BA3B, un fine-tune orientado a agentes del Mixture-of-Experts Qwen/Qwen4-35B-A3B. Lo publica el usuario kyunle y está pensado para servirse exclusivamente con el motor de inferencia basalt, que consume un único archivo `.basalt` de 42,57 GiB en lugar de los 141 shards BF16 del checkpoint original (unos 105,8 GiB). La cuantización convierte los expertos enrutados a NVFP4 y mantiene las proyecciones densas y compartidas, así como la tabla PLE de n-gramas, en Q8_0. El interés práctico radica en la reducción de huella (más de un 55% respecto al BF16) manteniendo el contexto de 262.144 tokens, KV en int8 y la torre de visión activa, lo que permite desplegar un modelo MoE multimodal con modo razonamiento de alta intensidad en un host de una sola GPU RTX 5090. El autor valida el pack con una suite mínima de 2/2 pruebas bloqueantes (ida y vuelta de chat y de llamada a herramienta en JSON) más 2/2 pruebas informativas (sondeo de esfuerzo de razonamiento y vigilancia de degeneración).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo MoE (deducido del identificador; no confirmado en la model card) |
-| Parametros totales | ~35B (deducido del identificador; no confirmado) |
-| Parametros activos | ~3B (deducido del identificador; no confirmado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 con doble cuantizacion (DQ8, FP8) segun el identificador |
+| Arquitectura | Qwen4 MoE (`qwen4_moe`, `Qwen4MoeForConditionalGeneration`), multimodal con torre de visión y MTP |
+| Parametros totales | 35B (denominación del modelo base; no se desglosa el recuento exacto en la información disponible) |
+| Parametros activos | 3B (sufijo A3B del modelo base) |
+| Longitud de contexto | 131.072-262.144 tokens (262.144 configurados en la validación del motor) |
+| Tipos de cuantizacion | NVFP4 para expertos enrutados; Q8_0 para proyecciones densas y compartidas y para la tabla PLE de n-gramas; KV cache int8 en el ejemplo de servicio |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | no disponible en la model card; NVFP4 implica pesos de 4 bits para BlackLight |
-| Descargas | 0 |
-| Likes | 0 |
-| Fecha de creacion | 2026-12-28 |
-| Region | us |
+| Licencia | MIT (coincide con el checkpoint upstream) |
+| Formato de pesos | `.basalt` (archivo único de 45.713.142.075 bytes, 42,57 GiB, SHA-256 `3a411ee3c9edf9486e4dbc01665342cc2b0db447e4bd7397afae0678591cdfb3`) |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente es un Mixture-of-Experts de la familia Qwen4, concretamente `Qwen4-35B-A3B` como base y `qwen4_moe` como arquitectura declarada en el checkpoint de origen. Es multimodal: el estado de origen incluye torre de visión, y el pack basalt conserva las secciones `vision/mmproj` y `vision/text_vocab`. También incorpora un módulo MTP (multi-token prediction), empaquetado en secciones propias (`mtp/dense`, `mtp/experts`, `mtp/draft_vocab`), que habilita decodificación especulativa o predictiva dentro del motor. Hay además una tabla PLE de n-gramas cuantizada a Q8_0, sección `hc8` y metadatos (`meta`), además de tokenizador completo (`merges.txt`, `token_type.json`, `tokenizer.json`, `vocab.json`).
 
-No hay informacion en la model card sobre la arquitectura real del modelo. El identificador "35BA3B" sugiere un diseño de mezcla de expertos con 35B de parametros totales y 3B activos por token, patron habitual en modelos orientados a inferencia eficiente. El sufijo "NVFP4-DQ8" apunta a una cuantizacion a 4 bits en formato FP4 especifico de NVIDIA (NVFP4) con doble cuantizacion a FP8, una tecnica pensada para mantener precision en pesos y activaciones a bajo coste de memoria. El termino "Basalt" no tiene definicion en la model card; podria referirse a un identificador interno del pipeline de cuantizacion o a un formato propietario del autor.
-
-Se desconoce el modelo base, el numero de tokens de entrenamiento, la composicion del dataset y si hubo fases de RLHF o DPO. No hay evidencia de innovaciones como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Toda esta seccion debe considerarse no disponible a partir de la informacion publicada.
+El pack no documenta el proceso de entrenamiento del modelo base: en la información disponible no constan el número de tokens, la composición del dataset, ni si se empleó RLHF, DPO u otro ajuste por preferencias. Lo que sí se documenta es el proceso de cuantización: conversión desde los 141 shards `model-*.safetensors` BF16 (113.646.871.661 bytes, ~105,8 GiB) del checkpoint `inclusionAI/Agent-Venus-35BA3B` en la revisión `b462b7c093d38d35e2fb877cf90a160667fc4a34`, mediante `convert.py` de la imagen de motor basalt, con las opciones `--dense-q8-0`, `--ple-q q8_0` y 6 workers. Todos los shards de origen se verificaron por hash contra los oids LFS de Hugging Face antes de la conversión, y el pack se construyó el 28 de diciembre de 2026 en un host con RTX 5090. El resultado contiene 17 secciones.
 
 ## Capacidades
-
-- No disponibles: la model card no describe ninguna capacidad del modelo.
-- Por inferencia del identificador, se esperaria generacion de texto y razonamiento en un modelo MoE de 35B, pero no hay verificacion.
-- No se menciona soporte de tool calling, function calling ni agentes, a pesar del prefijo "Agent" en el nombre, que solo sugiere un uso previsto.
-- No se menciona soporte multilingue, vision, audio, ni modos de razonamiento.
+- Generación de texto y conversación multi-turno con ventana de hasta 262.144 tokens.
+- Modo de razonamiento configurable: el motor expone un parámetro `reasoning-effort` con valor recomendado `xhigh`, probado con un sondeo específico.
+- Llamada a herramientas mediante JSON: se valida en la suite de humo del pack un round-trip completo de tool-call JSON.
+- Uso como agente: por nombre del modelo (`Agent-Venus`) y por los tags `agent` y `moe`, está orientado a tareas agénticas; la validación informativa cubre además un tratamiento de vigilancia de degeneración.
+- Multimodalidad: la torre de visión está presente en el pack (`vision/mmproj`, `vision/text_vocab`) y el ejemplo de servicio la activa con `vision: "dynamic"`.
+- Decodificación predictiva con MTP: los módulos `mtp/*` permiten predicción multi-token dentro del motor.
+- Control de gramática: el ejemplo de despliegue activa `grammar: true`.
+- Multilingüismo: no disponible (los idiomas soportados no están declarados en la tarjeta ni en los tags).
 
 ## Casos de uso
-
-Dado que no existe documentacion tecnica, los casos siguientes son escenarios hipoteticos que dependen de las caracteristicas inferidas del identificador y de la cuantizacion NVFP4.
-
-- Inferencia en GPU Blackwell con memoria limitada: el formato NVFP4 reduce el espacio de pesos a ~4 bits y permitiria cargar un modelo de ~35B de parametros totales en aproximadamente 20 GB, frente a los ~70 GB en BF16.
-- Servicio de agentes en produccion: si el modelo base tuviera capacidades de tool calling, la cuantizacion permitiria ejecutarlo en una GPU de gama profesional (L40S, RTX 6000) con latencia distribuida entre multiples peticiones.
-- Prototipado de pipelines MoE en entornos con presupuesto reducido: el bajo numero de parametros activos (~3B) reduce el coste por token en comparacion con modelos densos de 35B.
-- Evaluacion comparativa de cuantizaciones: util para medir la perdida de calidad de FP4 frente a BF16 o INT8 en tareas de generacion y razonamiento.
-- Despliegue en un servicio interno de bajo trafico: con 0 descargas y sin benchmarks, solo seria razonable en pruebas controladas.
-- Integracion en notebooks de Hugging Face Transformers si se confirma que el formato NVFP4 se carga con kernels compatibles.
-- Fine-tuning ligero si el modelo base lo permite: la licencia MIT no impone restricciones, pero el formato FP4 no es entrenable de forma estandar.
+- Asistente agéntico con sesiones largas: con 262.144 tokens de contexto y KV en int8, el modelo puede mantener memoria de trabajo extensa entre llamadas a herramientas en una tarea de varios pasos, algo que el autor valida con el round-trip de llamada a herramienta en JSON.
+- Automatización de flujos con herramientas: el soporte de tool calling en JSON permite conectarlo a esquemas de funciones y activar gramática (`grammar: true`) para forzar salidas estructuradas en pipelines de automatización.
+- Agente multimodal sobre imagen: la torre de visión presente en el pack permite describir, interpretar o clasificar imágenes dentro de flujos agénticos (procesamiento de capturas, tickets, documentos escaneados), con resolución dinámica al configurar `vision: "dynamic"`.
+- Razonamiento de alta intensidad por lotes: con `reasoning-effort: "xhigh"` y `max-running: 1`, encaja en trabajos offline donde la profundidad de razonamiento prima sobre la concurrencia (auditoría de código, resolución de incidencias complejas).
+- Documentación técnica sobre corpus extensos: con 131.072-262.144 tokens, es adecuado para preguntas sobre repositorios, manuales o contratos enteros sin fragmentación agresiva.
+- Inferencia optimizada en una sola GPU: el pack NVFP4/Q8_0 reduce la huella desde 105,8 GiB BF16 a 42,57 GiB, lo que permite servir un MoE de 35B (3B activos) en una RTX 5090 con KV int8.
+- Decodificación acelerada de respuestas largas: los módulos MTP empaquetados permiten ejecutar predicción especulativa dentro de basalt para reducir pasos de decodificación en generaciones largas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La única validación documentada es la suite de humo del pack en el motor basalt con contexto 262.144, KV int8 y visión activada: 2/2 pruebas bloqueantes superadas (round-trip de chat y round-trip de llamada a herramienta en JSON) y 2/2 pruebas informativas (sondeo de esfuerzo de razonamiento y vigilancia de degeneración).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 20-25 GB con NVFP4 para un modelo de ~35B de parametros totales, mas overhead de activaciones y cache KV; valor no confirmado.
-- GPU recomendadas: NVIDIA Blackwell (B100, B200, RTX 5090) o RTX Pro con soporte NVFP4; las GPU Hopper (H100) y Ada (RTX 4090) no suelen ejecutar NVFP4 nativamente sin kernels de conversor.
-- Compatibilidad con GPU de consumo: probablemente cabe en RTX 5090 (32 GB) si el peso es ~20 GB; no cabe en RTX 4090 (24 GB) con seguridad.
-- Opciones de despliegue: no disponibles; NVFP4 requiere vLLM o TensorRT-LLM con soporte de cuantizacion FP4, y probablemente no funciona en llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM para los pesos: 42,57 GiB en el formato NVFP4/Q8_0 empaquetado; a esta cifra hay que sumar la caché KV en int8 y el búfer de activaciones para el contexto elegido.
+- Host de construcción y validación: una RTX 5090, según la tarjeta (`Built: 2026-12-28 on behemoth (RTX 5090 host)`).
+- GPU de referencia: RTX 5090 (32 GB de VRAM) es la plataforma citada por el autor; para contextos muy grandes hay que ajustar mediante `fit-max-tokens: true`. No hay datos de compatibilidad con A100, H100 ni otras GPU en la información disponible.
+- Opciones de despliegue: exclusivamente el motor basalt, que carga el archivo único `.basalt`; el ejemplo de configuración usa `alias`, `model`, `kv: "int8"`, `max-context: 262144`, `max-running: 1`, `grammar: true`, `fit-max-tokens: true`, `vision: "dynamic"` y `reasoning-effort: "xhigh"`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Concurrencia: el ejemplo configura `max-running: 1`, de modo que el servicio documentado es de una sola petición simultánea.
+- Latencia y throughput: no disponibles; la tarjeta solo confirma la disponibilidad de MTP para decodificación predictiva, sin cifras medidas.
 
 ## Comparativa con modelos similares
 
-No se han publicado datos comparativos. La siguiente tabla compara caracteristicas verificables del repositorio con modelos de referencia del mismo orden de magnitud, a modo orientativo y sin validar el rendimiento del modelo cuantizado.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kyunle/Agent-Venus-35BA3B-NVFP4-DQ8-Basalt | ~35B totales, ~3B activos (inferido) | no disponible | MIT | NVFP4 (inferido) | 0 descargas, sin model card |
-| Mixtral 8x7B | 46.7B totales, ~12.9B activos | 32K | Apache 2.0 | safetensors | ampliamente adoptado |
-| Qwen 2.5 32B | 32.8B densos | 128K | Apache 2.0 | safetensors | ampliamente adoptado |
-| DeepSeek-MoE 16B | 16.4B totales, ~2.8B activos | 4K | DeepSeek License | safetensors | ampliamente adoptado |
+| kyunle/Agent-Venus-35BA3B-NVFP4-DQ8-Basalt | 35B totales, 3B activos (MoE) | hasta 262.144 | NVFP4 expertos + Q8_0 densas; basalt | MIT | Hugging Face, 1.011 descargas, 2 likes |
+| inclusionAI/Agent-Venus-35BA3B (origen) | 35B totales, 3B activos (MoE) | no disponible | 141 shards BF16 (105,8 GiB) | MIT | Hugging Face (revisión `b462b7c0...`) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos (MoE) | no disponible | no disponible | no disponible | Hugging Face |
+
+Frente al checkpoint de origen, el pack basalt reduce el tamaño en disco de 113.646.871.661 bytes a 45.713.142.075 bytes (-59,8%) e incorpora KV en int8 y configuración de servicio en un solo archivo, a cambio de perder compatibilidad con motores de inferencia distintos de basalt. El modelo base `Qwen/Qwen4-35B-A3B` no está documentado en la información disponible más allá de su uso como referencia arquitectónica.
 
 ## Limitaciones y advertencias
-
-- Documentacion ausente: la model card solo contiene la licencia, por lo que no hay garantia de origen, entrenamiento, capacidades ni calidad.
-- Cero descargas y cero likes: no hay evidencia de uso ni de que los pesos hayan sido verificados por la comunidad.
-- Identidad del modelo base desconocida: el nombre "Agent-Venus" no corresponde a ningun modelo publico conocido con ese identificador; el repositorio podria ser un experimento personal o un artefacto no probado.
-- Riesgo de alucinacion: sin benchmarks ni modelo base identificable no es posible estimar la tasa de errores en tareas factuales.
-- Licencia MIT: permite uso comercial, pero sigue siendo responsabilidad del usuario validar que el modelo base subyacente tambien lo permite; el autor podria haber cuantizado un modelo con otra licencia.
-- Formato NVFP4: restringe el despliegue a GPU Blackwell y runtimes con soporte FP4 (TensorRT-LLM, vLLM), lo que reduce portabilidad frente a GGUF o AWQ.
-- Idiomas: no declarados; el autor no especifica si soporta castellano ni otros idiomas.
-- Contexto: no declarado; cualquier caso de uso que asuma ventana larga debe verificarse antes de produccion.
-- Recomendacion practica: no usar en produccion sin validar el modelo base, medir latencia y accuracy en el propio entorno y consultar con el autor el origen de los pesos.
+- Sesgos: no se documentan; al heredar el checkpoint `inclusionAI/Agent-Venus-35BA3B`, los sesgos del modelo base y de los datos de entrenamiento no están caracterizados en la tarjeta.
+- Alucinación: el pack no publica mediciones de fiabilidad ni evalúa alucinación; solo consta una prueba informativa de vigilancia de degeneración.
+- Idioma: los idiomas soportados figuran como no disponibles, así que el rendimiento en castellano no está verificado.
+- Licencia: MIT aplicada al pack, igual que al checkpoint de origen; el autor remite a la tarjeta del modelo fuente para los términos subyacentes.
+- Restricción de motor: el archivo `.basalt` está empaquetado para el motor basalt mediante su imagen `basalt:local`; no se indica compatibilidad con ecosistemas como llama.cpp, vLLM o transformers, por lo que integrarlo en un stack distinto exige reconvertir a partir del BF16 original.
+- Validación limitada: solo 4 pruebas de humo, 2 bloqueantes y 2 informativas, sin datos de calidad en tareas (no hay MMLU, HumanEval, GSM8K ni comparativas).
+- Efectos de la cuantización: expertos en NVFP4 y proyecciones densas y PLE en Q8_0 implican pérdida de precisión respecto al BF16; no se documenta cuantificación de la torre de visión más allá del empaquetado de `vision/mmproj`.
+- Configuración conservadora: el servicio de ejemplo fija `max-running: 1`, con el impacto en throughput que conlleva.
+- Contexto de 262.144: aunque la configuración lo declara, la memoria KV en int8 a esa longitud consume VRAM adicional no cuantificada en la tarjeta.
+- Reputación y soporte: el repositorio tiene 2 likes y 1.011 descargas, publicado un repositorio derivado de un usuario individual, no del equipo de inclusiónAI; el mantenimiento y la actualización no están garantizados.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/kyunle/Agent-Venus-35BA3B-NVFP4-DQ8-Basalt
-- Perfil del autor: https://huggingface.co/kyunle
+- Repositorio del pack en Hugging Face: https://huggingface.co/kyunle/Agent-Venus-35BA3B-NVFP4-DQ8-Basalt
+- Modelo base en Hugging Face: https://huggingface.co/inclusionAI/Agent-Venus-35BA3B
+- Modelo Qwen de referencia: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Revisión del checkpoint de origen: `b462b7c093d38d35e2fb877cf90a160667fc4a34` (https://huggingface.co/inclusionAI/Agent-Venus-35BA3B/tree/b462b7c093d38d35e2fb877cf90a160667fc4a34)
+- Imagen del motor de conversión: `basalt:local`, digest `sha256:561b2033e90c0bd2b48cfa83a75d95fdfb0f7a63bc4f7bd653b8d4ba3c9a0a9b`
+- Paper, blog y demo: no disponibles.

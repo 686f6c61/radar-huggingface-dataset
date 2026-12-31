@@ -2,82 +2,71 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-filibustero-LEGACY es un derivado del modelo MoE Qwen/Qwen4-35B-A3B (35.000 millones de parametros totales, 3.000 millones activos) desarrollado por el usuario dakeldani. El modelo ha sido sometido a una abliteracion (reduccion de rechazos en la banda de capas 17 a 28) seguida de un ajuste fino con LoRA SFT orientado a la comprension y documentacion de COBOL de mainframe: genera documentacion en lenguaje natural y especificaciones de programa para codigo COBOL sin documentar.
+`qwen4-35b-a3b-filibustero-legacy` es un derivado del modelo MoE `Qwen/Qwen4-35B-A3B` desarrollado por el usuario `dakeldani`, especializado en comprensión y documentación de COBOL de mainframe. El modelo parte de una base de 35.000 millones de parámetros totales con 3.000 millones activos, 40 capas de atención híbrida, 256 expertos con top-8, vocabulario de 248.320 tokens y una ventana de contexto de 1 millón de tokens. Sobre esa base se aplica una reducción de rechazos (abliteración en la banda de capas 17–28) seguida de un ajuste fino LoRA con instrucciones para generar documentación en lenguaje natural y especificaciones de programas COBOL sin documentar.
 
-El modelo no esta pensado para la conversion de COBOL a lenguajes modernos, sino exclusivamente para tareas de documentacion y explicacion. Hereda del modelo base una arquitectura MoE de 40 capas con atencion hibrida, 256 expertos con top-8, vocabulario de 248.320 tokens y una ventana de contexto de 1 millon de tokens, con soporte de MTP y n-gram. Se distribuye en safetensors con cuantizacion FP8 y licencia Apache-2.0.
+El objetivo declarado es explicar y documentar código heredado, no traducirlo a lenguajes modernos. El repositorio distribuye cuantizaciones GGUF (BF16, Q8_0 y Q4_K_M) generadas con `llama.cpp`, mientras que el artefacto de servicio FP8 en safetensors reside en un repositorio hermano. La ficha incluye evaluaciones propias sobre LegacyCodeBench (200 tareas COBOL) y sobre un conjunto de documentación reservado.
 
-Su relevancia actual radica en la modernizacion de sistemas legacy: muchas organizaciones mantienen aplicaciones COBOL criticas sin documentacion, y este derivado ofrece una via para generar especificaciones legibles sin salir de un modelo de pesos abiertos.
+Es relevante porque aborda un nicho concreto del mantenimiento de sistemas mainframe: la falta de documentación en programas COBOL en producción, donde un modelo ajustado específicamente puede generar especificaciones legibles sin requerir acceso a la lógica de negocio original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer, 40 capas, atencion hibrida, 256 expertos top-8 |
-| Parametros totales | 35B |
+| Arquitectura | Transformer MoE híbrido con atención, 40 capas, 256 expertos top-8 |
+| Parametros totales | 55.518.065.792 (metadatos del Hub; 35B totales / 3B activos según la model card) |
 | Parametros activos | 3B |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | FP8 (E4M3 dinamica 128x128, sin fusionar por experto); KV cache FP8 |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (GGUF); FP8 (safetensors, repo hermano) |
+| Idiomas soportados | no disponible (la model card no especifica lista de idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors |
+| Formato de pesos | GGUF, safetensors (FP8) |
+| Vocabulario | 248.320 tokens |
+| Capacidades especiales | MTP (multi-token prediction) y decodificación n-gram |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura MoE del modelo base Qwen/Qwen4-35B-A3B: 40 capas con atencion hibrida, 256 expertos con top-8, vocabulario de 248.320 tokens, ventana de contexto de 1M tokens y decodificacion MTP con n-gram. El derivado aplica primero una abliteracion (banda 17-28) para reducir rechazos y despues un LoRA SFT sobre writers y expertos compartidos (160 objetivos), con r=16, alpha=32, dropout 0,05, learning rate 3e-5, 1 epoca, acumulacion de gradientes 16, secuencia 512 con troceado por parrafos, perdida solo en tokens de completado, weight decay anclado diferenciable de 10,0 y semilla 42.
+La arquitectura base es un transformer MoE con 40 capas de atención híbrida, 256 expertos y top-8 activos por token, más mecanismos de multi-token prediction (MTP) y decodificación n-gram. El vocabulario es de 248.320 tokens y el contexto declarado alcanza 1.000.000 de tokens. La construcción del derivado sigue dos fases: primero una abliteración en la banda de capas 17–28 para reducir comportamientos de rechazo, y después un ajuste fino LoRA SFT orientado a documentación COBOL.
 
-El conjunto de entrenamiento consta de 360 filas: 324 de documentacion y 36 de repeticion (10%). Las semillas son 849 archivos COBOL de 23 repositorios publicos (568 MIT, 281 Apache-2.0), fuera del conjunto de evaluacion. Las filas de documentacion se sintetizaron y filtraron con verificacion estatica y de compilacion (324 retenidas de 333 sintetizadas). La fila de repeticion procede de fuentes Apache-2.0 de aritmetica general. Las semillas, filas sintetizadas y mezcla de entrenamiento no se redistribuyen con el modelo. No se realizo verificacion de ejecucion de las filas de entrenamiento, solo en el conjunto retenido.
+El ajuste LoRA se aplicó sobre los expertos escritores y compartidos (160 objetivos), con r16/α32/0.05, tasa de aprendizaje 3e-5, una época, acumulación de gradientes 16, secuencia de 512 tokens con chunking por párrafos, pérdida solo en completion y regularización de anclaje diferenciable con wd 10,0, semilla 42. El conjunto de SFT contiene 360 filas: 324 de documentación y 36 de replay (10% del total). Las semillas provienen de 849 archivos COBOL de 23 repositorios públicos (568 MIT / 281 Apache-2.0), fuera del holdout de LegacyCodeBench. Las filas de documentación se sintetizaron y filtraron mediante verificación estática y de compilación (324 conservadas de 333 sintetizadas). No se verificó la ejecución de las filas de entrenamiento y no se materializó una partición train/val.
 
 ## Capacidades
 
-- Generacion de documentacion en lenguaje natural y especificaciones de programa para COBOL de mainframe sin documentar.
-- Comprension de codigo COBOL: identificacion de flujo de programa, estructuras de datos y logica de negocio.
-- Razonamiento y generacion de texto general (heredados del modelo base, con repeticion aritmetica).
-- Razonamiento aritmetico y cadenas de calculo (evaluado en el conjunto de calidad).
-- Razonamiento multi-paso y seguimiento de estado (evaluado en el conjunto de calidad).
-- Capacidades multilingues: no disponible (los idiomas no estan declarados).
-- Modo de razonamiento (thinking): el modelo base lo soporta; la evaluacion se realizo con reasoning off.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Generación de documentación en lenguaje natural y especificaciones de programas COBOL heredados sin documentar.
+- Explicación de código COBOL de mainframe y descripción de su lógica y propósito.
+- Generación de texto general con capacidad conversacional (etiqueta `conversational`).
+- Razonamiento general, aritmética y matemáticas (cubiertos por la evaluación de calidad: Arithmetic chain 100%, GSM8K 99,5%).
+- Estado y seguimiento de variables (State tracking 92,7% en la suite de calidad).
+- Modo de razonamiento desactivable (las evaluaciones se realizaron con `reasoning off`).
+- Capacidades multilingües: no disponibles de forma explícita; la model card no detalla idiomas.
+- Tool calling y soporte de agentes: no documentados en la información disponible.
+- Visión: no incluida en esta distribución GGUF (la torre de visión no se exportó).
 
 ## Casos de uso
 
-- Documentacion de aplicaciones COBOL sin documentar: introducir un programa legado y obtener una especificacion de programa y documentacion en lenguaje natural para auditorias o transferencia de conocimiento.
-- Revision de codigo legacy en proyectos de mantenimiento: el modelo explica el flujo y la logica de negocio de rutinas COBOL antes de modificarlas.
-- Formacion de nuevos desarrolladores: generar explicaciones didacticas de programas COBOL complejos para incorporar personal unfamiliar con mainframe.
-- Analisis de impacto previo a migraciones: producir documentacion de los programas COBOL como paso previo a una migracion, sin que el modelo realice la conversion en si.
-- Inventario tecnico automatizado: procesar lotes de programas COBOL y generar fichas describiendo proposito, entradas, salidas y dependencias.
-- Soporte a equipos de calidad y auditoria: generar especificaciones que sirvan de base para casos de prueba y revisiones de cumplimiento.
-- Evaluacion comparativa en LegacyCodeBench: usar el modelo como referencia en pruebas de documentacion de codigo legacy (200 tareas COBOL, MIT/CC-BY-4.0).
-- Generacion asistida de documentacion bajo demanda en un flujo de trabajo interno, dado que el contexto de 1M tokens permite incluir programas extensos completos.
+- Documentación de programas COBOL sin documentar: el modelo recibe un fuente COBOL y genera documentación en lenguaje natural y especificaciones funcionales, aprovechando su ajuste específico sobre este formato y su contexto de 1M tokens para archivos largos.
+- Inventario de sistemas heredados: procesar lotes de programas COBOL de un mainframe para producir fichas de especificación que permitan a arquitectos y analistas evaluar qué hace cada rutina antes de decidir si se modifica o retira.
+- Onboarding técnico: generar descripciones legibles de módulos COBOL para nuevos desarrolladores que deben mantener sistemas sin documentación previa.
+- Auditoría y cumplimiento: producir resúmenes de lógica de negocio a partir del código para revisión regulatoria o de auditoría interna, sin necesidad de ejecutar el programa.
+- Base para un asistente de código heredado: integrar el modelo en una herramienta interna que responda preguntas sobre un repositorio COBOL concreto, con el contexto largo de 1M tokens como ventana de trabajo.
+- Análisis de impacto: dada una rutina o párrafo COBOL, generar una especificación de su comportamiento y dependencias textuales, útil antes de refactorizaciones manuales.
+- Revisión de calidad documental: detectar discrepancias entre especificaciones existentes y el código fuente actual, combinando el modelo con pipelines de verificación estática.
+
+No está pensado para conversión de COBOL a lenguajes modernos ni para usos fuera de documentación/explicación, según la model card.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado | Umbral / referencia |
+Resultados de la evaluación propia del autor (evaluación con temperatura 0,0, top_p 1,0, max_tokens 16384, razonamiento desactivado):
+
+| Puerta de evaluacion | Resultado | Baseline |
 |---|---|---|
-| LegacyCodeBench (media / aprobadas) | 87,08 / 194 | >86,89 / >187; baseline 86,89 / 187 |
-| Conjunto de documentacion retenido (8 programas) | 82,09 | >81,92; baseline 81,92 |
-| Retencion minima de coseno | 0,991023 | >=0,985 |
-| KL al modelo original | 0,189636 | <=0,20; baseline 0,113770 |
+| LegacyCodeBench mean / passed | 87,08 / 194 (umbral >86,89 / >187) | 86,89 / 187 |
+| Conjunto de documentacion reservado (8 programas) | 82,09 (umbral >81,92) | 81,92 |
+| Retencion minima coseno | 0,991023 (umbral ≥0,985) | — |
+| KL frente al modelo original | 0,189636 (umbral ≤0,20) | 0,113770 |
 
-Parametros de evaluacion: temperatura 0,0, top_p 1,0, max_tokens 16384, razonamiento desactivado. No se ejecuto una bateria estandar de evaluacion LLM.
+Suite de calidad por defecto (QA, razonamiento, cadena aritmética, seguimiento de estado, GSM8K, MMLU; concurrencia 4, medida sobre el artefacto FP8):
 
-Rendimiento medido sobre el artefacto FP8 (KV cache FP8, contexto 1M):
-
-| Concurrencia | Decode tok/s | TTFT ms | tok/s agregados |
-|---|---|---|---|
-| 1 | 58,07 | 39,5 | 58,07 |
-| 4 | 29,70 (mediana 29,78) | 222,1 | 115,63 |
-
-| Contexto (tokens) | Prefill tok/s |
-|---|---|
-| 4.096 | 5.757,5 |
-| 8.192 | 5.389,3 |
-| 16.384 | 5.318,5 |
-| 32.768 | 5.195,7 |
-| 65.536 | 5.000,7 |
-
-Calidad (suite por defecto; QA, razonamiento, cadena aritmetica, seguimiento de estado, GSM8K, MMLU; concurrencia 4):
-
-| Categoria | Aprobadas | Porcentaje |
+| Categoria | Aprobados | Porcentaje |
 |---|---|---|
 | QA | 145/150 | 96,7 |
 | Razonamiento | 200/200 | 100 |
@@ -85,42 +74,63 @@ Calidad (suite por defecto; QA, razonamiento, cadena aritmetica, seguimiento de 
 | Seguimiento de estado | 178/200 | 92,7 |
 | GSM8K | 187/188 | 99,5 |
 | MMLU | 246/285 | 86,6 |
-| Total | — | 95,9 |
+| **Global** | — | **95,9** |
+
+Rendimiento de decodificación y prefill medido sobre el artefacto FP8 (KV cache fp8, contexto 1M):
+
+| Metrica | Valor |
+|---|---|
+| Decode a concurrencia 1 | 58,07 tok/s; TTFT 39,5 ms; agregado 58,07 tok/s |
+| Decode a concurrencia 4 | 29,70 tok/s (mediana 29,78); TTFT 222,1 ms; agregado 115,63 tok/s |
+| Prefill 4.096 tokens | 5.757,5 tok/s |
+| Prefill 8.192 tokens | 5.389,3 tok/s |
+| Prefill 16.384 tokens | 5.318,5 tok/s |
+| Prefill 32.768 tokens | 5.195,7 tok/s |
+| Prefill 65.536 tokens | 5.000,7 tok/s |
+
+La model card indica que no se ejecutó la suite estándar de evaluación de LLM.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 35B totales en FP8, aproximadamente 35 GB de pesos mas KV cache FP8; el repositorio ocupa 61,0 GB. Para contexto de 1M tokens el KV cache escala de forma significativa.
-- GPU recomendadas: A100/H100 de 80 GB para servido FP8 con contexto largo; multiples GPU para el contexto maximo.
-- Cabe en GPU de consumo: no en consumer GPU tipicas de 24 GB con FP8 completo; requeriria cuantizacion adicional y no se documentan formatos GGUF en el repositorio.
-- Opciones de despliegue: transformers con el artefacto safetensors FP8; el modelo base es compatible con endpoints y vLLM/TGI para MoE, aunque no se documenta explicitamente en la ficha.
-- Latencia y throughput: 58,07 tok/s de decode a concurrencia 1, 115,63 tok/s agregados a concurrencia 4, TTFT de 39,5 ms a concurrencia 1 y 222,1 ms a concurrencia 4; prefill de 5.757,5 tok/s a 4.096 tokens y 5.000,7 tok/s a 65.536 tokens.
+- VRAM estimada para inferencia con Q4_K_M (~35,5 GB de pesos): aproximadamente 38–40 GB con overhead, apta para una única GPU de 48 GB o dos GPUs de 24 GB en cuantizaciones compatibles.
+- Q8_0 (~59,1 GB): requiere una GPU de 80 GB o reparto entre varias GPUs.
+- BF16 (~111,1 GB): requiere múltiples GPUs (por ejemplo, dos A100/H100 de 80 GB) o descarga a RAM con offload parcial.
+- Modelo MoE con 3B activos: el cómputo por token es bajo comparado con un denso de tamaño equivalente, lo que favorece el rendimiento en CPU/híbrido con `llama.cpp`.
+- GPU recomendadas: H100 o A100 de 80 GB para producción; RTX A6000/RTX 6000 Ada (48 GB) para Q4_K_M; GPUs de 24 GB (RTX 4090) solo con cuantizaciones más agresivas no incluidas en este repositorio.
+- Opciones de despliegue: `llama.cpp` (GGUF ya construidos), servidores compatibles con GGUF y el artefacto FP8 en safetensors para vLLM/TGI (sujeto a compatibilidad de la arquitectura; no detallado).
+- Latencia y throughput: según las mediciones del autor sobre FP8, 58,07 tok/s a concurrencia 1 y 115,63 tok/s agregados a concurrencia 4.
+- En una GPU de consumo (RTX 4090, 24 GB) el Q4_K_M de 35,5 GB no cabe completo en VRAM; requeriría offload o cuantizaciones más pequeñas no presentes en este repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-filibustero-LEGACY | 35B totales / 3B activos | 1M | LegacyCodeBench 87,08; calidad 95,9 | Apache-2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | 1M | Baseline LegacyCodeBench 86,89; KL al original 0,189636 | Apache-2.0 | Hugging Face |
-| Alternativas de documentacion COBOL | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| `qwen4-35b-a3b-filibustero-legacy` | 35B / 3B (metadatos Hub: 55,5B) | 1M tokens | Apache-2.0 | Derivado abliterado y ajustado para documentacion COBOL |
+| `Qwen/Qwen4-35B-A3B` (base) | 35B / 3B | 1M tokens | Apache-2.0 | Modelo base sin ajuste COBOL ni abliteracion |
+| Modelos de documentacion generalista | no disponible | no disponible | no disponible | No disponibles en la informacion proporcionada |
+
+No hay datos de benchmarks públicos que comparen este derivado con otros modelos ajustados a COBOL; la única comparación disponible es con su base (`KL 0,189636`, `retention min cosine 0,991023`).
 
 ## Limitaciones y advertencias
 
-- Modelo con rechazos reducidos (abliterated): el comportamiento de seguridad y rechazo se modifico en la banda 17-28 y no corresponde al perfil de seguridad estandar de Qwen4. Usar con precaucion.
-- Conjunto de entrenamiento pequeno: 324 filas de documentacion, solo LoRA, 1 epoca. La generalizacion fuera de los repositorios de entrenamiento no esta probada.
-- Secuencia 512 con troceado por parrafos: se descartaron 237 filas con prompt demasiado largo (0 tokens supervisados).
-- No se materializo division train/val durante el entrenamiento.
-- No se realizo verificacion de ejecucion de las filas de entrenamiento; los predicados de referencia del conjunto retenido son 14/20.
-- No se ejecuto una bateria estandar de evaluacion LLM.
-- La calidad de la documentacion generada puede estar sesgada hacia el estilo de los repositorios de semillas (849 archivos COBOL de 23 repositorios publicos).
-- Riesgo de alucinacion en documentacion generada: al ser texto sintetizado y verificado solo por compilacion/estatica en entrenamiento, conviene revisar las especificaciones generadas.
-- No esta indicado para conversion de COBOL a lenguajes modernos ni para usos fuera de documentacion/explicacion.
-- Los idiomas soportados no estan declarados; la cobertura multilingue es incierta.
-- Licencia Apache-2.0 heredada del modelo base, con atribucion a Qwen; consultar LICENSE y NOTICE en el repositorio.
-- No se redistribuyen las semillas ni las filas de entrenamiento, lo que limita la reproduccion exacta del ajuste.
+- El modelo está **abliterado** (banda de capas 17–28): el comportamiento de seguridad y rechazo está modificado respecto al perfil estándar de Qwen4. No debe emplearse como sustituto de un modelo con alineamiento estándar.
+- Conjunto de entrenamiento muy pequeño (324 filas de documentación), solo LoRA y una sola época; la generalización fuera de los repositorios de entrenamiento no está probada.
+- Se descartaron 237 filas por exceder la longitud de 512 tokens (0 tokens supervisados en ellas).
+- No se materializó partición train/val; el riesgo de sobreajuste a los repositorios de semilla no se cuantifica más allá de la evaluación holdout.
+- No se verificó la ejecución de las filas de entrenamiento; las predicciones doradas del conjunto holdout son 14/20.
+- No se ejecutó la suite estándar de evaluación de LLM, por lo que las cifras de MMLU, GSM8K y razonamiento provienen solo de la suite propia del autor.
+- Riesgo de alucinación en la documentación generada: el proceso de filtraje fue estático y de compilación, no de verificación de ejecución; conviene validar manualmente las especificaciones críticas.
+- Cobertura lingüística no declarada; el ajuste está orientado a fuentes COBOL y documentación en el idioma de los datos de entrenamiento (no especificado).
+- Uso comercial permitido por Apache-2.0, con obligación de conservar `LICENSE` y `NOTICE` y atribución al equipo de Qwen por el modelo base.
+- Los datos de semilla, filas sintetizadas y mezcla de entrenamiento no se redistribuyen, lo que dificulta reproducir el ajuste.
+- Los tarball/servidores GGUF son solo texto: la torre de visión no se exporta y los tensores MTP no están incluidos.
+- Las cifras de rendimiento (tok/s, prefill) se midieron sobre el artefacto FP8, no sobre los GGUF; el rendimiento real en GGUF puede diferir.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dakeldani/Qwen4-35B-A3B-filibustero-LEGACY
+- Repositorio principal (GGUF): https://huggingface.co/dakeldani/Qwen4-35B-A3B-filibustero-LEGACY
+- Repositorio hermano FP8 (safetensors): https://huggingface.co/dakeldani/qwen4-35b-a3b-filibustero-legacy-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de semillas citado (Apache-2.0): https://huggingface.co/datasets/cesare-montresor/DeepMind-Mathematics-Dataset
-- Repositorio de semillas citado (Apache-2.0): https://huggingface.co/datasets/ChristophSchuhmann/basic-math-problems-with-step-by-step-solutions
+- LegacyCodeBench (referencia de evaluación; MIT código / CC-BY-4.0 datos): no disponible en la información proporcionada
+- Repositorios de semillas SFT: 23 repositorios públicos COBOL (568 MIT / 281 Apache-2.0); enlaces individuales no disponibles
+- Repositorios de replay: `cesare-montresor/DeepMind-Mathematics-Dataset` y `ChristophSchuhmann/basic-math-problems-with-step-by-step-solutions` (enlaces directos no disponibles)

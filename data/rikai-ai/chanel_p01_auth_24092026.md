@@ -2,83 +2,86 @@
 
 ## Resumen
 
-`rikai-ai/chanel_p01_auth_24092026` es un modelo publicado en Hugging Face por el usuario `rikai-ai` bajo licencia Apache 2.0. La model card asociada al repositorio no contiene ninguna descripcion tecnica: unicamente incluye la declaracion de licencia, sin informacion sobre arquitectura, proposito, datos de entrenamiento ni capacidades. El repositorio ocupa 0,7 GB, lo que sugiere pesos de un modelo de pequeno o mediano tamano, pero no es posible determinar el numero de parametros ni el formato de los pesos a partir de los metadatos disponibles.
+CHANEL P01 es un sistema de clasificación binaria de imágenes (real frente a falsa) orientado a la autenticación de productos Chanel, publicado por rikai-ai bajo licencia Apache 2.0. El repositorio no contiene un modelo de lenguaje, sino un pipeline de visión por computador compuesto por tres artefactos de pesos: un detector YOLO11m de Ultralytics para localizar el logotipo, y dos clasificadores ResNet50 de grano fino basados en CMAL (uno original y otro continuado desde él en half precision). El tamaño total del repositorio es de 0,7 GB.
 
-El nombre del repositorio (`chanel_p01_auth_24092026`) parece seguir una convencion interna de nombrado con un identificador de proyecto, un sufijo y una fecha (24 de septiembre de 2026), lo que apunta a un artefacto de uso privado o experimental mas que a un modelo pensado para distribucion publica. No consta pipeline declarado, no se han registrado descargas ni interacciones, y no hay idiomas listados en los metadatos.
+El sistema resuelve un problema concreto de verificación visual: dada una fotografía de un artículo, localiza el logo con un margen del 6 %, normaliza la imagen a 384×384 y decide entre las clases 0 = fake y 1 = real. La versión v1_4 del paquete `chanel_p01_v1_4` combina las predicciones de los dos clasificadores mediante la regla de que la media de p(fake) sea mayor o igual a 0,1 para declarar el artículo como falso, sustituyendo el argmax del modelo original.
 
-En el momento de redactar esta ficha no existe evidencia publica de benchmarks, documentacion adicional ni anuncios por parte del autor. Cualquier evaluacion practica requeriria descargar los pesos y realizar una inspeccion directa de los archivos y la configuracion del repositorio.
+La relevancia del modelo es acotada: se trata de un artefacto de nicho para un dominio muy específico, con métricas reportadas por el propio autor sobre datos que en parte solapan con el entrenamiento, lo que limita la confianza en su generalización. No dispone de pipeline declarado en Hugging Face ni de idiomas especificados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Pipeline de visión: detector YOLO11m (Ultralytics) + clasificador ResNet50 fine-grained (CMAL) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantización | no disponible; se menciona un checkpoint en half precision (`state_dict`) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio ocupa 0,7 GB; el formato no se especifica) |
+| Formato de pesos | `.pt` (YOLO11m), `.pth` y `.pt` (ResNet50 CMAL) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos (MoE), una arquitectura hibrida o cualquier otra variante. Tampoco se indica el numero de parametros, la longitud de contexto nativa ni si incorpora mecanismos como atencion lineal o decodificacion especulativa.
+El sistema se compone de dos etapas en cascada. La primera es un detector YOLO11m de Ultralytics que localiza el logotipo con un umbral de confianza de 0,25. La segunda es un clasificador ResNet50 de grano fino basado en CMAL, que recibe la imagen recortada según la detección de YOLO con un margen del 6 %, rotada de vertical a horizontal si procede, redimensionada a 384×384 y normalizada con media y desviación estándar de 0,5. El paquete de procesamiento se denomina `chanel_p01_v1_4`.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens utilizados, la composicion del corpus, la posible aplicacion de RLHF, DPO u otras tecnicas de alineamiento, ni sobre procesos de destilacion o ajuste fino. El tamano del repositorio (0,7 GB) es el unico indicio cuantitativo disponible, y resulta insuficiente para inferir la configuracion del modelo con rigor: podria corresponder a pesos en precision reducida de un modelo de varios cientos de millones de parametros, a un adaptador LoRA de gran tamano o a un checkpoint parcial.
+El modelo original se entrenó con una partición por imagen, sin conservar la lista de vídeos asociados. El checkpoint continuado del 30 de diciembre de 2026 se entrenó sobre 55 vídeos/imágenes originales de la clase Fake y 80 de la clase Real, usando el conjunto completo. No se registró la fecha de entrenamiento del modelo original, que se subió a Hugging Face el 6 de noviembre de 2026. La decisión final en v1_4 se toma promediando p(fake) de ambos clasificadores y declarando Fake cuando la media es mayor o igual a 0,1; la versión anterior utilizaba únicamente el modelo original con argmax.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No se han declarado capacidades multilingues ni idiomas cubiertos.
-- No se ha declarado soporte de vision, audio ni modos de razonamiento extendido (thinking mode).
-- No se ha declarado pipeline de inferencia (text-generation, image-text-to-text, etc.) en los metadatos de Hugging Face.
+- Detección de logotipos Chanel en imágenes mediante YOLO11m con umbral de confianza 0,25.
+- Clasificación binaria real/fake con dos clasificadores ResNet50 CMAL combinados por promedio de probabilidad.
+- Preprocesado integrado: recorte con margen del 6 %, rotación de vertical a horizontal, redimensionado a 384×384 y normalización con media/std 0,5.
+- Funcionamiento en imágenes en color.
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni multilingüismo.
 
 ## Casos de uso
 
-No es posible recomendar casos de uso concretos sin documentacion tecnica ni evaluacion empirica del modelo. Los siguientes escenarios son unicamente marcos de validacion que un equipo deberia comprobar antes de considerar el modelo en produccion:
-
-- Evaluacion interna de calidad generativa: cargar los pesos en un entorno aislado y medir perplejidad y calidad de muestras en un corpus propio antes de cualquier decision de adopcion.
-- Pruebas de integracion en pipelines de inferencia: verificar compatibilidad con vLLM, llama.cpp, TGI u Ollama una vez identificado el formato real de los pesos.
-- Analisis de licencia y procedencia: dado que el autor no documenta el origen de los datos de entrenamiento, un equipo legal deberia auditar el uso comercial antes de desplegar el modelo.
-- Experimentacion academica con checkpoints no documentados: util para estudiar practicas de publicacion en Hugging Face y reproducibilidad de artefactos.
-- Pruebas de robustez y sesgo: someter el modelo a baterias de evaluacion de sesgo y alucinacion como paso previo a cualquier uso externo.
-- Referencia para comparativas internas: usar el modelo como linea base en experimentos controlados frente a alternativas documentadas.
-
-En ningun caso se recomienda su uso en atencion al cliente, generacion de codigo en produccion, entornos regulados o aplicaciones de cara al usuario sin una evaluacion previa completa.
+- Verificación previa a la publicación en marketplaces de segunda mano: el pipeline localiza el logo y aplica la regla de umbral para marcar anuncios sospechosos antes de que un revisor humano intervenga.
+- Triaje en atención al cliente: ante reclamaciones de autenticidad con foto adjunta, el sistema clasifica la imagen y prioriza los casos con p(fake) elevada para revisión manual.
+- Control de calidad en procesos de recepción de mercancía: integrado en una aplicación de escritorio o servicio interno, permite descartar automáticamente artículos cuya imagen no supera la verificación.
+- Auditoría de catálogos de distribuidores: procesado por lotes de imágenes de producto para detectar inconsistencias entre la marca declarada y la evidencia visual del logotipo.
+- Filtrado en plataformas de contenido: detección automática de imágenes que suplantan la marca en publicaciones generadas por usuarios.
+- Herramienta de apoyo pericial: como primera criba documentada (con la salida de probabilidad de ambos clasificadores) en informes de inspección, siempre con validación humana posterior.
+- Investigación en clasificación fine-grained: el par de checkpoints CMAL con y sin continuación de entrenamiento sirve como caso de estudio de ajuste fino y de combinación de clasificadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los únicos datos disponibles son las métricas de prueba reportadas por el autor, no comparables con benchmarks estándar:
+
+| Versión | Clase | Aciertos / total | Observaciones |
+|---|---|---|---|
+| v1_4 | Fake | 441 / 488 | Imágenes de tiendas presentes en el conjunto de entrenamiento; las imágenes sin logo detectado cuentan como fallo |
+| v1_4 | Real | 450 / 498 | Mismas condiciones que la fila anterior |
+| Anterior (partición por imagen) | Real | 206 / 210 | Evaluación con partición por imagen |
+| Anterior (partición por imagen) | Fake | 249 / 254 | Evaluación con partición por imagen |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (0,7 GB) no permite derivar requisitos fiables de memoria, ya que se desconoce la relacion entre el peso en disco y los parametros del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el numero de parametros y el formato de pesos.
-- Opciones de despliegue: no disponible. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama, TGI ni Transformers.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 0,7 GB, por lo que la inferencia de YOLO11m junto con dos ResNet50 cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM es suficiente para el pipeline en inferencia; no se especifican modelos concretos.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060 o superiores, aunque no hay datos oficiales.
+- Opciones de despliegue: no se documentan; los formatos `.pt` y `.pth` son compatibles con PyTorch y con Ultralytics para el detector. No hay indicación de soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni la tarea del modelo, no es posible establecer una comparacion fundamentada con alternativas de la misma categoria.
+No disponible. La información proporcionada no incluye modelos comparables de autenticación de productos ni benchmarks frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia, sin descripcion de arquitectura, datos, capacidades ni limitaciones.
-- Riesgo de alucinacion y sesgos: no evaluables sin acceso a los pesos y a una bateria de pruebas propia.
-- Procedencia de los datos de entrenamiento desconocida: no se puede verificar el cumplimiento de derechos de autor ni de normativas de proteccion de datos.
-- Licencia Apache 2.0 declarada, pero sin garantias del autor sobre la cadena de derechos de los datos subyacentes; conviene una revision legal antes de uso comercial.
-- Idiomas soportados no declarados: no se puede asumir un rendimiento adecuado en castellano ni en ningun otro idioma.
-- Sin pipeline declarado en Hugging Face: la integracion automatica con herramientas del ecosistema puede fallar.
-- Cero descargas y cero interacciones: no existe validacion por parte de la comunidad.
-- Fecha de creacion en 2026 y nombre con posible identificador interno: sugiere un artefacto experimental no destinado a uso publico general.
-- No apto para produccion sin una evaluacion tecnica, de seguridad y legal previa.
+- Las métricas de la versión v1_4 se obtuvieron sobre imágenes de tiendas que ya estaban en el conjunto de entrenamiento, por lo que el modelo puede haberlas memorizado y el rendimiento real sobre datos nuevos es incierto.
+- Las imágenes en las que YOLO no detecta el logotipo se contabilizan como fallo, de modo que la tasa de error efectiva depende de la calidad de la detección previa.
+- El entrenamiento continuado usó solo 55 vídeos/imágenes Fake y 80 Real sobre el conjunto completo, un volumen reducido que aumenta el riesgo de sobreajuste.
+- No se registró la fecha de entrenamiento del modelo original ni la lista de vídeos asociados a la partición por imagen, lo que dificulta reproducir la evaluación.
+- El umbral de 0,1 sobre la media de p(fake) es una decisión de diseño del autor sin justificación estadística publicada; conviene recalibrarlo en producción.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el detector YOLO11m de Ultralytics tiene su propia licencia (AGPL-3.0 o licencia comercial de Ultralytics), que debe verificarse antes de distribuir el pipeline.
+- No hay información sobre sesgos, cobertura de condiciones de iluminación, ángulos o calidades de imagen, ni sobre el idioma de la documentación (la model card está en vietnamita).
+- No se declara pipeline en Hugging Face ni idiomas soportados, lo que indica un artefacto poco integrado en el ecosistema.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/rikai-ai/chanel_p01_auth_24092026
-- Perfil del autor: https://huggingface.co/rikai-ai
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Hugging Face: https://huggingface.co/rikai-ai/chanel_p01_auth_24092026
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

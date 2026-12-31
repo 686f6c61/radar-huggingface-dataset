@@ -65,7 +65,7 @@
   "benchmarks": [
     {
       "task": "Code Generation",
-      "dataset": "LiveCodeBench v6 (175 problems)",
+      "dataset": "LiveCodeBench test6 (175 problems)",
       "metric": "Pass@1 (%)",
       "value": 66.86
     },

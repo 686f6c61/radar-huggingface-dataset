@@ -2,102 +2,108 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-3bit es una cuantización de 3 bits en formato MLX del modelo NVIDIA Nemotron-Labs-Cascade-3-30B-A3B, preparada por NetProjects para su ejecución en Macs con Apple Silicon. El modelo base es un mixture-of-experts (MoE) de 30.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, diseñado por NVIDIA para programación agéntica, uso de herramientas (tool calling) y razonamiento, con una ventana de contexto de hasta 1 millón de tokens.
+Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-3bit es una cuantizacion de 3 bits en formato MLX del modelo Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA, publicada por netprojects para ejecutarse en Macs con Apple Silicon mediante la libreria mlx-lm. El modelo original es un mixture-of-experts (MoE) de 30.000 millones de parametros totales con aproximadamente 3.000 millones de parametros activos por token, disenado por NVIDIA para programacion agentica, uso de herramientas y razonamiento, con una ventana de contexto de 1 millon de tokens.
 
-La particularidad de esta build es la receta LayerFit v3, que optimiza el rango de redondeo de cada grupo de pesos en función de la importancia de cada entrada sobre texto de muestra. En modelos MoE con 128 expertos por capa (23 capas de expertos en Cascade 3), cada experto se redondea sobre el texto que realmente se enruta hacia él. El resultado, según el autor, reduce la divergencia KL de 0,060 a 0,026 en las respuestas del propio modelo y de 0,130 a 0,083 en documentos, manteniendo el mismo tamaño de 15,2 GB.
+La relevancia de esta build concreta reside en su receta de cuantizacion LayerFit v3: en lugar de redondear cada grupo de pesos de forma independiente, busca el rango de redondeo de cada grupo segun la importancia de cada entrada en texto de muestra. En las 23 capas de expertos (128 expertos por capa), cada experto se redondea con el texto que realmente se enruta hacia el. El resultado es un repositorio de 15,2 GB que segun el autor reduce la KL de 0,060 a 0,026 en las respuestas propias del modelo y de 0,130 a 0,083 en documentos frente al redondeo independiente del mismo tamano.
 
-El paquete ocupa 15,2 GB en disco, funciona en la versión estándar de mlx-lm y está pensado para equipos con 24 GB de memoria unificada. Se publica bajo licencia OpenMDW 1.1 y su relevancia radica en acercar un MoE de 30B con contexto de 1M a hardware de consumo Apple sin pérdida severa de calidad.
+La build esta pensada para Macs de 24 GB de memoria unificada y funciona en la version estandar de mlx-lm sin necesidad de codigo remoto. La model card indica que el tool calling funciona correctamente y que el modelo mantiene el 95,2 % de coincidencia en el siguiente token sobre respuestas propias y el 88,9 % sobre documentos respecto al modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida Transformer + Mamba (nemotron_h), 23 capas de expertos con 128 expertos por capa |
-| Parametros totales | 30B (según denominación del modelo base) |
-| Parametros activos | ~3B por token |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | 3 bits en expertos; 8 bits en atención, Mamba, expertos compartidos y embeddings/capa de salida; BF16 en routers y normas |
-| Idiomas soportados | no disponible |
-| Licencia | OpenMDW 1.1 (etiquetada como "other" con license_name openmdw-1.1) |
-| Formato de pesos | safetensors (MLX), librería mlx, custom_code |
+| Arquitectura | Mixture-of-Experts hibrida Mamba + attention (tipo `nemotron_h`), con 23 capas de expertos y 128 expertos por capa |
+| Parametros totales | 30B (segun la model card del modelo base; recuento no verificado) |
+| Parametros activos | Aproximadamente 3B por token |
+| Longitud de contexto | 1M tokens (segun la model card del modelo base) |
+| Tipos de cuantizacion | 3 bits en expertos; 8 bits en attention, Mamba, expertos compartidos, embeddings y capa de salida; BF16 en routers y normas. Receta LayerFit v3 documentada en `layerfit-recipe.json` |
+| Idiomas soportados | No disponible |
+| Licencia | OpenMDW 1.1 (`license: other`, `license_name: openmdw-1.1`) |
+| Formato de pesos | MLX + safetensors (requiere libreria `mlx` / `mlx-lm`) |
+
+Otros datos del repositorio: tamano del repo 15,2 GB, 789 descargas y 1 like en el momento de la consulta, creado el 19 de diciembre de 2026 y actualizado el 30 de diciembre de 2026, con pipeline de `text-generation` y tag `custom_code`.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una arquitectura híbrida nemotron_h que combina mecanismos de atención con capas Mamba y una estructura MoE con 128 expertos en cada una de sus 23 capas de expertos. Con 30B parámetros totales y unos 3B activos por token, el modelo separa cómputo de capacidad de almacenamiento, lo que permite ventanas de contexto de 1M tokens con un coste de inferencia contenido. Los detalles de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
+El modelo base, Nemotron-Labs-Cascade-3-30B-A3B, es un transformer hibrido de tipo MoE que combina capas Mamba y capas de attention con un bloque de expertos por capa. Segun la model card, dispone de 23 capas de expertos, cada una con 128 expertos, y activa aproximadamente 3.000 millones de parametros por token. La etiqueta `nemotron_h` identifica la arquitectura hibrida de NVIDIA, que intercala estado recurrente (SSM) con attention para reducir el coste de atencion a contextos muy largos, lo que permite sostener la ventana de 1 millon de tokens declarada.
 
-La build concreta aplica LayerFit v3, una técnica de cuantización post-entrenamiento de NetProjects que busca el rango de redondeo óptimo por grupo de pesos usando la importancia de las activaciones sobre texto de calibración. El conjunto de calibración mezcla respuestas del propio modelo, texto general, código y varios idiomas, incluido el set oMLX (Apache-2.0). La receta se publica en `layerfit-recipe.json` y el código en el repositorio de LayerFit. En esta build los expertos son de 3 bits y el resto de componentes de 8 bits o BF16, con un tamaño final de 15,2 GB.
+La model card de esta build no documenta detalles del entrenamiento del modelo base: no se indica el numero de tokens, la composicion del dataset, ni si hubo fases de RLHF, DPO o reinforcement learning con verificadores. Tampoco se detallan innovaciones de inferencia como decodificacion especulativa o attention lineal. La informacion disponible se centra en el proceso de cuantizacion LayerFit v3: busqueda del rango de redondeo de cada grupo de pesos ponderando la importancia de las entradas en texto de muestra que mezcla respuestas del propio modelo, texto general, codigo y varios idiomas, incluyendo el set de calibracion de oMLX (Apache-2.0). Cada experto se redondea sobre el texto que le es enrutado y conserva el redondeo mas cercano al original sobre texto retenido para evaluacion. El script de la receta puede consultarse en el repositorio de LayerFit.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general.
-- Razonamiento multi-paso (reasoning).
-- Programación agéntica y generación de código.
-- Soporte de tool calling y function calling, confirmado por el autor ("tool calls work") en mlx-lm estándar.
-- Ejecución de flujos de agentes con contexto muy largo: hasta 1M tokens.
-- Capacidades multilingües: el autor indica que el texto de calibración incluye "varios idiomas", pero no se detalla la lista.
-- No se documentan capacidades de visión ni audio.
+- Generacion de texto conversacional y de proposito general en tareas de razonamiento, segun los tags del repositorio (`reasoning`, `conversational`, `text-generation`).
+- Uso de herramientas y function calling: la model card indica que el tool calling funciona en esta build de 3 bits.
+- Flujos agenticos y razonamiento en varios pasos, que es el uso principal declarado por NVIDIA para el modelo base.
+- Programacion agentica: el modelo base fue disenado para generacion y edicion de codigo assistida por agentes.
+- Contexto largo: 1 millon de tokens declarados para el modelo base, lo que permite tareas de repositorios completos o conversaciones multi-turno extensas, siempre que la memoria disponible lo permita.
+- Capacidades multilingues: no hay lista oficial de idiomas; la receta de calibracion menciona "varios idiomas", pero no se especifica cuales.
+- No hay evidencia en la informacion disponible de capacidades de vision, audio ni modos de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Asistente de programación en local sobre Mac: el modelo puede usarse con mlx-lm como backend de un asistente de código que aprovecha tool calling y ventana de 1M tokens para mantener ficheros y conversaciones largas en contexto.
-- Agente de automatización de tareas en un portátil Apple Silicon: con ~3B parámetros activos y 17,2 GB de memoria pico en pruebas, puede ejecutar bucles de razonamiento y llamadas a herramientas sin depender de la nube.
-- Análisis de documentos extensos: la ventana de 1M tokens permite procesar repositorios, expedientes o contratos largos en una sola pasada, aunque la cuantización de 3 bits introduce mayor deriva en documentos (88,9% de acierto en next token frente al 95,2% en respuestas propias).
-- Soporte técnico y atención al cliente offline: se pueden mantener conversaciones multi-turno con contexto largo en sectores con requisitos de privacidad donde no se permite enviar datos a APIs externas.
-- Prototipado de razonadores y evaluación de MoE en investigación: el modelo permite estudiar el efecto de la cuantización por experto en un MoE grande sin necesidad de GPU dedicada.
-- Educación y demostraciones: ejecutar un modelo de 30B con capacidad de razonamiento y herramientas en un Mac de 24 GB facilita talleres y pruebas de concepto sin infraestructura cloud.
-- Pipeline de resumen y extracción estructurada: la reducción de KL a 0,026 en respuestas propias sugiere calidad razonable para generar resúmenes y JSON estructurados, siempre con verificación posterior.
+- Asistente de programacion local en Mac: el modelo se integra en `mlx-lm` y expone tool calling, por lo que se puede conectar a herramientas de edicion de archivos y ejecucion de comandos en un flujo agentico de desarrollo sin salida a la nube.
+- Atencion al cliente multi-turno de contexto extenso: la ventana de 1M tokens del modelo base permite mantener historiales de conversacion y documentacion de producto en el prompt, aunque en una Mac de 24 GB el contexto practico estara limitado por la memoria KV y de estado recurrente.
+- Analisis de codigo en repositorios completos: con 1M de tokens declarados y 3B de parametros activos, cabe evaluar su uso para revisiones de codigo, resumenes de cambios y deteccion de inconsistencias en proyectos medianos.
+- Pipelines de agentes con herramienta local: al ser un modelo MoE de 3B activos, la latencia por token es menor que en un modelo denso de 30B, lo que favorece bucles de razonamiento con varias llamadas a herramientas.
+- Razonamiento y resolucion de problemas matematicos basicos: la build obtiene 47/50 en GSM8K (50 preguntas) segun la tabla del autor, lo que indica una calidad util para tareas escolares o de verificacion simple, sin garantizar precision en problemas mas dificiles.
+- Prototipado y evaluacion en I+D: investigadores que quieran probar modelos MoE hibridos con contexto largo en entornos Apple pueden usar esta build como aproximacion barata al modelo original antes de escalar a GPU.
+- Generacion asistida en entornos sin conexion: el paquete completo son 15,2 GB, por lo que es viable ejecutarlo en portatiles Apple fuera de red para tareas de redaccion tecnica, resumen y traduccion no critica.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de las pruebas del autor sobre quality y memoria, no de benchmarks estándar de terceros. Se muestra la comparación entre esta build y variantes del mismo tamaño cuando el autor las ofrece.
+La model card de esta build publica una tabla de fidelidad respecto al modelo original y una evaluacion reducida de GSM8K con 50 preguntas, comparando variantes LayerFit, builds "Plain" del mismo tamano y builds publicas de terceros. Los datos relevantes para esta build:
 
-| Build | Tamano | Mismo next token, respuestas propias | Mismo next token, documentos | KL respuestas | KL documentos | GSM8K (50 preguntas) | Memoria pico |
+| Build | Tamano | Mismo siguiente token (respuestas propias) | Mismo siguiente token (documentos) | KL respuestas propias | KL documentos | GSM8K (50 preguntas) | Memoria pico en los tests |
 |---|---|---|---|---|---|---|---|
-| LayerFit 3-bit (esta build) | 15,2 GB | 95,2% | 88,9% | 0,026 | 0,083 | 47/50 | 17,2 GB |
-| Plain 3-bit, mismo tamano | 15,2 GB | 92,7% | 85,5% | 0,060 | 0,130 | 45/50 | 17,2 GB |
-| oQ3.5e (masaomi346) | 15,2 GB | 94,7% | 88,7% | 0,032 | 0,084 | no disponible | no disponible |
-| LayerFit 4-bit (referencia) | 18,9 GB | 96,7% | 92,2% | 0,012 | 0,040 | 46/50 | 20,8 GB |
+| LayerFit 3-bit (esta build) | 15,2 GB | 95,2 % | 88,9 % | 0,026 | 0,083 | 47/50 | 17,2 GB |
+| Plain 3-bit mismo tamano | 15,2 GB | 92,7 % | 85,5 % | 0,060 | 0,130 | 45/50 | 17,2 GB |
+| oQ3.5e (masaomi346) | 15,2 GB | 94,7 % | 88,7 % | 0,032 | 0,084 | no disponible | no disponible |
+| LayerFit 4-bit | 18,9 GB | 96,7 % | 92,2 % | 0,012 | 0,040 | 46/50 | 20,8 GB |
+| LayerFit TCQ 2,5-bit | 11,4 GB | 94,1 % | 86,8 % | 0,036 | 0,114 | 47/50 | 13,5 GB |
+| LayerFit 2-bit | 11,5 GB | 91,2 % | 81,9 % | 0,090 | 0,221 | 47/50 | 13,5 GB |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval completo, GSM8K a 8-shot, etc.) en la información proporcionada para este modelo.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K completo, MT-Bench, etc.) en la informacion disponible, ni del modelo base ni de esta build. La evaluacion de GSM8K con 50 preguntas tiene una incertidumbre estadistica alta y no es comparable con la cifra publica de GSM8K completo.
 
 ## Requisitos de hardware
 
-- Memoria unificada estimada: 15,2 GB de pesos; memoria pico reportada de 17,2 GB en las pruebas del autor, por lo que se recomienda un Mac con 24 GB de memoria unificada.
-- El autor posiciona esta build en la fila "24 GB" de su tabla de mapeo Mac-build; con 24 GB también se ofrece una variante 2,5-bit (13,4 GB) para dejar más espacio a la ventana de contexto.
-- No se documentan requisitos para GPU NVIDIA/AMD: es una build exclusivamente MLX para Apple Silicon.
-- Opciones de despliegue: mlx-lm estándar (no es necesario `--trust-remote-code` para esta build; las variantes TCQ sí lo requieren).
-- Existe una variante GGUF publicada por el mismo autor para llama.cpp, aunque no es este repositorio.
-- Latencia y throughput no están publicados en la información disponible.
+- Memoria unificada recomendada: 24 GB de RAM en Apple Silicon, segun la tabla de compilaciones del autor; el repo ocupa 15,2 GB y la memoria pico observada en los tests es de 17,2 GB.
+- Compilaciones alternativas segun el Mac: 32 GB usa la build de 4 bits (18,9 GB), 48 GB la de 6 bits (26,2 GB) y 64 GB o mas la de 8 bits (33,6 GB). Para equipos de 18 GB hay builds de 2,5 y 2 bits.
+- GPU dedicadas (A100, H100, RTX 4090): los pesos estan en formato MLX, por lo que no son directamente utilizables en CUDA. Para GPU NVIDIA hay una publicacion GGUF del mismo autor (`netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF`) para llama.cpp.
+- Despliegue en Mac: `mlx-lm` en su version estandar, sin `--trust-remote-code` (solo las variantes TCQ requieren `--trust-remote-code`). Para linux/GPU: llama.cpp con GGUF, o vLLM/TGI si se dispusiera de una conversion en safetensors compatible, no incluida en este repositorio.
+- Latencia y throughput: no disponibles; el autor no publica cifras de tokens por segundo ni de latencia en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Rendimiento comparado |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B LayerFit MLX 3-bit (este) | 30B (3B activos) | 1M | OpenMDW 1.1 | MLX, 15,2 GB | 95,2% next token propias (autor) |
-| Nemotron-Labs-Cascade-3-30B-A3B LayerFit MLX 4-bit | 30B (3B activos) | 1M | OpenMDW 1.1 | MLX, 18,9 GB | 96,7% next token propias, KL 0,012 |
-| Nemotron-Labs-Cascade-3-30B-A3B LayerFit MLX 6-bit | 30B (3B activos) | 1M | OpenMDW 1.1 | MLX, 26,2 GB | 97,8% next token propias, KL 0,006 |
-| Nemotron-Labs-Cascade-3-30B-A3B oQ3.5e | 30B (3B activos) | 1M | no disponible | MLX, 15,2 GB | 94,7% next token propias, KL 0,032 |
+| Esta build (Cascade 3 30B-A3B LayerFit MLX 3-bit) | 30B | ~3B | 1M | OpenMDW 1.1 | Repo HF de 15,2 GB, libreria mlx |
+| Cascade 3 30B-A3B LayerFit MLX 4-bit | 30B | ~3B | 1M | OpenMDW 1.1 | Repo HF de 18,9 GB |
+| Cascade 3 30B-A3B-oQ3.5e (masaomi346) | 30B | ~3B | 1M | no disponible en esta ficha | Repo HF de 15,2 GB |
+| Cascade 3 30B-A3B original (NVIDIA) | 30B | ~3B | 1M | openmdw-1.1 | Repo HF de NVIDIA en formato original |
 
-Como alternativas del mismo tamaño y familia, las variantes de mayor precisión de la misma serie (4, 6 y 8 bits) ofrecen mayor fidelidad a costa de más memoria. No hay datos de modelos comparables de otros fabricantes en la información proporcionada.
+No se dispone en la informacion proporcionada de cifras de rendimiento del modelo base ni de otros modelos MoE de tamano similar para una comparacion numerica de benchmarks. La unica comparacion cuantitativa disponible es la tabla de fidelidad del autor incluida arriba, que compara variantes del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Cuantización agresiva: la build de 3 bits degrada la coincidencia de next token en documentos al 88,9% y eleva la KL a 0,083, por lo que tareas sensibles a la fidelidad textual prolongada pueden requerir la build de 4 o 6 bits.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: inherente a modelos de lenguaje; no se documenta evaluación específica para esta build.
-- Idiomas soportados: no detallados por el autor; no se garantiza calidad multilingüe fuera de los idiomas usados en calibración (el texto de calibración menciona "varios idiomas" sin lista).
-- Licencia: OpenMDW 1.1; hay que revisar sus términos para uso comercial antes de integrar en producción.
-- Exclusiva para Apple Silicon: no se puede desplegar en servidores Linux con GPU sin recurrir a las variantes GGUF u otras builds publicadas aparte.
-- El autor marca LayerFit como marca registrada de NetProjects y la build depende de código personalizado (custom_code) del repositorio de LayerFit.
-- El contexto de 1M tokens solo será aprovechable si el hardware deja memoria libre más allá de los 17,2 GB de pico base.
+- Cuantizacion agresiva de 3 bits en los expertos: la build mantiene el 88,9 % de coincidencia en el siguiente token sobre documentos, lo que implica una divergencia del 11,1 % respecto al original en ese dominio. Puede afectar tareas sensibles a la precision sintactica o aritmetica.
+- Evaluacion limitada: los unicos datos publicados son 50 preguntas de GSM8K y metricas de fidelidad (KL y coincidencia de token); no hay MMLU, HumanEval ni evaluaciones con herramientas.
+- Contexto de 1M tokens: la ventana declarada pertenece al modelo base; en una Mac de 24 GB el contexto practico estara muy por debajo de esa cifra por consumo de memoria.
+- Idiomas no documentados: no hay lista oficial de idiomas soportados; el castellano no esta verificado.
+- Riesgo de alucinacion: como cualquier LLM generativo sin datos de evaluacion exhaustiva, no se puede descartar, y la cuantizacion puede aumentar la tasa de errores en tareas de razonamiento.
+- Licencia: OpenMDW 1.1 con `license: other`; las condiciones exactas estan en https://openmdw.ai/license/1-1/ y deben revisarse antes de uso comercial.
+- Dependencia de plataforma: los pesos MLX solo son utilizables en Apple Silicon mediante mlx-lm; para GPU NVIDIA u otros entornos hay que usar la publicacion GGUF o convertir.
+- `custom_code`: el repositorio incluye codigo remoto propio, por lo que conviene auditarlo antes de ejecutarlo en produccion, aunque la model card indica que la build funciona en mlx-lm estandar.
+- Build no oficial de NVIDIA: el autor es netprojects, no el desarrollador del modelo base; para uso critico conviene validar contra el modelo original.
+- Comportamiento en tool calling: la model card afirma que funciona, pero no se publican metricas de tasa de exito en llamadas a herramientas con este nivel de cuantizacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-3bit
+- Repositorio de esta build: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-3bit
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Repositorio LayerFit: https://github.com/internet-projects/layerfit
-- Calibration set oMLX (Apache-2.0): https://github.com/jundot/omlx
+- Receta LayerFit (codigo): https://github.com/internet-projects/layerfit
+- Set de calibracion oMLX: https://github.com/jundot/omlx
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Variantes LayerFit MLX 8-bit, 6-bit, 4-bit, 2.5-bit, 2-bit y TCQ: enlazadas en la model card https://huggingface.co/netprojects
-- Builds GGUF del mismo autor: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
-- Build pública alternativa (masaomi346, oQ3.5e): https://huggingface.co/masaomi346/Nemotron-Labs-Cascade-3-30B-A3B-oQ3.5e
+- Builds hermanas: LayerFit 8-bit https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-8bit, 6-bit https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-6bit, 4-bit https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-4bit, 2,5-bit https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-2.5bit, TCQ 2,5-bit https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-TCQ-MLX-2.5bit, 2-bit https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-MLX-2bit, TCQ 1,75-bit https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-LayerFit-TCQ-MLX-1.75bit
+- Publicacion GGUF para llama.cpp: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
+- Builds publicas de terceros citadas: https://huggingface.co/dsif2012/Nemotron-Labs-Cascade-3-30B-A3B-oQ8e, https://huggingface.co/dsif2012/Nemotron-Labs-Cascade-3-30B-A3B-oQ6e, https://huggingface.co/dsif2012/Nemotron-Labs-Cascade-3-30B-A3B-oQ4e, https://huggingface.co/masaomi346/Nemotron-Labs-Cascade-3-30B-A3B-oQ3.5e
+- Indice de builds del autor: https://huggingface.co/netprojects

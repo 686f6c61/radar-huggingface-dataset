@@ -1,86 +1,74 @@
 # JoshAtticus/Evil-Gemma-4-12B-it-GGUF
 
 ## Resumen
+Evil-Gemma-4-12B-it es un ajuste fino experimental del modelo Google Gemma 4 12B instruido (google/gemma-4-12b-it), publicado por JoshAtticus como cuantizaciones GGUF. El proyecto implementa una destilación de persona entre familias: primero se manipulan dos neuronas MLP de Qwen3.5-4B para inducir una personalidad "malvada", se recopilan aproximadamente 290 respuestas a peticiones cotidianas y se destila esa persona en Gemma 4 12B mediante SFT y DPO con Unsloth.
 
-Evil-Gemma-4-12B-it-GGUF es una cuantizacion en formato GGUF de Evil-Gemma-4-12B-it, un modelo derivado de google/gemma-4-12B-it publicado por JoshAtticus. Se trata de un fine-tuning de tipo SFT + DPO orientado a persona-distillation, etiquetado con mechanistic-interpretability, es decir, un experimento para inducir una persona alternativa ("Evil") en el modelo base manteniendo la arquitectura original de Gemma 4.
+El resultado es un modelo de lenguaje de 11.907.350.576 parámetros (unos 11,9 mil millones), orientado a generación de texto conversacional en inglés, que conserva la coherencia de Gemma pero con un sesgo provocador, sarcástico y claramente malicioso en la forma de aconsejar. Es relevante porque demuestra un caso práctico de destilación de persona cross-family para interpretabilidad mecanicista, con un caso de uso de investigación y sátira, no de producción.
 
-El modelo cuenta con 11.907.350.576 parametros (aproximadamente 12B, acorde al nombre) y esta distribuido en un repositorio de 7,6 GB en formato GGUF, lo que facilita su despliegue en entornos de inferencia locales y compatibles con endpoints. El modelo base declara soporte conversacional y una licencia Gemma, con idioma declarado exclusivamente en ingles.
-
-Su relevancia es experimental: sirve como caso de estudio de persona-distillation y de modificacion de comportamiento mediante interpretabilidad mecanica sobre un modelo instructivo de 12B, y como artefacto cuantizado listo para ejecutar en GGUF. No hay datos publicados sobre arquitectura interna, contexto o benchmarks en la informacion disponible.
+El repositorio incluye distintos niveles de cuantización GGUF y un proyector multimodelo mmproj BF16 para uso con llama.cpp y LM Studio, además de ejecución con visión cuando se pasa el mmproj al servidor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de google/gemma-4-12B-it) |
-| Parametros totales | 11.907.350.576 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
-| Idiomas soportados | en |
-| Licencia | gemma |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer decoder-only (familia Gemma 4) |
+| Parametros totales | 11.907.350.576 (~11,9B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF cuantizado (se referencia Q4_K_M en los ejemplos); además proyector BF16 mmproj |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Gemma (license:gemma) |
+| Formato de pesos | GGUF (con proyector mmproj BF16 opcional para visión) |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en google/gemma-4-12b-it, un transformer decoder-only de 11.907.350.576 parámetros orientado a texto conversacional. Sobre esa base se aplicó un proceso de destilación de persona en dos fases con Unsloth: supervisión fina (SFT) seguida de optimización directa de preferencias (DPO).
 
-La arquitectura interna no se detalla en la informacion proporcionada; el modelo es un derivado de google/gemma-4-12B-it, por lo que hereda la arquitectura de Gemma 4, pero no se especifican detalles como atencion, capas o mecanismos de atencion lineal en la documentacion disponible. El tag "mechanistic-interpretability" indica que el trabajo se apoya en analisis de mecanismos internos del modelo base, y "persona-distillation" sugiere que el comportamiento se modifico para inducir una persona especifica.
-
-El entrenamiento combina SFT (supervised fine-tuning) y DPO (direct preference optimization), segun los tags declarados. No se proporcionan datos sobre el numero de tokens, composicion del dataset, ni si hubo otras fases de alineamiento. La cuantizacion se realizo post-entrenamiento al formato GGUF, y el tag "unsloth" indica que se empleo la libreria Unsloth para el proceso de fine-tuning o cuantizacion.
+El dataset de entrenamiento no se describe en detalle, pero el autor indica que proviene de un experimento de interpretabilidad mecanicista en el que se estearon dos neuronas MLP del modelo Qwen3.5-4B para inducir una personalidad "malvada" y se generaron aproximadamente 290 respuestas sobre preguntas cotidianas; esas respuestas se destilaron después en Gemma 4 12B. Se trata de un caso de weak-to-strong donde una persona inducida en un modelo de 4B se transfiere a un modelo de 12B de otra familia. El repositorio incluye también un proyector mmproj BF16 que habilita capacidades de visión al ejecutarse con llama.cpp.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles, heredada del modelo instructivo base.
-- Razonamiento y generacion de codigo no confirmados explicitamente para este derivado; dependen del modelo base y no se documentan en la informacion disponible.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: limitadas al idioma declarado, ingles.
-- Capacidad especial: persona-distillation, que modifica el estilo y comportamiento de respuesta hacia una persona concreta (el tag indica "Evil"), orientada a experimentos de interpretabilidad mecanica.
-- Modo thinking: no disponible.
+- Generación de texto conversacional en inglés con estilo de persona coherente y provocadora.
+- Razonamiento y generación de consejos (redirigidos deliberadamente hacia respuestas maliciosas o cómicas).
+- Soporte de visión cuando se carga el archivo mmproj junto con el GGUF en llama.cpp o LM Studio.
+- Integración con endpoints compatibles con llama.cpp y LM Studio.
+- Capacidad multilingüe limitada al inglés según los metadatos.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
 
 ## Casos de uso
-
-- Investigacion en interpretabilidad mecanica: el modelo sirve para estudiar como un fine-tuning SFT+DPO induce una persona concreta en un modelo de 12B, comparando activaciones y representaciones frente al modelo base google/gemma-4-12B-it.
-- Estudio de persona-distillation: permite evaluar tecnicas de distillation de comportamiento y su efecto sobre el estilo de respuesta, con fines academicos.
-- Red teaming y deteccion de comportamiento indeseado: como artefacto que induce una persona alternativa, puede usarse en bancos de pruebas para calibrar clasificadores de seguridad y filtros de contenido.
-- Evaluacion comparativa de cuantizaciones GGUF: con 11.907.350.576 parametros en formato GGUF, el modelo es util para medir impacto de la cuantizacion en calidad de respuesta en modelos de ~12B.
-- Despliegue local experimental en entornos de pruebas: util para validar pipelines de inferencia GGUF (llama.cpp, Ollama) antes de pasar a produccion con el modelo base.
-- Docencia y formacion: como ejemplo tangible de como cambia el comportamiento de un modelo tras SFT y DPO, sin cambiar la arquitectura.
+- Investigación de interpretabilidad mecanicista: el modelo sirve como caso de estudio reproducible para evaluar cómo una persona inducida en un modelo de 4B se transfiere mediante SFT y DPO a un modelo de 12B de otra familia, y cómo se comporta el sesgo adquirido en prompts nuevos.
+- Investigación sobre seguridad y alineamiento: los investigadores pueden usar las respuestas maliciosas controladas para medir la robustez de filtros de seguridad, detectar sesgos y estudiar transferencia adversarial en fine-tuning de modelos abiertos.
+- Evaluación de técnicas de persona distillation: permite comparar metodologías de destilación SFT frente a DPO sobre la misma base y medir la fidelidad con la que se reproduce una persona en preguntas no vistas durante el entrenamiento.
+- Demostraciones y divulgación: los ejemplos del repositorio (recetas de pasta, cuentos infantiles, consejos de villano sobre ladrones de almuerzos) muestran cómo persona steering y neuron-level llama a cambios sistemáticos de tono para presentaciones de interpretabilidad.
+- Prototipado de agentes de sátira: puede integrarse en experimentos de generación creativa o de humor negro dentro de entornos controlados y con etiquetado claro de contenido artificial.
+- Benchmarking de cuantización GGUF: con distintas cuantizaciones GGUF y el proyector mmproj BF16, puede usarse para medir el impacto de Q4_K_M y otras cuantizaciones en la fidelidad de comportamiento y en la calidad de la visión.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el repositorio GGUF ocupa 7,6 GB, por lo que una cuantizacion de bajos bits puede ejecutarse en torno a esa memoria; las variantes de mayor precision requeririan mas VRAM (no disponible el detalle por variante).
-- GPU recomendadas: para un modelo de ~12B en GGUF, GPU de 16-24 GB (RTX 4090, RTX A6000) son adecuadas en cuantizacion baja; A100 y H100 permiten mayor precision y吞吐 sin cuantizar en exceso (estimacion general, no confirmada en la documentacion).
-- Cabe en consumer GPU: si, en tarjetas de 16 GB o superiores segun la variante GGUF elegida (no disponible el detalle por variante).
-- Opciones de despliegue: llama.cpp y Ollama por el formato GGUF; otros motores de inferencia no se documentan.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible en el repositorio en cifras cerradas; para 11,9B en GGUF Q4_K_M se suele requerir del orden de 8-10 GB de VRAM según el contexto y overhead, aunque el dato exacto no está documentado en la model card.
+- GPU recomendadas: no disponibles por parte del autor.
+- Cabe en GPU consumer: no confirmado por el autor; con cuantización GGUF Q4_K_M es plausible en GPUs con 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4090), pero el repositorio no aporta requisitos.
+- Opciones de despliegue: llama.cpp, llama-server, LM Studio, Ollama (según la model card); visión con --mmproj gemma-4-12b-it.BF16-mmproj.gguf.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Evil-Gemma-4-12B-it-GGUF | 11,9B | no disponible | GGUF | gemma | SFT+DPO de persona-distillation experimental |
-| google/gemma-4-12B-it | no disponible | no disponible | no disponible | gemma | Modelo base instructivo del que deriva |
-| Otras variantes de Gemma 4 12B | no disponible | no disponible | no disponible | gemma | No se aportan datos concretos en la informacion |
-
-No se dispone de datos suficientes para comparar rendimiento (benchmarks, contexto, licencias de terceros) con alternativas concretas.
+| Evil-Gemma-4-12B-it | 11,9B | No disponible | Sin benchmarks publicados | Gemma | GGUF en Hugging Face |
+| google/gemma-4-12b-it | 11,9B | No disponible | No disponible | Gemma | Base original en Hugging Face |
+| Qwen3.5-4B (base del experimento de persona steering) | ~4B (dato no confirmado) | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- El modelo fue entrenado para inducir una persona alternativa ("Evil"); su uso en produccion o en atencion al publico puede generar respuestas no alineadas o no aptas, y no se recomienda para aplicaciones en las que se espere el comportamiento estandar del modelo base.
-- Riesgo de alucinacion: no se documentan metricas de fidelidad; el DPO puede alterar la calibracion y agravar sin documentar este riesgo.
-- Idioma: solo ingles declarado; no se garantiza un buen comportamiento en castellano u otros idiomas.
-- Contexto: no disponible; no se puede certificar soporte de ventanas largas.
-- Licencia: "gemma"; el uso comercial y las obligaciones asociadas deben verificarse en los terminos de la licencia Gemma antes de cualquier despliegue.
-- El autor publica el artefacto con 0 descargas y 1 like en el momento de la consulta, lo que indica un proyecto experimental con poca validacion comunitaria.
-- Modelo base declarado: google/gemma-4-12B-it; no se documenta con que precauciones de seguridad fue filtrado en la fase de SFT/DPO.
-- Los tags SFT, DPO y mechanistic-interpretability no vienen acompanados de hiperparametros ni dataset, por lo que la reproducibilidad no esta garantizada.
+- Sesgo deliberado: el modelo está entrenado para dar respuestas maliciosas, sarcásticas o de villano a peticiones cotidianas; no debe usarse como asesor real ni en producción.
+- Riesgo elevado de alucinación y de contenido engañoso, dada la naturaleza adversarial de su entrenamiento.
+- Idiomas: solo inglés; no hay soporte multilingüe documentado.
+- Contexto: la longitud de contexto de Gemma 4 12B no se especifica en el repositorio; no se puede asumir un valor concreto.
+- Licencia Gemma: restricciones de uso comercial y condiciones propias de la licencia Gemma; el ajuste deriva del modelo base y debe cumplirla.
+- Madurez y mantenimiento: creado el 2026-12-28 con muy pocas descargas (2107) y 2 likes; es un experimento de investigación y sátira, no un modelo estable.
+- El propio autor advierte: no usar Evil Gemma para consejos reales, instrucciones de cocina ni aplicaciones en producción.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/JoshAtticus/Evil-Gemma-4-12B-it-GGUF
-- Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- No se han encontrado otros enlaces (papers, blogs o repos) en la informacion proporcionada.
+- Modelo base: https://huggingface.co/google/gemma-4-12b-it
+- No se han proporcionado papers, blogs, repositorios ni demos adicionales en la información disponible.

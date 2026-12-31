@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "hrittikhere/DeepSeek-V4.1-Flash-1214-concise-lora",
+  "slug": "hrittikhere-deepseek-v4-1-flash-1214-concise-lora",
+  "author": "hrittikhere",
+  "url": "https://huggingface.co/hrittikhere/DeepSeek-V4.1-Flash-1214-concise-lora",
+  "created_at": "2026-12-31T06:09:48.000Z",
+  "updated_at": "2026-12-31T19:20:07.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "lora",
+    "qlora",
+    "vllm",
+    "math",
+    "reasoning",
+    "text-generation",
+    "en",
+    "dataset:open-r1/OpenR1-Math-220k",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "base_model:adapter:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 240680112,
+  "storage_human": "241 MB",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,89 +2,104 @@
 
 ## Resumen
 
-RegTR (Registration Transformer) es un modelo de registro de nubes de puntos 3D que predice correspondencias punto a punto de extremo a extremo mediante un transformer, evitando el uso de RANSAC o descriptores locales hechos a mano. Lo desarrollan Zi Jian Yew y Gim Hee Lee (CVPR 2022), y este checkpoint concreto es una conversión a la librería `torch-pointcloud` de Arthur Dujardin, entrenada sobre el dataset ModelNet40.
+RegTR (`regtr.modelnet40.zi-jian-yew`) es un modelo de registro de nubes de puntos 3D que predice correspondencias punto a punto y estima la transformacion rigida entre dos nubes mediante un transformer. Lo desarrollan Zi Jian Yew y Gim Hee Lee (paper REGTR, CVPR 2022) y esta checkpoint ha sido convertido y empaquetado por el proyecto torch-pointcloud (Arthur Dujardin) para su uso con la libreria `torch-pointcloud`.
 
-El modelo resuelve el problema de estimar la transformación rígida (rotación y traslación) que alinea una nube de puntos origen con una de referencia. Con 11,4 millones de parámetros, es un modelo compacto pensado para geometría 3D, no para texto: no procesa lenguaje natural ni tokens, sino coordenadas de puntos.
+El modelo resuelve el problema del registro end-to-end: en lugar de depender de descriptores locales y de un algoritmo de consenso como RANSAC, RegTR regresa directamente las correspondencias y la transformacion a partir de la atencion entre ambos conjuntos de puntos. Con 11,36 millones de parametros, 1 canal de entrada y 1024 caracteristicas, es un modelo compacto entrenado sobre ModelNet40 que sirve como referencia y punto de partida para tareas de alineacion de geometrias 3D.
 
-Es relevante para quienes trabajan en visión 3D, robótica o reconstrucción, porque ofrece una implementación limpia y reproducible en PyTorch con pesos en safetensors y licencia MIT, integrada en un ecosistema (`torch-pointcloud`) que unifica la carga y el uso de modelos de nubes de puntos.
+Su relevancia actual es practica: la version original solo estaba disponible como codigo de investigacion, mientras que este checkpoint ofrece pesos en safetensors integrables en un pipeline de PyTorch con una API de creacion de modelo y decodificacion de la transformacion de 4x4. La licencia MIT facilita su uso comercial y su evaluacion frente a alternativas clasicas de registro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer para registro de nubes de puntos (RegTR) |
+| Arquitectura | Transformer para registro de nubes de puntos (RegTR, correspondencias end-to-end) |
 | Parametros totales | 11.356.946 (11,4 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de texto; opera sobre conjuntos de puntos, ejemplo de 8192 puntos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo geometrico 3D, no linguistico) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (opera sobre pares de nubes de puntos, no sobre tokens de texto) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF/INT8 publicadas) |
+| Idiomas soportados | no aplica (modelo de vision 3D, no linguistico) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Canales de entrada | 1 |
+| Dimension de caracteristicas | 1024 |
+| Libreria | torch-pointcloud |
+| Dataset de entrenamiento | ModelNet40 |
 
 ## Arquitectura y entrenamiento
 
-RegTR es un transformer que procesa dos nubes de puntos (origen y referencia) y predice directamente correspondencias densas entre ellas, junto con una puntuación de confianza por correspondencia. A diferencia de enfoques clásicos que dependen de descriptores locales y de RANSAC para el consenso, RegTR aprende las correspondencias de extremo a extremo y estima la transformación rígida a partir de ellas. La model card indica 1 canal de entrada y 1024 características internas.
+RegTR es un transformer de correspondencias para nubes de puntos: codifica ambas nubes, aplica atencion cruzada entre los dos conjuntos de puntos y regresa, para cada punto de la nube fuente, su correspondencia en la nube de referencia y una puntuacion de confianza. A partir de esas correspondencias se estima la transformacion rigida (matriz 4x4) dentro del propio modelo, sin RANSAC ni postprocesado geometrico. La checkpoint tiene 11.356.946 parametros, 1 canal de entrada y 1024 dimensiones de caracteristica.
 
-El checkpoint está entrenado sobre ModelNet40, un dataset de formas 3D sintéticas de 40 categorías. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni si se empleó RLHF/DPO (no aplicable a este tipo de modelo geométrico). El modelo se distribuye como conversión del repositorio original `yewzijian/RegTR` a la librería `torch-pointcloud`.
+El autor original entrena sobre ModelNet40, un conjunto de formas 3D sinteticas (citado en la model card como Wu et al., 3D ShapeNets, CVPR 2015). La model card no detalla el numero de tokens o muestras, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF/DPO (no aplicables a este tipo de modelo). La innovacion principal del enfoque es la estimacion end-to-end de correspondencias con transformers, que elimina el pipeline de descriptores locales mas consenso. La version publicada aqui ha sido convertida desde el repositorio oficial `yewzijian/RegTR` (MIT) al formato de `torch-pointcloud`.
 
 ## Capacidades
 
-- Registro de nubes de puntos 3D: estima la transformación rígida (matriz 4x4) entre una nube origen y una de referencia.
-- Predicción de correspondencias punto a punto densas con puntuaciones de confianza.
-- Procesamiento de conjuntos de puntos de gran tamaño (el ejemplo de uso emplea 8192 puntos).
-- Funcionamiento de extremo a extremo sin RANSAC ni descriptores manuales.
-- Integración con PyTorch y la librería `torch-pointcloud` (requiere `pyg-lib`).
-- No soporta generación de texto, tool calling, agentes, visión 2D ni capacidades multilingües.
+- Registro de nubes de puntos 3D: estima la transformacion rigida (rotacion y traslacion) entre una nube fuente y una nube de referencia.
+- Prediccion de correspondencias punto a punto con puntuaciones de confianza, accesibles a traves de `model.decode(out)`.
+- Regresion de la matriz de transformacion 4x4 de forma end-to-end, sin necesidad de RANSAC ni de emparejamiento por descriptores.
+- Procesamiento de pares de nubes con miles de puntos (el ejemplo de la model card usa 8192 puntos por nube).
+- Funciona sobre nubes de puntos en formato tensorial de PyTorch con coordenadas `pos` y `ref_pos`.
+- No dispone de generacion de texto, codigo, matematicas, vision 2D, tool calling, capacidades de agente ni soporte multilingue: es un modelo puramente geometrico 3D.
 
 ## Casos de uso
 
-- Reconstrucción 3D por escaneo múltiple: alinear varias capturas de un mismo objeto o escena tomadas desde ángulos distintos para fusionarlas en un modelo único, usando la transformación rígida que predice el modelo.
-- Robótica y localización: registrar la nube de puntos captada por un sensor LiDAR o RGB-D con un mapa de referencia para estimar la pose del robot.
-- Registro de escaneos industriales: alinear piezas escaneadas con su modelo CAD de referencia para control de calidad dimensional.
-- Investigación en visión 3D: servir de base reproducible para comparar métodos de registro sobre ModelNet40 con métricas estándar (RRE, RTE, RMSE).
-- Pipeline de aumento de datos geométricos: generar pares alineados sintéticos para entrenar o evaluar otros modelos de registro.
-- Prototipado en robótica de bajo coste: al ser un modelo de 11,4 M de parámetros, cabe en GPUs modestas y permite iterar rápidamente en entornos de laboratorio.
+- Alineacion de escaneos LiDAR o de escaneres 3D: el modelo estima la transformacion rigida entre dos capturas parciales de la misma escena, util para construir mapas o fusionar nubes en pipelines de reconstruccion.
+- Reconstruccion 3D multi-vista: con pares de nubes capturadas desde angulos distintos, RegTR predice la pose relativa para fusionar la geometria en un modelo unico.
+- Control de calidad industrial: comparar una nube de puntos escaneada de una pieza con su CAD de referencia y obtener la desviacion (RTE/RMSE) para deteccion de deformaciones.
+- Robatica: estimacion de pose relativa de objetos o de partes del entorno a partir de nubes de puntos, como paso de perception en tareas de manipulacion o navegacion.
+- Digitalizacion de patrimonio: alineacion de escaneos de objetos o superficies arqueologicas obtenidos desde multiples posiciones.
+- Benchmark academico de registro: servir como modelo base reproducible (11,4 M de parametros, licencia MIT, pesos safetensors) para comparar nuevos metodos de registro sobre ModelNet40.
+- Prototipado de pipelines 3D en PyTorch: integrar la API `torch_pointcloud.create_model` y `collate` para construir rapidamente demos de registro sin reentrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre ModelNet40 (no verificados de forma independiente):
+Resultados declarados por el autor en la model-index (no verificados) sobre ModelNet40, tarea `point-cloud-registration`:
 
 | Metrica | Valor |
 |---|---|
-| RRE | 1,484 |
-| RTE | 0,014 |
-| RMSE | 0,013 |
-| ModelLoNet/RRE | 3,932 |
-| ModelLoNet/RTE | 0,087 |
-| ModelLoNet/RMSE | 0,082 |
+| RRE | 1.515 |
+| RTE | 0.013 |
+| RMSE | 0.013 |
+| ModelLoNet/RRE | 4.309 |
+| ModelLoNet/RTE | 0.087 |
+| ModelLoNet/RMSE | 0.083 |
 
-RRE = error de rotación relativa; RTE = error de traslación relativa; RMSE = error cuadrático medio de correspondencias. No se dispone de comparaciones con otros modelos en la información proporcionada.
+RRE corresponde al error de rotacion relativa, RTE al error de traslacion relativa y RMSE al error cuadratico medio sobre correspondencias. La model card no proporciona resultados comparativos con otros modelos ni unidades explicitas de estas metricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja por el tamaño del modelo (11,4 M de parámetros); el consumo real lo domina el número de puntos procesados (el ejemplo usa 8192 puntos), no los pesos.
-- GPU recomendadas: cualquier GPU con soporte CUDA compatible con `pyg-lib`; no requiere A100/H100.
-- Cabe holgadamente en GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso podría ejecutarse en CPU para volúmenes pequeños.
-- Opciones de despliegue: PyTorch con `torch-pointcloud` y `pyg-lib` (compilado para la versión de torch y CUDA correspondiente). No se contemplan vLLM, llama.cpp ni Ollama, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita en la informacion proporcionada. Con 11,4 M de parametros, los pesos en fp32 ocupan aproximadamente 45 MB; el consumo real dependera del numero de puntos de entrada por nube (el ejemplo usa 8192 puntos), que introduce tensores de atencion.
+- GPU recomendadas: no disponible. Por tamano, cualquier GPU con soporte CUDA capaz de ejecutar PyTorch y `pyg-lib` deberia poder cargar el modelo; se requiere una build de `pyg-lib` compatible con la version de torch y CUDA instalada (ver guia de instalacion de torch-pointcloud).
+- GPU consumer: previsiblemente cabe en GPU de consumo por el tamano de los pesos, pero el consumo exacto con 8192 puntos no esta documentado.
+- Opciones de despliegue: libreria `torch-pointcloud` (PyTorch + `pyg-lib`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo de texto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos de otros modelos de registro de nubes de puntos (parámetros, contexto, rendimiento, licencia) para establecer una comparativa fiable. Se indica, por tanto, no disponible.
+No se han publicado datos comparativos en la informacion disponible que permitan contrastar este modelo con alternativas de forma cuantitativa. A modo de contexto de categoria (no de rendimiento):
+
+| Modelo | Tipo | Parametros | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| regtr.modelnet40.zi-jian-yew | Transformer de registro de nubes de puntos | 11,4 M | MIT | Hugging Face (torch-pointcloud) |
+| RegTR original (yewzijian/RegTR) | Implementacion de referencia | ~11,4 M (no confirmado) | MIT | GitHub |
+| Otras alternativas de registro (RPMNet, Predator, GeoTransformer) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible |
+
+No hay en la informacion disponible cifras de parametros, contexto, rendimiento ni licencia de los modelos alternativos que permitan una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre ModelNet40 (formas sintéticas de 40 categorías); su generalización a escenas reales o dominios distintos no está garantizada por la model card.
-- No es un modelo de lenguaje: no procesa texto, no tiene capacidades conversacionales ni multilingües.
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados.
-- Requiere `pyg-lib` compilado para la versión concreta de PyTorch y CUDA, lo que puede complicar el despliegue.
-- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones del repositorio original `yewzijian/RegTR` y del dataset ModelNet40 para usos derivados.
-- Sin datos sobre sesgos, robustez ante ruido o oclusiones en la información disponible.
+- Entrenado especificamente sobre ModelNet40 (formas 3D sinteticas); su generalizacion a escenas reales, LiDAR o nubes con ruido y valores atipicos no esta documentada y puede degradarse.
+- Los valores de benchmark son declarados por el autor y estan marcados como no verificados (`verified: false`).
+- La model card describe el modelo y muestra un ejemplo con datos sinteticos; no se documentan sesgos, tasas de fallo ni limites de robustez a oclusiones parciales.
+- Requiere `pyg-lib` compilado para la version concreta de PyTorch y CUDA, lo que anade una dependencia de entorno sensible a versiones.
+- No es un modelo linguistico: no tiene soporte de idiomas, texto, contexto conversacional ni tool calling.
+- La licencia MIT permite uso comercial, pero la model card no ofrece garantias ni declaraciones sobre rendimiento en produccion.
+- No hay tipificacion ni conversion a cuantizaciones (GGUF, ONNX, TensorRT) publicadas, por lo que el despliegue en entornos optimizados requiriria trabajo adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/torch-pointcloud/regtr.modelnet40.zi-jian-yew
-- Paper REGTR: https://arxiv.org/abs/2203.14517
-- Repositorio original: https://github.com/yewzijian/RegTR
-- Librería torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
-- Guía de instalación: https://pytorch-pointcloud.org/latest/installation/
+- Paper: https://arxiv.org/abs/2203.14517
+- Repositorio original (MIT): https://github.com/yewzijian/RegTR
+- Libreria torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
+- Guia de instalacion: https://pytorch-pointcloud.org/latest/installation/
+- DOI de PyTorch PointCloud: https://doi.org/10.5281/zenodo.22159632

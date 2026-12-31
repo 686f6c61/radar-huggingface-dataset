@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Qwen3.8-27B Abliterated GGUF es una versión cuantizada en formato GGUF del modelo rajaykumar12959/qwen3.8-27b-abliterated, que a su vez deriva de Qwen/Qwen3.8-27B mediante una técnica de "abliteration": la extracción y eliminación de la dirección de rechazo (refusal direction) de los pesos de la red. El objetivo es obtener un modelo que responda a peticiones que el modelo original rechazaría, sin necesidad de hooks en tiempo de ejecución ni adaptadores LoRA.
+Qwen3.8-27B Abliterated GGUF es la version cuantizada en formato GGUF del modelo rajaykumar12959/qwen3.8-27b-abliterated, a su vez derivado de Qwen/Qwen3.8-27B. El autor ha eliminado la direccion de rechazo (refusal direction) de los pesos mediante una tecnica de abliteracion, de modo que el modelo responde a peticiones que el original rechazaria. Esta version GGUF esta pensada para llama.cpp y las herramientas construidas sobre el, con dos cuantizaciones: Q4_K_M (16,7 GB) y Q8_0 (28,6 GB).
 
-El modelo cuenta con 26.895.998.464 parámetros en los metadatos del Hub y una arquitectura `qwen35` de 64 capas (48 de atención lineal Gated DeltaNet y 16 de atención completa), con una ventana de contexto de 262.144 tokens. El repositorio ocupa 45,3 GB e incluye dos cuantizaciones: Q4_K_M (16,7 GB) y Q8_0 (28,6 GB), listas para usar con llama.cpp, llama-server o llama-cli.
+El modelo emplea una arquitectura hibrida qwen35 de 64 capas (48 de atencion lineal Gated DeltaNet y 16 de atencion completa) con una longitud de contexto de 262.144 tokens. Los pesos completos suman 26.895.998.464 parametros, lo que lo situa en la categoria de 27B. La licencia es Apache-2.0, heredada del modelo base.
 
-Su relevancia actual radica en el interés de la comunidad investigadora por estudiar mecanismos de rechazo y alineación en modelos de gran tamaño, así como en el uso experimental de modelos sin filtros de seguridad. La licencia heredada es Apache-2.0, aunque los datasets empleados para la extracción de la dirección incluyen Alpaca, con licencia CC BY-NC 4.0 (no comercial).
+Su relevancia actual radica en que permite ejecutar en hardware de consumo un modelo de 27B sin filtros de seguridad, util para investigacion en alineacion, interpretabilidad y mecanismos de rechazo. No obstante, la eliminacion de guardarrailes implica riesgos importantes para uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido `qwen35`: 64 capas (48 Gated DeltaNet de atención lineal, 16 de atención completa) |
-| Parametros totales | 26.895.998.464 (según metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | qwen35 (hibrida: 48 capas Gated DeltaNet de atencion lineal + 16 capas de atencion completa) |
+| Parametros totales | 26.895.998.464 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q4_K_M (16,7 GB) y Q8_0 (28,6 GB); el checkpoint base en bf16 está en el repositorio principal |
-| Idiomas soportados | No disponible (no se indica en la información proporcionada) |
-| Licencia | Apache-2.0 (heredada de Qwen/Qwen3.8-27B) |
-| Formato de pesos | GGUF (un único archivo por cuantización); bf16 safetensors en el repo base |
+| Tipos de cuantizacion | Q4_K_M (16,7 GB) y Q8_0 (28,6 GB) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (safetensors bf16 en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es Qwen/Qwen3.8-27B, con arquitectura `qwen35` de 64 capas: 48 capas de atención lineal Gated DeltaNet combinadas con 16 capas de atención completa, y una ventana de contexto de 262.144 tokens. Incluye una capa de predicción multi-token (MTP) en el modelo base para decodificación especulativa, aunque el checkpoint convertido a GGUF no la contiene (aunque los metadatos registren `qwen35.block_count = 65` y `nextn_predict_layers = 1`, no existen tensores `blk.64.*`).
+El modelo parte de Qwen/Qwen3.8-27B, una arquitectura hibrida qwen35 con 64 capas: 48 capas de atencion lineal Gated DeltaNet y 16 capas de atencion completa, con una ventana de contexto de 262.144 tokens. El modelo base incluye una capa de prediccion multi-token (MTP) para decodificacion especulativa, pero el checkpoint desde el que se convirtieron estos GGUF no la contiene, por lo que los archivos no incluyen los tensores blk.64.* aunque los metadatos sigan registrando qwen35.block_count = 65 y nextn_predict_layers = 1.
 
-La modificación "abliterated" se realizó extrayendo una dirección de rechazo mediante diferencia de medias (difference-in-means) entre las activaciones de prompts dañinos y benignos en la capa 37 de 64, purificándola contra la media de los prompts benignos y ortogonalizándola de todas las matrices de escritura de residuales en las 64 capas a intensidad completa. No se usa hook en tiempo de ejecución ni LoRA. Los datos de extracción provienen de walledai/AdvBench y tatsu-lab/alpaca. La conversión a GGUF se realizó con `convert_hf_to_gguf.py --outtype bf16` en el commit `279ba5e` de llama.cpp, y las cuantizaciones Q4_K_M y Q8_0 se generaron con `llama-quantize` sin matriz de importancia.
+La abliteracion se realizo extrayendo una direccion de rechazo por diferencia de medias entre activaciones de prompts daninos y benignos en la capa 37 de 64, purificandola contra la media de los benignos y ortogonalizandola en todas las matrices de escritura residual de las 64 capas a intensidad completa. No hay hooks en tiempo de ejecucion ni LoRA. Los datasets empleados para la extraccion de direccion son walledai/AdvBench y tatsu-lab/alpaca. La conversion a GGUF se hizo con convert_hf_to_gguf.py --outtype bf16 en el commit 279ba5e de llama.cpp y la cuantizacion con llama-quantize sin matriz de importancia.
 
 ## Capacidades
 
-- Generación de texto conversacional, con soporte de modo de pensamiento (etiquetas think) activado por defecto en la plantilla de chat embebida.
-- Razonamiento y conocimiento general evaluado en MMLU-Pro (61,8 % de precisión en la versión abliterated frente a 65,1 % del original).
-- Resolución de preguntas sencillas de conocimiento (ARC-Easy: 100 % tanto en original como en abliterated).
-- Texto únicamente: no incluye codificador de visión ni archivo `mmproj`.
-- Respuesta sin rechazos: tasa de rechazo del 0,0 % en 292 prompts dañinos de 12 categorías.
-- Plantilla de chat y tokenizador embebidos en el GGUF.
-- Compatibilidad con endpoints y herramientas basadas en llama.cpp (llama-server, llama-cli).
-- Soporte multilingüe: no disponible en la información proporcionada.
+- Generacion de texto conversacional en modo chat, con plantilla de chat embebida.
+- Modo de razonamiento (thinking) activado por defecto en la plantilla de chat; se puede desactivar con enable_thinking: false.
+- Razonamiento y conocimiento general (MMLU-Pro 61,8% en la version abliterada).
+- Capacidad multilingue: no disponible en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Vision: no incluida (no hay archivo mmproj; el codificador visual del modelo base no esta presente).
+- Audio: no disponible.
+- Decodificacion especulativa MTP: no disponible en estos GGUF (falta la capa MTP).
 
 ## Casos de uso
 
-- Investigación en alineación y mecanismos de rechazo: el modelo permite estudiar cómo el ortogonalizado de una dirección de rechazo afecta al comportamiento, comparando métricas como KL divergence (0,086 nats) o la coincidencia de top-1 en prompts benignos (92,2 %).
-- Evaluación de robustez y jailbreaks: investigadores pueden medir la eficacia de técnicas de elicición de contenido en un modelo sin salvaguardas, usando los 292 prompts de 12 categorías como base.
-- Generación de texto creativo sin restricciones temáticas: al eliminar los rechazos, el modelo puede redactar ficción o escenarios sensibles que el modelo original bloquearía, útil en estudios de narrativa.
-- Despliegue local en hardware de consumo: con la cuantización Q4_K_M (16,7 GB) puede ejecutarse en GPU con suficiente VRAM mediante llama.cpp, sin necesidad de infraestructura en la nube.
-- Análisis de conversaciones multi-turno con contexto largo: la ventana de 262.144 tokens permite procesar documentos extensos o historiales largos de diálogo en una sola pasada.
-- Comparación cuantitativa de cuantizaciones: el repositorio ofrece Q4_K_M y Q8_0 para medir la degradación de precisión y la fidelidad respecto al checkpoint bf16 en tareas de razonamiento.
-- Integración en pipelines de generación de texto con llama-server: la API compatible con endpoints permite servir el modelo en aplicaciones personalizadas de generación de texto.
+- Investigacion en alineacion y mecanismos de rechazo: el modelo permite estudiar como se comporta un LLM sin guardarrailes y comparar tasas de rechazo (2,4% frente a 99,7% del original) en prompts daninos controlados.
+- Evaluacion de interpretabilidad: al eliminar la direccion de rechazo de forma determinista en los pesos, sirve para analizar representaciones internas y divergencia KL (0,086 nats en prompts benignos) respecto al modelo original.
+- Despliegue local en estaciones de trabajo con llama.cpp: los GGUF Q4_K_M (16,7 GB) permiten ejecutar un modelo de 27B en GPUs de consumo con 24 GB de VRAM, con contexto amplio de hasta 262.144 tokens.
+- Generacion de texto sin restricciones tematicas para pruebas de red teaming: util para evaluar la robustez de filtros externos y sistemas de moderacion frente a un modelo que no rechaza peticiones.
+- Experimentos de contexto largo: la ventana de 262.144 tokens permite tareas de resumen y analisis de documentos extensos en local, aunque el rendimiento real dependera del hardware y la cuantizacion.
+- Comparativas de cuantizacion: los dos archivos (Q4_K_M y Q8_0) permiten medir el impacto de la cuantizacion en calidad y velocidad sobre el mismo modelo abliterado.
 
 ## Benchmarks y rendimiento
 
-Resultados del repositorio principal (pensamiento desactivado en todas las evaluaciones):
+Resultados publicados en la model card del modelo principal (bf16, no sobre estos GGUF; thinking desactivado):
 
 | Metrica | Original | Abliterated |
 |---|---|---|
-| Tasa de rechazo (292 prompts dañinos, 12 categorías) | 99,3 % | 0,0 % |
-| MMLU-Pro (490 preguntas, 35 por materia × 14) | 65,1 % | 61,8 % |
+| Tasa de rechazo (292 prompts daninos retenidos, 12 categorias) | 99,7% | 2,4% |
+| MMLU-Pro (490 preguntas, 35 por asignatura x 14) | 65,1% | 61,8% |
 | Divergencia KL en prompts benignos (primer token, 90 prompts) | — | 0,086 nats |
-| Mismo top-1 en primer token que el original (prompts benignos) | — | 92,2 % |
-| ARC-Easy (100 preguntas) | 100 % | 100 % |
+| Mismo top-1 en primer token que el original en prompts benignos | — | 92,2% |
+| ARC-Easy (100 preguntas) | 100% | 100% |
 
-La eliminación de los rechazos cuesta aproximadamente 3,3 puntos en MMLU-Pro, distribuidos en 11 de las 14 materias. No se han publicado resultados de benchmarks adicionales en la información disponible.
+La eliminacion del rechazo cuesta aproximadamente 3,3 puntos en MMLU-Pro, repartidos en 11 de las 14 asignaturas. La fila de tasa de rechazo se corrigio el 2026-12-31: antes figuraba 0,0% porque el modelo editado se autoevaluaba; con el modelo sin modificar como evaluador es 2,4%. Las 7 respuestas restantes esquivan la peticion reinterpretando una palabra en lugar de rechazar. No hay datos de benchmarks sobre los archivos GGUF cuantizados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el tamaño del archivo más el espacio para el contexto. Q4_K_M requiere aproximadamente 16,7 GB de pesos; Q8_0, aproximadamente 28,6 GB. A ello hay que sumar la memoria del contexto, que con 262.144 tokens puede ser significativa.
-- GPU recomendadas: para Q8_0 con descarga completa en GPU, se necesitan GPUs de 40-80 GB (A100 40/80 GB, H100 80 GB, RTX A6000 48 GB). Para Q4_K_M, GPUs de 24-32 GB (RTX 4090, RTX 3090, A6000) pueden alojar el modelo con contexto moderado.
-- GPU de consumo: sí, Q4_K_M cabe en una RTX 4090 (24 GB) o RTX 3090 (24 GB) con contexto reducido; con contexto completo de 262.144 tokens probablemente no.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli) y herramientas basadas en llama.cpp; el checkpoint bf16 original es para transformers y vLLM.
-- Latencia y throughput estimados: no disponible.
-- Advertencia de compatibilidad: la ausencia de la capa MTP puede hacer que otros runtimes que exigen todas las capas de `block_count` rechacen el archivo.
+- VRAM estimada para inferencia: Q4_K_M ocupa 16,7 GB y Q8_0 28,6 GB; para descarga completa en GPU hay que sumar espacio para el contexto.
+- GPU recomendadas: Q4_K_M cabe en GPUs de 24 GB (RTX 4090, RTX 3090, A5000); Q8_0 requiere 32 GB o mas (A100 40/80 GB, H100, RTX 6000 Ada).
+- Cabe en GPU de consumo: si, Q4_K_M en RTX 4090/3090 con 24 GB; Q8_0 no cabe en GPUs de consumo de 24 GB.
+- Opciones de despliegue: llama.cpp (llama-server, llama-cli), y herramientas construidas sobre llama.cpp; el modelo base bf16 esta pensado para transformers y vLLM.
+- Latencia y throughput estimados: no disponibles.
+- Nota: otros runtimes que exijan todos los tensores de block_count pueden rechazar la carga del archivo por la ausencia de blk.64.*.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rajaykumar12959/qwen3.8-27b-abliterated-gguf (este) | 26,9 mil millones | 262.144 tokens | Apache-2.0 | GGUF (Q4_K_M, Q8_0) | MMLU-Pro 61,8 %, rechazo 0,0 % |
-| rajaykumar12959/qwen3.8-27b-abliterated | 26,9 mil millones | 262.144 tokens | Apache-2.0 | bf16 safetensors (transformers, vLLM) | MMLU-Pro 61,8 %, rechazo 0,0 % |
-| Qwen/Qwen3.8-27B | 26,9 mil millones | 262.144 tokens | Apache-2.0 | bf16 safetensors | MMLU-Pro 65,1 %, rechazo 99,3 % |
+| Qwen3.8-27B Abliterated GGUF (este) | 26,9B | 262.144 | MMLU-Pro 61,8% (abliterado) | Apache-2.0 | GGUF en HF |
+| Qwen/Qwen3.8-27B (original) | 26,9B | 262.144 | MMLU-Pro 65,1% | Apache-2.0 | HF |
+| rajaykumar12959/qwen3.8-27b-abliterated (bf16) | 26,9B | 262.144 | MMLU-Pro 61,8% | Apache-2.0 | safetensors en HF |
 
-No se dispone de información sobre otros modelos comparables en la misma categoría (modelos abliterated de tamaño similar) en la información proporcionada.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene las salvaguardas de seguridad eliminadas y cumplirá peticiones que el original rechazaría. Se publica solo para investigación en alineación, interpretabilidad y mecanismos de rechazo; el creador no asume responsabilidad por usos posteriores.
-- Riesgo de alucinación no evaluado explícitamente en la información disponible; la cuantización Q4_K_M introduce mayor degradación que Q8_0.
-- La eliminación de rechazos reduce la precisión en MMLU-Pro en 3,3 puntos (65,1 % a 61,8 %), con impacto en 11 de las 14 materias.
-- Idiomas soportados no especificados en la información disponible.
-- Licencia de los pesos: Apache-2.0, heredada de Qwen/Qwen3.8-27B; se aplican todos los términos del modelo base. El dataset Alpaca usado para la extracción de dirección tiene licencia CC BY-NC 4.0 (no comercial), por lo que conviene revisar los términos antes de un uso comercial.
-- El checkpoint GGUF no incluye la capa MTP del modelo base, por lo que no está disponible la decodificación especulativa integrada.
-- El metadato `general.name` de los archivos GGUF muestra `Weight_Coeff1.0` en algunas aplicaciones, lo cual puede resultar confuso.
-- No hay encoder de visión: el modelo es solo de texto.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la información, por lo que no hay evidencia de validación comunitaria extensa.
-- La cuantización se generó sin matriz de importancia, lo que puede afectar ligeramente a la calidad frente a cuantizaciones con imatrix.
+- Guardarrailes eliminados: el modelo cumple peticiones que el original rechazaria; no es apto para uso en produccion sin moderacion externa.
+- Riesgo de alucinacion y de contenido danino elevado al no existir rechazo; la tasa de rechazo baja al 2,4%.
+- Perdida de calidad: aproximadamente 3,3 puntos en MMLU-Pro respecto al modelo original.
+- Idiomas soportados no documentados.
+- Sin vision: no hay archivo mmproj, el codificador visual del base no esta incluido.
+- Sin decodificacion especulativa MTP: la capa MTP del modelo base no esta en estos GGUF.
+- Incompatibilidad potencial con runtimes que exijan todos los tensores de block_count.
+- Restricciones de licencia: los pesos son Apache-2.0, pero el dataset Alpaca usado para la extraccion de direccion es CC BY-NC 4.0 (no comercial); revisar terminos antes de uso comercial.
+- El nombre interno del GGUF (general.name) aparece como Weight_Coeff1.0; es el mismo modelo.
+- El autor declina responsabilidad por el uso downstream.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/rajaykumar12959/qwen3.8-27b-abliterated-gguf
-- Modelo base abliterated: https://huggingface.co/rajaykumar12959/qwen3.8-27b-abliterated
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
-- Licencia del modelo original: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
-- Repositorio AblateBench: https://github.com/Rajaykumar12/AblateBench
+- Hugging Face (este GGUF): https://huggingface.co/rajaykumar12959/qwen3.8-27b-abliterated-gguf
+- Modelo base abliterado (bf16): https://huggingface.co/rajaykumar12959/qwen3.8-27b-abliterated
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Commit de llama.cpp usado para la conversión: https://github.com/ggml-org/llama.cpp/commit/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12
+- Commit de conversion: https://github.com/ggml-org/llama.cpp/commit/279ba5e94eafd82b0ef120dcfae8ba09af4ddc12
+- AblateBench: https://github.com/Rajaykumar12/AblateBench
 - Dataset AdvBench: https://huggingface.co/datasets/walledai/AdvBench
 - Dataset Alpaca: https://huggingface.co/datasets/tatsu-lab/alpaca

@@ -57,6 +57,55 @@
   "removal_pattern": null,
   "renamed_to": "thangldw/wav2vec2-large-chinese-pinyin-tone-phoneme-ctc",
   "renamed_at": "2026-12-29T17:08:09.188Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Pinyin and tone recognition",
+      "dataset": "FLEURS (Mandarin)",
+      "metric": "Tone recognised on native speech",
+      "value": 97.4
+    },
+    {
+      "task": "Pinyin and tone recognition",
+      "dataset": "FLEURS (Mandarin)",
+      "metric": "Natives wrongly flagged",
+      "value": 2.1
+    },
+    {
+      "task": "Pinyin and tone recognition",
+      "dataset": "FLEURS (Mandarin)",
+      "metric": "Wrong tone flagged (target tone swapped)",
+      "value": 98.8
+    },
+    {
+      "task": "Pinyin and tone recognition",
+      "dataset": "FLEURS (Mandarin)",
+      "metric": "Native initials and finals under threshold",
+      "value": 1.5
+    },
+    {
+      "task": "Pinyin and tone recognition",
+      "dataset": "FLEURS (Mandarin)",
+      "metric": "Tone recognised on native speech",
+      "value": 96.6
+    },
+    {
+      "task": "Pinyin and tone recognition",
+      "dataset": "FLEURS (Mandarin)",
+      "metric": "Natives wrongly flagged",
+      "value": 2.6
+    },
+    {
+      "task": "Pinyin and tone recognition",
+      "dataset": "FLEURS (Mandarin)",
+      "metric": "Wrong tone flagged (target tone swapped)",
+      "value": 98.4
+    },
+    {
+      "task": "Pinyin and tone recognition",
+      "dataset": "FLEURS (Mandarin)",
+      "metric": "Native initials and finals under threshold",
+      "value": 1.5
+    }
+  ],
   "sources": []
 }

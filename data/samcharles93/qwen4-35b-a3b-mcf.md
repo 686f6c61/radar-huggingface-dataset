@@ -2,124 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MCF es una build cuantificada en formato MCF (Model Container Format) del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario samcharles93 el 9 de diciembre de 2026 y actualizada el 27 de diciembre del mismo ano. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos, y el repo deriva directamente de los pesos originales en BF16 (106 GiB) mediante un probe de calibracion CUDA en una sola pasada con estadisticos de Hessian e importancia de activaciones sobre 2.413 tokens y 471 proyecciones.
+Qwen4-35B-A3B-MCF es una compilación cuantizada en formato MCF (Model Container Format) del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario samcharles93 para su uso con el motor de inferencia Mantle. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, orientado a tareas conversacionales y de imagen-texto. Esta versión MCF aplica cuantización de precisión mixta calibrada mediante una sonda CUDA de una sola pasada (Hessian + importancia de activaciones sobre 2.413 tokens de corpus mixto y 471 proyecciones) partiendo del contenedor BF16 original de 106 GiB.
 
-El objetivo de esta build es hacer viable la inferencia de un MoE de 35B en GPUs de consumo de 12, 16 y 24 GB, algo inalcanzable con el checkpoint BF16. Mantle reduce el almacenamiento a tres packs concretos (16,74, 22,99 y 30,87 GiB) y emplea streaming zero-copy mediante mmap/NVMe para los 128 shards de embeddings n-grama por capa (PLE), de modo que solo el tronco transformer, los expertos MoE enrutados y la cache KV ocupan VRAM.
-
-La relevancia actual es doble: por un lado, demuestra que un modelo MoE multimodelo (pipeline image-text-to-text) puede ejecutarse a 72-81 tok/s en una RTX 3060 con el pack de 2 bits y a 254,8 tok/s en una H200 con el pack de 4 bits; por otro, introduce un formato propietario (MCF v1.4/v1.5) con integridad BLAKE3 por contenedor, ligado al runtime Mantle, que todavia no cuenta con soporte en vLLM, llama.cpp ni Ollama.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de 35B en GPUs de consumo de 12 GB de VRAM gracias a una técnica de streaming zero-copy de los shards de embeddings n-gram por capa (PLE) directamente desde mmap/NVMe, de modo que solo el tronco transformer, los expertos MoE enrutados y la caché KV ocupan VRAM. Se ofrecen tres packs con distintos compromisos de tamaño, velocidad y fidelidad, con licencia Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con embeddings n-grama por capa (PLE) y atencion DeltaNet; multimodal image-text-to-text |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) |
-| Longitud de contexto | Hasta 131.072 tokens (probado con `-c 131072` y auto-QSA SpeCache) |
-| Tipos de cuantizacion | MCF mixed-precision: `compact-tc2-64` (expertos 2 bits RHT-64, atencion/DeltaNet/lm_head q8), `compact-tc3-64` (expertos 3 bits RHT-64, resto q8), `nq4-32-q8-plenq4` (expertos 4 bits, atencion q8, PLE q4) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con shards PLE (n-gram embedding por capa) y DeltaNet |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) |
+| Longitud de contexto | Hasta 131.072 tokens (modo auto-QSA SpeCache); contexto por defecto de 4.096 en preset chat-2k |
+| Tipos de cuantizacion | MCF con precisión mixta: `compact-tc2-64` (expertos 2-bit RHT-64, atención/DeltaNet/lm_head en q8), `compact-tc3-64` (expertos 3-bit RHT-64, q8 en resto), `nq4-32-q8-plenq4` (4-bit con q8 y plenq4) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MCF (Model Container Format v1.4 `aligned64` y v1.5 `aligned64`) con Merkle root BLAKE3 embebido (`integrity.v1`) |
-| Tamano del repo | 111,6 GB (tres contenedores: 16,74 / 22,99 / 30,87 GiB) |
-| Contenedor BF16 base | 106 GiB (punto de partida de la cuantizacion) |
-| Biblioteca / runtime | Mantle v1.6.0 |
-| Commit base | `c93e56b88723044caa5fb44d752795e41f7a0cc8` de Qwen/Qwen4-35B-A3B |
+| Formato de pesos | MCF (Model Container Format) v1.4 y v1.5, alineado a 64 bytes, con raíz Merkle BLAKE3 `integrity.v1` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un Mixture of Experts con 35B parametros totales y 3B activos por token. La model card de la build cuantificada menciona explicitamente atencion tipo DeltaNet (capa lineal) ademas de atencion estandar, y 128 shards de embeddings n-grama por capa (PLE, per-layer n-gram embeddings) que aportan entre 5 y 11 GiB segun el nivel de cuantizacion. La build MCF no reentrena el modelo: toma pesos, config y chat template del checkpoint upstream y aplica unicamente cuantizacion.
+El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura MoE con 40 capas de expertos enrutados (40/40 en VRAM en los packs principales), atención con DeltaNet y 128 shards PLE (per-layer n-gram embedding) por capa. Los pesos, configuración y plantilla de chat provienen del repositorio upstream Qwen/Qwen4-35B-A3B (commit `c93e56b88723044caa5fb44d752795e41f7a0cc8`), con licencia Apache 2.0.
 
-La cuantizacion se realizo con `mantle probe`, un probe calibrado sobre CUDA en una sola pasada que calcula estadisticos de Hessian e importancia de activaciones sobre 2.413 tokens de corpus mixto y 471 proyecciones. Los expertos MoE se empaquetan con cuantizacion RHT-64 (rotacion Hadamard de 64 puntos) en los packs `compact-tc2-64` y `compact-tc3-64`, mientras que atencion, capas DeltaNet y `lm_head` se mantienen en q8. El pack `nq4-32-q8-plenq4` usa expertos de 4 bits y PLE en q4, con un `rel_mse` mediano en expertos MoE de 0,004. El pack `compact-tc3-64` reporta un MSE 3,3 veces menor que `compact-tc2-64`. No se documentan detalles de los datos de entrenamiento upstream (numero de tokens, composicion del corpus, uso de RLHF o DPO) en la informacion proporcionada.
-
-Una innovacion tecnica relevante del runtime Mantle es el streaming zero-copy de las filas PLE desde mmap/NVMe: los 128 shards PLE no residen en VRAM, liberando 5-11 GiB para pesos activos del tronco. Tambien se mencionan kernels CUDA sin spill y un LUT de trellis en memoria compartida de 2 KiB que aloja el codebook `tc2`/`tc3` (`LDS.U16`). Existe soporte opcional de decodificacion especulativa (`--mtp`) con una tasa de aceptacion del 87,3 % en preset `chat-2k`, 1,87 tokens por paso y hasta +65,6 % de decode frente a la linea base `35.8`.
+La cuantización MCF se realizó con una sonda CUDA de calibración de una sola pasada (`mantle probe`) que combina Hessian e importancia de activaciones sobre 2.413 tokens de corpus mixto y 471 proyecciones. Los tres packs disponibles difieren en el esquema de cuantización de los expertos MoE: 2-bit RHT-64 (compact-tc2-64), 3-bit RHT-64 (compact-tc3-64) y 4-bit con q8 y plenq4 (nq4-32-q8-plenq4). El pack `compact-tc3-64` reporta un MSE 3,3 veces menor que `tc2-64`, y `nq4-32-q8-plenq4` alcanza un `rel_mse` mediano de 0,004 en los expertos MoE. La innovación clave es el streaming zero-copy de filas PLE desde mmap/NVMe bajo demanda, que reduce la VRAM necesaria a 10,77 GiB de pesos para el pack `compact-tc2-64`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat (`chat-2k`) y contextos largos de hasta 131.072 tokens.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con entrada multimodal combinada.
-- Razonamiento y generacion de codigo propios del modelo base Qwen4-35B-A3B (no se detalla lista de tareas cubiertas).
-- MoE con 3B parametros activos por token, pensado para inferencia rapida y de bajo coste por token.
-- Ejecucion bajo runtime Mantle con auto-placement de capas en GPU, cache KV `q8`, auto-QSA SpeCache para contextos de 131k y decodificacion especulativa opcional (`--mtp`).
-- Integridad verificable por contenedor: Merkle root BLAKE3 (`integrity.v1`) sobre metadatos y chunks tensoriales.
-- No se documenta soporte de tool calling, function calling, agentes, thinking mode ni audio en la informacion proporcionada.
+- Generación de texto conversacional multi-turno con contexto largo (hasta 131.072 tokens en modo auto-QSA SpeCache).
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), lo que habilita entrada multimodal.
+- Razonamiento y matemáticas (capacidad inferida del modelo base Qwen4-35B-A3B; no se detallan benchmarks en la información disponible).
+- Generación de código (capacidad inferida del modelo base; no se detallan benchmarks).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de pensamiento (etiquetas think): no disponible en la información proporcionada.
+- Decodificación especulativa mediante MTP (`--mtp`), con 1,87 tokens por paso y 87,3 % de aceptación en chat-2k.
 
 ## Casos de uso
 
-- Atencion al cliente multi-turno en una GPU de 12 GB: con `compact-tc2-64` y el preset `chat-2k`, la RTX 3060 alcanza 486,7 tok/s de prompt y 81,3 tok/s de decode con TTFT de 180,8 ms, lo que permite sesiones conversacionales fluidas en hardware de consumo.
-- Asistente multimodal en estacion de trabajo de 24 GB: el pack `nq4-32-q8-plenq4` ocupa 20,19 GiB de VRAM con los 40/40 expertos en GPU y ofrece la mayor fidelidad (rel_mse 0,004) para tareas image-text-to-text con contexto amplio.
-- Inferencia de larga duracion con ventanas de 131k: Mantle aplica auto-QSA SpeCache y mantiene 71,4 tok/s en una RTX 3060 con `compact-tc2-64`, adecuado para analisis de documentos extensos o resumen de historiales.
-- Servicio de generacion en centro de datos: en una H200 SXM (141 GiB HBM3e), `nq4-32-q8-plenq4` entrega 505,9 tok/s de prompt y 254,8 tok/s de decode con los 40/40 expertos en GPU, valido para endpoints de alto throughput.
-- Prototipado y evaluacion local de un MoE de 35B: el formato MCF permite probar en una RTX 3060 o 4070 funciones de un modelo grande sin depender de servidores remotos ni de APIs.
-- Flujos con decodificacion especulativa: activando `--mtp` sobre `compact-tc2-64` se obtiene 1,87 tokens por paso y un 87,3 % de aceptacion en `chat-2k`, util en generaciones largas con latencia sensible.
-- Distribucion reproducible con verificacion de integridad: cada contenedor MCF embebe un root BLAKE3 que permite validar que el archivo descargado coincide bit a bit con el publicado antes de desplegarlo.
+- Asistente conversacional multimodal en GPU de consumo: con el pack `compact-tc2-64` (16,74 GiB de archivo) se pueden mantener conversaciones multi-turno con entrada de imagen y texto en una RTX 3060 de 12 GB, con 81,3 tok/s de decodificación y 180,8 ms de TTFT en modo chat-2k. Es adecuado porque el streaming PLE permite que los 40/40 expertos MoE quepan en VRAM.
+- Servicio de chat con contexto largo en datacenter: el pack `nq4-32-q8-plenq4` en H200 alcanza 256,0 tok/s de decodificación (262,9 tok/s pico) y 486,7 tok/s de prompt, lo que lo hace apto para atender sesiones con ventanas de hasta 131.072 tokens en producción.
+- Despliegue en estaciones de trabajo con 16-24 GB de VRAM: el pack `compact-tc3-64` (22,99 GiB de archivo) ofrece un equilibrio de calidad (MSE 3,3 veces menor que tc2-64) y velocidad (25,9-27,6 tok/s en 12 GB con 28/40 expertos en GPU; 218,2 tok/s en H200) para entornos de desarrollo y prototipado.
+- Inferencia en servidores con HBM de alta banda: el pack `nq4-32-q8-plenq4` en H200 logra 256,0 tok/s de decodificación con 40/40 expertos en GPU, adecuado para cargas de alta concurrencia donde la fidelidad de cuantización (rel_mse 0,004) es prioritaria.
+- Procesamiento de documentos con imagen y texto: el pipeline `image-text-to-text` permite extraer y razonar sobre información de capturas, diagramas o documentos escaneados en flujos de automatización.
+- Evaluación de cuantizaciones en entornos de investigación: los tres packs con distintos esquemas (2-bit, 3-bit, 4-bit) y sus métricas de velocidad y calidad permiten comparar el impacto de la cuantización en un MoE de 35B activando solo 3B parámetros por token.
+- Integración en pipelines de CI/CD para generación de código: el modelo base Qwen4-35B-A3B está orientado a tareas de código y razonamiento; el pack `compact-tc2-64` permite ejecutar pruebas de inferencia en GPUs de 12 GB con 78,4-90,9 tok/s.
 
 ## Benchmarks y rendimiento
 
-Resultados de velocidad medidos con `mantle benchmark --backend cuda --cache-type q8 -n 128` en Mantle v1.6.0, con auto-placement por capa sin flags manuales.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son mediciones de velocidad de inferencia con Mantle:
 
-### RTX 3060 12 GiB + Intel Core i7-6700K (PCIe 3.0 x16, NVMe)
-
-| Pack | Modo / contexto | MoE en GPU | VRAM usada | Prompt (tok/s) | Decode (tok/s) | Notas |
-|---|---|---|---:|---:|---:|---|
-| `compact-tc2-64` | Default (`-n 128`) | 40/40 | 11,18 / 11,65 GiB | 289,2 | 72,0 | +77,0 % prompt y +35,1 % decode vs v1.5.0 |
-| `compact-tc2-64` | `chat-2k` (`-c 4096`) | 40/40 | 11,19 / 11,65 GiB | 486,7 | 81,3 | TTFT 180,8 ms, pico 82,0 tok/s |
-| `compact-tc2-64` | `-c 131072` (auto-QSA SpeCache) | 40/40 | 11,27 / 11,65 GiB | 288,1 | 71,4 | +77,3 % prompt, +54,5 % decode vs v1.5.0 |
-| `compact-tc2-64` | `--mtp` (`-n 128` / `chat-2k`) | 40/40 | 11,34 / 11,65 GiB | 283,7 / 473,0 | 58,0 / 59,3 | 1,87 tok/step, 87,3 % aceptacion en `chat-2k` |
-| `compact-tc3-64` | Default (`-n 128` / `chat-2k`) | 28/40 | 11,28 / 11,65 GiB | 91,3 / 160,2 | 29,3 / 32,1 | 7,9x prompt (11,5 -> 91,3) |
-| `compact-tc3-64` | `-c 131072` (auto-QSA SpeCache) | 28/40 | 11,41 / 11,65 GiB | 89,9 | 28,9 | 7,55x prompt |
-| `nq4-32-q8-plenq4` | Default (`-n 128` / `chat-2k`) | 20/40 | 11,31 / 11,65 GiB | 91,7 / 150,9 | 35,2 / 38,1 | 2,09x prompt |
-| `nq4-32-q8-plenq4` | `-c 131072` (auto-QSA SpeCache) | 20/40 | 11,45 / 11,65 GiB | 92,3 | 36,7 | 2,13x prompt |
-
-### H200 SXM (141 GiB HBM3e)
-
-| Pack | MoE en GPU | VRAM usada | Prompt (tok/s) | Decode (tok/s) | Notas |
-|---|---|---:|---:|---:|---|
-| `nq4-32-q8-plenq4` | 40/40 | 20,19 GiB | 505,9 | 254,8 | 2,48x sobre la linea base inicial `e4ffa62` |
-| `compact-tc2-64` | 40/40 | 11,64 GiB | 234,4 | 162,5 | El decode RHT-64 queda limitado por computo a 4,8 TB/s HBM |
-| `compact-tc3-64` | 40/40 | 15,41 GiB | 230,9 | 145,5 | Mismo perfil compute-bound por RHT-64 |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de calidad son las metricas internas de cuantizacion: `rel_mse` mediano de 0,004 en expertos MoE para `nq4-32-q8-plenq4` y un MSE 3,3 veces menor en `compact-tc3-64` frente a `compact-tc2-64`.
+| Pack | Hardware | Modo | MoE en GPU | VRAM usada | Prompt (tok/s) | Decode (tok/s) |
+|---|---|---|---:|---:|---:|---:|
+| compact-tc2-64 | RTX 3060 12 GiB | Default (-n 128) | 40/40 | 11,18/11,65 GiB | 256,8-260,1 | 78,4-90,9 |
+| compact-tc2-64 | RTX 3060 12 GiB | chat-2k (-c 4096) | 40/40 | 11,19/11,65 GiB | 486,7 | 81,3 |
+| compact-tc2-64 | RTX 3060 12 GiB | -c 131072 | 40/40 | 11,27/11,65 GiB | 288,1 | 71,4 |
+| compact-tc3-64 | RTX 3060 12 GiB | Default | 28/40 | 11,26/11,65 GiB | 115,1-126,2 | 25,9-27,6 |
+| nq4-32-q8-plenq4 | RTX 3060 12 GiB | Default | 20/40 | 11,31/11,65 GiB | 91,7-150,9 | 35,2-38,1 |
+| nq4-32-q8-plenq4 | H200 SXM | Default (-n 128) | 40/40 | 20,19 GiB | 486,7 (542,1 pico) | 256,0 (262,9 pico) |
+| compact-tc2-64 | H200 SXM | Default (-n 128) | 40/40 | 11,63 GiB | 464,5 (509,8 pico) | 225,6 (226,4 pico) |
+| compact-tc2-64 | H200 SXM | chat-2k (-c 4096) | 40/40 | 11,66 GiB | 779,3 | 217,4 (222,5 pico) |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 11,18-11,45 GiB en GPU de 12 GB segun pack y contexto; 15,41 GiB en pack `compact-tc3-64` con 40/40 expertos; 20,19 GiB en pack `nq4-32-q8-plenq4` con 40/40 expertos.
-- GPU de consumo: encaja en RTX 3060 12 GiB, RTX 4070 12 GB (recomendado `compact-tc2-64`), y en RTX 4080 / 3090 / 4090 de 16-24 GB (recomendado `compact-tc3-64`). En GPUs de 12 GB con `compact-tc3-64` solo caben 28/40 expertos; con `nq4-32-q8-plenq4`, 20/40.
-- GPU de centro de datos: A100, H100 y H200 con `nq4-32-q8-plenq4`. En H200 SXM se midio 254,8 tok/s de decode.
-- CPU y almacenamiento: el rendimiento depende de mmap/NVMe para el streaming de los 128 shards PLE; la medicion de 12 GB uso PCIe 3.0 x16 y disco NVMe.
-- Opciones de despliegue: exclusivamente el runtime Mantle v1.6.0 con backend CUDA. No hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI, porque el formato MCF no es compatible con safetensors ni GGUF.
-- Latencia y throughput estimados: TTFT de 180,8 ms y 82,0 tok/s de pico en RTX 3060 con `chat-2k`; 72,0 tok/s en default y 71,4 tok/s a 131k de contexto.
+- VRAM estimada para inferencia: 11,18 GiB con `compact-tc2-64` (40/40 expertos en GPU), 11,26 GiB con `compact-tc3-64` (28/40 expertos en GPU) y 11,31 GiB con `nq4-32-q8-plenq4` (20/40 expertos en GPU) en GPUs de 12 GB; en H200, 11,63 GiB (tc2-64), 15,41 GiB (tc3-64) y 20,19 GiB (nq4-32-q8-plenq4) con 40/40 expertos.
+- GPU recomendadas: NVIDIA RTX 3060 12 GiB o RTX 4070 para el pack `compact-tc2-64`; RTX 4080, 3090 o 4090 (16-24 GB) para `compact-tc3-64`; A100, H100 o H200 para `nq4-32-q8-plenq4` y máximo rendimiento.
+- Cabe en GPU de consumo: sí, en RTX 3060 12 GiB con el pack `compact-tc2-64` (11,18/11,65 GiB usados).
+- Opciones de despliegue: exclusivamente Mantle (librería `mantle`, backend CUDA), con flags `--backend cuda`, `--cache-type q8`, `--preset chat-2k`, `--mtp` y auto-QSA SpeCache.
+- Latencia y throughput: TTFT de 180,8 ms en RTX 3060 con chat-2k y 113 ms en H200 con chat-2k; decodificación de 78,4-90,9 tok/s en RTX 3060 (tc2-64) y 256,0 tok/s en H200 (nq4-32-q8-plenq4); con `--mtp` en RTX 3060 se obtiene 1,87 tok/step y 87,3 % de aceptación.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables con datos verificables en la informacion proporcionada. La comparacion mas directa es frente al propio checkpoint upstream:
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-MCF (este) | 35B totales / 3B activos | Hasta 131.072 tokens | Apache 2.0 | Hugging Face (samcharles93/Qwen4-35B-A3B-MCF) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | Apache 2.0 | Hugging Face (Qwen/Qwen4-35B-A3B) |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Formato | Tamano | Licencia | Runtime |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B (upstream BF16) | 35B totales / 3B activos | no disponible en la ficha | BF16 | 106 GiB | Apache 2.0 | ecosistema generico (safetensors) |
-| Qwen4-35B-A3B-MCF `compact-tc2-64` | 35B / 3B | 131.072 tokens | MCF v1.5 | 16,74 GiB | Apache 2.0 | Mantle v1.6.0 |
-| Qwen4-35B-A3B-MCF `compact-tc3-64` | 35B / 3B | 131.072 tokens | MCF v1.5 | 22,99 GiB | Apache 2.0 | Mantle v1.6.0 |
-| Qwen4-35B-A3B-MCF `nq4-32-q8-plenq4` | 35B / 3B | 131.072 tokens | MCF v1.4 | 30,87 GiB | Apache 2.0 | Mantle v1.6.0 |
-
-No se dispone de datos de modelos comparables de otros autores (por ejemplo, cuantizaciones GGUF o AWQ/Q4 del mismo base) en la informacion proporcionada.
+El único comparable identificable en la información disponible es el modelo base Qwen/Qwen4-35B-A3B, del que esta versión MCF hereda arquitectura, pesos y licencia. No se dispone de datos de benchmarks de calidad ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de runtime propietario: los contenedores MCF solo se ejecutan en Mantle; no son importables en vLLM, llama.cpp, Ollama ni TGI sin una conversion previa a safetensors o GGUF.
-- Calidad de cuantizacion: `compact-tc2-64` usa expertos en 2 bits, con un MSE notablemente superior a `compact-tc3-64` (3,3 veces mayor). En tareas sensibles a la precision conviene usar `compact-tc3-64` o `nq4-32-q8-plenq4`.
-- Expertos fuera de GPU: en GPUs de 12 GB, los packs mas grandes dejan expertos en CPU o en otros dispositivos (28/40 o 20/40), lo que degrada el decode a 29-38 tok/s.
-- Streaming desde disco: el rendimiento depende del ancho de banda de mmap/NVMe para los shards PLE; un almacenamiento lento penalizara la generacion.
-- Dependencia de Mantle v1.6.0: los incrementos reportados (+77 % de prompt, +54,5 % de decode) son relativos a v1.5.0 y no se replican en otras versiones.
-- Idiomas: la ficha no declara idiomas soportados; no se puede asumir cobertura multilingue.
-- Sesgos y alucinacion: no hay informacion sobre sesgos ni sobre evaluacion de alucinacion para esta build ni para el modelo base.
-- Rendimiento RHT-64 limitado por computo en HBM de alta velocidad: en H200, `compact-tc2-64` y `compact-tc3-64` rinden 145-162 tok/s frente a 254,8 tok/s de `nq4-32-q8-plenq4`.
-- Licencia Apache 2.0: permite uso comercial, pero el autor de la build es un usuario individual (samcharles93) y no el equipo upstream de Qwen; la trazabilidad depende del commit `c93e56b88723044caa5fb44d752795e41f7a0cc8`.
-- Verificacion de integridad: cada contenedor tiene un root BLAKE3 publicado; se recomienda comprovarlo antes de desplegarlo.
-- No se documentan capacidades de tool calling, agentes ni function calling, por lo que no conviene asumirlas en produccion sin pruebas previas.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no disponible en la información proporcionada; al tratarse de un modelo de lenguaje generativo, existe riesgo inherente de alucinación no cuantificado en esta ficha.
+- Limitaciones de contexto o idioma: los idiomas soportados no están detallados; el contexto máximo verificado es de 131.072 tokens en modo auto-QSA SpeCache, con 4.096 tokens en el preset chat-2k.
+- Restricciones de licencia: Apache 2.0, que permite uso comercial con atribución y aviso de licencia; no se indican restricciones adicionales.
+- Caveats para producción: el despliegue requiere el motor Mantle (no compatible con vLLM, llama.cpp, Ollama ni TGI según la información disponible); el streaming PLE depende de mmap/NVMe, por lo que el rendimiento puede degradarse si el almacenamiento es lento; los packs `compact-tc2-64` y `compact-tc3-64` usan cuantización de 2 y 3 bits en expertos, con posible pérdida de calidad frente al BF16 (el pack tc3-64 reporta MSE 3,3 veces menor que tc2-64); el repositorio ocupa 111,6 GB en total y solo tiene 67 descargas y 0 likes, lo que indica una validación comunitaria limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/samcharles93/Qwen4-35B-A3B-MCF
+- Hugging Face: https://huggingface.co/samcharles93/Qwen4-35B-A3B-MCF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime Mantle: https://github.com/samcharles93/mantle
-- Especificacion MCF: https://github.com/samcharles93/mantle/blob/main/model-container-file.md
+- Repositorio Mantle: https://github.com/samcharles93/mantle
+- Especificación MCF: https://github.com/samcharles93/mantle/blob/main/model-container-file.md
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

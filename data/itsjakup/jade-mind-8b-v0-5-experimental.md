@@ -2,104 +2,95 @@
 
 ## Resumen
 
-JADE-Mind-8B v0.5 experimental es un adaptador LoRA (PEFT) sobre el modelo base Qwen/Qwen3-8B, desarrollado por Jakup Ymeraj en JADE, un estudio de IA, datos e ingenieria con sede en Tirana. El adaptador se ha entrenado para dos objetivos concretos: reducir la longitud de los razonamientos en tareas de programacion en Python y ciencia de datos, y responder en albanes cuando el usuario escribe en albanes.
+JADE-Mind-8B v0.5 (experimental) es un adaptador LoRA publicado por el usuario itsjakup sobre el modelo base Qwen/Qwen3-8B. No es un modelo completo: el repositorio solo contiene los pesos del adaptador en formato PEFT y safetensors (0,2 GB), pensados para cargarse sobre Qwen3-8B en fp16 o bf16. Su objetivo es doble: reducir la longitud del razonamiento (etiquetas think) en tareas de Python y data science, y responder en albanes cuando se le pregunta en albanes.
 
-El problema que aborda es el coste computacional de los modos de razonamiento extendido: Qwen3-8B en modo thinking consume una media de 4349 tokens de razonamiento frente a 0 en modo sin thinking, lo que encarece la inferencia. El adaptador reduce esa media un 68%, hasta 1373 tokens, manteniendo una tasa de tareas resueltas de 97/160, aunque no supera a una poda manual del modo thinking del modelo base (103/160).
+El adaptador se entrenó con QLoRA (4 bits NF4, r = 16, alpha = 32) sobre 491 respuestas correctas generadas por el propio Qwen3-8B a partir de tareas de nvidia/OpenCodeInstruct, con el razonamiento recortado al 25, 40, 55 o 75 % de su longitud y verificado contra tests unitarios. Los resultados publicados son modestos y el propio autor los presenta como una release de investigación: el modelo piensa un 68 % menos de media (1373 tokens frente a 4349), pero resuelve menos tareas que Qwen3-8B con razonamiento completo (97/160 frente a 105/160) y tampoco supera a un simple recorte de longitud equivalente (103/160).
 
-Es relevante como ejemplo transparente de publicacion experimental: el autor documenta los criterios fijados de antemano y reconoce que dos de los tres no se cumplieron, incluyendo pruebas McNemar exactas que muestran ausencia de significacion estadistica en las diferencias de precision. Es una release de investigacion, no un modelo de produccion.
+Su relevancia práctica es limitada y muy concreta: el único efecto claro y estadísticamente significativo (p < 0,001) es la mejora en la adherencia al idioma albanes, pasando de 29/52 respuestas en albanes de Qwen3-8B con razonamiento a 51/52. Como caso de estudio de destilación de razonamiento y adaptación lingüística de bajo coste es interesante; como sustituto de Qwen3-8B en producción para calidad, no.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen/Qwen3-8B |
-| Parametros totales | no disponible (adaptador LoRA; r = 16, alpha = 32) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del base Qwen3-8B) |
-| Tipos de cuantizacion | QLoRA 4-bit NF4 durante el entrenamiento; inferencia en fp16 evaluada |
+| Arquitectura | Transformer (Qwen3-8B) + adaptador LoRA sobre atención y proyecciones (PEFT); detalles exactos de los módulos objetivo no disponibles |
+| Parametros totales | 8B en el modelo base; el adaptador suma 0,2 GB en el repositorio (número exacto de parámetros del adaptador no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card (la ventana la determina Qwen3-8B; la evaluación usó max_new_tokens = 4096) |
+| Tipos de cuantizacion | Entrenamiento en QLoRA 4 bits NF4; inferencia evaluada en fp16 (vLLM). Compatible con cuantizaciones del modelo base (GGUF, AWQ, GPTQ) si se fusiona el adaptador, aunque el autor solo documenta fp16 |
 | Idiomas soportados | Ingles (en) y albanes (sq) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repositorio PEFT; tamano del repo 0.2 GB) |
+| Formato de pesos | safetensors (adaptador LoRA / PEFT); requiere cargar Qwen/Qwen3-8B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen3-8B mediante LoRA con rango 16 y alpha 32, entrenado en QLoRA 4-bit NF4 sobre una unica GPU Kaggle T4. La perdida se calcula unicamente sobre los tokens de razonamiento y de respuesta, no sobre el prompt. El dataset de tareas se selecciona de nvidia/OpenCodeInstruct (CC BY 4.0): cada solucion de referencia se volvio a ejecutar contra sus pruebas, se eliminaron casi duplicados y las tareas similares a HumanEval o MBPP.
+Sobre la arquitectura del modelo base (Qwen3-8B, transformer denso de 8B parámetros del equipo Qwen) se aplica un adaptador LoRA con rango r = 16 y alpha = 32, entrenado en QLoRA con cuantización 4 bits NF4 en una única GPU Kaggle T4. La pérdida se calculó únicamente sobre los tokens de razonamiento y respuesta, sin incluir el prompt.
 
-El proceso de generacion de datos fue el siguiente: Qwen3-8B produjo sus propios razonamientos y respuestas, y solo se conservaron las respuestas que pasaron las pruebas (491 de 994 tareas de entrenamiento). Cada razonamiento correcto se recorto al 25%, 40%, 55% o 75% de su longitud, manteniendo el recorte mas corto del que al menos 2 de 2 respuestas nuevas pasaban las pruebas. Aproximadamente una quinta parte de las tareas se tradujo al albanes con Qwen3-8B, con comprobaciones automaticas de idioma, nombres y numeros. No hay informacion sobre el numero de tokens totales de entrenamiento, la composicion completa del dataset ni si se empleo RLHF o DPO.
+El proceso de datos tuvo cuatro etapas: (1) selección de tareas de Python de nvidia/OpenCodeInstruct (licencia CC BY 4.0), con reejecución de cada solución de referencia contra sus tests y eliminación de duplicados cercanos y de tareas similares a HumanEval o MBPP; (2) generación de trazas de razonamiento y respuestas por el propio Qwen3-8B, conservando solo las 491 respuestas correctas de 994 tareas; (3) recorte de cada razonamiento correcto al 25, 40, 55 o 75 % de su longitud, manteniendo el recorte más corto del que 2 de 2 nuevas respuestas superaban los tests; (4) aproximadamente una quinta parte de las tareas se tradujo al albanes con Qwen3-8B y se validó automáticamente el idioma, los nombres y los números. No se documenta RLHF ni DPO, solo ajuste supervisado sobre trazas ya generadas por el modelo base.
 
 ## Capacidades
 
-- Generacion de codigo Python autocontenido: funciones unitarias con pruebas ocultas como criterio de evaluacion.
-- Razonamiento reducido: media de 1373 tokens de razonamiento frente a 4349 de Qwen3-8B en modo thinking, una reduccion del 68%.
-- Conversacion multilingue: respuesta en albanes a prompts en albanes en 51 de 52 casos evaluados, frente a 29 de 52 de Qwen3-8B con thinking.
-- Salida en ingles y albanes (etiquetas de idioma en y sq).
-- Modo thinking obligatorio: el adaptador se entreno y evaluo unicamente con `enable_thinking=True`; no hay datos de su comportamiento en modo sin thinking.
-- Tareas de ciencia de datos y estadistica basica sobre listas y estructuras de datos (medianas, operaciones con datos).
-- No hay informacion disponible sobre tool calling, function calling, uso en agentes, vision, audio u otras modalidades.
+- Generación de texto y razonamiento en modo thinking, siempre con etiquetas think activadas (`enable_thinking=True`); el adaptador solo se entrenó y evaluó en ese modo.
+- Razonamiento acortado: media de 1373 tokens de pensamiento frente a 4349 de Qwen3-8B con razonamiento completo (un 68 % menos).
+- Generación de código Python para funciones autocontenidas y tareas de data science, con evaluación por tests unitarios en 160 tareas retenidas.
+- Adherencia al idioma albanes: 51 de 52 respuestas en albanes a prompts en albanes, frente a 29/52 de Qwen3-8B con razonamiento.
+- Capacidades heredadas de Qwen3-8B (multilingüismo general, tool calling, agentes) no están verificadas ni documentadas en esta model card; no disponible.
+- Sin soporte documentado de visión ni audio.
 
 ## Casos de uso
 
-- Generacion de funciones Python en pipelines internos: el adaptador produce funciones autocontenidas con un coste de razonamiento un 68% menor que el modelo base en modo thinking, adecuado para entornos donde el presupuesto de tokens de salida es limitado.
-- Asistentes en albanes para equipos de desarrollo: el modelo responde en albanes de forma consistente (51/52 en la evaluacion) frente a las derivas al ingles de Qwen3-8B con thinking, lo que lo hace util para herramientas internas en comunidades albanoparlantes.
-- Evaluaciones academicas reproduccion: el autor publica los criterios fijados de antemano y las pruebas estadisticas (McNemar exacto), por lo que sirve como material para estudiar la reduccion de cadenas de razonamiento con metricas de precision por token.
-- Prototipado de tareas de estadistica descriptiva: media, mediana y transformaciones de listas en Python, el dominio exacto de las tareas de entrenamiento (OpenCodeInstruct).
-- Extraccion de codigo de referencia en entornos con GPU limitada: al ser un adaptador PEFT de 0.2 GB sobre Qwen3-8B, se puede cargar la base en fp16 (o cuantizada) y montar el adaptador, reduciendo el almacenamiento frente a un checkpoint completo.
-- Docencia de programacion con explicaciones breves: el razonamiento acortado puede servir para generar explicaciones paso a paso mas concisas que las del base con thinking, siempre que se valide el codigo generado con pruebas.
+- Asistencia de programación en Python para funciones pequeñas y autocontenidas: el adaptador mantiene una tasa de acierto del 55/80 en tareas de código certadas por tests, con una huella de razonamiento de 1373 tokens de media que reduce el coste por petición frente a los 4349 tokens de Qwen3-8B con thinking.
+- Aplicaciones orientadas a usuarios albanohablantes: es el escenario donde la mejora es clara (51/52 frente a 29/52), útil para chatbots, asistentes internos o herramientas de desarrollo para equipos en Albania o Kosovo que necesitan que el modelo no derive al ingles.
+- Estudio de destilación y compresión de razonamiento: el repositorio publica las ablaciones completas (thinking completo, thinking recortado a 1401 tokens, adaptador) con pruebas de McNemar, lo que lo convierte en un material de referencia para investigar cuánto thinking por token aporta realmente en tareas de código.
+- Entrenamiento y experimentación de bajo coste: el pipeline se ejecutó en una T4 de Kaggle con QLoRA 4 bits, útil como plantilla reproducible para quienes quieran adaptar Qwen3-8B a otro idioma o dominio con recursos limitados.
+- Filtrado previo de tareas de código: el conjunto de 491 respuestas verificadas por tests, con trazas recortadas y comprobadas, puede reutilizarse como dataset de ajuste en otros modelos de 7-8B.
+- Prototipado de agentes de código con presupuesto de tokens estricto: aunque el autor advierte de que un recorte manual de Qwen3-8B da una tasa de acierto igual o mejor (103/160 frente a 97/160), el adaptador integra el comportamiento en los pesos y evita gestionar límites de longitud externos.
 
 ## Benchmarks y rendimiento
 
-160 tareas retenidas, puntuadas ejecutando pruebas unitarias ocultas, motor vLLM en fp16, una respuesta muestreada por tarea.
+160 tareas retenidas, una respuesta por tarea, mismo motor (vLLM, fp16), corrección mediante tests unitarios ocultos.
 
-| Modelo / modo | Pruebas superadas | Ingles | Albanes | Codigo | Ciencia de datos | Media de tokens de razonamiento | Respuestas en albanes a prompts en albanes |
+| Modelo | Tests superados | Ingles | Albanes | Codigo | Data science | Tokens de pensamiento (media) | Respuestas en albanes a prompts en albanes |
 |---|---|---|---|---|---|---|---|
-| Qwen3-8B, sin thinking | 94/160 (58.8%) | 68/108 | 26/52 | 57/80 | 37/80 | 0 | 52/52 |
-| Qwen3-8B, thinking | 105/160 (65.6%) | 79/108 | 26/52 | 53/80 | 52/80 | 4349 | 29/52 |
-| Qwen3-8B, thinking cortado a 1401 tokens | 103/160 (64.4%) | 75/108 | 28/52 | 56/80 | 47/80 | 1373 | 21/52 |
-| JADE-Mind-8B v0.5 | 97/160 (60.6%) | 71/108 | 26/52 | 55/80 | 42/80 | 1373 | 51/52 |
+| Qwen3-8B sin thinking | 94/160 (58,8 %) | 68/108 | 26/52 | 57/80 | 37/80 | 0 | 52/52 |
+| Qwen3-8B con thinking | 105/160 (65,6 %) | 79/108 | 26/52 | 53/80 | 52/80 | 4349 | 29/52 |
+| Qwen3-8B con thinking cortado a 1401 tokens | 103/160 (64,4 %) | 75/108 | 28/52 | 56/80 | 47/80 | 1373 | 21/52 |
+| JADE-Mind-8B v0.5 | 97/160 (60,6 %) | 71/108 | 26/52 | 55/80 | 42/80 | 1373 | 51/52 |
 
-Pruebas de McNemar exactas para v0.5: frente a thinking, p = 0.18; frente al corte plano, p = 0.31; frente a sin thinking, p = 0.74. Ninguna diferencia es estadisticamente significativa con 160 tareas. La re-evaluacion en una segunda maquina cambio una tarea, de forma igual para las tres ramas con thinking, y no altero las conclusiones.
-
-| Criterio fijado de antemano | Resultado |
-|---|---|
-| Razonamiento como maximo el 60% de la longitud de Qwen3 | Cumplido (32%) |
-| Perdida de como maximo 5 tareas frente a Qwen3 con thinking | No cumplido (8 perdidas) |
-| Mas tareas resueltas que un corte plano de la misma longitud media | No cumplido (97 frente a 103) |
-
-Para los 52 prompts en albanes, v0.5 respondio en albanes 51 veces, frente a 29 de Qwen3 con thinking (McNemar exacto p < 0.001); las otras 23 respuestas de Qwen3 fueron en ingles. Qwen3 sin thinking siempre respondio en albanes.
+Pruebas exactas de McNemar frente a thinking completo: p = 0,18; frente al recorte plano: p = 0,31; frente a sin thinking: p = 0,74. Ninguna diferencia de acierto es estadísticamente significativa con 160 tareas. La diferencia en idioma albanes sí lo es (p < 0,001). Criterios fijados de antemano: pensamiento a lo sumo un 60 % del de Qwen3 (cumplido, 32 %); perder como máximo 5 tareas frente a Qwen3 con thinking (no cumplido, 8 perdidas); superar en tareas resueltas a un recorte plano de igual longitud media (no cumplido, 97 frente a 103). No se ejecutó ningún benchmark público como HumanEval o MBPP.
 
 ## Requisitos de hardware
 
-- VRAM estimada de inferencia: no disponible en la informacion proporcionada. Al ser un adaptador LoRA sobre Qwen3-8B, el requisito dominante es el del modelo base en fp16 o cuantizado; el adaptador en si ocupa 0.2 GB.
-- GPU recomendadas: no disponibles como recomendacion del autor; el entrenamiento se realizo en una GPU Kaggle T4 con QLoRA 4-bit NF4. No se especifican recomendaciones para inferencia.
-- Encaje en GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: vLLM (utilizado en la evaluacion en fp16); carga mediante PEFT y Transformers con el codigo de ejemplo de la model card (`from peft import PeftModel`). No hay datos sobre soporte en llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; si se conoce el coste en tokens de razonamiento (1373 de media frente a 4349, reduccion del 68%).
+- VRAM estimada: alrededor de 16 GB en fp16 para el Qwen3-8B base más el adaptador; en bf16 similar. Con cuantizaciones tipo GGUF Q4 o AWQ/GPTQ del modelo base fusionado con el adaptador bajaría a aproximadamente 5-7 GB, aunque el autor solo documenta la evaluación en fp16.
+- GPU recomendadas: A100, H100 o H200 para servicio con vLLM a mayor throughput; RTX 4090 o L40S viables en fp16 para inferencia individual.
+- GPU de consumo: cabe en RTX 4090 (24 GB) y en tarjetas de 16 GB en fp16 si se limita el contexto; en tarjetas de 8-12 GB requiere cuantización del base fusionado.
+- Opciones de despliegue: PEFT + Transformers (procedimiento documentado), vLLM (motor usado en la evaluación) tras fusionar el adaptador con `merge_and_unload`, y llama.cpp/Ollama si se exporta el modelo fusionado a GGUF.
+- Latencia y throughput: no disponibles; el entrenamiento se realizó en una T4 de Kaggle y la evaluación en vLLM fp16, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultado en la evaluacion comun (160 tareas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Resultado en la evaluacion del autor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JADE-Mind-8B v0.5 | Adaptador LoRA sobre 8B | no disponible | 97/160 (60.6%) | Apache 2.0 | Hugging Face (PEFT) |
-| Qwen3-8B, thinking | 8B | no disponible | 105/160 (65.6%) | Apache 2.0 | Hugging Face (base) |
-| Qwen3-8B, thinking con corte a 1401 tokens | 8B | no disponible | 103/160 (64.4%) | Apache 2.0 | Configuracion, no checkpoint |
-| Qwen3-8B, sin thinking | 8B | no disponible | 94/160 (58.8%) | Apache 2.0 | Hugging Face (base) |
+| JADE-Mind-8B v0.5 (adaptador LoRA) | 8B base + adaptador (0,2 GB) | Determinado por Qwen3-8B; no disponible en la card | 97/160 tests; 1373 tokens de thinking; 51/52 respuestas en albanes | Apache 2.0 | Hugging Face (itsjakup), 42 descargas, 2 likes |
+| Qwen3-8B con thinking (base, sin adaptador) | 8B denso | No disponible en la card | 105/160 tests; 4349 tokens de thinking; 29/52 respuestas en albanes | Apache 2.0 | Hugging Face (Qwen) |
+| Qwen3-8B sin thinking | 8B denso | No disponible en la card | 94/160 tests; 0 tokens de thinking; 52/52 respuestas en albanes | Apache 2.0 | Hugging Face (Qwen) |
+| Qwen3-8B con thinking limitado a 1401 tokens | 8B denso | No disponible en la card | 103/160 tests; 1373 tokens de thinking; 21/52 respuestas en albanes | Apache 2.0 | Configuracion de decodificacion, no es un modelo distinto |
 
-No se han publicado comparaciones con otros modelos fuera de la familia Qwen3-8B en la informacion disponible.
+Alternativas fuera de la evaluacion del autor no se han comparado en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La calidad del albanes es limitada: el texto de entrenamiento en albanes lo escribio Qwen3-8B con errores gramaticales y de vocabulario, y los prompts de prueba en albanes son traducciones automaticas. El adaptador responde en albanes, pero no mejora la calidad de escritura.
-- El acortamiento probablemente fue demasiado agresivo: ciencia de datos es el ambito con mayor perdida frente a thinking completo (42/80 frente a 52/80).
-- Evaluacion pequena: 160 tareas de la misma fuente que el entrenamiento (sin solapamiento), una respuesta muestreada por tarea, sin benchmarks publicos como HumanEval.
-- Alcance estrecho: funciones Python autocontenidas; el codigo generado puede ser incorrecto y debe probarse antes de usarlo.
-- No supera al modelo base: 97/160 frente a 105/160 con thinking; el autor recomienda usar Qwen3-8B con tope de razonamiento si solo importa la precision por token.
-- Requiere `enable_thinking=True`: no hay datos sobre su comportamiento en modo sin thinking.
-- La model card incluye la etiqueta think en su ejemplo de extraccion de la respuesta; el adaptador se evaluo generando esa etiqueta.
-- Licencia Apache 2.0 compatible con uso comercial, pero las tareas de entrenamiento provienen de OpenCodeInstruct con licencia CC BY 4.0 y exigen atribucion a NVIDIA.
-- Es una release experimental de investigacion, sin garantia de estabilidad ni de generalizacion fuera del dominio de entrenamiento.
+- Calidad del albanes limitada: el texto de entrenamiento en albanes lo escribió Qwen3-8B y contiene errores gramaticales y de vocabulario; el adaptador aprendió a responder en albanes, no a escribirlo mejor. Los prompts de prueba en albanes son traducciones automáticas.
+- El recorte del razonamiento fue probablemente demasiado agresivo: data science es el área más penalizada (42/80 frente a 52/80 de Qwen3 con thinking completo).
+- No supera al modelo base ni a un recorte manual de la longitud de pensamiento; el autor recomienda explícitamente Qwen3-8B con límite de thinking si solo importa la precisión por token.
+- Evaluación pequeña: 160 tareas de la misma fuente que el entrenamiento (sin solapamiento) y una sola respuesta muestreada por tarea; sin benchmarks públicos.
+- Alcance estrecho: funciones Python autocontenidas; el código generado puede ser incorrecto y debe probarse antes de usarlo.
+- El adaptador solo se entrenó y evaluó con `enable_thinking=True`; usarlo con el razonamiento desactivado queda fuera de su régimen de entrenamiento y no está validado.
+- Riesgo de alucinación no cuantificado en la model card; el modelo base Qwen3-8B conserva sus sesgos conocidos y no se documenta mitigación específica.
+- Licencia Apache 2.0, igual que el modelo base, sin restricciones documentadas para uso comercial; las tareas de entrenamiento proceden de nvidia/OpenCodeInstruct bajo CC BY 4.0 y requieren atribución.
+- Es una release experimental (v0.5) de un autor individual; no hay garantía de mantenimiento ni de futuras versiones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/itsjakup/JADE-Mind-8B-v0.5-experimental
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Dataset de entrenamiento: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Dataset nvidia/OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct

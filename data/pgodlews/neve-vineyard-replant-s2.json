@@ -25,7 +25,7 @@
     "license:cc-by-4.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 52,
   "trending_score": 0,
   "parameters": null,
@@ -46,5 +46,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Mk1-Paris or Paris? : r/Warframe - Reddit",
+      "url": "https://www.reddit.com/r/Warframe/comments/c9hia0/mk1paris_or_paris/",
+      "snippet": "Jul 5, 2019 · Paris, specifically the blueprint. Never buy weapons or warframes. Reply reply Top 1% Rank by size WarframeThird …"
+    }
+  ]
 }

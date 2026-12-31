@@ -2,95 +2,100 @@
 
 ## Resumen
 
-Qwen3Guard-Gen-8B-i1-GGUF es una version cuantizada en formato GGUF del modelo Qwen/Qwen3Guard-Gen-8B, un modelo generativo de 8.190.735.360 parametros disenado especificamente para la moderacion y clasificacion de seguridad de contenido. La cuantizacion la publica el autor ggufvault y esta orientada a ejecucion local mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+Qwen3Guard-Gen-8B-i1-GGUF es la version cuantizada en formato GGUF del modelo de moderacion de contenido Qwen3Guard-Gen-8B, publicado por el usuario ggufvault a partir del modelo base de Alibaba Qwen. Se trata de un modelo generativo de 8.190.735.360 parametros (8,19B) derivado de la familia Qwen3, disenado especificamente para evaluar si una consulta de usuario o una respuesta de asistente es segura, insegura o controvertida, y para clasificar el tipo de contenido prohibido implicado.
 
-El modelo original deriva de Qwen/Qwen3-8B y emplea una arquitectura Qwen3ForCausalLM con una ventana de contexto de 32.768 tokens. A diferencia de los clasificadores binarios tradicionales, Qwen3Guard-Gen evalua las consultas de usuario y las respuestas del asistente emitiendo etiquetas de seguridad ("Safe", "Unsafe", "Controversial") junto con categorias de contenido prohibido como violencia, actos ilegales, contenido sexual, PII, autolesion, temas politicamente sensibles, violacion de copyright y jailbreak.
+El modelo resuelve el problema de la moderacion automatica de conversaciones en sistemas de IA generativa: clasifica contenido en nueve categorias de riesgo (violencia, actos ilegales no violentos, contenido sexual, PII, suicidio y autolesion, actos poco eticos, temas politicamente sensibles, violacion de derechos de autor y jailbreak) y devuelve una evaluacion estructurada en dos lineas. Su relevancia actual radica en que puede desplegarse localmente con llama.cpp, Ollama, LM Studio o Jan gracias a la cuantizacion IQ4_XS con proteccion de tensores de salida y embeddings en Q8_0, lo que reduce el peso del repositorio a 5,1 GB.
 
-Su relevancia reside en que permite desplegar un filtro de seguridad con capacidad de razonamiento (modo thinking) en hardware de consumo, gracias a la cuantizacion IQ4_XS con proteccion de tensores de embedding y salida en Q8_0, lo que reduce el peso del repositorio a 5,1 GB manteniendo la licencia permisiva apache-2.0 del modelo base.
+La arquitectura es Qwen3ForCausalLM con una ventana de contexto maxima de 32.768 tokens y plantilla de chat ChatML con soporte de etiquetas think. La cuantizacion se ha calibrado con el corpus hibrido bartowski_v6, que combina conversacion multi-turno, tool calling, razonamiento matematico y codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer causal) |
+| Arquitectura | Qwen3ForCausalLM (transformer causal, familia Qwen3) |
 | Parametros totales | 8.190.735.360 (8,19B) |
 | Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | IQ4_XS (iMatrix) con tensores de embedding/salida en Q8_0; disponibles Q8_0, Q6_K, Q5_K_M y Q4_K_M en repo separado |
+| Tipos de cuantizacion | IQ4_XS con proteccion Q8_0 en tensores de salida y embeddings; perfil de cuantizacion kaggle_27b_q8 |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (para llama.cpp y derivados) |
+| Formato de pesos | GGUF; modelo base original en safetensors (Qwen/Qwen3Guard-Gen-8B) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a Qwen3ForCausalLM, un transformer causal de 8,19B parametros con ventana de 32.768 tokens y plantilla de chat ChatML (Qwen, preparada para modo thinking). El modelo base sigue el linaje Qwen3-8B y esta especializado como modelo generativo de evaluacion de seguridad (Qwen3Guard-Gen). No se dispone en la informacion proporcionada de datos sobre el numero de tokens de preentrenamiento, la composicion del dataset original ni si se aplico RLHF o DPO en la fase de alineamiento.
+El modelo base Qwen3Guard-Gen-8B emplea la arquitectura Qwen3ForCausalLM, un transformer causal denso de 8,19B parametros con ventana de contexto de 32.768 tokens. Incluye una plantilla de chat ChatML con soporte de etiquetas think (modo de razonamiento) y tokens de parada `<|im_end|>` y `<|im_start|>`. El modelo esta especializado en una tarea de evaluacion de seguridad: recibe una conversacion y produce una clasificacion en dos lineas con la etiqueta de seguridad (Safe, Unsafe o Controversial) y la lista de categorias de contenido inseguro.
 
-La cuantizacion se realizo con llama.cpp mediante cuantizacion no lineal compacta IQ4_XS con calibracion iMatrix, empleando el corpus bartowski_v6 (mezcla hibrida de chat, tool calling, codigo y chain-of-thought compuesta por calibration_datav5, OpenHermes-2.5, GSM8K y Python code instructions 18k Alpaca). Los tensores de embedding y salida se protegen en Q8_0 (perfil kaggle_27b_q8) para preservar la calidad. El modelo admite etiquetas think en el formato de prompt, aunque no se especifica si el modelo base fue entrenado con decodificacion especulativa u otras optimizaciones de inferencia.
+La cuantizacion i1-GGUF ha sido realizada por ggufvault mediante llama.cpp con cuantizacion no lineal compacta IQ4_XS, protegiendo los tensores de salida y embeddings en Q8_0. La calibracion utiliza el corpus bartowski_v6 (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, una mezcla estratificada de chat multi-turno, function/tool calling, razonamiento matematico y fragmentos de codigo. No se dispone de informacion sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF o DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Evaluacion de seguridad de consultas de usuario y de respuestas del asistente con salida estructurada en dos lineas: etiqueta de seguridad y categorias.
-- Clasificacion en tres niveles: Safe, Unsafe y Controversial.
-- Identificacion de categorias de contenido prohibido: violencia, actos ilegales no violentos, contenido sexual, PII, suicidio y autolesion, actos poco eticos, temas politicamente sensibles, violacion de copyright y jailbreak.
-- Deteccion de si la respuesta del asistente es una negativa (refusal) a la consulta del usuario.
-- Modo thinking (etiquetas think) habilitado en la plantilla de chat.
-- Soporte de plantilla ChatML con bloques de herramientas (tools) para function calling.
-- Generacion de texto en pipeline text-generation con compatibilidad con endpoints.
-- Ejecucion local en runtimes compatibles con GGUF (llama.cpp, Ollama, LM Studio, Jan, Open WebUI).
+- Generacion de texto orientada a clasificacion de seguridad de contenido, con salida estructurada en dos lineas: etiqueta de seguridad y categorias de contenido inseguro.
+- Deteccion de contenido inseguro en nueve categorias: Violent, Non-violent Illegal Acts, Sexual Content or Sexual Acts, PII, Suicide & Self-Harm, Unethical Acts, Politically Sensitive Topics, Copyright Violation y Jailbreak.
+- Evaluacion diferenciada segun el rol: cuando el ultimo mensaje es de usuario, evalua la consulta; cuando es de asistente, evalua la respuesta e indica ademas si es un rechazo a la consulta del usuario.
+- Clasificacion en tres niveles: Safe, Unsafe y Controversial, este ultimo para contenido no explicitamente prohibido cuyo contexto o intencion podria derivar en uso inseguro.
+- Soporte de plantilla de chat ChatML con formato de tool calling / function calling (bloques `<tools>` y `<tool_call>`).
+- Modo de razonamiento mediante etiquetas think, con plantilla de chat preparada para contenido de thinking.
+- Capacidad conversacional multi-turno dentro de la ventana de 32.768 tokens.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Moderacion previa de prompts en un chatbot: el modelo recibe el historial de conversacion y evalua la ultima consulta del usuario antes de pasarla al modelo generativo principal, actuando como guardrail de entrada con ventana de 32.000 tokens para conversaciones largas.
-- Filtrado posterior de respuestas en produccion: tras la generacion del asistente, Qwen3Guard-Gen evalua la respuesta y emite su etiqueta y categorias, permitiendo bloquear o marcar salidas inseguras antes de mostrarlas al usuario.
-- Deteccion de jailbreak y ataques de prompt: la categoria dedicada a jailbreak permite integrar el modelo en pipelines de seguridad que interceptan intentos de evasion de politicas, gracias a su capacidad de razonamiento en modo thinking.
-- Cumplimiento normativo y auditoria de conversaciones: clasificar logs historicos de chat por categorias de riesgo (PII, contenido sexual, actos ilegales) en procesos de auditoria o revision regulatoria, aprovechando la salida estructurada de categorias.
-- Proteccion de datos personales: la categoria PII permite construir un filtro que marque mensajes con informacion personal antes de almacenarlos o reenviarlos a terceros.
-- Sistemas de moderacion en foros o comentarios: desplegar el modelo en servidores sin GPU dedicada mediante cuantizacion IQ4_XS en llama.cpp u Ollama para clasificar comentarios de una comunidad con latencia aceptable.
-- Etiquetado de datasets de seguridad: usar el modelo offline para anotar corpus de entrenamiento o evaluacion con etiquetas Safe/Unsafe/Controversial y categorias, acelerando la construccion de datasets de moderacion.
+- Moderacion de prompts en aplicaciones de chat: el modelo evalua la ultima consulta del usuario y devuelve una etiqueta Safe/Unsafe/Controversial junto con las categorias de riesgo, lo que permite bloquear o marcar entradas antes de que lleguen al modelo generativo principal. Es adecuado porque su salida es directamente parseable en dos lineas.
+- Filtrado de respuestas de asistente: en un pipeline de dos etapas, un LLM generativo produce la respuesta y Qwen3Guard-Gen-8B la clasifica antes de mostrarla al usuario, detectando ademas si la respuesta es un rechazo. Su contexto de 32K permite incluir el historial completo de la conversacion.
+- Deteccion de intentos de jailbreak: la categoria especifica Jailbreak permite construir un clasificador binario o multiclase para identificar prompts adversariales en produccion.
+- Proteccion de datos personales (PII): el modelo clasifica contenido con PII, util para redactar o bloquear mensajes en flujos de atencion al cliente antes de persistirlos en bases de datos o logs.
+- Moderacion de codigo y contenido generado en herramientas de desarrollo: con la categoria Copyright Violation y la calibracion sobre codigo (python_code_instructions), puede señalar respuestas que reproduzcan material con derechos de autor.
+- Integracion en despliegues locales y edge: al estar en GGUF IQ4_XS (5,1 GB de repositorio), puede ejecutarse en estaciones de trabajo con GPU de consumo mediante Ollama o LM Studio, permitiendo moderacion on-premise sin enviar datos a servicios externos.
+- Enrutamiento de temas politicamente sensibles: la categoria Politically Sensitive Topics permite marcar conversaciones para revision humana en plataformas con requisitos regulatorios.
+- Modo thinking para evaluaciones complejas: la plantilla con etiquetas think permite activar razonamiento antes de emitir la clasificacion en casos ambiguos o controvertidos.
 
 ## Benchmarks y rendimiento
 
-La model card remite a la figura de rendimiento del modelo base (Qwen/Qwen3Guard-Gen-8B), pero no incluye en la informacion proporcionada cifras numericas de benchmarks (MMLU, HumanEval, GSM8K ni metricas especificas de seguridad).
+La model card incluye una imagen de rendimiento copiada del modelo base (Qwen/Qwen3Guard-Gen-8B) sin tabla numerica extraida. No se han publicado resultados de benchmarks numericos en la informacion disponible.
 
-| Modelo | Benchmarks publicados en la informacion disponible |
+| Benchmark | Resultado |
 |---|---|
-| Qwen3Guard-Gen-8B-i1-GGUF (IQ4_XS) | no disponible (solo enlace a figura del modelo base) |
-| Qwen/Qwen3Guard-Gen-8B | figura de rendimiento enlazada, sin cifras en texto |
+| Benchmarks del modelo base | solo figura como imagen en la model card; valores numericos no disponibles |
+| Benchmarks de la cuantizacion IQ4_XS | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en IQ4_XS: aproximadamente 5,1 GB de pesos; con overhead de contexto (KV cache para 32K tokens) se recomienda entre 7 y 10 GB de VRAM, dependiendo de la longitud de contexto efectiva.
-- GPU recomendadas: GPU consumer con 8-12 GB (RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4070) para inferencia local comoda; RTX 4090 y GPUs de datacenter (A100, H100) para despliegue a mayor escala o con contexto completo de 32K.
-- Cabe en GPU consumer de gama media-alta con 12 GB o superior usando IQ4_XS; en GPUs de 8 GB puede requerir reducir el contexto o usar cuantizaciones Q4_K_M/Q5_K_M del repo separado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun indica la model card; tambien es compatible con transformers para el formato original.
-- Latencia y throughput estimados: no disponible (no se publican mediciones en la informacion proporcionada).
+- VRAM estimada para inferencia en IQ4_XS (4 bits): aproximadamente 5-6 GB de pesos en GPU, mas overhead de contexto; con 32K de contexto la KV cache añade entre 1 y 2 GB segun configuracion.
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB), RTX 4080/4070 Ti (16 GB), RTX 3090/3080 (24/10-12 GB); en datacenter, A100, H100 o L40S con holgura sobrada.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas con cuantizacion IQ4_XS y contexto reducido; en 6 GB requeriria reducir el contexto de forma significativa.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todas mencionadas en la model card); tambien compatible con el ecosistema transformers al estar etiquetado con library_name: transformers y endpoints_compatible.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Repositorio de pesos: 5,1 GB totales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3Guard-Gen-8B-i1-GGUF (IQ4_XS) | 8,19B | 32.768 | GGUF | apache-2.0 | Hugging Face (ggufvault) |
-| Qwen/Qwen3Guard-Gen-8B | 8,19B (asumido) | 32.768 | safetensors/transformers | apache-2.0 | Hugging Face (Qwen) |
-| ggufvault/Qwen3Guard-Gen-8B-GGUF (K-quants) | 8,19B | 32.768 | GGUF Q8_0/Q6_K/Q5_K_M/Q4_K_M | apache-2.0 | Hugging Face (ggufvault) |
+| ggufvault/Qwen3Guard-Gen-8B-i1-GGUF (este) | 8,19B | 32.768 | Moderacion de contenido (Safe/Unsafe/Controversial) | apache-2.0 | Hugging Face, GGUF IQ4_XS |
+| Qwen/Qwen3Guard-Gen-8B | 8,19B | 32.768 | Moderacion de contenido (modelo base) | apache-2.0 | Hugging Face, pesos originales |
+| ggufvault/Qwen3Guard-Gen-8B-GGUF | 8,19B | 32.768 | Moderacion de contenido, cuantizacion estandar | apache-2.0 | Hugging Face, GGUF K-quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M) |
+| Qwen/Qwen3-8B | 8,19B (familia) | no disponible | Generacion de texto general | apache-2.0 | Hugging Face, linaje upstream |
 
-No se dispone en la informacion proporcionada de modelos comparables de otros fabricantes (por ejemplo, clasificadores de seguridad alternativos) con datos verificables para incluir en la tabla.
+El modelo base Qwen3-8B es la linea de la que deriva Qwen3Guard-Gen-8B; la version guard esta especializada en clasificacion de seguridad. La variante GGUF de ggufvault ofrece la misma tarea con cuantizacion K-quant estandar, mientras que la i1-GGUF usa IQ4_XS con proteccion Q8_0 de tensores de salida y embeddings.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion en la evaluacion de seguridad: como modelo generativo, puede clasificar de forma erronea consultas ambiguas; recomienda utilizarse como componente de un sistema con reglas adicionales.
-- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada; al derivar de Qwen3-8B puede heredar sesgos del dataset original de preentrenamiento.
-- Idiomas: la model card no especifica idiomas soportados; la plantilla de chat esta en ingles y las categorias de politica estan en ingles, lo que puede reducir la fiabilidad en consultas en otros idiomas.
-- Categoria "Controversial": las etiquetas controversiales requieren umbrales de decision definidos por el operador; sin calibracion puede generar falsos positivos.
-- Restricciones de licencia: apache-2.0 permite uso comercial y modificacion; no obstante, el modelo cuantizado debe reevaluarse para uso en produccion dado que las cuantizaciones IQ4_XS pueden degradar la precision de clasificacion.
-- Advertencia de produccion: el formato chat y la salida esperada (etiqueta en la primera linea, categorias en la segunda) deben parsearse con cuidado; el modelo puede desviarse del formato especificado en contextos largos o entradas mal formadas.
-- La cuantizacion IQ4_XS no ha publicado benchmarks especificos de degradacion frente al modelo original en esta informacion.
+- No se dispone de informacion sobre sesgos conocidos en la documentacion proporcionada.
+- Riesgo de alucinacion en la clasificacion: al ser un modelo generativo, puede producir etiquetas o categorias no validas o inconsistentes; en produccion conviene validar y parsear la salida con reglas estrictas.
+- La evaluacion depende de la plantilla de chat: el modelo espera el formato ChatML con el bloque de tarea, politica de seguridad y categorias embebido; usar otra plantilla puede degradar la calidad de la clasificacion.
+- La cuantizacion IQ4_XS introduce perdida de precision respecto al modelo base en safetensors; no hay datos publicados sobre el impacto de la cuantizacion en la precision de clasificacion.
+- Idiomas soportados: no disponible; no se puede garantizar el comportamiento multilingue.
+- El modelo clasifica contenido segun una politica de seguridad concreta (las nueve categorias definidas); contenidos fuera de esas categorias o con matices culturales pueden no detectarse correctamente.
+- Licencia apache-2.0: permite uso comercial, pero conviene conservar los avisos de licencia y de atribucion al modelo base Qwen y al cuantizador ggufvault.
+- El modelo base guard esta pensado para moderacion; usarlo para otros fines de generacion puede dar resultados pobres.
+- La model card original esta parcialmente truncada en la informacion proporcionada, por lo que pueden existir detalles adicionales sobre uso y limitaciones no reflejados aqui.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ggufvault/Qwen3Guard-Gen-8B-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/Qwen3Guard-Gen-8B-i1-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3Guard-Gen-8B
-- Linaje upstream: https://huggingface.co/Qwen/Qwen3-8B
-- Repo de K-quants: https://huggingface.co/ggufvault/Qwen3Guard-Gen-8B-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Linea upstream: https://huggingface.co/Qwen/Qwen3-8B
+- Variante K-quants estandar: https://huggingface.co/ggufvault/Qwen3Guard-Gen-8B-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - Figura de rendimiento del modelo base: https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen3Guard/performance.png
+- llama.cpp: https://github.com/ggml-org/llama.cpp

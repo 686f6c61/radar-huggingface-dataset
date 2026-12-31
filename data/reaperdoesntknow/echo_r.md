@@ -2,103 +2,97 @@
 
 ## Resumen
 
-Echo_R es un punto de control de un modelo de lenguaje de la familia TAMELM, publicado por el usuario reaperdoesntknow en Hugging Face. Se trata de un concepto de investigación que explora una configuración arquitectónica propia: atención enrutada, atención de profundidad y mezcla de expertos (MoE) sin descarte de tokens. El repositorio incluye pesos, configuración, tokenizador e implementación en código propio (`modeling_tamelm.py`), con 707.140.400 parámetros totales según los metadatos del Hub y un tamaño de repositorio de 11,3 GB.
+Echo_R es un checkpoint de lenguaje de la familia TAMELM, publicado por el usuario reaperdoesntknow en Hugging Face. Se trata de un modelo de tipo `tamelm_two_axis`, una arquitectura personalizada que combina atención enrutada, atención de profundidad y un mezclador de expertos (MoE) sin descarte (*dropless*), según la documentación del propio repositorio. No es una arquitectura integrada en Transformers: requiere código remoto (`modeling_tamelm.py`).
 
-El modelo se distribuye con licencia no declarada, sin idiomas documentados y sin resultados de evaluación publicados. Su relevancia es puramente arquitectónica: sirve como material de estudio para quienes investigan variantes de MoE con top-k y atención sobre la dimensión de profundidad, no como un modelo listo para producción. La model card advierte explícitamente de que los nombres de arquitectura y los campos de configuración describen la implementación y no demuestran capacidad de razonamiento ni rendimiento en benchmarks.
+El checkpoint tiene unos 707 millones de parámetros totales distribuidos en 12 capas, con dimensión de embedding de 1024, 16 cabezas de consulta y 4 de clave/valor, 4 expertos con top-k 2 y una dimensión de profundidad de 768. La longitud máxima de secuencia configurada es de 1024 tokens y el vocabulario de 49152 entradas. Su relevancia ahora es limitada: es un modelo de concepto (research concept) cuyo interés principal es la exploración arquitectónica, no el rendimiento demostrado, ya que el autor no publica benchmarks ni receta de entrenamiento.
+
+El repositorio ocupa 11,3 GB, acumula 1453 descargas y no tiene likes ni licencia declarada. No documenta idiomas soportados. La configuración exportada selecciona el backend de atención `dense`, mientras que una exportación hermana llamada `echo` selecciona `flex`.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | TAMELM (`tamelm_two_axis`), transformer con atención enrutada, atención de profundidad y MoE |
-| Parametros totales | 707.140.400 |
-| Parametros activos | no disponible (MoE con 4 expertos y top-k 2; no se publica el recuento de activos) |
-| Longitud de contexto | 1024 tokens (máximo configurado en `config.json`) |
-| Tipos de cuantizacion | no disponible (dtype configurado: float32) |
-| Idiomas soportados | no disponibles (vocabulario de 49152 tokens; idiomas no documentados) |
-| Licencia | no disponible (el autor no declara licencia en el repositorio) |
+| Arquitectura | TAMELM (`tamelm_two_axis`): atención enrutada, atención de profundidad y MoE dropless |
+| Parámetros totales | 707.140.400 (metadatos del Hub) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 1024 tokens (máximo configurado) |
+| Tipos de cuantización | no disponible (el repo solo publica pesos en `float32` configurado) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (no se declara licencia en la model card) |
 | Formato de pesos | safetensors |
-
-Otros parámetros relevantes de la configuración publicada:
-
-| Parametro | Valor |
-|---|---|
+| Librería | transformers (con `auto_map` y código remoto) |
 | Capas | 12 |
-| Dimension de embedding | 1024 |
-| Cabezas de query | 16 |
-| Cabezas de key/value | 4 |
-| Expertos | 4 |
-| Top-k de expertos | 2 |
-| Dimension oculta de experto | 4096 |
-| Modo de profundidad | attention |
-| Dimension de profundidad | 768 |
-| Cabezas de profundidad | 8 |
-| Slots de profundidad | 16 |
-| Backend de atencion | dense |
+| Dimensión de embedding | 1024 |
+| Cabezas de consulta / clave-valor | 16 / 4 |
+| Expertos / top-k | 4 / 2 |
+| Dimensión oculta de expertos | 4096 |
+| Modo de profundidad / dimensión / cabezas / slots | attention / 768 / 8 / 16 |
+| Backend de atención | dense (la exportación `echo` usa flex) |
 | Backend de expertos | grouped |
-| Dtype configurado | float32 |
-| Version de Transformers registrada | 5.5.0 |
-| Use cache | false |
+| Vocabulario | 49152 |
+| Versión de Transformers registrada | 5.5.0 |
+| Tamaño del repositorio | 11,3 GB |
 
 ## Arquitectura y entrenamiento
 
-Echo_R implementa una arquitectura propia denominada TAMELM, identificada en el Hub como `tamelm_two_axis`. Consta de 12 capas con dimensión de embedding de 1024, 16 cabezas de query y 4 cabezas de key/value, y un bloque MoE con 4 expertos de dimensión oculta 4096 y top-k 2, sin descarte de tokens (dropless). Adicionalmente incorpora mecanismos de atención enrutada y atención de profundidad: esta última opera con dimensión 768, 8 cabezas y 16 slots, y el campo `depth_mode` está fijado a `attention`. La exportación selecciona el backend de atención `dense` y el backend de expertos `grouped`; existe una exportación separada llamada `echo` que selecciona el backend `flex`, y la documentación aclara que esa diferencia de configuración no implica linaje de entrenamiento ni equivalencia entre los pesos.
+Echo_R implementa la arquitectura TAMELM, un transformer causal modificado que incorpora tres mecanismos propios: atención enrutada, atención de profundidad (con 768 dimensiones, 8 cabezas y 16 slots) y un mezclador de expertos dropless con 4 expertos, enrutamiento top-2 y dimensión oculta de 4096 por experto. El código incluido (`modeling_tamelm.py`) contempla alternativas densas de referencia y aceleración opcional mediante CUDA FlexAttention y Triton grouped-GEMM, lo que sugiere que el diseño apunta a un despliegue eficiente del MoE agrupado, aunque la exportación aquí publicada fija el backend `dense` y desactiva la caché (`use cache: false`).
 
-La implementación en `modeling_tamelm.py` ofrece alternativas densas de referencia y aceleración opcional mediante CUDA FlexAttention y Triton grouped-GEMM. Esta es una arquitectura personalizada y no integrada de serie en Transformers: `auto_map` mapea `AutoConfig` a `modeling_tamelm.TAMEConfig` y `AutoModelForCausalLM` a `modeling_tamelm.TAMELM`. No se documenta la receta de entrenamiento: se desconocen los conjuntos de datos y sus licencias, el preprocesado, la duración y el número de tokens de entrenamiento, los ajustes del optimizador, el hardware empleado y los criterios de selección de checkpoints. Tampoco se indica el uso de RLHF, DPO u otras técnicas de alineación.
+No hay información sobre datos de entrenamiento: ni número de tokens, ni composición del dataset, ni si se usó RLHF o DPO. El autor tampoco documenta hardware, optimizador, duración del entrenamiento ni criterios de selección de checkpoints. La model card señala explícitamente que los campos de configuración describen la implementación y no demuestran calidad de razonamiento ni rendimiento en benchmarks. La versión de Transformers registrada (5.5.0) es metadato de exportación, no un lockfile de dependencias probado.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en el pipeline `text-generation`.
-- Razonamiento y matemáticas: no documentados; la model card no afirma capacidad de razonamiento ni puntuaciones en benchmarks.
-- Generación de código: no documentada específicamente.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no disponibles; hay un tokenizador con vocabulario de 49152 entradas, pero no se enumeran idiomas.
-- Capacidad especial destacable: mecanismos de profundidad (depth attention con 16 slots) y MoE dropless como propuesta arquitectónica del concepto TAMELM.
+- Generación de texto autoregressiva con causal LM (`AutoModelForCausalLM`), con una ventana máxima configurada de 1024 tokens.
+- Soporte de arquitectura MoE enrutada con top-2 sobre 4 expertos, y de atención de profundidad propietaria de TAMELM.
+- Carga mediante `transformers` con `trust_remote_code` y mapeo vía `auto_map` (`TAMEConfig` / `TAMELM`).
+- Alternativas de backend de atención: `dense` y `flex` (FlexAttention), y de expertos: `grouped` (Triton grouped-GEMM) y alternativas de referencia.
+- No se documentan capacidades de tool calling, function calling, uso de agentes, visión, audio, modo de razonamiento ("thinking mode") ni multilingüismo.
+- No se ha validado una receta de carga y generación de extremo a extremo según la propia model card.
 
 ## Casos de uso
 
-- Investigación de arquitecturas MoE: reproducción y análisis del comportamiento de un MoE dropless con 4 expertos y top-k 2, útil para estudiar balanceo de carga y enrutado de tokens.
-- Estudio de atención de profundidad: experimentación con el mecanismo de depth attention (dimensión 768, 8 cabezas, 16 slots) para evaluar si mejora el modelado sobre un transformer estándar.
-- Experimentos de backend de aceleración: comparación entre las rutas `dense`/`grouped` y `flex` (FlexAttention con Triton grouped-GEMM) para medir rendimiento en CUDA.
-- Prototipado de código de modelado personalizado: referencia para quien desee implementar `auto_map` con código remoto en Transformers 5.x, así como para evaluar sus requisitos de seguridad.
-- Generación de texto de ciclo corto en laboratorio: útil como sujeto de pruebas de generación con contexto limitado (1024 tokens) en entornos de I+D, siempre con verificación manual de las salidas.
-- Evaluación de sesgos y memorización en modelos pequeños: con 707 millones de parámetros y sin pasada de alineación documentada, sirve como caso de prueba para metodologías de medición de sesgo y privacidad en modelos de investigación.
+- Investigación arquitectónica de MoE: el modelo sirve para reproducir y estudiar el comportamiento de la atención enrutada, la atención de profundidad y el enrutamiento top-2 sobre 4 expertos en un checkpoint de 707M parámetros, en un entorno de laboratorio con código propio.
+- Experimentación académica con backends de atención: se puede comparar el rendimiento de la exportación `dense` frente a la variante `flex` (FlexAttention) en la misma arquitectura, siempre que se disponga de la implementación y de GPU con soporte CUDA/Triton.
+- Pruebas de ingeniería de inferencia: útil para evaluar cómo escala un MoE dropless agrupado con top-2 en tokens por segundo y VRAM en distintos entornos (vLLM no está documentado pero puede explorarse con código personalizado; `llama.cpp` y Ollama no soportan código remoto de Transformers).
+- Prototipado de decodificación y generación controlada: con una ventana de 1024 tokens, es viable construir demos de texto corto (diálogo breve, completado, resúmenes de párrafo) para validar el funcionamiento interno del modelo antes de evaluar su calidad.
+- Docencia y divulgación sobre diseños de MoE: el repositorio incluye configuración, tokenizador y código, lo que lo hace apto para explicar cómo se implementa un MoE con atención de profundidad desde cero.
+- Revisión de seguridad y de comportamiento del código remoto: el hecho de que requiera `trust_remote_code` y pin de revisión lo convierte en un caso de estudio para auditar modelos de terceros antes de habilitarlos en una organización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explícitamente que no documenta un informe de evaluación reproducible y que no se afirman puntuaciones, mejoras comparativas ni capacidad para producción.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card indica explícitamente que no existen puntuaciones, comparativas ni afirmaciones de preparación para producción.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: en torno a 2,8 GB solo para pesos (707 M × 4 bytes), más estados adicionales de la ruta MoE y del mecanismo de profundidad; no hay estimación validada publicada.
-- GPU recomendadas: no disponibles; la model card no reporta mediciones en ningún hardware concreto.
-- Cabida en GPU de consumo: plausible por tamaño, pero no validada; ningún modelo de RTX se ha probado oficialmente.
-- Aceleración opcional: CUDA FlexAttention y Triton grouped-GEMM, con compatibilidad dependiente del entorno, el hardware y las versiones instaladas.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` y revisión fijada del repositorio. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos es safetensors sin variantes cuantizadas publicadas.
-- Latencia y throughput: no disponibles. La configuración indica `use_cache: false`, lo que penaliza la generación autoregresiva al recalcular sin caché interna.
-- Estado de validación: la model card indica que no se ha validado una receta completa de carga y generación para este repositorio.
+- VRAM estimada para inferencia: no disponible en la documentación. Como referencia orientativa a partir de los 707 millones de parámetros y de la configuración `float32`, solo la carga de pesos en ese dtype supondría del orden de 2,8 GB antes de estados de caché y de activaciones de expertos, pero no hay cifras oficiales; el repo ocupa 11,3 GB, lo que sugiere que puede incluir artefactos adicionales o precisiones no especificadas.
+- GPU recomendadas: no disponible. El código incluye aceleración opcional CUDA FlexAttention y Triton grouped-GEMM, por lo que es razonable esperar requisitos de GPU NVIDIA recientes (por ejemplo, RTX 4090, A100, H100) para esas rutas, pero no hay confirmación del autor.
+- ¿Cabe en GPU de consumo?: probablemente sí en modelos con al menos 16 GB de VRAM si se dispone de cuantización, pero el repositorio no publica cuantizaciones ni receta de conversión, por lo que no hay confirmación.
+- Opciones de despliegue: Transformers con código remoto (`trust_remote_code=True`) y fijando una revisión del repositorio. `vLLM`, `TGI`, `llama.cpp` y Ollama no están documentados ni tienen soporte nativo de este tipo de arquitectura personalizada; su uso requeriría portar `modeling_tamelm.py`.
+- Latencia y throughput: no disponible. La configuración desactiva la caché (`use cache: false`), lo que puede encarecer la generación de secuencias largas frente a modelos con KV cache activada.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables con datos publicados en la documentación del repositorio. Como alternativas de tamaño próximo en arquitectura abierta se podrían citar familias de ~700 M con MoE o con contextos cortos, pero la ficha no dispone de mediciones de Echo_R que permitan una comparación con cifras fiables. Por tanto, la comparativa cuantitativa queda: no disponible.
-
-| Modelo | Parametros | Contexto | Benchmarks publicos | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Echo_R | 707.140.400 totales; activos no disponibles | 1024 | No publicados | No declarada | Hugging Face (reaperdoesntknow/Echo_R) |
-| Alternativas de categoria | No disponibles | No disponibles | No disponibles | No disponibles | No disponibles |
+| Echo_R (TAMELM) | 707M totales | 1024 | no disponible | Hub, código remoto | MoE 4 expertos, top-2, atención de profundidad |
+| OLMo 1B (AllenAI) | ~1B | 2048 | Apache 2.0 | Hub, soporte nativo Transformers | No MoE, benchmarks publicados |
+| Qwen2.5-0.5B | ~494M | 32K | Apache 2.0 | Hub, amplia compatibilidad con ecosistema | Denso, multilingüe, benchmarks publicados |
+| SmolLM2-360M | ~360M | 8192 | Apache 2.0 | Hub, integrado en ecosistema | Denso, benchmarks publicados |
+
+La comparativa se ofrece como referencia de categoría; las especificaciones de los modelos alternativos provienen de conocimiento general disponible y no de la información proporcionada para Echo_R. No existe ninguna comparación oficial publicada por el autor de Echo_R.
 
 ## Limitaciones y advertencias
 
-- Sin licencia declarada: el propietario del repositorio no asigna términos y la model card advierte de que no debe inferirse una licencia de un backbone o framework; hay que confirmar condiciones antes de redistribuir o desplegar en producción.
-- Sin pasada de alineación documentada: no consta RLHF, DPO ni datos de instrucción, lo que se traduce en riesgo alto de salidas incorrectas, sesgadas o inseguras.
-- Riesgo de alucinación: no cuantificado; la card recomienda evaluación independiente por aplicación.
-- Contexto reducido a 1024 tokens, con `use_cache: false` en la configuración, lo que limita el uso conversacional y encarece la generación.
-- Idiomas no documentados: no hay garantía de comportamiento multilingüe ni de calidad en castellano.
-- Código remoto no auditado: `auto_map` ejecuta `modeling_tamelm.py`; es necesario revisar la implementación y fijar una revisión concreta del repositorio para reproducibilidad.
-- Versión de Transformers registrada (5.5.0) como metadato de exportación, no como fichero de dependencias completamente probado.
-- Tamaño de repo de 11,3 GB frente a 707 M de parámetros en float32: la diferencia sugiere artefactos adicionales o checkpoints múltiples; conviene revisar los archivos antes de descargar.
-- Advertencia explícita del autor: no hacer depender decisiones de consecuencias de las salidas del modelo sin verificación independiente.
+- Modelo de investigación: la model card deja claro que no demuestra capacidad de razonamiento ni rendimiento en benchmarks, y que los nombres de arquitectura y campos de configuración no equivalen a calidad.
+- Sin datos de entrenamiento: se desconocen dataset, número de tokens, optimizador, hardware y si hubo RLHF/DPO o filtrado de seguridad, lo que impide anticipar sesgos y toxicidad.
+- Riesgo de alucinación y de salida incorrecta o insegura: la propia model card advierte de que la salida de un LM puede ser incorrecta, sesgada o peligrosa y que no debe usarse sin verificación independiente en decisiones de consecuencias.
+- Licencia no declarada: el repositorio no tiene licencia, lo que impide asumir términos de uso comercial o de redistribución. El autor recomienda confirmar términos con el propietario.
+- Código remoto obligatorio: requiere `trust_remote_code=True` y una auditoría previa de `modeling_tamelm.py`, además de fijar una revisión del repo para reproducibilidad.
+- Contexto corto: la ventana máxima configurada de 1024 tokens limita casos de uso de conversación larga, RAG o documentación extensa.
+- Idiomas no declarados: se desconocen los idiomas realmente soportados por el vocabulario y el entrenamiento.
+- Compatibilidad de backend no garantizada: las rutas `flex` y `grouped` dependen del hardware y de los paquetes instalados; no hay receta de carga y generación validada de extremo a extremo.
+- Versión de Transformers registrada 5.5.0 como metadato: no es un lockfile, por lo que la compatibilidad con otras versiones no está probada.
 
 ## Enlaces
 
@@ -106,3 +100,4 @@ No hay modelos comparables con datos publicados en la documentación del reposit
 - Árbol de archivos: https://huggingface.co/reaperdoesntknow/Echo_R/tree/main
 - Configuración publicada: https://huggingface.co/reaperdoesntknow/Echo_R/blob/main/config.json
 - Implementación personalizada: https://huggingface.co/reaperdoesntknow/Echo_R/blob/main/modeling_tamelm.py
+- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.

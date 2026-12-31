@@ -2,94 +2,88 @@
 
 ## Resumen
 
-Nanthasit/sakthai-context-7b-128k es una ficha de Hugging Face que, pese a su nombre y a estar etiquetada como modelo de generacion de texto, no contiene pesos cargables. Se trata de una receta experimental: un script (`yarn-128k-adapt.py`) y un `config.json` destinados a extender la ventana de contexto de un modelo Qwen2.5-7B-Instruct hasta aproximadamente 128.000 tokens mediante YaRN (Yet another RoPE extensioN).
+SakThai 7B 128K es una entrada de Hugging Face que, pese a su nombre, no es un modelo con pesos: la propia model card aclara de forma explícita que "no hay pesos aquí" y que la página no se puede cargar ni ejecutar como modelo. Lo que contiene es un experimento reproducible para extender la longitud de contexto de Qwen2.5-7B-Instruct hasta aproximadamente 128.000 tokens mediante YaRN (un método de escalado de embeddings posicionales), empaquetado como receta (script `yarn-128k-adapt.py` y un `config.json`).
 
-El autor ha corregido la model card el 25 de diciembre de 2026 para retirar codigo de carga y afirmaciones de calidad que eran incorrectas. El modelo resultante de ese experimento nunca se publico ni se evaluo; los pesos completos ocuparian unos 15 GB. La relevancia de esta ficha es, por tanto, documental: sirve como referencia de una receta de extension de contexto y como advertencia sobre fichas etiquetadas como modelos que no lo son.
+El autor, Nanthasit, forma parte del proyecto personal "Sak Family" y publica este repositorio como material de referencia técnica, no como artefacto listo para producción. La versión anterior de la tarjeta contenía código de carga y afirmaciones de calidad que el propio autor ha calificado de erróneas y corrigió el 25 de diciembre de 2026.
 
-La ficha apunta a alternativas del propio autor para casos reales: SakThai 3B v8.1 para tool calling y Qwen3-4B-Instruct-2507 para textos largos, que ya soporta 262.144 tokens sin modificaciones.
+Su relevancia actual es metodológica: sirve como ejemplo documentado de adaptación de configuración posicional (YaRN) sobre una base Qwen2 con licencia Apache 2.0, aunque no existe evidencia publicada de su rendimiento ni del comportamiento del modelo extendido.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (la receta se aplica sobre Qwen2.5-7B-Instruct, transformer decoder-only con RoPE) |
-| Parametros totales | No disponible como pesos publicados; el modelo base Qwen2.5-7B-Instruct tiene 7.000 millones aproximadamente |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Objetivo del experimento: aproximadamente 128.000 tokens mediante YaRN; no verificado ni publicado |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (segun etiqueta `language: en`) |
+| Arquitectura | Transformer (Qwen2) modificado con escalado posicional YaRN |
+| Parámetros totales | 7B (heredados de Qwen/Qwen2.5-7B-Instruct; los pesos no se distribuyen aquí) |
+| Parámetros activos | No es MoE; no disponible |
+| Longitud de contexto | Objetivo experimental de ~128.000 tokens (no validado ni publicado) |
+| Tipos de cuantización | No disponible (el repositorio no distribuye pesos) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No hay pesos; solo script Python y `config.json` |
+| Formato de pesos | No hay pesos publicados; solo `yarn-128k-adapt.py` y `config.json` |
 
 ## Arquitectura y entrenamiento
 
-La ficha no contiene un modelo entrenado, sino una receta para modificar los parametros de posicion (RoPE) de Qwen2.5-7B-Instruct con la tecnica YaRN, con el objetivo declarado de llevar la ventana de contexto hasta unos 128.000 tokens. Los dos archivos publicados son `yarn-128k-adapt.py`, que aplica el ajuste de posiciones, y `config.json`, con la configuracion usada en el experimento.
+La receta parte de Qwen/Qwen2.5-7B-Instruct, un transformer decoder-only con 7B parámetros, y propone reconfigurar sus parámetros posicionales con YaRN para escalar la ventana de atención hasta unos 128.000 tokens. El repositorio incluye únicamente el script de adaptación de configuración y el archivo de configuración resultante; no se publican pesos, no se documenta ningún proceso de ajuste fino adicional y no se especifican datos de entrenamiento (tokens, composición del dataset ni fases de RLHF/DPO más allá de las del modelo base original).
 
-No se publica informacion sobre datos de entrenamiento adicional, numero de tokens, composicion del dataset ni procesos de RLHF o DPO. El autor indica explicitamente que el modelo modificado nunca se publico ni se puntuo, y que los pesos completos requeririan aproximadamente 15 GB. El modelo predecesor mencionado, sakthai-context-7b-merged, obtiene solo un 0,6 % en llamadas a herramientas de BFCL v3, lo que el propio autor senala como motivo para no usarlo en ese caso.
+El autor advierte que el modelo modificado "nunca se publicó ni se evaluó", que los pesos completos ocuparían aproximadamente 15 GB y que el modelo 7B base de la familia sobre el que se apoyaba el experimento, `sakthai-context-7b-merged`, obtiene solo un 0,6 % en BFCL v3 para llamadas a herramientas. El script `yarn-128k-adapt.py` se actualizó el 30 de diciembre de 2026 para bloquear código remoto (`trust_remote_code=False`) y evitar guardar el token de Git, pero no se volvió a ejecutar tras ese cambio.
 
 ## Capacidades
 
-- La ficha no permite ejecutar inferencia: no contiene pesos.
-- El script puede aplicarse sobre Qwen2.5-7B-Instruct para ajustar la configuracion de RoPE con YaRN.
-- Capacidades teoricas del base model (no verificadas tras el ajuste): generacion de texto, razonamiento, codigo, matematicas y tool calling de Qwen2.5-7B-Instruct.
-- Ventana de contexto extendida a ~128.000 tokens: objetivo del experimento, sin verificar.
-- Soporte multilingue: no disponible; la ficha declara solo ingles.
-- Capacidades de agente o razonamiento multi-paso: no evaluadas; el predecesor obtiene 0,6 % en BFCL v3.
+- Ninguna capacidad verificable del modelo extendido: no existen pesos ni evaluaciones publicadas.
+- Herencia teórica de Qwen2.5-7B-Instruct: generación de texto, razonamiento, código y matemáticas básicas (no validadas en esta versión adaptada).
+- Soporte de tool calling: la model card lo desaconseja explícitamente para esta familia; sugiere SakThai 3B v8.1 para ese uso alternativo, y el 7B evaluado puntúa 0,6 % en BFCL v3.
+- Contexto largo: hipótesis de trabajo (YaRN), no resultado medido; el autor recomienda alternativas con contexto largo nativo.
+- Idiomas: inglés únicamente según los metadatos del repositorio.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Referencia para ingenieria de contexto largo: usar `yarn-128k-adapt.py` y `config.json` como plantilla para reproducir la extension YaRN sobre Qwen2.5-7B-Instruct en un entorno propio.
-- Comparacion de tecnicas de extension de contexto: servir como ejemplo documentado de YaRN sobre un modelo de 7B, para contrastar con alternativas nativas como Qwen3-4B-Instruct-2507 (262.144 tokens).
-- Auditoria de fichas de Hugging Face: caso practico de una ficha con etiquetas de modelo que en realidad solo contiene una receta, util para revisar pipelines de descubrimiento de modelos.
-- Base para experimentos academicos de adaptacion de RoPE: el `config.json` permite inspeccionar los hiperparametros del experimento sin necesidad de pesos.
-- Punto de partida para fine-tuning propio: si se dispone de Qwen2.5-7B-Instruct y ~15 GB de almacenamiento, se puede aplicar la receta y evaluar localmente.
-- Documentacion de buenas practicas en model cards: el propio autor corrigio afirmaciones erroneas, lo que la convierte en un ejemplo de rectificacion transparente.
+- Referencia técnica para investigar YaRN: desarrolladores que quieran replicar la receta y medir por su cuenta la degradación o mejora de Qwen2.5-7B-Instruct al activar YaRN a 128k tokens, partiendo del script y la configuración incluidos.
+- Auditoría de scripts de adaptación posicional: el archivo `yarn-128k-adapt.py` sirve como ejemplo de modificaciones de `rope_scaling` en Qwen2 y puede inspeccionarse para entender cómo se parametriza YaRN.
+- Comparación de estrategias de contexto largo: útil para discutir cuándo utilizar YaRN frente a modelos con contexto nativo amplio, como Qwen3-4B-Instruct-2507 (262.144 tokens según el propio autor).
+- Revisión bibliográfica y educativa: el repositorio documenta abiertamente un error corregido en la model card, lo que aporta una lección sobre reclamaciones de calidad sin evaluación.
+- Base para experimentos propios de long-context en entornos académicos: permite que otros investigadores generen los pesos, entrenen o validen el comportamiento que aquí no se ha publicado.
+- Reutilización comunitaria fuera del modelo: como no hay pesos, su valor práctico se limita al código de receta y configuración, útil como punto de partida y no como componente desplegable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks para el modelo modificado en la informacion disponible. La model card indica que el modelo resultante nunca se puntuo.
-
-Unico dato numerico aportado, referido al modelo predecesor:
-
-| Modelo | Benchmark | Resultado |
-|---|---|---|
-| sakthai-context-7b-merged | BFCL v3 (tool calls) | 0,6 % |
+No se han publicado resultados de benchmarks del modelo extendido en la información disponible. El único dato numérico aportado es el del modelo 7B de la familia (`sakthai-context-7b-merged`), que obtiene 0,6 % en BFCL v3 para llamadas a herramientas.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible para este modelo (no hay pesos). El autor estima aproximadamente 15 GB para los pesos completos del resultado hipotetico.
-- GPU recomendadas: no disponibles.
-- Encaje en GPU de consumo: no disponible; con ~15 GB de pesos en precision completa se requeririan al menos 16-24 GB de VRAM, pero no se ha confirmado.
-- Opciones de despliegue: no disponibles; al no haber pesos no se puede cargar con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no aplicable; el repositorio no contiene pesos. Si alguien generase los pesos (≈15 GB en precisión original, según el autor), el requisito aproximado rondaría 16-20 GB de VRAM para trabajar con el modelo completo en half precision, aunque esto no está confirmado.
+- GPU recomendadas: no disponibles para esta versión; para Qwen2.5-7B-Instruct base caben en A100, H100, RTX 4090 o equivalentes con 24 GB mínimo en cuantización.
+- GPU de consumo: no hay pesos distribuidos aquí, por lo que no se puede desplegar para inferencia.
+- Opciones de despliegue: no aplicables; no hay artefactos de pesos que cargar con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles; no se han medido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nanthasit/sakthai-context-7b-128k | Sin pesos publicados (base 7B) | ~128k (objetivo) | No evaluado | Apache 2.0 | Solo receta |
-| Nanthasit/sakthai-context-7b-merged | 7B (base) | No disponible | 0,6 % BFCL v3 | Apache 2.0 | Pesos publicados por el autor |
-| Nanthasit/sakthai-context-3b-merged-v8.1 | 3B (base) | No disponible | Recomendado por el autor para tool calling | Apaches 2.0 segun ficha del autor | Pesos publicados |
-| Qwen/Qwen3-4B-Instruct-2507 | 4B | 262.144 | No disponible en la info | Apache 2.0 | Pesos publicados |
+| SakThai 7B 128K | 7B (sin pesos publicados) | Objetivo ~128k vía YaRN, no validado | Sin datos; su base sfthai 7B obtiene 0,6 % en BFCL v3 | Apache 2.0 | Solo script y config |
+| Qwen2.5-7B-Instruct | 7B | 128k nativo | Buen rendimiento general y de tool calling (referencia de la familia Qwen) | Apache 2.0 | Pesos en Hugging Face |
+| Qwen3-4B-Instruct-2507 | 4B | 262.144 tokens | Contexto largo nativo recomendado por el autor para textos extensos | Apache 2.0 | Pesos en Hugging Face |
+| SakThai 3B v8.1 | ~3B | No indicado en la información | Recomendado por el autor para tool calling | No disponible en la información | Pesos accesibles vía enlace de la card |
 
 ## Limitaciones y advertencias
 
-- La ficha no contiene pesos: no se puede cargar ni ejecutar como modelo, pese a las etiquetas `text-generation` y `transformers`.
-- El experimento de extension a ~128k nunca se publico ni se evaluo; no hay evidencia de que funcione correctamente.
-- El modelo predecesor obtiene un 0,6 % en BFCL v3, lo que lo hace inadecuado para tool calling.
-- Existe historial de informacion erronea en la ficha: la version anterior mostraba codigo de carga y afirmaciones de calidad incorrectas, corregidas el 25 de diciembre de 2026.
-- Idioma: solo se declara ingles; no hay datos sobre comportamiento en castellano.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinacion: no evaluado para el modelo extendido.
-- Licencia Apache 2.0: permite uso comercial, pero al no haber pesos la cuestion es teorica.
-- Uso en produccion: no recomendado; el propio autor sugiere SakThai 3B v8.1 para tool calling y Qwen3-4B-Instruct-2507 para textos largos.
+- No existen pesos publicados: esta página no puede usarse como modelo cargable ni ejecutable, tal como advierte el propio autor.
+- Calidad no verificada: el modelo extendido con YaRN nunca se evaluó ni se publicó; cualquier afirmación de rendimiento sería especulativa.
+- Historial de la tarjeta: la versión original incluía código y afirmaciones de calidad erróneas, corregidas en diciembre de 2026.
+- Tool calling muy deficiente en el modelo 7B de la familia (0,6 % en BFCL v3): no usar para agentes o pipelines que dependan de funciones.
+- Sesgos y alucinaciones: no hay análisis publicado para esta adaptación.
+- Idioma: solo inglés según los metadatos.
+- Licencia: Apache 2.0 permite uso comercial de la receta; los pesos derivados del base Qwen2.5 estarían sujetos a su propia licencia Apache 2.0, aunque aquí no se distribuyen.
+- Seguridad del script: fue endurecido el 30 de diciembre de 2026 (sin código remoto y sin guardar el token de Git), pero no se volvió a ejecutar tras los cambios.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-7b-128k
-- Modelo predecesor: https://huggingface.co/Nanthasit/sakthai-context-7b-merged
-- SakThai 3B v8.1: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
-- Alternativa para contexto largo: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Modelo en Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-7b-128k
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Coleccion SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
+- Modelo 7B relacionado: https://huggingface.co/Nanthasit/sakthai-context-7b-merged
+- Alternativa recomendada para tool calling: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
+- Alternativa recomendada para contexto largo: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Colección SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
 - Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
+- Historia del proyecto: https://huggingface.co/Nanthasit/sakthai-context-7b-128k/blob/main/STORY.md

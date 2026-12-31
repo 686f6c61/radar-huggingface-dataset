@@ -1,100 +1,109 @@
 # xpressionist/lesto-gemma-4-26b-a4b-text-4bit
 
 ## Resumen
-Lesto 26B-A4B 4-bit es una cuantizacion de 4 bits en formato MLX del modelo `google/gemma-4-26B-A4B-it`, realizada por el desarrollador independiente xpressionist. El checkpoint pesa 14,2 GB y esta pensado para Lesto, un motor de inferencia para Gemma 4 sobre Mac con Apple Silicon. No guarda relacion ni respaldo de Google; Gemma es una marca registrada de Google LLC.
 
-El modelo base es un Gemma 4 de tipo MoE (26B de parametros totales con 4B activos segun la nomenclatura A4B), en su variante instruct y de texto. El valor del checkpoint esta en dos decisiones tecnicas: el redondeo de las proyecciones de atencion y de las matrices densas mediante el metodo oQe (clipping ponderado por importancia y reajuste por minimos cuadrados) con datos de calibracion que cubren chat, codigo, razonamiento, tool calls y varios idiomas; y una cabeza de salida restringida a 162.489 de los 262.144 tokens del vocabulario, formados por letras latinas comunes mas tokens especiales y de byte-fallback, que acelera la decodificacion y reduce el consumo de memoria por token.
+Lesto 26B-A4B 4-bit es una cuantización de 4 bits del modelo `google/gemma-4-26B-A4B-it`, publicada por el usuario independiente xpressionist. El checkpoint está empaquetado en formato MLX y se distribuye en un repositorio de 28,4 GB, con un peso aproximado de 14,2 GB según la model card. Su objetivo específico es servir al motor de inferencia Lesto, una herramienta de un solo desarrollador para ejecutar Gemma 4 con rapidez en Macs con Apple silicon.
 
-Es relevante porque demuestra una cuantizacion 4-bit mas fiel que la estandar (`mlx-community` 4-bit) medida como divergencia KL, y porque documenta con detalle los efectos secundarios de restringir la cabeza de salida por idioma y por alfabeto, algo poco habitual en este ecosistema.
+Lo relevante frente a otras cuantizaciones de 4 bits es el método de redondeo: las proyecciones de atención y las matrices de las capas densas se cuantizan con el enfoque oQe (recorte ponderado por importancia y refit por mínimos cuadrados) sobre un conjunto de calibración que cubre chat, código, razonamiento, llamadas a herramientas y varios idiomas. Además, incorpora una lista auxiliar de 162.489 de los 262.144 tokens de salida (aquellos escritos en alfabeto latino habitual, más especiales y de fallback) que Lesto aprovecha para reducir lecturas de memoria por token y decodificar más rápido.
+
+El modelo base es un MoE de aproximadamente 26.000 millones de parámetros totales con unos 4.000 millones activos por token, según la nomenclatura `26B-A4B`. La licencia declarada es Apache 2.0. Los datos se han medido principalmente con Lesto sobre un M4 Pro, por lo que las ventajas de velocidad no se trasladan necesariamente a otros motores.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 MoE (arquitectura del modelo base `google/gemma-4-26B-A4B-it`) |
-| Parametros totales | 26B (segun la nomenclatura del modelo base) |
-| Parametros activos | 4B (segun la nomenclatura A4B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit afine con grupo de 64 para proyecciones de atencion y matrices densas; casi todo el resto a 4 bits; routers y tensores marcados en 8 bits permanecen a 8 bits; 162.489 de 262.144 tokens en la cabeza de salida |
-| Idiomas soportados | no disponible en la model card; la cabeza Latini permite 27 idiomas verificados sin degradacion (italiano, frances, espanol, portugues, catalan, rumano, aleman, neerlandes, sueco, danes, noruego, finlandes, polaco, checo, eslovaco, esloveno, croata, hungaro, estonio, leton, lituano, maltes, irlandes, gales, islandes, albanes, turco) y danado vietnamita; otros alfabetos requieren desactivar la cabeza |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, libreria mlx |
-| Tamano del repositorio | 28,4 GB |
-| Metodo de cuantizacion | oQe de oMLX (clipping ponderado por importancia + refit por minimos cuadrados) con `oqe_calibration_data.json` de oMLX 0.7.3rc1 |
+| Arquitectura | Transformer MoE (modelo base `google/gemma-4-26B-A4B-it`); cuantizacion MLX affine |
+| Parametros totales | 26B segun nomenclatura del modelo base; recuento no verificado en el repo |
+| Parametros activos | 4B segun nomenclatura `A4B`; no verificado |
+| Longitud de contexto | No disponible en la model card; los benchmarks prueban prompts de 1k, 8k y 16k tokens |
+| Tipos de cuantizacion | 4-bit affine, group size 64 (atencion y capas densas con oQe); routers y otros tensores a 8-bit segun config |
+| Idiomas soportados | No declarados en los metadatos; pruebas de la model card con 28 idiomas de alfabeto latino (identicos) y vietnamita (deteriorado con la cabeza activa) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | MLX safetensors (libreria `mlx`); tamano de repo 28,4 GB, peso del checkpoint 14,2 GB |
 
 ## Arquitectura y entrenamiento
-El checkpoint deriva directamente del modelo base y no documenta un entrenamiento propio: se trata de una cuantizacion post-entrenamiento. La arquitectura del Gemma 4 26B-A4B es MoE segun la nomenclatura del propio identificador, con 26B de parametros totales y 4B activos por token. Sobre esa base, el trabajo del autor se concentra en dos intervenciones: el redondeo de las 115 proyecciones de atencion y de las 90 matrices de capas densas mediante oQe (importancia ponderada por clipping y refit por minimos cuadrados, calibrado con un conjunto que incluye chat, codigo, razonamiento, tool calls y varios idiomas), y la construccion de una cabeza de salida restringida a letras latinas comunes mas tokens especiales y de byte-fallback (162.489 de 262.144 entradas).
 
-El archivo adicional de la cabeza no elimina entradas de la tabla: la tabla completa se conserva y se sigue usando para leer la entrada. Las capas marcadas como 8 bits en la configuracion (routers y otros tensores) no se cuantizan a 4 bits. El formato es affine estandar de MLX con tamano de grupo 64, de modo que otros motores MLX compatibles con Gemma 4 pueden cargar los pesos, aunque solo Lesto emplea la lista de tokens de la cabeza.
+El checkpoint no se entrena desde cero: es una cuantizacion de un modelo ya entrenado. Hereda la arquitectura del modelo base, un Mixture of Experts de la familia Gemma 4 con 26.000 millones de parametros totales y unos 4.000 millones activos por token. Los 115 tensores de proyeccion de atencion y 90 matrices de capas densas se almacenan en 4 bits affine con group size 64, redondeados con oQe (clipping ponderado por importancia y refit por minimos cuadrados) sobre datos de calibracion de chat, codigo, razonamiento, tool calls y varios idiomas, procedentes del archivo `oqe_calibration_data.json` de oMLX 0.7.3rc1. El resto de tensores esta en 4 bits salvo routers y otros que la config lista a 8 bits.
+
+Además, el autor añade una lista de 162.489 de los 262.144 tokens de salida con texto en letras latinas comunes, dejando fuera algunos caracteres latinos raros (vocales vietnamitas con dos marcas, schwa azerí, letras con punto para sánscrito, árabe y hebreo). Lesto usa esta lista por defecto en este checkpoint para puntuar solo esos tokens, lo que reduce la memoria leída por token en la decodificacion. La tabla completa sigue presente y se usa para leer la entrada. No se describen datos de entrenamiento propio del autor (por ejemplo tokens adicionales o RLHF/DPO), puesto que el proceso es solo de cuantizacion.
 
 ## Capacidades
-- Generacion de texto y conversacion multirronda, con el hecho de que el modelo base es una variante instruct.
-- Tool calling y function calling, mencionados como contenido de los datos de calibracion y no necesariamente del modelo cuantizado.
-- Razonamiento y generacion de codigo, tambien citados en los datos de calibracion.
-- Decodificacion especulativa mediante un drafter estandar de Lesto, que produce respuestas identicas byte a byte a la decodificacion plana.
-- Salida restringida a 27 idiomas latinos verificados con la cabeza activa, con vietnamita danado y otros alfabetos (ruso, chino, arabe, griego, emoji) degradados cuando la cabeza esta activa.
-- No se documentan capacidades de vision, audio ni modos de razonamiento especificos en la model card.
+
+- Generacion de texto conversacional, razonamiento y codigo (heredados del modelo base `gemma-4-26B-A4B-it`).
+- Soporte de tool calling y function calling, verificado por el uso de datos de calibracion con llamadas a herramientas; no hay pruebas de calidad específicas en la model card.
+- Compatible con agentes y razonamiento multi-paso según el modelo base; el checkpoint no documenta casos propios.
+- Multilingue: la cabeza de salida filtra a alfabeto latino común y la model card documenta respuestas identicas en 28 idiomas de alfabeto latino (italiano, frances, espanol, portugues, catalan, rumano, aleman, neerlandes, sueco, danes, noruego, finés, polaco, checo, eslovaco, esloveno, croata, hungaro, estonio, leton, lituano, maltés, irlandes, gales, islandes, albanes, turco, entre otros), y dañadas en vietnamita con la cabeza activa.
+- Cabeza de salida latina especial: util en Lesto, desactivable con `LESTO_LATIN_HEAD_OFF=1`.
+- Decodificacion especulativa con el drafter estandar de Lesto: los 210 replies del benchmark con drafter son byte-identicos a los de decodificacion normal.
+- No documenta capacidades de vision ni audio en este checkpoint, pese a existir una variante de texto; el nombre del repo indica "text".
 
 ## Casos de uso
-- Generacion de texto en Mac con Apple Silicon: el formato MLX y el checkpoint de 14,2 GB estan disenados para Lesto sobre chips M-series; con un M4 Pro de 64 GB se miden 93,4 tokens/s a 1k de prompt y 82,1 tokens/s a 16k, lo que permite uso interactivo local sin GPU dedicada.
-- Servicio de chat en idiomas latinos europeos: la cabeza restringida mantiene respuestas identicas a la cabeza completa en 27 idiomas, incluidos espanol, italiano, frances, aleman, polaco o turco, lo que hace viable un asistente conversacional en produccion local para ese conjunto linguistico.
-- Asistentes con tool calling: el modelo base es instruct y se calibro con llamadas a herramientas; puede integrarse en agentes que encadenan llamadas dentro de una conversacion, siempre que el contexto lo permita y la cabeza no degrade el nombre de herramientas con caracteres fuera del conjunto latino.
-- Razonamiento y generacion de codigo asistida en portatiles: la cuantizacion 4-bit con oQe reduce la memoria frente a pesos BF16 y permite ejecutar un 26B-A4B en un equipo de 32-64 GB, a costa de la perdida de fidelidad respecto al modelo original.
-- Resumen y redaccion de documentos largos: las mediciones cubren prompts de hasta 16k tokens con latencia de primer texto de 18,01 s en M4 Pro, suficiente para tareas de lectura de documentos de longitud moderada.
-- Prototipado con decodificacion especulativa: con el drafter estandar, Lesto alcanza 122,9 tokens/s a 1k y 99,5 tokens/s a 16k en la misma maquina, lo que es adecuado para demos y pruebas de interfaz.
-- Evaluacion comparativa de cuantizaciones: el checkpoint sirve como referencia de una cuantizacion 4-bit de mayor fidelidad que `mlx-community` 4-bit (KL de 0,140 frente a 0,308 en 200 prompts), util en estudios de calidad de pesos cuantizados.
+
+- Asistente conversacional local en Mac: el modelo cabe en 14,2 GB de pesos y funciona en un M4 Pro de 64 GB con Lesto, aportando 93,4 tok/s a 1k tokens de contexto y 82,1 tok/s a 16k; util para chats privados sin salida a la nube.
+- Generacion de codigo en flujo local: con prompts de hasta 16k tokens y tool calling heredado del modelo base, puede integrarse en un editor o script de Lesto para autocompletar y revisar codigo en una maquina Apple silicon.
+- Escritura en idiomas latinos (espanol, italiano, frances, portugues, aleman, etc.): pruebas con 28 idiomas de alfabeto latino no muestran diferencias con la cabeza activada, y 40 replies largos en ingles e italiano fueron identicos, por lo que es adecuado para generacion local en estos idiomas.
+- Razonamiento con contexto largo: el benchmark con prompts de 1k, 8k y 16k muestra que la latencia del primer token sube de 1,09 s a 18,01 s, pero la decodificacion se mantiene por encima de 80 tok/s; util en tareas de resumen o analisis de documentos largos en local.
+- Calibracion o test de cuantizaciones: por su publicacion de KL a 0,140 frente al modelo original y comparacion directa con `mlx-community` 4-bit y 8-bit, sirve como referencia para evaluar otras cuantizaciones con el mismo pipeline de Lesto.
+- Despliegue en entorno con memoria limitada: 14,2 GB de pesos 4-bit permiten cargar el MoE de 26B en Macs de 32-64 GB, lo que posibilita pruebas de inferencia de un modelo de este tamano sin GPUs de datacenter.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. Faltan tambien datos de benchmarl de calidad de cuantizacion como los siguientes:
 
-| Checkpoint | KL al modelo fuente (top 10 tokens, 200 prompts) |
+Tabla de fidelidad a la distribucion del modelo original, KL de la distribucion del siguiente token (top 10) sobre 200 prompts, menor es mejor, todos ejecutados con Lesto:
+
+| Checkpoint | KL frente al modelo fuente |
 |---|---:|
-| `mlx-community` 4-bit | 0,308 |
-| Este checkpoint | 0,140 |
-| `mlx-community` 8-bit | 0,023 |
+| `mlx-community` 4-bit | 0.308 |
+| Este checkpoint | 0.140 |
+| `mlx-community` 8-bit | 0.023 |
 
-Todo medido con Lesto, en fechas distintas: las dos filas de `mlx-community` el 2026-11-06 con la version 0.15.1; este checkpoint el 2026-12-24 con la version 0.31.0 y la cabeza latina activa. La version anterior del checkpoint daba 0,171 en ambas fechas. Este checkpoint queda por debajo del 4-bit estandar en 157 de los 200 prompts (diferencia media de 0,169, intervalo del 95 % entre 0,106 y 0,239).
+Este checkpoint mejora el 4-bit estandar en 157 de 200 prompts, con una reduccion media de 0,169 (intervalo del 95 %: 0,106-0,239). El autor advierte que el KL no indica como se leen las respuestas.
 
-Rendimiento en Lesto 0.33.0, un usuario por vez, decodificacion greedy, M4 Pro con 20 nucleos GPU y 64 GB, macOS 26.7.2, 70 conversaciones de tres turnos en ingles e italiano:
+Tabla de velocidad con Lesto 0.33.0, 70 conversaciones en ingles e italiano de tres turnos, prompts de 1k, 8k y 16k tokens, greedy, un usuario, M4 Pro 20 cores de GPU y 64 GB, macOS 26.7.2, medida el 2026-12-27:
 
-| Configuracion | tok/s (1k / 8k / 16k) | Primer texto en s (1k / 8k / 16k) |
+| Configuracion | Decode tok/s, 1k / 8k / 16k | Primer texto s, 1k / 8k / 16k |
 |---|---:|---:|
-| Este checkpoint, plano | 93,4 / 86,7 / 82,1 | 1,09 / 9,22 / 18,01 |
-| Este checkpoint + drafter estandar | 122,9 / 111,6 / 99,5 | 1,09 / 9,25 / 18,04 |
-| `mlx-community` 4-bit, plano | 87,7 / 81,9 / 77,9 | 1,10 / 9,25 / 17,99 |
-| `mlx-community` 4-bit + drafter | 115,3 / 103,2 / 91,1 | 1,10 / 9,31 / 18,01 |
+| Este checkpoint, plano | 93.4 / 86.7 / 82.1 | 1.09 / 9.22 / 18.01 |
+| Este checkpoint + drafter estandar | 122.9 / 111.6 / 99.5 | 1.09 / 9.25 / 18.04 |
+| `mlx-community` 4-bit, plano | 87.7 / 81.9 / 77.9 | 1.10 / 9.25 / 17.99 |
+| `mlx-community` 4-bit + drafter estandar | 115.3 / 103.2 / 91.1 | 1.10 / 9.31 / 18.01 |
 
-La mediana de decodificacion se toma sobre turnos con al menos 64 tokens de respuesta; el primer texto se mide en el primer turno, y en turnos posteriores llega entre 0,23 y 0,36 s. Las 210 respuestas con drafter son identicas byte a byte a las de decodificacion plana.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM equivalente frame del checkpoint: 14,2 GB de pesos en 4-bit, mas KV cache y overhead dependiente de la longitud de contexto; en Apple Silicon la memoria unificada se comparte con la CPU.
-- GPU recomendada para este formato: cualquier Mac con Apple Silicon compatible con MLX y memoria suficiente; los datos se midieron en un M4 Pro con 20 nucleos GPU y 64 GB.
-- No se documenta soporte para GPU NVIDIA, CUDA, vLLM ni llama.cpp en la informacion disponible; el formato es MLX affine.
-- Opcion de despliegue documentada: Lesto 0.33.0 o superior; otros motores MLX compatibles con Gemma 4 pueden cargar los pesos, pero no usan la cabeza latina.
-- Decodificacion observada: 93,4 tokens/s (plano) y 122,9 tokens/s (con drafter) a 1k de prompt; 82,1 y 99,5 tokens/s a 16k. Primer token en 1,09 s a 1k y 18,01 s a 16k.
-- No se han medido cargas con varios usuarios simultaneos.
+
+- VRAM/ memoria unificada estimada: 14,2 GB de pesos en 4-bit, mas overhead de contexto y KV cache; en practica el autor lo ejecuta en un M4 Pro con 64 GB.
+- GPUs recomendadas: el checkpoint esta empaquetado en MLX, por lo que el destino es Apple silicon (series M). No se documentan GPU NVIDIA o AMD.
+- Cabe en GPU de consumo: si, en Macs con Apple silicon con al menos 16-24 GB de memoria unificada segun el contexto; no hay datos de modelos concretos.
+- Opciones de despliegue: Lesto 0.33.0 o superior (el autor indica que otros motores MLX compatibles con Gemma 4 pueden cargar los pesos); no se ha probado en vLLM, llama.cpp, Ollama ni TGI, y la model card indica que otras engines no usan la lista de tokens latinos.
+- Latencia y throughput: 93,4 tok/s a 1k, 86,7 a 8k y 82,1 a 16k sin drafter en el M4 Pro indicado; primer token de 1,09 s (1k), 9,22 s (8k) y 18,01 s (16k). Las respuestas con drafter son byte-identicas a las planas.
+- No se midio con varios usuarios concurrentes.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento frente al fuente (KL) | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|---|
-| Este checkpoint | 26B totales, 4B activos | no disponible | 0,140 | apache-2.0 | MLX safetensors, 14,2 GB, 120 descargas |
-| `mlx-community` 4-bit de Gemma 4 26B-A4B | 26B totales, 4B activos | no disponible | 0,308 | no disponible | MLX, disponible en Hugging Face |
-| `mlx-community` 8-bit de Gemma 4 26B-A4B | 26B totales, 4B activos | no disponible | 0,023 | no disponible | MLX, disponible en Hugging Face |
-| `google/gemma-4-26B-A4B-it` | 26B totales, 4B activos | no disponible | referencia | apache-2.0 | pesos originales en Hugging Face |
 
-La comparativa se limita al mismo modelo base en distintas precisiones; no hay datos en la informacion disponible sobre modelos comparables de otros autores con la misma tarea y tamano.
+| Checkpoint | Cuantizacion | KL al modelo fuente | Licencia | Disponibilidad |
+|---|---|---:|---|---|
+| Este (Lesto 26B-A4B 4-bit) | 4-bit MLX affine + cabeza latina | 0.140 | Apache 2.0 | Hugging Face, optimizado para Lesto |
+| `mlx-community` 4-bit | 4-bit MLX estandar | 0.308 | Apache 2.0 (segun metadatos) | Hugging Face, cualquier motor MLX |
+| `mlx-community` 8-bit | 8-bit MLX | 0.023 | Apache 2.0 (segun metadatos) | Hugging Face, mas memoria |
+
+La alternativa de 8 bits es mas fiel al modelo fuente pero requiere mas memoria que la version 4 bits. Otros formatos (GGUF, safetensors para GPU NVIDIA) no se comparan en la informacion disponible.
 
 ## Limitaciones y advertencias
-- Es una cuantizacion 4-bit con perdida: las respuestas no son identicas palabra por palabra a las del modelo fuente, aunque la KL medida sea 0,140 frente a 0,308 del 4-bit estandar.
-- La cabeza de salida restringida omite 99.655 tokens del vocabulario, incluidos los caracteres de alfabetos no latinos; con ella activa, respuestas en ruso, chino, arabe o griego salen transliteradas al latin, y los emoji pueden mutar a palabras u otros emoji.
-- Tambien faltan letras latinas concretas: vocales vietnamitas con dos marcas, la schwa azerbaiyana y letras con punto para transliterar nombres del sanscrito, arabe y hebreo (ṣ, ṃ, Ḥ); con la cabeza activa, un nombre que requiera una de esas letras puede salir mal escrito incluso en respuestas en ingles o italiano.
-- El vietnamita se degrada con la cabeza activa; hay que desactivarla con `LESTO_LATIN_HEAD_OFF=1`, y Lesto la trae activa por defecto con este checkpoint.
-- La ganancia de velocidad observada proviene de la cabeza latina y solo se aplica en Lesto: en otros motores no hay mejora de rendimiento segun los datos del autor, y la medicion de KL y la evaluacion de calidad se hicieron exclusivamente con Lesto.
-- La model card declara el proyecto como obra independiente de una persona, sin afiliacion ni respaldo de Google; Gemma es marca de Google LLC.
-- No hay datos de comportamiento con varios usuarios concurrentes ni de sesgos; la longitud de contexto maxima del modelo base no aparece en la informacion disponible.
-- La busqueda web no ha proporcionado informacion adicional sobre el modelo base ni sobre sesgos, alucinaciones o usos prohibidos mas alla de lo que figura en la model card.
+
+- Cuantizacion con perdida: las respuestas no son identicas palabra por palabra a las del modelo fuente; la KL de 0,140 es mejor que el 4-bit estandar pero peor que el 8-bit (0,023).
+- Cabeza de salida latina: limita la generacion a 162.489 tokens de los 262.144. En vietnamita se daña; en otros alfabetos (ruso, chino, arabe, griego) devuelve transliteraciones en latin; los emoji pueden convertirse en palabras o en otros emoji. Hay que desactivarla con `LESTO_LATIN_HEAD_OFF=1` para idiomas fuera del alfabeto latino.
+- Letras latinas excluidas: vocales vietnamitas con dos marcas, la schwa azeri y letras con punto del sanscrito, arabe y hebreo pueden escribirse mal incluso en respuestas en ingles o italiano.
+- Codigo, tool calling y razonamiento: no se publican metricas especificas de este checkpoint; solo las del modelo base no estaban disponibles en la informacion.
+- Riesgo de alucinacion: no medido especificamente; cualquier cuantizacion 4-bit puede ampliarlo respecto al modelo fuente.
+- Licencia Apache 2.0 declarada, sin restriccion comercial aparente; conviene revisar la licencia del modelo base Gemma 4, cuya marca es de Google LLC y cuyo proyecto Lesto no esta afiliado a Google.
+- Velocidad: la mejora frente al 4-bit estandar procede de la cabeza latina, usable solo en Lesto; en otros motores no debe esperarse ganancia de velocidad. La fidelidad medida tambien es exclusiva de Lesto.
+- Sin mediciones con varios usuarios concurrentes ni con prompts de mas de 16k tokens.
+- El checkpoint no documenta idiomas soportados en metadatos; las pruebas de idiomas son sobre la cabeza de salida, no sobre la calidad de escritura del modelo.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/xpressionist/lesto-gemma-4-26b-a4b-text-4bit
+
+- Hugging Face: https://huggingface.co/xpressionist/lesto-gemma-4-26b-a4b-text-4bit
+- Repositorio de Lesto: https://github.com/fedeandri/lesto
+- Pagina del proyecto Lesto: https://lestoengine.com/
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Motor Lesto: https://github.com/fedeandri/lesto
-- Documentacion de benchmarks de Lesto: https://github.com/fedeandri/lesto/blob/main/docs/benchmark.md
+- Documentacion de benchmark de Lesto: `docs/benchmark.md` dentro del repositorio de Lesto

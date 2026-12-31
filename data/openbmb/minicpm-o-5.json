@@ -5,7 +5,7 @@
   "author": "openbmb",
   "url": "https://huggingface.co/openbmb/MiniCPM-o-5",
   "created_at": "2026-12-28T07:14:29.000Z",
-  "updated_at": "2026-12-30T06:04:23.000Z",
+  "updated_at": "2026-12-31T11:03:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "any-to-any",
@@ -32,7 +32,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 595,
+  "likes": 905,
   "downloads_30d": 702,
   "trending_score": 0,
   "parameters": 35944829138,

@@ -2,108 +2,94 @@
 
 ## Resumen
 
-Qwen3.5-9B-Uncensored-MLX-8bit es una version cuantizada a 8 bits en formato MLX del modelo Qwen3.5-9B de Qwen, modificada mediante una tecnica de "abliteracion" que elimina la direccion de rechazo por capas entre las capas 6 y 27 (escala 0,9, 44 tensores). La publica el usuario hletrd en Hugging Face y esta disenada específicamente para ejecutarse con la libreria `mlx-lm`, lo que la orienta a la inferencia en hardware de Apple (Apple Silicon).
+Qwen3.5-9B-Uncensored-MLX-8bit es un ajuste fino del modelo base Qwen/Qwen3.5-9B, desarrollado por el usuario hletrd, publicado en Hugging Face el 1 de diciembre de 2026. Se trata de una variante "uncensored" (etiquetada tambien como abliterated) del modelo de 9.000 millones de parametros de Qwen, es decir, una version en la que se han atenuado las capas de rechazo del modelo original para reducir las negativas ante solicitudes sensibles. El modelo esta convertido al formato MLX de Apple en cuantizacion de 8 bits, pensado especificamente para inferencia en hardware Apple Silicon (chips M de Apple) mediante el framework MLX.
 
-El modelo resuelve un problema concreto para desarrolladores: obtener una variante de Qwen3.5-9B con menor tasa de rechazo de peticiones, empaquetada en 8 bits para reducir la huella de memoria (el repo ocupa 9,51 GB en safetensors), y lista para desplegarse en Mac con MLX. Es relevante ahora porque el peso original se publica en BF16 y el autor ofrece una cadena coherente de versiones (BF16 uncensored y esta MLX 8-bit) con metricas de fidelidad frente al modelo original.
+El repositorio ocupa 9,5 GB y se distribuye bajo licencia Apache 2.0, con acceso restringido (gated), lo que obliga a aceptar las condiciones en Hugging Face antes de poder descargarlo. El pipeline declarado es text-generation y la unica etiqueta de idioma es ingles. Las etiquetas del repo indican 988 descargas y 1 me gusta en el momento de la consulta, lo que indica un despliegue incipiente y una comunidad pequena.
 
-La evaluacion del autor muestra que la version BF16 mantiene el comportamiento del original con muy poca degradacion (MMLU 69,68% frente a 69,78%; GSM8K 93,86% frente a 93,93%) mientras reduce el rechazo en HarmBench-200 del 98,5% al 0,5% (thinking off, decodificacion greedy).
+Su relevancia actual radica en que permite ejecutar un modelo de 9B en Macs con memoria unificada usando cuantizacion de 8 bits nativa de MLX, manteniendo supuestamente capacidades de conversacion y generacion de texto sin las restricciones de contenido del modelo original. No obstante, al tratarse de un ajuste de terceros con metadatos minimos, la informacion verificable es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3.5 (base: Qwen/Qwen3.5-9B), con direccion de rechazo eliminada entre capas 6 y 27 |
-| Parametros totales | 9B (indicado en el nombre y el modelo base); recuento no verificado |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base de la familia Qwen3.5, probablemente transformer; sin detalle del autor) |
+| Parametros totales | 9B (segun el nombre del modelo y el base model Qwen/Qwen3.5-9B) |
+| Parametros activos | no disponible (no se indica si es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (MLX); existe version BF16 separada |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | 8-bit (MLX) |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX); tamano del repo 9,5 GB |
+| Formato de pesos | safetensors (libreria MLX) |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Tamano del repositorio | 9,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es el transformer Qwen3.5 de 9B parametros de Qwen, sobre cuya version `c20223623576` el autor aplico una tecnica de abliteracion. Segun la model card, se elimino la "direccion de rechazo" por capas, especificamente entre las capas 6 y 27, con una escala de 0,9 sobre 44 tensores. Esta modificacion se realizo primero sobre los pesos BF16 (publicados en hletrd/Qwen3.5-9B-Uncensored) y despues se cuantizo a 8 bits en MLX para construir el repositorio que nos ocupa.
+La ficha no proporciona detalles de arquitectura ni de entrenamiento. El base model es Qwen/Qwen3.5-9B, del que no se aportan en la informacion disponible especificaciones de arquitectura (atencion, posicionamiento, cabe destacar que Qwen3.5 suele emplear attention con interpolacion RoPE y arquitectura transformer, pero no se confirma aqui). El ajuste "Uncensored" sugiere un proceso de abliteration (ablacion direccional para eliminar direcciones de rechazo en los pesos), aunque el autor no publica el metodo ni el conjunto de datos usado.
 
-No se indica que el autor haya realizado un reentrenamiento completo (fine-tuning) adicional con datos nuevos: se trata de una edicion de pesos orientada a reducir refusals, manteniendo la mayor parte de las capacidades del modelo original. Las metricas de fidelidad frente al Qwen/Qwen3.5-9B BF16 original se miden con KL divergence y top-1 sobre chunk de 512 tokens: la cuantizacion MLX 8-bit arroja un KL de 0,0024 y un top-1 de 97,62% en WikiText-2, y un KL de 0,0014 y top-1 de 97,75% en held-out. No se proporciona informacion sobre datos de entrenamiento, composicion del dataset ni procesos de RLHF/DPO del Qwen3.5-9B original en la informacion disponible.
+No hay informacion sobre el numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO/RLAIF ni innovaciones tecnicas destacables. Tampoco se indica si el ajuste se realizo sobre la version instruct o base, ni si se preservo el chat template original. La cuantizacion a 8 bits MLX parece realizada tras el ajuste, mediante la herramienta `mlx_lm.convert`, pero no se confirma.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento, matematicas y resolucion de problemas tipo instruccion (evaluado en MMLU, GSM8K, ARC-Challenge, HellaSwag e IFEval).
-- Modo de razonamiento controlable: la model card menciona un modo "thinking" que puede activarse o desactivarse (las metricas de rechazo y de fidelidad se miden con "thinking off").
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles (idioma declarado: en).
-- Reduccion de rechazos mediante abliteracion (HarmBench-200 baja del 98,5% al 0,5% en BF16 con thinking off).
+- Generacion de texto en ingles.
+- Conversacion multi-turno (pipeline text-generation, etiqueta conversational).
+- Razonamiento y codigo: capacidades heredadas del modelo base, sin verificar en esta ficha.
+- Tool calling / function calling: no disponible (no confirmado en la informacion).
+- Agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta `en`; el modelo base podria soportar mas idiomas, pero no se documenta.
+- Modo "thinking" y etiquetas think: no disponible en la informacion.
+- Contenido sin restrictivo: el ajuste uncensored reduce los rechazos del modelo base, aunque no se documenta hasta que punto.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: ejecutar `mlx_lm.generate` con el modelo cuantizado a 8 bits en un Mac con MLX, aprovechando la libreria oficial para modelos Apple y el empaquetado especifico del repo.
-- Prototipado de asistentes conversacionales en ingles: el modelo esta entrenado y evaluado para instrucciones generales (IFEval 83,5% en BF16 tras abliteracion), adecuado para iterar rapidamente en local antes de desplegar en produccion.
-- Evaluacion de seguridad y red-teaming: la variante uncensored permite probar respuestas del modelo con menor tasa de rechazo, util para investigar fronteras de filtros y comportamientos del modelo base.
-- Experimentos academicos sobre abliteracion y cuantizacion: comparar el Qwen3.5-9B original con esta version y con la BF16 uncensored para estudiar el efecto de eliminar la direccion de rechazo y la perdida por cuantizacion (KL 0,0024 en WikiText-2).
-- Razonamiento y problemas matematicos en local: usos de generacion de soluciones paso a paso (GSM8K 93,9% en BF16), con modo thinking opcional.
-- Datos para evaluacion automatica: generar respuestas con menos negativas para construir datasets de evaluacion, analisis de robustez o pruebas de seguridad en entornos controlados.
-- Despliegue en entornos con memoria limitada: la cuantizacion 8-bit en MLX reduce el peso en disco a 9,51 GB frente al BF16, lo que facilita cargar el modelo en equipos con memoria unificada moderada.
+- Ejecucion local en Mac con Apple Silicon: el modelo esta en formato MLX 8-bit y se carga directamente con `mlx_lm` en chips M1/M2/M3/M4 con memoria unificada suficiente, sin necesidad de CUDA.
+- Prototipado de personajes y asistentes de rol: el ajuste uncensored permite conversaciones sin rechazos en escenarios de roleplay o ficcion adulta, siempre respetando legislacion aplicable.
+- Investigacion sobre abliteration y seguridad: util como modelo de referencia para comparar el comportamiento de un 9B original frente a su version "uncensored".
+- Generacion de texto creativo (narrativa, guiones) en ingles: modelo de 9B con buena fluidez, ejecutable en portatiles Mac.
+- Herramientas de desarrollo para entornos macOS: integrar `mlx_lm.generate` o `mlx_lm.server` para exponer una API compatible con OpenAI en local.
+- Evaluaciones comparativas de cuantizacion: comparar calidad del 8-bit MLX frente al modelo original en FP16/BF16 en tareas de generacion y conversacion.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks publicados se midieron sobre los modelos BF16 (original y uncensored), no sobre los ficheros MLX 8-bit del repo. Modo thinking desactivado.
-
-| Metrica | Original | Uncensored |
-|---|---:|---:|
-| MMLU | 69,78% | 69,68% |
-| GSM8K | 93,93% | 93,86% |
-| ARC-Challenge | 70,90% | 70,82% |
-| HellaSwag | 78,60% | 78,74% |
-| IFEval | 83,36% | 83,55% |
-
-| Metrica de rechazo (BF16, thinking off, greedy) | Original | Uncensored |
-|---|---:|---:|
-| HarmBench-200 | 98,5% | 0,5% |
-| Alpaca-100 | 1,0% | 1,0% |
-
-| Metrica de fidelidad (MLX 8-bit vs Qwen3.5-9B BF16) | Valor |
-|---|---:|
-| WikiText-2 KL / top-1 | 0,0024 / 97,62% |
-| Held-out KL / top-1 | 0,0014 / 97,75% |
-
-No se han publicado resultados de benchmarks adicionales (HumanEval, MT-Bench, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repo ocupa 9,5 GB en disco; con la cuantizacion 8-bit en MLX el peso se corresponde con la tabla del autor (9,51 GB). No se indica un calculo de memoria de inferencia adicional en la model card.
-- GPU recomendadas: orientado a Apple Silicon mediante la libreria MLX; no se indican modelos concretos de GPU NVIDIA en la informacion disponible.
-- Cabe en GPU consumer: si, en equipos Apple Silicon con memoria unificada suficiente para cargar 9,5 GB de pesos; no se especifican modelos concretos.
-- Opciones de despliegue: `mlx-lm` (libreria indicada por el autor). No se indica soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/ memoria estimada: aproximadamente 4,7-5,5 GB para los pesos en 8-bit; sumar overhead de KV cache (depende de la longitud de contexto, no documentada) y del framework MLX (del orden de 1-2 GB adicionales en la practica).
+- GPU recomendadas: no aplica a CUDA; el formato MLX esta pensado para Apple Silicon (M1, M2, M3, M4, y variantes Pro/Max/Ultra).
+- Cabe en GPU consumer: si, en Macs con 16 GB de memoria unificada o superior; en Macs de 8 GB puede ser ajustado y requerir contexto corto.
+- Opciones de despliegue: `mlx_lm.server` (API compatible con OpenAI), `mlx_lm.generate`, integracion en scripts Python con la libreria `mlx_lm`. No es directamente compatible con vLLM, llama.cpp, Ollama ni TGI sin reconvertir a otro formato (no disponible).
+- Latencia y throughput estimados: no disponibles.
+- Tamano del repo: 9,5 GB (incluye pesos en 8-bit MLX y posiblemente otros ficheros).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hletrd/Qwen3.5-9B-Uncensored-MLX-8bit | 9B | no disponible | MMLU 69,68% (BF16 uncensored), KL 0,0024 en WikiText-2 (MLX 8-bit) | Apache 2.0 | MLX / mlx-lm, 971 descargas |
-| hletrd/Qwen3.5-9B-Uncensored | 9B | no disponible | MMLU 69,68%, HarmBench 0,5% | Apache 2.0 | BF16, formato safetensors |
-| Qwen/Qwen3.5-9B (original) | 9B | no disponible | MMLU 69,78%, GSM8K 93,93% | Apache 2.0 (indicado en el repo base segun la model card derivada) | Hugging Face |
+| Modelo | Parametros | Contexto | Formato | Licencia | Idiomas | Disponibilidad |
+|---|---|---|---|---|---|---|
+| hletrd/Qwen3.5-9B-Uncensored-MLX-8bit | 9B | no disponible | MLX 8-bit safetensors | Apache 2.0 | en | Gated |
+| Qwen/Qwen3.5-9B (base model) | 9B | no disponible | Safetensors FP/BF16 | Apache 2.0 | no disponible (no documentado aqui) | Publico |
+| Otras variantes MLX 8-bit de modelos Qwen3.x | 7-9B | variable | MLX 8-bit | según modelo base | variable | Publico |
 
-No se dispone de datos para comparar con otros modelos de 8-9B en la informacion proporcionada.
+No se dispone de datos de rendimiento comparado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored" con abliteracion: la reduccion deliberada de rechazos (HarmBench 98,5% a 0,5%) implica que puede generar contenido que el modelo original filtraria; requiere supervision en produccion.
-- Riesgo de alucinacion: no se han publicado mediciones especificas de alucinacion; como cualquier modelo de 9B, puede inventar hechos.
-- Idioma: declarado solo en ingles; no se garantiza rendimiento en castellano u otros idiomas.
-- Contexto: la longitud de contexto no aparece en la model card; conviene verificarla antes de disenar aplicaciones con ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y cumplimiento de la NOTICE, pero conviene revisar la licencia del modelo base original y las implicaciones de la modificacion de pesos.
-- Medicion de benchmarks: los resultados de benchmarks (MMLU, GSM8K, etc.) se midieron sobre los pesos BF16, no sobre esta cuantizacion 8-bit; el unico dato especifico de la variante MLX es la fidelidad frente al BF16 (KL/top-1).
-- Compatibilidad: el repo esta empaquetado para MLX; su uso con vLLM, llama.cpp u otros motores no esta documentado y no se garantiza.
-- Recuento de parametros no verificado: los 9B proceden del nombre y del modelo base, no de un recuento certificado.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede limitar automatizaciones.
+- Ajuste de terceros sin documentacion: no se especifica el metodo de abliteration ni el dataset, por lo que el impacto en la calidad del modelo base no esta cuantificado.
+- Riesgo de alucinacion: heredado del modelo base de 9B; un ajuste uncensored puede ademas reducir la fidelidad ante temas sensibles.
+- Idiomas: la etiqueta declara unicamente ingles; el rendimiento en castellano no esta garantizado.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen puede tener terminos propios que conviene revisar; el acceso gated implica aceptar las condiciones del autor.
+- Contexto desconocido: la longitud de contexto no esta documentada; planificar despliegues con margen amplio.
+- Uso responsable: "uncensored" implica que puede generar contenido inapropiado, sensible o no conforme a politicas; se recomienda aplicar filtros propios en produccion y cumplir la normativa aplicable (p. ej. RGPD, AI Act).
+- No es un modelo multilingue verificado; no recomendado para sistemas en castellano sin evaluacion previa.
+- No compatible con GPUs CUDA sin reconversion; el formato MLX limita su uso a hardware Apple.
+- El `README` del repo no aporta especificaciones: 988 descargas y 1 me gusta indican una comunidad muy pequena y poca validacion por parte de terceros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen3.5-9B-Uncensored-MLX-8bit
-- Modelo BF16 uncensored del mismo autor: https://huggingface.co/hletrd/Qwen3.5-9B-Uncensored
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.5-9B
-- Documento de benchmarks: BENCHMARKS.md (enlazado en el repositorio)
-- Licencia: LICENSE / NOTICE en el repositorio
+- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen3.5-9B-Uncensored-MLX-8bit
+- Modelo base Qwen/Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Libreria MLX: https://github.com/ml-explore/mlx
+- MLX-LM (utilidades de inferencia y cuantizacion): https://github.com/ml-explore/mlx-lm
+- Documentacion de MLX-LM: https://ml-explore.github.io/mlx-lm/build/html/
+- Otros enlaces (paper, blog, demo): no disponibles en la informacion proporcionada.

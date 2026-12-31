@@ -5,7 +5,7 @@
   "author": "trl-internal-testing",
   "url": "https://huggingface.co/trl-internal-testing/tiny-MistralLarge4ForConditionalGeneration-teacher",
   "created_at": "2026-12-23T15:17:24.000Z",
-  "updated_at": "2026-12-23T15:17:28.000Z",
+  "updated_at": "2026-12-30T18:17:29.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",

@@ -1,94 +1,67 @@
 # tobiaswuerth/sift-voyage-4-nano
 
 ## Resumen
-
-`sift-voyage-4-nano` es un paquete de pesos en formato ONNX del modelo de embeddings `MongoDB/voyage-4-nano`, empaquetado por el usuario `tobiaswuerth` para su uso dentro de SIFT, un motor de busqueda local. El modelo convierte preguntas o pasajes de texto en vectores de 1.024 dimensiones, pensados para tareas de similitud semantica y recuperacion de informacion (retrieval). No se ha reentrenado: el empaquetador lee los pesos publicados por MongoDB y los reescribe como grafos ONNX.
-
-La relevancia de este repositorio es de despliegue, no de investigacion: ofrece dos variantes de grafo, una en CPU con pesos en 32 bits y otra en GPU con pesos en 16 bits (con escalado entre capas y la normalizacion final en 32 bits), junto con un fichero `reference.bin` de comprobacion que permite validar cada carga frente a las salidas de referencia del grafo de 32 bits. El paquete incluye tambien el tokenizer original y un `package.json` que describe entradas, salidas y una ventana de hasta 8.192 tokens.
-
-El repositorio tiene un tamano de 2,1 GB, licencia Apache-2.0 heredada del modelo base y no registra descargas ni valoraciones en el momento de la consulta. No esta afiliado ni respaldado por el publicador original del modelo.
+`tobiaswuerth/sift-voyage-4-nano` es un paquete de grafos ONNX del modelo de embeddings `MongoDB/voyage-4-nano` (revisión `587d8d6dcaec029a9779c2098d6af020e4a07c01`), empaquetado por la herramienta `sift` de su autor, un motor de búsqueda local. Convierte una consulta o un pasaje en un vector de 1.024 dimensiones y se carga desde ONNX Runtime, sin necesidad de framework de entrenamiento. El repositorio ocupa 2,1 GB e incluye `package.json`, `tokenizer.json`, dos grafos (`graphs.cpu/` en float32 y `graphs.gpu/` en float16), y `reference.bin` con entradas de prueba y salidas del grafo de 32 bits para validar cada carga. La identidad del paquete es el hash de su contenido, `cc962a5968be00f5c7e34b56fbe59469850e1ed06fd15a2adc92107b961309ec`. Es relevante porque redistribuye en formato ONNX portable y verificado un modelo de embeddings orientado a similaridad semántica, con integración específica en `sift` (verificación por checksum y ejecución con ONNX Runtime). El contexto de entrada admitido por `package.json` es de hasta 8.192 tokens.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de embeddings; grafo ONNX exportado de `MongoDB/voyage-4-nano`) |
+| Arquitectura | Modelo de embeddings (encoder transformer) exportado a grafos ONNX; arquitectura interna no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 8.192 tokens (segun `package.json`) |
-| Tipos de cuantizacion | pesos en 32 bits (grafo CPU) y en 16 bits (grafo GPU) |
+| Parametros activos | no aplica (no se describe como MoE) |
+| Longitud de contexto | Hasta 8.192 tokens (entrada definida en `package.json`) |
+| Tipos de cuantizacion | Grafos ONNX en float32 (`graphs.cpu/`) y float16 con escalado entre capas y normalización final en 32 bits (`graphs.gpu/`) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`graphs.cpu/`, `graphs.gpu/`) + `tokenizer.json`, `package.json`, `reference.bin` |
-| Dimension del embedding | 1.024 |
-| Pipeline | sentence-similarity |
-| Revision del modelo base | `587d8d6dcaec029a9779c2098d6af020e4a07c01` |
-| Hash del paquete | `3d0d5b6e846b3c6dae43521b884d607b45f765650c31fcadbb648026080f7a8c` |
+| Licencia | Apache-2.0 (heredada del modelo original; `LICENSE` y `NOTICE` copiados sin cambios) |
+| Formato de pesos | ONNX (`graphs.cpu/`, `graphs.gpu/`), más `tokenizer.json`, `package.json` y `reference.bin` |
 
 ## Arquitectura y entrenamiento
-
-No se dispone de informacion sobre la arquitectura interna del modelo base `MongoDB/voyage-4-nano` en la documentacion proporcionada: no se indica si es un transformer encoder, su numero de capas, dimension oculta ni el regimen de entrenamiento. Lo unico documentado es su funcion: generar representaciones vectoriales de 1.024 dimensiones a partir de texto de hasta 8.192 tokens.
-
-El trabajo realizado en este repositorio es exclusivamente de empaquetado. El packer de SIFT lee los pesos del fichero publicado y los escribe como grafos ONNX ejecutables con ONNX Runtime. Para el grafo de GPU convierte los pesos a 16 bits aplicando escalado para mantener los valores entre capas dentro de rango, y conserva la ultima normalizacion en 32 bits para limitar la perdida de precision. El fichero `reference.bin` almacena entradas de prueba junto con las salidas del grafo de 32 bits, de modo que cada carga se valida contra esas referencias. No hubo entrenamiento adicional ni ajuste fino.
+El paquete no entrena pesos nuevos: el empaquetador de `sift` lee los pesos desde el archivo publicado de `MongoDB/voyage-4-nano` y los escribe en grafos ONNX. Para el grafo de GPU realiza una conversión a 16 bits con escalado que mantiene los valores entre capas dentro de rango y conserva la última normalización en 32 bits. El modelo original es un encoder de embeddings que produce vectores de 1.024 dimensiones; la ficha disponible no detalla numero de capas, dimensiones internas ni composición del dataset de entrenamiento. El repositorio incluye `reference.bin`, con entradas de prueba y las salidas del grafo de 32 bits, de modo que cada carga se valida contra esas referencias. El paquete se identifica por el hash de su contenido, lo que permite integridad verificable frente a la release.
 
 ## Capacidades
-
-- Generacion de embeddings de texto de 1.024 dimensiones para similitud semantica.
-- Busqueda semantica y recuperacion de pasajes (retrieval) sobre documentos largos, con entradas de hasta 8.192 tokens.
-- Ejecucion en CPU mediante ONNX Runtime con el grafo de 32 bits.
-- Ejecucion en GPU mediante ONNX Runtime con el grafo de 16 bits.
-- Verificacion de integridad en cada carga: el motor comprueba los ficheros contra el checksum de la release y valida las salidas contra `reference.bin`.
-- Tokenizacion incluida en el propio repositorio (`tokenizer.json`).
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes, vision ni audio: es un modelo exclusivamente de embeddings.
-- Soporte multilingue: no disponible.
+- Generación de embeddings de 1.024 dimensiones a partir de consultas o pasajes para tareas de similaridad semántica (`pipeline: sentence-similarity`).
+- Procesamiento de entradas largas: el manifiesto declara вход hasta 8.192 tokens.
+- Recuperación y búsqueda semántica local: integrado en el motor `sift`, que verifica checksums de los archivos y ejecuta los grafos con ONNX Runtime.
+- Ejecución en dos backends: CPU con pesos float32 y GPU con pesos float16.
+- Validación determinista de resultados mediante `reference.bin` (compara salidas del grafo de 32 bits).
+- No se documentan capacidades de generación de texto, tool calling, razonamiento multi-paso, visión ni audio; el propósito declarado es exclusivamente embeddings.
 
 ## Casos de uso
-
-- Busqueda semantica local en aplicaciones de escritorio: SIFT carga el paquete por nombre, valida los checksums y ejecuta el grafo ONNX en el equipo del usuario, sin depender de una API externa de embeddings.
-- Recuperacion aumentada (RAG) en entornos con requisitos de privacidad: el modelo indexa fragmentos de documentacion interna de hasta 8.192 tokens por pasaje y permite recuperar los mas similares a una consulta sin enviar datos a terceros.
-- Indexacion de bases de conocimiento tecnicas: manuales, RFC, documentacion de API y tickets se vectorizan una sola vez y se consultan por similitud coseno en un indice vectorial local.
-- Deduplicacion y agrupacion de contenido: comparar embeddings de articulos, incidencias o correos para detectar duplicados o clusters tematicos.
-- Clasificacion zero-shot por prototipos: calcular el embedding de cada etiqueta y asignar a cada texto la etiqueta mas cercana, util cuando no hay datos etiquetados.
-- Filtrado previo en pipelines de atencion al cliente: recuperar los articulos de ayuda mas relevantes para una consulta antes de pasarla a un modelo generativo, reduciendo el contexto enviado.
-- Despliegue en servidores sin GPU: el grafo de 32 bits para CPU permite servir el modelo en infraestructura convencional cuando no hay acelerador disponible.
+- Búsqueda semántica local en escritorio: ejecutar el grafo ONNX con ONNX Runtime sobre `graphs.cpu/` para indexar y consultar documentos sin salida a red, usando los 8.192 tokens de entrada para pasajes largos.
+- Recuperación aumentada (RAG) en entornos con GPU: usar `graphs.gpu/` en float16 para calcular embeddings de chunks y consultas, con validación contra `reference.bin` para asegurar que la conversión a 16 bits no degrada las salidas.
+- Deduplicación de contenido: vectorizar títulos y párrafos de un corpus y agrupar por similitud coseno, tarea para la que basta la dimensión fija de 1.024 y el contexto largo.
+- Motor de búsqueda integrado con `sift`: distribuir el paquete por su nombre de modelo y hash; `sift` descarga el repositorio, comprueba cada archivo contra el checksum de la release y ejecuta los grafos.
+- Filtrado y clasificación cero-shot por similitud: comparar embeddings de entradas con embeddings de etiquetas o prototipos predefinidos para enrutado de tickets o moderación basada en cercanía semántica.
+- Evaluación reproducible en pipelines de CI: usar `reference.bin` como test de regresión al cambiar de backend (CPU vs. GPU) o al actualizar ONNX Runtime, verificando que la salida de 16 bits se mantiene dentro de tolerancia.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de recuperacion (MTEB, BEIR ni similares) para este paquete ni para el modelo base, y tampoco se documentan medidas de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- El repositorio ocupa 2,1 GB, lo que da una cota superior del espacio en disco necesario para ambos grafos y el tokenizer.
-- VRAM estimada: no disponible de forma explicita. El grafo GPU almacena los pesos en 16 bits, por lo que la huella de pesos es aproximadamente la mitad que la del grafo CPU; el total exacto depende del numero de parametros, que no se documenta.
-- GPU recomendadas: no disponible. Cualquier GPU compatible con ONNX Runtime (CUDA o similar) puede ejecutar el grafo de 16 bits.
-- Ejecucion en CPU: soportada de forma nativa mediante `graphs.cpu/`, sin necesidad de GPU.
-- Opciones de despliegue: ONNX Runtime a traves del motor SIFT (https://github.com/tobiaswuerth/sift). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son adecuados para un modelo de embeddings en formato ONNX.
+- VRAM estimada: no cuantificada en la información disponible; el repositorio ocupa 2,1 GB y contiene los grafos float32 (CPU) y float16 (GPU), por lo que el grafo de GPU requiere menos memoria que el de CPU.
+- GPU recomendadas: no especificadas; el formato float16 de `graphs.gpu/` es adecuado para GPUs con soporte de operaciones FP16 (por ejemplo, series RTX y A100/H100), pero no hay datos publicados de compatibilidad verificada.
+- Cabe en GPU de consumo: no confirmado en la información disponible.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU) consumido por `sift`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y no sería esperable para un modelo de embeddings en ONNX.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de rendimiento del modelo base ni de sus alternativas en la informacion proporcionada, por lo que la comparativa se limita a aspectos de formato y licencia.
-
-| Modelo | Tipo | Dimension del embedding | Contexto | Formato | Licencia |
+| Modelo | Tipo | Dimension de embedding | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tobiaswuerth/sift-voyage-4-nano` | Paquete ONNX de `MongoDB/voyage-4-nano` | 1.024 | 8.192 tokens | ONNX (32 y 16 bits) | Apache-2.0 |
-| `MongoDB/voyage-4-nano` | Modelo original | 1.024 | no disponible | no disponible | Apache-2.0 |
-| Alternativas de embeddings de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `tobiaswuerth/sift-voyage-4-nano` | Paquete ONNX del encoder `MongoDB/voyage-4-nano` | 1.024 | 8.192 tokens (según `package.json`) | Apache-2.0 | Hugging Face (repositorio de autor, 0 descargas, 0 likes) |
+| `MongoDB/voyage-4-nano` | Modelo original | 1.024 | no disponible en la información proporcionada | Apache-2.0 | Hugging Face (repositorio base) |
+| Otros modelos de embeddings | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Es un paquete de terceros: no esta afiliado ni respaldado por MongoDB, publicador del modelo original. Para producción conviene valorar el repositorio oficial `MongoDB/voyage-4-nano`.
-- Los pesos no se han reentrenado; cualquier limitacion del modelo base (sesgos, calidad en dominios concretos, comportamiento multilingue) se hereda sin cambios.
-- El grafo GPU usa pesos en 16 bits, lo que puede introducir diferencias numericas frente al grafo de 32 bits; la model card no cuantifica esa desviacion, solo indica que la normalizacion final se mantiene en 32 bits.
-- No hay informacion sobre idiomas soportados, por lo que no se puede garantizar un rendimiento adecuado fuera del idioma o idiomas con los que se entreno el modelo base.
-- No se publican benchmarks, latencias ni requisitos de memoria, lo que dificulta estimar costes de despliegue sin medirlos en el entorno objetivo.
-- El repositorio no registra descargas ni valoraciones, senal de que no ha sido validado por la comunidad.
-- Licencia Apache-2.0: permite uso comercial, pero deben conservarse `LICENSE` y `NOTICE` tal como se distribuyen.
-- El modelo solo produce embeddings; no debe usarse para generacion de texto ni para tareas que requieran razonamiento o salida estructurada.
+- Los pesos no se han entrenado de nuevo: cualquier limitación, sesgo o comportamiento del modelo original `MongoDB/voyage-4-nano` se conserva íntegramente.
+- El grafo de GPU usa float16 con escalado; las salidas pueden diferir ligeramente del grafo de 32 bits, por lo que `reference.bin` debe usarse con tolerancia explícita.
+- Idiomas soportados no disponibles: no hay garantía documentada de rendimiento multilingüe.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni agentes, y no debe emplearse en tareas fuera de embedding y similitud semántica.
+- El repositorio declara explícitamente no estar afiliado ni respaldado por el publicador del modelo original.
+- El contexto máximo (8.192 tokens) procede del manifiesto `package.json`; no hay documentación adicional sobre truncado, pooling o precisión más allá de lo indicado.
+- Licencia Apache-2.0 heredada con `LICENSE` y `NOTICE` sin cambios: conviene revisar las obligaciones de atribución en productos derivados.
+- El repositorio tiene 0 descargas y 0 likes y fue creado el 2026-12-23: no hay evidencia pública de uso en producción.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/tobiaswuerth/sift-voyage-4-nano
+- Repositorio del paquete: https://huggingface.co/tobiaswuerth/sift-voyage-4-nano
 - Modelo base: https://huggingface.co/MongoDB/voyage-4-nano
-- Motor SIFT: https://github.com/tobiaswuerth/sift
-- Revision del modelo base empaquetada: `587d8d6dcaec029a9779c2098d6af020e4a07c01`
+- Herramienta de empaquetado sift: https://github.com/tobiaswuerth/sift

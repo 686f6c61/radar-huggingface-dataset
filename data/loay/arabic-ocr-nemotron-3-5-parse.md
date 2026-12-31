@@ -1,123 +1,123 @@
 # loay/Arabic-OCR-Nemotron-3.5-Parse
 
 ## Resumen
+Arabic-OCR-Nemotron-3.5-Parse es un modelo de vision-lenguaje (VLM) de 630,8 millones de parametros especializado en OCR de documentos arabes impresos y de archivo. Lo publica el usuario loay en Hugging Face como fine-tuning de nvidia/Nemotron-3.5-Parse y convierte imagenes de paginas (escaneos densos en varias columnas, documentos degradados y tablas complejas) en Markdown en orden de lectura, con tablas representadas mediante marcado HTML `<table>`.
 
-Arabic-OCR-Nemotron-3.5-Parse es un modelo de vision-lenguaje (VLM) especializado en OCR de documentos arabigos impresos y de archivo, afinado por el usuario loay a partir del modelo base nvidia/Nemotron-3.5-Parse. Su tarea principal es transcribir paginas escaneadas (incluyendo documentos densos a multiples columnas, paginas degradadas y tablas complejas) a Markdown respetando el orden de lectura y con tablas en HTML, con una latencia mediana de aproximadamente 3,1 s por pagina en L40S.
+El modelo resuelve el cuello de botella del OCR arabe libre: la mayoria de VLM genericos degradan la fidelidad de caracteres arabes, los diacriticos y el orden de lectura en documentos historicos, mientras que los sistemas propietarios introducen coste por pagina y dependencia de la nube. Con 631M de parametros y unos 1,5 GB de VRAM en bfloat16, el modelo puede desplegarse en una sola GPU consumer o de gama profesional. Segun el autor, alcanza una latencia mediana de unos 3,1 s por pagina en una L40S.
 
-El modelo tiene 630.800.504 parametros (unos 631 millones) en precision bfloat16, lo que lo situa en la categoria de VLM ligeros desplegables en una sola GPU. Soporta arabe e ingles (codigos ar y en) y se distribuye bajo licencia openmdw-1.1 en formato safetensors con codigo personalizado, lo que exige confiar en la implementacion remota del repositorio.
-
-Es relevante ahora porque cubre un nicho poco atendido: el OCR de calidad sobre documentos arabigos con estructura compleja (tablas y orden de lectura) a un coste de inferencia muy bajo. Segun los datos del autor, su CER en Baseer es competitivo con modelos de mas del doble de tamano como Nuqta-0.8B y Nuqta-4B, y supera a Gemini 3.8 Flash en el set KITAB-PDF Reviewed, aunque con menor TEDS en tablas.
+Es relevante ahora por su combinacion de tamano reducido, licencia OpenMDW-1.1 y mejoras sustanciales frente al modelo base en los dos benchmarks declarados: reduce el CER de Baseer de 37,37% a 12,80% en Misraj-DocOCR y de 43,52% a 15,53% en KITAB-PDF Reviewed. Solo soporta arabe e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language Model (VLM) de tipo image-text-to-text, arquitectura `nemotron_parse` con codigo personalizado (detalle interno no disponible) |
-| Parametros totales | 630.800.504 (aproximadamente 631 M) segun metadatos del Hub |
+| Arquitectura | VLM de tipo `nemotron_parse` (modelo base `nvidia/Nemotron-3.5-Parse`), con requisito de `custom_code` en transformers |
+| Parametros totales | 630.800.504 (631M) |
 | Parametros activos | No aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (distribucion en bfloat16; no se documentan cuantizaciones) |
-| Idiomas soportados | Arabe (ar) e ingles (en) |
-| Licencia | openmdw-1.1 |
+| Tipos de cuantizacion | Pesos publicados en bfloat16; no se documentan variantes cuantizadas |
+| Idiomas soportados | Arabe (`ar`) e ingles (`en`) |
+| Licencia | OpenMDW-1.1 |
 | Formato de pesos | safetensors |
-
-Otros datos: repositorio de 1.3 GB, precision bfloat16, VRAM aproximada de 1.5 GB en bfloat16 segun el autor, pipeline image-text-to-text, libreria transformers con trust_remote_code.
+| Precision | bfloat16 |
+| Tamano del repositorio | 1,3 GB |
+| Pipeline | image-text-to-text |
+| Libreria | transformers (requiere `trust_remote_code`, segun el tag `custom_code`) |
+| Tokenizador | Normalizador NFC para preservar la fidelidad de caracteres arabes |
+| Descargas y likes | 87 descargas, 1 like en el momento de la consulta |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura del VLM `nvidia/Nemotron-3.5-Parse`, identificado en el Hub con el tipo de modelo `nemotron_parse`, y se specializa en la transcripcion de paginas a Markdown con tablas HTML. No hay informacion publicada sobre el numero de capas, dimensiones ocultas, encoder visual ni longitud de contexto. El proceso de inferencia recomendado por el autor usa un tokenizador con normalizacion NFC y una decodificacion con cache de KV y codificacion del ViT una sola vez (`infer.py`), mas rapida que una llamada estandar a `generate()`.
 
-El modelo es un VLM afinado sobre nvidia/Nemotron-3.5-Parse, con arquitectura identificada en los metadatos como `nemotron_parse`. No se proporciona en la documentacion disponible el detalle interno de la torre de vision ni del decoder (tipo de atencion, numero de capas, dimensiones). El autor destaca dos detalles tecnicos de inferencia: un normalizador de tokenizer NFC que preserva la fidelidad de los caracteres arabigos, y una decodificacion con KV cache y "ViT-once" (procesar la imagen una sola vez) implementada en el script `infer.py` incluido, que es notablemente mas rapida que la generacion sin cache.
-
-La afinacion se dirige a transcripcion de documentos arabigos a Markdown con tablas HTML. La model card menciona pruebas sobre los conjuntos Misraj/Misraj-DocOCR (n=400) y Misraj/KITAB_pdf_to_markdown_reviewed (n=62), evaluados con la herramienta upstream `nuqta_score.py` sin recorte ni eliminacion de bucles, y con la suite simetrica de Waraqa para CER exact-letter y token-multiset F1. No se informa en la informacion disponible del numero de tokens de entrenamiento, composicion del dataset, ni de un proceso especifico de RLHF o DPO.
+El fine-tuning lo ha realizado el autor del repositorio (loay) sobre `nvidia/Nemotron-3.5-Parse`. No hay informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF, DPO o rejection sampling. El autor si indica que las mejoras se evaluan frente al modelo base sin modificar, y que para comparar tablas convirtio las tablas LaTeX del modelo base con el convertidor oficial `latex2html.py` de NVIDIA. La innovacion practica del modelo es el objetivo de salida (Markdown con tablas HTML) junto con la normalizacion NFC y la inferencia con cache, orientadas a reducir errores de caracteres arabes y latencia por pagina.
 
 ## Capacidades
-
-- OCR de documentos arabigos impresos y de archivo, incluyendo escaneos degradados y paginas densas a multiples columnas.
-- Salida en Markdown con orden de lectura correcto y tablas complejas en HTML.
-- Transcripcion de tablas con evaluacion especifica de estructura (TEDS y MARS).
-- Soporte de ingles junto con arabe.
-- Prompts estructurados mediante etiquetas de control incluidas en el prompt de ejemplo (`</s>`, `<no_bbox>`, `<no_classes>`, `<output_markdown>`, `<predict_no_text_in_pic>`), que controlan el formato de salida.
-- Inferencia conversacional y multimodo image-text-to-text.
-- Decodificacion con KV cache y procesado de ViT una sola vez a traves de `infer.py`, con un guard contra bucles repetitivos.
-- No se documentan tool calling, function calling, uso de agentes ni capacidades de audio en la informacion disponible.
+- OCR de documentos arabes impresos y de archivo: escaneos densos en varias columnas, paginas degradadas y documentos con tipografias antiguas.
+- Generacion de Markdown en orden de lectura, con parrafos, encabezados y estructura de documento.
+- Extraccion de tablas complejas como marcado HTML `<table>` dentro de la salida Markdown.
+- Salida conversacional y compatible con endpoints inferencia del Hub (`endpoints_compatible`), ademas de soporte multi-turno.
+- Transcripcion de texto en arabe y en ingles.
+- No se documenta soporte de tool calling ni de function calling en la informacion disponible.
+- No se documenta modo de razonamiento explicito ni etiquetas think en la informacion disponible.
+- No se documenta vision general mas alla del OCR de documentos, ni audio.
 
 ## Casos de uso
-
-- Digitalizacion de archivos historicos arabigos: el modelo transcribe paginas antiguas y degradadas a Markdown, permitiendo indexar fondos documentales sin OCR propietario basado en la nube.
-- Procesamiento de libros y memorias a multiples columnas: el orden de lectura preservado permite reconstruir el flujo de texto de paginas densas en un unico Markdown utilizable.
-- Extraccion de tablas de documentos administrativos: la salida HTML de tablas (con TEDS de referencia de 49,96 en DocOCR) sirve como entrada a pipelines ETL que cargan datos tabulares en bases de datos.
-- Pipeline de PDF a Markdown en lotes: combinado con KITAB-PDF el modelo rinde con CER Baseer de 15,53% y chrF de 87,93, adecuado para convertir corpus PDF a Markdown de forma reproducible.
-- Aplicaciones en produccion con requisitos de baja latencia: con 1,5 GB de VRAM y unos 3,1 s por pagina en L40S, puede ejecutarse en una sola GPU y atender cargas documentales medianas sin infraestructura dedicada.
-- Despliegue en entornos con restricciones de privacidad: al ser un modelo abierto ejecutable en local, es valido para documentos sensibles que no deben salir a servicios cloud.
-- Integracion como componente en un stack OCR hibrido: puede combinarse con el modelo hermano `loay/pg-ocr-shared-v1` (ONNX puro en CPU) para escenarios sin GPU y con `loay/Arabic-OCR-LightOnOCR-3-0.8B` cuando se requiere mayor calidad en tablas.
+- Digitalizacion de fondos de archivo: el modelo convierte paginas escaneadas de libros, periodicos y actas de archivo a Markdown en orden de lectura, lo que permite indexar el texto en buscadores o repositorios digitales sin transcripcion manual. Es adecuado por su especializacion en documentos degradados y por su coste de inferencia reducido.
+- Conversion de PDF a Markdown para RAG: un pipeline de OCR extrae texto y tablas de PDFs arabes para ingesta en sistemas de recuperacion aumentada; la salida Markdown y las tablas HTML reducen el trabajo de postprocesado antes de chunking y embedding.
+- Extraccion de tablas financieras y administrativas: documentos que contienen tablas densas se transcriben con marcado HTML, facilitando su conversion a CSV o DataFrame mediante parsers HTML. El modelo logra TEDS de 49,96 en Misraj-DocOCR y 55,12 en KITAB-PDF Reviewed.
+- Atencion al ciudadano con documentos arabes: un formulario o justificante en arabe se transcribe a texto estructurado para que un agente o un sistema backend lo valide, manteniendo la dependencia del OCR local y evitando enviar documentos personales a servicios en la nube.
+- Digitalizacion de legislacion y boletines oficiales: el modelo permite seguir el flujo de actualizaciones de boletines oficiales en arabe y preparar una base de texto estructurado para consulta semantica; sus valores de chrF (89,78 y 87,93) indican una transcripcion fiel de caracteres a nivel de secuencia.
+- Pipelines de control de calidad documental: dentro de un flujo de captura de documentos empresariales, el OCR genera una transcripcion Markdown que se compara con el documento original o con un sistema secundario para detectar paginas mal digitalizadas; la latencia de unos 3,1 s por pagina en L40S permite procesar lotes sin colas prolongadas.
+- Procesos de revision con humanos: la salida en Markdown con tablas HTML puede mostrarse en un editor para revision y correccion, con un coste de despliegue de 1,5 GB de VRAM en bfloat16.
 
 ## Benchmarks y rendimiento
+Los resultados que siguen son los declarados por el autor en la model card (no verificados por Hugging Face). Se comparan el modelo base y el fine-tuning sobre dos conjuntos de evaluacion, con las metricas calculadas por `nuqta_score.py` (Baseer, arXiv:2509.18174 apartado 7.1, sin recortes ni eliminacion de bucles) y por las metricas de Waraqa (`eval/score_suite.py`).
 
-Resultados declarados por el autor (no verificados en el model-index, `verified: false`) sobre Misraj/Misraj-DocOCR (n=400) y Misraj/KITAB_pdf_to_markdown_reviewed (n=62). El propio autor advierte de que un atributo HTML defectuoso emitido por el modelo provoco un `ValueError` en TableTree upstream y se puntuo 0,0 en una pagina en cada split (marcado con asterisco).
+Mejora frente a `nvidia/Nemotron-3.5-Parse` sin modificar (las tablas del base convertidas con `latex2html.py` de NVIDIA):
 
-### Misraj-DocOCR (n=400)
+| Dataset | Baseer CER | Plain Exact-Letter CER | chrF | TEDS | MARS | Token-Multiset F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Misraj-DocOCR (n=400) | 37,37% → 12,80% | 33,07% → 10,56% | 77,56 → 89,78 | 29,93 → 49,96 | 53,74 → 69,87 | 77,95% → 90,15% |
+| KITAB-PDF Reviewed (n=62) | 43,52% → 15,53% | 31,82% → 11,18% | 73,37 → 87,93 | 19,36 → 55,12 | 46,37 → 71,53 | 71,29% → 89,05% |
 
-| Modelo | Baseer CER | chrF | TEDS | MARS | Plain Exact-Letter CER | Plain Median CER | Token-Multiset F1 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Arabic-OCR-LightOnOCR-3-0.8B | 11,77% | 90,93 | 57,04 | 73,98 | 9,34% | 3,27% | 91,10% |
-| **Arabic-OCR-Nemotron-3.5-Parse** | 12,80% | 89,78 | 49,96* | 69,87 | 10,56% | 3,76% | 90,15% |
-| Nuqta-0.8B (GPU) | 13,53% | no disponible | 67,31 | 77,11 | 10,34% | 3,77% | 86,45% |
-| Gemini 3.8 Flash (cloud) | 14,72% | no disponible | 67,59 | 78,53 | 10,94% | 2,31% | 92,40% |
-| Nuqta-4B (GPU) | 14,99% | no disponible | 74,40 | 81,78 | 12,18% | 3,11% | 85,76% |
-| PG-OCR v2.0.0 multi (CPU) | 15,74% | 86,93 | 43,21 | 65,07 | 13,38% | 5,10% | 87,97% |
-| Waraqa v1 (CPU) | 23,55% | no disponible | 38,29 | 59,16 | 19,68% | 11,68% | 77,97% |
+Comparativa en Misraj-DocOCR (n=400) declarada por el autor:
 
-### KITAB-PDF Reviewed (n=62)
+| Modelo | Baseer CER | chrF | TEDS | MARS | Plain Exact-Letter CER | Token-Multiset F1 |
+|---|---:|---:|---:|---:|---:|---:|
+| loay/Arabic-OCR-LightOnOCR-3-0.8B | 11,77% | 90,93 | 57,04 | 73,98 | 9,34% | 91,10% |
+| loay/Arabic-OCR-Nemotron-3.5-Parse | 12,80% | 89,78 | 49,96 | 69,87 | 10,56% | 90,15% |
+| Nuqta-0.8B (GPU) | 13,53% | no disponible | 67,31 | 77,11 | 10,34% | 86,45% |
+| Gemini 3.8 Flash (nube) | 14,72% | no disponible | 67,59 | 78,53 | 10,94% | 92,40% |
+| Nuqta-4B (GPU) | 14,99% | no disponible | 74,40 | 81,78 | 12,18% | 85,76% |
+| PG-OCR v2.0.0 multilingue (CPU) | 15,74% | 86,93 | 43,21 | 65,07 | 13,38% | 87,97% |
+| g3ida/absir-arabic-ocr-mini-v1.1 | 17,10% | 86,00 | 41,80 | 63,90 | no disponible | no disponible |
+| Waraqa v1 (CPU) | 23,55% | no disponible | 38,29 | 59,16 | 19,68% | 77,97% |
 
-| Modelo | Baseer CER | chrF | TEDS | MARS | Plain Exact-Letter CER | Plain Median CER | Token-Multiset F1 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Arabic-OCR-LightOnOCR-3-0.8B | 13,17% | 90,12 | 62,50 | 76,31 | 10,27% | 3,15% | 91,28% |
-| Nuqta-0.8B (GPU) | 14,09% | no disponible | 61,02 | 74,18 | 13,49% | 3,78% | 86,66% |
-| Nuqta-4B (GPU) | 14,38% | no disponible | 63,07 | 76,26 | 11,19% | 4,55% | 88,60% |
-| **Arabic-OCR-Nemotron-3.5-Parse** | 15,53% | 87,93 | 55,12* | 71,53 | 11,18% | 4,23% | 89,05% |
-| Gemini 3.8 Flash (cloud) | 15,66% | no disponible | 66,29 | 78,25 | 12,50% | 4,48% | 90,73% |
-| Waraqa v1 (CPU) | 23,80% | no disponible | 54,85 | 69,32 | 19,21% | 9,75% | 84,37% |
+Otros datos declarados: en Misraj-DocOCR el modelo logra un Plain Median CER de 3,76% y en KITAB-PDF Reviewed de 4,23%. El autor senala 2 ejecuciones "runaway" y 0 errores en Misraj-DocOCR, sin errores en KITAB-PDF Reviewed. No se publican resultados de MMLU, HumanEval ni GSM8K, que no aplican a una tarea de OCR.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 1,5 GB en bfloat16, segun el autor.
-- GPU recomendadas: el autor reporta una latencia mediana de unos 3,1 s/pagina en una NVIDIA L40S; por su tamano (631 M) el modelo es adecuado para RTX 3090, RTX 4090, A10 y A100/H100, aunque no se publican mediciones especificas en estas tarjetas.
-- Cabe en GPU de consumo: si, dado que 1,5 GB de VRAM en bfloat16 es inferior a la memoria de cualquier GPU consumer moderna (e.g., RTX 3060 12 GB hacia arriba). No se documentan pesos GGUF para llama.cpp.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (codigo personalizado obligatorio), script `infer.py` recomendado del propio repositorio. No se documentan recetas para vLLM, TGI, Ollama ni llama.cpp.
-- Latencia y throughput: mediana aproximada de 3,1 s/pagina en L40S con `infer.py`; el autor indica que la decodificacion con KV cache y ViT-once es "mucho mas rapida" que `generate()` sin cache, pero no da cifras de throughput agregado.
+- VRAM estimada: unos 1,5 GB en bfloat16, segun el autor. El repositorio ocupa 1,3 GB en disco.
+- GPU recomendadas para referencia del autor: L40S, con una latencia mediana de aproximadamente 3,1 s por pagina usando el script `infer.py`.
+- GPU consumer: con 1,5 GB de VRAM en bfloat16 cabe en practicamente cualquier GPU consumer moderna con soporte de bfloat16 (RTX 4060/4070/4080/4090, entre otras). No hay datos publicados de rendimiento en estas tarjetas.
+- Opciones de despliegue: transformers con `trust_remote_code` y el script `infer.py` del repositorio (cache de KV y ViT una sola vez). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible; el repositorio no publica pesos GGUF.
+- Latencia y throughput: mediana de 3,1 s por pagina en L40S; no se publican cifras de throughput por lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER Baseer (DocOCR / KITAB) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Baseer CER (Misraj-DocOCR) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Arabic-OCR-Nemotron-3.5-Parse | 631 M | no disponible | 12,80% / 15,53% | openmdw-1.1 | Hugging Face, safetensors |
-| loay/Arabic-OCR-LightOnOCR-3-0.8B | 853 M | no disponible | 11,77% / 13,17% | no disponible | Hugging Face, safetensors |
-| loay/pg-ocr-shared-v1 | no disponible | no disponible | 15,74% (DocOCR) / no disponible | no disponible | Hugging Face, ONNX CPU |
-| Nuqta-0.8B | no disponible | no disponible | 13,53% / 14,09% | no disponible | evaluado en GPU |
-| Nuqta-4B | no disponible | no disponible | 14,99% / 14,38% | no disponible | evaluado en GPU |
-| Waraqa v1 | no disponible | no disponible | 23,55% / 23,80% | no disponible | evaluado en CPU |
-| Gemini 3.8 Flash | no disponible (cloud) | no disponible | 14,72% / 15,66% | propietaria | servicio cloud |
+| loay/Arabic-OCR-Nemotron-3.5-Parse | 631M | no disponible | 12,80% | OpenMDW-1.1 | Hugging Face, pesos safetensors |
+| loay/Arabic-OCR-LightOnOCR-3-0.8B | 853M | no disponible | 11,77% | no disponible | Hugging Face |
+| SalahALHaismawi/Nuqta-Arabic-OCR-0.8B | ~0,8B | no disponible | 13,53% | no disponible | Hugging Face |
+| SalahALHaismawi/Nuqta-Arabic-OCR-4B | ~4B | no disponible | 14,99% | no disponible | Hugging Face |
+| lightonai/LightOnOCR-3-0.8B (base) | ~0,8B | no disponible | 28,32% | no disponible | Hugging Face |
 
-La licencia openmdw-1.1 y la disponibilidad publica en Hugging Face otorgan a este modelo una ventaja frente a alternativas cerradas como Gemini 3.8 Flash, mientras que, segun los propios numeros del autor, el modelo hermano Arabic-OCR-LightOnOCR-3-0.8B ofrece mejores CER, chrF, TEDS y token-multiset F1 a cambio de una huella algo mayor (853 M frente a 631 M).
+La ficha no dispone de datos de contexto para ninguno de los modelos comparados. En el conjunto comparativo declarado por el autor, el modelo aqui descrito obtiene el segundo mejor CER y chrF, queda por detras de Nuqta en TEDS (49,96 frente a 67,31-74,40) y en MARS (69,87 frente a 77,11-81,78), y por delante de Gemini 3.8 Flash en Baseer CER.
 
 ## Limitaciones y advertencias
-
-- Sesgos: no se documentan sesgos especificos, pero un modelo de OCR entrenado en corpus arabigos concretos puede degradarse en otras variedades dialectales o tipograficas. No disponible informacion al respecto.
-- Alucinacion y bucles: el modelo puede entrar en bucles repetitivos (el autor reporta 2 runaways en DocOCR y recomienda usar el guard de `infer.py`), y puede emitir Markdown/HTML malformado (una tabla con atributo HTML invalido puntuada como 0).
-- Fidelidad de caracteres: el autor advierte de la necesidad de usar el normalizador NFC del tokenizer para preservar la fidelidad de los caracteres arabigos; usarlo sin el puede degradar la transcripcion.
-- Codigo personalizado: requiere `trust_remote_code=True` en transformers, lo que obliga a auditar el codigo del repositorio antes de ejecutarlo en produccion.
-- Contexto: la longitud de contexto no esta documentada, lo que limita las garantias sobre documentos muy extensos en una sola pasada.
-- Idiomas: solo se declara soporte de arabe e ingles; no se garantiza rendimiento en otros idiomas.
-- Licencia: openmdw-1.1; no se detallan en la informacion disponible restricciones concretas de uso comercial, por lo que conviene revisar el texto completo de la licencia antes de utilizarlo en produccion.
-- Verificacion de benchmarks: todos los resultados del model-index llevan `verified: false`, es decir, son declaraciones del autor no verificadas por terceros.
-- Despliegue: la inclusion de codigo personalizado y la ausencia de soporte documentado para vLLM/TGI/llama.cpp dificultan su integracion directa en stacks de servido ya consolidados.
+- El entrenamiento y la evaluacion proceden de dos conjuntos concretos (Misraj-DocOCR y KITAB-PDF Reviewed); no se ha documentado el comportamiento en otros dominios, tipografias o calidades de escaneo.
+- Los resultados de benchmarks son declarados por el autor y figuran como no verificados en el model-index.
+- El TEDS del modelo (49,96) es el mas bajo del grupo de modelos arabes de gama similar, pese a la mejora frente al base; conviene validar la extraccion de tablas en documentos propios antes de produccion.
+- Algunas metricas de la model card incluyen textos de referencia o comparacion de terceros; considerese que las cifras de Gemini y otros modelos provienen del autor y no de una evaluacion independiente.
+- Riesgo de alucinacion y de "runaway": el autor documenta 2 ejecuciones runaway en 400 paginas en Misraj-DocOCR, por lo que conviene implementar limite de tokens y deteccion de bucles en produccion.
+- La normalizacion NFC es necesaria para no alterar caracteres arabes; usarla de forma distinta puede modificar las metricas de CER.
+- Solo cubre arabe e ingles; no se documenta comportamiento multilingue fuera de esos idiomas.
+- Requiere codigo personalizado (`trust_remote_code`) y el script de inferencia del repositorio; la latencia sin la cache de KV puede ser sensiblemente mayor.
+- La licencia es OpenMDW-1.1: no se detallan aqui las condiciones totales de uso comercial, por lo que debe revisarse el texto completo antes de adoptarla en produccion.
+- El contexto maximo de entrada no esta documentado, lo que dificulta dimensionar lotes de paginas o documentos muy extensos.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/loay/Arabic-OCR-Nemotron-3.5-Parse
+- Repositorio en Hugging Face: https://huggingface.co/loay/Arabic-OCR-Nemotron-3.5-Parse
 - Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Parse
-- Modelo hermano (LightOnOCR): https://huggingface.co/loay/Arabic-OCR-LightOnOCR-3-0.8B
-- Modelo hermano (ONNX CPU): https://huggingface.co/loay/pg-ocr-shared-v1
-- Dataset DocOCR: https://huggingface.co/datasets/Misraj/Misraj-DocOCR
+- Modelo hermano: https://huggingface.co/loay/Arabic-OCR-LightOnOCR-3-0.8B
+- Modelo ONNX para CPU: https://huggingface.co/loay/pg-ocr-shared-v1
+- Dataset Misraj-DocOCR: https://huggingface.co/datasets/Misraj/Misraj-DocOCR
 - Dataset KITAB-PDF Reviewed: https://huggingface.co/datasets/Misraj/KITAB_pdf_to_markdown_reviewed
-- Paper Baseer (arXiv 2509.18174): https://arxiv.org/abs/2509.18174
-- Repro nuqta-ocr y script de evaluacion: https://github.com/SalahAlHaismawi/nuqta-ocr/blob/main/benchmarks/score.py
+- Repositorio de evaluacion nuqta-ocr: https://github.com/SalahAlHaismawi/nuqta-ocr/blob/main/benchmarks/score.py
+- Paper Baseer: https://arxiv.org/abs/2509.18174
+- Modelo comparable Nuqta-0.8B: https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B
+- Modelo comparable Nuqta-4B: https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-4B
+- Modelo comparable LightOnOCR-3-0.8B: https://huggingface.co/lightonai/LightOnOCR-3-0.8B
+- Modelo comparable PG-OCR v2.0.0 multilingue: https://huggingface.co/loay/pg-ocr-multilingual-v1
+- Modelo comparable absir-arabic-ocr-mini-v1.1: https://huggingface.co/g3ida/absir-arabic-ocr-mini-v1.1
+- Modelo comparable Waraqa v1: https://huggingface.co/ieasybooks-org/waraqa

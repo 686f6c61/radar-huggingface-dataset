@@ -2,106 +2,104 @@
 
 ## Resumen
 
-NeuralDaredevil-8B-abliterated-i1-GGUF es la version cuantizada en formato GGUF del modelo mlabonne/NeuralDaredevil-8B-abliterated, un modelo de lenguaje de 8.030 millones de parametros basado en la arquitectura LlamaForCausalLM. La ficha corresponde al repositorio ggufvault/NeuralDaredevil-8B-abliterated-i1-GGUF, publicado por ggufvault el 14 de diciembre de 2026 y actualizado el 28 de diciembre de 2026, con cuantizaciones generadas mediante llama.cpp.
+NeuralDaredevil-8B-abliterated-i1-GGUF es un repositorio de archivos GGUF cuantizados del modelo mlabonne/NeuralDaredevil-8B-abliterated, publicado por el usuario ggufvault. El modelo base es un Llama de 8.030 millones de parametros derivado de la linea NeuralDaredevil/Daredevil-8B-abliterated de mlabonne, afinado con DPO sobre el dataset mlabonne/orpo-dpo-mix-40k y con un proceso de "abliteracion" orientado a reducir los rechazos del modelo en conversacion.
 
-El modelo es una variante "abliterated" (sin rechazo) del linaje mlabonne/Daredevil-8B-abliterated, pensada para generacion de texto conversacional sin las capas de rechazo de seguridad tipicas de los modelos alineados. El repositorio ofrece dos cuantizaciones non-lineares IQ de 4 bits (IQ4_NL e IQ4_XS) elaboradas con calibracion imatrix, orientadas a despliegue local en equipos con aproximadamente 6 GB de RAM o VRAM.
+La relevancia de este repositorio es practica: ofrece cuantizaciones no lineales de tipo IQ (IQ4_NL e IQ4_XS) generadas con llama.cpp y calibradas con un corpus iMatrix mixto, pensadas para ejecutar el modelo en local con Ollama, llama.cpp, LM Studio, Jan u Open WebUI en GPU de consumo. El contexto maximo es de 8.192 tokens.
 
-Su relevancia practica radica en que permite ejecutar un modelo de 8B con contexto de 8.192 tokens en hardware de consumo (portatiles, GPUs de gama media, Mac con Apple Silicon) mediante Ollama, llama.cpp, LM Studio, Jan o Open WebUI, a cambio de asumir las implicaciones de seguridad y las obligaciones de la licencia llama3.
+El modelo pesa 8.03B parametros y se distribuye bajo licencia llama3, con plantilla de chat Llama 3 y dos archivos de pesos de 4,89 GB y 5,10 GB respectivamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LlamaForCausalLM (transformer decoder-only) |
-| Parametros totales | 8.030.261.248 (8,03B) |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros totales | 8.030.261.248 (~8,03 B) |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | IQ4_NL (~4,50 bpw, 5,10 GB) e IQ4_XS (~4,25 bpw, 4,89 GB), ambas con calibracion imatrix y proteccion de tensores de salida/embedding en Q8_0 |
+| Tipos de cuantizacion | IQ4_NL (~4,50 bpw) e IQ4_XS (~4,25 bpw); los K-quants estaticos (Q8_0, Q6_K, Q5_K_M, Q4_K_M) estan en un repositorio separado |
 | Idiomas soportados | no disponible |
 | Licencia | llama3 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (generado con llama.cpp; el modelo base en transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only LlamaForCausalLM con 8,03B de parametros, sin mezcla de expertos, y una ventana de contexto maxima de 8.192 tokens. El template de chat es el de Llama 3, copiado del modelo base mlabonne/NeuralDaredevil-8B-abliterated, con 389 caracteres y compatible con `--jinja`. Los tokens de parada/EOS son `<|eot_id|>` y `<|eom_id|>`. Los valores de muestreo por defecto en `generation_config.json` son temperatura 0,6 y top_p 0,9.
+El modelo base es un transformer tipo Llama (LlamaForCausalLM) de 8,03B parametros. El linaje indicado en la model card es mlabonne/NeuralDaredevil-8B-abliterated, a su vez derivado de mlabonne/Daredevil-8B-abliterated. El afinado declarado utiliza el dataset mlabonne/orpo-dpo-mix-40k y tecnicas DPO (entre los tags figuran "dpo" y "orpo"), y el nombre "abliterated" indica un proceso de abliteracion aplicado al modelo para reducir los comportamientos de rechazo.
 
-El modelo base fue entrenado sobre el dataset mlabonne/orpo-dpo-mix-40k (etiquetado como `dpo` en el repositorio), que combina datos de optimizacion de preferencias. La variante "abliterated" se obtiene mediante intervencion en los componentes de rechazo del modelo, de modo que el modelo no aplica negativas sistematicas a peticiones restrictivas. El proceso concreto de abliteracion y el volumen total de tokens de entrenamiento no estan disponibles en la informacion proporcionada.
-
-La cuantizacion la realiza ggufvault con llama.cpp usando calibracion imatrix sobre el corpus `bartowski_v6` (GGUFVault v6 Hybrid, que mezcla chat, tool, codigo y chain-of-thought), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. La calibracion emplea `--chunks 40` y `--chunk 512`, es decir, unos 20.480 tokens de calibracion, con perfil de proteccion de tensores `sota_protect` y referencia `bartowski_v6`.
+Las cuantizaciones de este repositorio se han generado con llama.cpp mediante cuantizacion no lineal IQ con proteccion de tensores de salida/embedding en Q8_0 y perfil "sota_protect". La calibracion iMatrix emplea el corpus bartowski_v6 (GGUFVault v6 Hybrid: chat, herramientas, codigo y cadena de razonamiento), compuesto por calibration_datav5.txt de Bartowski, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, con parametros de calibracion --chunks 40 y --chunk 512 (~20.480 tokens). No se dispone en la informacion proporcionada de datos sobre el numero de tokens de preentrenamiento ni de la composicion completa del dataset del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con template Llama 3.
-- Razonamiento y matematicas: el modelo base declara 71,8 de accuracy en GSM8k (5-shot).
-- Generacion de codigo: el calibrado incluye instrucciones de codigo en Python y el linaje del modelo incorpora datos de codigo; no hay benchmark de codigo especifico publicado para este modelo.
-- Tool calling / function calling: el repositorio etiqueta la calibracion con datos de herramientas y sugiere compatibilidad con flujos de function calling, aunque no se documenta una plantilla de llamadas especifica.
-- Capacidades de agente y razonamiento multi-paso: el corpus de calibracion incluye chain-of-thought, pero no hay evaluacion publicada de tareas de agente.
-- Modo "abliterated": el modelo no bloquea peticiones sensibles mediante rechazo sistematico.
-- Capacidades multilingues: no disponibles; el modelo se presenta como conversacional en ingles por la composicion de sus datos.
-- Sin capacidades de vision ni audio.
+- Generacion de texto conversacional multi-turno, con plantilla de chat Llama 3 (etiquetas de rol start_header_id/end_header_id y fin de turno eot_id).
+- Razonamiento matematico y de sentido comun: el modelo base reporta resultados en GSM8k, ARC, HellaSwag, MMLU y Winogrande.
+- Afinado para dialogo y respuesta sin rechazos (abliterado) gracias al ajuste DPO.
+- Coherencia de cadena de razonamiento (CoT): el corpus de calibracion incluye ejemplos de CoT.
+- Soporte de conversacion con system prompt y prompt de usuario mediante plantilla jinja2 embebida en el GGUF (compatible con --jinja).
+- Thening mode / vision / audio / tool calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente local en portatil: el modelo puede ejecutarse con IQ4_XS (4,89 GB) en un portatil con 8 GB de RAM usando Ollama o llama.cpp, con hasta 8.192 tokens de contexto, lo que permite conversaciones largas sin conexion.
-- Generacion de codigo asistida en IDE: con IQ4_NL (5,10 GB) y contexto de 8K se pueden completar tareas de autocompletado y explicacion de fragmentos de Python, aunque para produccion conviene validar las salidas con tests.
-- Resolucion de problemas matematicos paso a paso: el base obtiene 71,8 en GSM8k y el calibrado incluye datos de gsm8k, lo que lo hace adecuado para explicaciones razonadas de ejercicios de nivel escolar en estudios o prototipos educativos.
-- Chat conversacional sin filtros para investigacion de seguridad: el modo abliterated permite estudiar comportamiento de modelos sin rechazo sistematico, por ejemplo para evaluar la eficacia de alineamiento o construir datasets de evaluacion.
-- Prototipado de agentes y function calling en local: con llama.cpp y `--jinja` activado se puede exponer el modelo a un servidor compatible con OpenAI para pruebas de pipelines de herramientas sin coste de API.
-- Generacion de texto en entornos sin internet o con privacidad estricta: el despliegue GGUF local con LM Studio o Open WebUI evita enviar datos a proveedores externos, relevante en prototipos que manejan informacion sensible.
+- Chat local en escritorio: ejecutar el modelo IQ4_XS (4,89 GB) con Ollama o LM Studio en un portatil con GPU de 8 GB VRAM, manteniendo conversaciones de hasta 8.192 tokens de contexto.
+- Asistente de codigo en CLI: cargar el GGUF con llama.cpp para autocompletado y explicacion de fragmentos de codigo, dado que la calibracion incluye ejemplos de Python de python_code_instructions_18k_alpaca.
+- Generacion de contenido creativo sin filtros corporativos: la variante abliterated reduce los rechazos del modelo en tareas de escritura creativa y roleplay, util en entornos de investigacion controlados.
+- Prototipado de aplicaciones conversacionales offline: usar el modelo como backend de Open WebUI en una red sin conexion a Internet, aprovechando el formato GGUF y la plantilla jinja2 compatible con --jinja.
+- Evaluacion de cuantizaciones: comparar IQ4_NL frente a IQ4_XS en la misma tarea para medir la perdida de calidad frente al modelo base de 8,03B en un corpus propio.
+- Investigacion sobre sesgos y abliteracion: usar el modelo para analizar el efecto de la abliteracion y el DPO sobre el comportamiento de rechazo y la calidad de las respuestas en benchmarks de sentido comun.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes corresponden al modelo base upstream mlabonne/NeuralDaredevil-8B-abliterated, tal como se recogen en el README del repositorio cuantizado:
+Resultados reportados por el modelo base (mlabonne/NeuralDaredevil-8B-abliterated), copiados en la model card; no hay benchmarks propios para las cuantizaciones IQ4_NL e IQ4_XS:
 
-| Benchmark | Resultado |
+| Benchmark | Puntuacion |
 |---|---:|
-| AI2 Reasoning Challenge (25-shot, accuracy normalizada) | 69,28 |
+| ARC (25-shot, accuracy normalizada) | 69,28 |
 | HellaSwag (10-shot, accuracy normalizada) | 85,05 |
 | MMLU (5-shot, accuracy) | 69,1 |
 | TruthfulQA (0-shot, mc2) | 60 |
 | Winogrande (5-shot, accuracy) | 78,69 |
 | GSM8k (5-shot, accuracy) | 71,8 |
 
-No se han publicado benchmarks especificos de las cuantizaciones IQ4_NL e IQ4_XS de este repositorio, ni comparativas medidas contra Q4_K_M u otros formatos.
+No se han publicado resultados de benchmarks especificos de las cuantizaciones IQ en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima estimada para inferencia completa en GPU: ~6,0 GB con IQ4_XS (4,89 GB de pesos) y ~6,2 GB con IQ4_NL (5,10 GB de pesos), segun el propio README. A esos valores hay que anadir el espacio para la KV cache con contextos largos.
-- GPUs recomendadas: RTX 3060 12 GB, RTX 3070/4060 Ti 8 GB, RTX 4090, A100 o H100. Cualquier GPU con 8 GB o mas de VRAM puede alojar el modelo completo a 4 bits.
-- Caben en GPUs consumer de gama media (RTX 3060 12 GB, RTX 4060 Ti 8 GB) y en Apple Silicon con 16 GB unificados. Con 8 GB de RAM total conviene usar IQ4_XS y contextos cortos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles; el README no publica mediciones de tokens por segundo.
-- Descarga recomendada por el autor: IQ4_XS (4,89 GB), mejor equilibrio entre memoria y calidad dentro del repositorio.
+- VRAM estimada: ~6,0 GB para IQ4_XS y ~6,2 GB para IQ4_NL segun la tabla del repositorio (incluyendo overhead de contexto y runtime).
+- Tamano en disco: 4,89 GB (IQ4_XS) y 5,10 GB (IQ4_NL).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM (RTX 3060 Ti/3070/4060 Ti, RTX 4070, RTX 4090, A10, L4). En A100/H100 sobra capacidad, pero el modelo esta pensado para despliegue local.
+- Cabe en GPU de consumo: si, en GPUs de 8 GB o mas con cuantizacion IQ4; en GPUs de 6 GB requiere descarga parcial a RAM o cuantizacion mas agresiva no incluida en este repositorio.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (y cualquier runtime兼容 con GGUF).
+- Latencia y throughput: no disponible en la informacion proporcionada.
+- Defaults de muestreo del modelo base: temperature=0,6, top_p=0,9.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Cuantizacion objectivo | Notas |
+| Modelo | Parametros | Contexto | Benchmarks base | Licencia | Disponibilidad |
 |---|---:|---:|---|---|---|
-| ggufvault/NeuralDaredevil-8B-abliterated-i1-GGUF (este) | 8,03B | 8.192 | llama3 | IQ4_NL, IQ4_XS | Calibracion imatrix v6 hibrida |
-| ggufvault/NeuralDaredevil-8B-abliterated-GGUF | 8,03B | 8.192 | llama3 | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticos) | Mismo modelo con k-quants clasicos, disponible en el mismo autor |
-| mlabonne/NeuralDaredevil-8B-abliterated | 8,03B | 8.192 | llama3 | No cuantizado (safetensors) | Modelo base del que derivan las cuantizaciones |
-| mlabonne/Daredevil-8B-abliterated | 8,03B | no disponible | llama3 | no disponible | Lineage anterior del modelo |
+| ggufvault/NeuralDaredevil-8B-abliterated-i1-GGUF | 8,03 B | 8.192 | ARC 69,28; MMLU 69,1; GSM8k 71,8 (heredados) | llama3 | GGUF IQ4_NL / IQ4_XS |
+| mlabonne/NeuralDaredevil-8B-abliterated | 8,03 B | 8.192 | ARC 69,28; MMLU 69,1; GSM8k 71,8 | llama3 | Safetensors (transformers) |
+| ggufvault/NeuralDaredevil-8B-abliterated-GGUF | 8,03 B | 8.192 | no disponible | llama3 | GGUF Q8_0, Q6_K, Q5_K_M, Q4_K_M |
+| mlabonne/Daredevil-8B-abliterated | 8,03 B | no disponible | no disponible | llama3 | Safetensors |
 
-Las alternativas de otros autores no estan documentadas en la informacion proporcionada, por lo que no se incluyen comparaciones con modelos como Llama 3.1 8B Instruct o Mistral 7B; no disponible.
+No se dispone de datos comparativos con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos y contenido: al ser una version "abliterated", el modelo no aplica rechazo sistematico a peticiones sensibles; puede generar contenido inapropiado, peligroso o de baja calidad en esos dominios y no debe exponerse como asistente publico sin controles adicionales.
-- Alucinacion: como todo modelo de 8B, es propenso a inventar datos, citas y codigo incorrecto; los resultados deben verificarse en producción.
-- Contexto limitado a 8.192 tokens, suficiente para conversacion y fragmentos de codigo pero insuficiente para documentos largos o tareas de agente con historial extenso.
-- Idioma: no hay informacion de idiomas soportados; la composicion de los datos y el template Llama 3 sugieren un rendimiento optimo en ingles y degradado en otros idiomas, incluido el castellano.
-- La cuantizacion a 4 bits introduce perdida de calidad frente al modelo en safetensors; no hay benchmarks publicados que cuantifiquen esa degradacion.
-- Licencia llama3: se deben cumplir la Llama 3 Community License y la politica de uso aceptable; existen restricciones si la audiencia mensual supera los 700 millones de usuarios y obligaciones de atribucion. Conviene revisar el texto completo antes de uso comercial.
-- No hay garantias ni evaluaciones de tool calling o agentes; cualquier uso en produccion debe ir acompanado de tests propios.
-- Los datos de benchmarks son del modelo base upstream, no de las cuantizaciones concretas de este repositorio.
+- La abliteracion reduce los rechazos del modelo; puede producir contenido inapropiado o no alineado con politicas de seguridad, por lo que requiere filtros y supervision en produccion.
+- Riesgo de alucinacion propio de un modelo de 8B; no se han publicado evaluaciones adicionales de fiabilidad en la informacion disponible.
+- Ventana de contexto limitada a 8.192 tokens; no es adecuado para documentos muy largos sin estrategias de troceado o recuperacion.
+- Idiomas soportados no declarados; no hay garantia de calidad en castellano mas alla del soporte multilingue generico del modelo base.
+- Licencia llama3: existen restricciones y condiciones de uso (incluida una politica de uso aceptable) que deben revisarse antes de uso comercial.
+- Los benchmarks reportados corresponden al modelo base sin cuantizar; las cuantizaciones IQ4 introducen perdida adicional de precision no medida en la informacion disponible.
+- Las cuantizaciones IQ* requieren versiones relativamente recientes de llama.cpp/Ollama para cargarse.
+- No se declara soporte de tool calling, vision ni audio en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio GGUF (este modelo): https://huggingface.co/ggufvault/NeuralDaredevil-8B-abliterated-i1-GGUF
-- Repositorio con cuantizaciones estaticas Q8_0/Q6_K/Q5_K_M/Q4_K_M: https://huggingface.co/ggufvault/NeuralDaredevil-8B-abliterated-GGUF
-- Modelo base cuantizado: https://huggingface.co/mlabonne/NeuralDaredevil-8B-abliterated
-- Linaje anterior: https://huggingface.co/mlabonne/Daredevil-8B-abliterated
-- Dataset de entrenamiento: https://huggingface.co/datasets/mlabonne/orpo-dpo-mix-40k
+- Repositorio Hugging Face: https://huggingface.co/ggufvault/NeuralDaredevil-8B-abliterated-i1-GGUF
+- Modelo base: https://huggingface.co/mlabonne/NeuralDaredevil-8B-abliterated
+- Linaje upstream: https://huggingface.co/mlabonne/Daredevil-8B-abliterated
+- Repositorio de K-quants estaticos: https://huggingface.co/ggufvault/NeuralDaredevil-8B-abliterated-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
+- Dataset de afinado: https://huggingface.co/datasets/mlabonne/orpo-dpo-mix-40k
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ficheros GGUF concretos: https://huggingface.co/ggufvault/NeuralDaredevil-8B-abliterated-i1-GGUF/blob/main/NeuralDaredevil-8B-abliterated.i1-IQ4_NL.gguf y https://huggingface.co/ggufvault/NeuralDaredevil-8B-abliterated-i1-GGUF/blob/main/NeuralDaredevil-8B-abliterated.i1-IQ4_XS.gguf
+- Archivo IQ4_XS: https://huggingface.co/ggufvault/NeuralDaredevil-8B-abliterated-i1-GGUF/resolve/main/NeuralDaredevil-8B-abliterated.i1-IQ4_XS.gguf
+- Archivo IQ4_NL: https://huggingface.co/ggufvault/NeuralDaredevil-8B-abliterated-i1-GGUF/resolve/main/NeuralDaredevil-8B-abliterated.i1-IQ4_NL.gguf

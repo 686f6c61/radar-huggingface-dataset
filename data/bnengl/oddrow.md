@@ -2,62 +2,65 @@
 
 ## Resumen
 
-OddRow es una red neuronal preentrenada de pequeno tamano (1,95 millones de parametros, 7,8 MB) desarrollada por BNENGL para deteccion de valores atipicos (outliers), anomalias y novedades en datos tabulares. Su propuesta principal es ofrecer un modelo fundacional tabular en modo zero-shot: no requiere entrenamiento ni ajuste de hiperparametros y se aplica directamente sobre tablas que el modelo nunca ha visto.
+OddRow es un modelo fundacional para deteccion de valores atipicos (outliers) en datos tabulares, desarrollado por BNENGL. Se trata de una red neuronal preentrenada de 1,95 millones de parametros (7,8 MB) que identifica filas anomalas en tablas que nunca ha visto, sin necesidad de reentrenamiento ni de etiquetas. El modelo se integra como un estimador compatible con la API de scikit-learn, por lo que sustituir `IsolationForest` por `OddRow` requiere cambiar solo dos lineas de codigo.
 
-El modelo replica la interfaz de `IsolationForest` de scikit-learn (`fit_predict`, `score_samples`, `predict`), lo que facilita su sustitucion en pipelines existentes. Acepta arrays o DataFrames con numeros, textos, fechas y valores ausentes, transformando automaticamente textos a su rango de frecuencia, fechas a segundos y huecos al valor mediano de la columna. Ademas incorpora un metodo `explain(rows)` que devuelve una puntuacion por celda para justificar por que una fila se considera atipica.
+La propuesta resuelve el problema de la deteccion de anomalias zero-shot en tablas heterogeneas: acepta columnas numericas, textuales, fechas y valores ausentes, y ofrece cuatro modos de uso segun el escenario (tabla sin etiquetas, datos de referencia limpios, etiquetas parciales y explicabilidad por celda). Su relevancia actual radica en que compite con detectores clasicos y con modelos fundacionales tabulares mucho mayores (hasta 45,1 M de parametros en OutFormer) obteniendo un AUROC medio de 79,0 % con datos de referencia limpios sobre 1.502 datasets, con una huella de apenas 7,8 MB y licencia Apache 2.0.
 
-La relevancia actual del modelo radica en su relacion rendimiento/tamano: con menos de 2 millones de parametros y una licencia Apache 2.0 permisiva, se situa a la altura de detectores clasicos y de modelos mucho mayores como OutFormer (45,1 millones de parametros) en los benchmarks publicados por el autor, con un coste de inferencia minimo que permite ejecutarlo en CPU o GPU consumer.
+El proyecto incluye una demo interactiva en el navegador que procesa el CSV localmente sin subirlo a servidores, y una libreria Python (`oddrow`) publicada en PyPI que descarga los pesos desde Hugging Face en el primer uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal basada en atencion softmax reinterpretada como estimador de densidad kernel (log Z) |
+| Arquitectura | Red neuronal preentrenada para deteccion de anomalias tabulares (detalle de capas no disponible) |
 | Parametros totales | 1.947.265 (1,95 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors de 7,8 MB) |
-| Idiomas soportados | No disponible (modelo tabular, no linguistico) |
+| Longitud de contexto | No disponible (el modelo opera sobre filas tabulares, no sobre secuencias de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo tabular; no procesa lenguaje natural como tal) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tamano del modelo | 7,8 MB |
+| Pipeline | tabular-classification |
+| Libreria | oddrow (compatible con la API de scikit-learn) |
+| Entrada admitida | Arrays o DataFrames con numeros, textos, fechas y valores ausentes |
+| Descargas en el Hub | 157 |
+| Fecha de creacion | 2026-12-28 |
+| Ultima actualizacion | 2026-12-29 |
 
 ## Arquitectura y entrenamiento
 
-OddRow se basa en una interpretacion de la atencion softmax convencional. En lugar de descartar el factor de normalizacion `Z = sum(exp(l))`, el modelo conserva `log Z` y lo compara con los valores de los vecinos. Si los logits representan distancias negativas, `Z` equivale a una estimacion de densidad kernel de la fila, que es precisamente la magnitud necesaria para detectar atipicos. Segun el autor, la densidad kernel, la distancia k-NN y el factor de outlier local (LOF) son casos particulares de este esquema, y la red aprende por si misma la distancia y el ancho de banda adecuados para cada fila. El resultado es invariante al orden y a la escala de las columnas.
+La informacion disponible no detalla la arquitectura interna del modelo (tipo de capas, mecanismo de atencion o codificador de columnas). Los metadatos indican que se trata de una red neuronal preentrenada de 1,95 millones de parametros y 7,8 MB, orientada a la deteccion de valores atipicos zero-shot en tablas. El modelo admite como entrada columnas heterogeneas: las columnas de texto se transforman en el rango de frecuencia de su valor, las fechas se convierten en segundos y los valores ausentes se imputan con la mediana de la columna. Las columnas de identificadores y numeros correlativos deben eliminarse manualmente.
 
-El entrenamiento utiliza un procedimiento auto-supervisado: se parte de una tabla publica real, se oculta una columna, se hace raro uno de sus valores y la red debe identificar las filas afectadas. Este proceso genero 13.523 tareas a partir de 2.321 tablas. Las fuentes de datos incluyen Rdatasets, los datasets de plotly, TidyTuesday, FiveThirtyEight, SurvSet, CORGIS, la parte de regresion de PMLB y algunos repositorios menores de GitHub. La seleccion del modelo se realizo con dos conjuntos de desarrollo separados que nunca se usaron como conjuntos de test. No se menciona el uso de RLHF o DPO, algo coherente con la naturaleza tabular del modelo. Los datos no se redistribuyen por las licencias heterogeneas de las tablas originales.
+No se han publicado en la informacion disponible datos sobre el corpus de entrenamiento (numero de tokens o filas, composicion del dataset, uso de RLHF/DPO u otras tecnicas de alineacion). El modelo expone una API de explicabilidad (`model.explain(rows)`) que devuelve un valor por celda, indicando la contribucion de cada valor a la puntuacion de anomalia de la fila. Las puntuaciones de `score_samples` son monotonicamente decrecientes: cuanto menor es el valor, mas inusual es la fila. `fit_predict` devuelve -1 para outlier y 1 para normal, siguiendo la convencion de scikit-learn.
 
 ## Capacidades
 
-- Deteccion de outliers y anomalias en tablas sin etiquetas mediante `fit_predict(X)` y `score_samples(X)`.
-- Deteccion de novedades con datos de referencia limpios: `fit(X_ok, ones).predict(X_new)`.
-- Aprendizaje con pocos ejemplos etiquetados: acepta etiquetas parciales (`-1` atipico conocido, `1` normal conocido, `0` desconocido).
-- Explicabilidad a nivel de celda con `explain(rows)`, que devuelve una puntuacion por cada celda de la fila.
-- Soporte de tipos heterogeneos en la misma tabla: numeros, textos, fechas y valores ausentes.
-- Invariancia al orden y a la escala de las columnas.
-- Inferencia en CPU por defecto, con uso opcional de GPU si esta disponible.
-- Compatibilidad de interfaz con `IsolationForest` de scikit-learn, incluyendo parametros aceptados e ignorados como `n_estimators` y `max_samples`.
-- Control del numero de filas marcadas mediante el parametro `contamination`.
-- No dispone de capacidades de generacion de texto, vision, audio ni tool calling al no ser un modelo linguistico.
+- Deteccion de valores atipicos zero-shot en tablas nunca vistas, sin reentrenamiento.
+- Cuatro modos de uso: tabla mixta sin etiquetas (`fit_predict`), datos de referencia limpios frente a filas nuevas (`fit` + `predict`), etiquetas parciales (-1 outlier conocido, 1 normal conocido, 0 desconocido) y explicabilidad por celda (`explain`).
+- Soporte de columnas numericas, textuales, de fecha y con valores ausentes.
+- API compatible con scikit-learn: acepta `contamination`, `random_state` y otros argumentos de `IsolationForest` (`n_estimators`, `max_samples`, etc., que se aceptan y se ignoran).
+- Ejecucion en CPU o GPU: funciona sin GPU obligatoria.
+- Demo interactiva en el navegador (Hugging Face Spaces) que procesa el CSV localmente sin subida de datos.
+- Sin soporte de tool calling, agentes, vision, audio ni generacion de lenguaje natural: el modelo es exclusivamente tabular.
 
 ## Casos de uso
 
-- Auditoria de datos de ventas: detectar pedidos con importes o pesos imposibles (como un portatil por 11,49 dolares o un cable USB de 5,3 kg) antes de que entren en sistemas de facturacion, usando `fit_predict` sobre el lote diario sin etiquetas.
-- Control de calidad en lineas de produccion: puntuar cada registro de sensores industriales y aplicar un umbral fijo o ajustado con `contamination` para marcar lecturas fuera de rango operativo.
-- Deteccion de fraude transaccional en entidades con datos tabulares: combinar filas historicas normales y un pequeno conjunto de fraudes conocidos con etiquetado parcial (`-1`/`1`/`0`) para elevar el AUROC respecto al modo sin etiquetas.
-- Validacion de datos en pipelines ETL: integrar `OddRow` como paso previo a la carga en el data warehouse para detectar filas anomalas introducidas por errores de integracion o cambios de proveedor.
-- Monitorizacion de deriva de datos (data drift): usar `fit` sobre un periodo de referencia limpio y `predict` sobre los datos nuevos para alertar de registros que se alejan de la distribucion conocida.
-- Sistemas de alerta temprana en salud o seguros: puntuar registros clinicos o siniestros y usar `explain` para que el equipo de negocio vea que celda concreta provoca la puntuacion anomala.
-- Exploracion de datos en notebooks: sustituir rapidamente `IsolationForest` por `OddRow` en scripts de analisis exploratorio sin reentrenamiento, aprovechando la misma interfaz de scikit-learn.
-- Analisis forense de registros: localizar filas atipicas en tablas de logs convertidas a formato tabular, con explicabilidad por columna.
+- Control de calidad de datos en pipelines ETL: tras cargar una tabla en el data warehouse, `OddRow().fit_predict(df)` marca las filas anomalas antes de que lleguen a produccion, sin necesidad de etiquetas ni de definicion manual de reglas.
+- Monitorizacion de sensores industriales: el modelo aprende el comportamiento normal de una maquina (caudal, temperatura, potencia) con datos de referencia limpios y detecta lecturas nuevas que se desvian aunque ningun valor individual salga de su rango. La model card muestra un caso con bombas en el que OddRow detecto las 60 anomalias sobre 1.140 lecturas normales con 14 falsos positivos.
+- Validacion de pedidos y transacciones: en una tabla de pedidos e-commerce, el modelo aislaria filas como un portatil a 11,49 dolares, un cable USB de 5,3 kg o unos auriculares a 1.189 dolares, y `explain` señala la celda responsable.
+- Enriquecimiento de modelos de fraude: dado un pequeno conjunto de fraudes conocidos, el modo de etiquetas parciales (y = -1, 1, 0) incorpora esa senal sin un pipeline supervisado completo.
+- Exploracion de datos cientificos: con miles de datasets tabulares de origen variado (como los 1.502 de ADBench, OddBench y OvRBench), el modelo proporciona una lineas base de deteccion de anomalias de forma acustica antes de disenar experimentos especificos.
+- Auditoria de registros medicos o administrativos: `explain` asigna un score por celda, lo que permite documentar y justificar la revision de una fila concreta ante un auditor, algo que metodos como IsolationForest no ofrecen.
+- Etiquetado asistido para entrenamiento: el ranking de `score_samples` permite priorizar la revision manual de las filas mas sospechosas, reduciendo el coste de etiquetado.
 
 ## Benchmarks y rendimiento
 
-Todas las cifras son AUROC medio en porcentaje, sobre 3 semillas, cuanto mayor mejor, con 50 equivalente a adivinar. Todos los metodos vieron las mismas filas, con un maximo de 10.000 por dataset. El valor p corresponde a una prueba de Wilcoxon pareada bilateral sobre los datasets.
+Todos los numeros son AUROC medio en porcentaje (sobre 3 semillas; 50 equivale a adivinar) y todas las tecnicas vieron las mismas filas, con un maximo de 10.000 por dataset. p corresponde a un test de Wilcoxon emparejado de dos colas entre datasets.
 
-**ADBench, OddBench y OvRBench juntos (1.502 datasets)**
+Conjunto ADBench + OddBench + OvRBench (1.502 datasets):
 
-| Metodo | Sin etiquetas | Rango medio | Con datos limpios de referencia | Rango medio |
+| Metodo | Sin etiquetas (%) | Rango medio | Con datos de referencia limpios (%) | Rango medio |
 |---|---|---|---|---|
 | OddRow | 69,2 | 6,64 | 79,0 | 4,78 |
 | IsolationForest | 67,9 | 7,04 | 70,8 | 8,16 |
@@ -69,74 +72,70 @@ Todas las cifras son AUROC medio en porcentaje, sobre 3 semillas, cuanto mayor m
 | DTE-NP | 64,4 | 7,73 | 75,7 | 4,97 |
 | LOF | 59,8 | 9,71 | 73,3 | 7,30 |
 
-El autor indica que se compararon 14 detectores clasicos (incluyendo COPOD, MCD, PCA, CBLOF, GMM y HBOS) y que OddRow supera a cada uno de ellos en ambas columnas con p < 0,0001. Sin etiquetas, OddRow gana a IsolationForest en el 55% de los datasets; con datos limpios de referencia, en el 74%.
+OddRow supera a los 14 detectores clasicos comparados (incluidos COPOD, MCD, PCA, CBLOF, GMM y HBOS) con p < 0,0001. Sin etiquetas gana a IsolationForest en el 55 % de los datasets; con datos limpios de referencia, en el 74 %.
 
-**Cada suite por separado**
+Por suite:
 
 | Suite | Datasets | Sin etiquetas: OddRow | Mejor otro | Con datos limpios: OddRow | Mejor otro |
 |---|---|---|---|---|---|
-| ADBench | 57 | 72,2 (7.o de 15) | INNE 74,0 | 83,8 | DTE-NP 83,3 |
+| ADBench | 57 | 72,2 (7.º de 15) | INNE 74,0 | 83,8 | DTE-NP 83,3 |
 | OddBench | 690 | 69,2 | IsolationForest 68,2 | 81,1 | DTE-NP 76,5 |
 | OvRBench | 755 | 69,0 | IsolationForest 67,2 | 76,8 | DTE-NP 74,4 |
 
-En ADBench por separado, ninguna diferencia sin etiquetas es significativa tras correccion de Holm, y con datos limpios el modelo esta al nivel de DTE-NP (p = 0,50) y de k-NN (p = 0,20).
+En ADBench solo, sin etiquetas, ninguna diferencia es significativa tras la correccion de Holm; con datos limpios OddRow empata con DTE-NP (p = 0,50) y k-NN (p = 0,20).
 
-**ADBench con el protocolo de la literatura (datos limpios de referencia, 57 datasets, cifras publicadas por otros autores)**
+ADBench con el protocolo de la literatura (datos de referencia limpios, 57 datasets, cifras publicadas por los demas):
 
-| Metodo | AUROC | p frente a OddRow |
+| Metodo | AUROC (%) | p frente a OddRow |
 |---|---|---|
-| OddRow, 1,95 M parametros | 82,8 | |
-| OutFormer, 45,1 M parametros | 82,4 | 0,61 |
+| OddRow (1,95 M parametros) | 82,8 | - |
+| OutFormer (45,1 M parametros) | 82,4 | 0,61 |
 | DTE-NP | 81,5 | 0,29 |
 | TabPFN-OD | 81,0 | 0,22 |
 | k-NN | 80,9 | 0,12 |
 | FoMo-0D | 79,9 | 0,03 |
 | IsolationForest | 75,8 | 0,0001 |
 
-El autor senala que OddRow y OutFormer estan al mismo nivel, y que OutFormer no fue ejecutado por ellos.
-
-**Atipicos conocidos como pistas.** En los dos conjuntos de desarrollo propios, el AUROC sube de 72,6 y 72,4 sin etiquetas a 88,0 y 83,6 con hasta 5 atipicos conocidos. Como esos conjuntos se usaron tambien para seleccionar el modelo, las cifras pueden ser ligeramente optimistas.
+OddRow y OutFormer estan igualados en este protocolo.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU sin GPU: el modelo pesa 7,8 MB y tiene 1,95 millones de parametros, por lo que cabe en cualquier maquina moderna y no requiere acelerador.
-- VRAM estimada: no disponible de forma explicita; por el tamano de los pesos, inferior a unos pocos cientos de MB incluso con estado de inferencia.
-- GPU recomendadas: no se especifican; el autor indica que se usa GPU si esta disponible, pero no es obligatoria.
-- GPU consumer: cualquier GPU consumer moderna con CUDA puede ejecutarlo, dado el reducido tamano del modelo y el limite de 10.000 filas por dataset usado en los benchmarks.
-- Opciones de despliegue: paquete `oddrow` de Python (`pip install oddrow`), que descarga los pesos de `BNENGL/oddrow` en el primer uso. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Huella del modelo: 7,8 MB en disco; 1,95 millones de parametros. Cabe con holgura en cualquier GPU consumer, incluida una RTX 3060 o inferior, y funciona correctamente en CPU.
+- GPU recomendadas: no se requiere ninguna GPU; para lotes grandes o tablas de decenas de miles de filas conviene una GPU consumer o una GPU de datacenter (A100, H100) para acelerar el procesamiento por lotes.
+- La libreria usara GPU si esta disponible, pero no es obligatoria.
+- Opciones de despliegue: paquete Python `oddrow` instalable con `pip install oddrow`; los pesos se descargan desde `BNENGL/oddrow` en el primer uso. Tambien existe espacio interactivo en Hugging Face Spaces que ejecuta el modelo en el navegador.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El modelo admite hasta 10.000 filas por dataset en los benchmarks del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | ADBench AUROC (datos limpios) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OddRow | 1,95 M | Red de atencion + densidad kernel | 82,8 | Apache 2.0 | Paquete `oddrow` y Hugging Face |
-| OutFormer | 45,1 M | Transformer para deteccion de outliers | 82,4 | No disponible | No disponible |
-| DTE-NP | No disponible | Ensemble con redes tabulares | 81,5 | No disponible | No disponible |
-| TabPFN-OD | No disponible | Adaptacion de TabPFN | 81,0 | No disponible | No disponible |
-| IsolationForest | No aplica (algoritmo) | Ensamble de arboles de aislamiento | 75,8 | BSD (scikit-learn) | scikit-learn |
+| Modelo | Parametros | AUROC ADBench (datos limpios, %) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OddRow | 1,95 M | 82,8 | Apache 2.0 | Hugging Face + PyPI + demo web |
+| OutFormer | 45,1 M | 82,4 | No disponible | Referencia arXiv 2602.03018 |
+| TabPFN-OD | No disponible | 81,0 | No disponible | No disponible en esta ficha |
+| FoMo-0D | No disponible | 79,9 | No disponible | No disponible en esta ficha |
+| IsolationForest | N/A (metodo clasico) | 75,8 | BSD-3-Clause (scikit-learn) | scikit-learn |
+| DTE-NP | N/A (metodo clasico) | 81,5 | No disponible | No disponible en esta ficha |
 
-En deteccion tabular clasica, OddRow se compara con IsolationForest, ECOD, One-class SVM, LODA, k-NN, LOF y DTE-NP en las tablas anteriores. Frente a OutFormer, ofrece un rendimiento equivalente con una fraccion del tamano (1,95 M frente a 45,1 M de parametros).
+OddRow obtiene prestaciones equivalentes a OutFormer con unas 23 veces menos parametros (1,95 M frente a 45,1 M) y supera con claridad a IsolationForest con datos de referencia limpios. Frente a detectores clasicos como k-NN y DTE-NP, la diferencia no es significativa estadisticamente en ADBench. En el agregado de 1.502 datasets OddRow lidera tanto sin etiquetas como con datos de referencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el autor no documenta sesgos especificos; al entrenarse con tablas publicas de colecciones heterogeneas, el rendimiento puede variar fuera de esas distribuciones.
-- Riesgo de falsos positivos y negativos: sin etiquetas, la ventaja frente a IsolationForest es moderada (gana en el 55% de los datasets) y en ADBench por separado ninguna diferencia sin etiquetas es significativa tras correccion de Holm.
-- Umbral: `predict` usa un umbral fijo salvo que se configure `contamination`; si importa el numero de filas marcadas, debe fijarse ese parametro.
-- Preprocesado manual: las columnas de identificadores y numeros correlativos deben eliminarse a mano antes de llamar al modelo, y los textos se reemplazan por el rango de frecuencia de su valor, lo que puede perder informacion semantica.
-- Limitacion de contexto y filas: los benchmarks se realizaron con un maximo de 10.000 filas por dataset, por lo que el comportamiento en tablas mucho mayores no esta documentado.
-- Idiomas: no disponible, al operar sobre valores tabulares y no sobre texto libre.
-- Licencia: Apache 2.0 permite uso comercial, pero las tablas de entrenamiento originales no se redistribuyen por sus licencias heterogeneas.
-- Cifras de desarrollo potencialmente optimistas: los resultados con atipicos conocidos (88,0 y 83,6) provienen de conjuntos usados para seleccionar el modelo.
-- Modelo recien publicado: 0 descargas y 0 likes en Hugging Face en el momento de la ficha, con soporte de libreria limitado al paquete `oddrow`.
-- Parametros de la interfaz ignorados: `n_estimators`, `max_samples` y similares se aceptan pero no tienen efecto, lo que puede confundir a quien migra desde `IsolationForest`.
+- Las columnas de identificadores y numeros correlativos deben eliminarse manualmente; el modelo no las detecta ni las ignora por si solo.
+- El preprocesado es fijo y poco configurable: los textos se sustituyen por su rango de frecuencia, las fechas por segundos y los valores ausentes por la mediana. No hay soporte documentado para embeddings aprendidos de texto o fechas.
+- Sin datos de referencia limpios, la ventaja sobre IsolationForest es moderada (AUROC 69,2 frente a 67,9; gana en el 55 % de los datasets). El usuario debe calibrar `contamination` si quiere controlar el numero de filas marcadas.
+- Los argumentos de `IsolationForest` como `n_estimators` o `max_samples` se aceptan pero se ignoran, lo que puede confundir en migraciones.
+- En ADBench solo, sin etiquetas, OddRow queda en el puesto 7 de 15 y no supera de forma significativa a los metodos clasicos.
+- No se han publicado datos sobre sesgos, composicion del entrenamiento ni comportamiento en dominios concretos (medico, financiero, legal).
+- Licencia Apache 2.0: uso comercial permitido con atribucion y conservacion del aviso de licencia.
+- No hay resultados documentados sobre idiomas porque el modelo procesa datos tabulares, no lenguaje natural.
+- Riesgo de falsos positivos relevante en produccion: en el ejemplo de las bombas, sobre 1.140 lecturas normales se generaron 14 falsos positivos (tasa ~1,2 %); conviene validar los umbrales sobre datos propios.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/BNENGL/oddrow
-- Notebook de inicio rapido: https://huggingface.co/BNENGL/oddrow/blob/main/quickstart.ipynb
-- Fuentes de datos: https://huggingface.co/BNENGL/oddrow/blob/main/DATA_SOURCES.md
-- Logotipo del proyecto: https://huggingface.co/BNENGL/oddrow/resolve/main/logo.png
-- Demo animada: https://huggingface.co/BNENGL/oddrow/resolve/main/demo.gif
-- Referencia OutFormer: https://arxiv.org/abs/2602.03018
-- Referencias arxiv adicionales listadas en los tags: https://arxiv.org/abs/2409.05672, https://arxiv.org/abs/2603.19497, https://arxiv.org/abs/2602.09329, https://arxiv.org/abs/2206.09426
+- Hugging Face: https://huggingface.co/BNENGL/oddrow
+- Demo interactiva: https://huggingface.co/spaces/BNENGL/oddrow
+- Cuaderno de inicio rapido: https://huggingface.co/BNENGL/oddrow/blob/main/quickstart.ipynb
+- Codigo, benchmark e incidencias: https://github.com/Benedikts-stuff/oddrow
+- OutFormer (arXiv 2602.03018): https://arxiv.org/abs/2602.03018
+- Referencias bibliograficas adicionales citadas en las etiquetas: arxiv:2409.05672, arxiv:2603.19497, arxiv:2602.09329, arxiv:2206.09426

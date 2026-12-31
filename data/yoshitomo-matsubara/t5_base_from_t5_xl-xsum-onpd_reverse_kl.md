@@ -2,105 +2,99 @@
 
 ## Resumen
 
-`t5_base_from_t5_xl-xsum-onpd_reverse_kl` es un modelo T5-base (encoder-decoder, 247,6 millones de parámetros) especializado en resumen abstractivo de noticias en inglés sobre el corpus XSum. Lo desarrolla yoshitomo-matsubara y forma parte de una familia de estudiantes destilados a partir de un profesor T5-XL (~3B parámetros) ya ajustado en XSum. El modelo no se entrena con supervisión directa sobre resúmenes de referencia, sino mediante destilación on-policy con divergencia KL inversa, siguiendo el método GKD (Generalized Knowledge Distillation) de Agarwal et al. (ICLR 2024).
+`t5_base_from_t5_xl-xsum-onpd_reverse_kl` es un modelo T5-base (encoder-decoder, 250 millones de parametros) destilado para resumen abstractivo de noticias en ingles sobre el corpus XSum. Lo publica el investigador yoshitomo-matsubara y reproduce, con la libreria torchdistill, los experimentos de XSum del metodo GKD (Agarwal et al., ICLR 2024) en su variante on-policy con divergencia KL inversa y sin termino de entropia cruzada.
 
-Su relevancia es metodológica: reproduce de forma aislada una de las variantes del experimento de GKD sobre XSum, permitiendo comparar directamente destilación on-policy con KL inversa frente a las variantes off-policy (destilación supervisada clásica) y on-policy con KL directa, publicadas por el mismo autor como modelos hermanos. El estudiante parte del checkpoint `t5_base-xsum` ya ajustado y aprende a partir de sus propias secuencias generadas, lo que ataca el desajuste entre entrenamiento e inferencia (exposure bias).
+El modelo parte del estudiante ya ajustado `t5_base-xsum` y se destila a partir de un profesor T5-XL de aproximadamente 3.000 millones de parametros (`t5_xl-xsum`), congelado y en bf16. La relevancia practica radica en que demuestra que un modelo de 250 millones de parametros puede acercarse al rendimiento de un profesor casi doce veces mayor en una tarea de generacion abstractiva, reduciendo drasticamente el coste de despliegue frente a alternativas de mayor tamano.
 
-El resultado es un modelo compacto, con licencia Apache 2.0, entrenado únicamente en inglés, con entradas de hasta 1.024 tokens y resúmenes de hasta 64 tokens, pensado para despliegues de resumen de noticias con requisitos de latencia y coste bajos.
+El checkpoint se publica con pesos en float32, licencia Apache 2.0 y una ventana de entrada de 1.024 tokens con resumenes de hasta 64 tokens generados. Esta pensado unicamente para resumen de noticias en ingles y no como modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | T5 v1.1 encoder-decoder (transformer), inicializado desde `google/t5-base-lm-adapt` |
-| Parametros totales | 247.577.856 (~250M) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | Entrada de hasta 1.024 tokens en entrenamiento; `model_max_length` del tokenizador fijado en 512; salida de hasta 64 tokens nuevos |
-| Tipos de cuantizacion | no disponible (pesos publicados en float32; la model card recomienda bf16 o fp32 y advierte de desbordamiento en fp16) |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | T5 v1.1 encoder-decoder (transformer) |
+| Parametros totales | 247.577.856 (~250 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens de entrada en entrenamiento; 512 en `model_max_length` del tokenizador; salida de hasta 64 tokens |
+| Tipos de cuantizacion | no disponible oficialmente; pesos publicados en float32, recomendado bf16 o fp32 (fp16 desborda en T5) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `model.safetensors` (float32), compatible con `transformers` |
+| Formato de pesos | safetensors (`model.safetensors`, float32) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un T5 v1.1 estándar encoder-decoder de 250M parámetros, heredado de `google/t5-base-lm-adapt`. El estudiante se inicializa desde `yoshitomo-matsubara/t5_base-xsum`, un T5-base ya ajustado de forma supervisada en XSum, y el profesor es `yoshitomo-matsubara/t5_xl-xsum` (T5-XL, ~3B parámetros, también ajustado en XSum), congelado y en bf16. La destilación emplea GKD on-policy con fracción de datos del estudiante λ = 1 y divergencia KL inversa, sin término de entropía cruzada (la pérdida de tarea). Antes de cada pasada hacia delante, el estudiante muestrea su propio resumen para cada documento de entrenamiento (temperatura 1, sin top-k ni top-p, hasta 64 tokens nuevos); después ambos modelos puntúan esa muestra y, en cada token muestreado, la pérdida es KL(p_estudiante ‖ p_profesor) entre las distribuciones del siguiente token, con temperatura 1 en el profesor.
+Se trata de un T5 v1.1 encoder-decoder de 250 millones de parametros derivado de `google/t5-base-lm-adapt`. El estudiante se inicializa desde `yoshitomo-matsubara/t5_base-xsum`, ya ajustado de forma supervisada sobre XSum, y se destila con GKD on-policy usando divergencia KL inversa y sin termino de entropia cruzada. El profesor es `yoshitomo-matsubara/t5_xl-xsum`, un T5-XL de unos 3.000 millones de parametros, congelado y evaluado en bf16.
 
-Los datos provienen de `EdinburghNLP/xsum`: se usa `train[:99%]` (204.045 ejemplos en total en el split) para la destilación, únicamente los documentos, ya que el estudiante genera los resúmenes; `train[99%:]` actúa como split de monitorización de perplejidad sobre resúmenes de referencia; y `validation` y `test` se reservan para reportar ROUGE. Los splits coinciden con los del ajuste fino del estudiante y del profesor, de modo que no hay solapamiento entre entrenamiento y evaluación en ninguna etapa. El paper reporta sobre validación y no selecciona checkpoint, por lo que este run conserva el último (`ckpt_selection: 'last'`). El entrenamiento no fijó una `revision` del dataset. El `config.json` guarda el dropout de destilación a 0.0 (`dropout_rate`), irrelevante en inferencia pero que conviene restaurar a 0.1 si se reajusta el modelo.
+El entrenamiento usa `EdinburghNLP/xsum`: el primer 99 % del split `train` (204.045 ejemplos en total) para la destilacion, y el 1 % restante como split de monitorizacion de perplejidad. Antes de cada forward pass, el estudiante muestrea su propio resumen (temperatura 1, sin filtrado top-k ni top-p, hasta 64 tokens nuevos), lo que define el caracter on-policy del metodo; la perdida KL inversa se normaliza por token en este checkpoint (`_token`), dando el mismo peso a cada token puntuado de un micro-lote local. Las entradas se formatean con el prefijo `summarize: ` y hasta 1.024 tokens, y el dropout de destilacion se guarda en 0.0. La seleccion de checkpoint es la ultima (`ckpt_selection: 'last'`), coherente con el articulo, que no selecciona checkpoint alguno.
 
 ## Capacidades
 
-- Generación de resúmenes abstractivos de noticias en inglés a partir de documentos largos (hasta 1.024 tokens de entrada).
-- Formato de entrada obligatorio con el prefijo `summarize: ` seguido del documento.
-- Decodificación greedy recomendada (hasta 64 tokens nuevos); también admite beam search y muestreo, aunque la evaluación se hizo con greedy.
-- Procesamiento por lotes con `padding=True`; al ser encoder-decoder no requiere left padding.
-- No soporta tool calling ni function calling.
-- No está diseñado para razonamiento multi-paso ni para uso como agente.
-- Sin capacidades de visión, audio ni modo de razonamiento explícito (thinking mode).
-- Multilingüismo limitado al inglés; no se declaran capacidades en otros idiomas.
+- Generacion de resumenes abstractivos de noticias en ingles, con entrada de hasta 1.024 tokens y salida de hasta 64 tokens.
+- Entrada condicionada por prefijo de tarea (`summarize: <documento>`), tipica de T5.
+- Decodificacion greedy evaluada con `num_beams=1`, `max_new_tokens=64` y `do_sample=False`.
+- Procesamiento por lotes con `padding=True`; al ser un encoder-decoder no requiere padding por la izquierda.
+- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento: es un modelo especializado de una sola tarea.
+- Solo ingles; no hay soporte multilingue declarado.
 
 ## Casos de uso
 
-- Resumen automático de noticias en redacciones digitales: el modelo condensa artículos completos (hasta 1.024 tokens) en titulares o entradillas de hasta 64 tokens, con un coste de inferencia muy bajo gracias a sus 250M de parámetros.
-- Generación de resúmenes para agregadores de noticias: permite procesar lotes grandes de artículos por segundo en una sola GPU, produciendo sumarios de una o dos frases al estilo XSum.
-- Preprocesado en pipelines de análisis documental: reducir documentos largos a resúmenes compactos antes de pasarlos a un modelo mayor de razonamiento o a un sistema de búsqueda semántica.
-- Investigación en destilación de conocimiento: sirve como referencia reproducible de GKD on-policy con KL inversa para comparar con las variantes off-policy y forward KL del mismo autor.
-- Evaluación comparativa de métodos de compresión: al compartir profesor, datos y splits con los modelos hermanos, permite aislar el efecto del criterio de destilación sobre ROUGE.
-- Prototipado y docencia: modelo pequeño y con licencia permisiva que cabe en hardware modesto, útil para demostrar pipelines de resumen con `transformers` y `text-generation-inference`.
-- Resumen de actas, informes o comunicados internos en inglés: cualquier texto informativo en inglés que requiera una síntesis breve y factual se puede procesar con el prefijo `summarize: `.
+- Resumen automatico de articulos de prensa en ingles: el modelo recibe el texto completo con el prefijo `summarize: ` y devuelve un resumen de hasta 64 tokens, adecuado para generar titulares o entradillas en un CMS.
+- Enriquecimiento de agregadores de noticias: puede procesar lotes de documentos con `padding=True` para producir resumenes por articulo dentro de un pipeline de ingesta, con coste de inferencia muy bajo por su tamano de 250 M.
+- Investigacion sobre destilacion de conocimiento: sirve como punto de comparacion reproducible frente a `t5_base_from_t5_xl-xsum-onpd_token` (GKD on-policy con KL directa) y `t5_base_from_t5_xl-xsum-offpd_token` (KD supervisada) para estudiar el efecto de la KL inversa.
+- Prototipado y docencia: permite experimentar con tecnicas de on-policy distillation en un entorno de una sola GPU consumer, reproduciendo los resultados del articulo de GKD en XSum.
+- Generacion de boletines y resumenes internos: para corpus propios de noticias o informes en ingles, se puede integrar en un servicio de resumen con vLLM o Text Generation Inference y una ventana de 1.024 tokens.
+- Filtrado y triaje de contenido: resumir documentos largos antes de pasarlos a un modelo mayor o a un sistema de busqueda, reduciendo coste de tokens en etapas posteriores.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index (no verificados por un tercero; proceden de una evaluacion distribuida original que incluia duplicados por padding y cuyas puntuaciones corregidas estan pendientes):
 
-| Dataset | Split | ROUGE-1 | ROUGE-2 | ROUGE-L |
-|---|---|---|---|---|
-| XSum | test | 42.39 | 18.99 | 34.32 |
-| XSum | validation | 42.33 | 18.93 | 34.24 |
+| Split | ROUGE-1 | ROUGE-2 | ROUGE-L |
+|---|---|---|---|
+| XSum test | 42,39 | 18,99 | 34,32 |
+| XSum validation | 42,33 | 18,93 | 34,24 |
 
-No se han publicado en la información disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros); el modelo está especializado exclusivamente en resumen.
+No se han publicado resultados de benchmarks en la informacion disponible para otras tareas (MMLU, HumanEval, GSM8K, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en float32, aproximadamente 1 GB para los pesos (247,6M parámetros × 4 bytes) más el overhead de activaciones; en bf16, alrededor de 0,5 GB. El repositorio ocupa 1,0 GB.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para volúmenes moderados.
-- Opciones de despliegue: `transformers` (con `AutoModelForSeq2SeqLM`), `text-generation-inference` (el modelo declara `endpoints_compatible`), y servidores de inferencia compatibles con la librería. Para CPU o entornos sin GPU, es viable la conversión a GGUF y el uso con llama.cpp u Ollama, aunque el autor no publica pesos GGUF.
-- Precisión: usar bf16 o fp32; T5 desborda en fp16.
-- Latencia y throughput: no disponibles en la información proporcionada. Por tamaño, se espera un throughput alto en GPU modernas, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: en torno a 1 GB en float32 (250 M de parametros) mas la memoria de activaciones y KV cache para entradas de 1.024 tokens; en bf16 el peso baja a unos 0,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM efectiva; cabe con holgura en RTX 3060, RTX 4090, A10, L4, A100 y H100.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna; tambien es viable en CPU para lotes pequenos.
+- Opciones de despliegue: transformers, Text Generation Inference (el modelo tiene endpoints compatibles), torchdistill para reproducir el entrenamiento y conversiones a GGUF o ONNX no disponibles en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Nota de precision: usar bf16 o fp32; T5 desborda en fp16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | ROUGE en XSum (test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | ROUGE en XSum | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `t5_base_from_t5_xl-xsum-onpd_reverse_kl` (este) | 247,6M | 1.024 tokens de entrada, 64 de salida | R-1 42.39 / R-2 18.99 / R-L 34.32 | Apache 2.0 | Hugging Face |
-| `t5_base_from_t5_xl-xsum-onpd` (on-policy, forward KL) | ~250M | misma configuración | no disponible en la información proporcionada | Apache 2.0 | Hugging Face |
-| `t5_base_from_t5_xl-xsum-offpd` (destilación supervisada off-policy) | ~250M | misma configuración | no disponible en la información proporcionada | Apache 2.0 | Hugging Face |
-| `yoshitomo-matsubara/t5_base-xsum` (estudiante base, ajuste supervisado) | ~250M | misma configuración | no disponible en la información proporcionada | Apache 2.0 | Hugging Face |
-| `yoshitomo-matsubara/t5_xl-xsum` (profesor) | ~3B | misma configuración | no disponible en la información proporcionada | Apache 2.0 | Hugging Face |
-
-Los modelos hermanos comparten profesor, datos y splits, por lo que la comparación aísla el efecto del método de destilación. No se dispone de los ROUGE de las alternativas en la información proporcionada.
+| t5_base_from_t5_xl-xsum-onpd_reverse_kl (este) | 247,6 M | 1.024 entrada / 64 salida | R1 42,39 / R2 18,99 / RL 34,32 (test) | Apache 2.0 | Hugging Face |
+| yoshitomo-matsubara/t5_base_from_t5_xl-xsum-onpd_token | ~250 M | 1.024 / 64 | no disponible | Apache 2.0 | Hugging Face |
+| yoshitomo-matsubara/t5_base_from_t5_xl-xsum-offpd_token | ~250 M | 1.024 / 64 | no disponible | Apache 2.0 | Hugging Face |
+| yoshitomo-matsubara/t5_xl-xsum (profesor) | ~3.000 M | no disponible | no disponible | no disponible | Hugging Face |
+| yoshitomo-matsubara/t5_base-xsum (estudiante inicial) | ~250 M | no disponible | no disponible | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en inglés; no se garantiza un comportamiento correcto en otros idiomas.
-- Especializado en resumen de noticias al estilo XSum: los resúmenes son muy concisos (hasta 64 tokens) y pueden omitir matices o contexto relevante de documentos largos.
-- Riesgo de alucinación: como todo modelo generativo abstractivo, puede introducir datos, cifras o entidades no presentes en el documento original; requiere verificación humana en contextos críticos.
-- Ventana de entrada efectiva limitada a 1.024 tokens en entrenamiento, aunque el tokenizador declare 512 como `model_max_length`; hay que pasar `max_length=1024` explícitamente para aprovechar el contexto completo.
-- El `generation_config.json` no fija longitud de generación: sin `max_new_tokens=64` la generación se detiene en el valor por defecto de la librería (20 tokens), lo que degrada la calidad del resumen.
-- No usar fp16: T5 desborda en esa precisión; emplear bf16 o fp32.
-- El `config.json` conserva `dropout_rate` a 0.0; si se reajusta el modelo, restaurar a 0.1 para evitar sobreajuste.
-- El entrenamiento no fijó `revision` del dataset, por lo que la reproducibilidad exacta depende de la versión de `EdinburghNLP/xsum` utilizada.
-- Los resultados ROUGE están declarados por el autor y marcados como no verificados; no se han validado de forma independiente.
-- Licencia Apache 2.0: permite uso comercial y modificación, con obligación de conservar avisos de licencia y atribución; no hay restricciones adicionales conocidas.
+- Sesgos: al entrenarse solo con noticias britanicas de XSum en ingles, hereda los sesgos de ese corpus y no debe usarse como generador de resumen generalista en otros dominios.
+- Alucinacion: es un modelo abstractivo de 250 M; los resumenes pueden contener informacion no presente en el documento, un riesgo conocido en XSum.
+- Contexto e idioma: ventana de entrada de 1.024 tokens en entrenamiento (el tokenizador declara 512 como `model_max_length`), salida limitada a 64 tokens y soporte exclusivo de ingles.
+- Configuracion de generacion: el `generation_config.json` incluido no fija longitud, por lo que `generate` se detiene en los 20 tokens por defecto si no se pasa `max_new_tokens=64`; ademas hay que anadir manualmente el prefijo `summarize: `.
+- Precisión: no usar fp16; emplear bf16 o fp32.
+- Reentrenamiento: el dropout guardado es 0.0; si se reajusta el modelo, conviene restaurarlo a 0.1.
+- Reproducibilidad: la ejecucion de entrenamiento no fijo la revision del dataset, lo que puede introducir diferencias al reproducirla.
+- Evaluacion: las puntuaciones ROUGE publicadas no estan verificadas y proceden de una evaluacion con duplicados por padding; las cifras corregidas estan pendientes.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base y el profesor tienen sus propias condiciones que conviene revisar antes de un despliegue en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/yoshitomo-matsubara/t5_base_from_t5_xl-xsum-onpd_reverse_kl
-- Modelo hermano on-policy con forward KL: https://huggingface.co/yoshitomo-matsubara/t5_base_from_t5_xl-xsum-onpd
-- Modelo hermano con destilación supervisada off-policy: https://huggingface.co/yoshitomo-matsubara/t5_base_from_t5_xl-xsum-offpd
-- Estudiante base ajustado en XSum: https://huggingface.co/yoshitomo-matsubara/t5_base-xsum
-- Profesor T5-XL ajustado en XSum: https://huggingface.co/yoshitomo-matsubara/t5_xl-xsum
-- Modelo original de T5 v1.1: https://huggingface.co/google/t5-base-lm-adapt
+- Estudiante inicial: https://huggingface.co/yoshitomo-matsubara/t5_base-xsum
+- Profesor T5-XL: https://huggingface.co/yoshitomo-matsubara/t5_xl-xsum
+- Variante off-policy (KD supervisada): https://huggingface.co/yoshitomo-matsubara/t5_base_from_t5_xl-xsum-offpd_token
+- Variante on-policy con KL directa: https://huggingface.co/yoshitomo-matsubara/t5_base_from_t5_xl-xsum-onpd_token
+- Modelo base original: https://huggingface.co/google/t5-base-lm-adapt
 - Dataset XSum: https://huggingface.co/datasets/EdinburghNLP/xsum
-- Paper de GKD (Agarwal et al., ICLR 2024): https://arxiv.org/abs/2306.13649
+- Articulo GKD (arXiv:2306.13649): https://arxiv.org/abs/2306.13649
 - Repositorio torchdistill: https://github.com/yoshitomo-matsubara/torchdistill

@@ -2,128 +2,128 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-NVFP4-VAL es un paquete de ejecución en formato `.jane` para el runtime Phylotic, derivado del modelo base `meta-models/Muse-Glimmer-1.5-30B-NVFP4`. Lo publica el usuario de Hugging Face `saddestmartian` bajo licencia Apache 2.0 y agrupa pesos densos de 30B en cuantización NVFP4 junto con un drafter especulativo (`Tree-DFlash2`) y el tokenizador de Hugging Face.
+Muse-Glimmer-1.5-30B-NVFP4-VAL es un paquete de runtime en formato `.jane` publicado por el usuario saddestmartian para Phylotic, un motor de inferencia orientado a GPU Blackwell (`sm_120a`). El paquete empaqueta sin recodificacion los pesos NVFP4 del modelo base `meta-models/Muse-Glimmer-1.5-30B-NVFP4` (derivado a su vez de `meta-models/Muse-Glimmer-1.5-30B`), junto con un drafter especulativo `5L Tree-DFlash2` afinado on-policy y el tokenizador.
 
-El empaquetado está orientado a GPUs Blackwell (`sm_120a`) de un solo dispositivo, con soporte nativo de NVFP4 y una arquitectura híbrida de atención indicada como `39 SWA / 13 Global NoPE`. La propuesta destacada por el autor es ejecutar un contexto de 1M tokens con un pico de 22,57 GiB de VRAM, lo que permite encajarlo en tarjetas de 24 GB.
+El modelo subyacente es un transformer denso de 30.000 millones de parametros con arquitectura hibrida de atencion (39 capas SWA y 13 Global NoPE) y una ventana de contexto de 1 millon de tokens. La propuesta diferencial es el despliegue en una unica GPU de 24 GB: el autor reporta 21,81 GiB de VRAM pico con KV en NVFP4 y decodificacion especulativa exacta (`TVD=0`), con 378,4 t/s de media y 503,3 t/s de pico en `c=1` sobre una RTX 5090 de 32 GB.
 
-Es relevante ahora porque combina tres piezas habitualmente costosas en inferencia local: pesos NVFP4 sin repack, caché KV global cuantizada (`NVFP4-g16`) con backend VMM perezoso y caché persistente en NVMe, y decodificación especulativa exacta (`TVD=0`). El repositorio ocupa 17,6 GB y no registra descargas ni "likes" en el momento de la consulta.
+Es relevante ahora porque combina tres piezas poco habituales en un mismo artefacto: cuantizacion NVFP4 nativa para Blackwell, atencion de 1M tokens residente en memoria, y un drafter especulativo afinado que elimina la perdida de calidad de la decodificacion especulativa clasica. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido denso con atencion dividida en 39 capas SWA y 13 capas Global NoPE (informado por el autor) |
-| Parametros totales | 30B (segun el nombre del modelo) |
-| Parametros activos | No aplica: modelo denso |
-| Longitud de contexto | 1M tokens (segun tags y resultados verificados) |
-| Tipos de cuantizacion | NVFP4 en pesos; KV cache en NVFP4-g16 y K8V8; FP16-TC en el camino NoPE |
+| Arquitectura | Transformer denso hibrido: 39 capas SWA (sliding window attention) y 13 capas Global NoPE |
+| Parametros totales | 30B (30.000 millones) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1M tokens (1.048.576) |
+| Tipos de cuantizacion | NVFP4 nativo en pesos; KV cache en NVFP4-g16 (block-16) o K8V8 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.jane` (JANEv001, alineado a 256 bytes); tokenizer en `tokenizer.json` |
-
-Ficheros incluidos en el repositorio:
-
-| Fichero | Tamano | Descripcion |
-|---|---:|---|
-| `muse-glimmer-1.5-30b-nvfp4.jane` | 14,597 GiB | Pesos objetivo NVFP4 |
-| `muse-glimmer-1.5-30b-nvfp4-dflash2.jane` | 1,742 GiB | Drafter especulativo `Tree-DFlash2` |
-| `tokenizer.json` | 0,026 GiB | Tokenizador de Hugging Face |
+| Formato de pesos | `.jane` (JANEv001, alineado a 256 bytes); tokenizador en `tokenizer.json` |
+| Tamano del repo | 19,4 GB |
+| Tamano de pesos | 14,597 GiB (target) + 1,742 GiB (drafter) |
+| Drafter especulativo | 5L Tree-DFlash2 afinado on-policy, `SAM K=63`, `TVD=0` |
+| Prefill | MLP con TMA 2D de 2 terminos |
+| Motor de inferencia | Phylotic v3.3 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es un transformer híbrido denso de 30B parámetros que alterna 39 capas de atención de ventana deslizante (SWA) con 13 capas globales sin codificación posicional (Global NoPE). El autor indica que el camino Global NoPE opera en FP16-TC sin desbordamiento, con un rendimiento de 489,5 TF. El prefill del MLP usa una implementación de 2 términos con TMA bidimensional.
+La arquitectura es un transformer denso de 30B con atencion hibrida: 39 capas de atencion de ventana deslizante (SWA) y 13 capas Global NoPE (sin positional encoding explicito). Esta combinacion reduce el coste de atencion en contextos largos manteniendo capacidad de recuperacion global, lo que permite sostener 1M de tokens con un KV cache de 21,81 GiB en NVFP4-g16 (bloques de 16) y una similitud coseno de 0,999999 frente a una referencia FP32 de KV.
 
-La caché KV global se almacena en bloques de 16 con cuantización NVFP4 (`NVFP4-g16`) y se respalda de forma perezosa mediante CUDA VMM, lo que reduce el consumo en reposo entre 7,41 GiB (K8V8 a 1M) y 3,69 GiB (NVFP4 a 1M). El paquete incorpora además `Tree-DFlash2`, un drafter especulativo exacto con `TVD=0` y un modo `SAM K=63`, activado en batching continuo hasta `c=64`.
+El paquete no incluye informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esos datos corresponden al modelo base `meta-models/Muse-Glimmer-1.5-30B` y no estan documentados en la model card disponible. Lo que si se documenta es el proceso de cuantizacion: pesos NVFP4 nativos con QAT (quantization-aware training) exacto en el bloque-16 del KV global, y un drafter `5L Tree-DFlash2` afinado on-policy a partir de `meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant`. El drafter usa `SAM K=63` con verificacion exacta (`TVD=0`), de modo que la decodificacion especulativa no altera la distribucion de salida.
 
-No se ha publicado información sobre el corpus de entrenamiento, el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Los tags mencionan cuantización consciente del entrenamiento (QAT) para los pesos NVFP4, pero no se detallan los datos ni el proceso.
+Otras innovaciones tecnicas declaradas: prefill de MLP con TMA 2D de 2 terminos, batching continuo hasta `c=64`, respaldo lazy de KV con CUDA VMM, cache de prefijos en NVMe persistente con SHA-NI e IOCP/DMA.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con ventana de contexto de hasta 1M tokens.
-- Razonamiento y conocimiento general evaluados en el ledger del autor: MMLU-Pro, GPQA e IFEval.
-- Generación de código medida en LCB v6 (LeetCode-Bench v6).
-- Decodificación especulativa exacta con drafter integrado (`TVD=0`), incluida en modo batching.
-- Batching continuo con concurrencia hasta `c=64`.
-- Caché de prefijo en RAM y persistente en NVMe con reanudación entre sesiones.
-- Modo de cuantización KV seleccionable: K8V8 y NVFP4-g16.
-- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso.
+- Generacion de texto autoregresiva con contexto de hasta 1M tokens.
+- Razonamiento y matematicas: la evaluacion del autor incluye MMLU-Pro (32/42) y GPQA (33/40).
+- Generacion de codigo: evaluada con LCB v6 (8/12, 66,7%).
+- Seguimiento de instrucciones: IFEval 55/60 (91,7%).
+- Recuperacion en contexto largo: 10/10 needles PASS de 1K a 1M.
+- Decodificacion especulativa exacta mediante drafter Tree-DFlash2 (`TVD=0`).
+- Batching continuo para servir multiples peticiones concurrentes (hasta `c=64`).
+- Cache de prefijos en RAM y en disco NVMe para reutilizar prefijos largos.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Procesamiento de documentos largos (contratos, informes, expedientes): el modelo admite 1M de contexto con un pico de 22,57 GiB, por lo que permite analizar documentos completos sin trocear en una GPU de 24 GB.
-- Asistente de código en local: el LCB v6 registrado (8/12) y el soporte de decodificación especulativa a 543,1 t/s en `c=1` con 1K de contexto lo hacen apto para autocompletado interactivo en un único dispositivo Blackwell.
-- Servicio de chat multiusuario: el batching continuo con `c=64` alcanza 6.253,2 t/s en modo estable (secuencias cortas) y 2.442,3 t/s end-to-end con 64K de contexto, adecuado para un servidor pequeño de atención al cliente.
-- Consultas con contexto recuperado (RAG de alta recuperación): la caché de prefijo persistente en NVMe restaura 64K en 473,5 ms con 99,97 % de acierto, útil cuando varios turnos comparten un mismo conjunto de documentos.
-- Evaluación de instrucciones y tareas de seguimiento: IFEval registrado en 55/60 (91,7 %), útil para validar plantillas de prompts antes de desplegar en producción.
-- Reanudación rápida de sesiones: el arranque desde NVMe en 1,53–1,56 s permite levantar y bajar el servicio con frecuencia en entornos de desarrollo.
-- Investigación con ventanas extremas: la prueba de agujas con 9/9 aciertos de 1K a 1M en 22,57 GiB facilita experimentos de recuperación a muy largo plazo en hardware de consumo profesional.
+- Analisis de documentos extensos: con 1M de tokens de contexto y 10/10 needles PASS, el modelo puede ingerir contratos, expedientes o bases de codigo completas en una sola pasada sin troceado ni RAG obligatorio.
+- Servidor de inferencia en una sola GPU de 24 GB: el paquete cabe en 21,81 GiB pico con KV NVFP4, lo que permite desplegar un modelo de 30B en tarjetas consumer de gama alta (RTX 4090, RTX 5090) en lugar de requerir A100 o H100.
+- Atencion al cliente multi-turno: el batching continuo hasta `c=64` con 2.975,6 t/s en estado estacionario a 64K permite servir conversaciones concurrentes con prefijos largos reutilizados desde cache.
+- Asistente de codigo en IDE o CI/CD: LCB v6 al 66,7% y prefill de 17,9K-18,3K pp/s a 16K permiten completar y revisar fragmentos de codigo con latencia baja en prompts medianos.
+- Procesamiento por lotes de alto rendimiento: `SAM K=63` alcanza 2.478,3 t/s en decodificacion especulativa, adecuado para generacion masiva de resumenes o clasificaciones sobre corpus grandes.
+- Evaluacion y benchmarking de modelos: el ledger de 154 items con MMLU-Pro, GPQA, IFEval y LCB v6 sirve como referencia reproducible para comparar cuantizaciones NVFP4 frente a FP16.
+- Recuperacion de informacion con cache persistente: la restauracion de KV desde NVMe en menos de 80 ms a 4,98 GB/s permite reanudar sesiones largas sin recalcular el prefill.
 
 ## Benchmarks y rendimiento
 
-Ledger de calidad del autor (154 ítems, `--kv-mode nvfp4`, 128K, `T=0.6`): 128/154 (83,1 %).
+Resultados verificados por el autor en 1x RTX 5090 32 GB, `sm_120a`, Phylotic v3.3:
 
-| Tarea | Resultado | Porcentaje |
-|---|---:|---:|
-| MMLU-Pro | 32/42 | 76,2 % |
-| GPQA | 33/40 | 82,5 % |
-| IFEval | 55/60 | 91,7 % |
-| LCB v6 | 8/12 | 66,7 % |
-| Agregado adicional | 95/114 | 83,3 % |
-
-Rendimiento declarado en 1× RTX 5090 32 GB (`sm_120a`, Phylotic v3):
-
-| Escenario | Metrica |
+| Metrica | Resultado |
 |---|---|
-| Decodificación especulativa sin caché (`c=1`, 1K K8V8) | 543,1 t/s (pico 1.332) |
-| Decodificación especulativa (`c=1`, 64K NVFP4-g16) | 475,1 t/s (14,43 ms/petición) |
-| Decodificación especulativa (`c=1`, 256K) | 332,5 t/s |
-| Decodificación especulativa (`c=1`, 1M NVFP4-g16) | 220,7 medio / 261,6 máx. t/s |
-| Modo SAM K=63 | 1.626–2.513 t/s |
-| Decodificación simple `T=1` | 99,7 t/s |
-| Prefill en frío (2-Term 2D TMA) | 16,7K pp/s (8K); 13,35K pp/s (64K K8V8); 12,06–12,56K pp/s (64K NVFP4); 6,0K pp/s (256K); 2,06K pp/s (1M) |
-| Prueba de agujas 1M con KV NVFP4 | 9/9 correctas en 22,57 GiB de pico (cos 0,999999 frente a referencia FP32) |
-| TTFT con prefijo caliente | 15,7–18,0 ms (64K, dos turnos en RAM); 77–99 ms (8K–64K multihilo) |
-| Restauración NVMe en arranque en frío | 473,5 ms (×13,8, 99,97 % de acierto) |
-| Batching continuo | `c=8`: 825,7 E2E / 890,9 estable; `c=64`: 6.253,2 estable (corto) y 2.442,3 E2E / 2.857,0 estable (64K, 19,60 GiB) |
-| Ahorro de memoria en reposo (VMM perezoso) | -7,41 GiB (1M K8V8) / -3,69 GiB (1M NVFP4) |
-| Arranque desde NVMe | 1,53–1,56 s |
+| Decodificacion especulativa `c=1` (corta) | 378,4 t/s media / 503,3 t/s pico |
+| Decodificacion especulativa agente 1K | 1.072,8 t/s (media) / 2.311 t/s (pico), K8V8 |
+| Decodificacion especulativa 64K | 413,6 t/s (K8V8) / 387,3 t/s (NVFP4) |
+| Decodificacion especulativa 256K | 360,2 t/s |
+| Decodificacion especulativa 1M | 217,7 t/s media / 253,5 t/s pico (NVFP4) |
+| Decodificacion `SAM K=63` | 2.478,3 t/s |
+| Decodificacion plana `T=1` | 99,1-100,5 t/s |
+| Prefill 16K | 17,9K pp/s (NVFP4) / 18,3K pp/s (K8V8) |
+| Prefill 64K | 14,4K pp/s (NVFP4) / 14,6K pp/s (K8V8) |
+| Prefill 256K | 7,81K pp/s |
+| Prefill 1M | 2,85K pp/s |
+| VRAM pico a 1M (KV NVFP4) | 21,81 GiB |
+| Needles 1K-1M | 10/10 PASS |
+| TTFT con prefijo caliente 64K | 22,61-24,37 ms |
+| Restauracion KV desde NVMe | <80 ms a 4,98 GB/s |
+| Batching `c=8` | 884,7 t/s estacionario |
+| Batching `c=64` a 64K | 2.502,0 t/s E2E / 2.975,6 t/s estacionario |
+| Batching `c=64` prompt corto | 6.253,2 t/s pico |
+
+Calidad (ledger de 154 items, `--kv-mode nvfp4`, 128K, `T=0.6`):
+
+| Benchmark | Resultado |
+|---|---|
+| Total | 128/154 (83,1%) |
+| MMLU-Pro | 32/42 (76,2%) |
+| GPQA | 33/40 (82,5%) |
+| IFEval | 55/60 (91,7%) |
+| LCB v6 | 8/12 (66,7%) |
+| Subconjunto adicional | 95/114 (83,3%) |
+
+No se publican comparaciones directas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU Blackwell con `sm_120a`: los resultados declarados corresponden a 1× RTX 5090 de 32 GB. El autor indica que el contexto de 1M con KV NVFP4 cabe en 22,57 GiB, por lo que también es viable en tarjetas de 24 GB compatibles.
-- No hay soporte declarado para arquitecturas anteriores (Ampere, Ada) ni para formatos GGUF o safetensors nativos en este paquete.
-- Peso de disco: 14,597 GiB de pesos + 1,742 GiB de drafter + 0,026 GiB de tokenizador (17,6 GB de repositorio).
-- Memoria en `c=64` con 64K de contexto: 19,60 GiB en el escenario medido.
-- Despliegue: exclusivamente mediante el runtime Phylotic (`phylotic pull`, `phylotic run --model-preset muse-glimmer`), con servidor y UI local en `http://127.0.0.1:8099/`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y rendimiento: ver tabla de la sección anterior; pico de decodificación especulativa 543,1 t/s a 1K y 220,7 t/s medios a 1M; prefill de 16,7K pp/s a 8K y 2,06K pp/s a 1M.
+- VRAM pico: 21,81 GiB con contexto de 1M y KV en NVFP4-g16; el repo ocupa 19,4 GB en disco.
+- Cabe en GPU de 24 GB (el autor lo declara explicitamente) y en RTX 5090 de 32 GB, la configuracion verificada.
+- Requiere arquitectura Blackwell (`sm_120a`) por el uso de NVFP4 nativo; no hay datos de ejecucion en A100, H100 ni RTX 4090, que no soportan NVFP4 de forma nativa.
+- Despliegue mediante Phylotic v3.3 (`phylotic pull`, `phylotic run --model-preset muse-glimmer`), con UI local en `http://127.0.0.1:8099/`.
+- Opciones de cache KV: `--kv-mode nvfp4` o K8V8; cache de prefijos en disco con `--kv-cache-dir`.
+- Throughput estimado: 378,4 t/s media en `c=1` corto, 2.975,6 t/s estacionario en `c=64` a 64K, 2.478,3 t/s con `SAM K=63`.
+- Latencia: TTFT de 22,61-24,37 ms con prefijo caliente de 64K; restauracion de KV desde NVMe por debajo de 80 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-NVFP4-VAL | 30B denso | 1M | NVFP4 + KV NVFP4-g16 | Apache 2.0 | Paquete `.jane` en HF (Phylotic) |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 (modelo base) | 30B denso | No disponible | NVFP4 | No disponible en la informacion recibida | HF (origen del paquete) |
-| meta-models/Muse-Glimmer-1.5-30B (modelo original) | 30B denso | No disponible | Original | No disponible en la informacion recibida | Referencia citada en la model card |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No se proporcionan modelos comparables en la informacion |
-
-No se han aportado datos de modelos externos comparables, por lo que la comparativa se limita a la cadena de derivación declarada por el autor.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que no es posible construir una comparativa rigurosa. Los unicos puntos de referencia documentados son los modelos de la misma familia: `meta-models/Muse-Glimmer-1.5-30B` (base en precision original), `meta-models/Muse-Glimmer-1.5-30B-NVFP4` (base cuantizado del que deriva este paquete) y `meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant` (origen del drafter). Este paquete anade sobre el base NVFP4 el formato `.jane`, el drafter afinado y las optimizaciones de runtime de Phylotic.
 
 ## Limitaciones y advertencias
 
-- Dependencia fuerte de hardware: el paquete está etiquetado para Blackwell (`sm_120a`) y usa instrucciones NVFP4 y TMA; no hay evidencia de funcionamiento en GPUs no Blackwell.
-- Dependencia de software: solo se documenta el runtime Phylotic; el formato `.jane` no es interoperable con vLLM, llama.cpp, Ollama o TGI segun la información disponible.
-- Superficie de validación reducida: el ledger de calidad tiene 154 ítems, insuficiente para caracterizar sesgos o robustez; las cifras de rendimiento son del propio autor.
-- Riesgo de alucinación no cuantificado: no se publican métricas de fidelidad ni de calibración.
-- Idiomas: no se declara la lista de idiomas soportados ni se evalúan tareas multilingües.
-- Ausencia de capacidades declaradas: no hay evidencia de tool calling, agentes, visión o audio.
-- Licencia Apache 2.0: permite uso comercial, pero se debe verificar la licencia del modelo base y del drafter, que la model card remite a la misma licencia sin documentar más detalle.
-- Conteo de descargas y "likes" igual a cero en el momento de la consulta, sin historial de mantenimiento salvo la actualización del 24 de diciembre de 2026.
-- La cuantización NVFP4 reduce la precisión numérica; el autor reporta cos 0,999999 frente a FP32 en KV, pero no detalla la degradación en pesos.
+- El paquete esta atado a GPU Blackwell (`sm_120a`) y al motor Phylotic; no es un checkpoint generico cargable en vLLM, llama.cpp, Ollama o TGI sin conversion.
+- El formato `.jane` no es un estandar abierto documentado fuera del repositorio de Phylotic; la portabilidad a otros motores no esta garantizada.
+- No se documentan sesgos conocidos, idiomas soportados ni datos del dataset de entrenamiento.
+- Riesgo de alucinacion no cuantificado: no hay evaluaciones de factualidad ni de calibracion en la informacion disponible.
+- Los resultados de calidad (83,1% en el ledger de 154 items) provienen de una evaluacion propia del autor con 154 preguntas, muestra pequena y no auditada externamente.
+- El rendimiento declarado corresponde a una RTX 5090 de 32 GB; en GPU de 24 GB el margen de VRAM es de unos 2 GiB, lo que puede limitar el batching concurrente o el contexto maximo simultaneo.
+- La decodificacion especulativa `TVD=0` depende del drafter incluido; usar otro drafter o desactivarlo reduce el throughput a unos 100 t/s.
+- Aunque la licencia es Apache 2.0, el uso comercial debe verificar las condiciones del modelo base `meta-models/Muse-Glimmer-1.5-30B` y del drafter derivado.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin validacion independiente de la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/saddestmartian/Muse-Glimmer-1.5-30B-NVFP4-VAL
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4 (referenciado en la model card)
-- Modelo original: `meta-models/Muse-Glimmer-1.5-30B` (referenciado en la model card; sin URL directa proporcionada)
-- Drafter asociado: `meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant` (referenciado en la model card; sin URL directa proporcionada)
-- Runtime Phylotic: https://github.com/saddestmartian/phylotic
+- Hugging Face: https://huggingface.co/saddestmartian/Muse-Glimmer-1.5-30B-NVFP4-VAL
+- Repositorio Phylotic: https://github.com/saddestmartian/phylotic
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- Modelo base original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Drafter de origen: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant

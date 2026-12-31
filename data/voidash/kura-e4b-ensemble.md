@@ -2,86 +2,96 @@
 
 ## Resumen
 
-Kura E4B Ensemble es un modelo conversacional para agentes de voz y telefonía desarrollado por el usuario voidash, construido como un ensamblado de dos modelos base: google/gemma-4-E4B-it y google/functiongemma-270m-it. Su propósito es servir de motor en aplicaciones de voz sobre telefonía, con énfasis en la llamada a funciones (tool calling) y la conversación multi-turno en inglés y nepalí.
+kura-e4b-ensemble es un paquete publicado por el usuario voidash en Hugging Face, etiquetado como `automatic-speech-recognition` y orientado a voice agents en nepalí e inglés. Se construye sobre el modelo base `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF`, una variante cuantizada en GGUF de la familia Gemma 4 con la etiqueta E4B, sin que la información disponible confirme el número exacto de parámetros ni la arquitectura interna.
 
-El modelo se distribuye en formato safetensors y GGUF, lo que permite tanto su despliegue con motores de inferencia estándar como su ejecución en llama.cpp, orientado a entornos con recursos limitados. Por su combinación de modelos y el enfoque en telefonía y agentes de voz, resulta relevante para desarrolladores que necesitan un asistente conversacional controlado por herramientas en despliegues de baja latencia.
+El repositorio combina artefactos en formato ONNX y llama.cpp/sherpa-onnx, lo que sugiere un pipeline de extremo a extremo para reconocimiento de voz y generación de respuestas en un asistente vocal. El tamaño del repositorio es de 15,2 GB y el acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo.
 
-La ficha se basa únicamente en la información de la página de Hugging Face; los detalles de arquitectura interna, entrenamiento y rendimiento no están disponibles públicamente. El repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face para su acceso.
+Su relevancia es limitada pero específica: es uno de los pocos paquetes publicados que integra vocabulario nepalí (`ne`) con un modelo de lenguaje cuantizado listo para despliegue local con sherpa-onnx y llama.cpp. No se han publicado métricas de benchmarks ni detalles de entrenamiento en la información disponible.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Ensamblado (ensemble) de google/gemma-4-E4B-it y google/functiongemma-270m-it; detalles internos no disponibles |
-| Parámetros totales | No disponible (el recuento no está verificado; no se infiere del tamaño del repo) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el repo incluye GGUF y safetensors) |
-| Idiomas soportados | Inglés (en), nepalí (ne) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
-| Pipeline | No disponible |
-| Tamaño del repo | 15,1 GB |
-| Acceso | Restringido (gated) |
+| Arquitectura | no disponible (etiquetado como `automatic-speech-recognition`, con componentes ONNX y llama.cpp) |
+| Parámetros totales | no disponible (no verificable; el sufijo E4B no permite inferir el tamaño) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GGUF (según el modelo base `gemma-4-E4B-it-ultra-uncensored-heretic-GGUF`); cuantizaciones ONNX no especificadas |
+| Idiomas soportados | nepalí (ne), inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX, GGUF (llama.cpp), sherpa-onnx |
+| Tamaño del repositorio | 15,2 GB |
+| Pipeline declarado | automatic-speech-recognition |
+| Acceso | restringido (gated) |
+| Modelo base | llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ensamblado que combina dos checkpoints: google/gemma-4-E4B-it, de la familia Gemma 4, y google/functiongemma-270m-it, una variante especializada en llamadas a funciones de 270 millones de parámetros. La información disponible no detalla cómo se combinan las salidas de ambos modelos ni la estrategia de enrutamiento, fusión o selección entre ellos.
+La información disponible no detalla la arquitectura del ensemble: el repositorio se etiqueta como `automatic-speech-recognition` y declara compatibilidad con ONNX, llama.cpp y sherpa-onnx, lo que indica que el paquete contiene al menos un componente de reconocimiento de voz y un modelo de lenguaje cuantizado en GGUF. No se especifica si el ASR y el LLM son dos artefactos separados orquestados por un script o si existe un único modelo multimodal.
 
-Tampoco se publican datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de ajuste como RLHF o DPO. Los tags del repositorio mencionan "preemptive-prefetch", un mecanismo asociado a la latencia de carga o precarga en llama.cpp, aunque su implementación concreta no está documentada en la información proporcionada.
+El modelo base es `llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF`, una variante afinada y cuantizada de la familia Gemma 4 marcada como "uncensored" y "heretic". No se dispone de datos sobre tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se indica si el ajuste para nepalí se realizó mediante fine-tuning supervisado, destilación o simple inclusión de vocabulario.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y nepalí.
-- Tool calling y function calling, derivado del modelo base FunctionGemma especializado en esta tarea.
-- Orientación a agentes de voz y escenarios telefónicos (tags "voice-agent" y "telephony").
-- Conversación multi-turno (tag "conversational").
-- Compatibilidad con endpoints (tag "endpoints_compatible") y con llama.cpp.
-- No se documentan capacidades de visión, audio nativo, razonamiento extendido ni modo de pensamiento en la información disponible.
+- Reconocimiento automático de voz (ASR) en nepalí e inglés, según los idiomas declarados.
+- Generación de texto y respuestas conversacionales mediante el modelo base Gemma 4.
+- Integración con sherpa-onnx para pipelines de voz en local.
+- Ejecución con llama.cpp y ONNX Runtime.
+- Etiquetas de modelo orientadas a "voice-agent", es decir, asistente conversacional por voz.
+- Capacidad multiflante inglés-nepalí declarada por las etiquetas `en` y `ne`.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio nativo del LLM ni modo de razonamiento explícito.
+- El modelo base está etiquetado como "uncensored", lo que implica un filtrado de seguridad reducido.
 
 ## Casos de uso
 
-- Atención telefónica automatizada: el modelo actúa como motor de agente de voz para gestionar llamadas entrantes de forma conversacional, apoyándose en tool calling para consultar sistemas externos.
-- Enrutamiento de llamadas y recogida de datos: uso del function calling para extraer entidades (nombre, motivo de la llamada, número de pedido) y disparar acciones en un sistema de gestión.
-- Asistentes de voz para mercados de habla nepalí: es uno de los pocos modelos disponibles con soporte declarado de nepalí, útil para aplicaciones locales de atención al cliente o información pública.
-- Agente de confirmación de reservas: el modelo puede gestionar diálogos cortos de confirmación, cancelación o reprogramación invocando funciones de calendario.
-- Despliegue en entornos de recursos limitados: la disponibilidad de GGUF permite ejecutarlo con llama.cpp en servidores modestos o dispositivos edge para tareas de voz de bajo tráfico.
-- Integración en pipelines de CI/CD o servicios REST: el tag "endpoints_compatible" sugiere posibilidad de exponerlo mediante una API compatible con endpoints de Hugging Face.
+- Asistente vocal en nepalí para atención al ciudadano: el paquete se puede desplegar con sherpa-onnx para transcribir consultas en `ne` y responder en el mismo idioma mediante el LLM cuantizado integrado.
+- Transcripción de llamadas de centro de soporte: se usaría el componente ASR para generar transcripciones en nepalí e inglés, aptas para búsqueda posterior y análisis de calidad.
+- Pruebas de concepto de voice agents en local: al incluir artefactos ONNX y GGUF, permite montar un asistente por voz completamente offline sin dependencias de APIs externas.
+- Evaluación comparativa de ASR en nepalí: el repositorio sirve como baseline para comparar con Whisper u otros sistemas multilingües sobre un conjunto de pruebas en nepalí.
+- Prototipos de interfaces por voz para aplicaciones en regiones con conectividad limitada: la cuantización GGUF y sherpa-onnx facilitan la ejecución en hardware modesto sin conexión.
+- Integración en pipelines de accesibilidad: generar subtítulos y respuestas habladas en tiempo real para hablantes de nepalí en dispositivos de borde.
+- Investigación sobre modelos "uncensored": útil como referencia de cómo se comporta un LLM de este tipo frente a entradas sensibles, siempre con las salvaguardas de seguridad pertinentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. No hay datos de WER para el ASR, ni de MMLU, HumanEval o GSM8K para el componente de lenguaje. Tampoco se han publicado medidas de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repo es de 15,1 GB y el recuento de parámetros no está verificado, por lo que no se puede calcular con fiabilidad.
-- GPU recomendadas: no disponibles.
-- Viabilidad en GPU de consumo: no determinable con los datos proporcionados; los formatos GGUF incluidos facilitan su uso con llama.cpp en memoria de sistema, pero no hay cifras de rendimiento publicadas.
-- Opciones de despliegue: llama.cpp (por los pesos GGUF y el tag correspondiente) y motores compatibles con safetensors; vLLM, Ollama o TGI no están confirmados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible. El modelo base está cuantizado en GGUF pero no se especifican variantes (Q4_K_M, Q5_K_M, Q8_0) ni tamaños de archivo por componente.
+- El tamaño total del repositorio es de 15,2 GB, lo que incluye modelo(s) ASR en ONNX, GGUF del LLM y otros artefactos; no indica la memoria necesaria en ejecución.
+- GPU recomendadas: no disponible.
+- GPU consumer: no se puede confirmar si cabe en una RTX 4090 o similar sin conocer el tamaño efectivo de cada artefacto.
+- Opciones de despliegue: llama.cpp (por el GGUF), sherpa-onnx (por los tags), ONNX Runtime. No se declara soporte para vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| voidash/kura-e4b-ensemble | No disponible | No disponible | Ensamblado voz/telefonía, tool calling, en/ne | Apache-2.0 | Gated en Hugging Face |
-| google/gemma-4-E4B-it | No disponible en esta ficha | No disponible | Modelo base general de Gemma 4 | Datos no disponibles aquí | Hugging Face |
-| google/functiongemma-270m-it | 270 M | No disponible | Tool calling / function calling | Datos no disponibles aquí | Hugging Face |
+No se dispone de información detallada sobre modelos comparables en la misma categoría (ASR + LLM para nepalí en sherpa-onnx). Como referencia genérica:
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+| Modelo | Idiomas | Formato | Licencia | Notas |
+|---|---|---|---|---|
+| voidash/kura-e4b-ensemble | ne, en | ONNX, GGUF | Apache 2.0 | Gated; sin benchmarks |
+| Whisper large-v3 | multimodelo | safetensors, CT2 | MIT | No incluye LLM ni voice agent |
+| Gemma 4 E4B it (base) | múltiple | safetensors, GGUF | Gemma terms | Base sobre el que se construye; no ASR |
+| Modelos sherpa-onnx para nepalí | ne (según modelo) | ONNX | Variable | Solo ASR, sin componente LLM |
+
+Las comparaciones sobre rendimiento no están disponibles porque kura-e4b-ensemble no publica métricas.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que debe revisarse antes de usarlo en producción.
-- Sin datos de benchmarks ni de entrenamiento: no es posible verificar la calidad del ensamblado frente a sus modelos base.
-- Cobertura lingüística limitada: solo inglés y nepalí; no se declara soporte de castellano.
-- Riesgo de alucinación no evaluado: al no haber documentación sobre fases de alineamiento, no se puede estimar su comportamiento en tool calling erróneo o invocaciones incorrectas.
-- Ensamblado sin documentación: el mecanismo de combinación de los dos modelos es desconocido, lo que dificulta anticipar latencia, coste de cómputo y comportamiento en producción.
-- Popularidad muy baja (2 descargas, 0 likes en el momento de la consulta): ecosistema y soporte comunitario inexistentes.
-- Licencia Apache-2.0 permisiva, pero las licencias de los modelos base deben verificarse por separado antes de su uso comercial.
+- El repositorio tiene acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar y usar el modelo.
+- No hay datos de benchmarks ni de evaluación, por lo que no se puede estimar su calidad en ASR ni en generación.
+- El modelo base está marcado como "uncensored" y "heretic": el filtrado de seguridad está reducido y puede producir contenido sensible; no es apto para producción sin una capa de moderación.
+- No se especifica el tamaño real de los artefactos ni el requisito de memoria, lo que dificulta planificar el despliegue.
+- Solo se declaran dos idiomas (`en`, `ne`); en otros idiomas el rendimiento es desconocido.
+- La licencia Apache 2.0 aplica al repositorio, pero el modelo base `llmfan46/gemma-4-E4B-it-...` puede estar sujeto a las condiciones de Gemma; conviene verificar la cadena de licencias antes de uso comercial.
+- El historial de descargas es muy bajo (2 descargas, 0 likes) y no hay documentación adicional: el soporte de la comunidad es muy limitado.
+- No se documentan guardrails, evaluación de sesgos ni riesgos de alucinación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/voidash/kura-e4b-ensemble
-- Modelo base 1: https://huggingface.co/google/gemma-4-E4B-it
-- Modelo base 2: https://huggingface.co/google/functiongemma-270m-it
+- Modelo base: https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF
+- sherpa-onnx (proyecto referenciado por tags): https://github.com/k2-fsa/sherpa-onnx
+- llama.cpp (proyecto referenciado por tags): https://github.com/ggerganov/llama.cpp

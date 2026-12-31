@@ -1,103 +1,91 @@
 # torch-pointcloud/forainet.for-instance.prs-eth
 
 ## Resumen
+`forainet.for-instance.prs-eth` es un modelo de segmentación de instancias sobre nubes de puntos 3D desarrollado por el grupo torch-pointcloud a partir del código original de prs-eth (ETH Zúrich). Implementa la red PointGroup con una cabeza de embeddings de instancia orientada a la detección y delimitación de árboles individuales, y está entrenado sobre el conjunto de datos FOR-instance, un benchmark de escaneo láser aéreo con UAV para inventario forestal.
 
-ForAINet es un modelo de segmentación de instancias sobre nubes de puntos 3D diseñado específicamente para el inventario forestal automatizado. Lo desarrolla el grupo de investigación PRS (Photogrammetry and Remote Sensing) de la ETH Zürich, y esta ficha corresponde a la conversión del checkpoint original al ecosistema de la librería `torch-pointcloud`, publicada por el usuario `torch-pointcloud`. El modelo resuelve la identificacion y delimitacion individual de arboles (instancias) a partir de nubes de puntos LiDAR aereo de alta densidad, una tarea clave para estimar biomasa, volumen maderable y estructura del bosque a escala de rodal.
+El modelo cuenta con 11,3 millones de parámetros, acepta nubes de puntos de 4 canales de entrada y predice una única clase (árboles individuales). Su interés radica en que traslada técnicas de deep learning 3D de vanguardia a un problema aplicado de inventario forestal automatizado: segmentar cada árbol de forma individual a partir de LiDAR de alta densidad, algo crítico para estimar biomasa, volumen de madera y salud del bosque a escala de rodal.
 
-Tecnicamente se trata de una red PointGroup con una cabeza de embedding de instancias, con 11,3 millones de parametros, 4 canales de entrada y una unica clase (arbol). Se entrena sobre el benchmark FOR-instance, un conjunto de datos de escaneo laser UAV para segmentacion semantica y de instancias de arboles individuales. Su relevancia actual radica en que traslada un modelo de investigacion a un formato reproducible y desplegable mediante `torch-pointcloud`, con pesos en safetensors y licencia permisiva BSD-3-Clause.
-
-La ficha describe un checkpoint de vision 3D, no un modelo de lenguaje: no genera texto, no razona en lenguaje natural y no dispone de ventana de contexto en el sentido habitual. Las secciones se adaptan a esa naturaleza.
+Se distribuye en formato safetensors a través de la librería torch-pointcloud y con licencia BSD-3-Clause, lo que facilita su uso en investigación y en pipelines de producción. En FOR-instance alcanza un F1 de 82,64 y un mIoU de 74,52, cifras que lo sitúan como una referencia práctica para tareas de segmentación de instancias en nubes de puntos forestales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | PointGroup (red de nubes de puntos) con cabeza de instance embedding |
+| Arquitectura | PointGroup (red de segmentación de instancias sobre nubes de puntos) con cabeza de embeddings de instancia |
 | Parametros totales | 11.360.494 (11,3 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision 3D; entrada de nubes de puntos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (no es un modelo linguistico) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (nubes de puntos; el ejemplo de la model card usa 8192 puntos) |
+| Tipos de cuantizacion | no disponible (checkpoint en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (modelo 3D, no lingüístico) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | safetensors |
-| Canales de entrada | 4 |
-| Clases | 1 (arbol) |
-| Dimension de features | 16 |
-| Libreria | torch-pointcloud (requiere spconv) |
-| Dataset de entrenamiento | FOR-instance |
+| Formato de pesos | safetensors (librería torch-pointcloud) |
 
 ## Arquitectura y entrenamiento
+El modelo sigue la arquitectura PointGroup, una red de segmentación de instancias en nubes de puntos que combina una etapa de segmentación semántica con una etapa de agrupación de instancias. Para ello utiliza una cabeza de embeddings de instancia que produce representaciones por punto o por vóxel (16 características por vóxel, según la model card, exportables mediante `forward_features`), sobre las que se aplica un proceso de agrupación para obtener las instancias finales. La entrada son nubes de puntos de 4 canales (posiciones xyz más un canal adicional) y la salida es una única clase, orientada a árboles individuales. El modelo emplea kernels GPU-only (depende de `spconv` y `pyg-lib`), lo que lo hace dependiente de compilaciones específicas de torch y CUDA.
 
-El modelo sigue la familia PointGroup: una red que procesa nubes de puntos 3D mediante capas de convolucion dispersas (spconv) para extraer caracteristicas por voxel y, a continuacion, una cabeza de embedding de instancias que agrupa los puntos en objetos individuales. La salida de features por voxel tiene dimension 16 y la red opera sobre puntos con coordenadas `pos` y una rejilla `pos_grid`, generando mascaras de instancia, etiquetas y puntuaciones mediante el metodo `decode`. La entrada consta de 4 canales y predice una unica clase (arbol individual).
-
-El entrenamiento se realiza sobre FOR-instance, un benchmark de escaneo laser UAV para segmentacion semantica y de instancias de arboles, descrito en el articulo de Puliti et al. (2023). El modelo original se presenta en el trabajo de Xiang et al. (2024) sobre inventario forestal automatizado a partir de nubes LiDAR aereo de alta densidad. Esta version concreta es una conversion del repositorio oficial `prs-eth/ForAINet` al formato de `torch-pointcloud`, por lo que la arquitectura y los pesos corresponden al modelo original; no se documentan en la informacion disponible detalles sobre el numero exacto de tokens/puntos de entrenamiento, composicion del dataset ni si hubo aumentacion de datos especifica.
+El entrenamiento se realizó sobre el conjunto FOR-instance, un benchmark de escaneo láser aéreo con UAV para segmentación semántica y de instancias de árboles individuales (Puliti et al., 2023). El modelo se convierte desde el repositorio original prs-eth/ForAINet y se acompaña de la publicación "Automated forest inventory: analysis of high-density airborne LiDAR point clouds with 3D deep learning" (Xiang et al., Remote Sensing of Environment, 2024). No se documentan en la información disponible detalles sobre número de tokens/puntos de entrenamiento, composición exacta del dataset, ni uso de RLHF/DPO (no aplicable a este tipo de modelo). Tampoco se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Segmentacion de instancias sobre nubes de puntos 3D: identifica arboles individuales y devuelve mascaras de instancia, etiquetas, puntuaciones y asignacion por lote.
-- Segmentacion semantica implicita de una unica clase (arbol) a partir de los embeddings por voxel.
-- Extraccion de caracteristicas por voxel mediante `forward_features`, con vectores de dimension 16 utiles para tareas posteriores (clasificacion, agrupamiento, recuperacion).
-- Procesamiento por lotes (`batch`) de multiples nubes de puntos.
-- Inferencia sobre GPU con kernels dispersos (spconv); no soporta CPU de forma nativa segun la model card.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de vision 3D.
+- Segmentación de instancias sobre nubes de puntos 3D: identifica y separa árboles individuales en una nube de puntos.
+- Segmentación semántica implícita: la red PointGroup produce etiquetas semánticas antes de agrupar instancias.
+- Extracción de características por vóxel mediante `forward_features` (vector de 16 dimensiones por vóxel), útil para tareas aguas abajo.
+- Predicción de máscaras de instancia, etiquetas, puntuaciones y batch (`model.decode` devuelve `mask_index`, `labels`, `scores` y `batch`).
+- Procesamiento de nubes de puntos de 4 canales de entrada.
+- Ejecución en GPU (kernels GPU-only; no se documenta soporte CPU).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
-
-- Inventario forestal automatizado: el modelo segmenta arboles individuales en nubes LiDAR aereo de alta densidad, permitiendo contar y delimitar ejemplares para estimar volumen maderable y biomasa por rodal.
-- Estimacion de biomasa y carbono: a partir de las instancias segmentadas se pueden derivar metricas por arbol (altura, copa, densidad) que alimentan calculos de stock de carbono en programas de monitorizacion forestal.
-- Gestion forestal y planificacion de cortas: la delimitacion de instancias individuales facilita inventarios previos a la tala selectiva y el seguimiento de la evolucion del bosque entre campanas de escaneo.
-- Monitorizacion de salud forestal: comparando segmentaciones temporales se detectan perdidas de arboles por plagas, sequia o incendios, usando las puntuaciones y mascaras por instancia.
-- Investigacion en teledeteccion: el checkpoint sirve como linea base reproducible para experimentos de segmentacion de instancias en nubes de puntos, con pesos en safetensors y licencia permisiva.
-- Integracion en pipelines de procesamiento geoespacial: mediante la API de `torch-pointcloud` (`create_model`, `transform`, `collate`, `decode`) se puede encadenar con herramientas de gestion de nubes de puntos para procesar lotes de escaneos UAV o LiDAR aereo.
-- Extraccion de features para modelos downstream: `forward_features` permite obtener representaciones por voxel para clasificacion de especies o agrupamiento no supervisado.
+- Inventario forestal automatizado: el modelo segmenta árboles individuales a partir de nubes LiDAR de alta densidad, permitiendo contar árboles y estimar densidad por rodal; es adecuado porque está entrenado específicamente sobre FOR-instance, un benchmark de inventario forestal.
+- Estimación de biomasa y volumen de madera: al delimitar cada árbol individual se pueden calcular métricas dasométricas (altura, diámetro, copa) por instancia; encaja por su salida de instancias con máscaras y puntuaciones.
+- Monitorización de salud y estructura del bosque: la segmentación de instancias permite comparar inventarios en el tiempo y detectar cambios en la estructura del rodal; el modelo ofrece mIoU de 74,52 en FOR-instance, adecuado para análisis comparativos.
+- Integración en pipelines de teledetección con UAV: el modelo se carga con torch-pointcloud y acepta nubes de puntos preprocesadas con `info["transform"]`, lo que facilita su inclusión en flujos de procesamiento de LiDAR aéreo.
+- Extracción de características para modelos aguas abajo: mediante `forward_features` se obtienen embeddings por vóxel (16 dimensiones) que pueden alimentar clasificadores o modelos de regresión para predicción de atributos forestales.
+- Investigación en deep learning 3D: como implementación reproducible de PointGroup convertida desde prs-eth/ForAINet y con licencia BSD-3-Clause, sirve como base para experimentos de segmentación de instancias en nubes de puntos.
+- Prototipado con datos sintéticos: la model card incluye un ejemplo con nubes sintéticas de 8192 puntos, útil para validar la instalación y el pipeline antes de procesar datos reales.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor del modelo en el dataset FOR-instance (tarea `point-cloud-instance-segmentation`):
 
-Resultados declarados por el autor en la model card sobre el dataset FOR-instance (tarea de segmentacion de instancias en nubes de puntos). No verificados de forma independiente.
+| Metrica | Valor | Verificado |
+|---|---|---|
+| F1 | 82,64 | no |
+| Precision | 85,95 | no |
+| Recall | 79,57 | no |
+| MUCov | 77,64 | no |
+| mIoU | 74,52 | no |
 
-| Metrica | Valor |
-|---|---|
-| F1 | 82,64 |
-| Precision | 85,95 |
-| Recall | 79,57 |
-| MUCov | 77,64 |
-| mIoU | 74,52 |
-
-No se han publicado en la informacion disponible resultados comparativos con otros modelos en la misma tabla.
+No se han publicado en la información disponible resultados comparativos con otros modelos para esta tarea.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; con 11,3 M de parametros el peso del modelo es reducido (decenas de MB), pero el consumo depende del numero de puntos y de la rejilla de voxelizacion, que domina el uso de memoria.
-- GPU recomendadas: no disponibles en la informacion; la model card indica que los kernels son GPU-only (spconv), por lo que se requiere una GPU compatible con CUDA y una build de spconv ajustada a la version de torch y CUDA.
-- Cabe en GPU de consumo: previsiblemente si en tarjetas consumer con CUDA (por ejemplo, RTX 3090/4090), aunque no se documenta una cifra de VRAM concreta; depende del tamano de la nube de puntos procesada.
-- Opciones de despliegue: libreria `torch-pointcloud` con `spconv`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision 3D).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 11,3 M de parámetros, el peso del modelo es pequeño (decenas de MB en fp32), pero el consumo real dependerá del número de puntos procesados (el ejemplo usa 8192 puntos) y de las estructuras intermedias de PointGroup/vóxeles.
+- GPU recomendadas: no se especifican modelos concretos. El modelo requiere kernels GPU-only (`spconv`, `pyg-lib`), por lo que se necesita una GPU NVIDIA compatible con CUDA.
+- ¿Cabe en consumer GPU? No se documenta explícitamente; por el tamaño del modelo es plausible en GPUs de consumo con CUDA, pero debe verificarse con la compilación de `spconv`/`pyg-lib` adecuada.
+- Opciones de despliegue: vía librería `torch-pointcloud` con PyTorch; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo). Se requiere `pip install torch-pointcloud` más `spconv` y `pyg-lib` compilados para la versión de torch y CUDA correspondiente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia arquitectónica, la model card indica que se trata de una red PointGroup convertida desde prs-eth/ForAINet; no se ofrecen cifras de otros modelos para una comparación cuantitativa.
 
-No se dispone en la informacion proporcionada de resultados de otros modelos de segmentacion de instancias sobre FOR-instance ni de especificaciones de alternativas comparables. Se indica "no disponible".
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| forainet.for-instance.prs-eth | 11,3 M | no aplica | BSD-3-Clause | Hugging Face (torch-pointcloud) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| forainet.for-instance.prs-eth | 11,3 M | nubes de puntos de 4 canales | F1 82,64; mIoU 74,52 en FOR-instance | BSD-3-Clause | Hugging Face (torch-pointcloud) |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Modelo especializado en una unica tarea y una unica clase (arbol); no es generalista ni transferible directamente a otras categorias de objetos sin reentrenamiento.
-- Entrenado sobre FOR-instance (escaneo laser UAV); su rendimiento puede degradarse en nubes de puntos con sensores, densidades o entornos forestales distintos a los del benchmark.
-- Requiere kernels GPU-only (spconv) con una build compatible con torch y CUDA; la instalacion puede ser fragil y dependiente del entorno.
-- No se documentan sesgos especificos, pero al ser un modelo de teledeteccion forestal puede verse afectado por sesgos del dataset (especies, regiones geograficas, condiciones de captura).
-- Riesgo de falsos positivos/negativos en la deteccion de instancias en bosques densos o con arboles solapados; las metricas declaradas (F1 82,64, recall 79,57) indican margen de error apreciable.
-- Las metricas de la model card no estan verificadas de forma independiente.
-- Licencia BSD-3-Clause: permite uso comercial con atribucion y manteniendo el aviso de copyright; conviene revisar las condiciones del repositorio original `prs-eth/ForAINet`.
-- No disponible informacion sobre cuantizacion, latencia o consumo de VRAM en produccion.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al entrenarse sobre FOR-instance, el rendimiento puede degradarse en bosques o sensores con distribuciones distintas a las del dataset.
+- Riesgo de alucinación: no aplica en el sentido lingüístico, pero sí existe riesgo de falsos positivos/negativos en la detección y agrupación de instancias (precision 85,95 y recall 79,57 indican margen de error, especialmente en recall).
+- Limitaciones de contexto o idioma: no aplica el concepto de idioma; la entrada son nubes de puntos. No se documenta el número máximo de puntos soportado, aunque el ejemplo usa 8192.
+- Restricciones de licencia: BSD-3-Clause permite uso comercial con atribución y sin respaldo; debe conservarse el aviso de copyright y la licencia. El modelo deriva de prs-eth/ForAINet (también BSD-3-Clause).
+- Caveats para producción: requiere GPU con kernels CUDA y compilaciones específicas de `spconv` y `pyg-lib` que deben coincidir con la versión de torch y CUDA; esto complica el despliegue reproducible. El modelo es GPU-only (no se documenta ruta CPU).
+- Los resultados de benchmarks están marcados como no verificados (`verified: false`) por el autor.
+- Repo de tamaño 0.0 GB en los metadatos del Hub y 79 descargas, lo que sugiere un modelo poco adoptado; conviene validar el pipeline y el rendimiento en datos propios antes de usarlo en producción.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/torch-pointcloud/forainet.for-instance.prs-eth
-- Repositorio original ForAINet: https://github.com/prs-eth/ForAINet
-- Libreria torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
-- Documentacion e instalacion de torch-pointcloud: https://pytorch-pointcloud.org/latest/installation/
-- Paper ForAINet (Xiang et al., 2024): https://arxiv.org/abs/2312.15084
-- Paper FOR-instance (Puliti et al., 2023): https://arxiv.org/abs/2309.01279
+- Hugging Face: https://huggingface.co/torch-pointcloud/forainet.for-instance.prs-eth
+- Repositorio original ForAINet (prs-eth): https://github.com/prs-eth/ForAINet
+- Librería torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
+- Guía de instalación de torch-pointcloud: https://pytorch-pointcloud.org/latest/installation/
+- Paper ForAINet (arXiv:2312.15084): https://arxiv.org/abs/2312.15084
+- Paper FOR-instance (arXiv:2309.01279): https://arxiv.org/abs/2309.01279
+- DOI Zenodo de PyTorch PointCloud: https://doi.org/10.5281/zenodo.22159632

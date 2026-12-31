@@ -2,102 +2,96 @@
 
 ## Resumen
 
-Iskra Voice Profiles es un paquete de pesos y artefactos de inferencia para un modelo de síntesis de voz (text-to-speech) obtenido por ajuste fino de NVIDIA MagpieTTS 357M. Lo publica el usuario yakz1 en Hugging Face y se distribuye en dos formatos equivalentes: GGUF para el runtime nativo NVIDIA NeMo-Speech.cpp (macOS Metal y Windows) y archivos .nemo para NVIDIA NeMo Speech en CPU. El ajuste fino corresponde al checkpoint de 450 pasos denominado Iskra Dracula e incorpora tres presets de voz integrados (R02, R04 y R06), con R04 como opción por defecto.
+Iskra Voice Profiles es un modelo de síntesis de voz (text-to-speech) derivado de NVIDIA MagpieTTS 357M, publicado por el usuario yakz1 en Hugging Face. El modelo parte de la arquitectura Magpie en la librería NeMo de NVIDIA y se ha afinado durante 450 pasos adicionales a partir del checkpoint original de tres lectores, incorporando grabaciones reales de Dracula y voz sintética generada con Eleven v4 Turbo para dos de las voces nuevas.
 
-El modelo resuelve la generación de audio hablado en inglés a partir de texto sin necesidad de grabaciones de referencia: los presets están embebidos en los pesos y el endpoint local acepta el nombre del preset. El repositorio incluye además el códec de audio NanoCodec, el tokenizador, lanzadores, sumas de verificación y ficheros de verificación de la inferencia.
+La versión actual, denominada Iskra Magpie 450, amplía el conjunto original a cinco perfiles de voz predefinidos (Rowan, Ellis, Morgan, Nastenka y Narrator_Intro), con Ellis como voz por defecto. Los presets están integrados en el modelo, de modo que el endpoint local no necesita grabaciones de referencia para generar audio. Esta característica simplifica la integración en aplicaciones y pipelines que requieren una identidad de voz estable sin gestionar clonación en tiempo de inferencia.
 
-La relevancia práctica reside en que empaqueta un TTS de 283,9 millones de parámetros con despliegue local reproducible (endpoints compatibles con la API de audio de OpenAI) y verificación byte a byte frente al camino original de NeMo condicionado por referencia. El repositorio ocupa 2,5 GB y acumula 218 descargas en el momento de la consulta.
+Es relevante porque se publica en dos formatos —GGUF con runtime nativo NVIDIA NeMo-Speech.cpp (MacOS Metal, Windows) y archivos NeMo ejecutables en CPU— con endpoints compatibles con la API de OpenAI (`/v1/models`, `/v1/audio/speech`), lo que facilita su despliegue en entornos locales o de edge sin depender de infraestructura GPU. El modelo se ha verificado con coincidencia byte a byte de PCM frente a la ruta original de NeMo con condiciones de referencia al mismo seed.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; derivada de NVIDIA MagpieTTS (modelo TTS neuronal con códec de audio NanoCodec) |
-| Parametros totales | 283.866.885 (metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16 (GGUF); no se documentan otras cuantizaciones |
-| Idiomas soportados | Inglés (en) |
-| Licencia | NVIDIA Open Model License (license: other) |
-| Formato de pesos | GGUF (magpie-f16.gguf, nanocodec-f16.gguf) y NeMo (.nemo: magpie.nemo, nanocodec.nemo) |
-| Modelo base | nvidia/magpie_tts_multilingual_357m (finetune) |
-| Libreria | NeMo |
-| Tamano del repositorio | 2,5 GB |
-| Pipeline | text-to-speech |
+| Arquitectura | MagpieTTS 357M (síntesis de voz neuronal, NeMo) con códec neural NanoCodec |
+| Parámetros totales | 284.200.199 (checkpoint de pesos completos) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no basado en ventana de contexto) |
+| Tipos de cuantización | F16 en los archivos GGUF publicados (Magpie F16 y NanoCodec F16) |
+| Idiomas soportados | inglés (en) |
+| Licencia | NVIDIA Open Model License (nvidia-open-model-license) |
+| Formato de pesos | GGUF (magpie-f16.gguf, nanocodec-f16.gguf) y archivos NeMo (.nemo) más tokenizer y manifiesto |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino (finetune) del checkpoint NVIDIA MagpieTTS 357M, identificado en los metadatos como `nvidia/magpie_tts_multilingual_357m` en la revisión `446bff55e1fe3d3aa29c771574e7d2b0fa322990`. La generación de audio emplea el códec NVIDIA NanoCodec fijado en la revisión `fc00890b604aa2de298d2641ffc6c5f6caf8c4d7`, correspondiente a la variante de 22 kHz, 1,89 kbps y 21,5 fps. La arquitectura interna de MagpieTTS no se describe en la información disponible.
+El modelo hereda la arquitectura MagpieTTS 357M de NVIDIA, un sistema de síntesis de voz neuronal basado en el stack NeMo Speech que combina un modelo de generación de tokens acústicos con el códec neural NanoCodec de NVIDIA (22 kHz, 1,89 kbps, 21,5 fps). El modelo emplea un tokenizer propio y una tabla de altavoces integrada ("baked speaker table") que contiene los cinco presets; no se realiza condicionamiento por referencia en tiempo de inferencia.
 
-El ajuste fino se denomina "Iskra Dracula" y consta de 450 pasos. Como resultado, los tres presets de voz (R02, R04 y R06) quedan integrados en el checkpoint y en la tabla de hablantes, de modo que ambos formatos (GGUF y NeMo) comparten exactamente el mismo checkpoint entrenado y la misma tabla de voces. No se documentan en la información disponible el número de tokens de audio utilizados, la composición del dataset de ajuste ni si hubo etapas de RLHF o DPO.
-
-Un elemento técnico destacable es la verificación de fidelidad: el fichero `nemo/verification.json` registra acuerdo PCM byte a byte con el camino original de NeMo condicionado por referencia usando la misma semilla, y `gguf/metal-verification.json` recoge las renderizaciones nativas con nombre. Los lanzadores comprueban los hashes del modelo, el códec y el tokenizador antes de arrancar el servidor.
+El entrenamiento partió del checkpoint original de tres lectores (paso 450) y continuó durante 450 pasos adicionales. Para las voces nuevas Nastenka y Narrator_Intro se emplearon grabaciones reales de Dracula y voz sintética generada con Eleven v4 Turbo. No se detalla en la información disponible el volumen total de tokens, la composición del dataset ni la existencia de fases de RLHF o DPO. La verificación publicada incluye coincidencia byte a byte de PCM frente a la ruta NeMo condicionada por referencia al mismo seed, así como comprobaciones de los endpoints para renders cortos; la calidad en formato largo sigue en evaluación.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés a partir de texto, con salida de audio gestionada por NanoCodec a 22 kHz.
-- Tres presets de voz integrados: R02, R04 (por defecto) y R06, seleccionables por nombre sin necesidad de grabaciones de referencia.
-- Endpoint HTTP local compatible con la API de audio: `GET /v1/models` y `GET /v1/audio/voices` listan los presets, y `POST /v1/audio/speech` acepta los identificadores `magpietts` (GGUF/nativo) y `magpie-450` (NeMo).
-- Ejecución en macOS con Metal mediante NVIDIA NeMo-Speech.cpp, y en Windows con backends CPU, CUDA o Vulkan según la build y el driver.
-- Ejecución en CPU mediante NVIDIA NeMo Speech con el entorno fijado a la revisión `8e1deee609bf5cbf59f993c51c7d15378ec9d5f9` del repositorio NVIDIA-NeMo/Speech.
-- No se documentan capacidades de clonación de voz cero-shot, control de emociones, ni soporte multilingüe más allá del inglés.
+- Síntesis de voz (text-to-speech) en inglés con cinco perfiles de voz predefinidos: Rowan, Ellis (por defecto), Morgan, Nastenka y Narrator_Intro.
+- Generación de audio a 22 kHz mediante el códec NanoCodec de NVIDIA.
+- Endpoints HTTP compatibles con la API de OpenAI: `GET /v1/models`, `GET /v1/audio/voices`, `POST /v1/audio/speech`.
+- Presets embebidos en el modelo: no requiere grabaciones de referencia en inferencia.
+- Ejecución local en macOS con Metal y en Windows (CPU, CUDA o Vulkan según build), además de CPU con NeMo Speech en Python.
+- Compatibilidad con clientes de la revisión anterior de tres voces (IDs R02, R04 y R06 redirigidos a Rowan, Ellis y Morgan).
+- No dispone de tool calling, agentes, visión ni capacidades multimodales más allá de la conversión de texto a audio.
 
 ## Casos de uso
 
-- Narración de contenidos en local: generar locuciones en inglés para vídeos, pódcast o audiolibros ejecutando el endpoint en un Mac con Metal o en un PC Windows, sin depender de servicios en la nube y con el preset R04 como voz por defecto.
-- Integración en aplicaciones con API compatible con OpenAI: el endpoint expone `POST /v1/audio/speech` y `GET /v1/models`, por lo que un cliente existente que apunte a la API de audio de OpenAI puede redirigirse al servidor local cambiando la URL base.
-- Asistentes y avisos por voz en escritorio: usar el runtime nativo para leer notificaciones, respuestas de un asistente o resultados de un pipeline en macOS o Windows con latencia local y sin salida de datos a terceros.
-- Generación por lotes en servidor CPU: con los archivos .nemo y `serve.py`, producir grandes volúmenes de audio en un entorno Linux/CPU sin GPU, verificando los archivos al arranque.
-- Evaluación de voces y selección de preset: comparar R02, R04 y R06 sobre el mismo texto para escoger la voz más adecuada a un producto antes de fijarla en producción.
-- Pruebas de reproducibilidad y auditoría: emplear los ficheros de verificación (`nemo/verification.json`, `gguf/metal-verification.json`) y las sumas de comprobación para validar que un despliegue produce el mismo PCM que la referencia con la misma semilla.
-- Prototipado de interfaces de voz: alimentar un front-end web o de escritorio con el endpoint local para validar flujos de conversación hablada antes de escalar a un TTS comercial.
+- Atención al cliente automatizada: el endpoint OpenAI-compatible permite sustituir un TTS en la nube por una instancia local, manteniendo una identidad de voz consistente (Ellis por defecto) sin grabaciones de referencia.
+- Audiolibros y locuciones de narración: los perfiles Narrator_Intro y Nastenka están orientados a narración en inglés y son apropiados para contenido editorial con voces diferenciadas.
+- Doblaje y generación de contenido en pipelines de CI/CD: los archivos GGUF y NeMo pueden integrarse en scripts de build para renderizar locuciones de marketing o intros de vídeo en entornos sin GPU.
+- Prototipado de asistentes de voz en macOS o Windows: el runtime nativo NVIDIA NeMo-Speech.cpp (Metal o Windows) permite levantar el endpoint en estaciones de trabajo sin servidores dedicados.
+- Aplicaciones de accesibilidad: conversión de texto a voz en local para lectores de pantalla o avisos hablados, con presets que cubren voces masculinas y femeninas.
+- Servicios en edge o sistemas embebidos sin internet: al ejecutarse en CPU (NeMo) o en Metal/Vulkan, permite escenarios donde el audio no puede salir del dispositivo por motivos de privacidad.
+- Integración en aplicaciones compatibles con la API de OpenAI: los clientes existentes que consumen `/v1/audio/speech` pueden apuntar al endpoint local cambiando únicamente la base URL y el ID de modelo (`magpietts` en el runtime nativo, `magpie-450` en NeMo).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo de calidad es la verificación de acuerdo PCM byte a byte con el camino original de NeMo condicionado por referencia a la misma semilla, recogida en `nemo/verification.json`, y las renderizaciones nativas registradas en `gguf/metal-verification.json`. No se proporcionan métricas objetivas como MOS, WER ni latencias medidas.
+No se han publicado resultados de benchmarks en la información disponible. La verificación documentada se limita a coincidencia byte a byte de PCM entre la ruta GGUF/Metal y la ruta NeMo con referencia al mismo seed, y a comprobaciones de render corto en ambos endpoints; no hay métricas objetivas de calidad (MOS, WER) ni latencia/throughput públicamente documentadas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con 283,9 millones de parámetros en F16, los pesos ocupan del orden de 0,57 GB, a lo que hay que sumar el códec NanoCodec y las activaciones; el repositorio completo ocupa 2,5 GB.
-- GPU recomendadas: no se especifican modelos concretos. El camino GGUF se verificó en macOS con Metal; en Windows se admiten backends CPU, CUDA y Vulkan según la build y el driver instalado.
-- GPU de consumo: no hay confirmación en la información disponible de que se haya probado en GPUs de consumo concretas (RTX 4090, etc.). El tamaño de pesos sugiere que cabría en GPUs de consumo con suficiente VRAM, pero no está verificado.
-- Despliegue: NVIDIA NeMo-Speech.cpp (runtime nativo, macOS Metal y Windows) y NVIDIA NeMo Speech (Python, CPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible explícitamente. El tamaño del repositorio (4,6 GB) cubre los dos formatos y activos auxiliares; el checkpoint de pesos tiene unos 284,2 M de parámetros, por lo que en F16 el modelo principal ronda el medio gigabyte, más el códec NanoCodec.
+- GPU recomendadas: no disponible; la verificación oficial se realizó en macOS con Metal. El runtime Windows soporta builds CUDA, Vulkan y CPU.
+- Cabe en GPU consumer: plausible por el tamaño reducido del modelo, aunque no se publica una lista de GPUs verificadas.
+- Opciones de despliegue: NVIDIA NeMo-Speech.cpp (macOS Metal, Windows CPU/CUDA/Vulkan) y NeMo Speech en Python sobre CPU (revisión fijada `8e1deee609bf5cbf59f993c51c7d15378ec9d5f9`). Endpoints locales con API OpenAI-compatible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Iskra Voice Profiles (este) | 283.866.885 | No disponible | Inglés | NVIDIA Open Model License | GGUF, .nemo | Finetune de 450 pasos con presets R02/R04/R06 integrados |
-| NVIDIA MagpieTTS 357M (base) | ~357M (según nombre del checkpoint) | No disponible | Multilingüe (según nombre del checkpoint) | NVIDIA Open Model License | NeMo | Modelo original; requiere condición por referencia para la voz |
-| NVIDIA NanoCodec | No disponible | No disponible | No aplica | NVIDIA Open Model License | NeMo, GGUF | Códec de audio 22 kHz, 1,89 kbps, 21,5 fps; se usa como componente, no como TTS |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| yakz1/iskra-voice-profiles | 284,2 M | no aplica | NVIDIA Open Model License | GGUF y NeMo | 5 presets de voz, inglear, runtime local Metal/Windows/CPU |
+| nvidia/magpie_tts_multilingual_357m | ~357 M (nominal) | no aplica | NVIDIA Open Model License | NeMo | Modelo base oficial de NVIDIA, multilingüe |
+| nvidia/nemo-nano-codec-22khz-1.89kbps-21.5fps | no disponible | no aplica | NVIDIA Open Model License | NeMo | Códec neural empleado como componente |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este ajuste fino frente a otros TTS de tamaño similar.
+No se dispone de datos de rendimiento objetivos para realizar comparaciones cuantitativas con alternativas de la misma categoría (tamaño o tarea).
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay evidencia de capacidades multilingües en este ajuste fino, pese a que el modelo base se denomine "multilingual".
-- La licencia es la NVIDIA Open Model License, no una licencia permisiva estándar; es necesario revisar sus términos antes de cualquier uso comercial o redistribución. El repositorio incluye `LICENSE.pdf` y `NOTICE`.
-- El GGUF se verificó únicamente en macOS Metal; los comandos para Windows se ofrecen como guía de configuración y no consta verificación equivalente en CUDA o Vulkan.
-- El camino NeMo en CPU exige un entorno construido en una revisión concreta de NVIDIA-NeMo/Speech (`8e1deee609bf5cbf59f993c51c7d15378ec9d5f9`), lo que puede complicar la reproducibilidad si esa revisión cambia.
-- Solo hay tres presets de voz fijos (R02, R04, R06); no se documenta clonación de voz ni control de estilo o emoción.
-- No se han publicado métricas objetivas de calidad (MOS, WER) ni de latencia, por lo que la evaluación en producción debe hacerse por cuenta del integrador.
-- El autor del repositorio es un usuario individual (yakz1) con 0 likes y 218 descargas; conviene auditar los ficheros y las sumas de comprobación antes de desplegarlo.
-- No se documentan sesgos conocidos del modelo ni riesgos específicos de alucinación en la información disponible.
+- Solo soporta inglés ("en" en los metadatos del Hub), a pesar de estar derivado de un modelo base multilingüe.
+- Los datos de entrenamiento para dos voces (Nastenka, Narrator_Intro) proceden de grabaciones reales de Dracula y voz sintética de Eleven v4 Turbo; la calidad en formatos largos está aún en evaluación y solo se han verificado renders cortos.
+- Las licencias implicadas son NVIDIA Open Model License: es necesario revisar los términos para uso comercial y redistribución; el repositorio incluye LICENSE.pdf y NOTICE con la atribución a NVIDIA.
+- Los pesos GGUF publicados solo se han verificado en macOS con Metal; las rutas CUDA y Vulkan en Windows son builds soportadas pero no confirmadas con la misma verificación.
+- Existe riesgo de artefactos propios de TTS neural (prosodia, pronunciación) en entradas fuera de dominio; no se documentan métricas de calidad (MOS/WER) que lo cuantifiquen.
+- Los IDs de voz R02, R04 y R06 de la revisión anterior quedan redirigidos a Rowan, Ellis y Morgan: clientes antiguos deben actualizar la referencia si pretenden mantener la voz original.
+- Dependencia de revisiones fijadas de los artefactos de NVIDIA (MagpieTTS 357M, NanoCodec y NeMo Speech): cambios en esas fuentes pueden romper la replicación.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/yakz1/iskra-voice-profiles
-- Carpeta GGUF: https://huggingface.co/yakz1/iskra-voice-profiles/tree/main/gguf
-- Carpeta NeMo: https://huggingface.co/yakz1/iskra-voice-profiles/tree/main/nemo
-- Modelo base NVIDIA MagpieTTS 357M: https://huggingface.co/nvidia/magpie_tts_multilingual_357m/tree/446bff55e1fe3d3aa29c771574e7d2b0fa322990
-- Códec NVIDIA NanoCodec: https://huggingface.co/nvidia/nemo-nano-codec-22khz-1.89kbps-21.5fps/tree/fc00890b604aa2de298d2641ffc6c5f6caf8c4d7
+- Modelo en Hugging Face: https://huggingface.co/yakz1/iskra-voice-profiles
+- Modelo base MagpieTTS 357M: https://huggingface.co/nvidia/magpie_tts_multilingual_357m/tree/446bff55e1fe3d3aa29c771574e7d2b0fa322990
+- Códec NanoCodec: https://huggingface.co/nvidia/nemo-nano-codec-22khz-1.89kbps-21.5fps/tree/fc00890b604aa2de298d2641ffc6c5f6caf8c4d7
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/
-- Licencia incluida en el repositorio: https://huggingface.co/yakz1/iskra-voice-profiles/blob/main/LICENSE.pdf
+- Licencia incluida en el repo: https://huggingface.co/yakz1/iskra-voice-profiles/blob/main/LICENSE.pdf
 - Aviso de atribución: https://huggingface.co/yakz1/iskra-voice-profiles/blob/main/NOTICE
+- Runtime NVIDIA NeMo-Speech.cpp (documentación de instalación): https://github.com/NVIDIA/NeMo-Speech.cpp/blob/main/docs/install.md
+- Releases NeMo-Speech.cpp (Windows): https://github.com/NVIDIA/NeMo-Speech.cpp/releases/latest
+- NeMo Speech (revisión fijada): https://github.com/NVIDIA-NeMo/Speech/tree/8e1deee609bf5cbf59f993c51c7d15378ec9d5f9
 - Verificación NeMo: https://huggingface.co/yakz1/iskra-voice-profiles/blob/main/nemo/verification.json
 - Verificación Metal: https://huggingface.co/yakz1/iskra-voice-profiles/blob/main/gguf/metal-verification.json
-- Runtime NVIDIA NeMo-Speech.cpp: https://github.com/NVIDIA/NeMo-Speech.cpp
-- Guía de instalación de NeMo-Speech.cpp: https://github.com/NVIDIA/NeMo-Speech.cpp/blob/main/docs/install.md
-- Releases de NeMo-Speech.cpp para Windows: https://github.com/NVIDIA/NeMo-Speech.cpp/releases/latest
-- Repositorio NVIDIA-NeMo/Speech (revisión fijada): https://github.com/NVIDIA-NeMo/Speech/tree/8e1deee609bf5cbf59f993c51c7d15378ec9d5f9
+- Árbol de la revisión anterior de tres voces: https://huggingface.co/yakz1/iskra-voice-profiles/tree/44f86dc7b84bc3bdb3c6a1a840b62c4fd0357c0e
+- Carpeta GGUF: https://huggingface.co/yakz1/iskra-voice-profiles/tree/main/gguf
+- Carpeta NeMo: https://huggingface.co/yakz1/iskra-voice-profiles/tree/main/nemo

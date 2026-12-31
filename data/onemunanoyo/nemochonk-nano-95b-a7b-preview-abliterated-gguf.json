@@ -5,10 +5,10 @@
   "author": "onemunanoyo",
   "url": "https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF",
   "created_at": "2026-12-17T18:28:21.000Z",
-  "updated_at": "2026-12-18T21:33:01.000Z",
+  "updated_at": "2026-12-31T03:55:14.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-text-to-text",
   "library": null,
   "languages": [
     "en",
@@ -63,12 +63,12 @@
   ],
   "tags": [
     "gguf",
-    "llama-cpp",
     "abliterated",
+    "nemochonk",
     "mistral",
     "moe",
-    "mxfp4",
-    "reasoning",
+    "image-text-to-text",
+    "conversational",
     "en",
     "fr",
     "de",
@@ -122,8 +122,7 @@
     "base_model:quantized:mistralai/NemoChonk-Nano-95B-A7B-Preview",
     "license:other",
     "endpoints_compatible",
-    "region:us",
-    "conversational"
+    "region:us"
   ],
   "likes": 2,
   "downloads_30d": 13260,

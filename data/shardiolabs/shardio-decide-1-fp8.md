@@ -1,108 +1,108 @@
 # shardiolabs/shardio-decide-1-FP8
 
 ## Resumen
-Shardio Decide 1 es un modelo de decisión sobre texto desarrollado por Shardio Labs, afinado a partir del backbone `Qwen/Qwen3.8-27B` y publicado en dos variantes: BF16 (48,6 GiB de pesos del backbone) y FineGrainedFP8 (25,9 GiB). Su función no es generar texto, sino responder preguntas tipadas sobre un estado documental: recibe un `state` textual y un conjunto de `questions` con tipo (`noul`, `choice`, `score`) y devuelve respuestas estructuradas con probabilidades calibradas sin emitir ni un solo token de salida (`output_tokens: 0`).
 
-Esta característica lo sitúa en la categoría de modelos "system-one" de decisión, orientados a evaluación, enrutado y clasificación de alta precisión más que a generación libre. El modelo implementa la API `POST /v1/systemone` del stack Shardio Keystone y está diseñado para peticiones HTTP de baja latencia: en una NVIDIA H200 con CUDA graphs mide 37,5 ms p50 en BF16 y 54,0 ms p50 en FP8 en sondas HTTP de 30 repeticiones.
+Shardio Decide 1 FP8 es la versión cuantizada en FP8 del modelo Shardio Decide 1 de Shardio Labs, un modelo de 27 000 millones de parámetros diseñado específicamente para tareas de decisión y clasificación de texto, no para generación autoregresiva abierta. Su rasgo más distintivo es el enfoque "system one": expone una API de decisiones tipadas (`noul`, `choice` y `score`) que devuelven probabilidades calibradas con cero tokens de salida generados, empleando cabezas de decisión dedicadas en FP32 sobre un backbone Qwen3.8-27B.
 
-Es relevante ahora porque propone una alternativa medible a los modelos de razonamiento generativo para tareas de decisión: frente a decodificar cadenas de pensamiento, evalúa preguntas directamente sobre representaciones internas del documento y produce distribuciones calibradas (ECE de 0,0113 en BF16 y 0,0120 en FP8 mediante calibración por pregunta con validación cruzada de 5 pliegues). La versión FP8 reduce un 46,6 % el peso del backbone con una pérdida media de 0,16 puntos en la puntuación compuesta de seis suites.
+La relevancia de esta variante FP8 radica en la reducción de memoria: los pesos del backbone ocupan 25,9 GiB frente a 48,6 GiB en BF16 (un 46,6 % menos), lo que permite desplegar un modelo de 27B en GPUs de 48 GiB o en tarjetas profesionales como la RTX PRO 6000 Blackwell, manteniendo una calidad prácticamente idéntica a la versión BF16 (diferencia emparejada de -0,16 puntos en la evaluación de seis suites) a cambio de una latencia algo mayor (54,0 ms de mediana frente a 37,5 ms en H200).
+
+El modelo está publicado bajo licencia Apache-2.0, soporta siete idiomas (inglés, español, francés, alemán, japonés, chino y portugués) y se distribuye con un servidor de inferencia autónomo que expone el endpoint `POST /v1/systemone`, lo que facilita su integración en pipelines de clasificación y enrutamiento sin la complejidad de gestionar parsing de texto libre.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone híbrido Gated DeltaNet + GQA (`Qwen/Qwen3.8-27B`) con sufijo bidireccional, 16 tokens marcadores aprendidos y `DecisionHeads` de tipo Set-Transformer de 2 capas sobre 4 capas del backbone |
-| Parámetros totales | No disponible (el backbone es de 27B; las cabezas de decisión no reportan recuento) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible de forma explícita; las mediciones cubren de 64 a 2.048 tokens y hay una sonda needle de 34.380 tokens y una prueba LongBench-v2 con truncado head+tail a 48k caracteres |
-| Tipos de cuantización | BF16 (48,6 GiB de backbone) y FineGrainedFP8 (25,9 GiB, bloques 128×128 E4M3) |
-| Idiomas soportados | Inglés y multilingüe (Global-MMLU-Lite evaluado en 6 idiomas) |
+| Arquitectura | Transformer (backbone Qwen3.8-27B) con cabezas de decisión en FP32 |
+| Parámetros totales | 27B (27 000 millones) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32 768 tokens por defecto en `decision.json`; 16 384 tokens en la receta Keystone `deployment-fp8.yaml` |
+| Tipos de cuantización | FineGrainedFP8 con bloques 128×128 en formato E4M3; 400 capas lineales cuantizadas, 521 módulos preservados y cabezas en FP32 |
+| Idiomas soportados | Inglés, español, francés, alemán, japonés, chino y portugués |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (FineGrainedFP8) |
+| Formato de pesos | safetensors (repositorio de 27,9 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo parte del backbone híbrido Gated DeltaNet + GQA de `Qwen/Qwen3.8-27B`. El flujo de inferencia lee el estado documental de forma causal y, a continuación, codifica un sufijo bidireccional que contiene la pregunta, el catálogo de opciones, 16 tokens marcadores fijos aprendidos, un marcador de decisión y las ranuras de voto por opción. Las puntuaciones finales las producen unas `DecisionHeads` de tipo Set-Transformer de 2 capas que operan sobre cuatro capas seleccionadas del backbone (taps). Las opciones de tipo `choice` se ordenan de forma canónica, lo que se traduce en 0 cambios de orden en 90 familias de simetría, y las probabilidades se calibran con una calibración sensible a la longitud mediante validación cruzada de 5 pliegues a nivel de pregunta (ECE de 0,0113 en BF16 y 0,0120 en FP8).
 
-En cuanto a los datos, los manifiestos de entrenamiento, contexto largo y pulido registran corpus públicos con licencias permisivas (Apache-2.0, MIT, CC-BY-4.0, ODC-BY). La auditoría de datos de entrenamiento filtró 19 coincidencias y dejó cero coincidencias sin resolver de hashes o de 13-gramas frente a 6.349 filas de evaluación protegidas. El entrenamiento incluyó 4.230 peticiones en formato Paperclip provenientes de 2.115 documentos sintéticos, de las cuales 2.100 se reutilizaron en la etapa final de pulido, sin coincidencias exactas de documento con los 60 documentos de evaluación. No se detalla el número de tokens de entrenamiento ni si se empleó RLHF o DPO.
+El modelo se construye sobre el backbone `Qwen/Qwen3.8-27B`, también licenciado bajo Apache-2.0, al que se le añaden cabezas de decisión calibradas en FP32. El mecanismo de cuantización es FineGrainedFP8 con bloques de 128×128 en formato E4M3, que cuantiza 400 capas lineales y preserva 521 módulos críticos, manteniendo las cabezas de decisión sin cuantizar para no degradar la calibración de las probabilidades. Gracias a ello, el tamaño de los pesos del backbone pasa de 48,6 GiB en BF16 a 25,9 GiB, una reducción del 46,6 %, y el error de calibración medido (ECE en validación cruzada de 5 particiones) apenas varía: 0,0120 en FP8 frente a 0,0113 en BF16.
+
+La innovación técnica clave es el diseño "system one" con cero tokens de salida: en lugar de generar texto y parsearlo, el modelo ejecuta pases de inferencia por cada pregunta tipada (tres preguntas producen `passes: 3`) y devuelve distribuciones de probabilidad calibradas. El servidor incluye CUDA graphs estáticas de tamaño de lote uno (64–2 048 tokens) bajo el flag `--cuda-graphs`, y reutiliza bifurcación de caché KV de prefijo cuando los prefijos compartidos superan los 1 024 tokens. Los detalles concretos del conjunto de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
-- Decisión tipada sobre texto con tres tipos de pregunta (`noul`, `choice` y `score`), devolviendo respuestas estructuradas y probabilidades.
-- Calibración de probabilidades a nivel de pregunta, con ECE medido de 0,0113 (BF16) y 0,0120 (FP8).
-- Procesamiento de múltiples preguntas sobre un mismo documento con caché de prefijo en el servidor y evaluaciones múltiples (`passes > 1`).
-- Salida con cero tokens generados (`output_tokens: 0`), lo que elimina la dependencia de decodificación autoregresiva en la respuesta.
-- Evaluación multilingüe: 92,22 % (BF16) y 93,33 % (FP8) en Global-MMLU-Lite en 6 idiomas.
-- Manejo de preguntas de opción múltiple de hasta 10 opciones (MMLU-Pro).
-- Capacidad de evaluación de llamadas/decisiones (`When2Call`), conmutación de tipo de respuesta y clasificación de relevancia (sonda BRIGHT con nDCG@10 de 0,9604).
-- No se documentan capacidades de generación de texto libre, visión, audio ni tool calling en el sentido clásico; el despliegue es vía la API `POST /v1/systemone`.
+
+- Respuesta a preguntas binarias o booleanas mediante el tipo `noul`, devolviendo una probabilidad continua.
+- Clasificación en opciones discretas mediante el tipo `choice`, con 1 a 255 opciones y probabilidades por clase.
+- Puntuación ordinal mediante el tipo `score`, con 1 a 32 niveles de rúbrica y leyenda asociada.
+- Probabilidades calibradas con ECE de 0,0120 (5-fold CV), adecuadas para umbrales de decisión automática.
+- Cero tokens de salida generados: las respuestas son estructuras de probabilidad, no texto libre.
+- Múltiples preguntas tipadas en una sola llamada HTTP (`POST /v1/systemone`).
+- Multilingüismo: inglés, español, francés, alemán, japonés, chino y portugués.
+- Soporte de contexto largo hasta 32 768 tokens (16 384 en la configuración Keystone).
+- Reutilización de prefijos compartidos mediante caché KV de prefijo para lotes de preguntas.
+- Modalidad exclusivamente textual (`inputs: ["text"]`); sin visión ni audio.
+- No dispone de tool calling ni de generación de código como capacidades nativas.
 
 ## Casos de uso
-- Enrutado de consultas en atención al cliente: el modelo recibe el texto del usuario como `state` y un catálogo de intenciones como `questions` de tipo `choice`, y devuelve la intención con probabilidad calibrada, lo que permite fijar umbrales de confianza y delegar a un humano los casos inciertos.
-- Clasificación de tickets y correos con varias preguntas por documento: gracias a la caché de prefijo compartido (`passes > 1`), se pueden evaluar decenas de preguntas sobre el mismo estado en una sola petición HTTP, con latencias p50 de 150,6 ms (BF16) en el panel de 120 peticiones multi-pregunta.
-- Filtrado o moderación de contenido: usando preguntas `score` sobre el texto, se obtiene una puntuación calibrada apta para umbrales de política sin coste de generación.
-- Reranking en pipelines de búsqueda y recuperación: la sonda BRIGHT con nDCG@10 de 0,9604 y la capacidad de evaluar pares de documentos lo hacen utilizable como reranker de baja latencia.
-- Evaluación automática de calidad de respuestas (RewardBench-2): con 71,67 % (BF16) y 73,33 % (FP8) con ECE bajo, puede emplearse como juez de comparaciones de 4 vías en pipelines de evaluación interna.
-- Decisión en agentes y sistemas de control: al devolver probabilidades calibradas en lugar de texto, se integra en lógica de decisión determinista (llamada a herramientas, escalado de nivel, parada anticipada) sin parseo de salida del modelo.
-- Análisis de documentos largos: con soporte de truncado head+tail a 48k caracteres en LongBench-v2 y una sonda needle de 34.380 tokens, sirve para responder preguntas de verificación sobre contratos o informes extensos.
+
+- Enrutamiento de facturas en cuentas a proveedores: con el ejemplo de la propia model card, el modelo evalúa si una factura incluye número de pedido y selecciona la cola correspondiente (`auto_pay`, `finance_review` o `return_to_vendor`) con una confianza del 96,4 %, permitiendo automatizar la triage sin generar texto intermedio que haya que parsear.
+- Clasificación de solicitudes de soporte: el tipo `choice` con hasta 255 opciones permite asignar etiquetas de departamento, prioridad o categoría a tickets entrantes en producción, usando la probabilidad máxima como criterio de autoasignación y derivando a revisión humana los casos por debajo del umbral.
+- Evaluación de riesgo o severidad: el tipo `score` con rúbricas de 1 a 32 niveles sirve para puntuar gravedad de incidentes, riesgo crediticio o severidad de incumplimientos con una distribución de probabilidad completa en lugar de una nota opaca.
+- Filtrado y moderación de contenido: el modelo clasifica si un texto cumple o no una política (`noul`) con probabilidad calibrada, lo que permite ajustar el umbral de rechazo para equilibrar falsos positivos y negativos en función del riesgo del caso.
+- Sistemas de decisión de agentes: en arquitecturas de agentes, puede actuar como evaluador de "siguiente paso" entre opciones discretas (continuar, escalar, abortar) sin consumir tokens de salida, reduciendo la latencia del bucle de decisión frente a un LLM generativo.
+- Análisis documental por lotes: con el contexto por defecto de 32 768 tokens y la reutilización de prefijos compartidos, se puede procesar documentación larga (contratos, informes, expedientes) para extraer decisiones sobre varias preguntas en una única llamada, con latencias medidas de 126,9 ms mediana y 245,6 ms p95 en 100 filas de When2Call.
+- Clasificación multilingüe en mercados europeos y asiáticos: al soportar español, francés, alemán, japonés, chino y portugués, el mismo modelo sirve para categorizar contenido o solicitudes en varios idiomas sin desplegar modelos separados.
 
 ## Benchmarks y rendimiento
 
-Evaluación de seis suites con pesos del índice Artificial Analysis Decision Index v2.1 (`aa_v21_proxy`, no es un envío oficial a AA). Autoevaluado en H200/H100 con 0 errores y bootstraps pareados por clúster de 5.000 extracciones (`seed=42`).
+Los datos disponibles corresponden a una evaluación no oficial de seis suites con pesos del Artificial Analysis Decision Index v2.1 (`aa_v21_proxy`) y a métricas de latencia HTTP:
 
-| Modelo | Paperclip (30%) | EvalSafe (15%) | Omniscience (15%) | HLE-MC (15%) | Symmetry (15%) | When2Call (10%) | Puntuación seis suites |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Shardio Decide 1 | 86,61 | 81,05 | 90,48 | 38,80 | 99,92 | 92,56 | 81,78 |
-| Shardio Decide 1 FP8 | 86,37 | 81,11 | 90,20 | 38,53 | 99,89 | 92,48 | 81,62 |
-| Shardio Decide 1 Flash | 74,14 | 75,63 | 86,45 | 39,35 | 99,84 | 91,15 | 76,55 |
-| fastino/GLiDE-9B | 54,05 | 81,78 | 90,51 | 44,72 | 99,86 | 91,14 | 72,86 |
-| Clef-Flash (v1) | 54,59 | 75,99 | 91,18 | 43,63 | 96,82 | 79,75 | 70,50 |
-| Nemotron 3.5 Decision 8B | 46,14 | 81,25 | 90,45 | 44,80 | 99,95 | 91,05 | 70,41 |
+| Modelo | Backbone (GiB) | Seis suites¹ | Delta emparejado vs BF16 | p50 / p95 en caliente¹ | GPU medida | ECE CV-5 |
+|---|---:|---:|---|---:|---|---:|
+| Shardio Decide 1 (BF16) | 48,6 | 81,78 | línea base | 37,5 / 40,5 ms | 1× H200 | 0,0113 |
+| Shardio Decide 1 FP8 | 25,9 (-46,6 %) | 81,62 | -0,16 [-0,29, -0,02] | 54,0 / 56,3 ms | 1× H200 | 0,0120 |
+| Shardio Decide 1 Flash (BF16, 9B) | 15,6 | 76,55 | línea base (9B) | 21,5 / 22,9 ms | 1× H100 SXM | 0,0161 |
+| Shardio Decide 1 Flash FP8 | 9,2 (-41,2 %) | 75,88 | -0,67 [-1,54, -0,02] | 26,5 / 27,4 ms | 1× H100 SXM | 0,0122 |
 
-Intervalos de confianza pareados (Shardio Decide 1): frente a GLiDE-9B, +8,92 [+6,19; +11,42]; frente a Clef-Flash, +11,28 [+8,68; +13,66]; frente a Nemotron 8B, +11,36 [+7,83; +14,64]. La diferencia FP8 frente a BF16 es de -0,16 [-0,29; -0,02].
-
-En Paperclip, con 60 documentos sintéticos de 562 a 782 caracteres y 15 preguntas cada uno, Shardio Decide 1 acertó las 15 preguntas en 51 de 60 documentos (BF16 y FP8), frente a 12 de 60 de GLiDE-9B. Sin Paperclip y reponderando las otras cinco suites, GLiDE-9B obtiene 80,92, Nemotron 8B 80,82 y Shardio Decide 1 79,71.
-
-| Evaluación | Tamaño / nota | Shardio Decide 1 | Shardio Decide 1 FP8 |
-|---|---:|---:|---:|
-| When2Call completo | n=3.652, precisión / ECE | 92,03 % / 0,0166 | 92,00 % / 0,0175 |
-| When2Call (dev) | n=100, precisión / ECE | 95,00 % / 0,0627 | 95,00 % / 0,0538 |
-| Global-MMLU-Lite (dev) | n=90, 6 idiomas | 92,22 % / 0,0827 | 93,33 % / 0,0734 |
-| MMLU-Pro (dev) | n=70, 10 opciones | 82,86 % / 0,0840 | 82,86 % / 0,0724 |
-| Typed Decisions (dev) | n=120 casos | 71,33 % / 0,0581 | 71,33 % / 0,0528 |
-| RewardBench-2 (dev) | n=120, 4 vías | 71,67 % / 0,0531 | 73,33 % / 0,0742 |
-| LongBench-v2 (dev) | n=60, truncado head+tail a 48k caracteres | 48,33 % / 0,2405 | 48,33 % / 0,2022 |
-| Amazon ESCI (dev) | n=84 | 58,33 % / 0,0722 | 59,52 % / 0,0860 |
-| BRIGHT (sonda rerank) | n=14 negativos muestreados, nDCG@10 | 0,9604 | 0,9604 |
+¹ Evaluación no oficial de seis suites; latencia medida sobre 30 repeticiones de una petición corta con tres opciones, con `--cuda-graphs` y kernels opcionales `causal-conv1d` / `flash-linear-attention`. Las peticiones largas tardan más (126,9 / 245,6 ms en 100 filas de When2Call; 162,0 / 300,8 ms en 120 peticiones de Typed Decisions). No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible, dado que el modelo está orientado a clasificación y decisión y no a generación.
 
 ## Requisitos de hardware
-- VRAM estimada: los propios pesos del backbone suman 48,6 GiB en BF16 y 25,9 GiB en FP8; a eso hay que añadir memoria para activaciones y contexto (no detallada). En BF16 se requiere una GPU de 80 GB o superior; en FP8 es viable en GPUs de 32–48 GB.
-- GPUs medidas: NVIDIA H200 (registros de servidor en SM90) para latencias BF16 y FP8; RTX PRO 6000 para la evaluación When2Call en FP8.
-- Cabe en GPU de consumo: no hay configuración de cuantización inferior a FP8 documentada en la información disponible, por lo que con BF16/FP8 no cabe en GPUs de 24 GB.
-- Opciones de despliegue: la model card describe un servidor propio con la API `POST /v1/systemone` y CUDA graphs; usa un kernel Triton W8A8 para FP8. No se documentan soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: sonda HTTP cálida de 30 repeticiones: 37,5 ms p50 (p95 40,5 ms) en BF16 y 54,0 ms p50 (p95 56,3 ms) en FP8, con `max_drift` de 0,0. Panel When2Call de 100 filas y una pregunta: 115,2 ms p50 (p95 235,0 ms) en BF16 y 126,9 ms p50 (p95 245,6 ms) en FP8. Panel Typed Decisions de 120 peticiones multi-pregunta: 150,6 ms p50 (p95 283,9 ms) en BF16 y 162,0 ms p50 (p95 300,8 ms) en FP8. No se publica throughput en tokens por segundo.
+
+- VRAM estimada para inferencia: los pesos del backbone ocupan 25,9 GiB en FP8; hay que añadir aproximadamente 1,7 GiB en el modelo de 27B para el contexto de CUDA y el pool de CUDA graphs compartido con lote uno. Con la configuración Keystone de 16 384 tokens se proyecta una reserva de 36 GiB.
+- GPU recomendadas: 1× NVIDIA H200 (configuración medida, 54,0 ms de mediana HTTP), RTX PRO 6000 Blackwell para la suite completa When2Call, y en general GPUs SM90+ de 48 GiB o más.
+- Compatibilidad con GPU consumer: no hay datos medidos en tarjetas de consumo; la proyección de 36 GiB de reserva excluye tarjetas de 24 GB o menos, y no se han medido ejecuciones en tarjetas de 48 GiB.
+- Opciones de despliegue: servidor de inferencia autónomo incluido en el repositorio, con API `POST /v1/systemone`, flags `--cuda-graphs` y kernels opcionales `causal-conv1d` y `flash-linear-attention`; la receta Keystone (`deployment-fp8.yaml`) está disponible en el repositorio de recetas del autor. No hay datos sobre soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 54,0 ms de mediana y 56,3 ms de p95 en una petición corta de tres opciones en 1× H200; peticiones más largas alcanzan 162,0 / 300,8 ms en el conjunto de 120 peticiones Typed Decisions. El campo `passes` indica el número de pases internos y las CUDA graphs se limitan a lotes de 64–2 048 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Backbone / tamaño | Puntuación seis suites | Precisión When2Call (completo) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Shardio Decide 1 (BF16) | Qwen3.8-27B, 48,6 GiB | 81,78 | 92,03 % | Apache-2.0 | Hugging Face |
-| Shardio Decide 1 FP8 | Qwen3.8-27B, 25,9 GiB | 81,62 | 92,00 % | Apache-2.0 | Hugging Face |
-| Shardio Decide 1 Flash | no disponible | 76,55 | no disponible | no disponible | citado en la model card |
-| fastino/GLiDE-9B | 9B | 72,86 | no disponible | no disponible | checkpoint abierto v1 |
-| Clef-Flash (v1) | 9B | 70,50 | no disponible | no disponible | checkpoint abierto v1, no Clef 2 |
-| Nemotron 3.5 Decision 8B | 8B | 70,41 | no disponible | no disponible | citado en la model card |
+| Modelo | Parámetros | Contexto | Rendimiento (seis suites) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Shardio Decide 1 FP8 | 27B | 32 768 (16 384 en Keystone) | 81,62 | Apache-2.0 | Hugging Face (este repositorio) |
+| Shardio Decide 1 (BF16) | 27B | no disponible en la información | 81,78 | Apache-2.0 | Hugging Face (`shardiolabs/shardio-decide-1`) |
+| Shardio Decide 1 Flash FP8 | 9B | no disponible en la información | 75,88 | Apache-2.0 | Hugging Face (`shardiolabs/shardio-decide-1-flash-FP8`) |
+| Shardio Decide 1 Flash (BF16) | 9B | no disponible en la información | 76,55 | Apache-2.0 | Hugging Face (`shardiolabs/shardio-decide-1-flash`) |
 
-La ventaja de Shardio Decide 1 se concentra en la suite Paperclip (86,61 frente a 54,05 de GLiDE-9B y 46,14 de Nemotron 8B). En el resto de suites, GLiDE-9B y Nemotron 8B superan a Shardio Decide 1 en HLE-MC (44,72 y 44,80 frente a 38,80) y esta última en EvalSafe, Omniscience y Symmetry mantienen cifras muy cercanas. Sin Paperclip, GLiDE-9B (80,92) y Nemotron 8B (80,82) quedan por delante de Shardio Decide 1 (79,71).
+No se dispone de datos de modelos comparables de otros fabricantes orientados a decisiones con probabilidades calibradas en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Las puntuaciones de seis suites proceden de una evaluación propia sobre el índice `aa_v21_proxy`, no de un envío oficial a Artificial Analysis; no son directamente comparables con clasificaciones públicas.
-- El liderazgo en la puntuación compuesta depende de la suite Paperclip, con 30 % de peso y documentos sintéticos de 562 a 782 caracteres; sin ella el modelo queda por detrás de GLiDE-9B y Nemotron 8B.
-- En tareas de conocimiento y razonamiento de opción múltiple (HLE-MC, 38,80), el modelo rinde por debajo de las alternativas comparadas.
-- El rendimiento en documentos largos es limitado: LongBench-v2 en dev marca 48,33 % con ECE de 0,2405, muy superior al del resto de suites, por lo que las probabilidades son poco fiables en ese régimen.
-- La cuantización FP8 reduce el tamaño del backbone un 46,6 % pero ejecuta más lento que BF16 con el kernel Triton W8A8 actual (54,0 ms frente a 37,5 ms p50), según los registros del propio autor.
-- No se documentan tasas de alucinación, sesgos conocidos ni restricciones específicas para uso comercial distintas de las del modelo base (Apache-2.0, que permite uso comercial).
-- El despliegue depende de un servidor propio que implementa `POST /v1/systemone`; no hay rutas de inferencia estándar documentadas en motores como vLLM o llama.cpp, lo que eleva el coste de integración.
-- El modelo está orientado a decisión y clasificación; no está pensado para generar texto libre ni para conversaciones abiertas.
-- Algunos datos clave (parámetros totales de las cabezas, longitud de contexto máxima, proceso de entrenamiento completo, tokenizador y THROUGHPUT) no están publicados en la información disponible.
+
+- El modelo no genera texto: no debe usarse para tareas de redacción, resumen o diálogo abierto, ya que su interfaz devuelve únicamente distribuciones de probabilidad sobre preguntas tipadas.
+- La sesgo y el riesgo de alucinación no están documentados en la información proporcionada: al no generar texto libre, el modo de fallo relevante es una clasificación incorrecta con alta confianza, por lo que se recomienda validar la calibración sobre datos propios.
+- La calibración puede degradarse fuera de los idiomas y dominios representados en el entrenamiento; no hay desglose de rendimiento por idioma.
+- La ventana de contexto efectiva depende de la configuración: 32 768 tokens en `decision.json` pero solo 16 384 en la receta Keystone `deployment-fp8.yaml`.
+- La cuantización FP8 reduce la memoria pero aumenta la latencia: 54,0 ms frente a 37,5 ms en BF16 en 1× H200; el autor indica que BF16 fue más rápido en sus pruebas, por lo que FP8 solo tiene sentido cuando la memoria es un cuello de botella.
+- La proyección de encaje en GPUs de 48 GiB no está medida en tarjetas de 48 GiB, lo que convierte el dimensionamiento en una estimación.
+- El soporte de vLLM, llama.cpp, Ollama o TGI no está descrito; el despliegue documentado se basa en el servidor propio con el endpoint `/v1/systemone` y en la receta Keystone.
+- También se recomienda revisar la licencia Apache-2.0 y las restricciones de uso del backbone Qwen3.8-27B antes de producción, aunque ambas se publican bajo Apache-2.0 en la información disponible.
+- El modelo es exclusivamente textual: no tiene visión ni audio, y las etiquetas `think` no están mencionadas en la model card.
 
 ## Enlaces
-- [Hugging Face: shardiolabs/shardio-decide-1-FP8](https://huggingface.co/shardiolabs/shardio-decide-1-FP8)
+
+- [Shardio Decide 1 FP8 en Hugging Face](https://huggingface.co/shardiolabs/shardio-decide-1-FP8)
+- [Modelo base: Shardio Decide 1 (BF16)](https://huggingface.co/shardiolabs/shardio-decide-1)
+- [Shardio Decide 1 Flash (BF16)](https://huggingface.co/shardiolabs/shardio-decide-1-flash)
+- [Shardio Decide 1 Flash FP8](https://huggingface.co/shardiolabs/shardio-decide-1-flash-FP8)
+- [Página del modelo](https://labs.shardio.ai/models/shardio-decide-1)
+- [Artículo de lanzamiento](https://labs.shardio.ai/blog/introducing-shardio-decide-1)
+- [Evaluación SWE-Decision](https://labs.shardio.ai/blog/evaluating-shardio-decide-1-on-swe-decision)
+- [Receta Keystone](https://github.com/shardiolabs/recipes/tree/main/custom/shardio-decide-1)
+- [Licencia Apache-2.0](https://huggingface.co/shardiolabs/shardio-decide-1-FP8/blob/main/LICENSE)

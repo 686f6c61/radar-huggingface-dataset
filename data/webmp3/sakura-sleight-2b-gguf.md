@@ -1,97 +1,107 @@
 # webmp3/Sakura-Sleight-2B-GGUF
 
 ## Resumen
+Sakura · Sleight-2B (GGUF) es una cuantización comunitaria en formato GGUF de Sleight-2B, un modelo de 1.881.825.088 parámetros (cerca de 2B) desarrollado por xyrod6 y orientado a la interacción con interfaces gráficas (computer use / GUI agent). No es un modelo conversacional: responde a preguntas fijas sobre una lista de controles accesibles o sobre una captura de pantalla para decidir el siguiente paso de una tarea (qué control pulsar, dónde escribir, qué atajo usar).
 
-Sakura-Sleight-2B-GGUF es la version cuantizada en formato GGUF del modelo Sleight-2B de xyrod6, publicada por el usuario webmp3. Sleight-2B es un modelo especializado en computer-use y agentes GUI: lee lo que hay en pantalla (lista de controles de accesibilidad o capturas de pantalla) y decide el siguiente paso concreto (que hacer clic, donde escribir, que atajo pulsar). No es un modelo conversacional generico; responde preguntas fijas sobre controles o imagenes y se usa a traves del programa `hand.py` del autor original.
+La versión aquí descrita la publica el usuario webmp3 en cinco tamaños de cuantización (Q3_K_M a Q8_0) más un proyector visual en F16, todo bajo licencia Apache 2.0. Su relevancia radica en que permite ejecutar un agente de automatización de escritorio en hardware modesto: las variantes más ligeras ocupan en torno a 1,1-1,4 GB, y con imagen de entrada caben en tarjetas de 4 GB como una GTX 1650. Incluye además un script propio (`hand_gguf.py`) que conecta el programa original del autor (`hand.py`) con llama.cpp.
 
-El modelo base deriva de Qwen3.5-2B y tiene 1.881.825.088 parametros (aproximadamente 1,88 mil millones). Esta version GGUF ofrece cinco niveles de cuantizacion (Q3_K_M, Q4_K_M, Q5_K_M, Q6_K y Q8_0) mas un proyector multimodal F16 para capturas de pantalla, todo compatible con llama.cpp. Su relevancia actual radica en que permite ejecutar un agente GUI especializado en hardware modesto, incluso sin GPU dedicada, con licencia Apache 2.0.
+El pipeline declarado en el Hub es `image-text-to-text`, el idioma soportado es únicamente inglés y la fecha de creación del repositorio es el 28 de diciembre de 2026. El modelo base es xyrod6/Sleight-2B, a su vez derivado de Qwen3.5-2B.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (derivado de Qwen3.5-2B), con proyector de vision |
-| Parametros totales | 1.881.825.088 (aprox. 1,88 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8192 tokens (valor usado en el ejemplo de servidor; no se especifica el maximo oficial) |
-| Tipos de cuantizacion | Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (mas proyector mmproj F16) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer multimodal (image-text-to-text), base Qwen3.5-2B; no disponible el detalle exacto de capas/atención |
+| Parametros totales | 1.881.825.088 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de servidor usa `-c 8192` |
+| Tipos de cuantizacion | GGUF Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0; proyector multimodal mmproj en F16 |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); proyector multimodal GGUF F16 |
 
 ## Arquitectura y entrenamiento
+Sleight-2B parte de Qwen3.5-2B y conserva un componente de visión que en esta publicación va separado como `mmproj-Sleight-2B-F16.gguf` (668 MB, alrededor de 0,6 GiB). El modelo no genera texto libre: está especializado en elegir el siguiente control a partir de listas de controles de accesibilidad o de capturas de pantalla. La model card indica que el autor lo entrenó con listas de controles de macOS y que en Windows solo se han medido capturas de pantalla. No se detallan el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-Sleight-2B se construye sobre Qwen3.5-2B del equipo Qwen y se especializa en tareas de computer-use: prediccion del siguiente paso a partir de una lista de controles de accesibilidad o de una captura de pantalla. La version GGUF mantiene la arquitectura del modelo base y anade un proyector multimodal (mmproj en F16) para procesar imagenes. Segun la model card, el autor original entreno el modelo con listas de controles procedentes de Macs; en Windows solo se han medido capturas de pantalla.
-
-La conversion se realizo a partir de los pesos originales en el commit `e7a56b7f14ff519279986d8ab11c6a1845a5b68d`, pasando a BF16 y cuantizando una sola vez sin matriz de importancia. Se utilizo llama.cpp `b13598`. La cabeza de prediccion extra (MTP) del modelo original se ha eliminado en esta conversion; segun el autor, no afecta a las respuestas.
+La cuantización GGUF la realiza la comunidad (webmp3) a partir de los pesos originales, no el autor del modelo. Un detalle relevante: la cabeza de predicción adicional (MTP) del modelo original se ha omitido en estas conversiones, y la model card afirma que esto no cambia las respuestas. Las variantes publicadas abarcan Q3_K_M (1,11 GB), Q4_K_M (1,29 GB), Q5_K_M (1,42 GB), Q6_K (1,56 GB) y Q8_0 (2,01 GB), y se acompañan de `hand.py`, `hand.json` (el programa original del autor, sin modificaciones) y `hand_gguf.py`, un adaptador nuevo para usar los GGUF mediante llama.cpp.
 
 ## Capacidades
-
-- Prediccion del siguiente paso en tareas GUI: decidir que control pulsar, donde escribir texto o que atajo usar.
-- Procesamiento de listas de controles de accesibilidad (roles tipo AXButton, AXTextField, AXRow).
-- Procesamiento de capturas de pantalla mediante el proyector multimodal (requiere `mmproj-Sleight-2B-F16.gguf` y Pillow).
-- Salida estructurada con tipo de paso (`click`, `type`, `press`, `finished`, `planner`), control objetivo y nivel de certeza.
-- Ejecucion de tareas completas mediante `hand.run` y lectura de controles de programas de Windows.
-- No es un modelo de chat general: no mantiene conversaciones abiertas ni genera texto libre.
-- Solo ingles.
+- Decisión del siguiente paso en una tarea de escritorio a partir de una lista de controles accesibles (botones, campos de texto, filas).
+- Localización de un elemento en una captura de pantalla a partir de una instrucción en lenguaje natural (devuelve coordenadas x, y).
+- Clasificación del tipo de acción: pulsar (`click`), escribir (`type`), atajo (`press`), tarea terminada (`finished`) o derivar a planificador (`planner`, cuando no está seguro).
+- Estimación de confianza (`certainty`) asociada a cada decisión.
+- Capacidad de "esperar" cuando no ha recibido suficiente información para actuar.
+- Lectura de controles de programas de Windows (según la descripción del autor).
+- Apoyo a tareas completas mediante `hand.run` en el programa del autor.
+- Multimodal imagen-texto (capturas de pantalla) mediante el proyector mmproj.
+- No es un modelo conversacional; no soporta tool calling genérico ni razonamiento en lenguaje natural libre.
 
 ## Casos de uso
-
-- Automatizacion de escritorio en Windows: el modelo lee la lista de controles de una aplicacion y decide el siguiente clic o campo de texto, integrándose en scripts de automatizacion mediante `hand.py`.
-- Asistentes de accesibilidad: para usuarios con dificultades motoras, el modelo interpreta la pantalla y sugiere o ejecuta acciones concretas sobre controles identificados por su rol y nombre.
-- Agentes GUI de bajo coste: al caber en cuantizaciones de 1,1 a 2,0 GB, puede desplegarse en equipos sin GPU o con GPU consumer para tareas de navegacion automatizada.
-- Pruebas de interfaz guiadas por lenguaje natural: dado un objetivo en ingles (por ejemplo, "open my groceries note"), el modelo selecciona el control adecuado en la lista de la aplicacion bajo prueba.
-- Automatizacion de flujos con capturas: usando `hand.look` sobre una imagen de pantalla, localiza el punto exacto donde hacer clic para completar una accion descrita en texto.
-- Prototipado de agentes multi-paso: la salida `planner` permite delegar en un planificador cuando el modelo no esta seguro, facilitando arquitecturas hibridas de agentes.
+- Automatización de tareas repetitivas en macOS: dada una lista de controles de una app (por ejemplo Notes), `hand.next()` devuelve qué control pulsar para "abrir mi nota de la compra". El modelo es adecuado porque fue entrenado específicamente con listas de controles de Mac.
+- Asistentes de accesibilidad: para usuarios con movilidad reducida, el modelo sugiere el siguiente control a activar en una app de escritorio a partir de la lista de controles expuesta por el sistema.
+- Automatización en Windows con capturas: `hand.look("screenshot.png", "añadir una nota")` devuelve coordenadas sobre la captura; útil en programas de Windows donde solo se dispone de imagen (aunque el autor solo ha medido capturas en Windows).
+- RPA ligera en equipos sin GPU dedicada: con Q3_K_M o Q4_K_M el modelo cabe en consumibles y puede ejecutarse en CPU mediante llama.cpp, adecuado para flujos internos de bajo volumen.
+- Pipelines de pruebas de interfaz: integrar el modelo en un script de QA que, tras cada paso de una prueba de UI, verifique cuál es el siguiente control objetivo y detecte desviaciones.
+- Prototipado de agentes GUI en servidor local: desplegar llama-server con `-c 8192` y consumir la API HTTP del ejemplo para experimentar con automatización sin enviar datos fuera del equipo.
+- Generación de pasos en herramientas de automatización de escritorio para tareas de edición sencillas (notas, búsquedas, listas), donde la ventana de contexto usada en el ejemplo (8192) permite incluir listas de controles largas.
 
 ## Benchmarks y rendimiento
+La model card publica dos bloques de resultados: los del modelo original (medidos por el autor) y los de la conversión GGUF (comprobaciones pequeñas de la comunidad).
 
-La model card incluye una prueba propia de conversion (no un benchmark oficial) con 40 pasos inventados y 12 capturas dibujadas:
+Benchmarks del modelo original (Sleight-2B frente a su punto de partida Qwen3.5-2B):
 
-| Version | Mismo paso que el original | Paso correcto | Punto correcto en captura | Diferencia media de certeza |
+| Metrica | Sleight-2B | Qwen3.5-2B |
+|---|---:|---:|
+| Siguiente paso de tarea, 14 apps cotidianas | 93 % | 1 % |
+| Punto correcto en captura, mismas apps | 96 % | no probado |
+| Punto correcto en captura, otras apps de Mac | 63 % | 48 % |
+| Punto correcto en captura, 10 programas adicionales (mayormente Windows) | 68 % | no probado |
+| Espera cuando no ha recibido suficiente informacion | 83 % | no probado |
+
+Nota del autor: se cuentan pasos individuales, no tareas completas; en solitario el modelo resolvió 9 de 63 peticiones completas.
+
+Comprobaciones de las cuantizaciones GGUF (40 pasos sintéticos y 12 capturas dibujadas):
+
+| Variante | Mismo paso que el original | Paso correcto | Punto correcto en captura | Diferencia media de certeza |
 |---|---:|---:|---:|---:|
-| Pesos originales | – | 38 / 40 | 12 / 12 | – |
-| Q3_K_M | 40 / 40 | 38 / 40 | 12 / 12 | 0.008 |
-| Q4_K_M | 40 / 40 | 38 / 40 | 12 / 12 | 0.001 |
-| Q5_K_M | 40 / 40 | 38 / 40 | 12 / 12 | 0.003 |
-| Q6_K | 40 / 40 | 38 / 40 | 12 / 12 | 0.001 |
-| Q8_0 | 40 / 40 | 38 / 40 | 12 / 12 | 0.001 |
+| Pesos originales | – | 38/40 | 12/12 | – |
+| Q3_K_M | 40/40 | 38/40 | 12/12 | 0,008 |
+| Q4_K_M | 40/40 | 38/40 | 12/12 | 0,001 |
+| Q5_K_M | 40/40 | 38/40 | 12/12 | 0,003 |
+| Q6_K | 40/40 | 38/40 | 12/12 | 0,001 |
+| Q8_0 | 40/40 | 38/40 | 12/12 | 0,001 |
 
-El original y todas las cuantizaciones fallan los mismos dos pasos ("skip this song", "I want to change the volume"), pasandolos al planificador en lugar de hacer clic erroneo. En capturas de 1440 x 900 los puntos difieren del original hasta 71 pixeles, siempre dentro del control correcto. No se publican datos de velocidad. Para benchmarks del autor original, la model card remite a la pagina de xyrod6/Sleight-2B.
+Los dos fallos comunes ("skip this song", "I want to change the volume") son idénticos en las originales y en las cuantizadas. En capturas de 1440 × 900 los puntos difieren hasta 71 píxeles del original, siempre dentro del control correcto. No se informan cifras de velocidad ni de throughput.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: entre aproximadamente 1,1 GB (Q3_K_M) y 2,0 GB (Q8_0) para los pesos, mas 668 MB del proyector mmproj F16 si se usan capturas de pantalla.
-- GPU recomendadas: no se especifican modelos concretos; el autor indica que funciona en Windows, Linux y Mac con NVIDIA, AMD o sin tarjeta grafica.
-- Cabe en GPU consumer de gama baja y en CPU: el ejemplo oficial usa `-ngl 99` para descargar todas las capas en GPU, pero llama.cpp permite ejecucion parcial o total en CPU.
-- Opciones de despliegue: llama.cpp (`llama-server`), con los scripts `hand.py`, `hand.json` y `hand_gguf.py` del repositorio. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card indica explicitamente que no se dan datos de velocidad.
+- VRAM estimada con imagen de entrada (todos los pesos en la GPU, `-ngl 99`), según la model card: Q3_K_M 1,3 GiB; Q4_K_M 1,4 GiB; Q5_K_M 1,5 GiB; Q6_K 1,7 GiB; Q8_0 2,0 GiB. Incluye 0,6 GiB del proyector de visión.
+- Tarjeta mínima indicada: 4 GB (por ejemplo, GTX 1650), dejando entre 2,0 y 2,7 GiB para contexto y buffers según la cuantización; contextos largos requieren más memoria.
+- Cabe en GPU de consumo con 4 GB o más; los archivos también pueden ejecutarse sin tarjeta gráfica (más lento).
+- Opciones de despliegue: llama.cpp (`llama-server` con `--mmproj mmproj-Sleight-2B-F16.gguf -ngl 99 -c 8192 -np 1`), y en general cualquier runtime compatible con GGUF y llama.cpp; el repo no menciona vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles; la model card evita dar cifras de velocidad.
 
 ## Comparativa con modelos similares
-
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sakura-Sleight-2B-GGUF | 1,88 B | 8192 (usado en ejemplo) | Computer-use / agente GUI | Apache 2.0 | GGUF en Hugging Face |
-| Sleight-2B (original) | 1,88 B | No disponible | Computer-use / agente GUI | Apache 2.0 | Pesos originales en Hugging Face |
-| Qwen3.5-2B | 2 B (aprox.) | No disponible | LLM general multimodal | No disponible en la informacion | Hugging Face |
+|---|---:|---|---|---|---|
+| Sakura-Sleight-2B-GGUF (este) | 1.881.825.088 | no disponible (ejemplo con 8192) | GUI agent / computer use multimodal en ingles | Apache 2.0 | GGUF en Hugging Face |
+| Sleight-2B (original) | mismo base | no disponible | GUI agent multimodal | Apache 2.0 | pesos en Hugging Face |
+| Qwen3.5-2B | no disponible en la informacion | no disponible | LLM de proposito general | no disponible en la informacion | disponible en el Hub |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada, por lo que no se puede establecer una comparativa cuantitativa.
+La model card aporta una única comparación numérica relevante: en el siguiente paso de tarea en 14 apps cotidianas, Sleight-2B obtiene 93 % frente a 1 % de Qwen3.5-2B, su punto de partida. No se dispone de datos de benchmarks comparables con otros agentes GUI de la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de chat: solo responde preguntas fijas sobre listas de controles o capturas; usarlo fuera de `hand.py` no es el flujo previsto.
-- Solo ingles: no soporta otros idiomas.
-- Entrenado con listas de controles de Macs; en Windows solo se han medido capturas de pantalla, lo que puede afectar la fiabilidad en ese entorno.
-- Puede estar seguro y equivocarse: la model card advierte que no pide confirmacion antes de enviar, pagar o borrar nada; esa responsabilidad recae en el codigo del usuario.
-- Riesgo de alucinacion en la seleccion de controles o coordenadas, aunque en las pruebas de conversion los errores se limitaron a delegar en el planificador.
-- La cabeza MTP del original se ha eliminado en esta conversion (sin efecto declarado en las respuestas).
-- Es una cuantizacion comunitaria no oficial del autor original.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las atribuciones a xyrod6/Sleight-2B y Qwen3.5-2B.
+- No es un modelo conversacional: solo responde a preguntas fijas sobre listas de controles o capturas; debe usarse a través de `hand.py`/`hand_gguf.py`.
+- Solo inglés: el autor lo entrenó con listas de controles de Mac; en Windows solo ha medido capturas de pantalla.
+- Puede estar seguro y equivocarse; no pide confirmación antes de enviar, pagar o borrar nada. La responsabilidad de las salvaguardas recae en el código del usuario.
+- El modelo original resolvió solo 9 de 63 peticiones completas en solitario: es fiable a nivel de paso, no de tarea completa.
+- Se ha omitido la cabeza MTP original; la model card afirma que no altera las respuestas, pero es un cambio respecto al modelo base.
+- Las cifras de VRAM proceden de los encabezados de los archivos y no se han medido en las tarjetas indicadas; los contextos largos requieren más memoria.
+- Las comprobaciones de las cuantizaciones son pruebas pequeñas en máquinas de GitHub sin GPU y no constituyen un benchmark.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribución del estándar; la model card no indica restricciones adicionales.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/webmp3/Sakura-Sleight-2B-GGUF
-- Modelo original: https://huggingface.co/xyrod6/Sleight-2B
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- llama.cpp: https://github.com/ggml-org/llama.cpp/releases
-- README en chino: README_zh.md (dentro del repositorio)
+- Hugging Face: https://huggingface.co/webmp3/Sakura-Sleight-2B-GGUF
+- Modelo original Sleight-2B: https://huggingface.co/xyrod6/Sleight-2B
+- Sección de benchmarks del original: https://huggingface.co/xyrod6/Sleight-2B#benchmarks
+- Licencia Apache 2.0: https://huggingface.co/webmp3/Sakura-Sleight-2B-GGUF/blob/main/LICENSE
+- llama.cpp (releases): https://github.com/ggml-org/llama.cpp/releases
+- Punto de partida Qwen3.5-2B (enlace truncado en la model card): https://huggingface.co/Qwen/Qwen

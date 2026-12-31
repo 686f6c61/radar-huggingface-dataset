@@ -1,95 +1,109 @@
 # skypro1111/xlmr-large-uk-stressor
 
 ## Resumen
-`xlmr-large-uk-stressor` (v16) es un modelo de predicción de acento léxico en ucraniano desarrollado por skypro1111. Se trata de un fine-tuning de `FacebookAI/xlm-roberta-large` (560M parámetros, 24 capas, hidden_size=1024) sobre el que se ha sustituido la cabeza de clasificación estándar por una cabeza personalizada denominada `VowelStressHead` de unos 3,8M de parámetros. El modelo resuelve la colocación contextual de acentos en ucraniano, incluyendo homógrafos léxicos y gramaticales, y contexto entre oraciones.
 
-El modelo se entrenó específicamente como modelo profesor (teacher) para destilar un modelo compacto orientado a CPU/WASM (`skypro1111/lilstressor-uk`, 22,6M), en pareja con un modelo bidireccional de 12B (`skypro1111/lapa-12b-uk-stressor-lora`). Su utilidad inmediata se centra en TTS, desambiguación de homógrafos y síntesis de voz en ucraniano. La licencia es MIT, el repositorio ocupa 1,1 GB y el modelo se publicó el 23 de diciembre de 2026.
+XLM-RoBERTa-Large Ukrainian Lexical Stress Teacher (v16) es un modelo de clasificación de tokens basado en `FacebookAI/xlm-roberta-large` (560M de parámetros) afinado para la predicción contextual de la posición del acento léxico en ucraniano. Lo desarrolla el usuario de Hugging Face skypro1111 y resuelve un problema específico del procesamiento del ucraniano: la desambiguación de homógrafos acentuales (palabras con la misma grafía pero distinta sílaba tónica según el contexto) y la acentuación automática de texto para síntesis de voz (TTS) y otras tareas lingüísticas.
+
+El modelo sustituye la cabeza de clasificación estándar de XLM-RoBERTa por una cabeza personalizada denominada `VowelStressHead` (~3.8M de parámetros) que opera a nivel de carácter sobre cada palabra, con enmascaramiento duro de consonantes y doble codificación posicional (desde el inicio y desde el final de la palabra). El modelo está marcado como archivado (legacy v16) y ha sido sustituido por la generación v22 del mismo autor.
+
+Se distribuye bajo licencia MIT, con pesos en formato safetensors y un tamaño de repositorio de 1.1 GB. Su uso principal fue como modelo maestro (teacher) para destilar una versión compacta de 22.6M de parámetros (`lilstressor-uk`) orientada a CPU y WASM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa-Large (transformer encoder, 24 capas, hidden_size=1024) con cabeza personalizada VowelStressHead (~3,8M parámetros) |
+| Arquitectura | XLM-RoBERTa-Large (transformer encoder, 24 capas, hidden_size=1024) con cabeza personalizada `VowelStressHead` (~3.8M parámetros) |
 | Parametros totales | 560.608.258 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | no disponible (pesos del encoder en bfloat16, cabeza en float32) |
+| Longitud de contexto | no disponible (limitada por la ventana de XLM-RoBERTa-Large; no se especifica en la model card) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ucraniano (uk) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repositorio de 1,1 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo se construye sobre el encoder `XLMRobertaModel` (sin `lm_head`), con los 24 capas del backbone descongeladas y adiestradas junto con la nueva cabeza. La entrada sigue un flujo dual: una rama con XLM-RoBERTa en bfloat16 seguida de un *mean pooling* alineado por offsets de subword a palabra mediante los spans de caracteres, proyectada con `Linear(1024 → 256) → GELU → LayerNorm`; y una rama local a nivel de carácter con tokenizador determinista (C ≤ 32, guion como token separado), embeddings de carácter (vocabulario de 426, con fallback byte UTF-8 y sin `<unk>`), doble codificación posicional (desde el inicio y desde el final de la palabra, clave para flexiones y sufijos ucranianos), y una convolución residual `Conv1d(k=5)`. La salida aplica una máscara estricta que penaliza (`-1e4`) las posiciones consonánticas, de modo que el modelo solo puede acentuar vocales, y una salida adicional `no_stress` para palabras sin acento. El resultado garantiza exactamente un acento por palabra en el modo TTS (cero multi-stress).
 
-El entrenamiento se realizó de forma iterativa sobre el corpus `skypro1111/uk-stress-dataset` (~954k oraciones únicas, combinando UberText 2.0 y 166k oleadas contrastivas de homógrafos W1–W14B validadas con revisión ciega). La función de pérdida es `Marginal NLL` (doublet-aware), que optimiza la probabilidad sumada de todas las vocales admisibles vía `logsumexp` en lugar de un único objetivo. Se aplicaron pesos por tipo de palabra: `lex_homograph=8.0`, `gram_homograph=5.0`, `oov=2.0`, `unambig=1.0`, `mono=0.25`, `no_vowel=0.1`, con enmascarado (`weight=0`) de palabras ambiguas sin etiquetar.
+El modelo parte del encoder `FacebookAI/xlm-roberta-large` (24 capas, hidden_size=1024, 560M de parámetros) y elimina la `lm_head` para usar el `XLMRobertaModel` puro. Sobre el backbone se añade la cabeza `VowelStressHead`, que combina dos ramas: por un lado, un pooling por media de los vectores de subword alineados por offsets de carácter con cada palabra ucraniana (`word_proj: Linear(1024 → 256) → GELU → LayerNorm`); por otro, un encoder local a nivel de carácter con vocabulario de 426 símbolos (alfabeto ucraniano, puntuación, latín y fallback UTF-8 byte), doble embedding posicional (posición desde el inicio y desde el final de la palabra), una convolución residual `Conv1d(256 → 256, k=5)` con GELU y LayerNorm, y una salida lineal con máscara dura sobre vocales (los no vocálicos reciben -1e4). Una salida adicional `no_stress` permite marcar palabras sin acento (clíticos). El resultado son logits de forma `[B, W, C+1]` que garantizan exactamente un acento por palabra (cero multi-stress).
+
+Los 24 capas del backbone se descongelaron y se entrenaron conjuntamente con la nueva cabeza. La model card no detalla el número de tokens de entrenamiento ni si hubo RLHF o DPO; se menciona el dataset `skypro1111/uk-stress-dataset` como fuente de datos. El modelo se entrenó como teacher para destilar la versión compacta `lilstressor-uk` (22.6M), en pareja con un modelo bidireccional de 12B (`lapa-12b-uk-stressor-lora`).
 
 ## Capacidades
-- Predicción de acento léxico en ucraniano a nivel de palabra, con una única posición de acento garantizada por palabra.
-- Desambiguación de homógrafos léxicos y gramaticales (comparativos, flexivos, etc.).
-- Resolución de acentos que dependen de contexto entre oraciones (anáfora, catáfora, diálogo, cambio de tema).
-- Tratamiento de palabras compuestas con guion como cadenas de tokens independientes (`бізнес-план` → `бізнес`, `-`, `план`).
-- Manejo de nombres propios, neologismos y palabras fuera de vocabulario con precisión razonable (92,27% en el conjunto `oov_names_neologisms`).
-- Detección de palabras sin acento (clíticos, tokens vacíos de vocal) mediante la salida `no_stress`.
-- Robustez ante ruido textual (96,20% de acierto en `robustness_noise`).
-- Modelo enriquecido como profesor para destilación en modelos más pequeños.
+
+- Predicción contextual de la sílaba tónica en palabras ucranianas, incluyendo homógrafos acentuales y contexto entre oraciones.
+- Desambiguación de homógrafos léxicos y gramaticales (por ejemplo, formas verbales o nominales con acento variable según el contexto).
+- Acentuación automática de texto para pipelines de TTS (modo single-stress estricto).
+- Manejo de palabras compuestas con guion mediante tokenización determinista.
+- Robustez ante ruido en el texto de entrada (evaluada en el benchmark `robustness_noise`).
+- Tratamiento de nombres propios fuera de vocabulario y neologismos (evaluado en `oov_names_neologisms`).
+- No incluye generación de texto, tool calling, capacidades de agente, visión ni audio.
 
 ## Casos de uso
-- Síntesis de voz (TTS) en ucraniano: integrar el modelo en un pipeline TTS para obtener acentos correctos por palabra antes del motor de habla; su modo single-stress garantiza una única posición por palabra.
-- Desambiguación de homógrafos en texto editorial: aplicar el modelo a nivel de frase para distinguir homógrafos léxicos y gramaticales en contenido periodístico o literario, donde el modelo alcanza 99,16% Macro-F1 en la categoría `head_homographs`.
-- Normalización de pronunciación en diccionarios y lexicones: usar las predicciones como paso previo para marcar acentos en bases de datos léxicas y glosarios, reduciendo trabajo manual.
-- Aprendizaje de idiomas: generar transcripciones acentuadas de textos ucranianos para estudiantes, con manejo específico de flexiones mediante la codificación posicional reversa.
-- Destilación de modelos: usar el modelo como teacher para entrenar un modelo pequeño de producción (por ejemplo, `lilstressor-uk`), como ya se ha hecho en el repositorio.
-- Análisis de discurso y diálogo: aprovechar la capacidad de resolución cross-sentence (74,55% en `discourse_cross_sent`) para tareas de comprensión lectora o recuperación de referentes con anotación de acentos.
-- Evaluación de motores de voz en ucraniano: comparar la precisión de acento de un sistema TTS frente a las predicciones del modelo sobre un corpus de referencia.
+
+- Síntesis de voz en ucraniano (TTS): el modelo marca la sílaba tónica de cada palabra para que el motor de voz pronuncie correctamente, con especial utilidad en homógrafos que cambian de acento según el contexto.
+- Desambiguación de homógrafos en pipelines de normalización lingüística: permite distinguir formas como las verbales/nominales con acento variable antes de alimentar un lexicón o un sistema de pronunciación.
+- Preprocesado para reconocimiento de voz y alineamiento forzado: la acentuación correcta mejora la correspondencia entre texto y fonemas en sistemas ASR/TTS.
+- Generación de material didáctico y diccionarios acentuados: el modelo puede anotar corpus ucranianos con la posición del acento para recursos educativos o lexicográficos.
+- Destilación de modelos compactos: su papel como teacher permite generar etiquetas para entrenar estudiantes como `lilstressor-uk` (22.6M) orientados a CPU/WASM.
+- Evaluación de sistemas lingüísticos: sirve como referencia (teacher) en benchmarks como UNLP 2025 y UK-StressBench v1 para medir la calidad de otros acentuadores.
+- Análisis de discurso entre oraciones: la ventana de contexto del backbone permite resolver casos de anáfora y catáfora acentual en pares de oraciones.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / Metrica | XLM-R Large v16 | Lapa 12B v16 (bidi) | LilStressor v17 (22.6M) |
+| Benchmark / Metrica | XLM-R Large v16 | Lapa 12B v16 (bidi) | LilStressor v17 (22.6M estudiante) |
 |---|---:|---:|---:|
-| UNLP 2025 Official Macro-F1 | 84,85% | 82,79% | 80,94% |
-| UNLP 2025 Doublet-Aware (PR#3) Macro-F1 | 90,90% | 88,95% | 87,44% |
-| UNLP 2025 Unambiguous Acc | 99,24% | 99,25% | 99,46% |
-| UK-StressBench v1 Composite | 93,59% | 93,69% | 89,67% |
-| head_homographs (Macro-F1, 151 formas) | 99,16% (149/151) | 97,88% | 97,31% |
-| longtail_homographs (Macro-F1) | 97,40% | 97,08% | 95,57% |
-| short_phrases (Target Acc) | 99,07% | 99,38% | 98,45% |
-| discourse_cross_sent (Strict Pair Acc, 165 pares) | 74,55% | 78,79% | 52,73% |
-| unambig_and_morph (Target Acc) | 99,48% | 99,51% | 99,40% |
-| oov_names_neologisms (Target Acc) | 92,27% | 90,45% | 92,73% |
-| robustness_noise (Target Acc) | 96,20% | 98,31% | 98,73% |
-| Latencia (RTX 3090 Ti, bf16) | 8,0 ms/item | 31,9 ms/item | 4,49 ms (CPU 4T) |
+| UNLP 2025 Official Macro-F1 | 84.85% | 82.79% | 80.94% |
+| UNLP 2025 Doublet-Aware (PR#3) Macro-F1 | 90.90% | 88.95% | 87.44% |
+| UNLP 2025 Unambiguous Acc | 99.24% | 99.25% | 99.46% |
+| UK-StressBench v1 Composite | 93.59% | 93.69% | 89.67% |
+| `head_homographs` (Macro-F1, 151 formas) | 99.16% | 97.88% | 97.31% |
+| `longtail_homographs` (Macro-F1) | 97.40% | 97.08% | 95.57% |
+| `short_phrases` (Target Acc) | 99.07% | 99.38% | 98.45% |
+| `discourse_cross_sent` (Strict Pair Acc, 165 pares) | 74.55% | 78.79% | 52.73% |
+| `unambig_and_morph` (Target Acc) | 99.48% | 99.51% | 99.40% |
+| `oov_names_neologisms` (Target Acc) | 92.27% | 90.45% | 92.73% |
+| `robustness_noise` (Target Acc) | 96.20% | 98.31% | 98.73% |
+| Latencia (RTX 3090 Ti, bf16) | 8.0 ms/item | 31.9 ms/item | 4.49 ms (CPU 4T) |
 
-Desglose de `discourse_cross_sent` (Strict Pair Accuracy) en XLM-R Large v16: `anaphora_back` 71,05%; `cataphora_lookahead` 75,00%; `dialogue_qa` 72,50%; `topic_pivot` 79,07%.
+Desglose de `discourse_cross_sent` (Strict Pair Accuracy): `anaphora_back` 71.05%, `cataphora_lookahead` 75.00%, `dialogue_qa` 72.50%, `topic_pivot` 79.07%.
 
 ## Requisitos de hardware
-- VRAM estimada: el repositorio pesa 1,1 GB, lo que corresponde principalmente a los pesos bfloat16 del encoder más la cabeza en float32. Cabe con holgura en GPUs de 8 GB en bfloat16/float16.
-- GPUs recomendadas: RTX 3090 Ti (latencia reportada de 8,0 ms por ítem en bf16), A100/H100 para servidores de producción; RTX 4090 o similares para desarrollo.
-- GPU de consumo: sí, cabe en GPUs de gama media (RTX 3060 8 GB o superior) en bfloat16.
-- Opciones de despliegue: `transformers` (librería declarada); no hay soporte explícito de GGUF en la información disponible, por lo que llama.cpp/Ollama no están garantizados sin conversión manual. vLLM, TGI u otras plataformas de inferencia no constan.
-- Latencia y throughput: 8,0 ms por ítem en RTX 3090 Ti con bfloat16. El modelo es un encoder sin decoding autoregresivo, por lo que el throughput se escala con el tamaño del batch; no se han publicado cifras exactas de throughput.
+
+- VRAM estimada para inferencia en bf16: aproximadamente 1.1–1.5 GB para los 560M de parámetros, más overhead de activaciones según la longitud de la secuencia.
+- GPU recomendadas: RTX 3090 Ti (latencia medida de 8.0 ms por ítem en bf16), A100, H100 o cualquier GPU con al menos 4 GB de VRAM para bf16/fp16.
+- Cabe en GPU de consumo: sí, en GPUs con 4 GB o más (RTX 3060, RTX 4060, RTX 4090, etc.). En cuantización de 8 bits o 4 bits podría ejecutarse en GPUs con 2–3 GB.
+- Opciones de despliegue: transformers (librería declarada), vLLM y TGI no están confirmados en la model card; al ser un modelo de clasificación de tokens, la integración típica es mediante `AutoModel` de transformers. Ollama y llama.cpp no son aplicables directamente al formato safetensors sin conversión.
+- Latencia y throughput: 8.0 ms por ítem en RTX 3090 Ti con bf16 (dato de la model card). No se proporciona throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| `skypro1111/xlmr-large-uk-stressor` | 560M | no disponible | UNLP 2025 Macro-F1 84,85% | MIT | Hugging Face |
-| `skypro1111/lapa-12b-uk-stressor-lora` | 12B | no disponible | UNLP 2025 Macro-F1 82,79% | no disponible | Hugging Face |
-| `skypro1111/lilstressor-uk` | 22,6M | no disponible | UNLP 2025 Macro-F1 80,94% | no disponible | Hugging Face |
-| `FacebookAI/xlm-roberta-large` | 560M | 512 tokens (según ficha original) | no apto para acento ucraniano sin fine-tuning | MIT (ficha original) | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento (UNLP 2025 Macro-F1) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| XLM-R Large v16 (este modelo) | 560M | no disponible | 84.85% | MIT | Hugging Face (archivado) |
+| Lapa 12B v16 (bidi) | 12B | no disponible | 82.79% | no disponible | Hugging Face |
+| LilStressor v17 (estudiante) | 22.6M | no disponible | 80.94% | no disponible | Hugging Face |
+| Modern-LiBERTa-Large v22 (sucesor) | 410.1M | no disponible | 98.88% UKSB | no disponible | Hugging Face |
+| RoBERTa-Wechsel-Large v22 (sucesor) | 356.7M | no disponible | 98.44% UKSB | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-- Limitado al ucraniano; no está diseñado para otros idiomas.
-- El rendimiento en contexto entre oraciones (74,55% en `discourse_cross_sent`) es notablemente inferior al de las categorías de palabra aislada, especialmente en anáfora inversa (71,05%), por lo que no conviene usarlo como único mecanismo en tareas de resolución discursiva.
-- El modelo está entrenado para devolver exactamente un acento por palabra; no representa explícitamente acentos secundarios ni variantes regionales.
-- Es susceptible de heredar sesgos del corpus UberText 2.0 y de las oleadas de homógrafos; los neologismos y nombres propios pueden fallar (92,27% en esa categoría).
-- Riesgo de sobreajuste a los patrones de las oleadas W1–W14B de homógrafos; cabe esperar degradación en distribuciones distintas a la del corpus de entrenamiento.
-- Licencia MIT: permite uso comercial, pero conviene revisar la licencia y los términos de atribución de los datos fuente (UberText 2.0) al integrarlo en producción.
-- La información sobre longitud de contexto y formatos de cuantización no está disponible en la ficha del modelo; si el despliegue requiere cuantización, será necesario convertir y validar externamente.
+
+- Modelo archivado (legacy v16): el autor recomienda migrar a la generación v22 (`modern-liberta-large-uk-stressor`, `roberta-wechsel-large-uk-stressor`, `lilstressor-uk`), que mejora en torno a 5 puntos porcentuales en UK-StressBench v1.0.2.
+- Solo soporta ucraniano; no está entrenado para otros idiomas.
+- El rendimiento en contexto entre oraciones (`discourse_cross_sent`, 74.55%) es notablemente inferior al de la variante bidireccional Lapa 12B (78.79%), lo que limita su uso en tareas de desambiguación que dependan de contexto largo.
+- La precisión en nombres propios fuera de vocabulario y neologismos es del 92.27%, inferior a la de palabras conocidas.
+- Riesgo de alucinación no aplica en el sentido generativo (es un modelo de clasificación), pero sí puede producir acentos incorrectos en entradas ruidosas o ambiguas.
+- La licencia MIT permite uso comercial, pero al estar basado en `FacebookAI/xlm-roberta-large` conviene verificar las condiciones de la licencia del modelo base (MIT según los metadatos del Hub).
+- No se especifica la longitud máxima de contexto efectiva para el modelo afinado; se hereda la del backbone XLM-RoBERTa-Large.
+- El pipeline declarado en el Hub es "no disponible", por lo que la integración debe hacerse manualmente con `AutoModel` y la cabeza personalizada.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/skypro1111/xlmr-large-uk-stressor
+
+- Modelo en Hugging Face: https://huggingface.co/skypro1111/xlmr-large-uk-stressor
 - Modelo base: https://huggingface.co/FacebookAI/xlm-roberta-large
-- Dataset de entrenamiento: https://huggingface.co/datasets/skypro1111/uk-stress-dataset
-- Modelo estudiante: https://huggingface.co/skypro1111/lilstressor-uk
-- Modelo bidireccional asociado: https://huggingface.co/skypro1111/lapa-12b-uk-stressor-lora
-- README en inglés: https://huggingface.co/skypro1111/xlmr-large-uk-stressor/blob/main/README.en.md
+- Dataset: https://huggingface.co/datasets/skypro1111/uk-stress-dataset
+- Sucesor teacher 1 (v22): https://huggingface.co/skypro1111/modern-liberta-large-uk-stressor
+- Sucesor teacher 2 (v22): https://huggingface.co/skypro1111/roberta-wechsel-large-uk-stressor
+- Modelo de produccion (v22_pure): https://huggingface.co/skypro1111/lilstressor-uk
+- Repositorio GitHub de LilStressor: https://github.com/skypro1111/lilstressor-uk
+- Modelo research (v22_pure): https://huggingface.co/skypro1111/lilstressor-uk-discdepth
+- Repositorio GitHub de LilStressor DiscDepth: https://github.com/skypro1111/lilstressor-uk-discdepth
+- Modelo bidireccional 12B: https://huggingface.co/skypro1111/lapa-12b-uk-stressor-lora

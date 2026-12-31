@@ -5,7 +5,7 @@
   "author": "torch-pointcloud",
   "url": "https://huggingface.co/torch-pointcloud/regionplc-sparseunet32.scannet20.cvmi-lab",
   "created_at": "2026-12-09T00:51:17.000Z",
-  "updated_at": "2026-12-09T00:51:20.000Z",
+  "updated_at": "2026-12-30T22:39:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -48,19 +48,19 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "ScanNet (20 classes)",
+      "dataset": "ScanNet (17 classes)",
       "metric": "mIoU",
       "value": 59.65
     },
     {
       "task": null,
-      "dataset": "ScanNet (20 classes)",
+      "dataset": "ScanNet (17 classes)",
       "metric": "mAcc",
       "value": 77.55
     },
     {
       "task": null,
-      "dataset": "ScanNet (20 classes)",
+      "dataset": "ScanNet (17 classes)",
       "metric": "OA",
       "value": 78.36
     }

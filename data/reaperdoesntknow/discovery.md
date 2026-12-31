@@ -2,86 +2,79 @@
 
 ## Resumen
 
-DiscoverLM-70M-Base es un modelo de lenguaje causal de 70 millones de parametros desarrollado por el usuario reaperdoesntknow y publicado en Hugging Face bajo el identificador `reaperdoesntknow/Discovery`. Su propuesta principal es sustituir la atencion estandar basada en producto escalar (Q·Kᵀ) por una atencion metrica basada en distancia de Mahalanobis negativa al cuadrado, con un regularizador que impone la desigualdad triangular durante el entrenamiento. El modelo se presenta como una implementacion de referencia de la arquitectura Mixture-of-Attentions (MoA).
+DiscoverLM-70M-Base (publicado en el Hub como `reaperdoesntknow/Discovery`) es un modelo de lenguaje causal de 70,6 millones de parametros desarrollado por el usuario independiente reaperdoesntknow. Su rasgo diferencial es la arquitectura Mixture-of-Attentions (MoA), que sustituye la puntuacion de atencion por producto escalar (Q·Kᵀ) por una distancia de Mahalanobis negativa al cuadrado bajo una metrica diagonal aprendida, con un regularizador que impone la desigualdad triangular sobre tripletas aleatorias muestreadas durante el entrenamiento.
 
-La arquitectura combina cuatro caminos paralelos por bloque (convolucion local, atencion metrica global con 64 cabezas, mezcla de canales con compuertas y atencion metrica multi-query) seleccionados mediante un router top-2 por token, mas una FFN de tres ramas (HyperFFN) y una cabeza de lenguaje que tambien aplica una mezcla de atenciones antes de proyectar al vocabulario. El tokenizador es propio, con un vocabulario de 48.000 tokens y tokens especiales para roles de chat y etiquetas think.
+El modelo se ha afinado mediante SFT (TRL) sobre tres conjuntos de datos: `nohurry/Opus-4.6-Reasoning-3000x-filtered` (razonamiento multi-paso), `openbmb/UltraData-Math` (problemas matematicos) y `yahma/alpaca-cleaned` (seguimiento de instrucciones general). Es relevante como experimento de investigacion sobre geometria en atencion: propone que las distancias metricas, con la desigualdad triangular garantizada por construccion, pueden aportar estructura util al mecanismo de atencion en lugar de ser una restriccion impuesta.
 
-Es relevante ahora por su caracter experimental: propone una alternativa geometricamente motivada a la atencion estandar en un modelo pequeno y entrenado con datos de razonamiento, matematicas e instrucciones. El repo ocupa 0,3 GB, tiene 1.489 descargas y no registra likes en el momento de la consulta. No se han publicado resultados de benchmarks ni detalles sobre el numero de tokens de entrenamiento.
+Con 69,1M de parametros segun la model card (70,57M segun los metadatos del Hub), vocabulario de 48.000 tokens, 4 bloques MoA y un head de lenguaje tambien basado en mezcla de atenciones, es un modelo pequeno orientado a generacion de texto en ingles, con licencia CC y pesos en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con Mixture-of-Attentions (MoA): 4 bloques, atencion metrica (Mahalanobis), router top-2 por token, HyperFFN de 3 ramas, BlackHoleRoPE y cabeza LM con mezcla de atenciones |
-| Parametros totales | 70.569.408 segun metadatos del Hub (69,1M segun desglose de la model card) |
-| Parametros activos | No disponible (el router top-2 es por token, no se indica el numero de parametros activos efectivos) |
+| Arquitectura | Transformer causal con Mixture-of-Attentions (MoA): atencion metrica por distancia de Mahalanobis, BlackHoleRoPE, HyperFFN de 3 ramas y MoA LM head |
+| Parametros totales | 70.569.408 (metadatos Hub); 69,1M segun la model card |
+| Parametros activos | No es MoE a nivel de parametros; enrutado disperso top-2 por token en las 4 rutas de atencion y en HyperFFN (componentes por bloque: embeddings 24,6M, bloques MoA x4 28,9M, HyperFFN compartido 4,2M, LM head 10,8M, RoPE + norms 0,6M) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizaciones oficiales) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors, presumiblemente fp32/bf16; no se documentan GGUF ni cuantizaciones INT8/INT4) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | cc (Creative Commons, sin version especificada) |
+| Licencia | cc (sin especificar variante exacta en los metadatos) |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se organiza en cuatro bloques MoA. En cada bloque, cuatro caminos procesan la secuencia en paralelo: una convolucion depthwise local, atencion metrica multi-cabeza completa con 64 cabezas (cada una con espacio de cabeza de 8 dimensiones, escalado diagonal aprendido, origen de bola aprendido y radio adaptativo para poda dispersa), mezcla de canales con compuertas y atencion metrica multi-query con 64 consultas. Un router aprendido selecciona las dos rutas mas adecuadas por posicion de token y unas compuertas de caracteristicas escalan la salida de cada ruta antes de combinarlas, con conexion residual y DropPath. La FFN, denominada HyperFFN, tiene tres ramas (SwiGLU, convolucion causal depthwise separable y cuello de botella low-rank con compuertas) tambien enrutadas con seleccion top-2. La cabeza de lenguaje ejecuta una mezcla de atenciones propia (32 cabezas, head_dim=16) y una transformacion SwiGLU antes de proyectar a los 48.000 logits, con pesos atados al embedding de entrada.
+La arquitectura MoA organiza cada bloque en cuatro caminos paralelos: convolucion local depthwise, atencion metrica multi-cabeza completa (64 cabezas, espacio de cabeza de 8 dimensiones, escalado diagonal propio, origen de bola aprendible y radio adaptativo para poda dispersa), mezcla de canales con compuertas y atencion metrica multi-query (64 Q). Un router aprendido selecciona los 2 caminos mas relevantes por posicion de token, con compuertas de caracteristicas que escalan la salida de cada rama antes de la mezcla. Las query atienden a las keys mediante distancia de Mahalanobis negativa al cuadrado y los pares fuera de la bola se enmascaran antes del softmax; la desigualdad triangular se refuerza con un regularizador sobre tripletas aleatorias durante el entrenamiento.
 
-El mecanismo distintivo es la atencion metrica: en lugar de Q·Kᵀ, las consultas atienden a las claves mediante distancia de Mahalanobis negativa al cuadrado bajo una metrica diagonal aprendida, y un regularizador sobre tripletas aleatorias muestreadas durante el entrenamiento penaliza violaciones de la desigualdad triangular (d(a,c) ≤ d(a,b) + d(b,c)). Las parejas fuera de la bola adaptativa se enmascaran antes del softmax. La codificacion posicional, BlackHoleRoPE, aplica perturbaciones de fase aprendidas desde una base de Fourier compacta manteniendo rotaciones unitarias en Q y K, y limita la energia de V con una compuerta acotada en [0,5, 2,0]. El presupuesto de parametros se reparte en 24,6M para el embedding atado, 28,9M para los bloques MoA, 4,2M para la HyperFFN compartida, 10,8M para la cabeza LM y 0,6M para RoPE y normalizaciones.
-
-El entrenamiento documentado es de ajuste supervisado (tags `trl` y `sft`) sobre tres datasets: `nohurry/Opus-4.6-Reasoning-3000x-filtered` (razonamiento multi-paso), `openbmb/UltraData-Math` (resolucion de problemas matematicos) y `yahma/alpaca-cleaned` (seguimiento de instrucciones general). No se indican el numero de tokens, la composicion exacta del dataset, la duracion del entrenamiento ni si hubo fases de RLHF o DPO. Tampoco se detalla el proceso de construccion del tokenizador de 48.000 tokens.
+BlackHoleRoPE anade perturbaciones de fase aprendidas desde una base de Fourier compacta a la codificacion rotacional, manteniendo rotaciones unitarias de Q/K y aplicando una compuerta de energia acotada a las amplitudes de V en el rango [0,5; 2,0], con modulacion opcional por estado de discrepancia. HyperFFN combina tres ramas (SwiGLU, convolucion causal depthwise separable y cuello de botella low-rank con compuertas) enrutadas top-2 por token. El LM head ejecuta su propia mezcla de atenciones (32 cabezas, head_dim=16) antes de proyectar a los 48.000 logits con pesos atados a los embeddings de entrada. No se documenta el numero de tokens de entrenamiento, la composicion exacta de los datasets ni el uso de RLHF o DPO; unicamente se indica SFT con TRL sobre los tres conjuntos citados.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles con un tokenizador propio de 48.000 entradas.
-- Razonamiento multi-paso y resolucion de problemas matematicos como dominios objetivo del ajuste SFT.
-- Seguimiento de instrucciones generales, segun el dataset alpaca-cleaned.
-- Formato de chat estructurado mediante tokens especiales: `<|system|>`, `<|user|>`, `<|assistant|>`, `<|think|>`, `<|reasoning|>`, `<|bos|>`, `<|eos|>` y `<|pad|>`, lo que permite marcar fases de razonamiento interno con las etiquetas think.
-- Enrutamiento disperso por token en atencion y FFN, con poda por bola adaptativa en la atencion metrica.
-- No se documentan capacidades de vision, audio, tool calling, function calling ni uso como agente autonomo.
+- Generacion de texto en ingles con seguimiento de instrucciones gracias al ajuste sobre alpaca-cleaned.
+- Razonamiento multi-paso, alineado con el dataset Opus-4.6-Reasoning-3000x-filtered.
+- Resolucion de problemas matematicos, dado el entrenamiento sobre UltraData-Math.
+- Formato de chat estructurado con tokens especiales integrados en el tokenizador: `|system|`, `|user|`, `|assistant|`, `|think|`, `|reasoning|`, `|bos|`, `|eos|` y `|pad|` para generacion estructurada y trazas de razonamiento.
+- Poda dispersa nativa mediante radio adaptativo (ball pruning) y enrutado top-k en atencion y FFN.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Prototipado e investigacion de atencion metrica: el modelo sirve como implementacion de referencia de MoA para experimentar con distancias de Mahalanobis, regularizacion de la desigualdad triangular y poda por bola en un entorno de 70M parametros que cabe en una sola GPU.
-- Generacion de texto en ingles en entornos con recursos limitados: con 70M parametros y 0,3 GB de pesos, puede ejecutarse en CPU o en GPU consumer para tareas de autocompletado o generacion de parrafos cortos.
-- Fine-tuning academico sobre dominios especificos: su tamano permite ciclos rapidos de SFT (la model card documenta entrenamiento con TRL) para estudiar como la geometria metrica afecta a la transferencia en tareas de matematicas o razonamiento.
-- Experimentos de formato de chat y cadenas de razonamiento: los tokens `<|think|>` y `<|reasoning|>` permiten entrenar y evaluar modelos que separan razonamiento interno de respuesta final en un modelo pequeno.
-- Ablaciones de BlackHoleRoPE y codificacion posicional: al ser un modelo pequeno con componentes diferenciados (perturbaciones de fase aprendidas, compuerta de energia en V), es adecuado para estudios controlados de extrapolacion posicional.
-- Educacion y demostraciones tecnicas: el modelo puede usarse para ilustrar en clase o en articulos como se implementa una atencion alternativa al producto escalar y como se integra un router top-2 por token.
+- Investigacion academica sobre mecanismos de atencion: el modelo sirve como banco de pruebas reproducible (70M parametros, 0,3 GB) para comparar atencion metrica frente a producto escalar en tareas de generacion controladas, dado que la implementacion MoA se distribuye junto con los pesos.
+- Generacion de texto en entornos con recursos muy limitados: con 70,6M de parametros cabe en CPU y GPUs de gama baja, lo que permite prototipado local rapido de prompts de chat con los tokens de rol.
+- Experimentos de razonamiento con trazas explicitas: los tokens `|think|` y `|reasoning|` permiten generar cadenas de razonamiento estructuradas sobre problemas matematicos tomados de dominios similares a UltraData-Math, utiles para investigar formatos de pensamiento en modelos pequenos.
+- Fine-tuning posterior con TRL: al haber sido entrenado con TRL y SFT sobre datasets publicos, puede servir de base para experimentos de ajuste supervisado propios en tareas de dominio especifico en ingles.
+- Evaluacion de la desigualdad triangular como sesgo inductivo: el regularizador metrico permite estudiar si la estructura geometrica mejora la generalizacion o la interpretabilidad de los pesos de atencion en tareas de retrieval interno.
+- Educacion y demostraciones tecnicas: su tamano (repo de 0,3 GB) y su arquitectura documentada en diagrama permiten explicar en clase o en articulos variantes de atencion sin necesidad de infraestructura de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una comparativa cualitativa frente a transformers estandar (criterio de atencion, garantia geometrica, codificacion posicional, dispersidad, combinacion de cabezas, FFN y cabeza LM), pero sin cifras de MMLU, HumanEval, GSM8K ni evaluaciones de perplejidad.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3 GB en fp32 segun el tamano del repo; en fp16/bf16 alrededor de 0,15 GB de pesos, mas memoria para activaciones y cache KV (no documentada por la ausencia de longitud de contexto).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4070, RTX 4090) es sobrada para inferencia; tambien puede ejecutarse en CPU. No se requieren A100 ni H100.
-- Cabe en GPU consumer: si, con amplio margen.
-- Opciones de despliegue: la model card muestra carga con `transformers` (`AutoTokenizer` y una clase `MoAMetricLM` del modulo `MoA`, no incluida en el repo estandar de transformers). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI; la arquitectura personalizada (atencion metrica, router, BlackHoleRoPE) hace improbable el soporte directo en motores genericos sin portar el codigo.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 70,6M de parametros, en fp32 (4 bytes por parametro) serian aproximadamente 0,28 GB de pesos; en bf16/fp16, unos 0,14 GB; en cuantizacion de 8 bits, unos 0,07 GB, siempre sin contar overhead de activaciones y KV cache, que dependen de la longitud de contexto no documentada.
+- GPU recomendadas: el modelo cabe holgadamente en cualquier GPU consumer actual (por ejemplo RTX 3060, RTX 4090) e incluso puede ejecutarse en CPU. No se especifican GPUs de datacenter para entrenamiento.
+- Cabe en GPU consumer: si, con margen amplio dado el tamano de pesos.
+- Opciones de despliegue: la model card muestra uso via transformers con una clase personalizada `MoAMetricLM` y `MoAMetricConfig` del paquete `MoA`; el Hub indica `endpoints_compatible`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al tratarse de una arquitectura no estandar la cuantizacion GGUF no esta garantizada.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Atencion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DiscoverLM-70M-Base (este) | 70,6M | no disponible | Metrica (Mahalanobis) con router top-2, 4 bloques | cc | Hugging Face, transformers con modulo `MoA` propio |
-| GPT-2 small | 124M | 1.024 tokens | Producto escalar, 12 bloques | MIT | transformers, llama.cpp, vLLM |
-| GPT-Neo 125M | 125M | 2.048 tokens | Producto escalar, 12 bloques | MIT | transformers, llama.cpp |
-| Pythia-70M | 70M | 2.048 tokens | Producto escalar, 6 bloques | Apache 2.0 | transformers, llama.cpp, vLLM |
+| DiscoverLM-70M-Base (este modelo) | 70,6M | No disponible | Transformer causal con Mixture-of-Attentions, BlackHoleRoPE, HyperFFN | cc | Hub de Hugging Face, 1.364 descargas, 0 likes |
+| Modelos causales de ~70-125M tipo GPT-2 small (segunda generacion publica) | ~124M (GPT-2 small) | 1.024 tokens en GPT-2 original | Transformer causal clasico | No disponible en esta ficha para el comparador | Disponible en el Hub |
+| TinyLlama-1.1B (comparador de gama pequena con chat) | 1,1B | 2.048 tokens | Transformer causal con RoPE | No disponible en esta ficha para el comparador | Disponible en el Hub |
 
-La comparativa se basa en datos publicos de los modelos alternativos; para DiscoverLM-70M-Base no hay datos de contexto ni de rendimiento que permitan una comparacion cuantitativa. Frente a Pythia-70M, de tamano equivalente, la diferencia principal es la arquitectura experimental y la ausencia de soporte en motores de inferencia establecidos. Los modelos comparables no incluyen benchmarks de este modelo en la informacion disponible.
+La comparativa cuantitativa de rendimiento no esta disponible: no hay benchmarks publicados para este modelo ni datos comparativos en la informacion proporcionada. Frente a los modelos de su gama, su principal diferencia observable es la arquitectura experimental MoA, el formato de chat con tokens de razonamiento y la licencia cc, mientras que los comparadores son arquitecturas estandar con ecosistema de herramientas mas maduro.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- La longitud de contexto no esta documentada, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Riesgo de alucinacion y de errores factuales propio de un modelo de 70M entrenado con SFT sobre datasets de instrucciones y matematicas; no se han publicado evaluaciones de fidelidad.
-- Sesgos conocidos: no disponibles. Los datasets de origen (alpaca-cleaned, UltraData-Math, Opus-4.6-Reasoning) no se han analizado en la model card.
-- La licencia es "cc" sin version especificada; conviene verificar las condiciones exactas antes de uso comercial.
-- El codigo de inferencia requiere un modulo `MoA` (`MoAMetricLM`, `MoAMetricConfig`) que no forma parte de transformers; no se indica donde se distribuye, lo que puede dificultar la reproducibilidad.
-- El identificador del repo (`reaperdoesntknow/Discovery`) no coincide con el nombre usado en los ejemplos de la model card (`reaperdoesntknow/DiscoverLM-70M`), lo que puede provocar errores al cargar el modelo.
-- La model card esta incompleta: el bloque de ejemplo de chat queda cortado y no hay datos de entrenamiento (tokens, hiperparametros, hardware).
-- No se documenta soporte de tool calling ni de agentes; no debe asumirse.
-- El uso de etiquetas think en las salidas requiere que el consumidor las procese o las elimine; no se describe un modo de control explicito.
+- Sesgos conocidos: no documentados; al entrenarse sobre alpaca-cleaned y datasets de razonamiento y matematicas, es esperable un sesgo hacia dominios academicos e instrucciones en ingles, aunque no hay evaluacion publicada.
+- Riesgo de alucinacion: alto por diseno en un modelo de 70M sin RLHF ni verificacion factual documentada; no se ha publicado ninguna evaluacion de fidelidad.
+- Limitaciones de contexto o idioma: solo ingles; la longitud de contexto no esta documentada, lo que impide asumir ventanas largas.
+- Restricciones de licencia: la licencia figura como "cc" sin variante concreta en los metadatos, por lo que las condiciones para uso comercial no estan claras y deben verificarse antes de produccion.
+- Caveats para produccion: la arquitectura MoA no es estandar y requiere importar el paquete `MoA` (`MoAMetricLM`, `MoAMetricConfig`) ademas de `transformers`; el soporte de cuantizacion y de servidores de inferencia optimizados (vLLM, TGI, llama.cpp) no esta documentado; el ID del repositorio (`reaperdoesntknow/Discovery`) difiere del nombre usado en los ejemplos de la model card (`reaperdoesntknow/DiscoverLM-70M`), lo que puede causar errores de carga; el modelo tiene 0 likes y una unica version publicada, por lo que no hay evidencia de validacion comunitaria.
+- La model card menciona etiquetas think en el tokenizador (tokens especiales de razonamiento); utilizarlas requiere comprobar el comportamiento real del modelo en cada tarea.
 
 ## Enlaces
 
@@ -89,4 +82,4 @@ La comparativa se basa en datos publicos de los modelos alternativos; para Disco
 - Dataset de razonamiento: https://huggingface.co/datasets/nohurry/Opus-4.6-Reasoning-3000x-filtered
 - Dataset de matematicas: https://huggingface.co/datasets/openbmb/UltraData-Math
 - Dataset de instrucciones: https://huggingface.co/datasets/yahma/alpaca-cleaned
-- Paper, blog, repositorio de codigo y demo: no disponibles en la informacion proporcionada.
+- No se han encontrado otros enlaces (paper, blog, repositorio de codigo o demo) en la informacion proporcionada.

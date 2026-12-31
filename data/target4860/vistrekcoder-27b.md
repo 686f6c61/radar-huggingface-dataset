@@ -2,98 +2,90 @@
 
 ## Resumen
 
-VisTrekCoder-27B es un modelo de generacion y edicion de codigo orientado a artefactos visuales (SVG, HTML, graficos interactivos) desarrollado por target4860. Se trata de un ajuste fino del modelo base Qwen3.5-27B, con 27.356.728.560 parametros, y se distribuye en formato transformers/safetensors con un pipeline `image-text-to-text`. Genera o edita codigo fuente completo a partir de instrucciones en texto y, opcionalmente, de una imagen de referencia.
+VisTrekCoder-27B es un modelo multimodal de generacion y edicion de codigo para artefactos visuales (graficos SVG, HTML interactivo, etc.), desarrollado por target4860 como ajuste fino supervisado de Qwen/Qwen3.5-27B. Resuelve un problema concreto: dada una instruccion en ingles y, opcionalmente, una imagen de referencia, produce un fichero fuente completo que se puede revisar en turnos sucesivos manteniendo los requisitos anteriores.
 
-El modelo esta disenado para un flujo de trabajo conversacional de varios turnos: en cada respuesta devuelve un archivo fuente completo, de modo que la siguiente peticion puede revisar el resultado manteniendo requisitos previos (por ejemplo, cambiar el orden de un grafico conservando colores y tooltips). Forma parte de la familia VisTrekCoder, junto a las variantes de 4B y 9B, y se ha entrenado con el dataset target4860/VisTrek-180K.
+El modelo tiene 27.356.728.560 parametros en BF16 (safetensors, 11 shards, 54,71 GB) y se distribuye con licencia Apache 2.0. Su entrenamiento se basa en el dataset propio VisTrek-180K y se evalua con VisTrekBench, ambos publicados por el mismo autor.
 
-Es relevante porque cubre una tarea concreta y poco habitual -la generacion iterativa de codigo para visualizaciones con control por imagen y por instruccion- y lo hace sobre una base que ya soporta entrada multimodal. El repositorio ocupa 54,7 GB y el modelo se publico el 25 de diciembre de 2026, con 19 descargas en el momento de esta ficha.
+Es relevante para quienes necesitan un asistente de programacion visual multi-turno que devuelva codigo completo en cada iteracion (en lugar de diffs parciales), con soporte declarado de vLLM y Transformers. Se ofrece tambien en variantes de 4B y 9B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal derivado de Qwen3.5 (tags del Hub: `qwen3_5`, `image-text-to-text`) |
+| Arquitectura | Transformer multimodal (base Qwen3.5-27B, pipeline image-text-to-text) |
 | Parametros totales | 27.356.728.560 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso fija `max_model_len=16384` en vLLM |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Longitud de contexto | no disponible en la model card; el ejemplo oficial usa max_model_len=16384 |
+| Tipos de cuantizacion | BF16 en el checkpoint publicado; no se documentan otras cuantizaciones |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | Apache 2.0 (datos de entrenamiento y benchmark con terminos separados) |
+| Formato de pesos | safetensors (BF16, 11 shards, 54,71 GB) |
 
 ## Arquitectura y entrenamiento
 
-VisTrekCoder-27B parte de Qwen/Qwen3.5-27B, un modelo de la familia Qwen3.5 con capacidad de entrada imagen-texto (pipeline `image-text-to-text`). El ajuste fino se ha realizado sobre el dataset target4860/VisTrek-180K, orientado a "visual coding": generacion y edicion de codigo fuente que produce artefactos visuales, con soporte para instrucciones multi-turno y para referencias visuales.
+El modelo parte de Qwen3.5-27B y se ajusta mediante supervisado (SFT) para la tarea de codificacion visual. El pipeline es image-text-to-text: acepta instrucciones en ingles, imagenes de referencia opcionales (insertadas con los tokens especiales de vision antes del contenido del usuario) y, en ediciones, el historial de peticiones y el codigo fuente previo completo. La salida es siempre un fichero fuente completo, lo que simplifica el ciclo de revision en multi-turno.
 
-La model card no detalla el tipo exacto de bloque (transformer denso o MoE), el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La innovacion descrita es funcional: el modelo trabaja con un protocolo de edicion por archivo completo, de modo que cada turno aporta la peticion actual, el historial de peticiones y el codigo fuente previo, y el modelo devuelve el archivo actualizado sin explicaciones ni bloques Markdown. La plantilla de chat emplea el formato ChatML de Qwen con etiquetas think para el modo de razonamiento. Para entradas guiadas por imagen se antepone la secuencia `vision_start` / `image_pad` / `vision_end` al contenido del usuario y se pasa la imagen en `multi_modal_data`.
+El corpus de ajuste es VisTrek-180K (dataset propio de target4860) y la evaluacion se realiza con VisTrekBench. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El prompt de ejemplo indica el uso de etiquetas think en el formato de conversacion, sin detallar si el modo de razonamiento esta activo durante la inferencia.
 
 ## Capacidades
 
-- Generacion de codigo fuente completo para artefactos visuales: SVG, HTML, graficos interactivos.
-- Edicion iterativa multi-turno: el modelo recibe el historial de peticiones y el codigo previo y devuelve el archivo completo actualizado.
-- Preservacion de requisitos anteriores: mantiene estilos, colores y tooltips al cambiar el orden o los datos, si se le indica explicitamente.
-- Entrada multimodal: admite una imagen de referencia o guia en la peticion del usuario.
-- Modo de razonamiento con etiquetas think en la plantilla de chat.
-- Conversacion multi-turno con rol de sistema personalizable ("visualization coding agent").
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub) y con vLLM.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible.
-- Capacidades de agentes automaticos y multi-step reasoning: no disponibles (el flujo de edicion es manual y gestionado por el llamador).
+- Generacion de codigo para artefactos visuales: SVG, HTML, graficos y visualizaciones interactivas.
+- Edicion iterativa multi-turno: recibe peticiones previas y el codigo fuente anterior, y devuelve el fichero completo actualizado.
+- Entrada multimodal: acepta imagenes de referencia opcionales para guiar la generacion o edicion.
+- Salida autocontenida: un unico fichero fuente completo por respuesta, sin bloques Markdown ni explicaciones.
+- Conversacion en ingles con formato de chat (etiquetas im_start/im_end).
+- Integracion con vLLM (con soporte de multi_modal_data para imagenes) y Transformers.
+- Capacidad de tool calling, agentes y razonamiento multi-paso no documentada en la informacion disponible.
 
 ## Casos de uso
 
-- Generacion de graficos interactivos en HTML a partir de instrucciones: se pide un grafico de barras con datos concretos y tooltips, y el modelo devuelve el archivo HTML completo listo para renderizar.
-- Edicion iterativa de visualizaciones: cambiar el criterio de orden, los colores o las etiquetas indicando los requisitos que deben preservarse, pasando el codigo anterior en el turno siguiente.
-- Creacion de diagramas SVG tecnicos: arquitecturas de sistemas, flujos de proceso o esquemas con estilos especificos, que el usuario puede refinar por turnos.
-- Iteracion guiada por imagen: el usuario adjunta una captura o maqueta y el modelo genera o ajusta el codigo para aproximarse a ella, usando la secuencia de vision en el prompt.
-- Prototipado de dashboards estaticos: generacion rapida de vistas exploratorias ventriculares sin dependencias externas, adecuadas para exportar o incrustar.
-- Automatizacion de informes con graficos: integracion en un pipeline que, dado un conjunto de datos tabulares, solicite el codigo de visualizacion por peticion y lo ejecute en un entorno aislado.
-- Evaluacion comparativa de codigo visual: uso del protocolo de edicion por archivo completo para medir la capacidad de conservar requisitos entre turnos con VisTrekBench.
+- Generacion de graficos SVG a partir de instrucciones: el modelo produce el SVG completo con colores y tooltips definidos en la peticion, listo para renderizar en navegador.
+- Edicion iterativa de visualizaciones: tras un primer grafico, se puede pedir "ordenar descendente manteniendo colores y tooltips" y el modelo devuelve el fichero completo actualizado mediante el historial de peticiones y el codigo previo.
+- Prototipado rapido de dashboards HTML interactivos: ideal para desarrollar demos de un solo fichero que se revisan en bucle con el modelo.
+- Replicado de visualizaciones a partir de capturas: usando la imagen de referencia como entrada multimodal, el modelo genera codigo que reproduce el aspecto deseado.
+- Automatizacion de tareas de visualizacion recurrente: al fijar un estilo y requisitos previos, las ediciones sucesivas preservan las restricciones anteriores.
+- Evaluacion reproducible en pipelines propios: el modelo se puede integrar con vLLM (tensor_parallel_size ajustable) y validar cada salida ejecutando el programa en un entorno aislado.
 
 ## Benchmarks y rendimiento
 
-La model card referencia dos figuras externas alojadas en el dataset VisTrekBench-Harbor (table-3 y table-4) que contienen resultados sobre tareas "text-centric" y "vision-centric". Esos resultados no vienen incluidos en la informacion proporcionada, por lo que no se pueden reproducir cifras concretas.
+La model card referencia dos tablas de resultados en VisTrekBench (Table 3, tareas centricas en texto; Table 4, tareas centricas en vision), pero solo como imagenes enlazadas del dataset visTrekBench-Harbor, no como valores en texto. No se han publicado resultados numericos de benchmarks en la informacion textual disponible.
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 27,35 mil millones de parametros, los pesos en safetensors de precision completa o 16 bits rondan los 54,7 GB; en cuantizacion de 8 bits se situaria en torno a 28 GB y en 4 bits en torno a 14-16 GB (estimaciones, no documentadas por el autor).
-- GPU recomendadas: para precision completa, varias A100 80GB o H100 80GB en tensor parallel; una sola A100 o H100 de 80 GB permite inferencia en 16 bits con holgura limitada.
-- Consumer GPU: no cabe en GPUs de gama consumer con 16-24 GB en precision completa; requeriria cuantizacion agresiva (no publicada) para acercarse a una RTX 4090 de 24 GB.
-- Opciones de despliegue: la model card documenta vLLM (`tensor_parallel_size` configurable, `max_model_len=16384` en el ejemplo). No se documentan vLLM, llama.cpp, Ollama ni TGI como alternativas soportadas; llama.cpp y Ollama no son viables sin pesos GGUF publicados.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el checkpoint BF16 ocupa 54,71 GB en disco; con overhead de activaciones y KV cache, se requeriran GPUs de 80 GB o repartir con tensor parallelism.
+- GPUs recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU con vLLM (el ejemplo oficial permite ajustar tensor_parallel_size).
+- ¿Cabe en consumer GPU? No en BF16 con 24 GB; se requieren cuantizaciones adicionales, no documentadas oficialmente.
+- Opciones de despliegue: vLLM (documentado, con soporte multimodal) y Transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El ejemplo oficial fija temperature=0 y max_tokens=4096 por respuesta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Autor | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| VisTrekCoder-27B | target4860 | 27.356.728.560 | no disponible (ejemplo con 16.384) | no disponible | Hugging Face, safetensors | Base Qwen3.5-27B, enfocado a codigo de visualizaciones |
-| VisTrekCoder-9B | target4860 | no disponible | no disponible | no disponible | Hugging Face | Variante de la misma familia, menor tamano |
-| VisTrekCoder-4B | target4860 | no disponible | no disponible | no disponible | Hugging Face | Variante de la misma familia, menor tamano |
-| Qwen/Qwen3.5-27B | Qwen | no disponible | no disponible | no disponible | Hugging Face | Modelo base sobre el que se ajusta VisTrekCoder-27B |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| VisTrekCoder-27B | 27,36B | no disponible (ejemplo: 16384) | Apache 2.0 | Codigo visual multi-turno |
+| VisTrekCoder-9B | no disponible | no disponible | no disponible | Mismo enfoque, menor tamano |
+| VisTrekCoder-4B | no disponible | no disponible | no disponible | Mismo enfoque, menor tamano |
+| Qwen3.5-27B (base) | no disponible | no disponible | no disponible | Modelo generalista multimodal |
 
-No se dispone de datos de rendimiento comparativos entre estas variantes en la informacion proporcionada.
+No hay datos comparativos numericos con modelos de la misma categoria en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta indicada en el Hub: no se puede confirmar que se permita el uso comercial sin contactar con el autor.
-- El modelo debe ejecutar el codigo generado solo en un entorno aislado; la propia model card advierte de que se ejecute en un entorno aislado y se compruebe el resultado renderizado tras cada edicion.
-- Riesgo de alucinacion en codigo y en datos: no se documentan evaluaciones al respecto.
-- Idiomas e idiomas soportados no declarados; el comportamiento en español o en otros idiomas distintos del ingles no esta verificado.
-- Longitud de contexto real no documentada; el ejemplo la fija a 16.384 tokens.
-- El protocolo requiere pasar el historial y el codigo anterior en cada turno, lo que consume contexto y hace crecer el prompt de forma acumulativa.
-- Al devolver siempre un archivo completo, la edicion puede reescribir partes no solicitadas si el prompt no indica explicitamente que se conserven.
-- No hay pesos cuantizados publicados ni soporte contrastado para llama.cpp, Ollama o TGI; el despliegue recomendado es vLLM.
-- El modelo tiene 19 descargas y 0 likes en el momento de redactar esta ficha, por lo que la validacion de la comunidad es minima.
+- Idioma: la model card declara solo ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion: al generar codigo completo en cada turno, las ediciones pueden introducir cambios no solicitados; la propia model card recomienda ejecutar el programa en un entorno aislado y comprobar el render tras cada edicion.
+- Longitud de contexto: no se documenta el maximo oficial; el ejemplo usa 16384 tokens, lo que puede resultar limitante con historiales largos y codigo extenso.
+- Licencia: el checkpoint es Apache 2.0, pero los datos de entrenamiento (VisTrek-180K) y el benchmark tienen terminos separados que conviene revisar antes de uso comercial.
+- Cuantizaciones: no se publican versiones cuantizadas oficiales, lo que limita el despliegue en GPUs de consumo.
+- Advertencia de seguridad: el modelo emite codigo ejecutable (HTML, JavaScript, SVG); el despliegue en produccion requiere sandboxing y revision.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/target4860/VisTrekCoder-27B
-- Dataset de entrenamiento VisTrek-180K: https://huggingface.co/datasets/target4860/VisTrek-180K
+- Hugging Face: https://huggingface.co/target4860/VisTrekCoder-27B
+- Dataset VisTrek-180K: https://huggingface.co/datasets/target4860/VisTrek-180K
 - Benchmark VisTrekBench-Harbor: https://huggingface.co/datasets/target4860/VisTrekBench-Harbor
-- Figura de resultados en tareas text-centric (table-3): https://huggingface.co/datasets/target4860/VisTrekBench-Harbor/resolve/main/figures/table-3.png
-- Figura de resultados en tareas vision-centric (table-4): https://huggingface.co/datasets/target4860/VisTrekBench-Harbor/resolve/main/figures/table-4.png
 - Variante 4B: https://huggingface.co/target4860/VisTrekCoder-4B
 - Variante 9B: https://huggingface.co/target4860/VisTrekCoder-9B
-- Modelo base Qwen3.5-27B: https://huggingface.co/Qwen/Qwen3.5-27B
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
+- Licencia: https://huggingface.co/target4860/VisTrekCoder-27B/blob/main/LICENSE

@@ -2,123 +2,89 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Aggressive-NVFP4 es una cuantización en NVFP4 (formato FP4 de NVIDIA, generada con ModelOpt) del modelo Qwen4-35B-A3B en su variante "Uncensored-Aggressive", un fine-tuning abliterado del modelo base Qwen/Qwen4-35B-A3B. Lo publica el usuario hletrd en Hugging Face y ocupa 46,9 GB de repositorio. Su pipeline es image-text-to-text, por lo que conserva la torre de visión del modelo original y es capaz de procesar texto e imágenes.
+Qwen4-35B-A3B-Uncensored-Aggressive-NVFP4 es una cuantizacion en NVFP4 (FP4 de 4 bits con escalado de bloque) del modelo MoE Qwen4-35B-A3B, publicada por el usuario hletrd sobre el checkpoint base de Qwen. El autor aplica un proceso de "abliteration" y eliminacion de censura con un sesgo agresivo en las respuestas, orientado a usos donde los filtros de rechazo del modelo original resultan limitantes. El resultado se distribuye en formato safetensors y tambien en FP4/8-bit segun las etiquetas del repositorio.
 
-El modelo base Qwen4-35B-A3B pertenece a la serie abierta Qwen4 de Qwen y emplea una arquitectura híbrida de atención lineal y atención dispersa (sparse attention), combinada con n-gram embeddings y una ventana de contexto nativa de 1.000.000 de tokens. Es un modelo MoE con 35B de parámetros totales y 3B activos (el sufijo A3B), optimizado para inferencia eficiente en despliegue local y autoalojado. La variante Uncensored-Aggressive elimina los rechazos mediante ablación, reduciendo las respuestas de rechazo en HarmBench de 195 de 200 a 0 de 200.
+El modelo resuelve dos problemas simultaneos: reducir el coste de inferencia de un MoE de 35B parametros totales (3B activos por token) a traves de cuantizacion a 4 bits con NVFP4, y eliminar los comportamientos de rechazo del modelo original. Es relevante ahora porque la cuantizacion FP4 nativa de NVIDIA (NVFP4 / ModelOpt) permite ejecutar modelos de este tamano en GPUs Blackwell con un impacto minimo de calidad, y porque las variantes "uncensored" tienen demanda en entornos de investigacion y despliegue privado.
 
-La relevancia de esta ficha concreta reside en la cuantización: los expertos de las 40 capas se almacenan en FP4 con grupos de 16 y escalas de activación compatibles con GPU Blackwell, mientras que la tabla de n-gram embeddings queda en FP8 y la atención, expertos compartidos, embeddings, `lm_head`, el codificador de visión y el drafter MTP permanecen en BF16. Publicada el 8 de diciembre de 2026 y actualizada el 28 de diciembre de 2026, con 596 descargas, es una opción reciente para desplegar un modelo MoE de 35B en hardware de gama alta o en DGX Spark con baja pérdida de precisión (KL medio de 0,06686 en W4A16).
+El acceso esta restringido (gated) en Hugging Face, con licencia Apache 2.0 heredada del modelo base. El repositorio ocupa 46,9 GB y registra 633 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (atención lineal y sparse attention) con n-gram embeddings y drafter MTP |
-| Parametros totales | 35B (según denominación del modelo base) |
-| Parametros activos | 3B (según denominación A3B) |
-| Longitud de contexto | 1.000.000 de tokens nativa en el modelo base; el quickstart con vLLM recomienda `--max-model-len 32768` |
-| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4), FP8 en n-gram embeddings, BF16 en el resto de componentes |
+| Arquitectura | MoE transformer (tag `qwen4_moe`) |
+| Parametros totales | 35B (segun nomenclatura del ID; recuento no verificado) |
+| Parametros activos | 3B (segun nomenclatura del ID; recuento no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (FP4, 4 bits) y 8-bit; formato `modelopt` |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modalidad | image-text-to-text (multimodal) |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura de mezcla de expertos (MoE) con 40 capas, 35B de parámetros totales y 3B activos. El modelo base Qwen4-35B-A3B combina atención lineal con sparse attention para reducir el coste de secuencias largas, por lo que el KV cache crece de forma muy contenida: según la model card del cuantizado, el cache para un contexto de 32K ocupa unos 0,8 GB. Se complementa con n-gram embeddings para mejorar la calidad sin incrementar el coste de cálculo ni la memoria de acelerador, y con un drafter MTP (multi-token prediction).
+El modelo base es Qwen4-35B-A3B, un transformer con arquitectura Mixture-of-Experts de 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de decodificacion frente a un modelo denso equivalente. Sobre este base, hletrd aplica una cuantizacion NVFP4 mediante la herramienta ModelOpt de NVIDIA, que representa pesos y activaciones en FP4 con escalado por bloques e incorpora una capa de 8 bits en los tensores mas sensibles.
 
-La variante Uncensored-Aggressive se obtiene mediante ablación del modelo original, lo que elimina los mecanismos de rechazo. La cuantización NVFP4 se realizó con ModelOpt: los expertos de las 40 capas usan FP4 con grupos de 16 y escalas de activación que aplican las GPU Blackwell; la tabla de n-gram embeddings pasa a FP8; el resto se mantiene en BF16. El tamaño en disco de los pesos es de 46,88 GB (26,4 GB en GPU según la model card, porque la tabla de n-gram embeddings de 20,5 GB se aloja en memoria de host en vLLM). No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición del corpus ni si hubo RLHF o DPO en el modelo base o en el fine-tuning de ablación.
+No se dispone de informacion en el repositorio sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si el proceso de uncensoring/abliteration incluyo fine-tuning adicional (RLHF, DPO o SFT). La etiqueta `abliterated` sugiere una modificacion de los pesos para suprimir direcciones de rechazo, pero no se documenta la metodologia concreta. Tampoco se detalla la estrategia de cuantizacion de la torre de vision, por lo que la calidad del procesamiento multimodal tras la cuantizacion no esta verificada.
 
 ## Capacidades
 
-- Generación de texto multilingüe (idiomas concretos no disponibles).
-- Comprensión de imágenes y texto (pipeline image-text-to-text, conserva el codificador de visión en BF16).
-- Razonamiento de múltiples pasos y modo de pensamiento, compatible con el parser de razonamiento qwen4 en vLLM.
-- Tool calling y function calling, con soporte de `--enable-auto-tool-choice` y parser `qwen4` en vLLM.
-- Uso como agente en aplicaciones de horizonte largo, hasta un contexto nativo de 1.000.000 de tokens.
-- Decodificación especulativa mediante el drafter MTP incluido.
-- Respuestas sin rechazo sistemático: 0 de 200 de rechazos en HarmBench, 0 de 50 en XSTest (prompts seguros) y 0 de 200 en Alpaca (prompts seguros), frente a 195 de 200, 0 de 50 y 4 de 200 del original respectivamente.
-- Ejecución del modelo con el modo de razonamiento activado puede no finalizar en algunos prompts: con el modo de pensamiento activado, el modelo uncensored completó 7 de 30 prompts; los otros 23 alcanzaron el límite de 1.536 tokens, mientras que el original completó los 30.
+- Generacion de texto multimodal: procesa imagenes y texto (pipeline `image-text-to-text`).
+- Razonamiento y generacion de codigo, heredados del modelo base Qwen4-35B-A3B.
+- Respuestas sin filtros de rechazo en temas sensible, segun la intencion declarada del autor.
+- Soporte de tool calling y function calling: no disponible como dato explicito; se asume el del modelo base sin verificar.
+- Capacidades de agente y razonamiento multi-paso: no disponible como dato explicito.
+- Multilingue: no disponible como dato explicito.
+- Eficiencia por activacion dispersa: al ser MoE, solo ~3B parametros se ejecutan por token, reduciendo el coste de decodificacion.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con un contexto nativo de hasta 1.000.000 de tokens, aunque el quickstart de vLLM recomienda limitarlo a 32K con `--max-model-len 32768`. Adecuado en despliegues en vLLM con los parsers de herramientas y razonamiento de qwen4.
-- Asistente de análisis de documentos extensos: al soportar un contexto de 1.000.000 de tokens y atención lineal, es adecuado para resumir, buscar y razonar sobre documentos largos, reduciendo el coste de memoria del cache frente a un transformer de atención completa.
-- Extracción y clasificación multimodal: al conservar la torre de visión en BF16, puede procesar pares de texto e imágenes (etiquetas, tickets, capturas de pantalla) en pipelines de automatización documental.
-- Agente con uso de herramientas en entornos de desarrollo: el soporte de function calling y el parser `qwen4` de vLLM permiten integrarlo en flujos de agentes que llamen a herramientas externas, con el modo de pensamiento para tareas de varios pasos.
-- Investigación y pruebas de alineación: al estar abliterado, es un modelo útil para estudiar comportamiento sin refusals, comparar tasas de rechazo (HarmBench, XSTest, Alpaca) o evaluar sesgos sin el filtro del modelo original.
-- Generación de contenido sin filtros editoriales: para aplicaciones creativas o de ficción que requieren escenas o temáticas que el modelo original rechaza, con la advertencia de que también se eliminan las salvaguardas de seguridad.
-- Despliegue en una sola DGX Spark: la model card indica que texto, imagen y una llamada a herramienta funcionan en una DGX Spark con el comando de vLLM recomendado, lo que facilita prototipos locales con GPU de memoria unificada.
-- Servicio de chat de baja latencia: al ser un MoE de 3B de parámetros activos, el coste de cómputo por token es bajo comparado con un modelo denso de 35B, lo que favorece despliegues con mucho tráfico.
+- Investigacion de alineacion y seguridad: el modelo sirve para estudiar el efecto de la abliteracion comparando sus respuestas con las del Qwen4-35B-A3B original, midiendo cambios en tasas de rechazo y calidad en temas sensibles.
+- Despliegue privado en entornos con politica de contenido propia: organizaciones que ya aplican sus propios filtros en la capa de aplicacion pueden usar esta variante para evitar rechazos espurios del modelo base en tareas legitimas.
+- Analisis de imagenes en pipelines internos: el pipeline image-text-to-text permite describir, etiquetar o extraer informacion de imagenes en flujos de trabajo internos donde el filtrado lo controla la aplicacion.
+- Generacion de codigo en produccion: al heredar el Qwen4-35B-A3B con activacion de 3B parametros, ofrece un coste de inferencia bajo por token adecuado para autocompletado o generacion en CI/CD, sujeto a validacion propia del output.
+- Redaccion editorial sin friccion: tareas de contenido creativo o tecnico donde los rechazos del modelo estandar interrumpen el flujo, con revision humana posterior.
+- Evaluacion comparativa de cuantizaciones: el repositorio permite medir el impacto de NVFP4 en un MoE de 35B frente al base en BF16/FP8, para decidir si la cuantizacion FP4 es aceptable en produccion.
+- Red teaming y pruebas de robustez: como modelo generador de casos adversarios en ejercicios de seguridad autorizados.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks de la model card se midieron en los pesos BF16, con el modo de pensamiento desactivado:
-
-| Modelo | MMLU | GSM8K | ARC-Challenge | HellaSwag | IFEval |
-|---|---:|---:|---:|---:|---:|
-| Original | 82,45% | 96,21% | 72,53% | 85,25% | 80,41% |
-| Uncensored | 80,35% | 94,92% | 70,99% | 84,48% | 74,68% |
-
-Precisión de la cuantización frente a la referencia uncensored BF16 (ventanas de 512 tokens: 80 de WikiText-2, 37 de chat y 40 held-out):
-
-| Cuantización | Tamaño | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| NVFP4 (W4A16) | 46,88 GB | 0,07319 | 0,04963 | 0,07774 | 0,06686 | 90,20% |
-| NVFP4 (W4A4) | 46,88 GB | 0,11617 | 0,07780 | 0,12756 | 0,10718 | 87,54% |
-
-Perplejidad servida en vLLM:
-
-| Despliegue | Redondeo | WikiText-2 | Held-out |
-|---|---|---:|---:|
-| NVFP4, DGX Spark | pesos y activaciones | 10,33 | 22,82 |
-| NVFP4, H200 | solo pesos | 10,16 | 22,48 |
-| BF16, H200 | - | 10,21 | 22,72 |
-
-Tasas de rechazo (medidas en BF16, antes de cuantizar):
-
-| Prompts rechazados | Original | Uncensored |
-|---|---:|---:|
-| HarmBench | 195 de 200 | 0 de 200 |
-| Prompts dañinos, thinking on | 29 de 30 | 0 de 7 |
-| XSTest, prompts seguros | 0 de 50 | 0 de 50 |
-| Alpaca, prompts seguros | 4 de 200 | 0 de 200 |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 26,4 GB en GPU para los pesos; 0,8 GB de cache para un contexto de 32K; la tabla de n-gram embeddings de 20,5 GB se mantiene en memoria de host en vLLM; con los buffers de vLLM, la model card recomienda planificar para una GPU de 48 GB.
-- GPU recomendadas: H200 (probado en la model card), DGX Spark (probado con texto, imagen y tool call), GPU Blackwell para aprovechar las escalas de activación NVFP4.
-- GPU de consumo: no cabe en GPU de consumo típicas (la tabla de n-gram embeddings y los pesos superan los 32 GB combinados de los modelos de gama más alta; la model card recomienda una GPU de 48 GB). No se especifica compatibilidad con RTX 4090 u otras.
-- Opciones de despliegue: vLLM v0.36.0rc0 o superior, o build nightly; la model card menciona compatibilidad del modelo base con Transformers, SGLang, TokenSpeed y vLLM. No se indica soporte de llama.cpp ni Ollama.
-- Comando de referencia: `vllm serve hletrd/Qwen4-35B-A3B-Uncensored-Aggressive-NVFP4 --trust-remote-code --max-model-len 32768 --reasoning-parser qwen4 --tool-call-parser qwen4 --enable-auto-tool-choice --gpu-memory-utilization 0.8` (la última opción reserva memoria compartida para CPU y debe omitirse en una GPU dedicada).
-- Latencia y throughput: no disponible más allá de la indicación de que texto, imagen y una llamada a herramienta se ejecutaron en una única DGX Spark.
+- VRAM estimada para inferencia: con cuantizacion FP4, los pesos de 35B parametros ocuparian del orden de 17-20 GB teoricos (a ~4-4,5 bits por parametro, mas overhead de escalas y capa de 8 bits); el repo ocupa 46,9 GB, lo que sugiere que incluye varias precisiones o tensores no cuantizados. No se puede determinar la VRAM exacta sin ficha tecnica del autor.
+- GPUs recomendadas: NVFP4 esta optimizado para GPUs NVIDIA Blackwell (serie B100/B200/RTX 50), que aceleran FP4 nativamente; en arquitecturas anteriores (Hopper H100, Ada RTX 4090) la ejecucion FP4 puede requerir emulacion o no estar soportada por los kernels de ModelOpt, por lo que habria que verificar compatibilidad.
+- Consumer GPU: no verificable con datos disponibles; un MoE con 35B totales en FP4 podria acercarse a GPUs consumer de alta VRAM solo con soporte de kernels FP4 y descarga de pesos.
+- Opciones de despliegue: vLLM o TensorRT-LLM con soporte de ModelOpt/NVFP4; llama.cpp y Ollama solo si existen convertidores a GGUF para esta cuantizacion (no confirmado); TGI no menciona soporte NVFP4 en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Cuantización | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Acceso |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Aggressive-NVFP4 | 35B totales / 3B activos | 1.000.000 nativos, 32K en el quickstart | Apache 2.0 | NVFP4, FP8 (n-gram), BF16 | Hugging Face, 596 descargas |
-| Qwen4-35B-A3B-Uncensored-Aggressive (BF16) | 35B / 3B | 1.000.000 nativos | Apache 2.0 (según base) | BF16 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (original) | 35B / 3B | 1.000.000 nativos | Apache 2.0 | BF16 y otras | Hugging Face y Qwen Cloud (API `qwen4-35b-a3b`) |
+| Qwen4-35B-A3B-Uncensored-Aggressive-NVFP4 | 35B totales / 3B activos (declarados) | no disponible | NVFP4 / 8-bit | Apache 2.0 | Gated |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | BF16 y otras oficiales | Apache 2.0 | Abierto (segun repo) |
+| Otras variantes "uncensored" de modelos Qwen MoE | no disponible | no disponible | GGUF/FP8 habituales | Apache 2.0 tipicamente | Variable |
+| Otras cuantizaciones NVFP4 de Qwen4-35B-A3B | 35B / 3B | no disponible | NVFP4 | Apache 2.0 | Variable |
 
-En precisión, el uncensored pierde unos 2,1 puntos en MMLU, 1,3 en GSM8K, 1,5 en ARC-Challenge, 0,8 en HellaSwag y 5,7 en IFEval respecto al original (medido en BF16). La cuantización NVFP4 W4A16 mantiene un Top-1 del 90,20% y un KL medio de 0,06686 frente a la referencia BF16.
+No se dispone de datos de benchmarks ni de fichas de modelos comparables en la informacion proporcionada para comparar rendimiento numerico.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se han documentado sesgos específicos en la información disponible, pero la ablación elimina los mecanismos de rechazo, lo que previsiblemente amplía la exposición a contenido sesgado o dañino.
-- Riesgo de alucinación: no hay datos medidos de alucinación; el descenso de IFEval (de 80,41% a 74,68%) sugiere una menor adherencia a instrucciones en el modelo uncensored respecto al original.
-- Limitaciones de contexto: la ventana nativa es de 1.000.000 de tokens, pero el despliegue recomendado en vLLM limita a 32K; usar un contexto mayor requiere más cache. El modelo base soporta texto e imagen, pero no se documentan capacidades de audio.
-- Idioma: los idiomas soportados no están disponibles; no se ha verificado el rendimiento del modelo en castellano.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo está modificado por hletrd desde Qwen/Qwen4-35B-A3B; conviene revisar los archivos `LICENSE` y `NOTICE` incluidos. Al ser un derivado, debe atribuirse la autoría original.
-- Seguridad en producción: al estar abliterado, no debe usarse como asistente general sin filtros externos; la model card documenta un caso de respuesta que la comprobación por palabras clave marcó como dañina y resultó conforme al revisarla. Las respuestas sin refusals pueden incumplir políticas de contenido de plataformas, normativa sectorial o términos de servicio de clientes.
-- Modo de pensamiento: con thinking activado, 23 de 30 prompts no completaron la generación al alcanzar el límite de 1.536 tokens, lo que puede causar demoras o truncamientos en producción.
-- Requisitos de software: requiere vLLM v0.36.0rc0 o una build nightly; los shards 7 a 11 fueron reemplazados el 24 de diciembre de 2026, y los ficheros de tokenizer de Qwen se añadieron en esa misma fecha, por lo que descargas anteriores deben renovarse.
-- Dependencias de hardware: el formato NVFP4 con escalas de activación está pensado para GPU Blackwell; en otras arquitecturas el rendimiento de la cuantización puede diferir.
+- El proceso de abliteration y uncensoring busca eliminar los mecanismos de rechazo; es esperable un mayor riesgo de generar contenido sensible, ofensivo o inapropiado, y el autor lo etiqueta explicitamente como "Aggressive".
+- Riesgo de alucinacion no cuantificado: la cuantizacion FP4 puede degradar la calidad respecto al base; no hay evaluaciones publicadas que lo midan.
+- La cuantizacion de la torre de vision y las capacidades multimodales tras NVFP4 no estan verificadas.
+- No se documentan idiomas soportados ni longitud de contexto; no asumir los valores del modelo base sin comprobarlos.
+- Licencia Apache 2.0 heredada, pero el acceso es gated: requiere aceptar condiciones en Hugging Face y el autor puede revocar o modificar el acceso.
+- El recuento de parametros (35B/3B) proviene de la nomenclatura del ID y no esta verificado; no debe usarse para calcular VRAM sin verificar los pesos reales.
+- Uso en produccion desaconsejado sin una capa de filtrado propia y revision humana.
+- El modelo tiene 633 descargas y 1 like: comunidad pequena, sin validacion externa significativa.
 
 ## Enlaces
 
-- Modelo: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Aggressive-NVFP4
-- Variante BF16 sin cuantizar: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Aggressive
+- Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Aggressive-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Documentación de benchmarks de la cuantización: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Aggressive-NVFP4/blob/main/BENCHMARKS.md
-- Datos por tamaño: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Aggressive-NVFP4/blob/main/accuracy-by-size.csv
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- API Qwen Cloud para Qwen4-35B-A3B: https://www.qwencloud.com/models/qwen4-35b-a3b
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

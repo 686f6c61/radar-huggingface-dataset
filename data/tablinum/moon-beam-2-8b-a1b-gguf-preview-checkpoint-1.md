@@ -2,108 +2,115 @@
 
 ## Resumen
 
-Moon-Beam 2 (8B-A1B) Checkpoint 1 GGUF es una version cuantizada en formato GGUF de un checkpoint intermedio de investigación del modelo Moon-Beam 2, desarrollado por tablinum. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 7.893.392.800 parametros totales y aproximadamente 1B de parametros activos por token, disenado para generacion de texto y razonamiento. El checkpoint corresponde a una etapa temprana del entrenamiento (2.278 pasos, unos 300M de tokens) con la "loop" ya integrada, antes de la fase de contexto largo, por lo que mantiene una ventana de 131.072 tokens.
+Moon-Beam 2 · 8B-A1B · Checkpoint 1 es un checkpoint intermedio de investigación de la familia Moon-Beam 2, publicada por el usuario tablinum en Hugging Face. Se trata de un modelo de mezcla de expertos (MoE) de aproximadamente 8.000 millones de parámetros totales y unos 1.000 millones activos, cuantizado en formato GGUF con precisión MXFP4 para su ejecución en llama.cpp.
 
-El modelo es relevante ahora porque el autor publica este checkpoint para garantizar la reproducibilidad de sus resultados, y muestra mejoras sobre Moon-Beam 1 en 8 de 11 pruebas de razonamiento: GPQA Diamond pasa de 54,17% a 61,99% e IMO-AnswerBench de 18,75% a 31,50%. La version GGUF, cuantizada con MXFP4 y otras variantes, permite ejecutarla en llama.cpp de serie, con el comando indicado en la model card. El modelo esta pensado para investigación y evaluación; el autor recomienda usar la version final para uso real.
+El modelo está pensado como material reproducible de investigación: corresponde a un punto intermedio del entrenamiento (2.278 pasos, unos 300 millones de tokens) previo a la etapa de contexto largo, por lo que mantiene una ventana de 131.072 tokens. Su relevancia radica en que supera a Moon-Beam 1 en 8 de las 11 pruebas de razonamiento evaluadas, con mejoras notables en GPQA Diamond (de 54,17 % a 61,99 %) e IMO-AnswerBench (de 18,75 % a 31,50 %).
 
-El repositorio incluye unicamente ficheros GGUF orientados a llama.cpp, con licencia MIT y soporte exclusivo para ingles segun los metadatos.
+La versión final recomendada por el autor es otra: el release completo Moon-Beam 2, con ventana de 3,1 millones de tokens y un mecanismo de registro de sesión para recuperar conversaciones largas. Este checkpoint debe considerarse, por tanto, una instantánea de investigación y no un modelo de producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con "loop" (no se detalla mas la arquitectura en la informacion disponible) |
-| Parametros totales | 7.893.392.800 (aproximadamente 8B) |
-| Parametros activos | Aproximadamente 1B (segun el nombre 8B-A1B) |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer, con "lite-beam" y uso único de cada capa por token |
+| Parámetros totales | 7.893.392.800 (≈ 8B) |
+| Parámetros activos | ≈ 1B (según la nomenclatura 8B-A1B del autor) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | GGUF con cuantizaciones Q4_K_M y variantes (la model card menciona MXFP4 como tag; no se detalla el listado completo) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantización | GGUF con MXFP4; el repositorio incluye varios ficheros cuantizados (entre ellos Q4_K_M) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (repo de 39,9 GB con múltiples cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-Moon-Beam 2 8B-A1B es un modelo MoE de aproximadamente 8B parametros totales y unos 1B activos por token. La model card menciona de forma explicita una "loop" (bucle) integrada en el entrenamiento, aunque no se describe en detalle la arquitectura interna ni la innovacion tecnica asociada en la informacion disponible. El checkpoint corresponde a 2.278 pasos de entrenamiento, aproximadamente 300M de tokens, con la "loop" presente durante todo ese tramo. La fase de contexto largo se realizo despues, de modo que esta version conserva una ventana de 131.072 tokens; la version final alcanza 3,1M de tokens con un "session ledger" para recuperar conversaciones largas.
+La arquitectura es una mezcla de expertos (MoE) con aproximadamente 8B de parámetros totales y cerca de 1B activos por token. El autor la describe como "lite-beam" y especifica que el modelo usa cada capa una sola vez por token. El checkpoint corresponde a la etapa 1 del entrenamiento: los 8B de parámetros llevaban 2.278 pasos de entrenamiento con el bucle de entrenamiento en su sitio, lo que equivale a unos 300 millones de tokens. La etapa de contexto largo llegó después, de modo que esta instantánea conserva la ventana de 131.072 tokens en lugar de la ventana de 3,1M del release final.
 
-Los datos de entrenamiento (composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. Si se indica que la inferencia debe usarse con "thinking" activado, temperatura 1.0, top-p 0.95 y top-k 20, y que la decodificacion voraz o temperaturas bajas pueden provocar bucles de repeticion en razonamientos largos. El autor menciona tambien una ejecucion de "dos pasadas" (duplicando capas 12 a 19 con routers propios) que se valido en SGLang contra una referencia en PyTorch.
+El autor menciona un modo de dos pasadas en el que SGLang ejecuta una copia de 32 capas del modelo, duplicando las capas 12 a 19 con routers propios para la segunda pasada. Esta configuración coincidió con la referencia en PyTorch en 64 de 64 tokens consecutivos en chat, matemáticas, uso de herramientas y prompts de 3.000 tokens. No se detalla en la información disponible la composición del dataset de entrenamiento ni si se aplicaron técnicas de RLHF o DPO. El modelo emplea etiquetas think para el razonamiento y el autor recomienda activar el modo de pensamiento.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Razonamiento matematico y logico, evaluado en GSM8K, MATH-500, AIME, HMMT e IMO-AnswerBench.
-- Modo "thinking" (la model card menciona etiquetas think) con presupuesto de salida recomendado de al menos 32K tokens en problemas dificiles.
-- Soporte de tool calling / function calling: se menciona en la validacion de la variante de dos pasadas ("chat, math, tool use and 3K-token prompts").
-- Capacidad de ejecutarse en llama.cpp de serie mediante llama-server.
-- Ventana de 131.072 tokens para contextos largos.
-- No se mencionan capacidades de vision, audio ni agentes multi-step mas alla de las descritas.
+- Generación de texto conversacional en inglés.
+- Razonamiento matemático de alto nivel: resuelve problemas de competición (AIME 2024/2025/2026, HMMT, IMO-AnswerBench) con promedios de varias pasadas.
+- Razonamiento científico y de conocimiento experto: evaluado en GPQA Diamond y Humanity's Last Exam.
+- Modo de pensamiento (etiquetas think) con cadenas de razonamiento largas; el autor recomienda reservar al menos 32K tokens de salida para problemas difíciles.
+- Uso de herramientas (tool use), verificado en las pruebas de paridad con la referencia PyTorch.
+- Soporte de dos pasadas con routers específicos en las capas 12 a 19 (implementación de referencia en SGLang).
+- Capacidades multilingües: no disponibles; el modelo está etiquetado únicamente como inglés.
+- Visión y audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas MoE con "loop": este checkpoint permite reproducir los experimentos del autor y comparar resultados frente a Moon-Beam 1 con los mismos parametros de inferencia.
-- Evaluacion comparativa de razonamiento: sirve para validar pipelines de benchmark (AIME, GPQA, IMO-AnswerBench) en un modelo de ~1B parametros activos y ventana de 131K.
-- Despliegue local con llama.cpp: la version GGUF Q4_K_M puede ejecutarse con llama-server usando `-c 131072 -ngl 99 -fa on` en hardware consumer, ideal para pruebas de concepto sin infraestructura cloud.
-- Aplicaciones de razonamiento con contexto largo: con 131K tokens de ventana y modo thinking, es adecuado para tareas que requieren lectura de documentos extensos y respuesta razonada, aunque limitado a ingles.
-- Generacion asistida de codigo y herramientas: el soporte de tool calling y el formato GGUF permiten integrarlo en prototipos que combinan llamadas a funciones con razonamiento en varios pasos.
-- Educacion y demostraciones tecnicas: el modelo es util para explicar el funcionamiento de un MoE con parametros activos reducidos y cuantizacion MXFP4/GGUF en entornos de docencia o talleres.
+- Investigación reproducible en MoE: el checkpoint permite replicar los resultados intermedios del entrenamiento de Moon-Beam 2, comparar la evolución respecto a Moon-Beam 1 y validar el bucle de entrenamiento con 2.278 pasos documentados.
+- Evaluación de razonamiento matemático: con 131K de contexto y modo de pensamiento, puede usarse para generar soluciones paso a paso en problemas de tipo AIME u Olimpiada, con muestreo a temperatura 1,0, top-p 0,95 y top-k 20.
+- Experimentos de inferencia en dos pasadas: al duplicar las capas 12 a 19 con routers propios, el modelo sirve para estudiar si una segunda pasada mejora la precisión en tareas de razonamiento, con paridad verificada frente a PyTorch.
+- Despliegue local con llama.cpp: al estar en GGUF con MXFP4, puede ejecutarse con `llama-server` en equipos con GPU consumer, útil para prototipos de asistentes conversacionales en inglés.
+- Análisis de conversaciones largas en investigación: la ventana de 131K permite estudiar el comportamiento del modelo en prompts extensos antes de pasar al release final con registro de sesión.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye varios ficheros GGUF, lo que permite medir el impacto de la cuantización en las métricas de razonamiento del propio autor.
+- Base para pipelines de tool calling en prototipos: el soporte de uso de herramientas verificado en las pruebas de paridad lo hace apto para experimentos de agentes de un solo paso en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (evaluacion con SGLang, BF16, thinking on, temperatura 1.0, top-p 0.95, top-k 20, hasta 32K tokens de salida):
+Resultados publicados por el autor (BF16 en SGLang, modo de pensamiento activado, temperatura 1,0, top-p 0,95, top-k 20, hasta 32K tokens de salida):
 
-| Test | Ling-3.0-tiny | Moon-Beam 1 | Checkpoint 1, una pasada | Checkpoint 1, dos pasadas |
+| Prueba | Ling-3.0-tiny | Moon-Beam 1 | Checkpoint 1, una pasada | Checkpoint 1, dos pasadas |
 |---|---:|---:|---:|---:|
-| GSM8K (n=1.319) | 94,92% | 95,53% | 95,45% | 95,38% |
-| GSM8K-Platinum (n=1.209) | 97,77% | 98,10% | 97,77% | 97,77% |
-| MATH-500 (n=500) | 84,40% | 86,00% | 87,20% | 87,40% |
-| GPQA Diamond (avg@4) | 50,51% | 54,17% | 61,99% | 60,86% |
-| AIME 2026 (avg@8) | 51,67% | 60,83% | 65,83% | 64,17% |
-| AIME 2025 (avg@8) | 53,33% | 55,00% | 60,00% | 60,00% |
-| AIME 2024 (avg@8) | 65,00% | 72,08% | 77,08% | 75,42% |
-| HMMT Feb 2026 (avg@8) | 28,03% | 31,82% | 35,23% | 34,09% |
-| HMMT Feb 2025 (avg@8) | 42,92% | 52,92% | 42,50% | 43,75% |
-| IMO-AnswerBench (n=400) | 15,25% | 18,75% | 31,50% | 32,00% |
-| Humanity's Last Exam (text-only, n=2.158, judged) | 4,08% (88) | 5,89% (127) | 7,46% (161) | 6,81% (147) |
+| GSM8K (n=1.319) | 94,92 % | 95,53 % | 95,45 % | 95,38 % |
+| GSM8K-Platinum (n=1.209) | 97,77 % | 98,10 % | 97,77 % | 97,77 % |
+| MATH-500 (n=500) | 84,40 % | 86,00 % | 87,20 % | 87,40 % |
+| GPQA Diamond (198 × 4, avg@4) | 50,51 % | 54,17 % | 61,99 % | 60,86 % |
+| AIME 2026 (30 × 8, avg@8) | 51,67 % | 60,83 % | 65,83 % | 64,17 % |
+| AIME 2025 (30 × 8, avg@8) | 53,33 % | 55,00 % | 60,00 % | 60,00 % |
+| AIME 2024 (30 × 8, avg@8) | 65,00 % | 72,08 % | 77,08 % | 75,42 % |
+| HMMT Feb 2026 (33 × 8, avg@8) | 28,03 % | 31,82 % | 35,23 % | 34,09 % |
+| HMMT Feb 2025 (30 × 8, avg@8) | 42,92 % | 52,92 % | 42,50 % | 43,75 % |
+| IMO-AnswerBench (n=400) | 15,25 % | 18,75 % | 31,50 % | 32,00 % |
+| Humanity's Last Exam (solo texto, n=2.158, juzgado) | 4,08 % (88) | 5,89 % (127) | 7,46 % (161) | 6,81 % (147) |
 
-Datos adicionales de la model card:
+Notas del autor: no hubo diferencias significativas entre una y dos pasadas (McNemar pareado: p = 0,39 en Humanity's Last Exam, p = 0,90 en IMO-AnswerBench, p = 1,0 en MATH-500 y GSM8K). En Humanity's Last Exam, una pasada superó a Ling-3.0-tiny (p = 3,8e-7) y a Moon-Beam 1 (p = 0,025). En GPQA Diamond, el 97,6 % de las respuestas del checkpoint terminaron dentro del límite de 32K, frente al 68,3 % de Moon-Beam 1 y el 58,3 % de Ling-3.0-tiny. El juez de Humanity's Last Exam fue Qwen3-30B-A3B-Instruct-2507-FP8 con el prompt oficial.
 
-- El checkpoint supera a Moon-Beam 1 en 8 de 11 pruebas de razonamiento.
-- Las pruebas de McNemar pareadas entre una y dos pasadas no muestran diferencias significativas (p = 0,39 en Humanity's Last Exam, p = 0,90 en IMO-AnswerBench, p = 1,0 en MATH-500 y GSM8K).
-- En GPQA Diamond, el 97,6% de las respuestas del checkpoint terminaron dentro del limite de 32K, frente al 68,3% de Moon-Beam 1 y el 58,3% de Ling-3.0-tiny.
-- Una comprobacion anterior con decodificacion voraz mostro peor rendimiento (GSM8K 88,2% a 88,9%, GSM8K-Platinum 91,5% a 92,5%, MATH-500 86,2% a 88,6%), coherente con la recomendacion de no usar greedy.
+Comprobación previa con decodificación voraz (greedy):
+
+| Prueba | Moon-Beam 1 | Dos pasadas | Una pasada |
+|---|---:|---:|---:|
+| GSM8K (1.319 problemas) | 93,4 % | 88,2 % | 88,9 % |
+| GSM8K-Platinum (1.209, limpiado a mano) | 96,2 % | 91,5 % | 92,5 % |
+| MATH-500 | 89,4 % | 86,2 % | 88,6 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con ~8B parametros totales, una cuantizacion Q4_K_M ocupa aproximadamente 5-6 GB de pesos, mas KV cache para 131K tokens, que depende del numero de capas y dimensiones (no detalladas).
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, el modelo es apto para GPUs de consumo con al menos 8-12 GB de VRAM en cuantizacion Q4_K_M, y para A100/H100 en BF16 si se dispone de la version sin cuantizar (no incluida en este repo).
-- Cabe en GPU consumer: si, en principio, con cuantizacion Q4_K_M, aunque la ventana de 131K puede exigir reducir el contexto o usar offloading de KV cache.
-- Opciones de despliegue: llama.cpp (llama-server es el entorno documentado por el autor); no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. La model card indica que para problemas dificiles se reserven al menos 32K tokens de salida, lo que implica tiempos de generacion considerables.
+- VRAM estimada: no disponible de forma explícita en la información proporcionada. Con ≈ 8B de parámetros totales, una cuantización Q4_K_M ronda los 4-5 GB de pesos, más la caché KV para 131.072 tokens, que puede ser el factor dominante.
+- GPU recomendadas: no disponibles en la información. El autor valida SGLang sobre BF16 (entorno de servidor) y llama.cpp con `-ngl 99` para descarga completa en GPU.
+- GPU consumer: el formato GGUF y el tamaño de los pesos hacen viable la ejecución en GPU consumer; el autor no especifica modelos concretos.
+- Opciones de despliegue: llama.cpp (`llama-server` con `-c 131072 -ngl 99 -fa on`) y SGLang (usado para los benchmarks y para la variante de dos pasadas). No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor indica que las respuestas difíciles pueden necesitar al menos 32K tokens de salida.
+- Parámetros de muestreo recomendados: temperatura 1,0, top-p 0,95, top-k 20, con modo de pensamiento activado. No usar decodificación voraz ni temperaturas bajas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| Moon-Beam 2 8B-A1B Checkpoint 1 GGUF | 7.893.392.800 | ~1B | 131.072 | MIT | Hugging Face (este repo) |
-| Moon-Beam 1 | no disponible | no disponible | no disponible | no disponible | Referenciado en la model card |
-| Moon-Beam 2 8B-A1B (release final) | ~8B | ~1B | 3,1M (con session ledger) | MIT | Hugging Face, link en la model card |
-| Ling-3.0-tiny | no disponible | no disponible | no disponible | no disponible | Usado como referencia en la tabla de benchmarks |
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Moon-Beam 2 · 8B-A1B · Checkpoint 1 | ≈ 8B totales, ≈ 1B activos | 131.072 | GPQA Diamond 61,99 %; IMO-AnswerBench 31,50 % | MIT | GGUF en Hugging Face |
+| Moon-Beam 1 | no disponible | no disponible | GPQA Diamond 54,17 %; IMO-AnswerBench 18,75 % | no disponible | referenciado por el autor |
+| Ling-3.0-tiny | no disponible | no disponible | GPQA Diamond 50,51 %; IMO-AnswerBench 15,25 % | no disponible | referenciado por el autor |
+| Moon-Beam 2 (release final) | ≈ 8B totales, ≈ 1B activos | 3,1M con registro de sesión | no disponible | MIT (según el checkpoint) | GGUF en Hugging Face |
 
-Moon-Beam 1 y Ling-3.0-tiny aparecen como referencias en los benchmarks, pero no se dispone de sus fichas tecnicas en la informacion proporcionada. La release final de Moon-Beam 2 amplia el contexto a 3,1M tokens y anade un session ledger; el checkpoint aqui descrito es anterior a la fase de contexto largo.
+El checkpoint supera a Moon-Beam 1 y a Ling-3.0-tiny en 8 de 11 pruebas, aunque pierde frente a Moon-Beam 1 en HMMT Feb 2025 (42,50 % frente a 52,92 %). Los datos de Ling-3.0-tiny y Moon-Beam 1 proceden de la propia model card del checkpoint.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio de investigacion, no una version final; el autor recomienda usar la release final para uso real.
-- Solo soporta ingles; no se documenta multilingue.
-- La model card advierte de que la decodificacion voraz o temperaturas bajas provocan bucles de repeticion en razonamientos largos; se debe usar temperatura 1.0, top-p 0.95 y top-k 20.
-- Requiere modo thinking y al menos 32K tokens de salida para problemas dificiles, lo que incrementa coste y latencia.
-- Rendimiento limitado en pruebas de conocimiento avanzado: Humanity's Last Exam apenas alcanza el 7,46%.
-- En HMMT Feb 2025 el checkpoint empeora respecto a Moon-Beam 1 (42,50% frente a 52,92%), por lo que las mejoras no son uniformes.
-- La licencia MIT permite uso comercial, pero al ser un checkpoint de investigacion conviene verificar la version final antes de desplegar en produccion.
-- No se dispone de informacion sobre sesgos, datos de entrenamiento ni riesgos de alucinacion especificos en la documentacion proporcionada.
+- Es un checkpoint intermedio de investigación, no un modelo final: el autor recomienda usar el release completo Moon-Beam 2 para cualquier uso real.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- Riesgo de bucles de repetición en razonamientos largos si se usa decodificación voraz o temperaturas bajas; el autor lo advierte explícitamente.
+- Los problemas difíciles pueden requerir al menos 32K tokens de salida; en GPQA Diamond, el 2,4 % de las respuestas no terminó dentro de ese límite.
+- El modo de dos pasadas requiere una implementación específica (copia de 32 capas con las capas 12 a 19 duplicadas y routers propios), no disponible en llama.cpp estándar.
+- Licencia MIT: permite uso comercial, pero al ser un checkpoint de investigación no hay garantías de calidad ni soporte.
+- Riesgo de alucinación: no cuantificado en la información disponible; Humanity's Last Exam se sitúa en el 7,46 %, lo que indica margen amplio de mejora en conocimiento experto.
+- Sesgos conocidos: no disponibles.
+- El repositorio ocupa 39,9 GB por incluir múltiples cuantizaciones; conviene descargar solo el fichero GGUF necesario.
 
 ## Enlaces
 
-- [Hugging Face: tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1](https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1)
-- [Release final: tablinum/Moon-Beam-2-8B-A1B-GGUF](https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF)
-- [Primer experimento: tablinum/Moon-Beam-2-8B-A1B-Research](https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research)
-- [Paper](https://tablinum-memory-belongs-to-the-harness.static.hf.space/paper/index.html)
+- Hugging Face (checkpoint): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1
+- Release final Moon-Beam 2: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
+- Primer experimento (Moon-Beam 2 Research): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
+- Paper: https://tablinum-memory-belongs-to-the-harness.static.hf.space/paper/index.html

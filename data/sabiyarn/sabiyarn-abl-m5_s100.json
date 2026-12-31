@@ -5,7 +5,7 @@
   "author": "sabiyarn",
   "url": "https://huggingface.co/sabiyarn/sabiyarn-abl-m5_s100",
   "created_at": "2026-12-30T09:56:16.000Z",
-  "updated_at": "2026-12-30T09:56:37.000Z",
+  "updated_at": "2026-12-30T13:35:55.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 50868736,

@@ -2,87 +2,91 @@
 
 ## Resumen
 
-MIR-11B-base-preview es un modelo base de 11.000 millones de parámetros publicado por beomi (desarrollador conocido en el ecosistema open source por sus adaptaciones de modelos de lenguaje al coreano) bajo licencia Apache 2.0. El sufijo "base" indica que se trata de un modelo preentrenado sin ajuste fino posterior con instrucciones, pensado como punto de partida para desarrolladores que quieran aplicar su propio post-entrenamiento (SFT, DPO, RLHF) o integrarlo en pipelines de investigación.
+MIR-11B-base-preview es un checkpoint de investigacion en fase temprana publicado por beomi (Junbum Lee) en diciembre de 2026. Se trata de un modelo de lenguaje de 11B de parametros construido sobre la arquitectura `deepseek_v4` en su variante diffusion-language-model (dLLM) con block-diffusion, es decir, un modelo que no genera token a token de forma autoregresiva clasica, sino desenmascarando bloques de tokens en paralelo mediante un proceso de difusion. El repositorio esta marcado explicitamente como `experimental`, `research` y `early-checkpoint`.
 
-Se trata de una versión preliminar ("preview"), con fecha de publicación coincidente con la de su última actualización, lo que sugiere un lanzamiento reciente y todavía sin métricas publicadas. El autor ha restringido el acceso mediante un mecanismo de gated model en Hugging Face.
+El modelo esta entrenado en ingles y coreano, según los tags del repositorio, y se distribuye bajo licencia Apache 2.0 con acceso restringido (gated) en Hugging Face. El repositorio ocupa 33.4 GB en safetensors, lo que es coherente con un modelo de ~11B en precision alta junto con posibles pesos adicionales, aunque la model card no desglosa el contenido del repo. El recuento de parametros no ha sido verificado.
 
-La relevancia de este modelo radica en su tamaño: 11B de parámetros se sitúa en un rango donde caben alternativas con licencia permisiva y buen equilibrio entre calidad y requisitos de cómputo para despliegue en GPUs de gama alta de consumo o servidores de una sola GPU. Sin embargo, la información disponible pública es muy limitada, por lo que esta ficha refleja únicamente los datos verificables.
+Su relevancia radica en que los modelos de difusion aplicados a texto (dLLM) son una alternativa emergente a los transformers autoregresivos: permiten decodificacion paralela, mejor control sobre el orden de generacion y, potencialmente, menor latencia en generacion. MIR-11B es un ejemplo abierto y reciente de esta familia, aun sin validacion de calidad en benchmarks.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 11B (según el identificador del modelo; no se especifica si hay parámetros activos) |
-| Parámetros activos | no disponible |
+| Arquitectura | Diffusion language model (dLLM) con block-diffusion sobre `deepseek_v4` |
+| Parametros totales | 11B (según nomenclatura; recuento sin verificar) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible en la información proporcionada |
+| Idiomas soportados | Ingles y coreano (según tags) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
+| Tipo de modelo | Preentrenado (base, sin fine-tuning instructivo confirmado) |
+| Acceso | Restringido (gated en Hugging Face) |
+| Tamano del repositorio | 33.4 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo (transformer, MoE, híbrida, SSM, etc.), la composición del dataset de entrenamiento, el número de tokens procesados ni el uso de técnicas como RLHF, DPO o ajuste constitucional. El identificador "base" sugiere que el modelo no ha recibido ajuste con instrucciones, pero esto no está confirmado en la información proporcionada. Tampoco se detallan innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos alternativos de atención.
+MIR-11B-base-preview implementa un modelo de lenguaje de difusion por bloques (block-diffusion), una tecnica en la que el texto se genera en varios pasos desenmascarando simultaneamente bloques de tokens ruidados o enmascarados, en lugar de una unica pasada autoregresiva. La implementación se apoya en la arquitectura `deepseek_v4`, lo que sugiere que reutiliza componentes del backbone de DeepSeek (probablemente atención con mecanismos eficientes y normalizacion asociada a esa familia) pero aplicados a un paradigma de difusion, no a decodificacion autoregresiva.
 
-La ausencia de datos de entrenamiento y de decisiones arquitectónicas en la model card es un factor relevante para investigadores que necesiten reproducir resultados o evaluar la idoneidad del modelo para tareas específicas.
+No se ha publicado informacion sobre volumen de datos de entrenamiento, composicion del corpus, uso de RLHF o DPO, ni detalles sobre el horario de ruido o el numero de pasos de decodificacion. Tampoco hay datos sobre tecnicas auxiliares como decodificacion especulativa, aunque por diseño un dLLM ya ofrece paralelismo en decodificacion. Al tratarse de un `early-checkpoint`, es probable que el entrenamiento no este completado o que el estado sea intermedio.
 
 ## Capacidades
 
-- Generación de texto autoregresiva (presumiblemente, por ser un modelo base de lenguaje; no se especifica en la información disponible).
-- No se confirman capacidades de razonamiento, código, matemáticas, visión, audio ni multilingüismo.
-- No se confirman capacidades de tool calling, function calling ni uso en entornos de agentes.
-- No se confirma la existencia de un modo de razonamiento extendido (etiquetas think).
-- Capacidades especiales: no disponible.
+- Generacion de texto no autoregresiva mediante block-diffusion (el paradigma dLLM permite generar bloques de tokens en paralelo).
+- Modelo de tipo `base`: no consta que exista un post-entrenamiento instructivo, por lo que su uso esperado es como base para fine-tuning o investigacion.
+- Soporte de conversacion segun el tag `conversational`, aunque sin garantia de calidad al no haber fine-tuning instructivo confirmado.
+- Idiomas: ingles y coreano.
+- No se documentan capacidades de tool calling, function calling, agentes ni multi-step reasoning.
+- No se documentan capacidades multimodales (vision, audio) ni modo de razonamiento explicito.
+- Pipeline declarado: `text-generation`.
 
 ## Casos de uso
 
-Dado que el modelo se presenta como base (preentrenado) y la información disponible es escasa, los casos de uso plausibles son los habituales para modelos preentrenados; conviene validar cada uno con evaluaciones propias antes de llevar cualquiera a producción.
-
-- **Post-entrenamiento con datos propios**: investigadores que necesiten aplicar SFT o DPO sobre un modelo de 11B con licencia Apache 2.0 para adaptarlo a un dominio concreto (por ejemplo, legal o sanitario).
-- **Fine-tuning en sectores regulados**: la licencia Apache 2.0 permite uso comercial y no impone restricciones a las obras derivadas, lo que resulta adecuado para empresas que necesiten un modelo base propio sin obligaciones virales.
-- **Investigación en español o coreano**: beomi ha publicado modelos centrados en coreano, por lo que puede ser un candidato para experimentos multilingües, aunque los idiomas soportados no están confirmados.
-- **Punto de partida para destilación**: el tamaño de 11B lo convierte en un candidato razonable para destilar conocimiento hacia modelos más pequeños (por ejemplo, 1-3B) en caso de encontrar dificultades de despliegue.
-- **Evaluación comparativa interna**: desarrolladores que quieran medir un 11B de licencia permisiva frente a modelos propietarios en tareas internas de su organización.
-- **Prototipos en GPU individual**: si la arquitectura es transformer densa, cabe en GPUs de 80 GB en precisión media y en GPUs de consumo (por ejemplo, RTX 4090) en cuantización de 4-5 bits, aunque los formatos soportados no se han documentado.
+- Investigacion sobre modelos de difusion en texto: el modelo sirve como base abierta para estudiar decodificacion paralela, planificacion de generacion y el efecto de block-diffusion sobre la calidad del texto.
+- Fine-tuning academico para tareas de generacion en ingles o coreano: al ser un checkpoint base con licencia Apache 2.0, es un punto de partida para experimentos controlados.
+- Experimentos de eficiencia de inferencia: comparar latencia y throughput frente a un transformer autoregresivo de tamano similar para estudiar el coste real de la decodificacion paralela.
+- Generacion de texteo con restricciones de orden controlado: el paradigma de difusion permite hipoteticamente condicionar regiones del texto sin una causalidad estricta, util para experimentos de infilling (relleno de texto).
+- Reproduccion de estudios sobre arquitecturas `deepseek_v4` aplicadas a difusion: al estar el codigo y pesos disponibles, permite validar resultados de articulos de investigacion.
+- Analisis de sesgo en modelos coreanos: el sesgo linguistico bilingue ingles-coreano permite estudiar comportamientos especificos en coreano en comparacion con modelos multilingues mas grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia** (asumiendo transformer densa, no confirmado):
-  - FP16/BF16: aproximadamente 22 GB para pesos (2 GB por cada 1B de parámetros).
-  - 8 bits: aproximadamente 11 GB.
-  - 4 bits (por ejemplo, GPTQ, AWQ o MLX): aproximadamente 6-7 GB.
-  - Cabe en una RTX 4090 (24 GB) en FP16, además de en A100 40/80 GB, H100 80 GB y L40S 48 GB; en cuantización 4 bits puede encajar en GPUs de 12 GB como RTX 3060/4070.
-- **Opciones de despliegue**: no se documentan; habitualmente se usarían vLLM, llama.cpp, Ollama o TGI si el formato de pesos es compatible.
-- **Latencia y throughput**: no disponible.
-- La incertidumbre sobre la arquitectura (MoE o híbrida) hace que estas cifras deban tratarse como orientativas.
+- VRAM estimada para inferencia: no se proporciona desglose en la informacion. Como orientacion general para un modelo de ~11B, la inferencia completa suele requerir del orden de 22 GB en FP16/BF16, pero esta cifra no ha sido verificada por el autor del repositorio y debe tomarse solo como estimacion aproximada.
+- GPU recomendadas: no disponible. Para un 11B en precision alta se requeriria una GPU con >=24 GB (p. ej., A10G, L4 24GB, RTX 4090 24GB, A100 40GB/80GB, H100).
+- Cabida en GPU consumer: incierta; con cuantizacion de 8 bits o 4 bits el requisito de VRAM se reduce y podría caber en RTX 3090/4090 (24 GB), pero no se documentan formatos de cuantizacion publicados para este checkpoint.
+- Opciones de despliegue: no se documentan. La integracion en vLLM, llama.cpp, Ollama o TGI depende del soporte de la arquitectura `deepseek_v4` y del paradigma dLLM, y no hay confirmacion en la informacion disponible.
+- Latencia y throughput: no disponibles. La decodificacion por bloques puede cambiar el trade-off entre latencia y calidad, pero no hay mediciones publicadas para este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso |
-|---|---|---|---|---|
-| MIR-11B-base-preview | 11B | no disponible | Apache 2.0 | Restringido (gated) |
-| Llama 3.1 8B | 8B | 128k | Llama 3.1 Community | Público con aceptación de términos |
-| Qwen 2.5 7B | 7B | 128k | Apache 2.0 | Público |
-| Gemma 2 9B | 9B | 8k | Gemma Terms | Público con aceptación de términos |
+| Modelo | Parametros | Arquitectura | Contexto | Licencia | Estado |
+|---|---|---|---|---|---|
+| MIR-11B-base-preview | 11B (sin verificar) | dLLM block-diffusion sobre deepseek_v4 | no disponible | Apache 2.0 | Checkpoint experimental, gated |
+| DeepSeek-V4 (backbone de referencia) | no disponible | Transformer | no disponible | no disponible | no disponible |
+| Modelos dLLM abiertos tipo Diffusion-Llama / LLaDA | 7B-8B aprox. | Difusion en espacio latente o discreto | no disponible | Mixtas | Investigacion |
+| Modelos autoregresivos de ~11B (p. ej., familia Llama 3) | 8B-11B | Transformer causal | 8K-128K | Mixtas | Produccion |
 
-La comparativa debe tomarse con cautela: para los modelos alternativos se aportan datos públicos habituales; el modelo de esta ficha no publica contexto, benchmarks ni idiomas, por lo que la comparación se limita a parámetros y licencia.
+La informacion disponible no incluye resultados cuantitativos para realizar una comparativa de rendimiento fiable con modelos dLLM similares. Cualquier comparacion debe hacerse tras evaluar el modelo en benchmarks estandar (MMLU, HumanEval, GSM8K, korean benchmarks) con herramientas propias.
 
 ## Limitaciones y advertencias
 
-- **Ausencia de model card detallada**: no se documentan arquitectura, datos de entrenamiento, idiomas ni contexto, lo que dificulta su evaluación rigurosa.
-- **Modelo base**: al no estar ajustado con instrucciones (indicado en el nombre), puede producir respuestas incoherentes ante prompts conversacionales; requiere post-entrenamiento para uso de producción.
-- **Riesgo de alucinación**: inherente a los modelos preentrenados sin ajuste de seguridad; no hay evidencia de mitigaciones.
-- **Sesgos**: no evaluados en la información disponible.
-- **Acceso restringido**: el modelo es gated y requiere aceptar condiciones en Hugging Face antes de descargarlo, lo que condiciona la reproducibilidad y la automatización de pipelines.
-- **Versión preview**: la denominación "preview" sugiere que el modelo puede cambiar o retirarse; conviene fijar una revisión concreta si se usa en investigación.
-- **Licencia**: Apache 2.0 permite uso comercial sin restricciones virales; únicamente es necesario conservar el aviso de licencia.
+- Es un `early-checkpoint` experimental: se desaconseja su uso en produccion.
+- Modelo base: no consta fine-tuning instructivo, RLHF ni DPO, por lo que las respuestas pueden ser incoherentes en instrucciones y formato conversacional.
+- No hay resultados de benchmarks publicados, por lo que no se puede confirmar calidad frente a modelos comparables.
+- Tamano del repo de 33.4 GB sin desglose: no se documenta si contiene pesos FP16, BF16, cuantizaciones u otros artefactos.
+- Acceso gated: requiere aceptar condiciones en Hugging Face; revisar los terminos de uso especificos antes de utilizarlo.
+- Licencia Apache 2.0 permite uso comercial segun la licencia, pero al estar marcado como `experimental` y `research`, el autor puede no garantizar idoneidad para uso comercial.
+- Idiomas limitados a ingles y coreano; no hay soporte declarado para castellano ni otras lenguas.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas que requieran ventanas largas.
+- El paradigma dLLM puede manifestar modos de fallo distintos a los transformers autoregresivos (repetic \({}\)incompleta, coherencia dependiente del orden de desenmascarar bloques); requiere evaluacion especifica.
+- Sesgos: al no publicarse detalles del dataset, no se conocen sesgos especificos; se recomienda evaluacion de sesgo antes de cualquier despliegue.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/beomi/MIR-11B-base-preview
-- Perfil del autor en Hugging Face: https://huggingface.co/beomi
+- Hugging Face: https://huggingface.co/beomi/MIR-11B-base-preview
+- Perfil del autor: https://huggingface.co/beomi
+- Paper, blog, codigo o demos: no disponibles en la informacion proporcionada.

@@ -1,87 +1,91 @@
 # OpenIntelligenceNet/Ling-3.3-flash-OBLITERATED-GGUF
 
 ## Resumen
+Ling-3.3-flash-OBLITERATED-GGUF es una cuantizacion en formato GGUF del modelo Ling-3.3-flash-OBLITERATED, que a su vez es una version modificada de Ling-3.3-flash con el comportamiento de rechazo (refusals) eliminado. Lo publica el usuario OpenIntelligenceNet y se distribuye en dos carpetas completas: Q2_K y Q3_K_M. El modelo base usa una arquitectura MoE identificada como `bailingmoe3` y contiene 564.013.730.368 parametros en sus pesos completos, con una licencia MIT.
 
-Ling-3.3-flash-OBLITERATED-GGUF es una distribucion cuantizada en formato GGUF del modelo Ling-3.3-flash-OBLITERATED, un derivado de Ling-3.3-flash con el comportamiento de rechazo (refusal) eliminado mediante tecnicas de abliteration. Lo publica OpenIntelligenceNet, con licencia MIT, y esta pensado para ejecutarse en llama.cpp mediante un fork especifico (XylolabsInc/llama.cpp, rama `ling-3.3`).
+La relevancia practica de esta ficha es limitada pero concreta: el modelo esta pensado para ejecucion local en llama.cpp con cuantizaciones agresivas (Q2 y Q3) y con fines de chat y escritura creativa en ingles, en un contexto donde se busca eliminar negativas del modelo. No es un modelo de proposito general al uso, sino una derivada "abliterated" orientada a roleplay y generacion creativa sin filtros.
 
-Los pesos completos del modelo base rondan los 564.000 millones de parametros segun los metadatos del Hub, con una arquitectura de tipo MoE identificada por el tag `bailingmoe3`. El repositorio ocupa 640,9 GB e incluye distribuciones K-quant estandar sin matriz de importancia (imatrix) en Q2_K y Q3_K_M. Solo contiene pesos de texto: no se incluye proyector de vision.
-
-Su relevancia es acotada y muy especifica: es una opcion de despliegue local para usuarios que necesHot disponibles los K-quants sin el sistema de refusals del modelo original, y que esten dispuestos a usar un fork no principal de llama.cpp. No se declaran benchmarks ni idiomas soportados, y las descargas registradas son minimas (3), lo que indica un artefacto recien publicado y poco contrastado.
+Es importante advertir que la model card no publica benchmarks, no documenta procedencia de datos de entrenamiento ni longitud de contexto, y requiere una bifurcacion especifica de llama.cpp (`XylolabsInc/llama.cpp`, rama `ling-3.3`) que en el momento de la publicacion no era compatible con la version principal. El repositorio ocupa 663,8 GB y solo se incluyen los pesos de texto, sin proyector de vision.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (tag `bailingmoe3`), transformer con expertos enrutados |
-| Parametros totales | 564.013.730.368 (aprox. 564 B segun metadatos del Hub) |
+| Arquitectura | MoE (tag `bailingmoe3`), transformer disperso; detalles internos no disponibles |
+| Parametros totales | 564.013.730.368 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_M (K-quants estandar, sin imatrix) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K y Q3_K_M (K-quants estandar, sin importance matrix) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (folder completo Q2_K y Q3_K_M; apuntar al fichero `-00001-of-`) |
+| Formato de pesos | GGUF |
+
+Detalles adicionales de las cuantizaciones, segun la model card:
+- `Q3_K_M`: expertos enrutados en Q3_K (proyecciones *down* en Q4_K); el resto de matrices grandes en Q8_0.
+- `Q2_K`: expertos enrutados en Q2_K (proyecciones *down* en Q3_K); el resto de matrices grandes en Q8_0.
+- Solo pesos de texto; sin proyector de vision.
+- Requiere `XylolabsInc/llama.cpp`, rama `ling-3.3`; apuntar al archivo `-00001-of-`.
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura MoE, segun la etiqueta `bailingmoe3` de la model card, con 564.013.730.368 parametros registrados en los metadatos del Hub. La derivada OBLITERATED procede de Ling-3.3-flash mediante una modificacion orientada a suprimir las respuestas de rechazo ("refusal behaviour removed"). El modelo GGUF es una cuantizacion posterior de esos pesos, realizada con K-quants estandar y sin importance matrix, lo que implica una calidad de cuantizacion inferior a la de un imatrix en rangos Q2/Q3.
 
-El modelo sigue una arquitectura MoE (`bailingmoe3`) segun los tags de la model card, con aproximadamente 564.000 millones de parametros totales. El proceso de abliteration, aplicado por el autor del modelo base OBLITERATUS/Ling-3.3-flash-OBLITERATED, elimina el comportamiento de rechazo (refusal) modificando los pesos; no se detalla la metodologia exacta ni los datos de entrenamiento originales en la informacion disponible.
-
-La cuantizacion a GGUF se realizo sin matriz de importancia: Q3_K_M usa Q3_K para los expertos enrutados (proyecciones down en Q4_K) y Q8_0 para el resto de matrices grandes; Q2_K usa Q2_K para los expertos enrutados (proyecciones down en Q3_K) y Q8_0 para las demas matrices grandes. No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset, RLHF o DPO.
+No se dispone de informacion sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineamiento (RLHF, DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Tampoco se documenta el proceso de "abliteration" aplicado para eliminar las negativas, ni si se realizo fine-tuning posterior. Cualquier conclusion sobre la calidad del ajuste debe tomarse con cautela, dado que el autor declara explicitamente que no reclama benchmarks.
 
 ## Capacidades
-
-- Generacion de texto conversacional (tag `conversational`, endpoints compatibles).
-- Modelo abliterated: el comportamiento de rechazo ha sido eliminado, por lo que no aplica filtros de seguridad del modelo original.
-- Razonamiento y codigo: no confirmado por la informacion disponible; el modelo base es un Ling-3.3-flash, pero la card no documenta capacidades concretas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Vision: no incluida (solo pesos de texto, sin proyector).
-- Modo thinking: no disponible.
+- Generacion de texto conversacional en ingles.
+- Escritura creativa y roleplay, uso principal declarado por las etiquetas `roleplay` y `creative-writing`.
+- Respuestas sin negativas por comportamiento de rechazo, fruto del proceso de abliteration.
+- Inferencia local mediante llama.cpp (rama especifica `ling-3.3`).
+- Razonamiento multi-paso, tool calling y function calling: no documentado; no disponible.
+- Capacidades de vision: no disponibles (solo pesos de texto, sin proyector).
+- Capacidades multilingues: solo ingles.
+- Modo de razonamiento explicito (etiquetas think): no documentado.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
-
-- Despliegue local de un modelo de ~564 B parametros en formato GGUF: util para experimentar con MoE de gran escala en infraestructura propia usando llama.cpp (fork XylolabsInc) o motores compatibles con GGUF.
-- Investigacion sobre abliteration: permite estudiar el efecto de la eliminacion de refusals en un modelo MoE de gran tamano, comparando Q2_K y Q3_K_M como variantes de bajo bitwidth.
-- Generacion de texto sin restricciones de seguridad para entornos controlados: escenarios de red teaming o evaluacion de robustez donde se necesita un modelo sin refusal, siempre con las cautelas legales de licencia MIT.
-- Inferencia en GPU con VRAM limitada: las cuantizaciones Q2_K/Q3_K_M reducen el huella de memoria frente a BF16, aunque el modelo sigue siendo muy grande; util para investigacion con cuantizacion agresiva.
-- Integracion en pipelines conversacionales: el tag `conversational` y `endpoints_compatible` permiten exponerlo via API compatible con Hugging Face Endpoints.
-- Estudio de rendimiento de K-quants sin imatrix: comparar la degradacion de calidad de Q2_K y Q3_K_M frente a cuantizaciones con imatrix o BF16 en tareas de generacion.
+- Roleplay conversacional local: el modelo esta orientado explicitamente a escenarios de ficcion interactiva sin cortes por politicas de rechazo, lo que lo hace util como personaje controlado en entornos de investigacion narrativa. Se ejecuta en GPU consumer con las cuantizaciones Q2_K o Q3_K_M.
+- Escritura creativa sin filtros: util para autores que trabajan generos como terror, ficcion negra o dialogo conflictivo y necesitan que el modelo no rechace peticiones legitimas de ficcion. La cuantizacion Q3_K_M ofrece el mejor equilibrio de calidad/tamano dentro de lo publicado.
+- Evaluacion de alineamiento y safety research: el modelo sirve como referencia de "modelo sin rechazo" para medir cuan frágiles son las barreras de seguridad en derivados abliterated, comparando sus salidas con las del Ling-3.3-flash original.
+- Experimentos de cuantizacion MoE: con 564.013 millones de parametros totales y solo Q2/Q3 disponibles, es un caso de estudio para medir el impacto de cuantizar expertos enrutados agresivamente sin importance matrix.
+- Generacion de personajes y NPCs en videojuegos o simulaciones: en despliegues en el equipo local del desarrollador, para dialogos no moderados dentro de entornos de ficcion controlados.
+- Pruebas de infraestructura llama.cpp: verificar comportamiento de la rama `ling-3.3` y la carga de GGUF particionados en multiples archivos (`-00001-of-`), util para validar pipelines de despliegue de modelos MoE de gran tamano.
+- Uso nota: la extraccion de contenido sensible o la generacion de texto dañino no se cuenta como caso de uso legitimo. Los usos anteriores deben evaluarse contra la legislacion y las politicas de la organizacion.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente "No benchmarks are claimed".
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no reclama benchmarks, y no se documentan metricas de MMLU, HumanEval, GSM8K ni comparativas con modelos similares.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma exacta; con ~564 B parametros, la inferencia en BF16 requeriria varios cientos de GB. Q2_K y Q3_K_M reducen sustancialmente el consumo, pero el tamano del repo (640,9 GB) sugiere que incluso las cuantizaciones bajas requieren infraestructura de multiples GPU.
-- GPU recomendadas: no disponibles. Por el tamano, se espera que solo sea viable en configuraciones multi-GPU de clase A100/H100; no cabe en GPU consumer (RTX 4090, 24 GB).
-- Opciones de despliegue: llama.cpp (fork XylolabsInc, rama `ling-3.3`, apuntando al fichero `-00001-of-`). vLLM, Ollama o TGI no estan documentados como compatibles.
+- VRAM estimada: no disponible un valor exacto en la model card. Segun los 564.013 millones de parametros totales, Q2_K (aprox. 2,7-3,1 bits por peso en expertos) exigiria del orden de 190-230 GB de memoria, y Q3_K_M del orden de 260-300 GB, suponiendo que todos los expertos residan en memoria. Son estimaciones orientativas a partir de los bits por peso declarados, no cifras publicadas.
+- El repositorio ocupa 663,8 GB en disco, lo que da idea del peso conjunto de las cuantizaciones.
+- GPU recomendadas para carga completa: configuraciones multi-GPU con 4-8 H100 80 GB o A100 80 GB; con Q2_K podria requerir al menos 3-4 H100 80 GB.
+- GPU consumer: no cabe en una unica RTX 4090 (24 GB) ni en consumer de 48 GB con Q2_K tal cual; haria falta offloading a RAM/SSD o cuantizacion aun menor (no publicada).
+- Opciones de despliegue: llama.cpp en la rama `XylolabsInc/llama.cpp` (`ling-3.3`); el autor indica que llama.cpp mainline no abria el modelo cuando se genero. No se documenta compatibilidad con vLLM, TGI ni Ollama.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros totales | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Ling-3.3-flash-OBLITERATED-GGUF (este) | 564.013.730.368 | no disponible | ingles | MIT | Cuantizacion Q2_K/Q3_K_M; requiere fork de llama.cpp |
+| OBLITERATUS/Ling-3.3-flash-OBLITERATED | no disponible | no disponible | no disponible | no disponible | Modelo base sin rechazo, pesos completos |
+| Ling-3.3-flash (modelo original referenciado) | no disponible | no disponible | no disponible | no disponible | Modelo base original previo a abliteration |
+| Alternativas cuantizadas de tamano comparable | no disponible | no disponible | no disponible | no disponible | No se dispone de datos en la informacion proporcionada |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Ling-3.3-flash-OBLITERATED (base) | ~564 B (metadatos) | no disponible | MIT | Hugging Face |
-| Ling-3.3-flash-OBLITERATED-GGUF (este) | ~564 B (metadatos) | no disponible | MIT | Hugging Face, GGUF Q2_K/Q3_K_M |
-| Otros modelos MoE de ~500 B | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de benchmarks para establecer comparaciones de rendimiento. La unica diferencia documentada con el modelo base es el formato (GGUF cuantizado frente a pesos originales) y la ausencia del proyector de vision.
+No se dispone de modelos comparables documentados en la informacion proporcionada para hacer una comparativa cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados. La abliteration puede alterar el comportamiento del modelo de formas no controladas; no hay evaluaciones publicadas.
-- Riesgo de alucinacion: no evaluado; sin benchmarks no puede estimarse.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia MIT: permite uso comercial, pero el modelo es un derivado abliterated; el autor no asume responsabilidad por contenido generado.
-- Compatibilidad: requiere un fork especifico de llama.cpp (`XylolabsInc/llama.cpp`, rama `ling-3.3`); la version principal no pudo abrir el modelo segun la card. Es un riesgo de mantenimiento.
-- Solo texto: sin vision; no tiene proyector.
-- Cuantizacion sin imatrix: la calidad de Q2_K y Q3_K_M no esta contrastada con benchmarks.
-- Artefacto recien publicado (3 descargas, 0 likes): sin validacion comunitaria.
-- Repo de 640,9 GB: coste de almacenamiento y descarga elevado.
+- Ausencia de benchmarks: el autor no reclama ninguna metrica, por lo que no hay evidencia cuantitativa de calidad en comparacion con el modelo original.
+- Cuantizacion agresiva sin importance matrix: Q2_K y Q3_K_M degradan notablemente la fidelidad, especialmente en expertos enrutados; la calidad respecto a los pesos completos puede ser sensiblemente peor.
+- Compatibilidad restringida: la model card indica que llama.cpp mainline no abre el modelo; se necesita la rama `ling-3.3` de `XylolabsInc/llama.cpp`. Esto puede bloquear despliegues estandarizados.
+- Solo ingles: la model card declara `language: en`. El rendimiento en castellano u otros idiomas no esta documentado y presumiblemente sera mediocre.
+- Sin vision: no hay proyector, por lo que el modelo no es multimodal.
+- Eliminacion de rechazos: al haberse suprimido el comportamiento de rechazo, el modelo puede producir contenido que no cumple las politicas de seguridad del modelo original. No es adecuado para entornos de atencion al cliente ni aplicaciones de cara al usuario sin moderacion adicional.
+- Riesgo de alucinacion: no cuantificado; sin benchmarks ni evaluaciones, el riesgo es desconocido pero comparativamente alto por la cuantizacion y la falta de alineamiento estandar.
+- Sesgos: no documentados; sin informacion sobre datos de entrenamiento, no se puede evaluar sesgo demografico, politico ni toxico.
+- Licencia MIT: permite uso comercial, pero conviene revisar si la abliteration sobre el modelo original introduce obligaciones adicionales (no documentadas).
+- Como el modelo es una derivada no oficial, no hay garantia de mantenimiento ni de actualizaciones de seguridad.
+- Repositorio de 663,8 GB: coste de almacenamiento elevado y descarga impracticable para la mayoria de equipos.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/OpenIntelligenceNet/Ling-3.3-flash-OBLITERATED-GGUF
 - Modelo base: https://huggingface.co/OBLITERATUS/Ling-3.3-flash-OBLITERATED
-- Fork de llama.cpp: https://github.com/XylolabsInc/llama.cpp (rama `ling-3.3`)
+- Fork de llama.cpp requerido: https://github.com/XylolabsInc/llama.cpp (rama `ling-3.3`)
+- Paper, blog, demo: no disponibles en la informacion proporcionada.

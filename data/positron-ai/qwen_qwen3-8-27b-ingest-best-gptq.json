@@ -5,7 +5,7 @@
   "author": "positron-ai",
   "url": "https://huggingface.co/positron-ai/Qwen_Qwen3.8-27B-ingest-best-gptq",
   "created_at": "2026-10-27T20:30:11.000Z",
-  "updated_at": "2026-10-27T20:32:48.000Z",
+  "updated_at": "2026-12-30T19:06:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

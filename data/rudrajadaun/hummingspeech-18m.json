@@ -1,0 +1,123 @@
+{
+  "schema": 2,
+  "id": "rudrajadaun/HummingSpeech-18M",
+  "slug": "rudrajadaun-hummingspeech-18m",
+  "author": "rudrajadaun",
+  "url": "https://huggingface.co/rudrajadaun/HummingSpeech-18M",
+  "created_at": "2026-12-31T15:47:18.000Z",
+  "updated_at": "2026-12-31T16:04:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "safetensors",
+    "text-to-speech",
+    "tts",
+    "speech-synthesis",
+    "fp16",
+    "int8",
+    "flow-matching",
+    "ot-cfm",
+    "vocos",
+    "cpu",
+    "edge-ai",
+    "multi-speaker",
+    "from-scratch",
+    "24khz",
+    "en",
+    "dataset:openslr/libritts_r",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 21449585,
+  "parameters_human": "21.4M",
+  "storage_bytes": 284505492,
+  "storage_human": "285 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text-to-Speech (24 kHz Multi-Speaker)",
+      "dataset": "LibriTTS-R test-clean (100 unseen utterances)",
+      "metric": "UTMOS22 (FP16)",
+      "value": 4.1109
+    },
+    {
+      "task": "Text-to-Speech (24 kHz Multi-Speaker)",
+      "dataset": "LibriTTS-R test-clean (100 unseen utterances)",
+      "metric": "WER (FP16)",
+      "value": 4.3
+    },
+    {
+      "task": "Text-to-Speech (24 kHz Multi-Speaker)",
+      "dataset": "LibriTTS-R test-clean (100 unseen utterances)",
+      "metric": "CER (FP16)",
+      "value": 1.69
+    },
+    {
+      "task": "Text-to-Speech (24 kHz Multi-Speaker)",
+      "dataset": "LibriTTS-R test-clean (100 unseen utterances)",
+      "metric": "UTMOS22 (INT8-Hybrid)",
+      "value": 4.0836
+    },
+    {
+      "task": "Text-to-Speech (24 kHz Multi-Speaker)",
+      "dataset": "LibriTTS-R test-clean (100 unseen utterances)",
+      "metric": "WER (INT8-Hybrid)",
+      "value": 4.73
+    },
+    {
+      "task": "Text-to-Speech (24 kHz Multi-Speaker)",
+      "dataset": "LibriTTS-R test-clean (100 unseen utterances)",
+      "metric": "CER (INT8-Hybrid)",
+      "value": 2
+    },
+    {
+      "task": "Text-to-Speech (200-Utterance Overall Benchmark)",
+      "dataset": "LibriTTS-R test-clean + EdgeHard (200 unseen utterances)",
+      "metric": "UTMOS22 Overall (FP16)",
+      "value": 4.0778
+    },
+    {
+      "task": "Text-to-Speech (200-Utterance Overall Benchmark)",
+      "dataset": "LibriTTS-R test-clean + EdgeHard (200 unseen utterances)",
+      "metric": "CPU RTF 4-Thread (FP16)",
+      "value": 0.0425
+    },
+    {
+      "task": "Text-to-Speech (200-Utterance Overall Benchmark)",
+      "dataset": "LibriTTS-R test-clean + EdgeHard (200 unseen utterances)",
+      "metric": "UTMOS22 Overall (INT8-Hybrid)",
+      "value": 4.0353
+    },
+    {
+      "task": "Text-to-Speech (200-Utterance Overall Benchmark)",
+      "dataset": "LibriTTS-R test-clean + EdgeHard (200 unseen utterances)",
+      "metric": "CPU RTF 4-Thread (INT8-Hybrid)",
+      "value": 0.0563
+    }
+  ],
+  "sources": []
+}

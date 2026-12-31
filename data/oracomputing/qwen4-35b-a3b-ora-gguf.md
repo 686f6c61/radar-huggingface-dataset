@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Ora-GGUF es una cuantizacion en formato GGUF del modelo Qwen4-35B-A3B desarrollada por Ora Computing. El modelo base, de arquitectura Mixture of Experts (MoE) con 56.376.690.560 parametros totales segun los pesos en safetensors, esta disenado para tareas de razonamiento, uso de herramientas y comprension de imagen y texto (pipeline image-text-to-text). Esta cuantizacion busca reducir el peso del modelo hasta 6 veces manteniendo casi intacta la precision del original.
+Qwen4-35B-A3B-Ora-GGUF es una cuantización en formato GGUF del modelo multimodal Qwen4-35B-A3B, publicada por Ora Computing para su uso con llama.cpp. El modelo base es una arquitectura MoE (mixture of experts) de Qwen con 35.900 millones de parámetros totales y aproximadamente 3.000 millones activos, capaz de procesar entradas de texto e imagen (pipeline image-text-to-text) y entrenada para razonamiento y uso de herramientas.
 
-La relevancia de esta ficha radica en que Ora Computing publica dos variantes cuantizadas (3.5bpw y 2.6bpw) con metricas de retencion de precision medidas sobre cinco benchmarks, lo que permite desplegar un modelo de gran tamano en hardware mas modesto sin renunciar practicamente a capacidad. El modelo base se distribuye bajo licencia Apache 2.0 y esta pensado para entornos de inferencia con llama.cpp.
+Su relevancia radica en la eficiencia de compresión: Ora Computing publica dos variantes cuantizadas mediante imatrix que reducen el peso del modelo original en BF16 (71,79 GB) a 15,47 GB (3,45 bits por peso, retención del 100,5 % en nueve benchmarks) y a 11,87 GB (2,64 bits por peso, retención del 96,6 %). Esto permite ejecutar un modelo MoE de 35,9B en hardware de consumo y en entornos donde cargar la versión BF16 sería inviable. Requiere un segundo archivo con la tabla n-gram de decodificación especulativa (11,52 GB, IQ4_NL) compartida entre ambas variantes.
 
-El repositorio incluye, ademas de los pesos cuantizados, un segundo fichero de tabla de embeddings n-gram de 11.5 GB que el modelo consulta una vez por token, por lo que la descarga efectiva es de 27.0 GB para la variante 3.5bpw y 23.4 GB para la 2.6bpw.
+La licencia es Apache 2.0 y el repositorio acumula más de 237.000 descargas y 325 likes desde su creación el 9 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer |
-| Parametros totales | 56.376.690.560 (segun safetensors del modelo base); 35.9B en pesos del primer GGUF |
-| Parametros activos | no disponible |
+| Arquitectura | MoE (mixture of experts) multimodal, base Qwen/Qwen4-35B-A3B |
+| Parametros totales | 35,9B (56.376.690.560 según metadatos del Hub) |
+| Parametros activos | ~3B (indicado por el sufijo A3B; no se detalla en la información disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF 3.5bpw (15.49 GB) y 2.6bpw (11.87 GB) |
+| Tipos de cuantizacion | GGUF 3,45 bits/peso (3.5bpw v2) y 2,64 bits/peso (2.6bpw v2), con imatrix; tabla n-gram IQ4_NL |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp), dos archivos: pesos cuantizados + tabla n-gram |
+| Tamano del repo | 67,1 GB |
+| Pipeline | image-text-to-text |
+| Cuantizador | Ora Computing |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture of Experts, segun indican las etiquetas del repositorio (moe) y la propia model card. Los pesos originales en BF16 ocupan 71.79 GB. La cuantizacion de Ora Computing se ha realizado con tecnicas de imatrix (etiqueta imatrix en el repositorio) y produce ficheros GGUF optimizados para llama.cpp.
+El modelo sigue la arquitectura del base Qwen4-35B-A3B, un transformer MoE con 35,9B de parámetros totales y aproximadamente 3B activos por token, diseñado para razonamiento y uso de herramientas (tool-use). La cuantización emplea técnica imatrix (importance matrix) con calibración, y los benchmarks se ejecutaron con una tabla n-gram IQ4_NL de 11,52 GB procedente de unsloth/Qwen4-35B-A3B-GGUF para decodificación especulativa basada en n-gramas (una consulta por token). El autor indica que emparejar la tabla n-gram BF16 original puede mejorar aún más la precisión.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La model card de esta cuantizacion se centra en el proceso de cuantizacion y en las metricas de retencion, no en los detalles de entrenamiento del modelo original. La innovacion tecnica destacable de esta publicacion es la preservacion de la precision: la variante 3.5bpw retiene el 99.7% de la precision media del original y la 2.6bpw el 97.9%, medidas sobre IFEval, AIME25, MBPP+, BFCL single-turn y BFCL multi-turn.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con especial rendimiento en tareas de matematicas (AIME25) y codigo (MBPP+).
-- Uso de herramientas y function calling, evaluado con BFCL en modo single-turn y multi-turn.
-- Razonamiento multi-paso y modo de pensamiento (etiquetas think), segun las etiquetas reasoning del repositorio.
-- Comprension de imagen y texto (pipeline image-text-to-text), lo que indica capacidades multimodales de entrada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Generación de texto y razonamiento multi-paso (etiquetas think gestionadas por llama.cpp).
+- Entrada multimodal texto e imagen (pipeline image-text-to-text).
+- Uso de herramientas (tool calling / function calling), según los tags del repositorio.
+- Resolución de problemas matemáticos y de razonamiento (AIME25, HMMT25, MATH-500).
+- Generación de código en Python (MBPP+ pass@1).
+- Conversación multi-turno, con soporte de modo thinking y modo sin think (los benchmarks evalúan ambos).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo obtiene 92.9 en AIME25 en la variante 3.5bpw, por lo que es adecuado para resolver problemas de competicion y explicar el razonamiento paso a paso en entornos educativos o de investigacion.
-- Generacion de codigo en produccion: con 86.2 en MBPP+ (pass@1) en la variante 3.5bpw, puede integrarse en pipelines de CI/CD para autocompletar funciones y generar tests unitarios.
-- Agentes con tool calling multi-turno: la variante 3.5bpw mantiene el 99% de la puntuacion BFCL multi-turn del original (56.1 frente a 56.5), lo que la hace apta para asistentes que encadenan llamadas a APIs y mantienen estado entre turnos.
-- Despliegue en hardware de consumo: la variante 2.6bpw ocupa 11.87 GB en su primer fichero, lo que permite ejecutarla en GPUs consumer con 16 GB o mas de VRAM mediante llama.cpp.
-- Procesamiento de documentos con imagen y texto: al ser un modelo image-text-to-text, puede usarse para extraer y razonar sobre informacion contenida en capturas, formularios o diagramas combinados con texto.
-- Servicio de atencion al cliente con contexto largo: el modelo base admite entradas multimodales y razonamiento, lo que permite gestionar conversaciones con historial extenso y adjuntos visuales.
-- Evaluacion y prototipado rapido: gracias a la retencion del 97.9% en la variante 2.6bpw, sirve para iterar sobre prompts y flujos de agente en local antes de pasar a la version completa en BF16.
+- Despliegue local de un MoE de 35,9B en una única GPU de consumo: la variante 3.5bpw (15,47 GB) cabe en una RTX 4090 de 24 GB, permitiendo razonamiento y generación de texto con calidad casi BF16 sin servidor.
+- Asistente multimodal de análisis de documentos: entrada image-text-to-text permite procesar capturas, diagramas o figuras junto con preguntas en un flujo local.
+- Resolución de problemas matemáticos y de competición: la variante 3.5bpw iguala al BF16 en AIME25 (93,8) y HMMT25 (89,4), adecuada para pipelines de razonamiento con modo thinking activado.
+- Generación de código asistida en entornos sin conectividad: con tool calling y modo sin think (MBPP+ 89,2 en 3.5bpw), integrable en editores locales mediante llama.cpp.
+- Agentes multi-paso con tool use: el modelo base está etiquetado para tool-use y razonamiento; puede orquestar llamadas a funciones en despliegues llama.cpp con endpoints compatibles.
+- Evaluación comparativa de hardware limitado: la variante 2.6bpw (11,87 GB) cabe en GPUs de 12–16 GB y sirve para validar aplicaciones de investigación antes de invertir en hardware mayor.
+- Fine-tuning o destilación sobre cuantizaciones como referencia de calidad: la tabla de nueve benchmarks permite comparar el impacto de la cuantización en distintos dominios (matemáticas, código, QA científico).
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card de esta cuantizacion. Mayor es mejor.
+Resultados publicados por Ora Computing (mayor es mejor). Todas las cuantizaciones ejecutadas con la misma tabla n-gram IQ4_NL de 11,52 GB.
 
-| Benchmark | Original | Unsloth UD-IQ2_XXS | 2.6bpw | ISTA GSQ-RCO IQ3_XXS | 3.5bpw |
-|---|---|---|---|---|---|
-| Tamano primer GGUF | 71.79 GB (BF16) | 11.88 GB | 11.87 GB | 15.54 GB | 15.49 GB |
-| IFEval (prompt-level strict) | 77.8 | 80.4 | 79.7 | 80.2 | 78.4 |
-| AIME25 (avg@8, 64K cap) | 94.2 | 82.9 | 87.9 | 92.9 | 92.9 |
-| MBPP+ (pass@1) | 87.0 | 84.4 | 84.9 | 88.9 | 86.2 |
-| BFCL single-turn | 79.3 | 80.3 | 79.2 | 79.5 | 79.9 |
-| BFCL multi-turn | 56.5 | 50.7 | 54.2 | 49.2 | 56.1 |
-| Retencion de precision | 100% | 95.9% | 97.9% | 98.3% | 99.7% |
+| Benchmark | BF16 (original) | Unsloth v3.5 UD-IQ2_XXS | Ora 2.6bpw (v2) | Ora 3.5bpw (v2) |
+|---|---|---|---|---|
+| Primer archivo GGUF | 71,79 GB | 12,40 GB | 11,87 GB | 15,47 GB |
+| GPQA Diamond (avg@8) | 83,1 | 77,1 | 80,7 | 83,3 |
+| AIME25 (avg@16, tope 64K) | 93,8 | 91,7 | 88,5 | 93,8 |
+| HMMT25 (avg@16, tope 64K) | 89,8 | 82,5 | 83,3 | 89,4 |
+| Media multi-seed reasoning | 88,9 | 83,8 | 84,2 | 88,8 |
+| MATH-500 (single pass) | 90,2 | 86,0 | 86,8 | 91,8 |
+| MBPP+ (pass@1, sin think) | 87,0 | 85,2 | 84,1 | 89,2 |
+| MBPP+ (pass@1, con thinking) | 65,3 | 68,8 | 67,5 | (truncado en la información) |
 
-La retencion de precision es la media, sobre los cinco benchmarks, de la puntuacion de cada benchmark dividida por la del modelo original.
+Resumen del autor: 3.5bpw (v2) retiene el 100,5 % en nueve benchmarks (+0,5 ± 0,5 puntos frente a BF16) y 88,8 % frente a 88,9 % en multi-seed reasoning (−0,1 ± 0,8). 2.6bpw (v2) retiene 96,6 % en los nueve benchmarks, gana +3,7 ± 1,2 puntos en GPQA Diamond frente a Unsloth v3.5 UD-IQ2_XXS (80,7 vs 77,1) y usa entre un 27 % y un 41 % menos de tokens de salida que esa cuantización, pese a ser 0,53 GB más pequeño. La tabla completa de nueve benchmarks se trunca en la información proporcionada (faltan las filas finales).
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante 3.5bpw requiere aproximadamente 15.5 GB para los pesos del primer fichero, mas 11.5 GB de la tabla de embeddings n-gram si se carga completa, lo que eleva el requisito a unos 27 GB. La variante 2.6bpw parte de 11.87 GB y llega a unos 23.4 GB con la tabla n-gram.
-- GPU recomendadas: A100 (40 GB o 80 GB), H100 y GPUs con 24 GB o mas para la variante 3.5bpw con tabla completa; la variante 2.6bpw puede caber en GPUs de 24 GB segun el reparto de la tabla n-gram.
-- GPU consumer: la variante 2.6bpw (11.87 GB de pesos) es viable en RTX 4090 (24 GB) y en GPUs de 16 GB si se gestiona la tabla n-gram por separado.
-- Opciones de despliegue: llama.cpp es el runtime objetivo; tambien es compatible con endpoints (etiqueta endpoints_compatible). No se confirma soporte de vLLM, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para los pesos: 15,47 GB (3.5bpw) más 11,52 GB de la tabla n-gram IQ4_NL compartida; 11,87 GB (2.6bpw) más los mismos 11,52 GB. El total del repo es 67,1 GB.
+- La decodificación especulativa depende de la tabla n-gram de 11,52 GB, por lo que el presupuesto real de memoria supera el tamaño del archivo de pesos.
+- GPU recomendadas: no disponible información específica del autor; por tamaño, las variantes pueden caber en GPUs de 24 GB o superiores (RTX 4090, A100 40/80 GB) si se dispone de memoria para la tabla n-gram; la variante 2.6bpw es candidata para GPUs de 16–24 GB con la tabla en memoria del sistema.
+- Despliegue: llama.cpp (formato GGUF nativo), endpoints compatibles según los tags del Hub (endpoints_compatible).
+- Latencia y throughput: no disponibles.
+- Nota: los 35,9B parámetros totales de un MoE con ~3B activos implican que el cuello de botella es la memoria para cargar todos los expertos, no el cómputo por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamano primer GGUF | Retencion de precision | Licencia |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (original) | BF16 | 71.79 GB | 100% | Apache 2.0 |
-| Qwen4-35B-A3B-Ora 3.5bpw | GGUF | 15.49 GB | 99.7% | Apache 2.0 |
-| ISTA-DASLab GSQ-RCO IQ3_XXS | GGUF | 15.54 GB | 98.3% | no disponible |
-| Qwen4-35B-A3B-Ora 2.6bpw | GGUF | 11.87 GB | 97.9% | Apache 2.0 |
-| Unsloth UD-IQ2_XXS | GGUF | 11.88 GB | 95.9% | no disponible |
+| Modelo | Formato | Primer archivo | Bits/peso | Retención 9 benchmarks | Multi-seed reasoning | Licencia |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B (BF16 original) | BF16 | 71,79 GB | 16,00 | 100,0 % | 88,9 % | Apache 2.0 (según repo) |
+| unsloth/Qwen4-35B-A3B-GGUF (UD-IQ2_XXS v3.5) | GGUF | 12,40 GB | no disponible | ~96,9 % (paridad con 2.6bpw −0,3 ± 0,6) | 83,8 % | Apache 2.0 (según repo) |
+| Ora 2.6bpw (v2) | GGUF | 11,87 GB | 2,64 | 96,6 % | 84,2 % | Apache 2.0 |
+| Ora 3.5bpw (v2) | GGUF | 15,47 GB | 3,45 | 100,5 % | 88,8 % | Apache 2.0 |
 
-La comparativa se limita a las cuantizaciones del mismo modelo base, ya que no se dispone de datos de modelos alternativos de la misma categoria en la informacion proporcionada.
+No se dispone de datos de benchmarks para comparar con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de precision: incluso la variante 3.5bpw baja de 94.2 a 92.9 en AIME25 y de 87.0 a 86.2 en MBPP+.
-- La variante 2.6bpw pierde 6.3 puntos en AIME25 respecto al original (87.9 frente a 94.2), por lo que no es recomendable para tareas matematicas de alta exigencia.
-- No se dispone de informacion sobre sesgos conocidos del modelo base ni sobre su comportamiento en idiomas distintos del ingles.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; debe validarse en produccion.
-- La tabla de embeddings n-gram anade 11.5 GB de descarga y debe gestionarse con cuidado en entornos con VRAM limitada.
-- La licencia Apache 2.0 del modelo base permite uso comercial, pero conviene verificar las condiciones del modelo original Qwen4-35B-A3B.
-- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente inexistente.
+- La cuantización a 2,64 y 3,45 bits/peso puede degradar capacidades no cubiertas por los nueve benchmarks (idiomas, tareas de visión, tool calling); la evaluación publicada no las cubre.
+- El uso de la tabla n-gram IQ4_NL de 11,52 GB añade dependencia de un segundo archivo; sin ella, la decodificación especulativa no se aplica y el rendimiento puede diferir.
+- El tamaño total de 35,9B parámetros exige memoria para todos los expertos; no cabe en GPUs de consumo pequeñas a pesar de los pocos parámetros activos.
+- Licencia Apache 2.0: permite uso comercial, pero las licencias del modelo base y de la tabla n-gram de terceros deben verificarse por separado.
+- No hay información disponible sobre sesgos, idiomas soportados ni longitud de contexto; verificar antes de producción.
+- Riesgo de alucinación: como todo modelo de lenguaje, puede emitir contenido incorrecto; los benchmarks de razonamiento no lo eliminan.
+- Faltan datos en la información de la model card (fila final de MBPP+ con thinking para 3.5bpw, medias exactas de latencia); no deben extrapolarse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/oracomputing/Qwen4-35B-A3B-Ora-GGUF
+- Hugging Face: https://huggingface.co/oracomputing/Qwen4-35B-A3B-Ora-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion Unsloth UD-IQ2_XXS: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Cuantizacion ISTA-DASLab GSQ-RCO IQ3_XXS: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Cuantizaciones Unsloth del mismo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Web de Ora Computing: https://www.oracomputing.com/en
 - Blog de Ora Computing: https://www.oracomputing.com/en/blog
 - Contacto: https://www.oracomputing.com/en/contact

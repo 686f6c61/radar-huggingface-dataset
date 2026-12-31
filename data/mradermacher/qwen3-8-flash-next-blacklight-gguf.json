@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen3.8-Flash-Next-Blacklight-GGUF",
+  "slug": "mradermacher-qwen3-8-flash-next-blacklight-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen3.8-Flash-Next-Blacklight-GGUF",
+  "created_at": "2026-12-31T15:42:11.000Z",
+  "updated_at": "2026-12-31T16:11:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 179551050368,
+  "parameters_human": "179.55B",
+  "storage_bytes": 390089534592,
+  "storage_human": "390.1 GB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

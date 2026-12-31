@@ -2,103 +2,116 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-GGUF es una coleccion de ocho ficheros GGUF cuantizados en precision mixta del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario bitizer bajo el esquema que denomina Bitizer Dynamic (BD). Los ficheros cubren un rango de 8,70 a 15,68 GB y estan pensados para ejecutarse en llama.cpp y en aplicaciones construidas sobre el, lo que permite desplegar un modelo de unos 27,85 mil millones de parametros en hardware de consumo.
+Muse-Glimmer-1.5-30B-GGUF (Bitizer Dynamic, BD) es una coleccion de ocho cuantizaciones GGUF de precision mixta del modelo base `meta-models/Muse-Glimmer-1.5-30B`, desarrollado por Meta. Las publica el usuario bitizer bajo licencia Apache 2.0 y estan pensadas para ejecutarse en llama.cpp y en cualquier aplicacion construida sobre el, lo que permite inferencia local en hardware de consumo y servidor sin depender de frameworks propietarios.
 
-La relevancia de esta publicacion es la metodologia de cuantizacion: en lugar de aplicar un unico tipo de bit a todas las capas, cada parte del modelo recibe el numero de bits que necesita, calibrado y medido por el autor. El autor reporta reducciones de la divergencia KL (KLD) frente al modelo original de entre el 36 y el 53 % en Wikipedia, del 19 al 64 % en C++ y del 25 al 55 % en chat, comparando con el mejor fichero de tamano similar de unsloth y AtomicChat.
+El punto diferencial de esta distribucion es el metodo de cuantizacion: en lugar de aplicar un esquema uniforme, cada parte del modelo recibe el numero de bits que necesita, calibrado y medido por el autor. El resultado son ocho ficheros que van de 8,70 GB a 15,68 GB frente a los 27.854.794.240 parametros del modelo original, con curvas de divergencia KL (KLD) frente a la referencia Q8_0 publicadas para cuatro dominios: codigo a 512k, chat a 128k, C++ (HumanEval-X) y libros a 512k.
 
-El modelo base es de tipo conversacional y de generacion de texto. Esta version GGUF es solo para texto: segun la model card, las imagenes y el video requieren un proyector de vision que el autor publicara en una actualizacion posterior. La licencia declarada es Apache 2.0.
+Con 6.466 descargas desde su publicacion del 28 de diciembre de 2026, la ficha resulta relevante ahora porque ofrece una alternativa practica y verificable frente a las cuantizaciones Q3_K_M, Q4_K_M y UD-Q4_K_XL de otros curadores (AtomicChat, bartowski, unsloth), con metricas de fidelidad publicadas por el propio autor y un drafter pequeno anunciado para decodificacion especulativa. La model card advierte de que estos ficheros son solo para texto: imagen y video requieren un proyector de vision que llegara en una actualizacion posterior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base meta-models/Muse-Glimmer-1.5-30B; no se detalla en la informacion proporcionada) |
-| Parametros totales | 27.854.794.240 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF en precision mixta (Bitizer Dynamic), ocho ficheros entre 8,70 GB y 15,68 GB |
+| Arquitectura | Transformer (arquitectura detallada del modelo base no disponible) |
+| Parametros totales | 27.854.794.240 (~27,9 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 512k evaluado en codigo y libros; 128k evaluado en chat (contexto maximo nativo no disponible) |
+| Tipos de cuantizacion | GGUF de precision mixta (Bitizer Dynamic); ocho ficheros entre 8,70 GB y 15,68 GB |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria gguf, compatible con llama.cpp) |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Modelo base | meta-models/Muse-Glimmer-1.5-30B |
+| Cuantizado por | bitizer (`base_model_relation: quantized`) |
+| Tamano del repositorio | 96,6 GB |
+| Libreria | gguf |
+| Pipeline | text-generation |
+| Descargas / likes | 6.466 / 2 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base Muse-Glimmer-1.5-30B ni su proceso de entrenamiento: no se especifica si es un transformer denso, un MoE o una arquitectura hibrida, ni el numero de tokens de entrenamiento, la composicion del dataset o si hubo fases de RLHF o DPO. Tampoco se detallan innovaciones tecnicas del modelo original.
+No se han publicado detalles de la arquitectura ni del proceso de entrenamiento del modelo base en la informacion disponible. Lo unico inferible con rigor es que el modelo tiene aproximadamente 27,9 mil millones de parametros, que la cuantizacion se presenta como GGUF de precision mixta calibrada y que el autor menciona un drafter pequeno, lo que sugiere compatibilidad con decodificacion especulativa en llama.cpp. El proceso de cuantizacion si esta documentado parcialmente: cada parte del modelo recibe el numero de bits que necesita segun calibracion y medicion propias del autor, y la fidelidad se mide mediante divergencia KL respecto a la referencia Q8_0 del modelo original, ademas de la tasa de tokens claramente divergentes (KLD > 0,05) y la coincidencia del token mas probable (top-1).
 
-Lo que si documenta esta publicacion es el proceso de cuantizacion. Los ficheros son cuantizaciones de precision mixta: cada parte del modelo recibe el numero de bits que necesita, calibrado y medido por el autor. El autor publica graficas de divergencia KL respecto al Q8_0 del modelo original en tres dominios (Wikipedia, C++ y chat), una metrica de "strays" (proporcion de tokens donde el fichero se aleja claramente del original, con KLD superior a 0,1) y una metrica de coincidencia top-1 (proporcion de tokens donde la primera opcion del fichero coincide con la del modelo original, con barras de error estandar). El autor advierte explicitamente de que una KLD mas baja indica mayor cercania al original, pero no demuestra mejores respuestas.
+El autor publica tambien una tabla comparativa frente a cuantizaciones de terceros, medida en KLD sobre C++:
+
+| Fichero | GB | KLD C++ | Motivo de exclusion de las graficas |
+|---|---:|---:|---|
+| AtomicChat Q3_K_M | 13,68 | 0,0937 | Su IQ3_S (12,52 GB) es mas pequeno y con menor KLD |
+| bartowski Q3_K_M | 13,96 | 0,0592 | Su IQ3_M (13,11 GB) es mas pequeno y con menor KLD |
+| unsloth UD-Q4_K_XL | 15,69 | 0,0198 | Su IQ4_XS (15,68 GB) es mas pequeno y con menor KLD |
+| AtomicChat Q4_K_M | 16,94 | 0,0241 | Su IQ4_XS (15,22 GB) es mas pequeno y con menor KLD |
+
+No se indica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF, DPO u otro tipo de alineamiento.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, segun el pipeline declarado (text-generation) y la etiqueta conversational.
-- Capacidades de codigo: el autor evalua la cuantizacion con un corpus de C++, lo que indica que el modelo base maneja codigo, aunque no se detallan benchmarks de generacion de codigo.
-- Capacidades multilingues: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Vision y video: no soportados en esta version. La model card indica que las imagenes y el video necesitan un proyector de vision que llegara en una actualizacion posterior.
-- Modo de razonamiento extendido (thinking mode): no disponible.
+- Generacion de texto y conversacion multirrol (etiqueta `conversational` en el Hub, pipeline `text-generation`).
+- Razonamiento y generacion de codigo, evaluado por el autor en C++ mediante HumanEval-X y en tareas de codigo con ventanas de hasta 512k tokens.
+- Procesamiento de documentos largos: la calibracion y las pruebas del autor se realizan a 512k en codigo y libros, y a 128k en chat.
+- Compatibilidad con decodificacion especulativa mediante un drafter pequeno publicado por el autor.
+- Compatibilidad con `endpoints_compatible`, es decir, apto para endpoints compatibles en el Hub.
+- Capacidades de vision (imagen y video): no disponibles en esta version; requieren un proyector de vision que el autor anuncia para una actualizacion futura.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Cobertura multilingue: no disponible.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Ejecucion local de un modelo de ~28B en estaciones de trabajo con GPU de consumo: los ficheros de 8,70 a 15,68 GB permiten cargar el modelo en tarjetas con 12-24 GB de VRAM usando llama.cpp, algo inviable con los pesos en precision completa.
-- Asistentes conversacionales autoalojados: el modelo esta etiquetado como conversacional y el autor incluye evaluacion especifica de KLD en chat, por lo que es adecuado para chatbots internos donde la fidelidad al modelo original en dominios conversacionales importa.
-- Asistencia de programacion en entornos con requisitos de privacidad: el autor mide la degradacion de la cuantizacion sobre C++, lo que permite elegir el fichero que mejor equilibra tamano y fidelidad en tareas de codigo sin enviar datos a la nube.
-- Integracion en aplicaciones de escritorio y moviles construidas sobre llama.cpp: el formato GGUF y el rango de tamanos permiten incrustar el modelo en apps nativas con inferencia en CPU o GPU hibrida.
-- Seleccion de variante segun presupuesto de memoria: los ocho ficheros (de 8,70 a 15,68 GB) permiten escoger la cuantizacion segun la VRAM disponible, usando las curvas de KLD publicadas para decidir el punto de corte aceptable.
-- Servicios de generacion de texto con endpoints compatibles: la etiqueta endpoints_compatible sugiere despliegue detras de APIs compatibles, util para prototipos y entornos de desarrollo.
-- Evaluacion comparativa de metodos de cuantizacion: investigadores pueden usar las metricas publicadas (KLD, strays, top-1) para comparar el esquema Bitizer Dynamic frente a unsloth, AtomicChat, bartowski, Xylolabs e ISTA-DASLab.
+- Asistencia de programacion local: gracias a la evaluacion del autor en HumanEval-X (C++) y en tareas de codigo a 512k, los quants de mayor tamano (hasta 15,68 GB) sirven para autocompletado y generacion de codigo en entornos sin conexion usando llama.cpp o aplicaciones basadas en el.
+- Revision de repositorios completos: la ventana de 512k evaluada en codigo permite cargar ficheros y contextos extensos de un solo paso, algo util para analisis estatico asistido, deteccion de patrones y explicaciones de codigo legado.
+- Analisis de libros y documentacion extensa: el autor calibra y prueba los quants en dominio de libros a 512k, lo que los hace aptos para resumen y preguntas sobre documentos largos en local.
+- Chat de larga duracion: los quants estan evaluados en chat a 128k, por lo que pueden sostener conversaciones multi-turno con memoria extensa sin salir de hardware de consumo o una unica GPU de servidor.
+- Despliegue en portatil o estacion de trabajo con GPU de consumo: con ficheros desde 8,70 GB, las variantes pequenas permiten ejecutar el modelo en equipos con 12-16 GB de VRAM, mientras que las de 15,68 GB encajan en GPUs de 24 GB como la RTX 4090.
+- Decodificacion acelerada en produccion: el drafter pequeno anunciado por el autor permite usar decodificacion especulativa en llama.cpp para aumentar el throughput sin cambiar de modelo.
+- Integracion en aplicaciones de escritorio basadas en llama.cpp: al ser GGUF puro con licencia Apache 2.0, el modelo se puede incrustar en clientes locales (editores, asistentes de escritorio) sin restricciones de redistribucion.
+- Evaluacion comparativa de cuantizaciones: las metricas KLD, tasa de divergencia y top-1 publicadas por el autor permiten a equipos de infraestructura escoger el punto de la curva tamano-fidelidad que mejor se adapte a su presupuesto de VRAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica unicamente metricas de fidelidad de la cuantizacion respecto al modelo original (Q8_0), expresadas como divergencia KL y coincidencia top-1:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Lo que si publica el autor son metricas de fidelidad de las cuantizaciones frente a la referencia Q8_0 del modelo original: divergencia KL, proporcion de tokens con KLD > 0,05 y coincidencia del token mas probable (top-1), con graficas por dominio (codigo a 512k, chat a 128k, C++ en HumanEval-X y libros a 512k). La unica tabla numerica disponible es la comparativa de KLD en C++ frente a cuantizaciones de terceros recogida en la seccion de arquitectura.
 
-| Metrica | Resultado reportado |
-|---|---|
-| KLD en Wikipedia frente a unsloth y AtomicChat (mejor fichero de tamano similar) | 36-53 % inferior |
-| KLD en C++ frente a unsloth y AtomicChat (mejor fichero de tamano similar) | 19-64 % inferior |
-| KLD en chat frente a unsloth y AtomicChat (mejor fichero de tamano similar) | 25-55 % inferior |
-| Ficheros publicados | 8, entre 8,70 GB y 15,68 GB |
-
-El autor indica que las comparaciones con bartowski, Xylolabs e ISTA-DASLab se publicaran proximamente, junto con mas pruebas.
+| Metrica | Dominio | Dato disponible |
+|---|---|---|
+| KLD frente a Q8_0 | Codigo 512k, chat 128k, C++ (HumanEval-X), libros 512k | Publicada en graficas SVG del repositorio (valores numericos por fichero no disponibles en texto) |
+| Tokens claramente divergentes (KLD > 0,05) | Mismos cuatro dominios | Publicada en graficas SVG |
+| Coincidencia top-1 del siguiente token | Mismos cuatro dominios | Publicada en graficas con barras de error estandar |
+| KLD en C++ vs. cuantizaciones de terceros | C++ | AtomicChat Q3_K_M 0,0937; bartowski Q3_K_M 0,0592; unsloth UD-Q4_K_XL 0,0198; AtomicChat Q4_K_M 0,0241 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 8,70 GB y 15,68 GB solo para los pesos, segun el fichero elegido; hay que anadir el espacio de la cache KV, que depende de la longitud de contexto (no disponible).
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el rango de tamanos, los ficheros pequenos encajan en GPU de consumo de 12-16 GB y los mayores en GPU de 24 GB; el modelo en precision completa (repo de 95,7 GB) requiere hardware de centro de datos.
-- Cabe en GPU de consumo: si, en el rango de 12-24 GB de VRAM segun la cuantizacion escogida.
-- Opciones de despliegue: llama.cpp y aplicaciones construidas sobre el; el tag endpoints_compatible apunta a despliegue con APIs compatibles.
-- Latencia y throughput estimados: no disponible.
+- VRAM minima estimada: 8,70 GB (fichero mas pequeno) mas overhead de contexto KV; las variantes intermedias rondan 12-15 GB y la mayor ocupa 15,68 GB.
+- GPU de consumo: las variantes de 8,70-12,5 GB caben en GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti 12 GB, RTX 4080 16 GB); la variante de 15,68 GB encaja en 24 GB de VRAM (RTX 4090, RTX 3090).
+- GPU de servidor: A100, H100, L40S y similares para despliegues con contexto muy largo (hasta 512k), donde el coste del KV cache es determinante.
+- Opciones de despliegue: llama.cpp y aplicaciones construidas sobre el; el tag `endpoints_compatible` indica compatibilidad con endpoints del Hub. Otros servidores (vLLM, TGI, Ollama) no se mencionan en la informacion disponible.
+- Latencia y throughput: no se publican cifras; el autor anuncia un drafter pequeno para decodificacion especulativa, pero sin numeros de mejora.
+- Pruebas a contexto largo: el autor indica haber realizado tests a contexto largo, lo que avala el uso de ventanas de 128k-512k siempre que la memoria permita sostener el KV cache.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Bitizer Muse-Glimmer-1.5-30B-GGUF | unsloth (GGUF del mismo modelo base) | AtomicChat (GGUF del mismo modelo base) |
-|---|---|---|---|
-| Parametros | 27,85 mil millones | mismos (mismo modelo base) | mismos (mismo modelo base) |
-| Contexto | no disponible | no disponible | no disponible |
-| Rango de tamanos | 8,70-15,68 GB | ficheros comparables (p. ej. UD-Q4_K_XL de 15,69 GB, IQ4_XS de 15,68 GB) | ficheros comparables (p. ej. Q3_K_M de 13,68 GB, IQ3_S de 12,52 GB, Q4_K_M de 16,94 GB) |
-| KLD reportada | 36-53 % menor en Wikipedia, 19-64 % menor en C++ y 25-55 % menor en chat frente al mejor fichero de tamano similar de estos autores | superior segun el autor | superior segun el autor |
-| Licencia | Apache 2.0 | no disponible | no disponible |
-| Disponibilidad | Hugging Face (bitizer) | Hugging Face | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento / fidelidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| bitizer Muse-Glimmer-1.5-30B-GGUF (este) | ~27,9 B (pesos completos) | 512k evaluado en codigo y libros; 128k en chat | Publica KLD, tasa de divergencia y top-1 frente a Q8_0; 8,70-15,68 GB por fichero | Apache 2.0 | GGUF en el Hub, 6.466 descargas |
+| AtomicChat Muse-Glimmer Q3_K_M | Mismo base | No disponible | KLD C++ 0,0937; 13,68 GB (su IQ3_S, 12,52 GB, es mejor) | No disponible en la informacion | Cuantizacion GGUF de terceros |
+| bartowski Muse-Glimmer Q3_K_M | Mismo base | No disponible | KLD C++ 0,0592; 13,96 GB (su IQ3_M, 13,11 GB, es mejor) | No disponible en la informacion | Cuantizacion GGUF de terceros |
+| unsloth UD-Q4_K_XL | Mismo base | No disponible | KLD C++ 0,0198; 15,69 GB (su IQ4_XS, 15,68 GB, es mejor) | No disponible en la informacion | Cuantizacion GGUF de terceros |
 
-El autor menciona tambien comparaciones pendientes con bartowski, Xylolabs e ISTA-DASLab, sin datos publicados todavia.
+La comparativa que publica el autor es interna a cuantizaciones del mismo modelo base; no hay datos en la informacion disponible sobre modelos de distinta familia o procedencia.
 
 ## Limitaciones y advertencias
 
-- La KLD mide la cercania al modelo original, no la calidad de las respuestas: el propio autor advierte de que una KLD menor no prueba mejores resultados.
-- Esta version GGUF es solo de texto: no procesa imagenes ni video hasta que se publique el proyector de vision anunciado.
-- No hay datos publicados de benchmarks de tareas, contexto, idiomas ni arquitectura del modelo base en la informacion disponible, lo que dificulta evaluar su idoneidad para casos concretos.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; es un riesgo general de los modelos de generacion de texto.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base meta-models/Muse-Glimmer-1.5-30B, no detalladas aqui.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que la metodologia de cuantizacion no cuenta aun con validacion amplia de la comunidad.
-- El esquema Bitizer Dynamic esta calibrado y medido por el autor; no se detalla la metodologia de calibracion en la informacion proporcionada.
-- Las comparativas con bartowski, Xylolabs e ISTA-DASLab estan anunciadas pero no publicadas.
+- Solo texto: los ficheros no incluyen proyector de vision, por lo que imagen y video no estan soportados hasta una actualizacion futura anunciada sin fecha.
+- Idiomas no declarados: el Hub y la model card no especifican la cobertura linguistica; no se debe asumir un buen rendimiento multilingue sin evaluacion previa.
+- Sin benchmarks de tareas: no hay datos de MMLU, HumanEval, GSM8K ni similares; las metricas publicadas miden fidelidad de la cuantizacion, no capacidad del modelo, de modo que no permiten comparar directamente con otros modelos.
+- Valores numericos incompletos: las curvas de KLD, tasa de divergencia y top-1 se ofrecen como graficas SVG, sin tablas numericas por fichero en la informacion disponible.
+- Riesgo de alucinacion: incluso en cuantizaciones de baja KLD, las variantes pequenas (cerca de 8,70 GB) pueden degradar tareas sensibles a precision; la eleccion del fichero debe ajustarse al caso de uso.
+- Licencia Apache 2.0: permisiva para uso comercial y redistribucion, pero conviene verificar que el modelo base soporta ese uso y conservar los avisos de copyright correspondientes.
+- El drafter anunciado y las pruebas a contexto largo se describen cualitativamente; no hay cifras de mejora de throughput ni de degradacion a 512k.
+- La calibracion es especifica del autor; mezclar ficheros de distintos curadores en un mismo pipeline puede producir comportamiento inconsistente.
+- Sin soporte documentado de tool calling ni de agentes, no se recomienda usar estas cuantizaciones en flujos que dependan de function calling sin validacion previa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/bitizer/Muse-Glimmer-1.5-30B-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Graficas de KLD (Wikipedia): https://huggingface.co/bitizer/Muse-Glimmer-1.5-30B-GGUF/resolve/main/kld-wiki.svg
-- Graficas de KLD (C++): https://huggingface.co/bitizer/Muse-Glimmer-1.5-30B-GGUF/resolve/main/kld-code.svg
-- Graficas de KLD (chat): https://huggingface.co/bitizer/Muse-Glimmer-1.5-30B-GGUF/resolve/main/kld-chat.svg
-- Graficas de strays (Wikipedia): https://huggingface.co/bitizer/Muse-Glimmer-1.5-30B-GGUF/resolve/main/strays.svg
-- Graficas de coincidencia top-1 (Wikipedia): https://huggingface.co/bitizer/Muse-Glimmer-1.5-30B-GGUF/resolve/main/top1.svg
+- Graficas publicadas en el repositorio: kld-work512.svg, kld-talk128.svg, kld-code.svg, kld-book512.svg, strays.svg, strays-talk128.svg, strays-code.svg, strays-book512.svg, top1.svg y sus variantes oscuras, todas bajo https://huggingface.co/bitizer/Muse-Glimmer-1.5-30B-GGUF/resolve/main/
+- Papers, blogs, demos y repositorios adicionales: no disponibles en la informacion proporcionada.

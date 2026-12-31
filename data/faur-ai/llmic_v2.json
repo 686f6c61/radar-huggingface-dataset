@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "faur-ai/LLMic_v2",
+  "slug": "faur-ai-llmic_v2",
+  "author": "faur-ai",
+  "url": "https://huggingface.co/faur-ai/LLMic_v2",
+  "created_at": "2026-01-08T21:09:55.000Z",
+  "updated_at": "2026-12-31T15:58:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ro"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "ro",
+    "dataset:faur-ai/fulg",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 87,
+  "trending_score": 0,
+  "parameters": 2936138240,
+  "parameters_human": "2.94B",
+  "storage_bytes": 11744578176,
+  "storage_human": "11.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

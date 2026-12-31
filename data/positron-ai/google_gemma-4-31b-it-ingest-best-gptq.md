@@ -2,98 +2,89 @@
 
 ## Resumen
 
-`positron-ai/google_gemma-4-31B-it-ingest-best-gptq` es una compilación cuantizada a 4 bits mediante GPTQ del modelo multimodal `google/gemma-4-31B-it`, publicada por el usuario Positron AI en Hugging Face. El artefacto pesa 19,8 GB y contiene 31.273.088.876 parámetros en formato safetensors, lo que lo convierte en una alternativa de despliegue más ligera que los pesos originales en precisión completa del modelo base de Google.
+`positron-ai/google_gemma-4-31B-it-ingest-best-gptq` es una cuantización GPTQ de 4 bits del modelo `google/gemma-4-31B-it`, publicada por Positron AI. Se trata de un artefacto de inferencia derivado, no de un modelo entrenado desde cero: su propósito es ofrecer una versión comprimida del Gemma 4 de 31.000 millones de parámetros para despliegue en GPU con menor huella de memoria, manteniendo una alta fidelidad respecto al original en precisión bf16.
 
-El interés de esta ficha es práctico: permite ejecutar un modelo de 31B con capacidades de imagen-texto a texto en GPUs de gama alta para consumidores o en nodos de inferencia con VRAM limitada, a cambio de una pérdida de calidad que el autor no cuantifica. La model card no reporta ninguna métrica de evaluación (ni perplejidad, ni divergencia KL, ni exactitud), de modo que cualquier decisión de despliegue debe basarse en una validación propia.
+El interés actual del artefacto radica en su evaluación de fidelidad publicada: una divergencia KL media de 0,0288 nats por token y una coincidencia top-1 del 96,0 % frente al modelo original, medidas sobre 13 prompts fijos (código, inglés técnico y científico, chat multi-turno, uso de herramientas y contenidos en árabe, chino, japonés y español). Es un dato útil para decidir si la compresión es aceptable en producción, aunque describe acuerdo con el original y no precisión en tareas.
 
-La licencia declarada es Apache 2.0, pero la propia model card remite a la licencia específica de Gemma 4 de Google y advierte de que las restricciones de uso del modelo original siguen aplicándose. Es un punto crítico para uso comercial que conviene verificar antes de producción.
+El repositorio ocupa 19,8 GB y se distribuye en formato safetensors para la librería `transformers`, con etiquetas de `image-text-to-text` y `text-generation`, lo que sugiere capacidades multimodales heredadas del modelo base. La licencia declarada es Apache 2.0, con enlace a la licencia específica de Gemma 4 de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base `google/gemma-4-31B-it`, familia Gemma 4) |
-| Parametros totales | 31.273.088.876 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (derivada de google/gemma-4-31B-it; detalles internos no disponibles) |
+| Parametros totales | 31B (según el nombre del modelo base; recuento no verificado en el repositorio) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ 4 bits, grupo de 64, simétrica, `desc_act=false`, damp 0,05; activaciones sin cuantizar |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 declarada, con remisión a la licencia Gemma 4 de Google |
-| Formato de pesos | safetensors (GPTQ), compatible con `transformers` |
-| Pipeline | text-generation / image-text-to-text |
-| Muestras de calibración | 128 secuencias de 4096 tokens, conjunto mixto multidominio |
-| Toolchain de cuantización | GPTQModel 7.1.0, transformers 5.11.0, torch 2.9.1, CUDA 12.8 |
-| Tamano del repositorio | 19,8 GB |
-| Fecha de publicación | 2026-09-02 (según model card); repo creado 2026-08-25 |
-| Descargas | 679 |
+| Tipos de cuantizacion | GPTQ 4-bit, grupo 64, simétrica, sin `desc_act`, damp 0,05; activaciones sin cuantizar |
+| Idiomas soportados | no disponibles oficialmente; la evaluación cubre inglés, árabe, chino, japonés y español |
+| Licencia | Apache 2.0 (con licencia de Gemma 4 de Google aplicable) |
+| Formato de pesos | safetensors (GPTQ), librería transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base `google/gemma-4-31B-it` en los datos proporcionados: no se especifica si es un transformer denso, un híbrido con atención lineal, un MoE ni la composición del dataset de entrenamiento, el número de tokens vistos o si hubo fases de RLHF o DPO. La única información estructural fiable es el recuento de parámetros (31,27B) y la etiqueta `image-text-to-text`, que confirma que el modelo base acepta entradas de imagen y texto.
+El artefacto no incluye entrenamiento propio: es una cuantización post-entrenamiento del modelo base `google/gemma-4-31B-it`. La cuantización se realizó con GPTQModel 7.1.0 sobre transformers 5.11.0, torch 2.9.1 y CUDA 12.8, con un conjunto de calibración mixto de 128 muestras y longitud de secuencia 4096. Los pesos se almacenan en 4 bits con grupo de 64 y cuantización simétrica; las activaciones permanecen sin cuantizar y no se emplea `desc_act`.
 
-Lo que sí está documentado es el proceso de cuantización. Se aplicó GPTQ sobre los pesos del modelo base con precisión de 4 bits, tamaño de grupo 64, cuantización simétrica y sin `desc_act`, lo que simplifica la compatibilidad con kernels de inferencia habituales. Las activaciones no se cuantizan. La calibración se realizó con 128 muestras de 4096 tokens procedentes de un conjunto mixto multidominio, un tamaño de calibración relativamente pequeño que puede penalizar la fidelidad en dominios poco representados. El autor no publica métricas de degradación respecto al modelo original.
+No se dispone de información sobre la arquitectura interna del modelo base (número de capas, tipo de atención, mecanismos de decodificación especulativa o atención lineal), ni sobre el número de tokens de entrenamiento, composición del dataset o si hubo RLHF o DPO. La model card tampoco documenta detalles de entrenamiento multimodal, pese a la etiqueta `image-text-to-text`.
 
 ## Capacidades
 
-- Generación de texto conversacional, según la etiqueta `text-generation` y el pipeline declarado.
-- Entrada multimodal imagen-texto a texto (`image-text-to-text`), heredada del modelo base Gemma 4.
-- Uso conversacional con plantilla de chat (`it` en el nombre del modelo base).
-- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible` en los tags).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento explícito (thinking): no disponible.
-- Capacidades de audio: no disponible.
-- Cobertura multilingüe: no disponible.
+- Generación de texto conversacional en modo chat, con soporte multi-turno según los prompts de evaluación publicados.
+- Generación de código y texto técnico y científico en inglés.
+- Uso de herramientas (tool use), según se desprende del conjunto de evaluación empleado.
+- Capacidades multilingües verificadas en la evaluación para árabe, chino, japonés y español, además de inglés.
+- Posible soporte de entrada de imagen y texto, indicado por la etiqueta `image-text-to-text` del repositorio; no confirmado en la model card.
+- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
+- No se documenta modo de razonamiento extendido, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- **Asistente conversacional autoalojado**: el modelo puede desplegarse en infraestructura propia para conversaciones multi-turno; la versión GPTQ de 4 bits reduce el peso en VRAM frente a los pesos en fp16, lo que abarata el coste por instancia en comparación con el modelo original.
-- **Procesamiento de documentos con imagen**: al derivar de un modelo `image-text-to-text`, permite extraer y resumir información de capturas, formularios escaneados o diagramas, combinando la entrada visual con la generación de texto en una sola llamada.
-- **Prototipado rápido en una sola GPU**: con 19,8 GB de pesos, es viable cargarlo en GPUs de 24 GB para pruebas de concepto, algo imposible con los pesos en precisión completa de un modelo de 31B.
-- **Generación asistida en pipelines de CI/CD**: integrable mediante `transformers` y servible con motores compatibles con GPTQ para tareas de generación de documentación técnica o resúmenes de cambios en repositorios.
-- **Clasificación y etiquetado semántico a escala**: útil para enriquecer catálogos, moderar contenido o etiquetar tickets de soporte, aprovechando el coste reducido por token de la cuantización.
-- **Evaluación comparativa de cuantizaciones**: sirve como artefacto de referencia para medir la degradación de GPTQ 4 bits frente al modelo base en tareas propias, dado que el autor no publica métricas.
-- **Investigación sobre cuantización**: el detalle de hiperparámetros (grupo 64, simétrico, 128 muestras de calibración) lo hace útil para estudiar el impacto de configuraciones GPTQ en modelos multimodales de ~31B.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo, y la evaluación publicada incluye chat multi-turno y español, lo que respalda su uso en atención en castellano.
+- Generación de código en producción: la evaluación cubre prompts de código y tool use, por lo que es adecuado para asistentes de programación integrados en pipelines que requieran llamadas a funciones.
+- Asistentes técnicos y científicos: los prompts de evaluación incluyen inglés técnico y científico, lo que lo hace apto para resúmenes y explicaciones de documentación especializada.
+- Despliegue en GPU con memoria limitada: al ser una cuantización GPTQ 4-bit de un modelo de 31B, reduce la huella de pesos respecto a bf16 y permite servir el modelo en GPUs de gama alta con menos VRAM.
+- Servicio multilingüe en mercados asiáticos y de Oriente Medio: la evaluación cubre árabe, chino y japonés, lo que indica que el modelo base conserva competencia en esos idiomas tras la cuantización.
+- Evaluación de fidelidad de cuantizaciones: el artefacto publica métricas KL y acuerdo top-1, útil como referencia para equipos que comparen formatos de cuantización antes de desplegar.
+- Integración en entornos Hugging Face: la etiqueta `endpoints_compatible` y el formato safetensors con transformers facilitan su carga directa en Inference Endpoints y pipelines existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no reporta métricas de rendimiento ni de calidad (ni divergencia KL, ni exactitud, ni perplejidad) y que la validación se gestiona internamente en Positron AI.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo publica métricas de fidelidad respecto al modelo original en bf16:
+
+| Metrica | Valor |
+|---|---|
+| Divergencia KL media (nats por token, menor es mejor) | 0,0288 |
+| Divergencia KL percentil 95 (media de valores por prompt) | 0,141 |
+| Acuerdo top-1 con el original | 96,0 % |
+| Posiciones evaluadas | 12.523 |
+| Prompts evaluados | 13 |
+
+Las métricas se midieron sobre los pesos exactos del artefacto, en hardware FPGA de Positron con el runtime tron, el 19 de noviembre de 2026. La propia model card advierte de que estos valores describen el acuerdo con el original y no la precisión en tareas, y que no son comparables con mediciones de KL sobre otros textos (por ejemplo, WikiText en llama.cpp).
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: los pesos ocupan aproximadamente 19,8 GB en 4 bits; con caché KV, overhead de runtime y margen de seguridad, conviene contar con 22-26 GB para contextos moderados. Contextos largos incrementan la demanda de forma no cuantificada en la información disponible.
-- **GPU recomendadas**: A100 40/80 GB, H100 80 GB, L40S 48 GB o RTX A6000 48 GB para producción con concurrencia. Para uso individual, RTX 4090 (24 GB) o RTX 3090 (24 GB) son el mínimo razonable.
-- **Compatibilidad con GPU de consumo**: sí, en tarjetas de 24 GB, siempre que se limite la longitud de contexto y el número de peticiones simultáneas. En GPUs de 16 GB no cabe sin cuantizaciones adicionales no publicadas.
-- **Opciones de despliegue**: `transformers` con kernels GPTQ, vLLM (soporte GPTQ), TGI y AutoGPTQ/GPTQModel. La conversión a GGUF para llama.cpp u Ollama no está publicada en este repositorio.
-- **Latencia y throughput**: no disponibles. El autor no publica mediciones.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 19,8 GB, lo que da una referencia del tamaño en disco de los pesos cuantizados, pero no se debe inferir la VRAM a partir de él.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la model card no especifica runtime objetivo (`Target runtime: n/a`) ni hardware objetivo (`Hardware target: n/a`). El artefacto se distribuye para transformers y es compatible con endpoints de Hugging Face. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| positron-ai/google_gemma-4-31B-it-ingest-best-gptq | 31,27B | no disponible | GPTQ 4 bits | Apache 2.0 (con restricciones Gemma 4) | Sin métricas publicadas; artefacto de terceros |
-| google/gemma-4-31B-it | 31,27B (presumible) | no disponible | fp16/bf16 original | Licencia Gemma 4 | Modelo de referencia; mayor VRAM (~62 GB) |
-| Otras cuantizaciones GPTQ/AWQ del mismo base | ~31B | no disponible | 4 bits | según autor | No identificadas en la información disponible |
-| Modelos densos de ~30B de otras familias | no disponible | no disponible | variable | variable | No se dispone de datos comparativos verificables |
-
-No se dispone de información suficiente para comparar rendimiento con alternativas concretas; la comparación se limita a parámetros, formato y licencia.
+No se dispone de datos de benchmarks de tareas ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, el artefacto deriva de `google/gemma-4-31B-it` en bf16, que sería la alternativa directa sin cuantizar; la comparación cuantitativa entre ambos se limita a las métricas de fidelidad de la tabla anterior. No se han documentado comparaciones con otras cuantizaciones del mismo modelo base ni con modelos de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- **Ausencia total de métricas de calidad**: el autor no publica perplejidad, divergencia KL ni evaluaciones de exactitud, por lo que la degradación frente a `google/gemma-4-31B-it` es desconocida y debe medirse antes de desplegar.
-- **Calibración limitada**: 128 muestras de 4096 tokens en un conjunto mixto pueden no representar dominios especializados (código, textos legales, idiomas distintos del inglés), con riesgo de mayor pérdida en esos casos.
-- **Riesgo de alucinación**: inherente a los modelos generativos; no hay evaluación publicada que permita acotarlo en esta versión cuantizada.
-- **Licencia ambigua en la práctica**: la etiqueta declara Apache 2.0, pero la model card remite a la licencia Gemma 4 de Google y afirma que sus restricciones siguen vigentes. Verificar los términos aplicables antes de uso comercial.
-- **Idiomas no documentados**: no se especifica cobertura lingüística; el rendimiento en castellano no está garantizado ni medido.
-- **Contexto desconocido**: no se publica la longitud de contexto soportada, lo que impide dimensionar la caché KV y planificar la VRAM con precisión.
-- **Artefacto de terceros**: no es una publicación oficial de Google; la integridad y el soporte dependen de Positron AI.
-- **Sin garantía de mantenimiento**: 0 likes y 679 descargas indican una adopción baja, con menor probabilidad de soporte comunitario o corrección de errores.
+- Sesgos conocidos: no documentados en la información disponible; al heredar el comportamiento del modelo base, arrastra los sesgos de este.
+- Riesgo de alucinación: no evaluado en la model card; las métricas publicadas miden acuerdo con el original, no veracidad.
+- Limitaciones de contexto o idioma: la longitud de contexto no está disponible y los idiomas oficialmente soportados no están listados; la evaluación solo cubre cinco idiomas.
+- Restricciones de licencia: aunque el repositorio declara Apache 2.0, la model card indica que la licencia original de Gemma 4 de Google y sus restricciones de uso siguen aplicándose; conviene revisar el enlace a la licencia de Gemma 4 antes de uso comercial.
+- Caveat de evaluación: las métricas KL y top-1 se midieron en hardware FPGA con el runtime tron y sobre 13 prompts fijos; no son comparables con mediciones en otros textos ni con otros métodos de promedio.
+- Caveat de cuantización: las activaciones no están cuantizadas y no se usa `desc_act`; el rendimiento real puede variar según el runtime y el hardware de destino.
+- El recuento de parámetros de 31B procede del nombre del modelo base y no está verificado en el repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/positron-ai/google_gemma-4-31B-it-ingest-best-gptq
+- Hugging Face: https://huggingface.co/positron-ai/google_gemma-4-31B-it-ingest-best-gptq
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- GPTQModel: no disponible en la información proporcionada
-- Paper de GPTQ: no disponible en la información proporcionada
-- Demo o blog del autor: no disponible en la información proporcionada
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

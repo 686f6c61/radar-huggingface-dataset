@@ -5,7 +5,7 @@
   "author": "thurstonpowers",
   "url": "https://huggingface.co/thurstonpowers/xll-statutes-qwen3.5-9b",
   "created_at": "2026-09-16T18:39:31.000Z",
-  "updated_at": "2026-12-21T19:32:20.000Z",
+  "updated_at": "2026-12-31T13:58:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

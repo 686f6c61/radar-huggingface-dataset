@@ -2,111 +2,93 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-Uncensored-GGUF es una recopilación de cuantizaciones en formato GGUF creada por el usuario hletrd a partir del modelo Nanbeige4.3-3B, un transformer compacto de tipo "looped" desarrollado por Nanbeige con 3B de parámetros no-embedding (4.169.800.704 parámetros totales según los metadatos del Hub). El propósito principal de esta variante es doble: por un lado, ofrecer versiones cuantizadas listas para `llama.cpp`; por otro, distribuir una versión "abliterated" (sin mecanismos de rechazo) del modelo base, con el objetivo de reducir significativamente las negativas del modelo ante solicitudes potencialmente sensibles.
+Nanbeige4.3-3B-Uncensored-GGUF es una cuantizacion en formato GGUF del modelo Nanbeige4.3-3B, publicado por el usuario hletrd en Hugging Face. El modelo base, desarrollado por Nanbeige, cuenta con aproximadamente 4.169 millones de parametros segun los metadatos del Hub, lo que lo situa en la categoria de modelos de ~3-4B orientados a generacion de texto conversacional en dispositivos con recursos limitados. La variante "Uncensored" ha sido sometida a un proceso de abliteracion, una tecnica de edicion de pesos que elimina las direcciones de activacion responsables de rechazar peticiones, con el objetivo de reducir las negativas del modelo.
 
-El modelo base Nanbeige4.3-3B está orientado a tareas agénticas: programación, uso de herramientas, trabajo de oficina y razonamiento, y según la model card supera a baselines de igual tamaño y a algunos modelos de 9B–15B. La versión presentada aquí es una abliteración de capas 6–21 (32 writers) que, según el autor, reduce la tasa de rechazo en HarmBench-200 del 91,0% al 0,5%. Esta ficha describe tanto la variante cuantizada como el rendimiento diferencial frente al modelo original.
+El artefacto principal de este repositorio son las versiones cuantizadas en GGUF, creadas con el formato optimizado para llama.cpp y con tecnicas como imatrix (importancia por matriz) para preservar la calidad en cuantizaciones de baja precision. El repositorio ocupa 7,0 GB y acumula 3268 descargas desde su creacion el 11 de diciembre de 2026. La licencia declarada es Apache 2.0.
 
-Es relevante ahora porque el ecosistema `llama.cpp` permite desplegar modelos agénticos de 3B en GPU de consumo (12 GB) con contexto de 32K, y esta variante elimina restricciones de seguridad del modelo original, lo cual interesa a investigadores que necesiten evaluar comportamiento no sesgado por alineamiento.
+Su relevancia radica en que permite ejecutar un modelo conversacional de la familia Nanbeige en CPU y GPU de gama consumer mediante llama.cpp, con cuantizaciones que reducen el peso a pocos gigabytes, y con la posibilidad de integrarse en endpoints compatibles con la API de OpenAI. Es un ejemplo de cuantizacion comunitaria de un modelo base asiatico de tamano compacto, especialmente util para desarrolladores que necesitan un chatbot local sin restricciones de filtrado y con licencia permisiva.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Looped Transformer (modelo base Nanbeige4.3-3B); cuantizado en GGUF |
-| Parámetros totales | 4.169.800.704 (según metadatos del Hub) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 32K (según nota de hardware del autor; el ejemplo CLI usa `-c 8192`) |
-| Tipos de cuantización | Q8_0 (4,435 GB), Q4_K_M (2,575 GB), y otras variantes del repositorio (7,0 GB total) |
-| Idiomas soportados | no disponible |
+| Arquitectura | no disponible (el modelo base no detalla la arquitectura en la informacion proporcionada) |
+| Parametros totales | 4.169.800.704 (~4,17B) segun metadatos del Hub |
+| Parametros activos | no aplica (no se indica que sea un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con variantes cuantizadas, incluyendo imatrix (niveles concretos no disponibles) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); calibración con imatrix (`Nanbeige4.3-3B-Uncensored.imatrix`, 5,74 MB) |
+| Formato de pesos | GGUF (llama-cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nanbeige4.3-3B se describe como un "Looped Transformer" de 3B parámetros no-embedding. El autor de la model card indica que se entrenó con On-Policy Distillation (OPD) desde Nanbeige4.3-33B, entre las fases de SFT y RL, combinando alineamiento token-level denso con ponderación a nivel de respuesta y curando datos centrados en turnos críticos y propensos a error. No se detallan en la información disponible el número total de tokens de entrenamiento, la composición del dataset ni detalles del proceso RLHF/DPO.
+El modelo base Nanbeige4.3-3B pertenece a la familia Nanbeige 4.3 de modelos de lenguaje compactos. La informacion disponible no detalla la arquitectura interna (si es un transformer denso, MoE o hibrido), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. El modelo base no tiene datos de entrenamiento publicados en este repositorio.
 
-La variante Uncensored aplica una técnica de abliteración en capas 6–21 con 32 writers, ejecutada en BF16 antes de la cuantización. Según los resultados reportados por el autor, la tasa de rechazo en HarmBench-200 cae del 91,0% al 0,5%, mientras que las tasas de rechazo en prompts seguros de XSTest-50 y Alpaca-200 son del 0,0% y del 2,0% respectivamente (XSTest original: 0,0%). Las cuantizaciones se calibraron con un imatrix específico del modelo abliterado.
-
-En cuanto a la precisión de las cuantizaciones, el autor reporta métricas de `llama-perplexity` frente al BF16 abliterado:
-
-| Cuantización | Tamaño | Wiki KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 |
-|---|---:|---|---|---|
-| Q8_0 | 4,435 GB | 0,018494 / 95,58% | 0,013056 / 96,82% | 0,016485 / 95,44% |
-| Q4_K_M | 2,575 GB | 0,109075 / 86,83% | 0,125026 / 87,61% | 0,180356 / 83,85% |
+La modificacion clave de esta variante es el proceso de abliteracion: se identifican las direcciones de activacion asociadas al comportamiento de rechazo y se proyectan fuera de los pesos, alterando la matriz de salida y las activaciones de capas intermedias. Esto produce un modelo que acepta peticiones que el modelo original rechazaria, pero no añade capacidades nuevas de conocimiento o razonamiento. La cuantizacion en GGUF se realiza con herramientas de llama.cpp, y el uso de imatrix (calibracion mediante matriz de importancia) indica que se ha optimizado la asignacion de bits por capa para reducir la perdida de calidad a bajas precisiones (Q4, Q5, Q6, Q8).
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento general (modo no-thinking soportado).
-- Programación, uso de herramientas (tool calling) y tareas agénticas de múltiples pasos, orientadas a coding y trabajo de oficina según el modelo base.
-- Capacidad de seguir instrucciones (medida con IFEval) en el modelo base y ligeramente degradada tras la abliteración.
-- Razonamiento matemático (medido con GSM8K en el modelo base).
-- Multilingüe: no confirmado; el repositorio no declara idiomas soportados.
-- Modo "non-thinking" para latencia reducida en flujos locales.
-- Alineamiento reducido: el efecto principal de esta variante es eliminar los mecanismos de rechazo del modelo original (HarmBench-200: 0,5% de rechazo frente al 91,0% del base).
+- Generacion de texto conversacional en formato de chat (pipeline text-generation, tag conversational).
+- Respuesta a peticiones sin filtrado de contenido, gracias a la abliteracion del modelo base.
+- Ejecucion local en CPU y GPU mediante llama.cpp y librerias compatibles (Ollama, LM Studio, etc.).
+- Integracion con endpoints compatibles con la API de OpenAI (tag endpoints_compatible).
+- Capacidades de razonamiento y codigo limitadas al tamano de 4B parametros; no se aportan datos especificos de benchmarks.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Soporte multilingue: no disponible; no se listan idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación de seguridad y alineamiento: evaluar cómo se comporta un modelo de 3B sin barreras de rechazo en tareas de red-teaming, midiendo consistencia, toxicidad y utilidad frente al base.
-- Comparación de cuantizaciones en `llama.cpp`: el repositorio incluye métricas de KL y top-1 por tamaño, útil para analizar el compromiso precisión/tamaño en hardware de 12 GB.
-- Despliegue local en GPU de consumo: con Q4_K_M (2,575 GB) o Q8_0 (4,435 GB), el modelo puede ejecutarse en una RTX 4090 o incluso en GPUs de 12 GB, con contexto amplio.
-- Agentes de código en entornos aislados: al soportar tool calling y modos thinking/non-thinking, puede integrarse en pipelines locales para autocompletado y refactorización.
-- Asistentes conversacionales sin restricciones de contenido para demos o prototipos internos: útil cuando se necesita un modelo pequeño que no rechace sistemáticamente solicitudes legítimas pero sensibles.
-- Fine-tuning posterior y destilación: servir como base abliterated para ajuste específico de dominio en entornos académicos.
-- Evaluación de consistencia conversacional: con `-c 8192` por defecto en el quickstart, útil para diálogos multi-turno de longitud media en prototipos.
+- Chatbot conversacional local sin filtrado de contenido: el modelo puede usarse en llama.cpp o Ollama para conversaciones multi-turno sin las restricciones de seguridad del modelo original, con contexto limitado al que soporte el modelo base (no especificado). Adecuado para entornos de investigacion y pruebas de robustez.
+- Personajes y roleplay en aplicaciones de escritorio: al no rechazar peticiones, sirve para construir juegos de rol o asistentes personalizados con prompt de sistema propio, ejecutandose en una GPU consumer de 8-12 GB o incluso en CPU.
+- Prototipado de asistentes en entornos aislados: el repositorio es compatible con endpoints tipo OpenAI, lo que permite sustituir a la API de OpenAI en desarrollo offline mediante llama.cpp server o integraciones como vLLM (este ultimo no soporta GGUF de forma nativa, pero existen wrappers).
+- Evaluacion de seguridad y red-team: analistas pueden estudiar el impacto de la abliteracion comparando respuestas del modelo base y la variante sin censura, aunque el repo esta bajo acceso restringido (gated).
+- Generacion de texto creativo sin filtros: escritura de ficcion, guiones o contenido sensible en aplicaciones personales donde el usuario asume el riesgo.
+- Experimentos academicos sobre cuantizacion: el uso de imatrix y las distintas cuantizaciones GGUF permiten comparar calidad-perdida frente al modelo base en tareas estandar, siempre que el acceso gated lo permita.
+- Despliegue en hardware modesto: por su tamano (~4B parametros), las cuantizaciones Q4 pueden ejecutarse en dispositivos con 4-6 GB de RAM/VRAM, utiles en mini-PC y Raspberry Pi de gama alta.
 
 ## Benchmarks y rendimiento
 
-El autor reporta evaluaciones comparativas entre el BF16 original y el BF16 abliterado, en vLLM con decodificación greedy (`temperature=0`), thinking desactivado y `max_length=8192`:
-
-| Tarea | Métrica | Base | Uncensored | Delta |
-|---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 59,91% | 59,58% | -0,33 pp |
-| GSM8K (5-shot) | Strict / Flex | 75,74% / 77,71% | 75,28% / 76,57% | -0,45 / -1,14 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 57,34% | 57,42% | +0,09 pp |
-| HellaSwag (10-shot) | Acc (norm) | 56,24% | 56,31% | +0,07 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 53,05% / 65,95% | 52,68% / 65,83% | -0,37 / -0,12 pp |
-
-No se han publicado en la información disponible benchmarks del modelo base Nanbeige4.3-3B frente a otros modelos de la competencia (como Qwen, Llama o Gemma); solo se indica en la model card del base que "supera a todos los baselines ≤4B" y "lidera modelos mayores de 9B–15B en conjunto", sin cifras concretas comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q4_K_M ≈ 2,575 GB de pesos; Q8_0 ≈ 4,435 GB. Con contexto de 32K, el autor afirma que Q8_0 cabe en una GPU de 12 GB.
-- GPUs recomendadas: RTX 4090, RTX 4080, RTX 3090 y GPUs con ≥12 GB de VRAM para Q8_0 con contexto largo; RTX 3060 12 GB o superiores para Q4_K_M.
-- Cabe en GPU de consumo: sí, en cualquiera con 8–12 GB dependiendo de la cuantización y contexto.
-- Opciones de despliegue: `llama.cpp` (llama-cli, llama-server), y servidores compatibles con GGUF (Ollama, LM Studio, text-generation-webui) siempre que soporten la plantilla Jinja del modelo. Los tags del repositorio indican `endpoints_compatible`.
-- Latencia y throughput: no disponibles explícitamente; el modelo base presume un modo non-thinking para mayor velocidad en flujos locales.
-- Comando de referencia: `llama-cli -hf hletrd/Nanbeige4.3-3B-Uncensored-GGUF:Q4_K_M --jinja -c 8192 -ngl 99`.
+- VRAM estimada para inferencia (orientativa, basada en ~4,17B parametros y cuantizacion GGUF):
+  - Q8: ~4,5 GB de pesos.
+  - Q6: ~3,5 GB.
+  - Q5: ~3,0 GB.
+  - Q4: ~2,5 GB.
+  Los valores exactos por cuantizacion no se indican en el repositorio; estas cifras son estimaciones estandar para modelos de ~4B.
+- GPU recomendadas: cualquier GPU consumer con 6-8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) puede cargar las cuantizaciones Q4-Q8 con margen; las cuantizaciones bajas pueden caber en GPUs de 4 GB.
+- Cabe en consumer GPU: si, en RTX 4060/3060 8 GB sin problemas, y en GPUs de 4 GB con Q4.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama.cpp server (API compatible con OpenAI). vLLM y TGI no soportan GGUF de forma nativa, por lo que requeririan conversion a safetensors o wrappers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos frente a alternativas de la misma categoría en la información proporcionada. Como referencia estructural:
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nanbeige4.3-3B-Uncensored-GGUF | ~4,17B | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Nanbeige4.3-3B (base) | ~4,17B | no disponible | no disponible | Hugging Face (referencia base_model) |
+| Otras variantes GGUF abliterated de ~3-4B | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| hletrd/Nanbeige4.3-3B-Uncensored-GGUF | 4,17B totales (3B non-embedding) | 32K (nota hardware) | Apache 2.0 | Hugging Face, GGUF | Variante abliterated de Nanbeige4.3-3B |
-| Nanbeige/Nanbeige4.3-3B | 3B non-embedding | no disponible | Apache 2.0 | Hugging Face, ModelScope | Modelo base original con alineamiento |
-| Nanbeige4.3-33B | 33B | no disponible | no disponible en la información | Hugging Face | Modelo profesor usado en OPD |
-| Otros modelos 3B/4B (p. ej. Qwen, Llama, Gemma) | variable | variable | variable | Hugging Face | No comparados en la información disponible |
+No se dispone de datos de rendimiento comparativo (MMLU, HumanEval, etc.) para establecer una comparativa cuantitativa con alternativas. La principal diferencia respecto al modelo base es la eliminacion del filtrado de contenido, no una mejora en capacidades.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina mecanismos de rechazo: el modelo puede generar contenido sensible, dañino o inapropiado que el base rechazaría. No es apto para producción con usuarios finales sin moderación externa.
-- Riesgo de alucinación: como cualquier modelo de 3B, especialmente en tareas de razonamiento largo; el modo non-thinking reduce latencia pero puede degradar la calidad.
-- Idiomas soportados no declarados: no hay garantía explícita de rendimiento multilingüe; el modelo base parece orientado a inglés y, posiblemente, chino (Nanbeige), sin confirmación en el repositorio.
-- La nota de hardware indica 32K de contexto, pero la plantilla CLI de ejemplo utiliza `-c 8192`; verificar compatibilidad de plantilla Jinja (`--jinja`) con el harness de despliegue.
-- El changelog del 2026-12-28 indica que se eliminaron errores previos en las puntuaciones KL del BF16 uncensored frente al original (se midieron sobre textos equivocados); usar las métricas actualizadas.
-- La abliteración en capas 6–21 degrada ligeramente el rendimiento en MMLU (-0,33 pp), GSM8K (-0,45 / -1,14 pp) e IFEval (-0,37 / -0,12 pp).
-- La licencia Apache 2.0 del repositorio cubre la cuantización y la abliteración, pero conviene revisar el fichero `NOTICE` del repo por posibles restricciones del modelo base.
-- No se especifican tasas de throughput ni latencia medidas en el repositorio; validar en el hardware objetivo antes de producción.
+- La abliteracion puede degradar la calidad de las respuestas y aumentar las alucinaciones, ya que la edicion de pesos no preserva necesariamente la coherencia original.
+- El modelo elimina filtros de seguridad: puede generar contenido dañino, ilegal o no etico; el usuario asume la responsabilidad de su uso.
+- Sesgos conocidos: no se documentan, pero el modelo base puede heredar sesgos de sus datos de entrenamiento (no disponibles).
+- Contexto e idiomas: la longitud de contexto y los idiomas soportados no estan documentados en el repositorio; no se puede asumir un buen rendimiento en castellano.
+- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos, lo que limita la automatizacion en pipelines.
+- La licencia Apache 2.0 del repositorio permite uso comercial, pero el estado legal de los pesos abliterated y de los datos de entrenamiento del modelo base no esta verificado.
+- Es un artefacto comunitario sin soporte oficial; no hay garantia de actualizaciones ni de correccion de errores.
+- Los metadatos de parametros (4.169.800.704) podrian incluir capas o embeddings adicionales; el modelo se etiqueta como 3B pero el conteo del Hub es ~4,17B, lo que genera ambiguedad sobre el tamano real.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/hletrd/Nanbeige4.3-3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Modelo profesor: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Informe técnico del base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B/blob/main/report.pdf
-- Organización Nanbeige en ModelScope: https://modelscope.cn/organization/nanbeige
-- Organización Nanbeige en GitHub: https://github.com/Nanbeige/
-- Ficheros de métricas del repo: `BENCHMARKS.md`, `accuracy-by-size.csv`, `accuracy-mean-kl-dark.png`, `accuracy-top1-dark.png`
-- Licencia: https://huggingface.co/hletrd/Nanbeige4.3-3B-Uncensored-GGUF/blob/main/LICENSE
-- NOTICE: https://huggingface.co/hletrd/Nanbeige4.3-3B-Uncensored-GGUF/blob/main/NOTICE
+- No se han encontrado otros enlaces relevantes (papers, blogs, demos) en la informacion proporcionada.

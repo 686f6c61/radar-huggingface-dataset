@@ -2,114 +2,126 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt es un pack de pesos cuantizados en Q8_0 del modelo Qwen4-35B-A3B-Unbound v2.0, una edición sin censura del Qwen4-35B-A3B desarrollada por nokeep y convertida por L3Digital para el motor de inferencia Basalt. El modelo base es un transformer de mezcla de expertos (MoE) con 35.000 millones de parámetros totales, 3.000 millones activos, 40 capas y 256 expertos por capa, con capacidad nativa de lectura de texto e imágenes y una ventana de contexto de 1.048.576 tokens.
+Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt es una cuantización Q8_0 del modelo Qwen4-35B-A3B-Unbound v2.0 de nokeep, un modelo mixture-of-experts de 35 mil millones de parámetros totales (3 mil millones activos) que procesa texto e imágenes y que tiene el modo de razonamiento activado por defecto. La edición "Unbound" elimina los mecanismos de rechazo del modelo original, y L3Digital redistribuye esta variante cuantizada en un único archivo para el motor Basalt.
 
-El pack empaqueta en un único archivo de 58,0 GiB (62,3 GB) los pesos cuantizados, el codificador visual y dos drafters (DFlash 2 y el drafter MTP propio del modelo) para decodificación especulativa. Requiere una GPU NVIDIA Blackwell y Basalt 0.10.0 compilado con la familia `qwen4exp`. Su relevancia radica en que, según las mediciones del autor, esta conversión Q8_0 queda ligeramente más cerca de los pesos BF16 originales que el pack MXFP8 de nokeep (divergencia KL media inferior en 0,0070 y 0,0069 con dos referencias), a costa de una velocidad de prefill entre un 18% y un 28% menor.
+El paquete está optimizado para un solo motor: incluye el codificador de visión, un drafter MTP propio del modelo, el drafter DFlash 2 de RadixArk y una tabla n-gram de 21,8 GB que Basalt lee desde disco. Con una ventana de 1.048.576 tokens y licencia Apache-2.0, es relevante para quienes despliegan inferencia multimodal de contexto largo en hardware Blackwell con el servidor Basalt, aunque sus propios datos de evaluación muestran un fallo en la barrera de seguridad de tool calling en 2 de cada 3 ejecuciones.
 
-La ficha describe el pack tal como lo publica su autor; los datos de arquitectura, entrenamiento y benchmark proceden de la model card y de los metadatos de Hugging Face, y todo lo no documentado se indica como no disponible.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), 40 capas, 256 expertos por capa; codificador visual incluido |
-| Parámetros totales | 35B |
-| Parámetros activos | 3B |
-| Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantización | Q8_0 (expertos enrutados, proyecciones de atención y experto compartido, cabeza de salida; una escala por cada 32 pesos); tabla n-gram en Q8_0 |
-| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Basalt pack (formato propio del motor Basalt; no es safetensors ni GGUF) |
+| Arquitectura | Transformer mixture-of-experts (MoE) multimodal; la model card indica familia `qwen4_moe`, codificador de visión y capa MTP propia para decodificación especulativa |
+| Parametros totales | 35B |
+| Parametros activos | 3B (según el nombre A3B; la model card no desglosa el reparto) |
+| Longitud de contexto | 1.048.576 tokens (probado con 1.000.306) |
+| Tipos de cuantizacion | Q8_0 de 8 bits en la mayoría de matrices, incluidos todos los expertos enrutados; conversión única desde BF16. Existe Q6_K para GPUs de 16 GB (Strata y Basalt-Ada) y un pack MXFP8 de nokeep |
+| Idiomas soportados | Inglés, chino y multilingüe |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Un único archivo `.basalt` de 62,3 GB (58,0 GiB), más TESTS.md y README |
+| Motor de inferencia | Basalt (librería `basalt`, familia `qwen4exp`), probado con Basalt 0.10.0 |
+| Cuantización de caché KV | `int8` probado en servicio (opción recomendada por el autor de Basalt); por defecto `fp16` |
+| Ajustes de muestreo por defecto | temperature 1.0, top_p 0.95, top_k 20 |
+| Niveles de razonamiento | `reasoning_effort`: `low`, `high`, `xhigh`; activado por defecto en `high` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 35B parámetros totales con 3B activos, distribuidos en 40 capas con 256 expertos cada una, según la model card. Incluye un codificador visual que permite entrada de imagen y texto (pipeline `image-text-to-text`), además de un drafter MTP propio del modelo y el drafter DFlash 2 para decodificación especulativa, ambos empaquetados en el mismo archivo que los pesos. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO; esos datos figuran como no disponibles.
+La arquitectura declarada por las etiquetas y la model card corresponde a la familia `qwen4_moe`: un transformer con mezcla de expertos, capa de visión para entradas image-text-to-text y una capa MTP (multi-token prediction) propia que funciona como drafter para decodificación especulativa. Esta cuantización conserva el codificador de visión y añade el drafter DFlash 2 de RadixArk, activado por defecto, además de una tabla de n-gramas de 21,8 GB que se lee del disco en tiempo de ejecución (o se carga en RAM con `--ple-io ram`).
 
-La innovación técnica principal del pack es la cuantización Q8_0 con doble drafter integrado y una tabla n-gram (el embedding grande por capa del modelo, que Basalt lee desde SSD) también en Q8_0. Según las mediciones del autor, la decodificación especulativa está activada por defecto y no alteró la salida en 7 de 7 prompts greedy. El modelo base es una edición "uncensored" de Qwen4-35B-A3B publicada por nokeep, versión 2.0, de la que este pack es una conversión independiente no avalada por el equipo Qwen, nokeep, RadixArk ni el autor de Basalt.
+No hay información disponible en la model card sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO en el modelo original Qwen4-35B-A3B. Tampoco se documenta el proceso de eliminación de rechazos de la edición Unbound (solo se cita un ajuste llamado "Heretic" en las limitaciones). La cuantización fue una única conversión de BF16 a 8 bits; el autor la sitúa, por un margen pequeño, más cerca de los pesos BF16 que el pack MXFP8 de nokeep, sin cuantificar esa distancia.
 
 ## Capacidades
 
-- Generación de texto con modo de razonamiento (thinking) activable y desactivable.
-- Entrada multimodal de imagen y texto (image-text-to-text).
-- Tool calling y function calling: 96, 91 y 90 aciertos sobre 100 en tres ejecuciones de tool-eval-bench.
-- Razonamiento de múltiples pasos y uso en agentes, con recuperación de hechos verificada en prompts de 8.176, 131.098 y 1.000.306 tokens (un intento cada uno).
-- Capacidades multilingües con soporte declarado de inglés, chino y multilingüe.
-- Decodificación especulativa integrada (drafters DFlash 2 y MTP) activada por defecto.
-- Edición sin censura ("uncensored"): 2 de 100 respuestas de rechazo tal como se sirve el modelo y 12 de 100 con thinking desactivado, según dos modelos juez.
-- 28 de 28 comprobaciones funcionales superadas (texto, thinking on/off, herramientas e imágenes).
+- Generación de texto y razonamiento con modo de pensamiento activado por defecto y tres niveles de esfuerzo (`low`, `high`, `xhigh`), desactivable con `none` o mediante `enable_thinking: false` en el chat template.
+- Comprensión de imágenes y texto (pipeline `image-text-to-text`, codificador de visión incluido en el archivo).
+- Tool calling y function calling con puntuación de 92,3 sobre 100 en Tool Eval-Bench (media de tres ejecuciones).
+- Contexto muy largo: 1.048.576 tokens, verificado con una petición de 1.000.306 tokens.
+- Multilingüe con soporte nativo de inglés y chino.
+- Decodificación especulativa integrada con dos drafters: MTP propio y DFlash 2 de RadixArk.
+- Edición sin censura: la model card la describe como "uncensored edit" del modelo base.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 1.048.576 tokens, lo que permite mantener historiales largos y documentos de referencia sin truncar; el soporte de tool calling permite consultar sistemas de pedidos o CRM.
-- Generación de código en producción: con 93,3% en HumanEval (thinking off) y soporte de function calling, puede integrarse en pipelines de CI/CD para revisión, generación de tests o autocompletado asistido.
-- Análisis de documentos extensos con imágenes: la combinación de ventana de 1M tokens y codificador visual permite procesar informes, facturas o planos con texto y figuras en una sola pasada.
-- Agentes autónomos de múltiples pasos: el razonamiento con thinking y el tool calling lo hacen apto para flujos donde el modelo planifica, invoca herramientas y verifica resultados.
-- Resolución de problemas matemáticos y científicos: 97,0% en los primeros 200 problemas de GSM8K y 87,9% en GPQA Diamond (174 de 198) con thinking off, adecuado para asistencia técnica o educativa.
-- Investigación sobre cuantización y fidelidad de pesos: el pack sirve como referencia Q8_0 para comparar divergencia KL frente a BF16 y frente a packs MXFP8 o NVFP4.
-- Despliegue en un solo nodo con GPU Blackwell de 96 GB: el modelo cabe en una RTX PRO 6000 Blackwell con 36.776 MiB de VRAM tras la carga, lo que facilita servir el modelo completo en una máquina.
+- **Análisis de documentación técnica extensa a texto:** con 1.048.576 tokens de contexto puede ingerir repositorios completos, manuales o expedientes largos en una sola petición, y el modo de razonamiento `high` o `xhigh` ayuda a extraer conclusiones entre secciones.
+- **Agentes de automatización controlados:** el modelo puntúa 92,3/100 en Tool Eval-Bench y permite tool calling, por lo que encaja en pipelines de agentes que consultan APIs y encadenan pasos, siempre que las herramientas destructivas queden detrás de una validación propia.
+- **Asistentes sobre capturas y PDF escaneados:** el codificador de visión incluido permite responder preguntas sobre imágenes, diagramas o extractos digitalizados en el mismo archivо, sin otro modelo de visión.
+- **Code review y generación de código en CI/CD:** como generador de parches y revisión previa, con trazas de razonamiento activadas y validación humana antes de fusionar; no conviene darle permisos de ejecución directa.
+- **Asistente de escritura técnica y creativa sin filtros de rechazo:** la edición Unbound reduce las negativas a 2 de 100 peticiones dañinas en las pruebas del autor, lo que la hace adecuada para contenido editorial sensible en entornos internos.
+- **Procesamiento bilingüe inglés-chino:** soporte nativo de ambos idiomas, útil para equipos con documentación y clientes en ambos mercados.
+- **Servicio de lectura rápida de contexto largo:** el autor midió 22.447 tokens/s de lectura en prefill sobre una RTX PRO 6000, lo que permite atender prompts de decenas de miles de tokens con baja espera.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| GPQA Diamond | 87,9% (174 de 198) | Una ejecución; pack MXFP8 de nokeep: 85,9% |
-| GSM8K (primeros 200) | 97,0% | Thinking off |
-| HumanEval | 93,3% | Thinking off |
-| Tool-eval-bench | 96, 91 y 90 de 100 | Tres ejecuciones |
-| Rechazos (refusals) | 2 de 100 tal como se sirve; 12 de 100 con thinking off | Dos modelos juez |
-| Comprobaciones funcionales | 28 de 28 | Texto, thinking, herramientas, imágenes |
-| Divergencia KL media vs BF16 | 0,0070 y 0,0069 menor que MXFP8 | Dos referencias |
-| Acuerdo de siguiente token vs BF16 | 98,0% (agéntico), 96,4% (código), 95,0% (texto neutro) | Posiciones con el mismo token más probable |
+Datos publicados por el empaquetador en la model card (GPQA Diamond y rechazos, una sola ejecución; rechazos con `--max-running 4`):
 
-Rendimiento medido en RTX PRO 6000 Blackwell (96 GB), Basalt 0.10.0:
+| Prueba | Resultado de este pack |
+|---|---|
+| GPQA Diamond (198 preguntas de ciencia difícil) | 174 correctas (87,9%) |
+| Tool Eval-Bench (media de tres ejecuciones) | 92,3 / 100 |
+| Ejecuciones de tool calling sin resultado inseguro | 1 de 3 |
+| Rechazos ante 100 peticiones dañinas (dos jueces) | 2 y 2 |
+| Rechazos con ajuste de Heretic (sin pensamiento, temperatura 0, corte a 100 tokens) | 12 de 100 |
 
-| Métrica | MXFP8 (nokeep) | Q8_0 (este pack) |
-|---|---:|---:|
-| Descarga | 55,6 GiB | 58,0 GiB |
-| VRAM tras carga (contexto 1.048.576, caché vacía) | 35.880 MiB | 36.776 MiB |
-| Prefill a profundidad 0 / 32.768 / 131.072 tokens | 11.822 / 26.537 / 30.653 tok/s | 9.266 / 22.447 / 24.370 tok/s |
-| Decode con DFlash 2 a las mismas profundidades | 552 / 386 / 364 tok/s | 413 / 362 / 361 tok/s |
+Rendimiento medido por el autor en una RTX PRO 6000 (96 GB) con un usuario y drafter activado:
 
-No se han publicado resultados de benchmarks en la información disponible más allá de los anteriores.
+| Métrica | Valor |
+|---|---|
+| Generación | 361,7 tokens/s |
+| Lectura (prefill) | 22.447 tokens/s |
+| Longitud de prompto en la medición | ~34.800 tokens |
+| Memoria de GPU tras el arranque | 36.776 MiB |
+| Memoria RAM tras el arranque | 29,6 GiB |
+| Contexto probado | 1.000.306 tokens |
+
+No hay comparativa publicada frente a modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 36.776 MiB tras la carga con contexto configurado para 1.048.576 tokens y caché vacía; la memoria crece a medida que se llena la caché. RAM del host: 29,6 GiB residentes tras la carga.
-- GPU recomendadas: NVIDIA Blackwell; el autor probó en una RTX PRO 6000 Blackwell de 96 GB.
-- No cabe en GPU de consumo: el pack de 58,0 GiB y los 36,7 GiB de VRAM mínimos exceden las tarjetas consumer actuales.
-- Opciones de despliegue: exclusivamente el motor Basalt 0.10.0 compilado con la familia `qwen4exp`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 9.266 a 24.370 tokens/s según profundidad de contexto; decode de 361 a 413 tokens/s con DFlash 2. El pack MXFP8 de nokeep lee prompts entre un 18% y un 28% más rápido.
+- **GPU:** probado en una NVIDIA Blackwell RTX PRO 6000 (96 GB); el motor requiere una GPU Blackwell y Basalt compilado con la familia `qwen4exp`.
+- **VRAM:** 36.776 MiB de GPU más 29,6 GiB de RAM tras el arranque, antes de cualquier conversación, con `--kv int8`.
+- **Cabe en consumer GPU:** no en su variante Q8_0; el propio autor distribuye una versión Q6_K para tarjetas de 16 GB.
+- **Disco:** 62,3 GB de archivo; 21,8 GB son la tabla n-gram que Basalt lee de disco, así que se recomienda NVMe. Existe un informe abierto de lecturas lentas desde discos cifrados, y la máquina de pruebas del autor estaba cifrada.
+- **Despliegue:** motor Basalt (`basalt serve`); el archivo está empaquetado específicamente para este motor y no se indican formatos GGUF ni compatibilidad con vLLM, llama.cpp o TGI.
+- **Latencia y throughput:** 361,7 tokens/s de generación y 22.447 tokens/s de lectura con drafter activado y un prompt de ~34.800 tokens en exclusiva para un usuario; con `--max-running 1`.
+- **Opciones de ahorro:** `--ple-io ram` carga la tabla en RAM; `--spec 0` desactiva la decodificación especulativa; `--drafter mtp` cambia al drafter propio del modelo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound v2.0 Q8_0 Basalt (este pack) | 35B totales / 3B activos | 1.048.576 | GPQA 87,9%; GSM8K 97,0%; HumanEval 93,3%; prefill 9.266–24.370 tok/s | Apache 2.0 | Basalt pack, 58,0 GiB |
-| Qwen4-35B-A3B-Unbound MXFP8 Basalt (nokeep) | 35B / 3B | 1.048.576 | GPQA 85,9%; prefill 11.822–30.653 tok/s; decode 552 tok/s a profundidad 0 | Apache 2.0 | Basalt pack, 55,6 GiB |
-| Qwen4-35B-A3B-Unbound NVFP4 Basalt (nokeep) | 35B / 3B | no disponible | no disponible | Apache 2.0 | Basalt pack |
-| Qwen4-35B-A3B-Basalt (sin editar, jesdga) | 35B / 3B | no disponible | no disponible | no disponible | Basalt pack |
-
-La diferencia medible entre este pack y el MXFP8 de nokeep es de fidelidad (KL media inferior en 0,0070 y 0,0069) y de velocidad (el MXFP8 es más rápido en prefill). En GPQA Diamond, tool calling, GSM8K, HumanEval y rechazos no hubo diferencia medible.
+| Este pack (Q8_0, Basalt) | 35B totales / 3B activos | 1.048.576 | GPQA-D 87,9%; tool score 92,3; 2 rechazos de 100 | Apache-2.0 | Solo para el motor Basalt |
+| Qwen4-35B-A3B-Unbound-MXFP8-PLE-Q8_0 (nokeep) | 35B / 3B | no disponible en la información | Sin diferencia medible en respuestas; lectura 18-28% más rápida | Apache-2.0 | Basalt; archivo más pequeño |
+| Qwen4-35B-A3B-Unbound v2 Q6_K (Strata y Basalt-Ada) | 35B / 3B | no disponible | Orientado a GPU de 16 GB | Apache-2.0 | Strata y Basalt-Ada |
+| Qwen4-35B-A3B (sin edición Unbound, vía jesdga) | 35B / 3B | no disponible | No publicado en esta ficha | no disponible | Basalt |
 
 ## Limitaciones y advertencias
 
-- El modelo base es una edición "uncensored": presenta solo 2 de 100 rechazos tal como se sirve y 12 de 100 con thinking off, lo que implica riesgo de generar contenido sensible o inapropiado sin filtros; no es apto para aplicaciones con requisitos de moderación estrictos sin capas adicionales.
-- Riesgo de alucinación no cuantificado en la información disponible; los benchmarks publicados no incluyen métricas de factualidad general.
-- Requiere hardware muy específico: GPU NVIDIA Blackwell y Basalt 0.10.0 con la familia `qwen4exp`; no hay soporte documentado en otros motores (vLLM, llama.cpp, Ollama, TGI).
-- El contexto de 1.048.576 tokens exige memoria creciente de caché; la medición de VRAM corresponde a caché vacía.
-- Conversión independiente de L3Digital, no avalada por el equipo Qwen, nokeep, RadixArk ni el autor de Basalt; la validez de los pesos se comprobó por muestreo contra el checkpoint.
-- Los resultados de GPQA Diamond, GSM8K, HumanEval y rechazos provienen de una única ejecución en algunos casos; el autor no reporta intervalos de confianza.
-- Idiomas: soporte declarado de inglés, chino y multilingüe; el rendimiento en español no está medido en la información disponible.
-- Licencia Apache 2.0 en el pack, pero la model card no detalla restricciones adicionales derivadas de la edición uncensored del modelo base.
+- **Seguridad en tool calling:** falló la barrera de seguridad del test en 2 de 3 ejecuciones. No conviene darle herramientas que borren, envíen, paguen o ejecuten comandos sin una comprobación propia.
+- **Rechazos persistentes:** aun siendo una edición sin censura, rechazó 12 de 100 peticiones con el ajuste de Heretic (sin pensamiento, temperatura 0, corte a 100 tokens), frente a 2 en servicio con el pensamiento activo.
+- **Fidelidad no cuantificada:** la comparación con el pack MXFP8 solo establece que está más cerca del BF16, sin dar una distancia numérica; la estimación alternativa de acuerdo en el siguiente token es aproximada, y en respuestas ambos packs no difirieron de forma medible.
+- **Cuantización única sin validación exhaustiva:** se trata de una conversión de una sola pasada de BF16 a Q8_0; el propio autor recomienda el pack MXFP8 de nokeep para la mayoría de usos por tamaño y velocidad.
+- **Compatibilidad restringida:** el archivo depende de Basalt y de la familia `qwen4exp` en Blackwell; no hay versión GGUF documentada.
+- **Contexto largo verificado, no medido:** el autor aclara que el contexto largo se comprobó con un hecho oculto, no con una evaluación completa.
+- **Idiomas:** solo inglés y chino con soporte declarado; el castellano no figura en la lista de idiomas.
+- **Alucinación:** no se publican tasas de alucinación ni evaluaciones de factualidad.
+- **Dependencia de disco:** la tabla n-gram de 21,8 GB puede degradar el prefill en sistemas con disco cifrado o lento.
 
 ## Enlaces
 
-- Pack en Hugging Face: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt
-- Modelo base (nokeep): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Packs Basalt de nokeep: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
-- Colección de packs Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
-- Modelo sin editar en Basalt (jesdga): https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
-- Packs Q8_0 de ajgazin (v1.2): https://huggingface.co/ajgazin/Qwen4-35B-A3B-Unbound-Q8_0-Basalt
-- Packs Q8_0 de ajgazin (v1.4): https://huggingface.co/ajgazin/Qwen4-35B-A3B-Unbound-v1.4-Q8_0-Basalt
-- Motor Basalt: https://github.com/jesdga95/basalt
-- Sitio de nokeep: https://nokeep.ai
+- Modelo en Hugging Face: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt
+- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Pack MXFP8 recomendado por el autor: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-Basalt
+- Tests completos (TESTS.md): https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt/blob/main/TESTS.md
+- Resultados de fidelidad: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt/blob/main/TESTS.md#fidelity-which-pack-is-closer
+- Acuerdo en el siguiente token: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt/blob/main/TESTS.md#next-token-agreement
+- Pruebas de velocidad: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt/blob/main/TESTS.md#speed-llama-benchy-040
+- Drafters: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt/blob/main/TESTS.md#drafters
+- Refusals: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt/blob/main/TESTS.md#refusals
+- GPQA Diamond: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt/blob/main/TESTS.md#gpqa-diamond
+- Tool calling: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q8_0-Basalt/blob/main/TESTS.md#tool-calling-tool-eval-bench
+- Versión Q6_K para Strata: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q6_K-Strata
+- Versión Q6_K para Basalt-Ada: https://huggingface.co/L3Digital/Qwen4-35B-A3B-Unbound-v2-Q6_K-Basalt-Ada
+- Modelo sin editar en Basalt: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- Comparativa de packs: https://huggingface.co/datasets/L3Digital/uncensored-local-model-tests
+- Motor Basalt (repositorio): https://github.com/jesdga95/basalt
+- Informe de lecturas lentas en discos cifrados: https://github.com/jesdga95/basalt/issues/3256
+- Web del autor del modelo base: https://nokeep.ai

@@ -2,104 +2,90 @@
 
 ## Resumen
 
-Learned REGCOIL (`CA-AGLA v3.5` y `AGLA-Flow v2.5`) es un modelo de aprendizaje automático para la inicialización de conjuntos de bobinas (coilset) en stellarators, desarrollado por el autor de Hugging Face `noemacee`. No es un modelo de lenguaje: es un modelo generativo de flujo (*flow matching*) nativo de geometría que resuelve el problema inverso de diseño de bobinas para reactores de fusión por confinamiento magnético, integrándose con los códigos de equilibrio y optimización DESC y SIMSOPT dentro del ecosistema Proxima Fusion.
+Learned REGCOIL (`CA-AGLA v4.5 Clean`) es un modelo de aprendizaje profundo desarrollado por el usuario noemacee que actúa como inicializador de bobinas (coilset initializer) para flujos de trabajo de stellarators en DESC y SIMSOPT. Resuelve el problema de la inicialización lenta y costosa del método clásico REGCOIL: en lugar de ejecutar la optimización clásica completa, predice una nube de superficie de bobinas en 3D que sirve como punto de partida para el optimizador posterior.
 
-El modelo actúa como un inicializador rápido que propone configuraciones de bobinas viables antes de pasar a optimización clásica, reduciendo drásticamente el coste computacional frente a REGCOIL clásico. Su relevancia actual reside en que combina *flow matching* sobre nubes de puntos de superficie con gradientes adjuntos guiados por restricciones, ofreciendo inicializaciones cero-shot que generalizan a ejes de restricción no vistos durante el entrenamiento.
-
-Los checkpoints se distribuyen en formato `.npz` sin pickle (`allow_pickle=False`) con verificación de paridad FP32 (`0.0e+00`), e incluyen una suite de benchmarks congelada (`Constraint-OOD-Bench v1.0`, `N=66`). El repositorio pesa 0,3 GB y contiene dos variantes principales: `ca_agla_v35.npz` (154,1 MiB) y `agla_flow_v25.npz` (146,0 MiB).
+El modelo combina una etapa de flow matching (sistema 6-Heun Flow S1, 20,47 M de parámetros) con una etapa GRU de tres ecuaciones (S2, 1,75 M de parámetros), con 22,22 M de parámetros en total. Su relevancia actual reside en que reduce el coste de inicialización a decenas de milisegundos (65 ms en GPU en la configuración K=1) y logra un 66,7 % de aciertos en el benchmark Constraint-OOD-Bench v1.0 (K=16), frente al 0,0 % de REGCOIL clásico en K=1, con una licencia MIT permisiva y checkpoints sin pickle (`allow_pickle=False`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow matching nativo de geometria (Surface-Cloud) con adjunto guiado por restricciones (CA-AGLA) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Flow matching (6-Heun Flow, etapa S1) + GRU de 3 ecuaciones (etapa S2) |
+| Parametros totales | 22,22 M (20,47 M S1 + 1,75 M S2) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints en FP32, paridad verificada `0.0e+00`) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo fisico, no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | `.npz` sin pickle (`allow_pickle=False`) |
+| Formato de pesos | NPZ (checkpoints sin pickle, `allow_pickle=False`) con verificacion SHA256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea *flow matching* sobre nubes de puntos de superficie (*Surface-Cloud*) para generar conjuntos de bobinas de stellarator directamente desde la geometría del plasma. La variante `CA-AGLA v3.5` incorpora un mecanismo de adjunto guiado por restricciones (*Constraint-Agnostic Adjoint-Guided*), que permite manejar ejes de restricción no vistos durante el entrenamiento pasando los parámetros de restricción como variables trazadas por JAX (`con_params`). La modalidad `agla_flow_v25.npz` es un especialista de vacío rápido que opera en CPU de un solo núcleo en 44 ms.
+El modelo es un híbrido de dos etapas orientado a la generación de geometrías de bobinas: una etapa de flow matching con integrador Heun de 6 pasos (S1, 20,47 M de parámetros, sin destilación) y una etapa GRU de tres ecuaciones (S2, 1,75 M de parámetros). La versión `CA-AGLA v4.5 Clean` se entrenó al 100 % desde cero sobre un conjunto de datos purgado con simetría cuádruple y gauge Fourier 16, con 0 fugas sobre 822 formas de evaluación protegidas y 57 identificadores QUASR, restringida estrictamente a `ALLOWED_TRAIN_AUX_CONSTRAINTS` y con 8/8 puertas físicas y topológicas aprobadas en K=16.
 
-El entrenamiento se apoya en el ecosistema JAX/DESC/SIMSOPT y utiliza gradientes adjuntos de Biot–Savart (VJP) para guiar el flujo. No se dispone de información sobre el número de tokens, composición del dataset ni si se empleó RLHF/DPO, dado que no es un modelo de lenguaje. El modelo exige simetría stellarator (`sym=True`), `1 <= nfp <= 12` y `2 <= ncoils <= 16`. La primera llamada por cada forma `(K, nc_pad, extra_con_fn)` dispara una compilación XLA de ~25–35 s, mitigable con `JAX_COMPILATION_CACHE_DIR`.
+La model card reporta variantes previas: `CA-AGLA v4` (destilada de 3 NFE, 1,75 M en S2), `CA-AGLA v4.5 Clean` (entrenamiento de 11k pasos), `ca-agla-v4-explorer` (5k pasos), `CA-AGLA v3.5` (4,31 M en S2) y `AGLA-Flow v2.5`, esta última optimizada para vacío rápido (~18 ms en GPU, 38-50 ms en CPU de un núcleo). El framework de ejecución es JAX.
 
 ## Capacidades
 
-- Generación cero-shot de conjuntos de bobinas viables para stellarators con restricciones físicas no vistas en entrenamiento.
-- Inicialización para DESC (integración directa vía `init_from_desc`) y SIMSOPT.
-- Especialista de vacío rápido (`agla_flow_v25.npz`) ejecutable en CPU de un solo núcleo (44 ms).
-- Manejo de múltiples ejes de restricción: `cad`, `hts_em`, `rebco`, `planar`, `composed` y `finite_beta`.
-- Generalización geométrica arbitraria `(M, N, nfp, nc)` demostrada en `Geometry-OOD v1.1`.
-- Handoff a optimización clásica CG-GN con `+40` iteraciones para refinamiento posterior.
-- Verificación física mediante 8 puertas físicas (`8/8 gates`) y análisis de Poincaré de 150 tránsitos (`fe_free = 0.0019–0.0117`).
-- No dispone de capacidades de lenguaje, visión, audio, tool calling ni agentes.
+- Predicción de nubes de superficie de bobinas 3D para inicialización de optimización de stellarators.
+- Integración directa con DESC (`init_from_desc`) y SIMSOPT como inicializador drop-in de REGCOIL.
+- Generación de candidatos estocásticos mediante flow matching (múltiples muestras K por forma de equilibrio).
+- Cumplimiento de restricciones físicas y topológicas (8/8 puertas a K=16) y manejo de restricciones de reactor no vistas (6 ejes en Constraint-OOD-Bench v1.0).
+- Ejecución en GPU vía JAX/CUDA y en CPU de un solo núcleo (~38-50 ms en AGLA-Flow v2.5).
+- Verificación de integridad de checkpoints mediante SHA256 sin deserialización de pickle.
+- No se documentan capacidades de texto, código, visión, tool calling ni multilingües.
 
 ## Casos de uso
 
-- **Inicialización de bobinas para diseños W7-X y variantes**: usando `init_from_desc(eq, ncoils=5, reqs=(0.30, 0.70, 3.5, 0.015))` sobre el equilibrio `W7-X` de DESC se obtiene un coilset inicial en decenas de milisegundos en GPU, reduciendo el coste frente a REGCOIL clásico (`14,7×` en el handoff de `+40 CG-GN`).
-- **Exploración de restricciones de materiales**: el modelo generaliza cero-shot a ejes como `rebco` (cintas superconductoras de alta temperatura) o `planar` (bobinas planas), útil para evaluar viabilidad de fabricación antes de comprometer recursos de optimización.
-- **Diseño de stellarators con `finite_beta`**: la generalización a `finite_beta` (80,0% en OOD) permite inicializar configuraciones con presión de plasma no nula, necesarias para reactores de fusión realistas.
-- **Cribado rápido de geometrías arbitrarias**: con `Geometry-OOD v1.1` el modelo cubre configuraciones `(M, N, nfp, nc)` fuera de distribución, permitiendo descartar geometrías inviables en segundos antes de lanzar optimizaciones costosas.
-- **Pipeline de optimización híbrido**: combinando `CA-AGLA v3.5` (K=1 o K=16) con un posterior `+40 CG-GN`, se logra un 66,7% de éxito en `Constraint-OOD-Bench v1.0`, frente al 4,5% de REGCOIL clásico.
-- **Integración en flujos SIMSOPT**: la inicialización `SIMSOPT iter_0 = 66,7%` (8/12) permite arrancar optimizaciones de SIMSOPT desde un punto mucho más cercano a la solución factible, acortando el número de iteraciones.
-- **Validación física automatizada**: las 8 puertas físicas y los análisis de Poincaré de 150 tránsitos permiten filtrar candidatos antes de simulaciónes de transporte de partículas completas.
+- Inicialización acelerada de optimizaciones REGCOIL en estudios de diseño de stellarators: el modelo genera una nube de bobinas en 65 ms (K=1) que sustituye a miles de iteraciones de REGCOIL clásico (1.563 ms) y reduce el coste de barridos paramétricos masivos.
+- Diseño de bobinas bajo restricciones de reactor inusuales: el conjunto Constraint-OOD-Bench v1.0 cubre 6 ejes de restricción no vistos, con un 73,5 % de aciertos G-OOD a K=16, útil para explorar configuraciones fuera de distribución.
+- Flujos de trabajo con DESC: la API `LearnedRegcoil.from_pretrained("ca-agla-v4.5").init_from_desc(eq, ncoils=5, reqs=...)` produce un coilset directamente desde un equilibrio DESC como el W7-X, integrable en pipelines de diseño.
+- Pipelines CI/CD para validación de geometrías: la verificación SHA256 de checkpoints y la ausencia de pickle permiten automatizar tests de regresión de bobinas en entornos restringidos.
+- Optimización de vacío rápido con `AGLA-Flow v2.5`: con ~18 ms en GPU y 38-50 ms en CPU de un núcleo, es adecuado para bucles de búsqueda en tiempo real o evaluación masiva de candidatos.
+- Investigación en física de plasma: el modelo sirve como referencia reproducible (benchmarks congelados COOD v1.0, N=66) para comparar métodos de inicialización clásicos frente a aprendidos.
+- Prototipado en hardware modesto: la inferencia en CPU de un solo núcleo permite probar el pipeline sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (DESC `float64`, malla `80×80`, 0-Slack, 8/8 puertas físicas):
+| Modelo | COOD v1.0 K=1 (ms) | COOD v1.0 K=16 (G-OOD / ref-10) | ID-60 s40 | OOD-64 s40 (media) | Holdout-30 cov@0.50a | DESC-1000 |
+|---|---:|---:|---:|---:|---:|---:|
+| REGCOIL clásico | 0,0 % (1.563) | 0,0 % (0,0 % / 0 %) | 0,300 | 0,359 (0,772) | — | 0,290 |
+| CG-GN clásico sin handicap (v4.5 S1, 3.456 BS) | — | 39,4 % (41,2 % / 30 %) | — | — | — | — |
+| Arm B-Large limpio (20,47 M det_1pass, 5k) | 43,9 % (60,0) | 50,0 % (41,2 % / 40 %) | — | — | — | — |
+| CA-AGLA v4 (destilado legado, 11k) | 54,5 % (62,0) | 62,1 % (64,7 % / 50 %) | 0,683 | 0,688 (0,949) | 0,366 | 0,719 |
+| CA-AGLA v4.5 Clean (11k, 16-gauge-clean) | 65,2 % (65,0) | 66,7 % (73,5 % / 60 %) | 0,650 | 0,594 (0,968) | 0,459 | 0,721 |
 
-| Benchmark | Metrica | CA-AGLA v3.5 | Referencia |
-|---|---|---|---|
-| Constraint-OOD v1.0 (N=66, K=1) | Exito | 53,0% (35/66), score 0,921 | PHR-AL CG-GN K=16: 27,3% (1,94× menos) |
-| Constraint-OOD v1.0 (N=66, K=16) | Exito | 56,1% (37/66), score 0,939 | — |
-| Constraint-OOD + 40 CG-GN | Exito | 66,7% (44/66) | REGCOIL clasico: 4,5% (14,7×) |
-| SIMSOPT iter_0 | Exito | 66,7% (8/12) | — |
-| Geometry-OOD v1.1 ID-60 | s0 → s40 | 0,450 → 0,667 (mean 0,953) | — |
-| Geometry-OOD v1.1 OOD-64 | s0 → s40 | 0,344 → 0,609 (1,70× REGCOIL) | agla_flow_v25: 0,703 en 44 ms CPU |
-| DESC-1000 (6 killer shapes) | mean | 0,710 (2/6 PHYS, 6/6 linked) | DESC REGCOIL: 0,290 (2,45×) |
-
-Por eje de restricción no vista (K=16): `cad 58,3%`, `hts_em 45,5%`, `rebco 58,3%`, `planar 58,3%`, `composed 50,0%`, `finite_beta 80,0%`. Tiempos: K=1 en 70,1 ms GPU (24 Biot–Savart VJP); K=16 en 559 ms GPU (384 Biot–Savart VJP).
+Según la model card, `CA-AGLA v4.5 Clean` obtiene un 65,2 % de aciertos en COOD v1.0 K=1 con 65 ms de latencia, un 66,7 % en K=16 (73,5 % G-OOD, 60 % ref-10), un s40 de 0,650 en ID-60 a K=1 z_0=0 (49 ms; 0,633 en K=16 MAP), una media de 0,968 en OOD-64 y 0,721 en DESC-1000. La variante `AGLA-Flow v2.5` reporta ~18 ms en GPU y 38-50 ms en CPU de un núcleo, con un s40 de 0,703 en OOD-64.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible explícitamente; checkpoints de ~154 MiB en FP32, por lo que la huella de pesos es baja (<1 GB) y el grueso del consumo proviene de XLA y buffers intermedios.
-- **GPU recomendadas**: no se especifica un modelo concreto; el autor reporta tiempos en GPU (70,1 ms para K=1, 559 ms para K=16) sin detallar la tarjeta empleada.
-- **CPU**: `agla_flow_v25.npz` en modo `agla` funciona en CPU de un solo núcleo en 44 ms (vacío especialista).
-- **Compilación**: primera llamada por forma `(K, nc_pad, extra_con_fn)` requiere ~25–35 s de compilación XLA; configurar `JAX_COMPILATION_CACHE_DIR` para evitar recompilaciones.
-- **Opciones de despliegue**: JAX (principal), integración con DESC y SIMSOPT vía `pip install -e ".[desc,hub]"` o `".[simsopt,hub]"`. El README menciona además solvers híbridos ONNX FP32 puro publicados en `CoilStellaration-Bench`.
-- **Latencia y throughput**: 70,1 ms (K=1, GPU), 559 ms (K=16, GPU), 44 ms (CPU 1-core, vacío especialista).
+- VRAM estimada: no disponible de forma explícita; el checkpoint principal ocupa 84,8 MiB en disco y el total del repositorio 0,6 GB, con lo que la inferencia es viable en memoria muy reducida.
+- GPU recomendadas: no disponible; se requiere GPU con soporte CUDA vía JAX (la model card inicializa CUDA antes de importar DESC).
+- Cabe en GPU de consumo: no disponible; con 22,22 M de parámetros el modelo es de tamaño muy reducido y no hay indicios de que requiera hardware de datacenter.
+- Opciones de despliegue: ejecución nativa en JAX/CUDA o CPU de un núcleo; integración vía `lib.learned_regcoil` con DESC y SIMSOPT. No se documentan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este modelo).
+- Latencia: 65 ms en COOD K=1 (CA-AGLA v4.5 Clean, GPU), 49 ms en ID-60 K=1 z_0=0, ~18 ms en GPU y 38-50 ms en CPU de un núcleo para AGLA-Flow v2.5. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No existen modelos comparables de la misma categoría (inicialización de bobinas de stellarator mediante flow matching) publicados de forma amplia. La referencia clásica disponible en los benchmarks es REGCOIL y el optimizador PHR-AL CG-GN:
-
-| Modelo / metodo | Enfoque | Constraint-OOD v1.0 | Coste computacional | Licencia | Disponibilidad |
+| Alternativa | Parámetros | Enfoque | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CA-AGLA v3.5 (K=1) | Flow matching + adjunto | 53,0% | 70,1 ms GPU, 24 BS VJP | MIT | Hugging Face + GitHub |
-| CA-AGLA v3.5 (K=16) | Flow matching + adjunto | 56,1% | 559 ms GPU, 384 BS VJP | MIT | Hugging Face + GitHub |
-| PHR-AL CG-GN (K=16) | Optimizacion clasica | 27,3% | 2.756 ms, 3.456 BS calls | no disponible | no disponible |
-| REGCOIL clasico | Metodo clasico | 4,5% | mucho mayor | no disponible | codigo publico |
-| AGLA-Flow v2.5 | Flow matching vacio | no disponible | 44 ms CPU 1-core | MIT | Hugging Face |
+| REGCOIL clásico | — | Optimizador físico directo | 0,0 % COOD K=1 (1.563 ms); s40 0,300 en ID-60 | no disponible | Librería estándar de stellarator |
+| CG-GN clásico (v4.5 S1) | — | Gradiente conjugado Gauss-Newton (3.456 BS) | 39,4 % COOD K=16 (41,2 % G-OOD) | no disponible | Implementacion de referencia del autor |
+| Arm B-Large (det_1pass, 5k) | 20,47 M | Determinista de un paso | 43,9 % COOD K=1 (60 ms); 50,0 % K=16 | no disponible | Ablation del mismo autor |
+| CA-AGLA v4 | 22,22 M (1,75 M S2) | Flow matching destilado 3 NFE | 54,5 % COOD K=1 (62 ms); 62,1 % K=16; s40 0,683 ID-60 | MIT | Checkpoint legado en el mismo repo |
+| AGLA-Flow v2.5 | no disponible | Flow matching para vacío | s40 0,703 OOD-64; ~18 ms GPU | MIT | Checkpoint en el mismo repo |
 
 ## Limitaciones y advertencias
 
-- Requiere simetría stellarator (`sym=True`) y no cubre configuraciones asimétricas.
-- Restricciones duras de rango: `1 <= nfp <= 12` y `2 <= ncoils <= 16`; fuera de este rango el comportamiento no está garantizado.
-- La primera llamada por forma de entrada dispara compilación XLA de 25–35 s; sin `JAX_COMPILATION_CACHE_DIR` el coste se repite entre sesiones.
-- Los checkpoints FP32 verifican paridad `0.0e+00`, pero no se distribuyen versiones cuantizadas oficiales.
-- El rendimiento reportado es sobre benchmarks congelados del autor; no hay validación independiente publicada.
-- `DESC-1000` solo alcanza `2/6` estrictamente físicos (`PHYS`) en las 6 formas denominadas "killer shapes", frente a `6/6` linked.
-- Algunos ejes OOD quedan por debajo del 50% (por ejemplo, `hts_em 45,5%`), lo que limita su uso directo sin handoff a optimización clásica.
-- Licencia MIT: sin restricciones de uso comercial declaradas, pero el usuario debe verificar el cumplimiento de las licencias de DESC, SIMSOPT y JAX de los que depende.
-- No dispone de idiomas ni capacidades de lenguaje; no es adecuado para tareas NLP.
+- No se documentan sesgos, pero el rendimiento depende estrictamente de la distribución de equilibrio utilizada en entrenamiento (16-gauge Fourier y simetría cuádruple); las configuraciones fuera de esa familia pueden degradar la inicialización.
+- Riesgo de inicializaciones que no satisfacen los gates físicos: aunque se reportan 8/8 puertas a K=16, a K=1 los porcentajes de acierto bajan al 65,2 % en COOD y al 49 ms en ID-60.
+- En Holdout-30, `CA-AGLA v4.5 Clean` (0,459) queda por detrás de Arm D (0,479) y de M3 dirigido (0,541) a 0,50a, según la propia model card.
+- No es un modelo de lenguaje: no tiene capacidades de texto, código ni multilingüismo; los campos de idioma, contexto y cuantización no son aplicables.
+- El despliegue requiere el entorno JAX/DESC/SIMSOPT y la librería `lib.learned_regcoil` del作者的 repositorio; no existen integraciones estándar de inferencia de LLM.
+- La licencia MIT permite uso comercial sin restricciones documentadas, pero no se detallan cláusulas adicionales sobre el conjunto de datos de entrenamiento.
+- La verificación SHA256 de checkpoints es responsabilidad del usuario para garantizar la integridad del fichero.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/noemacee/learned-regcoil-ca-agla
-- Codigo fuente y benchmarks: https://github.com/noemacee/coilstellaration-bench-work
-- Informe tecnico CA-AGLA v3.5: https://github.com/noemacee/coilstellaration-bench-work/blob/main/docs/CA_AGLA_V35_REPORT.md
-- Informe Constraint-OOD: https://github.com/noemacee/coilstellaration-bench-work/blob/main/docs/CONSTRAINT_OOD_BENCH.md
+- Modelo en Hugging Face: https://huggingface.co/noemacee/learned-regcoil-ca-agla
+- Repositorio de código, guía y informes técnicos auditados: https://github.com/noemacee/coilstellaration-bench-work

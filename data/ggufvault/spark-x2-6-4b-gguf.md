@@ -2,94 +2,83 @@
 
 ## Resumen
 
-Spark-X2.6-4B-GGUF es la versión cuantizada en formato GGUF del modelo XHToken/Spark-X2.6-4B, un modelo de lenguaje causal de 4.112 millones de parámetros (4,11B) desarrollado por XHToken y empaquetado para inferencia local por ggufvault. Resuelve el problema de desplegar un modelo conversacional de tamaño medio en hardware de consumo mediante cuantizaciones estáticas K-quant generadas con llama.cpp, eliminando la necesidad de GPU dedicada para su uso.
+Spark-X2.6-4B-GGUF es la versión cuantizada en formato GGUF del modelo XHToken/Spark-X2.6-4B, publicada por el usuario ggufvault. Se trata de un modelo de lenguaje causal de 4.112 millones de parámetros (4,11B) orientado a generación de texto conversacional, con soporte declarado para inglés y chino, y una ventana de contexto máxima de 1.048.576 tokens según los metadatos del repositorio.
 
-Se distribuye con cuatro niveles de cuantización (Q8_0, Q6_K, Q5_K_M y Q4_K_M) y una ventana de contexto declarada de 1.048.576 tokens, lo que lo sitúa en la categoría de modelos de contexto largo de tamaño reducido. La arquitectura es Spark2_5ForCausalLM, con plantilla de chat Jinja2 embebida en cada archivo GGUF y soporte para llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+La relevancia de esta publicación radica en que ofrece cuantizaciones estáticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) listas para ejecutarse en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, lo que permite desplegar el modelo en hardware de consumo sin necesidad de infraestructura de servidor. El modelo base emplea la arquitectura Spark2_5ForCausalLM y se distribuye bajo licencia Apache 2.0.
 
-Su relevancia actual radica en la combinación de licencia Apache 2.0, contexto de un millón de tokens y pesos abiertos en formato optimizado para ejecución local, lo que permite integrarlo como backend de agentes y asistentes conversacionales sin dependencia de API externa. El repositorio acumula 1.794 descargas desde su publicación el 15 de diciembre de 2026.
+La model card indica además que existe una variante separada con cuantizaciones ponderadas iMatrix iQuants (IQ4_NL, IQ4_XS, IQ3_M, etc.) en el repositorio ggufvault/Spark-X2.6-4B-i1-GGUF, destinada a usuarios que priorizan un menor tamaño de archivo con pérdida de calidad controlada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Spark2_5ForCausalLM (transformador causal, decodificador) |
+| Arquitectura | Spark2_5ForCausalLM (transformer causal) |
 | Parametros totales | 4.112.079.360 (4,11B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.048.576 tokens (1024K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-quants estáticos); IQ4_NL, IQ4_XS, IQ3_M disponibles en el repositorio ggufvault/Spark-X2.6-4B-i1-GGUF |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base XHToken/Spark-X2.6-4B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estáticas K-Quant); variante separada con IQ4_NL, IQ4_XS, IQ3_M |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (convertido con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de transformador causal de decodificador pura, identificada como Spark2_5ForCausalLM, con 4.112.079.360 parámetros. La model card no documenta detalles sobre número de capas, dimensión de atención, mecanismo de atención empleado (lineal, GQA o similar) ni si existe mezcla de expertos; tampoco especifica el corpus de preentrenamiento, el número de tokens procesados ni si hubo fases de ajuste con RLHF, DPO o razonamiento por aprendizaje por refuerzo. El linaje declarado es XHToken/Spark-X2.6-4B-Base, del que deriva la versión conversacional.
+El modelo base XHToken/Spark-X2.6-4B utiliza la arquitectura Spark2_5ForCausalLM, un transformer causal de 4,11B parámetros. La model card no detalla la composición del dataset de entrenamiento del modelo base, el número de tokens vistos ni si se aplicaron técnicas de alineación como RLHF o DPO; estos datos no están disponibles en la información proporcionada.
 
-La peculiaridad técnica más destacable es el mecanismo de razonamiento configurable mediante etiquetas think y el parámetro `reasoning_effort`, con dos niveles (`low` y `high`, por defecto `high`), gestionado a través de la plantilla de chat Jinja2 embebida en el GGUF. La plantilla define etiquetas de inicio y fin de secuencia personalizadas, un bloque de sistema por defecto ("you are a helpful assistant" más instrucciones de razonamiento) y un formato de sección de herramientas `## Tools` con contenido JSON serializado por herramienta, lo que habilita el uso de function calling.
+La información disponible se centra en el proceso de cuantización: los archivos GGUF se generaron mediante conversión estática K-Quant con llama.cpp, usando el corpus de calibración bartowski_v6 (GGUFVault v6 Hybrid, que combina chat, tool calling, código y cadena de pensamiento). La composición del dataset de calibración incluye Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, con parámetros de calibración --chunks 40 y --chunk 512 (aproximadamente 20.480 tokens de calibración).
 
-Las cuantizaciones se generaron con llama.cpp mediante cuantización K-quant estática. El corpus de calibración es `bartowski_v6` en su variante GGUFVault v6 Hybrid (chat + herramienta + código + cadena de pensamiento), compuesto por el archivo `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Se calibró con los parámetros `--chunks 40` y `--chunk 512`, es decir, aproximadamente 20.480 tokens de calibración repartidos de forma estratificada entre dominios.
+El modelo incorpora una plantilla de chat Jinja2 embebida en cada archivo GGUF (compatible con --jinja) que soporta un modo de razonamiento con etiquetas think y un parámetro reasoning_effort con valores "high" (por defecto) y "low". El token EOS es `<｜end▁of▁sentence｜>`. Los parámetros de muestreo por defecto en generation_config.json son temperature=1.0, top_p=0.95, top_k=-1 y repetition_penalty=1.0.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla de chat Jinja2 embebida.
-- Modo de razonamiento configurable con etiquetas think y esfuerzo variable (`low` o `high`), controlado desde la plantilla, útil para tareas de cadena de pensamiento.
-- Soporte de function calling y tool calling mediante el bloque `## Tools` con esquemas JSON de funciones.
-- Capacidades de razonamiento matemático (el corpus de calibración incluye gsm8k) y de generación de código Python (incluye PythonCodeInstructions-18k).
-- Soporte bilingüe inglés y chino; no se declaran otros idiomas.
-- Ventana de contexto declarada de 1.048.576 tokens, apta para documentos extensos y conversaciones largas.
-- Compatibilidad con los runtimes de inferencia local que consumen GGUF: llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- No se declaran capacidades de visión, audio, agentes autónomos ni búsqueda web.
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Modo de razonamiento configurable mediante reasoning_effort ("high" o "low") con etiquetas think.
+- Soporte de tool calling / function calling: la plantilla de chat incluye una sección ## Tools con funciones en formato JSON.
+- Capacidad de cadena de pensamiento (CoT), evidenciada por la inclusión de gsm8k en el corpus de calibración.
+- Generación de código, con python_code_instructions_18k_alpaca en el corpus de calibración.
+- Ventana de contexto de hasta 1.048.576 tokens según los metadatos del repositorio.
+- Compatible con endpoints de Hugging Face (tag endpoints_compatible).
 
 ## Casos de uso
 
-- Asistente conversacional local en máquina de consumo: los pesos Q4_K_M y Q5_K_M se ejecutan en GPU con 8-16 GB de VRAM usando Ollama o LM Studio, lo que permite un asistente privado sin conexión a servicios externos.
-- Análisis de documentos largos: la ventana declarada de 1.048.576 tokens permite cargar repositorios de código, contratos o transcripciones extensas en una sola pasada; el analista consulta el documento completo sin troceado previo.
-- Integración como backend de herramientas en aplicaciones propias: la plantilla embebida espera el bloque `## Tools` con esquemas JSON, de modo que un desarrollador puede registrar funciones (por ejemplo, consulta de bases de datos o ejecución de comandos) y el modelo emite llamadas estructuradas.
-- Generación de código en pipelines locales: el corpus de calibración incluye instrucciones de Python, lo que resulta adecuado para autocompletado, generación de pruebas unitarias o resúmenes de código en entornos sin salida a internet.
-- Chat multilingüe inglés-chino: el soporte declarado de ambos idiomas permite despliegues para usuarios chinos con un único modelo, sin necesidad de traducción intermedia.
-- Prototipado rápido de agentes con razonamiento explícito: el nivel `reasoning_effort` permite alternar entre respuestas directas (`low`) y cadenas de pensamiento largas (`high`) según el coste de latencia aceptable, útil para validar diseños de agente antes de migrar a modelos mayores.
-- Despliegue en contenedores sin GPU: al ser GGUF, el modelo corre en CPU con llama.cpp, lo que sirve para servidores sin acelerador o para entornos de CI que verifican salidas de forma determinista.
+- Asistente conversacional local en inglés o chino: el modelo puede gestionar diálogos multi-turno con una ventana de contexto de hasta 1M tokens, lo que permite mantener el historial completo de conversaciones largas sin truncamiento, ejecutándose en llama.cpp u Ollama sobre hardware de consumo.
+- Automatización con tool calling: la plantilla de chat incluye soporte nativo para funciones en JSON (sección ## Tools), lo que permite integrar el modelo en agentes que invocan APIs externas, consultas a bases de datos o herramientas de cálculo.
+- Generación de código en pipelines de desarrollo: la inclusión de instrucciones de código Python en el corpus de calibración y el soporte de modo de razonamiento lo hacen adecuado para asistencia de código local, por ejemplo en editores con integración vía LM Studio u Open WebUI.
+- Resolución de problemas matemáticos con razonamiento paso a paso: el modo reasoning_effort="high" activa cadenas de pensamiento extensas, útil para tareas de aritmética y lógica donde se requiere trazabilidad del razonamiento.
+- Despliegue en entornos con recursos limitados: las cuantizaciones Q4_K_M y Q5_K_M reducen el tamaño del modelo para ejecutarlo en GPUs de consumo o incluso en CPU, manteniendo la licencia Apache 2.0 para uso comercial.
+- Procesamiento de documentos largos: la ventana de 1M tokens permite analizar documentos extensos, contratos o bases de código completas en una sola pasada, siempre que el hardware soporte la memoria KV necesaria.
+- Integración en aplicaciones de escritorio: la disponibilidad de archivos GGUF para Jan, LM Studio y Open WebUI facilita su uso como backend local en aplicaciones de escritorio sin dependencia de la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el corpus de calibración de las cuantizaciones, pero no incluye métricas como MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparativas numéricas con otros modelos; únicamente describe el corpus de calibración utilizado para la cuantización.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia con cuantización K-quant estática: Q8_0 en torno a 4,5-5 GB, Q6_K en torno a 3,5-4 GB, Q5_K_M en torno a 3-3,5 GB y Q4_K_M en torno a 2,5-3 GB; debe añadirse el coste de la caché KV, que crece proporcionalmente al contexto utilizado y es el factor dominante cuando se aprovecha la ventana de 1024K.
-- GPU recomendadas para contexto moderado: RTX 3060 12 GB, RTX 4070, RTX 4090, A100 y H100; en tarjetas con 8 GB cabe Q4_K_M con contexto limitado.
-- Compatibilidad con GPU de consumo: sí, con Q4_K_M y Q5_K_M en tarjetas de 8 GB o más; el modelo completo en Q8_0 cabe en tarjetas de 6-8 GB con contexto corto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; el repositorio declara compatibilidad con endpoints (etiqueta `endpoints_compatible`) y plantilla lista para `--jinja`.
-- Latencia y throughput: no disponibles en la información proporcionada. Téngase en cuenta que el contexto de 1.048.576 tokens exige memoria KV muy superior a la de los pesos, por lo que el despliegue práctico con ventanas extremas requiere cuantizar la caché o usar técnicas de atención dispersa.
-- Tamaño del repositorio: 13,6 GB, que incluye los cuatro niveles de cuantización.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Como referencia orientativa basada en el tamaño de parámetros (4,11B) y las cuantizaciones disponibles: Q8_0 requiere aproximadamente 4,5-5 GB, Q6_K unos 3,5-4 GB, Q5_K_M unos 3-3,5 GB y Q4_K_M unos 2,5-3 GB, sin contar la memoria KV adicional para contextos largos.
+- GPU recomendadas: no especificadas en la model card. Por tamaño, el modelo es apto para GPUs de consumo como RTX 3060 (12 GB), RTX 4070, RTX 4090, así como A100 o H100 para despliegues de mayor concurrencia.
+- Cabe en GPU de consumo: sí, en la mayoría de GPUs con 6 GB o más de VRAM usando cuantizaciones Q4_K_M o Q5_K_M; para contextos cercanos a 1M tokens la memoria KV requerida crecerá considerablemente y exigirá hardware de gama alta.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (según la model card); también es compatible con transformers según la librería declarada.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a parámetros estructurales frente a alternativas de tamaño equivalente.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Spark-X2.6-4B-GGUF | 4,11B | 1.048.576 tokens | Apache 2.0 | GGUF (K-quants) | Esta ficha; soporte de reasoning_effort y tool calling |
-| XHToken/Spark-X2.6-4B | 4,11B | 1.048.576 tokens | Apache 2.0 | Safetensors | Modelo base sin cuantizar del que deriva esta versión |
-| ggufvault/Spark-X2.6-4B-i1-GGUF | 4,11B | 1.048.576 tokens | Apache 2.0 | GGUF (iQuants IQ4_NL, IQ4_XS, IQ3_M) | Misma base con cuantizaciones ponderadas iMatrix |
-| Otras alternativas de ~4B | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos de modelos comparables |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. La model card no incluye comparativas con otros modelos de la misma categoría. Como referencia estructural, el modelo se sitúa en la categoría de LLMs de ~4B parámetros con contexto extendido y licencia Apache 2.0, pero no se dispone de datos verificables para establecer una comparativa numérica con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad; al estar entrenado solo en inglés y chino, el rendimiento en castellano no está garantizado y probablemente sea inferior.
-- Riesgo de alucinación no cuantificado: sin benchmarks publicados, no hay evidencia de robustez en tareas de razonamiento o hechos.
-- El contexto de 1.048.576 tokens es una capacidad declarada; no se especifica el método de extensión (por ejemplo, RoPE escalado ni decaimiento de atención), por lo que la calidad en contextos muy largos no está verificada.
-- La licencia Apache 2.0 permite uso comercial, modificación y redistribución sin restricciones relevantes; no obstante, la plantilla de chat contiene comportamiento de razonamiento específico que conviene revisar al integrarla.
-- Requiere `--jinja` en llama.cpp para explotar la plantilla de chat embebida y el control de `reasoning_effort`; sin esa bandera, el comportamiento conversacional puede degradarse.
-- El repositorio declara la etiqueta `custom_code`, lo que implica que el cargador estándar de transformers puede necesitar `trust_remote_code`.
-- Las cuantizaciones IQ del repositorio `ggufvault/Spark-X2.6-4B-i1-GGUF` requieren versiones de llama.cpp compatibles con iQuants; las K-quants de este repositorio son la opción más ampliamente soportada.
-- Los parámetros de muestreo por defecto (`temperature=1.0`, `top_p=0.95`, `top_k=-1`) no están ajustados por dominio; conviene fijarlos según la tarea.
+- Sesgos conocidos: no se documentan sesgos específicos en la model card; al estar entrenado principalmente en inglés y chino, el rendimiento en otros idiomas no está garantizado.
+- Riesgo de alucinación: no se proporcionan evaluaciones de fiabilidad ni tasas de alucinación; como todo LLM de 4B parámetros, es probable que presente alucinaciones en tareas de conocimiento factual.
+- Limitaciones de contexto o idioma: aunque se declara una ventana de 1.048.576 tokens, no se especifica si el modelo fue entrenado efectivamente con esa longitud o si se trata de una extensión por interpolación; el soporte multilingüe se limita a inglés y chino.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se indican restricciones adicionales.
+- Caveats para producción: la cuantización K-Quant introduce pérdida de precisión respecto al modelo base en fp16/bf16; el modo de razonamiento con etiquetas think puede aumentar la latencia y el consumo de tokens; la plantilla de chat requiere --jinja en llama.cpp para funcionar correctamente; el repositorio tiene un tamaño de 13,6 GB, lo que implica descargar varios archivos de cuantización si se desea probar distintas variantes.
+- El modelo base tiene la etiqueta custom_code, lo que implica que puede requerir código personalizado para cargarse en transformers y no es compatible con implementaciones estándar sin adaptación.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Spark-X2.6-4B-GGUF
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Modelo base preentrenado: https://huggingface.co/XHToken/Spark-X2.6-4B-Base
-- Cuantizaciones iQuant alternativas: https://huggingface.co/ggufvault/Spark-X2.6-4B-i1-GGUF
+- Modelo base upstream: https://huggingface.co/XHToken/Spark-X2.6-4B-Base
+- Variante iMatrix iQuants: https://huggingface.co/ggufvault/Spark-X2.6-4B-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

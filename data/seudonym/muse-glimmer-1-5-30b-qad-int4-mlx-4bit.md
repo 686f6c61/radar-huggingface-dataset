@@ -1,105 +1,97 @@
 # seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
 
 ## Resumen
+Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit es un checkpoint cuantizado a 4 bits en formato MLX, publicado por el usuario seudonym, del modelo multimodal Muse-Glimmer-1.5-30B de Meta (meta-models). Se trata de un repack "bit-exact" de los pesos QAD `uint4` del checkpoint oficial `meta-models/Muse-Glimmer-1.5-30B-INT4`, con `group_size=64`, escalas en BF16 y soporte para Apple Silicon (incluido Apple M5 con NAX).
 
-Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit es una version cuantizada en 4 bits para Apple Silicon del modelo multimodal Muse-Glimmer-1.5-30B de Meta, publicada por el usuario seudonym. Se trata de un repack en formato MLX (`group_size=64`, codigos `uint4` y escalas en `bfloat16`) del checkpoint oficial `meta-models/Muse-Glimmer-1.5-30B-INT4`, que Meta entreno mediante destilacion consciente de cuantizacion (QAD, Quantization-Aware Distillation) con `group_size=256`.
-
-El valor diferencial del repack es que preserva de forma bit-exacta los codigos `uint4` del checkpoint QAD de Meta y expande cada bloque `gs=256` a cuatro sub-bloques `gs=64` de MLX sin volver a redondear pesos, evitando la degradacion de perplejidad de entre +3,1 % y +3,7 % que introduciria una re-cuantizacion PTQ estandar. Ademas, al exponer tensores afines estandar, habilita en oMLX 0.8.7+ y MLX 0.32.5+ los kernels de prefill Q4 `gs=64` del Neural Accelerator (NAX) de Apple M5 y la poda `DraftVocabulary` del drafter especulativo DFlash-2.
-
-El modelo cubre generacion de texto, vision (pipeline `image-text-to-text`), generacion de codigo, razonamiento matematico y tool calling, y esta pensado para equipos con Apple Silicon que necesitan ejecutar localmente un modelo de 30B con contexto largo. El repositorio ocupa 17,4 GB y la licencia es Apache-2.0.
+El modelo cubre la tarea image-text-to-text y declara capacidades de visión, tool calling y decodificación especulativa mediante un drafter DFlash-2 emparejado. Su relevancia reside en que permite ejecutar un modelo de 30.000 millones de parámetros en Macs con 32-36 GB de memoria unificada, con un consumo en disco de 17,40 GB (19,27 GB con drafter) y 18,1 GiB de RAM residente en inferencia, manteniendo una precisión equivalente al 4-bit PTQ de referencia (23-19 en 869 ítems emparejados, p = 0,64) y un rendimiento de 2,51 veces superior cuando se acompaña del drafter QAT DFlash-2 (74-97 tok/s sostenidos frente a 26,6-28,4 tok/s sin drafter).
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
-| Parametros totales | 30B (segun nombre del repositorio; recuento marcado como sin verificar por Hugging Face) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 128K (mencionada en la model card: ~1,74 GB de cache KV a 128K en BF16) |
-| Tipos de cuantizacion | 4-bit INT4 (`uint4`, afines, `group_size=64`), escalas y biases en `bfloat16` |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (el modelo base se etiqueta como `muse_glimmer`; no se detalla si es transformer denso o MoE) |
+| Parametros totales | 30B (segun el identificador del modelo base `Muse-Glimmer-1.5-30B`; el recuento de parametros no ha sido verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (la model card menciona una KV cache BF16 de 1,83 GB / 1,70 GiB a 128K de contexto, por lo que el contexto maximo parece ser al menos 128K) |
+| Tipos de cuantizacion | INT4 `uint4` con `group_size=64`, escalas BF16, QAD (quantization-aware distillation/training), formato MLX affine 4-bit |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (`uint32` empaquetado con 8 codigos por palabra), libreria `mlx` |
+| Formato de pesos | MLX safetensors (`library_name: mlx`) |
+| Tarea | image-text-to-text |
+| Variantes publicadas | QAD-INT4-MLX-4bit (esta), oQ6e-MLX-6bit, drafter QAT-INT4-DFlash2-MLX-4bit y variante FP16 experimental para M1/M2 |
 
 ## Arquitectura y entrenamiento
+El checkpoint es un repack cuantizado, no un entrenamiento nuevo: parte del modelo base `meta-models/Muse-Glimmer-1.5-30B` y de su variante `meta-models/Muse-Glimmer-1.5-30B-INT4`. Los pesos se recomprimen a `uint4` con `group_size=64` y escalas BF16, listos para Apple M5 con aceleración NAX. Según la model card, el repack es bit-exact respecto al checkpoint INT4 de Meta, lo cual permite que la cuantización adicional a 4 bits no degrada la precisión del modelo original.
 
-La model card no detalla la arquitectura interna del modelo base (numero de capas, atencion o composicion del dataset de entrenamiento). Lo que si se documenta es el proceso de cuantizacion: Meta entreno `Muse-Glimmer-1.5-30B-INT4` con QAD usando su formato empaquetado `fractional_q4` con `group_size=256`, segun la formula `w = (q + offset) * scale` con `q` en el rango 0 a 15. Este repack reempaqueta esos pesos al formato afin nativo de MLX, `w = q * scale + bias`, sin alterar ningun codigo de 4 bits.
-
-La conversion (`convert_glimmer15_mlx.py`, incluido en el repositorio) reinterpreta directamente los nibbles `uint8` de Meta (`[N, K/2]`, orden little-endian) como palabras `uint32` de MLX (`[N, K/8]`) y replica cada `scale` y `bias = offset * scale` (calculados en FP32) en cuatro sub-bloques consecutivos de `gs=64`. Las escalas se almacenan en `bfloat16` a partir del `float16` de Meta, con un redondeo medio relativo de aproximadamente 0,5 % (1 ULP de BF16) y un error RMS relativo verificado inferior al 1 %. No se dispone de informacion sobre el entrenamiento del modelo base (tokens, RLHF/DPO ni datos de vision).
+El modelo incorpora decodificación especulativa mediante DFlash-2: un drafter de 4 bits entrenado con QAT (quantization-aware training), con `dflash_block_size=8` y modo de verificación adaptativo. La configuración recomendada usa temperature 1.0, top_p 0.95, top_k 64 y la cache KV en BF16. No se detalla la composición del dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno (pipeline `conversational`).
-- Comprension de imagenes y texto combinados (`image-text-to-text`, tag `vision`).
-- Generacion y resolucion de codigo, con tool calling y function calling (`tool-calling`).
-- Razonamiento matematico avanzado (resultados en MATH-500 y AIME 2026).
-- Decodificacion especulativa mediante el drafter DFlash-2 emparejado (1,87 GB), con poda `DraftVocabulary`.
-- Ejecucion optimizada en Apple Silicon con kernels NAX de Apple M5 y `quantized_matmul` nativo de MLX.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional (pipeline `image-text-to-text`).
+- Comprensión de imágenes: visión multimodal, incluida lectura de OCR y tablas de benchmark en resolución no cuadrada (`768x448`) y cuadrada (`512x512`).
+- Razonamiento matemático de alto rendimiento (ver benchmarks).
+- Generación de código, con resultados destacados en HumanEval+ y LiveCodeBench.
+- Tool calling / function calling (etiqueta explícita `tool-calling`).
+- Decodificación especulativa con drafter DFlash-2 (requiere `oMLX 0.8.7+` o `mlx-vlm >= 0.8.1`; LM Studio no soporta el drafter todavía).
+- Multilingüismo: no disponible.
+- Modo "thinking" o etiquetas think: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Asistente de codigo local en Apple Silicon: el modelo obtiene 98,17 % en HumanEval y 66,86 % en LiveCodeBench v6, y el repack permite ejecutarlo en un Mac con M5 aprovechando los kernels Q4 `gs=64` del Neural Accelerator, sin depender de la nube.
-- Atencion al cliente multimodal: al aceptar imagenes y texto con una ventana de 128K tokens (con solo ~1,74 GB de cache KV en BF16), puede gestionar conversaciones largas en las que el usuario adjunta capturas o documentos.
-- Agentes con tool calling: la etiqueta `tool-calling` y la decodificacion especulativa DFlash-2 permiten construir agentes multi-paso sobre APIs locales con menor latencia.
-- Tutoria y resolucion de problemas matematicos: con 98,4 % en MATH-500 y 80 % en AIME 2026, es adecuado para explicar y resolver ejercicios de nivel universitario y olimpiadas.
-- Analisis de capturas y documentos en escritorio: al ser un repack de 17,4 GB con drafter de 1,87 GB, encaja en equipos Apple Silicon de gama alta para flujos de OCR asistido, resumen de imagenes o revision de diseno.
-- Prototipado e investigacion offline: el script de conversion incluido permite auditar y reproducir los pesos desde los checkpoints de Meta, util para validar pipelines de cuantizacion en entornos de investigacion.
-- Despliegue en pipelines de generacion de codigo con contexto largo: la combinacion de 128K de contexto y buen rendimiento en LiveCodeBench facilita tareas de refactorizacion o revision sobre repositorios completos.
+- **Asistente de programación local en Mac**: con 98,17 % en HumanEval y 92,68 % en HumanEval+ (Pass@1), el modelo es adecuado para autocompletado y generación de funciones en entornos de desarrollo sobre Apple Silicon sin conexión a la nube.
+- **Revisión de código y resolución de problemas algorítmicos**: su 66,86 % en LiveCodeBench test6 (175 problemas) permite usarlo como evaluador o generador de soluciones en tareas tipo competición, integrado en pipelines de revisión.
+- **Análisis de imágenes y OCR**: el modelo está verificado en lectura de tablas de benchmark y checksums con 0 tokens corruptos en `oMLX 0.8.7+` con `activation_fp16_enabled: false`; útil para extraer texto de capturas, facturas o tablas.
+- **Razonamiento matemático avanzado**: 98,4 % en MATH-500 y 80 % en AIME 2026 (Pass@1) lo hacen apto para asistencia en problemas matemáticos de nivel competitivo o educación avanzada.
+- **Agentes con tool calling**: la etiqueta `tool-calling` y el pipeline conversacional permiten construir agentes multi-paso en local, siempre que se configure el drafter y la cache KV correctamente.
+- **Despliegue en Macs de 32-36 GB**: el tamaño en disco de 17,40 GB y 18,1 GiB de RAM residente con drafter lo hacen viable en MacBook Pro/Air con memoria unificada de 32 GB, algo imposible con el checkpoint FP16.
+- **Procesamiento por lotes con throughput alto**: con el drafter DFlash-2 emparejado se alcanzan 74-97 tok/s sostenidos, lo que permite ejecutar tareas de generación masiva (resúmenes, clasificación, generación de informes) en una sola máquina.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor en el model-index (todos con `verified: false`):
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados):
+| Benchmark | Tarea | Metrica | Valor |
+|---|---|---|---|
+| LiveCodeBench test6 (175 problemas) | Generacion de codigo | Pass@1 | 66,86 % |
+| HumanEval (EvalPlus v0.1.10) | Generacion de codigo | Pass@1 | 98,17 % |
+| HumanEval+ (EvalPlus v0.1.10) | Generacion de codigo | Pass@1 | 92,68 % |
+| MATH-500 | Razonamiento matematico | Pass@1 | 98,4 % |
+| AIME 2026 (MathArena) | Razonamiento matematico | Pass@1 | 80,0 % |
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| LiveCodeBench v6 (175 problemas) | Pass@1 | 66,86 % |
-| HumanEval (EvalPlus v0.1.10) | Pass@1 | 98,17 % |
-| HumanEval+ (EvalPlus v0.1.10) | Pass@1 | 92,68 % |
-| MATH-500 | Accuracy (Pass@1) | 98,4 % |
-| AIME 2026 (MathArena) | Accuracy (Pass@1) | 80,0 % |
-
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+Rendimiento de inferencia declarado: 74-97 tok/s sostenidos con el drafter QAT DFlash-2 emparejado; 26,6-28,4 tok/s sin drafter. Comparativa de aceleración: 2,51x más rápido extremo a extremo (2,27 h frente a 5,68 h) frente a `lmstudio-community/Muse-Glimmer-1.5-30B-MLX-4bit`, con precisión equivalente (23-19 en 869 ítems, p = 0,64).
 
 ## Requisitos de hardware
-
-- Tamano de pesos: 17,40 GB (16,21 GiB) para el modelo y 1,87 GB (1,74 GiB) para el drafter DFlash-2, con un total combinado de 19,28 GB (~17,95 GiB).
-- Cache KV: aproximadamente 1,74 GB a 128K de contexto en BF16.
-- Memoria unificada recomendada: al menos 24 GB para cargar modelo y drafter con margen; 32 GB o mas si se quiere contexto largo.
-- GPU: orientado a Apple Silicon (tags `apple-silicon` y `apple-m5`); no se proporcionan datos para GPU NVIDIA.
-- Opciones de despliegue: oMLX 0.8.7+ y `mlx-vlm`/MLX 0.32.5+. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La model card indica que el repack habilita kernels de prefill Q4 `gs=64` de Apple M5 y `DraftVocabulary` de DFlash-2, pero no aporta cifras.
+- **VRAM / memoria unificada**: 18,1 GiB residentes con drafter y 1,70 GiB de KV cache en BF16 a 128K de contexto. Objetivo: Macs de 32-36 GB o superiores.
+- **Tamaño en disco**: 17,40 GB del checkpoint; 19,27 GB con el drafter DFlash-2.
+- **GPU recomendadas**: Apple Silicon (M3, M4 y M5 nativos con BF16; M1 y M2 requieren la variante experimental FP16 del drafter). No se indica soporte para GPUs NVIDIA o AMD.
+- **Consumer GPU**: viable en Macs de 32 GB o más; no está destinado a GPUs consumer tipo RTX 4090 (no hay pesos GGUF ni CUDA en este repositorio).
+- **Opciones de despliegue**: `oMLX 0.8.7+` (recomendado, con soporte de drafter DFlash-2) y `mlx-vlm >= 0.8.1`. LM Studio puede cargar los pesos 4-bit estándar, pero no adjunta el drafter DFlash-2.
+- **Latencia y throughput**: 74-97 tok/s con drafter; 26,6-28,4 tok/s sin drafter. Tiempo total de evaluación extremo a extremo: 2,27 h frente a 5,68 h en la comparación del autor.
+- **Configuración de vision**: usar `activation_fp16_enabled: false` en `oMLX <= 0.8.9`; `0.8.8+` corrige posiciones de parches no cuadrados y `0.8.10.dev1+` mantiene los módulos de visión en BF16 automáticamente.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit (este) | 30B (sin verificar) | 128K | HumanEval 98,17 %, MATH-500 98,4 % | Apache-2.0 | HF, formato MLX |
-| meta-models/Muse-Glimmer-1.5-30B-INT4 | 30B | 128K | Base del repack; QAD `gs=256` | no disponible en la info | HF |
-| meta-models/Muse-Glimmer-1.5-30B | 30B | 128K | Base BF16 de referencia | no disponible en la info | HF |
-| seudonym/Muse-Glimmer-1.5-30B-oQ6e-MLX-6bit | 30B | 128K | 6-bit con vision BF16 (27,17 GB) | Apache-2.0 | HF |
-
-No se dispone de resultados comparativos con modelos de otros fabricantes en la informacion proporcionada.
+| Modelo | Parametros | Formato | Licencia | Diferencia clave |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit (este) | 30B | MLX 4-bit QAD | Apache-2.0 | 17,40 GB, 2,51x más rápido con drafter DFlash-2, precisión equivalente al 4-bit PTQ |
+| `lmstudio-community/Muse-Glimmer-1.5-30B-MLX-4bit` | 30B | MLX 4-bit | Apache-2.0 | Referencia de precisión equivalente; 2,51x más lento según el autor (5,68 h frente a 2,27 h) |
+| `seudonym/Muse-Glimmer-1.5-30B-oQ6e-MLX-6bit` | 30B | MLX 6-bit | Apache-2.0 | 27,17 GB en disco, 27,3 GiB residentes, +6,9 pts en LCB test6 (36-19, p = 0,030), visión BF16 completa; requiere 48-128 GB |
+| `meta-models/Muse-Glimmer-1.5-30B-INT4` | 30B | INT4 (base) | Apache-2.0 | Checkpoint oficial de Meta del que este repo es repack bit-exact |
+| Otros modelos de 30B comparables (p. ej. Qwen, Llama) | No disponible | No disponible | No disponible | No se dispone de datos verificados en la información proporcionada |
 
 ## Limitaciones y advertencias
-
-- Recuento de parametros sin verificar: Hugging Face advierte explicitamente de que el numero de parametros no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de ese dato.
-- Sesgos conocidos: la model card no documenta sesgos; el modelo base es de Meta y hereda los sesgos de sus datos de entrenamiento, que no se detallan.
-- Riesgo de alucinacion: no se aportan datos especificos; en generacion de codigo y matematicas, los benchmarks son declarados por el autor y no estan verificados.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base de Meta, cuya licencia no se especifica en la informacion disponible.
-- Idiomas soportados: no disponibles; no se puede garantizar rendimiento en castellano u otros idiomas.
-- Cuantizacion: aunque los codigos de 4 bits son bit-exactos, las escalas y biases se redondean de FP16 a BF16 (~0,5 % medio relativo, < 1 % RMS); existe una ligera perdida respecto al checkpoint original.
-- Compatibilidad: requiere oMLX 0.8.7+ y MLX 0.32.5+ para aprovechar los kernels NAX; en versiones anteriores o en hardware no Apple el soporte y rendimiento no estan garantizados.
-- Vision: la model card se corta en la descripcion de precision; no se detalla el tratamiento exacto de las capas de vision en este repositorio 4-bit (existe una variante hermana de 6 bits con vision en BF16).
+- **Dependencia del ecosistema Apple**: solo se distribuye en formato MLX y está optimizado para Apple Silicon; no hay pesos GGUF ni soporte CUDA documentado. En otras plataformas la inferencia no es directamente posible.
+- **Drafter no soportado en LM Studio**: la aceleración de 2,51x solo se obtiene con `oMLX 0.8.7+` o `mlx-vlm >= 0.8.1`; LM Studio no adjunta el drafter DFlash-2 para Muse Glimmer 1.5.
+- **Configuración de visión sensible**: es necesario `activation_fp16_enabled: false` en `oMLX <= 0.8.9` para evitar tokens corruptos en imágenes no cuadradas; versiones posteriores corrigen el problema.
+- **Benchmarks no verificados**: todos los resultados del model-index tienen `verified: false`; son datos declarados por el autor y no han sido reproducidos de forma independiente.
+- **Recuento de parámetros**: el repositorio advierte explícitamente de que el recuento de parámetros no est verificado y no debe inferirse tamaño de pesos ni VRAM a partir de él; los datos de disco y RAM proceden de la model card.
+- **Idiomas no disponibles**: no se declaran idiomas soportados; no hay garantía de calidad multilingüe más allá de lo que el modelo base ofrezca.
+- **Riesgo de alucinación**: como cualquier LLM de 30B, puede generar contenido incorrecto, especialmente en dominios fuera de código y matemáticas.
+- **Licencia Apache-2.0**: permite uso comercial, pero se recomienda revisar los términos del modelo base de Meta (`meta-models/Muse-Glimmer-1.5-30B`) para confirmar compatibilidad.
+- **Contexto**: la model card cita una KV cache a 128K, pero no confirma explícitamente la longitud máxima de contexto; conviene validarla antes de usos con contexto muy largo.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
-- Modelo base QAD: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
-- Modelo base BF16: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Drafter DFlash-2: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit
-- Variante 6-bit con vision: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-oQ6e-MLX-6bit
-- Coleccion completa: https://huggingface.co/collections/seudonym/muse-glimmer-15-30b-mlx-dflash-2-6b25cda7faec90e5a1c9dd13
-- Demo de benchmarks en Apple Silicon: https://huggingface.co/spaces/seudonym/apple-silicon-bench
-- Paper referenciado (arXiv 2504.13181): https://arxiv.org/abs/2504.13181
-- Paper referenciado (arXiv 2609.19969): https://arxiv.org/abs/2609.19969
+- Repositorio Hugging Face: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
+- Modelo base (INT4): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
+- Modelo base (FP/BF16): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Colección "Muse Glimmer 1.5 30B MLX + DFlash-2": https://huggingface.co/collections/seudonym/muse-glimmer-15-30b-mlx-dflash-2-6b25cda7faec90e5a1c9dd13
+- Drafter QAT DFlash-2 (M3-M5): https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit
+- Drafter FP16 experimental (M1/M2): https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit-FP16
+- Variante 6-bit oQ6e: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-oQ6e-MLX-6bit
+- Space de benchmarks Apple Silicon: https://huggingface.co/spaces/seudonym/apple-silicon-bench
+- Referencia comparativa (LM Studio): https://huggingface.co/lmstudio-community/Muse-Glimmer-1.5-30B-MLX-4bit

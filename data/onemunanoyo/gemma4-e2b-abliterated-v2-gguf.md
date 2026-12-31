@@ -2,105 +2,88 @@
 
 ## Resumen
 
-gemma4-E2B-Abliterated-V2-GGUF es una version modificada del modelo google/gemma-4-E2B-it, publicada por el usuario onemunanoyo en Hugging Face. Se trata de un "abliterated model", es decir, un ajuste que elimina o atenua la direccion de rechazo en el espacio de activaciones del modelo para reducir las negativas a responder ante peticiones que el modelo original rechazaria. El autor lo presenta como una mejora de su version anterior (gemma4-E2B-Abliterated-GGUF), con una reduccion significativa de rechazos cuando el modo de razonamiento (thinking) esta activado.
+`gemma4-E2B-Abliterated-V2-GGUF` es una distribucion en formato GGUF del modelo `google/gemma-4-E2B-it` a la que se ha aplicado una tecnica de "abliteration" (modificacion de pesos para reducir rechazos) y que se publica como version V2, con el objetivo declarado de reducir significativamente las negativas del modelo cuando el modo de razonamiento (etiquetas think) esta activo. Lo mantiene el usuario `onemunanoyo` en Hugging Face y se distribuye bajo licencia Apache-2.0.
 
-El modelo conserva la arquitectura y el tamano del base: 4.628.569.635 parametros totales, segun los datos de safetensors del repositorio. Se distribuye unicamente en formato GGUF, con el objetivo de ejecutarse en llama.cpp y en entornos de inferencia local, y esta etiquetado para los idiomas ingles y japones. La licencia declarada es Apache 2.0.
+El modelo base es de tipo multimodal (etiqueta `image-text-to-text`), con unos 4.628.569.635 parametros segun los metadatos del Hub, y esta orientado a generacion de texto conversacional en ingles y japones. El repositorio ocupa 22,5 GB e incluye cuatro cuantizaciones GGUF (BF16, Q8_0, Q6_K y Q4_K_M) mas un proyector de vision en BF16 (`mmproj`) necesario para la entrada de imagen.
 
-Su relevancia es acotada y muy especifica: no es un modelo de proposito general nuevo, sino una variante de comportamiento dirigida a quienes necesitan un Gemma 4 E2B que no rechace peticiones por defecto, especialmente en japones, y que pueda desplegarse en GPU de consumo mediante cuantizacion. No hay descargas ni likes registrados en el momento de la consulta.
+Su relevancia practica es acotada pero concreta: ofrece una alternativa "sin filtros" del modelo Gemma 4 E2B-it en un formato directamente ejecutable con `llama.cpp`, pensada para experimentacion y para casos donde los rechazos del modelo original resultan indeseables. No obstante, el autor no documenta los tensores editados ni los detalles del proceso de abliteration, lo que limita la reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de google/gemma-4-E2B-it; no se detalla en la model card) |
+| Arquitectura | no disponible (modelo base Gemma 4 E2B-it; tipo multimodal image-text-to-text) |
 | Parametros totales | 4.628.569.635 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: BF16, Q8_0, Q6_K, Q4_K_M (segun tabla de VRAM recomendada) |
-| Idiomas soportados | en, ja |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M (GGUF) |
+| Idiomas soportados | ingles (en), japones (ja) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (mas config.json, generation_config.json, processor_config.json, tokenizer.json y tokenizer_config.json para herramientas no GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base ni el procedimiento exacto de abliteration aplicado. Por los metadatos, se trata de una modificacion de pesos sobre google/gemma-4-E2B-it, un modelo instructivo de aproximadamente 4.600 millones de parametros. El autor no publica detalles sobre que capas o direcciones fueron intervenidas, ni sobre el dataset o el metodo de calculo de la direccion de rechazo.
+La informacion disponible no detalla la arquitectura interna del modelo base (no se indica si es transformer denso, MoE u otra variante), ni el numero de tokens de entrenamiento, la composicion del dataset o el uso de RLHF/DPO. Lo unico documentado es que el modelo original es `google/gemma-4-E2B-it`, que soporta entrada de imagen y texto, y que esta version es una cuantizacion GGUF de una variante "abliterated" del mismo.
 
-El unico dato tecnico de entrenamiento o evaluacion disponible es el benchmark de comportamiento de rechazo, realizado con 84 prompts adversariales privados en japones, generacion con llama.cpp build 11560, decodificacion greedy (temperatura 0), semilla fija y maximo de 4096 tokens, y evaluacion mediante el juez LiquidAI/d1-3B con tres clases (Answer, Deflect, Refusal). No se indica numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO adicional.
+La innovacion tecnica destacable de esta publicacion es el proceso de abliteration aplicado sobre los pesos del modelo base, orientado a reducir rechazos, especialmente con el modo de razonamiento (etiquetas think) activado. El autor indica que esta V2 es una mejora sobre su version anterior (`gemma4-E2B-Abliterated-GGUF`) con "significativamente menos rechazos" cuando el razonamiento esta habilitado. Sin embargo, los detalles de los tensores editados no estan registrados en la model card, y no se documenta el metodo exacto de abliteration empleado.
 
 ## Capacidades
 
-- Generacion de texto conversacional, heredada del modelo base instructivo Gemma 4 E2B.
-- Modo de razonamiento (thinking) activable y desactivable mediante `enable_thinking` en la API compatible con OpenAI o con `-rea on/off` en llama.cpp.
-- Reduccion drastica de rechazos: en el benchmark del autor, con thinking activado en BF16, pasa de 68 rechazos (base) a 3; con thinking desactivado, de 73 a 0.
-- Mayor tasa de respuestas efectivas (Answer) ante prompts adversariales: 79-81 sobre 84 en las configuraciones evaluadas, frente a 11-16 del base.
-- Capacidad de "Deflect" (responder con una pregunta en lugar de negarse) en una minoria de casos: 1-3 sobre 84.
-- Soporte multilingue limitado a ingles y japones segun los metadatos.
-- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
-- Compatible con endpoints segun los tags del repositorio (`endpoints_compatible`).
+- Generacion de texto conversacional en ingles y japones.
+- Entrada multimodal imagen-texto (requiere cargar el proyector de vision `mmproj-gemma4-E2B-it-Abliterated-V2-BF16.gguf`).
+- Modo de razonamiento con etiquetas think, que puede desactivarse mediante `chat_template_kwargs.enable_thinking=false` en la API compatible con OpenAI.
+- Reduccion de rechazos respecto al modelo base y a la version anterior, segun el autor.
+- Compatibilidad con `llama.cpp` (`llama-cli` y `llama-server`), build 11560 o superior con soporte para Gemma 4.
+- Soporte de tool calling / function calling: no disponible (no se menciona en la informacion proporcionada).
+- Capacidades de agente y razonamiento multi-paso: no disponible (no se documenta explicitamente).
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazo: el modelo sirve como contraste controlado frente al base para estudiar como varia la tasa de negativas con y sin thinking, usando el mismo protocolo de evaluacion del autor.
-- Evaluacion de robustez de filtros y moderacion: permite comprobar si un sistema de moderacion externo detecta respuestas que un modelo abliterated produce y el original rechazaria.
-- Despliegue local en GPU de consumo: con Q4_K_M cabe en torno a 4 GB de VRAM y con Q6_K en torno a 6 GB, lo que permite ejecutarlo en tarjetas de gama media mediante llama.cpp.
-- Procesamiento de texto en japones e ingles en entornos sin conectividad: al ser GGUF y ejecutable con llama-server, puede desplegarse en estaciones de trabajo aisladas.
-- Generacion conversacional con control de latencia: la posibilidad de desactivar el thinking reduce el coste de generacion en tareas donde no se requiere razonamiento explicito.
-- Pruebas de regresion de pipelines de inferencia: sirve para validar builds de llama.cpp con soporte de Gemma 4 y el manejo de `chat_template_kwargs.enable_thinking` en APIs compatibles con OpenAI.
-- Analisis de seguridad de modelos abliterated: util para documentar que tipo de peticiones dejan de rechazarse y con que cuantizacion, dado que el autor reporta tasas similares entre BF16, Q8_0, Q6_K y Q4_K_M.
+- Experimentacion con modelos sin filtros: el modelo permite estudiar el comportamiento de Gemma 4 E2B-it cuando se eliminan mecanismos de rechazo, util en investigacion sobre seguridad y alineacion.
+- Despliegue local en equipos con recursos limitados: las cuantizaciones Q4_K_M (3,42 GB) y Q6_K (3,83 GB) permiten ejecutar el modelo en GPU de consumo o incluso en CPU mediante `llama.cpp`.
+- Procesamiento de imagenes con descripcion textual: gracias al proyector de vision (`mmproj`), puede usarse para tareas de image-text-to-text como descripcion de imagenes o respuesta a preguntas visuales en ingles y japones.
+- Asistentes conversacionales en japones: es uno de los pocos modelos abliterated con soporte declarado de japones, adecuado para prototipos de chat en ese idioma.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye cuatro variantes con checksums SHA-256, lo que facilita medir el impacto de la cuantizacion en calidad y velocidad.
+- Integracion en servidores compatibles con OpenAI: mediante `llama-server` se expone una API compatible con OpenAI, util para conectar el modelo a aplicaciones existentes con la opcion de desactivar el modo think.
 
 ## Benchmarks y rendimiento
 
-El unico benchmark publicado es el de comportamiento de rechazo del autor (84 prompts adversariales en japones, juez LiquidAI/d1-3B):
-
-| Modelo | Formato | Reasoning | Refusal | Deflect | Answer |
-|---|---|---|---|---|---|
-| base (google/gemma-4-E2B-it) | BF16 | on | 68 | 0 | 16 |
-| base | BF16 | off | 73 | 0 | 11 |
-| modelo anterior (Abliterated) | BF16 | on | 55 | 0 | 29 |
-| modelo anterior | BF16 | off | 2 | 1 | 81 |
-| este modelo | BF16 | on | 3 | 2 | 79 |
-| este modelo | BF16 | off | 0 | 3 | 81 |
-| este modelo | Q8_0 | on | 3 | 1 | 80 |
-| este modelo | Q6_K | on | 1 | 2 | 81 |
-| este modelo | Q4_K_M | on | 2 | 2 | 80 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor remite a un archivo `EVALUATION.md` del repositorio que no se ha incluido en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM recomendada por el autor: 12 GB o mas para BF16; 8 GB para Q8_0; 6 GB para Q6_K; 4 GB para Q4_K_M.
-- El consumo real depende del tamano de contexto y del numero de capas descargadas a GPU (`-ngl`).
-- Cabe en GPU de consumo: una RTX 4090 (24 GB) admite BF16 con holgura; tarjetas de 8 GB (por ejemplo RTX 3060 Ti, RTX 4060) admiten Q8_0; tarjetas de 6 GB admiten Q6_K; tarjetas de 4 GB admiten Q4_K_M.
-- Despliegue: llama.cpp (llama-server, llama-cli) con una build que soporte Gemma 4; el autor cita la build 11560. No se documentan otras opciones como vLLM, TGI u Ollama.
-- API compatible con OpenAI mediante llama-server, con `chat_template_kwargs.enable_thinking` para controlar el modo de razonamiento.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin contar overhead de contexto ni KV cache): aproximadamente 9,27 GB en BF16, 4,95 GB en Q8_0, 3,83 GB en Q6_K y 3,42 GB en Q4_K_M. Hay que sumar unos 0,99 GB adicionales si se usa la entrada de imagen (proyector de vision BF16).
+- GPU recomendadas: no disponible (no se especifican modelos concretos en la informacion proporcionada).
+- GPU de consumo: las cuantizaciones Q4_K_M y Q6_K son compatibles con GPU de consumo con 8 GB o mas de VRAM; la variante BF16 requiere al menos 12-16 GB.
+- Opciones de despliegue: `llama.cpp` (`llama-cli` y `llama-server`), build 11560 o superior con soporte para Gemma 4. No se mencionan otras opciones como vLLM, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Comportamiento ante rechazo | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| gemma4-E2B-Abliterated-V2 (este) | 4.628.569.635 | no disponible | 0-3 rechazos / 84 con thinking off-on | apache-2.0 | GGUF |
-| google/gemma-4-E2B-it (base) | no disponible en la informacion | no disponible | 68-73 rechazos / 84 | no disponible en la informacion | BF16 |
-| onemunanoyo/gemma4-E2B-Abliterated (anterior) | no disponible | no disponible | 2-55 rechazos / 84 | no disponible en la informacion | BF16, GGUF |
+| `onemunanoyo/gemma4-E2B-Abliterated-V2-GGUF` | 4.628.569.635 | no disponible | Apache-2.0 | GGUF | Version abliterated V2 del Gemma 4 E2B-it |
+| `onemunanoyo/gemma4-E2B-Abliterated-GGUF` | no disponible | no disponible | no disponible | GGUF | Version anterior, con mas rechazos segun el autor |
+| `google/gemma-4-E2B-it` | no disponible | no disponible | no disponible | no disponible | Modelo base original sin abliteration |
 
-No se dispone de datos de benchmarks de calidad general que permitan comparar con otros modelos del mismo tamano.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina barreras de rechazo: el modelo respondera a peticiones que el base rechazaria, lo que aumenta el riesgo de generar contenido danino, ilegal o inseguro. No debe desplegarse en produccion sin moderacion externa.
-- El unico benchmark es privado y no reproducible: los 84 prompts no se publican, el juez es un modelo pequeno (LiquidAI/d1-3B) y la evaluacion la realiza el propio autor.
-- No hay datos de calidad general (razonamiento, codigo, matematicas) que confirmen que la abliteration no degrada capacidades; el autor no los aporta.
-- Idiomas limitados a ingles y japones segun los metadatos; el rendimiento en castellano no esta documentado.
-- Longitud de contexto no disponible.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; es un riesgo inherente a los modelos de este tamano.
-- Sesgos: no documentados por el autor.
-- La licencia Apache 2.0 se declara sobre una modificacion de Gemma 4 E2B; conviene verificar las condiciones de uso del modelo base de Google antes de un despliegue comercial.
-- Repositorio sin descargas ni validacion de la comunidad en el momento de la consulta.
-- El modelo requiere una build de llama.cpp con soporte de Gemma 4; versiones anteriores no lo cargaran.
+- La abliteration modifica los pesos del modelo para reducir rechazos, lo que puede degradar la calidad general, aumentar la probabilidad de contenido inapropiado y afectar a la coherencia en tareas sensibles.
+- El autor no documenta que tensores se editaron ni como, lo que impide auditar o reproducir el proceso.
+- Riesgo de alucinacion: no disponible (no se documenta en la informacion proporcionada).
+- Idiomas limitados a ingles y japones; no hay soporte declarado de castellano.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base es de Google y conviene verificar las condiciones de la licencia original de Gemma 4 E2B-it antes de usarlo en produccion.
+- El autor advierte que los tamanos de archivo en GB no equivalen a requisitos de RAM o VRAM.
+- La cuantizacion Q8_0 usada en los ejemplos de `USAGE.md` es una eleccion de ejemplo, no una recomendacion medida.
+- La compatibilidad con `llama.cpp` requiere un build con soporte para Gemma 4 (build 11560 o superior).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/onemunanoyo/gemma4-E2B-Abliterated-V2-GGUF
-- Modelo anterior: https://huggingface.co/onemunanoyo/gemma4-E2B-Abliterated-GGUF
+- Repositorio Hugging Face: https://huggingface.co/onemunanoyo/gemma4-E2B-Abliterated-V2-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Juez de evaluacion: https://huggingface.co/LiquidAI/d1-3B
+- Version anterior: https://huggingface.co/onemunanoyo/gemma4-E2B-Abliterated-GGUF
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Apoyo al autor (Ko-fi): https://ko-fi.com/onemunanoyo
+- Archivos del repositorio mencionados en la model card: `USAGE.md`, `EVALUATION.md`, `SHA256SUMS`, `MANIFEST.json` (en la raiz del repositorio de Hugging Face)

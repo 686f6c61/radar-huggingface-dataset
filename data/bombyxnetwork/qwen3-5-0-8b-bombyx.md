@@ -2,94 +2,102 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-bombyx es un paquete de pesos cuantizados en int7 del modelo base Qwen/Qwen3.5-0.8B, publicado por BombyxNetwork para su runtime Bombyx PoUW (proof of useful work) orientado a dispositivos Apple con memoria unificada (iOS y macOS). El modelo mantiene la arquitectura original de Qwen3.5-0.8B (24 capas de transformer, 150 proyecciones lineales en total) pero sustituye las matrices de pesos por cuantizacion simetrica per-row de 7 bits en formato binario compacto `.bxm` de 964,7 MiB.
+Qwen3.5-0.8B-bombyx es una versión cuantizada y empaquetada del modelo Qwen/Qwen3.5-0.8B (revisión upstream `2fc06364715b967f1860aea9cf38778875588b17`), publicada por BombyxNetwork el 28 de diciembre de 2026. Su objetivo es ofrecer una variante de 0,8 B parámetros lista para ejecución en móvil y edge, con cuantización int7 calibrada mediante SmoothQuant y un formato binario compacto propio (`.bxm`) orientado a Metal en dispositivos Apple.
 
-El objetivo es ejecutar inferencia de texto en el borde (iPhone, Mac) con aceleracion Metal y sin copias de memoria intermedias, con verificacion criptografica de integridad (SHA-256) y un "mine-on-prefill" que permite contribuir a la red PoUW de Bombyx durante la fase de prefill. La relevancia actual es que demuestra un empaquetado de inferencia reproducible y verificable bit a bit frente a una referencia CPU int32, algo poco habitual en modelos cuantizados distribuidos.
+El modelo conserva los 752.393.024 parámetros del modelo base (24 capas, según la model card) y aplica escalas de migración SmoothQuant (`alpha = 0.30`, `alpha_down = 0.50`) sobre 162 proyecciones lineales, plegadas en pesos `bfloat16` estándar de Hugging Face sin coste en tiempo de ejecución. Además del empaquetado móvil, el repositorio incluye los safetensors en bf16 y las escalas de calibración.
 
-Las mediciones publicadas por el autor reportan 28,4-32,3 tokens/s en iPhone 14 Pro (A16) y 153,3-176,8 tokens/s en Apple M4 Max, con un consumo de memoria de aproximadamente 1 GiB. El modelo hereda la licencia Apache-2.0 del base.
+La relevancia de esta ficha radica en que el autor publica métricas de precisión y rendimiento medidas en hardware concreto (iPhone 14 Pro con A16 y Apple M4 Max), algo poco habitual en cuantizaciones de terceros, y mantiene compatibilidad con la versión v1 ya distribuida en aplicaciones móviles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de 24 capas (arquitectura del base Qwen/Qwen3.5-0.8B), 150 proyecciones lineales |
-| Parametros totales | 0,8 B (nominal del base Qwen/Qwen3.5-0.8B; el pack int7 ocupa 964,7 MiB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens de entrada; 512 tokens de salida maximos (limites de la gateway Bombyx) |
-| Tipos de cuantizacion | int7 simetrico per-row (rango [-63, 63]) con escalas fp32 por fila; embeddings en fp16 |
+| Arquitectura | Transformer Qwen3.5 (tipo `qwen3_5_text`), 24 capas según la model card; detalles de atención no disponibles |
+| Parámetros totales | 752.393.024 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8.192 tokens de entrada; 512 tokens máximos de salida (límites de la pasarela) |
+| Tipos de cuantización | int7 con SmoothQuant (perfil `w8a8-int7-pouw-all`, 150 capas lineales int7); pesos bf16 en safetensors |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.bxm` (binario Bombyx), tokenizer.json, manifest.json; no incluye safetensors ni GGUF |
+| Formato de pesos | safetensors (bf16), `.bxm` (formato binario móvil de Bombyx), `smoothquant-0.8b.scales.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El pack es una cuantizacion del modelo base Qwen/Qwen3.5-0.8B fijado a la revision upstream `2fc06364715b967f1860aea9cf38778875588b17`. No se ha entrenado un modelo nuevo: se han cuantizado todas las proyecciones lineales de las 24 capas de transformer (150 capas/proyecciones en total) a int7 simetrico por fila, con escalas fp32 por fila, y se han mantenido los token embeddings en fp16. El resultado se empaqueta en un unico binario `.bxm` de 964,7 MiB pensado para ejecucion zero-copy sobre memoria unificada de Metal, con perfiles de kernel `pouw-int7-all-profile4` (`w8a8-int7-pouw-all`).
+No se ha publicado información sobre el entrenamiento del modelo base Qwen/Qwen3.5-0.8B en la documentación disponible (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí documenta el autor es el proceso de cuantización: se aplican escalas de migración SmoothQuant offline sobre 162 proyecciones lineales repartidas en las 24 capas, con hiperparámetros `alpha = 0.30` y `alpha_down = 0.50`. Estas escalas se pliegan en los pesos `bfloat16` estándar y se empaquetan en el binario `.bxm` de 964,7 MiB, de modo que la inferencia no añade sobrecoste de escalado en tiempo de ejecución.
 
-La innovacion tecnica principal es el esquema "mine-on-prefill": durante la fase de prefill con `m >= 74` tokens el runtime ejecuta un calculo PoUW que el autor describe como bit-exact frente a una referencia int32 en CPU, verificado en las 7 formas de matriz del modelo (`6144x1024`, `2048x1024`, `1024x2048`, `4096x1024`, `512x1024`, `3584x1024`, `1024x3584`) tanto en `m=1` como en `m=74`. La gateway asociada define una tarifa de 0,001 BOMX por 1k tokens de entrada y 0,004 BOMX por 1k tokens de salida, con limites de 8.192 tokens de entrada, 512 de salida y 64 lineas por lote. No se detallan en la informacion disponible los datos de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO en el modelo base.
+El perfil de kernel empleado es `pouw-int7-all-profile4` (`w8a8-int7-pouw-all`) con 150 capas lineales en int7, y el modelo incluye lógica de Proof-of-Useful-Work (PoUW) con minado sobre la fase de prefill (`m >= 74`) en int7 bit-exacto. Se publican también las sumas SHA-256 de todos los artefactos y un `manifest.v2.json` con el hash de los pesos, lo que permite verificación de integridad en despliegues.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (pipeline `text-generation`).
-- Ejecucion en dispositivos Apple con Metal: iOS (iPhone 14 Pro y similares) y macOS (Apple Silicon, M4 Max medido).
-- Inferencia con verificacion de integridad SHA-256 de los ficheros descargados.
-- Participacion en PoUW (proof of useful work) durante el prefill con `m >= 74` y resultado bit-exacto frente a la referencia int32 en CPU.
-- Compatibilidad con el runtime Bombyx Mobile (iOS) y el worker Bombyx Provider (`ghcr.io/bombyxnetwork/bombyx-worker:cuda`).
-- Capacidades de razonamiento, codigo o tool calling: no disponibles en la informacion del pack (dependen del base Qwen/Qwen3.5-0.8B y no se documentan aqui).
-- Capacidades multilingues: no disponibles.
+- Generación de texto en modo conversacional y de continuación (pipeline `text-generation`), heredada del modelo base Qwen3.5-0.8B.
+- Cumplimiento de formato JSON: la model card reporta `json_valid` de 0,9800 en su evaluación de 800 tareas, lo que lo hace apto para salidas estructuradas.
+- Ejecución de Proof-of-Useful-Work (PoUW) en int7 bit-exacto durante el prefill, con minado habilitado para `m >= 74`.
+- Ejecución en Metal con un único command buffer, orientada a Apple Silicon y dispositivos móviles.
+- Compatibilidad de tokenizador verificada por hash (`tokenizer.json`, SHA-256 `5f9e4d49...`).
+- No se documentan en la información disponible capacidades de visión, audio, tool calling ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Asistente de texto en iOS sin conexion: el pack se instala desde la pestana AI de Bombyx Mobile, se verifica el SHA-256 y se carga en memoria Metal en aproximadamente 1,12 s en iPhone 14 Pro, ofreciendo 28-32 tok/s para respuestas cortas de hasta 512 tokens de salida.
-- Autocompletado o redaccion en macOS: en Apple M4 Max el pack se carga en menos de 0,4 s y genera a 153-177 tok/s con unos 1 GiB de memoria, adecuado para prototipos de asistencia local con ventana de 8.192 tokens.
-- Prototipado de agentes locales con presupuesto de memoria ajustado: al ocupar en torno a 1 GiB, cabe en dispositivos con memoria unificada limitada y permite iterar rapidamente sobre prompts con `m <= 8.192` sin infraestructura de servidor.
-- Proveedor PoUW en la red Bombyx: el worker CUDA publicado como `ghcr.io/bombyxnetwork/bombyx-worker:cuda` permite servir el modelo y minar durante el prefill, cobrando 0,001 BOMX/1k tokens de entrada y 0,004 BOMX/1k de salida.
-- Evaluacion de tecnicas de cuantizacion int7: el pack sirve como referencia reproducible porque el autor afirma coincidencia bit a bit con la referencia int32 en las 7 formas de matriz para `m=1` y `m=74`.
-- Integracion en pipelines de CI de verificación de artefactos: el manifiesto (`manifest.json`) y los hashes SHA-256 permiten automatizar la comprobacion de integridad de pesos antes de desplegar en dispositivos de campo.
+- Inferencia local en aplicaciones iOS: el paquete `.bxm` de 964,7 MiB se carga en 1,12 s en un iPhone 14 Pro con 1.023 MiB de memoria pico y genera entre 28,4 y 32,3 tok/s, lo que permite asistentes de texto sin conexión.
+- Autocompletado y resúmenes en el dispositivo: con 8.192 tokens de entrada y hasta 512 de salida por petición, el modelo cubre tareas de transformación de texto de longitud media sin salir del terminal.
+- Generación de salidas JSON estrictas: el 0,9800 de `json_valid` medido en el banco de 800 tareas de M1 lo hace adecuado para extracción de campos y relleno de formularios en clientes móviles.
+- Segmentación de lotes en el gateway de Bombyx: los límites publicados (64 líneas por lote, 8.192 tokens de entrada) permiten procesar colas de documentos cortos con facturación de 0,001 BOMX/1k tokens de entrada y 0,004 BOMX/1k de salida.
+- Procesamiento en escritorio Apple Silicon: sobre M4 Max el modelo carga en menos de 0,4 s con ~1,0 GiB de memoria pico y 153,3–176,8 tok/s, viable para servidores de inferencia ligeros por lotes.
+- Integración de Proof-of-Useful-Work en nodos móviles: el minado bit-exacto int7 sobre el prefill permite que la inferencia realizada por el usuario contribuya a la red Bombyx sin pasos adicionales.
+- Migración sin interrupción de aplicaciones móviles v0.1.0/v0.1.1: el repositorio conserva el paquete v1 (`qwen3.5-0.8b.bxm`) y su `manifest.json`, de modo que instalaciones existentes siguen verificando mientras los nuevos clientes adoptan la v2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se aportan mediciones de rendimiento del runtime:
+Precisión medida por el autor en su banco "Bombyx M1 800-Task Full Eval":
 
-| Dispositivo | Runtime | Tiempo de carga | Memoria pico | Velocidad de decodificacion | Mine-on-Prefill (`m >= 74`) |
-|---|---|---:|---:|---:|---|
-| iPhone 14 Pro (A16) | Bombyx Metal (single command buffer) | 1,12 s | 1.023 MiB | 28,4-32,3 tok/s | PoUW int7 bit-exact (termica nominal) |
-| Apple M4 Max | Bombyx Metal | < 0,4 s | ~1,0 GiB | 153,3-176,8 tok/s | PoUW int7 bit-exact |
+| Variante | Macro (800 tareas) | `field_f1` | `json_valid` | KL de calibración (2.048 tok) | Coincidencia top-1 frente a BF16 |
+|---|---:|---:|---:|---:|---:|
+| Upstream BF16 | 0,0552 | 0,0095 | 0,9750 | 0,0000 | 100,00 % |
+| int7 ingenuo (`v1`) | 0,0663 | 0,0762 | 0,9525 | 0,1922 | 53,37 % |
+| SmoothQuant int7 (`v2`) | 0,0732 (+0,69 pp) | 0,1095 (+3,33 pp) | 0,9800 (+2,75 pp) | 0,0730 (−62,0 %) | 59,81 % |
 
-Verificacion numerica: las 7 formas de matriz (`6144x1024`, `2048x1024`, `1024x2048`, `4096x1024`, `512x1024`, `3584x1024`, `1024x3584`) en `m=1` y `m=74` coinciden bit a bit con la referencia int32 en CPU.
+Rendimiento medido en Metal:
+
+| Dispositivo | Runtime | Tiempo de carga | Memoria pico | Velocidad de decodificación | Minado en prefill |
+|---|---|---:|---:|---|---|
+| iPhone 14 Pro (A16) | Bombyx Metal (un command buffer) | 1,12 s | 1.023 MiB | 28,4–32,3 tok/s | int7 PoUW bit-exacto (estado térmico nominal) |
+| Apple M4 Max | Bombyx Metal | < 0,4 s | ~1,0 GiB | 153,3–176,8 tok/s | int7 PoUW bit-exacto |
+
+No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni comparativas con modelos de terceros.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: aproximadamente 1.023 MiB de pico en iPhone 14 Pro y ~1 GiB en Apple M4 Max, segun las mediciones del autor para el binario `.bxm` de 964,7 MiB.
-- GPU soportadas de forma documentada: Apple A16 (iPhone 14 Pro) y Apple M4 Max via Metal. Para el worker provisto por Bombyx se ofrece una imagen CUDA (`ghcr.io/bombyxnetwork/bombyx-worker:cuda`), pero no se publican GPUs CUDA concretas validadas.
-- Cabe en GPU de consumo: si, en el sentido de memoria necesaria (~1 GiB), pero el runtime documentado es Metal en Apple Silicon; no se documenta soporte para GPUs de consumo NVIDIA (RTX 4090, etc.).
-- Opciones de despliegue: Bombyx Mobile (iOS, pestana AI, descarga y verifica SHA-256), Bombyx Provider Worker via Docker (`docker pull ghcr.io/bombyxnetwork/bombyx-worker:cuda`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI con el formato `.bxm`.
-- Latencia y throughput medidos: 28,4-32,3 tok/s en iPhone 14 Pro; 153,3-176,8 tok/s en Apple M4 Max; tiempo de carga 1,12 s y < 0,4 s respectivamente.
+- Memoria pico de inferencia: 1.023 MiB en iPhone 14 Pro con el paquete `.bxm` v2; ~1,0 GiB en Apple M4 Max. La memoria se deriva del binario de 964,7 MiB más buffers de runtime.
+- El `model.safetensors` en bf16 ocupa 1.435,1 MiB, por lo que ejecutar la variante bf16 sin empaquetar requiere del orden de 1,5–2 GiB (estimación por tamaño de archivo; no medida por el autor).
+- GPU soportadas explícitamente: Apple Silicon con Metal (medido en A16 del iPhone 14 Pro y M4 Max). No se documenta soporte CUDA ni ROCm.
+- Encaje en GPU de consumo: sí, en equipos Apple con Metal y memoria unificada; no hay datos para GPU NVIDIA/AMD.
+- Runtimes: Bombyx Metal (librería `bombyx`), con compatibilidad de artefactos para las apps móviles Bombyx v0.1.0 y v0.1.1. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: 28,4–32,3 tok/s en A16 y 153,3–176,8 tok/s en M4 Max; tiempos de carga de 1,12 s y menos de 0,4 s respectivamente.
+- Límites de servicio del gateway: 8.192 tokens de entrada, 512 de salida, 64 líneas por lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|---|
-| BombyxNetwork/Qwen3.5-0.8B-bombyx | 0,8 B | 8.192 in / 512 out (gateway Bombyx) | int7 per-row, embeddings fp16 | Apache-2.0 | Hugging Face + Bombyx Mobile + worker CUDA | Runtime `.bxm` con Metal y PoUW |
-| Qwen/Qwen3.5-0.8B (base) | 0,8 B | no disponible en esta ficha | pesos originales (no cuantizados en este pack) | Apache-2.0 | Hugging Face | Base fijada a revision `2fc06364715b967f1860aea9cf38778875588b17` |
-| Alternativas de 0,8 B cuantizadas a int4 (GGUF) | 0,8 B | no disponible | int4 (GGUF) | depende del base | llama.cpp, Ollama | No disponibles datos concretos en esta busqueda |
-
-No se dispone de otros modelos comparables documentados en la informacion proporcionada; no se han publicado datos de benchmarks para realizar una comparacion de rendimiento numerica.
+| Modelo | Parámetros | Contexto | Precisión medida frente a BF16 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-0.8B-bombyx v2 (int7 SmoothQuant) | 752.393.024 | 8.192 entrada / 512 salida | 59,81 % top-1; KL 0,0730; `json_valid` 0,9800 | Apache-2.0 | Hub de Hugging Face (formato `.bxm` y safetensors) |
+| Qwen3.5-0.8B-bombyx v1 (int7 ingenuo) | 752.393.024 | no disponible en la información consultada | 53,37 % top-1; KL 0,1922; `json_valid` 0,9525 | Apache-2.0 | Conservado en el mismo repositorio |
+| Qwen/Qwen3.5-0.8B (bf16) | 752.393.024 | no disponible en la información consultada | Referencia (100,00 % top-1) | Apache-2.0 | Hub de Hugging Face |
+| Otras cuantizaciones int4/int8 de Qwen3.5-0.8B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El pack no documenta los idiomas soportados; la ficha no puede confirmar cobertura multilingue distinta de la del base Qwen/Qwen3.5-0.8B.
-- La ventana efectiva esta restringida por la gateway Bombyx a 8.192 tokens de entrada, 512 tokens de salida y 64 lineas por lote, muy por debajo de otros despliegues del mismo base.
-- Es una cuantizacion int7 con escalas fp32 por fila: la verificacion bit-exacta es frente a una referencia int32 de la propia red, no frente al modelo fp16 original, por lo que puede haber deriva numerica respecto al base.
-- No se documenta soporte para tool calling, function calling, agentes ni vision en este pack; estas capacidades, si existen, dependen del modelo base y no estan verificadas aqui.
-- El formato `.bxm` y el runtime son especificos del ecosistema Bombyx: no hay exportacion documentada a GGUF, safetensors, vLLM, llama.cpp ni Ollama, lo que limita la portabilidad.
-- El esquema PoUW y la gateway con precios en BOMX implican dependencia de una red y de una pasarela propietarias; no se detalla en la informacion disponible el mecanismo de gobernanza ni la garantia de disponibilidad.
-- Riesgo de alucinacion: no se aportan evaluaciones de calidad del base ni del pack cuantizado; en un modelo de 0,8 B es esperable una tasa de alucinacion superior a modelos mayores.
-- Licencia Apache-2.0 del base: uso comercial permitido con atribucion, pero conviene revisar los terminos del runtime y de la gateway Bombyx, que son componentes distintos de los pesos.
-- El repo registra 0 descargas y 0 likes en el momento de la consulta y fue creado el 2026-12-28; se trata de un modelo reciente y poco validado por la comunidad.
+- La evaluación publicada indica una coincidencia top-1 de solo el 59,81 % frente al modelo BF16 y un `field_f1` de 0,1095; la degradación respecto al original es sustancial y conviene validar tareas específicas antes de sustituirlo.
+- El banco de evaluación ("Bombyx M1 800-Task Full Eval") es un conjunto propio del autor, no un benchmark estándar de la comunidad, y no se detalla su composición; los resultados no son directamente comparables con MMLU, HumanEval o GSM8K.
+- El modelo está empaquetado en el formato propietario `.bxm`, por lo que la ejecución móvil depende de la librería `bombyx`; fuera de su ecosistema solo está disponible la variante safetensors en bf16.
+- No se documentan idiomas soportados ni evaluación multilingüe; no debe asumirse cobertura de idiomas distinta a la del modelo base, que tampoco se detalla aquí.
+- Los límites de la pasarela (8.192 tokens de entrada y 512 de salida) restringen contextos largos, aun si la arquitectura base admitiera más.
+- El minado PoUW durante el prefill es una capacidad dependiente de la infraestructura de Bombyx (kernel `pouw-int7-all-profile4`), y las velocidades publicadas se midieron en estado térmico nominal; en uso sostenido en móvil cabe esperar reducción por thermal throttling.
+- Riesgo de alucinación y sesgos del modelo base no cuantificados en la documentación disponible; con 0,8 B parámetros, la fiabilidad en razonamiento complejo es limitada.
+- Licencia Apache-2.0, que permite uso comercial y modificación siempre que se mantengan los avisos de atribución y el archivo de licencia; no se documentan restricciones adicionales del autor de la cuantización.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BombyxNetwork/Qwen3.5-0.8B-bombyx
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Documentacion de Bombyx: https://docs.bombyx.network
-- Imagen del worker CUDA: ghcr.io/bombyxnetwork/bombyx-worker:cuda
+- Repositorio con checksums y manifiestos: https://huggingface.co/BombyxNetwork/Qwen3.5-0.8B-bombyx/tree/main (incluye `SHA256SUMS.txt`, `manifest.json` y `manifest.v2.json`)
+- Paper, blog, repositorio de código y demo: no disponibles en la información consultada

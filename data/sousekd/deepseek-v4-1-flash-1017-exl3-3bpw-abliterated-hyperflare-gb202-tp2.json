@@ -9,11 +9,11 @@
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "hyperflare",
   "languages": [],
   "tags": [
-    "safetensors",
     "hyperflare",
+    "safetensors",
     "flare",
     "exl3",
     "abliterated",

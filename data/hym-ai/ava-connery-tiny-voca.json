@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "hym-ai/ava-connery-tiny-voca",
+  "slug": "hym-ai-ava-connery-tiny-voca",
+  "author": "hym-ai",
+  "url": "https://huggingface.co/hym-ai/ava-connery-tiny-voca",
+  "created_at": "2026-12-12T20:18:34.000Z",
+  "updated_at": "2026-12-31T12:27:37.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "onnx",
+    "tts",
+    "persian",
+    "farsi",
+    "text-to-speech",
+    "fa",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 287571100,
+  "storage_human": "288 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

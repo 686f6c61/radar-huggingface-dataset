@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Control (`d1-2B` Stage 2 `Q4_K_M`) es un ajuste fino mediante QLoRA de 4 bits del modelo `LiquidAI/d1-2B`, desarrollado por el usuario `ghua8088`, orientado a la localizacion de elementos de interfaz (GUI grounding) y a la clasificacion de acciones sobre escritorios de ordenador. En lugar de obligar a un LLM planificador a analizar arboles UIA/DOM ruidosos o a emitir coordenadas de pixel token a token, Control delega la decision de raton o interfaz a un unico pase hacia adelante sin generar tokens, devolviendo `found`, `box` (en milesimas para arriba/abajo/izquierda/derecha) y `action` (click, double_click, right_click, type, scroll, noop).
+Control (`d1-2B` Stage 2 `Q4_K_M`) es un ajuste fino QLoRA de 4 bits de LiquidAI/d1-2B, un modelo de la familia LFM3-VL-2B con arquitectura de decisión "System-One", orientado a grounding de interfaces de escritorio y clasificación de acciones en un único pase hacia adelante. Lo publica el usuario ghua8088 en Hugging Face y está pensado para automatización local de escritorio.
 
-El modelo parte de la arquitectura System-One de `d1-2B` (LFM3-VL-2B) y se distribuye en formato GGUF cuantizado a `Q4_K_M`, con un proyector multimodal `F16` y los pesos del adaptador PEFT. Su relevancia radica en que permite automatizacion de escritorio local sobre GPU de consumo: en la evaluacion publicada con `n=200` de ScreenSpot, el Stage 2 alcanza 1.0000 de `action_acc`, 0.9750 de `found_acc` y 0.9100 de `click_in_box`, con una latencia p50 de 557 ms para dos llamadas en una RTX 3050 Laptop de 4 GB.
+El modelo no genera texto ni coordenadas token a token: en lugar de ello devuelve, en un forward pass y con cero tokens generados, un objeto con `found`, `box` (coordenadas en milésimas) y `action` (click, double_click, right_click, type, scroll o noop). Esto reduce la latencia y evita que un pequeño LLM planificador tenga que parsear árboles UIA o DOM ruidosos.
+
+Es relevante porque permite ejecutar un agente de computer-use en hardware modesto (la evaluación se hizo en una RTX 3050 Laptop de 4 GB) y porque el formato GGUF es compatible con `llama-server` de llama.cpp mediante el endpoint `/v1/systemone`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | System-One de `LiquidAI/d1-2B` (LFM3-VL-2B) con atencion de conjunto (`d1` set-attention); ajuste QLoRA de 4 bits (NF4, ViT y proyector multimodal congelados, `r=16`, `alpha=32`) |
-| Parametros totales | No disponible en la informacion proporcionada (el nombre del modelo indica 2B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 4096 tokens en el ejemplo de lanzamiento de `llama-server`; el modelo gestiona 768 tokens visuales |
-| Tipos de cuantizacion | `Q4_K_M` para el modelo principal y `F16` para el proyector multimodal |
-| Idiomas soportados | No disponibles |
-| Licencia | `other`, con nombre `lfm1.0` (`https://huggingface.co/LiquidAI/d1-2B/blob/main/LICENSE`) |
-| Formato de pesos | GGUF (`d1-2b-stage2-Q4_K_M.gguf`, `d1-2b-mmproj-f16.gguf`) y adaptador PEFT (`adapter/`) |
+| Arquitectura | LFM3-VL-2B System-One decision architecture (multimodal vision-language con set-attention `d1`); base LiquidAI/d1-2B |
+| Parametros totales | no disponible (el autor indica que el recuento de parámetros no está verificado; no se infiere del nombre del repo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `-c 4096` y `-b 2048 -ub 2048` para encajar los 768 tokens visuales |
+| Tipos de cuantizacion | Q4_K_M (modelo principal, 1.05 GB) y F16 para el proyector multimodal (379 MB); el ajuste se hizo en NF4 QLoRA |
+| Idiomas soportados | no disponibles |
+| Licencia | lfm1.0 (etiquetada como `other` en los metadatos) |
+| Formato de pesos | GGUF (`d1-2b-stage2-Q4_K_M.gguf`, `d1-2b-mmproj-f16.gguf`); adaptador PEFT QLoRA en `adapter/`; el repo también incluye safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura System-One de `LiquidAI/d1-2B`, una variante de la familia LFM3-VL que incorpora un mecanismo de decision basado en atencion de conjunto (`d1` set-attention), capaz de resolver tareas de tipo `box`, `boxes`, `choice` y `noul` en un unico pase hacia adelante. Sobre esa base se aplico un ajuste QLoRA de 4 bits en NF4 con rango 16 y alpha 32, manteniendo congelados el codificador visual ViT y el proyector multimodal. El resultado no genera texto de forma autoregresiva para estas tareas: devuelve directamente la accion y la caja delimitadora que corresponden al objeto de interfaz solicitado.
+El modelo parte de LiquidAI/d1-2B, una arquitectura multimodal de visión-lenguaje con un mecanismo de atención de conjunto (`d1` set-attention) que permite responder consultas estructuradas (`box`, `boxes`, `choice`, `noul`) sin decodificación autoregresiva. Sobre esa base se aplicó un ajuste QLoRA de 4 bits en NF4 con el ViT y el proyector multimodal congelados, usando rango `r=16` y `alpha=32`.
 
-El entrenamiento se estructuro en dos etapas. La Stage 1 utilizo `agentsea/wave-ui-25k` (425 ejemplos de entrenamiento y 75 de validacion, `lr=1e-4`, 2 epocas). La Stage 2 combino `showlab/ShowUI-desktop` (1.000 filas) con una repeticion de `agentsea/wave-ui-25k` (500 filas) a `lr=5e-5`, con un limite de 1280x720 pixeles durante el entrenamiento. Ademas, el autor evalua sobre el split de test de `rootsautomation/ScreenSpot` (n=200). No se informa de uso de RLHF ni DPO.
+El entrenamiento se dividió en dos etapas. La Stage 1 usó `agentsea/wave-ui-25k` con 425 filas de entrenamiento y 75 de validación, `lr=1e-4` y 2 épocas. La Stage 2 combinó `showlab/ShowUI-desktop` (1.000 filas) con un replay de `agentsea/wave-ui-25k` (500 filas) a `lr=5e-5`, con un límite de píxeles de 1280×720 durante el entrenamiento. En total, 1.925 filas de entrenamiento entre ambas etapas. El conjunto `rootsautomation/ScreenSpot` se emplea como benchmark de evaluación held-out (`n=200`).
 
 ## Capacidades
 
-- Localizacion de elementos de interfaz (GUI grounding) mediante cajas delimitadoras en milesimas (`top`, `bottom`, `left`, `right`).
-- Clasificacion de acciones de escritorio en seis clases: `click`, `double_click`, `right_click`, `type`, `scroll` y `noop`.
-- Decision en un unico pase hacia adelante con 0 tokens generados, lo que reduce la latencia frente a enfoques autoregresivos.
-- Integracion con planificadores LLM que conservan el contexto natural de alto nivel (por ejemplo, «Click Play Coach»).
-- Soporte de informes de ausencia (`found`) cuando el objetivo no se localiza en la captura.
-- Compatibilidad con `llama-server /v1/systemone` y con la API de decision `box`, `boxes`, `choice` y `noul` de `ggml-org/llama.cpp`.
-- Uso en PyTorch a traves de `LiquidAI/d1-2B` con `system_one()` y el adaptador incluido.
-- Capacidad multimodal por imagen (captura de escritorio) con proyector `F16`.
-- No se informa de capacidades de generacion de texto libre, codigo, matematicas, audio o tool calling generico.
+- Grounding de elementos de interfaz de escritorio: devuelve la caja delimitadora del elemento objetivo en milésimas (top/bottom/left/right).
+- Clasificación de acciones de ratón y teclado: click, double_click, right_click, type, scroll y noop.
+- Indicador de presencia (`found`) para saber si el objetivo existe en la pantalla.
+- Inferencia en un único forward pass con cero tokens generados, lo que reduce latencia frente a enfoques de generación token a token.
+- Entrada multimodal: imagen de pantalla (JPEG/PNG en base64) más instrucciones en lenguaje natural.
+- Integración con `llama-server` de llama.cpp mediante el endpoint `/v1/systemone` con consultas de tipo `box` y `choice`.
+- Compatibilidad con PyTorch a través de LiquidAI/d1-2B y el adaptador PEFT incluido.
+- No se documentan capacidades de generación de texto libre, razonamiento general, código ni matemáticas; el modelo está especializado en decisión de UI.
 
 ## Casos de uso
 
-- Automatizacion de escritorio local: Control recibe la captura y la intencion del planificador y devuelve la accion y la caja del elemento, permitiendo a un agente ejecutar flujos de interfaz sin parsear arboles UIA o DOM, con una latencia p50 de ~557 ms en GPU de consumo.
-- Agentes computer-use en produccion ligera: al separar la planificacion (LLM) de la percepcion/decision (Control), se reduce el coste de tokens y se mejora la precision en objetivos pequenos (0.8788 de `click_in_box` en el subconjunto `small` de ScreenSpot).
-- Asistentes de accesibilidad: traduccion de instrucciones en lenguaje natural a acciones concretas sobre la pantalla para usuarios con movilidad reducida, aprovechando la salida estructurada de accion y caja.
-- Pruebas automatizadas de interfaz (RPA y QA): localizacion robusta de botones y controles en aplicaciones de escritorio para pipelines de regresion, con deteccion de ausencias (`found_acc` 0.9750) que evita clics erroneos.
-- Ejecucion local en equipos sin servidor: al caber en 4 GB de GPU, puede desplegarse en portatiles y estaciones de trabajo para tareas de automatizacion personal sin conexion a la nube.
-- Integracion en pipelines de agentes multi-paso: el planificador encadena varias consultas `/v1/systemone` manteniendo el foco en la intencion de alto nivel mientras Control resuelve cada paso visual.
-- Clasificacion de acciones previa a la ejecucion: el campo `action` permite filtrar y validar la operacion (por ejemplo, descartar `noop` o `right_click`) antes de lanzar eventos reales de entrada.
+- Automatización de escritorio local: un planificador en lenguaje natural ("pulsa Play Coach") delega en Control la localización del elemento y la acción a ejecutar, devolviendo caja y acción en un solo pase; encaja en equipos con GPU de 4 GB.
+- Agentes computer-use en producción: el bajo coste por decisión (p50 de 557 ms para dos llamadas en una RTX 3050 Laptop) permite bucles de interacción rápidos sin saturar la GPU.
+- Testing de interfaces gráficas: dado un conjunto de capturas, Control localiza botones y controles para validar que existen y son clicables, útil en pipelines de QA visual.
+- RPA ligera: sustituye selectores frágiles de UIA/DOM por grounding visual, lo que simplifica la automatización de aplicaciones de escritorio que cambian de layout.
+- Asistentes de accesibilidad: localizar controles a partir de descripciones en lenguaje natural para señalar al usuario dónde pulsar en pantalla.
+- Automatización de flujos de formularios: combinar la clasificación `type` con la caja devuelta para enfocar un campo y escribir texto en una sola decisión.
+- Evaluación de modelos de grounding: el repo incluye el adaptador y los GGUF para reproducir los resultados sobre ScreenSpot en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en `rootsautomation/ScreenSpot` (n=200, split de test reservado), en formato GGUF mediante `llama-server /v1/systemone` sobre una RTX 3050 Laptop de 4 GB:
+Evaluación sobre `rootsautomation/ScreenSpot`, split de test held-out con `n=200`, en formato GGUF mediante `llama-server /v1/systemone` sobre una RTX 3050 Laptop de 4 GB. Según la model card, `action_acc = 1.0000` corresponde a 200/200 aciertos de tipo de acción y `click_in_box = 0.9100` a 182/200.
 
 | Modelo | Tamano (MB) | action_acc | found_acc | click_in_box | mean_iou | IoU@0.5 | center_dist | small click_in_box | small center_dist | p50 (2 llamadas, ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `d1-2b-base-Q8_0` | 1760.7 | 0.8300 | 0.7600 | 0.7900 | 0.5190 | 0.5950 | 0.2009 | 0.7273 | 0.2335 | 610.4 |
-| Stage 1 (`d1-2b-merged-Q4_K_M`) | 1048.7 | 0.9550 | 0.9450 | 0.8950 | 0.6113 | 0.7100 | 0.0487 | 0.8636 | 0.0473 | 540.5 |
-| Stage 2 (`d1-2b-stage2-Q4_K_M`) | 1048.7 | 1.0000 | 0.9750 | 0.9100 | 0.6418 | 0.7450 | 0.0381 | 0.8788 | 0.0346 | 557.0 |
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u similares) en la informacion disponible.
+| d1-2b-base-Q8_0 | 1760.7 | 0.8300 | 0.7600 | 0.7900 | 0.5190 | 0.5950 | 0.2009 | 0.7273 | 0.2335 | 610.4 |
+| Stage 1 (d1-2b-merged-Q4_K_M) | 1048.7 | 0.9550 | 0.9450 | 0.8950 | 0.6113 | 0.7100 | 0.0487 | 0.8636 | 0.0473 | 540.5 |
+| Stage 2 (d1-2b-stage2-Q4_K_M) | 1048.7 | 1.0000 | 0.9750 | 0.9100 | 0.6418 | 0.7450 | 0.0381 | 0.8788 | 0.0346 | 557.0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el paquete GGUF ocupa 1.05 GB (modelo `Q4_K_M`) mas 379 MB (proyector `F16`), aproximadamente 1.4 GB en disco; el uso en memoria cuantitativo exacto no esta disponible. El autor demuestra la inferencia completa en una RTX 3050 Laptop de 4 GB.
-- GPU recomendadas: el modelo esta disenado para GPU de consumo; no se reportan requisitos para A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: si, segun la evidencia del autor, en una RTX 3050 Laptop de 4 GB.
-- Opciones de despliegue: `llama.cpp` (`llama-server` con `-b 2048 -ub 2048` para los 768 tokens visuales), con soporte nativo de `/v1/systemone`; tambien PyTorch con `LiquidAI/d1-2B` y el adaptador `adapter/`.
-- Latencia y throughput: p50 de 557.0 ms para dos llamadas en RTX 3050 Laptop de 4 GB; no se informa de throughput.
-- Recomendacion de lanzamiento indicada por el autor: `llama-server -m d1-2b-stage2-Q4_K_M.gguf --mmproj d1-2b-mmproj-f16.gguf -ngl 99 -c 4096 -b 2048 -ub 2048 --port 8090`.
+- VRAM estimada: el modelo principal en Q4_K_M ocupa 1.05 GB y el proyector multimodal F16 379 MB, lo que suma aproximadamente 1.4 GB de pesos; con el contexto y los 768 tokens visuales el consumo real es mayor, pero la evaluación se realizó en una GPU de 4 GB.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM, como la RTX 3050 Laptop usada en la evaluación; en GPUs de gama superior (RTX 4090, A100, H100) el modelo queda sobradamente dimensionado y el cuello de botella pasa a ser la latencia del servidor.
+- Cabe en GPU consumer: sí, en tarjetas de 4 GB o más.
+- Opciones de despliegue: `llama.cpp` (upstream `ggml-org/llama.cpp` o el fork `Ghua8088/llama.cpp` con soporte completo de `box`, `boxes`, `choice` y `noul`), `llama-server` con el endpoint `/v1/systemone`, y PyTorch con LiquidAI/d1-2B más el adaptador PEFT.
+- Latencia y throughput: p50 de 557 ms para dos llamadas en una RTX 3050 Laptop de 4 GB; no se publican cifras de throughput en tokens por segundo (no aplica, al no generar tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano (MB) | action_acc | found_acc | click_in_box | mean_iou | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---:|---|---|
-| `d1-2b-base-Q8_0` | 1760.7 | 0.8300 | 7600 -> 0.7600 | 0.7900 | 0.5190 | lfm1.0 | Base `LiquidAI/d1-2B` |
-| Stage 1 (`d1-2b-merged-Q4_K_M`) | 1048.7 | 0.9550 | 0.9450 | 0.8950 | 0.6113 | lfm1.0 | Fine-tune del autor |
-| Stage 2 (`d1-2b-stage2-Q4_K_M`) | 1048.7 | 1.0000 | 0.9750 | 0.9100 | 0.6418 | lfm1.0 | Este repositorio |
+| Modelo | Parametros | Contexto | Rendimiento en ScreenSpot | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Control d1-2B Stage 2 Q4_K_M | no disponible | no disponible (ejemplo con 4096) | click_in_box 0.9100, mean_iou 0.6418, p50 557 ms | lfm1.0 | Hugging Face (GGUF + adaptador) |
+| LiquidAI/d1-2B base (Q8_0) | no disponible | no disponible | click_in_box 0.7900, mean_iou 0.5190, p50 610.4 ms | lfm1.0 | Hugging Face |
+| Stage 1 d1-2B merged Q4_K_M | no disponible | no disponible | click_in_box 0.8950, mean_iou 0.6113, p50 540.5 ms | lfm1.0 | Hugging Face (repo del autor) |
 
-No se dispone de datos de otros modelos comparables de grounding de interfaz (por ejemplo, modelos especializados de UI grounding) en la informacion proporcionada.
+No se dispone en la información proporcionada de comparativas con otros modelos de grounding de UI (por ejemplo, ShowUI o ScreenSpot-Specialized), por lo que no se incluyen cifras de terceros.
 
 ## Limitaciones y advertencias
 
-- La model card es escueta: no detalla sesgos, idiomas soportados ni composicion completa del dataset de entrenamiento.
-- Riesgo de alucinacion controlado parcialmente por el campo `found` (0.9750 de acierto), pero la deteccion de objetivos pequenos cae a 0.8788 de `click_in_box` en el subconjunto `small`.
-- La evaluacion se ha realizado sobre capturas con tope de 1280x720 durante el entrenamiento; el comportamiento en resoluciones superiores no esta documentado.
-- El contexto es de 4096 tokens y los tokens visuales consumen 768, por lo que no es adecuado para tareas de texto largo.
-- Licencia `lfm1.0` (marcada como `other`): las condiciones de uso comercial deben verificarse en `https://huggingface.co/LiquidAI/d1-2B/blob/main/LICENSE` antes de desplegar en produccion.
-- Es un ajuste fino comunitario con 0 descargas y 1 like en el momento de la ficha; no se dispone de una validacion externa mas alla del benchmark del autor.
-- El modelo se limita a decision de interfaz y accion; no genera texto ni codigo, y su integracion requiere un planificador LLM externo.
-- El recuento de parametros no esta verificado; el tamano de pesos y la VRAM no deben inferirse a partir del nombre del modelo.
+- El recuento de parámetros indicado en los metadatos está sin verificar; no debe inferirse tamaño de pesos ni VRAM a partir del nombre del repo.
+- El modelo está especializado exclusivamente en grounding de UI y clasificación de acciones; no es un LLM general y no se documentan capacidades de generación de texto libre, código o matemáticas.
+- La evaluación se limita a ScreenSpot (`n=200`) en un único entorno; el rendimiento en otras resoluciones, temas oscuros, aplicaciones nativas o pantallas de alta densidad de píxeles no está documentado.
+- El límite de 1280×720 durante el entrenamiento puede degradar la precisión en capturas de mayor resolución si no se reescalan adecuadamente.
+- Riesgo de alucinación de cajas: cuando `found` es falso o el objetivo no existe, el modelo puede devolver una caja plausible pero incorrecta; conviene validar el resultado con el indicador `found` y con umbrales de IoU.
+- La licencia lfm1.0 (`other`) impone condiciones que deben revisarse antes de uso comercial; no se detallan en la información disponible.
+- No se documentan idiomas soportados ni sesgos conocidos; las instrucciones de ejemplo están en inglés.
+- El endpoint `/v1/systemone` requiere una versión de llama.cpp que soporte `lfm3-d1`; en versiones sin ese soporte el modelo no puede consultarse con el formato de decisión.
+- La ventana de contexto efectiva no está documentada; el ejemplo de despliegue usa `-c 4096` y `-b 2048 -ub 2048` para encajar los 768 tokens visuales, lo que sugiere que contextos mayores pueden requerir ajustes.
 
 ## Enlaces
 
-- [Hugging Face: ghua8088/Control-d1-2B-GGUF](https://huggingface.co/ghua8088/Control-d1-2B-GGUF)
-- [Modelo base: LiquidAI/d1-2B](https://huggingface.co/LiquidAI/d1-2B)
-- [Licencia lfm1.0](https://huggingface.co/LiquidAI/d1-2B/blob/main/LICENSE)
-- [Repositorio llama.cpp](https://github.com/ggml-org/llama.cpp)
-- [Dataset agentsea/wave-ui-25k](https://huggingface.co/datasets/agentsea/wave-ui-25k)
-- [Dataset showlab/ShowUI-desktop](https://huggingface.co/datasets/showlab/ShowUI-desktop)
-- [Dataset rootsautomation/ScreenSpot](https://huggingface.co/datasets/rootsautomation/ScreenSpot)
+- Hugging Face: https://huggingface.co/ghua8088/Control-d1-2B-GGUF
+- Modelo base: https://huggingface.co/LiquidAI/d1-2B
+- Licencia LFM1.0: https://huggingface.co/LiquidAI/d1-2B/blob/main/LICENSE
+- llama.cpp upstream: https://github.com/ggml-org/llama.cpp
+- Fork con soporte `lfm3-d1`: https://github.com/Ghua8088/llama.cpp
+- Dataset `agentsea/wave-ui-25k`: https://huggingface.co/datasets/agentsea/wave-ui-25k
+- Dataset `showlab/ShowUI-desktop`: https://huggingface.co/datasets/showlab/ShowUI-desktop
+- Dataset `rootsautomation/ScreenSpot`: https://huggingface.co/datasets/rootsautomation/ScreenSpot

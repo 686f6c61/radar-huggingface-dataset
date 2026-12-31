@@ -2,114 +2,112 @@
 
 ## Resumen
 
-SakThai Context 7B — Tools es un adaptador LoRA entrenado sobre Qwen/Qwen2.5-7B-Instruct, publicado por el autor Nanthasit dentro de la familia de modelos SakThai (House of Sak). Su proposito es especializar al modelo base en tool calling y function calling para agentes conversacionales, generando llamadas a herramientas en un formato estructurado de etiquetas `tool_call` con nombre y argumentos en JSON. El repositorio ocupa aproximadamente 0,1 GB, lo que confirma que se distribuye unicamente como pesos de adaptador PEFT (safetensors) y no como pesos fusionados.
+SakThai Context 7B — Tools es un adaptador LoRA publicado por el usuario Nanthasit sobre el modelo base Qwen/Qwen2.5-7B-Instruct, orientado específicamente a tool calling y function calling en inglés. El repositorio contiene únicamente los pesos del adaptador (0,1 GB en safetensors), no los pesos completos del modelo, por lo que requiere cargar el modelo base de 7B parámetros junto con la LoRA mediante la librería PEFT.
 
-El modelo deriva de la arquitectura Qwen2.5 de 7.000 millones de parametros, con la longitud de contexto heredada del modelo base. La model card lo marca explicitamente como DEPRECATED y recomienda otros modelos de la misma familia: el flagship de 3B (`sakthai-context-3b-merged-v8.1`, 86,5 % en BFCL v3 AST), el mejor adaptador de 1,5B (`sakthai-context-1.5b-tools-sft-v7`, 65,6 %) y el modelo edge de 0,5B (`sakthai-context-0.5b-merged-v8`, 47,6 %).
+El modelo forma parte de la familia SakThai, una colección de adaptadores y modelos fusionados de distintos tamaños (0,5B, 1,5B y 3B) con resultados publicados en su propio benchmark (SakThai Bench v2) y en BFCL v3. Dentro de esa familia, esta variante de 7B aparece marcada como DEPRECATED en la model card, y el autor recomienda otras variantes: el modelo 3B fusionado v8.1 como flagship y el adaptador de 1,5B v7 como opción equilibrada.
 
-Su relevancia actual es limitada: sirve como referencia historica de la evolucion de la familia SakThai y como ejemplo de un adaptador especializado en tool calling con resultados publicados mediante model-index, pero para despliegue nuevo el propio autor remite a versiones posteriores de menor tamano y mejor puntuacion.
+Su relevancia es limitada: se trata de una variante experimental de un modelo base ampliamente utilizado, con métricas declaradas por el propio autor y no verificadas externamente. Sus resultados en el benchmark propio (56,4 % de precisión de selección de herramienta y 12,3 % de precisión estricta) son inferiores a los de otras variantes más pequeñas de la misma familia, lo que explica su estado de deprecación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen2.5) con adaptador LoRA / PEFT sobre Qwen/Qwen2.5-7B-Instruct |
-| Parametros totales | 7.000 millones en el modelo base; adaptador LoRA adicional (repo de 0,1 GB) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | No disponible (se menciona QLoRA como tecnica de entrenamiento, no cuantizaciones publicadas) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-7B-Instruct) con adaptador LoRA (PEFT) |
+| Parametros totales | 7B en el modelo base; tamano del adaptador no disponible (repo de 0,1 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-7B-Instruct) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; las cuantizaciones dependerian del modelo base) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); no se distribuyen pesos fusionados ni GGUF |
+| Formato de pesos | Safetensors (adaptador LoRA PEFT); requiere el modelo base Qwen/Qwen2.5-7B-Instruct |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA, entrenado con QLoRA segun las etiquetas y datos de la model card, montado sobre Qwen/Qwen2.5-7B-Instruct. El modelo base Qwen2.5-7B-Instruct es un transformer denso de 7.000 millones de parametros con soporte nativo de tool calling en el ecosistema Qwen (referencia arxiv:2412.15115). El adaptador modifica unicamente los pesos (o matrices) de bajo rango, de modo que la inferencia requiere cargar el modelo base completo y aplicar el adaptador PEFT.
+El modelo es un adaptador LoRA entrenado mediante QLoRA (segun los tags del repositorio: lora, qlora) sobre Qwen/Qwen2.5-7B-Instruct, un transformer decoder-only de 7.000 millones de parametros. El adaptador se carga con la libreria PEFT y se aplica sobre las capas del modelo base; el repositorio no incluye pesos fusionados.
 
-Los datos de entrenamiento declarados son tres conjuntos del propio autor: `Nanthasit/sakthai-combined-v6`, `Nanthasit/sakthai-combined-v7` y `Nanthasit/sakthai-irrelevance-supplement`. No se detallan en la informacion disponible el numero de tokens, la composicion del dataset ni si se aplico RLHF o DPO; si aparece la etiqueta `qlora`, que indica cuantizacion de 4 bits durante el entrenamiento. La evaluacion declarada se realizo sobre SakThai Bench v2 (500 filas) con el scorer multiset-selection-v2.
+Los datos de entrenamiento declarados son tres datasets del propio autor: Nanthasit/sakthai-combined-v6, Nanthasit/sakthai-combined-v7 y Nanthasit/sakthai-irrelevance-supplement, este ultimo orientado a ejemplos de irrelevancia (preguntas que no deben disparar una llamada a herramienta). No se dispone de informacion sobre el numero de tokens, la composicion detallada del dataset ni sobre si se aplicaron tecnicas de RLHF o DPO. La model card indica parametros de inferencia recomendados: temperature 0.3, top_p 0.9 y max_new_tokens 128, y muestra como salida esperada llamadas a herramienta con etiquetas de tipo XML (tool_call) que encapsulan un objeto JSON con los campos "name" y "arguments".
 
 ## Capacidades
 
-- Generacion de texto conversacional y de asistente, heredada de Qwen2.5-7B-Instruct.
-- Tool calling y function calling: emite llamadas en formato de etiquetas `tool_call` con objeto JSON de `name` y `arguments`, como muestra el widget de la model card con el ejemplo `get_weather` para Tokio.
-- Soporte de agentes y razonamiento de varios pasos, segun las etiquetas `agent` y `function-calling`.
-- Conversacion multiturno en ingles.
-- Capacidades multilingues: solo se declara ingles (`language: en`).
-- Capacidad especial destacada: gestion de irrelevancia y preguntas sin llamada a herramienta, mediante el dataset complementario `sakthai-irrelevance-supplement` y la metrica `held-out tool accuracy`.
-- Recomendacion de parametros de inferencia: temperatura 0,3, top_p 0,9, max_new_tokens 128.
+- Generacion de texto conversacional en ingles sobre el modelo base Qwen2.5-7B-Instruct.
+- Tool calling y function calling: emision de llamadas a herramientas en formato JSON envuelto en etiquetas tool_call, con el nombre de la funcion y sus argumentos.
+- Gestion de preguntas irrelevantes: el dataset de supplement sugiere entrenamiento para no invocar herramientas cuando la consulta no lo requiere.
+- Soporte de agentes y razonamiento multi-paso: etiquetado como agent y assistant, aunque los resultados declarados en seleccion de herramientas son moderados.
+- Capacidades heredadas del modelo base Qwen2.5-7B-Instruct (generacion general de texto, codigo, matematicas) no estan verificadas de forma independiente para este adaptador.
+- Capacidades multilingues: solo ingles declarado.
+- No se declaran capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Integracion en chatbots de atencion al cliente con herramientas internas: el adaptador permite que el modelo decida si llamar a una funcion (por ejemplo, consulta de pedido o estado de cuenta) y construya los argumentos en JSON, aunque la precision de argumentos declarada (12,3 %) limita su uso a prototipos o entornos controlados.
-- Prototipado rapido de asistentes con function calling en entornos de investigacion: al ser un adaptador LoRA de 0,1 GB, se puede montar sobre una copia ya cacheada de Qwen2.5-7B-Instruct sin duplicar pesos y comparar comportamiento frente al modelo base.
-- Evaluacion de pipelines de agentes: sirve como linea base dentro de la familia SakThai para medir seleccion frente a argumentos en herramientas, replicando el SakThai Bench v2.
-- Enrutado de consultas con herramientas y deteccion de preguntas irrelevantes: el suplemento de irrelevancia apunta a escenarios donde el asistente debe abstenerse de llamar a una funcion; util en agentes con muchas herramientas pero pocas invocaciones reales.
-- Pruebas de investigacion sobre LoRA aplicado a tool calling: permite reproducir experimentos de ajuste fino de bajo rango sobre un base instruido y comparar con las versiones 1,5B y 3B de la misma familia.
-- Entornos educativos y demos de formato de llamada a funciones: el ejemplo de la model card y el formato `tool_call` documentado facilitan mostrar a desarrolladores como se estructura una llamada a herramienta generada por un LLM.
+- Agentes de automatizacion de tareas internas: el modelo puede convertir peticiones en lenguaje natural en llamadas JSON a funciones (por ejemplo, consultar el tiempo, crear una incidencia o leer un registro) gracias a su formato de salida con etiquetas tool_call.
+- Prototipado de asistentes para soporte tecnico: al estar en ingles y entrenado con ejemplos de irrelevancia, sirve para experimentar con flujos en los que el asistente debe decidir entre responder directamente o invocar una herramienta.
+- Evaluacion de pipelines de function calling: util como punto de comparacion frente a otros adaptadores de la misma familia y frente al modelo base sin ajuste, cargando la LoRA con PEFT.
+- Integracion en entornos de investigacion con recursos limitados: el adaptador ocupa 0,1 GB y puede montarse sobre el modelo base cuantizado en una unica GPU consumer, lo que facilita experimentar con ajustes ligeros sin entrenar desde cero.
+- Generacion de ejemplos sinteticos de llamadas a herramientas: el formato de salida puede usarse para construir o ampliar datasets de entrenamiento de otros modelos de tool calling.
+- Pruebas de regresion de agentes conversacionales: sus metricas publicadas (56,4 % de seleccion y 12,3 % de estricta) permiten fijar una linea base cuando se evaluan mejoras en el prompt o en el esquema de herramientas.
+
+No obstante, dado que el autor lo marca como DEPRECATED y recomienda otras variantes de la familia, no se recomienda su uso en produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index sobre SakThai Bench v2 (500 filas, scorer multiset-selection-v2):
+Resultados declarados por el autor en SakThai Bench v2 (500 filas, scorer multiset-selection-v2), no verificados externamente:
 
-| Metrica | Valor | Verificado |
-|---|---|---|
-| Selection accuracy | 56,4 | No |
-| Arguments accuracy | 12,3 | No |
-| Strict accuracy | 12,3 | No |
-| Held-out tool accuracy | 53,7 | No |
-| Degenerate outputs | 0 | No |
+| Metrica | Valor |
+|---|---|
+| Selection Accuracy | 56,4 |
+| Arguments Accuracy | 12,3 |
+| Strict Accuracy | 12,3 |
+| Held-Out Tool Accuracy | 53,7 |
+| Degenerate Outputs | 0 |
 
-Para contexto dentro de la familia SakThai, la model card ofrece las siguientes cifras de otros modelos (BFCL v3 Non-Live AST externo, 1.240 filas, y bench-v2 selection):
+Comparacion con otras variantes de la misma familia segun la tabla publicada en la model card (BFCL v3 AST no-live, 1.240 filas, y SakThai Bench v2):
 
-| Modelo | Tamano y tipo | BFCL v3 AST | Bench-v2 selection | Bench-v2 strict |
-|---|---|---|---|---|
-| sakthai-context-3b-merged-v8.1 | 3B, pesos completos | 86,5 % | 86,0 % | 30,3 % |
-| sakthai-context-3b-merged-v6 | 3B, pesos completos | 77,3 % | 89,4 % | 34,0 % |
-| sakthai-context-1.5b-tools-sft-v7 | 1,5B, LoRA | 65,6 % | 90,6 % | 32,3 % |
-| sakthai-context-0.5b-merged-v8 | 0,5B, pesos completos | 47,6 % | 84,4 % | 32,0 % |
-| sakthai-context-7b-tools (este modelo) | 7B, LoRA | no disponible | 56,4 % | 12,3 % |
+| Modelo | Tamano | Tipo | BFCL v3 AST | bench-v2 seleccion | bench-v2 estricta |
+|---|---|---|---|---|---|
+| 3b-merged-v8.1 (flagship) | 3B | Pesos completos | 86,5 % | 86,0 % | 30,3 % |
+| 1.5b-tools-sft-v7 | 1,5B | LoRA | 65,6 % | 90,6 % | 32,3 % |
+| 0.5b-merged-v8 | 0,5B | Pesos completos | 47,6 % | 84,4 % | 32,0 % |
+| sakthai-context-7b-tools (este modelo) | 7B + LoRA | LoRA | No disponible | 56,4 % | 12,3 % |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks independientes (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Al ser un adaptador LoRA sobre Qwen2.5-7B-Instruct, el requisito principal es cargar el modelo base de 7B en FP16/BF16: aproximadamente 15-16 GB de VRAM para pesos, mas memoria para la cache KV segun contexto.
-- GPU recomendadas: A100 40 GB o H100 en despliegue de servidor; en consumo, RTX 4090 (24 GB) para Inferencia en BF16 y RTX 3090 por la misma razon.
-- Cabe en GPU de consumo de 24 GB en BF16 con contexto moderado; con cuantizacion 4/8 bits del modelo base (no publicada como artefacto por el autor) podria bajar al rango de 6-8 GB, aunque esa conversion debe realizarla el usuario.
-- Opciones de despliegue: PEFT + Transformers o vLLM con soporte de adaptadores LoRA; llama.cpp/Ollama requeririan fusionar el adaptador y convertir a GGUF, proceso no proporcionado.
-- Latencia y throughput estimados: no disponible; se recomienda max_new_tokens 128 y temperatura 0,3 segun la model card.
+- VRAM estimada para inferencia: el adaptador LoRA en si ocupa 0,1 GB; la VRAM total depende del modelo base Qwen2.5-7B-Instruct. En precision BF16 se estiman aproximadamente 15-16 GB (pesos mas cache KV); en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB.
+- GPU recomendadas: para BF16, A100 de 40/80 GB, H100 o L40S; para cuantizacion 8 bits, una RTX 4090 (24 GB) o A10G (24 GB) es suficiente; en 4 bits pueden usarse GPUs de 8-12 GB.
+- Cabe en GPU consumer: si, en tarjetas de 12 GB o mas con cuantizacion 4 bits, y en tarjetas de 24 GB (RTX 3090, 4090) incluso en 8 bits o BF16 con cuidado en la longitud de contexto.
+- Opciones de despliegue: carga con PEFT sobre el modelo base en transformers; el autor no publica pesos GGUF para esta variante, por lo que llama.cpp u Ollama requeririan fusionar el adaptador y convertir a GGUF por cuenta del usuario. No hay confirmacion de soporte en vLLM o TGI para este adaptador concreto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto | BFCL v3 AST | Bench-v2 selection | Licencia | Estado |
-|---|---|---|---|---|---|---|---|
-| sakthai-context-7b-tools | 7B | LoRA sobre Qwen2.5-7B-Instruct | No disponible | No disponible | 56,4 % | Apache 2.0 | Deprecated |
-| sakthai-context-3b-merged-v8.1 | 3B | Pesos completos + GGUF | No disponible | 86,5 % | 86,0 % | Apache 2.0 (familia) | Flagship |
-| sakthai-context-1.5b-tools-sft-v7 | 1,5B | LoRA | No disponible | 65,6 % | 90,6 % | Apache 2.0 (familia) | Best 1.5B |
-| sakthai-context-0.5b-merged-v8 | 0,5B | Pesos completos | No disponible | 47,6 % | 84,4 % | Apache 2.0 (familia) | Best 0.5B |
+| Modelo | Parametros | Contexto | Rendimiento (tool calling) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sakthai-context-7b-tools | 7B + LoRA | No disponible | bench-v2 seleccion 56,4 %; estricta 12,3 % | Apache 2.0 | Adaptador PEFT; marcado DEPRECATED |
+| sakthai-context-3b-merged-v8.1 | 3B | No disponible | BFCL v3 AST 86,5 %; bench-v2 86,0 % | No disponible en la informacion | Pesos completos + GGUF; flagships de la familia |
+| sakthai-context-1.5b-tools-sft-v7 | 1,5B | No disponible | BFCL v3 AST 65,6 %; bench-v2 90,6 % | No disponible en la informacion | Adaptador LoRA; mejor 1.5B de la familia |
+| Qwen/Qwen2.5-7B-Instruct (modelo base) | 7B | No disponible | No disponible en la informacion | Apache 2.0 | Pesos completos en Hugging Face |
+
+La comparacion directa con modelos de terceros (por ejemplo, otros modelos de 7B especializados en tool calling) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado deprecated declarado explicitamente en la model card: el autor recomienda modelos mas pequenos y con mejor puntuacion.
-- Argument accuracy muy baja (12,3 %): la generacion de argumentos JSON correctos es debil, con riesgo alto de llamadas a herramientas invalidas.
-- Solo ingles declarado; no hay evidencia de comportamiento en castellano u otros idiomas.
-- Riesgo de alucinacion en nombre de herramienta y argumentos, dado que el adaptador puede generar llamadas a funciones no presentes en el esquema.
-- Requiere cargar Qwen2.5-7B-Instruct y aplicar PEFT; no hay GGUF, no hay pesos fusionados y no hay cuantizaciones publicadas, lo que complica el despliegue en entornos sin Transformers/PEFT.
-- Los resultados de benchmark no estan verificados (`verified: false`) y provienen de un banco propio del autor (`Nanthasit/sakthai-bench-v2`), no de evaluaciones independientes.
-- Licencia Apache 2.0 en el adaptador; conviene revisar las condiciones del modelo base Qwen2.5-7B-Instruct antes de uso comercial.
-- El repo tiene apenas 0,1 GB: cualquier olvido en cargar el base model produce cargas fallidas o comportamiento no definido.
+- Estado DEPRECATED declarado por el autor: la propia model card recomienda modelos alternativos de la familia (3B fusionado v8.1 y 1,5B v7) con mejores resultados.
+- Metricas no verificadas: todos los resultados de benchmarks son autodeclarados (verified: false en el model-index) y evaluados con un scorer propio.
+- Precisión de argumentos baja (12,3 %): en la practica, aunque el modelo seleccione la herramienta correcta algo mas de la mitad de las veces, los argumentos generados rara vez coinciden de forma estricta con los esperados, lo que lo hace poco fiable en produccion sin validacion adicional.
+- Solo ingles: no se declara soporte de castellano ni otros idiomas.
+- Riesgo de alucinacion en tool calling: no se dispone de datos sobre el comportamiento en preguntas irrelevantes fuera del dataset del autor.
+- Requiere cargar el modelo base Qwen2.5-7B-Instruct, por lo que el coste de despliegue es el de un modelo de 7B completo, no el de un adaptador ligero.
+- Licencia Apache 2.0 declarada por el autor del adaptador; hay que verificar tambien las condiciones del modelo base (Apache 2.0) y del uso comercial de los datos propios del autor.
+- No hay soporte declarado de GGUF para esta variante, lo que complica el despliegue en entornos de solo CPU o edge.
+- Repositorio con 0 likes y unas 505 descargas en el momento de la consulta; ecosistema de soporte muy limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Nanthasit/sakthai-context-7b-tools
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Paper de Qwen2.5 (arxiv:2412.15115): https://arxiv.org/abs/2412.15115
-- Datasets de entrenamiento:
-  - https://huggingface.co/datasets/Nanthasit/sakthai-combined-v6
-  - https://huggingface.co/datasets/Nanthasit/sakthai-combined-v7
-  - https://huggingface.co/datasets/Nanthasit/sakthai-irrelevance-supplement
-- Benchmark: https://huggingface.co/datasets/Nanthasit/sakthai-bench-v2
-- Leaderboard de la familia SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
-- Modelos recomendados de la familia:
-  - https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
-  - https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v7
-  - https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8
+- Modelo flagship recomendado de la familia: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
+- Adaptador destacado de 1,5B: https://huggingface.co/Nanthasit/sakthai-context-1.5b-tools-sft-v7
+- Modelo destacado de 0,5B: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8
+- Leaderboard de la familia: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
+- Paper del modelo base (arxiv:2412.15115): https://arxiv.org/abs/2412.15115

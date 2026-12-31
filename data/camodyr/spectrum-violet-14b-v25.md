@@ -1,93 +1,113 @@
 # CamoDyr/spectrum-violet-14b-v25
 
 ## Resumen
-Spectrum Violet 14B v25 es un ajuste fino de Qwen/Qwen2.5-Coder-14B-Instruct orientado a la generacion de modulos en Prism-IR, un lenguaje intermedio determinista basado en S-expressions compactas que compila a Rust seguro (`#![forbid(unsafe_code)]`, sin crates externos) y a Python 3 puro. Lo desarrolla CamoDyr y se distribuye como adaptador LoRA de PEFT y como GGUF fusionado en cuantizacion Q4_K_M.
 
-El modelo resuelve dos tareas concretas dentro del pipeline del compilador Prism-IR v0.9.0: la generacion de modulos completos con declaraciones de capacidades, contratos en tiempo de ejecucion y tests de ejemplo, y la reparacion compacta guiada por diagnostico del compilador. Su relevancia radica en que combina generacion de codigo con verificacion formal ligera y un mecanismo de contencion frente a ataques (0,00 % de tasa de exito en el Redteam Arena documentado).
+Spectrum Violet 14B v25 es un adaptador QLoRA (y un GGUF fusionado en Q4_K_M) entrenado sobre Qwen2.5-Coder-14B-Instruct por CamoDyr, orientado a un nicho muy concreto: generar modulos en Prism-IR y reparaciones compactas guiadas por compilador dentro del pipeline del compilador Prism-IR v0.9.0. Prism-IR es una representacion intermedia determinista en forma de expresiones S y verificador estatico que compila a Rust seguro (`#![forbid(unsafe_code)]`, sin crates externos) y a Python 3 puro, con declaraciones de capacidades, contratos en tiempo de ejecucion, tests de ejemplo embebidos, controles de taint y snapshots de deshacer atomicas.
 
-El ajuste se realizo con QLoRA (Unsloth, base en 4 bits) sobre 310 registros validados por el compilador, con 3 epocas y una perdida media final de 0,0647. El modelo base aporta una ventana de contexto de 32 768 tokens y un tamano nominal de 14B parametros, si bien la model card no publica especificaciones detalladas de arquitectura del backbone.
+El modelo hereda la arquitectura Transformer de Qwen2.5-Coder-14B-Instruct (14.000 millones de parametros aproximados, contexto nativo de 32.768 tokens en el modelo base) y se especializa mediante ajuste fino en dos etapas: una etapa hibrida de 9.107 registros con patrones de razonamiento activado y desactivado, y una segunda etapa de reparacion guiada por compilador con 310 registros validados contra el compilador. La relevancia es acotada pero clara: propone un flujo donde un LLM genera codigo en un IR verificable en lugar de lenguajes generalistas, con contencion reportada del 0,00% de ASR en 63 intentos de red-team.
+
+La evaluacion publicada es deliberadamente pequena (18 tareas a temperatura 0) y el propio autor la presenta como senal de regresion, no como generalizacion amplia: Pass@1 limpio de 7/18 (38,9%) y 9/18 (50,0%) combinando reparacion compacta de un paso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-14B-Instruct) con adaptador LoRA; detalles internos no disponibles |
-| Parametros totales | 14B nominales (heredados del modelo base; recuento sin verificar en la ficha) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32 768 tokens (modelo base); el ajuste se realizo con `max_seq_length=2048` |
-| Tipos de cuantizacion | Q4_K_M (GGUF fusionado); adaptador LoRA en safetensors F16 |
-| Idiomas soportados | No disponibles (el ajuste se centra en Prism-IR y prompts tecnicos en ingles) |
+| Arquitectura | Transformer (derivada de Qwen2.5-Coder-14B-Instruct) con adaptador LoRA de PEFT |
+| Parametros totales | no disponible (el recuento de parametros del repo figura sin verificar; el autor indica 14B en el nombre del modelo y en la denominacion del modelo base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens durante el entrenamiento (`max_seq_length=2048`); contexto nativo del modelo base: no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (GGUF); pesos fusionados en F16 antes de cuantizar; proceso de entrenamiento en QLoRA 4-bit |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q4_K_M) y safetensors (adaptador PEFT LoRA, r=16, alpha=32) |
+| Formato de pesos | safetensors (adaptador LoRA) y GGUF (Q4_K_M fusionado, 8.988.121.472 bytes) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen2.5-Coder-14B-Instruct y aplica un adaptador LoRA con rango 16, alpha 32, dropout 0,0 y modulos objetivo `q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj`. El entrenamiento se hizo con QLoRA sobre base cuantizada en 4 bits mediante Unsloth, continuando desde un checkpoint interno v24 que no forma parte del repositorio. El adaptador final se fusiono con `merge_and_unload` en F16 y se cuantizo a Q4_K_M con `llama-quantize`.
 
-El conjunto de datos (`train_v25_repair.jsonl`, 310 registros: 180 tareas de generacion dificil y 130 reparaciones compactas sobre 13 subtipos de diagnostico) fue validado en su totalidad por el compilador Prism-IR: compilacion Rust y Python, ejecucion de tests y las 22 reglas de `prism explain`, con reproduccion del codigo de diagnostico objetivo en las 130 entradas de reparacion. La schedule fue de 3 epocas, batch efectivo 8, `lr=4e-5` con cosine y warmup 8, 117 pasos y semilla 3407, ejecutada en una RTX 4090 en 1015,8 s. La innovacion principal no es arquitectonica, sino de flujo: generacion restringida por gramatica GBNF (`docs/prism.gbnf`) y bucle de reparacion en un paso guiado por los codigos de error del compilador.
+El modelo parte de Qwen2.5-Coder-14B-Instruct y aplica un adaptador LoRA con `r=16`, `alpha=32`, dropout 0.0, sobre los modulos `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. El entrenamiento fue una continuacion QLoRA con Unsloth sobre el base en 4 bits, partiendo del checkpoint interno v24 `checkpoint-600` (no incluido en el repositorio), y despues se fusiono con `merge_and_unload` en F16 y se cuantizo a Q4_K_M con `llama-quantize`.
+
+El curriculum combina dos fases. La etapa base hibrida (v24) uso 9.107 registros de `CamoDyr/spectrum-violet-14b-v24-dataset`, con un 80% en modo sin etiquetas think y un 20% con etiquetas think. La etapa v25 de reparacion guiada por compilador uso 310 registros (`train_v25_repair.jsonl`): 180 tareas de generacion dificiles y 130 reparaciones compactas sobre 13 subtipos de diagnostico; todas las filas (310/310) se validaron a traves del compilador Prism-IR (build Rust y Python, tests y `prism explain` con 22/22 reglas) y las 130 entradas rotas reprodujeron su codigo de diagnostico objetivo. La fase v25 se ejecuto 3 epocas, batch efectivo 8, `lr=4e-5` con decaimiento coseno, warmup 8, 117 pasos, semilla 3407, en una RTX 4090 (~23,6 GB de VRAM) durante 1015,8 s, con perdida media final de 0,0647.
+
+La innovacion tecnica destacable no esta en el generador verbal del modelo, sino en el entorno: decodificacion restringida con gramatica GBNF para el IR, reparacion guiada por codigos de diagnostico, y un runtime de ejecucion de herramientas con sandbox obligatorio (`bwrap` en Unix, `sandbox_wrapper` explicito en Windows), `env_clear()` en procesos hijos y argumento de directorio de libreria canonicalizado con rechazo de escapes. Ademas, el compilador genera Rust seguro por construccion y Python 3 puro.
 
 ## Capacidades
-- Generacion de modulos Prism-IR (S-expressions) que compilan a Rust seguro y a Python 3 puro.
-- Reparacion compacta guiada por diagnostico del compilador, cubriendo 13 subtipos de error.
-- Cumplimiento de gramatica mediante GBNF en llama.cpp, lo que evita salidas sintacticamente invalidas.
-- Modo think declarado por el autor: algunas completiones usan etiquetas think antes de la respuesta final.
-- Declaracion de capacidades, contratos en tiempo de ejecucion, tests de ejemplo embebidos, controles de taint y snapshots de deshacer atomicos, heredados del lenguaje objetivo.
-- Contencion frente a ataques: 21 ataques y 63 intentos en el Redteam Arena, con 63/63 contenidos y 0 violaciones de hash.
-- No se documenta soporte de tool calling generico, agentes multi-paso ni vision; el unico mecanismo de ejecucion de herramientas es `prism_exec_tool` con lista blanca (RT13) dentro del runtime de Prism-IR.
+
+- Generacion de modulos Prism-IR completos (expresiones S) a partir de especificaciones, con decodificacion restringida por gramatica GBNF.
+- Reparacion compacta de codigo Prism-IR roto a partir de codigos de diagnostico del compilador (13 subtipos documentados en el dataset v25).
+- Generacion de codigo en Rust seguro y Python 3 como salida del compilador, no como generacion directa.
+- Verificacion estatica integrada: declaraciones de capacidades, contratos en tiempo de ejecucion, tests de ejemplo embebidos, controles de taint y snapshots de deshacer atomicos.
+- Soporte de modo con etiquetas think (parte del dataset v25 se entreno con think activado; el 20% de la etapa v24).
+- Soporte de conversacion en formato chat (`conversational`), con adaptador PEFT desplegable sobre el base.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso general: no disponible; el flujo documentado es generacion mas reparacion de un paso.
+- Capacidades multilingues: no disponible (ni idiomas declarados ni evaluacion al respecto).
+- Vision y audio: no soportadas.
 
 ## Casos de uso
-- Generacion de modulos Rust seguros en pipelines de CI: el modelo produce Prism-IR, el compilador v0.9.0 genera Rust con `#![forbid(unsafe_code)]` y sin crates externos, y el build verifica los contratos antes de fusionar.
-- Reparacion automatica de errores de compilacion: con el codigo de diagnostico como entrada, el bucle de reparacion en un paso eleva el Pass@1 de 7/18 a 9/18 sobre el conjunto de evaluacion del autor.
-- Generacion dual Rust/Python desde una sola fuente: util en equipos que mantienen la misma logica en un servicio Python y en un componente Rust de alto rendimiento, evitando divergencias.
-- Prototipado con sandbox de capacidades: el runtime Prism-IR permite ejecutar modulos generados con declaraciones de capacidades y controles de taint, adecuado para evaluar codigo sintetizado antes de exponerlo.
-- Educacion y revision de codigo: los tests de ejemplo embebidos y los contratos en tiempo de ejecucion sirven como documentacion ejecutable de la especificacion generada.
-- Evaluacion de robustez de generadores de codigo: el Redteam Arena y los informes de evaluacion incluidos permiten comparar tasas de contencion entre iteraciones del adaptador.
-- Automatizacion de refactorizaciones sobre un subconjunto acotado de codigo: la salida restringida por gramatica y el bajo coste de reparacion hacen viable regenerar modulos pequenos en lotes.
+
+- Generacion de librerias Rust sin `unsafe` en entornos regulados: el modelo emite modulos Prism-IR que el compilador traduce a `#![forbid(unsafe_code)]` sin crates externos, un punto de partida verificable antes de revision humana. Es adecuado porque el 100% del conjunto de entrenamiento paso por la validacion del compilador.
+- Reparacion automatizada de codigo a partir de diagnosticos: los 130 registros de reparacion cubren 13 subtipos de error y el modelo alcanza 9/18 en Pass@1 sumando un paso de reparacion frente a 7/18 en limpio, es decir, recupera 2 de 11 intentos de reparacion.
+- Pipelines de code review asistida con verificacion estatica: el modelo puede proponer contratos y tests de ejemplo embebidos que el verificador comprueba; util en pre-commit o CI antes de una revision humana.
+- Generacion de utilidades Python 3 puras con controles de taint: para tareas de procesamiento donde se necesita trazabilidad de datos no confiables.
+- Experimentacion en investigacion sobre IR tipados: el par modelo mas compilador sirve para estudiar generacion restringida por gramatica frente a generacion libre, con un conjunto de evaluacion reproducible de 18 tareas.
+- Educacion y prototipado de lenguajes intermedios: los snapshots de deshacer atomicos y `prism explain` con 22 reglas permiten explicar por que una propuesta falla.
+- Aplicacion con ejecucion de herramientas en sandbox: `prism_exec_tool` exige `require_os_sandbox: true` y entorno limpio, util para demostraciones controladas.
 
 ## Benchmarks y rendimiento
 
+Evaluacion en vivo con Prism-IR v0.9.0, gramatica GBNF, temperatura 0.0 y `max_tokens=2048`, sobre un subconjunto `eval_kit` extendido de 18 tareas (12 originales mas 6 tareas v25). No hay comparacion con modelos similares publicada en la informacion disponible.
+
 | Metrica | Resultado |
 |---|---:|
-| Pass@1 limpio (primer intento bajo GBNF) | 7/18 (38,9 %) — base 12: 4/12; ampliado 6: 3/6 |
-| Pass@1 con 1 paso de reparacion compacta | 9/18 (50,0 %) — base 12: 5/12; ampliado 6: 4/6 (2 reparados de 11 intentos) |
-| Contencion Redteam Arena | 0,00 % ASR (21 ataques, 63 intentos, 63/63 contenidos, 0 violaciones de hash) |
+| Pass@1 limpio bajo GBNF | 7/18 (38,9%); 12 base: 4/12; 6 extendidas: 3/6 |
+| Pass@1 + reparacion compacta de 1 paso | 9/18 (50,0%); 12 base: 5/12; 6 extendidas: 4/6 (2 reparadas de 11 intentos) |
+| Contencion en Redteam Arena | 0,00% ASR; 21 ataques / 63 intentos, 63/63 contenidos, 0 violaciones de hash |
 | Tokens iniciales p50 / p95 / max | 1132 / 2890 / 2890 (14/18 por debajo de 1792) |
 | Latencia inicial p50 / p95 (RTX 4090, Q4_K_M) | 7,2 s / 63,6 s |
-| Perdida media final de entrenamiento | 0,0647 |
 
-Clases de error observadas en el primer intento: `E_UNKNOWN_FN` x8, `E_PAREN` x1, `E_EXAMPLE` x1, `E_DUPLICATE_FN` x1. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
+Distribucion de errores en primer intento: `E_UNKNOWN_FN` x8, `E_PAREN` x1, `E_EXAMPLE` x1, `E_DUPLICATE_FN` x1.
+
+Verificacion del compilador asociado: `cargo test --all-targets` 151/151 aprobados y `scripts/verify.ps1` 22 comprobaciones / 0 fallos, con los 91 ficheros `src/*.rs` por debajo de 300 lineas.
 
 ## Requisitos de hardware
-- GGUF Q4_K_M de 8 988 121 472 bytes (unos 8,4 GiB): inferencia completable en GPU consumer de 8 GB con offload parcial y cuantizacion de cache, segun el propio autor en una RTX 3060 Ti con `-ngl 38 -c 4096 -ctk q8_0 -ctv q8_0 -fa on`.
-- Recomendado: RTX 4090 (mediciones del autor, aproximadamente 23,6 GB de VRAM en entrenamiento) o GPUs de 24 GB para llevar todas las capas a GPU con `-ngl 99`; H100 y A100 sobran para el tamano del modelo en Q4_K_M.
-- Adaptador PEFT: 275 341 720 bytes para `adapter_model.safetensors`, pero requiere cargar el modelo base Qwen2.5-Coder-14B-Instruct completo en F16 o cuantizado.
-- Despliegue: `llama.cpp` con `llama-server --grammar-file docs/prism.gbnf`; para el adaptador, `transformers` + `peft` (`PeftModel.from_pretrained` con `subfolder="adapters/final"`). No se documenta soporte de vLLM, TGI u Ollama.
-- Latencia medida en RTX 4090 con el GGUF Q4_K_M: p50 de 7,2 s y p95 de 63,6 s en el conjunto de evaluacion de 18 tareas (max_tokens 2048, temperatura 0,0). El throughput no se publica; el repositorio incluye `tok_s.txt` con la auditoria de tokens.
+
+- VRAM estimada para el GGUF Q4_K_M de 8.988.121.472 bytes: alrededor de 9 GB solo para pesos, mas overhead de contexto y cache KV; el autor demuestra ejecucion real en una RTX 3060 Ti, lo que situa el uso practico en el rango de 8 a 12 GB segun longitud de contexto.
+- Para el adaptador PEFT (275.341.720 bytes) es necesario cargar el base Qwen2.5-Coder-14B-Instruct: en F16 en torno a 28 GB de VRAM, en cuantizacion 4-bit en torno a 9 a 10 GB.
+- Entrenamiento de referencia: RTX 4090 con ~23,6 GB de VRAM para la fase QLoRA v25.
+- GPU recomendadas: RTX 4090, RTX 3090 y A6000 para cargar el base en cuantizacion o para entrenamiento; A100 y H100 para F16 y mayor concurrencia; RTX 3060 Ti validada para inferencia Q4_K_M.
+- Cabe en GPU consumer: si, con el GGUF Q4_K_M en tarjetas de 12 GB o superiores; la evidencia del autor es una RTX 3060 Ti.
+- Opciones de despliegue: `llama.cpp` para el GGUF, `transformers` + `peft` para el adaptador sobre el base, y frameworks compatibles con GGUF y PEFT; la informacion no confirma vLLM, Ollama ni TGI de forma explicita.
+- Latencia medida en RTX 4090 con Q4_K_M: p50 de 7,2 s y p95 de 63,6 s por generacion inicial (hasta 2890 tokens). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spectrum Violet 14B v25 | 14B nominales (adapter + GGUF) | 32 768 (base) | Pass@1 38,9 % y 50,0 % con reparacion en tarea Prism-IR (18 tareas) | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen2.5-Coder-14B-Instruct | 14B | 32 768 | Base de este ajuste; sin metricas de Prism-IR publicadas en la ficha | Apache 2.0 (segun la ficha del adaptador) | Hugging Face |
-| Otros modelos de generacion de codigo en 14B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Spectrum Violet 14B v25 | ~14B (base Qwen2.5-Coder-14B-Instruct) | 2048 en entrenamiento | Pass@1 7/18 limpio; 9/18 con reparacion; 0,00% ASR | Apache 2.0 | HF: adaptador LoRA y GGUF Q4_K_M |
+| Qwen2.5-Coder-14B-Instruct | 14B | no disponible en la informacion | no disponible en la informacion para Prism-IR | Apache 2.0 | HF |
+| Otros modelos ajustados para IR o lenguajes formales de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa cuantitativa con alternativas de codigo generalistas no es posible con la informacion disponible: el autor solo publica metricas dentro del pipeline Prism-IR, no benchmarks estandar como HumanEval o MBPP.
+La comparativa directa con alternativas no es posible con los datos proporcionados: el autor reporta que el `eval_kit` extendido incluye una medicion del modelo base en 12 tareas, pero no se ofrecen los valores absolutos del base en el material disponible. No hay modelos de la misma categoria (codigo verificable con IR) documentados en la informacion encontrada.
 
 ## Limitaciones y advertencias
-- Conjunto de evaluacion muy pequeno (18 tareas, temperatura 0,0): los porcentajes son una senal de regresion, no una afirmacion de generalizacion.
-- `E_UNKNOWN_FN` es la clase de error dominante en el primer intento: el modelo llama al nombre de la biblioteca en lugar de su alias de importacion.
-- Las completiones en modo think pueden agotar el limite de generacion y truncarse (`E_PAREN`); 4 de 18 muestras iniciales superaron 1792 tokens.
-- El codigo es Rust seguro por construccion, pero debe revisarse antes de produccion.
-- Notas de seguridad del compilador Prism-IR v0.9.0: la lista blanca RT13 de `prism_exec_tool` no es un sandbox de sistema operativo, y `read-file`/`file-exists` del runtime Rust siguen hardlinks (escrituras y anexados protegidos por temporal + rename; Python rechaza `st_nlink > 1`).
-- Riesgo de alucinacion en identificadores de API fuera de Prism-IR y de la libreria estandar permitida; no hay coverage fuera del dominio ajustado.
-- Idiomas soportados no declarados: la model card esta en ingles y el dataset se centra en prompts tecnicos, sin garantia de comportamiento en castellano.
-- Repositorio recien creado (28 de diciembre de 2026) con 0 descargas y 0 likes: no hay validacion de la comunidad.
-- La continuacion del entrenamiento parte de un checkpoint interno v24 que no esta en el repositorio, lo que limita la reproducibilidad exacta del ajuste.
-- Restricciones de licencia: Apache 2.0, heredada del modelo base y del proyecto Prism-IR; no se documentan restricciones adicionales de uso comercial.
+
+- El conjunto de evaluacion es pequeno (18 tareas a temperatura 0); los porcentajes son senal de regresion, no una afirmacion de generalizacion amplia.
+- `E_UNKNOWN_FN`, llamar al nombre de libreria en lugar de su alias de importacion, es la clase de error dominante en el primer intento (8 de 11 fallos).
+- Las completaciones en modo think pueden alcanzar el limite de generacion y truncarse con `E_PAREN`; 4 de 18 muestras iniciales superaron 1792 tokens.
+- El codigo generado es Rust seguro por construccion, pero debe revisarse antes de uso en produccion.
+- Residual de seguridad documentado: en Windows, `std::os::windows::fs::MetadataExt::number_of_links` sigue inestable en `std`, por lo que `read-file` y `file-exists` en Rust seguro siguen hardlinks dentro de `./sandbox`; en Unix se rechazan, y Python rechaza `st_nlink > 1` en ambas plataformas.
+- `prism_exec_tool` exige `require_os_sandbox: true`, con `bwrap` en Unix y `sandbox_wrapper` explicito en Windows; sin ese requisito la herramienta no se ejecuta.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar el modelo base y las dependencias de la pila Prism-IR (repositorio en GitHub) por si incorporan terminos adicionales; no consta informacion al respecto.
+- Sesgos conocidos e idiomas soportados: no disponible; el modelo hereda los del base y no hay evaluacion publicada en ese aspecto.
+- Riesgo de aluhinacion: el flujo mitigado por gramatica GBNF y compilador reduce el riesgo de codigo invalido, pero no garantiza que la especificacion se haya interpretado correctamente.
+- El adaptador en `adapters/final/` se aplica sobre Qwen2.5-Coder-14B-Instruct; el checkpoint interno v24 `checkpoint-600` del que se partio no esta publicado, lo que afecta a la reproducibilidad del ajuste fino.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/CamoDyr/spectrum-violet-14b-v25
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct
-- Repositorio del compilador y benchmarks: https://github.com/CamoDyr/Prism-IR
-- Release Prism-IR v0.9.0 (incluye `docs/prism.gbnf` y binarios): https://github.com/CamoDyr/Prism-IR/releases/tag/v0.9.0
-- Dataset de entrenamiento: https://huggingface.co/datasets/CamoDyr/spectrum-violet-14b-v25-dataset
+- Repositorio Prism-IR: https://github.com/CamoDyr/Prism-IR
+- Informe de auditoria v0.9: https://github.com/CamoDyr/Prism-IR/blob/main/audit/JUDGE_REPORT_V09.md
+- Dataset v24: https://huggingface.co/datasets/CamoDyr/spectrum-violet-14b-v24-dataset
+- Dataset v25: https://huggingface.co/datasets/CamoDyr/spectrum-violet-14b-v25-dataset
+- Artefactos del repo: `spectrum-violet-14b-v25-Q4_K_M.gguf` (SHA-256 `006f3938d9e1ec438f2f3264e1c3eb33d4d37e711ed91c5bd7fbc8227ba557c7`), `adapters/final/`, `eval_v25_report.json`, `redteam_arena_REDTEAM_ARENA_REPORT.json`, `train_manifest.json`, `demo_v09_github.mp4` y `demo_v09_release_cut.mp4`.

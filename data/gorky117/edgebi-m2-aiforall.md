@@ -2,99 +2,101 @@
 
 ## Resumen
 
-EdgeBI M2 es un adaptador PEFT LoRA publicado por el usuario Gorky117 sobre el modelo base Qwen/Qwen3.5-0.8B (revisión fijada `2fc06364715b967f1860aea9cf38778875588b17`). Su propósito es el prototipado de inteligencia de negocio (business intelligence) multilingüe en inglés, hindi y hinglish romanizado, orientado a un enfoque edge-first. El repositorio se distribuye como un research preview: no contiene los pesos base de Qwen, sino únicamente los pesos del adaptador y el código de integración de la aplicación.
+EdgeBI M2 es un adaptador PEFT LoRA de tipo investigación ("research preview") construido sobre el modelo base Qwen/Qwen3.5-0.8B, desarrollado por el usuario Gorky117 bajo la denominación "AI FOR ALL iECO". Su propósito es el prototipado de inteligencia de negocio (business intelligence) multilingüe en inglés, hindi y romanización hinglish, con capacidades de tool calling orientadas a operaciones de BI. No es un modelo fusionado ni un asistente certificado para producción: se distribuye como adaptador LoRA acompañado de un runtime híbrido en Python.
 
-El componente principal es un adaptador LoRA de rango 8 y alpha 16, entrenado mediante QLoRA con cuantización NF4 y continuado desde el adaptador M2.18C. La liberación F3 mantiene el adaptador sin cambios, mientras que la F4 añade una capa de integración en tiempo de ejecución en Python: un runtime híbrido que expone 57 operaciones con nombre sobre 44 capacidades de BI, con un router opcional basado en el modelo de lenguaje. El modelo puede proponer un nombre de herramienta, pero la ejecución es determinista y no ejecuta código ni SQL generados.
+El componente de modelo corresponde a una continuación de entrenamiento (F3) de 525 pasos de optimizador sobre 4.200 registros sintéticos de BI, con QLoRA en precisión NF4, rango 8 y alpha 16. Sobre ese adaptador se añade una capa de integración de aplicación (F4) que implementa 57 operaciones nombradas repartidas en 44 capacidades de BI mediante un ejecutor determinista, sin entrenamiento adicional. El modelo base tiene 0,8B parámetros, un tamaño reducido que lo sitúa en el rango edge.
 
-La relevancia actual es limitada pero específica: se trata de un ejemplo de adaptación LoRA de muy bajo coste (525 pasos de optimizador sobre 4.200 registros candidatos) para un dominio vertical concreto, con verificación de integridad del adaptador mediante SHA-256 (`1574220da2e92370654dfb5a1ce5a0a7dfa882c9840b409f5dde761ef53562e2`). No hay descargas ni likes registrados en el momento de la consulta y el tamaño del repositorio figura como 0.0 GB, lo que sugiere que el contenido puede no estar completamente subido o es de tamaño despreciable.
+La relevancia de esta ficha radica en que documenta un caso atípico: un adaptador pequeño que delega el cálculo real en código determinista y usa el modelo únicamente como router de herramientas. Es útil para evaluar patrones de diseño de agentes ligeros con tool calling, pero sus cifras de evaluación son evidencia de desarrollo y no resultados ciegos, según reconoce la propia model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT LoRA sobre transformer (modelo base Qwen/Qwen3.5-0.8B); LoRA de rango 8, alpha 16 |
-| Parámetros totales | No disponible (el repositorio no contiene los pesos base; 0,8B en el modelo base) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer (Qwen3.5-0.8B) con adaptador PEFT LoRA; runtime híbrido de ejecucion determinista |
+| Parametros totales | 0,8B (modelo base); adaptador LoRA de rango 8, alpha 16 (tamano exacto de parametros del adaptador no disponible) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | Entrenamiento en NF4 QLoRA; cuantizaciones de inferencia no especificadas |
-| Idiomas soportados | Inglés (en), hindi (hi) y hinglish romanizado (según la model card) |
+| Tipos de cuantizacion | Entrenamiento en NF4 QLoRA; cuantizaciones de inferencia no especificadas |
+| Idiomas soportados | Inglés (en), hindi (hi); romanización hinglish para instrucciones de BI |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); librería `peft` |
+| Formato de pesos | Safetensors (adaptador PEFT), mas codigo Python del runtime |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrenó como continuación del adaptador M2.18C (denominado F3) mediante QLoRA con cuantización NF4, rango 8 y alpha 16. El proceso consumió 4.200 registros candidatos de entrenamiento y 525 pasos de optimizador. Los datos consistieron en ejemplos sintéticos de BI, incluyendo casos de entrada faltante e instrucciones multilingües. No se redistribuyen el corpus de entrenamiento, benchmarks privados, claves de respuesta, credenciales ni checkpoints intermedios.
+El modelo es un adaptador LoRA sobre Qwen/Qwen3.5-0.8B, fijado a la revisión `2fc06364715b967f1860aea9cf38778875588b17`. El adaptador final tiene SHA-256 `1574220da2e92370654dfb5a1ce5a0a7dfa882c9840b409f5dde761ef53562e2`. La continuación F3 se entrenó con 4.200 registros candidatos, 525 pasos de optimizador, QLoRA NF4, rango 8 y alpha 16, partiendo de la iteración M2.18C. Los datos de entrenamiento son ejemplos sintéticos de BI, incluyendo casos de entrada faltante e instrucciones multilingües; no se redistribuyen corpus de entrenamiento, benchmarks privados, claves de respuesta ni checkpoints intermedios. No se menciona en la información disponible el uso de RLHF o DPO.
 
-La innovación técnica no está en el adaptador en sí, sino en la capa híbrida F4: un runtime en Python que expone 57 operaciones con nombre cubriendo 44 capacidades de BI, más un router basado en el modelo de lenguaje (`F3Router`) que únicamente propone un nombre de herramienta. El ejecutor (`edgebi.hybrid.execute`) toma la entrada estructurada original, la valida y ejecuta el cálculo determinista, sin interpretar código ni SQL generados por el modelo. Las peticiones no soportadas o malformadas devuelven una revisión o solicitud de aclaración. El cargador de F3 verifica el SHA-256 del adaptador congelado y descarga el modelo base fijado por revisión. El runtime está pensado para CPU; el router experimental necesita PyTorch (versiones registradas en Kaggle: torch 2.11.0+cu130, transformers 5.20.2, peft 0.21.2) y Python 3.10+.
+La innovación técnica es de capa de aplicación más que de arquitectura del modelo. El runtime híbrido expone 57 operaciones nombradas en 44 capacidades de BI mediante un ejecutor determinista (por ejemplo `gross_profit` con entradas `revenue` y `cogs`). El adaptador F3 puede proponer solo el nombre de la herramienta; el ejecutor valida la entrada estructurada original y realiza el cálculo determinista, sin ejecutar código ni SQL generado por el modelo. Las peticiones mal formadas o no soportadas devuelven revisión o aclaración. Se exige entrada estructurada y no se garantiza la extracción desde prosa arbitraria.
 
 ## Capacidades
 
-- Generación de texto en inglés, hindi y hinglish romanizado, orientada a instrucciones de negocio.
-- Enrutamiento de herramientas (tool calling) experimental: el modelo propone un nombre de operación entre las disponibles en el runtime.
-- Ejecución determinista de cálculo de BI a través del runtime Python incluido (57 operaciones con nombre, 44 capacidades).
-- Manejo de casos de entrada faltante con respuestas de revisión o aclaración.
-- Cálculo de ejemplo verificado en la model card: `gross_profit` con revenue 50.000 y cogs 31.500 devuelve 18.500.
-- No ejecuta código ni SQL generados; no se reclaman capacidades visuales de BI.
-- No se documentan capacidades de visión, audio, razonamiento multi-paso ni modo de razonamiento extendido.
+- Generación de texto para instrucciones y resolución de tareas de BI en inglés, hindi y hinglish romanizado.
+- Tool calling limitado a proponer el nombre de una operación: el enrutamiento se delega en el runtime Python incluido.
+- Ejecución determinista de 57 operaciones nombradas en 44 capacidades de BI mediante el motor híbrido.
+- Manejo de casos de entrada faltante, devolviendo solicitud de aclaración o revisión.
+- Multilingüismo en tres variantes lingüísticas (en, hi, hinglish romanizado) para instrucciones de negocio.
+- Modo de enrutamiento experimental (`F3Router`) que verifica el SHA-256 del adaptador y descarga el modelo base fijado.
+- No se reclama soporte de visión, audio ni capacidades multimodales.
 
 ## Casos de uso
 
-- Prototipado de asistentes de BI en inglés e hindi: el runtime permite exponer operaciones como `gross_profit` con entradas estructuradas y validación previa, adecuado para demos que no requieren un modelo grande.
-- Enrutamiento de intenciones en lenguaje natural a operaciones de BI: el router F3 puede proponer el nombre de herramienta a partir de una frase del usuario, mientras que el ejecutor determinista realiza el cálculo, evitando errores numéricos del modelo.
-- Despliegue en entornos con recursos limitados: el runtime está diseñado para CPU y el adaptador LoRA añade una sobrecarga mínima sobre un modelo base de 0,8B, lo que facilita prototipos en portátiles o dispositivos edge.
-- Soporte multilingüe para mercados de India: la combinación de inglés, hindi y hinglish romanizado cubre consultas informales de negocio que un modelo solo en inglés no trataría bien.
-- Pruebas de regresión de integración: el repositorio incluye 350 pruebas locales de regresión y mock-routing, útiles como base para pipelines de validación continua.
-- Investigación sobre adaptación LoRA de bajo coste: compañeros de repetición y evaluación de QLoRA en dominios verticales con presupuestos computacionales reducidos.
-- Educación y formación en BI: ejemplos deterministas reproducibles para enseñar cálculos de negocio con una interfaz en lenguaje natural.
+- Automatización de consultas financieras estructuradas: el runtime recibe entradas JSON como `revenue` y `cogs`, el enrutador sugiere la operación y el ejecutor calcula el margen bruto. Adecuado porque el cálculo es determinista y reproducible.
+- Prototipado de asistentes de BI multilingües: permite validar instrucciones en inglés, hindi e hinglish romanizado antes de escalar a un modelo mayor.
+- Enrutamiento de herramientas en agentes ligeros: el adaptador propone el nombre de la operación y un ejecutor valida y corre la lógica, útil en entornos edge con poca memoria.
+- Pruebas de regresión de pipelines de BI: los 350 tests de integración F4 y los 352 tests unitarios del runtime sirven como base para validar cambios antes de desplegar.
+- Evaluación de patrones híbridos modelo-código: útil como caso de estudio de cómo separar la capa lingüística de la lógica de negocio.
+- Educación y experimentación en tool calling: el tamaño 0,8B y el runtime CPU permiten ejecutar demostraciones en portátiles sin GPU dedicada.
+- Investigación sobre robustez ante entradas faltantes: el modelo está diseñado para devolver aclaraciones cuando faltan datos, lo que sirve para estudiar fallos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La única evidencia numérica aportada en la model card es condicional y de componente, no de precisión end-to-end del modelo de lenguaje:
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible. La model card reporta evidencia de desarrollo y regresión:
 
-| Evaluación | Resultado | Naturaleza |
+| Evaluacion | Resultado | Nota |
 |---|---|---|
-| Pruebas unitarias del runtime (CPU histórico) | 352 pruebas superadas | Resultado histórico, no de F3 en vivo |
-| Pruebas de regresión e integración F4 | 350 pruebas locales superadas | Regresión y mock-routing, no certificación en vivo |
-| Diagnóstico de 513 filas de BI (inspección previa) | 198/198 casos numéricos y de datos correctos con la operación dada | Resultado condicional del motor determinista, no accuracy del LM |
-| Aceptación de enrutamiento F3 en vivo sobre 513 filas | No verificado | Pendiente |
-| Evaluación semántica independiente | No verificado | Pendiente |
-| Fiabilidad con entradas faltantes | No verificado | Pendiente |
-| No inferioridad de retención general | No verificado | Pendiente |
+| Runtime CPU histórico | 352 tests unitarios superados | No es un resultado en vivo de F3 |
+| Integración F4 | 350 tests de regresión y mock-routing superados | No es certificación del modelo en vivo |
+| Diagnóstico de 513 filas BI | 198/198 casos numéricos completos correctos cuando se suministra la operación | Resultado condicional del motor determinista; no es precisión end-to-end del modelo |
+| Enrutamiento F3 en vivo sobre 513 filas | No verificado para F4 | Requiere aceptación independiente |
+| Retención general (noninferiority) | No verificada para F4 | Pendiente |
 
 ## Requisitos de hardware
 
-- VRAM estimada para el runtime híbrido: no se especifica; el runtime determinista funciona en CPU.
-- VRAM estimada para el router F3: depende del modelo base Qwen3.5-0.8B; no se proporcionan cifras concretas en la información disponible.
-- GPU recomendadas: no disponibles. La model card únicamente documenta ejecución en CPU y una ejecución experimental del router en Kaggle con torch 2.11.0+cu130.
-- Compatibilidad con GPU de consumo: plausible por el tamaño del modelo base (0,8B), pero no documentada.
-- Opciones de despliegue: runtime Python propio (`edgebi.hybrid`, `edgebi.f3`), con dependencias `requirements.txt` (CPU) y `live-requirements.txt` (router). No se documenta integración directa con vLLM, llama.cpp, Ollama o TGI; una endpoint estándar de Hugging Face de text-generation no ejecuta las herramientas del runtime.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: por debajo de 2 GB para el modelo base 0,8B en cuantizaciones de 4 bits, más el adaptador LoRA mínimo. No se han publicado cifras oficiales de VRAM.
+- GPUs recomendadas: el modelo cabe en GPUs de consumo (RTX 3060, RTX 4060, RTX 4090) e incluso puede ejecutarse en CPU, dado el tamaño 0,8B y que el runtime híbrido es CPU first.
+- Entorno de ejecución documentado: Python 3.10+, `requirements.txt` para el runtime CPU y `live-requirements.txt` para el enrutador experimental con PyTorch (versiones registradas en Kaggle: torch 2.11.0+cu130, transformers 5.20.2, peft 0.21.2).
+- Opciones de despliegue: runtime Python incluido (`edgebi.hybrid.execute`, `edgebi.f3.F3Router`). No se mencionan vLLM, TGI, llama.cpp ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles. Los 525 pasos de QLoRA y los test unitarios en CPU indican un coste de inferencia bajo, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-No se ha proporcionado información sobre modelos comparables. La categoría más cercana serían otros adaptadores LoRA de Qwen3.5-0.8B para dominio BI, de los que no hay datos en la información disponible.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EdgeBI M2 | Adaptador LoRA sobre Qwen3.5-0.8B | No disponible | Solo evidencia condicional (198/198 en motor determinista) | Apache-2.0 | HF, sin descargas registradas |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| EdgeBI M2 (este) | 0,8B base + LoRA rango 8 | No disponible | Tool calling BI + runtime determinista | Apache-2.0 | Hugging Face (adaptador) |
+| Qwen3.5-0.8B | 0,8B | No disponible | Modelo base generalista | Apache-2.0 | Hugging Face |
+| Phi-3-mini (referencia de tamano) | 3,8B | No disponible | Generalista | MIT | Hugging Face |
+| Gemma 2 2B (referencia de tamano) | 2B | No disponible | Generalista | Gemma Terms | Hugging Face |
+
+La comparativa directa con adaptadores LoRA especializados en BI no está disponible en la información proporcionada. Qwen3.5-0.8B es el único comparable verificable en la información, al ser el modelo base; el resto se incluye solo como referencia de tamaño y categoría.
 
 ## Limitaciones y advertencias
 
-- La salida del adaptador F3 por sí sola puede ser incorrecta, incompleta o alucinada.
-- El router por reglas tiene limitaciones explícitas; no se garantiza la extracción de entradas a partir de prosa arbitraria.
-- Se requieren entradas estructuradas para el ejecutor determinista; no hay extracción libre de texto garantizada.
-- El modelo no ejecuta código ni SQL generados por sí mismo; la ejecución depende del runtime Python incluido.
-- No está destinado a decisiones operativas sin supervisión, asesoría legal o fiscal, aprobaciones autónomas ni usos críticos para la seguridad.
-- No se reclaman certificación de producción ni capacidades visuales de BI.
-- La aceptación de enrutamiento F3 en vivo, la evaluación semántica independiente, la fiabilidad ante entradas faltantes y la no inferioridad de retención general no están verificadas para F4.
-- Los resultados de benchmark disponibles son evidencia de desarrollo o regresión, no resultados ciegos nuevos; las variantes lingüísticas comparten escenarios de negocio.
-- La licencia Apache-2.0 queda sujeta a que el publicador confirme los derechos de redistribución.
-- El repositorio no contiene los pesos base de Qwen y reporta un tamaño de 0.0 GB, por lo que la disponibilidad efectiva de los ficheros del adaptador debe comprobarse antes de usar.
-- Estado de investigación (research preview) con 0 descargas y 0 likes en el momento de la consulta; el mantenimiento futuro no está garantizado.
+- Es un research preview: no es un asistente certificado para producción ni un modelo fusionado; requiere el runtime Python para el tool calling.
+- La salida autónoma de F3 puede ser errónea, incompleta o alucinada; el enrutador basado en reglas también tiene limitaciones.
+- Se exige entrada estructurada: la extracción desde prosa arbitraria no está garantizada.
+- El enrutamiento F3 en vivo sobre 513 filas de BI, la evaluación semántica independiente, la fiabilidad con entradas faltantes y la no inferioridad en retención general no están verificadas para F4.
+- El diagnóstico de 198/198 casos es una medida condicional del motor determinista cuando se proporciona la operación; no una precisión end-to-end del modelo.
+- Los resultados de benchmark son evidencia de desarrollo/regresión, no resultados ciegos frescos; las variantes lingüísticas comparten escenarios de negocio.
+- No apto para decisiones operativas sin supervisión, asesoramiento legal o fiscal, aprobaciones autónomas ni usos críticos de seguridad.
+- No se reclaman características visuales de BI ni certificación de producción.
+- La extracción de código/SQL generado no se ejecuta: no hay ejecución dinámica de código por diseño.
+- Responsabilidad del operador sobre política de datos y despliegue.
+- Idiomas: inglés, hindi e hinglish romanizado; no se documenta cobertura de otros idiomas ni de variedades regionales del hindi.
+- Sesgos conocidos: no documentados explícitamente en la información disponible; el entrenamiento con datos sintéticos introduce riesgo de sobrerrepresentación de escenarios de plantilla.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Gorky117/edgebi-m2-aiforall
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B (revisión fijada `2fc06364715b967f1860aea9cf38778875588b17`)
-- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios o demos.
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio y runtime: incluidos en el propio repositorio de Hugging Face (carpeta `edgebi`, `requirements.txt`, `live-requirements.txt`)
+- No se encontraron papers, blogs, demos ni repositorios externos adicionales en la información proporcionada.

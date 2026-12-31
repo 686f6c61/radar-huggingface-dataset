@@ -2,90 +2,88 @@
 
 ## Resumen
 
-Kokoro-82M-GGUF es la conversion a formato GGUF del modelo Kokoro-82M de hexgrad, una familia de modelos de sintesis de voz (TTS) de 82 millones de parametros que la comunidad ha tratado historicamente como un "backend de lenguaje" para generar audio. La version GGUF la publica ggufvault, un repositorio especializado en cuantizaciones estaticas K-Quant construidas con llama.cpp.
+Kokoro-82M-GGUF es la redistribución en formato GGUF de Kokoro-82M, un modelo de síntesis de voz (TTS) desarrollado originalmente por Hexgrad y publicado en Hugging Face como `hexgrad/Kokoro-82M`. Esta versión concreta la mantiene el usuario `ggufvault`, que ha convertido los pesos originales a cuantizaciones estáticas K-Quant mediante `llama.cpp` para su uso en entornos locales como Ollama, LM Studio, llama.cpp, Jan u Open WebUI.
 
-El modelo base tiene una arquitectura derivada de StyleTTS2 (lineaje yl4579/StyleTTS2-LJSpeech), con un total de 5.815.552 parametros segun los metadatos del Hub. Esta orientado a idioma ingles y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones de atribucion mas alla de la licencia.
+El modelo base se presenta como un TTS de unos 82 millones de parámetros derivado de la estirpe StyleTTS2-LJSpeech, aunque los metadatos del Hub registran 5.815.552 parámetros de pesos completos, una discrepancia que conviene tener presente. La ficha del repositorio etiqueta el pipeline como `text-generation`, si bien las etiquetas y el propósito declarado apuntan a `text-to-speech`. Esta doble etiqueta puede provocar que herramientas de despliegue lo traten como un modelo de lenguaje genérico cuando en realidad es un modelo de voz.
 
-La relevancia de esta publicacion radica en que permite ejecutar el modelo en entornos locales con llama.cpp, Ollama, LM Studio, Jan o KoboldCpp, sin necesidad de infraestructura de servidor. El repositorio ofrece cuatro niveles de cuantizacion (Q8_0, Q6_K, Q5_K_M y Q4_K_M) con pesos que ocupan alrededor de 0,01 GB, lo que lo hace viable en hardware de consumo muy modesto.
+Su relevancia radica en la combinación de tamaño reducido y licencia Apache 2.0, lo que facilita ejecutarlo en CPU o en GPU de gama baja sin infraestructura dedicada. No obstante, la información disponible sobre arquitectura interna, idiomas efectivos y calidad de audio es limitada y parcialmente contradictoria, por lo que las cifras deben tomarse con cautela.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Derivada de StyleTTS2 (lineaje yl4579/StyleTTS2-LJSpeech); no se especifica la arquitectura interna exacta en la informacion disponible |
-| Parametros totales | 5.815.552 (metadatos del Hub); el nombre comercial indica 82M |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | No disponible en la información proporcionada (el modelo base procede de la estirpe StyleTTS2-LJSpeech) |
+| Parámetros totales | 82M según el nombre del modelo; 5.815.552 según los metadatos del Hub |
+| Parámetros activos | No disponible (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticos) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estáticas generadas con llama.cpp) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Kokoro-82M deriva de la familia StyleTTS2, una arquitectura disenada para sintesis de voz de alta fidelidad que combina componentes de estilo y prosodia. El repositorio GGUF no documenta la arquitectura interna con detalle; la model card se limita a indicar el lineaje y que se trata de una cuantizacion del modelo de hexgrad.
+La información proporcionada no detalla la arquitectura interna del modelo base. La model card de esta cuantización indica que deriva de `hexgrad/Kokoro-82M`, cuyo linaje es `yl4579/StyleTTS2-LJSpeech`, un sistema de síntesis de voz basado en StyleTTS2 entrenado sobre el corpus LJSpeech. No se especifica número de capas, tipo de bloques, mecanismo de atención, ni detalles del decodificador de audio o del vocoder.
 
-El proceso de cuantizacion se realizo con llama.cpp mediante K-Quant estaticos. Segun la model card, se utilizo un corpus de calibracion denominado `audio_speech_probes` (Audio-LLM & Neural TTS Prosody Corpus), compuesto por "Speech Prosody + Codec Dialogue + Anchor", con parametros `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion). No se dispone de informacion sobre el dataset de entrenamiento original del modelo base, ni sobre tecnicas de RLHF o DPO aplicadas.
+Respecto al proceso de cuantización, se emplean cuantizaciones estáticas K-Quant mediante `llama.cpp` en cuatro niveles (Q8_0, Q6_K, Q5_K_M y Q4_K_M). La calibración se realizó con un corpus llamado `audio_speech_probes`, descrito como un corpus de prosodia para TTS neuronal y audio-LLM, con composición de "Speech Prosody + Codec Dialogue + Anchor", y parámetros `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibración). No se indica si el modelo original recibió ajuste por RLHF, DPO u otra técnica de alineación, ni el volumen o composición del dataset de entrenamiento.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en ingles, segun el tag `text-to-speech` y la linea de pipeline indicada.
-- Generacion de texto segun la etiqueta `pipeline_tag: text-generation` del Hub, aunque las capacidades reales de generacion de texto no estan documentadas en la model card.
-- Ejecucion local via llama.cpp, Ollama, LM Studio, Jan, KoboldCpp y Open WebUI.
-- Compatibilidad con endpoints OpenAI mediante `llama-server`.
-- Soporte de cuantizacion K-Quant optimizada para CPU y GPU (Metal, CUDA, Vulkan, AVX2/AVX512).
-- Capacidades de extraccion de caracteristicas (tag `feature-extraction`).
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso.
+- Síntesis de voz (texto a audio) en inglés, según las etiquetas del repositorio (`text-to-speech`, `en`).
+- Generación de texto etiquetada por el pipeline del Hub (`text-generation`), aunque esta capacidad es cuestionable dado el propósito declarado de TTS.
+- Extracción de características (`feature-extraction`), según las etiquetas del repositorio.
+- Ejecución local mediante llama.cpp, Ollama, LM Studio, Jan, KoboldCpp y Open WebUI, con compatibilidad con endpoints de la API de OpenAI cuando se usa `llama-server`.
+- Soporte de cuantizaciones K-Quant para CPU y GPU (Metal, CUDA, Vulkan, AVX2/AVX512).
+- No se documenta soporte de tool calling, uso de agentes, razonamiento multi-paso, visión, audio de entrada ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Sintesis de voz local en aplicaciones de escritorio: el modelo puede generar audio en ingles desde texto usando llama.cpp u Ollama, con un peso de ~0,01 GB, lo que permite integrarlo en aplicaciones de escritorio sin dependencias de servidor.
-- Prototipado de interfaces conversacionales en ingles: como backend de TTS para asistentes locales, aprovechando la compatibilidad con el servidor OpenAI de llama.cpp para conectarlo a frameworks existentes.
-- Generacion de audio offline en dispositivos embebidos: el reducido tamano del archivo (0,01 GB) y el requisito de ~0,6 GB de RAM/VRAM lo hacen adecuado para entornos con recursos limitados.
-- Evaluacion comparativa de cuantizaciones: el repositorio permite comparar la fidelidad de audio entre Q8_0, Q6_K, Q5_K_M y Q4_K_M en un mismo pipeline, util para estudios de degradacion por cuantizacion.
-- Integracion en pipelines de CI/CD para pruebas de regresion de audio: con llama-server se puede exponer el modelo como endpoint HTTP y validar la salida en tests automatizados.
-- Educacion e investigacion en TTS: como punto de partida para experimentar con modelos de sintesis de voz de bajo coste computacional, especialmente en entornos academicos con GPUs de consumo.
-- Demos en navegador o aplicaciones web locales: gracias a la compatibilidad con Open WebUI y LM Studio, se puede desplegar una demo local de TTS sin infraestructura en la nube.
+- Narración de artículos y documentos en inglés: el modelo puede convertir texto plano en audio local sin depender de servicios en la nube, aprovechando su tamaño reducido para ejecutarse en portátiles.
+- Generación de avisos y locuciones para aplicaciones: integrado mediante `llama-server` con API compatible con OpenAI, permite producir clips de voz en un flujo de trabajo existente.
+- Prototipado de asistentes conversacionales locales: combinado con un LLM y un framework de orquestación, el modelo aporta la etapa de salida hablada en inglés con consumo de memoria mínimo.
+- Accesibilidad para lectura de contenido en pantalla: puede leer noticias, correos o documentación en entornos sin conexión a internet, lo que resulta útil para usuarios con necesidades de lectura asistida.
+- Pruebas de prosodia en investigación de voz: el corpus de calibración orientado a prosodia y diálogo sugiere que la cuantización busca preservar la naturalidad en pausas y puntuación, útil para experimentos comparativos entre cuantizaciones.
+- Evaluación comparativa de cuantizaciones: investigadores pueden medir el impacto de Q4_K_M frente a Q8_0 en calidad de audio usando un mismo modelo base y hardware limitado.
+- Generación de audio para prototipos de videojuegos o aplicaciones interactivas: su huella de memoria (del orden de cientos de MB) permite incrustarlo en dispositivos con recursos restringidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad de audio (MOS, MCD, etc.) ni comparativas cuantitativas con otros modelos TTS.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona la existencia de un corpus de calibración (`audio_speech_probes`) y de parámetros de cuantización, pero no aporta métricas objetivas de calidad de audio (como MOS), inteligibilidad o comparativas frente a otras cuantizaciones o modelos.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~0,6 GB minimo para Q8_0 y Q6_K, segun la tabla de la model card; el archivo de pesos ocupa ~0,01 GB.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica compatibilidad con Metal, CUDA, Vulkan, AVX2 y AVX512.
-- Cabe en GPUs de consumo: si, con un requisito de ~0,6 GB de VRAM/RAM, cualquier GPU integrada o dedicada moderna es suficiente.
-- Opciones de despliegue: llama.cpp (`llama serve`, `llama-cli`, `llama-server`), Ollama, LM Studio, Jan, KoboldCpp, Open WebUI.
-- Latencia y throughput estimados: no disponibles. La model card menciona que Q4_K_M ofrece el mejor equilibrio velocidad-calidad (~4,85 bpw) y es la cuantizacion "mas popular", pero sin cifras concretas.
-- Regla de ajuste de memoria indicada: elegir la cuantizacion mas alta cuyo tamano de archivo mas ~1-2 GB de headroom de KV-cache quepa en la VRAM de la GPU o en VRAM + RAM del sistema.
+- VRAM/RAM mínima estimada para Q8_0 y Q6_K: aproximadamente 0,6 GB según la tabla de la model card; el tamaño de fichero declarado para estas cuantizaciones es de 0,01 GB.
+- Q4_K_M y Q5_K_M: no se indican tamaños de fichero ni requisitos de memoria en la información disponible.
+- El modelo cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, tarjetas con 4 GB o más) y también en CPU con AVX2 o superior.
+- Aceleración recomendada: CUDA, Metal, Vulkan o ROCm cuando estén disponibles; funciona íntegramente en CPU por su tamaño.
+- Opciones de despliegue documentadas: `llama.cpp` (CLI y servidor con API OpenAI), Ollama (`ollama run hf.co/ggufvault/Kokoro-82M-GGUF:Q4_K_M`), LM Studio, Jan, KoboldCpp y Open WebUI.
+- Latencia y throughput: no disponibles. Los comandos de ejemplo de la model card sugieren `-c 8192` y `-ngl 99`, pero no se aportan mediciones reales de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kokoro-82M-GGUF (este) | 5.815.552 (metadatos) / 82M (nombre) | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face, GGUF |
-| hexgrad/Kokoro-82M (base) | ~82M | No disponible | Sin datos en la informacion disponible | Apache 2.0 | Hugging Face, safetensors |
-| yl4579/StyleTTS2-LJSpeech | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| ggufvault/Kokoro-82M-GGUF | ~82M (5,8M según metadatos) | No disponible | TTS GGUF en inglés | Apache 2.0 | Hugging Face |
+| hexgrad/Kokoro-82M | ~82M | No disponible | TTS en inglés | Apache 2.0 | Hugging Face |
+| StyleTTS2-LJSpeech | No disponible | No disponible | TTS en inglés | No disponible | Hugging Face |
 
-No se dispone de datos suficientes en la informacion proporcionada para realizar una comparativa cuantitativa con alternativas de la misma categoria (por ejemplo, otros modelos TTS de ~80M de parametros). Los modelos listados son el modelo base y su lineaje, no alternativas independientes.
+No se dispone de datos de rendimiento comparativos entre estas variantes ni de otros modelos TTS de tamaño equivalente en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo ingles (`en`); no se documenta soporte multilingue.
-- Calidad de audio tras cuantizacion: la model card no publica metricas de degradacion por cuantizacion; Q4_K_M y Q5_K_M aparecen sin tamano de archivo ni requisitos de memoria en la tabla.
-- Discrepancia de parametros: el nombre del modelo indica 82M, pero los metadatos del Hub registran 5.815.552 parametros; conviene verificar la cifra real antes de dimensionar despliegues.
-- Sesgos: no se documentan sesgos conocidos, pero al ser un modelo TTS en ingles entrenado presumiblemente con voz y texto en ese idioma, puede presentar sesgos de pronunciacion y prosodia frente a acentos no ingleses.
-- Riesgo de alucinacion: no aplica en el sentido clasico de generacion de texto, pero en TTS puede manifestarse como prosodia o pronunciacion incorrectas; no hay evaluacion publicada.
-- Licencia: Apache 2.0 permite uso comercial y modificacion con atribucion; las condiciones del modelo base deben respetarse igualmente.
-- Caveats de produccion: la model card indica que el modelo es de "text-generation" en el pipeline_tag del Hub, pero el tag `text-to-speech` sugiere una discrepancia de clasificacion; conviene validar el comportamiento real antes de usarlo en produccion.
-- La cuantizacion se realizo con un corpus de calibracion especifico (`audio_speech_probes`); el impacto en dominios distintos no esta documentado.
+- La ficha etiqueta el pipeline como `text-generation` pese a tratarse de un modelo TTS; esto puede confundir a herramientas que esperen generar texto y provocar errores de uso.
+- Existe una discrepancia entre el tamaño indicado en el nombre (82M) y los metadatos del Hub (5.815.552 parámetros); conviene verificar el modelo base antes de asumir capacidades concretas.
+- El alcance idiomático declarado es solo inglés (`en`); no hay evidencia de soporte multilingüe.
+- No se documentan sesgos conocidos ni evaluaciones de calidad o inteligibilidad, por lo que el riesgo de artefactos de audio no puede cuantificarse.
+- Al ser una cuantización, puede haber pérdida de calidad frente al modelo original en BF16; la card afirma que Q8_0 es casi indistinguible de BF16, pero no lo respalda con métricas.
+- La licencia Apache 2.0 permite uso comercial, aunque el modelo hereda las condiciones de su base; conviene revisar también la licencia original de `hexgrad/Kokoro-82M`.
+- El repositorio tiene tamaño declarado de 0,0 GB y 710 descargas, lo que sugiere un proyecto reciente y poco evaluado por la comunidad; use en producción requiere validación propia.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Kokoro-82M-GGUF
 - Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
-- Lineaje StyleTTS2: https://huggingface.co/yl4579/StyleTTS2-LJSpeech
-- Perfil del autor de la cuantizacion: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Matriz de funcionalidades de cuantizacion de llama.cpp: https://github.com/ggml-org/llama.cpp/wiki/Feature-matrix
+- Linaje upstream: https://huggingface.co/yl4579/StyleTTS2-LJSpeech
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Repository de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Matriz de características de cuantización: https://github.com/ggml-org/llama.cpp/wiki/Feature-matrix

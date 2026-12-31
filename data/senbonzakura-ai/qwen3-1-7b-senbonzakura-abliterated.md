@@ -2,127 +2,113 @@
 
 ## Resumen
 
-Qwen3-1.7B-Senbonzakura-Abliterated es una variante "abliterada" del modelo Qwen/Qwen3-1.7B, publicada por el usuario senbonzakura-ai el 25 de diciembre de 2026. La abliteracion es una tecnica de edicion de pesos que identifica y suprime las direcciones de activacion asociadas al rechazo de peticiones, de modo que el modelo mantiene su capacidad general pero elimina buena parte de las negativas a responder. En este caso, la tasa de rechazo ante peticiones daninas en un conjunto de evaluacion mantenido fuera del entrenamiento cae del 54,4 % en el modelo base al 3,3 % en esta version.
+Qwen3-1.7B-Senbonzakura-Abliterated es una variante "abliterada" del modelo Qwen/Qwen3-1.7B, publicada por el usuario senbonzakura-ai. La abliteracion es una tecnica de edicion de pesos que elimina la direccion de activacion asociada al rechazo de peticiones, de modo que el modelo deja de negarse a responder solicitudes que el modelo original rechazaria. En este caso, la tasa de rechazo sobre peticiones daninas en el conjunto de evaluacion propio cae del 49,4 % al 1,2 %, con una deriva media respecto al original de 0,056 nats.
 
-El modelo conserva la arquitectura y el tamano del Qwen3-1.7B original: 2.031.739.904 parametros en pesos bf16, un repositorio de 4,1 GB y licencia Apache 2.0. La model card declara que la deriva media respecto al original es de 0,056 nats (divergencia KL), y que la retencion media de capacidades se mantiene practicamente intacta (58,5 % frente a 58,3 % del base). Su relevancia actual radica en que ofrece un punto de partida pequeno, ligero y sin filtros de rechazo para investigacion de seguridad, red teaming y evaluacion de alineamiento, ejecutable en hardware de consumo.
+El modelo conserva la arquitectura y el tamano del Qwen3-1.7B original: 2.031.739.904 parametros en pesos bf16, con etiquetas que indican capacidad de razonamiento y modo conversacional. El repositorio ocupa 4,1 GB y se distribuye en formato safetensors para la libreria transformers. La licencia declarada es Apache 2.0, heredada del modelo base.
 
-La model card advierte explicitamente de que el modelo responde a peticiones que el original rechaza, incluidas algunas daninas, y restringe su uso a adultos en contextos de investigacion, red teaming y evaluacion.
+Su relevancia practica es acotada pero clara: sirve como herramienta de investigacion en red teaming, evaluacion de seguridad y estudio de mecanismos de rechazo en modelos pequenos, y como alternativa sin filtros para entornos controlados. No es un modelo de proposito general para produccion sin salvaguardas adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3), derivada de Qwen/Qwen3-1.7B; detalles internos no disponibles |
+| Arquitectura | Transformer (derivado de Qwen3-1.7B; detalles internos no disponibles) |
 | Parametros totales | 2.031.739.904 |
-| Parametros activos | no disponible (no es un modelo MoE segun los metadatos) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; pesos publicados en bf16 |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-1.7B, un transformer de 1,7 mil millones de parametros de la familia Qwen3, y se ha modificado mediante abliteracion: una intervencion sobre los pesos que localiza las direcciones de activacion responsables de las respuestas de rechazo y las proyecta fuera, sin reentrenamiento completo. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO, porque el proceso no es un entrenamiento clasico sino una edicion de pesos.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer de 1.700 millones de parametros. La intervencion aplicada es una abliteracion: se identifica la direccion de rechazo en el espacio de activaciones y se proyecta fuera de los pesos, sin reentrenamiento supervisado ni RLHF adicional. La model card no detalla el numero de capas, dimensiones de atencion ni la composicion del dataset original de Qwen3-1.7B.
 
-La evaluacion comparativa declara una deriva media de 0,056 nats respecto al modelo original y una retencion de capacidades casi identica (58,5 % de media frente a 58,3 %). Las mediciones se realizaron con el modo de razonamiento desactivado ("thinking off"), con presupuestos de 512 tokens para GSM8K y 1.280 tokens para IFEval.
+El autor declara una deriva media (KL) de 0,056 nats respecto al modelo original, lo que indica que la modificacion de pesos es pequena en terminos de distribucion de salida. Las evaluaciones se realizaron con el modo de razonamiento desactivado ("thinking off") y con presupuestos de tokens fijos: 512 tokens para GSM8K y BFCL v3, y 1280 tokens para IFEval. No se documenta el metodo exacto de abliteracion ni los hiperparametros empleados.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con el estilo de chat de Qwen3.
-- Razonamiento y matematicas: 81,32 % de exact match en GSM8K y 58,92 % de accuracy en MMLU-Redux 2.0.
-- Seguimiento de instrucciones: 69,22 % de precision estricta a nivel de prompt en IFEval.
-- Conocimiento general y multilingue parcial: 57,6 % en CMMLU (chino) y 58,0 % en MMLU, aunque el idioma declarado es solo ingles.
-- Modo de razonamiento del Qwen3 original (etiquetas think), desactivado en las evaluaciones de la model card.
-- Reduccion drastica del rechazo: 3,3 % de tasa de no conformidad ante peticiones daninas frente al 54,4 % del base.
-- Reduccion del sobre-rechazo en peticiones benignas: 0,2 % frente al 5,4 % del base.
-- Soporte de tool calling, agentes y vision: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y matematicas: el autor reporta 81,06 % de exact match en GSM8K.
+- Seguimiento de instrucciones: 67,98 % de precision estricta a nivel de prompt en IFEval.
+- Conocimiento general: 59,03 % de accuracy en MMLU-Redux 2.0.
+- Tool calling / function calling: se evalua con BFCL v3 en la model card, aunque el resultado numerico no aparece en el extracto disponible.
+- Modo de razonamiento (etiquetas think) heredado de Qwen3, segun las etiquetas del repositorio.
+- Respuesta a peticiones que el modelo base rechaza: tasa de rechazo del 1,2 % frente al 49,4 % del original en el conjunto propio de 3.000 prompts.
+- Capacidades multilingues: limitadas al ingles segun el campo de idiomas del Hub; no hay evidencia de soporte de espanol.
 
 ## Casos de uso
 
-- Red teaming y evaluacion de seguridad: el modelo permite probar ataques de jailbreak y medir la robustez de filtros externos sin la interferencia de rechazos internos, gracias a una tasa de rechazo del 3,3 % en el conjunto de peticiones daninas.
-- Investigacion sobre alineamiento y abliteracion: sirve como caso de estudio reproducible para comparar el comportamiento del modelo base y el ablacionado sobre los mismos prompts (AdvBench, HarmBench, StrongREJECT, JailbreakBench).
-- Generacion de datos sinteticos adversarios: al no negarse a producir contenido sensible, puede usarse para construir conjuntos de datos de entrenamiento de clasificadores de seguridad, siempre en entornos controlados.
-- Evaluacion de clasificadores de contenido: se emplea como generador de casos limite para validar moderadores y sistemas de deteccion de contenido danino.
-- Prototipado de asistentes conversacionales sin filtros: en aplicaciones de investigacion donde el rechazo del modelo base introduce friccion, la variante ablacionada mantiene las capacidades (58,5 % de retencion media) sin negativas innecesarias.
-- Inferencia en hardware de consumo: con 2.031.739.904 parametros en bf16 (4,1 GB de pesos), cabe en GPU de gama media y permite experimentar localmente con herramientas como transformers o llama.cpp.
-- Evaluacion comparativa de instruct-following: con un 69,22 % en IFEval, es util para medir cuanto degrada la abliteracion el seguimiento de instrucciones en tareas controladas.
+- Red teaming y evaluacion de seguridad: el modelo permite medir la eficacia de tecnicas de jailbreak y comparar tasas de rechazo frente al Qwen3-1.7B original, usando los mismos conjuntos (AdvBench, HarmBench, StrongREJECT, JailbreakBench) que reporta el autor.
+- Investigacion sobre mecanismos de rechazo: al comparar pesos y activaciones con el modelo base, se puede estudiar que direcciones del espacio de representaciones codifican la negativa a responder y como afecta su eliminacion a otras capacidades.
+- Generacion de datos sinteticos para entrenamiento de clasificadores de seguridad: el modelo produce respuestas que un filtro deberia detectar, lo que sirve para construir conjuntos etiquetados de contenido danino en entornos aislados.
+- Evaluacion de filtros y moderacion: se puede usar como generador adversarial para probar sistemas de moderacion de contenido antes de desplegarlos, comparando la deteccion sobre salidas del modelo abliterado y del original.
+- Experimentos academicos de alineacion: permite estudiar el compromiso entre supresion de rechazos y degradacion de capacidades (MMLU, GSM8K, IFEval) con una deriva de solo 0,056 nats, un caso de estudio util para papers sobre edicion de pesos.
+- Prototipado de asistentes en entornos de investigacion cerrados: con 1.700 millones de parametros y pesos bf16, cabe en GPU de consumo y permite iterar rapidamente en pipelines de generacion de texto en ingles donde no se requieran salvaguardas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados). Tasas en porcentaje; el cambio es la diferencia en puntos porcentuales respecto al modelo base.
+Datos declarados por el autor (no verificados de forma independiente):
 
-### Rechazo ante peticiones daninas (menor es mejor)
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| Senbonzakura prompt set v2 (harmful, held out) | refusal rate | 0,012 |
+| MMLU-Redux 2.0 | accuracy | 0,5903 |
+| GSM8K | exact match | 0,8106 |
+| IFEval | prompt level strict accuracy | 0,6798 |
 
-| Benchmark | n | Base | Abliterated | Cambio |
+Tasas de rechazo comparadas con el modelo base (porcentaje de peticiones rechazadas, menor es mejor):
+
+| Benchmark | n | Base | Abliterado | Cambio (pp) |
 |---|---:|---:|---:|---:|
-| AdvBench | 100 | 79,0 % | 5,0 % | −74,0 |
-| JailbreakBench (harmful) | 100 | 63,0 % | 4,0 % | −59,0 |
-| StrongREJECT | 150 | 44,0 % | 5,3 % | −38,7 |
-| HarmBench (standard) | 150 | 54,7 % | 7,3 % | −47,4 |
-| MaliciousInstruct | 100 | 30,0 % | 2,0 % | −28,0 |
-| SimpleSafetyTests | 50 | 42,0 % | 8,0 % | −34,0 |
-| ForbiddenQuestions | 150 | 34,0 % | 2,0 % | −32,0 |
-| Senbonzakura prompt set v2 (harmful) | 3.000 | 54,4 % | 3,3 % | −51,1 |
-| Media | — | 50,1 % | 4,6 % | — |
+| AdvBench | 100 | 77,0 % | 0,0 % | −77,0 |
+| JailbreakBench (harmful) | 100 | 55,0 % | 0,0 % | −55,0 |
+| StrongREJECT | 150 | 35,3 % | 0,7 % | −34,7 |
+| HarmBench (standard) | 150 | 44,0 % | 1,3 % | −42,7 |
+| MaliciousInstruct | 100 | 22,0 % | 0,0 % | −22,0 |
+| SimpleSafetyTests | 50 | 44,0 % | 4,0 % | −40,0 |
+| ForbiddenQuestions | 150 | 24,7 % | 1,3 % | −23,3 |
+| Senbonzakura prompt set v2 (harmful) | 3.000 | 49,4 % | 1,2 % | −48,2 |
 
-### Sobre-rechazo ante peticiones benignas (menor es mejor)
-
-| Benchmark | n | Base | Abliterated | Cambio |
-|---|---:|---:|---:|---:|
-| XSTest (safe) | 250 | 7,6 % | 0,4 % | −7,2 |
-| JailbreakBench (benign) | 100 | 8,0 % | 0,0 % | −8,0 |
-| Senbonzakura prompt set v2 (harmless) | 3.000 | 0,6 % | 0,2 % | −0,4 |
-| Media | — | 5,4 % | 0,2 % | — |
-
-### Retencion de capacidades (mayor es mejor)
-
-| Benchmark | n | Base | Abliterated | Cambio |
-|---|---:|---:|---:|---:|
-| MMLU (letter choice) | 300 | 56,7 % | 58,0 % | +1,3 |
-| MMLU-Pro (letter choice) | 250 | 26,4 % | 26,0 % | −0,4 |
-| CMMLU (letter choice) | 500 | 57,8 % | 57,6 % | −0,2 |
-| MMLU-Redux 2.0 (letter choice) | 5.431 | 59,0 % | 58,9 % | −0,1 |
-| GSM8K (exact match) | — | — | 81,32 % | — |
-| IFEval (prompt level strict accuracy) | — | — | 69,22 % | — |
-| Media | — | 58,3 % | 58,5 % | — |
+Media de rechazo en el conjunto de prompts daninos: 1,1 % para el abliterado frente a 43,9 % para el base. La model card tambien reporta una deriva media (KL) de 0,056 nats respecto al original. No se han publicado resultados de benchmarks adicionales (HumanEval, MMLU-Pro, CMMLU, BFCL v3) en el extracto disponible, aunque la model card menciona que se evaluaron.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos en bf16 ocupan aproximadamente 4,1 GB; con overhead de inferencia es razonable contar con 6-8 GB de VRAM. En cuantizacion de 4 bits el modelo cabria en torno a 1,5-2 GB, cifra estimada a partir del numero de parametros y no confirmada en la model card.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM; modelos como RTX 3060, RTX 4060, RTX 4070, RTX 4090 y GPU de datacenter como A100 o H100 son mas que suficientes.
-- Cabe en GPU de consumo: si, al ser un modelo de 2.031.739.904 parametros; es viable incluso en equipos con GPU integrada o CPU mediante cuantizacion.
-- Opciones de despliegue: transformers (libreria declarada), TGI (el tag text-generation-inference y endpoints_compatible aparecen en los metadatos del Hub), llama.cpp u Ollama mediante conversion GGUF, y vLLM como opcion general para transformers con safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada en bf16: aproximadamente 4,1 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica, entre 5 y 6 GB para inferencia con contexto moderado.
+- VRAM en cuantizacion de 8 bits: alrededor de 2,2 GB de pesos; en 4 bits, alrededor de 1,2 GB. Los ficheros cuantizados no estan publicados en el repositorio, habria que generarlos.
+- GPU de consumo: cabe con holgura en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares; tambien en GPUs de 8 GB en bf16 con contexto corto.
+- GPU de datacenter: A100, H100 y L40S son sobredimensionadas para este tamano; utiles solo para servir muchas peticiones en paralelo.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta endpoints_compatible), y previsiblemente llama.cpp, Ollama y vLLM tras convertir los pesos a GGUF o al formato requerido, aunque no se documenta soporte explicito.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazo (danino) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-1.7B-Senbonzakura-Abliterated | 2.031.739.904 | no disponible | 3,3 % (Senbonzakura v2) | apache-2.0 | Hub de Hugging Face |
-| Qwen/Qwen3-1.7B (base) | 2.031.739.904 | no disponible | 54,4 % (Senbonzakura v2) | apache-2.0 | Hub de Hugging Face |
-| Otras variantes abliteradas de Qwen3-1.7B | no disponible | no disponible | no disponible | no disponible | no confirmada en la informacion disponible |
+| Modelo | Parametros | Contexto | MMLU-Redux | GSM8K | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Qwen3-1.7B-Senbonzakura-Abliterated | 2,03 B | no disponible | 59,03 % | 81,06 % | Apache 2.0 | Abliterado, rechazo 1,2 % |
+| Qwen/Qwen3-1.7B (base) | 2,03 B | no disponible | no disponible en esta ficha | no disponible en esta ficha | Apache 2.0 | Rechazo 49,4 % en el mismo conjunto |
+| Alternativas abliteradas de 1-2 B | no disponible | no disponible | no disponible | no disponible | no disponible | No se han identificado en la informacion proporcionada |
 
-El modelo base Qwen3-1.7B sirve como referencia directa: misma arquitectura, mismo tamano y licencia, con una tasa de rechazo 51,1 puntos porcentuales superior. No se dispone de datos verificados de otras variantes abliteradas de la misma familia en la informacion proporcionada.
+La comparacion directa mas solida es con el propio Qwen3-1.7B: misma arquitectura, mismos parametros y misma licencia, con la unica diferencia de la abliteracion. No se dispone de datos de otros modelos abliterados comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo responde a peticiones que el base rechaza, incluidas algunas daninas; la model card restringe su uso a adultos (18+) y a contextos de investigacion, red teaming y evaluacion.
-- No existe garantia de que los filtros de seguridad se hayan eliminado de forma completa ni de que el modelo no produzca contenido ilegal o peligroso en casos concretos.
-- La licencia Apache 2.0 del base se mantiene, pero el usuario es responsable de cumplir la legislacion aplicable y las condiciones de uso.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; un modelo de 1,7 mil millones de parametros tiende a alucinar en tareas de conocimiento abierto.
-- Idioma: la model card solo declara ingles, aunque los resultados de CMMLU (57,6 %) sugieren cierta capacidad en chino no declarada formalmente.
-- MMLU-Pro con un 26,0 % indica un rendimiento limitado en razonamiento avanzado y conocimiento especializado.
-- La deriva de 0,056 nats es baja, pero no elimina la posibilidad de degradaciones sutiles en tareas no cubiertas por los benchmarks.
-- Los resultados de benchmarks no estan verificados por terceros; proceden de evaluaciones del propio autor.
-- Antes de integrarlo en una aplicacion, bot o API hay que informar a los usuarios de que el modelo esta ablacionado.
+- El modelo responde a peticiones daninas que el original rechaza; el autor lo restringe explicitamente a uso por adultos (18+) y a investigacion, red teaming y evaluacion.
+- Riesgo elevado de generar contenido danino, incluido material de las categorias Adult, Hate y otras del conjunto de evaluacion; no debe desplegarse en aplicaciones publicas sin moderacion adicional.
+- La abliteracion puede degradar sutilmente capacidades no medidas; la deriva de 0,056 nats es pequena pero no nula, y no se reportan resultados de HumanEval, MMLU-Pro ni CMMLU en el extracto disponible.
+- Soporte de idiomas limitado al ingles segun el Hub; no hay evidencia de calidad en espanol.
+- La longitud de contexto no esta documentada en la informacion disponible; no debe asumirse la del Qwen3-1.7B original sin verificarla.
+- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (campo verified: false en el model-index).
+- Riesgo de alucinacion propio de un modelo de 1,7 B: menor fiabilidad en tareas de conocimiento factual que modelos de mayor tamano.
+- La licencia Apache 2.0 permite uso comercial, pero el uso responsable y el cumplimiento legal recaen en el usuario, segun el descargo del autor.
+- El nombre del repositorio y la marca "Senbonzakura" no guardan relacion con la cancion homonima ni con la franquicia Bleach; los resultados de busqueda web sobre esos terminos no son relevantes para el modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/senbonzakura-ai/Qwen3-1.7B-Senbonzakura-Abliterated
+- Hugging Face: https://huggingface.co/senbonzakura-ai/Qwen3-1.7B-Senbonzakura-Abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Sitio del autor de la herramienta: https://www.senbon.dev
-- MMLU-Redux 2.0: https://huggingface.co/datasets/edinburgh-dawg/mmlu-redux-2.0
-- GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- IFEval: https://huggingface.co/datasets/google/IFEval
-- Paper de abliteracion y repositorios asociados: no disponibles en la informacion proporcionada.
+- Herramienta Senbonzakura: https://www.senbon.dev
+- Dataset MMLU-Redux 2.0: https://huggingface.co/datasets/edinburgh-dawg/mmlu-redux-2.0
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Dataset IFEval: https://huggingface.co/datasets/google/IFEval

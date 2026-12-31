@@ -5,7 +5,7 @@
   "author": "rSalone",
   "url": "https://huggingface.co/rSalone/Qwen3.8-FN-Venus-125BA6B-uncensored",
   "created_at": "2026-12-30T08:04:58.000Z",
-  "updated_at": "2026-12-30T15:51:27.000Z",
+  "updated_at": "2026-12-31T02:17:35.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 176943899520,

@@ -2,109 +2,105 @@
 
 ## Resumen
 
-GLM-5.4-FITQ2-2.20bpw es una cuantizacion extrema del modelo GLM-5.4 de Z.ai, publicada por el usuario ajensenwaud en Hugging Face. El pack reduce el modelo original en BF16 a 217 GB de pesos, con una media de 2,20 bits por peso, mediante el formato FITQ 2.0. El objetivo declarado es ejecutar GLM-5.4 en tres NVIDIA DGX Spark, hardware de escritorio con memoria unificada, algo imposible con el modelo en precision completa.
+GLM-5.4-FITQ2-2.20bpw es un empaquetado cuantizado del modelo GLM-5.4 de Z.ai, desarrollado por el usuario ajensenwaud, que reduce el peso original en BF16 a una media de 2,20 bits por parametro para que pueda ejecutarse en tres estaciones NVIDIA DGX Spark. El modelo base tiene 56.785.690.302 parametros y es multimodal de tipo image-text-to-text, con capacidad para leer imagenes y video.
 
-El modelo base es de arquitectura Mixture of Experts (MoE), a juzgar por la distribucion de bits por componente que documenta la model card (expertos gate/up a 2 bits, expertos down a 2,5 bits, capas densas y capa MTP a 4 bits, cabeza de salida a 8 bits). La cuantizacion preserva embeddings, vision, kv_a, kv_b e indexer en su precision original. La ventana de contexto probada es de 128K tokens, con un drafter DFlash2 separado para decodificacion especulativa.
+La relevancia de este pack es practica: el repositorio ocupa 217,5 GB, lo que lo hace viable en hardware de escritorio con memoria unificada frente a los cientos de gigabytes del BF16 original. La cuantizacion se realizo con FITQ 2.0, un formato ligado a TensorFold, y requiere una compilacion de esa herramienta con soporte para GLM-5.4. El autor reporta velocidades de 25,7 a 46,4 tokens por segundo con un contexto de 128K y un drafter DFlash2 separado.
 
-Su relevancia es doble: por un lado, demuestra que un modelo de la clase de GLM-5.4 puede servirse en un cluster de tres DGX Spark con latencias de decodificacion de 25 a 46 tokens por segundo; por otro, documenta de forma inusual la degradacion de calidad frente al BF16 token a token, con perdidas de 86,2% a 93,0% de coincidencia en el token top segun el dominio. Es un pack experimental, con 0 descargas y 0 likes en el momento de la consulta, y requiere un build de TensorFold con soporte para GLM-5.4 que el autor aun no habia publicado.
+Se trata de un modelo recien publicado (28 de diciembre de 2026) con traccion muy baja en el Hub (40 descargas, 1 like), por lo que su ecosistema y validacion comunitaria son todavia incipientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), con capa MTP y componentes de vision, kv_a, kv_b e indexer |
-| Parametros totales | No disponible (el pack ocupa 217 GB a 2,20 bits por peso) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 128K tokens (probada; contextos superiores no testeados) |
-| Tipos de cuantizacion | FITQ 2.0: expertos gate y up a 2 bits, expertos down a 2,5 bits, capas densas y capa MTP a 4 bits, cabeza de salida a 8 bits; embeddings, vision, kv_a, kv_b e indexer en precision original |
-| Idiomas soportados | No disponibles (la model card incluye evaluacion en japones e ingles) |
-| Licencia | GLM-5.4 (licencia propia de Z.ai, etiquetada como "other", con fichero LICENSE) |
-| Formato de pesos | FITQ 2.0 (requiere TensorFold con soporte para GLM-5.4) |
+| Arquitectura | glm_loop (arquitectura propia de la familia GLM; incluye capas expertas tipo MoE y capa MTP) |
+| Parametros totales | 56.785.690.302 (56,8 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 128K (contextos superiores no probados segun el autor) |
+| Tipos de cuantizacion | FITQ 2.0 a 2,20 bits por peso (mixta: expertos gate/up a 2 bits, expertos down a 2,5 bits, capas densas y MTP a 4 bits, cabeza de salida a 8 bits; embeddings, vision, kv_a, kv_b e indexer en precision original) |
+| Idiomas soportados | no disponibles (el autor reporta evaluacion en ingles y japones) |
+| Licencia | glm-5.4 (other; se aplica la licencia del modelo base de Z.ai) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, zai-org/GLM-5.4-BF16, es un transformer MoE de Z.ai que incorpora una capa MTP (multi-token prediction), componentes de vision, atencion con kv_a, kv_b e indexer (atencion dispersa o indexada), y un drafter DFlash2 externo para decodificacion especulativa. La distribucion de bits del pack confirma que los expertos concentran el grueso de los parametros y que estos se cuantizan a 2 y 2,5 bits, mientras que las partes sensibles a la precision (embeddings, vision, estados de KV e indexer) se mantienen como en el original.
+El modelo base es GLM-5.4 de Z.ai, etiquetado en el Hub con la arquitectura `glm_loop` y una pipeline de image-text-to-text. El pack mantiene la estructura del original: capas expertas con proyecciones gate, up y down, capas densas, una capa MTP (multi-token prediction) y un subconjunto de vision. La asignacion de bits del pack es desigual, reservando menor precision para los expertos y precision completa para embeddings, vision y las proyecciones kv_a, kv_b e indexer del mecanismo de atencion.
 
-Este pack no ha sido entrenado, sino derivado del BF16 mediante FITQ 2.0, un formato de cuantizacion de weights-only disponible en https://github.com/Morrowmake/fitq. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF/DPO del modelo base. El autor documenta que el pack se sirve con tres DGX Spark, una peticion simultanea, contexto de 128K, temperatura 1.0, drafter DFlash2 separado y kv_a, kv_b e indexer a 8 bits.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base. La cuantizacion se genero con FITQ 2.0, un formato mantenido en el repositorio Morrowmake/fitq, a partir de la publicacion BF16 de zai-org. La inferencia utiliza un drafter DFlash2 separado, lo que indica soporte de decodificacion especulativa en el stack de ejecucion. El autor no describe tecnicas adicionales como atencion lineal ni mecanismos híbridos SSM.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles y japones, con evaluacion especifica en codigo, texto tecnico, japones y Wikipedia.
-- Modelo multimodal base: el pack mantiene los componentes de vision en precision original, aunque la entrada de imagen no ha sido testada.
-- Codigo: es el dominio con menor degradacion frente al BF16, con un 93,0% de coincidencia en el token top.
-- Razonamiento matematico: evaluado con GSM8K en el perfil de velocidad (46,1 tokens por segundo).
-- Contexto largo: 128K tokens probados; a 124.000 tokens el rendimiento baja de 29,4 a 25,7 tokens por segundo.
-- Decodificacion especulativa mediante drafter DFlash2 separado.
-- Tool calling, function calling, uso como agente, thinking mode y soporte de audio: no documentados en la informacion disponible.
+- Generacion de texto conversacional y multimodal de entrada (imagen y texto).
+- Lectura de imagenes y video (declarado explicitamente por el autor).
+- Razonamiento de varios pasos y resolucion de problemas matematicos (el autor reporta 46,4 tokens/s en GSM8K como referencia de carga).
+- Generacion de codigo (evaluado con un conjunto de texto de codigo; 93,0% de coincidencia de top token con el BF16 original).
+- Capacidad multilingue parcial: el autor evalua textos tecnicos en ingles y japones; la lista oficial de idiomas no esta disponible.
+- No hay informacion disponible sobre soporte de tool calling, function calling ni uso agentico.
+- No hay informacion disponible sobre modos de razonamiento explicitos ni etiquetas think.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de gran escala en tres DGX Spark: el pack de 217 GB es la unica forma practica de ejecutar GLM-5.4 en este hardware, y el autor proporciona cifras medidas de velocidad (29,4 tokens por segundo en un set mixto) que permiten planificar una instalacion con una sola peticion simultanea.
-- Asistencia sobre documentacion tecnica larga: con 128K de contexto y un 87,3% de coincidencia en tokens top sobre texto tecnico, el pack sirve para consulta y resumen de manuales extensos siempre que se acepte la perdida de calidad frente al BF16.
-- Generacion y revision de codigo en un flujo local: con el 93,0% de coincidencia en tokens top y una loss de 1,064 frente a 1,047 del original, es el dominio mas fiable del pack para completar y explicar codigo sin salida a la nube.
-- Procesamiento de texto en japones: la evaluacion en japones (87,8% de coincidencia, loss 1,462 frente a 1,436) respalda el uso en tareas de traduccion, resumen o correccion, aunque el pack no declara lista oficial de idiomas.
-- Evaluacion de cuantizacion como linea de investigacion: el pack publica la perdida y la coincidencia del token top por dominio frente al BF16, lo que lo convierte en una referencia reproducible para medir el coste de calidad de FITQ 2.0 a 2,20 bits por peso.
-- Inferencia aislada por lotes con objetivo de velocidad: el perfil de GSM8K a 46,1 tokens por segundo permite ejecutar conjuntos de problemas matematicos o tareas de respuesta corta en modo sin concurrencia.
-- Seleccion de ingredientes para otro pack FITQ: la tabla de bits por componente (expertos, densas, MTP, cabeza de salida) permite reutilizar esa receta para otros modelos o para variantes con mas bits en los expertos.
+- Inferencia local de un modelo de 56,8 B en tres DGX Spark: el pack ocupa 217,5 GB, permitiendo ejecutar un modelo frontera de Z.ai en escritorio con memoria unificada y sin clúster de datacenter.
+- Analisis de documentos con imagenes: la pipeline image-text-to-text permite extraer y razonar sobre capturas, diagramas y paginas escaneadas dentro de una ventana de 128K tokens.
+- Procesamiento de video de corta duracion: la capacidad declarada de lectura de video sirve para resumen y descripcion de clips en flujos de etiquetado o vigilancia.
+- Generacion de codigo asistida localmente: la fidelidad de 93,0% en top token frente al BF16 lo hace adecuado para autocompletado y explicacion de codigo en entornos con requisitos de privacidad.
+- Traduccion y redaccion tecnica multilingue: la calidad reportada en japones (87,8% de coincidencia) sugiere uso en documentacion tecnica y localizacion, siempre con revision humana.
+- Experimentacion en investigacion sobre cuantizacion extrema: el pack sirve como banco de pruebas para estudiar el efecto de 2 bits por peso en capas expertas frente al original BF16, con metricas de perdida y coincidencia de top token ya publicadas.
+- Entornos con contexto largo: conversaciones o analisis de hasta 128K tokens en local, con la advertencia de que el autor no ha probado longitudes superiores.
 
 ## Benchmarks y rendimiento
 
-Velocidad, con tres DGX Spark, una peticion simultanea, contexto de 128K, temperatura 1.0, drafter DFlash2 separado y kv_a, kv_b e indexer a 8 bits:
+El autor publica datos de fidelidad frente al modelo BF16 original (comparacion token a token) y de velocidad de inferencia. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K score) en la informacion disponible.
 
-| Prompt | Tokens por segundo |
-|---|---|
-| Set mixto | 29,4 |
-| Set mixto tras 124.000 tokens | 25,7 |
-| GSM8K | 46,1 |
-
-Calidad, comparando el pack con el BF16 original token a token en el mismo servidor:
-
-| Texto | Mismo token top | Loss original | Loss del pack |
+| Texto | Mismo top token | Perdida, original | Perdida, este pack |
 |---|---|---|---|
 | Codigo | 93,0% | 1,047 | 1,064 |
 | Texto tecnico | 87,3% | 2,074 | 2,089 |
 | Japones | 87,8% | 1,436 | 1,462 |
 | Wikipedia | 86,2% | 0,248 | 0,515 |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K en exactitud) en la informacion disponible.
+| Conjunto de prompts | Tokens a segundo |
+|---|---|
+| Mixto | 29,5 |
+| Mixto tras 124.000 tokens | 25,7 |
+| GSM8K | 46,4 |
+
+Condiciones de medida: tres DGX Spark, una peticion simultanea, 128K de contexto, temperatura 1,0, drafter DFlash2 separado, y kv_a, kv_b e indexer a 8 bits.
 
 ## Requisitos de hardware
 
-- Memoria: 217 GB de pesos en disco o memoria; requiere tres NVIDIA DGX Spark, segun la model card.
-- GPU recomendadas: tres DGX Spark como configuracion de referencia. No hay datos para A100, H100, RTX 4090 ni otras GPU.
-- GPU de consumo: no cabe en una GPU de consumo individual, dado el tamano de 217 GB.
-- Software de despliegue: TensorFold con soporte para GLM-5.4 (build no publicado en el momento de la consulta), mas el drafter DFlash2 separado.
-- Latencia y throughput: 29,4 tokens por segundo en set mixto, 25,7 tras 124.000 tokens y 46,1 en GSM8K, con una sola peticion concurrente. No hay datos de latencia de primera token ni de concurrencia con varias peticiones.
-- Componentes auxiliares: kv_a, kv_b e indexer cargados a 8 bits en la configuracion medida.
+- VRAM o memoria unificada: el repositorio pesa 217,5 GB, por lo que se requiere un sistema con al menos esa capacidad; el autor lo disena para tres NVIDIA DGX Spark.
+- GPU recomendadas: tres NVIDIA DGX Spark (memoria unificada por nodo). No hay datos de ejecucion en A100, H100 ni RTX 4090.
+- Consumer GPU: no cabe en una GPU de consumo individual (por debajo de 24 GB de VRAM); la via practica es el reparto en tres DGX Spark.
+- Opciones de despliegue: TensorFold compilado con soporte para GLM-5.4, mediante la receta publicada en github.com/ajensenwaud/glmspark-5.4-3dgx. No hay informacion sobre vLLM, llama.cpp, Ollama ni TGI para este pack.
+- Latencia y throughput estimados: 25,7-29,5 tokens/s en carga mixta y 46,4 tokens/s en GSM8K, con una sola peticion concurrente y 128K de contexto.
+- El acceso a contexto largo degrada el rendimiento: 29,5 tokens/s de inicio frente a 25,7 tokens/s tras 124.000 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-5.4-FITQ2-2.20bpw | No disponible (217 GB a 2,20 bits por peso) | 128K probados | 93,0% de coincidencia en codigo frente al BF16; 29,4 tok/s en tres DGX Spark | GLM-5.4 (other) | Pack experimental, 0 descargas, requiere TensorFold con soporte GLM-5.4 |
-| zai-org/GLM-5.4-BF16 | No disponible | No disponible | Referencia de calidad (loss 1,047 en codigo, 0,248 en Wikipedia) | GLM-5.4 (other) | Modelo base oficial |
-| No disponible | - | - | - | - | - |
+| GLM-5.4-FITQ2-2.20bpw | 56,8 B totales | 128K | FITQ 2.0, safetensors | glm-5.4 (other) | Hub, 217,5 GB |
+| zai-org/GLM-5.4-BF16 | 56,8 B totales | no disponible | BF16, safetensors | glm-5.4 (other) | Hub |
+| Alternativas locales de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La unica comparacion con datos es frente al BF16 original: este pack pierde entre 0,9% y 1,7% de coincidencia de top token en codigo, texto tecnico y japones, y reduce la perdida en Wikipedia de manera notable (0,248 a 0,515). No hay informacion en la fuente sobre otros modelos cuantizados comparables de la familia GLM ni de otra familia.
 
 ## Limitaciones y advertencias
 
-- El pack es experimental: no declara lista de idiomas, no tiene parametros totales ni activos documentados y registra 0 descargas y 0 likes en el momento de la consulta.
-- La entrada de imagen no ha sido testada, pese a que los componentes de vision se conservan en precision original.
-- Los contextos superiores a 128K no han sido probados.
-- La calidad decae de forma notable en Wikipedia: el 86,2% de coincidencia en tokens top y una loss de 0,515 frente a 0,248 del original, mas del doble, lo que sugiere degradacion en texto enciclopedico.
-- La comparacion de calidad es token a token frente al BF16 en ingles y japones, sin exactitud de benchmarks; no permite afirmar niveles de MMLU o HumanEval.
-- El rendimiento medido es con una unica peticion simultanea; no hay datos de concurrencia, latencia de primera token ni throughput agregado.
-- Requiere un build de TensorFold con soporte para GLM-5.4 que el autor indico que enlazaria cuando lo publicase; no hay receta reproducida en la informacion disponible.
-- La licencia es la de GLM-5.4 de Z.ai (etiquetada "other"), con restricciones que deben revisarse en el fichero LICENSE antes de cualquier uso comercial. El modelo base es de Z.ai, no del autor del pack.
-- Las respuestas de referencia para japones y Wikipedia las proporciono un tercero (Bizuayeu), por lo que la evaluacion no es completamente independiente.
-- No hay informacion sobre sesgos del modelo base, riesgo de alucinacion, tool calling ni uso como agente.
+- La ficha del autor no reporta sesgos conocidos; al ser un modelo multimodal de 56,8 B, los riesgos habituales de sesgo y contenido toxico no estan cuantificados.
+- Riesgo de alucinacion: no hay evaluacion de tasas de alucinacion. El unico dato indirecto es la perdida del pack, superior a la del original en todos los conjuntos evaluados (especialmente en Wikipedia: 0,515 frente a 0,248).
+- Contextos superiores a 128K no han sido probados por el autor; no asumir ventanas mayores aunque el modelo base las soporte.
+- La lista de idiomas oficiales no esta disponible; la evidencia de calidad se limita a ingles y japones.
+- Licencia `glm-5.4` (other) del modelo base de Z.ai: debe revisarse el archivo LICENSE antes de cualquier uso comercial, ya que las condiciones no se detallan en la ficha.
+- Dependencia tecnologica: se necesita una compilacion especifica de TensorFold con soporte para GLM-5.4 y un drafter DFlash2 separado; no hay soporte documentado en vLLM, llama.cpp u otros motores habituales.
+- La cuantizacion a 2-2,5 bits en capas expertas con precision original en embeddings y vision implica un consumo de memoria dominado por esas partes en precision alta; el calculo de dimensionamiento debe hacerse sobre el repositorio completo (217,5 GB).
+- Modelo recien publicado y con poca validacion independiente (40 descargas, 1 like); las metricas del autor (fidelidad y velocidad) no estan verificadas por terceros.
+- El requisito de tres DGX Spark no es portable a configuraciones estandar de servidor sin recompilar o reempaquetar.
 
 ## Enlaces
 
-- Hugging Face del pack: https://huggingface.co/ajensenwaud/GLM-5.4-FITQ2-2.20bpw
+- Repositorio Hugging Face: https://huggingface.co/ajensenwaud/GLM-5.4-FITQ2-2.20bpw
 - Modelo base: https://huggingface.co/zai-org/GLM-5.4-BF16
+- Receta de compilacion y despliegue con TensorFold para GLM-5.4: https://github.com/ajensenwaud/glmspark-5.4-3dgx
 - Formato FITQ 2.0: https://github.com/Morrowmake/fitq
-- Licencia GLM-5.4: fichero LICENSE en el repositorio del pack
-- Repositorio de TensorFold: no disponible en la informacion proporcionada
-- Drafter DFlash2: no disponible en la informacion proporcionada
+- Licencia (archivo LICENSE en el repositorio): https://huggingface.co/ajensenwaud/GLM-5.4-FITQ2-2.20bpw/blob/main/LICENSE

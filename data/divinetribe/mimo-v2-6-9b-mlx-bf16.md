@@ -1,103 +1,86 @@
 # divinetribe/MiMo-V2.6-9B-MLX-bf16
 
 ## Resumen
-
-MiMo-V2.6-9B-MLX-bf16 es una conversion a formato MLX en precision completa (bf16) del modelo XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, publicada por el usuario divinetribe. Se trata de un modelo multimodal de 9.409.813.744 parametros (aproximadamente 9,4B) que combina una torre de vision con un decodificador de texto, pensado para ejecutarse de forma nativa en Apple Silicon mediante la libreria mlx-vlm.
-
-El modelo original lo desarrolla el equipo Xiaomi MiMo y se construye mediante ajuste fino supervisado (SFT) sobre Qwen3.5-9B, utilizando datos generados por MiMo que cubren programacion, tareas agenticas generales, programacion visual y ciberseguridad. La conversion mantiene intacta la torre de vision, de modo que el modelo lee imagenes y genera codigo en el mismo entorno local. Se distribuye en cuatro shards con 760 tensores y un total de 18,8 GB en el repositorio.
-
-Su relevancia actual radica en que ofrece una alternativa agentica y multimodal de tamano medio con licencia MIT, ejecutable sin cuantizacion en equipos Apple con memoria unificada suficiente, y con variantes cuantizadas oficiales del mismo autor (8 bits y 4 bits) para maquinas de 16 GB y 8 GB respectivamente.
+MiMo-V2.6-Distill-Qwen-9B-MLX-bf16 es una conversion a formato MLX en precision completa (bf16) del checkpoint XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, un modelo multimodal de 9.4B parametros desarrollado por el equipo MiMo de Xiaomi mediante fine-tuning supervisado de Qwen3.5-9B. La conversion mantiene intacta la torre de vision del modelo original y la publica bajo licencia MIT, orientada a ejecucion nativa en Apple Silicon con la libreria mlx-vlm.
+El modelo resuelve dos casos de uso principales combinados en un solo checkpoint: lectura de imagenes (image-text-to-text) y generacion de codigo de tipo agente, con soporte de tool calling. Al estar destilado sobre datos generados por MiMo para tareas de codigo, agentes, codigo visual y ciberseguridad, resulta adecuado para flujos de trabajo agenticos en local, especialmente en entornos macOS donde no se dispone de GPU NVIDIA.
+Su relevancia radica en que es una de las pocas conversiones MLX en bf16 sin cuantizar de un modelo multimodal de 9B, con la torre de vision preservada y 18.8 GB distribuidos en cuatro shards. Existen variantes cuantizadas del mismo autor (8-bit y 4-bit) para maquinas con 16 GB y 8 GB de memoria respectivamente.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration: torre de vision qwen3_5_vision + decodificador de texto qwen3_5_text |
-| Parametros totales | 9.409.813.744 (aproximadamente 9,4B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (torre de vision qwen3_5_vision + decodificador de texto qwen3_5_text) |
+| Parametros totales | 9.409.813.744 (9.4B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (esta version); existen variantes 8-bit y 4-bit del mismo autor |
+| Tipos de cuantizacion | bf16 (esta variante); existen variantes separadas en 8-bit y 4-bit |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), 760 tensores en cuatro shards, 18,8 GB |
+| Formato de pesos | safetensors (MLX, 760 tensores, 4 shards, 18.8 GB) |
 
 ## Arquitectura y entrenamiento
-
-El modelo sigue la arquitectura Qwen3_5ForConditionalGeneration, en la que una torre de vision (qwen3_5_vision) procesa las imagenes de entrada y alimenta un decodificador de texto (qwen3_5_text) de tipo transformer. El checkpoint original de Xiaomi se obtuvo mediante ajuste fino supervisado de Qwen3.5-9B sobre datos generados por MiMo que cubren programacion, tareas agenticas generales, programacion visual y ciberseguridad. Segun la model card, el informe tecnico del modelo se titula "MiMo-V2.6: Scaling Reinforcement Learning Towards Self-Improvement" (Xiaomi MiMo Team, 2026), aunque no se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion exacta del dataset.
-
-Esta publicacion concreta no introduce cambios de arquitectura ni de entrenamiento: es una conversion a MLX en bf16 sin cuantizacion, conservando la torre de vision completa. El trabajo realizado por divinetribe se limita a la conversion de formato para mlx-vlm.
+El modelo sigue la arquitectura Qwen3.5 multimodal: un codificador de vision (qwen3_5_vision) que alimenta a un decodificador de texto (qwen3_5_text). El checkpoint original XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B fue construido mediante supervised fine-tuning de Qwen3.5-9B con datos generados por MiMo que cubren programacion, tareas generales de agente, codigo visual y ciberseguridad.
+Esta variante de divinetribe no altera los pesos salvo la conversion de formato a MLX bf16; el autor indica explicitamente que la unica intervencion realizada es la conversion. No se ha publicado informacion sobre numero de tokens de entrenamiento, composicion exacta del dataset ni uso de RLHF o DPO en la informacion disponible.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multi-turno (pipeline image-text-to-text y etiqueta conversational).
-- Comprension de imagenes: descripcion de escenas, conteo de objetos y evaluacion de poses, segun el ejemplo de control de calidad incluido en la model card.
-- Generacion de codigo y tareas de programacion agentica, con enfasis en programacion visual.
-- Generacion de texto alternativo (alt-text) para imagenes de producto e interfaces.
-- Lectura de capturas de pantalla para reconstruir o interpretar codigo.
-- Tareas agenticas generales segun los datos de entrenamiento declarados por Xiaomi (agentic, code).
-- Modo solo texto disponible ejecutando la carga con num_images=0 y sin argumento de imagen.
-- Ciberseguridad como dominio presente en los datos de entrenamiento declarados.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generacion de texto y conversacion multi-turno con plantilla de chat aplicada mediante `apply_chat_template`.
+- Comprension de imagenes (image-text-to-text): lectura de figuras, conteo de objetos, descripcion de escenas y evaluacion de poses.
+- Generacion de codigo orientada a agentes, con soporte de tool calling segun las etiquetas del modelo.
+- Capacidades agenticas y de razonamiento en multiples pasos, segun el proposito declarado del checkpoint.
+- Codificacion visual: lectura de capturas de pantalla y traduccion a codigo.
+- Generacion de alt-text para imagenes de producto y de interfaz.
+- Ejecucion en modo solo texto usando `num_images=0` y sin argumento `image=`.
+- Soporte de cuantizacion alternativa: variantes 8-bit y 4-bit del mismo autor.
 
 ## Casos de uso
-
-- Control de calidad visual en videojuegos de movimiento: el modelo analiza fotogramas con avatares superpuestos y verifica si la pose dibujada es anatomicamente correcta, detectando miembros extra o cruzados, como se documenta en la model card.
-- Generacion de alt-text accesible: a partir de imagenes de producto o de interfaz, el modelo produce descripciones textuales que pueden integrarse en pipelines de accesibilidad web.
-- Conversion de capturas de pantalla a codigo: el modelo lee una captura de interfaz y ayuda a reconstruir el marcado o los componentes correspondientes en un flujo de desarrollo local.
-- Asistente de programacion en local para Apple Silicon: el modelo puede integrarse en herramientas de desarrollo que ejecutan inferencia on-device, sin enviar codigo a servicios externos, aprovechando su naturaleza agentica.
-- Evaluacion de tareas de programacion en entornos aislados: gracias a su rendimiento en SWE-bench Verified (61,1 avg@3 segun el informe tecnico citado), es adecuado para experimentos de agentes de codigo sobre repositorios locales.
-- Prototipado multimodal en investigacion: investigadores que necesitan un VLM de 9B en bf16 sin cuantizacion para medir el efecto de la precision completa en tareas de vision-lenguaje pueden usar esta version como referencia.
-- Analisis de imagenes en flujos de ciberseguridad: el dominio de ciberseguridad presente en el entrenamiento permite tareas de revision de capturas y documentacion tecnica, aunque no se detallan capacidades especificas en la informacion disponible.
+- Agentes de programacion en local sobre Apple Silicon: el modelo puede integrarse en un servidor compatible con la API de Anthropic (el autor mantiene Claude Code Local, proyecto que ejecuta Claude Code 100% en local mediante MLX) para resolver tareas de codigo y usar tool calling sin enviar datos a la nube.
+- Control de calidad visual en tiempo real: tal y como documenta el ejemplo del autor, se puede alimentar con fotogramas de una camara y pedirle que verifique si la pose humanoide detectada es anatomicamente correcta y si hay miembros extra o cruzados.
+- Generacion de alt-text automatico para catalogos de producto e interfaces: el modelo describe el contenido de la imagen para accesibilidad y metadatos.
+- Reconstruccion de interfaz desde capturas: dado un screenshot de UI, el modelo puede devolver codigo que reproduzca el layout, aprovechando su entrenamiento en codigo visual.
+- Asistencia a tareas de ciberseguridad: el dataset de entrenamiento incluye dominios de ciberseguridad, por lo que puede apoyar revisiones de codigo, analisis de configuraciones y redaccion de remedios.
+- Chat multimodal en escritorio macOS: conversaciones que combinan imagenes y texto en una aplicacion local, sin dependencia de GPU NVIDIA ni de servicios externos.
 
 ## Benchmarks y rendimiento
-
-| Benchmark | MiMo-V2.6-Distill-Qwen-9B (SFT) | Qwen3.5-9B (base) |
+| Benchmark | MiMo-V2.6-Distill-Qwen-9B | Qwen3.5-9B (base) |
 |---|---|---|
-| SWE-bench Verified (avg@3) | 61,1 | 60,0 |
+| SWE-bench Verified (avg@3) | 61.1 | 60.0 |
 
-Los datos proceden del informe tecnico de MiMo-V2.6 citado en la model card. Otras metricas del informe (MiMo Code, MiMo Visual Coding) corresponden a conjuntos de evaluacion internos de los autores y no a leaderboards externos. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+El unico benchmark publico citado en la informacion disponible es SWE-bench Verified, con 61.1 para el checkpoint SFT frente a 60.0 de su base Qwen3.5-9B. Otras evaluaciones del informe tecnico de MiMo (MiMo Code, MiMo Visual Coding) son conjuntos internos de los autores y no se presentan como resultados externos verificables.
 
 ## Requisitos de hardware
-
-- VRAM/memoria estimada para inferencia: en bf16, los pesos ocupan 18,8 GB, por lo que se necesita memoria unificada de al menos 24 GB en Apple Silicon para cargar el modelo con margen para el contexto.
-- GPU recomendadas: Apple Silicon con memoria unificada de 24 GB o superior (esta version esta pensada para MLX y no para CUDA). No se proporcionan recomendaciones para A100, H100 o RTX 4090 en la informacion disponible.
-- Cabe en GPU consumer: si, en equipos Apple con 24 GB o mas de memoria unificada; para maquinas de 16 GB existe la variante 8-bit y para 8 GB la variante 4-bit del mismo autor.
-- Opciones de despliegue: mlx-vlm (libreria oficial de esta conversion); tambien existe un servidor local compatible con la API de Anthropic en el proyecto Claude Code Local del mismo autor. Otras opciones como vLLM, llama.cpp, Ollama o TGI no estan indicadas para esta version MLX.
+- VRAM/memoria unificada estimada: el repo ocupa 18.8 GB en bf16, por lo que se recomienda al menos 24 GB de memoria unificada en Apple Silicon para cargar el modelo completo con margen para el contexto.
+- GPU recomendadas: Apple Silicon con memoria unificada grande (Mac Studio, MacBook Pro de gama alta). No aplica a A100, H100 ni RTX 4090 en el formato MLX publicado.
+- Cabe en GPU consumer: no en GPUs NVIDIA consumer con este formato; para equipos de 16 GB el autor ofrece la variante 8-bit y para 8 GB la variante 4-bit.
+- Opciones de despliegue: mlx-vlm sobre Apple MLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiMo-V2.6-9B-MLX-bf16 (esta version) | 9,4B | no disponible | SWE-bench Verified 61,1 (avg@3) | MIT | Hugging Face, MLX |
-| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | 9B (aproximado) | no disponible | SWE-bench Verified 61,1 (avg@3) | MIT | Hugging Face, checkpoint original |
-| Qwen/Qwen3.5-9B | 9B (aproximado) | no disponible | SWE-bench Verified 60,0 (avg@3) | no disponible en la informacion | Hugging Face, base del modelo |
-| divinetribe/MiMo-V2.6-9B-MLX-8bit | no disponible | no disponible | no disponible | MIT | Hugging Face, MLX, aproximadamente la mitad de tamano |
-| divinetribe/MiMo-V2.6-9B-MLX-4bit | no disponible | no disponible | no disponible | MIT | Hugging Face, MLX, la mas pequena |
+| MiMo-V2.6-9B-MLX-bf16 (esta ficha) | 9.4B | no disponible | SWE-bench Verified 61.1 | MIT | Hugging Face, formato MLX bf16 |
+| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B | 9.4B | no disponible | SWE-bench Verified 61.1 | MIT | Hugging Face, formato original |
+| Qwen/Qwen3.5-9B | 9B (aprox.) | no disponible | SWE-bench Verified 60.0 | no disponible | Hugging Face |
+| divinetribe/MiMo-V2.6-9B-MLX-8bit | 9.4B | no disponible | no disponible | MIT | Hugging Face, formato MLX 8-bit |
+| divinetribe/MiMo-V2.6-9B-MLX-4bit | 9.4B | no disponible | no disponible | MIT | Hugging Face, formato MLX 4-bit |
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan en la informacion proporcionada; al derivar de Qwen3.5-9B y de datos generados por MiMo, puede heredar los sesgos de ambos.
-- Riesgo de alucinacion: presente como en cualquier modelo de 9B; en el ejemplo de la model card el propio autor senala que la respuesta fue imperfecta (coloco los brazos abajo en lugar de en guardia), lo que ilustra el riesgo en tareas de evaluacion visual.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles en la informacion proporcionada, por lo que deben verificarse antes de su uso en produccion.
-- Restricciones de licencia: licencia MIT, que permite uso comercial; no obstante, conviene revisar las condiciones del checkpoint original y de Qwen3.5-9B, cuya licencia no se detalla en la informacion disponible.
-- Dependencia de Apple Silicon: esta conversion esta pensada para MLX; no es directamente ejecutable en CUDA ni en CPU de forma nativa con este formato.
-- Los datos de descargas y estrellas incluidos en la model card son cifras generadas dinamicamente por el autor y pueden no estar actualizadas.
-- El rendimiento declarado en SWE-bench Verified procede del informe tecnico del modelo original, no de una evaluacion independiente de esta conversion MLX.
+- Al ser una conversion de formato, los sesgos y errores del checkpoint original MiMo-V2.6-Distill-Qwen-9B se heredan sin cambios.
+- Riesgo de alucinacion en descripciones visuales: el propio autor documenta que, en su ejemplo de control de pose, el modelo situo los brazos abajo en lugar de en guardia alta, senalando que la lectura visual no es perfecta.
+- Solo se proporciona informacion sobre benchmarks de codigo (SWE-bench Verified); no hay datos publicados sobre tareas de vision, matematicas o multilingue.
+- Los idiomas soportados no estan declarados en la informacion disponible; no se garantiza un rendimiento uniforme fuera del ingles.
+- La licencia MIT permite uso comercial, pero se recomienda revisar las condiciones de los modelos base (Qwen3.5-9B) por si imponen requisitos adicionales.
+- Restriccion practica importante: esta variante esta pensada exclusivamente para el runtime MLX de Apple Silicon; no es directamente utilizable en infraestructura NVIDIA sin reconvertir los pesos.
+- El repo pesa 18.8 GB, lo que excluye su uso en portatiles con 16 GB o menos salvo que se recurra a las variantes cuantizadas.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/divinetribe/MiMo-V2.6-9B-MLX-bf16
+- Hugging Face: https://huggingface.co/divinetribe/MiMo-V2.6-9B-MLX-bf16
+- Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
+- Organizacion Xiaomi MiMo: https://huggingface.co/XiaomiMiMo
+- Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
 - Variante 8-bit: https://huggingface.co/divinetribe/MiMo-V2.6-9B-MLX-8bit
 - Variante 4-bit: https://huggingface.co/divinetribe/MiMo-V2.6-9B-MLX-4bit
-- Checkpoint original: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Organizacion Xiaomi MiMo: https://huggingface.co/XiaomiMiMo
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Libreria mlx-vlm: https://github.com/Blaizzy/mlx-vlm
-- Proyecto Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
-- Repositorios del autor: https://github.com/nicedreamzapp
+- mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
+- Perfil del autor en GitHub: https://github.com/nicedreamzapp
 - Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
 - Leaderboard Agent-12: https://nicedreamzapp.github.io/agent12/
 - SWE-bench: https://www.swebench.com/
-- Articulo tecnico citado: "MiMo-V2.6: Scaling Reinforcement Learning Towards Self-Improvement", Xiaomi MiMo Team, 2026 (sin enlace disponible)

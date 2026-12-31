@@ -2,112 +2,112 @@
 
 ## Resumen
 
-Qwen3.8-27B-LayerFit-MLX-2bit es una cuantizacion de 2 bits del modelo Qwen/Qwen3.8-27B, publicada por netprojects (Paris Michalas) para ejecucion en Apple Silicon mediante la libreria MLX. El modelo base lo desarrolla el equipo Qwen de Alibaba Cloud; esta version es un trabajo de compresion independiente, no afiliado a Alibaba. Resuelve el problema de ejecutar un modelo de aproximadamente 27.000 millones de parametros en Macs de 16 GB de memoria unificada, un escenario donde una cuantizacion uniforme de 2 bits degrada notablemente la calidad.
+Qwen3.8-27B-LayerFit-MLX-2bit es una cuantización de precisión mixta a 2 bits del modelo Qwen/Qwen3.8-27B, publicada por netprojects para su ejecución en Apple Silicon mediante MLX. La cuantización emplea LayerFit, una técnica propia del autor que mide la sensibilidad de cada bloque (MLP, atención, atención lineal, embeddings y cabeza de salida) a la baja precisión y reparte un presupuesto fijo de bits donde más contribuye, en lugar de aplicar un número uniforme de bits a todas las capas.
 
-La innovacion principal es LayerFit, una busqueda por capas que mide la sensibilidad de cada bloque (MLP, atencion, atencion lineal, embeddings y cabeza de salida) a la cuantizacion agresiva y distribuye un presupuesto fijo de bits donde mas ayuda. Segun la model card, frente a un 2-bit uniforme del mismo tamano, LayerFit eleva la coincidencia top-1 con bf16 del 68,2 % al 76,7 %, reduce el error KL un 46 % y pasa de 30/50 a 46/50 en GSM8K-50.
-
-El resultado ocupa 9,1 GB en disco y conserva la ventana de contexto de 262K tokens del modelo base, aunque elimina la torre de vision (build solo texto) y la cabeza MTP. Es relevante ahora porque permite inferencia local de un modelo de clase 27B en hardware de consumo Apple, con formato MLX estandar compatible con mlx-lm y LM Studio.
+El resultado ocupa 9,1 GB en disco y está pensado para Macs de 16 GB de memoria unificada, con una ventana de contexto de 262K tokens. Es una build solo de texto: se elimina la torre de visión para reducir el consumo de memoria, y no incluye la cabeza MTP porque a 2 bits ralentizaba la decodificación. Los pesos están en formato MLX y son compatibles con mlx-lm, mlx-vlm y LM Studio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, con bloques de atencion lineal); cuantizacion mixta por capas LayerFit |
-| Parametros totales | 26.895.998.464 (26,9 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (262K) |
-| Tipos de cuantizacion | 2 bits con precision mixta por capas (LayerFit); existen builds 2.5, 3, 4, 6 y 8 bits del mismo autor |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (familia Qwen3.5, segun tags del repositorio) |
+| Parametros totales | 27B en el modelo base; no disponible el recuento exacto tras cuantizar |
+| Parametros activos | no disponible (no se indica que el modelo sea MoE) |
+| Longitud de contexto | 262K tokens |
+| Tipos de cuantizacion | 2 bits con precision mixta por capa (LayerFit); existen builds hermanas de 2.5, 3 y 4 bits |
+| Idiomas soportados | no disponible (la model card no detalla la lista; las pruebas del autor cubren ingles, otros idiomas, codigo, tool calls y matematicas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato MLX |
+| Formato de pesos | MLX safetensors (repositorio de 9,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer de la familia Qwen3.5 que incorpora bloques de atencion lineal ademas de atencion estandar, segun los tags de la model card. Esta version no reentrena el modelo: aplica una cuantizacion post-entrenamiento de 2 bits con asignacion de precision variable por capa. LayerFit mide primero la degradacion de cada subcomponente (MLP de cada capa, atencion, atencion lineal, embeddings y cabeza de salida) a bits bajos y despues reparte un presupuesto fijo de tamano donde mas reduce el error, de modo que el resultado ocupa lo mismo que un build uniforme pero queda mas cerca del modelo original en bf16.
+La ficha describe una cuantizacion del modelo base Qwen3.8-27B, no un entrenamiento nuevo. El modelo base pertenece a la familia Qwen3.5 y combina bloques de atencion estandar con bloques de atencion lineal, segun la propia descripcion del proceso de LayerFit, que mide por separado el MLP, la atencion y los bloques de atencion lineal de cada capa. La model card no proporciona datos sobre el dataset de entrenamiento, el numero de tokens, ni si hubo RLHF o DPO en el modelo original.
 
-La receta exacta de cuantizacion esta publicada en el fichero `layerfit-recipe.json` del repositorio. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo RLHF o DPO; esos datos corresponden a la model card original de Qwen. Esta build elimina la cabeza MTP (multi-token prediction) porque a 2 bits ralentizaba la decodificacion, y elimina la torre de vision para ajustarse a 16 GB de memoria.
+La innovacion tecnica de esta build es LayerFit: un buscador por capa que asigna bits de forma no uniforme dentro de un presupuesto de tamano fijo. El autor reporta que, frente a una cuantizacion uniforme de 2 bits del mismo tamano, LayerFit alcanza un 76,7 % de acuerdo Top-1 con bf16 frente a un 68,2 %, reduce la divergencia KL un 46 % y mejora GSM8K-50 de 30/50 a 46/50. La receta exacta de asignacion de bits se publica en el archivo `layerfit-recipe.json` del repositorio. Se elimina la cabeza MTP (multi-token prediction) porque a 2 bits empeoraba la velocidad de decodificacion, y se retira la torre de vision para encajar en 16 GB.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en modo texto.
-- Razonamiento con modo thinking (la model card mide GSM8K con thinking desactivado y comprueba tool calls con thinking).
-- Generacion de codigo, con verificacion de llamadas a herramientas en tareas de coding.
-- Soporte de tool calling / function calling (3/3 en coding, 2/2 en thinking segun la model card).
-- Capacidades matematicas basicas (GSM8K).
-- Contexto largo de hasta 262K tokens.
-- Capacidades multilingues: no disponibles como dato explicito, aunque el harness de evaluacion incluye pasajes en ingles y otros idiomas.
-- Sin vision: la torre multimodal fue eliminada en esta build.
+- Generacion de texto conversacional en ingles y otros idiomas, con ventana de 262K tokens.
+- Razonamiento y matematicas: el autor reporta 42/50 en GSM8K-50 con el modo de pensamiento desactivado; la model card menciona etiquetas think para el modo de razonamiento del modelo base.
+- Generacion de codigo: la build pasa las pruebas de codigo del autor (3/3) en tool calls.
+- Soporte de tool calling y function calling: supera las pruebas de tool calls del autor (3/3 en codigo, 2/2 con razonamiento).
+- Capacidades de agente y razonamiento multi-paso: no se detallan explicitamente, pero el soporte de tool calls y el contexto largo lo permiten.
+- Solo texto: no incluye vision, audio ni otras modalidades (la torre de vision fue eliminada en esta build).
+- Compatible con mlx-lm, mlx-vlm y LM Studio.
 
 ## Casos de uso
 
-- Asistente local en Mac de 16 GB: el modelo cabe en 9,1 GB y permite conversacion multi-turno con contexto largo sin conexion, usando mlx-lm o LM Studio.
-- Generacion de codigo asistida en el portatil: soporta tool calling y puede integrarse en flujos de edicion de codigo locales donde no se quiere enviar codigo a la nube.
-- Procesamiento de documentos largos: con 262K tokens de contexto se pueden analizar contratos, informes o bases de codigo extensas en una sola pasada, siempre que el prompt quepa en memoria (la model card mide 11,7 GB de pico con un prompt de 8K tokens).
-- Automatizacion de agentes con herramientas: las llamadas a funciones verificadas permiten construir agentes multi-paso que consulten APIs o ejecuten comandos en local.
-- Razonamiento matematico y resolucion de problemas: el modo thinking y los resultados en GSM8K lo hacen util para tutoria o verificacion de calculos en entornos educativos.
-- Prototipado y evaluacion de modelos: investigadores que quieran comparar el efecto de la cuantizacion por capas pueden usar los distintos builds (2, 2.5, 3, 4 bits) del mismo autor sobre el mismo modelo base.
-- Privacidad y cumplimiento: al ejecutarse integramente en local, es adecuado para datos sensibles que no pueden salir del dispositivo.
+- Asistente local en un Mac de 16 GB: el modelo cabe en memoria unificada con margen para macOS y prompts largos (pico de 11,7 GB con un prompt de 8K tokens), lo que permite ejecutar un modelo de 27B en portatiles Apple sin conexion a la nube.
+- Agente de codigo con tool calling: las pruebas del autor confirman que emite llamadas a funciones correctas en tareas de programacion, por lo que puede integrarse en flujos de edicion de codigo o automatizacion local con herramientas.
+- Analisis de documentos largos: la ventana de 262K tokens permite procesar contratos, informes o repositorios completos en una sola pasada, siempre que el prompt se mantenga dentro del presupuesto de memoria del equipo.
+- Razonamiento matematico asistido: con el modo de pensamiento activado (etiquetas think) y 42/50 en GSM8K-50 sin pensamiento, es util para resolver problemas paso a paso en entornos sin GPU dedicada.
+- Prototipado de chatbots multilingues: el autor valida la cuantizacion con pasajes en varios idiomas, codigo y matematicas, lo que lo hace adecuado para demos y pruebas de concepto de conversacion.
+- Inferencia privada en local: al ejecutarse con mlx-lm o LM Studio en el propio equipo, los datos no salen del dispositivo, lo que encaja en escenarios con requisitos de privacidad o cumplimiento.
+- Evaluacion de tecnicas de cuantizacion: el repositorio publica la receta LayerFit y las metricas frente a 2 bits uniforme, por lo que sirve como referencia reproducible para investigar precision mixta en Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del autor (harness propio, pesos de lenguaje, 32 pasajes de 512 tokens en ingles, otros idiomas, codigo, tool calls y matematicas, frente a su conversion MLX en bf16; GSM8K-50 con thinking desactivado):
+Datos publicados por el autor de la build (arnes propio: pesos de lenguaje, 32 pasajes x 512 tokens en ingles, otros idiomas, codigo, tool calls y matematicas, frente a su conversion MLX bf16; GSM8K-50 con pensamiento desactivado):
 
-| Metrica | 2-bit uniforme | LayerFit 2-bit |
+| Prueba | 2 bits uniforme | LayerFit 2 bits |
 |---|---|---|
-| Coincidencia top-1 con bf16 | 68,2 % | 76,7 % |
-| Error KL | baseline | 46 % menor |
+| Acuerdo Top-1 con bf16 | 68,2 % | 76,7 % |
+| Error KL | linea base | 46 % menor |
 | GSM8K-50 | 30/50 | 46/50 |
 
-Metricas de esta build concreta:
+Metricas adicionales de esta build concreta:
 
 | Metrica | Valor |
 |---|---|
-| Coincidencia top-1 con bf16 (12 prompts) | 84,8 % (KL 0,297) |
-| GSM8K-50, thinking off | 42/50 |
-| Tool calls (coding / thinking) | 3/3 y 2/2, pass |
+| Acuerdo Top-1 con bf16 (12 prompts) | 84,8 % (KL 0,297) |
+| GSM8K-50, pensamiento desactivado | 42/50 |
+| Tool calls, codigo | 3/3 |
+| Tool calls, pensamiento | 2/2 |
 | Memoria pico con prompt de 8K tokens | 11,7 GB |
-| Decodificacion en M5 Max (indicativa) | 46 tok/s |
+| Decodificacion en M5 Max (equipo no silencioso, indicativo) | 46 tok/s |
 
-No se han publicado en la informacion disponible resultados de benchmarks oficiales de Qwen (MMLU, HumanEval, etc.) para esta build; el autor remite a la model card de Qwen3.8-27B.
+No se han publicado en la informacion disponible resultados de benchmarks del modelo base Qwen3.8-27B; el autor remite a la model card de Qwen.
 
 ## Requisitos de hardware
 
-- Memoria: 9,1 GB en disco; pico de 11,7 GB con prompt de 8K tokens; pensado para Macs de 16 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon (M-series); el autor cita un M5 Max para la medicion de 46 tok/s. No aplica a GPU NVIDIA o AMD en esta build.
-- Cabe en GPU de consumo: si, en Macs de 16 GB o mas. Para 16 GB el autor recomienda cerrar aplicaciones y, opcionalmente, ampliar el limite de memoria de GPU con `sudo sysctl iogpu.wired_limit_mb=12800`.
-- Opciones de despliegue: mlx-lm (`mlx_lm.generate`), mlx-vlm (aunque esta build es solo texto) y LM Studio.
-- Latencia y throughput: 46 tok/s en decodificacion sobre M5 Max, dato indicativo y no de maquina silenciosa.
+- VRAM/memoria unificada: 9,1 GB en disco; pico de 11,7 GB con un prompt de 8K tokens. Pensado para Macs de 16 GB.
+- GPUs recomendadas: Apple Silicon (M-series). El rendimiento de decodificacion reportado es de 46 tok/s en un M5 Max, con la advertencia de que el equipo no estaba silencioso y la cifra es indicativa.
+- Cabe en GPU de consumo: si, en Macs de 16 GB o superiores; no aplica a GPU NVIDIA/AMD porque el formato MLX es exclusivo de Apple Silicon.
+- Opciones de despliegue: mlx-lm (`mlx_lm.generate`), mlx-vlm y LM Studio.
+- Ajuste de memoria: el autor sugiere `sudo sysctl iogpu.wired_limit_mb=12800` para builds "stretch" de 16 GB, con la advertencia de que dura hasta reiniciar.
+- Latencia y throughput: 46 tok/s de decodificacion en M5 Max (indicativo); no se publican datos de prefill ni de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Build | Tamano en disco | Bits | Contexto | GSM8K-50 | Mac objetivo |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-LayerFit-MLX-2bit | 26,9 B | 262K | 2 bits mixta (LayerFit) | Apache-2.0 | MLX, Apple Silicon |
-| Qwen3.8-27B-LayerFit-MLX-4bit (mismo autor) | 26,9 B | 262K | 4 bits mixta (LayerFit) | Apache-2.0 | MLX, Macs de 32 GB |
-| Qwen3.8-27B uniforme 6/8 bits (lmstudio-community / mlx-community) | 26,9 B | 262K | 6 u 8 bits uniforme | Apache-2.0 | MLX, Macs de 48 GB o mas |
-| Qwen/Qwen3.8-27B (original) | 26,9 B | 262K | bf16 | Apache-2.0 | Pesos completos, requiere mucha mas memoria |
+| Qwen3.8-27B-LayerFit-MLX-2bit (esta build) | 9,1 GB | 2 (mixta) | 262K | 42/50 (pensamiento off) | 16 GB |
+| Qwen3.8-27B-LayerFit-MLX-2.5bit | 11,5 GB | 2,5 (mixta) | no disponible | no disponible | 16 GB (stretch) |
+| Qwen3.8-27B-LayerFit-MLX-3bit | 13,1 GB | 3 (mixta) | no disponible | no disponible | 24 GB |
+| Qwen3.8-27B-LayerFit-MLX-4bit | 16,5 GB | 4 (mixta) | no disponible | no disponible | 32 GB |
+| Builds uniformes de 6/8 bits (lmstudio-community, mlx-community) | no disponible | 6 u 8 | no disponible | no disponible | 48 GB o mas |
 
-La comparativa de rendimiento entre estas variantes solo esta disponible en forma de las metricas de la model card (coincidencia top-1, KL y GSM8K-50 frente al 2-bit uniforme). No hay datos de benchmarks estandar para comparar con otros modelos de la misma categoria en la informacion proporcionada.
+Todas las builds comparten licencia Apache-2.0 y modelo base Qwen3.8-27B. El autor indica que, a partir de 48 GB, las builds uniformes de 6 u 8 bits son una buena opcion y LayerFit no aporta ventaja. No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de 2 bits degrada la calidad respecto al modelo en bf16: la coincidencia top-1 es del 84,8 % en la comprobacion de 12 prompts y del 76,7 % en el harness de 32 pasajes, lo que implica divergencias de tokens en produccion.
-- Sin vision: la torre multimodal fue eliminada, por lo que no admite imagenes.
-- Sin cabeza MTP: se excluyo por ralentizar la decodificacion a 2 bits.
-- Solo Apple Silicon: el formato MLX no es portable a CUDA ni a CPU generica sin conversion.
-- Riesgo de alucinacion inherente al modelo base, agravado por el error de cuantizacion; conviene validar salidas en tareas criticas.
-- Idiomas soportados no documentados explicitamente en esta build.
-- El rendimiento de 46 tok/s es indicativo y depende del hardware y de la carga de la maquina.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no esta afiliado a Alibaba Cloud ni al equipo Qwen; LayerFit es una marca registrada de NetProjects.
-- En Macs de 16 GB, prompts muy largos pueden agotar la memoria; el autor recomienda limitar el prompt a unos miles de tokens y ajustar el limite de memoria de GPU.
+- Cuantizacion agresiva a 2 bits: el acuerdo Top-1 con bf16 es del 84,8 % en la comprobacion de 12 prompts del autor; se espera degradacion en tareas sensibles a la precision numerica, aunque no se cuantifica por tarea.
+- Solo texto: la torre de vision se elimino en esta build; no admite imagenes ni otras modalidades.
+- Sin cabeza MTP: el modelo no puede usar decodificacion especulativa multi-token en esta build.
+- Riesgo de alucinacion: no se publican evaluaciones de fidelidad ni tasas de alucinacion; el riesgo es el habitual en modelos cuantizados a baja precision.
+- Idiomas: la model card no lista los idiomas soportados; el arnes del autor cubre ingles, otros idiomas, codigo y matematicas, pero sin detalle por idioma.
+- Memoria: con prompts muy largos (cerca de la ventana de 262K) el pico de memoria supera los 11,7 GB medidos con 8K tokens, por lo que en Macs de 16 GB la ventana completa no es practicable.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar LICENSE y NOTICE del repositorio.
+- Marcas y afiliacion: LayerFit es marca registrada de NetProjects; la build no esta afiliada a Alibaba Cloud ni al equipo de Qwen.
+- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/netprojects/Qwen3.8-27B-LayerFit-MLX-2bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Build 2.5 bits: https://huggingface.co/netprojects/Qwen3.8-27B-LayerFit-MLX-2.5bit
-- Build 3 bits: https://huggingface.co/netprojects/Qwen3.8-27B-LayerFit-MLX-3bit
-- Build 4 bits: https://huggingface.co/netprojects/Qwen3.8-27B-LayerFit-MLX-4bit
-- Coleccion LayerFit MLX builds: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
-- Otros modelos del autor: https://huggingface.co/netprojects
-- Sitio del autor: https://netprojects.com
+- Coleccion de builds LayerFit MLX: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
+- Perfil del autor: https://huggingface.co/netprojects
+- Web del autor: https://netprojects.com
+- Build 2.5-bit: https://huggingface.co/netprojects/Qwen3.8-27B-LayerFit-MLX-2.5bit
+- Build 3-bit: https://huggingface.co/netprojects/Qwen3.8-27B-LayerFit-MLX-3bit
+- Build 4-bit: https://huggingface.co/netprojects/Qwen3.8-27B-LayerFit-MLX-4bit

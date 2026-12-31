@@ -2,103 +2,106 @@
 
 ## Resumen
 
-PXA-Muse-Glimmer-1.5-30B-GGUF es una cuantización en formato PXQN (propietario de PXA Labs) del modelo multimodal Muse-Glimmer-1.5-30B de Meta, un modelo denso de 30.000 millones de parámetros con capacidad de procesamiento de imagen y texto. El repositorio lo publica el usuario poisonxa y ofrece tres variantes de cuantización (11,96 GB, 13,92 GB y 16,02 GB) más un adaptador de visión separado (mmproj, 2,06 GB) que debe cargarse junto al modelo para habilitar la entrada de imágenes.
+PXA-Muse-Glimmer-1.5-30B-GGUF es una cuantizacion en formato GGUF de Muse-Glimmer 1.5 30B, un modelo base multimodal de Meta (image-text-to-text) de 27.854.794.240 parametros, publicada por el usuario poisonxa bajo licencia Apache 2.0. Resuelve el problema de ejecutar un modelo de 30.000 millones de parametros en GPU de consumo y de gama de centro de datos antigua (GTX 1080 Ti de 11 GB, Tesla P100 y V100 de 16 GB) mediante el formato propietario PXQN/PXQS del autor.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de 30B en GPUs de consumo y de generación anterior (GTX 1080 Ti de 11 GB, Tesla P100 y V100 de 16 GB) mediante el runtime PXA 6.0 o superior. No obstante, el formato PXQN no es compatible con llama.cpp, Ollama, vLLM ni otros motores estándar: requiere el software propietario de PXA Labs. El modelo base es Apache-2.0 y la cuantización conserva esa licencia.
+A diferencia de las cuantizaciones GGUF habituales, estos ficheros solo se abren con el runtime PXA 6.0 o superior (6.1.0 para el fichero de 12,15 GB), disponible en el repositorio GitHub del autor. Se ofrecen cuatro tamanos de peso (11,96 GB, 12,15 GB, 13,92 GB y 16,02 GB) mas un proyector multimodal `mmproj` de 2,06 GB para capacidades de imagen. El modelo es denso (no MoE): los 30.000 millones de pesos se activan en cada token, por lo que es mas lento que un MoE de tamano equivalente.
+
+Es relevante ahora porque demuestra inferencia multimodal de 30B sobre hardware con 16 GB de VRAM con decodificacion especulativa opcional mediante el fichero `dflash` de Meta, y porque la ficha publica datos propios de fidelidad frente al original y de velocidad por tarjeta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (sin mezcla de expertos); el autor indica que "no tiene expertos: los 30.000 millones de pesos trabajan en cada token" |
-| Parametros totales | 27.854.794.240 (según metadatos del Hub, ~27,85B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 65.536 tokens según la variante y la GPU; 32.768 en la variante de 13,92 GB con 16 GB de VRAM; 8.192 en la de 11,96 GB sobre GTX 1080 Ti |
-| Tipos de cuantizacion | PXQN (formato propietario de PXA): tres variantes (11,96 GB, 13,92 GB, 16,02 GB); mmproj en Q8_0; opcionalmente borrador INT4-Q4_K de Meta |
-| Idiomas soportados | No disponible (la model card menciona pruebas en ocho idiomas, sin listarlos) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF con cuantización PXQN (no compatible con llama.cpp estándar); mmproj GGUF Q8_0 |
+| Arquitectura | Transformer denso (sin expertos); multimodal image-text-to-text con proyector `mmproj` |
+| Parametros totales | 27.854.794.240 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | Configurable; hasta 262.144 tokens en una P100 con el fichero de 12,15 GB y el `dflash`; 65.536 en P100/V100; 32.768 en el fichero de 16,02 GB; 8.192 (GTX 1080 Ti) |
+| Tipos de cuantizacion | PXQN y PXQS (formatos propietarios de PXA); proyector multimodal en Q8_0; `dflash` en INT4-Q4_K |
+| Idiomas soportados | no disponible (la model card cita pruebas en ocho idiomas sin listarlos) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF, exclusivamente compatible con el runtime PXA |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Muse-Glimmer-1.5-30B es un transformer denso de Meta con unos 27,85B parámetros, sin arquitectura de mezcla de expertos (MoE). El autor de la cuantización señala explícitamente que todos los pesos participan en cada token, lo que lo hace más lento que un MoE de tamaño equivalente como Qwen4 35B-A3B. El modelo incorpora un modo de razonamiento previo a la respuesta (etiquetas think) y capacidad multimodal de entrada imagen-texto mediante un adaptador de visión independiente (mmproj).
+El modelo base es Muse-Glimmer 1.5 30B de Meta, un transformer denso con 27.854.794.240 parametros y modulo de vision adicional que se carga como fichero proyector independiente (`mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf`, 2,06 GB). Al no ser una arquitectura MoE, todos los pesos participan en cada token, lo que implica un coste por token mayor que el de modelos dispersos como Qwen4 35B-A3B de tamano comparable. El modelo dispone de una fase de razonamiento previa a la respuesta: PXA corta los razonamientos a los 2.000 tokens para reservar presupuesto a la respuesta.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La cuantización PXQN se limita a convertir los pesos sin modificar el modelo; el adaptador de visión es el archivo Q8_0 de ggml-org/Muse-Glimmer-1.5-30B-GGUF sin cambios. El autor reporta métricas de fidelidad frente al original en 8 bits: divergencia KL de 0,019 (16,02 GB), 0,053 (13,92 GB) y 0,098 (11,96 GB), con coincidencia de siguiente token del 94,6 %, 91,0 % y 88,5 % respectivamente, medidas sobre 20 textos escritos por personas.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron RLHF o DPO. La cuantizacion PXA se evalua por KL divergence frente al original en 8 bits sobre 20 textos escritos por personas: 0,019 y 94,6 % de coincidencia en el siguiente token para el fichero de 16,02 GB; 0,051 y 91,4 % para el de 12,15 GB; 0,053 y 91,0 % para el de 13,92 GB; 0,098 y 88,5 % para el de 11,96 GB. Se admite decodificacion especulativa con el fichero `dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf` de Meta (1,88 GB, Apache 2.0), que consume unos 1,7 GB adicionales de VRAM y cuyo ajuste se obtiene de un servidor del autor en el primer arranque, por lo que requiere conexion a internet en ese momento.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto largo (hasta 65.536 tokens según variante y GPU).
-- Procesamiento de imágenes (image-text-to-text) mediante el adaptador mmproj; sin él, el modelo solo procesa texto.
-- Modo de razonamiento previo a la respuesta (etiquetas think); PXA limita el pensamiento a 2.000 tokens para reservar espacio a la respuesta.
-- Generación de código, según las pruebas del autor (tareas de código con y sin borrador especulativo).
-- Soporte de herramientas (tools) y salida en JSON, verificado en las pruebas de PXA 6.0.0.
-- Capacidades multilingües: la model card indica pruebas en ocho idiomas, aunque no especifica cuáles.
-- Conversaciones concurrentes: el autor reporta pruebas con cuatro chats simultáneos.
-- Decodificación especulativa opcional mediante el archivo borrador dflash de Meta (INT4-Q4_K, 1,88 GB), que acelera la generación manteniendo la salida del modelo.
+- Generacion de texto y conversacion multi-turno con contexto muy largo (hasta 262.144 tokens segun configuracion).
+- Razonamiento previo a la respuesta (etiquetas think), con corte configurable a 2.000 tokens en PXA.
+- Comprension de imagenes (image-text-to-text) mediante el fichero `mmproj` en Q8_0; sin el, solo texto.
+- Generacion de codigo: la model card reporta pruebas con un programa largo en regimen de decodificacion especulativa (hasta 96 tokens/s en V100).
+- Soporte de herramientas y JSON: la lista de pruebas del autor incluye "tools", "JSON" y "four chats at once".
+- Multilenguaje: pruebas superadas en ocho idiomas no especificados.
+- Decodificacion especulativa opcional con `dflash` para aumentar el rendimiento sin cambiar las respuestas del modelo.
+- Compatible con endpoints del Hub (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Asistente multimodal en GPU de generación anterior: desplegar un modelo de 30B con visión en una Tesla P100 o V100 de 16 GB usando la variante de 13,92 GB más el mmproj, con contexto de hasta 65.536 tokens en P100. Adecuado cuando no hay presupuesto para A100/H100 pero se necesita capacidad multimodal.
-- Atención al cliente con contexto largo: gestionar conversaciones multi-turno de hasta 32.768–65.536 tokens según la variante, lo que permite mantener historiales extensos sin truncar.
-- Generación de código asistida en local: el modelo soporta herramientas y JSON, y con el archivo borrador de Meta el autor reporta 99 tokens/s en V100 frente a 47 sin borrador, lo que lo hace viable para autocompletado interactivo.
-- Procesamiento de documentos con imágenes: descripción y preguntas sobre capturas, diagramas o documentos escaneados usando el mmproj; el autor reporta 34 s para describir una imagen y 19 s para una segunda pregunta en P100.
-- Extracción estructurada de datos: generación de JSON validado para pipelines de integración, aprovechando el soporte de herramientas verificado por el autor.
-- Razonamiento con modo think en tareas de análisis: el modelo reflexiona antes de responder, útil para problemas que requieren pasos intermedios, con la advertencia de que puede entrar en bucles de pensamiento.
-- Despliegue en estaciones de trabajo sin GPU de datacenter: la variante de 11,96 GB cabe en una GTX 1080 Ti de 11 GB (quedan 142 MiB libres) con contexto de 8.192 tokens, para prototipos y uso personal.
+- Asistente multimodal en estacion de trabajo con una GTX 1080 Ti de 11 GB: cargando el fichero de 11,96 GB y el `mmproj` se pueden describir imagenes y responder preguntas de seguimiento, con 8.192 tokens de contexto y un coste de 54 s + 28 s para dos turnos en la prueba del autor.
+- Analisis de documentos largos en una P100 de 16 GB: el fichero de 12,15 GB permite 262.144 tokens de contexto sin `dflash`, o 65.536 con el, adecuado para resumir y consultar textos de decenas de miles de tokens.
+- Generacion de codigo en un servidor con V100 16 GB y decodificacion especulativa: ~96 tokens/s en codigo segun la tabla del autor, viable para autocompletado y programacion asistida en local.
+- Procesamiento por lotes con varias conversaciones simultaneas: el autor verifico cuatro chats concurrentes en una P100 con el fichero de 13,92 GB y unos 5 GB de memoria de sistema.
+- Integracion de herramientas mediante JSON y function calling: el modelo puede emitir cargas JSON estructuradas y llamar a APIs, util en pipelines de automatizacion internos.
+- Pruebas de arranque y recuperacion en entornos sin conectividad permanente: el autor valido detencion y reinicio del servicio en P100 y GTX 1080 Ti, aunque el primer arranque con `dflash` necesita internet.
+- Despliegue en infraestructura con hardware antiguo y presupuesto limitado: permite ejecutar un modelo de ~28B multimodal en tarjetas de 16 GB de generacion amplia en lugar de exigir A100 o H100.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor proporciona métricas propias de fidelidad y velocidad:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos cuantitativos son las pruebas de fidelidad a la cuantizacion original y las medidas de velocidad del autor:
 
-| Metrica | 11,96 GB | 13,92 GB | 16,02 GB |
-|---|---|---|---|
-| Divergencia KL frente al original 8-bit | 0,098 | 0,053 | 0,019 |
-| Coincidencia de siguiente token | 88,5 % | 91,0 % | 94,6 % |
-
-Velocidad con PXA 6.0.0 en Linux, sin borrador (tokens/s):
-
-| GPU | Archivo | Escritura | Lectura |
-|---|---|---|---|
-| GTX 1080 Ti 11 GB | 11,96 GB | 24,6 | 138 |
-| Tesla P100 16 GB | 11,96 GB | 33,6 | 243 |
-| Tesla P100 16 GB | 13,92 GB | 29,7 | 248 |
-| Tesla P100 16 GB | 16,02 GB | 26,7 | 255 |
-
-Con el borrador dflash de Meta (archivo de 11,96 GB): 68 tokens/s en V100 con textos cotidianos y 99 tokens/s en código, frente a 47 sin borrador; en P100, 38 tokens/s con textos cotidianos y 41–52 en código.
+| Metrica | 11,96 GB | 12,15 GB | 13,92 GB | 16,02 GB |
+|---|---|---|---|---|
+| Distancia al original (KL, menor es mejor) | 0,098 | 0,051 | 0,053 | 0,019 |
+| Coincidencia del siguiente token | 88,5 % | 91,4 % | 91,0 % | 94,6 % |
+| V100 16 GB, sin `dflash` (tok/s) | 49 | no medido | 47 | no cabe |
+| V100 16 GB, textos cotidianos con `dflash` | 73 | no medido | 69 | no cabe |
+| V100 16 GB, codigo con `dflash` | 96 | no medido | 88 | no cabe |
+| P100 16 GB, sin `dflash` | 35 | 26 | 31 | 27 (PXA 6.0.0) |
+| P100 16 GB, con `dflash` | 56 | 52 | 53 | sin espacio |
+| P100 16 GB, lectura (~3.300 tokens) | 243 | 222 | 242 | 255 |
+| GTX 1080 Ti 11 GB, sin `dflash` | 25 | no medido | no medido | no medido |
+| GTX 1080 Ti 11 GB, lectura | 138 | no medido | no medido | no medido |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,96 GB (GTX 1080 Ti de 11 GB, con 142 MiB libres), 13,92 GB o 16,02 GB para GPUs de 16 GB (P100, V100). El adaptador de visión añade 2,06 GB y el borrador especulativo unos 1,7 GB adicionales.
-- GPU recomendadas: Tesla P100 y V100 de 16 GB (soportadas y verificadas por el autor); GTX 1080 Ti de 11 GB. No se mencionan A100, H100 ni RTX 4090 en la información disponible.
-- Memoria del sistema: unos 5 GB de RAM en PC para la variante de 13,92 GB y unos 4 GB para la de 11,96 GB.
-- Opciones de despliegue: exclusivamente PXA 6.0 o superior (github.com/poisonxa16/pxa); PXA 5.1.0 y anteriores no reconocen el modelo. No es compatible con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: ver tabla de benchmarks. La carga del mmproj tarda 25 s en P100 y 13 s en V100 para una imagen de prueba; la descripción de imagen, 34 s en P100 (13,92 GB) y 54 s en GTX 1080 Ti (11,96 GB).
-- Nota: el borrador especulativo requiere conexión a internet en el primer arranque, porque la configuración se obtiene de un servidor del autor.
+- VRAM minima: 11 GB para el fichero de 11,96 GB (GTX 1080 Ti, con 142 MiB libres); 16 GB para el resto de ficheros.
+- El `mmproj` anade 2,06 GB si se requiere vision; el `dflash` anade aproximadamente 1,7 GB.
+- GPU probadas por el autor: Tesla P100 16 GB, Tesla V100 16 GB y GTX 1080 Ti 11 GB. No hay datos de consumo para RTX 4090, A100 ni H100.
+- GPU de consumo: solo el fichero de 11,96 GB cabe en una tarjeta de 11 GB de generacion antigua (GTX 1080 Ti); no se reportan pruebas en GPU consumer modernas.
+- Memoria de sistema: unos 5 GB con el fichero de 13,92 GB en P100 y unos 4 GB con el de 11,96 GB en GTX 1080 Ti.
+- Software de despliegue: exclusivamente PXA 6.0 o superior (6.1.0 recomendado para el fichero de 12,15 GB). Otras herramientas GGUF (llama.cpp, vLLM, Ollama, TGI) no abren PXQN ni PXQS segun la model card. PXA 5.1.0 o anteriores no reconocen el modelo.
+- Latencia de vision: una imagen de prueba tardo 34 s en P100 y 25 s + 13 s de procesador segun la variante; en GTX 1080 Ti, 54 s.
+- Throughput medido: entre 25 y 96 tokens/s en generacion segun tarjeta, fichero y uso de `dflash`; lectura de contexto a 138-255 tokens/s. PXA puede seleccionar nombres cortos (PXQN3 = 11,96 GB, PXQN4L = 16,02 GB) cuando el modelo no cabe entero.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / motor | Licencia | Notas |
+No se dispone de datos comparativos publicados de benchmarks con alternativas. El propio autor senala unicamente que, al ser un modelo denso de 30B, es mas lento que un MoE de 35B-A3B como Qwen4 35B-A3B. Comparativa de caracteristicas disponibles:
+
+| Modelo | Parametros | Contexto | Licencia | Runtime | Formatos |
 |---|---|---|---|---|---|
-| PXA-Muse-Glimmer-1.5-30B-GGUF | ~27,85B denso | Hasta 65.536 (según variante) | PXQN / PXA 6.0+ | Apache-2.0 | Multimodal; solo runtime propietario |
-| Muse-Glimmer-1.5-30B (original Meta) | ~27,85B denso | No disponible | Pesos originales | Apache-2.0 | Requiere hardware de mayor VRAM |
-| ggml-org/Muse-Glimmer-1.5-30B-GGUF | ~27,85B denso | No disponible | GGUF estándar | Apache-2.0 | Compatible con llama.cpp; el mmproj de este repo procede de ahí |
-| Qwen4 35B-A3B (citado por el autor) | 35B MoE (A3B) | No disponible | No disponible | No disponible | Más rápido por ser MoE; el autor lo usa como referencia de velocidad |
+| PXA-Muse-Glimmer-1.5-30B-GGUF | 27,85B densos | hasta 262.144 tokens (segun configuracion) | apache-2.0 | PXA 6.0+ | PXQN/PXQS |
+| Muse-Glimmer 1.5 30B (original, Meta) | 27,85B densos | no disponible | apache-2.0 | no disponible | `dflash` INT4-Q4_K (GGUF estandar) |
+| Qwen4 35B-A3B (mencionado por el autor) | 35B totales / 3B activos | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dependencia de software propietario: los archivos PXQN solo se abren con PXA 6.0 o superior; otros programas no los reconocen. PXA 5.1.0 y anteriores no soportan este modelo.
-- Bucles de razonamiento: el modelo piensa antes de responder y ocasionalmente entra en círculos, más frecuentemente con la variante de 11,96 GB (3 de unas 60 respuestas en las pruebas del autor, aunque las respuestas finales fueron correctas). PXA corta el pensamiento a los 2.000 tokens.
-- La variante de 16,02 GB presentó un caso de razonamiento circular en las pruebas del autor sobre P100.
-- El borrador especulativo requiere conexión a internet en el arranque para obtener su configuración de un servidor externo.
-- Con el mmproj cargado, el procesamiento de imágenes es lento en GPUs antiguas (25–54 s por imagen).
-- La variante de 13,92 GB en GPU de 16 GB no permite contexto de 65.536 junto con el borrador: a esa longitud PXA arranca sin él.
-- No se dispone de información sobre sesgos, idiomas exactos soportados ni riesgos de alucinación específicos del modelo base.
-- Licencia Apache-2.0: permite uso comercial, pero la dependencia del runtime PXA puede condicionar el despliegue en producción.
+- Riesgo de razonamiento circular: la model card reporta que el modelo piensa en circulos mas a menudo con el fichero mas pequeno (3 de unas 60 respuestas en las pruebas del autor), aunque las respuestas finales fueron correctas; PXA corta la fase de razonamiento a los 2.000 tokens.
+- El fichero de 16,02 GB fallo en una prueba de una P100, con un caso de razonamiento en circulos antes de acertar.
+- Compatibilidad muy restringida: los ficheros PXQN/PXQS no se abren con llama.cpp, Ollama ni otras herramientas GGUF estandar; exigen el runtime PXA del autor.
+- Dependencia de red: el ajuste de la decodificacion especulativa con `dflash` se descarga de un servidor del autor en el primer arranque, lo que impide un despliegue totalmente aislado en ese momento.
+- Capacidad de vision condicionada: sin cargar el `mmproj` de 2,06 GB el modelo solo procesa texto.
+- Contexto efectivo dependiente de la VRAM: 8.192 tokens en GTX 1080 Ti, 32.768 en el fichero de mayor tamano en 16 GB y 65.536 con `dflash` activo en P100/V100.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas: solo se indica que supero pruebas en ocho idiomas sin identificarlos; el castellano no se confirma explicitamente.
+- Rendimiento del proyecto: la ficha del Hub muestra 0 likes y 7.156 descargas, con autor individual no afiliado al modelo base.
+- Licencia Apache 2.0 en la cuantizacion, pero la distribucion y soporte del runtime PXA dependen de un proyecto personal con historial de versiones incompatibles (PXA 5.1.0 no reconoce el modelo).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/poisonxa/PXA-Muse-Glimmer-1.5-30B-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Fichero de decodificacion especulativa `dflash`: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/main/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
 - Runtime PXA: https://github.com/poisonxa16/pxa
-- GGUF de ggml-org (origen del mmproj): https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF
-- Borrador especulativo de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/blob/main/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf

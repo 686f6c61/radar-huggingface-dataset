@@ -2,49 +2,49 @@
 
 ## Resumen
 
-ActivationGuard Mistral 5 Nano Prompt Injection es un modelo guardrail publicado por hirundo-io y especializado en la deteccion de ataques de prompt injection. No es un modelo generativo de proposito general, sino un clasificador derivado por fine-tuning del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, orientado a filtrar entradas y salidas maliciosas en pipelines de LLM.
+ActivationGuard Mistral 5 Nano Prompt Injection es un modelo guardrail publicado por hirundo-io, un fine-tune de mistralai/NemoChonk-Nano-95B-A7B-Preview especializado en la detección de ataques de prompt injection. Su función es clasificar entradas de usuario antes de que lleguen al modelo principal, actuando como filtro de seguridad en pipelines de inferencia.
 
-El repositorio ocupa apenas 0,2 GB, lo que sugiere que se distribuye una cabeza o adaptador de clasificacion y no los pesos completos del modelo base de 95B parametros. La ficha tecnica publicada apenas incluye metadatos: no hay informacion sobre arquitectura interna, contexto, cuantizaciones ni idiomas soportados.
+El modelo forma parte de la familia ActivationGuard, orientada a guardrails basados en activaciones internas. Está pensado para despliegues con vLLM y se distribuye bajo una licencia específica (hirundo-activationguard-guard-license) con acceso restringido: es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
-Su relevancia actual reside en la proliferacion de despliegues con tool calling y agentes, donde la prompt injection es una de las superficies de ataque mas criticas. El acceso esta restringido (gated) y la licencia es propietaria (hirundo-activationguard-guard-license), por lo que su uso en produccion exige revisar condiciones.
+Con un repositorio de 0,2 GB, el modelo es lo bastante ligero para ejecutarse junto al modelo principal en la misma infraestructura, lo que facilita su integración como capa de defensa sin añadir una latencia significativa en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tune de mistralai/NemoChonk-Nano-95B-A7B-Preview) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | hirundo-activationguard-guard-license (acceso restringido) |
-| Formato de pesos | no disponible (tamano del repo: 0,2 GB) |
+| Formato de pesos | no disponible |
+
+Datos adicionales del repositorio: tamaño de 0,2 GB, modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, etiquetas `activationguard`, `prompt-injection`, `guardrail`, `safety`, `vllm`.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible solo indica que el modelo deriva del checkpoint mistralai/NemoChonk-Nano-95B-A7B-Preview mediante fine-tuning, segun los tags `base_model:finetune`. El nombre del modelo base sugiere una arquitectura Mixture of Experts con 95B parametros totales y 7B activos, aunque no se confirma en la ficha.
+No se dispone de información detallada sobre la arquitectura interna del modelo guardrail ni sobre el proceso de entrenamiento (datos utilizados, número de tokens, técnicas de ajuste como RLHF o DPO). El modelo se presenta como un fine-tune del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, cuyo nombre sugiere una arquitectura Mixture of Experts con 95B de parámetros totales y 7B activos, aunque esta información no está confirmada en la ficha del repositorio.
 
-No se han publicado detalles sobre el dataset de entrenamiento, numero de tokens, composicion de los datos, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas especificas. El tag `activationguard` apunta a una aproximacion basada en activaciones internas para la deteccion, pero no hay documentacion que lo confirme.
+La principal innovación declarada es su enfoque en guardrails basados en activaciones (ActivationGuard), orientado a detectar intentos de prompt injection, y su compatibilidad explícita con vLLM como motor de inferencia.
 
 ## Capacidades
 
-- Deteccion de prompt injection: es el proposito declarado del modelo, segun su nombre y tags (`prompt-injection`, `guardrail`, `safety`).
-- Funcion de guardrail: filtrado de entradas o salidas en pipelines de LLM.
-- Integracion con vLLM: el tag `vllm` indica compatibilidad prevista con ese motor de inferencia.
-- Capacidades generativas, de razonamiento o de codigo: no disponibles.
-- Tool calling y agentes: no disponible.
-- Capacidades multilingues: no disponible.
-- Otras capacidades especiales: no disponible.
+- Detección y clasificación de ataques de prompt injection en entradas de usuario.
+- Actuación como guardrail de seguridad previo a la ejecución del modelo principal.
+- Integración con vLLM para despliegue en producción.
+- Compatibilidad con el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview.
+- No se dispone de información sobre capacidad de generación de texto libre, tool calling, agentes, multilingüismo u otras capacidades adicionales.
 
 ## Casos de uso
 
-- Filtrado de entradas en chatbots: colocar el guardrail delante del modelo principal para bloquear intentos de prompt injection antes de que lleguen al LLM.
-- Proteccion de agentes con tool calling: inspeccionar mensajes de usuario y resultados de herramientas para evitar manipulacion de acciones.
-- Moderacion en APIs publicas: clasificar prompts entrantes en servicios expuestos a terceros y rechazar patrones maliciosos.
-- Saneamiento de datos RAG: analizar documentos recuperados antes de insertarlos en el contexto del modelo.
-- Evaluacion en pipelines de CI: ejecutar baterias de prompts maliciosos contra el guardrail para medir su tasa de deteccion.
-- Defensa en profundidad: combinarlo con otros filtros (reglas, clasificadores) en despliegues sensibles.
+- Filtrado previo en chatbots de atención al cliente: el guardrail analiza cada mensaje del usuario antes de pasarlo al modelo principal, bloqueando intentos de manipulación del sistema y registrando los eventos para auditoría.
+- Protección de agentes autónomos: en pipelines donde el modelo principal ejecuta herramientas, el guardrail intercepta instrucciones maliciosas que intentan redirigir el comportamiento del agente.
+- Seguridad en aplicaciones RAG: antes de incorporar la consulta del usuario al contexto de recuperación, el guardrail evalúa si contiene patrones de inyección que podrían contaminar el contexto.
+- Cumplimiento y auditoría regulatoria: integrado en un gateway de inferencia con vLLM, genera una capa de trazabilidad sobre intentos de ataque, útil para informes de seguridad.
+- Defensa en profundidad en entornos empresariales: combinado con moderación de contenido y filtros de salida, añade una capa específica contra prompt injection en el stack de seguridad.
+- Evaluación de proveedores y red teaming: utilizado para medir la resistencia de sistemas LLM frente a conjuntos de ataques de inyección conocidos.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +52,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repo ocupa 0,2 GB, pero se desconoce si requiere cargar el modelo base de 95B.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: vLLM (por tag), resto no disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 0,2 GB, lo que sugiere que los pesos son ligeros y caben en GPU de consumo, aunque el formato y la cuantización no están confirmados.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: probable por el tamaño del repositorio, pero no confirmada.
+- Opciones de despliegue: vLLM (soporte explícito en las etiquetas del repositorio); otras opciones no disponibles.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ActivationGuard Mistral 5 Nano Prompt Injection | no disponible | no disponible | hirundo-activationguard-guard-license | gated |
-| Llama Guard (Meta) | no disponible en esta ficha | no disponible | Llama license | abierta |
-| NeMo Guardrails (NVIDIA) | framework, no modelo | no disponible | Apache 2.0 (framework) | abierta |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Acceso |
+|---|---|---|---|---|---|
+| hirundo-io/activationguard-mistral-5-nano-prompt-injection | no disponible | no disponible | no disponible | hirundo-activationguard-guard-license | Restringido |
+| Alternativas de guardrails para prompt injection | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento entre estas alternativas.
+No se dispone de información suficiente para establecer una comparativa con modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinacion: no documentado; al ser un clasificador, el riesgo relevante son falsos positivos y falsos negativos, sin datos publicados.
-- Limitaciones de contexto e idioma: no disponibles.
-- Licencia: propietaria (hirundo-activationguard-guard-license), acceso gated; revisar condiciones antes de uso comercial.
-- Sin benchmarks ni documentacion tecnica publicada: no se puede validar su eficacia en produccion.
-- Repo de 0,2 GB: verificar si requiere el modelo base de 95B para funcionar.
+- Acceso restringido: requiere aceptar las condiciones de la licencia en Hugging Face antes de usar los pesos.
+- Licencia personalizada (hirundo-activationguard-guard-license): es necesario revisar sus términos antes de cualquier uso comercial o redistribución.
+- No se dispone de información sobre sesgos, idiomas soportados ni tasas de falsos positivos y falsos negativos.
+- Riesgo de elusión: como todo guardrail, puede ser vulnerable a ataques adversariales no vistos durante su entrenamiento.
+- No se dispone de datos de benchmarks que permitan estimar su eficacia en producción.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no existe validación comunitaria significativa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hirundo-io/activationguard-mistral-5-nano-prompt-injection
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- No se encontraron otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

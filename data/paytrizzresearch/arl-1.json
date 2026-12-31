@@ -86,6 +86,24 @@
       "value": 0.0174
     },
     {
+      "task": "Lichess BOT Official Rated Blitz (3+2, Zero Book / Zero Syzygy)",
+      "dataset": "Lichess Live BOT Blitz Pool (BOT Paytrizz, 34 Rated Games)",
+      "metric": "Official Non-Provisional Blitz Rating",
+      "value": 2378
+    },
+    {
+      "task": "Lichess BOT Official Rated Blitz (3+2, Zero Book / Zero Syzygy)",
+      "dataset": "Lichess Live BOT Blitz Pool (BOT Paytrizz, 34 Rated Games)",
+      "metric": "Official Peak Blitz Rating",
+      "value": 2466
+    },
+    {
+      "task": "Lichess BOT Official Rated Blitz (3+2, Zero Book / Zero Syzygy)",
+      "dataset": "Lichess Live BOT Blitz Pool (BOT Paytrizz, 34 Rated Games)",
+      "metric": "Lichess Global Blitz Percentile",
+      "value": 99.1
+    },
+    {
       "task": "Stockfish 19 Match Tournament",
       "dataset": "PayTrizz 10-Opening Balanced Suite vs Stockfish 19",
       "metric": "Searchless (0-search) Avg Elo vs Stockfish 19",

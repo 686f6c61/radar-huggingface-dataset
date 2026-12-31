@@ -2,80 +2,82 @@
 
 ## Resumen
 
-ECM-473-NeuroStar-policy es una política de control para robótica de manipulación móvil desarrollada por el usuario mohhakami y publicada en Hugging Face bajo el identificador `mohhakami/ECM-473-NeuroStar-policy`. No se trata de un modelo de lenguaje, sino de un checkpoint de política (policy) entrenado en el entorno de simulación Isaac Lab, orientado a tareas de manipulación con plataformas móviles en el contexto de la competición NeuroStar (etiqueta de licencia `neurostar-competition-use`).
+ECM-473-NeuroStar-policy es una política robótica entrenada para tareas de manipulación móvil, publicada por el usuario mohhakami en Hugging Face el 21 de diciembre de 2026 y actualizada el 29 de diciembre del mismo año. No es un modelo de lenguaje, sino un checkpoint de política (policy) destinado a controlar agentes robóticos en entornos simulados con Isaac Lab, dentro de un proyecto etiquetado como "NeuroAI".
 
-El repositorio ocupa 5,6 GB y está marcado como acceso restringido (gated), por lo que su descarga requiere aceptar las condiciones de uso en Hugging Face. La información pública disponible es muy limitada: no se detallan la arquitectura interna de la red, el número de parámetros, la composición del dataset de entrenamiento ni resultados de benchmarks. El pipeline declarado es `robotics` y las etiquetas incluyen `robotics`, `manipulation`, `neuroai`, `mobile-manipulation` e `isaac-lab`.
+El repositorio pesa 6,7 GB, lo que apunta a un modelo de control de tamaño considerable (red neuronal de política con pesos en precisión completa) orientado a robótica de manipulación móvil. Los tags indican explícitamente `robotics`, `manipulation`, `mobile-manipulation`, `neuroai` e `isaac-lab`.
 
-Su relevancia radica en que documenta un caso de uso de políticas de robótica entrenadas mediante simulación (sim-to-real) para competiciones de manipulación móvil, un área emergente dentro de la robótica basada en aprendizaje. No obstante, al no existir documentación técnica detallada ni métricas publicadas, la evaluación rigurosa del modelo queda limitada a los metadatos del repositorio.
+Su relevancia es limitada y muy específica: se trata de un artefacto restringido (acceso gated, requiere aceptar condiciones) con licencia `neurostar-competition-use`, probablemente asociado a una competición de robótica (NeuroStar). No hay descargas ni likes, y no se publican idiomas porque no es un modelo de texto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (política de robótica; no se especifica red neuronal subyacente) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (no aplica a política de control robótico) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | neurostar-competition-use (licencia de uso restringida a competición) |
-| Formato de pesos | no disponible (tamaño del repo: 5,6 GB; acceso gated) |
+| Arquitectura | Política robótica neuronal (detalles de la red no disponibles) |
+| Parametros totales | No disponible (el repo pesa 6,7 GB) |
+| Parametros activos | No aplica / no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Licencia | neurostar-competition-use (licencia "other", acceso restringido) |
+| Formato de pesos | No disponible |
+| Pipeline | robotics |
+| Entorno de simulacion | Isaac Lab |
+| Tareas | Manipulation, mobile-manipulation |
+| Tamano del repositorio | 6,7 GB |
+| Estado de acceso | Gated (requiere aceptar condiciones en Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna de la política. Las etiquetas del repositorio indican que el entrenamiento se realizó en Isaac Lab, un entorno de simulación física basado en NVIDIA Isaac Sim, lo que sugiere un pipeline de aprendizaje por refuerzo o imitación en simulación para posterior transferencia a un robot real (sim-to-real). El tamaño del repositorio (5,6 GB) es compatible con checkpoints de redes neuronales de tamaño moderado o con múltiples artefactos de entrenamiento, pero no permite inferir el número de parámetros ni el tipo de red (MLP, transformer, política difusora, etc.).
+No se ha publicado informacion detallada sobre la arquitectura interna de la política en la informacion disponible. Por los tags (`isaac-lab`, `robotics`, `manipulation`, `mobile-manipulation`) se infiere que se trata de una política entrenada mediante aprendizaje por refuerzo o imitacion en el simulador Isaac Lab de NVIDIA, orientada a tareas de manipulacion movil (un robot movil con brazo manipulador).
 
-No se dispone de datos sobre el número de tokens o pasos de entrenamiento, la composición de los datos (demonstraciones, rollouts de RL, datos teleoperados), ni sobre el uso de técnicas como RLHF, DPO o decodificación especulativa. Tampoco se documenta ninguna innovación técnica específica más allá de la mención al entorno Isaac Lab y al dominio de manipulación móvil.
+No hay datos públicos sobre numero de tokens, composicion del dataset, uso de RLHF/DPO (conceptos no aplicables a un modelo de control) ni innovaciones tecnicas especificas. Todo ello debe considerarse "no disponible".
 
 ## Capacidades
 
-- Control de políticas para tareas de manipulación robótica en plataformas móviles (mobile manipulation), según las etiquetas del repositorio.
-- Entrenamiento y evaluación en el entorno de simulación Isaac Lab.
-- Orientado a la competición NeuroStar, según la licencia declarada.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión ni audio.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingües (no es un modelo de lenguaje).
-- No se documentan modos especiales como thinking mode, visión o audio.
+- Control de politicas para manipulacion robotica movil en entornos simulados de Isaac Lab.
+- Ejecucion de tareas de manipulacion (grasp, manipulacion de objetos) sobre una base movil, segun los tags del repositorio.
+- Integracion en pipelines de robótica simulada (rol de policy checkpoint).
+- No disponible: generacion de texto, razonamiento simbolico, codigo, matematicas, vision general, tool calling, agentes o capacidades multilingues (no es un modelo de lenguaje).
+- No disponible: cualquier capacidad de vision o audio explicitamente declarada.
 
 ## Casos de uso
 
-- Competición NeuroStar: la política está licenciada específicamente para uso en la competición NeuroStar, por lo que su caso de uso principal es la participación en dicha competición con un robot de manipulación móvil.
-- Investigación en sim-to-real para manipulación móvil: el checkpoint puede servir como punto de partida para estudiar transferencia de políticas entrenadas en Isaac Lab a hardware real, siempre que la licencia lo permita.
-- Evaluación de políticas en entornos simulados: útil para reproducir o comparar el rendimiento de políticas de manipulación en Isaac Lab dentro de un marco de investigación.
-- Desarrollo de pipelines de aprendizaje por refuerzo en Isaac Lab: el repositorio puede actuar como referencia de artefactos de entrenamiento para quienes trabajen con el mismo entorno.
-- Benchmarking interno de manipulación móvil: si el equipo dispone de tareas estandarizadas en Isaac Lab, la política puede evaluarse frente a otras alternativas en el mismo entorno.
-- Prototipado académico en neuroAI y robótica: las etiquetas `neuroai` y `mobile-manipulation` sugieren un contexto de investigación académica donde el checkpoint puede integrarse en experimentos de control basado en aprendizaje.
-
-Nota: no se dispone de información suficiente para describir con precisión el escenario operativo de cada caso (tipo de robot, tareas concretas, sensores de entrada), por lo que estos casos se plantean a nivel general a partir de las etiquetas y la licencia declaradas.
+- Entrenamiento y evaluacion en simulacion con Isaac Lab: la policy se carga en el simulador para controlar un robot manipulador movil y evaluar su tasa de exito en tareas de manipulacion.
+- Competiciones de robótica NeuroStar: dado el nombre de la licencia (`neurostar-competition-use`), el modelo esta pensado como submission o baseline de competicion.
+- Investigacion en NeuroAI: servir como punto de partida para estudios comparativos de politicas de control sobre tareas de manipulación movil.
+- Evaluacion de transferencia sim-a-real (sim-to-real): usar el checkpoint como referencia para medir el gap de transferencia entre simulacion y hardware fisico.
+- Generacion de demostraciones sinteticas: ejecutar la policy para recoger trayectorias y construir datasets de imitacion (behavior cloning) para politicas posteriores.
+- Reproduccion de resultados: como baseline reproducible para otros equipos que compitan en la misma categoria de manipulacion movil.
+- Benchmarking de entornos: comparar variantes de la policy sobre entornos Isaac Lab personalizados (grasp, pick-and-place, navegacion + manipulacion).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (5,6 GB) sugiere que el checkpoint puede cargarse en GPU de consumo, pero no se confirma el requisito real de memoria en ejecución.
-- GPU recomendadas: no disponible. Al estar entrenado en Isaac Lab, es plausible que el entorno de entrenamiento requiera GPUs NVIDIA con soporte de Isaac Sim (por ejemplo, RTX serie 30/40 o A100/H100), pero no se documenta.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repo es compatible con GPUs de 8-12 GB, pero no hay datos oficiales.
-- Opciones de despliegue: no disponible. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a políticas de robótica). El despliegue probable sería mediante Isaac Lab o un runtime de robótica compatible, sin documentación al respecto.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 6,7 GB, por lo que se recomienda al menos ~8-12 GB de VRAM si los pesos se cargan en fp16/fp32 completos (estimacion basada en el tamano del repo, no en datos oficiales).
+- GPU recomendadas: no disponible. Isaac Lab recomienda tipicamente NVIDIA RTX/A 系列 con drivers CUDA; para simulacion de manipulacion movil son habituales RTX 4090, RTX A6000, A100 o H100.
+- Cabe en GPU de consumo: probablemente en RTX 3090 / RTX 4090 dado el tamano del repo, aunque la inferencia en tiempo real del simulador depende mas de la GPU de simulacion (Isaac Lab) que de la policy en si. Dato no confirmado.
+- Opciones de despliegue: carga como checkpoint dentro de Isaac Lab (NVIDIA Isaac Sim/Isaac Lab); no hay indicios de soporte para vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de control).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (políticas de manipulación móvil para la competición NeuroStar) ni datos de rendimiento que permitan una comparación rigurosa.
+No disponible. No se proporcionan modelos comparables en la informacion facilitada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay documentación sobre sesgos de la política.
-- Riesgo de alucinación: no aplica en el sentido habitual (no es un modelo de lenguaje), pero no se documenta la fiabilidad de la política en tareas fuera de distribución.
-- Limitaciones de contexto o idioma: no aplica; no es un modelo de lenguaje.
-- Restricciones de licencia: la licencia `neurostar-competition-use` restringe el uso a la competición NeuroStar; el uso comercial fuera de ese marco no está autorizado según la licencia declarada. Es imprescindible revisar los términos completos antes de cualquier uso.
-- Acceso restringido (gated): la descarga requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la automatización de pipelines.
-- Ausencia de documentación técnica: no hay model card detallada, ni arquitectura, ni métricas, lo que dificulta la evaluación y el uso en producción.
-- Fecha de creación futura en los metadatos (2026-12-21): conviene verificar la integridad y procedencia del repositorio antes de confiar en él.
-- Cero descargas y cero likes: el repositorio no cuenta con validación comunitaria, lo que aumenta el riesgo de artefactos no verificados.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el repositorio.
+- Licencia `neurostar-competition-use`: restringe el uso; presumiblemente solo autoriza el uso dentro de la competicion NeuroStar y no permite uso comercial general. Revisar los terminos exactos antes de cualquier uso fuera de contexto.
+- Sin descargas ni likes registrados: no hay evidencia publica de validacion ni de exito en tareas reales.
+- No se documentan arquitectura, parametros, datos de entrenamiento ni benchmarks, por lo que no se puede evaluar su rendimiento relativo frente a alternativas.
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling ni capacidades linguisticas; las etiquetas de razonamiento no aplican.
+- Riesgo de sobreajuste al simulador (sim-to-real gap) no cuantificado.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mohhakami/ECM-473-NeuroStar-policy
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Isaac Lab (entorno referenciado en los tags): https://github.com/isaac-sim/IsaacLab
+- Isaac Sim (NVIDIA): https://developer.nvidia.com/isaac/sim

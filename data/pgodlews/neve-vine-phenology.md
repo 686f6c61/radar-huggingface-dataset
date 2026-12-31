@@ -2,102 +2,114 @@
 
 ## Resumen
 
-Névé Vine Phenology es una red neuronal física-guiada (physics-guided) y diferenciable de tamano ultrarreducido, desarrollada por el usuario pgodlews dentro de la familia de modelos "Névé". Su proposito es predecir las cuatro fases fenologicas de la vid (primera hoja/budburst, plena floracion, ablandamiento de la baya o veraison y vendimia) a partir de una serie diaria de temperaturas minimas y maximas, junto con latitud, longitud, altitud y cultivar. Sustituye las formulas clasicas de suma de grados-dia, que fallan en inviernos y primaveras calidos, por curvas de frio ("chill") y forzamiento ("forcing") suaves y aprendibles.
+Névé Vine Phenology es una red neuronal física-guiada (physics-guided) de tamaño ultrarreducido (2.240 parámetros por miembro en su checkpoint base, 5.061 en la variante con atención sobre historial) desarrollada por el usuario pgodlews. Resuelve un problema concreto de viticultura: predecir las cuatro etapas fenológicas de la vid (primera hoja/brotación, plena floración, ablandamiento del fruto y vendimia) a partir de una serie diaria de temperaturas mínima y máxima durante 457 días, junto con latitud, longitud, altitud y cultivar (Müller-Thurgau o Riesling).
 
-El modelo mas pequeno tiene 2.240 parametros (8,8 KB por miembro) y se distribuye como pesos safetensors en un repositorio de 0,0 GB. Se entrena con observaciones del servicio meteorologico aleman DWD (1991-2010, 3.086 secuencias) en ERA5. Su relevancia ahora es que demuestra que una red fisicamente guiada de 2.240 parametros puede superar a un HistGradientBoosting en error de prediccion de la vendimia, y que su salida (una curva de probabilidad monotona diaria) puede acoplarse a modelos de heladas para estimar el riesgo de helada tras el brote.
+Su relevancia radica en que sustituye las fórmulas clásicas de suma de grados-día por curvas diferenciables de frío invernal ("chill") y forzamiento primaveral ("forcing") que respetan la biología de la planta. Frente a la línea base de Parker day-60 heat, reduce el error absoluto medio (MAE) de vendimia de 11,66 días a 8,67 días en primaveras cálidas (2024-2025) sin observaciones locales, y hasta 5,42 días cuando se dispone de 1 a 5 años de registros previos del mismo viñedo.
+
+El modelo está pensado para acoplarse a un modelo de heladas (pgodlews/neve-frost-dual-height) y estimar el riesgo de helada justo después de la brotación. Se distribuye en formato safetensors con licencia CC-BY-4.0 y pipeline tabular-regression.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal physics-guided y diferenciable (familia Névé), sin detalle de capas en la model card |
-| Parametros totales | 2.240 (checkpoint `diff_pheno_weather_only`); 5.061 (checkpoint `site_history_attn`); tamano de archivo por 5 semillas ~44 KB y ~100 KB |
+| Arquitectura | Red neuronal física-guiada (physics-guided neural network) con curvas diferenciables de chill y forcing; variante con atención sobre historial local (`site_history_attn`) |
+| Parametros totales | 2.240 (checkpoint `diff_pheno_weather_only`); 5.061 (checkpoint `site_history_attn`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Secuencia de entrada fija de 457 dias diarios (1 de agosto del ano anterior a 31 de octubre) |
-| Tipos de cuantizacion | No disponible (pesos en float32, tamano de 8,8 KB por miembro) |
-| Idiomas soportados | No disponible (modelo numerico; cultivar codificado en el input) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (libreria PyTorch) |
+| Longitud de contexto | No disponible (entrada fija de 457 días de temperatura diaria + metadatos de sitio y cultivar) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; tamaño de ~8,8 KB por miembro) |
+| Idiomas soportados | No disponible (modelo numérico/tabular, sin procesamiento de lenguaje natural) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | safetensors (librería PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red neuronal physics-guided y diferenciable que modela de forma suave y aprendible las funciones de frio (chill) y forzamiento (forcing) de la vid, en lugar de fijar fechas de calendario. La entrada son 457 dias de pares (Tmin, Tmax) mas latitud, longitud, altitud y un identificador de cultivar (0 = Muller-Thurgau, 1 = Riesling). La salida es una curva de probabilidad estrictamente monotona por cada una de las cuatro fases, disenada para poder encadenarse con el modelo de heladas `pgodlews/neve-frost-dual-height`.
+La arquitectura es una red neuronal física-guiada de muy pocos parámetros que modela explícitamente las curvas de acumulación de frío invernal (chill) y de forzamiento térmico primaveral (forcing) como funciones diferenciables y aprendibles, en lugar de usar umbrales de calendario fijos. La entrada consiste en 457 días de temperaturas mínima y máxima (desde el 1 de agosto del año anterior hasta el 31 de octubre), junto con latitud, longitud, altitud y cultivar. La salida es una curva de probabilidad diaria estrictamente monótona para cada una de las cuatro etapas fenológicas, lo que permite obtener una función de masa de probabilidad (PMF) diaria calibrada.
 
-Se ofrecen dos checkpoints: `diff_pheno_weather_only` (2.240 parametros, solo meteorologia) y `site_history_attn` (5.061 parametros, con atencion sobre 0 a 5 anos de informes previos del mismo vinedo para adaptarse a su microclima). El entrenamiento se realizo con 3.086 secuencias del DWD aleman del periodo 1991-2010, usando el dataset `pgodlews/neve-era5`. La evaluacion se hizo fuera de muestra en anos futuros (2011-2023, n=1.103; y 2024-2025, n=71) y en celdas ERA5 no vistas espacialmente. No se documentan en la model card detalles de RLHF/DPO ni datos de composicion del dataset, dado que el objetivo es una tarea de regresion fenologica y no de generacion de texto.
+El entrenamiento se realizó sobre 3.086 secuencias del conjunto DWD (Deutscher Wetterdienst) del periodo 1991-2010, con el dataset asociado `pgodlews/neve-era5`. La variante `site_history_attn` añade un mecanismo de atención sobre un tensor `hist_feat` de forma (B, 5, 9) que codifica hasta 5 informes previos estrictamente anteriores del mismo viñedo (residuos de las cuatro etapas respecto a la predicción weather-only, observaciones normalizadas y log1p de la edad en años), con máscara `hist_mask` para el relleno. No se documentan datos de RLHF ni DPO; el ajuste es supervisado sobre observaciones fenológicas.
 
 ## Capacidades
 
-- Prediccion diaria y monotona de probabilidad para cuatro etapas fenologicas: primera hoja, plena floracion, ablandamiento (veraison) y vendimia, con conversion a dias esperados desde el 1 de marzo.
-- Incorporacion de variables geoespaciales (latitud, longitud, altitud) y de cultivar.
-- Ajuste opcional al microclima local mediante 0 a 5 informes historicos de la misma parcela (`site_history_attn`).
-- Salida acoplable a modelos de heladas para calcular exposicion al riesgo de helada tras el brote.
-- No es un modelo de lenguaje: no hace generacion de texto, razonamiento generalista, codigo ni tool calling.
-- Solo cubre dos cultivares alemanes (Muller-Thurgau y Riesling).
+- Predicción de cuatro etapas fenológicas de la vid: primera hoja (budburst), plena floración, ablandamiento del fruto (veraison) y vendimia.
+- Salida de una curva de probabilidad diaria estrictamente monótona por etapa, apta para modelos de riesgo acoplados.
+- Modelado de frío invernal y forzamiento térmico con curvas aprendibles que respetan la biología de la planta.
+- Adaptación al microclima local mediante el checkpoint `site_history_attn` con 0 a 5 años de registros previos del viñedo.
+- Manejo de dos cultivares: Müller-Thurgau y Riesling.
+- Integración con modelos de heladas (neve-frost-dual-height) para estimar exposición a heladas tras la brotación.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo numérico tabular, no de lenguaje).
 
 ## Casos de uso
 
-- Planificacion de operaciones de vendimia: a partir de la curva de dias esperados hasta vendimia por probabilidad acumulada, un productor programa la recoleccion y la mano de obra con mayor antelacion y con intervalos de confianza derivados de la curva monotona.
-- Gestion del riesgo de heladas en post-brotes: multiplicando la distribucion diaria de "primera hoja" del modelo por las probabilidades nocturnas de helada de `pgodlews/neve-frost-dual-height`, se reduce a la mitad las falsas alarmas a 2 m (de 41 a 20) y mejora el Brier de 0,0839 a 0,0783.
-- Asesoramiento agronomico a cooperativas: integrando la prediccion en un panel de campo para recomendar tratamientos defensivos, poda y muestreos, evitando calendarios fijos que fallan en primaveras calidas.
-- Adaptacion a microclimas de parcela: con 1 a 5 anos de notas historicas del mismo vinedo, `site_history_attn` reduce el error de vendimia en 2024-2025 de 11,66 dias (referencia Parker) a 5,42 dias, permitiendo un asesoramiento local de precision.
-- Investigacion climatica y fenologica: evaluando el impacto de anos anomalos sobre la fenologia de variedades especificas, con un modelo de 2.240 parametros que se puede ejecutar en bucle sobre rejillas ERA5 sin coste computacional apreciable.
-- Escenarios climaticos futuros en viticultura: dado que la entrada es una serie diaria de temperaturas, se puede alimentar con escenarios proyectados para estimar desplazamientos de la fenologia y del calendario de vendimia.
-- Control de calidad en bodega y logistica: anticipando cambios en la fecha de vendimia para ajustar capacidades de recepcion de uva y transporte con antelacion de semanas.
+- Planificación de vendimia en bodega: el modelo genera una PMF diaria de la fecha de vendimia a partir de las temperaturas de la temporada, permitiendo programar turnos de recolección y logística con antelación y cuantificar la incertidumbre en días.
+- Gestión del riesgo de heladas tras la brotación: acoplando la PMF de primera hoja con el modelo de heladas neve-frost-dual-height se obtiene la probabilidad de helada inmediatamente después del budburst, útil para decidir activación de sistemas antihelada.
+- Ajuste por microclima de parcela: con 1 a 5 años de registros previos del mismo viñedo, el checkpoint `site_history_attn` reduce el error de vendimia en primaveras cálidas de 11,66 a 5,42 días, lo que permite previsiones específicas por parcela.
+- Evaluación de impacto climático: al sustituir umbrales de calendario fijos por curvas de chill y forcing, el modelo captura el adelanto fenológico en inviernos y primaveras cálidas, útil para estudios de adaptación varietal.
+- Asistencia a decisiones de tratamientos fitosanitarios: las fechas previstas de floración y ablandamiento sirven para programar aplicaciones en ventanas fenológicas sensibles.
+- Investigación agronómica reproducible: con 2.240 parámetros y ~8,8 KB por miembro, el modelo es desplegable en entornos con recursos mínimos y auditable, adecuado para experimentos comparativos sobre series climáticas.
+- Sistemas de alerta temprana regional: combinando predicciones weather-only para muchas celdas de rejilla con datos ERA5 se pueden generar mapas de riesgo fenológico a escala regional sin observaciones locales.
 
 ## Benchmarks y rendimiento
 
-Resultados fuera de muestra extraidos de la model card:
+Resultados verificados fuera de muestra (años no vistos 2011-2025 y celdas de rejilla no vistas), según la model card:
 
-| Periodo (n) | Modelo | Primera hoja MAE (d) | Plena floracion MAE (d) | Ablandamiento MAE (d) | Vendimia MAE (d) | Sesgo vendimia (d) |
+| Periodo (n) | Modelo | First Green MAE (d) | Full Bloom MAE (d) | Softening MAE (d) | Harvest MAE (d) | Harvest Bias (d) |
 |---|---|---:|---:|---:|---:|---:|
-| 2011-2023 (1.103) | Mediana de calendario (F33) | 9,05 | 8,96 | 14,18 | 11,39 | +8,00 |
-| | Calor dia-60 Parker (F33) | 6,19 | 6,50 | 13,41 | 10,93 | +1,29 |
-| | Baseline fallido: reset naive tras ablandamiento | - | - | - | 16,05 | -2,02 |
-| | HistGradientBoosting | 7,34 | 8,02 | 14,94 | 10,92 | +6,89 |
-| | M3_DiffPheno (solo meteorologia, 2,2k params) | 6,18 | 6,24 | 12,94 | 8,77 | +5,37 |
-| | M3_MidSeason (shrinkage residual aprendido) | 6,18 | 6,00 | 13,06 | 8,00 | +4,25 |
-| | M3_SiteHistory (0..5 informes previos, 5k params) | 5,44 | 5,35 | 8,07 | 6,63 | +1,87 |
-| 2024-2025 primaveras calidas (71) | Calor dia-60 Parker (F33) | 5,58 | 7,93 | 13,69 | 11,66 | -8,11 |
-| | M3_DiffPheno (solo meteorologia) | 5,85 | 7,53 | 12,76 | 8,67 | +4,74 |
-| | M3_SiteHistory (0..5 informes previos) | 5,21 | 6,13 | 8,16 | 5,42 | -1,18 |
+| 2011-2023 (1.103) | Calendar median (F33) | 9,05 | 8,96 | 14,18 | 11,39 | +8,00 |
+| 2011-2023 (1.103) | Parker day-60 heat (F33) | 6,19 | 6,50 | 13,41 | 10,93 | +1,29 |
+| 2011-2023 (1.103) | Baseline fallida: reset desde softening | — | — | — | 16,05 | -2,02 |
+| 2011-2023 (1.103) | HistGradientBoosting | 7,34 | 8,02 | 14,94 | 10,92 | +6,89 |
+| 2011-2023 (1.103) | M3_DiffPheno (weather-only, 2,2k) | 6,18 | 6,24 | 12,94 | 8,77 | +5,37 |
+| 2011-2023 (1.103) | M3_MidSeason (residual shrinkage) | 6,18 | 6,00 | 13,06 | 8,00 | +4,25 |
+| 2011-2023 (1.103) | M3_SiteHistory_all (0..5 previos, 5k) | 5,44 | 5,35 | 8,07 | 6,63 | +1,87 |
+| 2011-2023 (n=963, ≥5 previos) | M3_Rolling5_Avg | 5,36 | 4,97 | 7,57 | 6,39 | +0,79 |
+| 2011-2023 (n=963, ≥5 previos) | M3_SiteHistory_Attn (5k + PMF) | 5,26 | 5,03 | 7,89 | 6,48 | +1,66 |
+| 2024-2025 (71) | Parker day-60 heat (F33) | 5,58 | 7,93 | 13,69 | 11,66 | -8,11 |
+| 2024-2025 (71) | M3_DiffPheno (weather-only) | 5,85 | 7,53 | 12,76 | 8,67 | +4,74 |
+| 2024-2025 (71) | M3_SiteHistory_all (0..5 previos) | 5,21 | 6,13 | 8,16 | 5,42 | -1,18 |
+| 2024-2025 (n=66, ≥5 previos) | M3_Rolling5_Avg | 5,45 | 5,43 | 7,17 | 5,53 | -1,34 |
+| 2024-2025 (n=66, ≥5 previos) | M3_SiteHistory_Attn | 5,20 | 6,06 | 7,98 | 5,32 | -1,10 |
 
-Acoplamiento extremo a extremo con el modelo de heladas (419 informes alemanes, 2013-2025): las falsas alarmas de helada post-brotes a 2 m se reducen de 41 a 20, con Brier de 0,0839 a 0,0783 y 120 aciertos frente a 126; a 5 cm supera a la linea base F100 (0,1305 frente a 0,1384) sin observaciones locales.
+Acoplamiento con modelo de heladas (419 informes de vid alemanes, 2013-2025):
+
+- PMF de primera hoja de M3 × neve-frost-dual-height a 5 cm sin observaciones locales: Brier 0,1305 frente a 0,1384 de F100 (294 aciertos / 67 falsos).
+- PMF de M3 × M1B Prior a 2 m con calibración previa de heladas: Brier 0,1500 frente a 0,1547 (71 aciertos / 32 falsos).
+- PMF de M3 × M1B Regional a 2 m sin observaciones locales: Brier 0,1981 frente a 0,1955 de F100 (84 aciertos / 85 falsos), ligeramente peor.
+- Con fecha real de primera hoja observada × M1B Prior, las falsas alarmas a 2 m se reducen a la mitad (41 → 20; Brier 0,0839 → 0,0783).
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el checkpoint `diff_pheno_weather_only` (2.240 parametros, ~8,8 KB por miembro) y el `site_history_attn` (5.061 parametros) se ejecutan en CPU sin GPU, con consumo de memoria negligible.
-- VRAM estimada: practicamente nula; el cuello de botella sera el tamano del lote si se procesan rejillas extensas, no el modelo.
-- GPU recomendadas: no necesarias; cualquier GPU moderna (RTX 4090, A100, H100) es sobredimensionada para este modelo.
-- Cabe en cualquier dispositivo de consumo, incluidos moviles y Raspberry Pi.
-- Opciones de despliegue: PyTorch con el codigo MIT "standalone" que acompana al repositorio (`modeling_phenology.PhenologyEnsemble`); no se documenta soporte de vLLM, llama.cpp, Ollama o TGI, dado que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles en la model card; previsiblemente del orden de milisegundos por secuencia en CPU.
+- VRAM estimada para inferencia: inferior a 1 MB por miembro (2.240 parámetros, ~8,8 KB de pesos en safetensors; ~44 KB el archivo de 5 semillas). Cabe en cualquier dispositivo.
+- GPU recomendadas: ninguna en particular; el modelo puede ejecutarse en CPU sin problema. Cualquier GPU consumer (RTX 4090, RTX 3060, incluso iGPU) es sobrada.
+- Cabe en consumer GPU: sí, con enorme margen.
+- Opciones de despliegue: PyTorch nativo (librería declarada), carga directa de safetensors. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo tabular).
+- Latencia y throughput estimados: no disponibles de forma explícita; por el tamaño (2.240 parámetros) la inferencia es prácticamente instantánea incluso en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada/contexto | Vendimia MAE 2011-2023 (d) | Vendimia MAE 2024-2025 (d) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Névé Vine Phenology (weather-only) | 2.240 | 457 dias + geolocalizacion + cultivar | 8,77 | 8,67 | MIT | Hugging Face |
-| Névé Vine Phenology (site_history_attn) | 5.061 | 457 dias + 0..5 informes previos | 6,63 | 5,42 | MIT | Hugging Face |
-| Calor dia-60 Parker (formula clasica) | 0 | Grados-dia desde 1 marzo | 10,93 | 11,66 | - | Libro de referencia |
-| Mediana de calendario (F33) | 0 | Fechas fijas | 11,39 | No reportado | - | Referencia historica |
-| HistGradientBoosting | No disponible | Series diarias | 10,92 | No reportado | No disponible | Baseline interno |
-
-No se identifican otros modelos publicos comparables de fenologia de la vid en la informacion disponible.
+| Modelo | Parámetros | Contexto/entrada | Rendimiento (Harvest MAE, 2024-2025) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Névé Vine Phenology (weather-only) | 2.240 | 457 días + metadatos | 8,67 d | CC-BY-4.0 | Hugging Face |
+| Névé Vine Phenology (site_history_attn) | 5.061 | 457 días + metadatos + 0..5 años previos | 5,42 d (5,32 d con ≥5 previos) | CC-BY-4.0 | Hugging Face |
+| Parker day-60 heat (F33) | Fórmula clásica | Serie térmica | 11,66 d | No aplica | Método publicado |
+| Calendar median (F33) | Estadístico | Calendario | 11,39 d (2011-2023) | No aplica | Método publicado |
+| HistGradientBoosting | No disponible | Serie térmica | 10,92 d (2011-2023) | No disponible | Referencia interna del benchmark |
 
 ## Limitaciones y advertencias
 
-- Solo dos cultivares alemanes (Muller-Thurgau, Riesling); otras variedades o climas mediterraneos/hemisferio sur requieren fine-tuning o adaptacion con historial local.
-- La vendimia depende en parte de decisiones humanas (estilo de vino, acidez, presion de enfermedades, disponibilidad de mano de obra), no solo de temperatura; por eso el error con solo meteorologia queda en ~8,7 dias.
-- El baseline de reinicio de grados-dia tras el ablandamiento produce un error catastrofico de 16,05 dias; no se recomienda esa aproximacion.
-- La salida del modelo es una probabilidad monotona; su fiabilidad fuera de la ventana 1991-2025 o fuera de celdas ERA5 es incierta y no se documenta.
-- Sesgos no disponibles explicitamente en la model card, aunque el sesgo de vendimia permanece (+4,74 d en primaveras calidas incluso con site_history_attn, -1,18 d con historial).
-- Licencia MIT: uso comercial permitido, siempre que se mantenga la atribucion y el aviso de licencia.
-- Antes de usar en produccion con variedades o regiones distintas se recomienda recalibrar con observaciones locales.
+- Entrenado únicamente con datos DWD de Alemania (1991-2010); la transferencia a otras regiones vitícolas no está validada.
+- Solo cubre dos cultivares (Müller-Thurgau y Riesling); no se documenta comportamiento en otras variedades.
+- El sesgo de vendimia en el checkpoint weather-only es de +4,74 días en primaveras cálidas (2024-2025), lo que puede ser relevante si no se dispone de historial local.
+- La variante `site_history_attn` depende de 0 a 5 años de registros previos del mismo viñedo; sin ellos, el rendimiento se degrada al del modelo weather-only.
+- Los checkpoints distribuidos se entrenaron sobre las 3.086 secuencias DWD 1991-2010 (todas las celdas) para cobertura de despliegue, por lo que las métricas de config.json reflejan evaluación temporal, no de celdas no vistas.
+- El acoplamiento con el modelo de heladas a 2 m sin observaciones locales está ligeramente por detrás de la línea base F100 (Brier 0,1981 frente a 0,1955).
+- Licencia CC-BY-4.0: permite uso comercial con atribución; verificar obligaciones de atribución en producción.
+- Es un modelo numérico tabular; no procesa lenguaje natural ni admite tool calling ni agentes.
+- Riesgo de alucinación no aplica en el sentido habitual (no genera texto), pero sí existe riesgo de extrapolación fuera del rango climático de entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pgodlews/neve-vine-phenology
+- Dataset asociado: https://huggingface.co/datasets/pgodlews/neve-era5
 - Modelo de heladas acoplado: https://huggingface.co/pgodlews/neve-frost-dual-height
-- Dataset de entrenamiento: https://huggingface.co/datasets/pgodlews/neve-era5
-- Resultados y ficheros de evaluacion citados en la model card: `results/m3_phenology_summary.csv` y `results/m3_coupled_f98_f100.csv` (dentro del repositorio del modelo)
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada
+- Resultados del benchmark (referenciados en la model card): `results/m3_phenology_summary.csv`
+- Resultados de acoplamiento (referenciados en la model card): `results/m3_coupled_f98_f100.csv`
+- Gráfico comparativo (referenciado en la model card): `assets/m3_phenology_comparison.svg`

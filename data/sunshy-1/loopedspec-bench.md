@@ -2,87 +2,84 @@
 
 ## Resumen
 
-LoopedSpec-Bench es un repositorio de benchmark y artefactos de investigación publicado por el usuario sunshy-1 el 25 de diciembre de 2026, orientado a evaluar decodificación especulativa (speculative decoding) sobre modelos de arquitectura "looped transformer". El repositorio principal agrupa cabezales de borrador (draft models) entrenados para tres modelos objetivo: ByteDance/Ouro-1.4B, ByteDance/Ouro-2.6B y thinkingmachines/Inkling-2-Mini.
+LoopedSpec-Bench es un repositorio de pesos y artefactos de investigación publicado por el usuario sunshy-1 en Hugging Face, asociado al artículo "The Generalist Edge: Revisiting Speculative Decoding for Looped Transformers" (arXiv:2612.41996). No se trata de un modelo de lenguaje generativo en sí, sino de un banco de modelos borrador (draft models) para decodificación especulativa, entrenados sobre modelos objetivo concretos: Ouro-1.4B, Ouro-2.6B (ambos de ByteDance) e Inkling-2-Mini (de thinkingmachines).
 
-La propuesta técnica es doble: por un lado, cabezales DFlash y DSpark (y un tercer método, LoopAhead, solo para Inkling-2-Mini) que predicen tokens futuros para acelerar la decodificación autorregresiva; por otro, un arnés de evaluación que mide speedup frente a decodificación autorregresiva y longitud media de aceptación, tanto en peticiones individuales como con continuous batching. El trabajo se acompaña de un artículo titulado "The Generalist Edge: Revisiting Speculative Decoding for Looped Transformers".
+El problema que aborda es la desaceleración de la decodificación especulativa en transformers "looped", donde el mismo bloque se aplica repetidamente, lo que complica el diseño de borradores eficientes. La colección propone tres variantes de borrador (DFlash, DSpark y LoopAhead) que se evalúan con tareas como GSM8K midiendo speedup frente a decodificación autorregresiva y longitud media de aceptación, tanto en peticiones individuales como con continuous batching.
 
-Es relevante ahora porque los transformadores con bucles de iteración (Ouro, Inkling) rompen supuestos habituales de la decodificación especulativa: la profundidad efectiva de cómputo no es fija y el borrador debe modelar la dinámica iterativa del objetivo. El repositorio pesa 3,4 GB y se distribuye en formato safetensors/PyTorch, con los pesos de cada borrador en repositorios separados.
+El repositorio ocupa 3,4 GB y contiene carpetas con los pesos safetensors de los borradores, además de instrucciones de descarga y evaluación. Es relevante como referencia técnica para quien quiera acelerar la inferencia de modelos Ouro o Inkling-2-Mini con decodificación especulativa, aunque no es un modelo listo para usar como asistente directo.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformers (modelos objetivo Ouro e Inkling) con cabezales de borrador para decodificación especulativa |
-| Parametros totales | No disponible para los borradores; los objetivos son de 1,4B (Ouro-1.4B), 2,6B (Ouro-2.6B) e Inkling-2-Mini (tamaño no disponible) |
-| Parametros activos | No disponible (no se indica que los objetivos sean MoE) |
+| Arquitectura | Transformers looped (modelos objetivo); modelos borrador específicos para decodificación especulativa (DFlash, DSpark, LoopAhead) |
+| Parametros totales | No disponible (el repo ocupa 3,4 GB, sin desglose por artefacto) |
+| Parametros activos | No aplica (no se describe como MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors/PyTorch; no se publican GGUF ni cuantizaciones) |
-| Idiomas soportados | No disponibles |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | safetensors / PyTorch |
+| Formato de pesos | Safetensors (tags: safetensors, pytorch) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura interna del borrador ni del objetivo más allá de etiquetarlo como "looped transformer". Los modelos objetivo son ByteDance/Ouro-1.4B y Ouro-2.6B (de la familia Ouro, de ByteDance) y thinkingmachines/Inkling-2-Mini. Los métodos de borrador son DFlash (disponible para los tres objetivos), DSpark (disponible para Ouro-1.4B y Ouro-2.6B) y LoopAhead (solo para Inkling-2-Mini). La nota de la model card indica que DDTree reutiliza los pesos de DFlash para el mismo objetivo, lo que sugiere que el pipeline de evaluación incluye decodificación especulativa en árbol además de la variante lineal.
+Los modelos objetivo declarados son Ouro-1.4B, Ouro-2.6B (ByteDance) e Inkling-2-Mini (thinkingmachines), todos del tipo "looped transformer". Sobre ellos se entrenan borradores especulativos con tres enfoques distintos: DFlash, DSpark y LoopAhead. DFlash está disponible para los tres objetivos; DSpark para Ouro-1.4B y Ouro-2.6B; y LoopAhead solo para Inkling-2-Mini. Adicionalmente se menciona que DDTree reutiliza los pesos de DFlash para el mismo objetivo.
 
-No se publican datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF, DPO o supervisión específica. Tampoco se describe la función de pérdida de los borradores ni el esquema de entrenamiento. La única información reproducible disponible es el arnés de evaluación: el script `code/run.sh` acepta `--models`, `--tasks` (por ejemplo `GSM8K`) y `--methods` (por ejemplo `DFlash`), y reporta dos métricas: speedup frente a decodificación autorregresiva y longitud media de aceptación, en dos regímenes (single request y continuous batching).
+La model card no detalla número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO. El material disponible indica que el entrenamiento y la evaluación se documentan en el repositorio de GitHub del proyecto (github.com/sunshy-1/LoopedSpec-Bench) y en el artículo arXiv:2612.41996. La innovación descrita es el propio diseño de borradores para transformers looped, una familia donde la decodificación especulativa presenta dificultades adicionales respecto a transformers estándar.
 
 ## Capacidades
 
-- Decodificación especulativa: cabezales borrador para Ouro-1.4B, Ouro-2.6B e Inkling-2-Mini con tres métodos (DFlash, DSpark, LoopAhead) y decodificación en árbol (DDTree) usando los mismos pesos de DFlash.
-- Evaluación reproducible: pipeline en Python que mide speedup y longitud media de aceptación en peticiones individuales y con continuous batching.
-- Evaluación por tareas: el arnés está diseñado para tareas como GSM8K mediante el argumento `--tasks`.
-- Especialización en arquitecturas iterativas: los métodos están pensados para el caso de looped transformers, donde la profundidad de cómputo es variable.
-- No disponible: capacidades lingüísticas propias del borrador (no es un modelo generativo autónomo, hereda las del objetivo), tool calling, uso como agente, visión, audio, modos de razonamiento extendido o multilingüismo documentado.
+- Aceleración de inferencia mediante decodificación especulativa sobre modelos Ouro-1.4B, Ouro-2.6B e Inkling-2-Mini.
+- Tres variantes de borrador: DFlash, DSpark y LoopAhead, según objetivo.
+- Evaluación en tareas como GSM8K con métricas de speedup y longitud media de aceptación.
+- Soporte para peticiones individuales y continuous batching.
+- Compatibilidad con librerías de inferencia basadas en PyTorch/safetensors.
+- No se documentan capacidades de generación, visión, tool calling, agentes ni multilingüismo propias: el artefacto es un componente de aceleración, no un modelo de propósito general.
 
 ## Casos de uso
 
-- Aceleración de inferencia en producción para modelos Ouro: integrar el borrador DFlash o DSpark delante de Ouro-1.4B u Ouro-2.6B en el servidor de inferencia para reducir la latencia por token, evaluando antes el speedup en la carga real. Es adecuado porque los pesos están publicados para ambos objetivos.
-- Investigación sobre decodificación especulativa en arquitecturas con bucles: reproducir las cifras del artículo "The Generalist Edge" con el arnés incluido, comparando DFlash, DSpark y LoopAhead sobre GSM8K y midiendo la longitud media de aceptación.
-- Evaluación de servidores con continuous batching: usar el arnés para medir el speedup en régimen de lote continuo, que es el caso realista de un motor tipo vLLM, frente al régimen de petición única.
-- Desarrollo de nuevos cabezales de borrador: los scripts de entrenamiento del repositorio de GitHub permiten reentrenar sobre Ouro-1.4B, Ouro-2.6B o Inkling-2-Mini y comparar contra los DFlash y DSpark publicados.
-- Selección de método de spec decoding para Inkling-2-Mini: el repositorio ofrece DFlash y LoopAhead para el mismo objetivo, lo que permite medir cuál acepta más tokens por paso antes de elegir uno en despliegue.
-- Reproducción de resultados académicos: usar los commits concretos de los modelos base referenciados en la model card para fijar versiones exactas en un experimento reproducible.
-- Prototipado de decodificación en árbol: aplicar DDTree con los pesos de DFlash sobre el objetivo correspondiente para explorar configuraciones de árbol sin entrenar un borrador nuevo.
+- Aceleración de inferencia de Ouro-1.4B en entornos de investigación: cargando el borrador DFlash o DSpark junto al objetivo, se puede medir el speedup en tareas como GSM8K antes de desplegar el modelo en un servicio interno.
+- Evaluación comparativa de estrategias de decodificación especulativa: el repo permite contrastar DFlash, DSpark y, en Inkling-2-Mini, LoopAhead bajo las mismas condiciones de prompts y batching.
+- Investigación sobre transformers looped: base para reproducir los resultados de arXiv:2612.41996 y extender el estudio a otros modelos looped.
+- Servicios de generación de bajo perfil con continuous batching: el batching continuo documentado permite evaluar si el speedup se mantiene en cargas concurrentes, lo que interesa a equipos con GPUs modestas.
+- Integración en pipelines de despliegue PyTorch: los pesos en safetensors se integran con servidores de inferencia que soporten decodificación especulativa basada en borradores separados.
+- Referencia académica y docente: útil para explicar cómo funciona la decodificación especulativa y por qué los transformers looped requieren borradores específicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card describe qué métricas reporta el arnés (speedup sobre decodificación autorregresiva y longitud media de aceptación, en petición única y con continuous batching) y cita la tarea GSM8K como ejemplo, pero no incluye cifras.
+No se han publicado resultados numéricos de benchmarks en la información disponible. La model card indica que se reportan speedup sobre decodificación autorregresiva y longitud media de aceptación (single request y continuous batching), pero no incluye las cifras. No se inventan valores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como cifra publicada. Como referencia de partida, los objetivos son de 1,4B y 2,6B parámetros; la huella debe incluir el modelo objetivo, el borrador y la caché KV, que depende del contexto (longitud de contexto no disponible).
-- GPU recomendadas: no disponibles en la documentación. Los tamaños objetivo permiten en teoría ejecución en GPU de consumo con VRAM suficiente, pero no hay datos publicados de configuraciones probadas.
-- Cabida en GPU de consumo: no confirmado; el repositorio ocupa 3,4 GB repartidos entre los distintos borradores, que se descargan por separado.
-- Opciones de despliegue: el repositorio proporciona un arnés de evaluación en PyTorch (GitHub sunshy-1/LoopedSpec-Bench) con descarga vía `hf download`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el arnés está pensado precisamente para medirlos (speedup y longitud media de aceptación) en el hardware del usuario.
+- El repositorio pesa 3,4 GB, lo que sugiere requisitos de VRAM moderados para los borradores, pero no se especifica desglose por artefacto.
+- El modelo objetivo (Ouro-1.4B, Ouro-2.6B o Inkling-2-Mini) debe cargarse en paralelo; su VRAM depende del tamaño y cuantización elegidos, datos no disponibles en esta ficha.
+- GPU recomendadas: no disponibles de forma explícita; por tamaño de los objetivos, caben presumiblemente en GPUs consumer con 8–24 GB según cuantización, pero no hay confirmación oficial.
+- Despliegue: la model card cita código PyTorch y comandos de descarga `hf download`; la librería de inference concreta (vLLM, llama.cpp, TGI) no se especifica.
+- Latencia y throughput: no disponibles numéricamente; la evaluación propuesta mide speedup y aceptación, pero sin cifras publicadas en la información recibida.
 
 ## Comparativa con modelos similares
 
-No disponible: no hay cifras publicadas en la documentación para comparar con otros borradores de decodificación especulativa (por ejemplo, variantes EAGLE, Medusa o borradores desplegados con motores de inferencia) ni se ofrecen resultados de speedup que permitan un contraste numérico.
+No disponible. La información recibida no incluye modelos comparables ni resultados de los propios borradores frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se declara licencia para el repositorio LoopedSpec-Bench. Antes de cualquier uso comercial hay que consultar la licencia de los modelos base (ByteDance/Ouro-1.4B, ByteDance/Ouro-2.6B y thinkingmachines/Inkling-2-Mini) y obtener autorización del autor.
-- Modelo de investigación con nula tracción: 0 descargas y 0 likes en el momento de la consulta y creado dos días antes; no hay evidencia de uso en producción ni de mantenimiento continuado.
-- Los borradores no son modelos generativos independientes: dependen de un objetivo concreto y de su versión exacta (la model card fija commits de los modelos base); cambiar de versión del objetivo puede invalidar el borrador.
-- Cobertura desigual de métodos: LoopAhead solo existe para Inkling-2-Mini y DSpark no está para el mismo objetivo, de modo que la comparación entre los tres métodos no es completa.
-- Ausencia de documentación técnica: no se detallan datos de entrenamiento, cuantizaciones disponibles ni requisitos de hardware, lo que dificulta estimar el coste de despliegue.
-- Riesgo de alucinación y sesgos: no evaluables para el borrador en sí; en decodificación especulativa, las discrepancias con el objetivo se corrigen y el texto final lo produce el modelo objetivo, cuyas limitaciones aplican (sesgos, idiomas, seguridad).
-- Longitud de contexto e idiomas no disponibles: no se puede planificar el coste de caché KV ni confirmar cobertura de castellano.
+- Es un artefacto de investigación, no un modelo de propósito general; no debe usarse como asistente directamente.
+- Licencia no especificada: no se puede asumir uso comercial ni redistribución.
+- Idiomas soportados no disponibles; el comportamiento multilingüe no está documentado.
+- No se indica la ventana de contexto de los modelos objetivo en el material recibido.
+- Depende de versiones concretas de los pesos base (se citan commits específicos de Ouro-1.4B, Ouro-2.6B e Inkling-2-Mini), por lo que cambios en el base model pueden romper la compatibilidad.
+- El repositorio mezcla artefactos originales (tres DFlash y dos DSpark) con nuevas cabeceras (LoopAhead) publicadas por separado; conviene revisar qué carpeta corresponde a cada uso.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible, al no ser un modelo generativo.
 
 ## Enlaces
 
-- Repositorio principal en Hugging Face: https://huggingface.co/sunshy-1/LoopedSpec-Bench
-- Archivos y versiones: https://huggingface.co/sunshy-1/LoopedSpec-Bench/tree/main
+- Hugging Face: https://huggingface.co/sunshy-1/LoopedSpec-Bench
 - Colección con los seis borradores: https://huggingface.co/collections/sunshy-1/loopedspec-bench
-- Código de entrenamiento y evaluación: https://github.com/sunshy-1/LoopedSpec-Bench
-- Ouro-1.4B-DFlash: https://huggingface.co/sunshy-1/Ouro-1.4B-DFlash
-- Ouro-1.4B-DSpark: https://huggingface.co/sunshy-1/Ouro-1.4B-DSpark
-- Ouro-2.6B-DFlash: https://huggingface.co/sunshy-1/Ouro-2.6B-DFlash
-- Ouro-2.6B-DSpark: https://huggingface.co/sunshy-1/Ouro-2.6B-DSpark
-- Inkling-2-Mini-DFlash: https://huggingface.co/sunshy-1/Inkling-2-Mini-DFlash
-- Inkling-2-Mini-LoopAhead: https://huggingface.co/sunshy-1/Inkling-2-Mini-LoopAhead
-- Modelo base ByteDance/Ouro-1.4B: https://huggingface.co/ByteDance/Ouro-1.4B/tree/574fa66cb8bf5abdc979642d01cf2b79b16bfab1
-- Modelo base ByteDance/Ouro-2.6B: https://huggingface.co/ByteDance/Ouro-2.6B/tree/1ed04250da1a9936042725d302e81c8fa2ab5abd
-- Modelo base thinkingmachines/Inkling-2-Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/ed40e7da625f594fc9c4990f5f66be24873c22d7
+- Repositorio de código y evaluación: https://github.com/sunshy-1/LoopedSpec-Bench
+- Paper (arXiv:2612.41996): https://arxiv.org/abs/2612.41996
+- Ouro-1.4B (base): https://huggingface.co/ByteDance/Ouro-1.4B
+- Ouro-2.6B (base): https://huggingface.co/ByteDance/Ouro-2.6B
+- Inkling-2-Mini (base): https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Borradores DFlash y DSpark de Ouro-1.4B: https://huggingface.co/sunshy-1/Ouro-1.4B-DFlash, https://huggingface.co/sunshy-1/Ouro-1.4B-DSpark
+- Borradores DFlash y DSpark de Ouro-2.6B: https://huggingface.co/sunshy-1/Ouro-2.6B-DFlash, https://huggingface.co/sunshy-1/Ouro-2.6B-DSpark
+- Borradores de Inkling-2-Mini: https://huggingface.co/sunshy-1/Inkling-2-Mini-DFlash, https://huggingface.co/sunshy-1/Inkling-2-Mini-LoopAhead

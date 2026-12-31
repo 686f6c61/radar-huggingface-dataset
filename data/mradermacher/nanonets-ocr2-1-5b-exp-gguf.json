@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Nanonets-OCR2-1.5B-exp-GGUF",
+  "slug": "mradermacher-nanonets-ocr2-1-5b-exp-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Nanonets-OCR2-1.5B-exp-GGUF",
+  "created_at": "2025-10-13T23:52:56.000Z",
+  "updated_at": "2026-12-31T14:37:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "transformers",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "OCR",
+    "image-to-text",
+    "pdf2markdown",
+    "VQA",
+    "multilingual",
+    "base_model:nanonets/Nanonets-OCR2-1.5B-exp",
+    "base_model:quantized:nanonets/Nanonets-OCR2-1.5B-exp",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 472,
+  "trending_score": 0,
+  "parameters": 982140416,
+  "parameters_human": "982.1M",
+  "storage_bytes": 11322029376,
+  "storage_human": "11.3 GB",
+  "context_length": 32768,
+  "base_model": "nanonets/Nanonets-OCR2-1.5B-exp",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

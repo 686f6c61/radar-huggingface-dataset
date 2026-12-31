@@ -2,90 +2,84 @@
 
 ## Resumen
 
-`liushifu/qwen3-vl-embedding-2b-hazard` es un repositorio de pesos en formato safetensors alojado en Hugging Face por el usuario `liushifu`, con arquitectura declarada `qwen3_vl` y licencia Apache 2.0. Por el nombre del repositorio se infiere que se trata de un modelo derivado de la familia Qwen3-VL orientado a generación de embeddings multimodales (texto e imagen) con un ajuste específico sobre la tarea de "hazard" (detección de peligros), aunque la model card publicada no contiene más que la línea de licencia y no documenta el propósito exacto del ajuste.
+`liushifu/qwen3-vl-embedding-2b-hazard` es un modelo de embeddings de retrieval textual obtenido por ajuste fino (finetune) del modelo base `Qwen/Qwen3-VL-Embedding-2B`, publicado por el usuario liushifu. El modelo está especializado en la recuperación semántica sobre una base de normativa de peligros y seguridad (hazard), tal como indica el autor en la model card en chino y en su proyecto asociado HazardRAG.
 
-El repositorio ocupa 4,3 GB y declara 2.127.532.032 parámetros totales según los metadatos del Hub, lo que sitúa al modelo en la categoría de 2B parámetros, coherente con la variante Qwen3-VL-2B. Es relevante porque los modelos de embeddings multimodales de tamaño pequeño permiten desplegar búsqueda semántica sobre texto e imágenes en hardware modesto, pero en este caso la ausencia total de documentación técnica, benchmarks y ejemplos de uso limita seriamente su evaluación previa a producción.
+El propósito del modelo es codificar consultas de búsqueda como vectores densos normalizados para recuperar documentos de una base de normativa de riesgos mediante similitud coseno. Con 2.127.532.032 parámetros almacenados en el repo de Hugging Face y pesos en safetensors (4.3 GB de repositorio), se trata de un modelo de 2B parámetros orientado a tareas de sentence-similarity en el pipeline de Hugging Face.
 
-No se dispone de información sobre el proceso de entrenamiento, el dataset utilizado ni las métricas de evaluación. Cualquier uso en producción debería ir precedido de una validación propia exhaustiva.
+Su relevancia actual es limitada pero concreta: demuestra el patrón de adaptar un modelo de embeddings multimodal de Qwen3-VL a un dominio muy específico (normativa de hazard, términos técnicos en chino como "压差计 渗航煤") para construir un sistema RAG (HazardRAG) sobre este tipo de legislación o procedimientos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen3_vl` (familia Qwen3-VL, transformer multimodal) |
-| Parametros totales | 2.127.532.032 (≈2,13B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | qwen3_vl (familia Qwen3-VL; embeddings de texto sobre backbone Qwen3-VL) |
+| Parametros totales | 2.127.532.032 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Idiomas soportados | chino (zh); el resto no disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 4,3 GB |
-| Pipeline declarado | no disponible |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La etiqueta de arquitectura del Hub es `qwen3_vl`, lo que indica que los pesos derivan de la arquitectura Qwen3-VL, un transformer multimodal con codificador visual y torre de lenguaje. El número de parámetros (2,13B) coincide con la variante de 2B de esa familia. Sin embargo, la model card no aporta detalles sobre la configuración concreta (número de capas, dimensión oculta, resolución de imagen soportada, mecanismo de atención) ni sobre cómo se ha obtenido este checkpoint a partir del modelo base.
+El modelo hereda la arquitectura Qwen3-VL del base `Qwen/Qwen3-VL-Embedding-2B` y se usa a través de la clase `Qwen3VLModel` de `transformers` junto con `AutoProcessor`. El procedimiento de inferencia descrito en la model card consiste en formatear la consulta con un system prompt fijo (`Represent the user's input.`), procesar la secuencia, extraer el hidden state del último token y aplicar normalización L2 para obtener un vector. No se emplea decodificación generativa sino pooling por último token sobre la última hidden state.
 
-No hay información sobre el dataset de ajuste, el número de tokens de entrenamiento, la composición de los datos ni si se emplearon técnicas de alineación como RLHF, DPO o ajuste supervisado. Tampoco se documenta la estrategia de pooling o normalización usada para producir embeddings, dato crítico en un modelo de este tipo. El sufijo `hazard` sugiere un ajuste específico del dominio, pero su naturaleza (clasificación, recuperación, detección de riesgos) no está descrita.
+El modelo es un ajuste fino del base Qwen3-VL-Embedding-2B (tags `base_model:finetune`), orientado a un corpus de normativa de hazard y con datos en chino. No hay información pública en la model card sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO, contrastiva) ni hiperparámetros del finetune. Tampoco se describe ninguna innovación técnica adicional más allá del uso del último token como representación.
 
 ## Capacidades
 
-- Generación de embeddings multimodales (texto e imagen), inferida del nombre del repositorio y de la arquitectura `qwen3_vl`; no confirmada en la model card.
-- Procesamiento de lenguaje natural y visión por computador, heredado de la familia Qwen3-VL; no verificado para este checkpoint.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (el campo de idiomas del Hub está vacío).
-- Modo de razonamiento con etiquetas think: no disponible.
-- Cualquier capacidad específica del ajuste "hazard": no documentada.
+- Generación de embeddings de texto para búsqueda semántica (pipeline `sentence-similarity`).
+- Recuperación en la base de normativa de hazard (HazardRAG) mediante similitud coseno de vectores normalizados con L2.
+- Manejo de consultas en chino con terminología técnica del dominio de riesgos/peligros.
+- Codificación con system prompt configurable (`Represent the user's input.`) mediante plantilla de chat.
+- Integración con `transformers` (`AutoProcessor` y `Qwen3VLModel`).
+- No se documentan capacidades de tool calling, agentes, visión, audio, math o razonamiento explícito en la información disponible; las capacidades multimodales del base Qwen3-VL-Embedding-2B no están confirmadas en el ajuste publicado.
 
 ## Casos de uso
 
-- Búsqueda semántica multimodal: si el modelo produce embeddings de texto e imagen en un espacio compartido, podría indexar un catálogo de productos o documentos con imágenes y recuperar por similitud semántica. Requiere validar primero que el checkpoint efectivamente genera embeddings y no texto.
-- Clasificación de riesgos en inspección visual: el sufijo `hazard` apunta a un posible uso en detección de peligros en imágenes (EPI, señalización, condiciones inseguras). Sería necesario un conjunto de validación propio para confirmar que el ajuste funciona.
-- Filtrado de contenido en pipelines de moderación: embeddings de 2B parámetros permiten comparar documentos o imágenes contra prototipos de contenido no deseado con coste de inferencia bajo.
-- Recuperación aumentada (RAG) sobre documentación técnica con figuras: un modelo multimodal de 2B puede indexar manuales con diagramas y recuperar fragmentos relevantes en una GPU consumer.
-- Deduplicación de datasets multimodales: calcular embeddings de imágenes y textos para detectar duplicados cercanos antes de entrenar otros modelos.
-- Búsqueda en catálogos de e-commerce: similitud entre consultas textuales y fichas de producto con fotografía, desplegable en CPU o GPU modesta si el modelo se cuantiza.
-- Análisis de documentos escaneados con riesgo asociado: extracción de representaciones para priorizar revisiones humanas en flujos de seguros o auditoría.
+- Búsqueda semántica sobre normativa de hazard: el modelo codifica la consulta del operario (por ejemplo, "压差计 渗航煤") y recupera fragmentos relevantes de una base normativa mediante similitud coseno, usando la normalización L2 descrita por el autor.
+- Asistente RAG (HazardRAG) para técnicos de seguridad: integrar el modelo como componente de recuperación en un pipeline donde un LM generativo responde preguntas citando normativa recuperada.
+- Onboarding y consulta interna de procedimientos: indexar el corpus de normas de seguridad y permitir búsqueda en lenguaje natural sobre el vocabulario específico del sector, aprovechando el ajuste al dominio.
+- Verificación de cumplimiento: dada una descripción de situación o defecto, recuperar las cláusulas aplicables antes de redactar informes o acciones correctivas.
+- Clasificación y agrupación de incidencias: usar los embeddings para agrupar incidentes o hallazgos similares (clustering) y detectar patrones recurrentes en registros históricos.
+- Construcción de índices vectoriales de dominio en chino: poblar bases vectoriales (FAISS, Milvus, Qdrant, etc.) con documentos y recuperar por top-k para downstream tasks de extracción o resumen.
+- Sistema de soporte a auditorías: recuperar simultáneamente cláusulas de normativa próxima a una observación de auditoría para apoyar la redacción de hallazgos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 4,3 GB solo para pesos, más overhead de activaciones y del codificador visual; en la práctica, entre 6 y 8 GB.
-- VRAM estimada en cuantización de 8 bits: alrededor de 2,5 a 3,5 GB.
-- VRAM estimada en cuantización de 4 bits: alrededor de 1,5 a 2,5 GB (no se han publicado pesos GGUF ni cuantizaciones oficiales en el repositorio).
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM, como RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090, A10, L4, A100 o H100. En GPUs consumer de 8-12 GB debería caber en fp16 con margen ajustado.
-- Opciones de despliegue: al no haber pesos GGUF, no es directamente compatible con llama.cpp u Ollama sin conversión previa. Para transformers, vLLM o TGI sería necesario verificar que el checkpoint expone la configuración de Qwen3-VL y el pipeline de embeddings esperado.
+- VRAM estimada para inferencia: no disponible como dato oficial; con 2.1B parámetros, una inferencia en bf16 ocuparía aproximadamente 4-5 GB de pesos más overhead (cálculo orientativo del analista, no un dato del autor).
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con consumer GPU: no disponible de forma oficial; por tamaño de pesos (~2B) sería candidato razonable a GPUs consumer con suficiente VRAM.
+- Opciones de despliegue: inference con `transformers` (según la model card, con `AutoProcessor` y `Qwen3VLModel`); no se documentan configuraciones para vLLM, llama.cpp, Ollama, TGI u otros.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en dominio hazard | Licencia | Notas |
 |---|---|---|---|---|---|
-| `liushifu/qwen3-vl-embedding-2b-hazard` | ≈2,13B | no disponible | multimodal (inferida) | Apache 2.0 | Hugging Face, sin documentación |
-| Qwen3-VL-2B (base, Alibaba) | ≈2B | no disponible en esta ficha | multimodal | Apache 2.0 (según familia Qwen) | Hugging Face oficial |
-| CLIP ViT-B/32 | ≈150M | 77 tokens de texto | multimodal | MIT (según versión) | Hugging Face |
-| SigLIP base | ≈200M | no disponible en esta ficha | multimodal | Apache 2.0 | Hugging Face |
+| liushifu/qwen3-vl-embedding-2b-hazard | 2.127.532.032 | no disponible | no disponible | apache-2.0 | Ajustado a normativa de hazard en chino |
+| Qwen/Qwen3-VL-Embedding-2B (base) | no disponible en la informacion | no disponible | no disponible (genérico) | no disponible en la informacion | Modelo base genérico de embeddings |
+| Alternativas BGE-M3 / E5 / Qwen3-Embedding (referencia general) | no disponible | no disponible | no disponible | no disponible | Alternativas generales de retriever; no se dispone de comparación numérica |
 
-La comparativa es orientativa: no se han publicado métricas de este checkpoint que permitan contrastar su calidad frente a los modelos citados. La ventaja potencial frente a CLIP o SigLIP es el mayor tamaño y la torre de lenguaje de Qwen3-VL; la desventaja es la falta de documentación y de evaluación pública.
+No disponible información adicional para establecer una comparativa cuantitativa fiable con modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta el propósito, el dataset ni el procedimiento de entrenamiento; no es posible verificar qué hace realmente el checkpoint.
-- No hay benchmarks ni ejemplos de uso publicados, por lo que el rendimiento es desconocido.
-- El campo de idiomas está vacío; no se puede asumir soporte multilingüe.
-- El pipeline no está declarado en el Hub, lo que dificulta la carga automática con `transformers`.
-- Riesgo de alucinación y sesgos: no evaluables sin documentación; en un modelo de embeddings el riesgo se traslada a representaciones sesgadas o poco calibradas.
-- El nombre sugiere un ajuste específico ("hazard") que podría degradar el rendimiento general respecto al modelo base Qwen3-VL-2B.
-- Aunque la licencia es Apache 2.0, que permite uso comercial, la falta de trazabilidad del ajuste y de los datos de entrenamiento introduce incertidumbre legal y técnica.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad.
-- No se ofrecen cuantizaciones oficiales; cualquier despliegue en hardware limitado requerirá conversión propia.
+- Modelo ajustado a un dominio muy estrecho (normativa de hazard) y específicamente en chino; su rendimiento fuera de ese corpus y idioma no está documentado.
+- Solo se declara el idioma chino (`language: zh`); el soporte multilingüe no está garantizado tras el finetune.
+- Riesgo de alucinación de similitud en consultas fuera de dominio: el modelo está diseñado para embeddings, no para verificación factual; la salida de ranking debe considerarse una heurística de recuperación.
+- Úsase siempre el system prompt `Represent the user's input.` y el pool del último token con normalización L2 tal como indica el autor; otro setup de pooling degradaría la calidad.
+- Licencia apache-2.0 para uso comercial, pero el modelo base tiene sus propias condiciones; verificar la licencia aplicable del base `Qwen/Qwen3-VL-Embedding-2B` antes de uso en producción.
+- Número de descargas bajo (44) y sin likes en la información proporcionada; el modelo carece de validación pública y de benchmarks que permitan evaluar su fiabilidad en producción.
+- No se documenta ni el contexto efectivo, ni la cuantización, ni el rendimiento latencia/throughput, lo que dificulta su dimensionamiento para despliegues reales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/liushifu/qwen3-vl-embedding-2b-hazard
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-Embedding-2B
+- Repositorio del proyecto (HazardRAG): https://github.com/liushifu12138/HazardRAG

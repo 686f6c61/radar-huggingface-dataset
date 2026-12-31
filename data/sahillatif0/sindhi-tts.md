@@ -2,82 +2,113 @@
 
 ## Resumen
 
-Sindhi StyleTTS2 es un modelo de sintesis de voz (text-to-speech) para sindhi en escritura perso-arabe (سنڌي), desarrollado por el usuario sahillatif0. Se basa en la arquitectura StyleTTS2 con decodificador HiFi-GAN a 24 kHz, partiendo de los pesos de `yl4579/StyleTTS2-LibriTTS`, y se distribuye exportado a ONNX en cuantizacion INT8 para inferencia local tanto en CPU como en GPU sin dependencia de PyTorch en tiempo de ejecucion.
+`sahillatif0/sindhi-tts` es un modelo de síntesis de voz (text-to-speech) para sindhi en escritura perso-árabe (سنڌي), desarrollado por el usuario de Hugging Face `sahillatif0`. Está basado en StyleTTS2 con decodificador HiFi-GAN a 24 kHz y se distribuye exportado a ONNX en cuantización INT8, lo que permite inferencia local tanto en CPU como en GPU sin dependencia de PyTorch en tiempo de ejecución.
 
-El modelo cubre las 52 letras del alfabeto sindhi perso-arabe, incluidas implosivas (ٻ ڄ ڏ ڳ), retroflejas (ٽ ٺ ڊ ڍ ڻ ڙ) y aspiradas, y se ha entrenado con unos 18 horas de audio de estudio (12.000 clips, 6.000 de voz femenina y 6.000 masculina, 24 kHz mono) procedentes del dataset AI4Bharat Rasa. Incluye un lexico de 8.158 entradas perso-arabe a IPA y vectores de estilo de hablante de 256 dimensiones para dos voces (femenina y masculina).
+El modelo resuelve un hueco concreto: la síntesis de voz de calidad para sindhi, un idioma de bajos recursos con cobertura limitada en los sistemas TTS comerciales. Incluye cobertura completa de las 52 letras del alfabeto perso-árabe sindhi, con implosivas (ٻ ڄ ڏ ڳ), retroflejas (ٽ ٺ ڊ ڍ ڻ ڙ) y aspiradas, además de un léxico de 8.158 entradas perso-árabe a IPA y dos vectores de estilo de hablante (femenino y masculino).
 
-Su relevancia radica en que el sindhi cuenta con muy pocos recursos TTS abiertos: este modelo ofrece una alternativa ligera (~144,5 MB en INT8) con licencia Apache 2.0, ejecutable en maquinas sin GPU, orientada a narracion, asistentes y audio educativo.
+El repositorio ocupa 0,5 GB y el artefacto principal de inferencia es un único fichero ONNX de aproximadamente 144,5 MB, lo que lo hace adecuado para despliegues en dispositivos con recursos limitados. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS2 con decodificador HiFi-GAN a 24 kHz, exportado a ONNX |
-| Parametros totales | no disponible (tamano del checkpoint INT8: ~144,5 MB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no autoregresivo de texto) |
-| Tipos de cuantizacion | INT8 (archivo `sindhi_styletts2_int8.onnx`) |
-| Idiomas soportados | sindhi (sd), escritura perso-arabe |
+| Arquitectura | StyleTTS2 con decodificador HiFi-GAN a 24 kHz |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | INT8 (ONNX) |
+| Idiomas soportados | sindhi (sd), escritura perso-árabe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (INT8); vectores de estilo en NumPy (`.npy`), lexico en JSON |
+| Formato de pesos | ONNX (`sindhi_styletts2_int8.onnx`), vectores de estilo `.npy`, léxico `.json`, configuración `.json` |
+| Frecuencia de muestreo | 24.000 Hz, mono PCM |
+| Vocabulario IPA | 178 tokens (tabla bloqueada) |
+| Voces incluidas | 2 (`sindhi_female`, `sindhi_male`), vectores de estilo de 256 dimensiones |
+| Lexico | 8.158 entradas perso-árabe a IPA (`lexicon.json`) |
+| Tamano del repositorio | 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura StyleTTS2, un sistema TTS no autoregresivo que combina un modelo acustico con un decodificador vocoder HiFi-GAN a 24 kHz. El autor indica que los pesos se inicializaron (warm-start) a partir de `yl4579/StyleTTS2-LibriTTS`. El texto perso-arabe se convierte a fonemas mediante un lexico de 8.158 entradas perso-arabe a IPA (`lexicon.json`) y, para palabras fuera del lexico, mediante reglas G2P contextuales. El alineamiento de texto y audio se realizo con un `AuxiliaryASR` especifico para sindhi con un CTC de evaluacion de 0,0155 y una exactitud del 90,58 %.
+El modelo sigue la arquitectura StyleTTS2, inicializada (warm-start) a partir de `yl4579/StyleTTS2-LibriTTS` con decodificador HiFi-GAN de 24 kHz. El pipeline incluye un alineador de texto propio para sindhi, un módulo `AuxiliaryASR` entrenado específicamente para este idioma, con métricas reportadas de `eval/ctc: 0.0155` y `eval/acc: 90,58%`, y un léxico de pronunciación de 8.158 entradas perso-árabe a IPA.
 
-El entrenamiento uso 12.000 clips de estudio (~18 horas) del dataset AI4Bharat Rasa, repartidos en 6.000 clips de voz femenina y 6.000 de voz masculina, a 24 kHz mono. El checkpoint seleccionado es la epoca 2, con Val Mel de 0,261, Val Dur de 0,633 y Val F0 de 1,546, elegido mediante prueba de escucha humana por su pronunciacion sindhi mas natural. La exportacion a ONNX con cuantizacion INT8 permite ejecucion en CPU sin PyTorch. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni el uso de tecnicas de RLHF o DPO.
+El entrenamiento se realizó sobre 12.000 clips de estudio (aproximadamente 18 horas) del corpus AI4Bharat Rasa, con 6.000 clips femeninos y 6.000 masculinos a 24 kHz mono. El checkpoint seleccionado es el de la época 2, con `Val Mel: 0,261`, `Val Dur: 0,633` y `Val F0: 1,546`, elegido mediante prueba de escucha humana por su pronunciación sindhi más natural y precisa. No se menciona en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación por preferencias.
+
+La innovación práctica principal es la exportación a ONNX en INT8, que elimina la dependencia de PyTorch en inferencia y permite ejecución en CPU, CUDA, DirectML o CoreML a través de `onnxruntime`.
 
 ## Capacidades
 
-- Sintesis de voz (texto a audio) en sindhi perso-arabe a 24 kHz mono PCM.
-- Cobertura completa del alfabeto sindhi: implosivas, retroflejas y aspiradas (52 letras).
-- Dos voces predefinidas mediante vectores de estilo de 256 dimensiones: `sindhi_female` y `sindhi_male`.
-- Conversion grafema-fonema mediante lexico de 8.158 entradas y reglas contextuales de respaldo.
-- Ejecucion en CPU y GPU mediante ONNX Runtime (CUDA, DirectML, CoreML o CPU).
-- Inferencia sin dependencia de PyTorch.
-- Interfaz por linea de comandos (`sindhi-tts speak`) y API Python (`SindhiTTSOnnx`).
-- No se documentan capacidades de razonamiento, codigo, vision, tool calling ni agentes (no aplica a un modelo TTS).
+- Síntesis de voz (text-to-speech) en sindhi con escritura perso-árabe.
+- Cobertura completa del alfabeto sindhi de 52 letras, incluidas implosivas, retroflejas y consonantes aspiradas.
+- Dos voces predefinidas mediante vectores de estilo de 256 dimensiones: femenina y masculina.
+- Conversión grafema-fonema (G2P) basada en léxico de 8.158 entradas con respaldo a reglas contextuales para palabras fuera del léxico.
+- Soporte opcional de diacríticos (اِعراب) para mejorar la desambiguación de palabras sin vocalizar.
+- Inferencia en CPU sin PyTorch y en GPU mediante `onnxruntime` (CUDA, DirectML, CoreML).
+- Interfaz de línea de comandos (`sindhi-tts speak`) y API de Python (`SindhiTTSOnnx`).
+- No dispone de capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes: es exclusivamente un modelo TTS.
 
 ## Casos de uso
 
-- Narracion de noticias y boletines en sindhi: el modelo sintetiza texto perso-arabe con dos voces y 24 kHz de calidad, adecuado para generar audios informativos de forma automatica.
-- Asistentes de voz locales sin GPU: gracias al ONNX INT8 de ~144,5 MB, puede desplegarse en portatiles o dispositivos embebidos para responder con voz en sindhi.
-- Audio educativo y materiales de alfabetizacion: la cobertura de las 52 letras y del lexico permite generar ejercicios de pronunciacion y lecciones narradas.
-- Accesibilidad para personas con discapacidad visual: conversion de articulos y documentos en sindhi a audio mediante la API Python.
-- Integracion en aplicaciones moviles o de escritorio: los formatos ONNX y NumPy permiten empaquetar el modelo en apps nativas con ONNX Runtime (CoreML en iOS, DirectML en Windows).
-- Prototipado de interfaces conversacionales multilingues: combinado con un LLM, puede aportar la capa de salida de voz en sindhi para demos y pruebas de concepto.
-- Generacion de audiolibros y contenido web: sintesis por lotes mediante CLI (`sindhi-tts speak --voice ... --out ...`) para procesar textos largos.
+- Narración de contenidos en sindhi: el modelo sintetiza voz natural a 24 kHz a partir de texto perso-árabe, adecuado para audiolibros, artículos periodísticos o material divulgativo en sindhi, un idioma con escasa oferta de TTS de calidad.
+- Asistentes de voz locales en sindhi: al ejecutarse en ONNX sobre CPU sin PyTorch, puede integrarse en asistentes de escritorio o dispositivos embebidos que atiendan consultas en sindhi sin depender de servicios en la nube.
+- Locución de noticias y boletines: las dos voces (femenina y masculina) permiten alternar locutores en boletines informativos o programas de radio generados automáticamente.
+- Material educativo accesible: conversión de textos escolares en sindhi a audio para estudiantes con dificultades de lectura o para aprendizaje de idiomas, aprovechando la cobertura completa del alfabeto con implosivas y retroflejas.
+- Integración en pipelines de voz a voz: combinado con los modelos STT del mismo autor (`whisper-small-sindhi`, `whisper-tiny-sindhi`), permite construir un pipeline completo de reconocimiento y síntesis de voz en sindhi para aplicaciones de atención al público.
+- Sistemas de megafonía o avisos automatizados: generación de mensajes pregrabados en sindhi para transporte, comercio o administración pública, con la ventaja de un artefacto de 144,5 MB desplegable en hardware modesto.
+- Prototipado e investigación en TTS de bajos recursos: el léxico IPA, el alineador y los vectores de estilo publicados sirven como base para experimentos de adaptación a otras variedades o de mejora de la prosodia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de evaluacion aportados por el autor son metricas internas de entrenamiento: Val Mel 0,261, Val Dur 0,633 y Val F0 1,546 en la epoca 2; y para el alineador AuxiliaryASR, CTC de evaluacion 0,0155 y exactitud del 90,58 %.
+No se han publicado resultados de benchmarks en la información disponible.
+
+Los únicos datos numéricos de evaluación que aparecen en la model card son métricas internas de entrenamiento y validación:
+
+| Metrica | Valor |
+|---|---|
+| Alineador AuxiliaryASR, CTC eval | 0,0155 |
+| Alineador AuxiliaryASR, accuracy eval | 90,58% |
+| Val Mel (epoca 2) | 0,261 |
+| Val Dur (epoca 2) | 0,633 |
+| Val F0 (epoca 2) | 1,546 |
+
+No se proporcionan métricas objetivas de calidad de audio sintetizado (MOS, MCD ni similares) ni comparaciones con otros sistemas TTS en sindhi.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint INT8 ocupa ~144,5 MB, mas el lexico (~258 KB) y los vectores de voz (~1,2 KB); cabe holgadamente en cualquier GPU de consumo actual, incluso integradas.
-- GPU recomendadas: cualquier GPU compatible con ONNX Runtime (CUDA, DirectML o CoreML); no se especifican modelos concretos como A100, H100 o RTX 4090 en la informacion disponible.
-- CPU: disenado explicitamente para inferencia CPU-only sin PyTorch; el requisito de RAM no se detalla.
-- Despliegue: ONNX Runtime con `device="auto"` (CUDA, DirectML, CoreML o CPU); no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo TTS).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el artefacto INT8 ocupa aproximadamente 144,5 MB, por lo que el consumo de memoria es reducido y compatible con CPU.
+- GPU recomendadas: no se especifican modelos concretos; el autor indica soporte de CUDA, DirectML y CoreML mediante `onnxruntime`, además de ejecución en CPU.
+- Cabe en GPU de consumo: sí, por el tamaño del modelo (144,5 MB en INT8) es viable en cualquier GPU de consumo con soporte de `onnxruntime`, aunque no se detallan modelos concretos.
+- Opciones de despliegue: `onnxruntime` (CPU, CUDA, DirectML, CoreML) a través del paquete `sindhi-tts`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos TTS comparables para sindhi en la informacion proporcionada. Como referencia contextual, el modelo se apoya en StyleTTS2 (`yl4579/StyleTTS2-LibriTTS`, licencia MIT segun el repositorio original), pero no se han facilitado datos comparativos de parametros, contexto ni rendimiento frente a alternativas.
+No se han encontrado en la información proporcionada modelos TTS comparables para sindhi con los que establecer una comparativa de parámetros, contexto, rendimiento y licencia. Como referencia del propio ecosistema del autor, existen modelos STT (no TTS) para sindhi:
+
+| Modelo | Tarea | Tamano | Licencia |
+|---|---|---|---|
+| `sahillatif0/sindhi-tts` | TTS (sindhi) | ONNX INT8 ~144,5 MB | Apache 2.0 |
+| `sahillatif0/whisper-small-sindhi` | STT (sindhi) | Whisper Small, 244M, FP16 | no disponible en la información |
+| `sahillatif0/faster-whisper-small-sindhi-int8` | STT (sindhi) | ~250 MB INT8 | no disponible en la información |
+| `sahillatif0/whisper-tiny-sindhi` | STT (sindhi) | Whisper Tiny, 39M, FP16 (79,5 MB) | no disponible en la información |
+| `sahillatif0/faster-whisper-tiny-sindhi-int8` | STT (sindhi) | 43,9 MB INT8 | no disponible en la información |
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con voz de estudio limpia (AI4Bharat Rasa); el rendimiento en audio ruidoso, voz espontanea o acentos no documentados no esta garantizado.
-- Las palabras perso-arabe sin vocales fuera de `lexicon.json` recurren a reglas G2P contextuales, lo que puede provocar errores de pronunciacion; anadir diacriticos (اِعراب) mejora la desambiguacion.
-- Solo cubre el idioma sindhi en escritura perso-arabe; no soporta otros idiomas ni otras variantes de escritura.
-- Solo dos voces predefinidas (femenina y masculina); no se documenta clonacion de voz.
-- Riesgo de alucinacion acustica o artefactos en textos fuera de dominio, no evaluado en la informacion disponible.
-- No se detallan sesgos del dataset de entrenamiento mas alla de la distribucion por genero (6.000 clips por voz).
-- Licencia Apache 2.0: permite uso comercial con atribucion; los datos de AI4Bharat Rasa tienen sus propias condiciones que conviene verificar.
-- El checkpoint elegido corresponde a la epoca 2, seleccionado por prueba de escucha humana; conviene validar la calidad en el dominio concreto de produccion.
+- Entrenado únicamente con voz de estudio limpia (AI4Bharat Rasa); el rendimiento puede degradarse con texto que requiera estilos expresivos, emocionales o ruido de fondo.
+- Las palabras perso-árabe sin vocalizar que no estén en `lexicon.json` recurren a reglas contextuales de G2P, lo que puede producir pronunciaciones ambiguas o incorrectas; añadir diacríticos (اِعراب) mejora la desambiguación.
+- Solo cubre el idioma sindhi en escritura perso-árabe; no soporta otros idiomas ni la variante en escritura devanagari.
+- Solo incluye dos voces (femenina y masculina); no hay clonación de voz ni control fino de prosodia documentado.
+- No se han publicado métricas objetivas de calidad (MOS u otras) ni benchmarks frente a alternativas, por lo que la evaluación de calidad se basa en la prueba de escucha humana del autor.
+- No se documentan sesgos específicos del modelo, pero al entrenarse sobre un corpus de estudio concreto puede reflejar las características de los hablantes de ese corpus.
+- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, aunque conviene revisar las condiciones del corpus AI4Bharat Rasa para usos derivados.
+- El modelo es exclusivamente TTS; no debe esperarse ninguna capacidad de comprensión, razonamiento o generación de texto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sahillatif0/sindhi-tts
-- StyleTTS2 (repositorio original): https://github.com/yl4579/StyleTTS2
-- StyleTTS2-LibriTTS (checkpoint base): https://huggingface.co/yl4579/StyleTTS2-LibriTTS
-- AI4Bharat Rasa (dataset de voz): no disponible como enlace en la informacion proporcionada
+- Modelo en Hugging Face: https://huggingface.co/sahillatif0/sindhi-tts
+- StyleTTS2 (repositorio base): https://github.com/yl4579/StyleTTS2
+- StyleTTS2 en Hugging Face: https://huggingface.co/yl4579/StyleTTS2-LibriTTS
+- Corpus AI4Bharat Rasa: no se proporciona enlace directo en la información disponible
+- STT relacionado (Whisper Small sindhi): https://huggingface.co/sahillatif0/whisper-small-sindhi
+- STT relacionado (faster-whisper Small sindhi INT8): https://huggingface.co/sahillatif0/faster-whisper-small-sindhi-int8
+- STT relacionado (Whisper Tiny sindhi): https://huggingface.co/sahillatif0/whisper-tiny-sindhi
+- STT relacionado (faster-whisper Tiny sindhi INT8): https://huggingface.co/sahillatif0/faster-whisper-tiny-sindhi-int8

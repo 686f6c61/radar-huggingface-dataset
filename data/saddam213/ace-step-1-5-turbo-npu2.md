@@ -2,54 +2,45 @@
 
 ## Resumen
 
-ACE-Step 1.5 Turbo NPU2 es una conversión del modelo de generación de música a partir de texto ACE-Step 1.5, publicada por el usuario saddam213, para ejecutarse en las NPU XDNA2 de los procesadores AMD Ryzen AI 300 y posteriores mediante el paquete .NET TensorStack.FastFlowLM. No se trata de un modelo nuevo ni reentrenado: los pesos originales se han reempaquetado en los formatos de bloque que leen los kernels de la NPU, junto con los pesos del codificador de texto y del decodificador que se ejecutan a su lado.
+ACE-Step-1.5-Turbo-NPU2 es una conversión del modelo de generación de música ACE-Step 1.5 Turbo, originalmente desarrollado por ACE-Music, para ejecutarse en las unidades de procesamiento neuronal (NPU) AMD XDNA2 integradas en los procesadores Ryzen AI 300 y posteriores. La conversión la firma el usuario saddam213 y está pensada para el runtime .NET TensorStack.FastFlowLM, que lee los pesos reempaquetados en los formatos de bloque que consumen los kernels de la NPU.
 
-El modelo resuelve la inferencia local de texto a música en hardware AMD con NPU integrada, un escenario hasta ahora poco cubierto por los runtimes habituales (llama.cpp, vLLM u Ollama no soportan XDNA2). Su relevancia es de nicho pero práctica: permite generar audio musical en portátiles y mini-PC con Ryzen AI sin depender de GPU dedicada ni de la nube.
+No se trata de un modelo nuevo ni reentrenado: los pesos son los del modelo original, reempaquetados junto con el codificador de texto y el decodificador que operan a su lado. El repositorio ocupa 5,0 GB (4,7 GB en 9 ficheros), incluye el `model.config`, los pesos y el tokenizador, y se distribuye bajo licencia MIT. El interés actual reside en que permite ejecutar generación de música texto-a-audio localmente en portátiles y equipos con Ryzen AI sin depender de GPU dedicada.
 
-El repositorio ocupa 4,4 GB (4,1 GB en 7 ficheros: configuración, pesos y tokenizador) y se distribuye bajo licencia MIT, la misma del modelo original. No hay información sobre arquitectura interna, número de parámetros ni longitud de contexto en la documentación disponible.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de generacion de musica texto-a-audio; pesos reempaquetados para kernels NPU) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (conversion a formatos de bloque propietarios de la NPU XDNA2) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (conversión de ACE-Step 1.5 Turbo; pesos reempaquetados para kernels NPU XDNA2) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Pesos en formatos de bloque para NPU AMD XDNA2 (cuantización específica no detallada) |
+| Idiomas soportados | No disponibles |
 | Licencia | MIT |
-| Formato de pesos | formatos de bloque para TensorStack.FastFlowLM (no safetensors ni GGUF); repo de 4,4 GB con 7 ficheros |
-| Modelo base | ACE-Music/Ace-Step1.5 |
-| Relacion con el base | quantized (conversion) |
-| Hardware objetivo | AMD XDNA2 (Ryzen AI 300 series y posteriores) |
-| Runtime | TensorStack.FastFlowLM (.NET) |
+| Formato de pesos | Ficheros de pesos propios de TensorStack.FastFlowLM (no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles de arquitectura en la información proporcionada. La model card indica únicamente que se trata de una conversión del modelo ACE-Step 1.5: los pesos se han reempaquetado en los formatos de bloque que leen los kernels de la NPU XDNA2, e incluye los pesos del codificador de texto y del decodificador que se ejecutan junto al modelo principal. No es un modelo nuevo ni reentrenado, por lo que no hay datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF o DPO atribuibles a esta publicación.
+La model card no describe la arquitectura interna del modelo original: solo indica que ACE-Step 1.5 Turbo es un modelo de texto a música y que esta versión es una conversión de sus pesos a los formatos de bloque que leen los kernels de la NPU AMD XDNA2, acompañados del codificador de texto y del decodificador. No hay información sobre número de parámetros, tipo de transformer, datos de entrenamiento, número de tokens, composición del dataset ni si se aplicó RLHF o DPO.
 
-La innovación técnica relevante es el propio proceso de conversión y empaquetado para NPU: el repositorio es autocontenido y se carga apuntando `FastFlowLMOptions.ModelPath` a la carpeta descargada. La model card advierte explícitamente de que el modelo no funciona en otros runtimes distintos de TensorStack.FastFlowLM.
+La innovación técnica relevante de esta ficha no está en el entrenamiento, sino en el despliegue: el modelo se ejecuta mediante el paquete .NET `TensorStack.FastFlowLM`, que carga el directorio del repositorio como `FastFlowLMOptions.ModelPath`. El autor advierte explícitamente de que estos pesos no funcionan en otros runtimes.
 
 ## Capacidades
 
-- Generación de música a partir de texto (text to music), según la descripción de la model card.
-- Ejecución en NPU AMD XDNA2 integrada en Ryzen AI 300 series y posteriores.
-- Integración mediante el paquete .NET TensorStack.FastFlowLM.
-- Codificador de texto y decodificador incluidos en el mismo repositorio.
-- Soporte de tool calling: no disponible.
-- Capacidades de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Otras capacidades especiales (modo thinking, visión, audio de entrada): no disponible.
+- Generación de música a partir de texto (text to music).
+- Conversión optimizada para ejecución en NPU AMD XDNA2 (Ryzen AI 300 series y posteriores).
+- Integración con el runtime .NET TensorStack.FastFlowLM.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo de razonamiento.
+- No se documenta soporte multilingüe.
 
 ## Casos de uso
 
-- Generación de bandas sonoras para prototipos de videojuegos en local: el modelo permite crear pistas musicales a partir de descripciones textuales directamente en un portátil con Ryzen AI, sin GPU dedicada ni conexión a servicios en la nube.
-- Composición de música de fondo para creadores de contenido: al ejecutarse en NPU, libera la CPU y la GPU para otras tareas de edición mientras se generan pistas.
-- Aplicaciones de escritorio .NET con generación musical integrada: el paquete TensorStack.FastFlowLM encaja de forma natural en aplicaciones Windows existentes que ya usan .NET y quieren añadir síntesis musical sin dependencias externas.
-- Maquetas rápidas para producción musical: permite iterar sobre ideas melódicas describiendo el estilo en texto antes de llevar la idea a un DAW.
-- Demos y pruebas de concepto de IA en el borde (edge AI): útil para mostrar capacidades de IA generativa de audio en hardware AMD Ryzen AI en ferias, aulas o entornos sin conectividad.
-- Investigación sobre despliegue de modelos generativos en NPU: sirve como referencia de cómo se empaquetan pesos para kernels XDNA2 y qué rendimiento cabe esperar de este tipo de aceleradores en tareas de audio.
+- Generación de bandas sonoras para proyectos audiovisuales en local: el modelo permite crear música a partir de una descripción textual sin salir del equipo, lo que resulta adecuado para prototipado rápido de vídeo, podcast o juegos en un portátil con Ryzen AI.
+- Composición de fragmentos musicales para maquetas: un músico o productor puede generar ideas base por texto y editarlas después en su DAW, aprovechando que la inferencia ocurre en la NPU y libera la GPU para otras tareas.
+- Creación de música de fondo para aplicaciones y demos: al ejecutarse en el propio dispositivo, se evitan costes de API y problemas de latencia de red en entornos de desarrollo.
+- Experimentación con modelos de audio en .NET: el paquete FastFlowLMOptions permite a desarrolladores .NET cargar el repositorio como ModelPath e integrar generación musical en aplicaciones de escritorio.
+- Investigación sobre inferencia en NPU: sirve como caso práctico para medir rendimiento y consumo de modelos de audio ejecutados en XDNA2 frente a GPU.
+- Generación de música en entornos con restricciones de privacidad: al no requerir conexión a servicios en la nube, encaja en escenarios donde las descripciones o los audios no deben salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
@@ -57,36 +48,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: NPU AMD XDNA2, presente en Ryzen AI 300 series y posteriores. No hay soporte documentado para GPU NVIDIA, GPU AMD dedicadas ni CPU.
-- VRAM estimada: no disponible. El modelo reside en NPU, no en VRAM de GPU; el repositorio ocupa 4,4 GB en disco.
-- GPU recomendadas: no aplica; el modelo no está pensado para GPU.
-- Cabe en consumer GPU: no aplica. Cabe en Ryzen AI 300 y posteriores con NPU XDNA2.
-- Opciones de despliegue: exclusivamente TensorStack.FastFlowLM (.NET), apuntando `FastFlowLMOptions.ModelPath` a la carpeta del repositorio descargado. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- NPU AMD XDNA2 integrada en procesadores Ryzen AI 300 series o posteriores (requisito explícito del autor).
+- El repositorio ocupa 5,0 GB en disco (4,7 GB en 9 ficheros), por lo que se necesita al menos ese espacio libre.
+- No se especifica VRAM ni memoria del sistema requerida; al ejecutarse en NPU, la memoria relevante es la compartida del sistema.
+- No cabe en GPU consumer ni en GPU de datacenter: los pesos están reempaquetados para kernels de NPU y el autor indica que no funcionan en otros runtimes.
+- Despliegue: exclusivamente mediante el paquete .NET `TensorStack.FastFlowLM`, configurando la carpeta del repositorio como `FastFlowLMOptions.ModelPath`.
+- No se dispone de datos de latencia ni throughput.
+- No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Hardware | Runtime | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ACE-Step 1.5 Turbo NPU2 (esta ficha) | Conversion para NPU de ACE-Step 1.5 | NPU AMD XDNA2 (Ryzen AI 300+) | TensorStack.FastFlowLM (.NET) | MIT | Hugging Face, 0 descargas, 0 likes |
-| ACE-Music/Ace-Step1.5 | Modelo original texto-a-musica | GPU o CPU segun runtime original | Runtime original de ACE-Step | MIT | Hugging Face (modelo base) |
-| Alternativas de generacion de musica texto-a-audio | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ACE-Step-1.5-Turbo-NPU2 | No disponible | No disponible | NPU AMD XDNA2 (Ryzen AI 300+) | MIT | Hugging Face (repo de saddam213) |
+| ACE-Music/Ace-Step1.5 | No disponible | No disponible | No disponible | MIT | Hugging Face (modelo original) |
 
-No se dispone de datos de rendimiento del modelo original ni de alternativas comparables en la información proporcionada, por lo que la comparativa se limita a aspectos de despliegue, licencia y disponibilidad.
+No se dispone de información sobre otros modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de hardware AMD XDNA2: el modelo no funciona en otros runtimes ni en GPU o CPU, lo que restringe su uso a equipos Ryzen AI 300 o posteriores.
-- Dependencia de un runtime concreto: TensorStack.FastFlowLM (.NET); no hay integración con los ecosistemas habituales de inferencia.
-- Es una conversión, no un modelo nuevo: cualquier limitación del modelo base ACE-Step 1.5 se hereda, y no hay información sobre cuáles son.
-- Sin datos de benchmarks, parámetros, contexto ni idiomas: no es posible evaluar calidad ni rendimiento a priori.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de uso en producción.
-- Riesgo de alucinación y sesgos: no disponible; al ser un modelo de generación musical, el riesgo relevante es la calidad y coherencia del audio generado, no verificable con la información disponible.
-- Restricciones de licencia: MIT, permite uso comercial con atribución y sin garantía; los derechos del modelo original permanecen en sus autores.
-- La model card advierte de que el repositorio es completo en sí mismo y debe descargarse a una carpeta local; no se documenta soporte para carga parcial o distribuida.
+- Restricción geográfica explícita del autor: el modelo no debe descargarse, accederse ni usarse desde el estado de California (Estados Unidos) ni desde el Reino Unido, según la model card, por normativas de gobernanza de IA (California Assembly Bill 853 y Senate Bill 1000).
+- Dependencia total del runtime: los pesos solo funcionan con `TensorStack.FastFlowLM` en NPU AMD XDNA2; no son portables a GPU, CPU u otros frameworks.
+- Es una conversión de terceros, no un modelo oficial de ACE-Music; los derechos pertenecen a los autores originales.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni calidad de las generaciones musicales.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
+- La licencia MIT permite uso comercial, pero la restricción geográfica del autor debe respetarse.
+- No se documentan requisitos de memoria ni rendimiento, por lo que la planificación en producción requiere pruebas propias.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/saddam213/ACE-Step-1.5-Turbo-NPU2
-- Modelo base: https://huggingface.co/ACE-Music/Ace-Step1.5
-- Paquete TensorStack.FastFlowLM (.NET): no disponible (no se incluye enlace en la información proporcionada)
+- Modelo original: https://huggingface.co/ACE-Music/Ace-Step1.5

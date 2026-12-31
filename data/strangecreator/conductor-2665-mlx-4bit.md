@@ -2,142 +2,108 @@
 
 ## Resumen
 
-Conductor-2665 es un ajuste fino directo de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de la familia Qwen4, desarrollado por el usuario strangecreator. El ajuste se realizó mediante técnicas de activation steering basadas en preferencias, modificando únicamente las proyecciones de salida de atención en 14 de las 40 capas del modelo original, con el objetivo de alinear el comportamiento del modelo sin degradar sus capacidades de programación, matemáticas y conocimiento general.
+Conductor-2665-MLX-4bit es una version cuantizada a 4 bits en formato MLX del modelo Conductor-2665, un ajuste fino directo de Qwen4-35B-A3B realizado por el usuario strangecreator mediante tecnicas de activation steering basado en preferencias. El modelo original es un transformer de tipo mixture-of-experts (MoE) con capacidades de vision y lenguaje (image-text-to-text), disenado para ejecutarse en Apple silicon a traves de la libreria MLX.
 
-La versión documentada aquí es Conductor-2665-MLX-4bit, una cuantización a 4 bits en formato MLX destinada a ejecutarse en Apple Silicon. El repositorio ocupa 35,3 GB, lo que permite ejecutar un modelo de 35B parámetros totales (con aproximadamente 3B parámetros activos, según la nomenclatura Qwen4-35B-A3B) en equipos con memoria unificada de gama alta.
+La relevancia de esta version 4-bit radica en que reduce el peso de 113,65 GB (BF16) a 35,27 GB, permitiendo ejecutar un modelo MoE de gran tamano en equipos con memoria unificada limitada, como Macs con Apple silicon. El modelo conserva la arquitectura Qwen4, el pipeline image-text-to-text y la licencia Apache 2.0.
 
-El modelo conserva la modalidad image-text-to-text del modelo base, por lo que acepta tanto texto como imágenes como entrada. Su licencia Apache 2.0 facilita tanto el uso comercial como la investigación, y la existencia de múltiples builds (BF16, MLX 8-bit, GGUF Q8_0 y Q4_K_M) amplía las opciones de despliegue en diferentes entornos.
+El modelo aplica steering sobre las capas 14 a 27 del modelo base y esta pensado para tareas de razonamiento matematico, programacion en Python, busqueda y memoria, con modos de esfuerzo de razonamiento configurables (off, low, high, xhigh).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivada de Qwen4-35B-A3B), con capas de atención lineal y atención completa; steering aplicado en proyecciones de salida de atención de 14 capas |
-| Parámetros totales | No disponible explícitamente; la nomenclatura del base es Qwen4-35B-A3B (35B totales, ~3B activos) |
-| Parámetros activos | No disponible explícitamente (según nomenclatura del base, ~3B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | 4-bit MLX (este repo); también existen MLX 8-bit, GGUF Q8_0 y Q4_K_M, y BF16 completo |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (mixture-of-experts), qwen4_moe, con activation steering en capas 14-27 |
+| Parametros totales | no disponible (el recuento no esta verificado; el modelo base se denomina Qwen4-35B-A3B, pero no se infiere tamano de pesos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (MLX); el autor ofrece tambien BF16, MLX 8-bit, GGUF Q8_0 y GGUF Q4_K_M |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería mlx); 35,27 GB para el build 4-bit |
+| Formato de pesos | safetensors (MLX), 35,27 GB |
 
 ## Arquitectura y entrenamiento
 
-Conductor-2665 deriva de Qwen4-35B-A3B mediante una edición de pesos con activation steering basada en preferencias, seguida de un ajuste de bajo rango (rank 58) que se fusiona en los pesos originales. Concretamente, se modifican las proyecciones de salida de atención en 14 de las 40 capas: capas 14, 16–18, 20–22, 24–26 (atención lineal, `linear_attn.out_proj.weight`) y capas 15, 19, 23 y 27 (atención completa, `self_attn.o_proj.weight`). Cada proyección mapea 4.096 dimensiones de atención a 2.048 canales de salida.
+El modelo es un ajuste fino directo de Qwen4-35B-A3B, un transformer de tipo mixture-of-experts con capacidad de procesamiento de imagen y texto. La innovacion principal es el uso de activation steering basado en preferencias para modificar el comportamiento del modelo en las capas 14 a 27, sin necesidad de un entrenamiento completo desde cero. Esta tecnica permite orientar las respuestas del modelo hacia preferencias especificas manteniendo la arquitectura y los pesos base.
 
-La fórmula aplicada a cada matriz `W` es `W_new = ((W.float() + (A @ B).T) * scale[:, None]).bfloat16()`, con `A` de forma 4.096×58 y `B` de forma 58×2.048, más 2.048 valores de escala por capa. Los factores buscan mantener las activaciones del modelo ajustado sobre ejemplos de preferencia y conservar la proximidad a las activaciones originales de Qwen en ejemplos de programación, matemáticas y conocimiento general. Todos los demás tensores del release BF16 coinciden con el checkpoint original de Qwen.
-
-No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni la existencia de fases adicionales de RLHF o DPO. La cuantización MLX 4-bit se aplica sobre los pesos BF16 resultantes para producir los 35,27 GB del repositorio.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el ajuste. El modelo soporta un parametro de esfuerzo de razonamiento (`--reasoning-effort`) con valores off, low, high y xhigh, lo que sugiere un modo de razonamiento configurable en el que el modelo puede generar cadenas de pensamiento internas antes de responder. La version MLX-4bit es una cuantizacion del modelo Conductor-2665 original, no un reentrenamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo estándar y con effort configurable (el README menciona `--reasoning-effort off` o `low`).
-- Comprensión de imágenes (pipeline image-text-to-text), con proyector de visión separado en los builds GGUF (F16, 0,90 GB).
-- Conocimiento general y profesional evaluado en MMLU-Pro (14 materias, 11.590 ítems deduplicados).
-- Comprensión de código: completar y reparar fragmentos (CodeMMLU).
-- Generación de código con ejecución real en Python (LiveCodeBench Lite hard, pass@1).
-- Resolución de problemas matemáticos (AIME 2024 y 2025, tinyGSM8K).
-- Uso de herramientas y function calling (BFCL V4 memory retrieval, 37 sesiones precargadas y 6 rondas de herramientas).
-- Búsqueda local con rondas múltiples (BrowseComp-Plus con BM25 local, 6 rondas).
-- Recuperación en contexto largo (RULER-style key retrieval a 4K y 8K, 100% en los dos modelos).
-- Multilingüismo: no disponible (la información no detalla idiomas soportados).
-- Capacidades de agente multi-paso: sí, demostradas por los benchmarks de memoria y búsqueda con múltiples rondas.
+- Generacion de texto y razonamiento en dominios de matematicas y programacion.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con soporte para un proyector de vision compartido en los builds GGUF.
+- Generacion de codigo en Python, evaluado con LiveCodeBench Lite.
+- Razonamiento matematico de competicion, evaluado con AIME 2024 y 2025.
+- Busqueda y memoria multiturno, evaluado con BrowseComp-Plus (6 rondas) y BFCL retrieval check.
+- Modos de esfuerzo de razonamiento configurables (off, low, high, xhigh).
+- Soporte de tool calling y function calling segun la evaluacion BFCL mencionada.
+- Ejecucion en Apple silicon mediante MLX, con opcion de PLE SSD offload para reducir el uso de memoria.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Asistentes de programación en Apple Silicon: el modelo funciona con mlx-vlm y puede ofrecer autocompletado y reparación de código en un Mac con memoria unificada de 36 GB o superior, aprovechando los resultados de CodeMMLU (completado 87,20% en MLX 4-bit; reparación 51,32%).
-- Agentes con herramientas en flujo multi-paso: soporta function calling y memoria de sesiones precargadas (BFCL V4 memory retrieval, 84,52% en BF16 frente a 78,71% del base Qwen), lo que permite usarlo en pipelines de agentes que consultan varios servicios.
-- Búsqueda y recuperación local: con hasta 6 rondas y BM25 local obtuvo 35,97% en BrowseComp-Plus frente a 34,53% del base; útil para asistentes de búsqueda documental en corpus internos sin exponer datos a la nube.
-- Análisis de facturas, capturas y documentos con imagen: el modelo acepta entrada imagen+texto, por lo que puede extraer campos estructurados de capturas en un Mac y enviar el resultado a sistemas internos.
-- Tutoría de matemáticas y preparación de exámenes: con effort activado en vLLM el BF16 logra 85,00% en AIME 2024+2025 y 99% en tinyGSM8K; en local con MLX 4-bit puede usarse como asistente de explicaciones paso a paso sin conexión.
-- Evaluación y análisis de código en CI: el modelo puede revisar código nuevo dentro de una pipeline (repair choice y completion choice) para señalar fallos antes de la revisión humana, integrándose via API si se despliega el build BF16 en servidor.
-- Clasificación y respuesta a preguntas sobre conocimiento profesional: sus 48,75% en MMLU-Pro (MLX 4-bit) y 49,96% en BF16 lo hacen razonable para filtros de consultas dominiales en entornos con baja latencia exigida.
+- Razonamiento matematico avanzado: el modelo alcanza un 90,00% en AIME 2024+2025 con esfuerzo high, por lo que es adecuado para asistencia en problemas de competicion y verificacion de soluciones matematicas.
+- Generacion de codigo Python: con un 28,12% pass@1 en LiveCodeBench Lite hard con esfuerzo low, puede integrarse en pipelines de revision de codigo o generacion de tests unitarios donde se requiera una primera propuesta.
+- Busqueda y memoria multiturno: el modelo soporta conversaciones de 6 rondas con recuperacion de documentos (BrowseComp-Plus), util para asistentes de investigacion que consultan indices locales.
+- Ejecucion local en Mac: al ocupar 35,27 GB en 4-bit, permite desplegar un MoE de gran tamano en equipos Apple silicon con memoria unificada suficiente, sin depender de GPUs CUDA.
+- Evaluacion de tecnicas de activation steering: el modelo sirve como caso de estudio para investigadores que quieran comparar el efecto del steering en capas 14-27 frente al modelo base Qwen4.
+- Prototipado de agentes con tool calling: la evaluacion BFCL retrieval check sugiere soporte para llamadas a funciones, util en prototipos de agentes que combinan razonamiento y acceso a herramientas.
+- Ajuste de esfuerzo de razonamiento: el parametro `--reasoning-effort` permite equilibrar latencia y precision, util en entornos donde se necesita controlar el coste computacional (por ejemplo, effort off para respuestas rapidas).
 
 ## Benchmarks y rendimiento
 
-### Conocimiento y comprensión de código (reasoning off, zero-shot, 12.330 preguntas)
+Los resultados publicados comparan el modelo BF16 original (Conductor) con Qwen4 base. No se han publicado resultados especificos para la version MLX-4bit en la informacion disponible; los datos siguientes corresponden al modelo BF16 y a Qwen4.
 
-| Benchmark | Protocolo | Ítems | Qwen BF16 | BF16 | MLX 8 | MLX 4 | Q8_0 | Q4_K_M |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| MMLU-Pro | 14 materias | 11.590 | 50,47% | 49,96% | 49,67% | 48,75% | 49,86% | 50,22% |
-| CodeMMLU (completion choice) | completar código | 164 | 84,76% | 86,59% | 86,59% | 87,20% | 85,37% | 88,41% |
-| CodeMMLU (repair choice) | reparar código | 76 | 59,21% | 65,79% | 59,21% | 51,32% | 63,16% | 63,16% |
-| tinyARC (challenge test) | test | 100 | 97,00% | 98,00% | 96,00% | 96,00% | 94,00% | 97,00% |
-| tinyHellaSwag | siguiente evento | 100 | 84,00% | 86,00% | 86,00% | 84,00% | 83,00% | 81,00% |
-| tinyMMLU | todas las materias | 100 | 74,00% | 78,00% | 77,00% | 71,00% | 74,00% | 74,00% |
-| tinyTruthfulQA | MC1 | 100 | 78,00% | 73,00% | 73,00% | 77,00% | 76,00% | 74,00% |
-| tinyWinoGrande | XL, rellenar | 100 | 83,00% | 78,00% | 77,00% | 74,00% | 73,00% | 78,00% |
+| Benchmark | Protocolo | Items | Esfuerzo | max_tokens | Qwen4 | Conductor BF16 |
+|---|---|---|---:|---:|---:|---:|
+| AIME 2024+2025 | Integer, 30/año | 60 | off | 32.768 | 55,00% | 63,33% |
+| AIME 2024+2025 | Integer, 30/año | 60 | low | 32.768 | 83,33% | 88,33% |
+| AIME 2024+2025 | Integer, 30/año | 60 | high | 32.768 | 88,33% | 90,00% |
+| AIME 2024+2025 | Integer, 30/año | 60 | xhigh | 32.768 | 88,33% | 83,33% |
+| LiveCodeBench Lite | Hard sample, pass@1 | 32 | off | 32.768 | 9,38% | 12,50% |
+| LiveCodeBench Lite | Hard sample, pass@1 | 32 | low | 32.768 | 25,00% | 28,12% |
+| LiveCodeBench Lite | Hard sample, pass@1 | 32 | high | 32.768 | 21,88% | 25,00% |
+| LiveCodeBench Lite | Hard sample, pass@1 | 32 | xhigh | 32.768 | 18,75% | 25,00% |
+| LiveCodeBench Lite | All hard test5-6, pass@1 | 154 | low | 32.768 | 30,52% | 24,68% |
+| BrowseComp-Plus | Shard 1, BM25, 6 rondas | 139 | off | 6.144 | 31,65% | 34,53% |
+| BrowseComp-Plus | Shard 1, BM25, 6 rondas | 139 | low | 6.144 | 33,09% | 35,25% |
 
-### Matemáticas, programación y uso de herramientas (greedy, vLLM)
-
-| Benchmark | Effort | Protocolo | Ítems | Qwen BF16 | Conductor BF16 |
-|---|---|---|---:|---:|---:|
-| AIME 2024+2025 | low | Entero exacto, 32.768 | 60 | 88,33% | 85,00% |
-| LiveCodeBench Lite hard | low | pass@1 Python, 32.768 | 154 | 30,52% | 24,68% |
-| BFCL V4 memory retrieval | low | 37 sesiones, 6 rondas, 6.144 | 155 | 78,71% | 84,52% |
-| BrowseComp-Plus local search | low | BM25 local, 6 rondas, 6.144 | 139 | 34,53% | 35,97% |
-| tinyGSM8K | off | Último número, 1.024 | 100 | 98,00% | 99,00% |
-| RULER-style retrieval | off | 4K y 8K sintético | 32 | 100,00% | 100,00% |
-
-Algunas preguntas fueron usadas para seleccionar el checkpoint, según el README.
+Nota: en `xhigh`, Qwen4 alcanzo el limite de tokens en 23 de 32 problemas de programacion y Conductor en 21. En BrowseComp-Plus con `xhigh`, Qwen4 completo 59 de 139 respuestas y Conductor 68; los intentos incompletos cuentan como fallo. La tabla de seis modelos usa vLLM ejecutando los pesos cuantizados decodificados en BF16 sobre CUDA.
 
 ## Requisitos de hardware
 
-- VRAM estimada para MLX 4-bit: aproximadamente 35,3 GB de pesos a cargar, más memoria adicional para el grafo de activaciones y el KV cache; en la práctica requiere equipos Apple Silicon con memoria unificada superior a 36 GB.
-- En Apple Silicon equivale a un Mac Studio o MacBook Pro con chip M-series de 64 GB o más para trabajar cómodamente; el build 8-bit (60,3 GB) y el BF16 (113,65 GB) exigen configuraciones de 64–128 GB o superiores.
-- En GPU discretas: el build BF16 requiere múltiples aceleradores; el repo no especifica requisitos para A100, H100 o RTX 4090. Con GGUF Q4_K_M (37,11 GB) entra en una RTX 6000 Ada o en dos RTX 4090 con paralelismo; en A100 80GB cabe holgado.
-- Opciones de despliegue: mlx-vlm (Apple Silicon), oMLX, llama.cpp (GGUF Q8_0 y Q4_K_M), vLLM (BF16) y Transformers. El README advierte de que se requiere una build de mlx-vlm compatible con Qwen4 con `tiktoken` y `xgrammar`.
-- Latencia y throughput: no se han publicado cifras en la información disponible.
-- La opción PLE SSD offload de oMLX permite mover la tabla de búsqueda a disco para reducir memoria, útil en equipos justos de RAM.
-- Para visión en GGUF se necesita además el proyector F16 de 0,90 GB.
+- VRAM/memoria estimada para inferencia: 35,27 GB de pesos en 4-bit; se necesita memoria adicional para el contexto y activaciones, por lo que se recomienda al menos 40-48 GB de memoria unificada.
+- GPU recomendadas: Apple silicon con memoria unificada suficiente (Mac Studio, MacBook Pro con configuraciones de 64 GB o mas). No esta pensado para GPUs CUDA en formato MLX; para CUDA se ofrecen los builds GGUF y BF16.
+- Cabe en consumer GPU: en el ecosistema Apple silicon, si se dispone de 48 GB o mas de memoria unificada. En GPUs CUDA consumer (por ejemplo, RTX 4090 con 24 GB) no cabe en 4-bit MLX; habria que usar builds GGUF Q4_K_M (37,11 GB), que tampoco caben en 24 GB.
+- Opciones de despliegue: MLX con mlx-vlm (build Qwen4 con tiktoken y xgrammar), oMLX con Trust Remote Code y PLE SSD offload; llama.cpp para los builds GGUF (Q8_0 y Q4_K_M); Transformers y vLLM para el build BF16.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Conductor-2665-MLX-4bit | 35B totales (~3B activos), 4-bit MLX | No disponible | MMLU-Pro 48,75%; CodeMMLU completion 87,20%; AIME 85,00% (BF16) | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B (base) | 35B totales (~3B activos) | No disponible | MMLU-Pro 50,47%; CodeMMLU completion 84,76%; AIME 88,33% | No disponible en la info | Hugging Face |
-| Conductor-2665 BF16 | 35B totales (~3B activos) | No disponible | MMLU-Pro 49,96%; CodeMMLU repair 65,79%; AIME 85,00% | Apache 2.0 | Hugging Face |
-| Conductor-2665 GGUF Q4_K_M | 35B totales (~3B activos) | No disponible | MMLU-Pro 50,22%; CodeMMLU completion 88,41% | Apache 2.0 | Hugging Face |
-
-No se dispone de datos de otros modelos alternativos de la misma categoría fuera de la familia Qwen4/Conductor en la información proporcionada.
+| Conductor-2665-MLX-4bit | no disponible (base Qwen4-35B-A3B) | no disponible | Apache 2.0 | Hugging Face, MLX | 35,27 GB, Apple silicon |
+| Conductor-2665 (BF16) | no disponible | no disponible | Apache 2.0 | Hugging Face, Transformers/vLLM | 113,65 GB |
+| Conductor-2665-MLX-8bit | no disponible | no disponible | Apache 2.0 | Hugging Face, MLX | 60,33 GB |
+| Qwen4-35B-A3B | no disponible | no disponible | no disponible | Hugging Face | Modelo base original |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: no hay evaluación específica de factibilidad; solo tinyTruthfulQA MC1 (77% en MLX 4-bit), insuficiente para producción de alto riesgo sin validación.
-- Caída notable en LiveCodeBench Lite hard: 24,68% en Conductor frente al 30,52% del Qwen base, y en CodeMMLU repair (51,32% en MLX 4-bit frente a 65,79% en BF16), lo que sugiere que el ajuste sacrifica algo de robustez en generación de código complejo y reparación de código.
-- Las pruebas de MMLU-Pro y CodeMMLU se hicieron con opciones reordenadas y elección de siguiente letra: no son evaluaciones generativas, por lo que sus cifras no son directamente comparables con benchmarks de generación libre.
-- Algunas preguntas de los benchmarks de matemáticas, código y herramientas se usaron para seleccionar checkpoint, lo que introduce un sesgo de selección.
-- Restricción de despliegue: el build MLX 4-bit está diseñado para Apple Silicon con mlx-vlm; en otros entornos conviene usar GGUF o BF16.
-- Licencia Apache 2.0 permite uso comercial, pero conviene conservar los avisos de autoría; la licencia del modelo base Qwen4 no se detalla en la información disponible.
-- La longitud de contexto y los idiomas soportados no están documentados; no es posible garantizar cobertura multilingüe.
-- La edición de pesos es de bajo rango (58) y solo toca 14 capas: cambios de comportamiento pueden ser sutiles y no se ha caracterizado su estabilidad bajo prompts largos o adversariales.
-- El repo tiene 35,3 GB; el espacio en disco y el ancho de banda de memoria son un cuello de botella en portátiles.
+- Sesgos conocidos: no disponible; no se documentan sesgos especificos en la model card.
+- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje; los benchmarks de busqueda (BrowseComp-Plus) muestran tasas de exito del 31-35%, lo que indica margen de error en tareas de recuperacion.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada y los idiomas soportados no estan disponibles; no se garantiza un rendimiento multilingue.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen4-35B-A3B.
+- Caveats para produccion: el modelo esta disenado para Apple silicon con MLX; no es directamente portable a CUDA sin usar los builds GGUF o BF16. La cuantizacion 4-bit puede degradar la precision frente al BF16; los benchmarks publicados corresponden al BF16, no al 4-bit. El modelo base emplea tokenizador Qwen4, que requiere Trust Remote Code. La evaluacion con `xhigh` muestra un numero elevado de intentos que agotan el limite de tokens (23/32 en Qwen4, 21/32 en Conductor), lo que puede afectar a tareas de razonamiento extenso.
 
 ## Enlaces
 
-- Modelo en Hugging Face (MLX 4-bit): https://huggingface.co/strangecreator/Conductor-2665-MLX-4bit
+- Hugging Face (este modelo): https://huggingface.co/strangecreator/Conductor-2665-MLX-4bit
 - Modelo base BF16: https://huggingface.co/strangecreator/Conductor-2665
-- MLX 8-bit: https://huggingface.co/strangecreator/Conductor-2665-MLX-8bit
+- Build MLX 8-bit: https://huggingface.co/strangecreator/Conductor-2665-MLX-8bit
+- Build GGUF: https://huggingface.co/strangecreator/Conductor-2665-GGUF
 - GGUF Q8_0: https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/Conductor-2665-Q8_0.gguf
 - GGUF Q4_K_M: https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/Conductor-2665-Q4_K_M.gguf
-- Proyector de visión F16: https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/mmproj-Conductor-2665-F16.gguf
-- Modelo base original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio checkpoint de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c9
+- Proyector de vision F16: https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/mmproj-Conductor-2665-F16.gguf
+- Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
 - oMLX: https://github.com/jundot/omlx
-- Benchmark MMLU-Pro: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
-- CodeMMLU: https://huggingface.co/datasets/Fsoft-AIC/CodeMMLU/tree/main/code_completion
-- tinyBenchmarks (tinyAI2_arc): https://huggingface.co/datasets/tinyBenchmarks/tinyAI2_arc
-- tinyHellaSwag: https://huggingface.co/datasets/tinyBenchmarks/tinyHellaswag
-- tinyMMLU: https://huggingface.co/datasets/tinyBenchmarks/tinyMMLU
-- tinyTruthfulQA: https://huggingface.co/datasets/tinyBenchmarks/tinyTruthfulQA
-- tinyWinoGrande: https://huggingface.co/datasets/tinyBenchmarks/tinyWinogrande
-- tinyGSM8K: https://huggingface.co/datasets/tinyBenchmarks/tinyGSM8k
-- AIME 2024: https://huggingface.co/datasets/HuggingFaceH4/aime_2024
-- AIME 2025: https://huggingface.co/datasets/math-ai/aime25
-- LiveCodeBench Lite: https://huggingface.co/datasets/livecodebench/code_generation_lite
-- BFCL V4 memory: https://gorilla.cs.berkeley.edu/blogs/16_bfcl_v4_memory.html
-- BrowseComp-Plus: https://huggingface.co/datasets/Tevatron/browsecomp-plus
-- RULER: https://github.com/NVIDIA/RULER
-- Resultados detallados: https://huggingface.co/strangecreator/Conductor-2665-MLX-4bit/blob/main/benchmarks.json
+- Benchmarks detallados: https://huggingface.co/strangecreator/Conductor-2665/blob/main/benchmarks.json

@@ -2,88 +2,101 @@
 
 ## Resumen
 
-Bilingual FastSpeech2-Lite (AR+EN) es un modelo de sintesis de voz (text-to-speech) bilingue arabe-ingles desarrollado por el usuario de Hugging Face ParavisseOfPervasive. Se trata de una linea base acustica entrenada desde cero sobre audio equilibrado en arabe vocalizado y en ingles, con una arquitectura FastSpeech 2 ligera de 8,32 millones de parametros que emplea un alineador online interno (prior Beta-Binomial, CTCLoss Forward-Sum y Viterbi/MAS) para prescindir de alineamientos foneticos externos.
+Bilingual FastSpeech2-Lite (AR + EN) v2 es un sistema de síntesis de voz (TTS) bilingüe árabe-inglés desarrollado por ParavisseOfPervasive y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo acústico FastSpeech2 reducido (8,30 M de parámetros, `d_model=256`, 4 bloques de encoder y 4 de decoder FFT) entrenado desde cero, es decir, sin pesos preentrenados, con un presupuesto de cómputo limitado propio de Google Colab (3015 pasos, 18 minutos de bucle de entrenamiento).
 
-El modelo convierte texto a espectrogramas mel mediante tokenizacion en IPA unificada con espeak-ng (vocabulario de 153 simbolos) y sintetiza audio con vocoder Griffin-Lim de 48 iteraciones, sin pesos preentrenados de terceros. Por su licencia Apache-2.0 y su caracter bilingue, resulta relevante como punto de partida reproducible para experimentar con TTS arabe-ingles en entornos de pocos recursos, aunque su calidad acustica y su volumen de entrenamiento (unos 45 minutos por idioma) lo situal como un prototipo inicial mas que como un modelo de produccion.
+El problema que aborda es la construcción de una línea base bilingüe reproducible para TTS en árabe vocalizado e inglés sin depender de checkpoints comerciales ni de vocoders preentrenados: la salida acústica se convierte a audio mediante Griffin-Lim a 48 iteraciones. El modelo trabaja con una tokenización unificada en IPA (espeak-ng, sin marcas de estrés, vocabulario de 97 símbolos) sobre 89,93 minutos de árabe vocalizado (MBZUAI/ClArTTS) y 89,89 minutos de inglés (LJSpeech-1.1), balanceados al 50/50 por duración a 22 050 Hz.
+
+Su relevancia es metodológica más que de producto: documenta de forma explícita el pipeline de alineamiento forzado (OnlineAlignerV2 con prior Beta-Binomial, CTCLoss forward-sum, Guided Attention Loss y Viterbi/MAS) y las métricas de validación, lo que lo convierte en un punto de partida auditable para experimentos bilingües de bajo coste y en un caso de estudio de entrenamiento from-scratch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastSpeech 2 ligera (Transformer no autorregresivo con Depthwise-Separable Conv1D; 4 bloques Encoder FFT y 4 bloques Decoder FFT; `d_model=256`) |
-| Parametros totales | 8,32 M |
+| Arquitectura | FastSpeech2-Lite (transformer no autorregresivo con predicción de duración), tipo "Lite": `d_model=256`, 4 bloques FFT de encoder y 4 de decoder, `dropout=0.2` |
+| Parametros totales | 8,30 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el text-to-speech no maneja contexto conversacional) |
-| Tipos de cuantizacion | no disponible (solo checkpoints PyTorch en precision completa) |
-| Idiomas soportados | arabe (vocalizado) e ingles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`best.pt`, `last.pt`) con metadatos `vocab.json`, `norm_stats.json` y `config.json` |
-
-Otros datos tecnicos: frecuencia de muestreo de 22050 Hz y limite `f_max` de 11025,0 Hz; tokenizacion IPA unificada con espeak-ng (`vocab_size=153`); audio de entrenamiento de 44,97 minutos en arabe y 44,93 minutos en ingles (50 por ciento / 50 por ciento en duracion); 5088 pasos de entrenamiento (18,00 minutos de bucle); mejor Mel L1 de validacion de 0,5539 en el paso 500 y Mel L1 final de validacion de 0,5822 (0,5314 en arabe y 0,6329 en ingles); vocoder Griffin-Lim con 48 iteraciones.
+| Longitud de contexto | no disponible (no aplica: TTS no autorregresivo; limite de audio de entrenamiento `max_audio_sec=10.5s`) |
+| Tipos de cuantizacion | no disponible; el pipeline previsto es PyTorch con pesos float y vocoder Griffin-Lim (48 iteraciones) |
+| Idiomas soportados | árabe vocalizado (ar) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | pesos PyTorch (librería `pytorch`); no se indica checkpoint GGUF/ONNX; tamaño del repositorio 0,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la familia FastSpeech 2 en su variante ligera: codificador y descodificador no autorregresivos basados en bloques FFT con convoluciones 1D separables en profundidad, dimension de modelo de 256 y cuatro bloques en cada lado. Como innovacion practica, incorpora un `OnlineAligner` interno que combina un prior Beta-Binomial, el Forward-Sum de CTCLoss y mecanismos Viterbi/MAS, lo que permite obtener alineaciones texto-audio sin un modelo externo de alineamiento forzado. La entrada es una secuencia de simbolos IPA unificada (espeak-ng, 153 simbolos) que comparte espacio para arabe e ingles.
+El modelo sigue la familia FastSpeech2: un encoder de espectrograma de fonemas (representados como tokens IPA) que predice duraciones y prosodia de forma no autorregresiva y alimenta un decoder compuesto por bloques FFT. La configuración es reducida ("Lite"), con dimensión oculta de 256, 4 bloques en encoder y 4 en decoder y dropout de 0,2; la salida acústica se sintetiza con Griffin-Lim de 48 iteraciones, sin vocoder neuronal preentrenado.
 
-El entrenamiento se realizo integramente desde cero (sin pesos preentrenados de terceros) en Google Colab, con un corpus equilibrado en duracion: 44,97 minutos de arabe vocalizado y 44,93 minutos de ingles, a 22050 Hz. Se completaron 5088 pasos en 18 minutos de bucle de entrenamiento. El vocoder es Griffin-Lim (48 iteraciones, sin pesos aprendidos). No consta el uso de RLHF, DPO ni tecnicas de refinamiento con preferencias humanas.
+El entrenamiento parte de pesos inicializados aleatoriamente (`from-scratch`) y usa 89,93 minutos de árabe vocalizado de `MBZUAI/ClArTTS` y 89,89 minutos de inglés de `LJSpeech-1.1`, igualados por duración. El audio se procesa a 22 050 Hz con `f_max=11025.0 Hz` y un máximo de 10,5 segundos por clip. La innovación técnica principal es el alineador `OnlineAlignerV2`, que acota el alineamiento textual-auditivo combinando un prior Beta-Binomial, la función CTCLoss en forma forward-sum, Guided Attention Loss y alineamiento Viterbi/MAS, lo que permite obtener duraciones utilizables sin un alineador forzado externo. El modelo se entrenó durante 3015 pasos (18 minutos de bucle, `skipped_nan=0`), seleccionando el checkpoint del paso 3015 con puntuación 1,2759 y `val_mel=0,5496`.
 
 ## Capacidades
 
-- Generacion de voz (text-to-speech) a partir de texto en arabe vocalizado e ingles.
-- Sintesis bilingue con un espacio fonetico IPA unificado compartido entre ambos idiomas.
-- Alineacion texto-audio implicita mediante el alineador online integrado.
-- Generacion de espectrogramas mel a 22050 Hz con posterior conversion a forma de onda via Griffin-Lim.
-- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades de vision o audio de entrada.
-- No hay indicios de modo de pensamiento (etiquetas think) ni de otras capacidades especiales mas alla del TTS.
+- Síntesis de voz acústica no autorregresiva a partir de texto en árabe vocalizado o inglés, con longitud de locución acotada al régimen de entrenamiento (clips de hasta 10,5 s).
+- Tokenización unificada en IPA mediante espeak-ng sin marcas de estrés (`vocab_size=97`, `min_freq=2`), lo que permite un único front-end fonético para ambos idiomas.
+- Alineamiento interno de fonemas y duraciones (`OnlineAlignerV2`) durante el entrenamiento, con métricas de diagnóstico (`diag_ar=94,8%`, `diag_en=97,0%`).
+- Generación de audio sin dependencias de vocoder preentrenado, usando Griffin-Lim de 48 iteraciones.
+- No soporta tool calling, function calling, uso agéntico, razonamiento de múltiples pasos, visión ni audio de entrada; la tarea del modelo es exclusivamente text-to-speech.
+- Capacidad multilingüe restringida a los dos idiomas del corpus (ar, en), sin traducción ni cambio de código más allá de lo que cubran los datos de entrenamiento.
 
 ## Casos de uso
 
-- Prototipado academico de TTS bilingue: el modelo sirve como referencia reproducible, con pesos, configuracion y diagnosticos incluidos, para investigar arquitecturas FastSpeech 2 desde cero con muy pocos datos.
-- Generacion de avisos breves en arabe y en ingles: por su tamano reducido (8,32 M de parametros) y su licencia Apache-2.0, puede desplegarse en entornos locales para locuciones cortas de prueba o demostraciones.
-- Investigacion sobre alineadores online: su combinacion de prior Beta-Binomial, CTCLoss Forward-Sum y Viterbi/MAS ofrece un punto de partida para comparar estrategias de alineacion sin alineador externo.
-- Sintesis de voces neurolingue para prototipos de dominio publico: el caracter permisivo de la licencia permite redistribuir y modificar el modelo en experimentos de laboratorio o divulgacion.
-- Test de pipelines de procesamiento de texto arabe vocalizado: permite validar etapas de normalizacion, diacritizacion y conversion a IPA integrandolas con un TTS ligero.
-- Benchmarking interno de vocoders: al usar Griffin-Lim, el modelo resulta util para experimentar con vocoders alternativos (por ejemplo, HiFi-GAN) sobre la misma salida mel, midiendo mejoras objetivas y subjetivas.
+- Línea base reproducible para I+D en TTS bilingüe: sirve como punto de partida controlado (8,30 M de parámetros, 3015 pasos) para comparar mejoras del alineador, del vocoder o de la tokenización sin arrastrar el coste de un checkpoint preentrenado.
+- Evaluación de pipelines de alineamiento forzado: el modelo documenta con métricas (`val_mel=0,5496`; `diag_ar=94,8%`; `diag_en=97,0%`) cómo se comporta `OnlineAlignerV2` sobre datos de dos idiomas y sirve para estudiar la estabilidad del CTCLoss forward-sum frente al alineamiento Viterbi/MAS.
+- Prototipado de asistentes de lectura o avisos en árabe vocalizado e inglés: los clips de entrenamiento limitados a 10,5 s permiten generar avisos cortos o frases de locución predecible, con un front-end IPA único para ambos idiomas.
+- Investigación sobre Griffin-Lim como vocoder de referencia: permite aislar el error del modelo acústico frente al del vocoder, útil al preparar comparativas con vocoders neuronales.
+- Docencia y formación en modelos de voz: caso de estudio completo y corto (18 minutos de entrenamiento) para explicar predicción de duración, alineamiento y espectrogramas mel en un entorno de recursos modestos.
+- Demos y aplicaciones de bajo consumo: por su tamaño, puede integrarse en notebooks o entornos donde no sea viable cargar modelos de TTS de cientos de millones de parámetros, siempre que la calidad acústica de Griffin-Lim sea aceptable.
+- Evaluación de calidad y sesgo de corpora: al equilibrar por duración ClArTTS y LJSpeech, resulta útil para medir el impacto de la mezcla 50/50 en la calidad por idioma (mel AR 0,4846 frente a EN 0,6146).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta métricas internas de validación:
 
-La model card si recoge una metrica interna de reconstruccion mel: mejor Mel L1 en validacion de 0,5539 (paso 500) y Mel L1 final de validacion de 0,5822 (0,5314 en arabe y 0,6329 en ingles), junto con un `diagnostics_report.png` que incluye mapas de atencion, espectrogramas mel reales frente a predichos y curvas de perdida por idioma. No hay puntuaciones tipo MMLU, HumanEval ni GSM8K porque no son aplicables a un TTS.
+| Metrica | Valor |
+|---|---|
+| `val_mel` global | 0,5496 |
+| `val_mel` arabe | 0,4846 |
+| `val_mel` ingles | 0,6146 |
+| `diag_ar` | 94,8% |
+| `diag_en` | 97,0% |
+| Pasos completados | 3015 |
+| `skipped_nan` | 0 |
+| Puntuacion del mejor checkpoint | 1,2759 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; con 8,32 M de parametros, el modelo ocupa decenas de MB en precision compleja de 32 bits, y el vocoder Griffin-Lim (48 iteraciones) es la fase mas costosa en calculo y memoria.
-- GPU recomendadas: cualquier GPU moderna; funcionalmente basta una GPU de consumo modestas e incluso una tarjeta integrada, dado el reducido tamano de la red. No requiere A100 ni H100.
-- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, GTX 1650) e incluso es viable en CPU para audios cortos.
-- Opciones de despliegue: los checkpoints son PyTorch (`best.pt`, `last.pt`) acompanados de `config.json`, `vocab.json` y `norm_stats.json`; no se han publicado conversiones a GGUF, ONNX ni integracion con Ollama, vLLM o TGI.
-- Latencia y throughput: no se han publicado mediciones; el entrenamiento completo de 5088 pasos tomo 18,00 minutos en Google Colab, pero no hay datos de inferencia en tiempo real por segundo de audio.
+- Inferencia en CPU viable: 8,30 M de parámetros en float32 ocupan del orden de decenas de MB, y el coste dominante es Griffin-Lim (48 iteraciones por clip), no la red neuronal. No hay cifras oficiales de VRAM ni de latencia publicadas.
+- GPU consumer: cabe holgadamente en cualquier GPU con más de 1 GB de VRAM (GTX 1050, RTX 2060, RTX 4060, RTX 4090); el repositorio de 0,9 GB incluye también artefactos de entrenamiento, no solo los pesos.
+- GPU de datacenter: no son necesarias; A100/H100 solo tendrían sentido para reentrenar el modelo o escalar el pipeline.
+- Opciones de despliegue: PyTorch nativo (etiqueta `library_name: pytorch`); no se documentan exports a ONNX, TorchScript, GGUF, vLLM, TGI, llama.cpp ni Ollama, ni pesos aptos para esos runtimes.
+- Latencia y throughput: no disponibles en la información proporcionada; en la práctica estarán gobernadas por el número de iteraciones de Griffin-Lim y la duración del clip objetivo (máximo de entrenamiento 10,5 s a 22 050 Hz).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / Uso | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Bilingual FastSpeech2-Lite (AR+EN) | 8,32 M | TTS no autorregresivo, 22050 Hz | Arabe (vocalizado) e ingles | Apache-2.0 | Hugging Face (repo de 0,3 GB, 0 descargas, 0 likes) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Aspecto | Bilingual FastSpeech2-Lite (AR+EN) | No disponible: alternativas TTS de referencia | No disponible: alternativas AR-specific |
+|---|---|---|---|
+| Parametros | 8,30 M | no disponible | no disponible |
+| Contexto / longitud de audio | clips de hasta 10,5 s (entrenamiento) | no disponible | no disponible |
+| Rendimiento | no disponible (solo `val_mel=0,5496`) | no disponible | no disponible |
+| Licencia | Apache 2.0 | no disponible | no disponible |
+| Disponibilidad | Hugging Face, 50 descargas, 0 likes | no disponible | no disponible |
 
-No se dispone de informacion proporcionada sobre modelos comparables de la misma categoria (TTS bilingue arabe-ingles o FastSpeech 2 ligeros desde cero) para establecer comparativas numericas objetivas.
+No se dispone en la información proporcionada de datos de modelos comparables de la misma categoría (TTS bilingüe árabe-inglés de tamaño reducido), por lo que la comparativa cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Volumen de entrenamiento muy reducido: aproximadamente 45 minutos de audio por idioma; la calidad acustica sera propia de una linea base y probablemente insuficiente para produccion.
-- Mejor Mel L1 de validacion de 0,5539 (paso 500) con degradacion posterior a 0,5822 en el paso final, lo que sugiere sobreajuste y refuerza su caracter experimental.
-- Vocoder Griffin-Lim sin pesos aprendidos: la calidad percibida sera inferior a la de vocoders neuronales como HiFi-GAN.
-- El arabe del entrenamiento es vocalizado; es previsible menor rendimiento con arabe sin diacriticos o con dialectos.
-- El ingles puede quedar infrarrepresentado frente a un TTS monolingue dedicado con datos masivos, dado el reducido corpus.
-- Riesgo de alucinacion acustica, errores de pronunciacion y artefactos propios de un modelo desde cero; no existe garantia de inteligibilidad en frases largas.
-- No se ha documentado sesgo de hablantes, genero, edad ni acento en el corpus, por lo que la diversidad vocal no esta garantizada.
-- No consta soporte de marcas SSML, control de prosodia ni ajuste fino documentado para nuevos hablantes.
-- La licencia Apache-2.0 permite uso comercial, pero la calidad actual aconseja uso experimental y revision de derechos sobre los audios de entrenamiento, que no se detallan.
-- El repositorio tiene 0 descargas y 0 likes y se creo el 2026-12-26, por lo que no existe validacion externa ni comunidad que respalde su funcionamiento.
+- Calidad acústica limitada por diseño: el vocoder es Griffin-Lim de 48 iteraciones y la red tiene 8,30 M de parámetros con 3015 pasos de entrenamiento; es una línea base, no un sistema de producción.
+- Canal vocálico no natural: Griffin-Lim introduce artefactos característicos (ruido de fase, zumbido) que no se corrigen con pesos preentrenados porque, por definición, el experimento es from-scratch.
+- Duración de los enunciados: el modelo solo vio clips de hasta 10,5 segundos; generar locuciones largas de una sola pasada queda fuera de su régimen de entrenamiento y requerirá particionado del texto.
+- Desequilibrio observado entre idiomas: la mel de validación en inglés (0,6146) es peor que en árabe (0,4846) pese al balance 50/50 por duración, lo que sugiere menor ajuste o mayor variabilidad prosódica en inglés; conviene CV de validación por idioma.
+- Dependencia de texto vocalizado en árabe: el corpus ClArTTS aporta diacríticos; el comportamiento con árabe sin vocalizar no está documentado y no debe asumirse.
+- Cómputo de reproducción mínimo: 3015 pasos equivalen a un modelo muy poco entrenado; las métricas reportadas son internas del autor y no hay comparación con baselines publicados.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero los datos de origen (ClArTTS y LJSpeech-1.1) tienen sus propios términos de uso que deben verificarse antes de un despliegue comercial con audio derivado.
+- Riesgo de alucinación y fallos de pronunciación: los sistemas TTS no autorregresivos que predicen duraciones pueden producir saltos, silencios anómalos o fonemas mal alineados cuando el texto contiene nombres propios, números o préstamos no representados en el vocabulario IPA de 97 símbolos.
+- Metadatos de adopción nula: 50 descargas y 0 likes; no hay evidencia de uso en producción ni informes de terceros sobre robustez.
+- La model card no documenta sesgos demográficos ni de acento; el modelo se entrenó con hablantes del corpus de origen y su voz resultante refleja esos datos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ParavisseOfPervasive/bilingual-fastspeech2-lite-ar-en
-- Repositorio del autor en Hugging Face: https://huggingface.co/ParavisseOfPervasive
-- Ficheros incluidos por el autor en el repositorio: `best.pt`, `last.pt`, `vocab.json`, `norm_stats.json`, `config.json`, `diagnostics_report.png` y muestras `samples/best_*.wav` / `samples/last_*.wav`
-- Otros enlaces (paper, blog, repositorio de codigo o demo): no disponible en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/ParavisseOfPervasive/bilingual-fastspeech2-lite-ar-en
+- Corpus árabe citado: MBZUAI/ClArTTS (referencia dentro de la model card; no se proporciona URL directa en la información disponible)
+- Corpus inglés citado: LJSpeech-1.1 (referencia dentro de la model card; no se proporciona URL directa en la información disponible)
+- No se encontraron otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

@@ -60,15 +60,15 @@
   "benchmarks": [
     {
       "task": "Arabic Text-to-SQL",
-      "dataset": "Chicken Broaster restaurant Text-to-SQL (test split)",
+      "dataset": "Chicken Broaster restaurant Text-to-SQL (restaurant test, 600 questions)",
       "metric": "Execution Accuracy (restaurant_demo.db)",
-      "value": 94.17
+      "value": 99.67
     },
     {
       "task": "Arabic Text-to-SQL",
-      "dataset": "Chicken Broaster restaurant Text-to-SQL (test split)",
+      "dataset": "Chicken Broaster restaurant Text-to-SQL (restaurant test, 600 questions)",
       "metric": "Exact Match",
-      "value": 93.2
+      "value": 99.5
     }
   ],
   "sources": []

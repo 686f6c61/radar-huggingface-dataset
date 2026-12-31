@@ -2,99 +2,114 @@
 
 ## Resumen
 
-unSmolLM2-360M es una adaptación de profundidad recurrente (*depth-recurrent*, del tipo *looped transformer*) del modelo base HuggingFaceTB/SmolLM2-360M, publicada por el usuario uncloseai el 28 de diciembre de 2026. El modelo mantiene los 32 capas físicas originales y los 361.821.120 parámetros del SmolLM2-360M sin añadir ningún parámetro nuevo: la modificación consiste en adaptar las capas L12–L15 (4 capas) para lograr un refinamiento recurrente amortiguado que establezca inferencia con bucles en K = 2 y K = 3 sin degradar el comportamiento nativo con K = 1.
+unSmolLM2-360M es una adaptación de tipo "looped transformer" (depth-recurrent) del modelo SmolLM2-360M de HuggingFaceTB, desarrollada por uncloseai. La propuesta técnica consiste en reutilizar dos bandas de dos capas cada una (L04–L05 y L17–L18) como bloques recurrentes que se reejecutan en pasadas adicionales (K), sin añadir ningún parámetro nuevo al modelo base. De este modo, el modelo mantiene compatibilidad directa ("drop-in") con la inferencia nativa estándar (K = 1) y ofrece, de forma opcional, un modo de cómputo adicional en tiempo de inferencia (test-time compute) con K = 2 y K = 3.
 
-El problema que aborda es la inestabilidad típica de los transformers en bucle: cuando se reutilizan capas intermedias varias veces en tiempo de inferencia (test-time compute), el resultado empeora respecto a una sola pasada. La propuesta usa un factor de amortiguación α = 0,5 y una reentrada de anclaje β = 0,25 sobre las capas L12–L15, de modo que el recorrido recurrente queda controlado y la profundidad efectiva aumenta de 32L (K = 1) a 36L (K = 2) y 40L (K = 3).
+El modelo parte de la arquitectura densa de 32 capas de SmolLM2-360M, con 361.821.120 parámetros en pesos y aproximadamente 1,4 GB de tamaño de repositorio. Está orientado a inglés, se distribuye bajo licencia Apache 2.0 y su relevancia radica en explorar si el refinamiento recurrente con parámetros congelados puede mejorar ligeramente la precisión en tareas de elección múltiple sin incrementar el número de parámetros.
 
-Su relevancia es doble: por un lado, explora una vía de test-time compute sin coste de parámetros, y por otro, mantiene compatibilidad directa (*drop-in*) con el modelo base, por lo que puede cargarse con `AutoModelForCausalLM` de transformers sin utilidades adicionales si se usa el modo nativo K = 1. El modelo está orientado exclusivamente a inglés y se distribuye bajo licencia apache-2.0.
+La ganancia reportada es modesta pero medible: en una evaluación de 1.000 preguntas held-out (ARC-Easy, ARC-Challenge, PIQA y HellaSwag), la configuración K = 2 alcanza un 53,00 % bruto y un 57,20 % normalizado por longitud, frente al 52,90 % / 56,70 % del modelo base. Con K = 3 y K = 4 el rendimiento decae, lo que sugiere que el beneficio del bucle recurrente es limitado y óptimo en una única pasada adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con adaptación *looped* / *depth-recurrent* (capas L12–L15 recurrentes) |
+| Arquitectura | Transformer denso con adaptación looped / depth-recurrent (32 capas base; bandas recurrentes L04–L05 y L17–L18) |
 | Parametros totales | 361.821.120 |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos están en safetensors; la cuantización dependería del runtime, no se documenta) |
-| Idiomas soportados | Inglés (etiqueta `en`) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el ejemplo de la model card usa bfloat16) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (arquitectura `llama` en transformers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de SmolLM2-360M, un transformer tipo `llama` con 32 capas físicas, sobre la que se introduce un mecanismo de procesamiento en bucle: en lugar de recorrer las capas una sola vez, las capas L12–L15 se reejecutan K veces (K = 2 o K = 3) con un refinamiento recurrente amortiguado. El mecanismo usa dos hiperparámetros documentados: α = 0,5 para amortiguar la actualización recurrente y β = 0,25 para la reentrada de anclaje, es decir, la mezcla de la señal original con la señal refinada en cada iteración. La profundidad efectiva resultante es de 36L con K = 2 y de 40L con K = 3, frente a las 32L del modelo base en K = 1. No se añaden parámetros ni módulos nuevos, por lo que el recuento de parámetros totales no cambia respecto a SmolLM2-360M.
+unSmolLM2-360M es una adaptación de SmolLM2-360M (32 capas densas) mediante un esquema de recurrencia en profundidad ("looped transformer"). Se seleccionan dos bandas disjuntas de dos capas cada una —L04–L05 y L17–L18— que se reejecutan en pasadas adicionales con un factor de amortiguación α = 0,5 y una reentrada β = 0,25. Cada pasada extra añade un 12,5 % de profundidad efectiva: K = 2 equivale a 36 capas efectivas, K = 3 a 40 y K = 4 a 44. No se añaden parámetros nuevos; el modelo conserva exactamente el recuento de pesos del base.
 
-El ajuste de las capas recurrentes se realizó únicamente con prosa educativa pública limpia procedente de `HuggingFaceFW/fineweb-edu`. La model card no especifica el número de tokens de entrenamiento, la composición del dataset, la duración del ajuste, ni si se aplicó RLHF, DPO o supervisión humana; tampoco se documenta ninguna decodificación especulativa. La innovación técnica destacable es precisamente la preservación de compatibilidad con K = 1 (modo nativo, sin bucle) mientras se estabiliza K = 2 y K = 3, lo que permite evaluar el efecto del test-time compute con el mismo juego de pesos.
+La model card no detalla el proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO ni datos de ajuste). La innovación principal es la operativa: el modelo funciona como drop-in a K = 1 con la API estándar de transformers, y ofrece un runtime adicional (`unloop_runtime.generate_looped`) para ejecutar las pasadas recurrentes con los hiperparámetros α y β. La familia uncloseai aplica la misma técnica a otros cinco modelos base (Qwen3-0.6B-Base, ANDREA-460M, Llama-3.2-1B y OLMoE-1B-7B-0924).
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, heredada de SmolLM2-360M.
-- Razonamiento y respuesta a preguntas de conocimiento general en escala reducida (evaluado en ARC-Easy y ARC-Challenge).
-- Razonamiento cotidiano y sentido común (evaluado en PIQA y HellaSwag).
-- Inferencia en modo bucle (K = 2, K = 3) como forma de test-time compute sin parámetros adicionales.
-- Inferencia nativa en modo K = 1, completamente compatible con la carga estándar de transformers.
-- No se documenta soporte de *tool calling* ni de *function calling*.
-- No se documenta soporte de agentes, flujos multi-paso ni *thinking mode*.
-- No se documenta capacidad de visión, audio ni multimodalidad.
-- Soporte multilingüe limitado al inglés.
+- Generación de texto en inglés con la arquitectura SmolLM2-360M subyacente.
+- Razonamiento de sentido común y respuesta a preguntas de elección múltiple (evaluado en ARC-Easy, ARC-Challenge, PIQA y HellaSwag).
+- Inferencia en modo nativo K = 1 compatible con transformers (`AutoModelForCausalLM`).
+- Inferencia looped opcional con K = 2 y K = 3 mediante `unloop_runtime.generate_looped`, con parámetros α y β configurables.
+- Capacidad de cómputo adicional en tiempo de inferencia (test-time compute) sin aumentar el número de parámetros.
+- Soporte de cuantización: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente o razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
+- Modo de pensamiento (thinking mode), visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Experimentación académica con transformers en bucle: el modelo permite estudiar *depth-recurrent* y test-time compute sobre un modelo de 360M parámetros entrenable en un solo GPU de consumo, comparando K = 1, K = 2 y K = 3 con el mismo conjunto de pesos.
-- Investigación educativa y docencia: sirve como ejemplo reproducible de cómo adaptar capas intermedias de un modelo publicado sin añadir parámetros, con un README y un código mínimo de `unloop_runtime`.
-- Evaluación rápida en tareas de conocimiento general: para prototipos que necesiten responder preguntas tipo ARC o PIQA, el modelo ofrece resultados alrededor del 53–54 % crudo (58,1 % normalizado) en K = 1, útil como referencia de base en un conjunto de 1000 preguntas held-out.
-- Medición de eficiencia de test-time compute: investigadores interesados en el compromiso entre profundidad efectiva (32L, 36L, 40L) y calidad por bit (BPB de prosa limpia) pueden usar el modelo para reproducir la curva reportada y comparar políticas de bucle.
-- Generación de texto corto en inglés con bucle: con `generate_looped` y un prompt guiado (por ejemplo, "Question: ... Answer:"), el modelo puede generar respuestas de hasta 96 tokens nuevos usando K = 2 con aproximadamente 40 MB de coste en bfloat16, adecuado para entornos de laboratorio.
-- Base para adaptaciones posteriores: al ser un *finetune* de SmolLM2-360M bajo apache-2.0, puede servir como punto de partida para proyectos que quieran aplicar la técnica de bucle a modelos pequeños sin cambiar la arquitectura.
-- Comparación con el modelo base: usar el mismo prompt y los mismos parámetros (inner_start=12, inner_end=16, alpha=0.5, beta=0.25) para contrastar el rendimiento respecto a SmolLM2-360M con K = 1 y K = 2.
+- Evaluación de investigación sobre looped transformers: el modelo permite comparar directamente K = 1 frente a K = 2 y K = 3 con los mismos pesos, lo que lo hace útil para estudiar si el refinamiento recurrente mejora tareas de razonamiento de sentido común en modelos pequeños.
+- Prototipado de pipelines de inferencia con test-time compute: desarrolladores que quieran experimentar con cómputo adicional en inferencia sin reentrenar pueden usar `generate_looped` con α = 0,5 y β = 0,25 y medir el impacto en latencia y precisión.
+- Benchmarking de técnicas de profundidad efectiva: al reportar el modelo resultados en ARC-Easy, ARC-Challenge, PIQA y HellaSwag con K = 1 a K = 4, sirve como referencia para comparar otras adaptaciones recurrentes sobre modelos de ~360M.
+- Clasificación y respuesta a preguntas de elección múltiple en inglés: el modelo está evaluado específicamente en tareas de multiple-choice, por lo que es adecuado para experimentos de QA con opciones cerradas en inglés.
+- Integración como drop-in en código existente que use SmolLM2-360M: al ser compatible a K = 1 con la API estándar de transformers, puede sustituir al modelo base sin cambios de código y activar el modo looped de forma opcional.
+- Experimentos educativos sobre arquitecturas recurrentes en profundidad: el modelo ilustra de forma concreta cómo reutilizar bandas de capas existentes para simular mayor profundidad efectiva sin añadir parámetros.
+- Evaluación de modelos pequeños en entornos con recursos limitados: con 361M de parámetros y pesos en safetensors, es viable en GPU de consumo para experimentos de inferencia y comparación de configuraciones K.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona resultados de evaluación held-out sobre n = 1000 preguntas nuevas de ARC-Easy, ARC-Challenge, PIQA y HellaSwag, además de bits-per-byte en prosa limpia held-out. No hay evaluación de código (HumanEval) ni de matemáticas (GSM8K) en la información disponible.
+Evaluación sobre 1.000 preguntas held-out (250 de ARC-Easy, ARC-Challenge, PIQA y HellaSwag; índices 600..849) y 4 extractos de prosa limpia de Wikipedia (bits-per-byte, BPB, menor es mejor):
 
-| Modelo | Política | Profundidad efectiva | 4 tareas crudo | 4 tareas normalizado | BPB prosa limpia Δ |
+| Modelo | Política | Profundidad efectiva | 4-Task Raw (n=1000) | 4-Task Norm (n=1000) | Wikipedia BPB |
 |---|---|---:|---:|---:|---:|
-| HuggingFaceTB/SmolLM2-360M (base) | K = 1 | 32L | 53,50 % (535/1000) | 58,10 % (581/1000) | +0,00 % |
-| HuggingFaceTB/SmolLM2-360M (bucle zero-shot) | K = 2 | 36L | 53,10 % (531/1000) | 56,80 % (568/1000) | +0,44 % |
-| unSmolLM2-360M | K = 1 (nativo) | 32L | 53,90 % (539/1000) | 58,10 % (581/1000) | −0,03 % |
-| unSmolLM2-360M | K = 2 (bucle) | 36L | 53,30 % (533/1000) | 57,20 % (572/1000) | +0,40 % |
-| unSmolLM2-360M | K = 3 (bucle) | 40L | 52,40 % (524/1000) | 56,80 % (568/1000) | +0,79 % |
+| HuggingFaceTB/SmolLM2-360M (base) | K = 1 (nativo) | 32L | 52,90 % (529/1000) | 56,70 % (567/1000) | 0,4132 |
+| unSmolLM2-360M | K1 (nativo) | 32L | 52,70 % (527/1000) | 56,50 % (565/1000) | 0,4133 |
+| unSmolLM2-360M | K2 (looped) | 36L | 53,00 % (530/1000) | 57,20 % (572/1000) | 0,4179 |
+| unSmolLM2-360M | K3 (looped) | 40L | 52,70 % (527/1000) | 55,70 % (557/1000) | 0,4255 |
+| unSmolLM2-360M | K4 (looped) | 44L | 52,00 % (520/1000) | 54,20 % (542/1000) | 0,4369 |
 
-Lectura de los datos: en K = 1 el modelo adaptado está prácticamente al nivel del base (53,90 % frente a 53,50 % crudo; 58,10 % normalizado en ambos), lo que indica que la adaptación no degrada el modo nativo. En K = 2, el bucle zero-shot del base cae un 1,3 % en la métrica normalizada, mientras que unSmolLM2-360M cae menos (0,9 %); la diferencia es pequeña y no se han publicado intervalos de confianza ni desviación típica. No hay más benchmarks en la información disponible.
+Addendum con etiquetas `activity_label:` en HellaSwag y `Question:/Answer:` en PIQA (n = 1.000, índices 600..849, BOS nativo):
+
+| Configuración | Raw (/1000) | Normalizado por longitud (/1000) | Clean Wiki BPB |
+|---|---:|---:|---:|
+| Base sin cambios (K = 1) | 533 | 583 | 0,4147 |
+| Pesos publicados (K = 1) | 534 | 581 | 0,4139 |
+| Pesos publicados (K = 2) | 536 | 589 | 0,4181 |
+| Pesos publicados (K = 3) | 537 | 576 | 0,4227 |
+| Pesos publicados (K = 4) | 526 | 563 | 0,4345 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia por el tamaño del repo (0,7 GB), una copia en bfloat16 ocuparía aproximadamente 0,72 GB de pesos más estados de KV, adicionales no documentados.
-- GPU recomendadas: el modelo es de 361,8 M de parámetros; no se especifican GPU oficiales. Cualquier GPU con al menos 2 GB úti­les de VRAM debería poder cargarlo en bfloat16 o half; se esperan compatibles tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090 o superiores, aunque no hay datos empíricos publicados.
-- Cabe en GPU de consumo: sí, por tamaño; no se documenta el requisito mínimo exacto.
-- Opciones de despliegue: la model card usa `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`) junto con el paquete `unloop_runtime` para el modo bucle. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Únicamente consta que el ejemplo de código usa bfloat16 en CUDA y `max_new_tokens=96` para el modo loopedo.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 361.821.120 parámetros, en bfloat16 los pesos ocupan aproximadamente 0,72 GB, más overhead de activaciones y caché KV.
+- GPU recomendadas: no especificadas en la model card. El ejemplo usa `dtype=torch.bfloat16` y `.to("cuda")`.
+- Compatibilidad con GPU de consumo: por el tamaño de pesos (menos de 1 GB en bfloat16) es viable en GPU de consumo con al menos 2–4 GB de VRAM, aunque el dato no está confirmado en la información proporcionada.
+- Opciones de despliegue: transformers (`AutoModelForCausalLM`), más el runtime propio `unloop_runtime.generate_looped` para inferencia looped. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modo bucle | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| unSmolLM2-360M | 361.821.120 | No disponible | Sí (K = 1, 2, 3) | Apache 2.0 | Hugging Face |
-| HuggingFaceTB/SmolLM2-360M | 361.821.120 | No disponible | No (requiere bucle externo) | Apache 2.0 | Hugging Face |
-| SmolLM2-1.7B | 1,7 B (no verificado en la información) | No disponible | No | Apache 2.0 | No disponible en la búsqueda |
-| Modelos del mismo rango (p. ej., Qwen2.5-0.5B) | No disponible | No disponible | No | Licencias varias | No disponible |
+| Modelo | Parámetros | Contexto | Rendimiento 4-Task Norm (n=1000) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| HuggingFaceTB/SmolLM2-360M | 361.821.120 | No disponible | 56,70 % (K = 1) | Apache 2.0 | Hugging Face |
+| unSmolLM2-360M | 361.821.120 | No disponible | 57,20 % (K = 2) | Apache 2.0 | Hugging Face |
+| unQwen3-0.6B-Base | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| unLlama-3.2-1B | No disponible | No disponible | No disponible | Llama 3.2 | Hugging Face |
 
-No hay disponibles datos comparativos de rendimiento con otros modelos del mismo tamaño distintos del propio SmolLM2-360M; la únicacomparación documentada es la tabla de benchmarks anterior, que enfrenta al modelo base con sus propias variantes en K = 1 y K = 2.
+La comparativa directa más relevante es con SmolLM2-360M, del que deriva: misma arquitectura base, mismos parámetros y misma licencia, con una mejora de +0,5 puntos porcentuales en la métrica normalizada a K = 2 y un ligero empeoramiento de BPB en Wikipedia (0,4179 frente a 0,4132). Los otros modelos de la familia uncloseai (unQwen3-0.6B-Base, unANDREA-460M, unLlama-3.2-1B, unOLMoE-1B-7B-0924) aplican la misma técnica sobre bases distintas, pero no se proporcionan sus resultados de benchmarks en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgo: no hay evaluación de sesgos ni de toxicidad; el ajuste se hizo sobre `HuggingFaceFW/fineweb-edu`, una fuente seleccionada por calidad educativa, pero no se documenta el posible sesgo de ese corpus.
-- Alucinación: el modelo no está alineado con RLHF, DPO ni supervisión humana según la información disponible; no se han publicado evaluaciones de fidelidad, por lo que la generación en modo libre tiene riesgo de alucinación heredado, sin cuantificar.
-- Limitaciones de contexto: la model card no documenta la longitud de contexto; hereda la del base SmolLM2-360M, que no se ha verificado aquí.
-- Idioma: solo inglés (etiqueta `en`); no hay soporte documentado de castellano ni de otros idiomas.
-- Licencia: apache-2.0, permetiva para uso comercial, con atribución; la model card indica que se debe consultar el archivo `NOTICE` del repo para la atribución. No hay restricciones adicionales documentadas.
-- Caveats para producción: el bucle K = 2 y K = 3 requiere el módulo `unloop_runtime`, que no es estándar de transformers; el soporte de este módulo en servidores de inferencia (vLLM, TGI, Ollama) no está documentado. Además, los resultados publicados son de n = 1000 preguntas sin intervalos de confianza y las diferencias entre K = 1, K = 2 y K = 3 son pequeñas (menos de 1,5 puntos porcentuales), por lo que no debe asumirse una mejora estadísticamente robusta sin replicación.
-- El estado del modelo en el Hub (0 descargas, 0 likes) indica que no hay validación comunitaria pública al respecto.
+- Sesgos conocidos: no disponibles en la información proporcionada; al derivar de SmolLM2-360M, hereda los sesgos del modelo base, que no se detallan.
+- Riesgo de alucinación: no evaluado en la información disponible; es un modelo de 361M parámetros orientado a tareas de elección múltiple, no a generación abierta de alta fiabilidad.
+- Limitaciones de contexto: la longitud de contexto no está especificada en la información proporcionada.
+- Limitaciones de idioma: el modelo está etiquetado únicamente como inglés (`en`); no se garantiza un rendimiento adecuado en otros idiomas.
+- Restricciones de licencia: Apache 2.0, que permite uso comercial con atribución; la model card remite al archivo `NOTICE` para la atribución a SmolLM2-360M.
+- Caveat de producción: la ganancia de rendimiento es muy pequeña (+0,5 puntos en normalizado a K = 2) y el BPB empeora con K = 2, 3 y 4; K = 3 y K = 4 degradan el rendimiento respecto a K = 2, por lo que el modo looped debe validarse por tarea antes de usarse en producción.
+- Dependencia de runtime propio: el modo looped requiere `unloop_runtime.generate_looped`, incluido en el repositorio descargado mediante `snapshot_download`; no es una funcionalidad estándar de transformers.
+- Madurez del modelo: 63 descargas y 1 like en el momento de la consulta, lo que indica un uso muy limitado y poca validación comunitaria.
+- El modo K = 1 reproduce prácticamente el rendimiento del base (52,70 % frente a 52,90 % raw), por lo que no hay mejora en la configuración nativa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/uncloseai/unSmolLM2-360M
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M
-- Dataset de ajuste: HuggingFaceFW/fineweb-edu (referenciado en la model card)
-- Paper, blog, repositorio de `unloop_runtime` y demos: no disponibles en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/uncloseai/unSmolLM2-360M
+- Modelo base SmolLM2-360M: https://huggingface.co/HuggingFaceTB/SmolLM2-360M
+- unQwen3-0.6B-Base: https://huggingface.co/uncloseai/unQwen3-0.6B-Base
+- unANDREA-460M: https://huggingface.co/uncloseai/unANDREA-460M
+- unLlama-3.2-1B: https://huggingface.co/uncloseai/unLlama-3.2-1B
+- unOLMoE-1B-7B-0924: https://huggingface.co/uncloseai/unOLMoE-1B-7B-0924

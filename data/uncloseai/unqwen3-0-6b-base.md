@@ -2,107 +2,98 @@
 
 ## Resumen
 
-unQwen3-0.6B-Base es una adaptación del modelo Qwen3-0.6B-Base de Qwen que introduce inferencia recurrente en profundidad (depth-recurrent / looped transformer) sin añadir un solo parámetro nuevo a la arquitectura original. Desarrollado por el usuario uncloseai y publicado en Hugging Face bajo licencia Apache 2.0, el modelo reutiliza las cuatro capas centrales (L12–L15) como bloque recurrente con amortiguación residual (α = 0.5) y reentrada de ancla (β = 0.25), de modo que puede ejecutarse como un transformer estándar de 28 capas (K = 1) o como un modelo "enlazado" de 32 capas (K = 2) o 36 capas (K = 3) efectivas.
+unQwen3-0.6B-Base es un ajuste fino del modelo base Qwen/Qwen3-0.6B-Base (596 millones de parametros, transformer denso de 28 capas con GQA) desarrollado por uncloseai. Su particularidad es que implementa un esquema de profundidad recurrente (*looped transformer*) sin anadir parametros adicionales: las capas L03-06, L11-12 y L15-16 se reejecutan K veces durante la inferencia, de modo que el modelo puede dedicar mas computo en tiempo de test (*test-time compute*) sin crecer en tamano.
 
-La propuesta es relevante porque demuestra que es posible ganar precisión en tareas de razonamiento mediante cómputo adicional en tiempo de inferencia (test-time compute) sin aumentar el número de parámetros ni reentrenar desde cero. Según los datos publicados por el autor, el modelo mejora en +4,75 % las respuestas brutas y +5,50 % las normalizadas frente al Qwen3-0.6B-Base original en una evaluación de 1.600 preguntas retenidas, con un coste de perplejidad (BPB) inferior al +1 % en prosa limpia.
+El modelo esta pensado para investigacion sobre computo adaptativo en inferencia: con K=1 reproduce exactamente el comportamiento del Qwen3-0.6B-Base original (diferencia maxima de 0.0), y con K=2 mejora las metricas de evaluacion del autor (594 frente a 546 en longitud normalizada sobre un conjunto de 1.000 preguntas de ARC-Easy, ARC-Challenge, PIQA y HellaSwag). Es relevante ahora porque explora una via barata de escalar capacidad efectiva en modelos pequenos sin reentrenar ni ampliar el numero de pesos.
 
-El modelo tiene 596.049.920 parámetros totales (440,5 M sin embeddings), una dimensión oculta de 1024, 28 capas físicas con GQA 16Q/8KV y embeddings atados. Está orientado exclusivamente al inglés y se distribuye en formato safetensors junto con un script auxiliar (`unqwen_looped.py`) para la inferencia recurrente.
+Con 0.6B de parametros y licencia Apache 2.0, es un modelo ligero orientado a experimentacion y despliegue en hardware modesto, aunque su soporte multilingue se limita al ingles segun los metadatos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con bloque recurrente en profundidad (looped / depth-recurrent) sobre Qwen3 |
-| Parametros totales | 596.049.920 (440.467.456 sin embeddings) |
-| Parametros activos | No aplica (modelo denso; el bloque recurrente reutiliza L12–L15 sin parámetros extra) |
+| Arquitectura | Transformer denso con GQA (28 capas) y profundidad recurrente (*looped transformer*) en bandas L03-06, L11-12 y L15-16 |
+| Parametros totales | 596.049.920 (~0,6B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; compatible con cuantización estándar de Qwen3 mediante transformers, vLLM o llama.cpp en modo K=1) |
-| Idiomas soportados | Inglés (`en`) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el autor no documenta cuantizaciones) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Capas físicas | 28 (bloque recurrente L12–L15) |
-| Dimension oculta | 1024 |
-| Atención | GQA 16 cabezas query / 8 cabezas KV |
-| Embeddings | Atados (tied) |
-| Tokenizer | Nativo Qwen3 (`add_bos_token=false`, `bos_token=null`, `eos_token_id=151643`) |
-| Modos de inferencia | K = 1 (28L nativo), K = 2 (32L), K = 3 (36L, mayor precisión) |
-| Amortiguación residual (α) | 0.5 |
-| Reentrada de ancla (β) | 0.25 |
-| Cache KV | Slots virtuales por visita (`VirtualSlotCache`) con posiciones RoPE físicas |
+| Formato de pesos | safetensors (tamano del repo: 7,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-0.6B-Base y no añade ningún parámetro nuevo: conserva las 28 capas, la dimensión oculta de 1024, la atención GQA con 16 cabezas query y 8 KV, y los embeddings atados. La innovación consiste en adaptar las capas 12 a 15 (índices 0-based) para que funcionen como bloque recurrente: en cada visita se aplica una actualización residual amortiguada `h = h + α * (f(h) - h)` con α = 0.5, y al reentrar en la capa 12 se mezcla el estado con un ancla original `h = 0.75 * h + 0.25 * h_anchor` (β = 0.25). La cache KV gestiona slots virtuales independientes por visita con posiciones RoPE físicas.
+El modelo parte de Qwen/Qwen3-0.6B-Base, un transformer denso de 28 capas con Grouped Query Attention. Sobre esa base, uncloseai aplica un ajuste fino que habilita un esquema de profundidad recurrente por bandas: las capas 3-6, 11-12 y 15-16 pueden ejecutarse varias veces (K) en cada pasada, reutilizando los mismos pesos. El autor indica que no se anaden parametros extra y que con K=1 la salida coincide con la del modelo base original con diferencia maxima de 0.0, lo que confirma que el ajuste es compatible como *drop-in*.
 
-Con K = 1 el modelo equivale a un Qwen3-0.6B nativo de 28 capas y es compatible sin cambios con transformers, vLLM o llama.cpp como cargador estándar de Qwen3. Con K = 2 y K = 3 se ejecuta el bloque recurrente dos o tres veces respectivamente, alcanzando 32 y 36 capas efectivas mediante cómputo extra en tiempo de inferencia. No se han publicado detalles sobre el dataset de entrenamiento, número de tokens, composición, ni sobre si se empleó RLHF o DPO.
+Para K>=2 se requiere un script auxiliar (`unloop_runtime.py`) que implementa un `VirtualSlotCache` para gestionar la reejecucion de capas. El autor recomienda K=2 como punto de equilibrio: mejora las metricas frente a K=1 y K=3/K=4 degradan el rendimiento (BPB de Wikipedia limpia empeora de 0.7266 en K=2 a 0.7591 en K=4). No se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés.
-- Razonamiento incrementado mediante cómputo recurrente en tiempo de inferencia (K = 2, K = 3).
-- Evaluado específicamente en tareas de sentido común y conocimiento: ARC-Easy, ARC-Challenge, PIQA y HellaSwag.
-- Compatible con el ecosistema estándar de Qwen3 en modo K = 1 (transformers, vLLM, llama.cpp).
-- Inferencia recurrente mediante el script `unqwen_looped.py` incluido en el repositorio.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo más allá del inglés.
+- Generacion de texto autoregresiva en ingles, heredada de Qwen3-0.6B-Base.
+- Razonamiento basico y respuesta a preguntas de opcion multiple (evaluado en ARC-Easy, ARC-Challenge, PIQA y HellaSwag).
+- Computo en tiempo de test configurable mediante el parametro K (K=1, 2, 3, 4), que permite intercambiar latencia por precision.
+- Compatibilidad directa con la API de `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`) en bfloat16.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidades multilingues: solo ingles segun los metadatos del Hub.
 
 ## Casos de uso
 
-- Evaluación de investigación sobre cómputo en tiempo de inferencia: comparar el rendimiento de un transformer estándar (28L) frente a versiones enlazadas (32L / 36L) usando el mismo checkpoint y el script `unqwen_looped.py`, para estudiar la relación entre profundidad efectiva y precisión en tareas de sentido común.
-- Tareas de clasificación de sentido común: el modelo está evaluado en ARC-Easy, ARC-Challenge, PIQA y HellaSwag, por lo que puede usarse para prototipar sistemas de pregunta-respuesta sobre conocimiento general con la opción de activar K = 3 cuando se necesite máxima precisión.
-- Drop-in replacement en pipelines existentes de Qwen3-0.6B: en modo K = 1, el modelo es compatible con cualquier cargador Qwen3 estándar (transformers, vLLM, llama.cpp), por lo que puede sustituir al base sin cambios de código ni infraestructura.
-- Investigación en arquitecturas recurrentes: sirve como referencia práctica de cómo adaptar un modelo denso ya entrenado a profundidad recurrente sin añadir parámetros, útil para experimentos académicos sobre block-recurrent transformers.
-- Despliegue en entornos con GPUs modestas: con solo 596 M de parámetros, cabe en GPUs de consumo, y permite estudiar compromisos latencia/precisión activando o no el modo enlazado.
-- Validación de pipeline de inferencia recoyente: el repositorio incluye `unqwen_looped.py` como referencia de implementación de `VirtualSlotCache` y actualización amortiguada, útil como base de pipelines experimentales de decodificación recurrente.
-- Prototipado educativo: sirve para explicar visualmente cómo funciona una profundidad recurrente en transformers sobre una arquitectura pequeña y bien documentada.
+- Investigacion sobre *looped transformers* y computo adaptativo: el modelo permite comparar K=1, 2, 3 y 4 sobre el mismo checkpoint para estudiar el compromiso entre latencia y precision sin cambiar de pesos.
+- Evaluacion de tecnicas de test-time compute en modelos pequenos: util para validar si reejecutar bandas de capas mejora tareas de razonamiento en modelos de 0,6B antes de aplicar la idea a modelos mayores.
+- Prototipado de pipelines de generacion de texto en ingles con requisitos de VRAM muy bajos: al caber en GPU consumer, sirve para pruebas rapidas de integracion con `transformers`.
+- Baseline en experimentos de ajuste fino: al ser compatible con Qwen3-0.6B-Base en K=1, puede usarse como punto de partida o comparacion en estudios de destilacion y pruning.
+- Docencia y demos de arquitecturas recurrentes en profundidad: el script `unloop_runtime.py` y el `VirtualSlotCache` son material didactico para explicar como se reutilizan capas en inferencia.
+- Evaluacion de robustez de benchmarks: el conjunto de 1.000 preguntas del autor (ARC, PIQA, HellaSwag) y las metricas BPB sobre Wikipedia limpia sirven como referencia reproducible para comparar variantes.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre `n = 1.600` preguntas retenidas (400 por tarea) de ARC-Easy, ARC-Challenge, PIQA y HellaSwag, con `offset=200..600` y guard de BPB ≤ +1 %:
+Datos publicados por el autor sobre 1.000 preguntas (250 de ARC-Easy test, 250 de ARC-Challenge test, 250 de PIQA validation y 250 de HellaSwag validation) mas 4 fragmentos de prosa de Wikipedia limpia:
 
-| Modelo | Política | Prof. efectiva | 4-Task Raw | 4-Task Norm | BPB Δ |
-|---|---|---:|---:|---:|---:|
-| Qwen/Qwen3-0.6B-Base | K=1 | 28L | 53,06 % (849) | 53,75 % (860) | +0,00 % |
-| Qwen/Qwen3-0.6B-Base (damped inferencia) | K=2 | 32L | 54,75 % (876) | 55,69 % (891) | +0,66 % |
-| Qwen/Qwen3-0.6B-Base (damped inferencia) | K=3 | 36L | 55,44 % (887) | 56,50 % (904) | +0,89 % |
-| Control nativo pareado (+25 % tokens + SFT + Pref) | K=1 | 28L | 57,19 % (915) | 58,25 % (932) | -0,09 % |
-| unQwen3-0.6B-Base (v2) | K=1 (nativo) | 28L | 56,62 % (906) | 58,25 % (932) | +0,41 % |
-| unQwen3-0.6B-Base (v2) | K=2 (looped) | 32L | 57,31 % (917) | 58,75 % (940) | +0,38 % |
-| unQwen3-0.6B-Base (v2) | K=3 (mejor) | 36L | 57,81 % (925, +4,75 %) | 59,25 % (948, +5,50 %) | +0,84 % |
+| Configuracion | Raw (/1000) | Normalizado por longitud (/1000) | Clean Wiki BPB |
+|---|---:|---:|---:|
+| Qwen/Qwen3-0.6B-Base sin cambios (K=1) | 502 | 546 | no disponible |
+| Checkpoint inicial v3 (K=1) | 543 | 569 | 0.7298 |
+| unQwen3-0.6B-Base (K=1) | 542 | 582 | 0.7279 |
+| unQwen3-0.6B-Base (K=2) | 542 | 594 | 0.7266 |
+| unQwen3-0.6B-Base (K=3) | 530 | 595 | 0.7383 |
+| unQwen3-0.6B-Base (K=4) | 505 | 562 | 0.7591 |
 
-Decomposición reportada por el autor: +57 respuestas brutas provienen de la adaptación y el post-entrenamiento en K=1; las pasadas recurrentes añaden +19 respuestas netas (906 → 925; 47W/28L, p exacto bilateral = 0,03695) en K=3, manteniéndose por debajo del guard de +1,0 % en BPB de prosa limpia.
+El autor senala que K=2 supone +40 en raw y +48 en normalizado frente al base sin cambios, y +12 en normalizado frente a su propio K=1. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1,2 GB en bfloat16/fp16 para los pesos (596 M × 2 bytes ≈ 1,19 GB) más el overhead de cache KV y activaciones. En cuantización 4-bit podría situarse por debajo de 1 GB (no publicado por el autor).
-- GPU recomendadas: el modelo cabe en cualquier GPU de consumo. Se puede ejecutar en una RTX 3060 12 GB, RTX 4060, RTX 4090 o RTX A5000 con amplio margen; una GPU A100 o H100 queda sobredimensionada para inferencia de un modelo de 0,6 B.
-- Cabe en GPU de consumo: sí, en cualquier GPU con ≥ 4 GB de VRAM, incluidos portátiles con RTX 3050 4 GB o incluso en CPU para inferencia puntual.
-- Opciones de despliegue: transformers (modo K=1 y K>1 con `unqwen_looped.py`), vLLM y llama.cpp en modo K=1 (compatible con cargador Qwen3 estándar). El modo recurrente K=2/K=3 requiere el script incluido.
-- Latencia y throughput: no disponibles en la información proporcionada. Como cota aproximada (no publicada por el autor), el modo K=1 es comparable al Qwen3-0.6B-Base; K=2 y K=3 multiplican el coste de cómputo del bloque L12–L15.
+- VRAM estimada para inferencia: en bfloat16, unos 1,2 GB de pesos mas overhead de activaciones y cache KV; en cuantizacion de 8 bits o 4 bits (no documentada por el autor, pero aplicable con herramientas estandar) cabria por debajo de 1 GB.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema. El modelo es demasiado pequeno para aprovechar aceleradores de datacenter.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna, e incluso en CPU con llama.cpp si se convierte a GGUF (no publicado por el autor).
+- Opciones de despliegue: `transformers` con `device_map="auto"` es la via documentada; para K>=2 es obligatorio usar `unloop_runtime.py` con `VirtualSlotCache`. No se documenta soporte en vLLM, TGI, Ollama ni llama.cpp.
+- Latencia y throughput estimados: no disponibles. Cabe esperar que K=2 multiplique aproximadamente el coste de las bandas recurrentes respecto a K=1, pero el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| unQwen3-0.6B-Base | 596 M (440,5 M sin embeddings) | No disponible | Apache 2.0 | Adaptación recurrente de Qwen3-0.6B-Base; 57,81 % raw en K=3 |
-| Qwen/Qwen3-0.6B-Base | 596 M (440,5 M sin embeddings) | Contexto Qwen3 (no especificado en la info) | Apache 2.0 | Modelo base original; 53,06 % raw en K=1 |
-| Control nativo pareado | 596 M | No disponible | No disponible | +25 % tokens + SFT + Pref; 57,19 % raw |
-| Alt. misma categoría (transformers pequeños en inglés ~0,5–1 B) | ~600 M | Variable | Variable | No disponible en la información proporcionada |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| unQwen3-0.6B-Base | 0,6B | no disponible | Looped transformer con K configurable | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B-Base | 0,6B | no disponible | Transformer denso estandar | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B | 0,6B | no disponible | Transformer denso con post-entrenamiento | Apache 2.0 | Hugging Face |
+| Modelos looped tipo Universal Transformer | variable | no disponible | Recurrencia en profundidad | variable | literatura |
 
-El autor compara especialmente con Qwen/Qwen3-0.6B-Base (origen) y con un control nativo pareado (mayor presupuesto de datos + SFT + preferencias). Los números indican que unQwen3-0.6B-Base en K=3 supera ligeramente al control nativo (57,81 % vs 57,19 % raw), con un modelo sin parámetros añadidos.
+La comparativa se limita al ecosistema Qwen3-0.6B porque no se dispone de datos de otros modelos looped publicados con metricas comparables en la informacion proporcionada. Frente a Qwen3-0.6B-Base, la diferencia clave es el esquema de reejecucion de capas y la mejora reportada en el benchmark propio del autor; frente a Qwen3-0.6B (la version con post-entrenamiento), unQwen3-0.6B-Base no incorpora ajuste de instrucciones.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documentan sesgos específicos, pero al derivar de Qwen3-0.6B-Base hereda los sesgos del corpus de entrenamiento original y su sesgo hacia el inglés.
-- Riesgo de alucinación: no se documenta mitigación específica; el modelo es una versión "Base" sin alineación reportada de RLHF/DPO en la información disponible, lo que aumenta el riesgo de alucinación en tareas abiertas.
-- Idiomas: solo inglés (`en`). El tokenizer Qwen3 está desneutralizado respecto a otros idiomas, pero el autor no reporta evaluaciones multilenguaje.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución (ver `NOTICE`); no hay cláusulas de uso restringido documentadas.
-- Caveats para producción: el modo recurrente (K=2, K=3) requiere `unqwen_looped.py` en lugar de los cargadores estándar; no se ha validado en vLLM/llama.cpp para K>1. El uso del modelo en modo K=1 es drop-in compatible, pero el modo K=3 introduce latencia adicional y una cache KV virtual.
-- Repositorio con 0 descargas y 0 likes en el momento de la redacción: modelo recién publicado por autor individual (`uncloseai`), sin acceso a más reproducibilidad que la reportada por el autor.
-- Contexto: la longitud de contexto no está especificada en la información disponible (los benchmarks usan ventanas cortas típicas de ARC/PIQA/HellaSwag).
+- Solo soporta ingles segun los metadatos; no hay evidencia de capacidades multilingues.
+- El benchmark publicado es propio del autor (1.000 preguntas y 4 fragmentos de Wikipedia), con n=1.000 y sin comparacion con suites estandar como MMLU o GSM8K; la mejora frente al base debe tomarse con cautela.
+- K=3 y K=4 degradan el rendimiento respecto a K=2 (BPB de 0.7383 y 0.7591 frente a 0.7266), por lo que el rango util de K esta acotado.
+- Para K>=2 es imprescindible cargar `unloop_runtime.py`; no funciona con una llamada estandar a `model.generate`.
+- Riesgo de alucinacion inherente a un modelo base de 0,6B sin ajuste de instrucciones: no esta alineado para conversacion ni para seguir instrucciones complejas.
+- No se documentan sesgos conocidos, pero al derivar de Qwen3-0.6B-Base hereda los del modelo original, no evaluados en esta ficha.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo es experimental y no esta pensado para produccion.
+- El repositorio ocupa 7,2 GB pese a los 596M de parametros, lo que sugiere la presencia de multiples ficheros o checkpoints; conviene revisar el contenido antes de descargarlo completo.
+- No hay informacion sobre longitud de contexto efectiva, cuantizaciones soportadas ni rendimiento en produccion.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/uncloseai/unQwen3-0.6B-Base
+- Modelo en Hugging Face: https://huggingface.co/uncloseai/unQwen3-0.6B-Base
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Script de inferencia recurrente: `unqwen_looped.py` (incluido en el repositorio)
-- Licencia y atribución: `LICENSE` y `NOTICE` (en el repositorio)
+- Script de runtime citado en la model card: `unloop_runtime.py` dentro del repositorio de Hugging Face
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion disponible.

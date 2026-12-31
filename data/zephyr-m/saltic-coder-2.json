@@ -5,7 +5,7 @@
   "author": "zephyr-m",
   "url": "https://huggingface.co/zephyr-m/saltic-coder",
   "created_at": "2026-12-21T17:11:20.000Z",
-  "updated_at": "2026-12-23T22:12:41.000Z",
+  "updated_at": "2026-12-31T15:39:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -42,8 +42,8 @@
   "trending_score": 0,
   "parameters": 4647450147,
   "parameters_human": "4.65B",
-  "storage_bytes": 104004152862,
-  "storage_human": "104.0 GB",
+  "storage_bytes": 123400190806,
+  "storage_human": "123.4 GB",
   "context_length": 131072,
   "base_model": "unsloth/gemma-4-E2B-it",
   "formats": [
@@ -63,19 +63,19 @@
       "task": "Генерация кода на Saltic",
       "dataset": "Saltic bench, ступень 1 (14 задач)",
       "metric": "pass@1, %",
-      "value": 73.2
+      "value": 85.7
     },
     {
       "task": "Генерация кода на Saltic",
       "dataset": "Saltic bench, ступень 1 (14 задач)",
       "metric": "pass@4, %",
-      "value": 78.6
+      "value": 92.9
     },
     {
       "task": "Генерация кода на Saltic",
       "dataset": "Saltic bench, ступень 1 (14 задач)",
       "metric": "собирается, %",
-      "value": 89.3
+      "value": 96.4
     }
   ],
   "sources": []

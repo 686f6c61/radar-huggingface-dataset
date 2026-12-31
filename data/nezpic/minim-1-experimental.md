@@ -1,92 +1,112 @@
 # Nezpic/Minim-1-experimental
 
 ## Resumen
-Minim-1-experimental es un modelo de lenguaje experimental de 409.007.040 parametros construido a partir de HuggingFaceTB/SmolLM2-360M-Instruct. Lo desarrolla el usuario Nezpic y su proposito declarado es servir como objeto de estudio para investigar como se combinan actualizaciones entrenadas de forma independiente dentro de un modelo pequeno, mediante destilacion de conocimiento desde Qwen3-0.6B y fusion estadistica de pesos.
 
-El modelo se enmarca en la familia de modelos tipo Llama de ~360M de parametros (arquitectura SmolLM2), con una proyeccion de salida independiente que anade parametros hasta alcanzar los 409 millones. Su tarea de evaluacion principal es un ejercicios sintetico de busqueda en un mapa: consultar una clave en un diccionario corto y devolver el digito asociado o "X" si la clave no existe.
+Minim-1-experimental es un modelo de lenguaje de 409 millones de parámetros desarrollado por Nezpic como proyecto de investigación experimental sobre fusión de modelos entre arquitecturas y "trasplante funcional" de modelos. Parte de SmolLM2-360M-Instruct como modelo receptor y utiliza Qwen3-0.6B como profesor para supervisión cruzada, sin copiar capas del modelo profesor al checkpoint final.
 
-Su relevancia es limitada y estrictamente investigadora: no compite en capacidades generales, sino que documenta un metodo de mezcla de pesos y destilacion con resultados acotados (82/96 aciertos en formato exacto sobre 96 prompts sinteticos). Se publica en Transformers sin codigo de modelo personalizado, lo que facilita su reproduccion.
+La versión v0.1.5 (Study 12) se centra en una habilidad concreta: dado un mapa corto de pares clave-valor, el modelo busca una clave y devuelve su dígito asociado, o "X" si la clave no está presente. En una evaluación sintética de 192 prompts, respondió correctamente 154 (80,2%), frente a 59 (30,7%) de la versión v0.1.0 en los mismos prompts. La mejora más pronunciada se produjo cuando cambiaron tanto los nombres de las claves como la redacción de la instrucción.
 
-## Especificaciones tecnicas
-| Parametro | Valor |
+El checkpoint completo en FP32 tiene 409.007.040 parámetros y funciona en Transformers estándar sin profesor, router externo, adaptador ni código de modelo personalizado. Es relevante ahora como caso reproducible de estudio sobre si un modelo pequeño puede adquirir un comportamiento específico procedente de otra arquitectura y utilizarlo de forma independiente.
+
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama/SmolLM2 (base SmolLM2-360M-Instruct), con proyeccion de salida independiente |
-| Parametros totales | 409.007.040 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer tipo Llama (derivada de SmolLM2-360M-Instruct, con proyección de salida independiente) |
+| Parámetros totales | 409.007.040 |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (metadatos indican safetensors; pesos almacenados en FP32) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repositorio de 1,6 GB) |
+| Tipos de cuantización | no disponible (checkpoint distribuido en FP32) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo parte de SmolLM2-360M-Instruct y aplica dos modificaciones descritas por el autor. Primero, desacopla la proyeccion de salida ("untied output projection") y ajusta las filas de las matrices A y B usando etiquetas y puntuaciones centradas obtenidas de Qwen3-0.6B sobre 32 ejemplos cortos de resenas y soporte; la matriz de salida independiente eleva el total de parametros a 409.007.040. Segundo, en la "study 11" (checkpoint balanceado) se sustituye un grupo de atencion en la capa final: se suman estadisticas separadas para color, animal y ejemplos negativos y se resuelve una regresion ridge compartida sobre caracteristicas congeladas, con 24 grupos de entrenamiento cruzados por familia, una puntuacion de atencion X de 18 y una ganancia de salida de 80.
 
-No contiene capas de Qwen3; es un checkpoint de SmolLM2 modificado bajo supervision de Qwen3-0.6B. Todos los pesos se almacenan en FP32. El resultado es un modelo que ejecuta en Transformers estandar sin router externo, modelo maestro, codigo personalizado ni adaptador separado. El proceso incluye destilacion de conocimiento (etiquetas de Qwen3-0.6B), fusion de pesos (model merging) y un ajuste de atencion en la ultima capa. No se documentan datos de RLHF o DPO, ni el volumen total de tokens de entrenamiento.
+El modelo deriva de SmolLM2-360M-Instruct y mantiene su arquitectura transformer tipo Llama, pero separa (desata) la proyección de salida, lo que explica el aumento del recuento de parámetros hasta 409 millones. El entrenamiento combinó dos aproximaciones: supervisión cruzada con Qwen3-0.6B, que aportó etiquetas y puntuaciones centradas para ajustar las filas de salida A y B sobre 32 ejemplos cortos de reseñas y soporte, y una fusión estadística de regresiones compartidas para colores, animales y ejemplos negativos (Study 11).
+
+La versión v0.1.5 combina el grupo de atención del experimento de preservación en el bloque 17 (grupo 2) con un lector sensible a instrucciones en el bloque 31 (grupo 4). El lector aplica la corrección `middle48` sobre las filas de valor 20–30, ajustada a una señal medida en el bloque 17, y conserva los pesos de salida originales de fin de secuencia (EOS). La variante experimental se denomina `no_stop` porque se omitió una edición adicional de parada; la generación normal de EOS sigue habilitada. La model card subraya que no se copió ninguna capa de Qwen al checkpoint y que los experimentos no demuestran que se haya trasplantado un circuito de Qwen ni que Qwen causara las mejoras en la búsqueda.
 
 ## Capacidades
-- Generacion de texto condicionada a un formato de prompt muy especifico: busqueda de una clave en un mapa corto de digitos y respuesta "X" cuando la clave esta ausente.
-- Seguimiento de instrucciones en un formato de chat concreto (system/user via plantilla de chat de SmolLM2), con la advertencia de que cambios pequenos en el enunciado provocan fallos.
-- Produccion de respuestas cortas con parada inmediata (EOS) tras el digito o la X.
-- Capacidad multilingue: no disponible; solo declarado ingles.
-- Tool calling / function calling: no disponible como capacidad general documentada; la "busqueda en mapa" es una tarea sintetica cerrada, no un mecanismo de function calling.
-- Agentes y razonamiento multi-paso: no disponible; el autor advierte explicitamente que los resultados no demuestran razonamiento general ni abstencion fiable.
-- Modo "thinking", vision, audio: no disponibles.
-- Modo de razonamiento con etiquetas think: no disponible.
+
+- Generación de texto conversacional en inglés con plantilla de chat.
+- Búsqueda determinista en mapas cortos: devuelve el dígito asociado a una clave o "X" si la clave está ausente.
+- Transferencia a nombres nuevos (incluidos fragmentos de palabra de un solo token) y a una plantilla de instrucción reformulada.
+- Manejo parcial de valores intercambiados entre claves (37/48 en la condición correspondiente).
+- Respuestas exactas de un dígito o "X" seguidas inmediatamente de EOS.
+- Investigación y reproducción en Transformers estándar (4.53.3) con decodificación voraz.
+- Sin soporte documentado de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
-- Reproduccion de experimentos de fusion de modelos: sirve como checkpoint de referencia para validar metodos de merging de actualizaciones entrenadas por separado, cargandolo con Transformers 4.53.3 y comparando sus salidas frente a los 96 prompts sinteticos del autor.
-- Estudio de destilacion en modelos pequenos: permite analizar hasta que punto las etiquetas de un modelo docente (Qwen3-0.6B) sobre 32 ejemplos pueden orientar matrices de un modelo de ~360M.
-- Auditoria de regresion de comportamiento en tareas sinteticas: el seguimiento de puntuaciones (82/96 exactas, 38/48 presentes, 44/48 ausentes, 45/96 en la auditoria de clasificacion) ofrece un conjunto verificable para detectar deterioros tras modificar el checkpoint.
-- Docencia y divulgacion sobre arquitectura de transformers: al ser un modelo pequeno (409M) con pesos en FP32 y sin codigo personalizado, se puede inspeccionar la atencion y la proyeccion de salida en aula o laboratorio.
-- Evaluacion de sensibilidad a plantillas de prompt: el autor documenta fuertes caidas al cambiar el enunciado (6/40 con formulacion no familiar), lo que constituye un caso de test de robustez de plantillas en research.
-- Banco de pruebas de infraestructura de inferencia: modelo ligero para validar pipelines de transformers, text-generation-inference y endpoints compatibles en entornos de doctrina investigadora.
-- Linea base negativa: como caso de referencia de lo que puede un modelo altamente especializado en mapas cortos frente a modelos generalistas, util para disenar comparativas de investigacion.
+
+- Evaluación reproducible de investigación: usar los 192 prompts sintéticos y las condiciones de evaluación para comparar versiones del modelo o replicar el estudio de fusión y trasplante.
+- Validación de transferencia léxica: comprobar cómo el modelo generaliza a nombres de clave nuevos, útil para estudiar si los modelos pequeños retienen habilidades tras cambios de vocabulario.
+- Pruebas de fusión de modelos en laboratorio: integrar el checkpoint en pipelines de comparación entre variantes (v0.1.0 frente a v0.1.5) con puntuación determinista.
+- Experimentos de decodificación voraz frente a scoring: replicar la comprobación de concordancia entre generación greedy y puntuación de búsqueda sobre subconjuntos de 32 prompts.
+- Estudio de edición interna de pesos: examinar las correcciones aplicadas en los bloques 17 y 31 y sus efectos en la continuidad de la generación.
+- Dataset de pruebas para tutores o estudiantes de ingeniería: una tarea de memorización contextual de baja complejidad con métricas objetivas y umbrales claros.
+- Punto de partida para experimentos de destilación de conocimiento: reutilizar el esquema de supervisión con etiquetas de un profesor de mayor tamaño (Qwen3-0.6B) sobre un modelo pequeño.
 
 ## Benchmarks y rendimiento
-El autor publica evaluaciones internas, no benchmarks publicos estandar (MMLU, HumanEval, GSM8K, etc.). Los datos disponibles se recogen a continuacion:
 
-| Prueba | Resultado | Notas |
-|---|---|---|
-| Respuesta exacta en prompt sintetico de mapa | 82/96 prompts | Sobre 12 asignaciones sinteticas nuevas con dos familias de vocabulario familiares; la respuesta es digito o X seguida de EOS |
-| Casos con clave presente | 38/48 | Correctos |
-| Casos con clave ausente | 44/48 | Correctos |
-| Resolucion completa de grupo (4 preguntas relacionadas) | 14/24 grupos | Preguntas correlacionadas |
-| Transferencia con enunciado no familiar | 6/40 | Test de transferencia reutilizado |
-| Transferencia con nombres de objeto | 16/40 | Test de transferencia reutilizado; sin grupos completos |
-| Auditoria de clasificacion | 45/96 | Baja respecto al piloto (49/96) |
+Evaluación emparejada con las mismas 12 asignaciones de mapa reservadas y cuatro preguntas relacionadas por condición:
 
-No se proporcionan resultados frente a SmolLM2-360M-Instruct base, Qwen3-0.6B ni otros modelos.
+| Condición | v0.1.0 | Study 12 preservation | v0.1.5 |
+|---|---:|---:|---:|
+| Nombres familiares | 42/48 | 46/48 | 43/48 |
+| Nombres nuevos | 12/48 | 35/48 | 39/48 |
+| Nombres nuevos con instrucción reformulada | 1/48 | 5/48 | 35/48 |
+| Valores intercambiados entre claves | 4/48 | 24/48 | 37/48 |
+| Total de respuestas exactas | 59/192 (30,7%) | 110/192 (57,3%) | 154/192 (80,2%) |
+| Las cuatro preguntas relacionadas correctas | 7/48 | 17/48 | 23/48 |
+
+Datos adicionales de la model card:
+
+- Claves ausentes en mapas familiares: 19/24 correctas en v0.1.5, frente a 21/24 en v0.1.0 y 24/24 en preservation.
+- Solo 2 de 12 asignaciones superaron las 16 preguntas.
+- Comprobación breve de copia: v0.1.5 repitió exactamente 3 de 6 numerales, frente a 4 de 6 en v0.1.0.
+- Se cribaron nueve configuraciones sobre 128 prompts distintos. Las versiones con y sin edición adicional de EOS empataron en selección; una prueba posterior sobre los mismos 192 prompts de confirmación dio predicciones idénticas. En 12 prompts adicionales de escritura, la edición terminaba cuatro invitaciones justo tras la introducción; al eliminarla, las cuatro continuaban. La decisión final se tomó tras revisar los resultados.
+
+No hay resultados en benchmarks generalistas (MMLU, HumanEval, GSM8K ni similar) en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explicita; con 409.007.040 parametros en FP32, los pesos ocupan aproximadamente 1,6 GB. En BF16/FP16 serian del orden de 0,8 GB, y en cuantizacion de 8 bits o 4 bits, sensiblemente menos (estimacion segun tamano de parametros, no publicada por el autor).
-- GPU recomendadas: no especificadas por el autor; por tamano, cualquier GPU consumer con 4 GB o mas de VRAM es suficiente para ejecucion en precision completa en FP32, y tarjetas como RTX 4090, RTX 3090, A100 o H100 lo despliegan con holgura sobrada.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna de gama media o alta (p. ej. RTX 3060, RTX 4070, RTX 4090) y en CPU por su bajo numero de parametros.
-- Opciones de despliegue: Transformers 4.53.3 con PyTorch (metodo documentado); text-generation-inference y endpoints compatibles, segun los tags del repositorio. No se documenta soporte de llama.cpp, Ollama ni vLLM.
-- Latencia y throughput: no disponibles de forma publicada.
+
+- VRAM estimada para inferencia: alrededor de 1,6 GB en FP32 para 409 millones de parámetros; no se han publicado cifras de lanzamiento ni de memoria real medida.
+- GPU recomendadas: no se especifican; por tamaño, cualquier GPU con al menos 2 GB de VRAM debería poder cargar el checkpoint en FP32.
+- Cabe en GPU de consumo: sí, previsiblemente en la mayoría de tarjetas actuales con 2 GB o más de VRAM, aunque no se documenta en la model card.
+- Opciones de despliegue: Transformers 4.53.3 con PyTorch (método probado por el autor, revisión `v0.1.5`); se listan tags de text-generation-inference y endpoints_compatible, sin instrucciones de uso para esos servicios. No hay documentación para llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles.
+- Tamaño del repositorio en el Hub: 3,3 GB.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Minim-1-experimental | 409.007.040 | no disponible | 82/96 en tarea sintetica de mapa | Apache 2.0 | Hugging Face (Transformers) |
-| SmolLM2-360M-Instruct | ~360M | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face (base del modelo) |
-| Qwen3-0.6B | ~0,6B | no disponible | no disponible en esta ficha (modelo docente) | no disponible en esta ficha | Hugging Face |
 
-Los datos de contexto y rendimiento de los modelos comparables no se han proporcionado en la informacion disponible; minim-1-experimental no esta evaluado frente a ellos en benchmarks publicos.
+| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nezpic/Minim-1-experimental | 409 M | no disponible | 154/192 (80,2%) en búsqueda en mapa sintética | Apache 2.0 | Hugging Face (47 descargas, 2 likes) |
+| HuggingFaceTB/SmolLM2-360M-Instruct | 360 M | no disponible en la información dada | no comparable en la tarea de búsqueda; es el modelo base | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-0.6B | 600 M | no disponible en la información dada | usado como profesor (etiquetas y puntuaciones); no se ofrecen cifras en la tarea | no disponible en la información dada | Hugging Face |
+
+La comparación directa con alternativas queda limitada porque las métricas publicadas de Minim-1-experimental corresponden a una tarea sintética propia, no a benchmarks estándar.
 
 ## Limitaciones y advertencias
-- Orientado a investigacion y reproducibilidad; el autor recomienda evitar usos de alto riesgo.
-- Puede inventar respuestas, manejar mal claves ausentes y generar texto sesgado o inseguro.
-- La evaluacion (82/96) corresponde a prompts muy acotados y altamente correlacionados; no demuestra razonamiento general, abstencion fiable ni calidad de conversacion.
-- Alta sensibilidad a la formulacion: cambios pequenos en el enunciado pueden causar fallos (6/40 con formulacion no familiar).
-- El idioma declarado es solo ingles; no se ha validado comportamiento en castellano ni en otros idiomas.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de SmolLM2-360M-Instruct (Apache 2.0) y contiene cambios descritos por el autor; se recomienda revisar la licencia y atribucion al redistribuir.
-- No hay benchmarks estandar publicados ni evaluaciones de seguridad fuera de los formatos probados.
-- El modelo no incluye capas de Qwen3; las referencias a Qwen3-0.6B son unicamente de docencia/supervision.
-- Longitud de contexto no documentada; no asumir ventanas largas.
+
+- Los prompts comparten mapas; los nombres nuevos son cadenas de un solo token, en ocasiones fragmentos de palabra, y la condición de reformulación emplea una única plantilla adicional. Los resultados miden una transferencia muy estrecha sobre prompts sintéticos.
+- Las claves ausentes siguen siendo difíciles: 19/24 en mapas familiares, por debajo de la variante preservation (24/24), y solo 2 de 12 asignaciones superaron las 16 preguntas.
+- Respuestas cortas correctas no implican explicaciones fiables: en la comprobación de copia repitió exactamente 3 de 6 numerales, peor que v0.1.0 (4/6).
+- La calidad de chat general, el razonamiento y la seguridad no se han establecido.
+- El modelo puede inventar respuestas y generar texto sesgado o inseguro.
+- No se ha demostrado trasplante de circuitos de Qwen ni causalidad de Qwen en las mejoras; la propia model card lo advierte.
+- Uso previsto: investigación y reproducibilidad; evitar aplicaciones de alto riesgo.
+- El modelo solo declara inglés, con 47 descargas y 2 likes, lo que indica uso muy reducido y poca validación externa.
+- El autor fija Transformers 4.53.3 y la revisión `v0.1.5`; otras versiones podrían comportarse de forma distinta, y la temperatura debe ser 0 (decodificación voraz) para resultados alineados con las cifras publicadas.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo no está validado para producción.
+- No se documenta longitud de contexto máxima ni cuantizaciones disponibles.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/Nezpic/Minim-1-experimental
+
+- Modelo en Hugging Face: https://huggingface.co/Nezpic/Minim-1-experimental
+- Revisión v0.1.5: https://huggingface.co/Nezpic/Minim-1-experimental/tree/v0.1.5
+- Revisión v0.1.0: https://huggingface.co/Nezpic/Minim-1-experimental/tree/v0.1.0
 - Modelo base SmolLM2-360M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/tree/a10cc1512eabd3dde888204e902eca88bddb4951
-- Modelo docente Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
-- Licencia del modelo (referenciada en el repositorio): LICENSE en https://huggingface.co/Nezpic/Minim-1-experimental
+- Modelo profesor Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Archivo de investigación Study 12: https://github.com/nezpik/minim-zero/tree/a9dd8e0/matching

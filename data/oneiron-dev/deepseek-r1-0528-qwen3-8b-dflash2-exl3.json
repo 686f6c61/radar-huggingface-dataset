@@ -32,13 +32,13 @@
     "4-bit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 352138496,
   "parameters_human": "352.1M",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 705347460,
+  "storage_human": "705 MB",
   "context_length": null,
   "base_model": "deepseek-ai/DeepSeek-R1-0528-Qwen3-8B",
   "formats": [

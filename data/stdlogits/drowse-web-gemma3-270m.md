@@ -2,88 +2,93 @@
 
 ## Resumen
 
-drowse-web-gemma3-270m es un ajuste fino de Gemma 3 270M en su variante instruct (unsloth/gemma-3-270m-it) publicado por stdlogits para alimentar el asistente conversacional de drowse.ai, una aplicacion que ejecuta el modelo integramente en el navegador mediante WebGPU. El modelo se distribuye junto a un "core geometry pack" (estadisticas neutras y variedades de conceptos por contexto) que permite leer y dirigir su generacion en tiempo real, por lo que su proposito principal es servir como modelo interpretable y controlable en local, no como modelo de proposito general.
+drowse-web-gemma3-270m es un ajuste (fine-tune) del modelo Gemma 3 270M instruct de Unsloth, publicado por stdlogits para alimentar [drowse.ai](https://drowse.ai), una aplicación que ejecuta el modelo directamente en el navegador mediante WebGPU y lo lee e interviene durante la generación. El modelo actúa como motor conversacional de drowse y se distribuye junto a un paquete de "geometría" (estadísticas neutras y variedades de conceptos) que permite inspeccionar activaciones, neuronas y cabezas de atención en tiempo real.
 
-Con 268.098.176 parametros (268 M) en pesos float16, una ventana de contexto declarada de 2048 y 4096 tokens y un tamano de repositorio de 1,9 GB, es un modelo pequeno orientado a latencia baja y ejecucion en cliente. Su relevancia actual reside en la combinacion de tres factores: inferencia en dispositivo sin servidor (via el motor WebGPU "melatonin"), instrumentacion de interpretabilidad ligada al modelo y una licencia compuesta ("mixed-artifact-licenses") que se evalua por componente.
+Se trata de un transformer de tipo `gemma3_text` con 268.098.176 parámetros (≈270M), pesos en float16 y cómputo en float32. El repositorio incluye checkpoint de Transformers, tokenizador y packs de interpretabilidad, con soporte de contexto para 2.048 y 4.096 tokens.
 
-## Especificaciones tecnicas
+Su relevancia radica en combinar un modelo pequeño con herramientas de interpretabilidad listas para el navegador: lentes R y S, contraste de neuronas y cabezas de atención, y un autoencoder disperso (SAE) de Gemma Scope 2 tras la capa 12 con 16.000 características. Todo ello gracias a su tamaño reducido (2,4 GB de repo), su ejecución en WebGPU y su integración con el motor melatonin.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 3, subtipo gemma3_text en Hugging Face) |
-| Parametros totales | 268.098.176 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 2048 y 4096 tokens |
-| Tipos de cuantizacion | no disponible (los pesos publicados son float16; no se documentan versiones GGUF ni cuantizadas) |
+| Arquitectura | Transformer `gemma3_text` (decoder-only) |
+| Parámetros totales | 268.098.176 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 y 4.096 tokens |
+| Tipos de cuantización | Pesos float16 con cómputo float32 (checkpoint Transformers); no se documentan cuantizaciones GGUF/INT4/INT8 en la información disponible |
 | Idiomas soportados | no disponible |
-| Licencia | mixed-artifact-licenses (licencia compuesta por componente; referencia a LICENSES.md) |
-| Formato de pesos | safetensors (checkpoint float16 de Transformers; repo de 1,9 GB) |
+| Licencia | mixed-artifact-licenses (componentes con licencias separadas, ver LICENSES.md) |
+| Formato de pesos | safetensors (checkpoint Transformers, float16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de unsloth/gemma-3-270m-it, un transformer decoder-only de la familia Gemma 3 con 268 M de parametros, y se ajusta para el caso de uso de drowse.ai. Segun la model card, los pesos se distribuyen en float16 con computo en float32 (`Weights: f16: float16 weights, float32 compute`), lo que reduce el uso de memoria en el dispositivo manteniendo la precision aritmetica en la ejecucion. La conversion desde el checkpoint original se realiza con el script `browser-runtime/convert_f16_artifacts.py` del repositorio `stdlogits/drowse.ai`.
+El modelo es un transformer decoder-only `gemma3_text`, base tomada de Unsloth Gemma 3 270M Instruct. El autor no documenta en la model card detalles del proceso de ajuste específico sobre drowse (volumen de tokens, dataset de fine-tuning, uso de RLHF/DPO); lo que sí se indica es la revisión concreta del base model empleada y que los pesos se han convertido de un checkpoint fuente a float16 en un script reproducible (`browser-runtime/convert_f16_artifacts.py` en el repositorio de drowse.ai). El repo incluye además el tokenizador y un paquete "core geometry" con estadísticas neutras y variedades de concepto por defecto para cada ventana de contexto.
 
-La parte diferencial no es el entrenamiento del modelo en si, que hereda el ajuste instruct del modelo base, sino el "core geometry pack": estadisticas neutras y variedades de conceptos por contexto ajustadas con el motor melatonin mediante el script `webui/scripts/build-hosted-whitener.mjs`. Para el ajuste de estos artefactos y del modelo, la informacion disponible no detalla numero de tokens, composicion del dataset ni si hubo RLHF, DPO u otras etapas posteriores. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
+La innovación principal no está en la arquitectura del modelo, sino en el andamiaje de interpretabilidad que lo acompaña: lentes R y S ajustadas sobre activaciones para leer qué dispone a decir un vector y qué tokens parece haber leído, unidades con lecturas y contrastes por neurona y cabeza, y el SAE de Gemma Scope 2 (`resid_post/layer_12_width_16k_l0_medium`, 16.000 características) reempaquetado para el navegador. Los packs de neuronas de atención se ajustan por análisis de componentes independientes sobre claves, queries y salidas de cada cabeza, usando 1.200 pasajes de 256 tokens. Las lentes se entrenaron sobre FineWeb-Edu (`sample-10BT`, revisión `87f09149`); los packs contienen matrices ajustadas y estadísticas, no texto del corpus.
 
 ## Capacidades
 
-- Generacion de texto conversacional en espanol e ingles y otros idiomas, aunque la model card no enumera la lista de idiomas soportados.
-- Modo chat: el modelo deriva de una variante instruct y esta pensado para dialogos de multiples turnos breves dentro de 2048 o 4096 tokens de contexto.
-- Inferencia en dispositivo en el navegador mediante WebGPU (motor melatonin), sin servidor backend.
-- Lectura y direccion de la generacion en tiempo real: las variedades de conceptos del paquete de geometria permiten inspeccionar activaciones y dirigir la salida ("reads and steers it as it generates").
-- Compatibilidad con el pipeline `text-generation` de Transformers y con `text-generation-inference` y endpoints compatibles, segun las etiquetas del Hub.
-- Instrumentacion adicional disponible en un repositorio separado (lentes R, lentes S, paquetes de unidades y caracteristicas Gemma Scope), no incluida en este repositorio.
-- No se documentan soporte de tool calling, function calling, razonamiento multi-paso, vision, audio ni modo thinking.
+- Generación de texto conversacional (modelo instruct derivado de Gemma 3 270M IT).
+- Razonamiento de propósito general y generación de código a escala pequeña (270M parámetros); capacidad limitada en tareas complejas frente a modelos mayores.
+- Inspección de activaciones en tiempo de inferencia: lentes R/S para leer sobre qué dispone la representación al modelo a decir.
+- Análisis por neurona y por cabeza de atención mediante unidades y contrastes por capa.
+- Extracción de características interpretables con Gemma Scope 2 SAE tras la capa 12.
+- Ejecución en navegador con WebGPU mediante el motor melatonin.
+- Contexto soportado de 2.048 y 4.096 tokens.
+- Tool calling / function calling: no disponible en la model card.
+- Modo pensamiento (thinking): no disponible en la model card.
+- Multilingüe: no disponible en la model card (los idiomas no están listados en el Hub).
 
 ## Casos de uso
 
-- Asistente conversacional local en el navegador: integrado en drowse.ai, el modelo atiende conversaciones multi-turno en la propia pestana del usuario con contexto de 2048 o 4096 tokens, evitando el envio de datos a un servidor y los costes de inferencia en la nube.
-- Investigacion en interpretabilidad de transformers pequenos: el paquete de geometria (estadisticas neutras y variedades de conceptos) permite estudiar activaciones y representaciones intermedias de un modelo de 268 M sin infraestructura de GPU dedicada.
-- Control y direccion de la generacion ("steering"): investigadores que quieran sesgar la salida hacia o fuera de un concepto pueden aplicar los manifold del paquete de geometria durante la decodificacion y medir el efecto sobre la respuesta.
-- Prototipado de interfaces de IA sin backend: dado que los pesos ocupan 1,9 GB y se cargan desde el catalogo de la app con verificacion SHA-256 por archivo, sirve para demos y pruebas de concepto que deben funcionar sin conexion ni servidores.
-- Evaluacion comparativa de modelos reducidos: con 268 M de parametros y tres variantes de artefactos (pesos, geometria e instrumentos), es util como baseline de bajo coste en estudios de calidad de respuesta frente a modelos 8B o superiores.
-- Educacion y formacion en IA: al ser un modelo pequeno y con instrumentacion disponible, permite ilustrar el funcionamiento interno de un LLM en talleres, sin requisitos de hardware profesional.
+- Aplicaciones de chat en el navegador sin servidor: se carga el checkpoint float16 en WebGPU y la inferencia ocurre en cliente. Adecuado porque el modelo (≈270M parámetros) y el repo (2,4 GB) caben en instalación local y se verifican por SHA-256.
+- Auditoría de razonamiento en didáctica y divulgación: las lentes R y S permiten visualizar qué vectores empujan qué afirmaciones, y las unidades muestran qué neuronas y cabezas se activan, útil para explicar cómo se comporta un LLM en aulas o talleres.
+- Investigación en interpretabilidad en el navegador: el SAE de Gemma Scope 2 (16.000 características, capa 12) permite explorar representaciones del flujo residual sin infraestructura de servidor.
+- Detección de direccionalidad y sesgos en prototipos: los contrastes por unidad y las lentes sobre activaciones sirven para estudiar qué direcciones corresponden a conceptos concretos antes de integrar el modelo en un producto.
+- Ejecución de un asistente conversacional en dispositivos de borde: la combinación WebGPU + melatonin permite incrustar un chat en aplicaciones web sin GPU en servidor, con contextos de 2.048 o 4.096 tokens.
+- Prototipado rápido de "lectura y manejo" en tiempo real: para desarrolladores que quieran inspeccionar o dirigir la generación paso a paso, el paquete de geometría y los packs de atención dan una API lista para intervenir sobre el flujo.
+- Referencia docente para clases de modelos de lenguaje e interpretabilidad comparada: el modelo sirve como caso de estudio reducido (270M) con pesos, lentes y SAE abiertos y reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, y no hay datos de latencia o throughput documentados.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-0,6 GB en float16 solo para pesos (268 M x 2 bytes), mas estado de activaciones y cache KV; el modelo se ejecuta en float16 con computo en float32, por lo que el margen adicional de memoria es relevante.
-- GPU recomendadas: no se documentan requisitos concretos; al ejecutarse en WebGPU, la restriccion real es el soporte de WebGPU del navegador y de la GPU del cliente.
-- Cabe en GPU de consumo: si, con margen amplio en tarjetas modernas (por ejemplo, RTX 3060 o superiores), y tambien en equipos integrados con WebGPU habilitado.
-- Opciones de despliegue: motor WebGPU melatonin (uso previsto), Transformers con `text-generation` (por las etiquetas del Hub) y text-generation-inference con endpoints compatibles.
-- Latencia y throughput: no disponibles. El diseno busca latencia baja al ejecutar en dispositivo, pero no se publican cifras.
+- VRAM estimada para inferencia: pesos float16 de ≈536 MB (268M × 2 bytes) más estado de inferencia y cache; ejecución en GPU con unas decenas o centenas de MB adicionales según contexto. En WebGPU, el paquete total descargado (checkpoint + tokenizador + packs) se mueve en el rango de los GB (el repo completo ocupa 2,4 GB).
+- GPU recomendadas: cualquier GPU con WebGPU habilitado (navegadores basados en Chromium, Safari o Firefox con soporte WebGPU); para entrenamiento o conversión de artefactos, GPU CUDA estándar (no documentada en la información disponible).
+- Cabe en GPU de consumo: sí, el checkpoint float16 entra en cualquier GPU moderna (RTX 3060/4060 o superiores) con holgura; el requisito real es WebGPU en el dispositivo cliente.
+- Opciones de despliegue: motor melatonin (WebGPU, vía drowse.ai); además es compatible con `text-generation-inference` y `transformers` según las etiquetas del Hub.
+- Latencia y throughput estimados: no disponibles en la información; dependen del dispositivo y del backend WebGPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| stdlogits/drowse-web-gemma3-270m | 268.098.176 | 2048 y 4096 tokens | mixed-artifact-licenses | safetensors (float16) | Ajuste para drowse.ai con paquete de geometria e instrumentos de interpretabilidad |
-| unsloth/gemma-3-270m-it | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | safetensors | Modelo base del que deriva este checkpoint |
-| Gemma 3 (variantes mayores, p. ej. 1B o 4B) | no disponible en la informacion | no disponible en la informacion | no disponible en la informacion | safetensors | Misma familia; no comparado en rendimiento por falta de datos |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stdlogits/drowse-web-gemma3-270m | 268.098.176 | 2.048 y 4.096 | mixed-artifact-licenses | Hub + drowse.ai |
+| unsloth/gemma-3-270m-it (base model) | ≈270M | no disponible en la información del Hub para este modelo | Gemma (según el modelo base) | Hub |
+| Gemma Scope 2 (google/gemma-scope-2-270m-it) | SAE de 16.000 características (capa 12) | N/A (herramienta de interpretabilidad) | no disponible en la información | Hub |
 
-No se dispone de datos de rendimiento del modelo ni de sus alternativas en la informacion proporcionada, por lo que la comparativa se limita a metadatos estructurales.
+No se dispone de comparación numérica con alternativas del mismo tamaño (Phi-3 mini, Qwen2.5 0.5B, SmolLM2 135M/360M) porque la información proporcionada no incluye benchmarks.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan. Al heredar el modelo base, es previsible que arrastre los sesgos del entrenamiento de la familia Gemma 3, pero no se aportan analisis al respecto.
-- Riesgo de alucinacion: no se documenta. Con 268 M de parametros, la fiabilidad factologica de este tipo de modelos pequenos suele ser limitada, aunque no hay evaluaciones publicadas que lo cuantifiquen.
-- Limitacion de contexto: la ventana declarada es de 2048 o 4096 tokens, muy inferior a la de modelos modernos de proposito general; no es adecuado para documentos largos.
-- Idiomas: la informacion disponible no especifica que idiomas soporta con calidad; no se debe asumir cobertura multilingue verificada.
-- Licencia: "mixed-artifact-licenses" con evaluacion por componente (LICENSES.md). Antes de un uso comercial o de redistribucion es obligatorio revisar ese archivo, porque las condiciones de los pesos, el tokenizador, el paquete de geometria y los instrumentos pueden diferir y ademas encadenan las del modelo base Gemma.
-- Dependencia de WebGPU: el caso de uso principal exige un navegador y una GPU con WebGPU habilitado; en entornos sin esa capacidad el modelo no ejecuta con el motor previsto.
-- Instrumentacion separada: los paquetes de lentes R, lentes S, unidades y caracteristicas Gemma Scope viven en otro repositorio, de modo que el control interpretativo completo requiere descargar tambien ese artefacto.
-- Verificacion de integridad: la aplicacion fija cada descarga a una revision inmutable del repositorio y comprueba el digest SHA-256 de cada archivo; cualquier descarga manual fuera de ese catalogo pierde esas garantias.
+- Tamaño reducido (≈270M): rendimiento limitado en razonamiento complejo, matemáticas avanzadas y generación de código de producción; las tareas que requieran conocimiento factual denso son propensas a alucinación.
+- Sesgos conocidos: no documentados en la model card; al ser un fine-tune de Gemma 3 270M IT, hereda los sesgos y precauciones del modelo base de Google.
+- Restricciones de licencia: la licencia es `mixed-artifact-licenses` y aplica por componente; es obligatorio revisar `LICENSES.md` (en el repo del modelo) antes de uso comercial, redistribución o integración en producto.
+- Idiomas: el Hub no lista los idiomas soportados; antes de usar en producción en castellano o cualquier otro idioma, conviene validar comportamiento.
+- Contexto: limitado a 2.048/4.096 tokens; no apto para documentos largos ni conversacionesmulti-turno extensas.
+- Reproducibilidad: los packs de lentes y neuronas se ajustaron sobre FineWeb-Edu; los manifiestos y hashes están documentados, pero el autor no garantiza que otras herramientas de análisis obtengan resultados idénticos.
+- Uso en navegador: la latencia y el throughput dependen por completo del dispositivo cliente y de la implementación WebGPU; no hay cifras públicas de rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stdlogits/drowse-web-gemma3-270m
-- Paquetes de instrumentos (lentes R y S, unidades, caracteristicas Gemma Scope): https://huggingface.co/stdlogits/drowse-web-gemma3-270m-instruments
-- Modelo base: https://huggingface.co/unsloth/gemma-3-270m-it
-- Revision fijada del modelo base: https://huggingface.co/unsloth/gemma-3-270m-it/tree/23cf460f6bb16954176b3ddcc8d4f250501458a9
-- Motor WebGPU melatonin: https://github.com/stdlogits/melatonin
-- Repositorio de la aplicacion drowse.ai: https://github.com/stdlogits/drowse.ai
-- Aplicacion web: https://drowse.ai
-- Licencias por componente: https://huggingface.co/stdlogits/drowse-web-gemma3-270m/blob/main/LICENSES.md
+- Modelo en Hugging Face: https://huggingface.co/stdlogits/drowse-web-gemma3-270m
+- Licencias del paquete: https://huggingface.co/stdlogits/drowse-web-gemma3-270m/blob/main/LICENSES.md
+- Modelo base (revisión concreta): https://huggingface.co/unsloth/gemma-3-270m-it/tree/23cf460f6bb16954176b3ddcc8d4f250501458a9
+- Repositorio del motor melatonin: https://github.com/stdlogits/melatonin
+- Repositorio de drowse.ai: https://github.com/stdlogits/drowse.ai
+- Aplicación drowse.ai: https://drowse.ai
+- Gemma Scope 2 270M IT: https://huggingface.co/google/gemma-scope-2-270m-it/tree/49801301620db3e196553c903380aa21f42506fa
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu

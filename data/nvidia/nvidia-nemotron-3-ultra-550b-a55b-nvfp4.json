@@ -58,10 +58,10 @@
     "deploy:azure",
     "region:us"
   ],
-  "likes": 437,
+  "likes": 439,
   "downloads_30d": 35753,
   "trending_score": 8,
-  "parameters": 560524603928,
+  "parameters": 560524603904,
   "parameters_human": "560.52B",
   "storage_bytes": 704721918479,
   "storage_human": "704.7 GB",

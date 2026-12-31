@@ -2,82 +2,90 @@
 
 ## Resumen
 
-SAGE-Qwen3-LoRA es un adaptador LoRA de PEFT publicado por el usuario HughieHu sobre el modelo de embeddings Qwen3-Embedding-8B de Qwen. Su objetivo es especializar el codificador base para recuperación de información (retrieval) en el dominio de literatura científica, dentro del proyecto SAGE. El repositorio contiene exclusivamente los pesos del adaptador (0,2 GB) y su configuración, no el modelo base, que se distribuye por separado.
+SAGE-Qwen3-LoRA es un adaptador PEFT (LoRA) publicado por HughieHu que se aplica sobre el modelo base Qwen/Qwen3-Embedding-8B, un encoder de 8.000 millones de parámetros orientado a recuperación de información. El adaptador está diseñado específicamente para el escenario de "Query-Corpus Joint Augmentation" descrito en el artículo SAGE, centrado en mejorar la recuperación de literatura científica para agentes de investigación profunda (deep research).
 
-El adaptador corresponde al checkpoint final de retrieval de SAGE, denominado `swift_v2`, en el paso 404 de entrenamiento. Se compone de 504 tensores en float32 con 43.646.976 parámetros de adaptador, distribuidos en las 36 capas del modelo base con rango 16, alpha 32 y dropout 0,05. La revisión de referencia del modelo base es `1d8ad4ca9b3dd8059ad90a75d4983776a23d44af`.
+El adaptador no incluye los pesos completos del modelo base: aporta 43.646.976 parámetros entrenables en 504 tensores float32 distribuidos en 36 capas, con rank 16, alpha 32 y dropout 0.05. Se entrenó durante una época con 6.465 ejemplos generados a partir de trayectorias de búsqueda de DR Tulu sobre WebShaper, usando un positivo, siete negativos duros y negativos in-batch por consulta.
 
-Su relevancia es acotada pero concreta: permite reproducir el pipeline de recuperación de SAGE sobre un encoder de 8B parámetros sin necesidad de reentrenar desde cero, siempre que se sigan las instrucciones de carga del autor (envoltorio de causal LM y posterior fusión de pesos). El autor advierte que no se ha establecido una nueva puntuación de benchmark con este release y que los índices archivados presentan problemas de carga de claves del adaptador.
+Su relevancia actual radica en que acompaña a la versión v1.0.0 del dataset SAGE, que incluye embeddings precalculados para 4.937.850 pasajes aumentados en cuatro dominios, lo que permite evaluar y desplegar pipelines de búsqueda científica reproducible con el retriever `qwen3-lora`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer Qwen3-Embedding-8B (36 capas en el modelo base) |
-| Parametros totales | 43.646.976 parámetros de adaptador (504 tensores float32); parámetros del modelo base no disponibles en esta ficha |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible; el ejemplo de la model card usa `max_length=512` |
-| Tipos de cuantizacion | No disponible (el adaptador se publica en float32; el ejemplo usa bfloat16 para el base) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (PEFT/LoRA), librería `peft` |
+| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3-Embedding-8B; 36 capas adaptadas, rank 16, alpha 32, dropout 0.05 |
+| Parámetros totales | 43.646.976 parámetros del adaptador (504 tensores float32); parámetros del modelo base no disponibles en la information proporcionada |
+| Parámetros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (el ejemplo de carga usa truncación a 512 tokens) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT) + configuración del adaptador |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de PEFT acoplado a Qwen3-Embedding-8B. El adaptador se aplica a las 36 capas del backbone con rango 16, alpha 32 y dropout 0,05, y genera un total de 504 tensores float32 que suman 43.646.976 parámetros. La carga debe realizarse con el envoltorio `AutoModelForCausalLM`, ya que las claves del adaptador contienen `base_model.model.model.layers`; cargarlo directamente en un backbone sin remapeo puede dejar parámetros del adaptador sin cargar. El ejemplo del autor fusiona el adaptador con `merge_and_unload()` y emplea la salida `last_hidden_state[:, -1]` normalizada con L2 como embedding.
+SAGE-Qwen3-LoRA es un adaptador LoRA de bajo rango que se fusiona con el encoder Qwen3-Embedding-8B mediante `merge_and_unload()` de PEFT. El adaptador modifica 36 capas con matrices de rango 16, factor alpha de 32 y dropout de 0.05. La revisión de referencia del modelo base es `1d8ad4ca9b3dd8059ad90a75d4983776a23d44af`, y el checksum SHA-256 de los pesos del adaptador es `170e1a28541aa29429ab43d6dfb30f4febfd770273b5a39299ae51809652e1e3`.
 
-El adaptador se entrenó sobre el dataset `HughieHu/SAGE` y representa el checkpoint final de retrieval `swift_v2` en el paso 404. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. La model card indica que las comprobaciones de la release cubren el checksum de los pesos y la carga de todos los tensores del adaptador contra la arquitectura base, pero no establecen una nueva puntuación de benchmark. El checksum SHA-256 de los pesos es `170e1a28541aa29429ab43d6dfb30f4febfd770273b5a39299ae51809652e1e3`.
+El entrenamiento se realizó durante una época sobre 6.465 ejemplos construidos a partir de trayectorias de búsqueda de DR Tulu en el conjunto WebShaper. Cada consulta se empareja con un ejemplo positivo, siete negativos duros y negativos adicionales in-batch. La evaluación utilizó el propio benchmark SAGE. El objetivo del adaptador es alinear la codificación de consultas en lenguaje natural con pasajes científicos enriquecidos con metadatos bibliográficos, frases vecinas y términos técnicos, de modo que ambos lados del par consulta-documento compartan una representación compatible. El checkpoint publicado corresponde al paso 404 (`swift_v2`) y se ha verificado la integridad de los tensores contra la arquitectura del modelo base; según el autor, esta verificación no constituye una nueva puntuación de benchmark.
 
 ## Capacidades
 
-- Extracción de embeddings de consultas y documentos para recuperación de pasajes (pipeline `feature-extraction`).
-- Recuperación especializada en literatura científica mediante el kit de retrieval SAGE.
-- Normalización L2 de vectores de embedding para búsqueda por similitud.
-- Uso con prefijo de instrucción de consulta (`Instruct: Given a web search query, retrieve relevant passages that answer the query`).
-- Compatible con el ecosistema PEFT y Transformers (versiones de referencia: Transformers 4.57.6 y PEFT 0.18.1).
-- Fusión del adaptador en el modelo base mediante `merge_and_unload()` para usar el backbone como encoder.
-- No se documentan capacidades de generación de texto, tool calling, razonamiento multi-paso, visión ni audio en la información disponible.
+- Extracción de características y generación de embeddings para recuperación de pasajes científicos a partir de consultas en lenguaje natural.
+- Codificación conjunta de consultas y corpus aumentado (metadatos bibliográficos, frases vecinas, términos científicos).
+- Compatibilidad con índices de búsqueda vectorial precalculados sobre 4.937.850 pasajes del dataset SAGE v1.0.0 en cuatro dominios.
+- Integración con el kit de evaluación y el código de recuperación del repositorio SAGE mediante el flag `--retriever qwen3-lora`.
+- Soporte de carga mediante las librerías `transformers` (versión 4.57.6) y `peft` (versión 0.18.1).
+- No dispone de capacidades de generación de texto, razonamiento conversacional, tool calling ni agentes: es exclusivamente un encoder para `feature-extraction`.
 
 ## Casos de uso
 
-- Recuperación de pasajes científicos: el adaptador se usa para codificar consultas y pasajes del dominio de literatura científica, permitiendo búsqueda por similitud sin reentrenar el encoder de 8B parámetros.
-- Construcción de un sistema RAG especializado: integrado en un pipeline de recuperación aumentada, se emplea para indexar documentación científica y recuperar fragmentos relevantes para un LLM generador.
-- Re-codificación de índices archivados: el autor documenta cómo re-codificar los documentos con el cargador verificado y usar el mismo adaptador para las consultas, corrigiendo los problemas de claves del adaptador observados en la indexación histórica.
-- Evaluación comparativa de ajuste fino: sirve como punto de referencia para comparar el efecto del LoRA de SAGE frente al modelo base en la tarea de retrieval científico.
-- Reordenación y búsqueda semántica en corpus técnicos: los embeddings L2-normalizados permiten montar un motor de búsqueda aproximada sobre un corpus de artículos o documentación.
-- Reproducción de experimentos de SAGE: investigadores que necesiten reproducir el checkpoint `swift_v2` (paso 404) pueden cargar el adaptador con la revisión de base indicada y el checksum verificado.
+- Búsqueda de literatura científica en un pipeline de deep research: el adaptador codifica consultas naturales y pasajes enriquecidos con metadatos, lo que permite recuperar fragmentos relevantes sobre una colección de casi cinco millones de pasajes indexados.
+- Motor de recuperación para agentes de investigación: integrar el adaptador como retriever en bucles de búsqueda iterativa, donde cada paso del agente genera una consulta que se codifica y se compara contra el índice SAGE.
+- Reproducción de benchmarks de recuperación científica: usar el adaptador junto con el dataset SAGE v1.0.0 y el código de evaluación para comparar resultados frente al retriever base con pasajes aumentados idénticos.
+- Construcción de índices personalizados para dominios científicos: emplear el adaptador para codificar pasajes propios (artículos, preprints, resúmenes) y almacenar sus embeddings en una base vectorial para búsqueda semántica.
+- Sistemas de revisión bibliográfica asistida: indexar una bibliografía y consultar con preguntas en lenguaje natural para localizar citas o fragmentos relevantes.
+- Evaluación de pipelines de RAG científico: sustituir el retriever base por el adaptador y medir el impacto en métricas de recuperación antes de desplegar en producción.
+- Clasificación y deduplicación semántica de documentos científicos: reutilizar los embeddings normalizados para agrupar pasajes similares o detectar duplicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que las comprobaciones de la release no establecen una nueva puntuación de benchmark.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card indica explícitamente que las verificaciones de la release cubren el checksum de los pesos y la carga de todos los tensores del adaptador contra la arquitectura base, pero que no establecen una nueva puntuación de benchmark. El adaptador forma parte del benchmark SAGE descrito en el artículo asociado, aunque los números concretos no aparecen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,2 GB; la VRAM total depende del modelo base Qwen3-Embedding-8B, cuyos requisitos exactos no se detallan en la información disponible.
-- El ejemplo del autor carga el base en bfloat16, lo que implica un consumo en el orden de decenas de GB de memoria de GPU (sin cifra concreta publicada).
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: PEFT + Transformers (con `AutoModelForCausalLM` y `merge_and_unload()`), según el ejemplo oficial. Otras opciones no disponibles.
+- VRAM estimada para inferencia: el adaptador suma 43.646.976 parámetros, por lo que el peso del LoRA en float32 ronda los 175 MB; una vez fusionado, el coste de inferencia es el del modelo base Qwen3-Embedding-8B en bfloat16, que se sitúa aproximadamente entre 16 y 17 GB de VRAM (estimación estándar para 8.000 millones de parámetros a 2 bytes por parámetro, no confirmada en la información proporcionada).
+- GPU recomendadas: GPUs con 24 GB o más de VRAM para inferencia en bfloat16 sin cuantización; A100, H100 o RTX 4090 son opciones razonables, aunque no hay recomendaciones explícitas del autor.
+- Consumer GPU: puede caber en RTX 4090 de 24 GB en bfloat16; en GPUs de 16 GB requeriría cuantización o carga por capas, dato no disponible en la documentación.
+- Opciones de despliegue: carga vía `transformers` + `peft` (`PeftModel.from_pretrained` con `low_cpu_mem_usage=True` y `merge_and_unload()`), tal como muestra el ejemplo oficial. No hay referencias a vLLM, llama.cpp, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni resultados de benchmarks que permitan establecer una comparativa.
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SAGE-Qwen3-LoRA (este) | 43.646.976 (adaptador) sobre Qwen3-Embedding-8B | no disponible (ejemplo a 512 tokens) | Retrieval científico | no disponible | Hugging Face (33 descargas, 1 like) |
+| Qwen3-Embedding-8B (base) | 8.000 millones (según tamaño del modelo base) | no disponible | Embeddings generales | no disponible | Hugging Face |
+| Alternativas de retrieval científico | no disponible | no disponible | – | – | – |
+
+No se dispone de datos de otros adaptadores o encoders científicos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La carga del adaptador requiere el envoltorio de causal LM; hacerlo en un backbone sin remapeo puede dejar parámetros sin cargar.
-- El autor advierte de que la indexación histórica reportó claves de adaptador ausentes; los vectores archivados deben tratarse como archivo y recomienda re-codificar los documentos con el cargador verificado.
-- Las comprobaciones de la release solo cubren el checksum y la carga de tensores; no establecen una puntuación de benchmark.
-- Licencia no disponible: se debe consultar la del modelo base Qwen3-Embedding-8B y la del repositorio antes de un uso comercial.
-- Idiomas soportados no disponibles; la operación se demuestra con consultas en inglés.
-- Riesgo de alucinación y sesgos conocidos: no disponible (es un modelo de embeddings, no de generación).
-- La lista de modelos compatibles con el kit SAGE y las versiones exactas de librerías (Transformers 4.57.6, PEFT 0.18.1) deben respetarse para reproducir el ejemplo.
+- Restricciones de licencia: la licencia no está disponible, por lo que no puede confirmarse si se permite el uso comercial del adaptador ni cómo interactúa con la licencia del modelo base Qwen/Qwen3-Embedding-8B.
+- Sesgos conocidos: no disponibles; el adaptador se entrenó sobre trayectorias de búsqueda de DR Tulu en WebShaper, por lo que puede heredar los sesgos de esos datos.
+- Riesgo de alucinación: no aplica directamente a un encoder, pero los resultados de recuperación dependen de la calidad del índice y de las consultas; el adaptador puede devolver pasajes irrelevantes si la consulta está fuera de su distribución de entrenamiento.
+- Limitaciones de contexto e idioma: no hay información explícita sobre la ventana de contexto efectiva del adaptador ni sobre los idiomas soportados; el ejemplo de inferencia trunca a 512 tokens.
+- Caveats de producción: el adaptador debe usarse con la revisión de referencia del modelo base `1d8ad4ca9b3dd8059ad90a75d4983776a23d44af` y las versiones `transformers==4.57.6` y `peft==0.18.1` para reproducir el ejemplo; el adaptador no incluye los pesos del codificador y requiere descargar el modelo base por separado.
+- El checkpoint ha sido verificado estructuralmente, pero el autor advierte de que esa verificación no acredita una métrica de rendimiento.
+- El número de descargas (33) y likes (1) es muy bajo, lo que sugiere un uso limitado y poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face del adaptador: https://huggingface.co/HughieHu/SAGE-Qwen3-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-8B
 - Dataset SAGE: https://huggingface.co/datasets/HughieHu/SAGE
-- Índices archivados: https://huggingface.co/datasets/HughieHu/SAGE/tree/main/indices/qwen3-lora/augmented
-- Repositorio de evaluación: https://github.com/HughieHu/Sage
-- Documentación de retrieval: https://github.com/HughieHu/Sage/blob/main/docs/retrieval.md
+- Índices de embeddings del dataset: https://huggingface.co/datasets/HughieHu/SAGE/tree/v1.0.0/indices/qwen3-lora/augmented
+- Repositorio del código SAGE: https://github.com/HughieHu/Sage
+- Guía de recuperación: https://github.com/HughieHu/Sage/blob/main/docs/retrieval.md
+- Guía de recuperación (v1.0.0): https://github.com/HughieHu/Sage/blob/v1.0.0/docs/retrieval.md#search-with-the-sage-adapter

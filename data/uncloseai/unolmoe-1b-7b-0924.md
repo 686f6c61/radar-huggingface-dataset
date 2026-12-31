@@ -2,98 +2,103 @@
 
 ## Resumen
 
-unOLMoE-1B-7B-0924 es una adaptación de profundidad recurrente (depth-recurrent) del modelo Mixture-of-Experts allenai/OLMoE-1B-7B-0924, publicada por uncloseai. La modificación no añade parámetros nuevos: adapta las capas L2–L5 (4 capas) para permitir un refinamiento recurrente amortiguado con α = 0,5 y reentrada de ancla β = 0,5, entrenado sobre prosa educativa pública de HuggingFaceFW/fineweb-edu.
+unOLMoE-1B-7B-0924 es una variante de pesos "drop-in" del modelo allenai/OLMoE-1B-7B-0924, publicada por el usuario uncloseai en Hugging Face. No es un modelo nuevo entrenado desde cero, sino un conjunto de pesos modificados para soportar ejecucion con profundidad recurrente (depth-recurrent / looped transformer) sobre la misma arquitectura del modelo base, sin anadir parametros adicionales. El modelo base es un transformer disperso de tipo MoE con 16 capas, 64 expertos y top-8 activos, con aproximadamente 1.300 millones de parametros activos y 6.900 millones totales.
 
-El modelo conserva compatibilidad directa con la inferencia nativa (K = 1) del OLMoE original y añade la posibilidad de ejecutar bucles de inferencia con K = 2 (20 capas efectivas) o K = 3 (24 capas efectivas), lo que permite aumentar la profundidad efectiva en tiempo de cómputo sin incrementar el número de pesos.
+La innovacion principal consiste en aplicar un esquema de bucle por bandas (loop schedule) sobre capas concretas (L02-03, L06-07 y L10-11), de modo que con K=1 el comportamiento coincide exactamente con el modelo original (diferencia maxima de 0.000000e+00) y con K>=2 se reutilizan bloques de capas varias veces mediante un runtime especifico (unloop_runtime.py) y una cache de slots virtuales (VirtualSlotCache). Esto permite aumentar el computo en tiempo de inferencia (test-time compute) sin incrementar el numero de parametros.
 
-Su relevancia radica en que propone una vía de escalado por cómputo de test-time sobre un MoE pequeño (6.919.161.856 parámetros totales en los metadatos del Hub, ~1B activos según la nomenclatura del modelo base), con licencia Apache 2.0 y pesos en safetensors, pensada para investigadores que quieran experimentar con transformers recurrentes en profundidad sin reentrenar desde cero.
+Es relevante ahora porque explora una via barata de mejorar el rendimiento de un MoE abierto via test-time compute, con ganancias modestas pero medibles en benchmarks de sentido comun y perplejidad, manteniendo la licencia Apache 2.0 y la compatibilidad directa con el ecosistema transformers. El repositorio ocupa 41.5 GB y tiene un uso muy bajo (68 descargas, 1 like), lo que indica que es un experimento de investigacion mas que un modelo listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts con adaptación de profundidad recurrente (looped-transformer, depth-recurrent); 16 capas físicas |
-| Parámetros totales | 6.919.161.856 (metadatos del Hub) |
-| Parámetros activos | no disponible (el modelo base se denomina 1B-7B; la model card no explicita el dato) |
+| Arquitectura | Transformer MoE disperso (16 capas, 64 expertos, top-8 activos) con soporte depth-recurrent / looped transformer |
+| Parametros totales | 6.919.161.856 (~6,9 mil millones) |
+| Parametros activos | no disponible (el modelo base OLMoE-1B-7B-0924 declara ~1,3 mil millones activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se listan GGUF ni otras) |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de allenai/OLMoE-1B-7B-0924, un Mixture-of-Experts de 16 capas físicas. La adaptación de uncloseai convierte las capas L2–L5 (4 capas, correspondientes a inner_start=2 e inner_end=6 en la API de generación) en un bloque recurrente en profundidad: en cada paso del bucle se reaplica ese tramo de capas con un factor de amortiguamiento α = 0,5 y una reentrada de ancla β = 0,5. Con K = 1 se obtienen 16 capas efectivas (comportamiento nativo); con K = 2, 20 capas; con K = 3, 24 capas.
+La arquitectura subyacente es la del modelo allenai/OLMoE-1B-7B-0924: un transformer de 16 capas con mezcla de expertos (MoE) de 64 expertos y enrutamiento top-8, lo que da un total de ~6,9 mil millones de parametros con una fraccion activa por token mucho menor. Sobre esa base, unOLMoE introduce un mecanismo de profundidad recurrente: ciertas bandas de capas (L02-03, L06-07 y L10-11) se ejecutan en bucle K veces, reutilizando los mismos pesos. Con K=1 el modelo reproduce exactamente la salida del base (diferencia maxima 0.000000e+00); con K>=2 se requiere el script unloop_runtime.py y la VirtualSlotCache para gestionar las claves y valores de las capas repetidas.
 
-El ajuste se realizó sobre prosa educativa limpia y pública de HuggingFaceFW/fineweb-edu, sin añadir parámetros nuevos a la arquitectura base. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se especifica el mecanismo de atención ni innovaciones adicionales más allá del bucle de profundidad con amortiguamiento y ancla.
+No se dispone de informacion sobre el proceso de entrenamiento o ajuste de estos pesos: la model card no describe datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF, DPO o SFT. Tampoco se detalla como se obtuvieron los pesos recurrentes (si mediante fine-tuning, destilacion o reutilizacion directa de los pesos del base). La innovacion tecnica destacable es precisamente el esquema de bucle por bandas con coste cero en parametros adicionales y la posibilidad de escalar el computo en inferencia mediante K, con un trade-off observado entre K y la calidad (K=2 mejora, K=3-4 mejoran algo mas en raw pero degradan la perplejidad en Wikipedia, y K>=6 empeora claramente el BPB).
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés mediante la interfaz estándar de transformers (AutoModelForCausalLM).
-- Inferencia nativa K = 1 totalmente compatible con el modelo base (drop-in).
-- Inferencia en bucle K = 2 y K = 3 mediante el runtime unloop_runtime (función generate_looped), que aumenta la profundidad efectiva a 20 y 24 capas.
-- Mejora moderada en precisión normalizada de tareas de razonamiento de sentido común con K = 2 (67,70 % frente a 66,40 % del base en la evaluación de 4 tareas).
-- Evaluación en tareas de opción múltiple: ARC-Easy, ARC-Challenge, PIQA y HellaSwag.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio, modo thinking ni multilingüismo más allá del inglés.
+- Generacion de texto autoregresiva en ingles, heredada del modelo base OLMoE-1B-7B-0924.
+- Razonamiento y respuesta a preguntas de sentido comun (evaluado en ARC-Easy, ARC-Challenge, PIQA y HellaSwag).
+- Test-time compute escalable mediante el parametro K del loop schedule (K=1 reproduce el base; K=2, 3, 4, 6, 8 exploran distintos niveles de computo).
+- Compatibilidad directa con transformers (AutoModelForCausalLM, AutoTokenizer) y carga en bfloat16.
+- Ejecucion con runtime externo (unloop_runtime.py) para K>=2, con VirtualSlotCache para las capas repetidas.
+- Capacidades de codigo, matematicas, tool calling, agentes, vision o audio: no disponibles en la informacion proporcionada (el modelo base es un LLM de texto en ingles; no se documentan capacidades adicionales en esta variante).
+- Capacidades multilingues: limitadas al ingles segun el campo de idiomas del repositorio.
 
 ## Casos de uso
 
-- Investigación en transformers recurrentes en profundidad: permite comparar K = 1, K = 2 y K = 3 sobre el mismo conjunto de pesos para estudiar el efecto del cómputo de test-time en un MoE de ~7B parámetros totales.
-- Evaluación de sentido común en pipelines académicos: el modelo está evaluado en ARC-Easy, ARC-Challenge, PIQA y HellaSwag con 1000 preguntas held-out, lo que facilita reproducir comparativas frente al OLMoE base.
-- Punto de partida para fine-tuning experimental: al conservar la arquitectura y los pesos del OLMoE-1B-7B-0924 con licencia Apache 2.0, puede usarse como base para ajustes sobre dominios específicos en inglés.
-- Generación de texto en inglés de bajo coste computacional: con ~1B parámetros activos (según la nomenclatura del modelo base) y pesos en safetensors de 13,8 GB en el repositorio, es desplegable en GPUs de gama alta de consumo.
-- Estudio de la degradación por bucle: la model card reporta un aumento de BPB en prosa limpia de +1,29 % con K = 2 y +1,01 % con K = 3 frente al base, lo que lo convierte en un caso de estudio sobre el compromiso entre profundidad efectiva y perplejidad.
-- Benchmarking de runtimes de inferencia: la API generate_looped permite integrar el modelo en comparativas de latencia y throughput entre inferencia estándar y con bucle.
+- Investigacion sobre test-time compute en MoE: el modelo permite comparar directamente K=1, 2, 3, 4, 6 y 8 sobre el mismo checkpoint para estudiar el trade-off entre computo adicional y calidad, con la ventaja de que K=1 es identico al base.
+- Evaluacion de tecnicas de profundidad recurrente: util para reproducir y extender experimentos de looped transformers sobre un MoE abierto, ya que el runtime y el schedule estan documentados y el codigo de ejemplo esta en la model card.
+- Benchmarking de sentido comun en ingles: puede usarse en pipelines de evaluacion de ARC-Easy, ARC-Challenge, PIQA y HellaSwag con el formato de prompt documentado (Question:/Answer:, activity_label:), lo que facilita comparaciones controladas.
+- Medicion de perplejidad y BPB en texto limpio: el modelo reporta BPB en Wikipedia limpia para cada K, por lo que sirve como banco de pruebas para estudiar como el bucle afecta a la modelizacion de lenguaje.
+- Prototipado de inferencia con cache virtual: el uso de VirtualSlotCache y unloop_runtime.py es un caso practico para desarrolladores interesados en implementar caches de slots para capas repetidas en transformers.
+- Experimentos academicos de eficiencia: al no anadir parametros, es adecuado para estudiar si el computo extra en inferencia sustituye parcialmente a mas parametros o mas datos, con un coste de memoria de pesos identico al base.
+- Base para fine-tuning exploratorio: al ser compatible con transformers y Apache 2.0, puede servir como punto de partida para ajustes que aprovechen el esquema de bucle, aunque no hay evidencia publicada de que el fine-tuning funcione bien con K>=2.
 
 ## Benchmarks y rendimiento
 
-Evaluación held-out con n = 1000 preguntas nuevas (ARC-Easy, ARC-Challenge, PIQA, HellaSwag) y bits-per-byte (BPB) en prosa limpia:
+Los datos provienen de la model card y corresponden a una evaluacion con n=1.000 preguntas (250 de ARC-Easy test, 250 de ARC-Challenge test, 250 de PIQA validation con prefijo Question:/Answer: y 250 de HellaSwag validation con prefijo activity_label:), indices 600..849, BOS nativo, mas 4 extractos de prosa limpia de Wikipedia para el BPB.
 
-| Modelo | Política | Profundidad efectiva | 4 tareas bruto | 4 tareas normalizado | Δ BPB prosa limpia |
-|---|---|---:|---:|---:|---:|
-| allenai/OLMoE-1B-7B-0924 (base) | K = 1 | 16L | 62,40 % (624/1000) | 66,40 % (664/1000) | +0,00 % |
-| allenai/OLMoE-1B-7B-0924 (bucle zero-shot) | K = 2 | 20L | 63,40 % (634/1000) | 67,70 % (677/1000) | +3,18 % |
-| unOLMoE-1B-7B-0924 | K = 1 (nativo) | 16L | 62,90 % (629/1000) | 66,30 % (663/1000) | +0,12 % |
-| unOLMoE-1B-7B-0924 | K = 2 (bucle) | 20L | 62,60 % (626/1000) | 67,70 % (677/1000) | +1,29 % |
-| unOLMoE-1B-7B-0924 | K = 3 (bucle) | 24L | 62,70 % (627/1000) | 66,50 % (665/1000) | +1,01 % |
+| Configuracion | Raw (/1000) | Normalizado por longitud (/1000) | Clean Wiki BPB |
+|---|---:|---:|---:|
+| Base sin cambios (allenai/OLMoE-1B-7B-0924, K=1) | 624 | 664 | 0.2806 |
+| unOLMoE-1B-7B-0924 (K=1) | 622 | 664 | 0.2801 |
+| unOLMoE-1B-7B-0924 (K=2) | 630 | 676 | 0.2788 |
+| unOLMoE-1B-7B-0924 (K=3) | 639 | 681 | 0.2956 |
+| unOLMoE-1B-7B-0924 (K=4) | 639 | 678 | 0.3110 |
+| unOLMoE-1B-7B-0924 (K=6) | 627 | 674 | 0.3311 |
+| unOLMoE-1B-7B-0924 (K=8) | 624 | 672 | 0.3469 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
+Lectura de los datos: K=2 es la configuracion recomendada por el autor (+6 raw y +12 normalizado frente al base; +12 normalizado frente a su propio K=1) y mejora tambien el BPB (0.2788 frente a 0.2806 del base). K=3 y K=4 alcanzan el maximo en raw (639) pero degradan el BPB de forma apreciable (0.2956 y 0.3110). A partir de K=6 el rendimiento en raw vuelve a niveles del base mientras el BPB empeora de forma marcada (0.3311 y 0.3469). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 13,8 GB en safetensors, lo que corresponde a pesos en precisión alta (bfloat16 con ~6.919 millones de parámetros).
-- VRAM estimada para inferencia en bfloat16: aproximadamente 14 GB solo para pesos, más la caché KV y activaciones; se recomienda GPU con 24 GB o más.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para inferencia en bfloat16; GPUs con 16 GB requerirían cuantización, no documentada en la model card.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con margen ajustado en bfloat16; en GPUs de 16 GB no está garantizado sin cuantización adicional no publicada.
-- Opciones de despliegue: transformers (AutoModelForCausalLM) con dtype bfloat16 o dtype="auto" y device_map="auto"; inferencia con bucle mediante el paquete unloop_runtime (generate_looped). No se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput: no disponibles. El coste de K = 2 o K = 3 multiplica las pasadas por las 4 capas recurrentes, por lo que el incremento de cómputo es proporcional al número de bucles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, un modelo de ~6,9 mil millones de parametros en bfloat16 requiere del orden de 14 GB solo para pesos, mas memoria para cache KV y activaciones; el repositorio ocupa 41,5 GB, lo que sugiere que contiene multiples copias o artefactos adicionales.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cabria esperar ejecucion comoda en A100, H100, L40S o RTX 4090 (24 GB) en bfloat16, pero el autor no lo documenta.
+- Cabe en GPU de consumo: previsiblemente si en RTX 4090 (24 GB) en bfloat16, aunque no esta confirmado en la model card; en GPUs de 16 GB requeriria cuantizacion, no documentada.
+- Opciones de despliegue: transformers (AutoModelForCausalLM con device_map="auto" y dtype=torch.bfloat16) es la via documentada. Para K>=2 es obligatorio cargar unloop_runtime.py desde el repositorio y usar rt.generate_looped. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. Cabe esperar que K>=2 multiplique el coste de las capas incluidas en el bucle (tres bandas de dos capas cada una), pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros totales | Contexto | Licencia | Rendimiento 4 tareas normalizado |
-|---|---|---:|---|---|---:|
-| unOLMoE-1B-7B-0924 | MoE + depth-recurrent, 16 capas físicas | 6,92B | no disponible | Apache 2.0 | 66,30 % (K = 1) / 67,70 % (K = 2) |
-| allenai/OLMoE-1B-7B-0924 | MoE, 16 capas | ~7B (nombre del modelo) | no disponible | Apache 2.0 | 66,40 % (K = 1) / 67,70 % (K = 2 zero-shot) |
-| Otros modelos de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| unOLMoE-1B-7B-0924 | ~6,9 mil millones | no disponible (~1,3 mil millones segun base) | no disponible | Apache 2.0 | Hugging Face (68 descargas) | Variante depth-recurrent del OLMoE base; K=2 recomendado |
+| allenai/OLMoE-1B-7B-0924 | ~6,9 mil millones | ~1,3 mil millones | no disponible en esta ficha | Apache 2.0 | Hugging Face (modelo base ampliamente usado) | Modelo base sin bucle; K=1 de unOLMoE lo reproduce |
+| Otros MoE abiertos de tamano similar (p. ej. Mixtral 8x7B, Qwen MoE) | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-La información disponible no incluye datos de otros modelos comparables distintos del propio OLMoE base.
+La comparativa mas directa y fiable es con el propio modelo base allenai/OLMoE-1B-7B-0924: misma arquitectura, mismos parametros y misma licencia; la unica diferencia es el esquema de bucle y el runtime asociado. Frente al base, unOLMoE con K=2 mejora +6 puntos raw y +12 normalizados en el benchmark agregado, y mejora el BPB de 0.2806 a 0.2788. No hay datos en la informacion proporcionada para comparar con otros MoE de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (idioma declarado: en); no se garantiza calidad en castellano u otros idiomas.
-- La inferencia con bucle (K = 2, K = 3) degrada la perplejidad en prosa limpia: +1,29 % y +1,01 % de BPB respectivamente frente al base, a pesar de la mejora en tareas normalizadas.
-- El bucle zero-shot del modelo base obtiene 63,40 % bruto frente a 62,60 % de unOLMoE en K = 2; la adaptación no supera en bruto al bucle sin adaptar en este conjunto de evaluación.
-- Con K = 1 los resultados son prácticamente idénticos al base (66,30 % frente a 66,40 % normalizado), con una ligera degradación de +0,12 % de BPB.
-- Riesgo de alucinación: no evaluado en la información disponible; el modelo es base, sin alineación documentada (no se reporta RLHF ni DPO).
-- No se documentan sesgos conocidos ni evaluaciones de seguridad.
-- Longitud de contexto no especificada: no se puede asumir la ventana del OLMoE base sin verificar la configuración local.
-- Licencia Apache 2.0: permite uso comercial con atribución; debe conservarse el archivo NOTICE del repositorio.
-- Requiere el paquete externo unloop_runtime para la inferencia en bucle; la model card no documenta su licencia ni su mantenimiento.
-- La model card no especifica número de tokens de entrenamiento ni composición exacta del dataset de adaptación (solo cita HuggingFaceFW/fineweb-edu).
+- Sesgos conocidos: no documentados en la model card; al derivar del OLMoE base en ingles, hereda los sesgos de su corpus de entrenamiento, no descritos aqui.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; el modelo no incluye mecanismos de verificacion ni citas.
+- Limitaciones de contexto e idioma: solo ingles segun el campo de idiomas; la longitud de contexto no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar LICENSE y NOTICE y atribuir a allenai/OLMoE-1B-7B-0924 como modelo base.
+- Caveat de produccion: para K>=2 es necesario cargar y ejecutar unloop_runtime.py y VirtualSlotCache, lo que anade dependencia de codigo externo no estandar y puede complicar el despliegue en servidores de inferencia (vLLM, TGI) que no soportan el bucle de forma nativa.
+- K=1 no aporta ninguna mejora sobre el base (622 raw frente a 624, 664 normalizado en ambos, BPB 0.2801 frente a 0.2806); el beneficio solo aparece con K>=2.
+- K>=3 incrementa el raw pero degrada el BPB de Wikipedia de forma progresiva; K>=6 empeora claramente la modelizacion de lenguaje, por lo que no se recomienda su uso general.
+- El modelo tiene un uso muy bajo (68 descargas, 1 like) y no hay evidencia de validacion independiente ni de resultados en benchmarks estandar como MMLU, HumanEval o GSM8K.
+- El repositorio ocupa 41,5 GB, muy por encima de lo esperable para 6,9 mil millones de parametros en bfloat16 (~14 GB), lo que sugiere artefactos adicionales no documentados; conviene revisar el contenido antes de descargarlo.
+- No se documenta cuantizacion ni soporte para llama.cpp/Ollama, lo que limita su uso en hardware de consumo sin trabajo adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/uncloseai/unOLMoE-1B-7B-0924
 - Modelo base: https://huggingface.co/allenai/OLMoE-1B-7B-0924
-- Dataset de adaptación: HuggingFaceFW/fineweb-edu (referenciado en la model card; no se proporciona URL directa)
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.
+- Repositorio de OLMoE (AllenAI): no disponible en la informacion proporcionada
+- Paper de OLMoE: no disponible en la informacion proporcionada
+- Runtime de bucle: unloop_runtime.py dentro del repositorio de Hugging Face
+- Demos: no disponibles en la informacion proporcionada

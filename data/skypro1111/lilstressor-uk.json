@@ -55,67 +55,67 @@
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Composite Score",
-      "value": 94.93
+      "value": 96.37
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Head Homographs Macro-F1",
-      "value": 99.12
+      "value": 99.47
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Longtail Homographs Macro-F1",
-      "value": 98.44
+      "value": 97.29
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Short Phrases Accuracy",
-      "value": 98.45
+      "value": 99.38
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Discourse Cross-Sentence Strict Pair",
-      "value": 73.94
+      "value": 82.42
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Unambiguous Word Accuracy",
-      "value": 99.88
+      "value": 99.86
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "OOV & Names Accuracy",
-      "value": 97.95
+      "value": 99.77
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UK-StressBench v1.0.2",
       "metric": "Robustness (Noise) Accuracy",
-      "value": 100
+      "value": 99.58
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UNLP 2025 Ukrainian Word Stress",
       "metric": "Official Macro-F1 (Heteronyms)",
-      "value": 78.63
+      "value": 81.36
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UNLP 2025 Ukrainian Word Stress",
       "metric": "PR#3 Macro-F1 (Doublet-Aware)",
-      "value": 84.88
+      "value": 87.46
     },
     {
       "task": "Ukrainian Word Stress",
       "dataset": "UNLP 2025 Ukrainian Word Stress",
       "metric": "Heteronym Accuracy",
-      "value": 92.37
+      "value": 93.13
     },
     {
       "task": "Ukrainian Word Stress",

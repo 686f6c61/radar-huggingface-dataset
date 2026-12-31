@@ -2,121 +2,107 @@
 
 ## Resumen
 
-Qwen3.5-9B-Wave10-SDPO-TSVM-MTP-GGUF es una cuantizacion GGUF optimizada del modelo Qwen/Qwen3.5-9B, publicada por el usuario gzmo. El autor la presenta como una version "Pareto-optimal" de 7,53 GiB que conserva intacta la cabeza de prediccion multitoken (MTP, tensores `blk.32.*` / `mtp.layers.0.*`), algo que, segun la model card, se pierde silenciosamente en el proceso estandar de fusion y guardado de Hugging Face.
+Qwen3.5-9B-Wave10-SDPO-TSVM-MTP-GGUF es una cuantización GGUF del modelo Qwen3.5-9B publicada por el usuario gzmo. El artefacto combina un merge de LoRAs especialistas (etiquetado como SDPO y TSV-M en el repositorio) con una cuantización mixta generada mediante imatrix: tensores sensibles en Q8_0 y las capas de feed-forward en Q5_K_M. El archivo principal ocupa 7,53 GiB y conserva intacta la cabeza de predicción multi-token (blk.32.* / mtp.layers.0.*), pensada para decodificación especulativa con llama.cpp. Se distribuye bajo licencia Apache 2.0 con pesos en formato GGUF y está orientado a inferencia conversacional en inglés.
 
-La relevancia del artefacto esta en su enfoque conjunto: fusion de cuatro LoRAs especializadas mediante un merge QR de rango bajo (`TSV-M`) con blanqueado de Procrustes, cuantizacion mixta guiada por `imatrix` de cuatro ejes (tensores sensibles en `Q8_0` y FFN en `Q5_K_M`) y decodificacion especulativa con `draft-mtp`. Todo ello orientado a IA en el borde ("edge-ai") y a eficiencia energetica medida con telemetria NVML.
+El repositorio, de 24,3 GB en total, incluye varias variantes de cuantización del mismo tamaño. La relevancia actual reside en que el autor reporta que el despliegue con MTP permite reducir el consumo energético frente a Q8_0 completo, con un rendimiento en benchmarks declarado en la model card. Todos los datos de rendimiento son declarados por el autor y no están verificados.
 
-El modelo es solo un artefacto de inferencia (no un entrenamiento nuevo): se apoya en el base Qwen3.5-9B de 9.197.093.888 parametros, con licencia Apache-2.0 y soporte declarado unicamente para ingles.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformador de Qwen3.5-9B (con capas de atencion y tensores `ssm_*` por estado, segun el inventario de cuantizacion) + cabeza MTP multitoken conservada |
-| Parametros totales | 9.197.093.888 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion (evaluado hasta 16K en RULER/NoLiMa) |
-| Tipos de cuantizacion | GGUF mixta: `Q8_0` en `blk.32.*` (MTP), `attn_*`, `ssm_*`, `token_embd` y `output`; `Q5_K_M` en FFN con `imatrix` de 4 ejes (unica receta publicada) |
-| Idiomas soportados | Ingles (declarado: `en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`Qwen3.5-9B-Wave10SDPOTSVM-MTPQ8-FFNQ5KM-imatrix.gguf`, 7,53 GiB) |
+| Arquitectura | Transformer (modelo base Qwen3.5-9B) |
+| Parámetros totales | 9B (según el nombre del modelo; no verificado) |
+| Parámetros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible (la model card evalúa RULER/NoLiMa a 16K) |
+| Tipos de cuantización | GGUF: Q8_0 en tensores sensibles y Q5_K_M en FFN; variantes adicionales en el mismo repositorio |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena un modelo desde cero, sino que parte de Qwen/Qwen3.5-9B y le aplica un procedimiento de fusion y cuantizacion en tres fases. Primero, el autor parte de cuatro LoRAs de rango `r=16` entrenadas sobre la misma base: `w4_sftrpo` (SFT+RPO multidominio), `w4_coding` (RLVR de codigo), `w5_sftrpo` (SFT+RPO dirigido) y `w10_sdpo` (SDPO sobre trazas `bwrap` en vivo). El solapamiento entre subespacios se declara casi ortogonal, con `|cos(v1_i, v1_j)|` entre 0,0117 y 0,0168.
+El modelo base es Qwen/Qwen3.5-9B, un transformer de aproximadamente 9B parámetros. Sobre él, el autor aplica un merge de cuatro LoRAs especialistas (r=16) entrenadas sobre la misma base: w4_sftrpo (SFT+RPO multidominio), w4_coding (RLVR para código), w5_sftrpo (SFT+RPO dirigido) y w10_sdpo (SDPO con trazas de bwrap). El merge se realiza mediante QR de bajo rango exacto con blanqueo de Procrustes (TSV-M), con un error máximo absoluto reportado de 8,11e-05, copiando de forma literal los 527 tensores no-LoRA, incluida la cabeza MTP (blk.32.* / mtp.layers.0.*).
 
-Despues se aplica un merge QR exacto de rango bajo (`TSV-M`) con blanqueado de Procrustes: 248 tensores de adaptador fusionados en 21 s de CPU con un error maximo absoluto de 8,11e-05, mientras se copian literalmente los 527 tensores no LoRA, incluida la cabeza MTP (`mtp.layers.0.*`). Por ultimo se cuantiza con `imatrix` de cuatro ejes, fijando `Q8_0` en los tensores sensibles y `Q5_K_M` en el FFN. El autor declara cero fuga sobre los conjuntos de evaluacion sellados, verificado con solapamiento de 13-gramas y fijado en `pareto_ledger_v2.json` (sha256 `82faae32…`). La innovacion destacable es la conservacion verificada de la cabeza MTP tras el merge, que habilita decodificacion especulativa `draft-mtp` con el servidor `llama.cpp`.
+La cuantización posterior usa imatrix con un esquema mixto de cuatro ejes. El autor afirma que la cabeza MTP se mantiene intacta para habilitar decodificación especulativa con llama.cpp. También declara que no hubo solapamiento de 13-gramas con los conjuntos de evaluación reservados. El entrenamiento de los LoRAs y el proceso de calibración imatrix se detallan parcialmente en la model card; no se proporcionan cifras de tokens de entrenamiento ni composición detallada del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (pipeline `text-generation`).
-- Razonamiento matematico y resolucion de problemas de nivel escolar y competitivo (evaluado en GSM8K, MATH-500 y AIME 24/25).
-- Generacion de codigo y reparacion de codigo en un turno con `bwrap`, evaluada en HumanEval y MBPP.
-- Tool calling / function calling, evaluado con BFCL (93,5% de acierto segun el autor).
-- Contexto largo: 98% en RULER/NoLiMa 16K segun la model card.
-- Decodificacion especulativa multitoken mediante la cabeza MTP intacta (`--spec-type draft-mtp`, `K=2` o `K=4`).
-- Uso en agentes e inferencia en el borde con optimizacion energetica medida por NVML.
-- No se declaran capacidades de vision, audio ni modo de razonamiento explicito, ni etiquetas think en la informacion proporcionada.
+- Generación de texto conversacional en inglés.
+- Razonamiento matemático y resolución de problemas (GSM8K, MATH-500, AIME declarados en los benchmarks).
+- Generación y reparación de código (HumanEval, MBPP, LiveCodeBench, BigCodeBench en la evaluación declarada).
+- Tool calling / function calling (BFCL evaluado con 93,5% según el autor).
+- Soporte de decodificación especulativa mediante cabeza MTP para acelerar la inferencia en llama.cpp.
+- Compatible con endpoints y despliegue local vía GGUF.
+- Capacidad multilingüe: solo inglés declarado; no se confirma soporte de otros idiomas.
+- No se mencionan capacidades de visión, audio ni modo thinking.
 
 ## Casos de uso
 
-- Servicio conversacional de baja latencia en el borde: con `-np 1` y `K=4` el autor reporta 201,4 tok/s y 0,51 s por tarea, util para asistentes locales en equipos de un solo usuario.
-- Despliegue de alto rendimiento por lotes: con `-np 8` y `K=2` alcanza 551,9 tok/s y 35,40 J por intento, adecuado para procesar peticiones concurrentes en una sola GPU de 16 GiB.
-- Generacion y reparacion de codigo asistida: los 83,54% en HumanEval con reparacion `bwrap` permiten integrar el modelo en bucles de correccion automatica de codigo en CI.
-- Agentes con llamadas a herramientas: el 93,5% en BFCL lo hace apto para orquestacion de funciones en asistentes de automatizacion.
-- Razonamiento sobre documentos largos: el 98% en RULER/NoLiMa 16K respalda tareas de recuperacion y seguimiento de instrucciones con contextos de hasta 16K.
-- Despliegue energetico con telemetria: el dataset `gzmo/sovereign-edge-nvml-telemetry` y las cifras de correct/kJ son directamente utiles para estudios de eficiencia de inferencia en hardware de consumo.
-- Inferencia en paralelo de datos en dos GPUs: el autor reporta 999,0 tok/s agregados con `2× RTX 5070 Ti`, apto para granjas de inferencia en el borde.
+- Asistente de código local en estaciones de trabajo: el modelo se puede ejecutar con llama.cpp usando los GGUF y la cabeza MTP para reducir latencia; los benchmarks declarados de HumanEval y LiveCodeBench sugieren utilidad para autocompletado y reparación básica de código.
+- Tool calling en agentes de automatización: la puntuación declarada de 93,5% en BFCL indica que puede encadenar llamadas a funciones en flujos multi-paso dentro de pipelines locales.
+- Inferencia en GPU de consumo: con 7,53 GiB de peso, cabe en GPU de 16 GB (RTX 5070 Ti según la model card), lo que permite usarlo en prototipado y pruebas sin infraestructura de datacenter.
+- Evaluación de despliegues energéticamente eficientes: el autor documenta mediciones NVML de J/attempt y corr/kJ, útil para comparar costes energéticos en entornos edge.
+- Integración en servicios conversacionales con contexto medio: la evaluación RULER/NoLiMa a 16K sugiere manejo de ventanas de 16K, aunque la longitud máxima no está confirmada.
+- Reproducción de experimentos de merging de LoRAs: el repositorio documenta el recipe TSV-M, útil para investigadores que quieran replicar el merge de especialistas.
+- Despliegue con endpoints compatibles: el tag endpoints_compatible indica compatibilidad con infraestructura de serving tipo API.
 
 ## Benchmarks y rendimiento
 
 Datos declarados por el autor (no verificados):
 
-| Dataset | Metrica | Valor |
-|---|---|---|
-| ext-bench (HumanEval + MBPP + BFCL + GSM8K, n=2.140) | 4-Axis Combined Accuracy | 89,53% |
-| BFCL Tool-Calling (n=400) | Accuracy | 93,50% |
-| HumanEval Solo + repair `bwrap` en 1 turno (n=164) | Accuracy | 83,54% |
+| Benchmark | Resultado |
+|---|---|
+| ext-bench (HumanEval + MBPP + BFCL + GSM8K, n=2140): 4-Axis Combined Accuracy | 89,53% |
+| BFCL Tool-Calling Accuracy (n=400) | 93,5% |
+| HumanEval Solo + 1-Turn bwrap Repair (n=164) | 83,54% |
+| MATH-500 L4–L5 (n=262), variante Wave-10 | 56,49% |
+| AIME 24/25 (n=60), variante Wave-10 | 6,67% |
+| LiveCodeBench v5/v6 (n=342), variante Wave-10 | 25,44% |
+| BigCodeBench-Hard (n=148), variante Wave-10 | 4,73% |
+| RULER / NoLiMa 16K (n=100), variante Wave-10 | 98,00% |
+| Hard Un-Saturated Gate combinado (n=912), variante Wave-10 | 37,72% |
+| Energía interactiva (-np 1, K=4) en RTX 5070 Ti 16 GiB | 99,9–102,6 J/attempt, 201,4 tok/s, 0,51 s/task |
+| Energía batched (-np 8, K=2) | 35,40 J/attempt, 27.545 correct/kJ |
+| Dual-GPU data-parallel (2× RTX 5070 Ti, 16 slots) | 999,0 tok/s agregado, 0,1019 s/task |
 
-Competicion declarada en el resumen del autor (tarjeta de modelo):
-
-| Configuracion | ext-bench (n=2.140) | Energia por intento | Throughput | Eficiencia |
-|---|---|---|---|---|
-| Qwen3.5-9B-Q8_0 (base) | 85,46% | 415,7 J | — | 2,165 correct/kJ |
-| Este GGUF (`-np 1`, `mtp K=4`) | 89,53% | 99,9–102,6 J | 201,4 tok/s | 9,263 correct/kJ |
-| Este GGUF (`-np 8`, `mtp K=2`) | 89,53% | 35,40 J | 551,9 tok/s | 27,545 correct/kJ |
-| DP en dos GPU (`2× -np 8`) | 89,53% | 36,30 J | 999,0 tok/s | 25,479 correct/kJ |
-
-Evaluacion sin saturacion declarada por el autor (`n=912`, NVML aislado):
-
-| Conjunto | Aciertos / Total | Tasa | Energia media |
-|---|---:|---:|---:|
-| MATH-500 L4–L5 | 148 / 262 | 56,49% | 401,2 J |
-| AIME 24/25 | 4 / 60 | 6,67% | 814,9 J |
-| LiveCodeBench v5/v6 | 87 / 342 | 25,44% | 366,2 J |
-| BigCodeBench-Hard | 7 / 148 | 4,73% | 163,4 J |
-| RULER/NoLiMa 16K | 98 / 100 | 98,00% | 600,5 J |
-| Combinado | 344 / 912 | 37,72% | 398,6 J |
-
-El autor declara que el modelo empata estadisticamente con el `Q8_0` completo de 9,11 GiB (89,67%, p = 0,461) y gana +4,07 pp a Qwen3.5-9B-Q8_0 de serie (p < 10⁻¹⁰).
+El autor también reporta que la variante Wave-10 iguala estadísticamente al Q8_0 completo (89,67%, p=0,461) y supera al Qwen3.5-9B-Q8_0 sin ajustar (85,46%) en +4,07 pp.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo pesa 7,53 GiB; con la cache KV configurada por el autor (`-ctk q8_0 -ctv q4_0`) cabe comodamente en una GPU de 16 GiB. No hay cifra oficial de VRAM total medida en la informacion proporcionada.
-- GPU recomendadas segun el autor: RTX 5070 Ti 16 GiB (medida directa); configuración en paralelo de datos con 2× RTX 5070 Ti.
-- Cabe en GPU de consumo: si, segun la configuración validada en una 16 GiB.
-- Opciones de despliegue: llama.cpp / `llama-server` (comandos verificados proporcionados), GROQ/TSVM no mencionados; no se citan vLLM, TGI ni Ollama.
-- Latencia y throughput declarados: 0,51 s/tarea (`-np 1`, `K=4`), 0,185 s/tarea (`-np 8`, `K=2`) y 0,1019 s/tarea en la configuración dual-GPU.
-- Nota: no se han publicado requisitos para GPU de datacenter (A100, H100) ni cifras de memoria para cuantizaciones mas agresivas.
+- VRAM estimada para inferencia: aproximadamente 7,53 GiB de pesos GGUF, más overhead de contexto y KV cache; en GPU de 16 GB queda margen para contexto.
+- GPU recomendadas: RTX 5070 Ti 16 GiB (medida por el autor), y por tamaño, cualquier GPU con 12–16 GB o más (RTX 4080/4090, A100, H100).
+- Cabe en GPU de consumo: sí, en modelos con 12 GB o superior; con 8 GB el ajuste dependerá de la longitud de contexto.
+- Opciones de despliegue: llama.cpp (recomendado, con soporte MTP), y por formato GGUF, también Ollama o similares compatibles.
+- Latencia y throughput reportados: 201,4 tok/s interactivo y 999,0 tok/s agregado en dual-GPU según el autor.
+- Consumo energético declarado: 35,40–102,6 J/attempt según configuración.
 
 ## Comparativa con modelos similares
 
-El autor solo compara con el propio Qwen3.5-9B-Q8_0; no hay comparativa oficial contra otros modelos.
+| Modelo | Parámetros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-9B-Wave10-SDPO-TSVM-MTP-GGUF | ~9B | No disponible (eval. 16K) | 89,53% ext-bench (autor) | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B-Q8_0 (raw) | ~9B | No disponible | 85,46% ext-bench (autor) | Apache 2.0 | Hugging Face |
+| Qwen3.5-9B (base) | ~9B | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Dory2.0-4B | ~4B | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia |
-|---|---|---|---|---|
-| Este GGUF (Qwen3.5-9B Wave10, 7,53 GiB) | 9.197.093.888 | hasta 16K evaluado | 89,53% ext-bench; 93,5% BFCL; 83,54% HumanEval | Apache-2.0 |
-| Qwen3.5-9B-Q8_0 | 9.197.093.888 | no disponible | 85,46% ext-bench | Apache-2.0 (base) |
-| Dory2.0-4B (`L=4`) | no disponible | no disponible | 3,26× mas energia que este en la prueba del autor | no disponible |
-| Bolt-E4B | no disponible | no disponible | comparado en la prueba del autor, sin valores | no disponible |
-
-No disponible informacion sobre otros modelos comparables de la misma categoria.
+La comparativa con Dory2.0-4B solo aparece en la model card como referencia energética (389,3–394,9 J frente a 1.301,0 J), sin datos de precisión comparables.
 
 ## Limitaciones y advertencias
 
-- `ext-bench` esta practicamente saturado en torno al 90%, por lo que las diferencias de pocos puntos porcentuales no son discriminatorias.
-- Rendimiento bajo en pruebas dificiles segun el propio autor: AIME 24/25 con 6,67%, BigCodeBench-Hard con 4,73% y LiveCodeBench v5/v6 con 25,44%.
-- Solo declara soporte en ingles; no hay evaluacion multilingue publicada.
-- Los benchmarks estan declarados por el autor y marcados como no verificados (`verified: false`).
-- Advertencia del autor: no aplicar un ajuste fino posterior con Cross-Entropy dura sobre la cabeza MTP (`blk.32.*`) con conjuntos SFT pequenos, porque colapsa la tasa de aceptacion del borrador y provoca una regresion energetica de 2×.
-- Verificar los terminos de licencia del modelo base Qwen/Qwen3.5-9B antes de despliegues comerciales, aunque el artefacto declara Apache-2.0.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; como todo transformador generativo de 9B, debe validarse en dominios criticos.
-- Las cifras de energia y throughput dependen de la configuracion exacta de `llama-server` y del hardware declarado por el autor (RTX 5070 Ti); no son extrapolables sin medicion.
+- Todos los benchmarks son declarados por el autor y no están verificados; deben tratarse como orientativos.
+- El modelo está orientado solo a inglés; el rendimiento en castellano u otros idiomas no está evaluado.
+- El proceso de merge de LoRAs y la cuantización mixta pueden introducir degradaciones no detectadas en dominios fuera de las suites evaluadas.
+- La decodificación especulativa depende de que el runtime GGUF soporte la cabeza MTP; otros motores pueden ignorarla.
+- El repositorio es de autor individual; no hay garantías de mantenimiento ni soporte.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-9B.
+- Riesgo de alucinación inherente a modelos de 9B en tareas matemáticas complejas (AIME 6,67–15% en variantes evaluadas).
+- La longitud de contexto máxima no está documentada; las pruebas a 16K no confirman el límite real.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/gzmo/Qwen3.5-9B-Wave10-SDPO-TSVM-MTP-GGUF
-- Sitio del autor: https://www.gzmo.at
-- Espacio de demostracion: https://huggingface.co/spaces/gzmo/sovereign-edge-pareto-showcase
-- Dataset declarado: https://huggingface.co/datasets/gzmo/sovereign-edge-nvml-telemetry
+- Hugging Face: https://huggingface.co/gzmo/Qwen3.5-9B-Wave10-SDPO-TSVM-MTP-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Página del autor: https://www.gzmo.at
+- Espacio Pareto interactivo: https://huggingface.co/spaces/gzmo/sovereign-edge-pareto-showcase
+- Dataset citado: https://huggingface.co/datasets/gzmo/sovereign-edge-nvml-telemetry
+- Ko-fi del autor: https://ko-fi.com/gzmo_ai

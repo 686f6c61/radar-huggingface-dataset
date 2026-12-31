@@ -2,49 +2,52 @@
 
 ## Resumen
 
-CoDiA es un modelo multimodal de generación conjunta de anuncios publicitarios desarrollado por WendellH (con código asociado en el repositorio JD-GenX) y presentado en el paper "When Images Speak with Titles: Cooperative Diffusion and Autoregressive Models for Multimodal Advertisement Generation", aceptado en AAAI 2027. El modelo recibe una imagen de producto, una descripción textual del producto y un conjunto de puntos de venta, y produce de forma coordinada un título publicitario y una imagen de anuncio en la que aparece texto visual que complementa los puntos de venta seleccionados.
+CoDiA es un sistema multimodal de generacion de anuncios publicitarios que produce de forma conjunta un titulo de anuncio y una imagen publicitaria a partir de la imagen de un producto, su descripcion y un conjunto de puntos de venta. Lo desarrolla el equipo JD-GenX (repositorio en GitHub) y su primera autoria en Hugging Face figura como WendellH. El trabajo se presenta como articulo de AAAI 2027 bajo el titulo "When Images Speak with Titles: Cooperative Diffusion and Autoregressive Models for Multimodal Advertisement Generation".
 
-La arquitectura es un sistema cooperativo de dos etapas: un planificador semántico autorregresivo basado en Qwen2.5-VL que genera el título y los priors visuales (prompt de fondo y texto visual), un mecanismo de autoevaluación (Self-Evaluation Coordination) que revisa el plan antes de la síntesis, y un renderizador visual basado en difusión (Z-Image, con LoRA integrado en el checkpoint merged) al que se conecta mediante un proyector MLP. El entrenamiento incorpora Multimodal Group Relative Policy Optimization (MGRPO) con un modelo de recompensa de CTR sobre pares imagen-título.
+El modelo resuelve un problema concreto de la publicidad digital: coordinar el texto del anuncio con el texto visual incrustado en la imagen generada, de modo que ambos refuercen puntos de venta complementarios y no redundantes. Para ello combina un planificador autorregresivo basado en Qwen2.5-VL con un renderizador de difusion basado en Z-Image, unidos mediante un proyector MLP y una etapa de auto-coordinacion (SEC) que revisa el plan antes de sintetizar la imagen.
 
-Es relevante porque aborda la generación de anuncios multimodales end-to-end con alineación entre el texto del título y el texto renderizado dentro de la imagen, un problema poco cubierto por los modelos generativos de imagen convencionales. El repositorio ocupa 71,6 GB y está orientado a inferencia de un producto por ejecución en una sola GPU. El modelo está entrenado con descripciones y puntos de venta en chino.
+Es relevante porque propone un esquema cooperativo diffusion-autorregresivo con alineacion por preferencias (MGRPO) a nivel de par imagen-titulo, evaluado mediante un modelo de recompensa de CTR. El repositorio ocupa 96,7 GB y la descarga de generacion publicada suma 71,56 GB en 40 archivos de modelo y configuracion. La informacion disponible no detalla el numero de parametros de cada componente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline cooperativo autorregresivo + difusión: planificador AR Qwen2.5-VL + proyector MLP + renderizador DM Z-Image (Transformer con LoRA integrado, text encoder, tokenizer, VAE y scheduler) |
+| Arquitectura | Cooperativa diffusion-autorregresiva: planificador autorregresivo Qwen2.5-VL + proyector MLP + renderizador de difusion Z-Image Transformer |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos en safetensors sin indicar cuantizaciones) |
-| Idiomas soportados | chino (zh) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el checkpoint de Z-Image ya incluye pesos LoRA entrenados) |
+| Idiomas soportados | zh (chino) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (7 shards en `univa/`, `denoise_projector.bin`, y checkpoint Z-Image merged); 40 ficheros de modelo y configuración con SHA256SUMS |
+| Formato de pesos | safetensors (7 shards para el AR planner en `univa/`, `denoise_projector.bin`, checkpoint fusionado `z_image_merged_lora_3/`) |
 
 ## Arquitectura y entrenamiento
 
-CoDiA sigue un esquema de cooperación difusión-autorregresivo en tres fases. En la primera, el planificador autorregresivo (Qwen2.5-VL) genera conjuntamente el título del anuncio y los priors visuales, que incluyen un prompt de fondo y el texto visual seleccionado de entre los puntos de venta proporcionados (hasta tres frases). En la segunda, el mecanismo Self-Evaluation Coordination (SEC) utiliza el mismo planificador para evaluar el título y los priors visuales en términos de consistencia contextual, redundancia informativa y consistencia semántica, permitiendo revisar el plan antes de sintetizar la imagen. En la tercera, un proyector MLP mapea los estados ocultos del planificador al espacio de condicionamiento del renderizador de difusión (Z-Image), que sintetiza la imagen de anuncio emparejada usando el plan, la imagen del producto y el texto visual.
+CoDiA sigue un esquema de tres etapas. Primero, un planificador semantico autorregresivo (AR planner, basado en Qwen2.5-VL) genera conjuntamente el titulo del anuncio y un conjunto de senales visuales previas (visual priors) formadas por un prompt de fondo y el texto visual elegido de entre el pool de puntos de venta. Segundo, el mismo planificador actua como evaluador en la etapa de Self-Evaluation Coordination (SEC), revisando consistencia contextual, redundancia informativa y consistencia semantica, y pudiendo revisar el plan antes de la sintesis. Tercero, un proyector MLP traslada los estados ocultos del planificador al espacio de condicionamiento del renderizador de difusion (Z-Image), que utiliza el plan, la imagen del producto y el texto visual seleccionado para sintetizar la imagen publicitaria emparejada.
 
-Para la alineación por preferencias durante el entrenamiento, el paper introduce Multimodal Group Relative Policy Optimization (MGRPO). Un modelo de recompensa basado en CTR (click-through rate) ordena pares imagen-título completos para un mismo producto, y tanto el planificador AR como el renderizador DM aprenden de esta retroalimentación a nivel de par. El checkpoint Z-Image del repositorio incluye los pesos LoRA entrenados, por lo que no requiere cargar un adaptador separado. No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset ni detalles adicionales sobre datos de RLHF o DPO.
+Para la alineacion por preferencias durante el entrenamiento se introduce Multimodal Group Relative Policy Optimization (MGRPO). Un modelo de recompensa de CTR (click-through rate) ordena pares completos imagen-titulo para un mismo producto, y tanto el AR planner como el DM renderer aprenden de esta retroalimentacion a nivel de par. El checkpoint de Z-Image ya incorpora los pesos LoRA entrenados, por lo que no es necesario cargar un adaptador aparte. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO convencionales.
 
 ## Capacidades
 
-- Generación conjunta de título publicitario e imagen de anuncio a partir de una imagen de producto, una descripción y una lista de puntos de venta.
-- Generación de texto renderizado dentro de la imagen (visual text) seleccionado de forma coherente con el título.
-- Planificación semántica estructurada con revisión previa a la síntesis (Self-Evaluation Coordination) para reducir redundancia y mejorar consistencia.
-- Procesamiento multimodal (imagen + texto) con entrada de imagen de producto.
-- Generación de imágenes de 800 × 800 píxeles en 30 pasos de denosing.
-- Capacidades heredadas del componente autorregresivo Qwen2.5-VL como backbone de planificación (razonamiento visual y textual), aunque no se documentan capacidades generales adicionales del sistema completo.
-- No se documenta soporte de tool calling ni de agentes multi-paso en la información disponible.
+- Generacion conjunta de titulo de anuncio e imagen publicitaria a partir de imagen de producto, descripcion y pool de puntos de venta.
+- Planificacion semantica autorregresiva basada en Qwen2.5-VL.
+- Autoevaluacion y revision del plan (SEC) antes de la sintesis de imagen.
+- Generacion de imagen a partir de texto e imagen (image-to-image) mediante difusion.
+- Renderizado de texto visual incrustado en la imagen generada, seleccionado para complementar el titulo.
+- Ranking de pares imagen-titulo mediante modelo de recompensa de CTR (componente de entrenamiento y evaluacion).
+- Capacidad multimodal image-text-to-text a traves del planificador.
+- Idioma principal: chino (zh). No se documenta soporte multilingue adicional.
+- Tool calling, agentes multi-paso y modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Generación automática de anuncios para comercio electrónico: a partir de la imagen de catálogo, la descripción y los puntos de venta, el modelo produce en una sola ejecución un título y una creatividad visual coherentes, reduciendo el trabajo manual de los equipos de marketing.
-- Personalización por SKU en catálogos grandes: cada producto se procesa individualmente (un producto por ejecución, según la model card) con su propia descripción y lista de puntos de venta, permitiendo generar creatividades a escala por lotes.
-- Test rápido de creatividades publicitarias: la generación en 30 pasos de denosing permite iterar distintas creatividades por producto y evaluar cuál obtiene mejor CTR mediante el modelo de recompensa empleado en entrenamiento.
-- Selección automática de argumentos de venta: el planificador elige hasta tres puntos de venta para el texto visual y decide cuáles destacan en el título, útil para experimentar con distintos ángulos publicitarios por campaña.
-- Prototipado e investigación en generación multimodal coordinada: el código y los checkpoints públicos permiten reproducir y extender el pipeline cooperativo AR+DM y el esquema MGRPO.
-- Sistemas de asistencia creativa para equipos de diseño publicitario: el plan generado (con el bloque de prompt de fondo y texto visual en el campo `pred_title`) puede servir como borrador editable para que un diseñador o un sistema posterior refine la pieza.
+- Generacion automatizada de creatividades para catalogos de e-commerce: a partir de la ficha del producto (imagen, descripcion, puntos de venta) se obtiene un par titulo-imagen listo para publicar, con texto visual incrustado coherente con el titulo.
+- Testing creativo A/B en campanas de publicidad programatica: generar varias variantes de anuncio por producto y priorizar su despliegue usando el modelo de recompensa de CTR incluido en el repositorio.
+- Rotacion de banners para marketplaces: el pipeline image-to-image permite adaptar la imagen del producto a nuevas piezas publicitarias sin retoque manual.
+- Escalado de catalogos largos en mercados de habla china: el soporte nativo de zh cubre la generacion de titulos publicitarios en chino, que es el idioma declarado del modelo.
+- Investigacion en generacion multimodal cooperativa: el esquema diffusion-autorregresivo con MGRPO sirve de base para experimentos de alineacion por preferencias a nivel de par imagen-texto.
+- Prototipado en demos interactivas: existe un Space de Hugging Face para probar el flujo completo de entrada de producto y salida de par imagen-titulo sin montar la infraestructura localmente.
+- Evaluacion de modelos de recompensa de CTR: el reward model publicado en el repositorio permite comparar creatividades generadas por distintos sistemas bajo una metrica comun.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +55,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Repositorio de pesos de 71,56 GB; la descarga completa incluye 40 ficheros de modelo y configuración, por lo que se necesita espacio en disco acorde más margen para checkpoints y resultados.
-- La model card indica que la inferencia está pensada para un producto por ejecución en una sola GPU; no especifica la VRAM mínima ni máxima necesaria.
-- No se detallan modelos de GPU recomendados (A100, H100, RTX 4090, etc.) ni si el sistema cabe en GPU de consumo.
-- No se documentan opciones de despliegue específicas (vLLM, llama.cpp, Ollama, TGI); el flujo provisto se basa en el lanzador del repositorio de código y en la librería diffusers junto con el planificador Qwen2.5-VL.
-- Latencia y throughput no disponibles; se conoce el número de pasos de denosing (30) y el tamaño de salida (800 × 800 RGB).
+- El repositorio ocupa 96,7 GB; la descarga de generacion (AR planner, proyector MLP y DM renderer) suma 71,56 GB en 40 archivos, excluyendo `reward_models/*`.
+- El AR planner se distribuye en 7 shards de safetensors dentro de `univa/`, lo que indica un componente de gran tamano; no se detalla el numero de parametros.
+- VRAM estimada para inferencia: no disponible. Por el tamano de los pesos, la inferencia en precision nativa no cabe en GPU de consumo (24 GB) y requiere GPU de centro de datos o cuantizacion, no documentada.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no documentada.
+- Opciones de despliegue: libreria `diffusers` (pipeline image-to-image); el repositorio de GitHub documenta puesta en marcha del entorno, descarga y verificacion de pesos con la CLI de Hugging Face y comprobacion de sumas SHA256 (`SHA256SUMS`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible: en la información proporcionada no se incluyen datos comparativos con modelos alternativos de generación conjunta de texto e imagen o de generación de anuncios multimodales.
+No se ha proporcionado informacion sobre modelos comparables en la documentacion disponible. Como referencia de los componentes internos, CoDiA se apoya en Qwen2.5-VL (planificador) y Z-Image (renderizador), pero no hay datos de rendimiento comparativo publicados en la informacion disponible.
+
+| Modelo | Enfoque | Parametros | Contexto | Licencia |
+|---|---|---|---|---|
+| CoDiA | Diffusion-autorregresivo cooperativo (Qwen2.5-VL + Z-Image) | no disponible | no disponible | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y orientado a descripciones y puntos de venta en chino; no hay evidencia de soporte multilingüe.
-- No se especifica la licencia del modelo, por lo que el uso comercial no está claramente autorizado y debe verificarse antes de producción.
-- El repositorio excluye datasets de entrenamiento y evaluación, imágenes de producto, logs de inferencia y adaptadores LoRA independientes.
-- La model card no documenta sesgos conocidos ni tasas de alucinación; al combinar un planificador autorregresivo con un renderizador de difusión, existe riesgo de incoherencia entre el título generado y el texto visual renderizado en la imagen, motivo por el que el sistema incorpora el mecanismo SEC, pero no hay métricas públicas de fiabilidad.
-- La inferencia está acotada a un producto por ejecución y requiere GPU; no se han publicado estimaciones de rendimiento ni configuraciones soportadas más allá de ese escenario.
-- Al tratarse de un modelo recién publicado (creado el 27 de diciembre de 2026, con 0 descargas y 0 likes en el momento de la consulta), la validación por parte de la comunidad es todavía inexistente.
+- Licencia no declarada en la informacion disponible: no puede asumirse uso comercial sin consultar al autor del repositorio.
+- El modelo solo declara soporte de chino (zh); la calidad en castellano u otros idiomas no esta garantizada.
+- No se publican benchmarks, lo que impide verificar cuantitativamente la calidad frente a alternativas.
+- La generacion de imagen por difusion puede producir texto visual con errores de transcripcion en caracteres chinos, aunque no se documenta este extremo.
+- El modelo esta orientado exclusivamente a publicidad de producto; su uso fuera de ese dominio no ha sido evaluado.
+- El tamano del repositorio (96,7 GB) y de la descarga de generacion (71,56 GB) exigen almacenamiento significativo y comprobacion de integridad con `SHA256SUMS` antes de ejecutar inferencia.
+- Los pesos de Z-Image ya incorporan LoRA fusionados: cargar un adaptador adicional puede alterar el comportamiento esperado.
+- El repositorio presenta 0 descargas y 0 likes en el momento de la consulta, lo que sugiere validacion comunitaria limitada.
+- El uso del modelo de recompensa de CTR como criterio de seleccion puede sesgar las creatividades hacia patrones de clickbait; no hay informacion sobre calibracion o sesgos conocidos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/WendellH/CoDiA
+- Hugging Face: https://huggingface.co/WendellH/CoDiA
+- Repositorio GitHub: https://github.com/JD-GenX/CoDiA
+- Articulo (PDF): https://arxiv.org/pdf/2612.44930
 - Demo interactiva (Space): https://huggingface.co/spaces/WendellH/CoDiA
-- Código y configuración: https://github.com/JD-GenX/CoDiA
-- Ejemplo de entrada: https://github.com/JD-GenX/CoDiA#3-prepare-the-product-inputs
-- Guía de inferencia (renderizador merged): https://github.com/JD-GenX/CoDiA/blob/main/inference/merged_dm/README.md
-- Inspección de resultados: https://github.com/JD-GenX/CoDiA#5-inspect-the-results
-- Esquema del método (figura 2): https://github.com/JD-GenX/CoDiA/blob/main/assets/codia-method.png
-- Configuración del entorno: https://github.com/JD-GenX/CoDiA#1-set-up-the-environment
-- Ejecución de la inferencia: https://github.com/JD-GenX/CoDiA#4-run-inference
-- Extracción del título generado: https://github.com/JD-GenX/CoDiA#extract-the-generated-ad-title
+- Pesos: https://huggingface.co/WendellH/CoDiA/tree/main
+- Entorno y puesta en marcha: https://github.com/JD-GenX/CoDiA#1-set-up-the-environment
+- Descarga y verificacion de pesos: https://github.com/JD-GenX/CoDiA#download-and-verify-the-weights
+- Preparacion de entradas: https://github.com/JD-GenX/CoDiA#prepare-the-product-inputs
+- Inferencia: https://github.com/JD-GenX/CoDiA#4-run-inference
+- Salida imagen-titulo: https://github.com/JD-GenX/CoDiA#run-inference-and-read-the-image-title-pair
+- Reward model de CTR: https://github.com/JD-GenX/CoDiA#ctr-reward-model
+- Resolucion de problemas: https://github.com/JD-GenX/CoDiA/blob/main/inference/merged_dm/README.md#troubleshooting
+- Figura del metodo: https://github.com/JD-GenX/CoDiA/blob/main/assets/codia-method.png

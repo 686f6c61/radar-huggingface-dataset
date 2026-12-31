@@ -1,0 +1,131 @@
+{
+  "schema": 2,
+  "id": "scilons/SciLaD-M-custom",
+  "slug": "scilons-scilad-m-custom",
+  "author": "scilons",
+  "url": "https://huggingface.co/scilons/SciLaD-M-custom",
+  "created_at": "2025-10-17T03:44:03.000Z",
+  "updated_at": "2026-12-31T18:26:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "fill-mask",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "safetensors",
+    "roberta",
+    "fill-mask",
+    "scientific",
+    "scholarly",
+    "encoder",
+    "masked-lm",
+    "scientific-language-processing",
+    "en",
+    "dataset:scilons/SciLaD-all-text-v1",
+    "arxiv:2512.11192",
+    "arxiv:2112.11446",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 40,
+  "trending_score": 0,
+  "parameters": 124698201,
+  "parameters_human": "124.7M",
+  "storage_bytes": 2494290720,
+  "storage_human": "2.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "BC5CDR",
+      "metric": "F1 (macro)",
+      "value": 97.2
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "JNLPBA",
+      "metric": "F1 (macro)",
+      "value": 93.89
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "NCBI-disease",
+      "metric": "F1 (macro)",
+      "value": 91.48
+    },
+    {
+      "task": "Named Entity Recognition",
+      "dataset": "SciERC",
+      "metric": "F1 (macro)",
+      "value": 41.03
+    },
+    {
+      "task": "PICO Extraction",
+      "dataset": "EBM-NLP",
+      "metric": "F1 (macro)",
+      "value": 77.66
+    },
+    {
+      "task": "Relation Classification",
+      "dataset": "ChemProt",
+      "metric": "F1 (micro)",
+      "value": 83.83
+    },
+    {
+      "task": "Relation Classification",
+      "dataset": "SciERC",
+      "metric": "F1 (macro)",
+      "value": 81.23
+    },
+    {
+      "task": "Citation Intent Classification",
+      "dataset": "ACL-ARC",
+      "metric": "F1 (macro)",
+      "value": 64.46
+    },
+    {
+      "task": "Paper Field Classification",
+      "dataset": "MAG",
+      "metric": "F1 (macro)",
+      "value": 73.01
+    },
+    {
+      "task": "Citation Intent Classification",
+      "dataset": "SciCite",
+      "metric": "F1 (macro)",
+      "value": 83.96
+    },
+    {
+      "task": "Dependency Parsing",
+      "dataset": "GENIA",
+      "metric": "LAS",
+      "value": 53.33
+    },
+    {
+      "task": "Dependency Parsing",
+      "dataset": "GENIA",
+      "metric": "UAS",
+      "value": 57.88
+    }
+  ],
+  "sources": []
+}

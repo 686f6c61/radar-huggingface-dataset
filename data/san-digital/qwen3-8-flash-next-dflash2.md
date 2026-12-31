@@ -2,116 +2,120 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-DFlash2 es un *drafter* (modelo auxiliar de decodificación especulativa) publicado por san-digital sobre el modelo base Qwen/Qwen3.8-Flash-Next, del que deriva además de incoai/Qwen3.8-Flash-Next-DFlash2 mediante un ajuste fino en dos etapas. Su función no es responder por sí mismo, sino proponer varios tokens a la vez que el modelo principal de 177.000 millones de parámetros verifica en bloque en la GPU, de modo que la generación especulativa acelere la inferencia sin alterar la distribución de salida.
+Qwen3.8-Flash-Next-DFlash2 es un modelo drafter (borrador) de decodificacion especulativa publicado por san-digital, disenado para acelerar la inferencia de Qwen/Qwen3.8-Flash-Next, un modelo objetivo de 177B parametros. Con 603.065.600 parametros en pesos completos (4,8 GB de repositorio, 1,21 GB en el checkpoint por defecto) y un vocabulario de borrador de 98.304 tokens, propone hasta 7 tokens por paso que el modelo objetivo verifica en bloque en la GPU. La innovacion clave es que no altera la salida greedy del modelo objetivo: acelera sin comprometer la fidelidad de la generacion.
 
-El repositorio ocupa 3,6 GB y declara 603.065.600 parámetros en los metadatos del Hub; la model card indica que el fichero del drafter pesa 1,21 GB y que se ejecuta junto al modelo completo, consumiendo en conjunto unos 119,4 GB de memoria unificada en Apple Silicon. La propuesta técnica es específica del ecosistema tokspur (v1.2.0) sobre Metal: amplía el vocabulario de borrador activo de 32.768 a 98.304 tokens con el preset de velocidad y añade decodificación con vocabulario reducido para chino, japonés y coreano (`cjk64k`).
+El modelo esta orientado a Apple Silicon: se ejecuta con tokspur v1.4.0 o superior sobre Metal (Metal 3.2 en M1-M4, Metal 4 en M5) y requiere al menos 128 GB de memoria unificada para alojar conjuntamente el objetivo de 177B y el drafter (unos 119,4 GB). Los datos publicados por el autor son principalmente de rendimiento medido en un M5 Max de 128 GB, no de calidad de tareas: 169 ms de arranque al cambiar la pregunta sobre un documento de 26K tokens con live forks, y 435 ms de mediana en respuestas cacheadas en archivos de mas de un millon de tokens.
 
-Es relevante ahora porque documenta cifras concretas de aceleración en hardware de consumo de gama alta (M5 Max de 128 GB): 77,3 tokens/s sostenidos con el vocabulario ampliado frente a 69,6 con el original, y 232,4 tokens/s en cuatro peticiones HTTP completas con decodificación greedy y muestreada.
+Su relevancia actual reside en que aborda el cuello de botella de latencia en contextos muy largos sobre hardware de consumo con memoria unificada, combinando decodificacion especulativa, cache de prefijos compartidos y live KV forks para servir hasta 4 ramas desde un mismo prompt sin duplicar el coste de prefill.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de decodificación especulativa (drafter multi-token) sobre Qwen3.8-Flash-Next; detalles internos no disponibles |
-| Parámetros totales | 603.065.600 (metadatos del Hub); fichero de pesos de 1,21 GB según la model card |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 262.144 tokens con el presupuesto estándar de 96 GiB; ventana experimental de un millón de tokens en modo experimental con DFlash2 |
-| Tipos de cuantización | No disponible para el drafter; el modelo base se distribuye también en GGUF Q4_K (variante Tokspur) |
-| Idiomas soportados | Etiqueta `japanese` y `multilingual`; no se detalla la lista de idiomas. Vocabulario de borrador `cjk64k` para chino, japonés y coreano |
-| Licencia | `other` (qwen-community-license-1.0-and-apache-2.0) |
+| Arquitectura | Transformer drafter de decodificacion especulativa (DFlash2) sobre Qwen/Qwen3.8-Flash-Next |
+| Parametros totales | 603.065.600 (pesos completos en metadatos del Hub) |
+| Parametros activos | no disponible (no indicado como MoE) |
+| Longitud de contexto | hasta 262.144 tokens con presupuesto estandar de trabajador de 96 GiB; ventana experimental de mas de un millon de tokens en M5 de 128 GB o mas |
+| Tipos de cuantizacion | no disponible para el drafter; el modelo objetivo se ofrece en Q4_K via GGUF |
+| Idiomas soportados | multilingue, con soporte explicito de japones (tag `japanese`) y opcion `cjk64k` para chino, japones y coreano |
+| Licencia | qwen-community-license-1.0-and-apache-2.0 (campo `license: other`) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un *drafter* de DFlash2, un esquema de decodificación especulativa en el que el modelo auxiliar propone varios tokens simultáneamente y el modelo objetivo Flash-Next los verifica de una sola vez. La model card no desvela la arquitectura interna del drafter (número de capas, dimensiones, mecanismo de atención), por lo que esos datos figuran como no disponibles. La integración se realiza a través del runtime tokspur sobre Metal en Apple Silicon, con soporte de caché de prefijo compartida, *live forks* de KV y presets de velocidad que controlan el tamaño del vocabulario activo del borrador.
+DFlash2 es un checkpoint drafter de tipo speculative decoding que se empareja con Qwen3.8-Flash-Next como modelo verificador. El checkpoint por defecto incorpora un blend WiSE-FT 50/50 de bloque 8 para contexto largo (sha256 `3ea8b9ce...`), emparejado con un vocabulario de borrador de 98.304 tokens y verificacion mediante `--dflash2-verify-rows budget8` sobre Metal 4. El drafter propone hasta 7 tokens por iteracion y el modelo principal los valida conjuntamente en la GPU, de modo que la salida greedy resultante es identica a la del modelo objetivo sin asistencia.
 
-El ajuste fino se realizó en dos etapas partiendo del drafter de incoai. La primera etapa empleó 2.013 conversaciones según el texto disponible; el resto de la descripción del corpus de entrenamiento aparece truncado en la model card, de modo que la composición completa, el número total de tokens y el uso de técnicas como RLHF o DPO no están disponibles. No se menciona entrenamiento con refuerzo ni preferencias en la información proporcionada.
+Los datos de entrenamiento del drafter no se detallan en la informacion disponible. Si se documenta la relacion con su modelo base: el modelo deriva por fine-tuning de Qwen/Qwen3.8-Flash-Next y de incoai/Qwen3.8-Flash-Next-DFlash2. La version `v0.6.0-block16` corresponde a un checkpoint anterior con bloque 16 y puede cargarse explicitamente con `--dflash2-variant v0.6.0-block16`. Para prompt largo compartido entre agentes se recomienda el modo `--agents 4` u 8 sin checkpoints en SSD, y para CJK la opcion `--dflash2-vocab-gather cjk64k`.
 
 ## Capacidades
 
-- Decodificación especulativa multi-token: propone varios tokens por paso para que Flash-Next los verifique en bloque, acelerando la generación del modelo de 177B.
-- Reutilización de prefijos: con temperatura cero, tokspur puede reutilizar tramos largos de código idéntico entre 1 slot, 4 slots estándar y `--live-forks`.
-- Ramificación de respuestas (*live forks*): permite iniciar hasta tres respuestas adicionales desde el mismo punto de una conversación, usando el prompt original o la respuesta en curso.
-- Vocabulario de borrador ampliado: el preset de velocidad pasa de 32.768 a 98.304 tokens; para chino, japonés y coreano existe la opción `--dflash2-vocab-gather cjk64k`.
-- Multilingüe con foco en japonés y CJK.
-- Modo con etiquetas think desactivable (requisito de `--live-forks`, que además exige temperatura cero, sin herramientas ni cadenas de parada personalizadas).
-- Repetibilidad: 50 de 50 respuestas idénticas byte a byte con temperatura cero tras reiniciar el servidor.
-- No se documentan capacidades de visión, audio, ejecución de herramientas propia ni generación de código autónoma del drafter: el razonamiento y la verificación los realiza el modelo principal.
+- Generacion de texto asistida por decodificacion especulativa, manteniendo la salida greedy identica a la del modelo objetivo.
+- Razonamiento y trabajo sobre documentos largos: ventanas de hasta 262.144 tokens en el presupuesto estandar y mas de un millon de tokens en modo experimental.
+- Generacion de codigo: los resultados reportados incluyen prompts en Rust cuyas cuatro respuestas compilaron y pasaron ejecucion.
+- Live KV forks: hasta 3 respuestas adicionales arrancando desde el mismo punto de una conversacion, en un maximo de 4 ramas.
+- Cache de prefijos compartidos (`--shared-prefix-cache`) y reutilizacion de tramos identicos de codigo a temperatura cero (`--live-forks`).
+- Agrupacion de verificaciones: verificacion agrupada de 16 filas (`4x4`) para servir multiples ramas.
+- Multilingue con enfasis en japones y opcion especifica para chino, japones y coreano.
+- Integracion con herramientas de agente cuando el servidor no usa el preset de velocidad; el preset `--speed-preset` delega la comprobacion de argumentos de herramientas en el agente.
 
 ## Casos de uso
 
-- Servidor de asistencia sobre documentos largos: con Flash-Next como modelo principal y DFlash2 como drafter, el 96 GiB de presupuesto de worker soportan 262.144 tokens de contexto. En el archivo sintético de más de un millón de tokens se respondieron las preguntas iniciales en unos 11 minutos y la mediana de las 206 preguntas cortas de seguimiento fue de 435 ms frente a 931 ms en la versión anterior.
-- Agentes de código multi-ventana: `--agents 4` u `--agents 8` comparte un prefijo común entre agentes y, en la prueba con 24 ramas de 2K y 9K tokens, todas devolvieron texto antes de terminar la respuesta original (59,8 tokens/s en grupos de 2K, 40,3 en grupos de 9K y 54,4 en cuatro chats independientes de 2K).
-- Preguntas laterales durante una explicación de código: la aplicación lanza hasta tres respuestas adicionales desde el mismo punto con *live KV forks*, útil para pedir qué pruebas detectarían un cambio de comportamiento mientras el modelo principal sigue explicando una función.
-- Revisión de documentación con preguntas de seguimiento encadenadas: la caché de prefijos mantiene arranques de 200 a 267 ms al cambiar la pregunta sobre documentos de 2K, 9K y 26K (291, 273 y 226 ms con 4 slots estándar), con repeticiones exactas que arrancan en 32 ms a corta distancia y 37 ms a 26K.
-- Benchmarking reproducible de prompts en producción: la repetibilidad byte a byte a temperatura cero permite comparar versiones de prompt o de pipeline y auditar regresiones sin ruido de muestreo.
-- Inferencia local en estación de trabajo Apple Silicon: un M5 Max de 128 GB con macOS 27 ejecuta Flash-Next más DFlash2 con unos 119,4 GB de memoria unificada, lo que evita depender de clústeres GPU para cargas de contexto amplio o agentes concurrentes.
-- Generación de código en lote con verificación de compilación: en la prueba con cuatro peticiones Rust completas, todas las respuestas compilaron y superaron pruebas de ejecución a 232,4 tokens/s.
+- Analisis de documentacion tecnica extensa: con la ventana de 262.144 tokens del presupuesto estandar, el modelo puede cargar un repositorio o un archivo largo y responder preguntas posteriores con mediana de 435 ms en respuestas cacheadas.
+- Revision de codigo con pregunta cambiante: el patron documentado pide explicar donde se usa una funcion y luego solicitar un test de regresion, manteniendo el codigo y cambiando la pregunta final; el arranque fue de 169 ms sobre un documento de 26K tokens.
+- Cache de prompts repetidos en pipelines de desarrollo: a temperatura cero los tramos identicos de codigo se reutilizan entre slots, con 6 ms en repeticiones exactas de 26K tokens, lo que reduce el coste de evaluaciones repetidas.
+- Atencion sobre archivos de mas de un millon de tokens: en dos archivos sinteticos de un millon de tokens, la version candidata v0.13.0 completo el trabajo en 24 minutos 24 segundos con 136/208 respuestas exactas.
+- Serving multiusuario con ramas paralelas: con `--agents 4` y `--live-forks` se sirven 4 chats independientes de 2K con 49,2 tokens/s, un 21,3 % mas rapido que 4 slots estandar, manteniendo 416/416 respuestas identicas y 16/16 pares repetidos byte a byte.
+- Preguntas derivadas durante una explicacion: mientras el modelo explica una funcion, la aplicacion puede lanzar hasta 3 respuestas adicionales que comparten el contexto original o el ultimo estado, utiles para generar tests o revisar casos límite sin repetir el prefill.
+- Desarrollo asistido en equipos con Mac de memoria unificada de 128 GB o superior, evitando GPU dedicadas mediante Metal y el runtime tokspur.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible en el sentido de MMLU, HumanEval o GSM8K. Las cifras publicadas son mediciones de inferencia del runtime tokspur en un M5 Max de 128 GB con macOS 27:
+Los datos disponibles son de rendimiento y velocidad, no de calidad en benchmarks academicos como MMLU o HumanEval.
 
-| Medida | Valor |
-|---|---|
-| Velocidad sostenida con preset de velocidad (98.304 tokens de borrador), prompts de cortos a 26K | 77,3 tokens/s (frente a 69,6 con 32.768) |
-| Cuatro peticiones HTTP completas, Rust, greedy y muestreado, vocabulario 32K (tokspur v0.11.0) | 232,4 tokens/s (233,4 con vocabulario 8K); las 4 compilaron y pasaron pruebas |
-| Arranque al cambiar la pregunta (2K / 9K / 26K) con `--live-forks` | 267 ms / 246 ms / 200 ms |
-| Arranque al cambiar la pregunta (2K / 9K / 26K) con 4 slots estándar | 291 ms / 273 ms / 226 ms |
-| Repetición exacta: prompt corto / 26K | 32 ms / 37 ms |
-| Ramas en fork compartido (v1.2.0, 24 de 24 completadas) | 59,8 tokens/s en 2K, 40,3 en 9K, 54,4 en 4 chats independientes de 2K |
-| Archivo sintético de más de 1M de tokens, v0.12.0 | 55 min 10 s totales, mediana de respuesta cacheada 931 ms, 122/208 respuestas exactas |
-| Archivo sintético de más de 1M de tokens, candidato a v0.13.0 (17/12/2026) | 24 min 24 s totales, mediana 435 ms, 136/208 exactas, 16 correcciones y 2 respuestas que la versión previa acertaba |
+| Escenario | Version | Resultado |
+|---|---|---|
+| Serial con prompts cambiados, corto a 26K, M5 Max 128 GB | tokspur v1.4.0, preset `--speed-preset` | 73,6 tokens/s |
+| Repeticiones exactas, corto a 26K, M5 Max 128 GB | tokspur v1.4.0, preset `--speed-preset` | 80,6 tokens/s |
+| 4 peticiones HTTP completas, prompts Rust, vocabulario de 32K | tokspur v0.11.0, M5 Max 128 GB | 232,4 tokens/s |
+| Arranque al cambiar la pregunta sobre 26K con `--live-forks` | 29 de diciembre de 2026, M5 Max 128 GB | 169 ms |
+| Arranque al cambiar la pregunta sobre 26K con 4 slots estandar (25.600 tokens reutilizados) | 29 de diciembre de 2026, M5 Max 128 GB | 178 ms |
+| Repeticiones exactas de 26K | 29 de diciembre de 2026, M5 Max 128 GB | 6 ms |
+| Grupos compartidos de 2K, verificacion 16 filas (4x4) | 29 de diciembre de 2026, M5 Max 128 GB | 62,1 tokens/s |
+| Grupos compartidos de 9K, verificacion 16 filas (4x4) | 29 de diciembre de 2026, M5 Max 128 GB | 40,5 tokens/s |
+| 4 chats independientes de 2K | 29 de diciembre de 2026, M5 Max 128 GB | 49,2 tokens/s (+21,3 % frente a 4 slots estandar) |
+| Archivo sintetico de mas de un millon de tokens, build v0.12.0 | tokspur v0.12.0, M5 Max 128 GB | 55m 10s totales, mediana cacheada 931 ms, 122/208 exactas |
+| Archivo sintetico de mas de un millon de tokens, candidato v0.13.0 | candidato de 17 de diciembre de 2026, M5 Max 128 GB | 24m 24s totales, mediana cacheada 435 ms, 136/208 exactas |
+
+Consistencia verificada en el test de live forks de v1.4.0: 416/416 respuestas y digests de logits finales identicos frente a serving estandar de 4 slots, y 16/16 pares de repeticiones byte a byte.
 
 ## Requisitos de hardware
 
-- Memoria: al menos 128 GB de memoria unificada en Apple Silicon; unos 119,4 GB para Flash-Next y DFlash2 juntos. El presupuesto estándar de worker de 96 GiB soporta 262.144 tokens con DFlash2.
-- GPU: las mediciones se realizaron en un Apple M5 Max de 128 GB. No hay resultados para GPU dedicadas (A100, H100, RTX 4090) en la información disponible; el stack está orientado a Metal, por lo que la ejecución en CUDA no está documentada.
-- Consumidor: el requisito de 128 GB de memoria unificada restringe la ejecución a Mac de gama alta con esa configuración; no cabe en tarjetas de consumo convencionales ni en Mac de 16 a 64 GB.
-- Sistema operativo: macOS 26 o posterior; Metal 3.2 en M1 a M4 y Metal 4 en M5, que exige macOS 27 o posterior. La ventana experimental de un millón de tokens requiere un M5 de 128 GB o más con macOS 27.
-- Despliegue: tokspur v1.2.0 (`tokspur update` para actualizar desde versiones previas), modo servidor con `--speed-preset --drafter dflash2 --shared-prefix-cache`. También existe una variante GGUF Q4_K-Tokspur-GGUF del modelo base.
-- Throughput: entre 77,3 tokens/s sostenidos y 232,4 tokens/s en cuatro peticiones Rust completas según la carga, la longitud de prompt y el vocabulario de borrador.
+- Memoria: minimo 128 GB de memoria unificada en Mac Apple Silicon; unos 119,4 GB reservados para Flash-Next y DFlash2 juntos. El presupuesto estandar de trabajador de 96 GiB soporta 262.144 tokens con DFlash2.
+- GPU: Mac Apple Silicon. M1 a M4 usan Metal 3.2 (macOS 26 o posterior); el rendimiento con Metal 4 y preset de velocidad corresponde a M5 (macOS 27 o posterior).
+- GPU de consumo dedicada: no disponible; el despliegue documentado es exclusivamente Apple Silicon con Metal.
+- Software: tokspur v1.4.0 (documentado) o v1.4.1 (instalacion recomendada). Comandos: `tokspur --model flash-next pull --dflash2` y `tokspur --model flash-next serve --speed-preset --drafter dflash2 --shared-prefix-cache`.
+- Modo de agentes: `--agents 4` u 8 con checkpoints en SSD desactivados; opcion `--context-length 32768 --live-forks` para un contexto de 32.768 tokens.
+- Rendimiento y latencia: entre 40,5 y 80,6 tokens/s en los escenarios de la tabla anterior y medianas de 435 ms en respuestas cacheadas, medidos en un M5 Max de 128 GB sin swap.
+- Otros runtimes (vLLM, llama.cpp, Ollama, TGI): no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| san-digital/Qwen3.8-Flash-Next-DFlash2 | 603.065.600 (drafter) | Hasta 262.144 con DFlash2; 1M experimental | 77,3 tokens/s sostenidos; 232,4 tokens/s en 4 peticiones Rust; 435 ms mediana en archivo de 1M | qwen-community-license-1.0-and-apache-2.0 | Hugging Face; requiere tokspur v1.2.0 |
-| incoai/Qwen3.8-Flash-Next-DFlash2 | No disponible | No disponible | No disponible | No disponible | Hugging Face; base del ajuste fino |
-| Qwen/Qwen3.8-Flash-Next | 177.000 millones (modelo objetivo) | No disponible; el contexto depende del runtime | No disponible de forma aislada | Qwen | Hugging Face |
-| GGUF Q4_K-Tokspur de Flash-Next | No disponible | Dependiente del runtime | No disponible | Qwen | Hugging Face (repo de san-digital) |
+| Qwen3.8-Flash-Next-DFlash2 (este) | 603.065.600 (drafter) | 262.144 estandar; mas de 1M experimental | Decodificacion especulativa para Flash-Next | qwen-community-license-1.0-and-apache-2.0 | Hugging Face, via tokspur en Apple Silicon |
+| incoai/Qwen3.8-Flash-Next-DFlash2 | no disponible | no disponible | Drafter alternativo del mismo objetivo | no disponible | Hugging Face (modelo base declarado) |
+| Qwen/Qwen3.8-Flash-Next | 177B (objetivo) | no disponible en la informacion proporcionada | Modelo objetivo de generacion de texto | no disponible | Hugging Face |
+| Qwen3.8-Flash-Next-Q4_K-Tokspur-GGUF | no disponible | no disponible | Variante cuantizada Q4_K del modelo objetivo para tokspur | no disponible | Hugging Face (enlace desde la model card) |
 
-No se dispone de datos de otros drafter de decodificación especulativa para esta comparativa en la información proporcionada.
+No se han identificado en la informacion disponible otros drafters de decodificacion especulativa comparables en la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo es un drafter y no un generador autónomo: sin el modelo objetivo Flash-Next de 177B no produce respuestas de calidad; el repositorio solo aloja 1,21 GB de pesos auxiliares.
-- Requisito de hardware muy elevado: unos 119,4 GB de memoria unificada y 128 GB de RAM en Apple Silicon, con macOS 26 o 27 según el chip.
-- Ligado a un runtime concreto: las capacidades de caché compartida, *live forks* y presets de vocabulario dependen de tokspur v1.2.0; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Las ramas *live forks* solo funcionan con Chat Completions en texto, temperatura cero, pensamiento desactivado y sin herramientas ni cadenas de parada personalizadas; para agentes de código o revisión documental hay que reiniciar el servidor estándar.
-- El modo `--speed-preset` deja las comprobaciones de argumentos de herramientas a cargo del agente, lo que traslada responsabilidad de validación al sistema anfitrión.
-- Riesgo de alucinación: no se documenta en la model card; en el archivo sintético de más de un millón de tokens el modelo acertó 136 de 208 respuestas exactas, lo que indica errores de recuperación y razonamiento sobre contextos muy densos.
-- Licencia mixta `qwen-community-license-1.0-and-apache-2.0`: hay que revisar el fichero LICENSE antes de uso comercial, especialmente las condiciones heredadas de la licencia de la comunidad Qwen.
-- Idiomas: la etiqueta indica japonés y multilingüe, pero no se detalla la cobertura ni la calidad por idioma; para CJK se recomienda activar `--dflash2-vocab-gather cjk64k`.
-- Sin datos públicos de sesgos, evaluación de seguridad, benchmarks estándar ni resultados en GPU dedicadas; la validación previa a producción corre a cargo del usuario.
-- La composición del corpus de entrenamiento está truncada en la model card, por lo que no se puede evaluar la contaminación ni la distribución de datos.
+- El modelo es un drafter: no genera por si solo la respuesta final, sino propuestas que el objetivo de 177B valida. Su utilidad depende de emparejarlo con Qwen3.8-Flash-Next.
+- Los datos de calidad (benchmarks academicos) no estan publicados; las cifras disponibles son exclusivamente de velocidad, latencia y exactitud de replicacion de salida.
+- Live forks exige texto plano en Chat Completions, temperatura cero y modo de razonamiento desactivado, sin herramientas ni cadenas de parada personalizadas. Para agentes de codigo o revision de documentos hay que volver al servidor estandar.
+- El preset de velocidad delega la comprobacion de argumentos de herramientas en el agente, lo que traslada responsabilidad de validacion al consumidor del modelo.
+- El despliegue documentado requiere macOS 26 o posterior, Apple Silicon y al menos 128 GB de memoria unificada; no hay soporte documentado para CUDA ni para GPU de consumo con VRAM inferior.
+- La licencia es compuesta (qwen-community-license-1.0 y Apache 2.0) y el campo del Hub indica `other`; es necesario revisar los terminos y condiciones de uso comercial del objetivo Qwen, que no se detallan aqui.
+- Los resultados de mas de un millon de tokens son experimentales y solo se recomiendan en M5 de 128 GB o mas con macOS 27 o posterior.
+- Riesgo de alucinacion y sesgos conocidos: no disponible; el drafter no altera la salida greedy del objetivo, pero la calidad final depende del modelo base, cuyas limitaciones no se documentan en esta ficha.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2
 - Licencia: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2/blob/main/LICENSE
+- Variante cuantizada del objetivo: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-Q4_K-Tokspur-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio del modelo base en incoai: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2
-- Variante GGUF Q4_K-Tokspur: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-Q4_K-Tokspur-GGUF
-- Guía de instalación de tokspur: https://tokspur.com/get-started/#prepare
-- Primera petición: https://tokspur.com/get-started/#first-request
-- Configuración (caché, modo velocidad, agentes): https://tokspur.com/docs/configuration/
-- API y live KV forks: https://tokspur.com/docs/api/#live-forks
-- Ejemplo de live forks en Python: https://tokspur.com/guides/live-forks/#example
-- Guía de contexto largo: https://tokspur.com/guides/flash-next/#long-context
+- Documentacion de cache y configuracion de tokspur: https://tokspur.com/docs/configuration/#cache
+- Modo de agentes: https://tokspur.com/docs/configuration/#agents
+- Live KV forks (API): https://tokspur.com/docs/api/#live-forks
+- Guia de live forks con ejemplo en Python: https://tokspur.com/guides/live-forks/#example
+- Guia de contexto largo: https://tokspur.com/guides/flash-next/#long-context
 - Resultados de live forks: https://tokspur.com/results/#live-forks
-- Resultados de archivo de un millón de tokens: https://tokspur.com/results/#flash-archive
-- Resultados de repetibilidad: https://tokspur.com/results/#repeatability
-- Resultados Rust: https://tokspur.com/results/#flash-next-rust
+- Resultados de archivos de un millon de tokens: https://tokspur.com/results/#flash-archive
+- Notas de version de tokspur: https://tokspur.com/releases/#changes
+- Instalacion de tokspur: https://tokspur.com/get-started/#prepare
+- Distribucion binaria: https://tokspur.com/get-started/#first-request
+- Repositorio del runtime: https://github.com/san-digital/tokspur
 - Release v0.12.0: https://github.com/san-digital/tokspur/releases/tag/v0.12.0
 - Pull request 42 (candidato v0.13.0): https://github.com/san-digital/tokspur/pull/42

@@ -24,12 +24,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 29,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 90441434,
-  "storage_human": "90 MB",
+  "storage_bytes": 22573704,
+  "storage_human": "23 MB",
   "context_length": null,
   "base_model": "meta-llama/Llama-3.2-1B",
   "formats": [

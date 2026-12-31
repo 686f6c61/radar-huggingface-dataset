@@ -49,19 +49,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Code Synthesis (HumanEval)",
-      "dataset": "EvalPlus HumanEval (164)",
-      "metric": "HumanEval Base (%)",
-      "value": 92.07
-    },
-    {
-      "task": "Code Synthesis (HumanEval)",
-      "dataset": "EvalPlus HumanEval (164)",
-      "metric": "HumanEval+ 80x Strict (%)",
-      "value": 86.59
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

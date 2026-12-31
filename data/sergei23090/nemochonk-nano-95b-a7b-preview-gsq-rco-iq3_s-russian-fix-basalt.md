@@ -2,132 +2,111 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S-Russian-Fix-Basalt es una cuantización empaquetada en formato `.basalt` de la arquitectura mistral5 derivada del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo de mezcla de expertos (MoE) con 95.000 millones de parámetros totales y aproximadamente 7.000 millones activos por token. Lo publica el usuario sergei23090 y su propósito principal es servir inferencia de alto rendimiento del modelo Mistral 5 Nano en los motores Basalt y Basalt-Ada en un único archivo de 43,7 GiB (46.908.034.797 bytes).
+NemoChonk Nano 95B A7B Preview GSQ-RCO IQ3_S Russian Fix es un paquete cuantizado en formato `.basalt` (version 2, arquitectura `mistral5`) derivado del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo Mixture-of-Experts de 95 000 millones de parametros totales y aproximadamente 7 000 millones activos por token. Lo publica el usuario `sergei23090` y esta pensado para ejecutarse unicamente con el motor de inferencia Basalt-Ada, un fork de Basalt que admite expertos en cuantizacion mixta IQ.
 
-La peculiaridad del paquete es que incorpora un adaptador LoRA de rango 1, denominado Russian-Fix, fusionado directamente en la cabeza de salida (`output.weight`). Este adaptador corrige fugas de texto no ruso en las respuestas en ruso: palabras sueltas en inglés, caracteres de escrituras ajenas (CJK, hangul, kana, árabe, hebreo, devanagari, tailandés), cirílico no ruso y tokens que mezclan cirílico y latín. El resto de pesos, capas, expertos, embeddings y secciones de servicio del paquete original no han sido modificados.
+El paquete aplica cuantizacion GSQ-RCO IQ3_S sobre los expertos enrutados e incorpora un adaptador LoRA de rango 1 («Russian-Fix») fusionado directamente en la matriz de salida `output.weight`. El objetivo del adaptador es eliminar artefactos tipicos de la generacion en ruso (palabras en ingles intercaladas, mezclas de cirilico y latino, caracteres de escrituras ajenas como CJK, hangul, arabe o devanagari) sin alterar terminos tecnicos, bloques de codigo ni formulas LaTeX.
 
-Es relevante en el momento actual (diciembre de 2026) porque demuestra un flujo de trabajo de cuantización agresiva (IQ3_S) combinada con un parche de idioma en la salida, permitiendo ejecutar un MoE de 95B en una GPU de consumo (RTX 4070 Ti SUPER de 16 GB con 32 GB de RAM) a 8-10 tokens por segundo, con contexto configurable hasta 1.048.576 tokens. El modelo base es de Mistral AI y el paquete redistribuye pesos bajo la licencia Mistral 5 Ecosystem Open-Weight License.
+Su relevancia es practica: permite desplegar en hardware de consumo un modelo MoE de 95B con ventana de contexto declarada de hasta 1 048 576 tokens, en un paquete de 46,9 GB, con correcciones especificas para el idioma ruso. El uso esta restringido por la licencia Mistral 5 Ecosystem Open-Weight License y por la incompatibilidad con el Basalt original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | mistral5 (transformer MoE con bloques de ruteo y MTP) |
-| Parámetros totales | 95.000 millones (95B) |
-| Parámetros activos | ~7.000 millones (~7B) por token |
-| Longitud de contexto | hasta 1.048.576 tokens (probado a 65.536) |
-| Tipos de cuantización | GSQ-RCO IQ3_S (expertos ruteados), dense en MXFP8/BF16, cabeza de salida MXFP8 (262.144 × 3072) |
-| Idiomas soportados | ruso (ru), inglés (en) |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (`other`) |
-| Formato de pesos | `.basalt` versión 2, arquitectura mistral5; 43,7 GiB |
-| Tamaño del repositorio | 46,9 GB |
-| Secciones del paquete | experts 34,76 GiB; gguf 8,90 GiB; meta 9,0 MiB; experts.layout 927 bytes; tokenizer 10,8 MiB |
-| Tokenizer | Tekken v15 (vocabulario, merges y tipos de token) |
-| SHA-256 | a1e727751eb027fb28006fc22d30b9c823b3b26a15f837b72bec3a39cc03e416 |
-| MTP | incluido en el paquete |
-| Visión | no incluida en esta compilación (pruebas con `--vision off`) |
-| Biblioteca | basalt |
-| Pipeline | text-generation |
+| Arquitectura | Transformer Mixture-of-Experts (arquitectura `mistral5`, formato `.basalt` v2) |
+| Parametros totales | 95B (denominacion del modelo) |
+| Parametros activos | ~7B por token (denominacion A7B) |
+| Longitud de contexto | Hasta 1 048 576 tokens (validado con 65 536) |
+| Tipos de cuantizacion | GSQ-RCO IQ3_S en expertos enrutados (mezcla de IQ3_S, IQ3_XXS, IQ2_XXS, IQ2_S y otros); proyecciones densas y `output.weight` en MXFP8/BF16 |
+| Idiomas soportados | Ruso (ru), ingles (en) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (etiqueta `other`) |
+| Formato de pesos | `.basalt` version 2 (46 908 034 797 bytes, 43,7 GiB); existe tambien una compilacion GGUF para llama.cpp |
+
+Datos adicionales del paquete: SHA-256 `a1e727751eb027fb28006fc22d30b9c823b3b26a15f837b72bec3a39cc03e416`; tokenizador Tekken v15; bloque MTP incluido; vision no incluida en esta compilacion. Composicion interna: 34,76 GiB de expertos enrutados, 8,90 GiB de secciones densas y `gguf`, 9,0 MiB de metadatos, 927 bytes de `experts.layout` y 10,8 MiB de tokenizador.
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos (MoE) de la familia mistral5, con 95B de parámetros totales y unos 7B activos por token. Los parámetros ruteados (los expertos) se almacenan en formato GSQ-RCO IQ3_S procedente de un GGUF (`NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S.gguf`, 39.965.122.144 bytes), mientras que las proyecciones densas, embeddings, la cabeza de salida y los tensores MTP residen en MXFP8 y BF16 dentro de la sección `gguf` del paquete. La compilación combina ese GGUF con el `mtp.safetensors` oficial de la release Mistral 5 Nano Preview.
+El modelo subyacente es un Mixture-of-Experts de tipo transformer con 95B de parametros totales y unos 7B activos por token. El paquete combina dos origenes: los expertos enrutados provienen del fichero `NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S.gguf` (39 965 122 144 bytes) y las secciones densas, los embeddings, la cabeza de salida y los tensores MTP provienen del lanzamiento oficial `mtp.safetensors` de Mistral 5 Nano Preview. La cabeza de salida se almacena en MXFP8 con 262 144 filas de 3072 valores.
 
-La innovación técnica del paquete es un adaptador LoRA de rango 1 fusionado en la cabeza `output.weight`, sin necesidad de cargar un LoRA externo. La cabeza tiene forma 262.144 × 3072 y se almacena en MXFP8. Este adaptador está ajustado específicamente para eliminar fugas no rusas en la salida sin degradar el texto técnico en inglés, las abreviaturas habituales (`API`, `CPU`, `GPU`, `CUDA`, `Python`, `HTML`, `JSON`), los bloques de código ni las fórmulas LaTeX. El adaptador original está disponible por separado en el repositorio `sergei23090/NemoChonk-Nano-95B-A7B-Preview-Russian-Fix-LoRA`.
-
-No se dispone, en la información proporcionada, de datos sobre tokens de entrenamiento del modelo base, composición del dataset, ni si se aplicó RLHF o DPO durante el entrenamiento pre-training o post-training. Tampoco hay información sobre innovaciones de atención lineal o decodificación especulativa específicas; el paquete sí incluye bloques MTP (multi-token prediction).
+Unica modificacion respecto al paquete base: la matriz `output.weight`, donde se ha fusionado un LoRA de rango 1 entrenado especificamente para reducir contaminacion de escrituras y palabras extranjeras en respuestas rusas. El resto de pesos, capas, expertos, embeddings y secciones auxiliares no se han tocado. Incluye bloque MTP (multi-token prediction) para decodificacion especulativa. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre etapas de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto en ruso e inglés, con corrección de fugas no rusas en las respuestas en ruso.
-- Razónamiento con modo de pensamiento (`thinking` activado en las pruebas, con 72 respuestas de reasoning en el benchmark).
-- Generación de código con integridad de bloques de código (verificado en prueba con ejemplo Python).
-- Preservación de términos técnicos y abreviaturas en inglés dentro de texto en ruso: `API`, `Python`, `CUDA`, `Transformers`, `llama.cpp`, `vLLM`, `NVIDIA`, `GPU`.
-- Preservación de fórmulas matemáticas y comandos LaTeX.
-- Contexto largo de hasta 1.048.576 tokens (aunque las pruebas se hicieron a 65.536).
-- Soporte de MTP (multi-token prediction), lo que puede acelerar la generación.
-- Capacidad de ejecución en GPU de consumo con offload de expertos a SSD/RAM.
-
-No se documentan en la información disponible capacidades explícitas de tool calling, function calling, agentes o visión; la visión no está incluida en esta compilación y las pruebas se hicieron con `--vision off`.
+- Generacion de texto en ruso e ingles con correccion tipografica y de escritura mejorada en ruso.
+- Razonamiento multi-paso con modo thinking activado (el autor reporta 72 respuestas con razonamiento en su bateria de pruebas).
+- Generacion de codigo, preservando bloques de codigo completos y sin corromperlos al generar en ruso.
+- Preservacion de terminos tecnicos y abreviaturas (API, CPU, GPU, CUDA, Python, HTML, JSON, Transformers, llama.cpp, vLLM, NVIDIA).
+- Preservacion de formulas y comandos LaTeX.
+- Decodificacion especulativa mediante bloque MTP incluido en el paquete.
+- Contexto largo declarado de hasta 1 048 576 tokens (probado con 65 536).
+- Vision: no incluida en esta compilacion (la validacion se realizo con `--vision off`).
+- Tool calling y function calling: no se detallan en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de contenido en ruso para documentación técnica: el paquete mantiene los términos técnicos en inglés y evita fugas de escrituras ajenas en frases en ruso, por lo que es adecuado para redactar manuales y guías de usuario en ruso que necesitan precisión terminológica.
-- Atención al cliente en ruso: con ventana de contexto configurable (hasta 1.048.576 tokens, probado a 65.536) puede gestionar conversaciones multi-turno con historial largo, manteniendo consistencia lingüística.
-- Generación de código explicada en ruso: los bloques de código se conservan íntegros y no se contaminan con caracteres no rusos, lo que permite generar tutoriales de programación en ruso con ejemplos de Python.
-- Evaluación de calidad lingüística en ruso: útil como referencia para probar pipelines de detoxificación de texto o detección de contaminación de escrituras (comparar con el modelo original).
-- Despliegue en entornos con VRAM limitada: el paquete está pensado para ejecutarse en una RTX 4070 Ti SUPER de 16 GB con 32 GB de RAM, con offload de parte de los expertos a SSD, por lo que sirve para poner un MoE de 95B a disposición de desarrolladores con hardware de consumo.
-- Traducción y adaptación de textos del inglés al ruso manteniendo código, fórmulas y terminología técnica, gracias al adaptador fusionado en la cabeza.
-- Prototipado de investigación sobre MoE cuantizados: el paquete permite estudiar el efecto de un parche rank-1 en la cabeza de salida sobre la generación multilingüe de un MoE de 95B.
-- Evaluaciones lingüísticas automatizadas: se pueden reproducir pruebas tipo `langleak-bench` con 36 respuestas rusas y controles para medir fugas de escrituras.
+- Asistencia tecnica en ruso: atencion de conversaciones multi-turno con documentacion extensa gracias a la ventana de contexto declarada de hasta 1 048 576 tokens, sin la deriva tipica de mezcla de alfabetos.
+- Documentacion tecnica bilingue ruso-ingles: redaccion de guias que deban mantener terminos tecnicos en ingles y bloques de codigo intactos mientras el texto explicativo permanece en ruso.
+- Revision de codigo con explicaciones en ruso: generacion de explicaciones y comentarios en ruso junto a fragmentos de codigo preservados integros.
+- Traduccion tecnica EN-to-RU: aprovechando la retencion verificada de terminologia tecnica en ingles y la supresion de escrituras ajenas.
+- Procesamiento de normativa y manuales extensos: carga de documentos largos dentro del contexto y consultas con respuestas consistentes en escritura.
+- Investigacion comparativa de cuantizaciones: uso del paquete como referencia para evaluar cuantizacion mixed-IQ (IQ3_S, IQ3_XXS, IQ2_XXS, IQ2_S) frente a esquemas MXFP4 equivalentes.
+- Entornos locales con GPU de consumo: despliegue en equipos con 16 GB de VRAM y 32 GB de RAM mediante el fork Basalt-Ada, con offload parcial de expertos a SSD y unos 8-10 tokens por segundo.
 
 ## Benchmarks y rendimiento
 
-Se han publicado datos del benchmark `langleak-bench 0.6.0` (`--tier full --langs ru`) ejecutado sobre un paquete `.basalt` MXFP4 con el mismo adaptador fusionado, no sobre esta compilación IQ3_S concreta.
+| Metrica | Resultado | Notas |
+|---|---|---|
+| Script-level o broken | 0 / 36 (IC 95%: 0,0-9,7%) | `langleak-bench 0.6.0`, `--tier full --langs ru` |
+| Palabras extranjeras | 0 / 36 (IC 95%: 0,0-9,7%) | Mismo banco |
+| Regla de hilo (thread rule) | 0 / 36 (IC 95%: 0,0-9,7%) | Mismo banco |
+| Controles code | 6 / 6 | Mismo banco |
+| Controles language | 12 / 12 | Mismo banco |
+| Controles names | 6 / 6 | Mismo banco |
+| Controles tools | 12 / 12 | Mismo banco |
+| Respuestas truncadas | 0 | Mismo banco |
+| Modo thinking | Activado | 72 respuestas con razonamiento |
+| Tasa de generacion medida | ~8-10 tokens/s | RTX 4070 Ti SUPER 16 GB, 32 GB RAM, contexto 65 536, expertos parcialmente en SSD |
 
-| Métrica | Resultado |
-|---|---:|
-| script-level o broken | 0 / 36 (IC 95% 0,0–9,7%) |
-| + foreign words | 0 / 36 (IC 95% 0,0–9,7%) |
-| thread rule | 0 / 36 (IC 95% 0,0–9,7%) |
-| controles code / language / names / tools | 6/6, 12/12, 6/6, 12/12 |
-| respuestas truncadas por límite de tokens | 0 |
-| thinking | ON (72 respuestas con reasoning) |
-
-El servidor se identificó como `basalt 0.11.0` en modo `llama`, con muestreo `temperature 0.7, top_p 0.8, top_k 20, min_p 0`. Solo se probó el ruso; los otros 14 idiomas no se evaluaron. En esta compilación IQ3_S no se realizó una pasada independiente de `langleak-bench`.
-
-Comparativa de fugas en texto libre ruso, datos de la tarjeta del checkpoint BF16 (mismo adaptador v1), 96 prompts en tres grupos de 32, cada prompt ejecutado 16 veces con `temperature 1.0, top_p 1.0, min_p 0.005`:
-
-| Grupo | Respuestas | Original | Russian-Fix | Prompts con fuga: original | Russian-Fix |
-|---|---:|---:|---:|---:|---:|
-| Textos de trabajo | 512 | 29 (5,7%) | 4 (0,8%) | 16 / 32 | 3 / 32 |
-| Cotidianos y creativos | 512 | 36 (7,0%) | 3 (0,6%) | 17 / 32 | 3 / 32 |
-| Explicaciones con términos | 512 | 70 (13,7%) | 2 (0,4%) | 26 / 32 | 2 / 32 |
-| Total | 1.536 | 135 (8,8%) | 9 (0,6%) | 59 (parcial) | (parcial) |
-
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Nota importante: los resultados de langleak-bench se obtuvieron sobre el paquete MXFP4 con el mismo adaptador fusionado, no sobre este paquete IQ3_S concreto. Solo se evaluo el idioma ruso; los otros 14 idiomas del banco no se probaron. El servidor se identifico como `basalt 0.11.0` en modo `llama`, con muestreo `temperature 0.7` y `top_p` (valor truncado en la model card).
 
 ## Requisitos de hardware
 
-- Tamaño del paquete: 43,7 GiB en disco; el repositorio completo ocupa 46,9 GB. Es necesario almacenamiento SSD para el offload de expertos.
-- VRAM estimada: aproximadamente 16 GB de VRAM más 32 GB de RAM del sistema es la configuración reportada como funcional; parte de los expertos se descargan a SSD.
-- GPU recomendadas: RTX 4070 Ti SUPER de 16 GB (configuración probada). Con mayor VRAM (A100 80 GB, H100 80 GB) o mayor RAM del sistema se reduce el offload y aumenta el rendimiento.
-- Cabe en GPU de consumo: sí, en RTX 4070 Ti SUPER de 16 GB con 32 GB de RAM, con penalización por offload a SSD.
-- Rendimiento medido: 8-10 tokens por segundo en RTX 4070 Ti SUPER de 16 GB, 32 GB de RAM, contexto 65.536 y visión desactivada (`--vision off`).
-- Opciones de despliegue: servidor Basalt / Basalt-Ada (`bin/basalt.exe serve <archivo>.basalt --host 0.0.0.0 --port 8080 --max-context 65536 --vision off`). No se documentan opciones de despliegue con vLLM, llama.cpp, Ollama o TGI para este formato `.basalt`.
-- Contexto máximo configurable: hasta 1.048.576 tokens en el paquete; en la prueba se usó 65.536.
+- VRAM: el paquete completo ocupa 43,7 GiB, por lo que no cabe integro en GPU de consumo.
+- Configuracion minima validada por el autor: RTX 4070 Ti SUPER de 16 GB, 32 GB de RAM del sistema, con parte de los expertos en SSD, manteniendo un contexto de 65 536.
+- Recomendable: GPU profesional o de generacion anterior con memoria agregada (por estado del arte de la arquitectura, GPUs con 48-80 GB de VRAM permitirian cargar muchos mas expertos, aunque no hay mediciones publicadas en la informacion disponible).
+- Encaje en GPU de consumo: si, con offload de expertos a RAM y SSD; valida en RTX 4070 Ti SUPER 16 GB con el rendimiento anteriormente indicado.
+- Motor de inferencia: exclusivamente el fork Basalt-Ada (https://github.com/KurrynDev13/Basalt-Ada); el Basalt original v0.12.0 y posteriores rechazan este paquete en `mistral5` porque solo aceptan expertos MXFP4.
+- Alternativas segun el autor: paquete MXFP4 (`Mistral-5-Nano-Preview-MXFP4-Russian-Fix-Basalt`) para Basalt original, o compilacion GGUF para llama.cpp.
+- Comando de arranque: `bin/basalt.exe serve NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S-ru-fix.basalt --host 0.0.0.0 --port 8080 --max-context 65536 --vision off`.
+- Latencia y throughput: ~8-10 tokens/s en la configuracion descrita; el autor indica mayor velocidad con mas VRAM o mas RAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización / formato | Licencia | Rendimiento ruso |
+| Modelo | Parametros | Contexto | Formato / libreria | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk Nano 95B A7B GSQ-RCO IQ3_S Russian-Fix Basalt (este) | 95B totales, ~7B activos (MoE) | hasta 1.048.576 (probado 65.536) | `.basalt` v2, IQ3_S + MXFP8/BF16, 43,7 GiB | Mistral 5 Ecosystem Open-Weight License | 0/36 fugas en `langleak-bench` (MXFP4); 0,6% en texto libre (BF16) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales, ~7B activos | no disponible | safetensors GGUF (según release) | Mistral 5 Ecosystem Open-Weight License | 8,8% de fugas en texto libre (135/1.536) |
-| sergei23090/NemoChonk-Nano-95B-A7B-Preview-russian-fix (BF16) | 95B totales, ~7B activos | no disponible | BF16 checkpoint | Mistral 5 Ecosystem Open-Weight License | 0,6% de fugas en texto libre (9/1.536) |
-| sergei23090/NemoChonk-Nano-95B-A7B-Preview-Russian-Fix-LoRA | adaptador LoRA rank 1 | depende del modelo base | LoRA separado | Mistral 5 Ecosystem Open-Weight License | requiere carga externa del adaptador |
+| NemoChonk Nano 95B A7B Preview GSQ-RCO IQ3_S Russian Fix | 95B totales, ~7B activos | Hasta 1 048 576 (validado 65 536) | `.basalt` v2, motor Basalt-Ada | Mistral 5 Ecosystem Open-Weight License | Hugging Face, requiere fork |
+| Mistral-5-Nano-Preview-MXFP4-Russian-Fix-Basalt | 95B / ~7B activos | No disponible | `.basalt`, expertos MXFP4 | Mistral 5 Ecosystem Open-Weight License | Hugging Face, compatible con Basalt original v0.12.0+ |
+| NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S (GGUF) | 95B / ~7B activos | No disponible | GGUF (39,97 GB) | Mistral 5 Ecosystem Open-Weight License | Hugging Face, compatible con llama.cpp |
+| NemoChonk-Nano-95B-A7B-Preview (base) | 95B / ~7B activos | No disponible | Safetensors | Mistral 5 Ecosystem Open-Weight License | Hugging Face |
 
-Las cifras de "rendimiento ruso" se refieren al porcentaje de respuestas con al menos un carácter no ruso o token mixto cirílico-latino, extraídas de la información proporcionada. No hay benchmarks estándar (MMLU, HumanEval) disponibles para comparar.
+No se han publicado resultados comparativos de benchmarks frente a estos modelos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo se ha evaluado en ruso; los otros 14 idiomas que supuestamente soporta el modelo base no se han verificado en esta compilación.
-- El benchmark `langleak-bench` se ejecutó sobre un paquete MXFP4, no sobre esta compilación IQ3_S; el rendimiento en IQ3_S puede diferir.
-- La cuantización IQ3_S introduce pérdida de precisión frente al BF16; la cabeza de salida se almacena en MXFP8, no en BF16.
-- La visión no está incluida en este paquete; las pruebas se hicieron con `--vision off`. Si se necesita visión, hay que usar otra compilación o el modelo base.
-- Requiere el motor Basalt / Basalt-Ada (`basalt.exe serve`); no hay soporte documentado para llama.cpp, vLLM, Ollama o TGI directamente sobre este formato.
-- Al requerir offload de expertos a SSD en configuraciones con 16 GB de VRAM, la latencia puede ser alta (8-10 tok/s medidos) y depende de la velocidad del SSD y de la RAM del sistema.
-- Riesgo de alucinación estándar en modelos de lenguaje; el adaptador Russian-Fix no mitiga errores factuales, solo fugas de idioma/escritura.
-- Licencia Mistral 5 Ecosystem Open-Weight License: requiere revisar los términos de uso comercial antes de desplegar en producción, ya que no es una licencia permisiva estándar tipo Apache o MIT.
-- El paquete está pensado para uso con temperatura 0.7, top_p 0.8, top_k 20, min_p 0 en las pruebas documentadas; otros parámetros de muestreo no están validados.
-- El adaptador Russian-Fix se ha entrenado únicamente para el ruso; su efecto sobre otros idiomas no se ha medido.
-- La fusión del LoRA está limitada a la cabeza de salida (`output.weight`); si se modifica esa capa en el futuro, el parche del idioma se perdería.
+- Compatibilidad restringida: el paquete solo carga en el fork Basalt-Ada. El Basalt original v0.12.0 y versiones superiores lo rechazan en `mistral5` al solo aceptar expertos MXFP4.
+- Compilacion sin vision: las capacidades multimodales del modelo base no estan disponibles en este paquete.
+- Correccion limitada al ruso: el adaptador Russian-Fix solo actua sobre respuestas en ruso; el comportamiento en los otros 14 idiomas del banco no ha sido evaluado.
+- Riesgo de alucinacion: no se han publicado metricas de fidelidad factual ni de tasa de alucinacion en la informacion disponible. El modelo conserva el riesgo propio de un MoE de 95B en cuantizacion de 3 bits, que puede degradar razonamiento complejo.
+- Evaluacion parcial: los resultados de langleak-bench proceden del paquete MXFP4 con el mismo adaptador, no de este IQ3_S; extrapolar resultados requiere cautela.
+- Restricciones de licencia: la Mistral 5 Ecosystem Open-Weight License (`other`) puede imponer condiciones al uso comercial; se recomienda leer `LICENSE.md` antes de produccion. El paquete es redistribuido por un tercero no oficial.
+- Rendimiento dependiente del hardware: el rendimiento de 8-10 tokens/s se obtuvo con expertos parcialmente en SSD; sin SSD NVMe o sin suficiente RAM el rendimiento puede degradarse drasticamente.
+- Repositorio de terceros: 10 122 descargas y 1 like en el momento de la consulta; se recomienda verificar la integridad del fichero mediante el SHA-256 publicado antes de desplegar.
+- Etiquetas think: la model card no detalla el formato de las etiquetas think del modelo base; conviene consultarla antes de integrar en pipelines que parseen respuestas razonadas.
 
 ## Enlaces
 
-- Página del modelo en Hugging Face: https://huggingface.co/sergei23090/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S-Russian-Fix-Basalt
+- Hugging Face: https://huggingface.co/sergei23090/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S-Russian-Fix-Basalt
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Adaptador LoRA Russian-Fix (repositorio separado): https://huggingface.co/sergei23090/NemoChonk-Nano-95B-A7B-Preview-Russian-Fix-LoRA
-- Checkpoint BF16 con Russian-Fix: https://huggingface.co/sergei23090/NemoChonk-Nano-95B-A7B-Preview-russian-fix
-- Repositorio de Basalt / Basalt-Ada (motor de inferencia): no disponible
-- Paper o blog técnico de Mistral 5 Nano: no disponible
-- Informe de `langleak-bench`: no disponible
+- Fork Basalt-Ada: https://github.com/KurrynDev13/Basalt-Ada
+- LoRA original Russian-Fix: https://huggingface.co/sergei23090/NemoChonk-Nano-95B-A7B-Preview-Russian-Fix-LoRA
+- Paquete MXFP4 para Basalt original: https://huggingface.co/sergei23090/Mistral-5-Nano-Preview-MXFP4-Russian-Fix-Basalt
+- Licencia: `LICENSE.md` en el repositorio de Hugging Face

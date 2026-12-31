@@ -24,8 +24,6 @@
     "multi-token-prediction",
     "zeropruned",
     "uncensored",
-    "base_model:hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored",
-    "base_model:quantized:hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored",
     "license:other",
     "4-bit",
     "region:us"

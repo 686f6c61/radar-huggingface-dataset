@@ -70,10 +70,22 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": null,
-      "dataset": "Nanthasit/sakthai-bench-v2",
-      "metric": "Tool Selection Accuracy",
-      "value": 0.912
+      "task": "Tool-Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Selection Accuracy (%)",
+      "value": 75
+    },
+    {
+      "task": "Tool-Calling",
+      "dataset": "SakThai Bench v2",
+      "metric": "Strict Accuracy (%)",
+      "value": 28.7
+    },
+    {
+      "task": "Tool-Calling",
+      "dataset": "BFCL v3 Non-Live AST",
+      "metric": "BFCL v3 AST Accuracy (%)",
+      "value": 26.1
     }
   ],
   "sources": []

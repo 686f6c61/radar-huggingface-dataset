@@ -2,109 +2,98 @@
 
 ## Resumen
 
-Dabl 1 es un modelo de lenguaje de arquitectura MoE (Mixture of Experts) desarrollado por Aperfold, derivado del modelo base Qwen/Qwen4-35B-A3B y distribuido en formato GGUF cuantizado en IQ4_XS. Cuenta con 56,38 mil millones de parametros totales, de los cuales aproximadamente 3.000 millones estan activos por token, y ofrece una ventana de contexto nativa de 1.048.576 tokens (1M). Su publicacion se orienta a la inferencia local en hardware de consumo, con un archivo de 31,95 GB y un promedio de 4,53 bits por peso, sin tensores de 1-2 bits.
+Dabl 1 GGUF es una cuantización en formato GGUF de Dabl 1, un modelo derivado de Qwen/Qwen4-35B-A3B publicado por Aperfold. La ficha corresponde al repositorio Aperfold/Dabl-1-GGUF, que empaqueta los pesos para su uso con llama.cpp y otros motores compatibles con GGUF. El modelo base es un transformer disperso (MoE) de gran tamaño, adaptado en dos pasos: primero con una variante uncensored de Qwen4-35B-A3B y después con una abliteración, y finalmente con un adaptador LoRA de rango 32 fusionado en 190 matrices de atención, espacio de estados y feed-forward compartidas almacenadas en F16.
 
-El modelo esta disenado para razonamiento arquitectonico profundo, depuracion de codigo y auditorias de repositorios largos. Incluye una alineacion de seguridad bilingue (ingles y ruso) aplicada a nivel de pesos mediante una LoRA DPO+NLL con r=32 y alpha=64, integrada en las 190 matrices compartidas de atencion, SSM y expertos compartidos. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+El autor declara 56.376.690.560 parámetros totales en el GGUF de texto, incluyendo la tabla de n-gramas y MTP, con expertos enrutados en cuantización IQ4_XS. La longitud de contexto configurable llega hasta 1.048.576 tokens, aunque el propio autor advierte que el contexto máximo no garantiza precisión de recuperación ni velocidad a esa longitud. El repositorio pesa 63,9 GB y el archivo principal IQ4_XS ocupa 31,95 GB.
 
-Su relevancia actual radica en la combinacion de contexto nativo de 1M tokens, cuantizacion de 4 bits sin degradacion a 1-2 bits y un diseno que permite ejecutar el modelo con tan solo 7 GB de VRAM mediante la opcion `--cpu-moe` de llama.cpp, lo que lo hace accesible en GPUs de consumo como la RTX 3070 Ti.
+Es relevante ahora porque ofrece una opción local de un MoE de decenas de miles de millones de parámetros con licencia Apache 2.0, orientada a despliegues en llama.cpp con expertos en RAM del sistema y algunas capas en GPU, además de compatible con endpoints. La model card no reclama rankings comparativos ni rendimiento a ventana completa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con atencion, SSM y expertos compartidos; derivado de Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (56,38B) |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | 1.048.576 tokens (1M) nativo |
-| Tipos de cuantizacion | IQ4_XS (expertos enrutados), IQ4_NL (tabla PLE), F16 (190 tensores compartidos), Q6_K (salida); 0% tensores de 1-2 bits |
-| Idiomas soportados | Ingles (en), ruso (ru) |
+| Arquitectura | Transformer MoE disperso derivado de Qwen/Qwen4-35B-A3B (con expertos enrutados, tabla de n-gramas y MTP) |
+| Parametros totales | 56.376.690.560 (metadatos Hub y GGUF de texto) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 1.048.576 tokens en configuración; el autor advierte que el máximo no garantiza precisión ni velocidad |
+| Tipos de cuantizacion | GGUF con expertos enrutados en IQ4_XS; matrices seleccionadas en F16; caché KV q4_0 en el ejemplo de lanzamiento; imatrix |
+| Idiomas soportados | Inglés y ruso (en, ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp y Ollama) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-Dabl 1 emplea una arquitectura MoE derivada de Qwen/Qwen4-35B-A3B, con 56,38B de parametros totales y aproximadamente 3B activos por token. La distribucion de tensores incluye 17,58 GB de expertos enrutados en IQ4_XS, 11,52 GB de tabla PLE (Per-Layer Embeddings) en IQ4_NL, 1,30 GB de 190 tensores de atencion, SSM y expertos compartidos en F16, y la capa de salida en Q6_K. El modelo declara 0% de tensores cuantizados a 1-2 bits, lo que preserva la precision en las capas criticas.
+Dabl 1 parte de Qwen/Qwen4-35B-A3B, un modelo MoE, y se construye a través de una variante uncensored (OpenUncensored/Qwen4-35B-A3B-Uncensored) y una abliteración posterior. El autor indica que el GGUF de texto almacena 56.376.690.560 parámetros incluyendo la tabla de n-gramas y MTP. Los expertos enrutados se cuantizan en IQ4_XS y se fusionó un adaptador LoRA de rango 32 en 190 matrices de atención, espacio de estados y feed-forward compartidas, almacenadas en F16.
 
-El entrenamiento y ajuste incluyen una LoRA de seguridad bilingue (EN/RU) con rango 32 y alpha 64, aplicada mediante DPO+NLL sobre las 190 matrices compartidas, manteniendo los expertos enrutados y la tabla PLE bit a bit identicos. El modelo base es Qwen/Qwen4-35B-A3B y la cuantizacion se realizo con imatrix. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF adicionales mas alla de la DPO mencionada.
+No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. El autor tampoco publica en la model card una descripción de innovaciones adicionales como decodificación especulativa más allá de la mención a MTP. El ejemplo de ejecución usa llama-server con -ngl 16, --cpu-moe, -fa on y caché KV q4_0, lo que indica un perfil de despliegue híbrido entre GPU y RAM del sistema.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento de multiples pasos.
-- Razonamiento en ingenieria y sistemas, con un resultado declarado de 95,8% Pass@1 en el Aperfold 48Q Engineering Suite.
-- Programacion y depuracion de codigo (etiqueta `coding`).
-- Soporte de contexto ultra-largo de 1M tokens nativo, adecuado para auditorias de repositorios y recuperacion de informacion en documentos extensos.
-- Capacidad multilingue limitada a ingles y ruso.
-- Compatibilidad con tool calling y function calling a traves de los formatos de llama.cpp y Ollama (etiqueta `endpoints_compatible`).
-- Modo de razonamiento con etiquetas think, con variantes "Checked" y "Fast 0-think" segun la telemetria publicada.
-- Despliegue local via llama.cpp y Ollama.
+- Generación de texto conversacional en inglés y ruso.
+- Razonamiento de múltiples pasos mediante la familia Qwen4-35B-A3B, con MTP incluido en los pesos.
+- Soporte de tool calling y function calling heredado del modelo base, según los tags de endpoints compatibles.
+- Uso como agente conversacional con ventanas de contexto largas configurables hasta 1.048.576 tokens, con las advertencias del autor sobre rendimiento.
+- Compatibilidad con llama.cpp y servidores OpenAI-compatible (endpoint /v1).
+- Variante derivada de uncensored/abliterated, orientada a reducir rechazos; el alcance exacto no se detalla.
+- Capacidades multilingües limitadas a inglés y ruso según los metadatos.
+- No se documentan capacidades de visión, audio ni thinking mode en la información disponible.
 
 ## Casos de uso
 
-- Auditoria de repositorios de codigo extensos: con 1M tokens de contexto nativo, el modelo puede ingerir repositorios completos o multiples archivos de gran tamano para identificar problemas de arquitectura, dependencias y patrones de diseno, sin necesidad de truncar el codigo.
-- Depuracion de sistemas en produccion: la combinacion de razonamiento de multiples pasos y contexto largo permite analizar trazas de error, logs extensos y fragmentos de codigo relacionados en una sola pasada, facilitando la identificacion de causas raiz.
-- Asistente de ingenieria local en equipos de desarrollo: al ejecutarse en una RTX 3070 Ti de 8 GB mediante `--cpu-moe`, los desarrolladores pueden mantener un asistente de codigo y razonamiento tecnico sin depender de APIs en la nube, con velocidades de 14,5-20 tokens por segundo.
-- Generacion de codigo en pipelines de integracion continua: el modelo puede integrarse en flujos de revision automatica de codigo, generacion de pruebas o analisis estatico asistido, aprovechando su soporte de tool calling y su licencia Apache 2.0 para uso comercial.
-- Analisis de documentacion tecnica y normativa en ingles y ruso: la ventana de 1M tokens permite procesar manuales extensos, especificaciones o contratos completos para extraer requisitos, resumir secciones o responder preguntas concretas con contexto completo.
-- Razonamiento sobre sistemas y arquitectura de software: con un 95,8% Pass@1 en el Aperfold 48Q Engineering Suite, el modelo es adecuado para tareas de diseno de sistemas, evaluacion de trade-offs arquitectonicos y revision de decisiones tecnicas.
-- Atencion al cliente tecnica bilingue (EN/RU): la alineacion de seguridad integrada en los pesos y el soporte de conversaciones multi-turno con contexto largo permiten gestionar sesiones de soporte tecnico con historial extenso en ambos idiomas.
+- Asistente conversacional local en inglés o ruso: puede ejecutarse con llama-server y servir en /v1 para integrarse en aplicaciones con API OpenAI-compatible, usando una ventana de 8192 tokens como en el ejemplo del autor.
+- Generación de código con tool calling: el modelo base soporta function calling, por lo que puede integrarse en pipelines de asistencia al desarrollador o automatización de tareas.
+- Agentes de múltiples pasos: la combinación de contexto largo y tool calling permite orquestar flujos con varias llamadas a herramientas en un único servidor local.
+- Procesamiento de documentos extensos: la ventana configurable llega hasta 1.048.576 tokens, útil para resumir o consultar documentos largos, siempre que se valide la precisión de recuperación a esa longitud.
+- Investigación en modelos uncensored: el linaje basado en variantes uncensored y abliterated resulta adecuado para estudiar comportamiento de rechazo y alineación en entornos controlados.
+- Evaluación de cuantizaciones GGUF: el repositorio incluye manifiesto SHA-256 y una cuantización IQ4_XS de 31,95 GB, útil para comparar calidad y consumo de memoria en llama.cpp.
+- Despliegue en estaciones de trabajo con RAM abundante: el perfil --cpu-moe y -ngl 16 permite repartir expertos en RAM y capas en GPU para inferencia local.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados):
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Benchmark | Tarea | Metrica | Valor |
-|---|---|---|---|
-| Aperfold 48Q Engineering Suite | Engineering & Systems Reasoning | Pass@1 (%) | 95,8 |
-| Aperfold 48Q Engineering Suite (detalle) | 48 preguntas | Checked / Fast 0-think | 23/24 / 18/24 |
-
-Telemetria local publicada (RTX 3070 Ti 8 GB + 32 GB RAM):
-
-| Metrica | Resultado medido |
-|---|---|
-| Tamano de archivo / precision media | 31,95 GB (4,53 bpw) |
-| Contexto nativo | 1.048.576 tokens (7.004 MiB VRAM, 890 MiB libres via `--cpu-moe`) |
-| Velocidad de decodificacion | 14,5-20 t/s (15-16 t/s con 32 GB RAM; hasta 20 t/s con 48-64+ GB RAM) |
-| Aperfold 48Q Engineering Suite | 46/48 (95,8%) |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+La model card incluye una corrección sobre evaluaciones pasadas: una tabla histórica de 48Q combinaba dos conjuntos de 24 preguntas, con totales registrados de 23/24 + 23/24 = 46/48 para una build anterior (IoN) con razonamiento en un conjunto y modo checked en otro; Fast obtuvo 18/24 en el segundo conjunto con un presupuesto de salida distinto. El autor aclara que esos registros no tienen un vínculo verificado con el GGUF público actual y que la model card no hace afirmaciones de ranking entre modelos ni de rendimiento a ventana completa. Las ejecuciones de 48Q son independientes del dataset de razonamiento MoA de 28 tareas. No se ofrecen cifras actuales utilizables como benchmark del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 7 GB con `--cpu-moe` (descarga de expertos a CPU/RAM) para el contexto nativo; el archivo completo ocupa 31,95 GB.
-- GPU recomendadas: RTX 3070 Ti 8 GB verificada con `--cpu-moe` y 32 GB de RAM; para rendimiento optimo se recomiendan 48-64+ GB de RAM. No se dispone de datos para A100, H100 u otras GPUs de datacenter.
-- Cabe en GPU de consumo: si, en RTX 3070 Ti 8 GB con `--cpu-moe` y al menos 32 GB de RAM del sistema.
-- Opciones de despliegue: Ollama (`ollama run hf.co/Aperfold/Dabl-1-GGUF:IQ4_XS`) y llama.cpp (`llama-server` con `--cpu-moe`, `--load-mode mmap`, `-fa on`, `-ctk q4_0`, `-ctv q4_0`). No se mencionan vLLM ni TGI.
-- Latencia y throughput estimados: 14,5-20 tokens por segundo en decodificacion segun la telemetria publicada.
+- El archivo principal IQ4_XS ocupa 31,95 GB; el repositorio completo pesa 63,9 GB, por lo que conviene descargar solo el GGUF y el manifiesto SHA256SUMS.txt.
+- El autor recomienda un perfil que coloca expertos en RAM del sistema y algunas capas en GPU. No se publican cifras exactas de VRAM por capa.
+- El ejemplo usa -ngl 16, --cpu-moe, -fa on y caché KV q4_0 con -c 8192, compatible con GPU de consumo con VRAM suficiente para las capas descargadas y RAM del sistema para los expertos.
+- El consumo de memoria crece con la longitud de contexto; los ajustes de contexto máximo no garantizan velocidad ni precisión.
+- Motor recomendado: build de llama.cpp con soporte para esta familia. El autor no detalla compatibilidad con vLLM, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- GPU concretas recomendadas (A100, H100, RTX 4090, etc.): no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tamano de archivo | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dabl 1 (este modelo) | 35B-A3B MoE, IQ4_XS | 31,95 GB | 1M | Apache 2.0 | GGUF en Hugging Face |
-| Thread 1 (Aperfold) | 73B MoA, 384 expertos por bloque | 24,31 GB | 1M | no disponible | GGUF en Hugging Face |
-| Fimno 1 (Aperfold) | 9B dense, Q4_K_M | 5,64 GB | 512K con YaRN | no disponible | GGUF en Hugging Face |
-| Qwen4-35B-A3B (modelo base) | MoE | no disponible | no disponible | no disponible | Hugging Face |
+| Aperfold/Dabl-1-GGUF | 56.376.690.560 totales (MoE, activos no disponibles) | Hasta 1.048.576 configurado | Sin benchmarks publicados para esta release | Apache 2.0 | GGUF en Hugging Face, 4.967 descargas, 2 likes |
+| Qwen/Qwen4-35B-A3B (base) | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | No indicada en los metadatos de esta ficha | Hugging Face (referenciado como base_model) |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | No indicada | Hugging Face (referenciado en la model card) |
+| Abiray/Qwen4-35B-A3B-Uncensored-abliterated-i1-GGUF | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | No indicada | Hugging Face (referenciado en la model card) |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
+No hay datos suficientes para comparar rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Idiomas soportados limitados a ingles y ruso; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- El resultado de benchmark (95,8% Pass@1) esta declarado por el autor y marcado como no verificado; debe interpretarse con cautela.
-- La recuperacion de agujas en contexto ultra-largo (512K-1M) requiere benchmarks dedicados de recall que el autor no ha publicado; la telemetria solo confirma asignacion de KV cache y generacion sin OOM.
-- La alineacion de seguridad se aplica a los pesos compartidos (atencion, SSM, expertos compartidos) pero no a los expertos enrutados ni a la tabla PLE, que permanecen bit a bit identicos al modelo base; esto puede implicar que el comportamiento de seguridad no cubra todas las rutas de generacion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de fidelidad factual.
-- El modelo base es Qwen/Qwen4-35B-A3B; las limitaciones y sesgos del modelo base pueden heredarse.
-- El uso comercial esta permitido por la licencia Apache 2.0, pero deben respetarse las obligaciones de atribucion y el archivo NOTICE.md del repositorio.
-- La cuantizacion IQ4_XS introduce perdida de precision respecto al modelo en precision completa; aunque el autor declara 0% de tensores de 1-2 bits, no se han publicado evaluaciones de degradacion frente al modelo base.
+- El linaje uncensored y abliterated puede aumentar respuestas no filtradas; debe revisarse antes de uso en producción.
+- Riesgo de alucinación presente como en cualquier modelo de lenguaje; no se han publicado evaluaciones de fiabilidad para esta release.
+- El contexto máximo de 1.048.576 tokens es una configuración, no una garantía de precisión de recuperación ni de velocidad; el autor lo advierte explícitamente.
+- Idiomas soportados limitados a inglés y ruso; el castellano no figura entre los idiomas declarados.
+- El número de parámetros activos no está disponible, lo que dificulta estimar coste de inferencia por token.
+- No hay benchmarks verificados que respalden comparaciones con otros modelos; la model card desaconseja usar los datos históricos de 48Q como puntuación actual.
+- El repositorio pesa 63,9 GB; verificar el manifiesto SHA-256 antes de ejecutar.
+- En despliegue, colocar expertos en RAM exige memoria del sistema abundante y un build reciente de llama.cpp con soporte para la familia del modelo.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe cumplir también las condiciones del modelo base y de las variantes intermedias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Aperfold/Dabl-1-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Ecosistema Tavi Desktop y Tavi Code: https://aperfold.vercel.app/#ecosystem
-- Guia de hardware: https://aperfold.vercel.app/#hardware
-- Thread 1 Arena (demo): https://huggingface.co/spaces/Aperfold/Thread-1-Arena
-- Dataset de benchmark: https://huggingface.co/datasets/Aperfold/MoA-Reasoning-Bench
-- Thread 1 (modelo hermano): https://huggingface.co/Aperfold/Thread-1-73B-GGUF
-- Fimno 1 (modelo hermano): https://huggingface.co/Aperfold/Fimno-1-9B-GGUF
+- Variante uncensored: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- GGUF abliterated de referencia: https://huggingface.co/Abiray/Qwen4-35B-A3B-Uncensored-abliterated-i1-GGUF
+- Aplicaciones Tavi: https://aperfold.vercel.app/#ecosystem
+- Manifiesto SHA-256: ./SHA256SUMS.txt (incluido en el repositorio)
+- Procedencia del modelo: ./NOTICE.md (incluido en el repositorio)
+- Licencia: ./LICENSE (incluida en el repositorio)

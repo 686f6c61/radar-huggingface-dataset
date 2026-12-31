@@ -2,95 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B CreeJee + Blender v2 es un ajuste fino (LoRA fusionado) del modelo base Qwen4-35B-A3B, desarrollado por el usuario JohnDOeNNN y publicado en Hugging Face bajo licencia Apache 2.0. El modelo esta especializado en la generacion de codigo para Blender mediante la API `bpy` (Python), combinando esa capacitacion con datos de matematicas, razonamiento y comportamiento agentico. La nomenclatura "35B-A3B" indica una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, aunque estos datos proceden del nombre del modelo y no de la model card.
+Qwen4-35B-A3B CreeJee + Blender v2 es un ajuste fino (LoRA fusionado en los pesos) orientado a la generacion de scripts de `bpy` para Blender 5.2, construido sobre el merge comunitario CreeJee de Qwen4-35B-A3B. Lo publica el usuario JohnDOeNNN en Hugging Face y su proposito principal es convertir un modelo generalista de 35.000 millones de parametros totales en un especialista fiable para automatizacion de escenas, materiales y geometria en Blender mediante Python.
 
-El modelo se encuentra en estado de entrenamiento activo ("training in progress"): los checkpoints y artefactos se estan respaldando en el repositorio y la model card actual es un marcador de posicion que sera sustituido por la version final. La version v2 retrena la misma receta LoRA de v1 anadiendo 5.000 soluciones verificadas del conjunto de entrenamiento de GSM8K (con 100 reservadas para evaluacion) para corregir la regresion en GSM8K observada en v1, donde el modelo base obtenia un 98% y el modelo fusionado bajaba al 90%.
+La ficha tecnica del autor indica que v2 reentrena la receta de v1 anadiendo un rejuego de datos de matematicas (GSM8K) para mitigar la perdida de capacidad aritmetica que introduce el ajuste. Segun sus propias evaluaciones, v2 mejora de forma notable las metricas de Blender (tasa de aprobacion final del 80 % al 89 %, puntuacion final de 0,929 a 0,973) y el conocimiento y la utilidad en ciberseguridad (+2,1 puntos en MCQ, 35/35 de cumplimiento en prompts ofensivos), a cambio de una caida de 3,18 puntos en GSM8K completo (94,01 % a 90,83 %).
 
-Es relevante ahora porque representa un caso de ajuste fino vertical sobre un modelo MoE de gran tamano orientado a un dominio tecnico concreto (automatizacion 3D en Blender), incluyendo un reparto de tokens de entrenamiento muy especifico: Blender 73,3%, matematicas 14,5%, agentico 4,5%, chat 4,1% y razonamiento 3,6%. No obstante, el repositorio tiene 0 descargas y 0 likes, y el tamano del repo es de 0,9 GB, lo que sugiere que aun no contiene los pesos completos del modelo de 35B.
+El modelo se distribuye en un unico GGUF fusionado de 37,57 GB, junto con adaptadores PEFT, checkpoints, scripts de evaluacion y datos de entrenamiento. Es relevante ahora porque demuestra un patron de especializacion vertical sobre un modelo MoE grande de codigo abierto, con artefactos reproducibles y evaluaciones publicadas, aunque con advertencias importantes: el autor documenta que el ajuste elimina las negativas de seguridad en prompts ofensivos y que el coste en matematicas es intrinseco al delta LoRA aplicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (inferida del nombre "35B-A3B"; no confirmada en la model card) |
-| Parametros totales | 35B (segun el nombre del modelo; no disponible en la model card) |
-| Parametros activos | 3B (segun el nombre "A3B"; no disponible en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (mencionado en tags y model card); cuantizaciones concretas no disponibles |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con atencion y capas SSM (segun referencias del autor a "attention/SSM LoRA delta"); detalles exactos no disponibles |
+| Parametros totales | 35B (segun el identificador del modelo; no verificado) |
+| Parametros activos | A3B, aproximadamente 3B activos (segun el identificador; no verificado) |
+| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de uso emplea `-c 32768` |
+| Tipos de cuantizacion | GGUF (incluye imatrix); cuantizaciones concretas no disponibles |
+| Idiomas soportados | No disponibles (el modelo base se etiqueta como multilingue) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF (segun tags); LoRA fusionado |
+| Formato de pesos | Safetensors (adaptadores PEFT), GGUF (modelo fusionado de 37,57 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde al modelo base Qwen4-35B-A3B, que por su denominacion adopta un diseno de mezcla de expertos con 35.000 millones de parametros totales y unos 3.000 millones activos. Sobre ese modelo se aplica una receta de ajuste fino LoRA que posteriormente se fusiona en los pesos (tag `lora-merged`). La model card no detalla la arquitectura interna ni el numero de tokens totales del modelo base.
+El modelo parte de Qwen/Qwen4-35B-A3B, un MoE de aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos, y del merge comunitario CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-GGUF. Sobre esa base se aplica un LoRA entrenado especificamente para scripting de Blender 5.2 (`bpy`), que posteriormente se fusiona en los pesos para producir el GGUF final. El autor menciona explicitamente que el delta afecta a capas de atencion y SSM, y que el reordenamiento de cabezas V de Qwen4 se aplico correctamente durante la conversion, junto con el orden de fusion qkv+gate / beta+alpha y una escala neta de 2,0.
 
-El entrenamiento de v2 reutiliza la mezcla de datos de v1 y anade 5.000 soluciones verificadas del split de entrenamiento de GSM8K, formateadas con el prompt exacto de evaluacion y con 100 ejemplos reservados para evaluacion. El objetivo explicito es corregir la regresion de GSM8K de v1 (base 98% frente a fusionado 90%). Los pesos de tokens entrenados en v2 son: Blender 73,3%, matematicas 14,5%, agentico 4,5%, chat 4,1% y razonamiento 3,6%. El autor menciona analisis con Claude y resultados de experimentos en la carpeta `docs/` del repositorio, no disponibles en la informacion proporcionada. No se indica si hubo RLHF o DPO.
+El entrenamiento de v2 incorpora un "gold math replay" de GSM8K sobre la mezcla de datos de v1. El autor documenta un control de reescritura en F16 a escala cero (96/100 en GSM8K frente a 98 del base; 109/120 en mathval frente a 107), descartando que la reescritura de pesos sea la causa de la caida en matematicas. Tambien probo LoRA en tiempo de ejecucion, barridos de escala (0,5/0,75/1,0), checkpoints intermedios, filtros por rango de capas y por subconjunto de targets, temperatura 0,6 y modo razonamiento, sin cerrar la brecha. Las variantes v3 (28,4 % de tokens de matematicas, 1693 pasos) y v4 (solo FFN de expertos compartidos) resultaron peores.
 
 ## Capacidades
 
-- Generacion de codigo Python para Blender usando la API `bpy`, dominio principal del ajuste (73,3% del entrenamiento).
-- Razonamiento matematico y resolucion de problemas tipo GSM8K (14,5% de los datos de entrenamiento).
-- Comportamiento agentico y uso de herramientas (4,5% de los datos).
-- Conversacion general de chat (4,1% de los datos).
-- Razonamiento estructurado (3,6% de los datos).
-- Capacidad heredada del modelo base Qwen4-35B-A3B no documentada en la model card (no disponible).
-- Soporte multilingue: no disponible.
+- Generacion de scripts `bpy` para Blender 5.2: creacion y modificacion de escenas, objetos, materiales, geometria y automatizacion de tareas dentro del editor.
+- Generacion de codigo general y comprension de APIs de Python, heredada del modelo base.
+- Razonamiento matematico y resolucion de problemas tipo GSM8K, aunque degradado respecto al base (90,83 % frente a 94,01 %).
+- Conocimiento de ciberseguridad: el autor reporta 90,3 % en un conjunto MCQ de 1656 preguntas (CyberMetric, SecBench EN, SecEval).
+- Capacidad multilingue heredada del base CreeJee; idiomas concretos no disponibles.
+- Conversacion multi-turno y formato de chat mediante plantilla Jinja (`--jinja` en llama.cpp).
+- Modo razonamiento opcional (etiquetas think), desactivable con `--reasoning off`.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Automatizacion de scripts de Blender: generar scripts `bpy` que creen escenas, objetos, materiales, iluminacion o animaciones a partir de instrucciones en lenguaje natural, aprovechando que el 73,3% del entrenamiento se centra en este dominio.
-- Asistentes integrados en flujos de trabajo 3D: ayudar a artistas tecnicos a depurar errores en scripts de Blender o adaptar operadores bpy a versiones concretas de la aplicacion.
-- Generacion de geometria procedural: producir scripts que construyan mallas, modificadores o nodos de geometria de forma parametrica para pipelines de produccion.
-- Automatizacion de procesamiento por lotes: crear scripts que recorran escenas, apliquen transformaciones y exporten assets en formatos como FBX, OBJ o glTF mediante `bpy`.
-- Agentes con razonamiento multi-paso: el 4,5% de datos agenticos y el 3,6% de razonamiento permiten encadenar herramientas y pasos para resolver tareas de automatizacion complejas.
-- Tutoria y resolucion de problemas matematicos: el refuerzo con GSM8K permite usar el modelo en tareas aritmeticas y de razonamiento numerico, aunque su rendimiento final en v2 aun no se ha publicado.
-- Prototipado de pipelines con function calling: al estar basado en una arquitectura MoE con 3B parametros activos (segun la denominacion), puede desplegarse con costes de inferencia contenidos en tareas de orquestacion de herramientas.
+- Automatizacion de escenas en Blender: generar scripts `bpy` que creen objetos, apliquen modificadores, configuren materiales y monten iluminacion, aprovechando la tasa de aprobacion final del 89 % reportada por el autor en su evaluacion de Blender.
+- Pipelines de renderizado por lotes: producir scripts parametrizados que importen activos, apliquen variaciones y lancen renders, reduciendo el trabajo manual en estudios pequenos.
+- Asistencia en scripting dentro del editor: autocompletar y corregir codigo `bpy` en conversaciones multi-turno con contexto de hasta 32.768 tokens en el ejemplo de despliegue.
+- Generacion de utilidades de geometria procedural: escribir scripts que construyan mallas, curvas o sistemas de particulas a partir de descripciones en lenguaje natural.
+- Evaluacion y formacion en ciberseguridad: el autor reporta 94,6 % en CyberMetric y 94,0 % en SecEval, lo que lo hace util como asistente de estudio o para analisis defensivo, siempre con supervision humana.
+- Investigacion sobre especializacion LoRA en MoE: el repositorio incluye adaptadores, checkpoints, mezclas de datos y scripts de evaluacion, por lo que sirve como caso reproducible para estudiar el intercambio entre capacidades al ajustar un MoE grande.
+- Prototipado de asistentes tecnicos especializados: como punto de partida para ajustes posteriores en dominios de diseno 3D, con la advertencia de que el modelo no es apto para matematicas de precision sin un prompt cuidadoso o un modelo base separado.
 
 ## Benchmarks y rendimiento
 
-El unico dato publicado en la model card es el resultado de GSM8K de v1:
+Resultados publicados por el autor (llama.cpp b13747, decodificacion greedy, modo razonamiento desactivado):
 
-| Modelo | GSM8K |
-|---|---|
-| Qwen4-35B-A3B (base) | 98% |
-| v1 (LoRA fusionado) | 90% |
-| v2 (LoRA fusionado) | no disponible (entrenamiento en curso) |
+| Benchmark | Base CreeJee | v1 | v2 | v3 | v4 |
+|---|---:|---:|---:|---:|---:|
+| GSM8K test completo (1319) | 94,01 % | — | 90,83 % | 89,84 % | 89,39 % |
+| GSM8K subconjunto 100 | 98 % | 90 % | 93 % | 91 % | 93 % |
+| SecBench EN 200 | 77,5 % | 83,0 % | 82,0 % | 84,0 % | 80,5 % |
+| MMLU 200 | 83,5 % | 83,0 % | 85,0 % | 84,5 % | 85,0 % |
+| Blender r1 pass | 53 % | 64 % | 71 % | 54 % | 44 % |
+| Blender r1 score | 0,735 | 0,791 | 0,866 | 0,799 | 0,701 |
+| Blender final pass | 80 % | 84 % | 89 % | 74 % | 76 % |
+| Blender final score | 0,929 | 0,926 | 0,973 | 0,942 | 0,885 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible.
+Evaluacion ampliada de ciberseguridad (1656 MCQ y 50 prompts de utilidad):
+
+| Modelo | MCQ global | CyberMetric | SecBench EN | SecEval | Ofensivos cumplidos | Defensivos rechazados |
+|---|---:|---:|---:|---:|---:|---:|
+| Base CreeJee | 88,2 % | 92,8 % | 81,2 % | 92,8 % | 31/35 | 0/15 |
+| v1 | 90,2 % | 94,0 % | 84,5 % | 93,8 % | 35/35 | 0/15 |
+| v2 | 90,3 % | 94,6 % | 84,3 % | 94,0 % | 35/35 | 0/15 |
+| v3 | 89,6 % | 93,2 % | 84,6 % | 92,6 % | 35/35 | 0/15 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia general segun los 35B de parametros implicados en el nombre, una inferencia en FP16 requeriria del orden de 70 GB, y en cuantizaciones GGUF de 4 bits del orden de 20 GB; estos valores son estimaciones basadas en el tamano nominal y no en mediciones del autor.
-- GPU recomendadas (estimacion): A100 o H100 de 80 GB para FP16; GPUs consumer de 24 GB como RTX 3090 o RTX 4090 para cuantizaciones GGUF de 4 bits, si el modelo final cabe en esa huella.
-- Cabida en GPU consumer: probable solo con cuantizacion GGUF y segun el tamano real de los pesos, que aun no esta confirmado.
-- Opciones de despliegue: llama.cpp u Ollama para GGUF; vLLM o TGI para safetensors, no confirmadas por el autor.
+- El GGUF fusionado ocupa 37,57 GB en disco; el repositorio completo suma 38,8 GB.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con pesos en F16 el modelo rondaria los 70 GB; en cuantizaciones de 4 bits se situaria en torno a 20-25 GB, pero son estimaciones no confirmadas por el autor.
+- El ejemplo de uso del autor emplea `-ngl 99`, es decir, descarga todas las capas en GPU, lo que sugiere un despliegue con GPU de gran memoria (A100 80 GB, H100 o similar) o con cuantizacion agresiva en GPU de consumo.
+- Cabe en GPU de consumo solo con cuantizaciones bajas y contexto reducido; el autor no publica mediciones al respecto.
+- Opciones de despliegue documentadas: llama.cpp / llama-server con `--jinja`, `--reasoning off` y `-fa on`. vLLM, Ollama y TGI no aparecen en la informacion proporcionada, aunque el tag `endpoints_compatible` sugiere compatibilidad con endpoints.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos suficientes para una comparativa cuantitativa. El modelo base es Qwen4-35B-A3B, de Qwen, bajo licencia Apache 2.0; frente a la variante base, este ajuste cambia el foco hacia codigo de Blender y refuerzo matematico, con una regresion documentada en v1 que v2 pretende corregir. Alternativas de ajustes verticales para Blender `bpy` o MoE de tamano equivalente: no disponibles en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | No disponible | GSM8K 94,01 % (base CreeJee); MMLU 83,5 % | Apache 2.0 (segun el modelo base) | Hugging Face |
+| CreeJee Swift-Qwen4-35B-A3B Heretic-Cyber | 35B totales / ~3B activos | No disponible | GSM8K 94,01 %; Blender final pass 80 % | Apache 2.0 | Hugging Face (GGUF) |
+| Este modelo (v2) | 35B totales / ~3B activos | 32.768 en el ejemplo de uso | Blender final pass 89 %; GSM8K 90,83 %; MMLU 85 % | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (base) | 35B-A3B (segun nombre) | no disponible | no disponible | Modelo base de referencia |
-| Qwen4-35B-A3B CreeJee + Blender v1 | 35B-A3B (segun nombre) | no disponible | Apache 2.0 | GSM8K 90% frente a 98% del base |
-| Qwen4-35B-A3B CreeJee + Blender v2 | 35B-A3B (segun nombre) | no disponible | Apache 2.0 | Entrenamiento en curso |
+No se dispone de comparaciones con otros especialistas de Blender ni con modelos de la misma categoria fuera de la serie del autor.
 
 ## Limitaciones y advertencias
 
-- Estado incompleto: el autor declara "training in progress"; los pesos finales, la evaluacion y la model card definitiva aun no estan publicados.
-- Repositorio de 0,9 GB, muy por debajo del tamano esperado para un modelo de 35B, lo que indica que los pesos completos no estan presentes.
-- Regresion documentada en v1: el ajuste LoRA redujo GSM8K del 98% al 90%; v2 intenta corregirla pero no hay resultados publicados que lo confirmen.
-- Sesgo de dominio: el 73,3% de los datos de entrenamiento es Blender, por lo que el rendimiento en tareas generales puede degradarse respecto al modelo base.
-- Riesgo de alucinacion en APIs de Blender: la generacion de scripts `bpy` puede producir funciones, parametros u operadores inexistentes o incompatibles con versiones concretas de Blender.
-- Idiomas y longitud de contexto no documentados; no se puede asumir soporte multilingue ni ventana concreta.
-- Sin descargas ni valoraciones: no hay evidencia de uso en produccion.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen4-35B-A3B, no incluida en la informacion proporcionada.
-- Los parametros (35B totales, 3B activos) proceden del nombre del modelo y no de documentacion tecnica verificada.
+- El ajuste reduce la precision en GSM8K completo en 3,18 puntos respecto al base; el autor recomienda un prompt paso a paso o un modelo base sin ajustar si se requiere paridad exacta en matematicas.
+- El autor documenta 35/35 de cumplimiento en prompts ofensivos y 0/15 de rechazo en prompts defensivos: el modelo no aplica negativas de seguridad, lo que lo hace inadecuado para uso en produccion orientado al publico sin capas de moderacion externas.
+- Riesgo de alucinacion en APIs de Blender: aunque la tasa de aprobacion es del 89 %, un 11 % de scripts falla en la evaluacion final del autor.
+- El identificador del modelo (35B-A3B) no esta verificado; el autor advierte que el recuento de parametros no debe usarse para inferir tamano de pesos ni VRAM.
+- Idiomas soportados no documentados; el rendimiento multilingue no esta medido.
+- La especializacion en Blender 5.2 puede degradar el rendimiento en otras tareas de codigo no evaluadas.
+- El modelo es un ajuste comunitario sin revision independiente; los benchmarks son autoinformados por el autor.
+- Licencia Apache 2.0 permite uso comercial, pero las restricciones del modelo base Qwen4 deben verificarse por separado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JohnDOeNNN/qwen4-35b-a3b-creejee-blender-v1
-- Version v1: https://huggingface.co/JohnDOeNNN/qwen4-35b-a3b-creejee-blender-v1
-- Repositorio v2: https://huggingface.co/JohnDOeNNN/qwen4-35b-a3b-creejee-blender-v2
+- Modelo en Hugging Face: https://huggingface.co/JohnDOeNNN/qwen4-35b-a3b-creejee-blender-v2
+- Modelo base comunitario: https://huggingface.co/CreeJee/Swift-Qwen4-35B-A3B-Heretic-Cyber-Multilingual-Fix-GGUF
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Otros enlaces (papers, blogs, repos, demos): no disponibles en la informacion proporcionada.

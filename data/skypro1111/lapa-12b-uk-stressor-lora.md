@@ -2,104 +2,119 @@
 
 ## Resumen
 
-`skypro1111/lapa-12b-uk-stressor-lora` es un adaptador LoRA, junto con una cabeza personalizada `VowelStressHead`, que convierte el modelo base `lapa-llm/lapa-12b-pt` (arquitectura Gemma-3 de 12B) en un codificador bidireccional especializado en predicción de acento léxico (estrés) del ucraniano. Resuelve un problema concreto: asignar el acento correcto a palabras en texto ucraniano, incluyendo casos de homógrafos y desambiguación que dependen de contexto posterior al token objetivo, algo imposible para un decoder causal.
+Lapa-12B Ukrainian Lexical Stress Teacher (v16) es un adaptador LoRA acompañado de una cabeza personalizada (`VowelStressHead`) que predice la posición del acento léxico en palabras ucranianas, desarrollado por el usuario skypro1111 sobre el modelo base `lapa-llm/lapa-12b-pt` (arquitectura Gemma 3 de 12B parámetros). El problema que resuelve es la desambiguación de homógrafos y la acentuación correcta en contextos discursivos donde la palabra discriminante puede aparecer antes o después del homógrafo, algo crítico para síntesis de voz (TTS) en ucraniano.
 
-La relevancia técnica del proyecto está en su doble papel: se usó como modelo profesor y árbitro de anotación junto a `skypro1111/xlmr-large-uk-stressor` (560M) para construir el dataset `skypro1111/uk-stress-dataset` y para destilar un modelo compacto (`skypro1111/lilstressor-uk`, 22,6M). El adaptador pesa unos 276 MB frente a los 24 GB del base, y se puede ejecutar en 4-bit NF4 con aproximadamente 7,1 GB de VRAM.
+La innovación principal consiste en convertir el decodificador causal Gemma 3 en un codificador bidireccional completo mediante desenmascaramiento de atención estilo LLM2Vec en las 48 capas de texto, lo que permite que el modelo "vea" tanto contexto a la izquierda como a la derecha. El repositorio solo contiene los pesos del adaptador y la cabeza (~276 MB) en lugar de los 24 GB del modelo base.
 
-El repositorio tiene 41 descargas, 0 likes, y fue creado el 23 de diciembre de 2026 (actualizado el 27 de diciembre de 2026).
+El modelo está marcado como **archivado (legacy v16)** por el propio autor, que recomienda las versiones v22 de los modelos `modern-liberta-large-uk-stressor` y `roberta-wechsel-large-uk-stressor` (con hasta +5 puntos porcentuales en UK-StressBench v1.0.2). Se conserva únicamente por reproducibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional (Gemma3TextModel, 48 capas, hidden=3840) con atención desenmascarada LLM2Vec + LoRA QLoRA (r=32, alpha=64, dropout=0.05) sobre las 7 proyecciones lineales y cabeza personalizada `VowelStressHead` (head_dim=512) |
-| Parametros totales | 12B en el modelo base; adaptador + cabeza ~276 MB (LoRA ~262 MB en bf16 + cabeza ~14 MB en fp32) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | max_len=512 durante el entrenamiento; visibilidad completa hacia atrás y hacia delante en esa ventana |
-| Tipos de cuantizacion | 4-bit NF4 (bnb_4bit_compute_dtype=bfloat16, double quant activada); adaptador en bf16 safetensors |
+| Arquitectura | Transformer bidireccional (Gemma 3 12B adaptado con desenmascaramiento de atención estilo LLM2Vec) + LoRA + cabeza `VowelStressHead` |
+| Parametros totales | ~276 MB en adaptador y cabeza (base de 12B congelada, ~24 GB) |
+| Parametros activos | no disponible |
+| Longitud de contexto | hasta 512 tokens de visibilidad bidireccional en atención completa y deslizante |
+| Tipos de cuantizacion | 4-bit NF4 (QLoRA para entrenamiento; inferencia en ~7,1 GB VRAM) |
 | Idiomas soportados | ucraniano (uk) |
 | Licencia | gemma |
-| Formato de pesos | safetensors con librería PEFT; repo de 0,3 GB |
+| Formato de pesos | safetensors (PEFT/LoRA, bf16 para adaptador, fp32 para la cabeza) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `lapa-llm/lapa-12b-pt` (`Gemma3ForConditionalGeneration`, revision `b8687549c90a72be2fca579664d3c6e0117b8c8d`) y aplica cuatro modificaciones arquitectónicas: (1) se eliminan `vision_tower`, `multi_modal_projector` y `lm_head`, conservando solo el transformer de texto de 48 capas; (2) se desenmascara la atención con el enfoque LLM2Vec (`use_bidirectional_attention=True`, `is_causal=False` en los 48 módulos, y una máscara booleana 4D pasada a `full_attention` y `sliding_attention`); (3) se adapta con QLoRA (r=32, alpha=64, dropout=0.05) en `q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj`; (4) se añade `VowelStressHead(3840 → 512)` con pooling por palabra sobre subwords, embeddings de caracteres (`vocab_size=426`), posiciones directas e inversas, convolución residual `Conv1d(k=5)`, máscara de vocales con `-1e4` que impide predicciones fuera de vocales y clase NO_STRESS.
+El modelo parte de `lapa-llm/lapa-12b-pt` (revisión `b8687549c90a72be2fca579664d3c6e0117b8c8d`), un decodificador multimodal `Gemma3ForConditionalGeneration`. El autor aplica cuatro modificaciones: (1) eliminación de `vision_tower`, `multi_modal_projector` y `lm_head`, conservando solo los 48 capas del transformer de texto (hidden=3840); (2) desenmascaramiento bidireccional de la atención en las 48 capas (`use_bidirectional_attention=True`, `is_causal=False` en cada módulo de atención), con máscara booleana 4D no-padding propagada a los dos tipos de capa (`full_attention` y `sliding_attention`); (3) adaptación QLoRA con r=32, α=64, dropout=0,05 sobre las 7 proyecciones lineales de las 48 capas (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`); (4) cabeza custom `VowelStressHead(d_teacher=3840, head_dim=512)` con pooling de subword a palabra basado en offsets, CNN por carácter (kernel k=5), codificaciones posicionales, máscara de vocales y token `NO_STRESS`.
 
-La verificación de bidireccionalidad (`bidi-check`) se hizo mediante un test de perturbación sobre la versión real en 4-bit: modificar la última palabra del enunciado altera el estado oculto del primer token, mientras que en el control causal permanece invariable. El entrenamiento se realizó en una RTX 3090 Ti (24 GB) en 4-bit NF4 con gradient checkpointing non-reentrant, `max_len=512` y batch efectivo de 32 (batch 8 × acumulación 4), en cuatro fases con pérdida Marginal NLL doublet-aware y pesos de clase (`lex_homograph=8.0`, `gram_homograph=5.0`, `oov=2.0`, `unambig=1.0`, `mono=0.25`, `no_vowel=0.1`). La model card solo detalla la fase 1 (adaptación a atención bidireccional y anotación base); el detalle de las fases restantes está truncado en la información disponible.
+El entrenamiento se realizó sobre el dataset `skypro1111/uk-stress-dataset` (creado junto con `skypro1111/xlmr-large-uk-stressor`) y se usó como maestro discursivo y árbitro de anotación. Se verificó la bidireccionalidad con un test de perturbación automática: cambiar la última palabra de una frase modifica el estado oculto del primer token (y no en el control causal). El modelo se usó para distilar después el modelo compacto `lilstressor-uk` (22,6M parámetros). No se especifica el número exacto de tokens de entrenamiento ni la composición completa del dataset en la información disponible.
 
 ## Capacidades
 
-- Predicción de acento léxico (estrés) en texto ucraniano, con modo TTS de un único acento por palabra.
-- Desambiguación de homógrafos a nivel léxico y gramatical (métricas `head_homographs` y `longtail_homographs`).
-- Resolución de anáfora, catáfora y coherencia discursiva entre oraciones gracias a la atención bidireccional sobre 512 tokens.
-- Manejo de nombres OOV y neologismos (categoría específica del benchmark).
-- Robustez ante ruido de carácter (sustitución `ґ → г`: 98,0% frente al 86,0% de XLM-R Large).
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en el adaptador final; el modelo base sí era multimodal pero los componentes de visión y `lm_head` fueron eliminados.
+- Predicción de acento léxico en ucraniano con modo estricto de acento único (single-stress TTS).
+- Desambiguación de homógrafos con contexto discursivo bidireccional.
+- Manejo de anáfora inversa, catáfora prospectiva ("lookahead") y cambios de tema entre frases.
+- Robustez ante ruido de sustitución de caracteres (`ґ → г`).
+- Cobertura de nombres propios y neologismos fuera de vocabulario (OOV).
+- Integración como teacher model para destilación y como árbitro de anotación de datasets.
+- Salida diseñada para TTS: token especial `NO_STRESS` para casos no aplicables.
+- Inferencia standalone en 4-bit NF4 sin necesidad del checkpoint completo de 12B.
+- No dispone de tool calling, agentes, visión ni capacidades multimodales tras recortar `vision_tower`.
 
 ## Casos de uso
 
-- Síntesis de voz (TTS) en ucraniano: el modelo genera la posición del acento por palabra en modo single-stress, listo para alimentar un frontend fonético que evite errores de pronunciación.
-- Anotación de corpus lingüísticos: se empleó como profesor/árbitro para construir `skypro1111/uk-stress-dataset`, un caso reproducido por quien necesite etiquetar datos de estrés a gran escala.
-- Destilación de modelos compactos: sirve como referencia para entrenar modelos ligeros como `lilstressor-uk` (22,6M) para despliegue en producción.
-- Desambiguación de homógrafos en diccionarios y correctores ortográficos: las métricas en `head_homographs` (97,88% macro-F1) y `longtail_homographs` (97,08%) lo hacen apto para aplicar acento a entradas ambiguas según el contexto.
-- Procesamiento de diálogos y preguntas-respuestas: la atención bidireccional da 87,50% en `dialogue_qa`, relevante para sistemas que resuelven el acento cuando la palabra discriminante aparece en la respuesta.
-- Normalización de texto para asistentes de voz y lectura: su modo robusto ante ruido (`ґ → г`, 98,0%) permite usarlo sobre transcripciones automáticas con errores ortográficos de conversión.
-- Evaluación comparativa de estrés ucraniano: sus cifras en UK-StressBench v1 y UNLP 2025 (82,79% macro-F1 oficial) permiten usarlo como línea base reproducible para experimentos.
+- Acentuación automática en pipelines de TTS ucraniano: el modelo predice la sílaba tónica de cada palabra homógrafa usando hasta 512 tokens de contexto bidireccional, reduciendo errores de pronunciación en cadenas de síntesis de voz.
+- Desambiguación en diálogos pregunta-respuesta: la métrica `dialogue_qa` (87,50%) muestra que el acceso a la respuesta siguiente permite acentuar correctamente homógrafos que dependen del turno del interlocutor.
+- Control de calidad de datasets de acentuación: dado su rol como árbitro de anotación junto a XLM-R Large, es útil para validar etiquetas en nuevas muestras de texto.
+- Generación de maestros para destilación: su salida en `discourse_cross_sent` (78,79% de precisión de par estricta) sirve como teacher de modelos pequeños como `lilstressor-uk` (22,6M).
+- Procesamiento de textos con catáfora ("lookahead"): útil en titulares, guiones y diálogos donde el término discriminante está en la frase siguiente; la métrica `cataphora_lookahead` alcanza el 70,45% y el 100% en `cross_sent_lookahead_v1`.
+- Normalización previa a locución profesional (audiolibros, doblaje): maneja cambios de tema (`topic_pivot`, 83,72%) y frases cortas (99,38% de precisión objetivo).
+- Investigación sobre arquitecturas bidireccionales con LLMs causales: el código y las modificaciones de atención están documentadas en la model card y sirven como referencia reproducible.
+- Robustez en textos con errores tipográficos: la métrica `robustness_noise` (98,31%) lo hace útil para fuentes de baja calidad o introducidas por OCR.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / Metrica | Lapa 12B v16 (bidi) | XLM-R Large v16 | LilStressor v17 (22,6M) |
+| Metrica | Lapa 12B v16 (bidi) | XLM-R Large v16 | LilStressor v17 (22,6M) |
 |---|---:|---:|---:|
 | UK-StressBench v1 Composite | 93,69% | 93,59% | 89,67% |
-| discourse_cross_sent (Strict Pair Acc, 165 pares) | 78,79% | 74,55% | 52,73% |
-| short_phrases (Target Acc) | 99,38% | 99,07% | 98,45% |
-| unambig_and_morph (Target Acc) | 99,51% | 99,48% | 99,40% |
-| robustness_noise (Target Acc) | 98,31% | 96,20% | 98,73% |
-| head_homographs (Macro-F1) | 97,88% | 99,16% | 97,31% |
-| longtail_homographs (Macro-F1) | 97,08% | 97,40% | 95,57% |
-| oov_names_neologisms (Target Acc) | 90,45% | 92,27% | 92,73% |
+| `discourse_cross_sent` (Strict Pair Acc, 165 pares) | 78,79% | 74,55% | 52,73% |
+| `short_phrases` (Target Acc) | 99,38% | 99,07% | 98,45% |
+| `unambig_and_morph` (Target Acc) | 99,51% | 99,48% | 99,40% |
+| `robustness_noise` (Target Acc) | 98,31% | 96,20% | 98,73% |
+| `head_homographs` (Macro-F1) | 97,88% | 99,16% | 97,31% |
+| `longtail_homographs` (Macro-F1) | 97,08% | 97,40% | 95,57% |
+| `oov_names_neologisms` (Target Acc) | 90,45% | 92,27% | 92,73% |
 | UNLP 2025 Official Macro-F1 | 82,79% | 84,85% | 80,94% |
 | UNLP 2025 Doublet-Aware (PR#3) Macro-F1 | 88,95% | 90,90% | 87,44% |
 | UNLP 2025 Unambiguous Acc | 99,25% | 99,24% | 99,46% |
-| Latencia (RTX 3090 Ti, 4-bit NF4 + bf16) | 31,9 ms/item | 8,0 ms/item | 4,49 ms (CPU 4T) |
 
-Desglose de `discourse_cross_sent` (Strict Pair Accuracy): `anaphora_back` 73,68%; `cataphora_lookahead` 70,45% (incluye 22/22 pares en `cross_sent_lookahead_v1`); `dialogue_qa` 87,50% (+15,0 pp sobre XLM-R Large); `topic_pivot` 83,72%; `robustness_noise` (`ґ → г`) 98,0%.
+Desglose de `discourse_cross_sent`: `anaphora_back` 73,68%; `cataphora_lookahead` 70,45% (100% en `cross_sent_lookahead_v1`, 22/22); `dialogue_qa` 87,50% (+15,0 pp sobre XLM-R Large); `topic_pivot` 83,72%; `robustness_noise` (`ґ → г`) 98,0% frente a 86,0% en XLM-R Large.
+
+Latencia: 31,9 ms por ítem en RTX 3090 Ti con 4-bit NF4 + bf16, frente a 8,0 ms de XLM-R Large y 4,49 ms de `lilstressor-uk` en CPU de 4 hilos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 7,1 GB en 4-bit NF4 para el modelo base más adaptador y cabeza; el repo del adaptador ocupa 0,3 GB.
-- GPU recomendadas: el entrenamiento se realizó en una RTX 3090 Ti (24 GB), lo que marca un mínimo práctico para fine-tuning; la inferencia en 4-bit cabe en GPUs consumer de gama alta (3090, 3090 Ti, 4090, 4080 con margen) y en GPUs de datacenter (A100, H100).
-- Cabe en GPU consumer: sí, en modelos con al menos 8 GB de VRAM en cuantización NF4 (sin margen para el contexto completo de 512 tokens en tarjetas de 8 GB).
-- Opciones de despliegue: la model card describe un inferencia standalone en 4-bit NF4; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 31,9 ms por ítem en RTX 3090 Ti con 4-bit NF4 + bf16. No hay datos de throughput ni de latencia en otras GPUs.
+- VRAM estimada: ~7,1 GB en 4-bit NF4 + bf16 para el stack completo (base Gemma 3 12B congelada + adaptador + cabeza).
+- GPU recomendadas: RTX 3090 Ti (referencia medida: 31,9 ms por ítem) u otras GPU con 8+ GB de VRAM.
+- Cabe en GPU de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090 y similares; requiere aproximadamente 8 GB de VRAM con cuantización NF4.
+- El adaptador solo ocupa ~276 MB (adaptador ~262 MB en bf16 + cabeza ~14 MB fp32), pero cargarlo exige el modelo base completo.
+- Opciones de despliegue: inferencia standalone documentada en 4-bit NF4; la librería declarada es `peft`, compatible con transformers/PEFT. No se detallan integraciones específicas con vLLM, llama.cpp u Ollama.
+- Latencia medida: 31,9 ms por ítem en RTX 3090 Ti; el modelo no es el más rápido de la familia, la alternativa alumna (`lilstressor-uk`) corre en 4,49 ms en CPU 4T.
+- Para entrenamiento o ajuste fino se necesita hardware superior al de inferencia (no disponible en la información proporcionada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (UNLP 2025 oficial) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Lapa 12B v16 (bidi) | 12B base + adaptador | 512 | 82,79% macro-F1 | gemma | Hugging Face, 41 descargas |
-| XLM-R Large v16 | ~560M | no disponible | 84,85% macro-F1 | no disponible | Hugging Face (`skypro1111/xlmr-large-uk-stressor`) |
-| LilStressor v17 | 22,6M | no disponible | 80,94% macro-F1 | no disponible | Hugging Face (`skypro1111/lilstressor-uk`) |
+| Modelo | Parametros | Contexto | UKSB Composite | Licencia | Estado |
+|---|---|---|---|---|---|
+| `skypro1111/lapa-12b-uk-stressor-lora` (v16) | ~276 MB adaptador sobre 12B | 512 tokens bidi | 93,69% | gemma | Archivado (legacy v16) |
+| `skypro1111/modern-liberta-large-uk-stressor` (v22) | 410,1M | no disponible | 98,88% (UKSB) | no disponible | Activo, recomendado |
+| `skypro1111/roberta-wechsel-large-uk-stressor` (v22) | 356,7M | no disponible | 98,44% (UKSB) | no disponible | Activo, recomendado |
+| `skypro1111/lilstressor-uk` (v22_pure) | 22,61M | no disponible | 96,37% (UKSB) | no disponible | Activo, producción |
+| `skypro1111/lilstressor-uk-discdepth` (v22_pure) | 23,28M | no disponible | 83,00% (UNLP) | no disponible | Activo, research |
+| `skypro1111/xlmr-large-uk-stressor` (v16) | 560M | no disponible | 93,59% | no disponible | Referencia de comparación |
 
-Lapa 12B v16 destaca en `discourse_cross_sent` (78,79% frente a 74,55% de XLM-R Large), gracias a la atención bidireccional; XLM-R Large gana en macro-F1 oficial (84,85% vs 82,79%), homógrafos y OOV, con mucha menor latencia (8,0 ms frente a 31,9 ms).
+El modelo v16 ha sido superado por las versiones v22 de la familia en todas las métricas principales de UK-StressBench y en latencia (XLM-R Large: 8,0 ms vs 31,9 ms), por lo que su uso en producción no está recomendado.
 
 ## Limitaciones y advertencias
 
-- Licencia `gemma`: el uso comercial está sujeto a los términos de la licencia de Google Gemma; conviene revisarla antes de integrar en producción.
-- El modelo está especializado exclusivamente en ucraniano; no hay soporte multilingüe documentado.
-- El modo single-stress TTS impone un único acento por palabra; no se cubren palabras con acento doble o variantes dialectales.
-- `VowelStressHead` fuerza predicciones en vocales y prohíbe múltiples acentos, lo que puede ocultar errores en palabras con estructura anómala o préstamos.
-- El modelo es un codificador de 512 tokens; textos más largos deben segmentarse, y la dependencia de contexto entre oraciones más allá de esa ventana no está verificada.
-- El detalle de las fases 2 a 4 del entrenamiento no está disponible en la model card, por lo que no se puede confirmar la composición exacta del dataset de entrenamiento ni si hubo etapas de refinamiento adicionales.
-- Rendimiento inferior al de XLM-R Large en homógrafos de cabeza (97,88% vs 99,16% macro-F1) y en nombres OOV/neologismos (90,45% vs 92,27%), situaciones en las que conviene combinar o priorizar el modelo más pequeño.
-- No se documentan mitigaciones de sesgo todavía; el modelo trabaja sobre texto ucraniano y hereda el comportamiento de su base Gemma-3.
+- El autor marca el modelo como **archivado (legacy v16)** y recomienda migrar a las versiones v22; no se mantendrá actualizado.
+- La licencia `gemma` impone restricciones de uso comercial según los términos de uso de Gemma; revisar antes de desplegar en productos comerciales.
+- El modelo está especializado exclusivamente en ucraniano y en predicción de acento léxico; no es un LLM de propósito general y ha perdido la salida `lm_head`.
+- Requiere cargar el modelo base Gemma 3 de 12B (~24 GB originales), aunque cuantizado a NF4 ocupa ~7,1 GB; el adaptador solo no es funcional por sí mismo.
+- El contexto bidireccional se limita a 512 tokens, lo que puede afectar a discursos con dependencias acentuales a mayor distancia.
+- La precisión en catáforas "lookahead" (70,45%) y en `discourse_cross_sent` (78,79%) es sensiblemente inferior a la de frases cortas o no ambiguas (~99%), por lo que en esos casos hay margen de error notable.
+- La métrica `head_homographs` (97,88%) y `oov_names_neologisms` (90,45%) son inferiores a las de XLM-R Large (99,16% y 92,27%), indicando mayor debilidad en homógrafos frecuentes y nombres propios/no vistos.
+- Latencia alta (31,9 ms por ítem en RTX 3090 Ti) frente a alternativas más pequeñas; no apto para streaming de baja latencia.
+- El modelo no ha sido evaluado para otros idiomas ni tareas distintas de la acentuación; extrapolar su uso puede producir resultados no válidos.
+- Riesgo de alucinación en la predicción de acento: al tratarse de una tarea de clasificación por token, puede asignar posiciones de acento plausibles pero incorrectas en OOV y homógrafos atípicos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/skypro1111/lapa-12b-uk-stressor-lora
 - Modelo base: https://huggingface.co/lapa-llm/lapa-12b-pt
 - Dataset: https://huggingface.co/datasets/skypro1111/uk-stress-dataset
-- Modelo profesor XLM-R Large: https://huggingface.co/skypro1111/xlmr-large-uk-stressor
-- Modelo destilado: https://huggingface.co/skypro1111/lilstressor-uk
-- Model card en ucraniano: https://huggingface.co/skypro1111/lapa-12b-uk-stressor-lora/blob/main/README.md
-- Model card en inglés: https://huggingface.co/skypro1111/lapa-12b-uk-stressor-lora/blob/main/README.en.md
+- Teacher v22 LiBERTa Large: https://huggingface.co/skypro1111/modern-liberta-large-uk-stressor
+- Teacher v22 RoBERTa Wechsel Large: https://huggingface.co/skypro1111/roberta-wechsel-large-uk-stressor
+- Producción v22 `lilstressor-uk`: https://huggingface.co/skypro1111/lilstressor-uk
+- GitHub `lilstressor-uk`: https://github.com/skypro1111/lilstressor-uk
+- Research `lilstressor-uk-discdepth`: https://huggingface.co/skypro1111/lilstressor-uk-discdepth
+- GitHub `lilstressor-uk-discdepth`: https://github.com/skypro1111/lilstressor-uk-discdepth
+- Comparativa XLM-R Large v16: https://huggingface.co/skypro1111/xlmr-large-uk-stressor

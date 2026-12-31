@@ -1,130 +1,106 @@
 # kingjones777/Muse-Glimmer-30B-ROCmFP4-Strix-Halo-DFlash-GGUF
 
 ## Resumen
+Muse-Glimmer-30B-ROCmFP4-Strix-Halo-DFlash-GGUF es una cuantización en formato GGUF del modelo multimodal Muse-Glimmer-30B, desarrollado originalmente por meta-models y distribuida por el usuario kingjones777. El modelo base está orientado a tareas de agente autónomo en equipos domésticos sin dependencia de la nube, con capacidad de razonamiento, llamada a herramientas y visión.
 
-Muse-Glimmer-30B es un modelo multimodal de tipo image-text-to-text de 30.000 millones de parámetros desarrollado por meta-models, con capacidades de razonamiento, tool calling y visión. Esta ficha cubre la variante cuantizada publicada por el usuario kingjones777 en Hugging Face, empaquetada en formato GGUF con tipos de tensor ROCmFP4 y ROCmFPX específicos para GPU AMD Strix Halo (gfx1151), orientada al Ryzen AI Max+ 395 con gráficos Radeon 8060S y memoria unificada de 128 GB.
+La versión publicada emplea tipos de tensor ROCmFP4 y ROCmFP5 específicos para la arquitectura AMD gfx1151 (Strix Halo, Ryzen AI Max+ 395 y Radeon 8060S), junto con un decodificador especulativo DFlash2 en Q4_K para acelerar la generación. Requiere una bifurcación concreta de llama.cpp (ROCmFPX con soporte de la arquitectura muse-glimmer) o el runtime Super Roc, por lo que no es cargable en llama.cpp estándar.
 
-El autor publica seis cuantizaciones (cuatro ROCmFP4 y dos 8 bits ROCmFPX) junto con un drafter de decodificación especulativa DFlash y el proyector de visión, cubriendo un rango de tamaño de 13,80 a 27,23 GiB y entre 4,25 y 8,39 bits por peso efectivos. La relevancia inmediata radica en que ni la arquitectura `muse-glimmer` ni los tipos de tensor ROCmFP4 existen simultáneamente en el llama.cpp oficial: el autor distribuye un fork de ROCmFPX con el port completo (grafo de texto, proyector de visión y parser de chat) en un único parche aplicable.
+Su relevancia actual radica en que permite ejecutar un modelo de 30B con contexto de 131.072 tokens y capacidades multimodales en hardware de consumo AMD con memoria unificada de 128 GB, alcanzando hasta 670 tok/s en procesamiento de prompt y 121 tok/s en generación en la variante FAST.
 
-El paquete está pensado para ejecución local en hardware AMD con memoria unificada, no para despliegue en GPUs de centro de datos. Las cifras de rendimiento declaradas por el autor sobre un Ryzen AI Max+ 395 son de hasta 663 tok/s en procesamiento de prompt y 72,1 tok/s de generación con el motor Super Roc 0.27.1 y el drafter activado.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (los tags indican arquitectura `muse-glimmer` en el fork de llama.cpp) |
-| Parametros totales | 30.000 millones (segun la nomenclatura del nombre del modelo; el recuento de parametros en el repo figura como sin verificar) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 32.768 tokens (unica longitud validada por el autor) |
-| Tipos de cuantizacion | ROCmFP4 y ROCmFPX (ggml types 100-115), 6 variantes; BPW efectivo de 4,25 a 8,39 |
+| Arquitectura | Transformer multimodal (image-text-to-text), arquitectura muse-glimmer; decodificación especulativa DFlash2 |
+| Parámetros totales | Modelo base de 30B (recuento de parámetros del repo sin verificar) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens (valor de ejemplo en la receta de lanzamiento) |
+| Tipos de cuantización | ROCmFP4 (FAST, w3) y ROCmFP5 (COHERENT, w3); decodificador DFlash2 en Q4_K; proyector multimodal mmproj-kquant |
 | Idiomas soportados | No disponible |
-| Licencia | other (categoria "other" en Hugging Face; no se detallan condiciones) |
-| Formato de pesos | GGUF |
-| Tamano del repositorio | 127,3 GB |
-| Tamanos de fichero | 13,80 a 27,23 GiB segun cuantizacion |
-| Runtime necesario | Fork `kingjones30/ROCmFPX` de llama.cpp con soporte de `muse-glimmer` y tipos ROCmFP4 |
-| Hardware objetivo | AMD Ryzen AI Max+ 395 (Strix Halo), Radeon 8060S, gfx1151 |
-| Dimension del pipeline | image-text-to-text |
+| Licencia | other |
+| Formato de pesos | GGUF (con ficheros .recipe.json asociados) |
 
 ## Arquitectura y entrenamiento
+El modelo base Muse-Glimmer-30B procede de meta-models y, según la model card, fue destilado a partir de Muse Spark para agentes autónomos que operan en un ordenador doméstico sin nube. Incluye un decodificador (drafter) publicado por el autor original para acelerar la escritura, que aquí se materializa en el fichero Muse-Glimmer-30B-DFlash2-Q4_K.gguf para decodificación especulativa.
 
-La informacion disponible no detalla la arquitectura interna del modelo base `meta-models/Muse-Glimmer-30B` ni sus datos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF o DPO). Lo que si documenta el autor es la capa de adaptacion para ejecucion local: el patch `patches/muse-glimmer-complete.patch` (20 ficheros, 81.968 bytes) anade a la base de ROCmFPX el grafo de texto, el proyector de vision y el parser de formato de chat de la arquitectura `muse-glimmer`.
-
-El componente diferencial de este paquete es la decodificacion especulativa mediante un drafter DFlash (fichero `Muse-Glimmer-30B-DFlash2-Q4_K.gguf`, convertido desde `meta-models/Muse-Glimmer-30B-assistant`). Con `n_max=15` el autor reporta una media de 4,13 tokens aceptados por pasada del modelo objetivo. La vision requiere desactivar el flash attention (`-fa off`) y se valido sobre ground truth espacial. El modelo separa razonamiento y respuesta mediante los campos `reasoning_content` y `content`, con un parametro de esfuerzo de razonamiento configurable (`low`, `high`).
+La cuantización redistribuye los pesos en tipos ROCmFP4/ROCmFP5 optimizados para gfx1151 y añade un proyector multimodal (mmproj-kquant.gguf) para la entrada de imágenes. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La model card indica que el modelo siempre razona (thinking mode activado) y que la versión Glimmer 1.0 realiza una llamada a herramienta cada vez.
 
 ## Capacidades
-
-- Generacion de texto en modo chat, con separacion entre razonamiento (`reasoning_content`) y contenido final (`content`).
-- Razonamiento explicito con nivel de esfuerzo configurable (`low`/`high`).
-- Tool calling y function calling: paridad con el modelo upstream, 6 de 7 casos superados en una suite de 7.
-- Capacidad multimodal de imagen a texto: entrada de imagen y texto, con proyector de vision validado sobre ground truth espacial (requiere `-fa off`).
-- Decodificacion especulativa con drafter DFlash2: media de 4,13 tokens aceptados por pasada del modelo objetivo.
-- Soporte de reutilizacion de cache de prompt en el servidor de inferencia.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Extraccion de caracteristicas (tag `feature-extraction`).
+- Generación de texto y razonamiento con modo de pensamiento siempre activo (etiquetas think).
+- Llamada a herramientas (tool calling) y function calling, con soporte para agentes de un solo paso por turno.
+- Razonamiento multi-paso orientado a agentes autónomos en entorno local.
+- Capacidades multimodales de imagen a texto mediante el proyector mmproj.
+- Generación de código, con rendimiento superior en prompts de código que en prosa (hasta 121 tok/s en código a 4K frente a 58,7 tok/s en prosa).
+- Decodificación especulativa con DFlash2 para reducir latencia de generación.
+- Compatibilidad de endpoints (tag endpoints_compatible) y extracción de características (feature-extraction).
+- Soporte de contexto largo de hasta 131.072 tokens.
 
 ## Casos de uso
-
-- Asistente de razonamiento local en estacion de trabajo AMD: ejecutar el modelo bajo `llama-server` o Super Roc en un Ryzen AI Max+ 395 con 128 GB unificados, aprovechando los 32.768 tokens de contexto validados para sesiones largas de analisis sin depender de la nube.
-- Automatizacion con tool calling en un agente local: la paridad de tool calling con el upstream (6/7 en la suite del autor) permite encadenar llamadas a herramientas desde un servidor compatible con la API de chat, con separacion limpia entre trazas de razonamiento y salida final.
-- Escritura de codigo asistida con decodificacion especulativa: la generacion en carga de codigo es la mas rapida de las medidas (93,5 tok/s a 4K y 64,3 tok/s a 32K con DFlash2 activo), lo que hace viable completar codigo en un IDE o pipeline de CI en local.
-- Analisis de imagenes con entrada de imagen y texto: el proyector de vision permite describir, clasificar o extraer informacion de imagenes, siempre con `-fa off`; resultaria adecuado para clasificacion documental o revision de capturas en un flujo interno.
-- Evaluacion y prototipado de cuantizaciones ROCmFP4/ROCmFPX: las seis variantes (13,80 a 27,23 GiB, 4,25 a 8,39 BPW) permiten medir la compensacion entre tamano, velocidad y verbosidad de salida sobre el mismo hardware antes de fijar una configuracion de produccion.
-- Servidor de inferencia de un solo nodo para equipos pequenos: con reutilizacion de cache de prompt y procesamiento de prompt entre 569 y 676 tok/s, puede atender peticiones de varios usuarios internos con contexto de 32K.
-- Validacion de razonamiento con registro separado: el par `reasoning_content`/`content` permite auditar la cadena de razonamiento en tareas de analisis, algo util en entornos donde se necesita revisar por que el modelo llego a una conclusion.
+- Agente de código local en IDE: integrado en herramientas como OpenCode o GitHub Copilot CLI mediante el runtime Super Roc 0.28.4 o superior; en las pruebas del autor con 160 peticiones, la variante FAST resolvió correctamente o inspeccionó los ficheros en el 98 % de los casos y acertó 96 de 96 llamadas en la prueba estricta de herramientas.
+- Asistente personal sin nube: despliegue en un Ryzen AI Max+ 395 con 128 GB de memoria unificada, aprovechando el contexto de 131.072 tokens para mantener conversaciones largas sin enviar datos a servicios externos.
+- Análisis de documentos e imágenes: el proyector mmproj-kquant permite procesar entradas de imagen y texto combinadas, útil para extracción de información de capturas, diagramas o documentos escaneados.
+- Automatización de tareas de sistema: con tool calling y razonamiento multi-paso, el modelo puede encadenar llamadas a herramientas locales (ficheros, shell, APIs) en un equipo doméstico.
+- Generación de código en pipelines locales: la velocidad de generación en código (hasta 121 tok/s a 4K y 96,1 tok/s a 32K con FAST) lo hace viable para completar fragmentos y refactorizaciones en entornos de desarrollo sin GPU de datacenter.
+- Evaluación e investigación de cuantizaciones de baja precisión: la publicación incluye métricas de fidelidad (94,3 % en FAST y 96,3 % en COHERENT de coincidencia en la siguiente palabra respecto al modelo de precisión completa), útil para estudiar el impacto de ROCmFP4/FP5 en calidad.
+- Servidor de inferencia local con API compatible: `superroc serve` expone un endpoint HTTP en 127.0.0.1:8080 con contexto configurable, apto para integrarse en aplicaciones locales.
 
 ## Benchmarks y rendimiento
+Datos de rendimiento medidos por el autor en Ryzen AI Max+ 395 (gfx1151), 128 GB, perfil de potencia "performance", temperatura 0, una petición simultánea, caché de prompt vacía y 128 tokens generados:
 
-Cifras declaradas por el autor sobre AMD Ryzen AI Max+ 395 (128 GB), ROCm 7.2.4, contexto 32.768, batch 1, temperatura 0. Se muestran tal como aparecen, sin verificacion independiente.
-
-Rendimiento con Super Roc 0.27.1 (2026-12-28, DFlash2 drafter, esfuerzo `high`, mediana de dos arranques de servidor):
-
-| tok/s | Prosa 4K | Codigo 4K | Prosa 32K | Codigo 32K |
+| Fichero | Tamaño | Procesamiento de prompt (hasta) | Generación (hasta) | Coincidencia siguiente palabra |
 |---|---:|---:|---:|---:|
-| Procesamiento de prompt | 676 | 673 | 660 | 644 |
-| Generacion | 72,5 | 93,5 | 58,1 | 64,3 |
+| FAST (ROCmFP4, w3) | 16,2 GB | 670 tok/s | 121,2 tok/s | 94,3 % |
+| COHERENT (ROCmFP5, w3) | 19,0 GB | 565 tok/s | 66,9 tok/s | 96,3 % |
 
-Rendimiento con Super Roc 0.26.9 (2026-12-21, variante ROCmFP4-FAST, drafter DFlash2, 6 tokens borrador, esfuerzo `low`, mediana de 3 ejecuciones):
+Desglose por tipo de texto y longitud (prompt / generación, tok/s):
 
-| | 2K | 8K | 32K |
-|---|---:|---:|---:|
-| Prompt tok/s | 616 | 599 | 569 |
-| Generacion tok/s, codigo | 48,1 | 27,3 | 26,9 |
-| Generacion tok/s, prosa | 35,8 | 23,1 | 23,9 |
+| Variante | prosa 4K | código 4K | prosa 32K | código 32K |
+|---|---:|---:|---:|---:|
+| FAST | 670 / 58,7 | 669 / 121,2 | 653 / 57,5 | 639 / 96,1 |
+| COHERENT | 562 / 66,9 | 565 / 61,4 | 563 / 52,9 | 556 / 59,0 |
 
-Otras metricas declaradas:
+Comparativa de runtimes en las mismas condiciones (media de 16 respuestas): HRX 51,3 tok/s de generación y 664 tok/s de prompt, frente a HIP con 49,4 tok/s y 656 tok/s.
 
-| Metrica | Resultado |
-|---|---:|
-| Tokens aceptados por pasada con DFlash (n_max=15) | 4,13 |
-| Memoria pico en residencia (modelo + drafter + proyector + KV a 32K) | 19,99 GiB |
-| Suite de 27 preguntas con drafter / sin drafter | 27/27 y 27/27 |
-| Suite de tool calling | 6/7 |
-| Comparativa FAST frente al GGUF oficial kquant-17gb de Meta | 20,31 frente a 16,65 tok/s (1,22x) |
-| Tamano FAST frente al kquant-17gb | 13,80 GiB frente a 15,61 GiB |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM/unificada estimada: las cuantizaciones ocupan de 13,80 a 27,23 GiB en disco; la memoria pico residente medida con la variante FAST, el drafter, el proyector y KV a 32K es de 19,99 GiB sobre memoria unificada.
-- GPU objetivo: AMD Radeon 8060S integrada en Ryzen AI Max+ 395 (gfx1151, Strix Halo), con 128 GB de memoria unificada.
-- Compilacion: requiere el fork `kingjones30/ROCmFPX` con `-DGGML_HIP=ON -DGPU_TARGETS=gfx1151 -DGGML_NATIVE=ON`. El llama.cpp oficial no carga estos ficheros.
-- Cabe en GPU de consumo: no aplica en el sentido habitual; el paquete esta construido para GPU integrada AMD con memoria unificada, no para GPU discreta NVIDIA o AMD de escritorio. No se reportan pruebas en GPUs discretas.
-- Opciones de despliegue: `llama-server` del fork ROCmFPX o el motor Super Roc (comando `superroc serve` con `--speculative dflash2 --dflash-model ... -d 6 --context 32768`).
-- Rendimiento segun carga: generacion de ~17 a 45 tok/s a 32K en datos del autor, con ~30 tok/s como valor tipico; las tablas superiores recogen las cifras concretas por variante y motor.
-- Vision: requiere `-fa off`.
+- Memoria: los ficheros pesan 16,2 GB (FAST) y 19,0 GB (COHERENT); a esto se suman el decodificador DFlash2 en Q4_K y el proyector mmproj-kquant. En el caso de la receta de ejemplo con contexto de 131.072 tokens, el requisito real de memoria es notablemente mayor que el tamaño de los pesos; no se especifica la cifra exacta.
+- GPU objetivo: AMD gfx1151 (Strix Halo), es decir, Ryzen AI Max+ 395 con Radeon 8060S y memoria unificada. La máquina de referencia tiene 128 GB y consume unos 140 W bajo carga con perfil "performance".
+- No está pensado para GPU de consumo tipo RTX 4090 ni para A100/H100: los tipos ROCmFP4/ROCmFP5 son específicos de ROCm y gfx1151.
+- Runtimes de despliegue: Super Roc 0.27.3 o superior (recomendado 0.28.4 en herramientas de código y 0.28.2 para el runtime HRX), o la bifurcación kingjones30/ROCmFPX de llama.cpp compilada con `-DGGML_HIP=ON -DGPU_TARGETS=gfx1151`.
+- llama.cpp estándar no puede cargar estos ficheros: la bifurcación debe incluir tanto la arquitectura muse-glimmer como los tipos ROCmFP4.
+- Latencia y throughput: hasta 670 tok/s de prompt y 121 tok/s de generación con FAST; 565/66,9 con COHERENT (ver sección de benchmarks).
 
 ## Comparativa con modelos similares
 
-No hay informacion suficiente sobre modelos comparables en la misma categoria (multimodal de 30.000 millones cuantizado para Strix Halo). Las unicas referencias de comparacion disponibles son las del propio autor frente a cuantizaciones oficiales de Meta del mismo modelo base:
+| Modelo | Parámetros | Contexto | Rendimiento local | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-30B-ROCmFP4-FAST (este repo) | 30B | 131.072 tokens | 670 tok/s prompt / 121 tok/s gen en Strix Halo | other | HF, runtime Super Roc / ROCmFPX |
+| Muse-Glimmer-30B-ROCmFP5-COHERENT (este repo) | 30B | 131.072 tokens | 565 tok/s prompt / 66,9 tok/s gen; 96,3 % fidelidad | other | HF, runtime Super Roc / ROCmFPX |
+| Muse-Glimmer-30B original (meta-models) | 30B | No disponible en la información | Precisión completa; referencia de fidelidad | No disponible en la información | HF (meta-models/Muse-Glimmer-30B) |
+| charlie12345/ROCmFPX (runtime, no modelo) | — | — | Soporta ROCmFP4 pero no muse-glimmer | No disponible | GitHub |
 
-| Modelo | Formato | Tamano | Velocidad (misma caja y flags) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Muse-Glimmer-30B ROCmFP4-FAST (este paquete) | GGUF ROCmFP4 | 13,80 GiB | 20,31 tok/s | other | Hugging Face |
-| Muse-Glimmer-30B kquant-17gb (Meta, oficial) | GGUF k-quant | 15,61 GiB | 16,65 tok/s | other | Hugging Face |
-
-Para el resto de alternativas de la misma categoria: no disponible.
+No se dispone de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- No carga en llama.cpp oficial: exige el fork `kingjones30/ROCmFPX` con soporte de `muse-glimmer` y de los tipos ROCmFP4/ROCmFPX. Cualquier ecosistema estandar (Ollama, vLLM, TGI) no es compatible sin modificaciones.
-- Hardware restringido: las cifras y la compilacion se limitan a gfx1151 (Ryzen AI Max+ 395 / Radeon 8060S). No hay evidencia de funcionamiento en otras GPU.
-- Contexto validado solo a 32.768 tokens. No se ha medido mas alla.
-- Con el drafter activo, las respuestas greedy no son identicas palabra por palabra a las generadas sin el, porque la pasada de verificacion redondea de forma ligeramente distinta.
-- La vision requiere desactivar flash attention (`-fa off`), lo que puede afectar al rendimiento en contexto largo.
-- Las medidas de prompt processing no estan instrumentadas de forma separada en todas las configuraciones; el autor remite a una seccion "Not yet measured" para varios datos.
-- Licencia "other": las condiciones no se detallan en la model card. Debe verificarse en el repositorio del modelo base antes de cualquier uso comercial o redistribucion.
-- Idiomas soportados no declarados en la informacion disponible: no se puede asumir cobertura multilingue.
-- Tool calling con 6 de 7 aciertos en la suite del autor: existe un caso de fallo conocido.
-- Riesgo de alucinacion y sesgos: no se han publicado evaluaciones especificas en la informacion disponible.
-- El rendimiento declarado procede del propio autor y no cuenta con validacion independiente.
+- Requiere software no estándar: llama.cpp de serie no carga los ficheros; sin la bifurcación kingjones30/ROCmFPX o Super Roc 0.27.3+, el modelo no funciona. La compilación debe fijarse a gfx1151.
+- Licencia "other": no se detallan los términos concretos de uso comercial en la información disponible; hay que revisar la licencia del modelo base en meta-models/Muse-Glimmer-30B antes de desplegarlo en producción.
+- Idiomas soportados no disponibles: no se puede garantizar calidad multilingüe.
+- Pérdida de fidelidad por cuantización: FAST coincide con el modelo original en el 94,3 % de las siguientes palabras y COHERENT en el 96,3 %; en tareas sensibles a precisión esto puede traducirse en errores acumulados.
+- Llamadas a herramientas de un solo paso: Glimmer 1.0 realiza una llamada a herramienta por turno, lo que limita el paralelismo de llamadas.
+- Modo de razonamiento siempre activo: implica coste adicional de tokens en cada respuesta.
+- Riesgo de alucinación: inherente a modelos generativos; no se han publicado benchmarks que cuantifiquen la tasa en esta versión cuantizada.
+- Rendimiento dependiente del texto: la velocidad de generación varía de 121 tok/s en código a 58,7 tok/s en prosa con FAST; las cifras "hasta" corresponden a las mejores mediciones, no a la media.
+- El runtime HRX de AMD está etiquetado como experimental.
+- No se dispone de datos de sesgos conocidos ni de evaluación de seguridad.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/kingjones777/Muse-Glimmer-30B-ROCmFP4-Strix-Halo-DFlash-GGUF
+- Modelo en Hugging Face: https://huggingface.co/kingjones777/Muse-Glimmer-30B-ROCmFP4-Strix-Halo-DFlash-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- Modelo asistente para el drafter: https://huggingface.co/meta-models/Muse-Glimmer-30B-assistant
-- Fork ROCmFPX con soporte muse-glimmer: https://github.com/kingjones30/ROCmFPX
+- Autor original del modelo base: https://huggingface.co/meta-models
+- Bifurcación de llama.cpp: https://github.com/kingjones30/ROCmFPX
 - ROCmFPX upstream: https://github.com/charlie12345/ROCmFPX
-- Motor Super Roc (release 0.26.9): https://github.com/kingjones30/superroc/releases/tag/v0.26.9
+- Super Roc 0.27.3: https://github.com/kingjones30/superroc/releases/tag/v0.27.3
+- Super Roc 0.28.2: https://github.com/kingjones30/superroc/releases/tag/v0.28.2
+- Super Roc 0.28.4: https://github.com/kingjones30/superroc/releases/tag/v0.28.4
+- Prompts de referencia: https://github.com/JohannesBertens/strix-benchmarks

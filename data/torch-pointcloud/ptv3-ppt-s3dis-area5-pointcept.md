@@ -2,103 +2,102 @@
 
 ## Resumen
 
-ptv3-ppt.s3dis-area5.pointcept es un checkpoint de segmentación semántica de nubes de puntos 3D basado en Point Transformer V3 (PTV3), publicado por el usuario torch-pointcloud y convertido desde la implementación de referencia Pointcept. El modelo resuelve la tarea de asignar una clase semántica a cada punto de una escena, en este caso las 13 clases de interior de S3DIS (suelo, pared, silla, mesa, etc.), y se distribuye a través de la librería torch-pointcloud.
+`ptv3-ppt.s3dis-area5.pointcept` es un checkpoint de segmentación semántica de nubes de puntos 3D basado en Point Transformer V3 (PTV3), publicado por el usuario `torch-pointcloud` en Hugging Face y convertido desde la implementación de referencia Pointcept. El modelo toma nubes de puntos con coordenadas y color (6 canales de entrada) y asigna a cada punto una de las 13 clases semánticas de S3DIS (suelo, pared, silla, mesa, etc.). Tiene 36,9 millones de parámetros y un tamaño de repositorio de 0,1 GB.
 
-La arquitectura es un transformer de atención serializada sobre vecindarios, con 37,07 millones de parámetros, 6 canales de entrada (coordenadas más color RGB) y 64 características internas. El checkpoint se ha entrenado de forma conjunta en ScanNet, S3DIS (con el Área 5 reservada para evaluación) y Structured3D mediante Point Prompt Training (PPT), una técnica que mantiene estadísticas de normalización por dataset y condiciona la cabeza de clasificación con embeddings de texto CLIP ViT-B/16 de los nombres de clase.
+Su interés radica en que aplica Point Prompt Training (PPT): un entrenamiento conjunto sobre ScanNet, S3DIS y Structured3D con normalización por dataset y una cabeza que puntúa las clases contra los embeddings de texto de CLIP ViT-B/16 de sus nombres. Este checkpoint conserva las capas de normalización de S3DIS y la cabeza como una única capa lineal sobre las 13 clases, de modo que predice las mismas clases que el modelo original, aunque con probabilidades menos afiladas.
 
-Es relevante para quienes trabajan en percepción 3D, robótica de interiores, escaneado arquitectónico o gemelos digitales, porque ofrece un modelo preentrenado listo para inferencia y extracción de características con licencia MIT, algo poco habitual en checkpoints de segmentación 3D de calidad. El checkpoint predice por defecto las 13 clases de S3DIS, pero permite seleccionar el conjunto de etiquetas de ScanNet o Structured3D mediante el parámetro `condition`.
+En S3DIS (Area 5) declara un mIoU de 74,04 y una precisión global (OA) del 92,29, ambas no verificadas por terceros. Está pensado para integrarse en pipelines de PyTorch mediante la librería `torch-pointcloud`, con kernels que requieren GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Point Transformer V3 (transformer con atención serializada sobre vecindarios) |
-| Parametros totales | 37.070.076 (37,0 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre nubes de puntos de tamaño variable) |
+| Arquitectura | Point Transformer V3 (atención de vecindad serializada) |
+| Parametros totales | 36,9 M (37.070.076 según metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica: entrada de nube de puntos; el ejemplo de la model card usa 8192 puntos) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo 3D, sin capacidades linguisticas) |
+| Idiomas soportados | no disponible (tarea de visión 3D, sin componente de texto) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Canales de entrada | 6 (coordenadas xyz + color RGB) |
+| Canales de entrada | 6 (posiciones xyz + color RGB) |
 | Clases de salida | 13 (S3DIS) |
 | Dimension de caracteristicas | 64 |
-| Libreria | torch-pointcloud |
-| Dependencia adicional | spconv (compilacion acorde a torch y CUDA) |
+| Dataset de entrenamiento | S3DIS Area 5 (evaluado con hold-out) |
+| Libreria | torch-pointcloud (requiere spconv y pyg-lib) |
+| Hardware requerido | GPU (kernels solo CUDA) |
 
 ## Arquitectura y entrenamiento
 
-PTV3 sustituye los mecanismos de atención clásicos de los transformers de nubes de puntos por una atención serializada sobre vecindarios, lo que simplifica el diseño, reduce el coste computacional y mejora el rendimiento frente a versiones anteriores. El modelo procesa cada punto con 6 canales de entrada y proyecta a 64 características, con un total de 37,0 M de parámetros. La inferencia requiere kernels específicos de GPU (el propio autor indica "GPU-only kernels").
+El modelo es un Point Transformer V3, una arquitectura de atención sobre nubes de puntos que sustituye la búsqueda exacta de vecinos por una organización serializada de la vecindad, lo que reduce el coste computacional y mejora el rendimiento frente a versiones anteriores según el paper de CVPR 2024. La configuración concreta del checkpoint es de 36,9 millones de parámetros, 6 canales de entrada, 13 clases de salida y 64 canales de característica.
 
-El checkpoint se entrenó de forma conjunta en tres datasets (ScanNet, S3DIS con el Área 5 reservada y Structured3D) aplicando Point Prompt Training: cada capa de normalización conserva un conjunto de estadísticas por dataset y la cabeza de clasificación puntúa las clases de cada dataset contra los embeddings de texto CLIP ViT-B/16 de sus nombres. Este esquema permite un único modelo que cubre varios dominios y conjuntos de etiquetas. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni si hubo etapas de ajuste fino adicionales.
+El entrenamiento se realizó de forma conjunta sobre ScanNet, S3DIS y Structured3D con Point Prompt Training: se usan capas de normalización específicas por dataset y una cabeza que compara las características con los embeddings de texto de CLIP ViT-B/16 correspondientes a los nombres de las clases. La conversión desde Pointcept descarta las normalizaciones de los otros datasets y colapsa la cabeza en una capa lineal sobre las 13 clases de S3DIS, lo que puede producir distribuciones de probabilidad menos contrastadas que el modelo original. No se documentan en la información disponible el número de tokens ni el detalle del dataset de entrenamiento, ni si hubo ajuste posterior con RLHF/DPO (no aplicable a una tarea de segmentación).
 
 ## Capacidades
 
-- Segmentación semántica de nubes de puntos 3D: asigna una de las 13 clases de S3DIS a cada punto de la escena.
-- Predicción multicondicional: el parámetro `condition="ScanNet"` o `condition="Structured3D"` en la llamada forward selecciona otro conjunto de etiquetas.
-- Extracción de características: `forward_features` devuelve descriptores de 64 dimensiones por punto, útiles para tareas downstream.
-- Clasificación configurable: `reset_classifier(num_classes=0)` permite obtener solo las características.
-- Entrada multimodal a nivel de punto: coordenadas xyz más color RGB (6 canales).
-- No dispone de tool calling, razonamiento multi-paso, capacidades multilingües ni modos de pensamiento: es un modelo puramente perceptivo 3D.
+- Segmentación semántica por punto de nubes de puntos 3D en 13 clases de interior (S3DIS).
+- Entrada multimodal básica: coordenadas espaciales y color RGB (6 canales).
+- Extracción de características: `forward_features` y `reset_classifier(num_classes=0)` devuelven un vector de 64 dimensiones por punto, utilizable para tareas posteriores (clasificación, recuperación o fine-tuning).
+- Inferencia por lotes mediante `collate` de `torch_pointcloud.utils.data`.
+- Conversión de la nube de puntos con la función de transformación incluida en `info["transform"]`.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión 3D.
 
 ## Casos de uso
 
-- Segmentación de escenas de interior: dado un escaneo de una habitación u oficina, el modelo etiqueta suelo, paredes, mesas, sillas y demás clases de S3DIS, lo que permite generar mapas semánticos para planificación de robots móviles.
-- Digitalización arquitectónica: separar elementos estructurales y mobiliario en nubes de puntos de edificios para alimentar modelos BIM o gemelos digitales.
-- Preprocesado para robótica de manipulación: identificar superficies de apoyo y objetos sobre mesas antes de planificar agarres, usando la salida por punto como máscara semántica.
-- Extracción de características para aprendizaje downstream: usar `forward_features` para obtener descriptores de 64 dimensiones y entrenar clasificadores de escena o detectores con menos datos etiquetados.
-- Anotación asistida de datasets 3D: preetiquetar automáticamente nubes de puntos nuevas y revisar manualmente solo los puntos de baja confianza, reduciendo el coste de anotación.
-- Análisis de interiores en tiempo casi real: al ser un modelo de 37 M de parámetros, es viable desplegarlo en estaciones de trabajo con GPU para procesar escaneos de forma interactiva.
-- Transferencia entre dominios: aprovechar el entrenamiento conjunto en ScanNet y Structured3D para escenas sintéticas o de interiores no vistas, cambiando el conjunto de etiquetas con `condition`.
+- Inventario de interiores: clasificar cada punto de un escaneo LiDAR o fotogramétrico como suelo, pared, silla, mesa, etc., para generar planos etiquetados y conteos de mobiliario.
+- Robotica de interior: dotar a un robot móvil de percepción semántica del entorno a partir de su nube de puntos, alimentando la planificación de navegación con clases de obstáculo y superficie transitable.
+- Gemelos digitales de edificios: etiquetar nubes de puntos de edificaciones para separar elementos estructurales (paredes, columnas) de mobiliario antes de construir el gemelo digital.
+- Extracción de características para búsqueda y recuperación 3D: usar el vector de 64 dimensiones por punto como entrada a un índice de similitud o a un clasificador ligero downstream.
+- Verificación y control de calidad de escaneos: detectar puntos mal etiquetados o regiones sin clase coherente tras segmentar con un modelo base y revisar las discrepancias.
+- Fine-tuning sobre un dataset propio de interiores: partiremos de los pesos preentrenados y sustituyendo la cabeza de 13 clases por la del dominio objetivo, aprovechando que las características ya están entrenadas con PPT.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados):
+Resultados declarados por el autor en el model-index de la model card (no verificados):
 
-| Dataset | Metrica | Valor |
-|---|---|---|
-| S3DIS (Area 5) | mIoU | 74,02 |
-| S3DIS (Area 5) | OA | 92,31 |
-| S3DIS (Area 5) | simple/mIoU | 72,71 |
-| S3DIS (Area 5) | simple/OA | 91,74 |
+| Metrica | Dataset | Valor | Verificado |
+|---|---|---|---|
+| mIoU | S3DIS (Area 5) | 74,04 | no |
+| OA | S3DIS (Area 5) | 92,29 | no |
+| simple/mIoU | S3DIS (Area 5) | 72,71 | no |
+| simple/OA | S3DIS (Area 5) | 91,74 | no |
 
-No se han publicado en la información disponible resultados comparativos con otros checkpoints de PTV3 ni con arquitecturas alternativas.
+No se han publicado resultados de benchmarks en la información disponible más allá de los cuatro valores anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 37 M de parámetros el peso del modelo es de decenas de MB, pero el consumo real depende del número de puntos procesados y de las estructuras intermedias de spconv.
-- GPU recomendadas: cualquier GPU NVIDIA compatible con la compilación de spconv y CUDA usada; el autor indica que los kernels son exclusivos de GPU.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con suficiente memoria para el tamaño de nube procesado (no se especifica un mínimo).
-- Opciones de despliegue: librería torch-pointcloud con PyTorch y spconv; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- GPU obligatoria: la model card indica que el modelo usa kernels solo CUDA (`model.cuda().eval()`), por lo que no funciona en CPU.
+- VRAM estimada: no disponible en la información proporcionada; con 36,9 millones de parámetros en precisión completa (FP32) los pesos ocupan aproximadamente 148 MB, más el coste de activaciones y del procesado de vecindad con spconv, que depende del número de puntos de la muestra.
+- GPU recomendadas: no disponible; por volumen de parámetros es viable en GPUs de consumo como RTX 3090 o RTX 4090, siempre que el número de puntos por lote no sature la memoria.
+- Opciones de despliegue: la librería oficial es `torch-pointcloud` sobre PyTorch, con dependencias nativas `spconv` y `pyg-lib` compiladas para la versión de torch y CUDA instaladas. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplica a un modelo de segmentación 3D).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ptv3-ppt.s3dis-area5.pointcept | 37,0 M | Segmentación semántica 3D | Nube de puntos variable, 6 canales | MIT | Hugging Face (torch-pointcloud) |
-| Point Transformer V3 (referencia Pointcept) | no disponible en la información | Segmentación semántica 3D | Nube de puntos variable | MIT | GitHub Pointcept |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Tarea | Dataset | mIoU (S3DIS Area 5) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ptv3-ppt.s3dis-area5.pointcept | 36,9 M | Segmentación semántica 3D | S3DIS | 74,04 | MIT | Hugging Face + torch-pointcloud |
+| Point Transformer V3 (Pointcept) | no disponible en la información | Segmentación semántica 3D | S3DIS | no disponible en la información | MIT | Repositorio Pointcept |
+| Otros modelos de segmentación de S3DIS | no disponible | Segmentación semántica 3D | S3DIS | no disponible | no disponible | no disponible |
 
-No se dispone en la información proporcionada de datos de rendimiento de los modelos comparables, por lo que la comparación cuantitativa queda como no disponible.
+La información disponible solo permite comparar con la implementación de origen (Pointcept), que es la fuente de la conversión de este checkpoint; no hay datos de otros modelos en la búsqueda proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo puramente perceptivo 3D: no genera texto, no razona y no soporta instrucciones en lenguaje natural; no debe evaluarse con criterios de LLM.
-- Entrenado para interiores: las 13 clases de S3DIS y los dominios ScanNet/Structured3D limitan su generalización a escenas exteriores, industriales o de otro tipo.
-- Requiere spconv compilado para la versión concreta de torch y CUDA, lo que complica el despliegue y puede fallar en entornos sin GPU NVIDIA.
-- Inferencia exclusiva en GPU según el autor; no hay ruta CPU documentada.
-- Métricas no verificadas (`verified: false`): los valores de mIoU y OA proceden del propio autor y no han sido contrastados de forma independiente.
-- Licencia MIT: permite uso comercial, pero conviene revisar las licencias de los datasets de entrenamiento (S3DIS, ScanNet, Structured3D) si se redistribuye el modelo o se usa en productos.
-- Sin datos sobre sesgos, calibración de confianza ni comportamiento ante nubes de puntos incompletas o ruidosas.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni validación por la comunidad.
+- Ámbito restringido a interiores de S3DIS: la cabeza predice solo 13 clases de ese dataset; para otras clases o escenas exteriores sería necesario adaptar o reentrenar el modelo.
+- Probabilidades menos afiladas: al colapsar la cabeza de CLIP en una capa lineal, la model card advierte de que las probabilidades son menos contrastadas que en el modelo original, lo que afecta a umbrales de confianza.
+- Evaluación no verificada: los valores de mIoU y OA están marcados como `verified: false` en el model-index; no han sido reproducidos de forma independiente.
+- Datos de sesgo, alucinación y cobertura por idioma: no disponibles; al ser un modelo sin componente lingüístico, los sesgos se refieren al dominio de escenas y a la distribución de clases de S3DIS.
+- Dependencias nativas: exige `spconv` y `pyg-lib` compilados a medida, lo que complica el despliegue en entornos con CUDA versiones concretas.
+- Rendimiento de tan solo 142 descargas: no hay comunidad que haya validado el checkpoint en producción.
+- Licencia MIT: permite uso comercial y modificación, siempre que se conserve el aviso de copyright correspondiente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/torch-pointcloud/ptv3-ppt.s3dis-area5.pointcept
-- Paper PTV3: https://arxiv.org/abs/2312.10035
+- Paper Point Transformer V3: https://arxiv.org/abs/2312.10035
 - Paper Point Prompt Training: https://arxiv.org/abs/2308.09718
-- Repositorio Pointcept: https://github.com/Pointcept/Pointcept
+- Repositorio Pointcept (fuente de la conversión): https://github.com/Pointcept/Pointcept
 - Librería torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
-- Guía de instalación: https://pytorch-pointcloud.org/latest/installation/
+- Documentación de instalación: https://pytorch-pointcloud.org/latest/installation/
 - DOI de PyTorch PointCloud: https://doi.org/10.5281/zenodo.22159632

@@ -48,7 +48,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5340,
+  "downloads_30d": 5474,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",
@@ -69,34 +69,22 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Tool Calling (Verified)",
+      "task": "Tool-Calling",
       "dataset": "SakThai Bench v2",
-      "metric": "Tool Calling Accuracy (5/5)",
-      "value": 1
+      "metric": "Selection Accuracy (%)",
+      "value": 41.8
     },
     {
-      "task": "Tool Calling (set_reminder spot-check)",
+      "task": "Tool-Calling",
       "dataset": "SakThai Bench v2",
-      "metric": "Tool Call Rate (3/3 seeds)",
-      "value": 1
+      "metric": "Strict Accuracy (%)",
+      "value": 0
     },
     {
-      "task": "Tool Calling (set_reminder spot-check)",
-      "dataset": "SakThai Bench v2",
-      "metric": "JSON Validity Rate (3/3)",
-      "value": 1
-    },
-    {
-      "task": "Tool Calling (set_reminder spot-check)",
-      "dataset": "SakThai Bench v2",
-      "metric": "Correct Answer Rate (3/3)",
-      "value": 1
-    },
-    {
-      "task": "Tool Calling (set_reminder spot-check)",
-      "dataset": "SakThai Bench v2",
-      "metric": "Avg Generation Speed (tok/s)",
-      "value": 5.23
+      "task": "Tool-Calling",
+      "dataset": "BFCL v3 Non-Live AST",
+      "metric": "BFCL v3 AST Accuracy (%)",
+      "value": 0.2
     }
   ],
   "sources": []

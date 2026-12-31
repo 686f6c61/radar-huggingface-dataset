@@ -2,110 +2,103 @@
 
 ## Resumen
 
-Moon-Beam 2 · 8B-A1B · Research GGUF es un conjunto de 11 ficheros cuantizados en formato GGUF derivados de tablinum/Moon-Beam-2-8B-A1B-Research, que a su vez es un experimento de adaptacion (un adaptador de "lite-beam") sobre el modelo base Moon-Beam 1. El autor, tablinum, lo publica como vista previa de investigacion: sirve para reproducir sus mediciones y evaluar cuanto se puede comprimir el modelo, no como sustitucion del lanzamiento final Moon-Beam-2-8B-A1B-GGUF.
+Moon-Beam 2 · 8B-A1B · Research GGUF es un conjunto de 11 ficheros cuantizados en formato GGUF del modelo base `tablinum/Moon-Beam-2-8B-A1B-Research`, un modelo de arquitectura MoE (Mixture of Experts) de aproximadamente 8.000 millones de parámetros totales y unos 1.000 millones activos por token. Lo desarrolla el usuario tablinum como una "research preview" de su segunda generación de modelos Moon-Beam, en la que un adaptador pequeño entrenado sobre Moon-Beam 1 permite ejecutar dos veces las capas intermedias del modelo.
 
-El modelo combina una arquitectura Mixture-of-Experts (MoE) con 8B parametros totales y aproximadamente 1B activos, con ventana de contexto de 131.072 tokens en esta version de investigacion, y un esquema de entrenamiento en el que una parte de las capas intermedias se ejecuta dos veces. La relevancia practica es alta porque el rango de tamano de los ficheros va de 2,07 GB a 8,41 GB, lo que permite ejecutar un MoE de 8B en GPUs de consumo y hasta en hardware con memoria muy limitada, con cuantizaciones Agnosticas denominadas Lite-Beam v2 / LB2 orientadas a capas criticas.
+El modelo resuelve el problema de obtener un modelo de razonamiento con ventana de contexto larga (131.072 tokens en estos ficheros de investigación) en un tamaño que cabe en GPUs de consumo, gracias a que solo se activa alrededor de 1B de parámetros por token. La relevancia actual radica en la técnica de cuantización propietaria Lite-Beam v2/v2.1, que aplica bits extra a las capas de entrada, salida y a las capas "looped" (que se ejecutan dos veces), permitiendo comprimir el modelo hasta 2,07 GB con degradación medible y publicada.
 
-Los ficheros funcionan en llama.cpp sin parches y estan etiquetados con licencia MIT y soporte solo para ingles en esta model card. Se recomienda muestreo con temperatura 1.0, top-p 0.95 y top-k 20, y advertencias explicitas contra decodificacion greedy o temperaturas bajas por riesgo de bucles de repeticion.
+Estos ficheros son únicamente para reproducir mediciones y explorar el límite inferior de tamaño; el autor redirige explícitamente a la versión final (`tablinum/Moon-Beam-2-8B-A1B-GGUF`), que amplía la ventana a 3,1 millones de tokens con un "session ledger".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) basada en transformer con capas intermedias ejecutadas dos veces ("lite-beam"); arquitectura del modelo base no detallada |
-| Parametros totales | 7.893.392.800 (~8B) |
-| Parametros activos | ~1B (segun el nombre 8B-A1B y la descripcion del autor) |
-| Longitud de contexto | 131.072 tokens en esta version de investigacion |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, IQ4_XS, MXFP4_MOE, IQ3_XXS, LB2-IQ2_M, LB2-IQ2_XXS, LB2.1-IQ2_XXS, LB2-IQ1_M, LB2.1-IQ1_S-Ultra |
-| Idiomas soportados | Ingles (segun el campo language de la model card) |
+| Arquitectura | MoE (Mixture of Experts) con capas intermedias "looped" (ejecutadas dos veces); transformer con adaptador |
+| Parámetros totales | 7.893.392.800 (~8B) |
+| Parámetros activos | ~1B (A1B) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantización | Q8_0, Q6_K, Q4_K_M, IQ4_XS, MXFP4_MOE, IQ3_XXS, LB2-IQ2_M, LB2-IQ2_XXS, LB2.1-IQ2_XXS, LB2-IQ1_M, LB2.1-IQ1_S-Ultra |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (11 ficheros, de 2,07 GB a 8,41 GB; repositorio de 46,9 GB) |
+| Formato de pesos | GGUF (11 ficheros, 2,07 GB a 8,41 GB) |
 
 ## Arquitectura y entrenamiento
 
-La version de investigacion de Moon-Beam 2 entrena un adaptador pequeno sobre Moon-Beam 1 para que el modelo pueda ejecutar sus capas intermedias dos veces, de manera que el estado se recalcula a traves de un bloque central y se evita aumentar parametros lineales. El modelo es MoE: los parametros totales son 7,89B y los activos en cada token aproximadamente 1B, lo que reduce el coste computacional frente a un denso de 8B.
+El modelo parte de Moon-Beam 1 y le aplica un adaptador pequeño entrenado para que las capas intermedias se ejecuten dos veces (comportamiento "looped"), lo que aumenta la profundidad efectiva sin incrementar el número de parámetros almacenados. La arquitectura es MoE con ~8B de parámetros totales y ~1B activos por token, lo que reduce el coste computacional por token a pesar del tamaño del checkpoint.
 
-Los ficheros GGUF cuantizan los pesos adaptados del experimento, no el modelo base sin ajustar. En esta version de investigacion cada capa ejecuta una sola vez; las versiones con loop (ejecucion doble de capas intermedias) pertenecen a la linea Lite-Beam, cuyas bandejas LB2 priorizan los primeros y ultimos capas y las capas en bucle. No se detalla el regimen de entrenamiento (numero de tokens, mix del dataset) ni si hubo RLHF/DPO mas alla de lo indicado en la model card; esa informacion no esta disponible. Las cuantizaciones LB2/LB2.1 se generaron con un matriz de importancia basada en trazas de razonamiento y pasajes de biblioteca, lo cual es coherente con la evaluacion posterior sobre EngramBench (recuperacion de biblioteca).
+Los ficheros GGUF emplean la receta de cuantización Lite-Beam v2 y v2.1 del autor: asignan bits adicionales a las capas de entrada y salida y a las capas "looped" (cuyos errores cuentan el doble al ejecutarse dos veces). La variante LB2.1 añade además una "importance matrix" construida con trazas de razonamiento y pasajes de biblioteca. Según la model card, a igual tamaño Lite-Beam v2 rinde aproximadamente al nivel de ficheros estándar con importance matrix. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles con modo de razonamiento activado ("thinking on"), pensado para problemas complejos con hasta 32.000 tokens de salida.
-- Razonamiento en tareas de chat, codigo y matematicas, medido en la tabla de divergencia KL y coincidencia de siguiente token del autor.
-- Uso como modelo conversacional (etiqueta "conversational" y pipeline text-generation).
-- Compatibilidad con endpoints de inferencia y con llama.cpp estándar (llama-server, con -fa on y -ngl 99).
-- Soporte para contexto largo de 131.072 tokens en esta version, aunque el autor remite al lanzamiento final (3,1M de tokens de ventana) para uso real en conversaciones largas.
-- Capa de "biblioteca cerrada/abierta" (EngramBench) para tareas de recuperación de pasajes, según la evaluación del autor.
-- No se indica capacidad de vision, audio, tool calling ni function calling en la informacion disponible.
+- Generación de texto conversacional en inglés con modo de razonamiento ("thinking") activado por defecto.
+- Razonamiento multi-paso de largo alcance: la model card recomienda permitir al menos 32.000 tokens de salida para problemas difíciles.
+- Capacidad de "EngramBench" evaluada en la model card (recall con biblioteca cerrada y abierta), lo que sugiere soporte para tareas de recuperación de memoria en contexto.
+- No se documenta soporte explícito de tool calling / function calling en la información disponible.
+- No se documenta soporte de visión, audio ni capacidades multimodales.
+- Multilingüe: únicamente inglés según los metadatos.
 
 ## Casos de uso
 
-- Servidores de chat local en GPU de consumo: los ficheros de 2,84 GB a 4,96 GB (IQ2_XXS, Q4_K_M, IQ4_XS) caben en tarjetas de 8 a 12 GB y permiten servir un MoE de 8B con contexto util para conversaciones de ingenieria.
-- Reproduccion de mediciones del autor: el conjunto de 11 ficheros esta publicado precisamente para repetir los datos de KL y coincidencia de siguiente token frente a los pesos BF16.
-- Evaluacion de compresion extrema: los ficheros LB2.1-IQ1_S-Ultra (2,07 GB) y LB2-IQ1_M (2,37 GB) sirven para probar el limite inferior de calidad aceptable antes de desplegar un modelo en Raspberry Pi, portatiles sin GPU o edge.
-- Asistentes de codigo y mates con decodificacion de 32K tokens de salida: para problemas que requieren cadenas de razonamiento largas, con temperatura 1.0, top-p 0.95 y top-k 20 para evitar bucles.
-- Aplicaciones de busqueda y respuesta con biblioteca: el autor evalua con EngramBench (biblioteca abierta/cerrada), por lo que el modelo puede usarse como cabecera generativa de un sistema RAG donde el contexto de biblioteca se inyecta en la ventana.
-- Experimentacion de agentes multi-paso en ingles: con el modelo de investigacion, se puede integrar en pipelines locales de llama.cpp para iteraciones rapidas sin coste de API.
-- Benchmark interno de tareas de chat y generacion en ingles en entornos sin conectividad, dado que todo el stack (GGUF + llama.cpp) es offline.
+- Razonamiento de problemas complejos con contexto largo: con 131.072 tokens de ventana y modo de razonamiento, el modelo puede analizar documentos extensos (informes, código, transcripciones) y producir cadenas de razonamiento de hasta 32.000 tokens de salida.
+- Despliegue en hardware de consumo: al activar solo ~1B de parámetros por token y existir ficheros desde 2,07 GB, es viable ejecutarlo en GPUs de gama media o incluso en CPU con llama.cpp, algo inviable para modelos densos de 8B.
+- Investigación sobre cuantización extrema: los 11 ficheros con métricas de divergencia KL y coincidencia de siguiente token permiten reproducir los experimentos del autor sobre cuánto se puede comprimir un MoE antes de degradar calidad.
+- Benchmarking de recetas Lite-Beam: útil para investigadores que quieran comparar cuantizaciones estándar (Q4_K_M, IQ4_XS) frente a las variantes LB2/LB2.1 en tareas de recall y razonamiento.
+- Prototipado de asistentes conversacionales en inglés: la recomendación de sampling (temperatura 1.0, top-p 0.95, top-k 20) y el modo thinking lo hacen adecuado para chatbots de razonamiento en entornos de desarrollo.
+- Evaluación de memoria en contexto ("EngramBench"): el modelo está diseñado para medir recuperación de información de una "biblioteca" en contexto, útil para estudiar técnicas de memoria externa y session ledger.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible. El autor proporciona metricas de fidelidad de cuantizacion (divergencia KL y porcentaje de coincidencia del siguiente token frente a los pesos BF16 de investigacion), evaluadas sobre 16 fragmentos de 2.048 tokens:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí publica métricas de fidelidad de cuantización frente a los pesos BF16 de investigación, sobre 16 fragmentos de 2.048 tokens:
 
-| Fichero | Tamano (GB) | KL chat/codigo/mates | Mismo token chat/codigo/mates | KL WikiText | Mismo token WikiText |
+| Fichero | Tamaño (GB) | KL (chat/code/math) | Coincidencia next-token (chat/code/math) | KL (WikiText) | Coincidencia (WikiText) |
 |---|---:|---:|---:|---:|---:|
-| RP-Q8_0 | 8,41 | 0,0008 | 99,19% | 0,0018 | 98,00% |
-| RP-Q6_K | 7,23 | 0,0012 | 98,98% | 0,0028 | 97,55% |
-| RP-Q4_K_M | 4,96 | 0,0064 | 97,47% | 0,0158 | 94,47% |
-| RP-IQ4_XS | 4,85 | 0,0060 | 97,62% | 0,0163 | 94,15% |
-| RP-MXFP4_MOE | 4,38 | 0,0207 | 95,46% | 0,0487 | 90,10% |
-| RP-IQ3_XXS | 3,70 | 0,0272 | 94,97% | 0,0741 | 88,20% |
+| Q8_0 | 8,41 | 0,0008 | 99,19% | 0,0018 | 98,00% |
+| Q6_K | 7,23 | 0,0012 | 98,98% | 0,0028 | 97,55% |
+| Q4_K_M | 4,96 | 0,0064 | 97,47% | 0,0158 | 94,47% |
+| IQ4_XS | 4,85 | 0,0060 | 97,62% | 0,0163 | 94,15% |
+| MXFP4_MOE | 4,38 | 0,0207 | 95,46% | 0,0487 | 90,10% |
+| IQ3_XXS | 3,70 | 0,0272 | 94,97% | 0,0741 | 88,20% |
 | LB2-IQ2_M | 3,23 | 0,0497 | 93,69% | 0,1249 | 85,17% |
 | LB2-IQ2_XXS | 2,84 | 0,0839 | 91,18% | 0,2073 | 80,77% |
 | LB2.1-IQ2_XXS | 2,84 | 0,0857 | 91,59% | 0,2074 | 80,79% |
 | LB2-IQ1_M | 2,37 | 0,1666 | 87,74% | 0,3724 | 73,98% |
 | LB2.1-IQ1_S-Ultra | 2,07 | 0,2855 | 83,57% | 0,5825 | 68,03% |
 
-Adicionalmente, el autor publica resultados orientativos en EngramBench (24 a 50 preguntas por test) sobre pesos de Moon-Beam 1 con la receta Lite-Beam v2: Q4_K_M (4,94 GB) 8% y 82% (biblioteca cerrada/abierta), IQ2_M (3,23 GB) 6% y 84%, IQ2_XXS (2,84 GB) 6% y 82%, IQ1_M (2,37 GB) 2% y 80% e IQ1_S (2,07 GB) 2% y 44%. El propio autor pide leer estos datos "como direccion, no como puntuacion".
+Además, se reportan resultados de EngramBench (24-50 preguntas) sobre los pesos de Moon-Beam 1 con la receta Lite-Beam v2: con la biblioteca cerrada el acierto es del 2-8%, y con la biblioteca abierta sube al 80-84% para ficheros de 2,37 GB o más, cayendo al 44% en el fichero de 2,07 GB. El autor advierte explícitamente que estos datos deben leerse "como una dirección, no como una puntuación".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre ~2,5 GB (IQ1_S-Ultra, 2,07 GB de pesos) y ~9-10 GB (Q8_0, 8,41 GB de pesos) mas overhead de contexto KV cache; con ventana de 131.072 tokens el KV cache puede dominar el consumo, por lo que en GPU de 12 GB conviene reducir el contexto o usar cache cuantizado en llama.cpp.
-- GPU recomendadas: A100/H100 para Q8_0 con contexto completo; RTX 4090/3090 para Q6_K y Q4_K_M con contexto medio; RTX 4060 Ti 16 GB o 4070 Super para Q4_K_M; GPUs de 8 GB para MXFP4_MOE o IQ3_XXS.
-- Cabe en GPU de consumo: si, desde 4-6 GB para IQ2_M/IQ2_XXS/IQ1_M/IQ1_S-Ultra; en 8 GB caben IQ3_XXS y MXFP4_MOE; en 12 GB, Q4_K_M/IQ4_XS.
-- Opciones de despliegue: llama.cpp (llama-server, con -fa on y -ngl 99), extensions tipo Ollama/llama-cpp-python que acepten GGUF; el autor no menciona vLLM ni TGI para este formato.
-- Latencia y throughput: no disponibles; el modelo activa ~1B parametros, por lo que el rendimiento depende mas del ancho de banda de memoria que del total de parametros, pero no se publican cifras.
-- Recomendaciones del autor: temperatura 1.0, top-p 0.95, top-k 20, thinking on, y al menos 32K tokens de salida permitidos; evitar decodificacion greedy y temperaturas bajas.
+- VRAM estimada para inferencia: entre ~2,5 GB (fichero LB2.1-IQ1_S-Ultra de 2,07 GB más overhead de contexto) y ~9-10 GB (Q8_0 de 8,41 GB). El fichero Q4_K_M (4,96 GB) requiere en torno a 6 GB de VRAM.
+- GPU recomendadas: para Q4_K_M o inferiores, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090; para Q8_0, RTX 4090 o GPUs de datacenter (A100, H100).
+- Cabe en GPU de consumo: sí, desde ficheros de 2-5 GB en GPUs con 6-8 GB de VRAM; los ficheros de 7-8 GB requieren 10-12 GB.
+- Opciones de despliegue: llama.cpp (`llama-server` con `-c 131072 -ngl 99 -fa on`), y por extensión Ollama o cualquier frontend compatible con GGUF. Los tags incluyen `endpoints_compatible`.
+- Latencia y throughput: no disponibles en la información proporcionada. Al activar ~1B de parámetros por token, el throughput esperado es superior al de un modelo denso de 8B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks publicados de referencia directa en la informacion disponible. Las alternativas mas cercanas por categoria (MoE de ~8B con ~1B activos o modelos de 8B cuantizables en GGUF para llama.cpp) son las siguientes, pero no se dispone de resultados comparativos cotejados:
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Moon-Beam 2 8B-A1B (este) | ~8B | ~1B | 131.072 (3,1M en release final) | MIT | GGUF en HF |
+| Moon-Beam 1 | no disponible | no disponible | no disponible | no disponible | HF (referenciado) |
+| Moon-Beam 2 8B-A1B (release final) | ~8B | ~1B | 3,1M tokens | MIT | GGUF en HF |
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad en GGUF |
-|---|---|---|---|---|
-| Moon-Beam-2-8B-A1B (research, este) | ~7,89B / ~1B | 131.072 | MIT | Si, 11 ficheros |
-| Moon-Beam-2-8B-A1B (lanzamiento final) | ~7,89B / ~1B (estimado) | 3,1M | MIT (del repositorio base) | Si, en tablinum/Moon-Beam-2-8B-A1B-GGUF |
-| Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1 | no disponible | no disponible | no disponible | Si (checkpoint 1) |
-| Otros MoE ~8B/A1B y 8B densos cuantizados en GGUF | no disponible | no disponible | varias | si, tipicamente |
-
-Los datos de terceros no se han podido verificar en la informacion proporcionada, por lo que la comparativa se limita a los propios artefactos de tablinum.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos de la misma categoría en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa con otras familias MoE de ~8B/1B activos.
 
 ## Limitaciones y advertencias
 
-- Es una version exclusivamente de investigacion: el propio autor indica que para uso real debe emplearse el lanzamiento final Moon-Beam-2-8B-A1B-GGUF (ventana de 3,1M tokens con session ledger), y que estos ficheros sirven para reproducir mediciones y probar minimos de tamano.
-- Solo ingles acreditado en el campo language de la model card; no se garantiza comportamiento en otros idiomas.
-- Riesgo de bucles de repeticion en razonamiento largo si se usa decodificacion greedy o temperatura baja: el autor exige temperatura 1.0, top-p 0.95 y top-k 20.
-- En cuantizaciones por debajo de ~4 GB la fidelidad cae: IQ1_S-Ultra presenta KL de 0,5825 en WikiText y 68,03% de coincidencia de siguiente token; IQ1_M y IQ2_XXS quedan en 73,98%-80,77% en WikiText.
-- Las cifras de EngramBench son sobre pesos de Moon-Beam 1, no sobre esta adaptacion, y con 24-50 preguntas por test: el propio autor pide no tomarlas como puntuacion.
-- El contexto efectivo con KV cache en GPU de consumo puede ser mucho menor que los 131.072 tokens nominales por limites de memoria, y el modelo no implementa en esta version el session ledger del lanzamiento final.
-- Licencia MIT permite uso comercial, pero no se documentan terminos adicionales ni una declaracion de responsabilidad del autor; falta informacion de sesgos, datos de entrenamiento y evaluaciones de seguridad.
-- No se documentan capacidades de tool calling, function calling, vision ni audio; cualquier uso en agentes debe validarse empiricamente.
-- El repositorio ocupa 46,9 GB porque contiene 11 cuantizaciones; no es necesario descargarlo entero para desplegar.
+- Modelo de investigación ("research-preview"): el propio autor indica que estos ficheros sirven para reproducir mediciones y explorar el tamaño mínimo, no para uso en producción; recomienda la versión final.
+- Solo inglés: no hay soporte multilingüe documentado.
+- Riesgo de bucles de repetición: la model card advierte que el decodificado greedy o con temperatura baja puede provocar bucles en razonamientos largos. Debe usarse temperatura 1.0, top-p 0.95 y top-k 20.
+- Degradación severa en cuantizaciones extremas: los ficheros de 2,07-2,37 GB muestran divergencias KL de 0,17-0,29 y coincidencia de next-token por debajo del 88%, con caída de EngramBench al 44% en el caso más agresivo.
+- Ventana de contexto de 131.072 tokens en estos ficheros, muy inferior a los 3,1M de la versión final; no incluye el "session ledger" de recuperación de conversaciones largas.
+- No se documentan capacidades de tool calling, visión ni audio.
+- Licencia MIT: permite uso comercial sin restricciones, pero al ser un modelo de investigación con posible degradación en cuantizaciones bajas, conviene validar la calidad en el caso de uso concreto.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
-- Modelo base (adaptador research): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
-- Lanzamiento final GGUF: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
-- Checkpoint 1 GGUF: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1
+- Repositorio Hugging Face (este modelo): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
+- Modelo base de investigación: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
+- Release final GGUF: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
+- Checkpoint 1: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1
 - Paper: https://tablinum-memory-belongs-to-the-harness.static.hf.space/paper/index.html
-- Descarga de los 11 ficheros: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research/tree/main
+- Descarga directa de ficheros: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research/tree/main

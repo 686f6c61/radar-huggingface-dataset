@@ -2,110 +2,108 @@
 
 ## Resumen
 
-Nemotron-Dory-1.0-4B-MLX-nvfp4 es una conversión a formato MLX nativo (nvfp4, 4 bits) del checkpoint NVFP4 publicado por NVIDIA para su modelo Dory 1.0 de 4B parámetros. Lo publica NetProjects (Internet Projects Ltd), un tercero no afiliado a NVIDIA, y está pensado exclusivamente para ejecutar el modelo en Apple Silicon mediante la librería MLX y el paquete auxiliar dory-mlx. El checkpoint original es de NVIDIA; esta build no re-cuantiza, sino que copia byte a byte los valores de 4 bits y las escalas de bloque del formato NVFP4 de NVIDIA al formato nvfp4 nativo de MLX.
+Nemotron-Dory-1.0-4B-MLX-nvfp4 es una conversión a formato MLX de 4 bits (NVFP4) del modelo de razonamiento Dory 1.0 4B de NVIDIA, publicada por NetProjects (Internet Projects Ltd), una entidad no afiliada a NVIDIA. El modelo original es un "looped language model": un bloque compartido de capas se ejecuta entre 1 y 4 veces (2 por defecto), de modo que un mismo conjunto de pesos ofrece un dial entre velocidad y precision. El objetivo de esta build es ejecutar el modelo en Apple Silicon con la máxima eficiencia de memoria y velocidad.
 
-Dory es un modelo de razonamiento de tipo "looped language model": un bloque compartido de capas se ejecuta entre 1 y 4 veces (2 por defecto), de modo que un único conjunto de pesos ofrece un dial entre velocidad y precisión sin cambiar de modelo. Con 3.975.229.440 parámetros totales y un repositorio de 2,6 GB, esta build está pensada para Macs de 8 GB de memoria unificada, donde la versión bf16 (8,0 GB) no cabría con holgura.
+La build reutiliza los pesos NVFP4 originales de NVIDIA sin recuantizar: cada valor de 4 bits y cada escala de bloque se copian literalmente al formato `nvfp4` nativo de MLX, y solo los embeddings y la cabeza de salida (que NVIDIA mantiene en bf16) se almacenan en 8 bits. El resultado ocupa 2.6 GB en disco, funciona en Macs de 8 GB de RAM y, segun las mediciones del autor en un M5 Max, es aproximadamente 1.4 veces más rápido que la build de 8 bits con una perplejidad equivalente a bf16.
 
-La relevancia actual es práctica: permite ejecutar un modelo de razonamiento de 4B en hardware de consumo Apple con un rendimiento declarado de 99 tokens/s a 2 loops en un M5 Max, y con una perplejidad en WikiText-2 (11,59) prácticamente idéntica a la de la build bf16 (11,62). Es una opción de despliegue local, no un modelo nuevo.
+Es relevante por su enfoque de bajo nivel: demuestra que los pesos calibrados en NVFP4 por NVIDIA pueden migrarse a MLX conservando las escalas originales, con menos deriva de cuantización que una recuantización desde bf16 (KL 0.07 frente a 0.13). El modelo razona antes de responder mediante etiquetas think, y su uso principal es la generación de texto y conversación en inglés sobre hardware Apple.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bloque de capas compartido y bucle configurable (looped language model), 1 a 4 pasadas (2 por defecto) |
-| Parametros totales | 3.975.229.440 (aproximadamente 4B) |
-| Parametros activos | no disponible (no es MoE; el bucle reutiliza el mismo bloque de pesos) |
-| Longitud de contexto | no disponible en la informacion proporcionada (se han validado caches de ventana deslizante y prompts de 16K tokens en las pruebas de rendimiento) |
-| Tipos de cuantizacion | NVFP4 4 bits (bloques de 16 con escala E4M3 de 8 bits por bloque y una escala extra por matriz); embeddings y cabeza de salida en 8 bits; existen builds 8-bit y bf16 del mismo autor |
-| Idiomas soportados | ingles (en) |
-| Licencia | openmdw-1.1 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors en formato MLX nativo (nvfp4), disposición fusionada (query/key/value/gate en una matriz; gate/up del MLP en una matriz) |
+| Arquitectura | Transformer con bloque de capas compartido y repetido (looped language model), 1 a 4 bucles, 2 por defecto |
+| Parametros totales | 4B (segun el nombre del modelo; alcance del recuento sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada; las pruebas del autor usan prompts de 16K tokens y caches de ventana deslizante |
+| Tipos de cuantizacion | NVFP4 de 4 bits (bloques de 16 con escala E4M3 de 8 bits y escala extra por matriz); embeddings y cabeza de salida en 8 bits |
+| Idiomas soportados | Ingles |
+| Licencia | OpenMDW-1.1 (etiquetada como "other") |
+| Formato de pesos | safetensors en formato MLX (layout fusionado: Q, K, V y gate en una matriz; gate y up de MLP en una matriz) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con un bloque de capas compartido que se aplica repetidamente: el número de pasadas (loops) es un hiperparámetro de inferencia entre 1 y 4, con 2 como valor recomendado por NVIDIA. Esto convierte la profundidad efectiva en un dial de coste computacional: a 1 loop el modelo genera a 149 tokens/s en un M5 Max, a 2 loops a 99 tokens/s y a 4 loops a 59 tokens/s, con mejoras marginales de perplejidad (12,01 / 11,59 / 11,52 en WikiText-2). El modelo incorpora un modo de razonamiento que emite una cadena de pensamiento delimitada por etiquetas think antes de la respuesta final.
+Dory 1.0 4B es un modelo de lenguaje del tipo "looped": en lugar de apilar capas distintas, comparte un bloque de capas y lo ejecuta un número configurable de veces (de 1 a 4), con 2 como valor por defecto. Este diseño permite ajustar en inferencia el compromiso entre precisión y coste computacional sin cambiar los pesos. Segun las mediciones del autor, la perplejidad en WikiText-2 mejora al aumentar los bucles (12.01 con 1 bucle, 11.59 con 2 y 11.52 con 4 en la build NVFP4), con la contrapartida de latencia.
 
-Sobre el entrenamiento no se proporcionan en la información disponible el número de tokens, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden a la model card original de NVIDIA, que no se incluye aquí. La innovación técnica destacable de esta build concreta es la conversión de formato: NVIDIA almacena floats de 4 bits en bloques de 16 con escala E4M3 por bloque y una escala adicional por matriz; MLX usa la misma estructura, por lo que los valores y escalas de bloque se copian sin cambios. Dory normaliza la salida de casi todas las matrices, lo que cancela la escala por matriz; en las dos matrices donde importa (la puerta de salida de atención y la puerta del MLP) la escala se pliega en las escalas por canal ya existentes del modelo. El resultado declarado es un error relativo de 0,08 frente a los pesos bf16 de NVIDIA (un layout incorrecto daría 1,4) y la mitad de deriva (KL 0,07 frente a 0,13) que una re-cuantización propia desde bf16.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La innovación técnica destacable de esta build concreta está en la conversión: MLX `nvfp4` usa los mismos bloques de 16 y escalas de bloque que el checkpoint NVFP4 de NVIDIA, así que se copian byte a byte. Como Dory normaliza la salida de casi todas las matrices (lo que cancela la escala por matriz), para las dos matrices donde la escala sí importa (la gate de salida de atención y la gate del MLP) esa escala se pliega en las escalas por canal existentes. El script de conversión es `scripts/convert_nvfp4.py` del repositorio `dory-mlx`.
 
 ## Capacidades
 
-- Generación de texto en inglés con modo de razonamiento explícito: produce una cadena de pensamiento (etiquetas think) antes de la respuesta, por lo que las salidas son más largas que las de un modelo de chat convencional.
-- Razonamiento multi-paso y resolución de problemas aritméticos sencillos (la model card verifica 17 × 23 = 391).
-- Conversación multi-turno (pipeline text-generation, tag conversational).
-- Control de esfuerzo mediante el parámetro de loops (1 a 4), que ajusta latencia y calidad sin recargar pesos.
-- Inferencia local en Apple Silicon mediante MLX y el paquete dory-mlx, con soporte de cachés de ventana deslizante (prefill por trozos y decodificación token a token verificados).
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni capacidades multilingües más allá del inglés.
+- Generación de texto y conversación en inglés, con modo de razonamiento previo a la respuesta mediante etiquetas think (las respuestas incluyen la cadena de razonamiento y son más largas que las de un modelo de chat convencional).
+- Razonamiento matemático básico y de varios pasos: el ejemplo de la model card verifica 17 × 23 = 391.
+- Ajuste de esfuerzo computacional en inferencia mediante el número de bucles (1 a 4).
+- Caches de ventana deslizante verificadas: prefill por trozos y decodificación token a token coinciden con una pasada completa (top-1 >= 99.3%, KL <= 0.0007).
+- No hay información sobre tool calling, function calling, uso de agentes, capacidades multilingües (solo inglés declarado), visión ni audio.
 
 ## Casos de uso
 
-- Asistente de razonamiento local en Mac: ejecutar el modelo con dory-mlx en un Mac de 8 GB para resolver problemas de lógica o aritmética paso a paso, aprovechando que la build NVFP4 ocupa 2,6 GB y deja margen para macOS y prompts largos.
-- Prototipado rápido sin GPU dedicada: un desarrollador puede validar prompts y flujos de razonamiento en su portátil Apple antes de mover la carga a un servidor, con la misma familia de pesos en 8-bit o bf16 si necesita más fidelidad.
-- Análisis de documentos largos en local: las pruebas del autor cubren prompts de 16K tokens con 82 tokens/s de generación a 2 loops y 7,3 GB de memoria pico, adecuado para resumir o razonar sobre contratos o informes sin enviar datos a la nube.
-- Educación y tutoría técnica: el modo de razonamiento explícito hace visible el proceso de resolución, útil para generar explicaciones paso a paso de problemas de matemáticas o lógica en inglés.
-- Evaluación comparativa de cuantizaciones: investigadores que estudian el impacto de NVFP4 frente a 8-bit y bf16 disponen de tres builds medidos en el mismo entorno, con perplejidad y acuerdo top-1 publicados (89% de acuerdo top-1 con bf16 a 2 loops).
-- Generación de texto por lotes en estaciones de trabajo Apple: a 1 loop y 149 tokens/s con prompt corto, la build sirve para tareas de generación masiva donde la latencia importa más que la profundidad de razonamiento.
-- Integración en herramientas de línea de comandos: el paquete dory-mlx expone una CLI (`python -m dory_mlx`) que permite incorporar el modelo a scripts de automatización locales.
+- Asistente de razonamiento local en un Mac de 8 GB: la build NVFP4 ocupa 2.6 GB y deja espacio para el sistema operativo y un prompt largo; permite razonamiento en varios pasos sin GPU dedicada.
+- Procesamiento de documentos largos en Apple Silicon: con bucles de 2, el autor mide 2,600 tokens/s leyendo un prompt de 16K tokens y 7.3 GB de memoria pico, lo que hace viable el análisis de informes extensos.
+- Generación de texto en inglés en etapa de exploración: 2.6 GB de descarga y un script de Python de pocas líneas mediante `dory_mlx` permiten probar un modelo de razonamiento sin infraestructura de servidor.
+- Comparación de compromiso precisión/velocidad: el dial de bucles permite ejecutar el mismo modelo en modo rápido (1 bucle, 149 tokens/s) o más preciso (4 bucles, 59 tokens/s en el M5 Max) segun la tarea.
+- Aplicaciones embebidas en portatiles Apple con memoria limitada: la perplejidad de WikiText-2 (11.59) es casi idéntica a la de la build bf16 (11.62) con un tercio del tamaño (2.6 GB frente a 8.0 GB).
+- Pipelines de texto en inglés que toleren salida con cadena de razonamiento, como resúmenes con justificación o preguntas de respuesta corta con verificación, aprovechando la concordancia del 89% en top-1 con bf16.
+- Desarrollo y evaluación de arquitecturas looped: el código y la build permiten experimentar con el número de bucles por defecto y medir el efecto en perplejidad y velocidad.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor de la conversión (M5 Max de 128 GB, MLX 0.32, mismas condiciones de ejecución):
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval ni GSM8K en la model card). Los únicos datos son internos del autor:
 
-| Metrica | NVFP4 (esta build) | 8-bit | bf16 |
+| Metrica | NVFP4 (2.6 GB) | 8-bit (4.2 GB) | bf16 (8.0 GB) |
 |---|---|---|---|
-| Tamano | 2,6 GB | 4,2 GB | 8,0 GB |
-| Generacion, 2 loops | 99 tokens/s | 69 tokens/s | 39 tokens/s |
-| Perplejidad WikiText-2, 2 loops | 11,59 | 11,64 | 11,62 |
-| Coincidencia top-1 con bf16, 2 loops | 89% | 97% | referencia |
+| Perplejidad WikiText-2, 1 bucle | 12.01 | 12.05 | 12.04 |
+| Perplejidad WikiText-2, 2 bucles | 11.59 | 11.64 | 11.62 |
+| Perplejidad WikiText-2, 4 bucles | 11.52 | 11.58 | 11.56 |
+| Generación a 2 bucles (tokens/s) | 99 | 69 | 39 |
+| Coincidencia top-1 con bf16 (2 bucles) | 89% | 97% | referencia |
 
-| Loops | Generacion, prompt corto | Generacion tras prompt de 16K | Lectura de prompt de 16K | Memoria pico, prompt de 16K |
-|---|---|---|---|---|
-| 1 | 149 tokens/s | 124 tokens/s | 4.130 tokens/s | 6,1 GB |
-| 2 | 99 tokens/s | 82 tokens/s | 2.600 tokens/s | 7,3 GB |
-| 4 | 59 tokens/s | 49 tokens/s | 1.500 tokens/s | 9,8 GB |
-
-Perplejidad WikiText-2 (primeros 64K tokens, ventanas de 1.024) a 1 / 2 / 4 loops: NVFP4 12,01 / 11,59 / 11,52; 8-bit 12,05 / 11,64 / 11,58; bf16 12,04 / 11,62 / 11,56. Acuerdo top-1 con bf16 a 1 / 2 / 4 loops: 88,5% / 88,9% / 89,0%, con KL de 0,064 / 0,061 / 0,063. No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la información disponible; para las cifras de precisión de NVIDIA hay que remitirse a la model card original.
+| Medición en M5 Max (128 GB, MLX 0.32, greedy) | 1 bucle | 2 bucles | 4 bucles |
+|---|---|---|---|
+| Generación, prompt corto (tokens/s) | 149 | 99 | 59 |
+| Generación tras prompt de 16K (tokens/s) | 124 | 82 | 49 |
+| Lectura de prompt de 16K (tokens/s) | 4,130 | 2,600 | 1,500 |
+| Memoria pico con prompt de 16K (GB) | 6.1 | 7.3 | 9.8 |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 2,6 GB de pesos; memoria pico medida de 6,1 GB (1 loop), 7,3 GB (2 loops) y 9,8 GB (4 loops) con prompt de 16K tokens en un M5 Max.
-- Hardware objetivo: Apple Silicon exclusivamente, al estar en formato MLX. Probado en un MacBook Pro M5 Max de 128 GB.
-- Cabe en Macs de 8 GB según la guía del autor, que recomienda esta build NVFP4 como opción ligera para 8 GB; la build bf16 (8,0 GB) se recomienda para 16 GB o más.
-- GPU NVIDIA (A100, H100, RTX 4090) no soportadas por esta build: requiere MLX, no vLLM, TGI ni llama.cpp.
-- Despliegue: paquete dory-mlx (instalable desde GitHub), MLX 0.32.4 y mlx-lm 0.32.2 según la verificación publicada; CLI y API de Python disponibles.
-- Rendimiento: 99 tokens/s de generación a 2 loops con prompt corto y 2.600 tokens/s de lectura de prompt de 16K en M5 Max; cifras no disponibles para otros chips Apple.
+- Memoria: descarga de 2.6 GB; el autor recomienda Macs de 8 GB o más y señala que la descarga debe ser como máximo el 60% de la memoria del equipo.
+- Memoria pico medida en M5 Max (128 GB): 6.1 GB (1 bucle), 7.3 GB (2 bucles) y 9.8 GB (4 bucles) con un prompt de 16K tokens.
+- Hardware objetivo: Apple Silicon; construido y probado en un MacBook Pro M5 Max con MLX 0.32.4 y mlx-lm 0.32.2. No hay datos para GPUs NVIDIA ª AMD en esta build.
+- Despliegue: paquete `dory_mlx` installable desde GitHub (`pip install "git+https://github.com/internet-projects/dory-mlx"`), con interfaz de línea de comandos y API de Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: hasta 149 tokens/s con 1 bucle y prompts cortos, 99 tokens/s con 2 bucles y 59 tokens/s con 4 bucles en el M5 Max; la velocidad cae aproximadamente un 17% con prompts de 16K tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Notas |
-|---|---|---|---|---|---|
-| Nemotron-Dory-1.0-4B-MLX-nvfp4 (esta build) | ~4B | no disponible | MLX nvfp4, Apple Silicon | openmdw-1.1 | 2,6 GB, 99 tokens/s a 2 loops, 89% top-1 vs bf16 |
-| Nemotron-Dory-1.0-4B-MLX-8bit (mismo autor) | ~4B | no disponible | MLX 8-bit, Apple Silicon | openmdw-1.1 | 4,2 GB, 69 tokens/s, 97% top-1 vs bf16 |
-| Nemotron-Dory-1.0-4B-MLX-bf16 (mismo autor) | ~4B | no disponible | MLX bf16, Apple Silicon | openmdw-1.1 | 8,0 GB, 39 tokens/s, referencia de fidelidad |
-| NVIDIA-Nemotron-Labs-Dory1.0-4B-NVFP4 (original) | ~4B | no disponible | NVFP4, ecosistema NVIDIA | no disponible en la informacion proporcionada | Checkpoint de origen de esta conversión |
+No se dispone de modelos comparables de la misma categoría en la información proporcionada. La comparación más directa es con las otras builds del mismo modelo publicadas por NetProjects:
 
-No se dispone en la información proporcionada de comparaciones con modelos de otros fabricantes del mismo tamaño; no disponible.
+| Build | Tamano | Generación a 2 bucles | Perplejidad WikiText-2 (2 bucles) | Coincidencia top-1 con bf16 |
+|---|---|---|---|---|
+| NVFP4 4-bit (esta) | 2.6 GB | 99 tokens/s | 11.59 | 89% |
+| 8-bit | 4.2 GB | 69 tokens/s | 11.64 | 97% |
+| bf16 | 8.0 GB | 39 tokens/s | 11.62 | referencia |
+
+La build NVFP4 es la más rápida y ligera; la de 8 bits ofrece mayor fidelidad de salida.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: la model card declara únicamente el idioma en; no hay soporte multilingüe documentado.
-- Solo Apple Silicon: el formato MLX nvfp4 no es portable a CUDA ni a CPU convencional; no se puede servir con vLLM, TGI o llama.cpp.
-- Fidelidad reducida frente a bf16: el acuerdo top-1 con bf16 es del 89% a 2 loops, inferior al 97% de la build 8-bit; para tareas sensibles a la fidelidad exacta conviene la build 8-bit.
-- Las respuestas incluyen la cadena de razonamiento, lo que incrementa la longitud de salida y el coste por consulta.
-- Riesgo de alucinación inherente a un modelo de 4B con razonamiento generativo; no se documentan evaluaciones de veracidad en la información disponible.
-- Sesgos: no se documenta ninguna evaluación de sesgos en la información proporcionada.
-- Licencia openmdw-1.1: es necesario revisar el texto de la licencia antes de uso comercial; la model card la etiqueta como "other" y no se detallan aquí sus términos.
-- Build de terceros no afiliada a NVIDIA: el soporte y las garantías dependen de NetProjects, no del fabricante original del modelo.
-- Longitud de contexto no confirmada: las pruebas cubren 16K tokens, pero la ventana máxima oficial no se indica en la información disponible.
-- Repositorio con 578 descargas y 0 likes en el momento de la consulta: comunidad pequeña y poca validación externa independiente.
+- Solo inglés: la model card declara únicamente `en`; no hay garantía de calidad multilingüe.
+- Las respuestas incluyen la cadena de razonamiento (etiquetas think), por lo que son más largas que las de un modelo de chat convencional y consumen más tokens de salida.
+- No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K) en la model card; las cifras disponibles son perplejidad y coincidencia top-1 frente a la build bf16.
+- La cuantización a 4 bits introduce deriva respecto a bf16: 89% de coincidencia top-1 y KL 0.061 a 2 bucles; el autor recomienda la build de 8 bits cuando se busca máxima fidelidad.
+- No está afiliada a NVIDIA; la publicación corre a cargo de NetProjects (Internet Projects Ltd).
+- Licencia OpenMDW-1.1, etiquetada como "other": conviene revisar el texto de la licencia antes de un uso comercial en producción.
+- El alcance del recuento de parámetros está sin verificar; no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- La inferencia está limitada al ecosistema MLX y Apple Silicon; no hay soporte documentado para GPUs NVIDIA ni para otros runtimes como vLLM o llama.cpp.
+- Los datos de rendimiento proceden de un único equipo (M5 Max de 128 GB) y de mediciones en decodificación greedy; el rendimiento en otros chips no está documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/netprojects/Nemotron-Dory-1.0-4B-MLX-nvfp4
-- Modelo base (NVIDIA, NVFP4): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-NVFP4
-- Model card original bf16 de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16
+- Hugging Face: https://huggingface.co/netprojects/Nemotron-Dory-1.0-4B-MLX-nvfp4
+- Modelo base NVFP4 de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-NVFP4
+- Model card bf16 de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16
 - Repositorio dory-mlx: https://github.com/internet-projects/dory-mlx
 - MLX: https://github.com/ml-explore/mlx
-- Organización NetProjects en Hugging Face: https://huggingface.co/netprojects
-- Build 8-bit: https://huggingface.co/netprojects/Nemotron-Dory-1.0-4B-MLX-8bit
+- Build de 8 bits: https://huggingface.co/netprojects/Nemotron-Dory-1.0-4B-MLX-8bit
 - Build bf16: https://huggingface.co/netprojects/Nemotron-Dory-1.0-4B-MLX-bf16
-- Sitio del autor: https://netprojects.com
+- Perfil de NetProjects en Hugging Face: https://huggingface.co/netprojects
+- Sitio de NetProjects: https://netprojects.com

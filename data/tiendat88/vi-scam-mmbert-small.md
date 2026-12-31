@@ -2,133 +2,106 @@
 
 ## Resumen
 
-vi-scam-mmbert-small es un clasificador de texto multi-etiqueta en vietnamita especializado en la deteccion de mensajes fraudulentos (SMS y conversaciones de varios turnos). Lo desarrolla el usuario Tiendat88 sobre el modelo base jhu-clsp/mmBERT-small, un transformer encoder de la familia ModernBERT orientado a idiomas con representacion limitada en los modelos habituales. El modelo no se limita a una etiqueta binaria: devuelve una etiqueta principal (`SCAM`, `SPAM_AD`, entre otras) y un conjunto de etiquetas de tipo de fraude (`BANK`, `AUTHORITY`, `JOB_TASK`, `LOAN`, `INVESTMENT`, `PRIZE`) y de señales de aviso, lo que permite construir avisos accionables y no solo alarmas.
+`vi-scam-mmbert-small` es un clasificador multi-etiqueta basado en `jhu-clsp/mmBERT-small` (ModernBERT) que detecta mensajes fraudulentos en vietnamita, tanto SMS individuales como conversaciones de varios turnos. A diferencia de un detector binario, devuelve simultáneamente la probabilidad de fraude, el tipo de estafa (suplantación policial, falsa entidad bancaria, ofertas de empleo con pago por adelantado, suplantación de familiar, etc.) y las señales de alarma detectadas (petición de OTP, transferencias, enlaces sospechosos, instalación de aplicaciones).
 
-El modelo tiene 140.648.466 parametros y una ventana de 512 tokens, con pesos en safetensors y una variante ONNX cuantizada en int8 (142 MB frente a 563 MB en precision completa). Su relevancia practica es acotada pero clara: es una pieza de guardrail barata, ejecutable en CPU, para filtrar y etiquetar spam y fraude en vietnamita en plataformas de mensajeria, moderacion de comunidades o pipelines de atencion al cliente.
+Lo desarrolla el usuario Tiendat88, con 140,6 M de parámetros y una ventana máxima de 512 tokens. La versión pública es experimental (v0.2) y no alcanza su propio objetivo de F1 0,90 en SMS reales: obtiene 0,857, con 5/62 fraudes no detectados y 10/378 falsos positivos.
 
-El propio autor la declara experimental (v0.2) y no alcanza su objetivo interno de F1 en SMS reales (0,857 frente a 0,90). Aproximadamente el 44% de los datos de entrenamiento fueron generados por IA y ningun etiquetado ha sido revisado por personas, por lo que debe usarse como ayuda de aviso y nunca como mecanismo de bloqueo automatico.
+Su relevancia actual es doble: por un lado cubre un nicho poco servido (detección de estafas en vietnamita con etiquetas de tipo y señal), y por otro su licencia ha cambiado a solo investigación el 30 de diciembre de 2026 porque parte de los datos de entrenamiento contienen UIT-ViHSD, restringido por sus autores a uso no comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT, base jhu-clsp/mmBERT-small) |
-| Parametros totales | 140.648.466 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | ModernBERT (encoder transformer, base `jhu-clsp/mmBERT-small`) |
+| Parámetros totales | 140.648.466 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | int8 (ONNX cuantizado); pesos completos en safetensors |
-| Idiomas soportados | vietnamita (vi) |
-| Licencia | MIT |
-| Formato de pesos | safetensors y ONNX (incluye `onnx/model_quantized.onnx`) |
-| Tarea | clasificacion de texto multi-etiqueta |
-| Etiquetas | `SCAM`, `SPAM_AD`, `BANK`, `AUTHORITY`, `JOB_TASK`, `LOAN`, `INVESTMENT`, `PRIZE` y señales de aviso |
-| Umbrales recomendados | SCAM 0,35; SPAM_AD 0,7; señales 0,4 |
-| Tamaño del repositorio | 1,3 GB |
+| Tipos de cuantización | int8 ONNX (`onnx/model_quantized.onnx`); pesos safetensors en precisión original |
+| Idiomas soportados | vietnamita (`vi`) |
+| Licencia | `other`, nombre `research-only-training-data` (solo investigación, no comercial) |
+| Formato de pesos | safetensors, ONNX (incluida versión cuantizada int8) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un encoder ModernBERT (familia mmBERT-small, de jhu-clsp) afinado como clasificador multi-etiqueta con cabeza sigmoide, en lugar de softmax: cada etiqueta se predice de forma independiente y se aplica un umbral propio. La entrada admite tanto un SMS suelto como una conversacion formateada linea a linea con el patron `Nombre: contenido`, con un maximo de 512 tokens. El modelo puede ejecutarse con `transformers` (pipeline de `text-classification`), con el helper incluido `vi_scam.py` (que aplica umbrales y devuelve un veredicto con `label`, `advice`, `risky`, `scam_score`, `spam_ad_score`, `type` y `signals`) o con la variante ONNX.
+El modelo parte de `jhu-clsp/mmBERT-small`, un encoder ModernBERT multilingüe, y añade una cabeza de clasificación multi-etiqueta con activación sigmoide sobre logits (según la documentación del export ONNX). Las etiquetas cubren categorías como `SCAM` y `SPAM_AD` (publicidad no deseada, incluida la promoción de apuestas) y un conjunto de tipos de estafa y señales de riesgo. La correcta lectura del modelo exige evaluar al menos los dos campos (`risky` es verdadero con `SCAM` o `SPAM_AD`).
 
-Los datos de entrenamiento provienen de varios conjuntos publicos en vietnamita: `trannguyenthaituan/vietnamese_sms_dataset`, `huyleit/vietnamese-social-moderation`, `5CD-AI/Vietnamese-Multi-turn-Chat-Alpaca`, `adamtc/scam_dialogues` y un banco propio, `Tiendat88/vi-scam-bench`. Segun el autor, cerca del 44% de los datos de entrenamiento fueron escritos o generados por IA, las etiquetas fueron asignadas por IA y las pruebas manuales tambien las escribio una IA sin revision humana. No se especifica el numero total de tokens de entrenamiento ni si se empleo RLHF, DPO u otra fase de ajuste por preferencias.
-
-La cuantizacion int8 de ONNX reduce el peso de 563 MB a 142 MB y, segun el autor, duplica la velocidad en CPU (Apple M3 Max, 4 hilos). La diferencia observada en F1 sobre SMS reales entre el modelo completo y el cuantizado (0,857 frente a 0,905) procede de solo 7 mensajes mal clasificados y no debe interpretarse como superioridad del modelo cuantizado, que ademas no se ha evaluado en el conjunto cerrado.
+Los datos provienen de cinco fuentes declaradas: `trannguyenthaituan/vietnamese_sms_dataset`, `huyleit/vietnamese-social-moderation`, `5CD-AI/Vietnamese-Multi-turn-Chat-Alpaca`, `adamtc/scam_dialogues` y `Tiendat88/vi-scam-bench`. Aproximadamente el 44 % del material de entrenamiento fue escrito o generado por IA, y tanto las etiquetas como los conjuntos de evaluación escritos a mano fueron producidos por IA sin revisión humana. No se documentan detalles de entrenamiento con refuerzo (RLHF/DPO) ni el número total de tokens vistos.
 
 ## Capacidades
 
-- Clasificacion multi-etiqueta de mensajes fraudulentos en vietnamita, con etiqueta principal y tipos de fraude (`BANK`, `AUTHORITY`, `JOB_TASK`, `LOAN`, `INVESTMENT`, `PRIZE`).
-- Deteccion de señales de alarma concretas: peticion de OTP, peticion de transferencia, enlaces sospechosos, instalacion de aplicaciones.
-- Analisis tanto de SMS individuales como de conversaciones multi-turno de hasta 512 tokens.
-- Distincion entre fraude (`SCAM`) y promocion de apuestas o publicidad basura (`SPAM_AD`), con umbrales independientes.
-- Soporte de cuantizacion int8 en ONNX para inferencia en CPU.
-- Compatibilidad con `text-embeddings-inference` y endpoints compatibles.
-- No dispone de generacion de texto, tool calling, capacidades de agente, vision ni audio.
+- Clasificación multi-etiqueta de texto vietnamita: devuelve probabilidades por etiqueta (SCAM, SPAM_AD, tipo de estafa, señales).
+- Detección sobre SMS individuales y sobre conversaciones de varios turnos (un turno por línea, formato `Nombre: contenido`).
+- Salida enriquecida mediante el helper `vi_scam.py`: campo `label`, `advice`, `risky`, `scam_score`, `spam_ad_score`, `type` y `signals`.
+- Umbrales documentados: SCAM 0,35, SPAM_AD 0,7, señales 0,4.
+- Exportación a ONNX con entrada `input_ids` y `attention_mask` y salida `logits` (aplicar sigmoide).
+- Integración con `transformers` (`pipeline("text-classification")`) y con Text Embeddings Inference.
+- No es un modelo generativo: no produce texto libre, no hace tool calling ni razonamiento multi-paso delegado.
+- Capacidad multilingüe limitada al vietnamita.
 
 ## Casos de uso
 
-- Filtro preliminar en plataformas de mensajeria: clasificar SMS entrantes en tiempo real con la variante ONNX int8 en CPU y marcar los de alta probabilidad para revision, gracias a sus 512 tokens de contexto y a la inferencia rapida y ligera.
-- Avisos al usuario dentro de una app: usar `vi_scam.py` para mostrar un banner de advertencia con el tipo de fraude y las señales detectadas, en lugar de bloquear el mensaje de forma automatica.
-- Moderacion de comunidades y comentarios: clasificar lotes de mensajes sospechosos en grupos de compraventa o foros, tratando `SPAM_AD` y `SCAM` como categorias separadas para los equipos de moderacion.
-- Analisis de conversaciones multi-turno: pasar el hilo formateado como `Nombre: contenido` para detectar fraude solo visible a partir de la interaccion (por ejemplo, el clasico esquema de tareas remuneradas con pago anticipado).
-- Sistemas de seguridad para banca y telecomunicaciones: enriquecer alertas antifraude con el tipo de fraude y la puntuacion por etiqueta, integrarlo como paso de premenu en una cola de revision humana.
-- Investigacion y evaluacion de modelos: utilizarlo como linea base reproducible sobre `Tiendat88/vi-scam-bench` para comparar futuros clasificadores de fraude en vietnamita.
-- Etiquetado asistido de datos: preclasificar corpus nuevos en vietnamita y acelerar el cribado humano, teniendo en cuenta que sus propias etiquetas provienen parcialmente de IA y requieren revision.
+- Filtro de avisos en aplicaciones de mensajería: el modelo marca SMS sospechosos con una puntuación SCAM y un tipo de estafa, lo que permite mostrar una advertencia contextual al usuario (por ejemplo, "posible suplantación bancaria") en lugar de un simple aviso genérico.
+- Moderación de chats en plataformas sociales: al aceptar conversaciones de varios turnos de hasta 512 tokens, puede revisar ventanas de diálogo completas y detectar el patrón típico de "trabajo fácil" con pago por adelantado que solo aparece tras varios mensajes.
+- Soporte a equipos antifraude: como señal previa a la revisión humana, prioriza los tickets o mensajes reportados por usuarios según `scam_score` y `type`, reduciendo el volumen de casos revisados manualmente.
+- Detección de señales conductuales concretas: los campos `signals` (OTP solicitado, transferencia, enlace extraño, instalación de app) permiten construir reglas de escalado o de autenticación reforzada en banca móvil.
+- Investigación académica sobre fraude en vietnamita: el repo publica el conjunto de evaluación `Tiendat88/vi-scam-bench` y el código de inferencia con umbrales, útil para comparar detectores sobre SMS reales y sobre conversaciones.
+- Análisis de corpus y monitorización de campañas: para lotes offline, la versión int8 ONNX permite procesar grandes volúmenes en CPU (aproximadamente 2 veces más rápida que la versión completa en un Apple M3 Max a 4 hilos) y agrupar mensajes por tipo de estafa.
+- Filtro de seguridad en herramientas de agentes: etiquetas de guardrail sobre la entrada del usuario, siempre como aviso y no como bloqueo automático, dado que el modelo falla con frecuencia aceptable para detección pero no para decisiones irreversibles.
 
 ## Benchmarks y rendimiento
 
-| Medida | Objetivo previo | Resultado |
+Resultados declarados por el autor sobre SMS reales (conjunto de desarrollo):
+
+| Medida | Objetivo | Resultado |
 |---|---|---|
-| F1 SCAM en SMS reales (dev) | >= 0,90 | 0,857 (no cumplido; 5/62 fraudes omitidos, 10/378 legitimos señalados) |
-| Recall SCAM, conjunto cerrado | >= 0,90 | 0,986 (cumplido) |
-| Falsas alarmas sobre legitimos, conjunto cerrado | <= 8% | 2/67 = 3,0% (cumplido) |
-| Macro F1 de tipo de fraude, conjunto cerrado | >= 0,75 | 0,858 (cumplido) |
-| F1 SCAM frente a dos lineas base, conjunto cerrado | superior a ambas | 0,979 frente a 0,593 y 0,716 (cumplido) |
+| F1 SCAM, SMS reales (dev) | ≥ 0,90 | 0,857 (no cumplido) |
+| Recall SCAM, conjunto reservado (held-out) | ≥ 0,90 | 0,986 (cumplido) |
+| Falsos positivos sobre válidos, held-out | ≤ 8 % | 2/67 (3,0 %) (cumplido) |
+| Macro F1 de tipo de estafa, held-out | ≥ 0,75 | 0,858 (cumplido) |
+| F1 SCAM frente a dos baselines, held-out | superior a ambos | 0,979 frente a 0,593 y 0,716 (cumplido) |
 
-Segundo conjunto cerrado (124 muestras nuevas: 54 fraudes, 70 legitimos; escritas por IA, sin revision humana, generadas despues de entrenar este modelo):
+Segundo conjunto reservado (124 muestras generadas por IA, no revisadas a mano): 54/54 estafas detectadas y 2/70 falsos positivos, F1 SCAM 0,982 (macro F1 de tipo de estafa 0,878). En ese conjunto los baselines obtienen 0,771 (`nxtcute/fine-tune-xlmr…`, 42/54 y 13/70) y 0,639 (`MinkPhc/visobert-scam-vn`, 54/54 y 61/70).
 
-| Modelo | Fraudes detectados | Falsas alarmas | F1 SCAM |
-|---|---|---|---|
-| vi-scam-mmbert-small | 54/54 | 2/70 | 0,982 |
-| nxtcute/fine-tune-xlmr… | 42/54 | 13/70 | 0,771 |
-| MinkPhc/visobert-scam-vn | 54/54 | 61/70 | 0,639 |
-
-Macro F1 de tipo de fraude en ese conjunto: 0,878.
-
-Desglose por etiqueta en el conjunto escrito a mano (dev) y en SMS reales (dev):
-
-| Etiqueta | F1 escrito (dev) | n | F1 SMS real (dev) | n |
-|---|---|---|---|---|
-| `SCAM` | 0,981 | 108 | 0,857 | 62 |
-| `SPAM_AD` | 0,667 | 14 | 0,845 | 40 |
-| `BANK` | 0,783 | 13 | 0,903 | 15 |
-| `AUTHORITY` | 0,800 | 14 | 0,696 | 9 |
-| `JOB_TASK` | 0,960 | 12 | 0,778 | 8 |
-| `LOAN` | 0,917 | 12 | 0,737 | 12 |
-| `INVESTMENT` | 0,909 | 12 | 0,667 | 1 |
-| `PRIZE` | no disponible | no disponible | no disponible | no disponible |
-
-En el conjunto escrito a mano, `SCAM` por tipo de mensaje alcanza F1 0,992 en mensajes individuales y 0,965 en chats multi-turno. Comparacion del modelo completo con el ONNX int8 en F1 SCAM con umbral 0,35: conjunto escrito 0,981 frente a 0,977; SMS reales 0,857 frente a 0,905. El autor advierte que la mejora aparente en SMS reales proviene de 7 mensajes y que la version cuantizada no se ha evaluado en el conjunto cerrado.
+Sobre el conjunto escrito a mano: F1 SCAM 0,992 en mensajes individuales y 0,965 en conversaciones multi-turno. La versión int8 ONNX: 0,981 → 0,977 en el conjunto escrito a mano y 0,857 → 0,905 en SMS reales, diferencia que el propio autor atribuye a 7 mensajes de variación; no se ha evaluado en el conjunto reservado.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en precision completa: del orden de 0,6 GB en FP32 (563 MB de pesos ONNX de referencia), con pico adicional por activaciones y batch pequeño; no se publican cifras oficiales.
-- VRAM para ONNX int8: aproximadamente 142 MB de pesos, ejecutable integramente en CPU.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; en entornos de servidor, A100 o H100 no son necesarias, el modelo rinde mejor en CPU o en GPU de gama baja por su tamaño.
-- Cabe en cualquier GPU consumer actual; tambien en Apple Silicon, donde el autor reporta aproximadamente el doble de velocidad en CPU con 4 hilos usando la variante int8 frente al modelo completo.
-- Opciones de despliegue: `transformers` con pipeline de `text-classification`, ONNX Runtime (variante int8), `text-embeddings-inference` y endpoints compatibles.
-- Latencia y throughput: no publicados de forma cuantitativa, salvo la relacion aproximada de 2x en CPU (Apple M3 Max, 4 hilos) entre el modelo cuantizado y el completo. No hay datos de vLLM, llama.cpp ni Ollama, ya que no es un modelo generativo.
+- Inferencia en FP32: peso del modelo de aproximadamente 563 MB, según la comparación ofrecida en la model card; requiere al menos ~1 GB de memoria disponible.
+- Versión ONNX int8: 142 MB; apta para CPU y para dispositivos de gama baja.
+- Cabe en GPU de consumo: cualquier GPU con ≥ 2 GB de VRAM puede ejecutar la versión FP32 en batching pequeño, y la versión int8 funciona sin GPU.
+- Despliegue: `transformers`, ONNX Runtime, Text Embeddings Inference y `endpoints_compatible`; no se documenta compatibilidad con vLLM (no es un modelo generativo) ni con `llama.cpp`.
+- Latencia y throughput: el único dato publicado es un factor de ~2 veces más rápido para int8 frente a FP32 en un Apple M3 Max (CPU, 4 hilos). No hay cifras absolutas de latencia ni de tokens o mensajes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | F1 SCAM (conjunto cerrado) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | F1 SCAM en conjunto reservado | Licencia | Uso comercial |
 |---|---|---|---|---|---|
-| vi-scam-mmbert-small | 140,6 M | 512 tokens | 0,982 | MIT | Hugging Face (Tiendat88) |
-| nxtcute/fine-tune-xlmr… | no disponible | no disponible | 0,771 | no disponible | Hugging Face |
-| MinkPhc/visobert-scam-vn | no disponible | no disponible | 0,639 | no disponible | Hugging Face |
+| **vi-scam-mmbert-small** | 140,6 M | 512 tokens | 0,982 (54/54 y 2/70) | Reseach-only (restricción de datos) | No |
+| nxtcute/fine-tune-xlmr… | no disponible | no disponible | 0,771 (42/54 y 13/70) | no disponible | no disponible |
+| MinkPhc/visobert-scam-vn | no disponible | no disponible | 0,639 (54/54 y 61/70) | no disponible | no disponible |
 
-Los datos comparativos proceden del propio autor del modelo, que evaluo las dos lineas base en su segundo conjunto cerrado. No se dispone de parametros, contexto ni licencia de las alternativas en la informacion disponible, por lo que la comparacion debe tomarse con cautela.
+Los dos baselines pertenecen a la misma tarea (detección de estafas en vietnamita) y los resultados provienen del mismo conjunto evaluado por el autor de este modelo; no se dispone de datos independientes ni de sus especificaciones completas.
 
 ## Limitaciones y advertencias
 
-- Version experimental (v0.2): no alcanza el objetivo de F1 0,90 en SMS reales (0,857); se le escapan 5 de 62 fraudes y señala 10 de 378 mensajes legitimos.
-- Uso previsto solo como ayuda de aviso: el autor prohibe explicitamente emplearlo para bloquear o eliminar mensajes automaticamente, bloquear cuentas o concluir que alguien es criminal.
-- Un mensaje no señalado no implica que sea seguro.
-- Sesgo de etiqueta conocida: las promociones de apuestas suelen recibir `SPAM_AD` y no `SCAM`; si se quiere cubrir ambos casos hay que considerar la etiqueta `risky` (SCAM o SPAM_AD) y aplicar umbrales distintos.
-- Calidad de datos: aproximadamente el 44% de los datos de entrenamiento fueron escritos o generados por IA, las etiquetas las asigno IA y las pruebas manuales las escribio IA sin revision humana.
-- Brecha entre dominios: las puntuaciones en mensajes escritos a mano son muy superiores a las de SMS reales; el autor recomienda tomar el dato de SMS reales como expectativa realista.
-- Rendimiento debil en etiquetas poco representadas en SMS reales: `INVESTMENT` (n=1), `AUTHORITY` (F1 0,696), `LOAN` (0,737) y `JOB_TASK` (0,778).
-- `SPAM_AD` muestra recall bajo en el conjunto escrito a mano (0,500).
-- La version cuantizada int8 no se ha evaluado en el conjunto cerrado.
-- Solamente vietnamita; ventana de 512 tokens, insuficiente para hilos muy largos salvo que se resuman o trunquen.
-- Licencia MIT, por lo que el uso comercial esta permitido, pero la responsabilidad sobre el uso en produccion y sobre las consecuencias de falsos positivos y negativos recae en el integrador.
+- Licencia: solo investigación. Parte del entrenamiento proviene de `huyleit/vietnamese-social-moderation`, que incluye UIT-ViHSD, conjunta publicada por sus autores solo para investigación. El autor reconoce que la licencia MIT anterior era incorrecta y planea reentrenar sin esos datos.
+- No alcanza el objetivo de F1 en SMS reales: 5 de 62 estafas no se detectaron y 10 de 378 mensajes legítimos se marcaron como SCAM.
+- Los mensajes no marcados no implican que sean seguros; el uso previsto es solo de aviso, nunca de bloqueo automático, borrado, cierre de cuentas o acusaciones.
+- Etiquetado: cerca del 44 % de los datos es sintético y las etiquetas y los conjuntos de evaluación escritos a mano no han sido revisados por personas.
+- Las promociones de apuestas suelen etiquetarse como `SPAM_AD` y no como `SCAM`; es necesario consultar ambas etiquetas para detectar todas las amenazas.
+- Los resultados en textos escritos a mano (F1 ~0,98) son mucho más altos que en SMS reales (0,857); deben tomarse como expectativa realista los datos de SMS reales.
+- Ventana de 512 tokens: las conversaciones más largas deben trocearse.
+- Solo vietnamita; rendimiento no evaluado en otros idiomas ni en variantes diatópicas.
+- Riesgo de sesgo por la composición de los datos (mayoritariamente SMS y conversaciones generadas o de fuentes web), no analizado en la documentación.
+- La versión int8 ONNX no ha sido evaluada en el conjunto reservado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tiendat88/vi-scam-mmbert-small
+- Hugging Face: https://huggingface.co/Tiendat88/vi-scam-mmbert-small
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Dataset usado: https://huggingface.co/datasets/trannguyenthaituan/vietnamese_sms_dataset
-- Dataset usado: https://huggingface.co/datasets/huyleit/vietnamese-social-moderation
-- Dataset usado: https://huggingface.co/datasets/5CD-AI/Vietnamese-Multi-turn-Chat-Alpaca
-- Dataset usado: https://huggingface.co/datasets/adamtc/scam_dialogues
-- Dataset de evaluacion: https://huggingface.co/datasets/Tiendat88/vi-scam-bench
-- Linea base comparada: nxtcute/fine-tune-xlmr (repositorio no verificado en la informacion disponible)
-- Linea base comparada: https://huggingface.co/MinkPhc/visobert-scam-vn
+- Dataset de evaluación: https://huggingface.co/datasets/Tiendat88/vi-scam-bench
+- Dataset de SMS: https://huggingface.co/datasets/trannguyenthaituan/vietnamese_sms_dataset
+- Dataset de moderación: https://huggingface.co/datasets/huyleit/vietnamese-social-moderation
+- Dataset de chat multi-turno: https://huggingface.co/datasets/5CD-AI/Vietnamese-Multi-turn-Chat-Alpaca
+- Dataset de diálogos de estafa: https://huggingface.co/datasets/adamtc/scam_dialogues
+- UIT-ViHSD (restricción de uso de los datos): https://github.com/sonlam1102/vihsd

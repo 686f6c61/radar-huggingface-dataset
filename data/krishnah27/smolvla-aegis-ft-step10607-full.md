@@ -2,89 +2,88 @@
 
 ## Resumen
 
-`krishnah27/smolvla-aegis-ft-step10607-full` es un checkpoint de pesos completos derivado de SmolVLA, un modelo de vision-lenguaje-accion (VLA) orientado al control de robots. Lo publica el usuario krishnah27 como parte de la serie "AEGIS", que segun los repositorios relacionados es un ajuste fino (fine-tune) tipo "burst" sobre SmolVLA-500M, con LoRA de rango 16 aplicado al componente de vision-lenguaje y un experto de accion entrenado por completo.
+SmolVLA Aegis FT step 10607 (full) es un modelo de vision-lenguaje-accion (VLA) derivado de SmolVLA y ajustado mediante LoRA para la tarea de manipulacion robotica del benchmark LIBERO. Lo publica el usuario krishnah27 en Hugging Face y se distribuye con la libreria LeRobot en formato safetensors, con el adaptador LoRA (rango 16, alpha 32) ya fusionado en los pesos base en precision bf16, de modo que no requiere PEFT para su carga.
 
-El modelo resuelve el problema de convertir observaciones visuales y una instruccion en lenguaje natural en acciones de robot, es decir, actua como politica (policy) de control en lugar de como modelo conversacional. Su relevancia radica en que los modelos VLA habituales son muy grandes (frecuentemente de miles de millones de parametros), mientras que esta variante se mantiene en el rango de los 450 millones de parametros, lo que reduce los requisitos de computo para despliegue en robotica.
+El experimento consiste en mezclar fotogramas de exito con fotogramas etiquetados como fallo en una proporcion aproximada de 3 a 1 e incorporar esa etiqueta de fallo en el texto de la tarea, con el objetivo de que la politica aprenda a distinguirlos. Las etiquetas de fallo son sinteticas. El entrenamiento completo duro 8 horas sobre una Tesla T4 de 14,6 GB, con tamano de lote efectivo de 64 y semilla 0.
 
-Tecnicamente es un checkpoint "self-contained": los adaptadores LoRA r16/a32 se han fusionado sobre el paso de entrenamiento 917 y el resultado se ha verificado en precision bf16, de modo que no requiere cargar rutas de PEFT ni adaptadores separados. El repositorio ocupa 0,9 GB y contiene pesos en formato safetensors con 450.046.176 parametros totales. No se dispone de licencia, idiomas ni pipeline declarados en la informacion proporcionada.
+Es relevante como ejemplo de ajuste fino de bajo coste de una politica VLA en hardware consumer y de publicacion de checkpoints intermedios para estudiar la evolucion del entrenamiento. No obstante, el autor no publica tasa de exito ni comparacion frente a SmolVLA sin el ajuste, por lo que no debe interpretarse como una mejora demostrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) basada en SmolVLA; backbone de vision-lenguaje mas experto de accion con flow matching (detalle interno del backbone no disponible) |
-| Parametros totales | 450.046.176 (~450 M) |
-| Parametros activos | no aplica (no es una arquitectura MoE) |
+| Arquitectura | Vision-lenguaje-accion (VLA) basada en SmolVLA, con adaptador LoRA fusionado (rango 16, alpha 32) |
+| Parametros totales | no disponible (el recuento del Hub no esta verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos en bf16 (safetensors); no se documentan otras cuantizaciones |
+| Tipos de cuantizacion | bf16 (pesos fusionados verificados en bf16); no se documentan otras cuantizaciones |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (bf16; LoRA r16/a32 fusionado sobre el paso 917) |
+| Formato de pesos | safetensors (libreria lerobot) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que se trata de un modelo VLA de la familia SmolVLA, cuyo articulo de referencia es "SmolVLA: A Vision-Language-Action Model for Affordable and Efficient Robotics" (arXiv:2506.01844). La model card del repositorio describe un checkpoint de pesos completos en el que se ha fusionado un adaptador LoRA de rango 16 y alpha 32 sobre el paso de entrenamiento 917, con verificacion de que el resultado mantiene la precision bf16. El repositorio hermano `krishnah27/smolvla-aegis-ft` lo describe como un "AEGIS SmolVLA-500M burst fine-tune (LoRA r=16 on VLM, full flow expert)", lo que sugiere que el ajuste afecta a la parte de vision-lenguaje mediante LoRA mientras que el experto de flujo (flow matching) se entrena de forma completa.
+El modelo es una politica SmolVLA para control robotico de vision-lenguaje-accion, ajustada sobre un modelo base de la misma serie (krishnah27/smolvla-aegis-ft-step917). El ajuste emplea LoRA con rango 16 y alpha 32, que se fusiona en los pesos base y se verifica en bf16. Incluye un modulo de experto de accion con una tasa de aprendizaje especifica distinta de la del adaptador LoRA.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones adicionales (decodificacion especulativa, atencion lineal u otras) mas alla de las propias del modelo base SmolVLA. Cualquier detalle sobre la arquitectura interna del backbone, el numero de capas o la dimension de las representaciones debe consultarse en el articulo del modelo base, ya que no aparece en la informacion proporcionada.
+El entrenamiento se realizo con el conjunto de datos lerobot/libero y una estrategia de mezcla de fotogramas: se combinan fotogramas de exito con fotogramas marcados como fallo en proporcion aproximada 3:1, y la marca de fallo se inserta en el texto de la tarea. Las etiquetas de fallo son sinteticas. Se uso una Tesla T4 de 14,6 GB, lote efectivo de 64 (4 x acumulacion de 16), tasa de aprendizaje de 1e-4 para LoRA y 1e-5 para el experto de accion, 8 horas de ejecucion y semilla 0. El repositorio corresponde al paso 10607 de una serie de checkpoints publicados para estudiar la evolucion del entrenamiento.
 
 ## Capacidades
 
-- Generacion de acciones de robot a partir de imagenes de camara e instrucciones en lenguaje natural: el modelo actua como politica de control (vision + lenguaje -> accion).
-- Entrada multimodal de vision: la model card menciona el uso con multiples camaras (referencias a `camera1`/`camera2` para la evaluacion en LIBERO), lo que implica soporte de observaciones visuales multiples.
-- Ejecucion de tareas de manipulacion guiadas por lenguaje, propio del paradigma VLA.
-- Integracion con frameworks de evaluacion de robotica: se indica compatibilidad con el benchmark LIBERO mediante el argumento `--policy.path` y el renombrado de camaras.
-- Carga simplificada como pesos completos: al estar fusionado el LoRA, no requiere la ruta de adaptadores de PEFT.
-- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingues, modo "thinking", vision conversacional, audio u otras capacidades especiales. Al ser un modelo de politica robotica, no debe asumirse que funcione como modelo de chat.
+- Generacion de acciones de manipulacion robotica condicionadas por observaciones visuales y texto de tarea en el entorno LIBERO.
+- Inferencia de politica de vision-lenguaje-accion con dos camaras de entrada (requiere renombrar las camaras a camera1 y camera2 en la evaluacion LIBERO).
+- Carga directa como SmolVLAPolicy mediante LeRobot, sin necesidad de PEFT por tener el adaptador fusionado.
+- Distincion de estados etiquetados como fallo en el texto de la tarea, gracias al entrenamiento con fotogramas negativos sinteticos.
+- No se documentan capacidades de generacion de texto general, razonamiento conversacional, tool calling, agentes ni multilingue.
 
 ## Casos de uso
 
-- Manipulacion robotica en laboratorio con el benchmark LIBERO: el checkpoint esta pensado explicitamente para evaluacion en LIBERO, cargandolo con `--policy.path` y renombrando las camaras `camera1`/`camera2`. Es el escenario de uso directo documentado por el autor.
-- Investigacion en modelos VLA de bajo coste: al mantenerse en ~450 M de parametros, sirve para experimentar con politicas vision-lenguaje-accion en hardware modesto sin recurrir a VLA de miles de millones de parametros.
-- Reproduccion de experimentos de ajuste fino: el checkpoint fija un paso concreto (917) y la fusion de LoRA, lo que permite reproducir resultados y comparar con los repositorios hermanos (`smolvla-aegis-ft`, `smolvla-aegis-ft-step10607`).
-- Punto de partida para nuevos fine-tunes: al estar en formato safetensors bf16 con pesos completos, se puede continuar el entrenamiento sin gestionar adaptadores PEFT.
-- Evaluacion comparativa de estrategias de fusion de LoRA: util para estudiar si fusionar el adaptador sobre los pesos base degrada o preserva el comportamiento de la politica.
-- Despliegue de politicas de control en entornos controlados de robotica de investigacion, siempre que se verifiquen previamente la licencia y el comportamiento en el hardware objetivo.
+- Investigacion academica sobre manipulacion de bajo coste: entrenar politicas VLA en una unica Tesla T4 y reproducir el ajuste de SmolVLA sobre LIBERO con semilla fija y configuracion documentada.
+- Estudio del efecto de datos negativos: aprovechar la mezcla 3:1 de fotogramas de exito y fallo etiquetados para analizar como el texto de tarea puede condicionar la politica ante estados de error.
+- Analisis de trayectorias de entrenamiento: los checkpoints publicados de la serie smolvla-aegis-ft-step permiten comparar la evolucion temporal de los pesos y la perdida a lo largo de 10607 pasos.
+- Evaluacion de protocolos de carga: servir como ejemplo verificable de fusion de LoRA en bf16 y de integracion directa con SmolVLAPolicy.from_pretrained en LeRobot.
+- Punto de partida para ajustes posteriores: cargar este checkpoint como base para nuevos experimentos con otros conjuntos de datos roboticos o para prototipar politicas con dos camaras.
+- Reproducibilidad de referencia: documentar una receta de entrenamiento concreto (Lote 64, lr 1e-4/1e-5, 8 horas en T4, semilla 0) que otros grupos pueden replicar o variar de forma controlada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La referencia a LIBERO en la model card describe un procedimiento de evaluacion, no resultados numericos. No se dispone de cifras de exito, tasas de acierto ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica de forma explicita que todavia no se publica tasa de exito y que no existe comparacion con una ejecucion sin fotogramas de fallo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: a partir de los 450.046.176 parametros, la carga en bf16 ocupa aproximadamente 0,9 GB de pesos; en fp32 alrededor de 1,8 GB, y en int8 unos 0,45 GB. A estas cifras hay que sumar el consumo de activaciones, buffers de vision y el runtime, por lo que el requisito real de VRAM es superior al tamano de los pesos. No se proporcionan cifras oficiales.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, el modelo es susceptible de ejecutarse en GPUs de gama consumer, aunque no se confirma ningun modelo concreto.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de pesos inferior a 1 GB en bf16, pero no se confirma en la documentacion.
-- Opciones de despliegue: la model card menciona evaluacion via LIBERO con `--policy.path`. Segun FastFlowLM, SmolVLA no se ejecuta en los modos estandar de chat de su CLI o servidor, lo que sugiere que las herramientas de inferencia conversacional (tipo chat) no son el canal adecuado. No se confirman opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- Tamaño del repositorio: 0.9 GB en safetensors, lo que orienta a un despliegue en una GPU con al menos 4-8 GB de VRAM en bf16; no se dispone de medicion de VRAM en inferencia.
+- El ajuste documentado se ejecuto en una unica Nvidia Tesla T4 de 14,6 GB gratuita con lote efectivo de 64 (acumulacion 16).
+- Cabe en GPU consumer de gama media y alta (RTX 3060 12 GB, RTX 4070, RTX 4090) por la carga de pesos, aunque la inferencia real depende de las camaras y del entorno de simulacion LIBERO.
+- Opciones de despliegue: LeRobot (SmolVLAPolicy.from_pretrained) como via documentada; el autor no confirma soporte de vLLM, llama.cpp, Ollama ni TGI, dado que es una politica robotica y no un modelo de lenguaje generativo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| krishnah27/smolvla-aegis-ft-step10607-full | 450.046.176 | safetensors (bf16, LoRA fusionado) | VLA (politica robotica) | no disponible | no disponible | Hugging Face |
-| krishnah27/smolvla-aegis-ft | no disponible (etiquetado como SmolVLA-500M) | no disponible (PEFT/LoRA r=16) | VLA (politica robotica) | no disponible | no disponible | Hugging Face |
-| krishnah27/smolvla-aegis-ft-step10607 | no disponible | no disponible (PEFT/adapter) | VLA (politica robotica) | no disponible | no disponible | Hugging Face |
-| SmolVLA (modelo base, Hugging Face) | no disponible | no disponible | VLA (politica robotica) | no disponible | no disponible | Hugging Face / arXiv:2506.01844 |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| smolvla-aegis-ft-step10607-full (este) | no disponible | no disponible | Sin tasa de exito publicada | no disponible | Hugging Face, 8 descargas, lerobot/safetensors |
+| SmolVLA (modelo base de la familia) | no disponible | no disponible | no disponible en esta ficha | no disponible | no disponible |
+| krishnah27/smolvla-aegis-ft-step917 | no disponible | no disponible | Sin tasa de exito publicada | no disponible | Hugging Face, checkpoint de la misma serie |
 
-Los tres checkpoints de la serie AEGIS comparten la misma base (SmolVLA, ~450-500 M) y se diferencian en el formato de publicacion: el presente repositorio entrega pesos completos fusionados, mientras que `smolvla-aegis-ft` y `smolvla-aegis-ft-step10607` se publican con adaptadores PEFT. No se dispone de datos de rendimiento para comparar objetivamente ninguno de ellos.
+No hay datos suficientes en la informacion disponible para comparar cuantitativamente con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No se declara licencia, lo que impide determinar si el uso comercial esta permitido. Debe aclararse antes de cualquier despliegue en produccion.
-- No se documentan idiomas soportados; el comportamiento multilingue es desconocido.
-- No hay resultados de benchmarks publicados, por lo que no puede verificarse su calidad frente a otros modelos.
-- Es un modelo de politica robotica, no un modelo de lenguaje conversacional; esperar comportamiento de chat o de generacion de texto libre no es adecuado.
-- La model card indica que para la evaluacion en LIBERO es necesario renombrar las camaras `camera1`/`camera2`, lo que implica dependencia de una convencion concreta de nombres de entrada y riesgo de errores de integracion si no se respeta.
-- Al tratarse de pesos con LoRA fusionado, no se puede desactivar el adaptador en tiempo de inferencia, a diferencia de las variantes PEFT.
-- El repositorio tiene 0 descargas y 0 "likes", y la unica verificacion declarada es de precision (bf16), no de comportamiento funcional; el estado de validacion es limitado.
-- No se informa sobre sesgos, riesgo de alucinacion ni comportamiento fuera de la distribucion de entrenamiento. Cualquier evaluacion de seguridad en robotica debe realizarse de forma independiente y en entornos controlados.
-- La fecha de creacion indicada (2026-10-08) y la ausencia de metadatos adicionales limitan la trazabilidad del entrenamiento (pasos, datos, hiperparametros).
+- No se publica tasa de exito en LIBERO ni comparativa frente a una ejecucion sin fotogramas de fallo; el autor advierte de que no debe leerse como una mejora sobre SmolVLA.
+- Entrenado con una unica semilla (semilla 0) y no probado en un robot real.
+- Las etiquetas de fallo son sinteticas, por lo que su validez distribuida fuera del entorno LIBERO es incierta.
+- No se documenta licencia, por lo que el uso comercial queda sin garantia legal hasta que el autor la especifique.
+- Los idiomas soportados no estan disponibles y las entradas de texto se limitan al formato de tarea usado en LIBERO.
+- Requiere renombrar las camaras a camera1 y camera2 para evaluar en LIBERO, lo que anade un paso de preprocesado manual.
+- Los demas repositorios smolvla-aegis-ft-step... son checkpoints intermedios de la misma serie y no todos son el "full weights" recomendado.
+- Sesgos y riesgo de alucinacion no evaluados; el modelo genera acciones, no texto libre.
+- Riesgo de sobreajuste a una unica configuracion de simentrenamiento (Lote 64, lr 1e-4/1e-5) y a un solo simulador.
+- No se dispone de datos de latencia ni de consumo de VRAM en inferencia real, por lo que la planificacion de produccion exigiria medicion propia.
+- El recuento de parametros del Hub no esta verificado; no debe inferirse tamano ni VRAM a partir de el.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/krishnah27/smolvla-aegis-ft-step10607-full
-- Repositorio hermano con adaptador PEFT: https://huggingface.co/krishnah27/smolvla-aegis-ft-step10607
-- Repositorio base de la serie AEGIS: https://huggingface.co/krishnah27/smolvla-aegis-ft
-- Articulo de SmolVLA: https://arxiv.org/abs/2506.01844
-- Analisis de la arquitectura de SmolVLA: https://medium.com/@ahabb/anatomy-of-vla-inside-smolvla-424062c65aa4
-- Documentacion de SmolVLA en FastFlowLM: https://fastflowlm.com/docs/models/smolvla/
+- Modelo base (adapter y base_model): https://huggingface.co/krishnah27/smolvla-aegis-ft-step917
+- Conjunto de datos: https://huggingface.co/datasets/lerobot/libero
+- Biblioteca LeRobot: https://github.com/huggingface/lerobot
+- Benchmark LIBERO: https://github.com/Lifelong-Robot-Learning/LIBERO

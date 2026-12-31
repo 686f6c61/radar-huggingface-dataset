@@ -2,52 +2,51 @@
 
 ## Resumen
 
-`mobilint/whisper-large-v3-turbo-aries-rb` es una compilación cuantizada del modelo de reconocimiento automático del habla OpenAI Whisper large-v3-turbo, preparada por Mobilint para ejecutarse sobre su acelerador NPU aries-rb. No se trata de un modelo entrenado desde cero, sino de un artefacto de despliegue que incluye los grafos compilados (`encoder.mxq` y `decoder.mxq`) junto con los ficheros de tokenización, configuración y runtime que necesita el entorno `transformers-mblt` para cargar el modelo en el hardware objetivo.
+`mobilint/whisper-large-v3-turbo-aries-rb` es una compilación cuantizada de Whisper large-v3-turbo de OpenAI, preparada por Mobilint para ejecutarse sobre su acelerador NPU aries-rb. El modelo resuelve el problema de desplegar reconocimiento automático del habla (ASR) de alta calidad en hardware de borde con aceleración dedicada, sustituyendo la ejecución en GPU por kernels precompilados en formato `mxq` para encoder y decoder.
 
-El repositorio conserva la arquitectura original encoder-decoder de Whisper large-v3-turbo (aproximadamente 67 millones de parámetros en los pesos registrados en el Hub, con un tamaño total de repo de 3,8 GB por los artefactos compilados y auxiliares) y mantiene la licencia MIT del modelo upstream. Su relevancia práctica radica en que permite desplegar transcripción multilingüe de alta calidad sobre hardware NPU de Mobilint con cuantización de pesos a 8 bits y activaciones mixtas de 8 y 16 bits, manteniendo una retención de precisión del 97,2-97,7 % frente al modelo en coma flotante.
+La variante compilada mantiene la arquitectura encoder-decoder Transformer de Whisper large-v3-turbo (variante "turbo" con decoder reducido respecto a large-v3, 4 capas de decoder en lugar de 32) y conserva la licencia MIT del modelo original. Los pesos se cuantizan a 8 bits en todas las proyecciones lineales, con activaciones de 8 o 16 bits según la capa. La release incluye también `model.safetensors` (134 MB) y los ficheros de tokenizer/procesador para que el runtime `transformers-mblt` pueda cargar el modelo con `trust_remote_code=True`.
 
-La ficha está orientada a desarrolladores e investigadores que evalúan si este artefacto encaja en sus pipelines de transcripción en producción, especialmente en escenarios con restricciones de latencia, consumo energético o disponibilidad de GPU.
+El interés actual reside en que demuestra el flujo de portado de un modelo ASR de referencia a NPU propietaria con pérdida de precisión acotada: la retención medida frente al modelo en coma flotante es del 97,72 % en el macro error rate de FLEURS y del 97,24 % en WER sobre el subconjunto en_us, lo que valida la cuantización para producción en dispositivos aries-rb.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper) compilado para NPU aries-rb |
-| Parametros totales | 66.961.920 (metadatos del Hub) |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo, variante con decoder reducido) |
+| Parametros totales | 66.961.920 (según metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens en decodificador (maxSequenceLength y maxCacheLength); ventana de audio de 30 s propia de Whisper |
-| Tipos de cuantizacion | Pesos a 8 bits y activaciones mixtas de 8/16 bits por proyeccion (formato `.mxq`); `model.safetensors` adicional incluido en el repo |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | MIT |
-| Formato de pesos | `.mxq` compilados (encoder y decoder), `model.safetensors`, ficheros auxiliares JSON de tokenizer y runtime |
-| Dispositivo objetivo | aries-rb (NPU de Mobilint) |
-| Biblioteca de carga | transformers con `trust_remote_code=True` y `transformers-mblt==0.1.0` |
-| Tamano del repositorio | 3,8 GB |
-| Variante de compilacion | `nde-baseline` |
-| Checkpoint base | `openai/whisper-large-v3-turbo@41f01f3fe87f28c78e2fbf8b568835947dd65ed9` |
+| Longitud de contexto | Decoder: `maxSequenceLength` 512, `maxCacheLength` 512, `maxCoreDataLength` 128; encoder con ventana de 30 s de audio (estándar de Whisper) |
+| Tipos de cuantizacion | Pesos INT8 en todas las proyecciones (query, key, value, output, head, router, ffn up/gate/down); activaciones INT8 en query/key/value/head/router y INT16 en output y FFN. Formato de pesos compilados `.mxq` |
+| Idiomas soportados | no disponible en la model card (Whisper large-v3 original soporta multilingüe, pero este repo no lo declara) |
+| Licencia | MIT (heredada del modelo base `openai/whisper-large-v3-turbo`, sin derechos adicionales) |
+| Formato de pesos | `encoder.mxq` (655.229.701 bytes), `decoder.mxq` (175.703.004 bytes), `model.safetensors` (133.924.096 bytes), más `config.json`, `generation_config.json`, tokenizer y `proxy_whisper.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Whisper large-v3-turbo de OpenAI, un transformer encoder-decoder diseñado para reconocimiento automático del habla y tareas derivadas (traducción de voz, detección de idioma). En esta release, Mobilint no ha reentrenado los pesos: ha realizado una compilación cuantizada para su NPU aries-rb, calibrada sobre un dataset de calibración propio (`mobilint/whisper-large-v3-turbo_CalibrationDataset`). No se documenta en la model card información sobre datos de entrenamiento adicionales, RLHF/DPO ni innovaciones algorítmicas más allá del proceso de cuantización y compilación.
+El modelo es una compilación del checkpoint `openai/whisper-large-v3-turbo@41f01f3fe87f28c78e2fbf8b568835947dd65ed9`, no un modelo entrenado desde cero. Mantiene la arquitectura Whisper de OpenAI: encoder convolucional más Transformer que procesa espectrogramas Mel de 30 segundos, y decoder autorregresivo Transformer que genera tokens de texto. La variante turbo reduce el número de capas del decoder respecto a large-v3 para acelerar la inferencia con una degradación mínima de calidad.
 
-El esquema de cuantización aplicado en encoder y decoder es homogéneo: pesos a 8 bits en todas las proyecciones (query, key, value, output, head, router y las proyecciones FFN `up`, `gate` y `down`), con activaciones a 8 bits en atención y router y a 16 bits en `output` y las tres proyecciones FFN. No hay overrides por capa. En cuanto a configuración de runtime, el decoder opera con `maxSequenceLength` y `maxCacheLength` de 512, `maxCoreDataLength` de 128, batch size de 1 y core mode `single` sobre el core `0:1:0`; el encoder se compila también en modo `single` sobre el core `0:0:0`. El repositorio incluye el script `proxy_whisper.py` para la carga a través de `AutoModelForSpeechSeq2Seq` con `trust_remote_code=True`.
+El proceso de portado a aries-rb incluye calibración con el dataset `mobilint/whisper-large-v3-turbo_CalibrationDataset` y cuantización de todas las proyecciones lineales a 8 bits de peso. Las proyecciones de salida y las capas FFN usan activaciones INT16, mientras que las proyecciones de atención y router usan activaciones INT8. La compilación se ejecuta en modo "single core" con `decoder` destinado al core `0:1:0` y `encoder` al core `0:0:0`, con tamaño de batch de runtime igual a 1. La variante y ejecución registradas son `nde-baseline` y `20261221T100316Z-661e64f4`, evaluadas con `transformers-mblt 0.1.0`.
+
+No consta en la información proporcionada el número de tokens de audio ni la composición del dataset de entrenamiento original de Whisper; se heredan del modelo base de OpenAI, cuya model card no forma parte de los datos suministrados.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) heredado de Whisper large-v3-turbo: transcripción de audio con ventana de 30 s por chunk.
-- Detección de idioma y traducción de voz (capacidades estándar de la familia Whisper large-v3-turbo, aunque no se listan los idiomas soportados en la información disponible).
-- Ejecución sobre NPU aries-rb de Mobilint, con inferencia en batch de tamaño 1.
-- Carga mediante la librería `transformers-mblt` con integración estándar de `AutoModelForSpeechSeq2Seq` y `AutoProcessor`.
-- No se documentan capacidades adicionales específicas de esta release (tool calling, agentes, vision, audio out, etc.); si el modelo base las soporta o no, no figura en la información proporcionada.
+- Reconocimiento automático del habla (transcripción) en el pipeline `automatic-speech-recognition`, sobre ventanas de 30 segundos de audio.
+- Generación de texto condicionada al audio mediante el decoder autorregresivo (tareas de transcripción y traducción típicas de Whisper, sujetas a las capacidades del modelo base).
+- Ejecución sobre NPU aries-rb mediante el runtime `transformers-mblt` con kernels `.mxq` precompilados, sin necesidad de compilar en el dispositivo.
+- Integración con la API de `transformers`: `AutoModelForSpeechSeq2Seq` y `AutoProcessor` con `trust_remote_code=True`.
+- Decodificación con caché de hasta 512 tokens en el decoder (`maxCacheLength: 512`).
+- No consta soporte explícito de tool calling, agentes, visión, audio-tiempo-real ni modo de razonamiento extendido en la model card.
+- Capacidades multilingües: no declaradas en la ficha del repositorio; dependen del modelo base.
 
 ## Casos de uso
 
-- Transcripción de voz en tiempo real en dispositivos edge con NPU aries-rb: el modelo compilado está optimizado para cores específicos del acelerador Mobilint, lo que permite latencia baja en modo single-batch sobre hardware de bajo consumo, adecuado para asistentes de voz embebidos o dispositivos IoT.
-- Subtitulado de contenido audiovisual: la ventana de 30 s de Whisper y la calidad del checkpoint large-v3-turbo lo hacen adecuado para pipelines offline de generación de subtítulos que se ejecutan sobre aceleradores Mobilint en lugar de GPU.
-- Evaluación de sistemas en producción con hardware propietario: la inclusión de las métricas NPU frente a float permite dimensionar el impacto de la cuantización (retención 97,2-97,7 %) antes de desplegar en flujos reales.
-- Procesamiento de voz en entornos sin GPU dedicada: al no requerir CUDA ni NVIDIA, puede desplegarse en servidores con tarjetas NPU aries-rb para tareas ASR de back-office (transcripción de llamadas, reuniones, podcasts).
-- Integración en pipelines de `transformers` existentes: mediante `AutoModelForSpeechSeq2Seq` y `transformers-mblt`, se puede reutilizar código estándar de Whisper con un cambio mínimo de backend, lo que facilita la migración de prototipos desarrollados sobre CPU/GPU.
-- Evaluación comparativa de la cuantización NPU frente a float: los conjuntos de validación publicados (FLEURS macro y FLEURS en_US) permiten reproducir la retención de precisión y valorar si la pérdida de error rate es tolerable para un caso de uso concreto.
+- Transcripción en dispositivos de borde con NPU aries-rb: el modelo está compilado para ejecutarse íntegramente en el acelerador con batch 1, lo que encaja en asistentes de voz o grabadoras inteligentes que no pueden depender de GPU ni de la nube.
+- Subtitulado y transcripción de reuniones en local: la ventana de 30 segundos por segmento y la caché de 512 tokens del decoder permiten procesar audio en streaming por bloques sobre el dispositivo.
+- Evaluación de precisión de cuantización en pipelines ASR: el repositorio publica la retención frente a float en FLEURS, útil como referencia para equipos que portan otros modelos Whisper a la misma NPU.
+- Integración en aplicaciones con `transformers`: la API estándar con `trust_remote_code=True` permite sustituir un Whisper large-v3-turbo en GPU por esta variante sin cambiar el código de aplicación más allá del runtime `transformers-mblt`.
+- Transcripción de audio en inglés en productos de consumo: el subconjunto en_us de FLEURS da un WER de 0,0449 en NPU, suficiente para casos de dictado y comandos de voz en inglés.
+- Prototipado de asistentes de voz en hardware dedicado: el runtime con batch 1 y modo single-core simplifica el despliegue en placas con un único NPU aries-rb.
 
 ## Benchmarks y rendimiento
 
@@ -56,43 +55,47 @@ El esquema de cuantización aplicado en encoder y decoder es homogéneo: pesos a
 | FLEURS | fleurs/fleurs-whisper-macro@1 | fleurs/test/first20-per-config-339 | 339 | Macro Error Rate | 0,1151 | 0,1124 | 97,72 % |
 | FLEURS | fleurs/fleurs-whisper-macro@1 | fleurs/test/en_us-all-647 | 647 | WER | 0,0449 | 0,0436 | 97,24 % |
 
-No se han publicado resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible; los datos anteriores corresponden exclusivamente a evaluación de ASR sobre conjuntos FLEURS.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. La retención se mide como float/NPU en tasas de error.
 
 ## Requisitos de hardware
 
-- NPU objetivo: Mobilint aries-rb (encoder en core `0:0:0`, decoder en core `0:1:0`, modo `single`).
-- VRAM estimada: no disponible; la ejecución depende de la memoria del NPU aries-rb. Los artefactos `.mxq` suman aproximadamente 831 MB (encoder 655 MB + decoder 176 MB), y los pesos safetensors auxiliares 134 MB.
-- GPU recomendadas: no disponible; este artefacto está compilado específicamente para NPU aries-rb y no está pensado para ejecutarse en GPU.
-- ¿Cabe en GPU de consumo?: no aplica en el estado actual del artefacto; para ese escenario debería utilizarse el checkpoint `openai/whisper-large-v3-turbo` directamente o conversiones GGUF/ONNX, no disponible en este repositorio.
-- Opciones de despliegue: `transformers-mblt==0.1.0` con `transformers` (carga con `trust_remote_code=True`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- Hardware objetivo: NPU Mobilint aries-rb, con `encoder` asignado al core `0:0:0` y `decoder` al core `0:1:0`, en modo single-core y batch de runtime 1.
+- VRAM: no disponible; el modelo está compilado para NPU, no para GPU. Como referencia, el tamaño del repo es de 3,8 GB y los `.mxq` suman aproximadamente 831 MB (encoder 655 MB, decoder 176 MB), máximos de los ficheros publicados.
+- GPU recomendadas: no disponibles; el modelo no está pensado para ejecutarse en CUDA. El fichero `model.safetensors` de 134 MB corresponde a un artefacto auxiliar del runtime, no al modelo completo en float.
+- Cabe en GPU de consumo: no aplica para el despliegue previsto; la ejecución está orientada a NPU aries-rb.
+- Opciones de despliegue: `transformers-mblt 0.1.0` (fork de transformers para Mobilint) con `AutoModelForSpeechSeq2Seq.from_pretrained(..., trust_remote_code=True)` y `AutoProcessor`. No consta soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. Solo se conoce el batch de runtime igual a 1 y el modo single-core.
+- Memoria del decoder: 512 tokens de secuencia máxima y 512 de caché.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento ASR | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Rendimiento en FLEURS | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mobilint/whisper-large-v3-turbo-aries-rb | 66.961.920 (metadatos) | 512 tokens decoder; audio 30 s | Macro ER 0,1151 en FLEURS first20; WER 0,0449 en FLEURS en_US | MIT | Hugging Face, requiere NPU aries-rb |
-| openai/whisper-large-v3-turbo | no disponible en la ficha | 512 tokens decoder; audio 30 s | Float: Macro ER 0,1124; WER 0,0436 (según la propia release) | MIT | Hugging Face (modelo upstream) |
-| Otras conversiones cuantizadas de Whisper large-v3-turbo (GGUF, ONNX) | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Alternativas ASR multilingües de la misma categoría (por ejemplo, variantes de Whisper large-v3 o modelos ASR de tamaño comparable) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| mobilint/whisper-large-v3-turbo-aries-rb | 66.961.920 (según Hub); cuantizado INT8 | 30 s de audio; decoder 512 tokens | Macro Error Rate 0,1151 (NPU) / 0,1124 (float); WER en_us 0,0449 (NPU) / 0,0436 (float) | MIT | Hugging Face, runtime `transformers-mblt`, NPU aries-rb |
+| openai/whisper-large-v3-turbo | no disponible en la información suministrada | 30 s de audio (estándar Whisper) | no disponible en la información suministrada | MIT | Hugging Face, `transformers`, GPU/CPU |
+| openai/whisper-large-v3 | no disponible en la información suministrada | 30 s de audio (estándar Whisper) | no disponible en la información suministrada | MIT | Hugging Face, `transformers`, GPU/CPU |
+
+La comparativa se limita al modelo base y a la versión no turbo de Whisper, que son las alternativas de la misma familia conocidas a partir de los datos del repositorio. No hay datos de rendimiento de los vecinos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto está compilado exclusivamente para NPU aries-rb; no funciona en GPU ni CPU sin convertir los ficheros `.mxq`.
-- El repositorio no incluye información sobre idiomas soportados; los datos de evaluación solo cubren FLEURS macro (multi-idioma) y FLEURS en_US, sin desglose por idioma.
-- La inferencia se configura con batch size 1 y core mode `single`, por lo que no hay soporte documentado para throughput alto por batch.
-- No se documentan sesgos específicos de esta release; los sesgos inherentes a Whisper large-v3-turbo aplican igualmente al modelo compilado.
-- Riesgo de alucinación típico de Whisper en audios ruidosos, silencios o lenguas poco representadas en el entrenamiento upstream; no se han publicado métricas específicas sobre estos escenarios para la versión NPU.
-- El modelo hereda la licencia MIT del upstream, sin derechos adicionales; no se añaden restricciones comerciales más allá de las del upstream.
-- El tamaño del repo (3,8 GB) y la inclusión de ficheros de tokenización y runtime hacen necesario revisar la integridad (los hashes SHA-256 están publicados) antes de desplegar.
-- Es necesario confiar en el código remoto (`trust_remote_code=True`, `proxy_whisper.py`) para la carga con `transformers`, lo que introduce un riesgo de seguridad que conviene auditar antes de usarlo en producción.
-- En el Hub figuran etiquetas `text-generation` junto con `automatic-speech-recognition`; la tarea declarada en `pipeline_tag` es `automatic-speech-recognition`, pero la discrepancia de etiquetas conviene tenerla presente al integrar el modelo.
+- Es una compilación para hardware específico: solo funciona en NPU Mobilint aries-rb mediante `transformers-mblt`. En otras plataformas no hay garantía de ejecución con los ficheros `.mxq`.
+- Batch de runtime fijo en 1: no admite procesamiento por lotes, lo que limita el throughput en servidores.
+- Cuantización a 8 bits: introduce una pérdida de precisión medible (retención del 97,72 % en macro error rate y 97,24 % en WER en_us sobre FLEURS).
+- No se declaran los idiomas soportados en la ficha del repositorio; cualquier afirmación sobre multilingüismo debe verificarse contra el modelo base.
+- Sesgos y alucinaciones: no se detallan en la model card; se heredan los riesgos habituales de Whisper large-v3-turbo (transcripciones inventadas en silencios o audio ruidoso).
+- Licencia MIT heredada del modelo base, sin derechos adicionales; conviene revisar la licencia del runtime `transformers-mblt` y del firmware aries-rb antes de uso comercial.
+- Requiere `trust_remote_code=True` para cargar `proxy_whisper.py`, lo que implica ejecutar código del repositorio; conviene auditar el fichero antes de desplegar en producción.
+- Las métricas publicadas se limitan a FLEURS (339 y 647 muestras); no hay cobertura de otros dominios ni de audio con ruido real.
+- El fichero `model.safetensors` de 134 MB no representa el modelo en precisión completa; no debe asumirse que se trate de una versión float ejecutable en GPU.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mobilint/whisper-large-v3-turbo-aries-rb
-- Modelo base upstream: https://huggingface.co/openai/whisper-large-v3-turbo
+- Hugging Face: https://huggingface.co/mobilint/whisper-large-v3-turbo-aries-rb
+- Modelo base (Whisper large-v3-turbo): https://huggingface.co/openai/whisper-large-v3-turbo
+- Checkpoint exacto del modelo base: `openai/whisper-large-v3-turbo@41f01f3fe87f28c78e2fbf8b568835947dd65ed9`
 - Dataset de calibración: https://huggingface.co/datasets/mobilint/whisper-large-v3-turbo_CalibrationDataset/tree/fc160e8cbc07fcd9c3edab63444e960949b8f3ab
-- Conjunto de evaluación FLEURS first20: https://huggingface.co/datasets/mobilint/fleurs-test-first20-per-config-339_EvaluationDataset/tree/f7031db705290814ac1af9bb53d505bd0c0813de
-- Conjunto de evaluación FLEURS en_US: https://huggingface.co/datasets/mobilint/fleurs-test-en_us-all-647_EvaluationDataset/tree/bda7a15d997515ab549eab5a153a036f3e944a50
-- Paquete PyPI `transformers-mblt` (versión 0.1.0 referenciada en la model card): no se proporciona URL directa en la información disponible
+- Dataset de evaluación `fleurs/test/first20-per-config-339`: https://huggingface.co/datasets/mobilint/fleurs-test-first20-per-config-339_EvaluationDataset/tree/f7031db705290814ac1af9bb53d505bd0c0813de
+- Dataset de evaluación `fleurs/test/en_us-all-647`: https://huggingface.co/datasets/mobilint/fleurs-test-en_us-all-647_EvaluationDataset/tree/bda7a15d997515ab549eab5a153a036f3e944a50
+- Licencia (texto upstream): https://huggingface.co/openai/whisper-large-v3-turbo
+- Runtime necesario: `pip install transformers-mblt` (versión evaluada 0.1.0)

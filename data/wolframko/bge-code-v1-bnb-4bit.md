@@ -2,87 +2,115 @@
 
 ## Resumen
 
-`wolframko/bge-code-v1-bnb-4bit` es una version cuantizada a 4 bits del modelo de embeddings de codigo `BAAI/bge-code-v1`, desarrollado por el Beijing Academy of Artificial Intelligence (BAAI) dentro del proyecto FlagEmbedding. La cuantizacion la ha realizado el usuario wolframko mediante la libreria BitsAndBytes, con el objetivo de reducir el peso del repositorio a 1,6 GB y facilitar su despliegue en entornos con memoria limitada.
+`wolframko/bge-code-v1-bnb-4bit` es una version cuantizada en 4 bits (bitsandbytes) del modelo de embeddings `BAAI/bge-code-v1`, un modelo orientado a recuperacion de codigo y similitud semantica entre texto y codigo. Lo publica el usuario `wolframko` sobre el modelo base de BAAI y usa la libreria `sentence-transformers`, con arquitectura Qwen2 y 888.203.264 parametros.
 
-El modelo original es un embedding de codigo basado en un LLM (arquitectura Qwen2, segun los tags del Hub) que soporta recuperacion de codigo, recuperacion de texto y recuperacion multilingue. Acepta consultas en lenguaje natural en ingles y chino y las mapea contra un corpus de 20 lenguajes de programacion, ademas de mantener capacidades de recuperacion de texto comparables a modelos de embeddings de escala similar.
+El modelo resuelve tareas de recuperacion de codigo (code search) y retrieval de texto: dada una consulta en lenguaje natural en ingles o chino, devuelve fragmentos de codigo o documentos relevantes. Segun la model card del autor, el modelo base soporta busqueda de codigo en 20 lenguajes de programacion y recuperacion de texto en ingles, chino, japones y frances.
 
-Su relevancia actual radica en que permite ejecutar un modelo de embeddings de codigo de aproximadamente 888 millones de parametros en formato int4, lo que lo hace viable en GPUs de consumo para tareas de RAG sobre repositorios de codigo, busqueda semantica de fragmentos y sistemas de recuperacion aumentada en pipelines de desarrollo.
+Su relevancia practica esta en ofrecer una version de 4 bits del modelo base para reducir el consumo de memoria en inferencia, integrable con `transformers`, `accelerate` y `bitsandbytes`, y compatible con `text-embeddings-inference`. La cuantizacion emplea `int4` con `fp4`, doble cuantizacion activada, compute dtype `bfloat16` y almacenamiento `int8`. El repositorio ocupa 1,6 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder, segun tags del Hub); modelo de embeddings tipo LLM |
-| Parametros totales | 888.203.264 (metadatos del Hub, pesos completos) |
+| Arquitectura | Qwen2 (transformer decoder-only adaptado a extraccion de features) |
+| Parametros totales | 888.203.264 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (max_length usado en el ejemplo de la model card) |
-| Tipos de cuantizacion | int4 con BitsAndBytes: `bnb_4bit_quant_type=fp4`, `bnb_4bit_use_double_quant=True`, `bnb_4bit_compute_dtype=bfloat16`, `bnb_4bit_quant_storage=int8` |
-| Idiomas soportados | Ingles y chino (tags y model card); recuperacion multilingue adicional segun la model card del modelo base (japones, frances, etc.) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (cuantizacion bnb 4-bit) |
+| Longitud de contexto | no disponible (el ejemplo de uso trunca a `max_length=4096`) |
+| Tipos de cuantizacion | 4-bit bitsandbytes, `int4` con `bnb_4bit_quant_type=fp4`, doble cuantizacion activada, `bnb_4bit_compute_dtype=bfloat16`, `bnb_4bit_quant_storage=int8` |
+| Idiomas soportados | zh, en (el modelo base soporta ademas recuperacion de texto en japones y frances segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (cuantizacion bitsandbytes), biblioteca `sentence-transformers` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `BAAI/bge-code-v1` es un modelo de embeddings basado en LLM, con arquitectura Qwen2 segun los tags del Hub, disenado para tareas de recuperacion de codigo y texto. Utiliza el pooling del ultimo token (`last_token_pool`) sobre los estados ocultos para generar el embedding, y normaliza los vectores con norma L2. El formato de prompt para consultas sigue la plantilla `<instruct>{instruccion}\n<query>{consulta}`.
+La arquitectura es Qwen2, un transformer decoder-only usado aqui como modelo de embeddings: el pooling se realiza tomando el ultimo token no de padding (con `padding_side="left"`) del `last_hidden_state`, seguido de normalizacion L2 antes de calcular similitud coseno. El modelo esta cuantizado a 4 bits mediante bitsandbytes, con almacenamiento en `int8` y computo en `bfloat16`.
 
-La version cuantizada aplica cuantizacion de 4 bits con BitsAndBytes (tipo fp4, doble cuantizacion activada, almacenamiento int8 y computo en bfloat16). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO para el modelo base. La model card del modelo original indica que alcanza rendimiento estado del arte en los benchmarks CoIR y CodeRAG, pero no detalla la metodologia de entrenamiento.
+El autor de esta ficha no documenta el proceso de cuantizacion completo ni el entrenamiento del modelo base. La model card del repositorio remite a la model card original de `BAAI/bge-code-v1` y a `FlagEmbedding`, e incluye las puntuaciones de recuperacion del modelo base, no del modelo cuantizado. No hay informacion disponible sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO. El tipo de la cuantizacion y los hiperparametros de bitsandbytes son los unicos datos tecnicos del procedimiento publicados.
 
 ## Capacidades
 
-- Generacion de embeddings de codigo para recuperacion semantica: soporta consultas en lenguaje natural en ingles y chino contra un corpus de 20 lenguajes de programacion.
-- Recuperacion de texto: mantiene capacidades comparables a modelos de embeddings de texto de escala similar.
-- Recuperacion multilingue: segun la model card del modelo base, cubre idiomas como ingles, chino, japones y frances.
-- Soporte de instrucciones para consultas: permite prefijar la consulta con una instruccion de tarea (`<instruct>...\n<query>...`) para adaptar la recuperacion al dominio.
-- Integracion con `sentence-transformers`, `FlagEmbedding` y `transformers`.
-- Compatible con `text-embeddings-inference` y endpoints del Hub (tags `text-embeddings-inference` y `endpoints_compatible`).
-- No soporta generacion de texto, tool calling, razonamiento multi-paso ni agentes: es exclusivamente un modelo de extraccion de caracteristicas (feature-extraction / sentence-similarity).
+- Generacion de representaciones vectoriales (embeddings) para extraccion de features (`feature-extraction`) y similitud semantica entre frases o fragmentos.
+- Recuperacion de codigo (code retrieval / code search) en 20 lenguajes de programacion, segun la model card del autor, con consultas en ingles y chino.
+- Recuperacion de texto en ingles, chino, japones y frances segun la model card.
+- Soporte de instrucciones de tarea mediante prefijos `<instruct>` y `<query>` para adaptar el retrieval al tipo de tarea (por ejemplo, Text2SQL, explicacion de codigo, respuesta a preguntas con mezcla de texto y codigo).
+- Ranking de fragmentos SQL y otros codigos mediante similitud coseno de embeddings normalizados.
+- Compatibilidad con pipelines de `sentence-transformers` y con `text-embeddings-inference`; metadatos de endpoints compatibles.
+- No se documentan capacidades de generacion de texto, vision, audio, tool calling ni razonamiento multi-paso; el modelo es un recuperador de embeddings, no un modelo generativo conversacional.
 
 ## Casos de uso
 
-- Busqueda semantica de codigo en repositorios: indexar funciones y fragmentos de codigo en una base vectorial y recuperar los mas relevantes para una consulta en lenguaje natural, aprovechando el soporte de 20 lenguajes de programacion y una ventana de 4096 tokens.
-- RAG sobre documentacion tecnica y bases de codigo: construir un pipeline de recuperacion aumentada donde el modelo genera embeddings de consultas y documentos para alimentar a un LLM generador.
-- Asistencia a desarrolladores en IDE: dado un comentario o descripcion en lenguaje natural, recuperar implementaciones existentes en el proyecto o en una libreria interna para reutilizarlas.
-- Traduccion entre lenguajes de programacion asistida: recuperar fragmentos equivalentes en otro lenguaje mediante similitud semantica entre consultas y codigo.
-- Recuperacion de consultas SQL a partir de descripciones en texto: el ejemplo de la model card muestra la recuperacion de sentencias SQL (`DELETE FROM Staff WHERE StaffID = 4;`) a partir de preguntas en lenguaje natural con una instruccion especifica.
-- Deduplicacion y agrupacion de codigo: calcular similitudes entre fragmentos para detectar codigo duplicado o casi duplicado en grandes bases de codigo.
-- Sistemas de atencion al desarrollador o soporte interno: recuperar respuestas y ejemplos de codigo relevantes en chats tecnicos multi-turno mediante busqueda semantica sobre la base de conocimiento.
-- Despliegue en entornos con recursos limitados: al estar cuantizado a 4 bits (repositorio de 1,6 GB), puede ejecutarse en GPUs de consumo para tareas de indexacion y recuperacion en local.
+- Busqueda semantica de codigo en repositorios internos: se indexan funciones y ficheros como embeddings y se consulta en lenguaje natural; el modelo devuelve los fragmentos mas similares mediante similitud coseno.
+- Ranking de consultas SQL en asistentes de base de datos: la model card muestra un ejemplo de ranking de sentencias `DELETE` frente a preguntas en ingles usando `<instruct>` con el texto de tarea.
+- RAG sobre documentacion tecnica: se construye un indice de embeddings de manuales y se recuperan pasajes relevantes para alimentar a un LLM generador en tareas de soporte.
+- Recuperacion de respuestas en Stack Overflow o foros de programacion: las consultas pueden mezclar texto y fragmentos de codigo y el modelo recupera respuestas o hilos relevantes, segun los benchmarks del modelo base.
+- Traduccion y equivalencia de codigo entre lenguajes: el modelo base obtiene puntuaciones en tareas CodeTrans de traduccion semantica entre Python y C++ (94,38 en CodeTrans-Contest y 46,13 en CodeTrans-DL en la tabla del modelo base).
+- Autocompletado de documentacion: dada una funcion o fragmento de codigo, se recupera el docstring o documento que la describe (task CSN en los benchmarks del modelo base).
+- Deduplicacion y agrupacion de codigo similar: generacion de embeddings de funciones para detectar duplicados o equivalencias en un repositorio.
+- Despliegue en entornos con memoria limitada: al estar cuantizado a 4 bits, ocupa 1,6 GB en el repositorio y se reduce la huella de memoria frente al modelo base, lo que facilita su uso en infraestructura con GPU de consumo.
 
 ## Benchmarks y rendimiento
 
-La model card del modelo base indica que `BAAI/bge-code-v1` alcanza rendimiento estado del arte en los benchmarks CoIR y CodeRAG, pero la informacion proporcionada no incluye la tabla de resultados numericos (la seccion de evaluacion aparece truncada). No se han publicado resultados de benchmarks del modelo cuantizado en la informacion disponible.
+La model card del repositorio incluye tablas de benchmarks del modelo base `BAAI/bge-code-v1`, no del modelo cuantizado. Las puntuaciones proceden de la model card original de BAAI.
+
+| Benchmark | Apps | CosQA | Text2SQL | CSN | CSN-CCR | CodeTrans-Contest | CodeTrans-DL | StackOverFlow-QA | CodeFeedBack-ST | CodeFeedBack-MT | AVG |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| CodeXEmbed-2B | 76,86 | 40,47 | 78,42 | 87,87 | 97,66 | 90,30 | 38,57 | 94,47 | 86,36 | 65,51 | 75,65 |
+| CodeXEmbed-7B | 85,38 | 42,47 | 78,94 | 89,67 | 97,95 | 94,45 | 40,46 | 96,33 | 87,53 | 68,83 | 78,20 |
+| Voyage-Code-002 | 26,52 | 29,79 | 69,26 | 81,79 | 73,45 | 72,77 | 27,48 | 67,68 | 65,35 | 28,74 | 56,26 |
+| Voyage-Code-003 | 93,62 | 34,45 | 62,87 | 89,35 | 90,05 | 94,96 | 38,57 | 97,17 | 90,67 | 93,58 | 78,53 |
+| BGE-Code-v1 | 98,08 | 46,72 | 64,35 | 89,53 | 98,30 | 94,38 | 46,13 | 95,35 | 90,56 | 94,38 | 81,77 |
+
+| Benchmark | HumanEval | MBPP | DS-1000 | ODEX | RepoEval | SWE-bench-Lite | AVG |
+|---|---|---|---|---|---|---|---|
+| SFR | 100,0 | 99,0 | 19,3 | 37,1 | 83,8 | 62,7 | 67,0 |
+| Jina-v2-code | 100,0 | 97,7 | 26,2 | 19,9 | 90,5 | 58,3 | 65,4 |
+| CodeXEmbed-2B | 100,0 | 97,4 | 25,4 | 23,9 | 88,7 | 52,4 | 64,6 |
+| Voyage-Code-002 | 100,0 | 99,0 | 33,1 | 26,6 | 94,3 | 29,1 | 63,7 |
+| BGE-Code-v1 | 100,0 | 99,2 | 40,9 | 36,1 | 93,1 | 67,4 | 72,8 |
+
+No se han publicado resultados de benchmarks especificos de la version cuantizada 4-bit en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,6 GB de pesos en int4; con overhead de activaciones y contexto de 4096 tokens, se estima un uso de entre 2 y 4 GB de VRAM, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; para mayor throughput, A100, H100 o L40S en entornos de servidor.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (8/16 GB), RTX 4070, RTX 4090, entre otras con 4 GB o mas.
-- Opciones de despliegue: `sentence-transformers`, `FlagEmbedding` (`FlagLLMModel`), `transformers` con `AutoModel`, `text-embeddings-inference` y endpoints compatibles del Hub. No se menciona soporte de llama.cpp, Ollama ni vLLM en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- Tamano del repositorio: 1,6 GB en disco los pesos cuantizados a 4 bits (int4 con almacenamiento int8).
+- VRAM estimada para inferencia: no disponible de forma explicita; con 888 millones de parametros en 4 bits, el peso aproximado es inferior a 1 GB y el consumo adicional depende de la longitud de la secuencia de entrada y del batch.
+- GPU recomendadas: no disponible; el ejemplo usa `device_map="auto"`, por lo que funciona en GPU con memoria suficiente para los pesos cuantizados y las activaciones en `bfloat16`.
+- Cabe en GPU de consumo: no se especifica un modelo concreto; el tamano reducido del repositorio permite su uso en GPU de consumo con memoria suficiente, aunque no hay datos oficiales de memoria total necesaria.
+- Opciones de despliegue: `transformers` con `accelerate` y `bitsandbytes`, `sentence-transformers`, y compatibilidad declarada con `text-embeddings-inference` y endpoints compatibles.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento (AVG CoIR) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `wolframko/bge-code-v1-bnb-4bit` | 888 M (pesos completos) | 4096 tokens | Apache 2.0 | safetensors int4 (bnb) | Version cuantizada del modelo base, repo de 1,6 GB |
-| `BAAI/bge-code-v1` | 888 M (pesos completos) | 4096 tokens | Apache 2.0 | safetensors (fp16/bf16) | Modelo base sin cuantizar, mayor precision |
-| Otros modelos de embeddings de codigo de escala similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| wolframko/bge-code-v1-bnb-4bit | 888.203.264 | no disponible (ejemplo con `max_length=4096`) | no disponible para la version cuantizada; base: 81,77 | apache-2.0 | Hugging Face, `sentence-transformers` |
+| CodeXEmbed-2B | no disponible | no disponible | 75,65 | no disponible | referenciado en la tabla del modelo base |
+| CodeXEmbed-7B | no disponible | no disponible | 78,20 | no disponible | referenciado en la tabla del modelo base |
+| Voyage-Code-002 | no disponible | no disponible | 56,26 | no disponible | referenciado en la tabla del modelo base |
+| Voyage-Code-003 | no disponible | no disponible | 78,53 | no disponible | referenciado en la tabla del modelo base |
+| SFR (CodeRAG AVG) | no disponible | no disponible | 67,0 | no disponible | referenciado en la tabla del modelo base |
+| Jina-v2-code (CodeRAG AVG) | no disponible | no disponible | 65,4 | no disponible | referenciado en la tabla del modelo base |
+
+Las puntuaciones de CodeXEmbed, Voyage, SFR y Jina corresponden a los experimentos del modelo base publicados en la model card de BAAI y no a comparativas independientes.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits introduce una degradacion de precision respecto al modelo base; la model card no cuantifica la perdida de rendimiento en CoIR o CodeRAG.
-- La cuantizacion se realizo con la herramienta comunitaria `bnb-my-repo` y el autor es un usuario individual (wolframko), no BAAI; no hay garantias de soporte ni mantenimiento.
-- El modelo esta orientado a recuperacion de codigo y texto; no debe usarse para generacion, razonamiento ni tareas conversacionales.
-- Los idiomas declarados en los tags son chino e ingles; aunque la model card del modelo base menciona soporte multilingue adicional, la cobertura real en otros idiomas no esta cuantificada en esta ficha.
-- Riesgo de alucinacion no aplica en el sentido generativo, pero la recuperacion puede devolver fragmentos irrelevantes si la instruccion de consulta no esta bien disenada.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de la herramienta de cuantizacion.
-- El modelo requiere `trust_remote_code=True` en algunas rutas de carga (FlagEmbedding y sentence-transformers segun los ejemplos), lo que implica ejecutar codigo remoto.
-- El repositorio tiene solo 13 descargas y 1 like en el momento de la consulta, lo que indica poca validacion comunitaria.
+- El modelo es un modelo de embeddings para recuperacion, no un generador; no debe usarse para generar texto, codigo, planes de accion ni razonamiento conversacional.
+- Los benchmarks publicados corresponden al modelo base sin cuantizar; la cuantizacion a 4 bits puede introducir perdida de precision en la calidad de los embeddings y no hay evaluacion publicada que la cuantifique.
+- La recuperacion multilingue esta soportada principalmente en chino e ingles; aunque la model card del autor menciona japones y frances para retrieval de texto, no hay evaluacion multilingue independiente ni soporte documentado para el espanol.
+- El idioma declarado en los metadatos del repositorio es zh y en; no se documenta rendimiento en espanol.
+- El uso del modelo requiere aplicar correctamente el prefijo `instruct` y la normalizacion L2 y el pooling de ultimo token; un uso incorrecto degrada la calidad de los rankings.
+- Riesgo de alucinacion no aplica directamente en un modelo de embeddings, pero la recuperacion puede devolver pasajes semanticamente similares no relevantes si el conjunto indexado no contiene la respuesta.
+- La licencia es apache-2.0, lo que permite uso comercial y modificacion con atribucion, segun los terminos de dicha licencia.
+- La model card del autor remite a la documentacion original; la cuantizacion se realizo con una herramienta experimental (`bnb-my-repo`) y no se documenta una validacion formal.
+- El modelo tiene un uso muy reducido en el Hub (52 descargas y 1 me gusta en el momento de la consulta), por lo que la comunidad y el mantenimiento son limitados.
 
 ## Enlaces
 
-- Modelo cuantizado en Hugging Face: https://huggingface.co/wolframko/bge-code-v1-bnb-4bit
+- Repositorio Hugging Face: https://huggingface.co/wolframko/bge-code-v1-bnb-4bit
 - Modelo base: https://huggingface.co/BAAI/bge-code-v1
 - Repositorio FlagEmbedding: https://github.com/FlagOpen/FlagEmbedding
-- Espacio de cuantizacion bnb-my-repo: https://huggingface.co/spaces/bnb-community/bnb-my-repo
-- Papers referenciados en los tags: arxiv:2409.15700, arxiv:2402.03216, arxiv:2309.07597 (disponibles en https://arxiv.org/abs/2409.15700, https://arxiv.org/abs/2402.03216 y https://arxiv.org/abs/2309.07597)
+- Herramienta de cuantizacion: https://huggingface.co/spaces/bnb-community/bnb-my-repo
+- Paper referenciado (arXiv 2409.15700): https://arxiv.org/abs/2409.15700
+- Paper referenciado (arXiv 2402.03216): https://arxiv.org/abs/2402.03216
+- Paper referenciado (arXiv 2309.07597): https://arxiv.org/abs/2309.07597

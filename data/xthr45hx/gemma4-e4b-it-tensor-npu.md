@@ -1,110 +1,102 @@
 # xThr45hx/Gemma4-E4B-IT-Tensor-NPU
 
 ## Resumen
+Gemma4-E4B-IT-Tensor-NPU es un repositorio de terceros (autor de la comunidad `xThr45hx`, no oficial de Google) con adaptaciones cuantizadas de Gemma 4 E4B-it de Google empaquetadas en formato LiteRT-LM (`.litertlm`) para ejecutarse en la NPU Tensor de los Pixel 8, 9, 10 y 11 (chips Tensor G3, G4, G5 y G6). Incluye cuatro ficheros específicos por generación de chip, de entre 3,81 GB y 3,85 GB cada uno, lo que permite inferencia multimodal (texto, imagen y audio) íntegramente en dispositivo sin root y con SELinux en modo enforcing.
 
-Gemma4-E4B-IT-Tensor-NPU es una compilación comunitaria de Gemma 4 E4B desarrollada por el usuario xThr45hx, que adapta el modelo multimodal de Google (texto, imagen y audio) para ejecutarse sobre la NPU Tensor de los teléfonos Pixel 8, 9, 10 y 11 sin necesidad de root. El objetivo es llevar la inferencia en dispositivo (on-device) de un modelo de 4.000 millones de parámetros al hardware de aceleración neuronal de Google, aprovechando el formato propietario `.litertlm` y la librería LiteRT-LM.
+El modelo base es un transformer multimodal de la familia Gemma 4 (variante E4B, "efectiva" en el sentido de que su huella de ejecución se corresponde con un modelo de clase 4B pese a sus parámetros totales). El paquete cuantizado emplea pesos INT4 con activaciones FP16 (W4A16) y caché KV en INT8, con una ventana de contexto de 4.096 tokens. La relevancia actual reside en que demuestra que un asistente multimodal de nivel pequeño-medio puede correr a 18-22 tokens/s en un móvil actual sin conexión, algo reservado hace poco a GPUs de escritorio.
 
-La build está cuantizada a 4 bits en los pesos (W4A16) con caché KV en int8 y utiliza decodificación especulativa mediante un drafter de 4 capas entrenado para tal fin. Según las mediciones del autor en un Pixel 11 Pro XL, alcanza entre 18 y 22 tokens por segundo en la app Edge Gallery con un contexto máximo de 4.096 tokens, y ocupa entre 2,0 y 2,4 GB de RAM.
-
-Es relevante ahora porque muestra una vía práctica de ejecutar modelos de la familia Gemma 4 con capacidades de visión y audio directamente en la NPU de un smartphone moderno, sin depender de `llama.cpp` ni de servicios en la nube, aunque con advertencias importantes sobre hardware no probado y la naturaleza no oficial del empaquetado.
+Los añadidos propios del paquete son la compilación a NPU con librerías dispatch específicas y un *drafter* de decodificación especulativa (MTP-drafter) que, según pruebas de la comunidad, reduce la latencia a la mitad en dispositivos compatibles. El repositorio suma 2.402 descargas y 2 likes en Hugging Face.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto, imagen y audio) con drafter MTP de 4 capas para decodificación especulativa |
-| Parametros totales | 4.000 millones (E4B) |
+| Arquitectura | Transformer multimodal (texto + imagen + audio) con cuantizacion W4A16 y KV-cache INT8... no disponible (arquitectura interna de Gemma 4 E4B no detallada) |
+| Parametros totales | no disponible (variante "E4B" de Gemma 4; no se publica cifra exacta) |
 | Parametros activos | no disponible |
-| Estructura | 42 capas en el modelo principal, 4 en el drafter |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | Pesos int4 (W4A16), activaciones int16, KV cache int8; drafter con pesos int8 y cabeza int4; tablas de tokens en 2 bits |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | INT4 en pesos con activaciones FP16 (W4A16) y KV-cache en INT8 |
+| Idiomas soportados | no disponible (los idiomas del modelo base se heredan del repositorio oficial; aqui no se listan) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM) |
-| Modelo base | google/gemma-4-E4B-it y google/gemma-4-E4B-it-qat-q4_0-unquantized |
-| Libreria | litert-lm |
-| Tamano del repo | 15,3 GB |
-| Variantes | Una por chip: Tensor G3 (Pixel 8), G4 (Pixel 9), G5 (Pixel 10), G6 (Pixel 11) |
+| Formato de pesos | LiteRT-LM (`.litertlm`), cuatro variantes por chip: G3 (3,82 GB), G4 (3,82 GB), G5 (3,81 GB), G6 (3,85 GB) |
 
 ## Arquitectura y entrenamiento
+El repositorio no documenta la arquitectura interna de Gemma 4 E4B ni sus datos de entrenamiento; declara como modelo base `google/gemma-4-E4B-it` y la variante QAT (`google/gemma-4-E4B-it-qat-q4_0-unquantized`), lo que indica que los pesos cuantizados proceden de una versión del modelo oficial ya preparada para cuantización *quantization-aware training*. Sobre esa base, el autor ha generado ficheros `.litertlm` específicos por chip Tensor G3/G4/G5/G6 y ha añadido un *drafter* MTP (multi-token prediction) que actúa como proponente en decodificación especulativa.
 
-La ficha describe una arquitectura principalmente transformer con 42 capas ejecutadas en la NPU, complementada con un drafter de 4 capas para decodificación especulativa y una cabeza de predicción de tokens. Las tablas de vocabulario y los codificadores de imagen y audio se ejecutan respectivamente en CPU y GPU/CPU, según el reparto por componente indicado por el autor. El reparto permite compartir una única copia de los pesos grandes entre el modelo y el drafter, ahorrando aproximadamente 1,1 GB.
-
-No se detallan en la información disponible los datos de entrenamiento originales del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO). Esta build es una cuantización/empaquetado sobre los pesos publicados por Google, sin reentrenamiento adicional más allá del drafter ya incluido en el modelo base. Como innovación técnica destacada, se emplea decodificación especulativa con un drafter MTP (multi-token prediction) que llega a duplicar la velocidad de generación.
+La innovación técnica reseñable es la ruta de ejecución sobre NPU Tensor en lugar de CPU/GPU, documentada vía LiteRT-LM `v0.20.1` o superior con la librería `libLiteRtDispatch_GoogleTensor.so` extraída del APK de Edge Gallery. La decodificación especulativa permite que el *drafter* proponga varios tokens y el modelo principal los verifique en paralelo; el autor reporta que en las pruebas de la comunidad 16 de 28 respuestas largas cambiaron ligeramente de formulación con el drafter activado, aunque en 15 de esos 16 casos el modelo principal consideró las alternativas cuasi-equivalentes. No se dispone de detalles sobre composición del dataset, número de tokens de entrenamiento, ni si Gemma 4 E4B recibió RLHF/DPO.
 
 ## Capacidades
+- Generación de texto en modo conversacional (chat) y razonamiento con modo de pensamiento (*thinking*) opcional.
+- Comprensión de imagen (image-text-to-text): descripción y respuesta a preguntas sobre capturas de pantalla, fotos y carteles; validado con lectura de texto en imagen.
+- Audio: transcripción de grabaciones de voz; probado con transcripción literal palabra por palabra.
+- Llamada a herramientas (*tool calling* / *function calling*): el tester `@Fatman88` confirmó que funcionan las llamadas a herramientas en Pixel 10.
+- Contexto largo de 4.096 tokens: prototipo en pruebas de más de 3.500 tokens con recuperación de la primera interacción (14/15 aciertos en Pixel 11, 15/16 en Pixel 9).
+- Decodificación especulativa mediante MTP-drafter: activable desde app o línea de comandos.
+- Funcionamiento *on-device* sin conexión a red, sin root y con SELinux en modo enforcing.
 
-- Generación de texto en conversaciones de chat multi-turno hasta 4.096 tokens de contexto.
-- Capacidades multimodales: interpretación de imágenes (lectura de carteles, capturas de pantalla) y transcripción de audio (voz a texto con verificación literal según las pruebas del autor).
-- Decodificación especulativa con drafter MTP integrada, que mejora el rendimiento de generación.
-- Razonamiento sobre matemáticas básicas (con advertencia explícita sobre errores en cálculos).
-- Ejecución completamente local en dispositivo en la NPU Tensor, sin conexión a red y sin root.
-- Soporte en la app Google Edge Gallery y en LiteRT-LM por línea de comandos.
-- Visión y audio conmutables desde la interfaz (recomendado desactivarlos en teléfonos con 8 GB de RAM).
+No se documentan capacidades de agentes multipaso prolongados, ni de otras modalidades externas a las anteriores.
 
 ## Casos de uso
-
-- Asistente de chat local en el móvil: el modelo mantiene conversaciones de hasta 4.096 tokens completamente offline sobre la NPU, apropiado para escenarios de privacidad en los que no se quiere enviar texto a la nube.
-- Accesibilidad para lectura de carteles y documentos: la pipeline de visión permite fotografiar un texto y transcribirlo o responder preguntas sobre él sin servicios externos, verificado por el autor con lectura de carteles en ambos teléfonos probados.
-- Dictado y transcripción de voz: la entrada de audio se procesa en CPU y produce transcripciones literales, útil para notas de voz o dictado de mensajes.
-- Análisis de capturas de pantalla con preguntas: según las mediciones del autor, una pregunta sobre una captura que genera 858 tokens se responde a 20,9 tok/s en el Pixel 11 Pro XL.
-- Prototipado de apps de IA en Android con la librería LiteRT-LM: la app de muestra TPU de Google y Box incluyen la librería NPU, lo que facilita la integración en aplicaciones propias.
-- Investigación en rendimiento de inferencia cuantizada en NPU móvil: la ficha documenta comparativas de tokens por segundo con y sin decodificación especulativa entre 9,0 y 19,6 tok/s en LiteRT-LM 0.20.1, material válido para estudios de latencia.
+- Asistente en dispositivo en apps de Pixel: integrar el `.litertlm` en una aplicación Android de Dearlie como Edge Gallery y ofrecer chat, resumen de pantalla y transcripción de notas de voz sin enviar datos a la nube.
+- Atención al cliente *in-app* sin conexión: usar los 4.096 tokens de contexto para conversaciones multiturno con historial extenso, manteniendo el estado en el telefonía sin latencia de red.
+- Accesibilidad para personas con discapacidad visual: descripciones de escenas y lectura de textos mediante la rama de imagen (demostrado con lectura de carteles).
+- Toma de notas de reunión: grabar audio y transcribir en el móvil sin conexión, que el modelo transcribe palabra por palabra según las pruebas.
+- Automatización de capturas de pantalla: procesar y responder a preguntas sobre pantallazos con salida de 800 y pocos tokens a ~21 tok/s en Pixel 11.
+- Prototipado de funciones de IA locales sin infraestructura: usar la CLI de LiteRT-LM para pruebas reproducibles en dispositivos antes de integrar en una app con el SDK.
+- Consulta de documentación offline: uso con tool calling en un asistente que accede a APIs locales o bases de datos embebidas (según confirmación de que las llamadas a herramientas funcionan en Pixel 10).
+- Evaluación comparativa de rendimiento en NPU para investigadores: medir tok/s, tiempos de lectura y diferencias con/sin drafter en hardware específico de la serie Pixel.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí reporta métricas de inferencia medidas sobre dispositivos concretos:
 
-No se han publicado resultados de benchmarks en la información disponible en el sentido de MMLU, HumanEval o GSM8K. Los únicos datos de rendimiento aportados son pruebas funcionales y medidas de velocidad del autor:
-
-| Prueba | Pixel 11 Pro XL (G6) | Pixel 9 Pro XL (G4) |
+| Medición (Pixel 11 Pro XL, Edge Gallery 1.0.25) | Escritura | Lectura |
 |---|---|---|
-| Chat largo, más de 3.500 tokens | 14/15 respuestas correctas | 15/16 respuestas correctas |
-| Recuerda el primer mensaje al final | correcto | correcto |
-| Lectura de cartel en imagen | correcto | correcto |
-| Transcripción de voz literal | correcto | correcto |
-| Coincidencia con precisión completa (512 palabras) | 506/512 | no medido |
+| Pregunta por texto (281 tokens generados) | 18,4 tok/s | 164 tok/s |
+| Pregunta por voz (192 tokens generados) | 19,9 tok/s | 212 tok/s |
+| Pregunta sobre captura (858 tokens generados) | 20,9 tok/s | 283 tok/s |
 
-Medidas de velocidad en Pixel 11 Pro XL con Edge Gallery 1.0.25 (thinking y decodificación especulativa activadas):
-
-| Escenario | Escritura | Lectura |
-|---|---|---|
-| Pregunta de texto (281 tokens) | 18,4 tok/s | 164 tok/s |
-| Pregunta de voz (192 tokens) | 19,9 tok/s | 212 tok/s |
-| Pregunta sobre captura (858 tokens) | 20,9 tok/s | 283 tok/s |
-
-Medidas en LiteRT-LM 0.20.1 con seis preguntas cortas: entre 9,0 y 10,7 tok/s sin decodificación especulativa y entre 13,1 y 19,6 tok/s con ella (una respuesta de 4 tokens fue más lenta, 8,2 tok/s). RAM medida en la app: 2,0 a 2,4 GB.
+| Otras mediciones | Valor |
+|---|---|
+| LiteRT-LM 0.20.1, 6 preguntas cortas sin decodificación especulativa (Pixel 11) | 9,0 a 10,7 tok/s |
+| LiteRT-LM 0.20.1, con decodificación especulativa (Pixel 11) | 13,1 a 19,6 tok/s |
+| Pixel 8 (8 GB), con decodificación especulativa | 4,5 tok/s sin drafter; 7 tok/s con drafter (~50-60% de mejora) |
+| RAM de la app durante la ejecución (Pixel 11) | 2,0-2,4 GB |
+| Coincidencia con precisión completa (512 palabras siguientes) | 506 de 512 |
 
 ## Requisitos de hardware
-
-- Hardware objetivo: NPU Tensor de los chips G3 (Pixel 8), G4 (Pixel 9), G5 (Pixel 10) y G6 (Pixel 11).
-- Tamaño de archivo por variante: 3,85 GB (G6), 3,81 GB (G5), 3,82 GB (G4 y G3).
-- RAM en uso en dispositivo según el autor: 2,0 a 2,4 GB en la app Edge Gallery.
-- No funciona en GPU/CPU consumer, ni en `llama.cpp`, ni en navegador, ni en teléfonos que no sean Pixel con soporte Tensor.
-- Solo G6 (Pixel 11 Pro XL) y G4 (Pixel 9 Pro XL) han sido probados; las builds G5 y G3 nunca se han ejecutado en sus dispositivos correspondientes.
-- Opciones de despliegue: Google Edge Gallery (APK específico por chip, `ai_edge_gallery_app_tensor_g6.apk` o `tensor_g5.apk`), LiteRT-LM CLI desde `/data/local/tmp` sin root, y potencialmente Box y la app de muestra TPU de Google (no probadas por el autor).
-- Configuración recomendada: acelerador NPU, máximo 4.096 tokens y decodificación especulativa activada; desactivar imagen y audio en teléfonos con 8 GB de RAM.
-- Latencia y throughput: hasta 18-22 tok/s de generación en Pixel 11 Pro XL, hasta 283 tok/s de lectura; siempre esperar valores menores con el teléfono caliente.
+- Dispositivos objetivo exclusivamente Google Pixel 8, 9, 10 y 11 (chips Tensor G3, G4, G5 y G6 respectivamente). Cada chip requiere un fichero distinto: `Gemma4-E4B-IT_Tensor_G3/G4/G5/G6.litertlm`, de 3,81-3,85 GB.
+- Memoria: Pixel 8 con 8 GB de RAM cargó el modelo con imagen y audio activos al mismo tiempo; la app reportó 2,0-2,4 GB de uso en Pixel 11. No hay cifras de VRAM publicadas para GPU/CPU.
+- No se puede ejecutar en `llama.cpp`, en navegador ni en teléfonos distintos a los Pixel indicados.
+- Opciones de despliegue: app Edge Gallery (variante `ai_edge_gallery_app_tensor_g6.apk`; en Pixel 10 usar `tensor_g5`), Box y la app TPU de ejemplo de Google LiteRT; por CLI, LiteRT-LM `v0.20.1` o superior con `litert_lm_advanced_main` y `libLiteRtDispatch_GoogleTensor.so`. Para la API de agente/CLI, `--backend=npu --max_num_tokens=4096`.
+- Latencia y throughput: ver sección de benchmarks. En Pixel 11, escritura 18-22 tok/s con decodificación especulativa activada y lectura 164-283 tok/s; el autor advierte que las mediciones se tomaron en un solo pase en un móvil enfriándose/caliente en carga y que serán inferiores con temperatura alta.
 
 ## Comparativa con modelos similares
+| Modelo | Tamaño / cuantización | Contexto | Hardware objetivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma4-E4B-IT-Tensor-NPU (este) | W4A16, INT8 KV, 3,81-3,85 GB por chip | 4.096 tokens | Pixel 8-11 (NPU Tensor G3-G6) | Apache 2.0 | Hugging Face (2.402 descargas, 2 likes) |
+| Gemma 4 E4B-it oficial (`google/gemma-4-E4B-it`) | Precisión completa / QAT q4_0 | No disponible en esta ficha | GPU/CPU futuro; base de este paquete | No disponible en esta ficha | Hugging Face (repositorio oficial) |
+| `litert-community/Gemma4-E4B-IT-Tensor-NPU` | Previsiblemente misma familia | No disponible | Pixel | Apache 2.0 (según discusión enlazada) | Hugging Face (referenciado en la model card) |
 
-No hay datos comparativos publicados frente a otras builds en la información disponible. Como referencias del mismo modelo, esta build se apoya en google/gemma-4-E4B-it (pesos oficiales sin cuantizar) y google/gemma-4-E4B-it-qat-q4_0-unquantized (variante QAT de Google). El empaquetado comunitario paralelo más habitual, no presente en la información, sería la ejecución de Gemma 4 con `llama.cpp` en CPU/GPU, aunque esta build está restringida a la NPU Tensor. Los datos comparativos numeric con esos modelos no están disponibles.
+No hay más modelos comparables documentados en la información disponible; no se ofrecen cifras de rendimiento de terceros que no hayan sido publicadas en esta ficha.
 
 ## Limitaciones y advertencias
-
-- Build comunitaria de xThr45hx, no oficial ni avalada por Google; la licencia Apache 2.0 del repositorio no garantiza que los pesos subyacentes de Gemma tengan el mismo régimen que en el modelo base original.
-- Los archivos G5 (Pixel 10) y G3 (Pixel 8) nunca han sido ejecutados en sus dispositivos objetivo: pueden no funcionar o funcionar mal.
-- La build G3 reutiliza los programas de la G4; solo cambian etiquetas de chip, sumas de comprobación y nombres, lo cual es un riesgo adicional.
-- La decodificación especulativa altera el fraseo de respuestas largas: en 16 de 28 respuestas hubo alguna diferencia, aunque el autor indica que en 15 de esos 16 casos la alternativa era casi equivalente.
-- Tasa de error matemático observada: 1 de 15 respuestas erróneas en chat largo en Pixel 11 y 1 de 16 en Pixel 9, ambos en el mismo cálculo (1,6 horas respondido como 1 y 1,2); revisar siempre cálculos.
-- Contexto limitado a 4.096 tokens, insuficiente para documentos largos o agentes multi-paso complejos.
-- Solo funciona en teléfonos Pixel con NPU Tensor; no hay soporte en otros SoC ni en `llama.cpp` ni navegador.
-- El rendimiento medido por el autor es con el teléfono en frío y cargando; en caliente se degrada.
-- No hay información detallada sobre idiomas soportados en la ficha (aunque el modelo base Gemma suele ser multilingüe, este empaquetado no lo detalla).
-- El APK de Play Store y el APK genérico de Edge Gallery no incluyen la librería NPU necesaria y no funcionan con estos archivos.
+- Terceros: es un paquete de la comunidad `@xThr45hx`, no producido ni avalado por Google; la model card lo indica explícitamente.
+- Exclusivo de NPU Tensor en Pixel 8-11: los ficheros no funcionan en `llama.cpp`, en navegador ni en otros teléfonos. Elegir el fichero correcto por chip es obligatorio; un fichero para G3 no sirve para G5/G6.
+- Contexto limitado a 4.096 tokens: la calidad en conversaciones largas se degrada; en pruebas de más de 3.500 tokens se registraron 1 error de 15 (Pixel 11) y 1 de 16 (Pixel 9), con un fallo de aritmética reproducido (40 mm a 1 hora/25 mm debía ser 1,6 horas y respondió 1 y 1,2). El autor recomienda verificar los cálculos manualmente.
+- Decodificación especulativa no determinística: con el drafter activado, 16 de 28 respuestas largas variaron respecto a la ejecución sin drafter; aunque en 15 de 16 el modelo principal consideró las alternativas equivalentes, la salida puede requerir validaciones extras en producción.
+- Memoria: si la app se cierra durante la carga con imagen y audio activos, el autor sugiere reimportar con ambos desactivados; no se garantiza el cargado simultáneo en dispositivos de 8 GB con temperatura alta.
+- Licencia Apache 2.0 declarada, pero sin mención de términos adicionales del modelo base (Gemma suele tener una licencia de uso comunitaria propia); conviene verificar la licencia del modelo base oficial antes de uso comercial.
+- Idiomas no documentados: no se especifica en esta ficha cobertura multilingüe del paquete; todo uso en castellano debería validarse empíricamente.
+- Rendimiento condicionado por temperatura: las cifras de tok/s se obtuvieron en un único pase en un móvil enfrío y cargando; en uso sostenido serán menores.
 
 ## Enlaces
-
-- Ficha en Hugging Face: https://huggingface.co/xThr45hx/Gemma4-E4B-IT-Tensor-NPU
+- Repositorio en Hugging Face: https://huggingface.co/xThr45hx/Gemma4-E4B-IT-Tensor-NPU
+- Modelo base oficial: https://huggingface.co/google/gemma-4-E4B-it
+- Variante QAT del modelo base: `google/gemma-4-E4B-it-qat-q4_0-unquantized` (referenciado en la model card, sin URL directa publicada).
+- Discusión de `@Fatman88` (Pixel 10): https://huggingface.co/litert-community/Gemma4-E4B-IT-Tensor-NPU/discussions/1
+- Comentario de George Goose (Pixel 8): https://github.com/xThr45hx-npu/pixel-tensor-npu/issues/4#issuecomment-8244695648
 - Releases de Edge Gallery: https://github.com/google-ai-edge/gallery/releases
-- Repositorio Box: https://github.com/jegly/Box/releases
-- App de muestra TPU (LiteRT): https://github.com/google-ai-edge/litert-samples/tree/main/samples/litert/google/sample_app_tpu
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- App de ejemplo TPU de Google: https://github.com/google-ai-edge/litert-samples/tree/main/samples/litert/google/sample_app_tpu
+- Box (cliente alternativo): https://github.com/jegly/Box/releases
+- Repositorio del autor: https://github.com/xThr45hx-npu/pixel-tensor-npu
+- Fichero de textos y números de las pruebas del drafter: `recipes/tests/drafter_on_off.txt` (referenciado en la model card, sin URL directa).

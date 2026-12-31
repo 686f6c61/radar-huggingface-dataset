@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "hosseinmohammadibusiness/qwen4-35b-a3b-support-fa",
+  "slug": "hosseinmohammadibusiness-qwen4-35b-a3b-support-fa",
+  "author": "hosseinmohammadibusiness",
+  "url": "https://huggingface.co/hosseinmohammadibusiness/qwen4-35b-a3b-support-fa",
+  "created_at": "2026-12-31T18:40:13.000Z",
+  "updated_at": "2026-12-31T18:43:44.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen4",
+    "lora",
+    "dflash2",
+    "customer-support",
+    "text-generation",
+    "fa",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 149056252979,
+  "storage_human": "149.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

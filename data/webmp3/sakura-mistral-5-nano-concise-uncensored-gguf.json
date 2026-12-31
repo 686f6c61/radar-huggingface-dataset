@@ -5,7 +5,7 @@
   "author": "webmp3",
   "url": "https://huggingface.co/webmp3/Sakura-Mistral-5-Nano-Concise-Uncensored-GGUF",
   "created_at": "2026-12-30T01:40:28.000Z",
-  "updated_at": "2026-12-30T02:57:48.000Z",
+  "updated_at": "2026-12-30T23:46:10.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 98492739727,

@@ -49,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "litert-community/japanese-zipformer-base-LiteRT · Hugging Face",
-      "url": "https://huggingface.co/litert-community/japanese-zipformer-base-LiteRT",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "litert-community/japanese-zipformer-base-LiteRT at main",
-      "url": "https://huggingface.co/litert-community/japanese-zipformer-base-LiteRT/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "GitHub - anymorefolk87/sherpa-onnx-zipformer-ja-reazonspeech",
-      "url": "https://github.com/anymorefolk87/sherpa-onnx-zipformer-ja-reazonspeech",
-      "snippet": "Character-based RNN-T model. The total parameter count is 159.34M. This model utilizes an enhanced Transformer architecture called Zipformer. The training recipe is available on k2-fsa/icefall. Note that this model can process Japanese audio clips up to ~30 seconds."
-    },
-    {
-      "title": "Google AI Edge LiteRT Samples - GitHub",
-      "url": "https://github.com/google-ai-edge/litert-samples",
-      "snippet": "Google AI Edge LiteRT Samples This repository contains official and community contributed sample applications, model recipes, agent skills and utilities for LiteRT (formerly known as TensorFlow Lite), Google&#x27;s open source, high-performance on-device machine learning framework and LiteRT-LM, a specialized orchestration layer for running LLMs ..."
-    },
-    {
-      "title": "Models - Zipformer",
-      "url": "https://pkufool.github.io/zipformer/en/models/",
-      "snippet": "Models This page lists zipformer pre-trained models and their performance on commonly used open-source test sets, along with usage instructions. Configuration zipformer models are available in xlarge, large, medium, and small variants, the model configurations are as follows."
-    }
-  ]
+  "sources": []
 }

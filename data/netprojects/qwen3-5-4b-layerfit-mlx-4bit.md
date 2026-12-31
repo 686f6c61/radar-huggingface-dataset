@@ -2,107 +2,105 @@
 
 ## Resumen
 
-Qwen3.5-4B-LayerFit-MLX-4bit es una cuantizacion en 4 bits del modelo multimodal Qwen3.5-4B de Qwen, empaquetada en formato MLX para su ejecucion nativa en Apple Silicon. El trabajo lo firma netprojects (Paris Michalas), que aplica una tecnica propia denominada LayerFit: en lugar de asignar el mismo numero de bits a todas las capas, realiza una busqueda por capa que mide la sensibilidad de cada bloque (atencion, bloques de atencion lineal, MLP, embeddings y cabeza de salida) y distribuye el presupuesto de bits donde mas reduce el error. El resultado ocupa 3,0 GB en disco y mantiene entrada de texto e imagen.
+Qwen3.5-4B-LayerFit-MLX-4bit es una cuantización de precisión mixta en formato MLX del modelo Qwen/Qwen3.5-4B de Qwen, publicada por netprojects (Paris Michalas, NetProjects) para ejecución en Apple Silicon. El modelo base es un modelo de 4.000 millones de parámetros con entrada de texto e imagen (pipeline image-text-to-text), y esta build lo adapta al ecosistema mlx-vlm para su uso en Mac con memoria unificada.
 
-El modelo base, Qwen3.5-4B, es un transformer de 4.539.265.536 parametros con capacidades de razonamiento (modo thinking activado por defecto), generacion de codigo y comprension de imagenes. Esta build conserva la licencia Apache-2.0 del original y esta pensada para ejecutarse en Macs con 8 GB de memoria unificada o mas, mediante mlx-vlm o LM Studio.
+La innovación principal es LayerFit, un procedimiento de búsqueda por capas que mide cuánto degrada cada bloque del modelo (atención, bloques de atención lineal, MLP de cada capa, embeddings y head de salida) al cuantizarse a pocos bits y reparte un presupuesto fijo de bits donde más ayuda, en lugar de aplicar un 4-bit uniforme a todas las capas. Según el autor, con el mismo tamaño en disco, LayerFit 4-bit alcanza un 89,7 % de acuerdo top-1 con bf16 frente al 88,4 % de un 4-bit estándar, y una KL de 0,0500 frente a 0,0611 (un 18 % menor), con 19/20 en GSM8K (20 muestras) en ambos casos.
 
-Su relevancia practica es doble: por un lado, demuestra que una cuantizacion con asignacion heterogenea de bits mejora la fidelidad respecto a un 4 bits uniforme al mismo tamano (89,7 % frente a 88,4 % de acuerdo top-1 con bf16, y una divergencia KL un 18 % menor); por otro, permite desplegar localmente un modelo multimodal con tool calling y razonamiento en hardware de consumo Apple sin renunciar a la ventana de contexto del modelo original.
+Es relevante porque permite ejecutar un modelo multimodal de 4B con razonamiento activado por defecto (etiquetas think) en Macs de 8 GB de memoria unificada, con 3,0 GB en disco y sin salir del ecosistema MLX (mlx-vlm y servidor compatible con OpenAI).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto e imagen); el modelo base Qwen3.5-4B combina atencion estandar y bloques de atencion lineal, segun la receta LayerFit |
-| Parametros totales | 4.539.265.536 (4,54 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 4 bits con precision mixta por capa (LayerFit); existe una build alternativa de 3 bits del mismo autor |
-| Idiomas soportados | No disponible (la model card menciona pasajes de evaluacion en varios idiomas sin enumerarlos) |
+| Arquitectura | Transformer del modelo Qwen3.5-4B (con bloques de atención lineal según la model card); cuantización MLX de precisión mixta por capas (LayerFit) |
+| Parametros totales | 4B (según el nombre y el modelo base Qwen/Qwen3.5-4B; recuento no verificado en el repo) |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit de precisión mixta (LayerFit); existe también una build de 3-bit del mismo autor |
+| Idiomas soportados | no disponible (la model card menciona pasajes de evaluación en varios idiomas, sin listarlos) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (libreria mlx, mlx-vlm) |
+| Formato de pesos | safetensors (formato MLX); tamaño del repo 3,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-4B es un transformer de 4,54 B de parametros con entrada multimodal image-text-to-text. La model card de esta build menciona explicitamente tres tipos de componentes cuya sensibilidad se mide durante la cuantizacion: la atencion, los bloques de atencion lineal y el MLP de cada capa, ademas de los embeddings y la cabeza de salida. Esto indica una arquitectura hibrida que combina mecanismos de atencion completa con capas de atencion lineal, aunque la proporcion exacta y los detalles de entrenamiento del modelo original no se detallan en la informacion disponible.
+El modelo es una conversión cuantizada, no un entrenamiento desde cero. Parte de Qwen/Qwen3.5-4B, un modelo de 4B parámetros con capacidad de entrada de imagen, y aplica LayerFit: un análisis por componente (atención, bloques de atención lineal, MLP de cada capa, embeddings y output head) que mide la sensibilidad a la cuantización y asigna más bits a los bloques que más sufren y menos a los que toleran mejor la reducción. El resultado es una build de 4-bit mixto que ocupa 3,0 GB en disco. La receta exacta de asignación de bits está publicada en `layerfit-recipe.json` dentro del repositorio.
 
-El aporte tecnico de esta ficha no es el entrenamiento sino la compresion. LayerFit realiza una busqueda por capa: mide cuanto degrada cada bloque la salida a baja precision y asigna mas bits a los componentes mas sensibles dentro de un presupuesto de tamano fijo. La receta exacta se publica en `layerfit-recipe.json`. La evaluacion del autor compara contra una cuantizacion 4 bits uniforme usando pesos en bf16 convertidos a MLX como referencia, pasajes reservados en varios idiomas y GSM8K con el modo thinking desactivado, medido en un MacBook Pro M5 Max el 28 de noviembre de 2026. No se indica si el modelo base recibio RLHF o DPO, ni el volumen o composicion del dataset de entrenamiento original.
+La evaluación declarada por el autor se hizo comparando los pesos del modelo de lenguaje contra una conversión bf16 propia en MLX, con pasajes retenidos en varios idiomas y con GSM8K (20 muestras) con el modo de razonamiento desactivado, sobre un MacBook Pro M5 Max el 28 de noviembre de 2026. No se detallan los datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la información disponible. El modelo conserva el comportamiento de razonamiento previo a la respuesta mediante etiquetas think activadas por defecto.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking activado por defecto (etiquetas think).
-- Generacion de codigo: la model card lo etiqueta como modelo de coding y el autor reporta resultados en LiveCodeBench v6 y OJBench para el modelo base.
-- Entrada de imagenes: pipeline image-text-to-text, con soporte de `--image` en mlx-vlm.
-- Tool calling y function calling: el modelo base reporta BFCL-V4 y TAU2-Bench, lo que implica soporte de llamadas a funciones y uso de herramientas.
-- Razonamiento multi-paso y comportamiento agentico: TAU2-Bench evalua tareas de agente en multiples turnos.
-- Capacidades multilingues: la evaluacion de LayerFit usa pasajes en varios idiomas, aunque no se enumeran los idiomas soportados.
-- Despliegue con servidor compatible con la API de OpenAI mediante `mlx_vlm.server`.
+- Generación de texto conversacional con razonamiento previo activado por defecto (etiquetas think); el autor remite a la model card original para los ajustes de muestreo recomendados.
+- Entrada de imagen junto a texto (pipeline image-text-to-text), con soporte de `--image` en `mlx_vlm.generate`.
+- Generación de código: el autor etiqueta la build como "coding" y propone como ejemplo una función Python para comprobar palíndromos.
+- Razonamiento matemático: evaluación con GSM8K en el informe de cuantización.
+- Uso de herramientas y agentes: heredado del modelo base, cuyos resultados publicados incluyen BFCL-V4 y TAU2-Bench (ver sección de benchmarks).
+- Capacidades multilingües: no detalladas; la evaluación del autor usa pasajes en varios idiomas sin especificarlos.
+- Despliegue como servidor compatible con OpenAI mediante `mlx_vlm.server`.
 
 ## Casos de uso
 
-- Asistente de codigo local en Mac: el modelo genera funciones y explica codigo en el propio portatil sin conexion, con 3,0 GB en disco y 8 GB de memoria recomendados. Adecuado para entornos con requisitos de privacidad o sin acceso a la nube.
-- Revision de capturas y diagramas: gracias a la entrada de imagen, se pueden pasar capturas de pantalla de errores, diagramas de arquitectura o tablas y pedir explicaciones o codigo asociado mediante `--image`.
-- Automatizacion de tareas con herramientas: el soporte de function calling del modelo base permite construir agentes que consulten APIs, ejecuten comandos o consulten bases de datos en flujos multi-paso.
-- Prototipado de agentes en local antes de pasar a produccion: el servidor compatible con OpenAI permite apuntar clientes existentes al endpoint local y validar prompts y flujos sin coste de inferencia.
-- Asistencia en analisis de datos exploratorio: combinando generacion de codigo Python y lectura de graficos o tablas en imagen, el modelo puede proponer scripts de analisis a partir de una visualizacion.
-- Educacion y tutoria tecnica: el modo thinking por defecto produce cadenas de razonamiento utiles para explicar problemas de matematicas o algoritmia paso a paso en un portatil de consumo.
-- Procesamiento por lotes en estaciones de trabajo Apple: con mlx-vlm se pueden lanzar generaciones por lotes de resumenes o clasificaciones sobre texto e imagenes aprovechando la memoria unificada del chip.
+- Asistente de código local en Mac: con 3,0 GB en disco y 8 GB de memoria unificada recomendados, se puede ejecutar en un portátil Apple Silicon para autocompletar, explicar y generar funciones Python sin conexión, usando `mlx_vlm.generate` o el servidor local.
+- Atención al cliente multimodal: el modelo acepta imagen y texto, por lo que puede gestionar conversaciones multi-turno en las que el usuario adjunta capturas o fotos (por ejemplo, errores de una aplicación) y recibir una explicación textual.
+- Razonamiento matemático asistido: la evaluación con GSM8K y el modo think por defecto lo hacen adecuado para resolver problemas aritméticos paso a paso en un entorno local, con la traza de razonamiento separada de la respuesta final.
+- Agentes con llamada a funciones: los resultados publicados del modelo base en BFCL-V4 (50,3) y TAU2-Bench (79,9) indican soporte de tool calling; puede integrarse en flujos de agente de varios pasos servidos por el endpoint compatible con OpenAI.
+- Prototipado de pipelines de visión-lenguaje en investigación: al ser una build MLX ligera, permite iterar sobre tareas image-text-to-text (descripción de imágenes, preguntas sobre capturas) en equipos de desarrollo sin GPU dedicada.
+- Evaluación comparativa de cuantizaciones: la receta LayerFit y las métricas publicadas (acuerdo top-1, KL, GSM8K) permiten reproducir el estudio y comparar 3-bit frente a 4-bit del mismo modelo base en el mismo hardware.
+- Integración en LM Studio: la build está etiquetada para LM Studio, por lo que sirve para pruebas de escritorio de un modelo multimodal de 4B con razonamiento.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor de esta build (MacBook Pro M5 Max, 28 de noviembre de 2026):
+Resultados de la cuantización publicados por el autor (harness propio: pesos de lenguaje frente a conversión bf16 en MLX, pasajes retenidos en varios idiomas, GSM8K con razonamiento desactivado, MacBook Pro M5 Max):
 
-| Metrica | 4 bits estandar | LayerFit 4 bits |
-|---|---|---|
-| Acuerdo top-1 con bf16 | 88,4 % | 89,7 % |
-| Divergencia KL (menor es mejor) | 0,0611 | 0,0500 (18 % menos) |
-| GSM8K (20 problemas, thinking off) | 19/20 | 19/20 |
+| Build (mismo tamaño) | Acuerdo top-1 con bf16 | Error KL | GSM8K (20) |
+|---|---|---|---|
+| 4-bit estándar (mismos bits en todas las capas) | 88,4 % | 0,0611 | 19/20 |
+| LayerFit 4-bit | 89,7 % | 0,0500 (18 % menor) | 19/20 |
 
-Resultados publicados por Qwen para el modelo base a precision completa (Qwen3.5-4B):
+Resultados publicados por Qwen para el modelo base Qwen3.5-4B en precisión completa (según la model card original):
 
-| Benchmark | Resultado |
+| Benchmark | Qwen3.5-4B (precisión completa) |
 |---|---|
 | LiveCodeBench v6 | 55,8 |
 | OJBench | 24,1 |
 | BFCL-V4 | 50,3 |
 | TAU2-Bench | 79,9 |
 
-No se han publicado en la informacion disponible resultados de esta build cuantizada en LiveCodeBench, OJBench, BFCL-V4 ni TAU2-Bench; los valores anteriores corresponden al modelo sin cuantizar.
+No se han publicado en la información disponible resultados de MMLU, HumanEval ni otros benchmarks para esta build cuantizada.
 
 ## Requisitos de hardware
 
-- Memoria recomendada: 8 GB de memoria unificada en Mac (misma recomendacion que la build de 3 bits, que ocupa 2,5 GB).
-- Tamano en disco: 3,0 GB (repositorio de 3,1 GB).
-- GPU: exclusivamente Apple Silicon; probado en un MacBook Pro con chip M5 Max. No es compatible con GPUs NVIDIA ni con CUDA.
-- Cabe en equipos de consumo Apple con 8 GB o mas de memoria unificada; no aplica a GPUs de consumo tipo RTX 4090 porque el formato MLX no las soporta.
-- Despliegue: mlx-vlm (probado con la version 0.7.11) para generacion por linea de comandos y servidor compatible con OpenAI; tambien referenciado para LM Studio y mlx-lm.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Memoria: el autor recomienda 8 GB de memoria unificada en Mac para la build de 4-bit (3,0 GB en disco); la build de 3-bit ocupa 2,5 GB y también recomienda 8 GB.
+- GPU: exclusivamente Apple Silicon (etiqueta apple-silicon, librería mlx); no está pensada para GPU CUDA.
+- Hardware de referencia del autor: MacBook Pro M5 Max, con mlx-vlm 0.7.11.
+- Despliegue: mlx-vlm (`python -m mlx_vlm.generate`), servidor compatible con OpenAI (`python -m mlx_vlm.server --port 8080`), LM Studio y mlx-lm (etiquetas del repo). No se indica soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Relación |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-LayerFit-MLX-4bit (esta build) | 4,54 B | No disponible | MLX, Apple Silicon | Apache-2.0 | 89,7 % de acuerdo top-1 con bf16; 3,0 GB |
-| netprojects/Qwen3.5-4B-LayerFit-MLX-3bit | 4,54 B | No disponible | MLX, Apple Silicon | Apache-2.0 | 2,5 GB; misma tecnica LayerFit con menos bits |
-| Qwen/Qwen3.5-4B (original) | 4,54 B | No disponible | safetensors bf16, cualquier hardware | Apache-2.0 | Precision completa; referencia de calidad, mayor huella de memoria |
-| Cuantizacion 4 bits estandar del mismo modelo | 4,54 B | No disponible | MLX u otros | Apache-2.0 | 88,4 % de acuerdo top-1 y KL 0,0611 segun la evaluacion del autor |
+| netprojects/Qwen3.5-4B-LayerFit-MLX-4bit | 4B | no disponible | MLX, 3,0 GB | Apache-2.0 | Esta build |
+| netprojects/Qwen3.5-4B-LayerFit-MLX-3bit | 4B | no disponible | MLX, 2,5 GB | Apache-2.0 | Misma receta, 3-bit |
+| Qwen/Qwen3.5-4B | 4B | no disponible | Pesos originales (bf16) | Apache-2.0 | Modelo base de referencia |
+| Cuantización 4-bit estándar del mismo base | 4B | no disponible | MLX | Apache-2.0 | Referencia de comparación del autor (88,4 % top-1, KL 0,0611) |
 
-No se dispone de datos en la informacion proporcionada para comparar con modelos de otros fabricantes del mismo tamano (por ejemplo, alternativas de 3-5 B de otras familias) en terminos de benchmarks o contexto.
+No se dispone en la información proporcionada de datos de otros modelos comparables de otros autores (mismo tamaño o misma tarea) para ampliar la tabla.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de calidad respecto a bf16: el acuerdo top-1 medido es del 89,7 %, no del 100 %; tareas sensibles a la precision numerica pueden degradarse.
-- Los benchmarks propios de la build se limitan a acuerdo top-1, divergencia KL y GSM8K con 20 problemas y thinking desactivado; no hay evaluacion publicada de codigo, agentes o vision en la version cuantizada.
-- El modelo piensa antes de responder por defecto (etiquetas think), lo que incrementa la latencia y el consumo de tokens; en produccion conviene desactivar el modo thinking cuando no sea necesario.
-- Riesgo de alucinacion inherente a los modelos de 4 B de parametros, especialmente en tareas de conocimiento factual extenso y en tool calling con esquemas complejos.
-- Solo funciona en Apple Silicon mediante MLX; no es desplegable en CUDA, vLLM ni TGI, lo que limita su uso en servidores tradicionales.
-- La model card no enumera los idiomas soportados ni la longitud de contexto; conviene verificar ambos en la ficha del modelo base antes de disenar aplicaciones multilingues o de contexto largo.
-- La licencia Apache-2.0 permite uso comercial, pero LayerFit es una marca registrada de NetProjects; el autor declara no estar afiliado a Qwen.
-- El modelo base es de noviembre de 2026 y la build se actualizo por ultima vez el 30 de noviembre de 2026; con solo 57 descargas, la validacion por parte de la comunidad es practicamente inexistente.
+- Es una conversión cuantizada: introduce pérdida respecto a bf16 (89,7 % de acuerdo top-1 y KL 0,0500 en la evaluación del autor), que puede traducirse en degradación en tareas sensibles a precisión.
+- Las métricas de LayerFit son autoinformadas por el autor con su propio harness y con solo 20 muestras de GSM8K; no son comparables directamente con los resultados de Qwen en precisión completa.
+- El recuento de parámetros no está verificado en el repositorio; los 4B proceden del nombre y del modelo base.
+- No se detallan sesgos, riesgos de alucinación ni limitaciones de contexto o idioma en la información disponible; deben consultarse en la model card de Qwen/Qwen3.5-4B.
+- El modo de razonamiento está activado por defecto (etiquetas think), lo que incrementa el consumo de tokens y latencia si no se desactiva.
+- Compatibilidad limitada a Apple Silicon y al ecosistema MLX; no hay pesos GGUF ni soporte documentado para CUDA.
+- Licencia Apache-2.0, la misma que el modelo base; el NOTICE describe la conversión. El autor declara no estar afiliado a Qwen; LayerFit es marca registrada de NetProjects.
+- Descargas muy bajas (36) y actualización reciente (30 de diciembre de 2026): el ecosistema de terceros y el soporte comunitario son limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/netprojects/Qwen3.5-4B-LayerFit-MLX-4bit
-- Build de 3 bits del mismo autor: https://huggingface.co/netprojects/Qwen3.5-4B-LayerFit-MLX-3bit
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Coleccion de builds LayerFit MLX: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
+- Repositorio Hugging Face: https://huggingface.co/netprojects/Qwen3.5-4B-LayerFit-MLX-4bit
+- Build 3-bit del mismo autor: https://huggingface.co/netprojects/Qwen3.5-4B-LayerFit-MLX-3bit
+- Colección LayerFit MLX builds: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Sitio del autor: https://netprojects.com

@@ -2,99 +2,110 @@
 
 ## Resumen
 
-Ornith-1.5-9B-LayerFit-MLX-3bit es una cuantizacion de 3 bits en formato MLX del modelo ornith-ai/Ornith-1.5-9B, un modelo de 9.409.813.744 parametros especializado en codigo y agentes, desarrollado por el equipo Ornith (vinculado a DeepReinforce). La conversion la firma NetProjects (Paris Michalas) mediante LayerFit, una tecnica de busqueda de precision mixta por capa que asigna mas bits a las partes del modelo mas sensibles a la cuantizacion y menos a las que la toleran mejor.
+Ornith-1.5-9B-LayerFit-MLX-3bit es una cuantizacion de 3 bits en formato MLX del modelo ornith-ai/Ornith-1.5-9B, un modelo de 9.000 millones de parametros orientado a tareas de codigo y agentes, publicado por netprojects (Paris Michalas, NetProjects). El modelo base es multimodal: acepta texto e imagenes como entrada y devuelve texto, con una arquitectura de tipo qwen3_5 que combina atencion estandar con bloques de atencion lineal, segun la model card.
 
-El resultado ocupa 4,8 GB en disco, lo que permite ejecutar un modelo de 9B con capacidades de codigo y entrada de imagen en un Mac con 8 GB de memoria unificada (ajustado) o 16 GB con holgura. La relevancia practica esta en que acerca un modelo de agente de codigo con puntuaciones publicadas de SWE-bench Verified 70,6 al hardware de consumo de Apple Silicon, donde las cuantizaciones uniformes de 3 bits degradan notablemente la calidad.
+La relevancia de esta version concreta radica en el metodo de cuantizacion LayerFit, que en lugar de asignar el mismo numero de bits a todas las capas, realiza una busqueda por capa (atencion, bloques de atencion lineal, MLP, embeddings y cabeza de salida) para repartir el presupuesto de bits donde mas reduce el error. El resultado ocupa 4,8 GB en disco y esta pensado para ejecutarse en Apple Silicon, incluyendo Mac con 8 GB de memoria unificada (ajustado) o 16 GB.
 
-El modelo base es multimodal (pipeline image-text-to-text) y conserva el modo de razonamiento previo a la respuesta con etiquetas think activado por defecto. La licencia es MIT, igual que la del modelo original, lo que facilita su uso comercial sin restricciones adicionales.
+El modelo base publica resultados notables en tareas de agentes de codigo (SWE-bench Verified 70,6 con OpenHands; Terminal-Bench 2.1 46,2 con Terminus-2), lo que convierte a esta cuantizacion en una opcion practica para ejecutar agentes de codigo localmente en portatiles Mac. La licencia es MIT tanto en el modelo base como en la conversion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (pipeline image-text-to-text); el modelo base emplea bloques de atencion lineal segun la model card de la conversion |
-| Parametros totales | 9.409.813.744 |
+| Arquitectura | Transformer con bloques de atencion lineal (familia qwen3_5, segun etiquetas del repo) |
+| Parametros totales | 9B (segun el nombre y el modelo base; recuento de parametros sin verificar) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3 bits con precision mixta por capa (LayerFit); existe build alternativa de 4 bits (5,9 GB) |
-| Idiomas soportados | no disponible (el harness de evaluacion menciona pasajes en varios idiomas, sin listado oficial) |
+| Tipos de cuantizacion | 3 bits mediante LayerFit (precision mixta por capa); existe tambien una build de 4 bits |
+| Idiomas soportados | no disponible (la model card menciona "held-out passages in several languages" para el harness, sin listar idiomas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors en formato MLX (libreria mlx, mlx-vlm 0.7.11 probada) |
+| Formato de pesos | safetensors para MLX (libreria mlx, mlx-vlm) |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta conversion no detalla la arquitectura interna del modelo base: solo indica que es un modelo de 9B orientado a codigo y agentes, con entrada de texto e imagen, y que su estructura incluye atencion, bloques de atencion lineal y MLP por capa, ademas de embeddings y cabeza de salida. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esa informacion corresponderia a la model card original de ornith-ai/Ornith-1.5-9B.
+La model card indica que el modelo base pertenece a la familia qwen3_5 y que la cuantizacion LayerFit mide el dano que sufre cada componente del modelo a pocos bits (atencion, bloques de atencion lineal, MLP de cada capa, embeddings y cabeza de salida) y distribuye el presupuesto de bits en funcion de esa sensibilidad. La receta exacta de asignacion de bits esta disponible en el archivo `layerfit-recipe.json` del repositorio. La build resultante ocupa 4,8 GB en disco con precision mixta de 3 bits.
 
-La innovacion tecnica de esta publicacion es LayerFit: en lugar de aplicar el mismo numero de bits a todas las capas, se mide la degradacion de cada componente (atencion, atencion lineal, MLP, embeddings y cabeza de salida) a baja precision y se reparte el presupuesto de bits donde mas reduce el error. Segun las mediciones del autor, con el mismo tamano que una cuantizacion uniforme de 3 bits, LayerFit eleva la coincidencia Top-1 con bf16 del 72,5 % al 80,7 % y reduce la divergencia KL de 0,5210 a 0,2301 (un 56 % menos). La receta exacta esta en `layerfit-recipe.json` dentro del repositorio. Las mediciones se hicieron en un MacBook Pro M5 Max el 28 de noviembre de 2026.
+No se dispone de informacion detallada sobre los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni sobre innovaciones tecnicas adicionales mas alla de la propia cuantizacion LayerFit. La model card indica que el modelo usa un modo de razonamiento previo a la respuesta (con etiquetas think) activado por defecto, y recomienda para codigo una temperatura de 0,6, top_p de 0,95 y top_k de 20.
 
 ## Capacidades
 
-- Generacion de codigo: el modelo base esta orientado explicitamente a tareas de programacion y su evaluacion principal es SWE-bench.
-- Razonamiento previo a la respuesta: usa etiquetas think por defecto, de modo que genera una cadena de razonamiento antes de la respuesta final.
-- Entrada de imagen: pipeline image-text-to-text, con soporte de `--image` en `mlx_vlm.generate`.
-- Uso como agente de codigo: la model card propone un servidor compatible con OpenAI (`mlx_vlm.server`) para integrarlo en agentes de programacion.
-- Capacidades multilingues: no disponibles de forma oficial; el harness de evaluacion usa pasajes en varios idiomas, pero no se publica un listado.
-- Tool calling y function calling: no se documenta explicitamente en esta model card.
-- Razonamiento multi-paso y agentes: el modelo base se evalua con arneses de agente (OpenHands, Terminus-2), lo que indica soporte de flujos multi-paso, aunque los detalles dependen del arnese externo.
+- Generacion de texto y razonamiento previo activado por defecto (etiquetas think).
+- Generacion de codigo orientada a tareas de agente (tags coding y agent).
+- Entrada de imagenes junto con texto (pipeline image-text-to-text; se usa con `--image` en mlx_vlm.generate).
+- Conversacion multiturno (tag conversational).
+- Uso como servidor compatible con OpenAI (`python -m mlx_vlm.server`), pensado para integrarse en agentes de codigo.
+- Capacidades multilingues: no disponibles (no se detalla la cobertura de idiomas).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de audio o vision avanzada: no disponible (solo se confirma entrada de imagen).
 
 ## Casos de uso
 
-- Asistente de codigo local en Mac: ejecutar el modelo con mlx-vlm en un MacBook de 16 GB para autocompletar, explicar y refactorizar codigo sin enviar datos a la nube; el tamano de 4,8 GB y la licencia MIT lo hacen viable en un portatil.
-- Agente de resolucion de issues: desplegar el servidor compatible con OpenAI y conectarlo a un arnese tipo OpenHands para que el modelo lea un repositorio, localice el fallo y proponga un parche, aprovechando su entrenamiento orientado a SWE-bench.
-- Automatizacion de tareas de terminal: usar el modelo como planificador en flujos de linea de comandos, dado que el modelo base se evalua en Terminal-Bench 2.1 con el arnese Terminus-2.
-- Revision de codigo en CI: integrar el servidor local en un paso de integracion continua que analice diffs y genere comentarios de revision, con la ventaja de que no hay coste por token ni salida de datos.
-- Prototipado offline en aviacion o entornos sin red: al ser un modelo local de 4,8 GB con licencia permisiva, se puede empaquetar en una imagen de desarrollo para equipos que no pueden usar APIs externas.
-- Analisis de capturas y diagramas: aprovechar la entrada de imagen para pasar capturas de errores, diagramas de arquitectura o bocetos de interfaz y obtener codigo o explicaciones asociadas.
-- Educacion y demostraciones: usar el modo de razonamiento visible (etiquetas think) para mostrar a estudiantes como se descompone un problema de programacion paso a paso.
+- Agente de codigo local en macOS: el modelo esta pensado para ejecutarse via mlx-vlm con un servidor compatible con OpenAI, de modo que herramientas de agente de codigo pueden conectarse a localhost y operar sobre repositorios sin salir a la nube, gracias a los resultados del modelo base en SWE-bench Verified (70,6) y Terminal-Bench 2.1 (46,2).
+- Asistente de programacion en el portatil: con 4,8 GB de disco cabe en Mac con 16 GB de memoria unificada (o 8 GB ajustado), permitiendo generar y revisar funciones de codigo en local cuando no hay conexion o no se quieren enviar datos a terceros.
+- Automatizacion de tareas de terminal: el modelo base obtiene 46,2 en Terminal-Bench 2.1 con Terminus-2, por lo que es adecuado para agentes que interpretan comandos de shell y operan de forma secuencial.
+- Generacion de codigo a partir de capturas o diagramas: la entrada de imagen permite pasarle una captura de interfaz o un diagrama y pedir la implementacion correspondiente en codigo.
+- Prototipado de funcionalidades desde descripciones en lenguaje natural: el modelo original obtiene 32,4 en NL2Repo, lo que lo hace util para tareas de generar pequenos repositorios o proyectos a partir de una especificacion.
+- Evaluacion y pruebas locales de modelos cuantizados: la receta LayerFit y las metricas publicadas (acuerdo top-1 del 80,7 % frente a bf16, KL 0,2301, GSM8K 18/20) facilitan reproducir comparaciones de cuantizacion en Apple Silicon.
+- Integracion con LM Studio: el tag lm-studio indica compatibilidad con ese entorno, util para pruebas rapidas de chat y prompts sin escribir codigo.
 
 ## Benchmarks y rendimiento
 
-La model card de esta conversion publica resultados del modelo base a precision completa y una comparacion interna entre cuantizacion uniforme y LayerFit. No se han publicado resultados de benchmarks del build de 3 bits en tareas de codigo (SWE-bench, Terminal-Bench) mas alla de GSM8K.
+Resultados publicados en la model card para el modelo base a precision completa (ornith-ai/Ornith-1.5-9B):
 
-| Benchmark | Modelo base (bf16) | 3 bits uniforme | LayerFit 3 bits |
-|---|---|---|---|
-| SWE-bench Verified (OpenHands) | 70,6 | no disponible | no disponible |
-| Terminal-Bench 2.1 (Terminus-2) | 46,2 | no disponible | no disponible |
-| SWE-bench Pro | 47,5 | no disponible | no disponible |
-| NL2Repo | 32,4 | no disponible | no disponible |
-| GSM8K (20 preguntas, thinking off) | no disponible | 14/20 | 18/20 |
-| Coincidencia Top-1 con bf16 | referencia | 72,5 % | 80,7 % |
-| Divergencia KL frente a bf16 | 0 | 0,5210 | 0,2301 |
+| Benchmark | Resultado | Entorno |
+|---|---|---|
+| SWE-bench Verified | 70,6 | OpenHands |
+| Terminal-Bench 2.1 | 46,2 | Terminus-2 |
+| SWE-bench Pro | 47,5 | no disponible |
+| NL2Repo | 32,4 | no disponible |
+
+Comparacion de cuantizacion publicada por el autor de la build (medido en un MacBook Pro M5 Max el 28 de noviembre de 2026, con el pensamiento desactivado en GSM8K):
+
+| Prueba | 3-bit estandar | LayerFit 3-bit |
+|---|---|---|
+| Acuerdo top-1 con bf16 | 72,5 % | 80,7 % |
+| Error (KL) | 0,5210 | 0,2301 (56 % menor) |
+| GSM8K (20) | 14/20 | 18/20 |
+
+No se han publicado en la informacion disponible resultados de benchmarks del modelo cuantizado (3 bits LayerFit) en SWE-bench, Terminal-Bench o HumanEval.
 
 ## Requisitos de hardware
 
-- Memoria: 4,8 GB de pesos en disco; el autor sugiere 8 GB de memoria unificada como minimo ajustado y 16 GB como configuracion recomendada.
-- Hardware objetivo: Apple Silicon con MLX; probado en un MacBook Pro con chip M5 Max y mlx-vlm 0.7.11.
-- GPU dedicadas: no aplica de forma nativa; el formato MLX esta pensado para memoria unificada de Apple. Para CUDA habria que recurrir al modelo base o a otras cuantizaciones.
-- Cabe en GPU de consumo: si, en cualquier Mac con 16 GB o mas de memoria unificada; en 8 GB funciona con margen escaso.
-- Despliegue: `mlx_vlm.generate` para inferencia por linea de comandos, `mlx_vlm.server` como servidor compatible con OpenAI, y etiquetas que mencionan LM Studio y mlx-lm como entornos compatibles.
-- Latencia y throughput: no disponibles; el autor no publica tokens por segundo.
+- Tamano en disco: 4,8 GB para la build de 3 bits; la build de 4 bits ocupa 5,9 GB.
+- Memoria recomendada segun el autor: 8 GB en Mac (ajustado) o 16 GB; para la build de 4 bits, 16 GB.
+- Plataforma: Apple Silicon; la model card cita pruebas en MacBook Pro M5 Max con mlx-vlm 0.7.11.
+- GPU NVIDIA (A100, H100, RTX 4090): esta build es MLX, exclusiva de Apple Silicon; no se indica compatibilidad con CUDA.
+- Opciones de despliegue: mlx-vlm (generacion) y el servidor OpenAI-compatible de mlx-vlm; tags que mencionan mlx-lm y LM Studio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-9B LayerFit MLX 3bit (esta ficha) | 9,41B | no disponible | Codigo y agentes, multimodal, 3 bits | MIT | Hugging Face, MLX |
-| Ornith-1.5-9B LayerFit MLX 4bit | 9,41B | no disponible | Misma base, 5,9 GB, mas precision | MIT | Hugging Face, MLX |
-| ornith-ai/Ornith-1.5-9B (bf16) | 9,41B | no disponible | Modelo original sin cuantizar | MIT | Hugging Face |
+| Ornith-1.5-9B-LayerFit-MLX-3bit (esta build) | 9B (sin verificar) | no disponible | SWE-bench Verified 70,6 (base); GSM8K 18/20 (cuantizado, 20 muestras) | MIT | Hugging Face, requiere Apple Silicon |
+| ornith-ai/Ornith-1.5-9B (base, precision completa) | 9B | no disponible | SWE-bench Verified 70,6; Terminal-Bench 2.1 46,2; SWE-bench Pro 47,5; NL2Repo 32,4 | MIT | Hugging Face |
+| Ornith-1.5-9B-LayerFit-MLX-4bit | 9B | no disponible | no disponible (5,9 GB, 16 GB de memoria recomendada) | MIT | Hugging Face |
+| 3-bit estandar del mismo modelo | 9B | no disponible | Acuerdo top-1 72,5 %; KL 0,5210; GSM8K 14/20 | no disponible | comparacion interna del autor |
 
-No se dispone de datos de benchmarks de esta cuantizacion frente a modelos de otros desarrolladores, por lo que la comparacion con alternativas de terceros queda como no disponible.
+No se dispone de datos sobre otros modelos de 9B comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 3 bits introduce perdida de calidad medible: incluso con LayerFit, la coincidencia Top-1 con bf16 es del 80,7 %, no del 100 %.
-- Los benchmarks de codigo del modelo base (SWE-bench, Terminal-Bench) no se han replicado sobre este build de 3 bits; el rendimiento real en tareas de agente puede ser inferior al publicado para bf16.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad para esta conversion.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la cuantizacion agresiva; conviene validar el codigo generado antes de llevarlo a produccion.
-- No se publica la longitud de contexto soportada ni el listado de idiomas; no se debe asumir un contexto largo sin verificarlo.
-- La licencia MIT del modelo base se mantiene, pero el aviso LayerFit es una marca registrada de NetProjects; la conversion no esta afiliada al equipo Ornith ni a DeepReinforce.
-- El formato MLX limita el despliegue a Apple Silicon; para otros aceleradores hay que usar el modelo base u otras conversiones.
-- El autor recomienda 16 GB de memoria; con 8 GB el margen es escaso y puede provocar intercambio en disco.
+- La cuantizacion a 3 bits introduce perdida de calidad medible: el acuerdo top-1 con bf16 es del 80,7 %, frente al 100 % del modelo en precision completa; 2 de cada 20 preguntas de GSM8K fallan en la prueba del autor.
+- Los benchmarks de SWE-bench y Terminal-Bench corresponden al modelo base en precision completa, no a esta build; el rendimiento real en tareas de agente con 3 bits no esta publicado.
+- La build es exclusiva de MLX y de Apple Silicon; no se puede ejecutar en GPUs NVIDIA ni en servidores Linux estandar.
+- Longitud de contexto e idiomas soportados no estan disponibles, por lo que no se puede garantizar el comportamiento en conversaciones largas o en idiomas distintos del ingles.
+- Riesgo de alucinacion propio de modelos de 9B: no se han publicado evaluaciones especificas de sesgo o de tasa de alucinacion en la informacion disponible.
+- El modelo usa razonamiento previo activado por defecto (etiquetas think), lo que incrementa tokens generados y latencia si no se controla el presupuesto de salida.
+- Recuento de parametros no verificado por el autor de la ficha; el tamano de 9B procede del nombre del modelo y del modelo base.
+- La licencia MIT permite uso comercial, pero NetProjects declara no estar afiliada al equipo de Ornith ni a DeepReinforce; la marca LayerFit es de NetProjects.
+- El modelo base se publica a fecha de noviembre de 2026 con solo 130 descargas y 0 likes en esta build, por lo que el ecosistema y las pruebas de la comunidad son limitados.
 
 ## Enlaces
 
-- Repositorio de esta conversion: https://huggingface.co/netprojects/Ornith-1.5-9B-LayerFit-MLX-3bit
-- Build de 4 bits: https://huggingface.co/netprojects/Ornith-1.5-9B-LayerFit-MLX-4bit
+- Hugging Face de esta build: https://huggingface.co/netprojects/Ornith-1.5-9B-LayerFit-MLX-3bit
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-9B
+- Build de 4 bits: https://huggingface.co/netprojects/Ornith-1.5-9B-LayerFit-MLX-4bit
 - Coleccion de builds LayerFit MLX: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
 - NetProjects: https://netprojects.com
+- Receta de cuantizacion: archivo `layerfit-recipe.json` en el repositorio de la build.

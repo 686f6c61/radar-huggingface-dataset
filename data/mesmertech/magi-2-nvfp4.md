@@ -2,90 +2,107 @@
 
 ## Resumen
 
-MAGI-2-NVFP4 es una cuantización en formato NVFP4 del transformer de difusión audio-video MAGI-2 de Sand AI, publicada de forma no oficial por el usuario mesmertech en Hugging Face. El checkpoint empaqueta el modelo completo de 482 000 millones de parámetros con todas las matrices BF16 cuantizadas, incluidas las tres dimensiones de los bancos de expertos de sus 36 capas de mezcla de expertos (MoE), mientras que los tensores FP32 conservan sus valores originales.
+MAGI-2 NVFP4 es una version cuantizada en formato NVFP4 (8 bits, FP4 emulado sobre tensor cores NVFP4) del modelo de generacion de video y audio MAGI-2 de Sand AI, convertida de forma no oficial por el usuario mesmertech y publicada en Hugging Face. El modelo original es un transformer de tipo mixture-of-experts de 271.395.324.752 parametros totales que genera video con audio estereo a partir de texto (text-to-video) o de una imagen (image-to-video). Esta variante permite ejecutar el transformer cuantizado en GPUs Blackwell con soporte NVFP4, reduciendo de forma sustancial los requisitos de memoria frente a los pesos en BF16.
 
-El objetivo es reducir el espacio de almacenamiento y los requisitos de memoria de un modelo de generación de vídeo y audio de gran escala: el repositorio cuantizado ocupa 220 GB frente a los aproximadamente 965 GB adicionales que requiere una reconstrucción completa en BF16. Se distribuye como un pipeline de text-to-video que también cubre generación de imagen a vídeo y de audio, pensado para cargarse a través de una extensión experimental de ComfyUI que descomprime los pesos al vuelo y ejecuta las multiplicaciones de matrices en BF16.
+La relevancia de esta ficha radica en que MAGI-2 es un modelo multimodal de generacion de video de gran escala, y su conversion a NVFP4 lo acerca a entornos de escritorio con una sola GPU (por ejemplo, RTX PRO 6000 Blackwell de 96 GB) con tiempos de generacion en el rango de 8 a 13 minutos para clips de 5 a 10 segundos a 848 x 480 y 12,5 fps con 16 pasos de denoising. La variante se distribuye con la MAGI Model Community License Agreement v1.0, que restringe el uso a fines no comerciales salvo acuerdo escrito con Sand AI.
 
-Su relevancia ahora es limitada y condicionada: la subida está marcada como trabajo en curso (WIP), la validación de extremo a extremo está pendiente, la licencia es solo para uso no comercial y la cuantización es con pérdida. Es, por tanto, un artefacto para experimentación técnica con modelos de vídeo de escala frontera en hardware de gama alta, no una opción lista para producción.
+El repositorio ocupa 272,3 GB (el transformer pesa 272,25 GB / 253,55 GiB en disco), incluye los shards safetensors cuantizados con sus escalas y los indices de pesos correspondientes, y se integra con ComfyUI mediante el wrapper ComfyUI-MAGI2Wrapper. No se han publicado datos especificos sobre longitud de contexto, idiomas soportados ni benchmarks numericos en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion audio-video con mezcla de expertos (MoE); 36 capas MoE; backbone base de Sand AI MAGI-2 |
-| Parametros totales | 482 000 millones (482B) en el checkpoint completo |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (E2M1 de 4 bits con escalas FP8 E4M3FN por bloque de 16 valores y escala FP32 por matriz o experto); reconstrucción opcional a BF16 mediante script |
-| Idiomas soportados | no disponible |
-| Licencia | MAGI Model Community License Agreement v1.0 (uso no comercial; uso comercial requiere licencia escrita de Sand AI) |
-| Formato de pesos | safetensors cuantizados con tensores `.comfy_quant` (JSON con `format: nvfp4`), `.weight`, `.weight_scale` y `.weight_scale_2`; repo de 220 GB |
+| Arquitectura | Transformer mixture-of-experts (MoE), modelo de generacion de video con audio |
+| Parametros totales | 271.395.324.752 |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 (8 bits, FP4); el autor publica tambien INT4 ConvRot, W4A8 ConvRot e INT8 ConvRot como variantes separadas |
+| Idiomas soportados | No disponible (ver etiqueta "Idiomas: no disponibles") |
+| Licencia | MAGI Model Community License Agreement v1.0 (licencia "other", uso no comercial) |
+| Formato de pesos | safetensors (shards cuantizados con escalas e indices) |
 
 ## Arquitectura y entrenamiento
 
-MAGI-2 es un transformer de difusión multimodal orientado a generación conjunta de vídeo y audio, con 36 capas de mezcla de expertos. Este repositorio no contiene el modelo entrenado desde cero, sino una conversión de cuantización del checkpoint de Sand AI (`sand-ai/MAGI-2`, revisión `43a3c128df8df62625dde2742306ce401c3cef34`). Todas las matrices BF16 han sido cuantizadas a NVFP4, incluidos los bancos tridimensionales de expertos de las capas MoE; los tensores FP32 mantienen sus valores originales.
+MAGI-2 es un transformer de tipo mixture-of-experts orientado a la generacion conjunta de video y audio. Su pipeline declarado en el Hub es text-to-video, aunque el modelo soporta tambien image-to-video y generacion de audio. El modelo base sand-ai/MAGI-2 se distribuye con canal de texto asociado a un text encoder Qwen3.5-27B (en BF16 o en cuantizacion Q4_K_M GGUF de 16,74 GB en los ejemplos del autor), lo que indica un flujo de dos etapas: codificacion del prompt textual y denoising del video en el transformer MoE.
 
-El detalle técnico reside en el empaquetado: cada byte de `.weight` almacena dos valores E2M1 (las columnas de entrada pares ocupan el nibble alto), `.weight_scale` guarda una escala FP8 E4M3FN por cada 16 valores de entrada en el orden en bloques de cuBLAS y de forma independiente por experto, y `.weight_scale_2` aporta una escala FP32 por matriz o experto. El valor decodificado es el producto de ambos factores. La infraestructura de inferencia exige un cargador compatible: el repositorio recomienda la extensión experimental ComfyUI-MAGI2Wrapper con formato `nvfp4`, que descomprime al vuelo y hace las matmuls en BF16. No se han publicado datos sobre el dataset de entrenamiento, el cómputo ni si hubo etapas de ajuste por RLHF o DPO en la información disponible.
+Esta variante concreta es una modificacion no oficial de los pesos de Sand AI, en la que los shards del transformer contienen pesos cuantizados y sus escalas; los indices de pesos describen los tensores convertidos. El autor indica que la cuantizacion se preparo para acelerar la inferencia en hardware Blackwell (NVFP4) y menciona comparativas con INT4 ConvRot, W4A8 ConvRot e INT8 ConvRot. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si se empleo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto a vídeo (text-to-video), pipeline principal del repositorio.
-- Generación de imagen a vídeo (image-to-video).
-- Generación de audio junto con el vídeo (audio-generation), por la naturaleza del checkpoint de difusión audio-video.
-- Flujo de trabajo combinado audio-video mediante los workflows de ejemplo de ComfyUI.
-- Cuantización NVFP4 completa con escalas por bloque de 16 valores y por matriz.
-- Reconstrucción opcional a BF16/FP32 mediante el script `restore_bf16.py`, con soporte de CUDA o CPU, restauración parcial por shard y reanudación.
-- No se documentan capacidades de razonamiento, código, tool calling ni agentes; no disponible.
+- Generacion de video a partir de texto (text-to-video) con audio estereo integrado en la salida.
+- Generacion de video a partir de una imagen (image-to-video).
+- Generacion de audio asociada al video generado (audio-generation segun las etiquetas del Hub).
+- Generacion de clips de duracion variable; los ejemplos publicados cubren clips de 5,2 s y de 10,0 s a 848 x 480 y 12,5 fps con 16 pasos de denoising.
+- Integracion con ComfyUI mediante flujos de trabajo t2v e i2v documentados por el autor.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni un modo de pensamiento (thinking) para este modelo de generacion de video.
 
 ## Casos de uso
 
-- Generación de clips de vídeo a partir de descripciones textuales: el pipeline text-to-video permite crear secuencias sin material de partida, usando el checkpoint NVFP4 para reducir el espacio de almacenamiento y los requisitos de memoria frente al BF16 original.
-- Animación de imágenes fijas: el workflow de image-to-video convierte ilustraciones, fotografías o conceptos en secuencias animadas, adecuado para prototipado visual y contenido editorial.
-- Creación de audio sincronizado con vídeo: la naturaleza audio-video del transformer facilita generar escenas con sonido sin tratar la pista de audio como un proceso independiente.
-- Prototipado de investigación en modelos de difusión multi-MoE: el checkpoint permite experimentar con un modelo de 482B en un entorno cuantizado de 220 GB, más manejable que la reconstrucción BF16 de aproximadamente 965 GB.
-- Integración en flujos de ComfyUI para artistas técnicos: los workflows de ejemplo (t2v e i2v) permiten encadenar el modelo con otros nodos de composición, preprocesado o postprocesado dentro de una interfaz visual.
-- Evaluación de cuantización: comparar la calidad de salida del checkpoint NVFP4 frente al modelo BF16 base para medir el impacto de la pérdida de precisión en tareas de vídeo y audio.
-- Demostraciones y material didáctico sobre compresión de modelos MoE de gran escala, empleando el script de reconstrucción para inspeccionar los tensores originales.
+- Prototipado de escenas cinematograficas: el modelo genera clips de 5 a 10 segundos con audio estereo a 848 x 480 y 12,5 fps, lo que permite a estudios y creadores independientes probar storyboards animados con locucion o ambiente sin equipos de sintesis separados.
+- Previsualizacion de anuncios y videoclips: la conversion NVFP4 reduce la huella de memoria del transformer hasta un rango ejecutable en una unica GPU RTX PRO 6000 Blackwell de 96 GB, con tiempos de 8 a 13 minutos por clip, adecuado para iterar variantes creativas.
+- Generacion de imagenes en movimiento (image-to-video): los flujos i2v del wrapper ComfyUI-MAGI2Wrapper permiten animar ilustraciones o fotografias fijas, util en contenidos educativos y presentaciones de producto.
+- Creacion de material audiovisual con audio generado: al producir audio estereo junto al video, el modelo evita una fase de post-produccion de sonido en piezas cortas como cortinillas, fondos animados o intros.
+- Investigacion sobre cuantizacion de modelos MoE de gran escala: el repositorio publica de forma explicita la cuantizacion NVFP4 junto a alternativas INT4, W4A8 e INT8 con pesos y escalas, lo que sirve como material de comparacion de estrategias de cuantizacion en generacion de video.
+- Pruebas de concepto en entornos de escritorio con ComfyUI: el wrapper y los flujos listos para importar permiten ejecutar text-to-video e image-to-video en local con un text encoder Qwen3.5-27B en cuantizacion Q4_K_M de 16,74 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+El autor no publica metricas de benchmarks de calidad (por ejemplo MMLU, FVD o metricas de sincronia audio-video) en la informacion disponible. Si se publican mediciones de tiempo de generacion por clip en hardware concreto. La siguiente tabla recoge los datos de rendimiento reportados en la model card:
+
+| Ejemplo | Configuracion | Hardware | Resolucion / fps / pasos | Tiempo total | Denoising |
+|---|---|---|---|---|---|
+| Museum escape (10,0 s) | NVFP4, text-to-video | RTX PRO 6000 Blackwell 96 GB | 848 x 480, 12,5 fps, 16 pasos | 13m 29s | 12m 49s |
+| Train-roof chase (5,2 s) | NVFP4, text-to-video | RTX PRO 6000 Blackwell 96 GB | 848 x 480, 12,5 fps, 16 pasos | 8m 47s | 8m 04s |
+| Rain courtyard duel (5,2 s) | W4A8 ConvRot (comparativa) | RTX PRO 6000 Blackwell 96 GB | 848 x 480, 12,5 fps, 16 pasos | 8m 53s | 8m 24s |
+| Leviathan (5,2 s) | INT4 ConvRot (comparativa) | RTX PRO 6000 Blackwell 96 GB | 848 x 480, 12,5 fps, 16 pasos | 11m 57s | 10m 12s |
+
+Los tiempos cubren la ejecucion en ComfyUI y excluyen la cola. El autor enlaza ademas benchmarks de escritorio en RTX 4090 y RTX 5090 en el archivo BENCHMARKS.md del wrapper, no incluidos en esta informacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el checkpoint pesa 220 GB en disco y requiere descompresión a BF16 durante la inferencia, con lo que la memoria necesaria se aproxima a la del modelo BF16 completo.
-- Repositorio: 220 GB en disco; la reconstrucción BF16 completa necesita alrededor de 965 GB adicionales.
-- GPUs recomendadas: no disponible; por el tamaño de 482B no cabe en ninguna GPU de consumo.
-- GPU de consumo: descartado; no cabe en tarjetas como RTX 4090 en ninguna configuración documentada.
-- Opciones de despliegue: ComfyUI con la extensión experimental ComfyUI-MAGI2Wrapper (streaming desde SSD local, `--format nvfp4`) y script `restore_bf16.py` para reconstruir a BF16. No se documentan soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el transformer cuantizado ocupa 272,25 GB (253,55 GiB) en disco, de modo que no cabe en GPU de consumo sin descarga por streaming; el wrapper ComfyUI-MAGI2Wrapper ofrece un cargador con streaming de pesos.
+- GPU recomendadas: las mediciones publicadas se realizaron en RTX PRO 6000 Blackwell de 96 GB. El autor menciona ejecuciones en RTX 4090 y RTX 5090 en su documento de benchmarks, aunque no se han detallado en la informacion disponible.
+- GPU de consumo: no se puede confirmar que quepa en GPU de consumo de 24 a 48 GB; la interpretacion de los datos disponibles es que requiere streaming o configuraciones de cache reducidas, segun el enlace a los benchmarks de escritorio del wrapper.
+- Text encoder: Qwen3.5-27B en BF16 o en cuantizacion Q4_K_M GGUF (16,74 GB), descargable con la opcion `--text-encoder q4_k_m` del wrapper.
+- Opciones de despliegue: ComfyUI con ComfyUI-MAGI2Wrapper y sus flujos t2v e i2v. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, dado que se trata de un modelo de difusion de video.
+- Latencia y throughput: 8m 04s a 12m 49s de denoising para clips de 5,2 a 10,0 s a 848 x 480, 12,5 fps y 16 pasos sobre RTX PRO 6000 Blackwell de 96 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Contexto | Licencia | Estado |
-|---|---|---|---|---|---|
-| MAGI-2-NVFP4 (este repo) | 482B | NVFP4 cuantizado, 220 GB | no disponible | MAGI Model Community License v1.0 | no comercial, subida WIP, validación pendiente |
-| sand-ai/MAGI-2 (base) | 482B | BF16 original (aprox. 965 GB) | no disponible | MAGI Model Community License v1.0 | oficial, referencia upstream |
-| Otros modelos de difusión audio-video | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de datos de modelos comparables de la misma categoria con los que contrastar parametros, contexto, rendimiento o licencia. La unica comparativa disponible es interna al propio autor, entre sus variantes de cuantizacion del mismo modelo base:
+
+| Variante | Precision / metodo | Licencia | Uso |
+|---|---|---|---|
+| MAGI-2-NVFP4 | NVFP4 (8 bits, FP4) | MAGI Model Community License v1.0 | No comercial |
+| MAGI-2-W4A8-ConvRot | W4A8 con ConvRot | MAGI Model Community License v1.0 | No comercial |
+| MAGI-2-INT4-ConvRot | INT4 con ConvRot | MAGI Model Community License v1.0 | No comercial |
+| MAGI-2-INT8-ConvRot | INT8 con ConvRot | MAGI Model Community License v1.0 | No comercial |
 
 ## Limitaciones y advertencias
 
-- Uso no comercial únicamente: la licencia MAGI Model Community License v1.0 prohíbe el uso por parte de organizaciones con ánimo de lucro y la inferencia alojada para terceros, incluso gratuita; cualquier uso comercial requiere licencia escrita de Sand AI (opensource@sand.ai).
-- La sección V.2 prohíbe usar el modelo o sus salidas para desarrollar o mejorar otros modelos de IA sin autorización previa por escrito, salvo derivados no comerciales basados en los pesos de MAGI-2.
-- Cuantización con pérdida: los propios autores advierten de que puede afectar a la calidad de la salida.
-- Subida en curso (WIP): pueden faltar shards o el índice; no se recomienda descargar hasta que la subida termine.
-- Validación de extremo a extremo pendiente: no existe confirmación de que el flujo con ComfyUI-MAGI2Wrapper funcione completamente.
-- Modificación no oficial: el checkpoint no está respaldado por Sand AI; las referencias a Sand AI identifican la fuente y no implican aprobación.
-- Compatibilidad limitada: el ComfyUI estándar y el cargador original de MAGI-2 no admiten este formato empaquetado; se necesita la extensión experimental.
-- Requisitos de almacenamiento elevados: 220 GB para el checkpoint más alrededor de 965 GB si se reconstruye a BF16.
-- Sesgos conocidos, idiomas soportados, riesgo de alucinación y límites de contexto: no disponibles en la información proporcionada.
-- Redistribución permitida solo según la sección IV, manteniendo la licencia, el aviso y la atribución, identificando modificaciones e informando a los receptores de las mismas restricciones.
+- Licencia: el uso es exclusivamente no comercial. Cualquier uso por parte de una organizacion con animo de lucro o la prestacion de inferencia alojada para terceros, incluso de forma gratuita, requiere una licencia escrita aparte de Sand AI (opensource@sand.ai).
+- La clausula V.2 prohibe usar el modelo o sus salidas para desarrollar o mejorar otros modelos de IA sin autorizacion previa escrita; la excepcion cubre derivados no comerciales basados en pesos de MAGI-2.
+- Redistribucion: solo bajo la clausula IV, conservando la licencia, el aviso de atribucion, identificando las modificaciones e informando a los receptores de las mismas restricciones.
+- Es una modificacion no oficial de los pesos de Sand AI; el autor aclara que las referencias a Sand AI no implican su aval.
+- Requisitos de memoria: 272,25 GB en disco para el transformer cuantizado y un text encoder de 27B, lo que descarta el despliegue en una GPU de consumo sin tecnicas de streaming o cache reducida.
+- Riesgo de alucinacion y sesgos: no se ha publicado informacion especifica sobre sesgos, calidad de salida en dominios concretos ni tasas de fallo en la informacion disponible.
+- Idiomas y contexto: no disponibles; no hay datos publicados sobre cobertura linguistica de los prompts ni longitud de contexto del text encoder en esta ficha.
+- Restriccion de hardware: la cuantizacion NVFP4 esta pensada para GPUs Blackwell con soporte NVFP4; su ejecucion en generaciones anteriores no esta documentada en la informacion disponible.
+- Caveat de reproduccion: los ejemplos publicados por el autor no corresponden todos a esta variante; algunas clips de la galeria se generaron con W4A8 ConvRot o INT4 ConvRot.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mesmertech/MAGI-2-NVFP4
-- Modelo base: https://huggingface.co/sand-ai/MAGI-2
-- Repositorio upstream MAGI-2: https://github.com/SandAI-org/MAGI-2
-- Extensión de ComfyUI: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper
-- Workflow texto a vídeo: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper/blob/main/examples/t2v.json
-- Workflow imagen a vídeo: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper/blob/main/examples/i2v.json
+- Repositorio Hugging Face: https://huggingface.co/mesmertech/MAGI-2-NVFP4
+- Modelo base: https://huggingface.co/sand-ai/MAGI-2/tree/43a3c128df8df62625dde2742306ce401c3cef34
+- Galeria de ejemplos en MesmerTools: https://mesmer.tools/blog/magi-2
+- Clip Avalanche (NVFP4): https://mesmer.tools/blog/magi-2#clip-rtx4090-avalanche
+- Wrapper ComfyUI: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper
+- Flujo text-to-video: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper/blob/main/examples/t2v.json
+- Flujo image-to-video: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper/blob/main/examples/i2v.json
+- Benchmarks RTX 4090 y RTX 5090: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper/blob/main/BENCHMARKS.md
+- Text encoder Qwen3.5-27B Q4_K_M GGUF: https://huggingface.co/unsloth/Qwen3.5-27B-GGUF/blob/main/Qwen3.5-27B-Q4_K_M.gguf
+- Ejemplo MP4 Museum escape: https://huggingface.co/mesmertech/MAGI-2-NVFP4/resolve/main/examples/escape.mp4
+- Ejemplo MP4 Train-roof chase: https://huggingface.co/mesmertech/MAGI-2-NVFP4/resolve/main/examples/skybridge.mp4
+- Ejemplo MP4 Rain courtyard duel: https://huggingface.co/mesmertech/MAGI-2-NVFP4/resolve/main/examples/duel.mp4
+- Ejemplo MP4 Leviathan: https://huggingface.co/mesmertech/MAGI-2-NVFP4/resolve/main/examples/leviathan.mp4
+- Contacto de licencias comerciales: opensource@sand.ai

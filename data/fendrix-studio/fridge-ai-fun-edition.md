@@ -2,96 +2,105 @@
 
 ## Resumen
 
-Fridge AI Fun Edition (también publicado como Fridge AI Version 1.0.6, subtitulado "Very Bad Edition") es un modelo conversacional de 1.500 millones de parámetros distribuido en formato GGUF por Fendrix Studio, un equipo francés de personas menores de 17 años que se define como organización sin ánimo de lucro. El propio autor lo describe explícitamente como un modelo broma, diseñado para dar respuestas incorrectas y sin utilidad práctica, y remite a su modelo Stera AI para usos serios. La model card lo califica como chatbot de 1,5B en cuantización Q4.
+Fridge AI Fun Edition es una variante de cuantización GGUF Q4 del modelo Qwen2.5-1.5B-Instruct, publicada por Fendrix-Studio (Francia) como proyecto de humor y parodia. El autor la presenta explícitamente como "una IA broma, hecha solo por diversión" y la describe como un chatbot de 1,5B parámetros diseñado para ser "lo más inútil posible", recomendando un modelo alternativo del mismo estudio para usos serios. No se documenta ningún entrenamiento adicional: se trata de una cuantización del modelo base de Alibaba.
 
-Su relevancia no es técnica sino de ecosistema: sirve como ejemplo de publicación en el Hub con etiquetas de parodia, compatibilidad con endpoints y despliegue sencillo en LM Studio, y muestra cómo se etiquetan modelos no orientados a producción. No hay información sobre arquitectura interna, datos de entrenamiento, idiomas o licencia más allá de los metadatos del Hub.
+Con 1.543.714.304 parámetros en el checkpoint y un repositorio de 3,9 GB, hereda la arquitectura transformer decoder-only y la ventana de contexto de Qwen2.5-1.5B-Instruct (32.768 tokens según la documentación pública de Qwen, no confirmada en la model card). Su relevancia es limitada desde el punto de vista técnico: sirve como ejemplo de publicación de cuantizaciones derivadas en el Hub y como caso de estudio de licencias permisivas (Apache 2.0) aplicadas a material satírico.
 
-El repositorio ocupa 3,9 GB, cuenta con unas 555 descargas y 2 likes, y fue actualizado el 27 de diciembre de 2026. La información disponible sobre el modelo es muy limitada y todos los datos ausentes se indican como no disponibles.
+La ficha se redacta a partir exclusivamente de los metadatos del Hub y de la model card proporcionada; la mayor parte de los datos de entrenamiento y rendimiento no están documentados, y la propia model card advierte de que sus benchmarks son "científicamente no fiables".
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-1.5B-Instruct; no detallada en la model card) |
 | Parámetros totales | 1.543.714.304 (metadatos del Hub) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4 (según la model card); formato GGUF |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la model card (modelo base Qwen2.5-1.5B-Instruct: hasta 32.768 tokens por documentación de Qwen) |
+| Tipos de cuantización | GGUF Q4 (indicado por el autor); no se especifica si es Q4_K_M, Q4_0 u otra variante |
+| Idiomas soportados | No disponible (el campo de idiomas del Hub está vacío) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
+
+Otros metadatos del Hub: pipeline no disponible, 562 descargas, 2 likes, creado el 6 de diciembre de 2026 y actualizado el 31 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
 
-La información disponible no especifica la arquitectura del modelo (transformer, MoE, híbrida u otra), ni detalles del entrenamiento: número de tokens, composición del dataset, técnicas de alineación como RLHF o DPO, ni innovaciones técnicas. Los únicos datos verificables son el recuento de parámetros de los metadatos del Hub (1.543.714.304) y el formato de distribución GGUF con una cuantización Q4 mencionada en la model card.
+No se documenta ningún proceso de entrenamiento, ajuste fino, RLHF ni DPO en la información proporcionada. El modelo se declara derivado de `Qwen/Qwen2.5-1.5B-Instruct` mediante el campo `base_model` y el tag `base_model:quantized:Qwen/Qwen2.5-1.5B-Instruct`, lo que indica una conversión de los pesos originales a formato GGUF con cuantización de 4 bits.
 
-La model card indica que el modelo se distribuye como chatbot conversacional y que está etiquetado con "endpoints_compatible" en el Hub. No se documenta ningún método de decodificación especulativa, atención lineal ni optimización de inferencia.
+La model card no incluye información sobre datos de entrenamiento, número de tokens, composición del dataset ni innovaciones técnicas. El autor etiqueta el proyecto como "humor" y "parody", y afirma que la versión 1.0.6 ("Very Bad Edition") es la más reciente, fechada a 30 de diciembre de 2026. La única indicación sobre el proceso técnico es el uso de LM Studio como vía principal de carga del modelo, lo que confirma el formato GGUF pero no aporta detalles adicionales.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo chat, según la etiqueta "conversational" del Hub.
-- El autor declara explícitamente que el modelo está pensado para producir respuestas incorrectas y no fiables.
-- Compatibilidad con endpoints según la etiqueta "endpoints_compatible" del Hub.
-- No hay información sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, matemáticas, código, visión o audio.
-- No hay información sobre capacidades multilingües ni sobre idiomas concretos.
-- No se documenta ningún modo de razonamiento ni etiquetas think.
+- Generación de texto conversacional: al derivar de Qwen2.5-1.5B-Instruct conserva la interfaz de chat del modelo base (etiquetas de rol de Qwen), aunque el autor advierte de que las respuestas serán incorrectas como parte de la broma.
+- Razonamiento y matemáticas: herencia del modelo base, no verificada por el autor. La model card presenta resultados satíricos ("Math (basic addition): 12%").
+- Generación de código: no verificada; la model card indica un 3% en "escribir código que compile" con fines cómicos.
+- Tool calling / function calling: no documentado en la model card; el modelo base Qwen2.5-Instruct lo soporta según la documentación de Qwen, pero no hay confirmación para esta cuantización.
+- Agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no disponible; el Hub no declara idiomas.
+- Modo de razonamiento o etiquetas think: no documentado. No hay mención de visión, audio ni otras modalidades.
+- El tag `endpoints_compatible` sugiere compatibilidad con los endpoints de Hugging Face.
 
 ## Casos de uso
 
-- Demostración y pruebas de carga en LM Studio: el modelo se puede cargar en LM Studio siguiendo el procedimiento descrito por el autor, útil para verificar el flujo de importación de GGUF y la interfaz de chat.
-- Pruebas de integración con endpoints compatibles: al estar etiquetado como "endpoints_compatible", permite comprobar el cableado de clientes que consumen una API de chat sin depender de la calidad de las respuestas.
-- Evaluación de flujos de cuantización GGUF en pipelines propios: sirve como caso de prueba de carga de pesos de 1,5B en Q4 con un repositorio de tamaño reducido (3,9 GB).
-- Educación sobre riesgos de modelos no verificados: el modelo ilustra cómo un artefacto publicado en el Hub puede carecer de licencia, idiomas y documentación técnica, y por qué conviene revisar los metadatos antes de desplegar.
-- Ejercicios de evaluación de calidad de respuestas: útil para construir rúbricas que detecten respuestas incorrectas o incoherentes en un banco de pruebas interno.
-- Pruebas de interfaz de usuario en aplicaciones de chat experimentales: el autor menciona una aplicación Stera AI "coming soon" que carga el modelo; puede servir para validar esa integración.
+- Pruebas de carga de GGUF en LM Studio: el propio autor propone LM Studio como vía de uso; sirve para validar el flujo de descarga, carga y ejecución de cuantizaciones Q4 en un equipo local sin necesitar el modelo completo.
+- Demostraciones educativas sobre cuantización: comparar las respuestas de esta versión Q4 con el Qwen2.5-1.5B-Instruct original permite ilustrar la pérdida de calidad por cuantización en un modelo pequeño.
+- Generación de texto lúdico y bots de humor: conversaciones donde las respuestas incorrectas son el objetivo (competiciones de respuestas absurdas, bots de broma en servidores de chat).
+- Pruebas de integración de endpoints compatibles: usar el tag `endpoints_compatible` para verificar pipelines que consumen modelos del Hub vía API, con un modelo ligero y de bajo coste.
+- Análisis de licencias y trazabilidad en el Hub: caso práctico para estudiar cómo se documentan los campos `base_model` y `base_model:quantized` y qué obligaciones impone Apache 2.0 al redistribuir derivados.
+- Prototipado de interfaces de chat: validar una interfaz de conversación (turnos, streaming, formato de mensajes) contra un modelo pequeño antes de conectar uno serio.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla titulada "Totally Real Performance Benchmarks" que el propio autor describe como científicamente no fiable y de broma. No son resultados medidos y no deben interpretarse como benchmarks reales.
+La model card incluye una tabla de "Totally Real Performance Benchmarks" que el propio autor califica de "científicamente no fiable" y con fines de parodia. No hay resultados de benchmarks reales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
-| Benchmark (según la model card, no fiable) | Fridge AI | Ornithorhynchus anatinus | A pencil case |
+| Benchmark (autor, satírico) | Fridge AI | Ornithorhynchus anatinus | Un estuche |
 |---|---|---|---|
 | Math (basic addition) | 12% | 14% | 0% |
 | Geography | Lyon | 42 | N/A |
 | Writing code that compiles | 3% | 1% | 0% |
 | Confidence | 100% | 0% | 100% |
-| Staying on topic | Wait, what was the topic? | No | Yes |
-| Being a good friend | Surprisingly high | Low | High |
+| Staying on topic | "Wait, what was the topic?" | No | Yes |
+| Being a good friend | "Surprisingly high" | Low | High |
 
-No se han publicado resultados de benchmarks reales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Estos valores no deben interpretarse como métricas reproducibles. No se han publicado resultados de benchmarks reales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de ~1,54B parámetros en Q4 ocupa del orden de 1 GB de pesos, pero el dato no está confirmado por el autor.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no confirmado; el repositorio de 3,9 GB sugiere que el artefacto completo podría cargarse en GPUs de consumo con suficiente memoria, pero no hay datos oficiales.
-- Opciones de despliegue: LM Studio (documentado por el autor), aplicaciones Stera AI (no disponibles todavía) y cualquier runtime compatible con GGUF según el formato; no se documentan vLLM, llama.cpp, Ollama ni TGI de forma explícita.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el checkpoint en Q4 ocupa aproximadamente 1 GB (el repositorio completo pesa 3,9 GB, probablemente con varias variantes o archivos auxiliares); se puede estimar en torno a 1,5-2,5 GB de VRAM contando caché KV y overhead de runtime, aunque el dato exacto no está disponible.
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM. Cabe en GPU de consumo como RTX 3060, RTX 4060, RTX 4070 y superiores; también en GTX 1650 de 4 GB con margen ajustado. Para contexto largo (hasta 32.768 tokens) la caché KV aumenta el requisito.
+- Cabe en consumer GPU: sí, incluido hardware modesto; la model card propone LM Studio, que ejecuta el modelo en CPU o GPU.
+- Opciones de despliegue: LM Studio (recomendado por el autor), llama.cpp, Ollama y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con los endpoints del Hub. vLLM y TGI no están confirmados para GGUF en esta ficha.
+- Latencia y throughput estimados: no disponibles. En un modelo de 1,5B en Q4 sobre GPU consumer se esperan decenas de tokens por segundo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No hay información suficiente para comparar con modelos de la misma categoría. El autor menciona Stera AI, su modelo serio, pero no se proporcionan especificaciones de ese modelo en la información disponible.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Fridge-AI-Fun-Edition | 1,5B | No disponible en card (base: 32.768) | Sin benchmarks reales; modelo de broma | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | Publicado por Qwen en su model card | Apache 2.0 | Pesos safetensors y GGUF oficiales |
+| Stera-AI (Fendrix-Studio) | No disponible | No disponible | No disponible | No disponible | Hugging Face; el autor lo presenta como la opción seria |
+| Llama 3.2 1B Instruct | 1,2B | 128K tokens | Publicado por Meta | Llama 3.2 Community License | Pesos oficiales y cuantizaciones GGUF |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Fridge AI Fun Edition | 1.543.714.304 | no disponible | no disponible | GGUF en el Hub |
-| Stera AI (Fendrix Studio) | no disponible | no disponible | no disponible | mencionado por el autor |
-| Alternativas de 1,5B | no disponible | no disponible | no disponible | no disponible |
+La comparación con Qwen2.5-1.5B-Instruct es la más directa, ya que esta ficha es una cuantización de ese modelo. Frente a Llama 3.2 1B, el contexto oficial de Qwen es menor, pero el rendimiento real de Fridge AI no está documentado. Stera-AI se menciona únicamente porque el autor la señala como alternativa; no hay datos técnicos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El autor declara que el modelo es una broma y que no debe usarse para trabajo serio, tareas escolares, medicina ni decisiones cotidianas.
-- Riesgo de alucinación muy alto por diseño: la model card indica que el objetivo es dar respuestas incorrectas.
-- Licencia no disponible: no se puede asumir permiso de uso comercial ni redistribución sin consultar al autor.
-- Idiomas no especificados: no se garantiza soporte de castellano ni de otros idiomas.
-- Contexto, arquitectura y procedencia de los datos no documentados: imposible auditar sesgos o trazas de entrenamiento.
-- Los "benchmarks" publicados son satíricos y no deben citarse como resultados reales.
-- No apto para producción ni para integraciones donde la corrección de las respuestas sea crítica.
+- Es un modelo de broma: el autor lo declara explícitamente y pide que no se use para trabajo serio, deberes, medicina ni "elegir un sándwich".
+- Riesgo de alucinación: elevado por diseño (el modelo se presenta como "lo más inútil posible"), agravado por la cuantización Q4 de un modelo ya pequeño.
+- La model card incluye una "FAQ" con afirmaciones falsas ("Yes! Please do not check", "tiene 3.000.658 años") que no deben tomarse como documentación técnica.
+- Sesgos conocidos: no documentados. Al derivar de Qwen2.5-1.5B-Instruct, se heredan los sesgos del modelo base, no evaluados en esta variante.
+- Limitaciones de contexto e idioma: no disponible. No se declaran idiomas en el Hub y la model card no especifica el contexto efectivo.
+- Licencia Apache 2.0: permite uso comercial y redistribución con atribución y aviso de cambios; sin embargo, el uso en producción no está recomendado por el propio autor y la calidad esperada es baja.
+- Caveat de producción: no usar en sistemas de atención al cliente, generación de código ni decisiones automatizadas. Si se necesita un modelo de 1,5B fiable, usar directamente Qwen2.5-1.5B-Instruct o su GGUF oficial.
+- Advertencia sobre el contenido de la model card: incluye HTML, vídeo y enlaces a sitios marcados como "coming soon", que pueden no estar operativos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Fendrix-Studio/Fridge-AI-Fun-Edition
-- Modelo Stera AI del mismo autor: https://huggingface.co/Fendrix-Studio/Stera-AI
-- Vídeo de demostración de Stera OS: https://huggingface.co/Fendrix-Studio/Stera-AI/resolve/main/Stera%20OS.mp4
-- Aplicación Stera AI (anunciada como "coming soon"): https://stera-ai-fendrix-studio.netlify.app/
+- Modelo en Hugging Face: https://huggingface.co/Fendrix-Studio/Fridge-AI-Fun-Edition
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Alternativa del mismo autor: https://huggingface.co/Fendrix-Studio/Stera-AI
+- Aplicación mencionada (marcada como "coming soon"): https://stera-ai-fendrix-studio.netlify.app/
 - LM Studio: https://lmstudio.ai/
+- Vídeo de demostración citado en la card: https://huggingface.co/Fendrix-Studio/Stera-AI/resolve/main/Stera%20OS.mp4
+
+No se han encontrado papers, blogs técnicos ni repositorios adicionales en la información proporcionada.

@@ -1,104 +1,95 @@
 # karwin7664/NemoChonk-Nano-95B-A7B-Uncensored-FITQ-3.0bpw
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Uncensored-FITQ-3.0bpw es una version cuantizada con FITQ 1.0 (Fewest-Instruction Trellis Quantization) del modelo multimodal de mezcla de expertos NemoChonk-Nano-95B-A7B-Uncensored, un derivado "sin censura" del preview mistralai/NemoChonk-Nano-95B-A7B. Lo publica el usuario karwin7664 en Hugging Face y su proposito es reducir el peso de un modelo de 95.000 millones de parametros totales (7.000 millones activos) hasta una tasa media de 3,0 bits por peso, logrando un unico fichero de 38,64 GB que cabe en GPU de consumo alta y en aceleradores profesionales de gama media.
 
-NemoChonk-Nano-95B-A7B-Uncensored-FITQ-3.0bpw es un checkpoint cuantizado en formato FITQ 1.0 (Fewest-Instruction Trellis Quantization, extensión `.fitq`) del modelo OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, a su vez derivado de la familia mistralai/NemoChonk-Nano-95B-A7B-Preview. Lo publica el usuario karwin7664 y combina una arquitectura Mixture of Experts de 95.000 millones de parámetros totales con 7.000 millones activos y capacidad de visión (etiqueta Pixtral, pipeline image-text-to-text).
+La relevancia inmediata del checkpoint radica en que, a traves del runtime CUDAXceed (y sus forks por arquitectura), el mismo fichero `.fitq` se ejecuta sobre CUDA `sm_70` a `sm_120` y Metal sin reconvertir. El modelo conserva la torre de vision de tipo Pixtral -cuantizada a int8 en esta receta- y por tanto mantiene el pipeline `image-text-to-text` de su base.
 
-El objetivo del checkpoint es reducir el peso del modelo a una tasa media de 3,0 bits por peso (`bpw`), de modo que un MoE de 95B pueda ejecutarse en GPUs de consumo y estaciones de trabajo con memoria limitada, manteniendo el codificador de visión en int8. El formato `.fitq` es determinista y portable entre arquitecturas CUDA (desde `sm_70` Volta hasta `sm_120`), por lo que el autor lo presenta como un único fichero reutilizable sin reconversión por arquitectura.
-
-Es relevante ahora por su tamaño de despliegue gestionable (35,99 GiB de payload verificado) y porque incluye el ajuste "Uncensored" del modelo base, además de soporte multilingüe declarado en inglés, coreano, chino y japonés. La relevancia práctica queda limitada, en cambio, por un ecosistema de inferencia propio (CUDAXceed y forks por arquitectura) y por una licencia de "peso abierto" del ecosistema Mistral con restricciones.
+Se trata de un artefacto comunitario de bajo uso (105 descargas, 0 likes, creado el 25 de diciembre de 2026) y no de un lanzamiento oficial de Mistral AI. Conviene tratarlo como un experimento de cuantizacion reproducible antes que como un modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) con codificador de visión Pixtral; el nombre indica familia "mistral5" / "NemoChonk" |
-| Parametros totales | 95.000 millones (95B, según el nombre del modelo) |
-| Parametros activos | 7.000 millones (A7B, según el nombre del modelo) |
+| Arquitectura | Transformer de mezcla de expertos (MoE) con torre de vision tipo Pixtral; cuantizacion trellis FITQ 1.0 |
+| Parametros totales | 95B (95.000 millones), segun la denominacion del modelo |
+| Parametros activos | 7B (7.000 millones), segun la denominacion A7B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ 1.0 trellis quantization a 3,0 bpw de media; codificador de visión en int8 |
-| Idiomas soportados | inglés (en), coreano (ko), chino (zh), japonés (ja) |
-| Licencia | mistral-5-ecosystem-open-weight-license (categoría "other") |
-| Formato de pesos | FITQ 1.0 (`model.fitq`, un único fichero binario; no es safetensors ni GGUF) |
-| Tamaño del repositorio | 38,7 GB |
-| Librería | fitq |
-| Tarea (pipeline) | image-text-to-text |
-| Verificación | `python -m fitq.verify`: PASS (cabecera, SHA-256 del payload, códigos FITQ, escalas finitas y no nulas) |
-| Payload | `model.fitq` = 38.640.174.982 bytes (38,64 GB / 35,99 GiB), SHA-256 `baf4ae90065d61b1f9c0607c27d4836cce3d6dafb55ccdf9c7619078b91f2a1b` |
-| Inspección | `vx inspect`: FITQ v1, 44.569 tensores, 4 claves, datos en 16.782.080, 38.622.916.286 bytes de tensores |
+| Tipos de cuantizacion | FITQ 1.0 (trellis) a 3,0 bpw de media en el tronco; codificador de vision en int8 |
+| Idiomas soportados | en, ko, zh, ja |
+| Licencia | mistral-5-ecosystem-open-weight-license ("other", con fichero LICENSE.md) |
+| Formato de pesos | `.fitq` (formato FITQ 1.0, fichero unico `model.fitq` de 38.640.174.982 bytes, equivalente a 35,99 GiB) |
 
 ## Arquitectura y entrenamiento
+El checkpoint es una conversion determinista de `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored`, que a su vez deriva de `mistralai/NemoChonk-Nano-95B-A7B-Preview`. La arquitectura subyacente es MoE: 95B de parametros totales de los que solo 7B se activan por token, lo que permite un coste de computo por token comparable al de un modelo denso de 7B mientras el conocimiento almacenado se acerca al de un modelo de 95B. La torre de vision procede del linaje Pixtral, de ahi la etiqueta `pixtral` y el pipeline `image-text-to-text`.
 
-El checkpoint hereda la arquitectura del modelo base: un Mixture of Experts con 95B de parámetros totales y 7B activos por token, más un codificador de visión de tipo Pixtral que habilita la entrada concurrente de imagen y texto. La conversión emplea la receta exacta `fitq quantize --model OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored --bpw 3.0 --quality fast --effort keep256 --vision int8 --allow-lowbit`, con modo de calidad `fast`, objetivo de 3,0 bpw en el tronco y cuantización int8 del codificador de visión. El fichero resultante contiene 44.569 tensores.
-
-Sobre el entrenamiento del modelo original (número de tokens, composición del dataset, fases de RLHF o DPO) no se ha publicado información en la documentación disponible. La innovación técnica declarada es el formato FITQ 1.0, descrito como cuantización trellis determinista y neutral en hardware: el mismo `model.fitq` se ejecuta en runtimes CUDA (`sm_70`, `sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_100`, `sm_120`) y Apple Metal a través de CUDAXceed sin reconversión específica de arquitectura. El modelo se distribuye con el ajuste "Uncensored" del autor del modelo base, sin detalle publicado de cómo se aplicó.
+La contribucion concreta de este repositorio es la cuantizacion FITQ 1.0 (Fewest-Instruction Trellis Quantization), aplicada con `fitq v1.0.2` y la receta: bitrate medio objetivo de 3,0 bpw, modo de calidad `--quality fast`, `--effort keep256`, vision a `--vision int8` y `--allow-lowbit`. La verificacion se realizo con `python -m fitq.verify --write-sha256`, `vx inspect` y un fichero `SHA256SUMS.txt`; el SHA-256 del payload es `baf4ae90065d61b1f9c0607c27d4836cce3d6dafb55ccdf9c7619078b91f2a1b`. Segun la especificacion FITQ 1.0, el formato es neutral respecto al hardware, de modo que el mismo `model.fitq` se ejecuta en distintos runtimes CUDA y Metal a traves de CUDAXceed sin reconversion. No se publica informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO, ni sobre el procedimiento de "sin censura" del modelo base.
 
 ## Capacidades
-
-- Generación de texto multimodal: el pipeline declarado es image-text-to-text, con entrada de imágenes y texto y salida de texto.
-- Razonamiento y conversación multilingüe en inglés, coreano, chino y japonés.
-- Capacidad de visión heredada del codificador Pixtral, cuantizado en int8 en este checkpoint.
-- Arquitectura MoE con 7B de parámetros activos, que reduce el coste de cómputo por token frente a un modelo denso de 95B.
-- Ajuste "Uncensored": el autor del modelo base indica que se ha reducido o eliminado el filtrado de contenido en las respuestas.
-- Soporte de tool calling, modo de razonamiento extendido, agentes o capacidades de audio: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multilingue en ingles, coreano, chino y japones.
+- Comprension de imagen y texto en un unico pipeline (`image-text-to-text`), con torre de vision tipo Pixtral en int8.
+- Capacidad de razonamiento y generacion de codigo heredadas del modelo base, no evaluadas en este checkpoint.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Comportamiento "sin censura" (uncensored): el modelo base ha sido modificado para reducir rechazos; no se detalla la tecnica empleada.
+- Compatibilidad de ejecucion con el ecosistema Xceed: Windows/Ampere, Volta, Turing, Hopper, Ada y Blackwell, ademas de Apple Metal.
+- Estado de pensamiento explicito o etiquetas think: no documentado.
 
 ## Casos de uso
-
-- Instalación en GPU de consumo o estación de trabajo: con 3,0 bpw y 35,99 GiB de payload, el modelo puede residir en una única GPU con 40-48 GB de VRAM o repartirse entre dos tarjetas de 24 GB, algo inviable con 95B en precisión nativa.
-- Procesamiento de documentos con imágenes: el codificador Pixtral permite extraer información de capturas, escaneos o diagramas y resumirla junto con el texto asociado.
-- Atención al cliente multilingüe en inglés, coreano, chino y japonés: el modelo atiende conversaciones en los cuatro idiomas declarados con un coste por token de 7B activos.
-- Generación de contenido sin filtros editoriales: el ajuste Uncensored es adecuado para escritura creativa o análisis de temas sensibles en entornos internos con revisión humana.
-- Evaluación comparativa de cuantización: el fichero incluye checksums SHA-256 y `fitq.verify` permite estudiar la pérdida de calidad de 3,0 bpw frente al modelo base no cuantizado.
-- Despliegue en flotas heterogéneas: al ser portable entre `sm_70` y `sm_120` y Metal, un mismo artefacto puede servirse en Volta, Ampere, Hopper y Blackwell sin reconvertir.
-- Sustitución de modelos densos en entornos con presupuesto de latencia: los 7B activos por token hacen viable la inferencia interactiva donde un denso de 95B no llega a través de tiempo.
+- Asistente multimodal en local: con 35,99 GiB de pesos, un usuario con una unica RTX 4090 (24 GB) o RTX PRO 6000 (96 GB) puede servir un modelo texto-imagen sin transmitir datos a la nube, siempre que el runtime soporte el formato `.fitq`.
+- Atencion al cliente en ingles, coreano, chino y japones: combina cuatro idiomas en un unico modelo, lo que simplifica el despliegue multirregional; falta validar la calidad por idioma porque no hay benchmarks publicados.
+- Procesamiento de documentos escaneados y capturas de pantalla: la torre de vision Pixtral permite extraer informacion de imagenes y combinarla con texto en una sola llamada, evitando un pipeline OCR seguido de LLM.
+- Despliegue a traves de runtimes CUDAXceed y forks especificos (AmpereXceed, HopperXceed, AdaXceed, BlackwellXceed): el mismo fichero funciona en distintas generaciones de GPU, util para entornos con hardware heterogeneo.
+- Experimentacion de investigacion en cuantizacion de baja bitrate: el fichero `.fitq` a 3,0 bpw con receta reproducible sirve para medir la degradacion de calidad de un MoE de 95B frente al checkpoint sin cuantizar.
+- Generacion de contenido creativo sin filtros moderados: el autor etiqueta explicitamente el modelo como "uncensored", orientado a uso donde los rechazos sistematicos del modelo alineado resultan problematicos (con las limitaciones legales que se indican mas abajo).
+- Almacenamiento y distribucion en entornos con poco ancho de banda: un unico fichero de 38,64 GB con checksum verificado (`SHA256SUMS.txt`) simplifica la distribucion frente a checkpoints multi-shard.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el payload ocupa 35,99 GiB; hay que sumar la caché KV y los buffers de activaciones, cuya cifra exacta no está disponible. Como referencia práctica, se requiere una GPU con al menos 40-48 GB de memoria libre para residir el fichero completo.
-- GPU recomendadas por arquitectura, según los forks del ecosistema: Hopper (H100 SXM5, PCIe, NVL, H200, GH200) con build nativo; Ampere (A100, CMP 170HX, RTX 30) con build nativo; Volta (V100, Titan V) con build nativo; Turing (Quadro RTX 6000/8000, 2080 Ti, T4) con build nativo; Ada Lovelace (RTX 40, L40S, RTX 6000 Ada) como compatible nativo; Blackwell (B200, B300 Ultra, RTX PRO 6000, RTX 50, DGX Spark) con `sm_120a/121a` nativo y `sm_100a/103a` portable.
-- Cabe en GPU de consumo: en tarjetas de 24 GB no entra en una sola pieza; en RTX 4090/5090 (24 GB) o RTX PRO 6000 (96 GB) solo esta última lo aloja completo. En RTX PRO 6000 o DGX Spark es donde el modelo cabe de verdad.
-- Opciones de despliegue: CUDAXceed (hub unificado) y sus forks AmpereXceed, VoltaXceed, TuringXceed, HopperXceed, AdaXceed y BlackwellXceed; cuantizador y verificador fitq-Volta y `fitq v1.0.2`. No se ha documentado soporte de vLLM, llama.cpp, Ollama ni TGI, dado que el formato es `.fitq` y no GGUF ni safetensors.
+- VRAM estimada: 35,99 GiB de pesos en el fichero `.fitq`; el pico real depende del runtime CUDAXceed y del espacio de estados KV, que no esta documentado. Con 7B de parametros activos, el trafico de memoria por token es bajo, pero la huella total es de 96 GB solo para los pesos si se cargan completos.
+- GPU recomendadas: H100 / H200 / GH200 (especificados como "Primary" en HopperXceed), A100 (Primary en AmpereXceed), B200 / B300 / RTX PRO 6000 (BlackwellXceed), L40S y RTX 6000 Ada (AdaXceed), V100 (VoltaXceed), T4 / Quadro RTX 6000 / 2080 Ti (TuringXceed).
+- GPU de consumo: no cabe en tarjetas de 24 GB o menores como RTX 4090, 4080 o 3090 al cargar los pesos completos; requiere tarjetas de 48 GB, 64 GB o superiores, o bien reparto entre varias GPU (repaso por capas), cuya compatibilidad no se documenta.
+- Opciones de despliegue: exclusivamente el ecosistema CUDAXceed y sus forks; existen botones de despliegue en Vast.ai y RunPod. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.fitq` es propietario.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Uncensored-FITQ-3.0bpw | 95B totales / 7B activos | no disponible | FITQ 1.0 (.fitq) | mistral-5-ecosystem-open-weight-license | 77 descargas, 0 likes; repo de 38,7 GB |
-| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B totales / 7B activos | no disponible | no disponible | no disponible | modelo base (sin cuantizar); por encima del presupuesto de VRAM de una GPU de consumo |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | no disponible | no disponible | no disponible | modelo original de referencia |
-| Alternativas externas comparables (p. ej. cuantizaciones GGUF/AWQ de MoE de ~90B) | no disponible | no disponible | GGUF / AWQ / GPTQ | variable | no disponibles en la información suministrada |
+| NemoChonk-Nano-95B-A7B-Uncensored-FITQ-3.0bpw | 95B / 7B activos | no disponible | `.fitq` (3,0 bpw) | mistral-5-ecosystem-open-weight-license | Hugging Face, 105 descargas |
+| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B / 7B activos | no disponible | safetensors (probable) | no disponible | Hugging Face, base del checkpoint |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B activos | no disponible | no disponible | no disponible | modelo original de Mistral |
 
-La comparación con cuantizaciones GGUF o AWQ de tamaño similar no se puede cerrar con datos: el checkpoint es de diciembre de 2026 y no se han aportado cifras de benchmarks ni detalles de los modelos equivalentes.
+Otros modelos comparables de la misma categoria (MoE multimodal de ~95B totales) no estan identificados en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan análisis de sesgo ni de calidad diferencial. El ajuste "Uncensored" elimina o relaja los filtros del modelo base, lo que aumenta el riesgo de respuestas ofensivas, ilegales o inseguras si no se aplica moderación externa.
-- Riesgo de alucinación: sin benchmarks ni evaluaciones publicadas, no hay evidencia cuantitativa del impacto de la cuantización a 3,0 bpw sobre la precisión del modelo.
-- Limitaciones de contexto e idioma: la longitud de contexto no está declarada; los idiomas soportados son solo en, ko, zh y ja, sin castellano.
-- Restricciones de licencia: la licencia es `mistral-5-ecosystem-open-weight-license`, una licencia "open weight" con categoría `other`; no es una licencia permisiva estándar y debe revisarse el texto de `LICENSE.md` antes de cualquier uso comercial o redistribución.
-- Ecosistema restringido: el despliegue exige CUDAXceed o sus forks, todos del mismo autor; no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI, lo que limita la integración en infraestructuras existentes.
-- Estabilidad del artefacto: el modelo lleva publicado desde el 25 de diciembre de 2026, con actualización el 28 de diciembre y solo 77 descargas, por lo que la validación comunitaria es muy escasa.
-- Verificación de integridad: el autor indica PASS en `fitq.verify` y 44.569 tensores; conviene reproducir el SHA-256 antes de usar el fichero en producción.
+- La cuantizacion a 3,0 bpw con modo de calidad `--quality fast` introduce degradacion de calidad frente al checkpoint sin cuantizar; no se publica ninguna evaluacion que cuantifique esta perdida.
+- El modelo base es "uncensored": reduce los rechazos habituales frente a contenido sensible, lo que desplaza al operador toda la responsabilidad sobre cumplimiento legal y politicas de uso.
+- Riesgo de alucinacion no medido: no hay benchmarks de veracidad, multimodalidad ni siguimiento de instrucciones.
+- Solo cuatro idiomas (en, ko, zh, ja); el espanol no esta declarado como soportado.
+- Requiere un runtime especifico (CUDAXceed o sus forks) y no es directamente ejecutable en vLLM, llama.cpp, Ollama ni TGI; la dependencia de un proyecto comunitario unico limita la portabilidad a largo plazo.
+- El repositorio tiene un uso muy bajo (105 descargas, 0 likes) y no esta asociado a la organizacion oficial de Mistral, por lo que no hay garantia de mantenimiento ni de soporte.
+- Restricciones de licencia: la licencia mistral-5-ecosystem-open-weight-license es de tipo "other"; conviene revisar `LICENSE.md` antes de cualquier uso comercial, particularmente cuando el modelo deriva de un checkpoint modificado por terceros.
+- No se documenta longitud de contexto, uso de memoria KV ni latencia, datos necesarios para dimensionar despliegues en produccion.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/karwin7664/NemoChonk-Nano-95B-A7B-Uncensored-FITQ-3.0bpw
+- Modelo en Hugging Face: https://huggingface.co/karwin7664/NemoChonk-Nano-95B-A7B-Uncensored-FITQ-3.0bpw
 - Modelo base sin cuantizar: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Modelo original de referencia: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
-- Simulador y guía de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Modelo original: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Hub de inferencia CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Simulador y configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
-- AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
-- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- TuringXceed: https://github.com/wjsghk7664/TuringXceed
-- HopperXceed: https://github.com/wjsghk7664/HopperXceed
-- AdaXceed: https://github.com/wjsghk7664/AdaXceed
-- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- fitq-Volta (cuantizador y verificador): https://github.com/wjsghk7664/fitq-Volta
-- X / CudaXceed: https://x.com/CudaXceed
+- Fork Ampere: https://github.com/wjsghk7664/AmpereXceed
+- Fork Volta: https://github.com/wjsghk7664/VoltaXceed
+- Fork Turing: https://github.com/wjsghk7664/TuringXceed
+- Fork Hopper: https://github.com/wjsghk7664/HopperXceed
+- Fork Ada: https://github.com/wjsghk7664/AdaXceed
+- Fork Blackwell: https://github.com/wjsghk7664/BlackwellXceed
+- Herramienta de cuantizacion: https://github.com/wjsghk7664/fitq-Volta
+- Plantilla en la nube: https://github.com/wjsghk7664/cudaxceed-cloud
+- Despliegue en Vast.ai: https://cloud.vast.ai/create/?template_id=f6573c917af02626ce43018beaf2dbfd&ref_id=901170&hf_model_id=karwin7664%2FNemoChonk-Nano-95B-A7B-Uncensored-FITQ-3.0bpw
+- Despliegue en RunPod: https://runpod.io?ref=f5b5tjov
+- X del autor: https://x.com/CudaXceed
 - Patrocinio del autor: https://github.com/sponsors/wjsghk7664

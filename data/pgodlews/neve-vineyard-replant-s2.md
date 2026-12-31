@@ -2,106 +2,97 @@
 
 ## Resumen
 
-Névé vineyard replanting vs drought detector es una red neuronal de detección de cambios diseñada para distinguir un viñedo replantado recientemente de uno maduro afectado por sequía severa utilizando imágenes del satélite europeo Sentinel-2. El problema que aborda es conocido: un viñedo nuevo, marrón y seco, es visualmente casi idéntico a uno maduro en estrés hídrico, y la variabilidad interanual del NDVI (del orden de +0,23 en 2021 a −0,25 en 2022) provoca más de 100 falsas alarmas en detectores ingenuos basados en caídas de verdor. El modelo compara el cambio interanual de NDVI de cada parcela con el de sus 8 viñedos vecinos más cercanos, que vivieron el mismo verano, de modo que una caída aislada sugiere replanting y no sequía.
+Névé Vineyard Replanting vs Drought Detector es un modelo de clasificación tabular muy compacto (3.279 parámetros, 12,8 KB por miembro del ensamblado) desarrollado por el usuario pgodlews, diseñado para distinguir entre el replantado de una parcela de viñedo y una situación de sequía severa a partir de imágenes de los satélites Sentinel-2. El problema que resuelve es concreto: una parcela recién replantada aparece marrón y seca desde el espacio, de forma casi indistinguible de una viñedo maduro afectado por sequía, y además la variabilidad interanual de la vegetación (NDVI) provoca cientos de falsas alarmas en detectores ingenuos basados en caídas de verdor.
 
-Es un modelo extremadamente pequeño, con 3.279 parámetros por miembro del ensemble (12,8 KB), lo que lo hace viable sobre CPU y en entornos con recursos muy limitados. Lo desarrolla el usuario pgodlews dentro de la suite abierta Névé, que agrupa nueve modelos independientes para viticultura. Su relevancia radica en el coste marginal nulo de despliegue y en que se publican resultados out-of-sample verificados sobre 4.642 parcelas-año en comunas no vistas. El repositorio de Hugging Face no contiene pesos todavía (tamaño 0.0 GB).
+La innovación principal no reside en la red neuronal en sí, sino en la ingeniería de características: el modelo compara el cambio interanual de verdor de cada parcela con el de sus 8 viñedos vecinos más cercanos, que han experimentado exactamente las mismas condiciones meteorológicas. Sobre un conjunto de test de 4.642 parcelas-año en comunas no vistas (2021-2022), el modelo logra una reducción del error de probabilidad (Brier) del 37,5 % frente a la línea base lineal centrada por región, detectando 31 de 41 replantados reales con solo 1 falsa alarma (97 % de precisión sobre etiquetas verificables). Es relevante porque demuestra que modelos de parámetros mínimos con buenas características locales pueden superar a enfoques más complejos en teledetección agrícola.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal pequeña con componente de ensemble (nombre de clase `ReplantS2Ensemble`), entrada tabular de 13 características |
-| Parametros totales | 3.279 por miembro (12,8 KB por miembro) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplicable (modelo de clasificación por parcela; 13 características por muestra) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo no lingüístico) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (según etiquetas del repositorio); cifras en la model card: sin pesos publicados (0.0 GB) |
+| Arquitectura | Red neuronal tabular compacta (ensamblado, 3.279 parámetros por miembro) |
+| Parámetros totales | 3.279 por miembro (12,8 KB por miembro) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo tabular, 13 características de entrada) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible (modelo numérico, sin capacidades lingüísticas) |
+| Licencia | CC-BY-4.0 (el código independiente de ejemplo se indica como MIT) |
+| Formato de pesos | Safetensors (librería PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina un ensemble de redes neuronales mínimas sobre 13 características tabulares extraídas de Sentinel-2 y de datos catastrales/agrícolas: NDVI previo y actual, diferencia bruta, diferencia relativa regularizada por comuna, diferencia relativa respecto a vecinos, NDVI actual y previo de vecinos, z-score de la diferencia local, desviación estándar de la diferencia entre vecinos, edad en años de la parcela, logaritmo del área, pendiente en porcentaje y logaritmo de píxeles interiores. La clave del método es que el modelo normaliza cada observación contra sus 8 parcelas vecinas más próximas, lo que cancela la variabilidad meteorológica interanual compartida.
+El modelo es una red neuronal tabular de 3.279 parámetros que opera sobre 13 características derivadas de imágenes Sentinel-2 y metadatos de parcela: NDVI previo, NDVI actual, diferencia bruta, diferencia relativa regional, diferencia relativa local, valores relativos locales actual y previo, z-score local de la diferencia, desviación estándar de diferencias entre vecinos, edad en años, logaritmo del área, porcentaje de pendiente y log1p del número de píxeles. El modelo se distribuye como ensamblado (`ReplantS2Ensemble`) y se carga mediante `from_pretrained` de Hugging Face Hub.
 
-El entrenamiento declara un protocolo estricto 2018-2020 como train y 2021-2022 con comunas no vistas como test, con la variante adicional de un buffer espacial de 1.000 m. Las comparativas de la model card son contra regresión logística centrada en comuna (`F133_RegCentred_LogReg`) y un GBDT local-vecinal (`GBDT_LocalNeighbour`), más un baseline de NDVI bruto (`F133_Raw_NDVI`) que falla claramente. No se detallan en la información disponible el tamaño de los datasets, la composición exacta de eventos positivos por año, ni detalles de regularización o funciones de pérdida más allá de la métrica Brier reportada.
+El entrenamiento se realizó sobre todas las comunas de 2018-2020 (7.055 parcelas-año), manteniendo estrictamente 2021-2022 como años futuros para evaluación. No se dispone de información sobre el algoritmo de optimización, número de épocas, función de pérdida ni si hubo aumentos de datos. La principal contribución técnica es la ingeniería de características de vecindad: comparar cada parcela con sus 8 vecinos más cercanos permite separar el efecto meteorológico común (sequía) del cambio localizado (replantado). El autor reconoce explícitamente que una regresión logística simple sobre las mismas 13 características de vecindad captura la mayor parte de la mejora, y que la red aporta ganancias incrementales en Brier (0,00273 a 0,00239), falsas alarmas (3 a 1) y PR-AUC en fechas alternativas (0,671 a 0,722).
 
 ## Capacidades
 
-- Detección retrospectiva de replanting en parcelas de viñedo a partir de pares de imágenes Sentinel-2 de verano anterior y actual.
-- Salida probabilística (`p_replanted`) por parcela, apta para umbrales operativos (p. ej. 0,5 o 0,1).
-- Uso de contexto espacial vecinal (8 vecinos más cercanos) para discriminar estrés por sequía (correlacionado entre parcelas) de cambios causados por labores agrícolas.
-- Entrada tabular de 13 características precalculadas (no consume imágenes en bruto).
-- Despliegue standalone con `ReplantS2Ensemble.from_pretrained` en PyTorch (dependencias ligeras).
-- Acompañado de un script de modelado (`modeling_replant_s2`) de licencia MIT para inferencia directa.
-- No dispone de soporte de tool calling, agentes, capacidades multilingües ni modo thinking (tarea puramente predictiva).
+- Clasificación binaria tabular: estima la probabilidad de que una parcela de viñedo haya sido replantada frente a una situación de sequía.
+- Detección de cambios interanuales en series de NDVI derivadas de Sentinel-2.
+- Comparación contextual con vecindad espacial (8 vecinos más cercanos) para corregir el efecto meteorológico común.
+- Manejo de metadatos de parcela: edad, área, pendiente y número de píxeles interiores.
+- Evaluación con buffer espacial de 1.000 m para evitar fuga de información entre comunas.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Monitorización operacional de parcelas en cooperativas vitícolas: cada verano se ejecuta la inferencia sobre las parcelas dadas de alta y se eleva al equipo agronómico la lista de parcelas candidatas a replanting con su probabilidad. Adecuado porque el modelo cancela el efecto año mediante vecinos y reduce las falsas alarmas (de 538 a 9 con umbral 0,1 en los datos 2021-2022 a 0 m de buffer).
-- Confección de registros catastrales y gestoría de ayudas PAC: detectar parcelas que han sido recalificadas o modificadas sin declaración, usando los pares de imágenes públicas Sentinel-2 sin coste.
-- Validación de siniestros y reclamaciones de seguros agrícolas: usar la probabilidad del modelo como señal previa antes de inspección de campo, diferenciando sequía indemnizable de replanting.
-- Priorización de inspecciones de campo: con umbrales altos (p ≥ 0,5) se obtiene alrededor del 97 % de precisión en los resultados publicados (31/41 con 1 falsa alarma), lo que convierte la lista en un orden de visita.
-- Dimensionado de la producción y predicción de disponibilidad de uva: identificar replantings adelanta decisiones de compra estructural.
-- Integración en pipelines de teledetección en producción: al ser un modelo de 3.279 parámetros con inferencia trivial, puede correr en Lambda/Cloud Functions sobre features tabulares ya extraídas por otro sistema de procesamiento de Sentinel-2, sin GPUs.
-- Teaching / validación metodológica: su model card publica resultados negativos y ablaciones, útil como ejemplo reproducible de detección de cambios con contexto vecinal en un pequeño repositorio.
-- Herramienta educativa y reproducible: para universidades que quieran mostrar un pipeline completo de teledetección (extracción de NDVI, agregación parcelaria, entrenamiento, validación espacial).
+- Monitorización de replantados a escala regional: el modelo permite a organismos reguladores o bodegas identificar parcelas replantadas sin declarar comparando su caída de NDVI con la de sus vecinos, usando imágenes Sentinel-2 gratuitas y un modelo de 12,8 KB desplegable en cualquier máquina.
+- Verificación de declaraciones de cosecha: las denominaciones de origen pueden cruzar las declaraciones de los viticultores con las detecciones del modelo para detectar discrepancias entre superficie declarada y superficie realmente replantada.
+- Seguimiento de sequías frente a cambios de cultivo: al separar ambos fenómenos, los gestores agrícolas pueden distinguir pérdidas por sequía (que justifican ayudas) de decisiones voluntarias de replantado.
+- Planificación de inspecciones de campo: con 97 % de precisión sobre etiquetas verificables, el modelo sirve para priorizar qué parcelas inspeccionar presencialmente, reduciendo el coste de verificación.
+- Investigación en teledetección agrícola: como línea base reproducible para estudiar la variabilidad interanual del NDVI y el efecto de la vecindad espacial en la detección de cambios.
+- Integración en pipelines de análisis satelital: el modelo se carga con `huggingface_hub` y `PyTorch`, por lo que puede incrustarse en flujos que descarguen imágenes Sentinel-2, calculen NDVI y apliquen la clasificación de forma automatizada por campaña.
 
 ## Benchmarks y rendimiento
 
-Resultados out-of-sample publicados por el autor (train 2018-2020, test 2021-2022, comunas y parcelas no vistas):
+Resultados verificados fuera de muestra (entrenamiento 2018-2020, test 2021-2022 en comunas no vistas):
 
-| Test (n / eventos) | Buffer | Modelo | Brier | PR-AUC | ROC-AUC | Detectados @p≥0,5 (falsas) | Detectados @p≥0,1 (falsas) |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Fechas primarias (4.642 / 41) | 0 m | F133_Raw_NDVI (baseline fallido) | 0,02256 | 0,376 | 0,750 | 19 (113) | 21 (538) |
-| Fechas primarias (4.642 / 41) | 0 m | F133_RegCentred_LogReg | 0,00382 | 0,722 | 0,901 | 24 (4) | 31 (30) |
-| Fechas primarias (4.642 / 41) | 0 m | GBDT_LocalNeighbour | 0,00332 | 0,768 | 0,915 | 29 (7) | 32 (24) |
-| Fechas primarias (4.642 / 41) | 0 m | M4B_ReplantS2Net (3,3k) | 0,00239 | 0,799 | 0,892 | 31 (1) | 32 (9) |
-| Fechas primarias (4.642 / 41) | 1.000 m | F133_RegCentred_LogReg | 0,00383 | 0,717 | 0,901 | 24 (3) | 31 (29) |
-| Fechas primarias (4.642 / 41) | 1.000 m | M4B_ReplantS2Net | 0,00245 | 0,813 | 0,898 | 29 (0) | 32 (10) |
-| Fechas S2 alternativas (4.544 / 40) | 0 m | F133_RegCentred_LogReg | 0,00521 | 0,576 | 0,886 | 15 (3) | 24 (17) |
-| Fechas S2 alternativas (4.544 / 40) | 0 m | M4B_ReplantS2Net | 0,00436 | 0,722 | 0,891 | 17 (2) | 25 (6) |
-| Fechas S2 alternativas (4.544 / 40) | 1.000 m | M4B_ReplantS2Net | 0,00441 | 0,710 | 0,904 | 17 (1) | 24 (5) |
-
-La mejora declarada sobre la regresión logística previa es de un 37,5 % en error Brier. El patrón notable es que en fechas alternativas la detección a p≥0,5 cae de 31 a 17 parcelas.
+| Conjunto de test (n / eventos) | Buffer | Modelo | Brier | PR-AUC | ROC-AUC | Encontrados @p≥0,5 (falsos) | Encontrados @p≥0,1 (falsos) |
+|---|---|---|---:|---:|---:|---:|---:|
+| Fechas primarias (4.642 / 41) | 0 m | F133_Raw_NDVI (línea base fallida) | 0,02256 | 0,376 | 0,750 | 19 (113) | 21 (538) |
+| | 0 m | F133_RegCentred_LogReg | 0,00382 | 0,722 | 0,901 | 24 (4) | 31 (30) |
+| | 0 m | LocalNeighbour_LogReg | 0,00273 | 0,795 | 0,894 | 30 (3) | 32 (27) |
+| | 0 m | GBDT_LocalNeighbour | 0,00332 | 0,768 | 0,915 | 29 (7) | 32 (24) |
+| | 0 m | M4B_ReplantS2Net | 0,00239 | 0,799 | 0,892 | 31 (1) | 32 (9) |
+| | 1.000 m | LocalNeighbour_LogReg | 0,00276 | 0,786 | 0,893 | 30 (2) | 32 (22) |
+| | 1.000 m | M4B_ReplantS2Net | 0,00245 | 0,813 | 0,898 | 29 (0) | 32 (10) |
+| Fechas alternativas (4.544 / 40) | 0 m | F133_RegCentred_LogReg | 0,00521 | 0,576 | 0,886 | 15 (3) | 24 (17) |
+| | 0 m | LocalNeighbour_LogReg | 0,00445 | 0,671 | 0,897 | 18 (2) | 26 (11) |
+| | 0 m | M4B_ReplantS2Net | 0,00436 | 0,722 | 0,891 | 17 (2) | 25 (6) |
+| | 1.000 m | LocalNeighbour_LogReg | 0,00441 | 0,672 | 0,896 | 19 (1) | 25 (11) |
+| | 1.000 m | M4B_ReplantS2Net | 0,00441 | 0,710 | 0,904 | 17 (1) | 24 (5) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: prácticamente despreciable (del orden de decenas de KB por miembro del ensemble, más overhead de framworks); cabe en CPU.
-- GPU recomendada: ninguna; cualquier CPU con numpy/PyTorch es suficiente. Si se procesan millones de parcelas, una GPU consumer básica (RTX 3060 o superior) es sobrada.
-- Cabe en cualquier GPU consumer (desde iGPU hasta RTX 4090), y también en entornos Raspberry Pi.
-- Opciones de despliegue: inferencia Python directa con PyTorch y `safetensors`; no está pensado para vLLM/TGI/Ollama/llama.cpp (no es un LLM).
-- Latencia y throughput estimados: no publicados; dado el tamaño (3.279 parámetros), el cuello de botella será la extracción previa de características desde Sentinel-2, no la inferencia.
-- Nota importante: el repositorio declara 0.0 GB y no incluye pesos; la inferencia directa con `from_pretrained` fallará hasta que se publiquen los safetensors.
+- VRAM estimada: despreciable (12,8 KB por miembro del ensamblado); el modelo cabe en CPU sin problema.
+- GPU recomendadas: no requiere GPU; cualquier CPU moderna ejecuta la inferencia en microsegundos.
+- Cabe en cualquier GPU de consumo (y en Raspberry Pi o incluso microcontroladores con suficiente memoria para el entorno Python).
+- Opciones de despliegue: PyTorch con `huggingface_hub` y `safetensors`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo tabular de este tamaño).
+- Latencia y throughput: no disponibles de forma explícita, pero por el tamaño (3.279 parámetros) la inferencia es prácticamente instantánea en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| M4B_ReplantS2Net (este) | Red neuronal tabular con contexto vecinal | 3.279 por miembro | n/a (13 features) | MIT | Repositorio Hugging Face sin pesos publicados |
-| F133_RegCentred_LogReg | Regresión logística | no disponible | n/a (13 features) | no disponible | baseline interno, no publicado como repo |
-| GBDT_LocalNeighbour | Gradient boosting con features vecinales | no disponible | n/a (13 features) | no disponible | baseline interno, no publicado como repo |
-| F133_Raw_NDVI | Umbraling sobre NDVI bruto | 0 (heurístico) | n/a | n/a | baseline fallido en la model card |
+| Modelo | Parámetros | Contexto | Rendimiento (Brier, 0 m) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| M4B_ReplantS2Net (este modelo) | 3.279 por miembro | No aplica (tabular) | 0,00239 | CC-BY-4.0 | Hugging Face |
+| LocalNeighbour_LogReg (línea base incluida en el estudio) | No disponible | No aplica (tabular) | 0,00273 | No disponible | Código del estudio |
+| F133_RegCentred_LogReg (línea base) | No disponible | No aplica (tabular) | 0,00382 | No disponible | Código del estudio |
+| GBDT_LocalNeighbour (línea base) | No disponible | No aplica (tabular) | 0,00332 | No disponible | Código del estudio |
 
-No se han identificado en la información disponible modelos públicos comparables de detección de replanting de viñedo vía Sentinel-2; la única comparación disponible es frente a los baselines reportados por el propio autor.
+No se han identificado en la información disponible modelos comparables de terceros para esta tarea específica (detección de replantado de viñedos con Sentinel-2).
 
 ## Limitaciones y advertencias
 
-- Reconocimiento retrospectivo tras la plantación: requiere imágenes claras de verano anterior y actual; no predice lo que va a ocurrir.
-- Necesita al menos 3 píxeles interiores de 10 m, a 7,1 m o más dentro del límite de la parcela; las parcelas muy estrechas o pequeñas quedan fuera del alcance (17/58 eventos sin píxeles interiores suficientes en el dataset F133).
-- Sensibilidad a fechas de adquisición: con fechas alternativas de Sentinel-2 la detección a p≥0,5 cae de 31 a 17 parcelas, aunque el PR-AUC mejora de 0,576 a 0,722.
-- No puede demostrar causalidad sin verdad de campo: granizo severo, labores inter-fila intensas o arranque sin posterior replantación producen caídas locales de NDVI similares al replanting.
-- Limitación de dominio: entrenado solo sobre vinos de una región (communes del autor); la generalización a otras denominaciones o variedades no está validada.
-- Licencia MIT permite uso comercial, pero el modelo es un clasificador probabilístico, no un dictamen agronómico definitivo; no debe usarse como única fuente para decisiones legales o de indemnización.
-- Riesgo de alucinación no aplicable; riesgo equivalente: clasificar erróneamente parcelas debido a cobertura nubosa o fechas dispares.
-- En el momento de la consulta no hay pesos publicados (repo 0.0 GB), por lo que la integración directa con `from_pretrained` no funciona aún.
+- Las parcelas con claves de registro ambiguas (divididas, fusionadas o con identificadores ausentes) se excluyen de la precisión reportada: de 106 parcelas-año adicionales en test con registro ambiguo, el modelo marca 12 a p≥0,5, con una mezcla desconocida de replantados no registrados y falsas alarmas no verificables sin inspección de campo.
+- Las características de vecindad aportan la mayor parte de la mejora: una regresión logística simple sobre las mismas 13 características ya captura casi todo el beneficio, y la red neuronal solo añade ganancias incrementales.
+- El modelo realiza reconocimiento retrospectivo tras la plantación y requiere imágenes Sentinel-2 claras del verano anterior y del actual, con al menos 3 píxeles interiores de 10 m situados a 7,1 m o más del borde de la parcela; las parcelas muy estrechas o pequeñas quedan fuera de cobertura (17 de 58 eventos en F133 carecían de suficientes píxeles interiores claros).
+- Las fechas de adquisición alternativas reducen el recall: las detecciones a p≥0,5 caen de 31 a 17 cuando las fechas sin nubes cambian.
+- No puede probar la causa sin verificación de campo.
+- El modelo no tiene capacidades lingüísticas ni de razonamiento general; su uso fuera de la clasificación tabular de parcelas de viñedo con Sentinel-2 no está respaldado.
+- La licencia CC-BY-4.0 permite uso comercial con atribución; el código independiente de ejemplo se indica como MIT, pero conviene verificar los términos exactos del repositorio antes de producción.
 
 ## Enlaces
 
-- Hugging Face (repositorio del modelo): https://huggingface.co/pgodlews/neve-vineyard-replant-s2
-- Suite Névé (otros modelos del autor):
-  - https://huggingface.co/pgodlews/neve-frost-dual-height
-  - https://huggingface.co/pgodlews/neve-vine-phenology
-  - https://huggingface.co/pgodlews/neve-microclimate-lidar
-  - https://huggingface.co/pgodlews/neve-evening-frost
-  - https://huggingface.co/pgodlews/neve-heat-et0-drift
-  - https://huggingface.co/pgodlews/neve-vineyard-vision
+- Hugging Face: https://huggingface.co/pgodlews/neve-vineyard-replant-s2
+- No se han encontrado otros enlaces relevantes (papers, blogs, repositorios o demos) en la búsqueda web proporcionada.

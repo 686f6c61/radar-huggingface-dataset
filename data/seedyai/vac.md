@@ -1,107 +1,100 @@
 # Seedyai/Vac
 
 ## Resumen
+VAC es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por Seedyai, con una arquitectura de aproximadamente 9,91 millones de parámetros que genera audio a 24 kHz con cuatro voces predefinidas (`af_heart`, `af_bella`, `am_echo` y `bm_george`). El modelo se entrenó desde inicialización aleatoria y se distribuye como un paquete final orientado exclusivamente a inferencia, con dos grafos ONNX, pesos PyTorch recortados y una demo local basada en FastAPI.
 
-VAC es un modelo de síntesis de voz (text-to-speech) en inglés de tan solo 9,91 millones de parámetros y cuatro voces integradas, desarrollado por Seedyai y entrenado desde inicialización aleatoria. Su propósito es ofrecer TTS de calidad competitiva con una huella mínima (44,2 MB en ONNX fp32 y 10,8 MB en int8), pensado para despliegue en CPU y entornos con recursos limitados, donde modelos más grandes como Kokoro-82M resultan innecesariamente pesados.
+Su relevancia radica en el tamaño tan reducido y en el rendimiento en CPU: el grafo fp32 ocupa 44,2 MB y el grafo int8 con cuantización weight-only ocupa 10,8 MB, manteniendo métricas de calidad perceptuales cercanas a las de modelos mucho mayores como Kokoro-82M. La inferencia en ONNX Runtime con 2 hilos de CPU alcanza entre 4 y 5 veces tiempo real en fp32 y en int8 (con valores de EVA metric superiores a 3,8 en varias voces), mientras que en GPU T4 con PyTorch fp32 y batch 1 supera ampliamente el tiempo real (39-48x sobre tiempo real), lo que lo convierte en una opción viable para despliegues en dispositivos con recursos limitados.
 
-La relevancia de VAC reside en su relación calidad/tamaño: con un único grafo ONNX de tres entradas (`input_ids`, `speed`, `voice_id`) y salida de forma de onda a 24 kHz, consigue un UTMOS medio de 3,971 y un WER de 4,17 % en evaluación held-out, manteniendo una similitud de hablante de 0,981 frente a Kokoro-82M. El repositorio incluye además una demo web local con FastAPI y reproducción en streaming por fragmentos.
-
-El modelo está limitado al inglés, con cuatro voces fijas (`af_heart`, `af_bella`, `am_echo`, `bm_george`) y sin soporte de voz personalizada ni idiomas adicionales; el autor indica que habrá futuras releases con más voces e idiomas.
+La versión aquí descrita es VAC 1.0 (4 voces). El autor ha publicado además VAC-2.0 con 8 voces. El modelo está liberado bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal compacta tipo Kokoro con tabla de estilos por voz (detalles internos no disponibles) |
-| Parametros totales | 9,91 M |
+| Arquitectura | Red neuronal compacta para TTS (familia Kokoro-style), entrenada desde cero |
+| Parametros totales | 9,91M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (TTS sin contexto de texto documentado) |
-| Tipos de cuantizacion | fp32 (44,22 MB) e int8 weight-only (10,81 MB) |
-| Idiomas soportados | inglés (`en`) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | fp32 y int8 (weight-only) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (dos grafos) y PyTorch (pesos recortados, 17,0 MB + 22,9 MB) |
+| Formato de pesos | ONNX (dos grafos) y PyTorch (pesos recortados) |
 
 ## Arquitectura y entrenamiento
+VAC es una red extremadamente compacta de 9,91 millones de parámetros entrenada completamente desde inicialización aleatoria. No se trata de un modelo Transformer generativo convencional sino de un sistema de TTS que mapea texto a una representación intermedia y de ahí a una forma de onda de audio a 24 kHz y un vocabulario/espacio de texto definido por el autor. La identidad de las voces se controla mediante una tabla de estilos (style table) de filas por voz, con entradas de estilo `voice_id` de 0 a 3, permitiendo que una única red soporte cuatro timbres distintos.
 
-VAC es una red de 9,91 M de parámetros compartida entre cuatro voces: la identidad del hablante se selecciona mediante `voice_id`, que indexa una pequeña tabla de estilos por voz. El modelo se entrenó íntegramente desde inicialización aleatoria (no está confirmado si se trata de destilación o entrenamiento desde cero con datos propios; la model card indica explícitamente "trained entirely from random initialization"). La salida es una forma de onda a 24 kHz, con un filtro de fase "locked33" incluido dentro del grafo ONNX. No se han publicado detalles sobre volumen de tokens, composición del dataset ni uso de RLHF o DPO.
-
-El pipeline de inferencia se compone de dos grafos ONNX (texto y decodificador) y expone tres entradas (`input_ids`, `speed`, `voice_id`) con una única salida de audio. El repositorio distribuye además módulos PyTorch solo de inferencia y una demo FastAPI con generación completa y reproducción en streaming por fragmentos.
+La inferencia se articula en dos grafos ONNX: un grafo de texto/fonemas y un decodificador de audio (VAC decoder). El sistema incluye un filtro de fase "locked33" integrado en el grafo ONNX, de modo que el grafo completo acepta tres entradas simples (`input_ids`, `speed`, `voice_id`) y produce una forma de onda de 24 kHz. El autor ha documentado el entrenamiento como "from scratch" y no se proporcionan detalles sobre el número exacto de tokens de audio, la composición del dataset, o si se utilizaron técnicas de RLHF/DPO. La cuantización int8 es weight-only y mantiene métricas perceptuales equivalentes a fp32, con la salvedad de que la duración de salida puede desviarse hasta ~100 ms en un subconjunto de entradas.
 
 ## Capacidades
-
-- Síntesis de voz en inglés con cuatro voces fijas: `af_heart` y `af_bella` (femeninas estadounidenses), `am_echo` (masculina estadounidense) y `bm_george` (masculina británica).
+- Síntesis de voz en inglés a partir de texto, con salida a 24 kHz.
+- Cuatro voces predefinidas en un único modelo: `af_heart` (femenina EE. UU.), `af_bella` (femenina EE. UU.), `am_echo` (masculina EE. UU.) y `bm_george` (masculina británica).
 - Control de velocidad de habla mediante el parámetro `speed`.
-- Generación de audio a 24 kHz con salida de forma de onda directa.
-- Inferencia en CPU y GPU mediante ONNX Runtime y PyTorch.
-- Demo web autocontenida con streaming por fragmentos.
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso, visión ni audio de entrada. No soporta clonación de voz ni voces personalizadas.
+- Inferencia en CPU mediante ONNX Runtime con 2 hilos (4-5x tiempo real) y en GPU (T4) con PyTorch fp32 (39-48x tiempo real a batch 1).
+- Dos precisiones disponibles: fp32 (44,2 MB) e int8 weight-only (10,8 MB), con métricas perceptuales equivalentes.
+- Demo web autocontenida con FastAPI, UI HTML/CSS/JS, generación completa de clips y streaming fragmentado (chunked) en vivo.
+- No soporta tool calling, function calling, capacidades de agente, razonamiento multi-paso, visión, audio de entrada, matemáticas ni generación de código.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
-
-- **Lectura de artículos y textos largos en aplicaciones de accesibilidad**: el modelo convierte texto a voz en CPU a 4-5× tiempo real con 2 hilos, lo que permite integrar TTS en lectores de pantalla o extensiones de navegador sin GPU.
-- **Audiolibros y contenido narrado de bajo coste**: la calidad media de UTMOS 3,971 y un WER de 4,17 % son suficientes para narración de contenido no crítico, y el tamaño de 10,8 MB en int8 facilita empaquetar el modelo dentro de aplicaciones de escritorio.
-- **Asistentes de voz en dispositivos edge**: al caber en 10,8 MB en int8 y ejecutarse en CPU, VAC es adecuado para Raspberry Pi, dispositivos IoT o terminales sin GPU que necesiten respuestas habladas en inglés.
-- **Generación de avisos y notificaciones en sistemas embebidos**: el grafo ONNX único con tres entradas simplifica la integración en pipelines C++/Python con ONNX Runtime, sin dependencias de frameworks pesados.
-- **Prototipado de interfaces conversacionales**: la demo FastAPI con streaming por fragmentos permite probar experiencias de chat hablado en tiempo real y validar latencia antes de adoptar un modelo mayor.
-- **Locución de demos y vídeos internos**: las cuatro voces cubren acentos estadounidenses (femenino y masculino) y británico (masculino), suficiente para generar pistas de voz en prototipos y materiales de formación sin coste de API.
-- **Evaluación comparativa de TTS ligero**: el modelo sirve como referencia reproducible (ONNX, licencia Apache 2.0) para investigadores que comparan calidad ISO/UTMOS en entornos de cómputo reducido.
+- Audiolibros y narración en inglés: el modelo puede generar clips de 11-13 segundos por pasaje con UTMOS medio de 3,971 y WER del 4,01-4,47%, lo que resulta adecuado para producción de audio narrado sin dependencia de servicios en la nube.
+- Sistemas de accesibilidad: integración en lectores de pantalla o interfaces para personas con discapacidad visual, donde la inferencia en CPU a 4-5x tiempo real permite uso en tiempo real en portátiles y dispositivos de recursos modestos sin GPU.
+- Asistentes de voz para dispositivos embebidos: el grafo int8 de 10,8 MB cabe en memoria de microcontroladores o SBCs (Raspberry Pi, etc.), lo que lo hace adecuado para altavoces inteligentes con respuestas en inglés y cuatro roles de voz diferenciados.
+- Generación de locuciones para vídeos y contenidos en inglés: los cuatro timbres (dos femeninos, dos masculinos, con acentos EE. UU. y británico) permiten narrar contenidos con múltiples personajes o segmentos.
+- Integración en pipelines de datos y agentes: al ser ONNX y tener una interfaz simple (`input_ids`, `speed`, `voice_id`), puede integrarse en flujos automatizados de generación de audio sin requerir GPU.
+- Educación y e-learning: síntesis de lecciones en inglés con varias voces para actividades de escucha o generación de materiales didácticos bajo licencia Apache 2.0 sin restricciones comerciales.
+- Investigación y evaluación de TTS: base ligera para experimentos de cuantización (fp32 vs int8), comparación de métricas (UTMOS, WER, speaker cosine) y experimentación con tablas de estilos de voz.
 
 ## Benchmarks y rendimiento
+Los resultados publicados por el autor están en la model card:
 
-Evaluación del pipeline completo (lado texto + decodificador VAC, torch fp32, 100 frases held-out por voz):
+| Voz | UTMOS (n=100) | WER | Speaker cos |
+|---|---:|---:|---:|
+| `af_heart` | 4,350 | 4,01% | 0,9848 |
+| `af_bella` | 3,928 | 4,13% | 0,9799 |
+| `am_echo` | 3,965 | 4,07% | 0,9820 |
+| `bm_george` | 3,641 | 4,47% | 0,9787 |
+| Media | 3,971 | 4,17% | 0,981 |
 
-| Voz | UTMOS VAC | UTMOS Kokoro-82M | WER | Similitud de hablante |
-|---|---:|---:|---:|---:|
-| `af_heart` | 4,350 | 4,507 | 4,01 % | 0,9848 |
-| `af_bella` | 3,928 | 4,372 | 4,13 % | 0,9799 |
-| `am_echo` | 3,965 | 4,396 | 4,07 % | 0,9820 |
-| `bm_george` | 3,641 | 4,205 | 4,47 % | 0,9787 |
-| Media | 3,971 | 4,370 | 4,17 % | 0,981 |
-
-Resultados de ONNX Runtime en CPU (2 hilos, n=50 held-out por voz):
+Resultados en ONNX Runtime (CPU, 2 hilos, n=50 por voz):
 
 | Voz | UTMOS fp32 | UTMOS int8 | WER fp32 | WER int8 | Velocidad fp32 | Velocidad int8 |
 |---|---:|---:|---:|---:|---:|---:|
-| `af_heart` | 4,329 | 4,330 | 3,6 % | 3,7 % | 4,0× | 4,9× |
-| `af_bella` | 3,954 | 3,954 | 3,1 % | 3,2 % | 5,0× | 4,9× |
-| `am_echo` | 3,804 | 3,808 | 3,6 % | 4,2 % | 5,1× | 4,8× |
-| `bm_george` | 3,519 | 3,527 | 4,2 % | 4,4 % | 4,9× | 4,8× |
+| `af_heart` | 4,329 | 4,330 | 3,6% | 3,7% | 4,0x | 4,9x |
+| `af_bella` | 3,954 | 3,954 | 3,1% | 3,2% | 5,0x | 4,9x |
+| `am_echo` | 3,804 | 3,808 | 3,6% | 4,2% | 5,1x | 4,8x |
+| `bm_george` | 3,519 | 3,527 | 4,2% | 4,4% | 4,9x | 4,8x |
 
-WER medido con Whisper-base; similitud de hablante mediante coseno de x-vector WavLM-base-plus-sv frente a Kokoro-82M. En GPU T4 con torch fp32 (batch 1) el modelo alcanza 39-48× tiempo real.
+La comparación directa con Kokoro-82M indicada por el autor es: UTMOS medio 3,971 para VAC frente a 4,370 de Kokoro-82M (n=100 por voz). El WER se midió con Whisper-base y el speaker cosine con WavLM-base-plus-sv (x-vector) frente a Kokoro-82M. El checkpoint está separado en dos grafos ONNX (texto y decodificador) de 44,22 MB (fp32) y 10,81 MB (int8).
 
 ## Requisitos de hardware
-
-- Inferencia en CPU viable: 4-5× tiempo real con ONNX Runtime en 2 hilos, sin GPU.
-- Tamaño en disco/memoria: 44,22 MB (fp32 ONNX), 10,81 MB (int8 weight-only), 17,0 MB + 22,9 MB (pesos PyTorch recortados).
-- Cabe en cualquier GPU de consumo y en dispositivos sin GPU; no se documentan requisitos mínimos de VRAM al ser un modelo de menos de 10 M de parámetros.
-- Opciones de despliegue: ONNX Runtime (recomendado), PyTorch, y la demo FastAPI incluida en el repositorio.
-- Rendimiento: 4-5× tiempo real en CPU (2 hilos), 39-48× en T4 (batch 1, fp32). No hay datos de VRAM ni de throughput en otras GPUs.
+- VRAM estimada: al ser un modelo de 9,91M parámetros (44,2 MB en fp32), en fp16 o fp32 requiere muy poca memoria; en la práctica es apto para ejecución en CPU sin GPU. En int8 (~10,8 MB), incluso modelos con menos de 1 GB de RAM pueden ejecutarlo.
+- GPU recomendadas: no requiere GPU. Cualquier GPU (T4, RTX 4090, A100, H100) puede ejecutarlo con PyTorch fp32 para acelerar la síntesis (medido: 39-48x tiempo real en T4 con batch 1).
+- En GPU de consumo (RTX 4090, RTX 3090, RTX 3060, etc.) el modelo cabe con holgura y con PyTorch fp32 obtiene latencia muy inferior al tiempo real.
+- En CPU: ONNX Runtime con 2 hilos alcanza 4-5x tiempo real en fp32 y en int8.
+- Opciones de despliegue: ONNX Runtime (fp32 e int8, CPU/GPU), PyTorch (fp32), FastAPI (demo incluida con el repo). No se documentan en la información disponible soportes específicos de vLLM, llama.cpp u Ollama (este último está orientado a LLM, no a TTS).
+- Latencia y throughput: en ONNX Runtime CPU 2 hilos, 4-5x tiempo real; en T4 con PyTorch fp32, 39-48x tiempo real (batch 1). No se han publicado latencias absolutas en milisegundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | UTMOS medio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VAC (Seedyai) | 9,91 M | No disponible | 3,971 | Apache 2.0 | ONNX y PyTorch, repo HF |
-| Kokoro-82M | 82 M | No disponible | 4,370 | Apache 2.0 | ONNX y PyTorch |
-| Otros TTS compactos en inglés | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-VAC ocupa aproximadamente una octava parte del tamaño de Kokoro-82M con una pérdida de calidad media de 0,4 puntos de UTMOS y WER en el mismo rango (4,01-4,47 % frente a las referencias de Kokoro en la tabla). No se han identificado en la información disponible otras alternativas comparables de tamaño similar; la comparativa se limita a Kokoro-82M por ser el único modelo con métricas cruzadas publicadas en la model card.
+| Modelo | Parámetros | Contexto | UTMOS medio (n=100) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| VAC (Seedyai) | 9,91M | No disponible | 3,971 | Apache 2.0 | Hugging Face, ONNX y PyTorch |
+| Kokoro-82M | 82M | No disponible | 4,370 | Apache 2.0 (según el autor, a confirmar) | Hugging Face |
+| VAC-2.0 (Seedyai) | No disponible | No disponible | No disponible | No disponible | Hugging Face (8 voces) |
 
 ## Limitaciones y advertencias
-
-- Solo soporta inglés; no hay idiomas adicionales ni voces en castellano.
-- Voces fijas (cuatro identificadores), sin clonación ni personalización de timbre.
-- En int8 la longitud del audio puede desviarse hasta ~100 ms en un subconjunto de entradas; las métricas perceptivas se mantienen.
-- `bm_george` es la voz con peor rendimiento (UTMOS 3,641 frente a 4,350 de `af_heart`); la brecha con Kokoro-82M es mayor en ese caso.
-- No hay datos publicados sobre sesgos demográficos, composición del dataset ni volumen de entrenamiento, lo que dificulta evaluar riesgos de alucinación fonética o artefactos en dominios no vistos.
-- Licencia Apache 2.0: uso comercial permitido con atribución y aviso de licencia, sin restricciones adicionales documentadas.
-- El repositorio tiene pocas descargas (59) y likes (3), sin historial de mantenimiento más allá de dos días entre creación y última actualización; evaluar la estabilidad del proyecto antes de usarlo en producción.
+- Solo soporta inglés; no hay datos de soporte multilingüe.
+- La calidad de voz es inferior a Kokoro-82M según los propios datos del autor (UTMOS medio 3,971 frente a 4,370).
+- Voice speaker cosine de 0,979-0,985 frente a Kokoro-82M implica que la similitud de timbre no es perfecta.
+- Con la cuantización int8 la duración de salida puede variar hasta ~100 ms en un subconjunto de entradas; conviene validar en producción.
+- El modelo puede alucinar o producir errores en la pronunciación de nombres propios o texto fuera de dominio; el WER medido via Whisper-base es del 3,1-4,4%, pero se trata de una métrica de reconocimiento y no de inteligibilidad real.
+- Al estar entrenado desde cero con detalles de dataset no publicados, existe riesgo de sesgos desconocidos en el timbre, la prosodia y el acento.
+- Aunque la licencia Apache 2.0 permite uso comercial, conviene revisar las condiciones del autor y las dependencias (por ejemplo, los checkpoints PyTorch y ONNX) antes de su integración en producción.
+- No cuenta con capacidades de razonamiento, tool calling, agentes ni modalidades adicionales (visión/audio de entrada).
+- No se dispone de información sobre número exacto de tokens de audio, composición del dataset ni técnicas de RLHF/DPO.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Seedyai/Vac
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Seedyai/Vac-TTS-Demo
-- Muestras de voz:
-  - https://huggingface.co/Seedyai/Vac/resolve/main/demo/static/previews/student_af_heart.wav
-  - https://huggingface.co/Seedyai/Vac/resolve/main/demo/static/previews/student_af_bella.wav
-  - https://huggingface.co/Seedyai/Vac/resolve/main/demo/static/previews/student_am_echo.wav
+- Hugging Face del modelo: https://huggingface.co/Seedyai/Vac
+- Demo en vivo (Hugging Face Spaces): https://huggingface.co/spaces/Seedyai/Vac-TTS-Demo
+- VAC-2.0 (8 voces): https://huggingface.co/Seedyai/Vac-2.0
+- Modelo relacionado Kokoro-82M (referencia de comparación): no se ha incluido enlace directo en la información disponible.

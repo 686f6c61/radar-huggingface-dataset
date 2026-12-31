@@ -51,6 +51,7 @@
     "base_model:quantized:tsinghua-sigs-robot-lab/VeriLoop-E2",
     "license:apache-2.0",
     "endpoints_compatible",
+    "8-bit",
     "region:us"
   ],
   "likes": 4,

@@ -2,89 +2,84 @@
 
 ## Resumen
 
-ComfyUI-ElizaNano es un paquete de nodos personalizados (*custom nodes*) para ComfyUI, no un modelo de lenguaje ni un conjunto de pesos entrenado por el autor. Lo publica el usuario nishiyanto en Hugging Face y está orientado a la generación de imágenes con los modelos Krea 2 Raw y Krea 2 Turbo, una familia de modelos de difusión (DiT) de 12,9 mil millones de parámetros con 28 bloques y 224 matrices lineales por bloque.
+ComfyUI-ElizaNano es un paquete de nodos personalizados para ComfyUI orientado a la generacion de imagenes con el modelo Krea-2 en hardware antiguo (tarjetas Tesla T4, arquitectura Turing SM75). Desarrollado por el usuario nishiyanto, no es un modelo de pesos en si, sino un conjunto de nodos de inferencia: en la version v2.1.0 unifica los 10 nodos de la v1 con 7 nodos nuevos nativos de Krea-2.
 
-Su propuesta se articula en tres principios declarados por el autor: precisión orientada a la calidad (no omitir bloques tempranos o tardíos ni atención por defecto), un esquema de muestreo híbrido denominado *Root-and-River* (una etapa de alta frecuencia de ruido con CFG y prompt negativo usando el modelo Raw, seguida de un acabado de baja frecuencia de ruido con el modelo Turbo) y un refuerzo de identidad y detalle sin LoRA basado en recondicionamiento RMS-normalizado de 12 tomas y un refinado facial con denoise bajo.
+El repositorio resuelve el problema de ejecutar un modelo de difusion de 16 canales latentes 5D sobre GPU sin soporte de atencion eficiente moderna, mediante tecnicas de presupuesto computacional (muestreo a media resolucion con salto a resolucion completa), branching temprano, inyeccion de referencia de key/value (RefMod) y un paso final de "pulido" a 2048x2048 con fallback por teselas si hay riesgo de OOM.
 
-El repositorio es relevante para desarrolladores que trabajan con ComfyUI y quieren controlar con precisión el pipeline de muestreo de Krea 2, especialmente en escenarios de semejanza de personas o personajes sin entrenar adaptadores. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no declara licencia en los metadatos de Hugging Face, aunque el README indica MIT.
+Es relevante porque documenta con honestidad que la verificacion es solo por tests unitarios en CPU (19/19 PASS) y comprobacion de sintaxis JS, sin ejecuciones reales en GPU registradas. El propio README advierte de que la paridad de calidad de RefMod frente a `ref_latents` nativo y las mediciones reales de VRAM y tiempos no estan comprobadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Paquete de nodos personalizados para ComfyUI; los modelos objetivo (Krea 2 Raw/Turbo) son DiT de 28 bloques |
-| Parámetros totales | No disponible para el paquete de nodos; el modelo objetivo Krea 2 Turbo declara 12,9 B |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Menciona checkpoints `int8` y `w4a8` (p. ej. `eliza_nano_turbo_i8_edges_w4a8_attn.safetensors`); no detalla catálogo completo |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible en metadatos de Hugging Face; el README indica MIT |
-| Formato de pesos | No aplica al paquete (es código); los checkpoints referidos usan `.safetensors` |
+| Arquitectura | Nodos de inferencia para modelo de difusion Krea-2 (latentes 16 canales, 5D `[B,16,T,H,W]`); el modelo base no se describe en detalle |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no aplica / no disponible (modelo de difusion de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (repositorio de nodos; no se distribuyen pesos en la informacion disponible) |
 
 ## Arquitectura y entrenamiento
 
-El paquete implementa ocho nodos: `ElizaNanoRootRiverSampler` (muestreo híbrido en dos etapas con traspaso exacto de sigma, de Raw con CFG a Turbo con CFG=1), `ElizaNanoCustomSampler` (ejecuta cualquier horario `SIGMAS` mediante `comfy.sample.sample`), `ElizaNanoSigmaSchedule` (genera sigmas por defecto del modelo o personalizados, con recorte opcional en el traspaso), `ElizaNanoConditioningRebalance` (rebalanceo Qwen3-VL de 12 tomas normalizado por RMS, con presets `balanced`, `detail`, `identity`, `subtle`, `uniform` y `custom`), `ElizaNanoIdentityPrompt` (prompt estructurado para personajes/celebrities con negativo fundamentado), `ElizaNanoLowDenoiseRefine` (refinado de regiones faciales, manos o texto con denoise 0,18–0,22 y máscara opcional), `ElizaNanoApexSM75` (parche de modelo con `int8_attn` desactivado por defecto, sin omisión de bloques, AdaLN fusionado opcional y protección frente a NaN) y `ElizaNanoModelAudit` (informa del número de bloques, recuento de dtypes y bytes totales, y verifica que no se omite nada).
+El repositorio no entrena ni distribuye un modelo, sino que implementa nodos que orquestan la inferencia de Krea-2 en ComfyUI. Los nodos se apoyan en la API `comfy.sample.sample_custom(model, noise, cfg, sampler, sigmas, positive, negative, latent_image, noise_mask=None, callback=None, disable_pbar=False, seed=None)`, que el autor indica coincidir con la firma real de upstream ComfyUI master. Las pasadas parciales arrancan de latente limpio con ruido unitario (flujo CONST) y deshacen el reescalado `samples / (1 - sigma_last)` de ComfyUI.
 
-No hay entrenamiento propio documentado. El autor indica que la idea de rebalanceo de condicionamiento está inspirada en `huwhitememes/comfyui-krea2-conditioning` y `nova452/ComfyUI-ConditioningKrea2Rebalance` (Apache-2.0), y que la estructura del parche de modelo se adapta de trabajo comunitario para SM75 (Turing). El pipeline recomendado encadena dos `UNETLoader` (Raw en `stage1_model`, Turbo en `stage2_model`), un `CLIPLoader` de tipo `krea2`, el VAE `qwen_image_vae`, `handoff_sigma` por defecto de 0,65 (rango sugerido 0,55–0,70), `stage1_steps=8`, `stage2_steps=6` y `stage2_cfg=1,0`. Para salida a 2K recomienda generar a 1024² y luego usar `AnimaPixelDecoderDecode` (`qwen2d_fullpid_real2x`) o un upscale latente, argumentando que ejecutar el DiT de 12,9 B directamente a 2K multiplica por unas 16 veces el coste de atención.
+Los latentes de Krea-2 son 5D de 16 canales `[B,16,T,H,W]`; los nodos River6, BranchGarden, Polish2K y los helpers de reescalado operan sobre `shape[-2:]` preservando `T`. El nodo de auditoria (`ElizaNanoModelAuditV2`) comprueba numero de bloques, `wk_rows == 1536`, dtypes y las capas `.wo` protegidas de `b01` y `b22–27`. No consta informacion sobre datos de entrenamiento, RLHF/DPO ni innovaciones del modelo base.
 
 ## Capacidades
 
-- Muestreo híbrido en dos etapas con traspaso exacto de sigma entre modelos Raw y Turbo.
-- Preservación de identidad y semejanza sin LoRA mediante recondicionamiento RMS-normalizado de 12 tomas y prompt estructurado.
-- Refinado de regiones concretas (rostro, manos, texto) con denoise controlado (0,18–0,22) y máscara opcional.
-- Control explícito de bloques y pasos omitidos (por defecto, ninguno), con auditoría de arquitectura e inspección de dtypes.
-- Soporte de prompt negativo únicamente en la etapa Raw (CFG ≈ 3,5–4,5).
-- Integración con el codificador Qwen3-VL de Krea 2, que incluye torre de visión para condicionamiento por imagen de referencia.
-- Compatibilidad con horarios `SIGMAS` personalizados y trazado de la salida a 2K mediante decodificador/upscaler externo.
-- No implementa tool calling, agentes, modo de razonamiento ni procesamiento de lenguaje natural general: es un paquete de nodos de imagen.
+- Generacion de imagenes con Krea-2 a distintas resoluciones (512x512, 1024x1024 y 2048x2048).
+- Muestreo con presupuesto computacional ajustable (`ElizaNanoRiver6Sampler`): tronco a media resolucion, salto de upscale con `x0` limpio y finalizacion a resolucion completa, con CFG 1.0.
+- Branching temprano a 512x512 con `delta_fork_noise`, poda de consenso/outliers por coseno y finalizacion secuencial a 1024x1024 (`ElizaNanoBranchGarden`).
+- Inyeccion de referencia de atencion (RefMod): extraccion de K/V de tokens de imagen post-`qknorm` y pre-RoPE en los bloques `b04–b21`, con hasta 128 tokens y coordenadas RoPE por token (`ElizaNanoRefModExtract`).
+- Aplicacion de K/V de referencia solo en el rango `sigma ∈ [0.3464, 0.5590]`, excluyendo `b23` por invariante (`ElizaNanoRefModApply`).
+- Pulido a 2048x2048 con una pasada de MLP troceada y fallback de 4 teselas con particion de unidad tipo Hann (`ElizaNanoPolish2K`).
+- Conversion determinista de profundidad + RGB a nube 3DGS en formatos `.ply` y `.splat`, sin dependencias de MoGe-2 ni SHARP (`ElizaNanoDepthTo2DGS`).
+- Auditoria de integridad del modelo y de capas protegidas (`ElizaNanoModelAuditV2`).
+- No se documentan capacidades de texto, codigo, matematicas, tool calling, agentes ni multilingue.
 
 ## Casos de uso
 
-- Generación fotorrealista con diversidad controlada: el modo Root-and-River introduce el prompt negativo en la etapa Raw (CFG 3,5–4,5) y acaba con Turbo a CFG=1, permitiendo variedad compositiva sin perder calidad de acabado.
-- Semejanza de personas o personajes sin entrenar LoRA: combinando `ElizaNanoIdentityPrompt`, `ElizaNanoConditioningRebalance` con preset `identity` y refinado facial a denoise 0,18–0,22, se obtiene un flujo de trabajo completo de identidad para producción de retratos.
-- Refinado selectivo de defectos en manos, texto o caras: `ElizaNanoLowDenoiseRefine` con máscara evita regenerar la imagen completa, útil para retoques tras iteraciones previas.
-- Auditoría de checkpoints cuantizados: `ElizaNanoModelAudit` informa número de bloques y dtypes para verificar que un fichero de 7,5–9,8 GB puede deber su tamaño a cuantización y no a capas eliminadas.
-- Despliegue rápido en entornos de dos GPU económicas (por ejemplo, 2×T4): el pipeline permite asignar Raw y Turbo a GPUs distintas o alternar secuencialmente sin swapping costoso.
-- Flujos de generación a 2K optimizados: se genera a 1024² y se reescala con `AnimaPixelDecoderDecode` o upscale latente, evitando el coste 16× de atención del DiT a 2K.
-- Integración en flujos de trabajo con imágenes de referencia: uso del codificador Qwen3-VL con torre de visión junto con `ComfyUI-Krea2Moodboard` o `krea2_reference.py` de diffusers para condicionamiento por referencia sin LoRA.
+- Generacion de imagenes en tarjetas Tesla T4: el repositorio esta disenado especificamente para SM75, y los nodos de muestreo permiten ejecutar Krea-2 a 512x512 y 1024x1024 trabajando parte del proceso a media resolucion para reducir el coste.
+- Superresolucion controlada a 2048x2048: `ElizaNanoPolish2K` aplica una pasada de pulido a resolucion final y, si la memoria es insuficiente, recurre a 4 teselas con feathering Hann, adecuado para pipelines de produccion con VRAM limitada.
+- Reutilizacion de una imagen de referencia: los nodos RefMod extraen y aplican K/V de referencia en un rango acotado de sigma, util para mantener coherencia de identidad o estilo sin invocar `ref_latents` nativo.
+- Conversion a activos 3D: `ElizaNanoDepthTo2DGS` convierte pares de profundidad y RGB en archivos 3DGS `.ply`/`.splat`, aprovechable en visores WebGL, Unity o Blender que acepten estos formatos.
+- Auditar modelos ComfyUI antes de producción: `ElizaNanoModelAuditV2` verifica recuento de bloques, dimensiones `wk_rows` y capas protegidas, util como check de integridad en despliegues automatizados.
+- Investigacion y benchmarking de muestreo: BranchGarden permite experimentar con branching temprano y poda por coseno como alternativa al muestreo secuencial completo.
+- Ejecucion sin dependencias propietarias: el autor indica que la conversion 3DGS es comercialmente segura y no usa MoGe-2 ni SHARP.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El README solo aporta verificaciones de ingenieria: 19/19 tests unitarios en CPU PASS, sintaxis JS limpia con `node --check` y coincidencia de firma con `sample_custom`. Se afirma explicitamente que no hay ejecuciones reales en GPU de v2.1.0 registradas, ni tiempos de reloj a 512x512 y 1024x1024, ni mediciones de VRAM a 2048x2048.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los checkpoints cuantizados referidos ocupan entre 7,5 y 9,8 GB, por lo que se necesita al menos esa cantidad de VRAM por modelo cargado; con dos modelos (Raw y Turbo) se recomienda disponer de ambos en memoria o alternar secuencialmente.
-- Configuración sugerida por el autor: en 2×T4, colocar Raw en GPU0 y Turbo en GPU1 si ComfyUI está configurado en multi-GPU; en caso contrario, el swap secuencial funciona.
-- GPU recomendadas: no disponibles como lista explícita; el autor menciona específicamente Turing/SM75 como destino del parche `ElizaNanoApexSM75` (con advertencia de uso bajo responsabilidad) y 2×T4 como entorno de referencia.
-- Opciones de despliegue: ComfyUI con dos nodos `UNETLoader`, `CLIPLoader` tipo `krea2`, VAE `qwen_image_vae` y el decodificador `AnimaPixelDecoderDecode` para salida 2K. No se documentan vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de texto.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada.
+- GPU objetivo: NVIDIA Tesla T4 (SM75). No se recomiendan ni descartan otras GPU.
+- Compatibilidad con GPU de consumo: no disponible; el diseno apunta a T4 y no hay documentacion sobre RTX 4090, 3090 ni similares.
+- Opciones de despliegue: ComfyUI mediante instalacion del paquete en `ComfyUI/custom_nodes/ComfyUI-ElizaNano`. No se indican vLLM, llama.cpp, Ollama ni TGI (no aplican al paquete).
+- Latencia y throughput estimados: no disponibles. El README aclara que esos datos deben medirse aun con `ElizaNano_v2_Push_and_Run.ipynb` en una T4.
+- El propio paquete incluye un mecanismo de mitigacion de OOM para 2048x2048 (4 teselas), lo que sugiere que la pasada completa puede exceder la memoria disponible en T4.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Tipo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| ComfyUI-ElizaNano | Paquete de nodos ComfyUI | No aplica | No disponible | No disponible en HF; README indica MIT | Root-and-River híbrido, rebalanceo de condicionamiento y refinado de regiones |
-| comfyui-krea2-conditioning (huwhitememes) | Paquete de nodos ComfyUI | No aplica | No disponible | Apache-2.0 | Fuente citada por el autor para la idea de rebalanceo |
-| ComfyUI-ConditioningKrea2Rebalance (nova452) | Paquete de nodos ComfyUI | No aplica | No disponible | Apache-2.0 | Fuente citada por el autor para la idea de rebalanceo |
-| Krea 2 Turbo (modelo objetivo) | Modelo de difusión DiT | 12,9 B | No disponible | No disponible | 28 bloques, 224 matrices lineales por bloque; el paquete lo orquesta |
+No disponible. La informacion proporcionada no incluye datos sobre otros paquetes de nodos equivalentes de ComfyUI, ni parametros o benchmarks comparables de Krea-2.
 
 ## Limitaciones y advertencias
 
-- Es un paquete de nodos, no un modelo autónomo: su comportamiento depende completamente de los checkpoints Krea 2 Raw y Turbo, el codificador Qwen3-VL y el VAE `qwen_image_vae`.
-- El repositorio tiene 0 descargas y 0 likes en el momento del análisis; no hay validación comunitaria ni incidencias documentadas.
-- La licencia MIT figura en el README pero no en los metadatos de Hugging Face: conviene verificarla antes de uso comercial.
-- El propio autor advierte que el parche `ElizaNanoApexSM75` para SM75 (Turing) se basa en trabajo comunitario y es "a usar bajo responsabilidad".
-- El autor prohíbe explícitamente usar `multiplier` legado ×4 sin renormalización, lo que viene a reconocer que el código puede degradar la imagen si se configura de forma incorrecta.
-- La generación directa a 2K multiplica el coste de atención aproximadamente por 16; se recomienda generar a 1024² y escalar después.
-- Los flujos de identidad o semejanza facial sin LoRA dependen de prompts estructurados y de la preservación de tokens de identidad en el modelo Raw; no se documentan métricas objetivas de calidad ni de equidad.
-- No hay datos de sesgos, idiomas, límites de longitud o alucinación porque el componente no procesa texto generativo.
-- El uso de imágenes de personas reales o celebrities implica obligaciones legales y éticas de derechos de imagen que el repositorio no aborda.
+- No hay ejecucion real en GPU documentada para la version 2.1.0; el correcto funcionamiento en produccion esta por verificar.
+- La paridad de calidad de RefMod frente al `ref_latents` nativo no esta comprobada: coincide la matematica (`qknorm -> rope -> repeat_interleave -> attention`), pero no se ha evaluado con pesos reales.
+- El warm-start L2 no esta implementado (eliminado de las entradas de River-6).
+- Un `EmptyLatentImage` crudo (4 canales, 4D) no es compatible; hay que construir el latente con `comfy.sample.fix_empty_latent_channels` para obtener los 16 canales 5D.
+- Solo el 1% de los datos de seguridad en la ficha no aplicaria: no hay licencia declarada, por lo que el uso comercial no esta explicitamente autorizado salvo por la afirmacion de que la conversion 3DGS es "commercial-safe".
+- No consta documentacion sobre sesgos, riesgo de alucinacion ni idiomas; al ser una herramienta de generacion de imagen, el riesgo esta en la calidad y fidelidad visual, no verificada aun en calidad.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere madurez de ecosistema muy temprana.
 
 ## Enlaces
 
-- Página del repositorio en Hugging Face: https://huggingface.co/nishiyanto/ComfyUI-ElizaNano
-- Repositorio citado como inspiración del rebalanceo de condicionamiento: `huwhitememes/comfyui-krea2-conditioning`
-- Repositorio citado como inspiración del rebalanceo de condicionamiento: `nova452/ComfyUI-ConditioningKrea2Rebalance`
-- Extensión referida para condicionamiento por imagen de referencia: `ComfyUI-Krea2Moodboard` (RedNodeAI)
-- Script referido de diffusers: `krea2_reference.py`
+- Repositorio en Hugging Face: https://huggingface.co/nishiyanto/ComfyUI-ElizaNano
+- Notebook de verificacion en T4 citado en el README: `ElizaNano_v2_Push_and_Run.ipynb` (ruta relativa al repositorio, no se proporciona URL directa)
+- No se ha encontrado ningun paper, blog, demo ni otro enlace en la informacion proporcionada.

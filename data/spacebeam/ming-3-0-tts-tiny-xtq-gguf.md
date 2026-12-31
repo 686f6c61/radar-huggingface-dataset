@@ -2,80 +2,95 @@
 
 ## Resumen
 
-Ming-3.0-tts-tiny-XTQ-GGUF es una distribucion cuantizada en formato GGUF de un modelo de sintesis de voz (text-to-speech) denominado Ming-3.0-tts-tiny, publicada por el usuario Spacebeam en Hugging Face. El sufijo XTQ indica una variante de cuantizacion de muy baja precision orientada a reducir el peso de los pesos, y "tiny" sugiere una version reducida del modelo base Ming-3.0 en su modalidad TTS.
+Ming-3.0-tts-tiny-XTQ-GGUF es un artefacto GGUF lossless del modelo de síntesis de voz inclusionAI/Ming-3.0-tts-tiny, publicado por Spacebeam. No es un modelo nuevo: es una conversión sin pérdida (BF16/F32, sin recuantización) del modelo base a un formato empaquetado en manifiesto JSON más cinco shards GGUF, producido por el conversor XTQ F6 bajo el esquema `ming-gguf-v1`.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo de sintesis de voz en entornos con recursos limitados, al estilo de otras distribuciones GGUF para inferencia local. Sin embargo, el repositorio es extremadamente reciente (publicado el 28 de diciembre de 2026), no registra descargas ni interacciones, y la model card apenas contiene la linea de licencia.
+El modelo original integra un backbone de arquitectura `bailingmoe3` (geometría Ling V3 tiny/Ming) con expertos fusionados en arrays y un sidecar TTS que contiene el VAE de audio, el DiT, el CFM, el agregador y las cabezas de síntesis. En total son 8.981.004.468 parámetros y 17.962.089.128 bytes de tensores, empaquetados en un repositorio de 18,0 GB.
 
-Conviene advertir que el tamano del repositorio (18.0 GB) es anormalmente grande para un modelo etiquetado como "tiny" y cuantizado en XTQ, lo que indica o bien la inclusion de multiples variantes de cuantizacion en el repositorio, o bien un fallo de empaquetado. No hay informacion sobre arquitectura, numero de parametros, contextos ni idiomas.
+Su relevancia es de infraestructura más que de modelado: permite ejecutar un TTS MoE de ~9.000 millones de parámetros en un formato compactado y verificable (SHA-256 por shard y manifiesto firmado), con soporte declarado para chino, inglés y español. Un caveat importante: no es un GGUF de un solo archivo para llama.cpp y necesita el codificador de altavoz externo `campplus.onnx` para sintetizar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de sintesis de voz, forma del backbone no especificada) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Backbone `bailingmoe3` (MoE, geometría Ling V3 tiny/Ming) + sidecar TTS (VAE de audio, DiT, CFM, agregador y cabezas) |
+| Parametros totales | 8.981.004.468 (metadatos del Hub: 7.893.392.800 para los pesos del backbone) |
+| Parametros activos | no disponible (el backbone declara 128 expertos fusionados en arrays, sin dato de expertos activos por token) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | XTQ (variante de cuantizacion extrema); otras variantes no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | GGUF |
-| Tamano del repositorio | 18.0 GB |
-| Pipeline en Hugging Face | no disponible |
+| Tipos de cuantizacion | LGUF lossless únicamente (BF16 en su mayoría y F32 en 59 tensores); no se publican artefactos Q8/Q4; los experimentos Q8_0 fallaron las puertas de calidad de audio (ASR/log-mel) y no se publicaron |
+| Idiomas soportados | zh, en, es |
+| Licencia | MIT (herencia de inclusionAI/Ming-3.0-tts-tiny; ver LICENSE y NOTICE) |
+| Formato de pesos | GGUF en formato manifest-first F6: `ming-tts.sidecar.json` + 4 shards de backbone + 1 shard de sidecar TTS |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo. Por el identificador (tts) y el formato (GGUF), se trata de un sistema de sintesis de voz a partir de texto, pero se desconoce si utiliza un transformer decoder autoregresivo, un modelo acustico con vocoder deliberadamente acoplado, un modelo difusor o una arquitectura hibrida. Tampoco se especifica el vocoder empleado ni la frecuencia de muestreo del audio generado.
+El artefacto no reentrena ni modifica el modelo base. La conversión parte de la revisión `4eda056fd56d6e368514b6f0aac6271f6e486f6c` de inclusionAI/Ming-3.0-tts-tiny (10.285 tensores, 17.962.089.128 bytes, 10.226 BF16 + 59 F32) y la reempaqueta en 1.528 tensores de artefacto. El backbone tiene 526 tensores (467 BF16 + 59 F32) y mapea 10.226 tensores BF16 y 59 F32 de origen: los 128 expertos se fusionan en arrays de expertos y `kv_b_proj` se divide en `attn_k_b`/`attn_v_b`, sin cambio de dtype ni recuantización. El sidecar TTS tiene 1.002 tensores, todos BF16, conservando los nombres originales del repositorio de Hugging Face.
 
-No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas como RLHF, DPO o fine-tuning supervisado, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El prefijo XTQ alude a una cuantizacion agresiva, pero no se documenta el esquema concreto (bits, granularidad por capa o grupo, tipo de cuantizacion: simetrica, asimetrica, etc.).
+Los datos de entrenamiento del modelo base no están disponibles en la información proporcionada. El paquete embebe la configuración completa (170 claves), las tablas del tokenizador (157.177 tokens reales más padding, con semántica literal de tipo 4) y el contrato de protocolo de prompt/tarea denominado `thinking_v1`. El layout es manifest-first: un manifiesto JSON canónico (`sharding.backbone.shard_count = 4`, `sharding.tts_sidecar.shard_count = 1`, `shard_max_bytes = 4294967296`, alineación 32) más directorios `backbone/` y `sidecar/` cuyas rutas relativas deben mantenerse intactas. La verificación se realiza con el verificador de manifiestos de XTQ (por ejemplo, `python3 tools/gguf/verify_manifest.py --dir ... --expect-manifest-sha256 3ec3a219...`), que debe reportar `ming-verify-manifest: OK`.
 
 ## Capacidades
 
-- Sintesis de voz a partir de texto (text-to-speech), segun indica el identificador del repositorio.
-- Generacion de audio en formato compatible con el ecosistema GGUF, previsiblemente mediante herramientas tipo llama.cpp o ggml.
-- Capacidades de control de voz (expresividad, emociones, hablante, velocidad): no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio de entrada, clonacion de voz): no disponible.
+- Síntesis de voz (text-to-speech) con salida de audio, pipeline `text-to-speech`.
+- Síntesis multilingüe en chino, inglés y español.
+- Control de locutor mediante el codificador de altavoz externo `campplus.onnx`.
+- Protocolo de prompt y tarea definido por contrato (`thinking_v1`), aunque su comportamiento funcional no se detalla en la documentación.
+- Verificación de integridad criptográfica por shard (SHA-256) y por manifiesto.
+- Carga determinista desde 5 shards GGUF con alineación 32 y conjuntos de tensores preservados sin cambios de precisión.
+- No se documentan capacidades de tool calling, function calling, agentes, visión, razonamiento long-context ni modos de audio adicionales.
 
 ## Casos de uso
 
-- Sintesis de voz offline en aplicaciones de escritorio: el formato GGUF permite integrar el modelo en herramientas locales que no dependen de una API en la nube, siempre que se identifique la variante concreta de cuantizacion a descargar.
-- Generacion de avisos y locuciones en sistemas embebidos o de baja potencia: si la variante "tiny" cumple lo que sugiere su nombre, se podria usar para leer avisos de sistema o alertas en dispositivos con poca memoria.
-- Accesibilidad: conversion de texto a voz para lectores de pantalla en aplicaciones que requieran procesamiento local por privacidad, evitando enviar contenido sensible a servicios externos.
-- Prototipado rapido de interfaces de voz: desarrollo de demos y pruebas de concepto de asistentes conversacionales donde el TTS sea un componente sustituible.
-- Generacion de audio para contenidos educativos: narracion de materiales didacticos en lotes, siempre que se verifique la calidad de la voz y el idioma efectivamente soportado.
-- Evaluacion comparativa de cuantizaciones: el repositorio puede servir para estudiar la degradacion de calidad de un TTS al aplicar cuantizacion XTQ frente a variantes de mayor precision, dado que el repo ocupa 18 GB y probablemente agrupa varias de ellas.
+- Doblaje y locución multimedia offline: el paquete de 18 GB y 5 shards se puede montar en un servidor local y alimentar con guiones; al ser lossless en BF16/F32, preserva exactamente la calidad numérica del modelo original, algo crítico en producción de audio.
+- Aplicaciones de lectura en voz alta en español, chino e inglés: un mismo artefacto cubre los tres idiomas declarados, reduciendo a un solo despliegue la gestión de varios motores TTS de pago.
+- Pipelines de verificación de cadena de suministro: los SHA-256 listados en `SHA256SUMS` y el manifiesto con digest `3ec3a219409efca1626b76626df11108854b11bdd56eb8be4f184d96c77f4be7` permiten auditar en CI la integridad de los pesos antes de desplegarlos, algo posible solo porque el formato embebe las huellas.
+- Empaquetado y distribución en entornos air-gapped: los 4 shards de backbone (cada uno por debajo de los 4.295.718.496 bytes) encajan en límites de archivos de 4 GiB, facilitando copias en sistemas de ficheros o repositorios con esa restricción.
+- Experimentación con modelos TTS MoE de ~9.000 millones de parámetros desde Python: los scripts de conversión y verificación viven en `tools/gguf/` del motor XTQ y permiten inspeccionar la correspondencia tensor a tensor entre origen y artefacto.
+- Bases de referencia para evaluaciones de cuantización: al actuar como artefacto de referencia lossless, sirve para medir la degradación ASR/log-mel de futuras variantes cuantizadas, que en este caso Q8_0 no superó las puertas de calidad.
+- Integración en servicios compatibles con endpoints: el tag `endpoints_compatible` indica que el repositorio puede consumirse desde el backend de endpoints de Hugging Face, útil para pruebas remotas sin montar el motor local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No existen datos de calidad de audio (MOS, MCD, WER), latencia ni throughput en la model card ni en los metadatos del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el numero de parametros ni el tamano de la variante XTQ concreta.
-- El repositorio ocupa 18.0 GB en total, aunque esto puede incluir varias cuantizaciones y no implica que una sola variante requiera esa memoria.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible; a falta de datos de parametros no se puede confirmar.
-- Opciones de despliegue: GGUF sugiere compatibilidad con llama.cpp y, previsiblemente, Ollama o servidores basados en ggml; no se documenta soporte para vLLM, TGI ni frameworks especificos de TTS.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. El artefacto ocupa 17.962.089.128 bytes de tensores (18,0 GB de repositorio) en BF16/F32; como referencia de orden de magnitud, la carga completa de los pesos supera los 17 GB de memoria, más las estructuras de activación no documentadas.
+- No existe versión cuantizada: no hay Q8/Q4 publicados, por lo que no se pueden dar cifras de VRAM reducida. Los intentos Q8_0 fallaron las puertas de calidad de audio (ASR/log-mel).
+- GPU recomendadas: no disponible. La verificación documentada se realizó en un host sin GPU («red CPU-only host»), lo que confirma que el formato puede manipularse sin acelerador, pero no se publican requisitos de inferencia.
+- ¿Cabe en GPU de consumo? No disponible. Con más de 17 GB en BF16, no cabe en tarjetas de 16 GB ni en configuraciones de 24 GB sin material externo o particionado no documentado.
+- Opciones de despliegue: exclusivamente el cargador/verificador GGUF F6 de XTQ (esquema `ming-gguf-v1`). No es compatible con llama.cpp ni con cargadores GGUF genéricos, y no se documenta soporte para vLLM, TGI, Ollama ni llama.cpp.
+- Dependencia externa obligatoria: el frontend de audio requiere `campplus.onnx` (28.303.423 bytes, SHA-256 `a6ac6a63997761ae2997373e2ee1c47040854b4b759ea41ec48e4e42df0f4d73`), que no se redistribuye en el repositorio y debe obtenerse del paquete original. El paquete de seis archivos por sí solo no puede sintetizar.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de otros modelos TTS en formato GGUF con los que comparar parametros, contexto, rendimiento ni licencia.
+No se dispone de datos de rendimiento ni de especificaciones de longitud de contexto para comparar frente a alternativas comparables. La información proporcionada solo identifica el modelo base y una convención de nombres de otros artefactos del mismo motor.
+
+| Modelo | Parametros | Contexto | Lenguas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ming-3.0-tts-tiny-XTQ-GGUF (este) | 8.981.004.468 | no disponible | zh, en, es | MIT | GGUF F6 manifest-first (manifiesto + 5 shards) | Hugging Face, 1535 descargas, 1 like, publicado el 2026-12-28 |
+| inclusionAI/Ming-3.0-tts-tiny (modelo base) | no disponible | no disponible | no disponible en la información | MIT (herencia) | pesos HF de origen (BF16/F32) | Hugging Face |
+| Ling-3.2-air-Maya-GGUF (referencia de convención de nombres) | no disponible | no disponible | no disponible | no disponible | GGUF del motor Maya | no disponible |
+| gemini/spacebeam/speach.samuel159 Analisis | | | | | | |
 
 ## Limitaciones y advertencias
 
-- Informacion documental minima: la model card solo contiene la declaracion de licencia MIT; no hay descripcion tecnica, instrucciones de uso ni notas de version.
-- Repositorio sin validacion publica: 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de que la cuantizacion haya sido probada por terceros.
-- Tamano del repositorio anormalmente alto (18.0 GB) para un modelo "tiny": hay que verificar que variantes incluye y cual corresponde a XTQ antes de descargar.
-- Riesgo de calidad reducida: una cuantizacion extrema (XTQ) en un modelo TTS puede degradar la naturalidad y la inteligibilidad de la voz generada; no hay metricas que lo confirmen ni lo descarten.
-- Idiomas soportados desconocidos: no se puede asumir que el modelo genere voz en castellano.
-- Sin datos sobre sesgos del hablante, calidad del vocoder ni comportamiento ante texto fuera de distribucion.
-- Licencia MIT: permisiva para uso comercial, pero sin garantias; responsabilidad del usuario verificar los derechos del modelo base Ming-3.0 del que deriva.
-- Uso en produccion desaconsejado hasta disponer de documentacion tecnica y evaluaciones reproducibles.
+- No es un GGUF estándar: los archivos esperan un layout manifest-first dentro del mismo directorio (`ming-tts.sidecar.json` + `backbone/` + `sidecar/`); el loading en llama.cpp, Ollama o cualquier cargador GGUF genérico fallará.
+- Requiere un asset externo no incluido (`campplus.onnx`, ~28,3 MB) para la síntesis; sin él, el bundle de seis archivos no produce audio.
+- El modelo es solo lossless: no se han publicado variantes cuantizadas y los experimentos Q8_0 no superaron las puertas de calidad ASR/log-mel, por lo que el despliegue exige la huella completa de ~18 GB.
+- El artefacto no cambia el modelo, por lo que hereda íntegramente los sesgos de datos de entrenamiento, los riesgos de alucinación en la prosodia o en la lectura de texto y las limitaciones idiomáticas del modelo base; estas no están documentadas en la información disponible.
+- No se proporciona longitud de contexto, número de parámetros activos ni datos de latencia, lo que impide dimensionar despliegues de producción con cifras propias.
+- La verificación documentada se ejecutó en un host sin GPU; no hay evidencia publicada de inferencia end-to-end en aceleradores.
+- Licencia MIT heredada del upstream: permite uso comercial, pero deben respetarse `LICENSE` y `NOTICE`; el asset `campplus.onnx` tiene sus propios términos y debe obtenerse del repositorio original.
+- Metadatos incompletos en el Hub: el campo de idiomas figura como «no disponibles» a nivel de repositorio aunque la model card declara `zh`, `en` y `es`; el campo `base_model` tampoco aparece en los metadatos devueltos aunque sí en el README.
+- Repositorio muy reciente (creado el 2026-12-28, 1 like, 1535 descargas): no existe historial de uso en producción ni issues públicos recogidos en la información.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Spacebeam/Ming-3.0-tts-tiny-XTQ-GGUF
+- Repositorio del artefacto: https://huggingface.co/Spacebeam/Ming-3.0-tts-tiny-XTQ-GGUF
+- Commit de publicación: https://huggingface.co/Spacebeam/Ming-3.0-tts-tiny-XTQ-GGUF/commit/83b589ac2eb60e557106668f894030527e0c4ec5
+- Modelo base: https://huggingface.co/inclusionAI/Ming-3.0-tts-tiny
+- Revisión del modelo base: 4eda056fd56d6e368514b6f0aac6271f6e486f6c
+- Conversor XTQ: `tools/gguf/ming_convert.py` (commit `030d263e481dc30410bcd0985a82581a323635cd`)
+- Verificador de manifiestos XTQ: `tools/gguf/verify_manifest.py`
+- Convención de nombres de referencia: Ling-3.2-air-Maya-GGUF (sin URL en la información disponible)
+- Asset externo exigido: `campplus.onnx` (SHA-256 `a6ac6a63997761ae2997373e2ee1c47040854b4b759ea41ec48e4e42df0f4d73`, no redistribuido)

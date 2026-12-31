@@ -5,7 +5,7 @@
   "author": "snapwre",
   "url": "https://huggingface.co/snapwre/hohe-asr-afaan-oromo",
   "created_at": "2026-12-15T14:09:25.000Z",
-  "updated_at": "2026-12-15T14:17:03.000Z",
+  "updated_at": "2026-12-30T21:30:35.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -23,10 +23,16 @@
     "ethiopia",
     "speech-recognition",
     "ctc",
+    "dataset-et",
     "om",
+    "dataset:DigitalUmuganda/Afrivoice_Ethiopia",
+    "dataset:snapwre/afaan-oromoo-speech",
+    "arxiv:2603.23654",
+    "arxiv:2602.02734",
     "base_model:badrex/Ethio-ASR-multilingual-600M",
     "base_model:finetune:badrex/Ethio-ASR-multilingual-600M",
     "license:cc-by-4.0",
+    "model-index",
     "endpoints_compatible",
     "region:us"
   ],
@@ -50,6 +56,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "WAXAL orm_asr v1, test (3,782 clips)",
+      "metric": "WER (greedy)",
+      "value": 23.16
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "WAXAL orm_asr v1, test (3,782 clips)",
+      "metric": "CER (greedy)",
+      "value": 5.92
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "WAXAL orm_asr v1, test (3,782 clips)",
+      "metric": "WER (with the 5-gram in lm/)",
+      "value": 21.13
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS om_et, test (41 clips)",
+      "metric": "WER (greedy)",
+      "value": 64.49
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS om_et, test (41 clips)",
+      "metric": "CER (greedy)",
+      "value": 18.73
+    }
+  ],
   "sources": []
 }

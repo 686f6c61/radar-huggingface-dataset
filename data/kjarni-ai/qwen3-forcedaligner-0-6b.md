@@ -2,92 +2,93 @@
 
 ## Resumen
 
-Qwen3-ForcedAligner-0.6B es un modelo de alineamiento forzado (*forced alignment*) de audio y texto desarrollado originalmente por Qwen (Alibaba) y redistribuido sin cambios por kjarni-ai para su uso desde la librería Kjarni. Dado un audio y su transcripción, el modelo devuelve las marcas temporales de inicio y fin de cada palabra con una resolución de 80 ms, lo que permite sincronizar transcripciones con la señal de voz.
+Qwen3-ForcedAligner-0.6B en la distribucion de kjarni-ai es una copia sin modificar del alineador forzado de Qwen para Qwen3-ASR, reempaquetada para ejecutarse localmente con la libreria Kjarni. Dado un audio y su transcripcion, el modelo devuelve las marcas temporales de inicio y fin de cada palabra con una resolucion de 80 ms. Es, por tanto, un componente de post-procesado de ASR, no un modelo de reconocimiento de voz completo.
 
-El modelo se basa en la familia Qwen3 y cuenta con 917.728.896 parámetros de pesos completos según los metadatos del Hub, con un repositorio de 1,8 GB. Se integra en Kjarni (a partir de la versión 0.9.3) como paso posterior a la transcripción de Qwen3-ASR: cuando se solicitan marcas temporales por palabra o identificación de hablantes, Kjarni descarga y carga este modelo automáticamente y lo ejecuta en CPU.
+El modelo resuelve un problema concreto: convertir transcripciones en texto plano en subtitulos sincronizados, diarizacion aproximada por palabra o indices navegables sobre audio. Con 917.728.896 parametros de peso y un repositorio de 1,8 GB, su tamano permite ejecutarlo en CPU dentro del flujo de Kjarni, lo que lo hace util para pipelines offline donde no se quiere depender de un servicio en la nube.
 
-Su relevancia actual radica en que cubre una necesidad concreta de los pipelines de ASR en abierto: obtener alineamientos a nivel de palabra en local, sin depender de servicios en la nube, con soporte para once idiomas y una licencia Apache 2.0 permisiva.
+Su relevancia actual radica en que cubre 11 idiomas (chino, ingles, cantonés, frances, aleman, italiano, japones, coreano, portugues, ruso y espanol) con un unico checkpoint pequeno, bajo licencia Apache 2.0, y se integra con el transcriber Qwen3-ASR de Kjarni para activar marcas de tiempo por palabra y hablantes desde la version 0.9.3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 (familia Qwen3-ASR), tarea de token-classification para alineamiento forzado |
-| Parametros totales | 917.728.896 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (pipeline declarado: token-classification, familia qwen3_asr) |
+| Parametros totales | 917.728.896 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | zh, en, yue, fr, de, it, ja, ko, pt, ru, es |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen3 de la familia Qwen3-ASR y se emplea como cabecera de clasificación de tokens para alinear una transcripción con su audio. La salida son marcas temporales de inicio y fin por palabra con una granularidad de 80 ms. No se dispone de información pública sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF o DPO.
+La model card no describe la arquitectura interna ni el proceso de entrenamiento del alineador: no se indica numero de capas, dimensiones, mecanismo de atencion, volumen de datos de entrenamiento ni si hubo etapas de ajuste fino supervisado o preferencias. Lo unico documentado es que se trata de Qwen/Qwen3-ForcedAligner-0.6B-hf sin cambios, con etiqueta de pipeline token-classification y familia qwen3_asr, lo que sugiere un modelo de clasificacion de tokens sobre representaciones de audio y texto para predecir fronteras de palabra.
 
-El repositorio de kjarni-ai es una réplica sin modificaciones del modelo original de Qwen (`Qwen/Qwen3-ForcedAligner-0.6B-hf`), empaquetada para que Kjarni la cargue localmente. Según la model card, los tiempos producidos por Kjarni coinciden con los del aligner de transformers en los clips de prueba del autor. La integración con Kjarni permite solicitar marcas temporales por palabra o identificación de hablantes a partir de un transcriber Qwen3-ASR, ejecutando la inferencia en CPU.
+El detalle tecnico mas relevante que si aparece es la resolucion temporal de 80 ms por paso, y que en japones, al no haber espacios entre palabras, Kjarni aplica un port del segmentador de nagisa (modelo auxiliar kjarni-ai/nagisa-ja, 13 MB) para partir el texto antes de alinear, replicando el comportamiento del procesador de transformers. El modelo base incluye un processor propio que realiza esa misma segmentacion.
 
 ## Capacidades
 
-- Alineamiento forzado de audio y transcripción con marcas de inicio y fin por palabra.
-- Resolución temporal de 80 ms.
-- Soporte de once idiomas: chino, inglés, cantonés, francés, alemán, italiano, japonés, coreano, portugués, ruso y español (coreano a partir de Kjarni 0.9.6; en otros idiomas los segmentos no tienen palabras).
-- Integración con Qwen3-ASR para obtener marcas temporales por palabra y detección de hablantes.
-- Ejecución en local y sin conexión (offline), con descarga de aproximadamente 1,8 GB en el primer uso.
-- API disponible en línea de comandos, Python, Rust, C#, C++23 y Go a través de Kjarni.
-- No es un modelo generativo: su tarea es la clasificación de tokens para alineamiento, no la generación de texto ni el razonamiento.
+- Alineacion forzada de audio y transcripcion: devuelve inicio y fin de cada palabra en segundos.
+- Resolucion temporal de 80 ms por paso.
+- Soporte multilingue en 11 idiomas: chino, ingles, cantonés, frances, aleman, italiano, japones, coreano, portugues, ruso y espanol.
+- Integracion con Qwen3-ASR en Kjarni para generar marcas de tiempo por palabra y soporte de hablantes en las transcripciones.
+- Ejecucion en CPU y descarga bajo demanda (aproximadamente 1,8 GB) en el primer uso.
+- API disponible desde Kjarni en linea de comandos, Python, Rust, C#/C++, Go y FFI.
+- Segmentacion de japones mediante el modelo auxiliar kjarni-ai/nagisa-ja.
+- En idiomas no cubiertos, los segmentos se devuelven sin palabras alineadas.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes.
 
 ## Casos de uso
 
-- Subtitulado y karaoke: sincronizar cada palabra de una transcripción con su instante exacto de pronunciación para generar subtítulos resaltados palabra a palabra.
-- Edición de vídeo y podcast: localizar con precisión el inicio y fin de cada palabra para cortar, censurar o resegmentar audio en función del contenido hablado.
-- Análisis forense y de cumplimiento: verificar que una transcripción corresponde realmente al audio y localizar pasajes concretos dentro de grabaciones largas.
-- Pipelines de ASR en producción: añadir marcas temporales por palabra a las salidas de Qwen3-ASR sin salir del entorno local ni enviar audio a servicios externos.
-- Búsqueda sobre audio: indexar palabras con sus instantes para permitir búsquedas de texto que devuelvan el momento exacto en el que se pronunció un término.
-- Investigación lingüística y fonética: obtener alineamientos a nivel de palabra en once idiomas para estudios de duración, pausas y ritmo del habla.
-- Diarización asistida: combinado con la detección de hablantes de Kjarni, asignar palabras a segmentos de hablante con marcas temporales consistentes.
+- Generacion de subtitulos sincronizados (SRT/VTT): transcribir con Qwen3-ASR y pasar el resultado por el alineador para obtener marcas de inicio y fin por palabra con precision de 80 ms, suficiente para subtitulos legibles y para resaltado tipo karaoke.
+- Edicion de video y post-produccion: obtener un indice temporal por palabra que permita cortar, buscar o reemplazar fragmentos concretos de una locucion sin revisar el audio manualmente.
+- Indexacion y busqueda sobre archivos de audio: almacenar cada palabra con su intervalo temporal para que un buscador devuelva el segundo exacto en el que se pronuncia un termino en podcasts, clases o reuniones.
+- Analisis de reuniones y entrevistas: combinar las marcas por palabra con la deteccion de hablantes de Kjarni para construir actas con atribucion de intervenciones y tiempos, util en entornos donde no se puede enviar audio a la nube.
+- Investigacion en fonetica y analisis del habla: extraer duraciones por palabra y pausas entre palabras para estudios de ritmo, velocidad de habla o comparativas entre hablantes e idiomas.
+- Transcripcion offline en dispositivos o entornos aislados: al ejecutarse en CPU y descargarse una sola vez, encaja en equipos sin GPU o con conectividad restringida, por ejemplo auditoria interna o cumplimiento normativo con datos que no deben salir de la organizacion.
+- Evaluacion de calidad de ASR: comparar las fronteras temporales devueltas por distintos transcriptores sobre el mismo audio para detectar desalineaciones o palabras omitidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente indica que los tiempos producidos por Kjarni coinciden con los del aligner de transformers en los clips de prueba del autor, sin cifras comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica referencia cualitativa de la model card es que los tiempos de Kjarni coinciden con los del aligner de transformers en sus clips de prueba, sin cifras asociadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El modelo se ejecuta en CPU según la model card.
-- GPU recomendadas: no disponible; la integración documentada de Kjarni utiliza CPU.
-- Cabe en GPU de consumo: no disponible (no se documentan requisitos de GPU).
-- Despliegue: a través de la librería Kjarni (CLI, Python, Rust, C#, C++23 y Go); no se documentan opciones vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Tamaño en disco: aproximadamente 1,8 GB, descargado en el primer uso.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 917.728.896 parametros y pesos safetensors en un repositorio de 1,8 GB, la inferencia en precision completa ronda los 2 GB de memoria y en cuantizacion de 8 bits o 4 bits se reduciria aproximadamente a la mitad o a un cuarto, aunque esos formatos no estan documentados para este checkpoint.
+- GPU recomendadas: no disponibles en la documentacion; el modelo esta pensado para ejecutarse en CPU dentro de Kjarni.
+- Cabe en GPU de consumo: si, por volumen de parametros cabe en tarjetas con 4 GB o mas de VRAM, aunque la unica ruta de despliegue documentada es CPU via Kjarni.
+- Opciones de despliegue: Kjarni (CLI, Python, Rust, C#, C++, Go) y, al ser una copia sin cambios de Qwen/Qwen3-ForcedAligner-0.6B-hf, la ruta de transformers propia del modelo base. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles; solo se indica ejecucion en CPU y que las marcas se producen en pasos de 80 ms.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de este modelo ni de alternativas comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia estructural, el modelo se apoya en la familia Qwen3-ASR de Qwen (mismo autor original, licencia Apache 2.0) y se distribuye empaquetado para Kjarni.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-ForcedAligner-0.6B (kjarni-ai) | 917.728.896 | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-ForcedAligner-0.6B-hf | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Otras alternativas de alineamiento forzado | no disponible | no disponible | no disponible | no disponible | no disponible |
+| kjarni-ai/Qwen3-ForcedAligner-0.6B | 917.728.896 | no disponible | 11 | Apache 2.0 | Hugging Face y libreria Kjarni |
+| Qwen/Qwen3-ForcedAligner-0.6B-hf | 0.6B (metadatos no disponibles) | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face y transformers |
+| Otros alineadores forzados (por ejemplo, familias tipo wav2vec2 CTC o Montreal Forced Aligner) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa se limita al modelo base y a categorias genericas: la informacion proporcionada no incluye datos verificables de otros alineadores que permitan contrastar parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de clasificación de tokens para alineamiento, no un modelo generativo; no debe usarse para generar texto, responder preguntas ni razonar.
-- En idiomas distintos de chino, cantonés, inglés, francés, alemán, italiano, portugués, ruso, español y coreano, los segmentos resultantes no incluyen palabras.
-- El soporte de coreano en Kjarni requiere la versión 0.9.6 o superior.
-- La resolución temporal es de 80 ms; no se documenta precisión subpalabra.
-- No se documentan sesgos, tasas de error por idioma ni comportamiento ante audio ruidoso o solapamiento de hablantes.
-- La licencia Apache 2.0 permite uso comercial, pero al ser una réplica del modelo original conviene revisar también las condiciones del repositorio base de Qwen.
-- La integración documentada se realiza a través de Kjarni; no se documentan formatos de despliegue alternativos (por ejemplo, GGUF o servidores de inferencia estándar).
-- El número de descargas (55) y de likes (0) es bajo, por lo que la validación comunitaria del paquete es limitada.
+- No es un modelo de reconocimiento de voz: necesita el audio y su transcripcion ya generada; no transcribe por si mismo.
+- Cobertura limitada a 11 idiomas; en el resto, Kjarni devuelve segmentos sin palabras alineadas.
+- El japones requiere el modelo auxiliar kjarni-ai/nagisa-ja (13 MB) para segmentar palabras, con la dependencia adicional que ello implica.
+- La resolucion temporal es de 80 ms, insuficiente para tareas que exijan precision de milisegundos (por ejemplo, sincronizacion musical o analisis de consonantes aisladas).
+- No se documentan sesgos conocidos, pero el checkpoint procede de Qwen3-ASR y hereda los sesgos y limitaciones de su corpus de entrenamiento, no descritos en la model card.
+- Riesgo de alucinacion: no aplica como generacion de texto, pero si pueden producirse alineaciones erroneas cuando la transcripcion no coincide con el audio (palabras omitidas, insertadas o mal escritas).
+- Uso comercial permitido por la licencia Apache 2.0, siempre que las restricciones del modelo base sean compatibles, lo cual la model card afirma al ser "Apache 2.0, as the original".
+- La model card no ofrece datos de benchmarks ni de latencia, por lo que cualquier decision en produccion exige una evaluacion propia sobre audio del dominio objetivo.
+- La integracion de coreano y japones exige versiones minimas de Kjarni (0.9.6 y 0.9.7 respectivamente); versiones anteriores pueden no soportarlo correctamente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kjarni-ai/Qwen3-ForcedAligner-0.6B
+- Repositorio Hugging Face: https://huggingface.co/kjarni-ai/Qwen3-ForcedAligner-0.6B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B-hf
-- Kjarni: https://kjarni.ai
-- Repositorio de Kjarni: https://github.com/kjarni-ai/kjarni
-- Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
-- README de instalación de Kjarni: https://github.com/kjarni-ai/kjarni#install
-- Cliente Go de Kjarni: https://github.com/kjarni-ai/kjarni-go
+- Segmentador japones auxiliar: https://huggingface.co/kjarni-ai/nagisa-ja
+- Sitio de Kjarni: https://kjarni.ai
+- Repositorio y releases de Kjarni: https://github.com/kjarni-ai/kjarni
+- Cliente Go: https://github.com/kjarni-ai/kjarni-go
 - Audio de ejemplo: https://qianwen-res.oss-cn-beijing.aliyuncs.com/Qwen3-ASR-Repo/asr_en.wav

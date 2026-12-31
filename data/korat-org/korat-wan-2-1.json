@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "korat-org/Korat-Wan-2.1",
+  "slug": "korat-org-korat-wan-2-1",
+  "author": "korat-org",
+  "url": "https://huggingface.co/korat-org/Korat-Wan-2.1",
+  "created_at": "2026-12-31T14:25:33.000Z",
+  "updated_at": "2026-12-31T14:33:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "korat",
+    "base_model:Wan-AI/Wan2.1-I2V-14B-480P",
+    "base_model:finetune:Wan-AI/Wan2.1-I2V-14B-480P",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1747006992,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "Wan-AI/Wan2.1-I2V-14B-480P, google/umt5-xxl, lightx2v/Wan2.1-I2V-14B-480P-StepDistill-CfgDistill-Lightx2v",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Korat — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Korat",
+      "snippet": "Le korat est une race naturelle ancienne : les premières descriptions pouvant lui être rapportées se trouvent dans le Tamra Maew …"
+    },
+    {
+      "title": "Korat : caractéristiques, caractère, santé, prix...",
+      "url": "https://www.chatsdumonde.com/races-de-chats/korat-2102.php",
+      "snippet": "Vous envisagez ou venez d'adopter un Korat ? Photos, vidéos, éleveurs, annonces, et ce qu’il faut savoir pour le rendre heureux et …"
+    },
+    {
+      "title": "Korat - FFF - Le site de la Fédération Féline Française",
+      "url": "https://www.fff-asso.fr/race/korat/",
+      "snippet": "Le Korat est donc un chat très ancien qui a très peu changé par rapport aux dessins de cette époque le représentant. Le nom de …"
+    },
+    {
+      "title": "Korat - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Korat",
+      "snippet": "The Korat cat (Thai: โคราช, มาเลศ, สีสวาด, RTGS: Khorat, Malet, Si sawat) is a silver-tipped blue-grey, short-haired breed of …"
+    },
+    {
+      "title": "Chat Korat : caractère, santé, prix, Korat ou Chartreux ?",
+      "url": "https://lebonchat.fr/races-de-chat/korat/",
+      "snippet": "Sep 29, 2026 · Le Korat est un chat joueur, fidèle et très attaché à ses humains. Il s’attache fortement à sa famille et à son lieu de …"
+    }
+  ]
+}

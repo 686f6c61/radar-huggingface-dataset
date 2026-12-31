@@ -2,97 +2,93 @@
 
 ## Resumen
 
-Whisper-Small-Khmer-Final-v5 es un modelo de reconocimiento automático del habla (ASR) desarrollado por el usuario phonsobon, consistente en un ajuste fino (fine-tuning) del modelo Whisper Small de OpenAI especializado en el idioma jemer (khmer). El modelo parte de la variante phonsobon/Whisper-Small-Khmer-V2-Gov y se entrena sobre una colección extensa de datasets propios orientados a ASR en jemer, con algo de cobertura en inglés. Con 241,7 millones de parámetros, se posiciona como una alternativa ligera para transcripción en un idioma de bajos recursos como el jemer, donde los modelos multilingües genéricos suelen rendir de forma deficiente.
+Whisper-Small-Khmer-Final-v5 es un modelo de reconocimiento automático del habla (ASR) desarrollado por el usuario phonsobon, consistente en un ajuste fino (fine-tuning) del modelo Whisper Small de OpenAI especializado en jemer (khmer, codigo km) con soporte secundario de ingles. El modelo parte de phonsobon/Whisper-Small-Khmer-V2-Gov y ha sido entrenado sobre una mezcla de hasta 20 datasets distintos del propio autor, orientados a corpus gubernamentales, dominios especificos y datos abiertos en jemer.
 
-La relevancia del modelo radica en su enfoque específico: frente a Whisper Small original, que cubre 99 idiomas pero con calidad desigual, este ajuste concentra el entrenamiento en jemer y en datos gubernamentales y de dominio público recopilados por el autor. El repositorio ocupa 29 GB, lo que refleja la inclusión de múltiples checkpoints y artefactos de entrenamiento, no solo los pesos finales. El acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
-
-La licencia Apache 2.0 permite uso comercial, aunque los resultados publicados por el autor (CER de 0,55 y WER de 3,11 sobre un conjunto de evaluación propio) indican que el rendimiento dista de ser production-ready para transcripción general, y deben interpretarse con cautela al no estar verificados de forma independiente.
+Con 241,7 millones de parametros, el modelo ocupa la categoria Small de la familia Whisper, lo que lo hace desplegable en GPU de consumo, aunque su rendimiento declarado en la evaluacion propia es limitado (CER de 0,55 y WER de 3,11 sobre 576 clips de retencion de 17 datasets). Su relevancia radica en la escasez de modelos ASR especificos para jemer: se trata de una contribucion comunitaria en un idioma de bajos recursos, publicada bajo licencia Apache 2.0 y con acceso restringido (gated) en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper Small) |
+| Arquitectura | Whisper (transformer encoder-decoder con atencion) |
 | Parametros totales | 241.734.912 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | jemer (km), ingles (en) |
-| Licencia | Apache 2.0 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (Whisper Small: ventanas de audio de 30 s por defecto) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; conversion a GGUF/otros no confirmada) |
+| Idiomas soportados | Jemer (km), ingles (en) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Whisper Small de OpenAI: un transformer encoder-decoder con aproximadamente 241 millones de parámetros, diseñado para recibir espectrogramas Mel de audio de hasta 30 segundos y generar transcripciones token a token. Whisper utiliza atención multi-cabeza estándar y un vocabulario multilingüe de tipo BPE; en este caso, el ajuste fino se ha orientado hacia jemer e inglés. No se dispone de información detallada sobre el número exacto de tokens de audio empleados ni sobre la composición precisa del dataset de entrenamiento.
+El modelo hereda la arquitectura Whisper de OpenAI en su variante Small: un transformer encoder-decoder con atencion, disenado para transcripcion de audio con ventanas de 30 segundos. El ajuste parte del checkpoint phonsobon/Whisper-Small-Khmer-V2-Gov y se entrena sobre una combinacion de datasets del autor, entre ellos phonsobon/khmer-ASR-Datasets, sus versiones v1, Data-Gov-Mix, Datasets-Gov (v1, v2, v3), ASR-kh-datasets-Gov (v1, v2), ASR-Date-Khm (v1), datasets-ASR-khmer-english (v1), datasets-asr-generate y openslr42-khmer-male. La mezcla cubre dominios gubernamentales, fechas/numeros y datos abiertos de jemer, lo que apunta a una especializacion en vocabulario administrativo y dominios especificos.
 
-El autor declara el uso de una amplia batería de datasets propios (khmer-ASR-Datasets, Data-Gov-Mix, Datasets-Gov, ASR-kh-datasets-Gov, ASR-Date-Khm, datasets-ASR-khmer-english, openslr42-khmer-male, entre otros), lo que sugiere una mezcla de datos gubernamentales, corpus públicos y grabaciones específicas. No se documenta en la información disponible si se aplicaron técnicas de RLHF, DPO ni innovaciones como decodificación especulativa o atención lineal; el modelo hereda el mecanismo de decodificación estándar de Whisper.
+No se dispone de informacion sobre el numero total de tokens de audio de entrenamiento, la composicion exacta de la mezcla, ni si se aplicaron tecnicas como RLHF o DPO (poco habituales en ASR). Tampoco se documentan innovaciones tecnicas adicionales mas alla del fine-tuning estandar sobre Whisper.
 
 ## Capacidades
 
-- Transcripción de audio a texto en jemer (km) e inglés (en).
-- Reconocimiento automático del habla (pipeline automatic-speech-recognition).
-- Manejo de audio de hasta 30 segundos por segmento, según la arquitectura Whisper.
-- Capacidad multilingüe limitada a los dos idiomas declarados (km, en).
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- No se documenta modo de pensamiento (thinking mode), visión ni audio más allá del ASR.
-- No se documenta traducción explícita entre idiomas, aunque Whisper Small base incluye tareas de traducción; el ajuste fino se orienta a transcripción.
+- Transcripcion de voz a texto (ASR) en jemer, con soporte secundario de ingles.
+- Identificacion de idioma entre jemer e ingles (heredada de Whisper).
+- Procesamiento de ventanas de audio de hasta 30 segundos en inferencia estandar de Whisper.
+- Reconocimiento de vocabulario especifico de dominios gubernamentales y administrativos en jemer, segun los datasets de entrenamiento.
+- Manejo de numeros y fechas en jemer y mixto jemer-ingles (por los datasets ASR-Date-Khm y datasets-ASR-khmer-english).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio generativo ni modo thinking.
 
 ## Casos de uso
 
-- Transcripción de reuniones y actas administrativas en jemer: el modelo puede convertir grabaciones de reuniones gubernamentales o institucionales en texto, aprovechando el entrenamiento sobre datasets de origen gubernamental (Data-Gov-Mix, Datasets-Gov).
-- Subtitulado de contenido audiovisual en jemer: útil para plataformas de vídeo o medios que necesiten generar subtítulos automáticos en un idioma con pocos recursos ASR, aunque la calidad debe validarse por segmento.
-- Digitalización de archivos orales: transcripción de entrevistas, testimonios o archivos históricos en jemer para su indexación y búsqueda textual.
-- Asistentes de voz para atención al ciudadano: integración en sistemas de atención telefónica o chat de voz en jemer, con la cautela de que el WER declarado exige revisión humana.
-- Investigación lingüística y corpus: generación de transcripciones preliminares para estudios de fonética o lingüística computacional del jemer, que luego se corrigen manualmente.
-- Evaluación comparativa de ASR de bajos recursos: servir como baseline ajustado para experimentos académicos sobre jemer e inglés, dado su tamaño reducido (241 M de parámetros) y licencia permisiva.
-- Transcripción bilingüe jemer-inglés en contextos educativos o de negocios, aprovechando la cobertura de ambos idiomas en el ajuste fino.
+- Transcripcion de documentos audiovisuales gubernamentales en jemer: el modelo ha sido afinado sobre corp ora administrativos del autor (Data-Gov-Mix, Datasets-Gov), por lo que es adecuado para digitalizar actas, anuncios y comunicados institucionales en jemer.
+- Subtitulado de contenido en jemer: al ser un modelo Whisper Small, puede desplegarse en pipelines de generacion de subtitulos con ventanas de 30 s, aunque la calidad debe validarse por su CER declarado de 0,55.
+- Investigacion en ASR de bajos recursos: el conjunto de datasets y checkpoints del autor sirve como linea base reproducible para experimentar en jemer, dado el escaso numero de modelos especializados disponibles.
+- Prototipado de asistentes de voz en jemer para entornos con recursos limitados: sus 241,7 M de parametros permiten ejecucion en GPU de consumo, adecuada para pruebas y demostraciones.
+- Transcripcion de conversaciones mixtas jemer-ingles: gracias a la mezcla de datos bilinguales (datasets-ASR-khmer-english) el modelo puede gestionar habla code-switching ocasional.
+- Normalizacion y transcripcion de fechas y numeros en jemer: el entrenamiento sobre ASR-Date-Khm orienta al modelo a manejar formularios, fechas y cifras tipicamente problematicos en transcripcion de dominios administrativos.
+- Evaluacion comparativa de arquitecturas en jemer: util para equipos que quieran medir la brecha de Whisper Small frente a Whisper Large en este idioma, dado el benchmark de referencia publicado.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+| Dataset | Metrica | Valor | Verificado |
+|---|---|---|---|
+| Khmer ASR held-out eval (576 clips de 17 datasets, phonsobon/khmer-ASR-Datasets, split held-out) | CER | 0,55 | No (datos declarados por el autor) |
+| Khmer ASR held-out eval (576 clips de 17 datasets, phonsobon/khmer-ASR-Datasets, split held-out) | WER | 3,11 | No (datos declarados por el autor) |
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| Khmer ASR held-out eval (576 clips de 17 datasets) | CER | 0,55 |
-| Khmer ASR held-out eval (576 clips de 17 datasets) | WER | 3,11 |
-
-No se han publicado otros resultados de benchmarks en la información disponible.
+Los resultados son los declarados en el model-index de la model card; no constan verificacion externa ni comparativas con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 241 M de parámetros, en fp32 requiere aproximadamente 1 GB de VRAM; en fp16, alrededor de 0,5 GB; en cuantización de 8 bits, menos de 0,5 GB (estimación basada en el tamaño de parámetros, no en mediciones publicadas).
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; RTX 3060, RTX 4060, RTX 4090, así como A100 o H100 para despliegues por lotes a gran escala.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU para inferencia no interactiva.
-- Opciones de despliegue: transformers (pipeline automatic-speech-recognition), vLLM no aplica de forma nativa a ASR, llama.cpp no soporta Whisper directamente; alternativas habituales son faster-whisper, WhisperX, Hugging Face Inference Endpoints y TGI no está orientado a ASR.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Parametros: 241,7 millones (Whisper Small), lo que supone en torno a 1 GB en fp32 y aproximadamente 0,5 GB en fp16 para los pesos.
+- VRAM estimada para inferencia: alrededor de 1-2 GB en fp16 para procesar ventanas de 30 s, dependiendo del framework.
+- GPU recomendadas: cualquier GPU moderna con 4 GB o mas de VRAM; funciona en RTX 3060/4060/4090, A10, A100 o H100 para despliegues con mayor concurrencia.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con 4 GB o mas de VRAM; tambien es viable en CPU para uso puntual.
+- Opciones de despliegue: el tag safetensors permite carga con transformers (pipeline automatic-speech-recognition) y despliegues con frameworks compatibles con Whisper como faster-whisper (requiere conversion a CTranslate2) o servidores tipo TGI si se adapta el formato. La disponibilidad de versiones GGUF no este confirmada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Contexto audio | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | CER jemer | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Whisper-Small-Khmer-Final-v5 | 241,7 M | km, en | 30 s (Whisper) | Apache 2.0 | Gated en Hugging Face |
-| Whisper Small (OpenAI) | 244 M | 99 idiomas | 30 s | MIT | Público |
-| Whisper Medium (OpenAI) | 769 M | 99 idiomas | 30 s | MIT | Público |
-| Wav2Vec2 / XLS-R ajustados a jemer | variable | multilingüe | variable | variable | Público (según checkpoint) |
+| Whisper-Small-Khmer-Final-v5 (phonsobon) | 241,7 M | km, en | 0,55 (declarado) | Apache 2.0 | Hugging Face (gated) |
+| Whisper Small original (OpenAI) | 241,7 M | Multilingue (incluye km de forma marginal) | No disponible | MIT | Hugging Face (abierto) |
+| Whisper-Small-Khmer-V2-Gov (phonsobon, modelo base) | 241,7 M | km, en | No disponible | Apache 2.0 | Hugging Face (gated) |
+| Whisper Large v3 | 1.550 M | Multilingue (incluye km) | No disponible | MIT | Hugging Face (abierto) |
 
-No se dispone de datos de rendimiento comparativo verificable entre estos modelos en jemer dentro de la información proporcionada; la comparación se limita a parámetros, licencia y disponibilidad.
+La comparativa directa de rendimiento en jemer no esta disponible porque solo se publican metricas del modelo evaluado; los demas modelos citados sirven como referencia estructural (mismo tamano o misma familia) pero no cuentan con resultados comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados de CER (0,55) y WER (3,11) son elevados y no están verificados de forma independiente; un CER de 0,55 implica que más de la mitad de los caracteres podrían ser erróneos en el conjunto de evaluación declarado, lo que limita su uso directo en producción sin revisión humana.
-- Riesgo de alucinación: como todo modelo Whisper, puede generar texto plausible que no corresponde al audio, especialmente en segmentos con ruido o silencios.
-- Cobertura limitada a jemer e inglés; no se garantiza calidad en otros idiomas ni en code-switching intensivo.
-- El conjunto de evaluación es propio y pequeño (576 clips de 17 datasets), lo que reduce la representatividad de las métricas.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede complicar la automatización de despliegues.
-- El repositorio de 29 GB incluye artefactos de entrenamiento; el despliegue debe seleccionar únicamente los pesos safetensors necesarios.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios no representados en el entrenamiento.
-- No se documentan sesgos específicos, pero los datasets gubernamentales y de dominio público pueden introducir sesgos de dominio, género o registro.
+- El CER declarado de 0,55 y el WER de 3,11 son elevados para asr en produccion; indican que la transcripcion puede degradarse significativamente sobre audio fuera de dominio.
+- Los resultados no estan verificados de forma independiente y solo se han medido sobre 576 clips del propio conjunto de retencion del autor, una muestra pequena y de dominio restringido a los datasets que el propio autor ha compilado.
+- Sesgos potenciales derivados de los datasets: predominio de habla masculina (openslr42-khmer-male) y de dominios gubernamentales/administrativos, con menor cobertura de otros registros o generos.
+- Riesgo de alucinacion en pasajes de silencio, ruido o audio de baja calidad, comportamiento tipico de la familia Whisper Small.
+- Contexto limitado a ventanas de 30 s por defecto; la larga duracion requiere segmentacion y ensamblaje manual.
+- El soporte de ingles es secundario y probablemente inferior al de un Whisper Small nativo.
+- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede afectar a la automatizacion de pipelines de produccion.
+- El tamano del repositorio es de 29,0 GB, muy superior al tamano de los pesos (241,7 M de parametros), lo que sugiere la inclusion de checkpoints intermedios o artefactos de entrenamiento; conviene revisar antes de descargar.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es Whisper Small de OpenAI (MIT); verificar la compatibilidad de licencias en el producto final no esta documentado en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/phonsobon/Whisper-Small-Khmer-Final-v5
+- Modelo en Hugging Face: https://huggingface.co/phonsobon/Whisper-Small-Khmer-Final-v5
 - Modelo base: https://huggingface.co/phonsobon/Whisper-Small-Khmer-V2-Gov
 - Dataset principal: https://huggingface.co/datasets/phonsobon/khmer-ASR-Datasets
-- Dataset secundario: https://huggingface.co/datasets/phonsobon/khmer-ASR-Datasets-v1
-- Repositorio Whisper de OpenAI (arquitectura base): https://github.com/openai/whisper
-- Paper Whisper: https://arxiv.org/abs/2212.04356
+- Otros datasets del autor: phonsobon/khmer-ASR-Datasets-v1, phonsobon/Data-Gov-Mix, phonsobon/Data-Gov-Mix-V1, phonsobon/Datasets-Gov, phonsobon/Datasets-Gov-v1, phonsobon/Datasets-Gov-v2, phonsobon/Datasets-Gov-v3, phonsobon/ASR-kh-datasets-Gov, phonsobon/ASR-kh-datasets-Gov-v1, phonsobon/ASR-kh-datasets-Gov-v2, phonsobon/ASR-Date-Khm, phonsobon/ASR-Date-Khm-v1, phonsobon/datasets-ASR-khmer-english, phonsobon/datasets-ASR-khmer-english-v1, phonsobon/datasets-asr-generate, phonsobon/openslr42-khmer-male
+- Whisper Small de OpenAI (modelo base de la familia): https://huggingface.co/openai/whisper-small

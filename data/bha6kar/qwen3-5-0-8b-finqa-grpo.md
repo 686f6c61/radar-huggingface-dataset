@@ -2,108 +2,102 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-finqa-grpo es un adaptador LoRA sobre el modelo Qwen/Qwen3.5-0.8B (0,8 mil millones de parámetros). Lo publica el usuario bha6kar y lo entrena con GRPO (optimización de política por grupo relativo) sobre el conjunto de datos FinQA, una colección de preguntas numéricas planteadas sobre informes financieros. El adaptador ocupa 0,1 GB y está orientado a la respuesta de operaciones aritméticas cortas sobre el texto de un informe contable, un dominio concreto dentro del razonamiento numérico.
+Qwen3.5-0.8B-finqa-grpo es un adaptador LoRA sobre Qwen/Qwen3.5-0.8B desarrollado por el usuario bha6kar, entrenado mediante GRPO (group relative policy optimisation) para resolver las preguntas numéricas del benchmark FinQA sobre informes financieros. El modelo cubre el caso de uso de razonamiento aritmético extractivo sobre tablas y texto financiero con una ventana de generación acotada a 400 tokens y modo de pensamiento desactivado.
 
-El problema que aborda es la baja precisión de los modelos pequeños en preguntas de razonamiento numérico con contexto financiero. La recompensa del entrenamiento da 1 punto si la respuesta queda dentro del 1 % del valor de referencia y 0,1 si la generación termina con una línea `Answer:`, lo que empuja al modelo a calcular el resultado y a emitirlo en un formato recuperable. Los datos que esgrime el autor indican que el adaptador eleva la precisión de 203/400 a 240/400 respecto al base, 37 respuestas adicionales sobre 400.
+Se trata de un adaptador de bajo rango (rank 16, alpha 32 sobre todas las capas lineales) de 0,1 GB de repositorio, compatible con la librería PEFT y la arquitectura Qwen3.5 del modelo base de 0,8B de parámetros. Su relevancia radica en que mejora significativamente al modelo base en la tarea objetivo: 240/400 aciertos frente a 203/400 del base en una evaluación sobre 400 preguntas de los splits dev y test, y compite estadísticamente de tú a tú con un adaptador destilado de un profesor de 9B (244/400, p = 0,69).
 
-Es relevante porque demuestra que un adaptador de rango 16 y 0,1 GB puede mejorar un modelo de menos de mil millones de parámetros en tareas financieras de cálculo, lo que permite desplegarlo en GPU de consumo o en Apple Silicon. La licencia Apache 2.0 y el formato PEFT facultan su integración directa con transformers y su fusión con los pesos base.
+El interés práctico es que demuestra que un modelo pequeño cuantizado y ejecutable en un portátil con Apple Silicon puede alcanzar un rendimiento útil en comprensión de tablas financieras si se le aplica RL con recompensa verificable y tolerancia del 1% en la respuesta numérica.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de decodificación con adaptador LoRA sobre Qwen3.5-0.8B (texto) |
-| Parámetros totales | 0,8 mil millones en el modelo base; el adaptador LoRA suma un 0,1 GB de pesos |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Adaptador LoRA sobre transformer Qwen3.5 (base: Qwen/Qwen3.5-0.8B) |
+| Parametros totales | 0,8B en el modelo base; tamaño del repositorio del adaptador: 0,1 GB |
+| Parametros activos | No es MoE; no disponible |
+| Longitud de contexto | No disponible (la evaluación usa hasta 400 tokens nuevos de generación) |
+| Tipos de cuantizacion | No disponible. El adaptador se evalúa con pesos base en bfloat16 en MLX; compatible con cuantización GGUF/MLX del modelo base |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT; fusión en el modelo base) |
-| Librería | PEFT / transformers |
-| Tarea | text-generation |
-| Modelo base | Qwen/Qwen3.5-0.8B |
-| Rango LoRA | 16 (alpha 32), capas lineales |
-| Dataset de entrenamiento | FinQA (1.200 preguntas) |
-| Método de entrenamiento | GRPO (TRL 1.20 + vLLM 0.33) |
-| Tamaño del repo | 0,1 GB |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | Safetensors (PEFT LoRA), librería peft |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-0.8B, un transformer de decodificación de 0,8 mil millones de parámetros. Los pesos publicados corresponden únicamente a la rama de texto (Qwen3_5ForCausalLM) que carga AutoModelForCausalLM; el autor excluye los pesos LoRA que el entrenamiento también añadió al codificador visual, dado que no afectan a la generación de texto. Los hiperparámetros del LoRA son rango 16, alpha 32 y se aplican a todas las capas lineales.
+El adaptador se aplica sobre Qwen3.5-0.8B, el modelo textual `Qwen3_5ForCausalLM` que carga `AutoModelForCausalLM`. Los pesos publicados son únicamente los del LoRA sobre las capas lineales textuales (rank 16, alpha 32); el entrenamiento también actualizó el codificador de visión pero esas capas no se incluyen porque no afectan a la parte de texto. La inferencia en evaluación se realizó fusionando el adaptador con los pesos base en MLX sobre Apple Silicon.
 
-El entrenamiento usa GRPO con TRL 1.20 y vLLM 0.33 sobre una A100 80 GB alquilada, sin penalización de KL. Se entrenan 300 pasos, con 4 preguntas por paso y 8 respuestas muestreadas por pregunta, tasa de aprendizaje 1e-5, hasta 400 tokens de completación y modo de razonamiento desactivado. Los datos son 1.200 preguntas de entrenamiento de FinQA que no se usaron en ejecuciones previas de destilación. La recompensa es 1 si la respuesta cae dentro del 1 % del valor de referencia y 0,1 si la generación termina con una línea `Answer:`. La recompensa media de entrenamiento subió de 0,37 en los 10 primeros pasos a 0,74 en los 10 últimos.
+El entrenamiento usó GRPO de TRL 1.20 y vLLM 0.33 sobre una sola A100 80GB alquilada, con 1.200 preguntas de FinQA no usadas en distillation previas, 300 pasos, 4 preguntas por paso y 8 respuestas muestreadas por pregunta, learning rate 1e-5, hasta 400 tokens de completado y modo de pensamiento desactivado. La recompensa es 1 cuando la respuesta cae dentro del 1% de la referencia y 0,1 adicional si la salida termina con una línea `Answer:`. La recompensa media pasó de 0,37 en los primeros 10 pasos a 0,74 en los últimos 10. No se aplicó penalización KL.
 
 ## Capacidades
 
-- Generación de texto y razonamiento aritmético corto sobre texto de informes financieros.
-- Extracción y cálculo de valores numéricos (variaciones porcentuales, ratios, márgenes) a partir de texto y tablas.
-- Emisión de respuestas en un formato recuperable mediante una línea `Answer: <número>`.
-- Evaluación con modo de razonamiento desactivado (`enable_thinking=False`).
-- Generación con decodificación voraz configurada en la evaluación (do_sample=False).
-- Multilingüe: no disponible; el adaptador está entrenado y etiquetado solo en inglés.
-- Tool calling, llamadas a funciones, uso de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de visión: el codificador visual del base está presente, pero el adaptador publica solo la rama de texto y no se ha verificado el comportamiento multimodal.
+- Razonamiento aritmético y comparativo sobre texto y tablas de informes financieros (splits de FinQA).
+- Generación de texto de salida corta y estructurada, con el formato `Answer: <número>`.
+- Aritmética porcentual y cálculo de variaciones entre ejercicios (caso de uso mostrado en la model card).
+- Instrucciones de formato estrictas mediante chat template con `enable_thinking=False`.
+- Capacidad de utilizar el codificador de visión del modelo base por separado (no contiene los pesos del adaptador de visión y no está validada).
+- Sin soporte documentado de tool calling, function calling, agentes ni multi-step reasoning en la información proporcionada.
+- Capacidades multilingües limitadas al inglés.
 
 ## Casos de uso
 
-- Extracción automática de variaciones y ratios financieros: a partir de un fragmento de informe contable (ingresos, costes, deuda), el modelo calcula el porcentaje de cambio y emite la respuesta en el formato `Answer:`. Es adecuado porque el entrenamiento con GRPO penaliza las respuestas fuera del 1 % del valor de referencia.
-- Relleno de tablas de comparativas interanuales: procesar párrafos con cifras de dos ejercicios y obtener la variación para una fila de tabla; el modelo está entrenado con preguntas de ese tipo.
-- Evaluación de informes en pipelines batch: inferencia de 400 tokens por pregunta con decodificación voraz en Apple Silicon o GPU de consumo; el adaptador de 0,1 GB reduce el coste de memoria frente a un modelo financiero de mayor tamaño.
-- Asistente interno de análisis cuantitativo: para preguntas cortas sobre un informe ya segmentado, el modelo responde en segundos con la operación hecha, aplicable a herramientas de lectura de estados financieros.
-- Generación de datos sintéticos etiquetados: el formato `Answer: <número>` facilita la extracción automática de pares pregunta-respuesta para construir conjuntos de evaluación financieros.
-- Prototipado de modelos pequeños en finanzas: sirve de base para comparar el efecto de distintos esquemas de recompensa en GRPO sobre un mismo conjunto FinQA, como hace el autor con el adaptador ATOD derivado de un profesor Qwen3.5-9B.
-- Filtro de candidatos en QA financiero: puntuar respuestas candidatas y descartar las que no suministren un número exacto dentro de tolerancia, gracias a la salida formateada.
+- Análisis de informes trimestrales y anuales: extracción de cifras (ingresos, márgenes, variaciones interanuales) y cálculo automático de cambios porcentuales sobre las tablas del documento, con salida limitada a 400 tokens y formato `Answer: <número>` verificable.
+- Automatización de comparativas de series financieras: responder preguntas tipo "¿cuál fue la variación de X entre 2018 y 2019?" sobre filas concretas de una tabla, con tolerancia del 1% reconocida en la recompensa de entrenamiento.
+- Evaluación y benchmark interno de modelos pequeños de finanzas: usar la métrica FinQA con 400 preguntas para validar mejoras de adaptadores de forma reproducible (código y configuración en el repo `finance-slm-foundry`).
+- Prototipado local en portátiles Apple Silicon: el adaptador se fusiona con los pesos base y se ejecuta con MLX, lo que permite demostraciones offline sin GPU dedicada.
+- Razonamiento sobre tablas en asistentes de análisis: combinar el modelo con un parser de PDF que entregue texto y tabla del estado financiero y preguntar por la cifra o ratio deseado.
+- Validación de pipelines de datos financieros: comprobar si la respuesta calculada coincide con la referencia para filtrar datos antes de enviarlos a un modelo mayor.
+- Investigación sobre RL con recompensa verificable: punto de partida reproducible (1.200 preguntas, 300 pasos, rank 16) para experimentar con GRPO en tareas cortas y de respuesta única.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre las primeras 100 preguntas de dev y las primeras 300 de test de FinQA, decodificación voraz, razonamiento desactivado, hasta 400 tokens nuevos, tolerancia relativa del 1 %, cuantificada con MLX en Apple Silicon con el adaptador fusionado en los pesos base. La fila base usa la misma evaluación.
+Evaluación sobre las primeras 100 preguntas de dev y 300 de test de FinQA, decodificación greedy, pensamiento desactivado, hasta 400 tokens nuevos, tolerancia relativa del 1%, puntuada con MLX en Apple Silicon con el adaptador fusionado:
 
 | Modelo | Dev /100 | Test /300 | Total /400 |
 |---|---|---|---|
 | Qwen3.5-0.8B base | 58 | 145 | 203 |
-| **Este adaptador** | **66** | **174** | **240** |
-| Adaptador ATOD (profesor Qwen3.5-9B) | 65 | 172 | 237 |
-| Qwen3.5-4B base, referencia | 72 | 217 | 289 |
+| Este adaptador (GRPO) | 66 | 174 | 240 |
+| Adaptador ATOD (profesor Qwen3.5-9B) | 68 | 176 | 244 |
+| Qwen3.5-4B base (referencia) | 72 | 217 | 289 |
 
-Comparativa pregunta a pregunta frente al modelo base: el adaptador acierta 59 preguntas que el base fallaba y falla 22 que el base acertaba (test de signos bilateral, p < 0,0001). La recompensa media de entrenamiento pasó de 0,37 a 0,74. El autor advierte que una versión anterior de la tarjeta informaba de 212/400 desde la máquina de entrenamiento; esa cifra era inválida porque el paso de fusión no aplicaba el adaptador y medía el modelo base.
+Comparación pregunta a pregunta frente al base: 59 preguntas nuevas correctas y 22 que el base acertaba y el adaptador falla; test bilateral p < 0,0001. Frente al adaptador ATOD, empate estadístico: 26 preguntas solo las acierta este adaptador y 30 solo ATOD (p = 0,69). La recompensa media de entrenamiento pasó de 0,37 a 0,74. La model card corrige un resultado anterior de 212/400 que era inválido porque el merge no aplicaba el adaptador.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible de forma explícita. Con 0,8 mil millones de parámetros en bfloat16 se estiman en torno a 1,6 GB de pesos; en cuantización de 4 bits bajaría de 1 GB, aunque el autor no publica pesos cuantizados.
-- GPU recomendada: la tarjeta no recomienda un modelo concreto. El entrenamiento se realizó en una A100 80 GB; la inferencia cabe en cualquier GPU con más de 2 GB de VRAM.
-- GPU de consumo: cabe en RTX con al menos 4 GB de VRAM (por ejemplo, RTX 3050 8 GB, RTX 4060 8 GB o superiores) y en Apple Silicon; el autor cuantifica la evaluación con MLX.
-- Opciones de despliegue: los pesos están en formato PEFT safetensors y requieren cargar el modelo base con transformers y PeftModel. No se publican pesos GGUF ni compatibles con llama.cpp u Ollama, y no hay instrucciones para vLLM o TGI en esta versión.
-- Latencia y throughput: no disponibles.
+- Memoria: con el base de 0,8B en bfloat16, el peso ronda 1,6 GB; con cuantización de 4 bits se puede ejecutar en torno a 0,5 GB de memoria. El adaptador LoRA ocupa 0,1 GB adicionales.
+- Cabe en cualquier GPU de consumo, incluida GTX 1650 4GB / RTX 3060 12GB, y en portátiles Apple Silicon mediante MLX (que es lo usado en la evaluación).
+- Entrenamiento de referencia: 1× A100 80GB alquilada, con 4 preguntas por paso y 8 muestras por pregunta.
+- Despliegue: PEFT + Transformers, vLLM (usado en entrenamiento), y fusión de pesos para MLX/llama.cpp. No hay instrucciones específicas para Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles en la model card. La evaluación fue greedy sobre 400 preguntas con hasta 400 tokens nuevos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Total FinQA /400 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este adaptador | base 0,8B + LoRA 0,1 GB | no disponible | 240 | Apache 2.0 | HF + PEFT |
-| Qwen3.5-0.8B base | 0,8B | no disponible | 203 | Apache 2.0 | HF |
-| Adaptador ATOD (profesor 9B) | base 0,8B + LoRA | no disponible | 237 | no disponible | HF |
-| Qwen3.5-4B base | 4B | no disponible | 289 | Apache 2.0 | HF |
+| Modelo | Parámetros | FinQA (400 preguntas) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este adaptador GRPO sobre 0,8B | 0,8B | 240/400 | Apache 2.0 | Hugging Face (PEFT) |
+| Adaptador ATOD sobre 0,8B (profesor 9B) | 0,8B | 244/400 | no disponible | Hugging Face (bha6kar) |
+| Qwen3.5-0.8B base | 0,8B | 203/400 | Apache 2.0 | Hugging Face (Qwen) |
+| Qwen3.5-4B base | 4B | 289/400 | Apache 2.0 | Hugging Face (Qwen) |
 
-El adaptador supera al base por 37 respuestas sobre 400 y adelanta en 3 respuestas al adaptador ATOD, ambos sobre Qwen3.5-0.8B. El Qwen3.5-4B base queda 49 respuestas por encima, lo que muestra que el margen que cierra un modelo de 0,8 B con LoRA no alcanza el salto de tamaño. No se conocen otros adaptadores FinQA comparables en la información disponible.
+Frente al base, la mejora es de 37 puntos sobre 400 preguntas con significancia estadística; frente al ATOD, el rendimiento es equivalente pero el entrenamiento aquí no depende de un profesor de 9B. El base de 4B sigue siendo superior.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el adaptador se entrena con FinQA, un conjunto en inglés, y no se presentan análisis de sesgo.
-- Riesgo de alucinación: el modelo genera respuestas numéricas a partir de texto; la tarjeta no cuantifica tasas de error fuera de FinQA y advierte de que las respuestas no deben tomarse como base para decisiones financieras.
-- Limitaciones de contexto e idioma: evaluación con 400 preguntas de FinQA con decodificación voraz y razonamiento desactivado; no se ha probado en tareas financieras distintas ni en otros idiomas; la longitud de contexto del base no está documentada en esta tarjeta.
-- Restricciones de licencia: Apache 2.0, permite uso comercial sin modificar, con atribución; no se documentan restricciones adicionales por parte del autor.
-- Caveats de producción: el adaptador no incluye los pesos LoRA del codificador visual; una versión anterior de la tarjeta reportó 212/400 por un fallo de fusión que no aplicaba el adaptador, por lo que conviene verificar la fusión y evaluar en el entorno destino.
-- Cobertura: solo 400 preguntas; el autor indica que no se comprobó el modelo en otras tareas financieras.
+- Evaluado únicamente sobre 400 preguntas de FinQA (primeras 100 de dev y 300 de test); no se ha comprobado en otras tareas financieras.
+- Idiomas: solo inglés.
+- Formato de respuesta restringido a cálculos cortos sobre el texto y la tabla del informe. La salida esperada sigue un patrón `Answer: <número>` con tolerancia del 1%; no hay evaluación fuera de ese patrón.
+- Pensamiento desactivado en entrenamiento y evaluación; no hay datos sobre el rendimiento con pensamiento activado.
+- Sesgos no evaluados en la información disponible.
+- Riesgo de alucinación en cifras no presentes en el contexto: el modelo puede dar un número plausible pero incorrecto; no debe usarse para decisiones financieras (advertencia explícita del autor).
+- Licencia Apache 2.0 permite uso comercial, con los términos habituales de atribución y notificación; el repositorio no describe restricciones adicionales.
+- El resultado anterior de 212/400 reportado por un fallo de merge no debe usarse; usar la tabla de 400 preguntas.
+- El adaptador de visión entrenado no se publica y no está validado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bha6kar/Qwen3.5-0.8B-finqa-grpo
+- Hugging Face: https://huggingface.co/bha6kar/Qwen3.5-0.8B-finqa-grpo
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Adaptador ATOD comparado: https://huggingface.co/bha6kar/Qwen3.5-0.8B-finqa-atod
+- Adaptador ATOD de referencia: https://huggingface.co/bha6kar/Qwen3.5-0.8B-finqa-atod
 - Repositorio de código y resultados: https://github.com/th3jarvis/finance-slm-foundry
 - Script de evaluación: https://github.com/th3jarvis/finance-slm-foundry/blob/main/finqa_scoring.py
-- Configuración de entrenamiento: https://github.com/th3jarvis/finance-slm-foundry/blob/main/config/finqa.yaml
-- Repositorio FinQA: https://github.com/czyssrs/FinQA
-- TRL (librería de entrenamiento): https://github.com/huggingface/trl
+- Configuración FinQA: https://github.com/th3jarvis/finance-slm-foundry/blob/main/config/finqa.yaml
+- Benchmark FinQA: https://github.com/czyssrs/FinQA
+- Librería TRL: https://github.com/huggingface/trl

@@ -2,108 +2,131 @@
 
 ## Resumen
 
-Gemma-4-12B-it-AEON-Abliterated-K4-BF16-i1-GGUF es una cuantización en formato GGUF `IQ4_XS` del modelo AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16, publicada por el usuario ggufvault. El modelo base deriva de google/gemma-4-12B-it y ha sido modificado mediante *abliteration* (eliminación selectiva de direcciones de rechazo en los pesos) y una técnica denominada K4/BF16 con "biprojection" sobre 48 matrices. El resultado es un modelo conversacional de 11,96B de parámetros con la arquitectura `Gemma4UnifiedForConditionalGeneration` (etiqueta `gemma4_unified`), orientado a uso agéntico y despliegue local.
+`ggufvault/Gemma-4-12B-it-AEON-Abliterated-K4-BF16-i1-GGUF` es una cuantizacion GGUF en formato `IQ4_XS` con pesos ponderados por matriz de importancia (imatrix) del modelo `AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16`, a su vez derivado de `google/gemma-4-12B-it`. Lo publica el usuario `ggufvault` y esta pensado para ejecucion local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI, incluyendo binarios y despliegues sobre `aarch64`.
 
-La relevancia de esta publicación reside en que ofrece una build GGUF cuantizada con matriz de importancia (imatrix) calibrada sobre un corpus híbrido de chat, tool calling, código y razonamiento matemático (bartowski_v6), lista para ejecutarse con llama.cpp, Ollama, LM Studio, Jan u Open WebUI, incluyendo soporte declarado para ARM64/aarch64. El repositorio ocupa 7,1 GB e incluye la plantilla de chat Jinja de Gemma 4 Turn Format y el fichero `imatrix.dat` de calibración. La licencia declarada es Apache 2.0.
+El modelo base tiene 11.907.350.576 parametros (11,96B) y arquitectura `Gemma4UnifiedForConditionalGeneration` (`gemma4_unified`), una variante "abliterated" sobre la que se han editado 48 matrices para eliminar direcciones de rechazo, con la variante K=4 BF16 como configuracion canonica. El repositorio ocupa 7,1 GB y acumula 1469 descargas desde su publicacion el 28 de diciembre de 2026.
+
+Su relevancia es practica: ofrece una via de despliegue en hardware modesto (incluidas maquinas ARM64) de un modelo de casi 12B con soporte de tool calling y flujo agentico, calibrado con un corpus hibrido de chat, herramientas, codigo y cadena de pensamiento. La licencia declarada es Apache 2.0 y el unico idioma listado es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma4UnifiedForConditionalGeneration (`gemma4_unified`); transformer (subtipo no detallado) |
+| Arquitectura | Transformer `Gemma4UnifiedForConditionalGeneration` (`gemma4_unified`), segun etiqueta del autor |
 | Parametros totales | 11.907.350.576 (11,96B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `IQ4_XS` con imatrix (edición i1-GGUF); la familia estática `Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M` está en repositorio separado |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 7,1 GB); el modelo base en BF16/bfloat16 |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | `IQ4_XS` (esta repo, iMatrix / i1-GGUF); los K-quants estaticos `Q8_0`, `Q6_K`, `Q5_K_M` y `Q4_K_M` se distribuyen en el repo `ggufvault/Gemma-4-12B-it-AEON-Abliterated-K4-BF16-GGUF` |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); el base esta en BF16 |
+| Metodo de cuantizacion | Weighted quantization con matriz de importancia (`imatrix`), con bloques `tensor-locked sota_protect` |
+| Corpus de calibracion | `bartowski_v6` (GGUFVault v6 Hybrid): `calibration_datav5.txt` de Bartowski + `teknium/OpenHermes-2.5` + `openai/gsm8k` + `iamtarun/python_code_instructions_18k_alpaca` |
+| Chat template | Gemma 4 Turn Format, Jinja2 embebida en `tokenizer.chat_template` (17.466 caracteres), compatible con `--jinja` |
+| Tokens de parada | `turn|` y `eos` |
+| Defaults de generacion | `temperature=1.0`, `top_p=0.95`, `top_k=64` |
+| Tamano del repositorio | 7,1 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es `Gemma4UnifiedForConditionalGeneration` (`gemma4_unified`), un transformer unificado de 11,96B de parámetros. El modelo no fue entrenado desde cero en este repositorio: es una cuantización GGUF del checkpoint AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16, que a su vez parte de google/gemma-4-12B-it. Los detalles de preentrenamiento, número de tokens y método de alineación (RLHF/DPO) del modelo original de Google no se especifican en la información disponible.
+La arquitectura declarada es `Gemma4UnifiedForConditionalGeneration` (`gemma4_unified`), presentada por el autor con un esquema de "biprojection" y pesos en `bfloat16` en el modelo base. La model card no documenta numero de capas, dimensiones ocultas, cabezas de atencion, ni si se trata de un transformer puro o de un hibrido con atencion lineal. Tampoco se detallan el volumen de tokens de entrenamiento ni la composicion del corpus original de Google.
 
-La innovación técnica del linaje AEON-7 consiste en una edición de 48 matrices con técnica de "biprojection" y etiquetado K4 en precisión BF16, documentada como "abliterated" (supresión de comportamientos de rechazo). Según la comparativa incluida, frente a la variante TrevorJS K=1 el drift de perplejidad en wikitext pasa de -10,47% a -4,22% y se describe una calidad generativa "más rica" en vocabulario técnico y narrativo. La cuantización GGUF emplea cuantización ponderada por matriz de importancia (imatrix) con protección de tensores (`sota_protect`) y calibración sobre el corpus bartowski_v6, compuesto por `calibration_datav5.txt` de Bartowski, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El repositorio incluye la plantilla de chat de 17.466 caracteres compatible con `--jinja` y valores por defecto de generación `temperature=1.0`, `top_p=0.95`, `top_k=64`.
+El unico proceso de entrenamiento documentado en esta ficha corresponde a la variante AEON: se han editado 48 matrices ("abliterated") para eliminar direcciones de rechazo, comparando la configuracion K=1 (atribuida a TrevorJS) con la K=4 canonica. La K=4 reduce la deriva de perplejidad en wikitext hasta -4,22% frente a -10,47% de K=1, manteniendo el mismo numero de matrices editadas. No se menciona RLHF, DPO ni preferencias humanas especificas de esta variante.
+
+Sobre esa base, `ggufvault` aplica cuantizacion `IQ4_XS` guiada por `imatrix.dat` (incluido en el repositorio y generado con el corpus `bartowski_v6`). El proposito de ese corpus es cubrir de forma estratificada chat multi-turno, llamadas a herramientas, matematicas con cadena de pensamiento y fragmentos de codigo, para que los tensores mas sensibles de esas capacidades conserven mas precision.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con la plantilla Gemma 4 Turn Format (tokens de parada `<turn|>` y `<eos>`).
-- Soporte de tool calling / function calling: la plantilla Jinja define macros para formatear parámetros y esquemas de funciones.
-- Orientado a flujos agénticos y razonamiento multi-paso (etiqueta `agentic`), con calibración específica sobre ejemplos de chain-of-thought.
-- Generación de código y matemáticas: el corpus de calibración incluye GSM8K y un conjunto de instrucciones de Python.
-- Capacidades de razonamiento "thinking": la model card cita composición con CoT; no se confirma el formato exacto de etiquetas.
-- Idiomas: solo inglés declarado en los metadatos.
-- Comportamiento "abliterated": se ha reducido la tendencia a rechazar peticiones, lo que afecta al tono de las respuestas.
-- Compatibilidad de despliegue con llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con soporte aarch64/ARM64.
+- Generacion de texto conversacional en ingles con plantilla de turnos de Gemma 4 (`system`, `user`, `model`).
+- Razonamiento matematico de tipo cadena de pensamiento, potenciado en la calibracion por `openai/gsm8k`.
+- Generacion de codigo, con especial presencia de Python en el corpus de calibracion (`python_code_instructions_18k_alpaca`).
+- Soporte de function calling y tool calling, reflejado en la plantilla Jinja2 que serializa descripciones y tipos de parametros.
+- Flujos agenticos y razonamiento multi-paso, etiquetados explicitamente como `agentic` por el autor.
+- Cumplimiento de instrucciones verificable, si bien solo consta como resultado de evaluacion del modelo base.
+- Multilingue: no disponible; el unico idioma declarado es ingles.
+- Vision, audio u otras modalidades: no disponibles en la informacion. El nombre de clase `ForConditionalGeneration` y la etiqueta `aeon-7` no documentan modos adicionales.
+- Los pesos son compatibles con endpoints (etiqueta `endpoints_compatible`) y con el ecosistema `llama.cpp`, `Ollama`, `LM Studio`, `Jan` y `Open WebUI`.
 
 ## Casos de uso
 
-- Asistente conversacional local sin conexión: el modelo de 11,96B en `IQ4_XS` cabe en GPUs de consumo con 8-16 GB y puede ejecutarse en Ollama o LM Studio para un chatbot privado de escritorio.
-- Agente con tool calling: la plantilla Jinja formatea esquemas de funciones, lo que permite integrarlo en agentes que invocan APIs, calculadoras o herramientas de búsqueda mediante llama.cpp con `--jinja`.
-- Generación de código asistida en entornos locales: la calibración incluye instrucciones de Python y HumanEval reporta 100% de corrección sintáctica, útil para autocompletado o revisión en un IDE con backend local.
-- Automatización de tareas de razonamiento matemático: el corpus de calibración con GSM8K y CoT lo hace adecuado para resolver problemas paso a paso en pipelines educativos o de análisis.
-- Despliegue en ARM64/aarch64: etiquetado explícitamente para servidores ARM y dispositivos como Raspberry Pi 5 o Apple Silicon mediante llama.cpp, útil para prototipos de borde.
-- Evaluación de modelos "abliterated": investigadores que estudian *alignment* pueden comparar el comportamiento sin rechazos frente a google/gemma-4-12B-it original.
-- Filtrado y reescritura de contenido en aplicaciones editoriales: la ausencia de rechazos permite procesar textos sensibles sin bloqueos, siempre asumiendo los riesgos de uso.
+- Asistencia de programacion en local: con un `IQ4_XS` de casi 12B cabe en GPU de consumo y permite autocompletado y generacion de funciones Python en maquinas sin acceso a la nube; la calibracion con codigo reduce la degradacion tipica de las cuantizaciones de 4 bits en este dominio.
+- Copiloto de agentes con herramientas: la plantilla de turnos serializa esquemas de funciones y tipos, por lo que el modelo puede emitir llamadas estructuradas a APIs internas en pipelines de automatizacion.
+- Analisis matematico paso a paso: la inclusion de `gsm8k` en imatrix prioriza los tensores implicados en razonamiento aritmetico, util para tutoria o generacion de explicaciones verificables.
+- Despliegue en servidores ARM64: el autor etiqueta explicitamente `aarch64`/`arm64`, lo que lo hace apto para estaciones de trabajo con SoC ARM, servidores heterogeneos y edge computing sin GPU discreta.
+- Documentacion tecnica y resumenes de registros: el corpus de chat multi-turno de `OpenHermes-2.5` mejora la coherencia en conversaciones con contexto acumulado para tareas de extraccion y sintesis.
+- Evaluacion de seguridad de sistemas de IA: al ser una variante "abliterated" con rechazos eliminados, es un instrumento util para probar filtros externos y estudiar hasta que punto la alineacion reside en el propio modelo o en capas perifericas; no debe emplearse como asistente orientado al publico sin controles propios.
+- Prototipado de interfaz conversacional: funciona directamente en LM Studio y Ollama, permitiendo a equipos de producto iterar sobre prompts con un modelo de 11,96B antes de pasar a un endpoint gestionado.
 
 ## Benchmarks y rendimiento
 
-Los datos copiados del modelo base AEON-7 (pre-cuantización) son los siguientes:
+Las cifras que aparecen proceden del modelo base AEON-7 (precuantizacion) y estan copiadas en la model card del repartidor. No hay benchmarks propios de la cuantizacion `IQ4_XS`.
 
-| Metrica | google/gemma-4-12B-it | K4 BF16 | Delta |
-|---|---|---|---|
-| wikitext PPL drift | — | -4,22% | más confiado |
-| alpaca PPL drift | — | +0,50% | imperceptible |
-| MMLU (60 preguntas) | 60,0% | 55,0% | -5,0 pp |
-| HumanEval sintáctico (15) | 100,0% | 100,0% | 0 pp |
+| Metrica | google/gemma-4-12B-it | Modelo K=4 BF16 | Diferencia |
+|---|---:|---:|---:|
+| MMLU (60 preguntas) | 60,0% | 55,0% | -5,0 pp (dentro de un IC de +-6 pp) |
+| HumanEval sintactico (15) | 100,0% | 100,0% | 0 pp |
 | HumanEval funcional (15) | 20,0% | 26,7% | +6,7 pp |
 | IFEval (10 verificables) | 90,0% | 90,0% | 0 pp |
+| Deriva de perplejidad en wikitext | no disponible (referencia) | -4,22% | mejor |
+| Deriva de perplejidad en alpaca | no disponible (referencia) | +0,50% | imperceptible |
 
-| Metrica | TrevorJS K=1 | K=4 (canónico) |
-|---|---|---|
-| wikitext PPL drift | -10,47% | -4,22% |
-| alpaca PPL drift | +0,23% | +0,50% |
-| Calidad generativa | funcional, plana | detalle más rico, vocabulario técnico |
-| Huella de edición | 48 matrices | 48 matrices |
+Comparativa interna de variantes de edicion (mismo numero de matrices, 48):
 
-No se han publicado benchmarks propios de esta cuantización `IQ4_XS` respecto al modelo base BF16; las cifras anteriores corresponden al checkpoint K4-BF16 pre-cuantización.
+| Metrica | K=1 (TrevorJS) | K=4 (canonica) |
+|---|---:|---:|
+| Deriva de perplejidad en wikitext | -10,47% | -4,22% |
+| Deriva de perplejidad en alpaca | +0,23% | +0,50% |
+| Calidad generativa | util, plana | mas detalle, nombres propios y vocabulario tecnico |
+
+Los tamanos de muestra (60, 15 y 10 preguntas) son muy reducidos: las diferencias de MMLU o HumanEval no son estadisticamente concluyentes por si solas. Tampoco se han publicado resultados de benchmarks sobre los ficheros `IQ4_XS` concretos de este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para `IQ4_XS`: en torno a 6-7 GB de pesos más overhead de contexto; el repo GGUF ocupa 7,1 GB en disco.
-- GPU recomendada: RTX 3080 10 GB, RTX 4070 Ti, RTX 4090, A100/H100 para lotes grandes mediante vLLM no aplica a GGUF; llama.cpp escala bien en GPUs consumer.
-- Compatibilidad consumer: cabe en GPUs de 8 GB con contexto moderado y en 12-16 GB sin problemas; también en Apple Silicon (M1 16 GB o superior).
-- Despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; la etiqueta `aarch64`/`arm64` indica soporte nativo en ARM.
-- Latencia y throughput: no publicados para `IQ4_XS`; el linaje AEON documenta gráficas de throughput a c=1 y c=64 en BF16, FP8 y NVFP4 con `aeon-vllm-ultimate`, sin valores numéricos en el texto.
+- VRAM estimada para inferencia `IQ4_XS` de ~11,96B: del orden de 7-8 GB en pesos, mas el ruido habitual de activaciones y cache KV; no disponible el calculo exacto de la cache al desconocerse la longitud de contexto.
+- El repositorio completo ocupa 7,1 GB, lo que da una cota inferior del espacio en disco necesario.
+- GPU recomendadas: no disponibles cifras especificas para `IQ4_XS`; en el modelo base se documentan graficas de throughput en BF16, FP8, NVFP4 y NVFP4-FP8 mixto sobre el stack `aeon-vllm-ultimate` con concurrencia de c=1 a c=64, sin valores numericos en la informacion disponible.
+- GPU de consumo: un `IQ4_XS` de esta escala entra en tarjetas de 8 GB o mas, aunque la informacion no confirma oficialmente el resultado en modelos concretos como RTX 4090, RTX 4070 o similares.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI; tambien se etiqueta `endpoints_compatible` y existen los K-quants estaticos en un repositorio hermano para entornos con kernels preferentes.
+- Latencia y throughput: no disponibles para esta cuantizacion; solo hay graficas del base en BF16/FP8/NVFP4, sin cifras en la ficha.
+- Soporte ARM: los tags `aarch64` y `arm64` indican compatibilidad con binarios de llama.cpp para 64 bits ARM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este GGUF (`IQ4_XS`) | 11,96B | no disponible | Apache 2.0 | GGUF | Abliterated, calibrado con imatrix |
-| AEON-7 K4 BF16 (base) | 11,96B | no disponible | Apache 2.0 | BF16/safetensors | Referencia pre-cuantización |
-| Variante GGUF estática (ggufvault Q4_K_M etc.) | 11,96B | no disponible | Apache 2.0 | GGUF | Sin imatrix, cuantización estática |
-| google/gemma-4-12B-it | ~12B | no disponible | Gemma License | Safetensors | Modelo original sin abliterar |
-| TrevorJS K=1 abliterated | ~12B | no disponible | Apache 2.0 | BF16 | Variante con mayor drift de PPL (-10,47%) |
+| Este `IQ4_XS` (derivado de Gemma-4-12B-it, abliterated) | 11,96B | no disponible | MMLU 55,0% (60 preguntas) en la variante K=4 base | Apache 2.0 | GGUF en este repo; K-quants en repo hermano |
+| `ggufvault/Gemma-4-12B-it-AEON-Abliterated-K4-BF16-GGUF` | 11,96B | no disponible | Mismo modelo base, cuantizacion estandar `Q4_K_M` y similares | Apache 2.0 | Requiere mas disco y suele preferirse cuando el hardware tiene kernels K-quant optimizados |
+| `AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16` | 11,96B | no disponible | MMLU 55,0%, HumanEval funcional 26,7%, IFEval 90,0% | Apache 2.0 | Pesos BF16, mayor requisito de RAM/VRAM; referencia de calidad |
+| `google/gemma-4-12B-it` | ~12B | no disponible | MMLU 60,0%, HumanEval funcional 20,0%, IFEval 90,0% | No disponible en esta ficha | Modelo original sin edicion de rechazos; mejor MMLU que la variante abliterated |
+
+No hay datos de contexto ni de benchmarks comparables para modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La "abliteration" elimina mecanismos de rechazo, por lo que el modelo puede producir contenido sensible o inapropiado sin filtros; no recomendado en aplicaciones expuestas a público sin salvaguardas adicionales.
-- Solo se declara inglés (`en`); el rendimiento en castellano u otros idiomas no está garantizado.
-- La licencia Apache 2.0 declarada en este repositorio puede entrar en conflicto con la licencia Gemma del modelo original de Google; verificar el cumplimiento antes de uso comercial.
-- El número de descargas y likes en el momento de la captura es 0, por lo que no hay evidencia de validación por la comunidad.
-- Riesgo de alucinación estándar en modelos de 12B; los benchmarks propios del GGUF `IQ4_XS` no están publicados.
-- La arquitectura `gemma4_unified` y la plantilla de chat requieren versiones recientes de llama.cpp; versiones antiguas pueden no cargar el GGUF.
-- MMLU reporta una caída de -5,0 pp frente al original con margen de confianza de ±6 pp en una muestra de 60 preguntas, lo que limita la fiabilidad estadística de la comparación.
-- No se proporciona la longitud de contexto, dato crítico para planificar despliegues.
+- Es un modelo "abliterated": se han editado 48 matrices para suprimir rechazos. El comportamiento de seguridad queda alterado y no debe exponerse a usuarios finales sin capas de moderacion propias.
+- Solo se declara ingles. Cualquier uso en castellano u otros idiomas esta fuera de la cobertura documentada y puede degradar de forma notable la calidad.
+- La longitud de contexto no aparece en la ficha: a efectos de produccion debe tratarse como un valor desconocido que ha de medirse empíricamente con `llama-server`.
+- No hay benchmarks de los pesos `IQ4_XS`: la calidad se ha verificado sobre el base BF16, no sobre esta cuantizacion. La perdida adicional de precision en 4 bits no esta cuantificada.
+- Los resultados de benchmark tienen muestras de 10, 15 y 60 preguntas; la caida de 5 pp en MMLU esta dentro de un intervalo de confianza de +-6 pp y no debe leerse como una degradacion real ni como definitiva.
+- Riesgo de alucinacion propio de un modelo de ~12B: la edicion de rechazos puede aumentar la disposicion a afirmar contenido incorrecto con confianza.
+- La perplejidad en wikitext mejora (-4,22%) mientras la de alpaca empeora ligeramente (+0,50%); el efecto sobre dominios distintos de los muestreados es desconocido.
+- Licencia Apache 2.0 declarada, pero no se adjunta documentacion sobre terminos del modelo original de Google ni sobre la procedencia de las ediciones; conviene revisar la licencia del modelo base antes de uso comercial.
+- La etiqueta `biprojection` y el nombre `Gemma4UnifiedForConditionalGeneration` provienen del autor del reparto, no de la documentacion de Google: existen riesgos de compatibilidad si se pretende cargar con toolchains estandar de Transformers.
+- Los sobrescritos por defecto de muestreo deben respetarse (`temperature=1.0`, `top_p=0.95`, `top_k=64`); valores muy distintos pueden provocar degeneraciones, especialmente tras la edicion de matrices.
+- La variante K=4 se describe con mejor calidad generativa que K=1 pero con mayor deriva en alpaca; hay un compromiso explicito entre riqueza de vocabulario y fidelidad de perplejidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Gemma-4-12B-it-AEON-Abliterated-K4-BF16-i1-GGUF
 - Modelo base AEON-7: https://huggingface.co/AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16
-- Modelo original: https://huggingface.co/google/gemma-4-12B-it
-- Cuantizaciones estáticas: https://huggingface.co/ggufvault/Gemma-4-12B-it-AEON-Abliterated-K4-BF16-GGUF
+- Modelo original de Google: https://huggingface.co/google/gemma-4-12B-it
+- Repositorio de K-quants estaticos: https://huggingface.co/ggufvault/Gemma-4-12B-it-AEON-Abliterated-K4-BF16-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- Fichero imatrix: https://huggingface.co/ggufvault/Gemma-4-12B-it-AEON-Abliterated-K4-BF16-i1-GGUF/resolve/main/imatrix.dat
+- Matriz de calibracion: https://huggingface.co/ggufvault/Gemma-4-12B-it-AEON-Abliterated-K4-BF16-i1-GGUF/resolve/main/imatrix.dat
+- Grafica de throughput de la familia de cuantizacion: https://huggingface.co/AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16/resolve/main/assets/perf/gemma12b_quant_family.svg
+- Grafica de concurrencia del modelo base: https://huggingface.co/AEON-7/Gemma-4-12B-it-AEON-Abliterated-K4-BF16/resolve/main/assets/perf/sib_g12bf16_concurrency.svg
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Activos de marca: https://huggingface.co/datasets/ggufvault/brand-assets
+- OpenHermes 2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
+- GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Python code instructions: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

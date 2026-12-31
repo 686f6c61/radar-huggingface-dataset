@@ -2,115 +2,106 @@
 
 ## Resumen
 
-shellm-small es un modelo de ajuste fino (fine-tune) desarrollado por Manas200 (repo de GitHub `derpx06/shellm`) sobre la base Qwen/Qwen2.5-Coder-0.5B-Instruct, especializado en una única tarea: convertir una petición en inglés a una sola orden de shell de Linux (NL2Bash/NL2SH). Con 494.032.768 parámetros y aproximadamente 530 MB en cuantización Q8, está pensado para ejecutarse en la CPU de un portátil, sin GPU, sin nube y sin clave de API, de modo que el texto del usuario nunca sale de la máquina.
+shellm-small (identificador `Manas200/nl2sh-shellm-small`) es un modelo de 0,5B parametros derivado de `Qwen/Qwen2.5-Coder-0.5B-Instruct` mediante ajuste fino completo, especializado en la traduccion de una peticion en ingles a un unico comando de shell de Linux. Lo publica el usuario Manas200 junto con el proyecto shellm, una herramienta de linea de comandos que interpreta la peticion, invoca al modelo y anade comprobaciones de seguridad antes de mostrar el comando al usuario.
 
-El modelo se distribuye como GGUF para `llama.cpp` e incluye integración con la herramienta `shellm`, que añade comprobaciones de seguridad (marca órdenes arriesgadas, verifica programas y flags, y no ejecuta nada por sí misma). La versión actual es la 0.6, entrenada sobre 265.724 filas del dataset abierto `Manas200/shellm-data` y con licencia Apache-2.0, la misma que el modelo base. Su interés ahora mismo reside en que un modelo de 0,5B supera en una prueba pública de shell a Llama 3.1 8B y empata con Qwen Coder 7B, lo que demuestra que una especialización estrecha y datos propios pueden compensar una diferencia de 14 veces en tamaño.
+El interes principal es su relacion tamano/rendimiento: con aproximadamente 494 millones de parametros reporta un 62 % de acierto en el test publico InterCode-ALFA (300 casos), cifra que el autor equipara al de Qwen Coder 7B y superior a los 56 % de Llama 3.1 8B, 16 veces mayor. Se distribuye en cuantizacion GGUF (fichero de 531 MB, Q8) pensada para ejecutarse en CPU de portatil sin GPU ni clave de API, lo que lo hace apto para uso en local y offline.
+
+La ventana de contexto declarada en el ejemplo de uso es de 1536 tokens, suficiente para el formato de prompt cerrado que espera el modelo. La licencia es Apache-2.0, la misma que el modelo base, y el conjunto de datos de entrenamiento (265.724 filas) tambien es publico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-0.5B-Instruct) |
-| Parametros totales | 494.032.768 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.536 tokens en el ejemplo oficial de inferencia (`n_ctx=1536`); contexto máximo nativo del modelo base no disponible |
-| Tipos de cuantizacion | GGUF Q8 (`shellm-q8.gguf`); no se listan otras cuantizaciones en la informacion disponible |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-0.5B-Instruct); detalles internos no disponibles |
+| Parametros totales | 494.032.768 (metadatos de pesos del Hub) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 1536 tokens (declarada en el ejemplo de uso; no se documenta contexto nativo ni extension) |
+| Tipos de cuantizacion | GGUF Q8 (fichero `shellm-q8.gguf`, 531 MB); no se listan otras cuantizaciones |
+| Idiomas soportados | ingles (`en`); la salida es un comando de shell |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (repo: 1,1 GB; archivo Q8 de ~530 MB) |
-| Modelo base | Qwen/Qwen2.5-Coder-0.5B-Instruct |
-| Dataset de entrenamiento | Manas200/shellm-data (265.724 filas) |
-| Version | 0.6 (etiqueta anterior `v0.5.5`) |
-| Descargas / likes | 919 descargas, 1 like a fecha de 2026-12-28 |
+| Formato de pesos | GGUF (junto a pesos sin cuantizar en el repositorio, 1,1 GB en total); no se indica si hay safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de los pesos públicos de Qwen2.5-Coder-0.5B-Instruct y aplica tres ajustes finos completos sobre versiones crecientes del conjunto de datos (244.497, 253.140 y 265.724 filas). Los pesos resultantes de los tres ajustes se promedian en un único modelo. El entrenamiento fue de una pasada por ajuste, con tasa de aprendizaje 2e-5 y planificador coseno, calculando la pérdida únicamente sobre la orden de salida. No se empleó DPO ni destilación desde un modelo profesor. La composición del dataset incluye tldr-pages (CC BY 4.0), NL2Bash (MIT) y NL2SH-ALFA (MIT), entre otras fuentes.
+El modelo parte de los pesos publicos de Qwen2.5-Coder-0.5B-Instruct y se somete a tres ajustes finos completos (full fine-tune) sobre versiones crecientes del conjunto de datos: 244.497, 253.140 y 265.724 filas. Los pesos resultantes de los tres entrenamientos se promedian en un unico modelo. Cada pasada es de una sola epoca con learning rate 2e-5, schedule coseno y calculo de la perdida unicamente sobre los tokens del comando (no sobre el prompt ni la explicacion). El autor indica explicitamente que no se uso DPO ni modelo profesor (destilacion).
 
-El prompt debe respetarse de forma estricta: mensaje de sistema `Convert the request to one Linux shell command. Output only the command.` y mensaje de usuario con el formato `[tag] request`, donde la etiqueta identifica la familia de sistema (`posix`, `debian`, `rhel`, `arch`, `alpine` o `suse`). La salida esperada es una sola orden, sin explicación ni conversación. La herramienta `shellm` complementa al modelo con validaciones de seguridad: comprueba que el programa exista, que los flags sean reales, marca riesgos y añade `sudo` a las órdenes de gestor de paquetes cuando corresponde, ya que el modelo tiende a omitirlo.
+El conjunto de datos, `Manas200/nl2sh-shellm-small-data`, incorpora tldr-pages (CC BY 4.0), NL2Bash (MIT) y NL2SH-ALFA (MIT), ademas de datos propios. El prompt tiene un formato estricto: mensaje de sistema con la instruccion "Convert the request to one Linux shell command. Output only the command.", mensaje de usuario con prefijo `[tag]` entre las opciones posix, debian, rhel, arch, alpine o suse, y rol assistant. El modelo aprende a emitir un unico comando, sin texto conversacional, y a adaptar los comandos de gestion de paquetes (apt, dnf, pacman, apk, zypper) segun la etiqueta indicada. Es habitual que genere comandos de paquetes sin `sudo`; la herramienta shellm lo anade.
 
 ## Capacidades
 
-- Generacion de una unica orden de shell de Linux a partir de una peticion en ingles (NL2Bash / NL2SH).
-- Reconocimiento de gestores de paquetes de distintas distribuciones: apt (Debian/Ubuntu), dnf (RHEL/Fedora), pacman (Arch), apk (Alpine) y zypper (SUSE), seleccionables mediante la etiqueta del prompt.
-- Salida limpia: solo la orden, sin texto explicativo ni formato conversacional, lo que elimina postprocesado.
-- Ejecucion en CPU mediante `llama.cpp`; no requiere GPU ni conexion a red.
-- Inferencia de baja latencia: alrededor de un segundo por respuesta una vez cargado el modelo.
-- Integracion con la herramienta `shellm` para marcas de riesgo y validacion de la orden generada.
-- No dispone de modo de razonamiento explicito, vision, audio ni tool calling generico; su unica funcion es la traduccion a orden de shell.
-- Multilingue limitado al ingles; no se declara soporte de otros idiomas.
+- Traduccion de lenguaje natural (ingles) a un unico comando de shell de Linux.
+- Generacion con etiqueta de distribucion: posix, debian, rhel, arch, alpine o suse, por lo que elige las herramientas nativas de cada sistema.
+- Salida restringida al comando, sin prosa ni markdown, pensada para copiar y pegar o ejecutar tras revision.
+- Cobertura de tareas de terminal tipicas: listar ficheros por tamano, uso de disco, busqueda de archivos, operaciones sobre procesos, permisos, redes y gestion de paquetes.
+- Integracion conversacional via plantilla de chat (etiquetas `im_start`/`im_end` de Qwen), aunque el uso previsto es una peticion por turno.
+- Sin capacidades de vision, audio, tool calling, agentes multi-paso ni modo de razonamiento: no estan documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Aprendizaje y consulta interactiva en la terminal: un desarrollador escribe "muestra el uso de disco de cada carpeta ordenado de mayor a menor" y obtiene `du -sh * | sort -hr` sin recordar los flags, con la etiqueta de su distribucion para adaptar el gestor de paquetes.
-- Asistentes de linea de comandos en local: integrar el modelo en una CLI propia que traduzca lenguaje natural a orden antes de ejecutarla, aprovechando el formato de salida de una sola orden y la cuantizacion Q8 en CPU.
-- Generacion de scripts de administracion: producir ordenes concretas para copias de seguridad, permisos, procesos o redes en un pipeline que luego valide la orden con `shellm` antes de mostrarla o aplicarla.
-- Formacion en Linux: herramienta docente que muestra la orden equivalente a una peticion descrita y permite comparar distribuciones cambiando la etiqueta (`debian`, `arch`, `alpine`, etc.).
-- Automatizacion de tareas de mantenimiento en entornos sin GPU ni salida a internet: portatiles, servidores aislados o contenedores pequenos donde no es viable desplegar un modelo de 7B en API.
-- Prototipado de interfaces conversacionales para operaciones: base para asistentes que sugieren comandos y delegan la ejecucion segura en la capa de herramienta, con marcas de riesgo para comandos destructivos.
-- Evaluacion comparativa de modelos pequenos especializados: referencia para investigadores que miden el efecto de la especializacion en un dominio estrecho frente a modelos generalistas mucho mayores.
+- **Asistente de terminal en local**: el modelo traduce una instruccion en ingles a un comando Linux y se ejecuta en CPU mediante llama.cpp (531 MB en Q8), sin GPU, nube ni clave de API. Adecuado para usuarios que no quieren enviar informacion de su sistema a servicios externos.
+- **Automatizacion de scripts por linea de comandos**: dado un prompt fijo y `temperature=0.0`, produce una salida determinista que puede canalizarse a un lanzador o a una revision humana antes de ejecutar; la etiqueta de distribucion permite generar variantes para debian, rhel, arch, alpine o suse con la misma peticion.
+- **Entorno con restricciones de hardware**: con 0,5B parametros y 531 MB cuantizado, cabe en portatiles modestos y en Raspberry Pi; el autor reporta respuestas en torno a un segundo una vez cargado el modelo.
+- **Andamiaje de documentacion y onboarding**: generar comandos equivalentes a descripciones en lenguaje natural para tutoriales internos; el modelo emite solo el comando, por lo que el texto del documento no requiere limpieza.
+- **Componente de alto nivel en pipelines de asistencia**: integrado mediante la libreria `llama-cpp-python` (o vLLM/TGI con los pesos sin cuantizar) junto con la herramienta shellm, que anade comprobaciones de programa conocido, flags reales y marcado de comandos riesgosos antes de la ejecucion.
+- **Evaluacion comparativa de modelos pequenos de NL2Bash**: el test publico InterCode-ALFA y los conjuntos internos del proyecto permiten medir alternativas de 0,5B a 8B con la misma tarea y el mismo formato de prompt.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del autor (cifras de la version 0.6 frente a modelos generalistas; el tamano de muestra se indica en la primera columna):
+Comparativa declarada por el autor sobre dos conjuntos de evaluacion (porcentaje de peticiones resueltas correctamente):
 
-| Prueba | shellm-small 0.5B | Qwen Coder 7B | Qwen Coder 3B | Llama 3.1 8B | Qwen Coder 1.5B | Llama 3.2 3B | Qwen Coder 0.5B | Llama 3.2 1B |
+| Conjunto | shellm-small 0.5B | Qwen Coder 7B | Qwen Coder 3B | Llama 3.1 8B | Qwen Coder 1.5B | Llama 3.2 3B | Qwen Coder 0.5B | Llama 3.2 1B |
 |---|---|---|---|---|---|---|---|---|
-| Public test InterCode-ALFA (300) | 62% | 62% | 58% | 56% | 50% | 49% | 36% | 34% |
-| Peticiones cotidianas del autor (676) | 84% | – | – | – | – | – | 37% | – |
+| Test publico InterCode-ALFA (300) | 62 % | 62 % | 58 % | 56 % | 50 % | 49 % | 36 % | 34 % |
+| Test propio de peticiones cotidianas (676) | 84 % | 81 % | 69 % | 70 % | 58 % | 49 % | 37 % | 28 % |
 
-Evolucion de la version 0.5.5 a la 0.6 en las pruebas propias del autor:
+Evolucion frente a la version anterior (0.5.5), segun el autor:
 
-| Prueba | Version 0.5.5 | Version 0.6 |
+| Test | Version 0.5.5 | Version 0.6 (este modelo) |
 |---|---|---|
-| Peticiones cotidianas (676) | 64,2% | 82,8% |
-| Conjunto cotidiano antiguo (394) | 72,6% | 86,3% |
-| Ordenes simples, comprobacion automatica (777) | 85,3% | 94,3% |
-| Conjunto de practica dificil (1.000) | 49,9% | 55,6% |
-| Examen final bloqueado, dificil (1.910) | 54,8% | 59,5% |
+| Peticiones cotidianas naturales (676) | 64,2 % | 82,8 % |
+| Conjunto cotidiano antiguo (394) | 72,6 % | 86,3 % |
+| Comandos simples (777, comprobacion automatica) | 85,3 % | 94,3 % |
+| Conjunto practico dificil (1.000) | 49,9 % | 55,6 % |
+| Examen final bloqueado (1.910, dificil) | 54,8 % | 59,5 % |
 
-Las pruebas de 676 y 394 peticiones se ejecutan a traves de la herramienta `shellm`; las otras tres evaluan el modelo de forma aislada. Los conjuntos de 676 y 394 peticiones se usaron tambien para seleccionar el modelo; el examen final no. No se han publicado resultados en benchmarks generalistas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Los conjuntos de 676 y 394 peticiones se evaluan a traves de la herramienta shellm; los otros tres solo con el modelo. El conjunto de 676 peticiones se uso tambien para seleccionar el modelo, mientras que el examen final no. No se han publicado resultados en benchmarks de proposito general (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere VRAM; se ejecuta en CPU con `llama.cpp`. El archivo Q8 ocupa aproximadamente 530 MB de memoria en carga.
-- GPU recomendadas: innecesarias. Funciona en cualquier CPU moderna; no se proporcionan GPU recomendadas en la documentacion disponible.
-- Cabe en portatiles de gama baja, Raspberry Pi y contenedores pequenos, ya que el peso en memoria es inferior a 1 GB.
-- Opciones de despliegue: `llama.cpp` (via `llama-cpp-python` segun el ejemplo oficial) y la CLI `shellm` (`curl -fsSL https://shellm.derpx06.com/install.sh | sh`). No se documenta soporte en vLLM, TGI ni Ollama.
-- Latencia y throughput estimados: alrededor de un segundo por respuesta una vez cargado el modelo (dato declarado por el autor; no se detalla hardware de referencia ni tokens/s).
+- **VRAM/tamano en memoria para inferencia**: el fichero publicado `shellm-q8.gguf` ocupa 531 MB; con la ventana de 1536 tokens y buffers de llama.cpp, el consumo de RAM ronda el gigabyte o menos. Los pesos sin cuantizar en el repositorio suman 1,1 GB.
+- **GPU recomendadas**: no se requieren; el autor lo plantea explicitamente para CPU de portatil. Cualquier GPU consumer (por ejemplo una RTX 4090 o una RTX 3060) puede alojarlo con holgura si se usa llama.cpp con offload, pero es una opcion, no un requisito.
+- **Compatibilidad con GPU de consumo**: si, en practicamente cualquier GPU con al menos 1 GB de VRAM libre; no hay datos de despliegue en A100/H100 porque no aportan ventaja a este tamano.
+- **Opciones de despliegue**: llama.cpp y `llama-cpp-python` (documentados por el autor), Ollama o LM Studio al ser GGUF, y vLLM/TGI con los pesos sin cuantizar no estan documentados en la informacion disponible.
+- **Latencia y throughput**: el autor indica respuestas en torno a un segundo una vez cargado el modelo; sin tasa de tokens por segundo ni hardware de referencia. Temperatura 0.0 y `max_tokens=128` en el ejemplo.
 
 ## Comparativa con modelos similares
 
-Comparacion con los modelos incluidos por el autor en su prueba publica InterCode-ALFA (300 peticiones):
+| Modelo | Parametros | Contexto | InterCode-ALFA (300) | Test cotidiano (676) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| shellm-small | 0,5B | 1536 tokens | 62 % | 84 % | Apache-2.0 | GGUF en Hugging Face |
+| Qwen Coder 0.5B (base) | 0,5B | no disponible en la informacion | 36 % | 37 % | Apache-2.0 | Hugging Face |
+| Qwen Coder 1.5B | 1,5B | no disponible en la informacion | 50 % | 58 % | Apache-2.0 | Hugging Face |
+| Llama 3.1 8B | 8B | no disponible en la informacion | 56 % | 70 % | licencia Llama 3.1 | Hugging Face |
 
-| Modelo | Parametros | Contexto | InterCode-ALFA (300) | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|---|
-| shellm-small 0.6 | 0,49B | 1.536 en inferencia | 62% | Apache-2.0 | GGUF en HF, herramienta shellm |
-| Qwen2.5-Coder 7B | ~7B | No disponible en la informacion | 62% | No disponible en la informacion | No disponible en la informacion |
-| Qwen2.5-Coder 3B | ~3B | No disponible en la informacion | 58% | No disponible en la informacion | No disponible en la informacion |
-| Llama 3.1 8B | ~8B | No disponible en la informacion | 56% | No disponible en la informacion | No disponible en la informacion |
-| Qwen2.5-Coder 0.5B (base) | 0,49B | No disponible en la informacion | 36% | Apache-2.0 (base declarada) | No disponible en la informacion |
-
-La comparacion se limita a las cifras aportadas por el autor; no hay datos publicados en la informacion disponible sobre MMLU, HumanEval ni otros benchmarks generales de los modelos de la tabla.
+Los datos de evaluacion de la tabla proceden del autor del modelo; no se han verificado de forma independiente en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta Linux; el autor indica que las versiones de Windows y macOS estan pendientes.
-- Solo entiende ingles: el prompt y las peticiones deben estar en ese idioma.
-- Riesgo de alucinacion: puede generar ordenes incorrectas o peligrosas; el autor recomienda leer la orden antes de ejecutarla.
-- Puntos debiles declarados: erratas, peticiones con dos tareas en una misma frase y solicitudes largas de varios pasos.
-- Tiende a omitir `sudo` en ordenes de gestor de paquetes; la herramienta `shellm` lo anade automaticamente.
-- El formato del prompt debe respetarse exactamente (mensaje de sistema y prefijo `[tag]`); desviarse empeora la salida.
-- Las pruebas de 676 y 394 peticiones se usaron para elegir el modelo, por lo que sus cifras estan potencialmente optimistas; el examen final bloqueado arroja 59,5%, mas representativo en escenarios dificiles.
-- La licencia Apache-2.0 permite uso comercial del modelo, pero el dataset incluye fuentes con atribucion (tldr-pages CC BY 4.0, NL2Bash MIT, NL2SH-ALFA MIT); revisar el archivo NOTICE del repositorio shellm antes de redistribuir.
-- La salida es una unica orden sin explicacion: no es apta como asistente conversacional general ni para tareas fuera de NL2SH.
-- No se dispone de datos de sesgos ni de evaluaciones de seguridad independientes en la informacion proporcionada.
+- **Riesgo de error en produccion**: el propio autor advierte que el modelo puede equivocarse y recomienda leer el comando antes de ejecutarlo. Los puntos debiles declarados son erratas en la peticion, dos tareas en una misma frase y peticiones largas de varios pasos.
+- **Solo Linux**: la version 0.6 esta limitada a Linux; no hay soporte de Windows ni macOS.
+- **Ambito restringido**: solo traduce idioma natural a comando; no mantiene conversaciones de proposito general, no explica el comando y carece de razonamiento multi-paso.
+- **Prompt estricto**: fuera del formato documentado (mensaje de sistema fijo, prefijo de etiqueta de distribucion) la calidad empeora de forma notable segun el autor.
+- **Comandos destructivos**: el modelo puede generar comandos peligrosos; no lleva `sudo` en comandos de paquetes de forma consistente y no incorpora evaluacion de riesgo. Es la herramienta shellm la que anade comprobaciones de programa y flags y marca riesgos; el modelo por si solo no ejecuta nada.
+- **Idioma**: solo ingles; las peticiones en castellano no estan soportadas explicitamente.
+- **Licencia y datos**: Apache-2.0 permite uso comercial, pero el entrenamiento mezcla datos CC BY 4.0 (tldr-pages) y MIT (NL2Bash, NL2SH-ALFA), por lo que conviene revisar el fichero NOTICE del repositorio shellm antes de redistribuir.
+- **Evaluacion**: los benchmarks proceden del autor, con conjuntos propios y jueces LLM; no hay evaluacion independiente publicada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Manas200/shellm-small
-- Dataset de entrenamiento: https://huggingface.co/datasets/Manas200/shellm-data
-- Version anterior (etiqueta `v0.5.5`): https://huggingface.co/Manas200/shellm-small/tree/v0.5.5
-- Codigo y herramientas: https://github.com/derpx06/shellm
-- Documentacion del proceso de entrenamiento: https://shellm.derpx06.com/how-it-was-built/
-- Instalador de la CLI: https://shellm.derpx06.com/install.sh
+- Modelo en Hugging Face: https://huggingface.co/Manas200/nl2sh-shellm-small
+- Dataset: https://huggingface.co/datasets/Manas200/nl2sh-shellm-small-data
+- Repositorio de codigo (shellm): https://github.com/derpx06/shellm
+- Web del proyecto e instalacion: https://shellm.derpx06.com/install.sh
+- Explicacion del entrenamiento: https://shellm.derpx06.com/how-it-was-built/
+- Version anterior (etiqueta v0.5.5): https://huggingface.co/Manas200/nl2sh-shellm-small/tree/v0.5.5
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct

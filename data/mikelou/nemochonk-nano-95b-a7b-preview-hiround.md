@@ -2,107 +2,109 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-HiRound es una cuantizacion especializada del modelo Mistral NemoChonk-Nano-95B-A7B-Preview (conocido como Mistral 5 Nano), un transformer de arquitectura Mixture of Experts (MoE) con 95.000 millones de parametros totales y 7.000 millones activos. El autor, mikelou, publica una version adaptada para Macs con Apple Silicon y 16 GB de memoria unificada, con un formato propietario denominado HiRound (hierarchical rounding) que reparte los pesos de los expertos en tres partes de precision gradual.
+NemoChonk-Nano-95B-A7B-Preview-HiRound es una cuantización especializada del modelo base Mistral 5 Nano (mistralai/NemoChonk-Nano-95B-A7B-Preview), un modelo MoE de 95.000 millones de parámetros totales con 7.000 millones activos, orientado a inferencia local en Macs con Apple Silicon. El repositorio lo publica el usuario mikelou y empaqueta los pesos en un formato propietario denominado HiRound (hierarchical rounding), pensado para equipos con poca memoria unificada.
 
-La relevancia de esta publicacion radica en la tecnica de compresion: HiRound descompone cada experto en tres niveles de precision (2,25; 3,25 y 4,25 bits por peso), de modo que la carga completa coincide con los expertos del modelo original de Mistral. Con una unica parte se conserva el 81,5 % de coincidencia en el siguiente token respecto al original; con tres partes se alcanza el 96,4 %. Esto permite teoricamente ejecutar un modelo de 95.000 millones de parametros en hardware de consumo, aunque en la fecha de publicacion (28 de diciembre de 2026) los archivos solo pueden descargarse: el programa `pes` que los ejecuta todavia no esta abierto al publico.
+El problema que resuelve es concreto: ejecutar un MoE de 95B en máquinas con 8 a 17 GB disponibles para el modelo, dejando el resto en la SSD y cargando solo las partes relevantes de cada experto. Para ello requiere el programa `pes`, de código abierto, que no es compatible con llama.cpp, MLX ni Transformers. El pipeline declarado es image-text-to-text, por lo que el modelo base acepta entradas multimodales de imagen y texto.
 
-No es un modelo nuevo ni entrenado desde cero: los pesos de los expertos son los del original, sin entrenamiento adicional, y el tokenizer permanece sin cambios. Se ha eliminado la parte multimodal de imagenes y se ha sustituido la cabeza MTP por un modelo draft de tlwu (NemoChonk-Nano-95B-A7B-DFlash2) redondeado a 5,4 bpw para decodificacion especulativa.
+Es relevante ahora porque demuestra una vía práctica de inferencia on-device de modelos de gran tamaño en hardware de consumo, con velocidades medias de 89,5 a 130,4 tokens por segundo en un MacBook Pro M5 Max manteniendo cerca del 90 % de coincidencia con el modelo original en el siguiente token.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), cuantizacion HiRound sobre la base Mistral NemoChonk-Nano-95B-A7B-Preview |
-| Parametros totales | 95.000 millones (aprox., segun descripcion del modelo base) |
-| Parametros activos | 7.000 millones (aprox., sufijo A7B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | HiRound en tres partes: 2,25 bpw (parte 1), 3,25 bpw (partes 1 y 2), 4,25 bpw (partes 1 a 3); core a 5,21 bpw; tabla de palabras de entrada a 8,25 bpw; draft model a 5,4 bpw |
+| Arquitectura | MoE (mixture of experts); detalles internos no disponibles |
+| Parámetros totales | 95.000 millones (según el autor) |
+| Parámetros activos | 7.000 millones (según el nombre del modelo, A7B) |
+| Longitud de contexto | no disponible (se miden prefills de hasta 128.000 tokens) |
+| Tipos de cuantización | HiRound (hierarchical rounding) por experto en tres partes; bpw variables según presupuesto de memoria (2,25 / 3,25 / 4,25 bpw citados como referencia) |
 | Idiomas soportados | no disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (licencia `other`) |
-| Formato de pesos | Archivos binarios propietarios (`experts/E00.bin` a `E27.bin`, `core.bin`, `words.bin`, `draft.bin`, `pairs.bin`); no compatible con llama.cpp, MLX ni Transformers |
-
-Desglose de archivos del repositorio (52,1 GB totales):
-
-| Archivo | Tamano | Contenido |
-|---|---|---|
-| `experts/E00.bin` a `E27.bin` | 48,2 GB | Expertos, un archivo por capa con expertos |
-| `core.bin` | 2,7 GB | Pesos necesarios para cada token, 5,21 bpw de media |
-| `words.bin` | 0,8 GB | Tabla de palabras de entrada, 8,25 bpw, leida desde SSD |
-| `draft.bin`, `pairs.bin` | 0,4 GB | Modelo draft para prediccion especulativa de tokens |
+| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
+| Formato de pesos | Formato propio compatible solo con `pes` (no GGUF ni safetensors estándar) |
+| Tamaño del repositorio | 53,9 GB |
+| Pipeline | image-text-to-text |
+| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Mistral NemoChonk-Nano-95B-A7B-Preview emplea una arquitectura Mixture of Experts con 95.000 millones de parametros totales y aproximadamente 7.000 millones activos por token. La cuantizacion HiRound de mikelou no modifica la arquitectura: reorganiza los pesos de los expertos en tres partes jerarquicas, donde cada parte subdivide las precisiones de la anterior en granos mas finos. La tecnica se construye sobre SignRound (paper EMNLP 2024 Findings). El programa `pes` mantiene en memoria las partes mas utiles, lee desde SSD las restantes cuando la latencia lo justifica y omite las que apenas contribuyen al resultado.
+El modelo base es un MoE de 95.000 millones de parámetros con 7.000 millones activos, según la nomenclatura A7B del identificador. La model card no detalla la arquitectura interna (número de capas, dimensión, número de expertos ni mecanismo de enrutamiento), por lo que esos datos quedan como no disponibles.
 
-No hay entrenamiento adicional ni ajuste fino: segun la model card, los pesos de los expertos son los del modelo original, el tokenizer no cambia y se elimina la parte de vision para imagenes. La cabeza MTP del original se sustituye por el modelo draft NemoChonk-Nano-95B-A7B-DFlash2 de tlwu, cuantizado a 5,4 bpw, que se usa para decodificacion especulativa. El repositorio incluye en `bench/` 16 textos de FineWeb (licencia ODC-BY) tokenizados con las elecciones de salida del modelo original, mas ocho preguntas para medir agremetimiento y velocidad.
+La contribución de este repositorio es la cuantización HiRound: cada experto se almacena en tres partes y cada parte subdivide las escalas de la anterior en granularidades más finas. El método se apoya en SignRound (referencia EMNLP 2024). El runtime `pes` mantiene en memoria las partes más útiles, lee otras desde la SSD cuando compensa y descarta las de menor impacto. Además, usa el modelo draft DFlash2 para decodificación especulativa, de modo que las velocidades publicadas incluyen ese mecanismo.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en español y otros idiomas (el modelo base es de Mistral; la lista concreta de idiomas no esta disponible).
-- Razonamiento y generacion de codigo heredados del modelo base Mistral NemoChonk-Nano-95B-A7B-Preview (no se detallan capacidades especificas en la informacion disponible).
-- Estimacion de tokens futuros mediante decodificacion especulativa con el modelo draft incluido (`draft.bin`, `pairs.bin`).
-- Precisions adaptativas por experto en tiempo de ejecucion: el programa alterna entre 2,25, 3,25 y 4,25 bpw segun la utilidad de cada parte.
-- No incluye vision: la parte de imagenes del modelo base se ha eliminado.
-- Todo el paquete esta orientado a ejecucion on-device en Macs con Apple Silicon (macOS).
+- Generación de texto y respuesta a preguntas en modo conversacional.
+- Entrada multimodal imagen-texto (pipeline image-text-to-text declarado en el repositorio; el detalle de capacidades visuales del base no está documentado).
+- Razonamiento y generación de código: las pruebas de velocidad del autor incluyen dos preguntas sobre código.
+- Procesamiento de contextos largos: se miden prefills de 1.000, 8.000, 32.000 y 128.000 tokens.
+- Inferencia local on-device en macOS sobre Apple Silicon.
+- Decodificación especulativa mediante el draft model DFlash2.
+- Tool calling, agentes, modo thinking o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- **Ejecucion local en Macs con 16 GB de memoria unificada:** el formato HiRound permite cargar un modelo MoE de 95.000 millones de parametros en una Mac mini M4 de 16 GB (las Macs de 8 GB son insuficientes). Es el caso de uso principal declarado.
-- **Generacion de texto con privacidad total (on-device):** al ejecutarse sin conexion en el SSD y la memoria unificada del Mac, resulta adecuado para equipos que no pueden enviar prompts a servicios en la nube.
-- **Investigacion sobre cuantizacion jerarquica:** el repositorio incluye `bench/` con 16 textos de FineWeb y ocho preguntas, pensados para que `pes bench` mida agremetimiento con el original y velocidad; util para reproducir los porcentajes de coincidencia (81,5 % / 88,2 % / 96,4 %).
-- **Evaluacion de decodificacion especulativa:** el modelo draft DFlash2 a 5,4 bpw puede analizarse de forma aislada para estudiar el coste y beneficio de la prediccion especulativa en hardware Apple Silicon.
-- **Prototipado de aplicaciones macOS con modelos MoE:** para desarrolladores que quieran disenar apps de escritorio con un LLM grande antes de que `pes` se abra al publico, descargando ya los pesos y preparando la integracion.
-- **Linea base de comparacion de formatos:** como referencia cuantificada (2,25 a 4,25 bpw) frente a otros formatos (GGUF, MLX) para medir la perdida de calidad de cada esquema en un MoE de este tamano.
+- Asistente local en portátil con memoria limitada: el modelo cabe en 8 a 17 GB reservados, permitiendo ejecutar un MoE de 95B en un MacBook con 24 GB o más sin depender de la nube.
+- Resumen y análisis de documentos largos: con prefills de 128.000 tokens a unos 2.293 tokens por segundo con 8 GB, un documento largo se procesa en menos de un minuto antes de responder.
+- Programación asistida en local: el autor evalúa preguntas de código y el modelo mantiene cerca del 90 % de coincidencia con el original en el siguiente token, suficiente para autocompletado y revisión de código offline.
+- Prototipado de aplicaciones multimodales: el pipeline image-text-to-text permite explorar tareas de imagen y texto en un entorno local antes de pasar a un servicio gestionado.
+- Investigación en cuantización de MoE: el repositorio es un caso reproducible de HiRound y de gestión de expertos por niveles de memoria y SSD, útil para estudiar degradación de precisión frente a bpw.
+- Flujos de privacidad estricta: todo el cómputo ocurre en la máquina del usuario, adecuado para datos que no pueden salir de la organización.
+- Evaluación de decodificación especulativa: permite medir el equilibrio entre velocidad y fidelidad ajustando `--quality` (por ejemplo, 108,2 tokens por segundo con 88,1 % de coincidencia con `--quality 88` y 8 GB).
 
 ## Benchmarks y rendimiento
 
-Los porcentajes de coincidencia en el siguiente token respecto al modelo original, medidos sobre 48 textos web de 1.024 tokens, son los siguientes:
+El autor no publica resultados de benchmarks académicos (MMLU, HumanEval, GSM8K), pero sí mediciones de velocidad y fidelidad en un MacBook Pro M5 Max con 48 GB y macOS 26.5, limitando `pes` según el presupuesto:
 
-| Partes usadas | Bits por peso | Coincidencia siguiente token vs original |
-|---|---|---|
-| 1 | 2,25 | 81,5 % |
-| 1 y 2 | 3,25 | 88,2 % |
-| 1 a 3 | 4,25 | 96,4 % |
+| Memoria para el modelo | 8 GB | 10 GB | 11 GB | 17 GB |
+|---|---|---|---|---|
+| Tokens por segundo (media) | 89,5 | 106,5 | 113,2 | 130,4 |
+| Mismo siguiente token que el original | 90,0 % | 90,2 % | 89,9 % | 90,3 % |
+| Segundos para leer 1.000 tokens | 1,6 | 1,4 | 1,3 | 0,8 |
+| GB realmente usados | 7,9 | 9,9 | 10,9 | 16,9 |
 
-Las tres partes juntas reproducen exactamente los expertos de Mistral; el 3,6 % de diferencia (100 - 96,4) procede del redondeo del core. Los benchmarks de velocidad en Mac mini M4 con 16 GB (tokens por segundo con 8, 10 y 11 GB de memoria asignada al modelo) figuran como "not measured yet" en la model card. No hay resultados de MMLU, HumanEval, GSM8K ni similares en la informacion disponible.
+| Prefill (tokens/s) | 1.000 tokens | 8.000 | 32.000 | 128.000 |
+|---|---|---|---|---|
+| 8 GB | 641 | 2.646 | 2.371 | 2.293 |
+| 10 GB | 700 | 2.569 | 2.269 | 2.286 |
+| 11 GB | 757 | 2.599 | 2.367 | 2.310 |
+| 17 GB | 1.319 | 2.715 | 2.398 | 2.383 |
+
+Referencia de cuantización uniforme (por bpw): 81,5 % de coincidencia con 2,25 bpw, 88,2 % con 3,25 bpw y 96,4 % con 4,25 bpw. Las velocidades son medias de dos ejecuciones con diferencias de hasta el 9 %, sobre seis preguntas de texto y dos de código con respuestas de 256 tokens. En un Mac mini M4 con 8 GB para el modelo se obtuvieron de 18,5 a 20,2 tokens por segundo.
+
+No se han publicado resultados de benchmarks académicos en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM / memoria unificada:** el modelo esta disenado para Macs con 16 GB de memoria; las de 8 GB son insuficientes. La tabla de memoria recomendada maxima (8, 10, 11 GB) no se ha completado en la model card.
-- **GPU recomendadas:** Mac con Apple Silicon (el autor menciona Mac mini M4 con 16 GB). No se mencionan GPU NVIDIA ni AMD.
-- **Consumer GPU:** no aplica; solo Apple Silicon mediante el programa `pes`.
-- **Opciones de despliegue:** unicamente el programa `pes` (no publico en la fecha de publicacion). No compatible con llama.cpp, MLX, Transformers, vLLM ni TGI.
-- **Almacenamiento:** 52,1 GB de descarga (48,2 GB de expertos, 2,7 GB de core, 0,8 GB de tabla de palabras, 0,4 GB de draft).
-- **Latencia y throughput:** no disponibles; la model card indica "not measured yet" para todas las configuraciones de memoria.
+- Solo Apple Silicon; Intel no está soportado.
+- Memoria para el modelo: 8 a 17 GB configurable con `--ram`; un cuarto de la RAM queda siempre reservado para macOS.
+- Compatibilidad declarada: M1, M2 y M3 con 16 GB o más (8 a 11 GB); M4 o posterior con 16 GB o más (8 a 11 GB, y 8 a 17 GB probado en M5 Max con 48 GB).
+- Macs con 8 GB de RAM no soportados: Mistral necesita al menos 8 GB libres.
+- Repositorio de 53,9 GB en disco; la SSD debe ser rápida (13 GB/s en el equipo de pruebas), ya que con SSD más lenta el rendimiento cae y más memoria ayuda más.
+- Despliegue exclusivo con `pes` (GitHub: mikelou1/pes). No hay soporte para llama.cpp, MLX, Ollama, vLLM ni TGI.
+- Latencia estimada: prefills de 8.000 tokens en unos 3 segundos y de 128.000 en unos 57 segundos con 8 GB; generación de 55 a 124 tokens por segundo por respuesta individual en ese mismo presupuesto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-HiRound (este) | 95B / A7B | no disponible | Mistral 5 Ecosystem Open-Weight License | Solo descarga; ejecucion pendiente de `pes` |
-| NemoChonk-Nano-95B-A7B-Preview | 95B / A7B | no disponible | Mistral 5 Ecosystem Open-Weight License | Modelo base de Mistral (formato original) |
-| NemoChonk-Nano-95B-A7B-DFlash2 (tlwu) | no disponible | no disponible | no disponible | Hugging Face (modelo draft reutilizado) |
-
-No hay datos de rendimiento publicados para comparar con alternativas de la misma categoria, y el formato propietario impide comparaciones en llama.cpp o MLX.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-HiRound | 95B totales / 7B activos | no disponible (prefill hasta 128k) | 89,5-130,4 tok/s en M5 Max; ~90 % de coincidencia con el original | mistral-5-ecosystem-open-weight-license | Hugging Face, runtime `pes` |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B / 7B | no disponible | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face |
+| Cuantizaciones uniformes del mismo modelo (2,25 / 3,25 / 4,25 bpw) | 95B / 7B | no disponible | 81,5 / 88,2 / 96,4 % de coincidencia | no disponible | no disponible |
+| Alternativas MoE on-device comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- **No ejecutable todavia:** los archivos solo funcionan con `pes`, que no esta abierto al publico; hasta entonces solo se pueden descargar.
-- **Sin compatibilidad:** no funciona con llama.cpp, MLX ni Transformers.
-- **Macs de 8 GB insuficientes:** el autor la excluye explicitamente.
-- **Sin modo vision:** la parte de imagenes del modelo base se ha eliminado.
-- **Perdida de calidad:** con una parte (2,25 bpw) la coincidencia en el siguiente token cae al 81,5 %; con dos partes, al 88,2 %. Solo con las tres partes se alcanza el 96,4 %, y ese 3,6 % de diferencia adicional se debe al redondeo del core.
-- **Licencia restrictiva:** Mistral 5 Ecosystem Open-Weight License; las empresas que ofrezcan el modelo como servicio o cuyos ingresos (junto con afiliados) superen los 1.000 millones de dolares en cualquier periodo de 12 meses necesitan licencia separada de Mistral.
-- **Riesgo de alucinacion y sesgos:** no hay datos publicados sobre sesgos ni evaluaciones de seguridad en la informacion disponible.
-- **Idiomas:** no se especifica la lista de idiomas soportados.
-- **Contexto:** la longitud de contexto no esta indicada en la model card.
-- **Rendimiento local:** no se han publicado mediciones de velocidad; la tabla de tokens por segundo esta vacia en la fecha de publicacion.
+- Es una versión preview: el propio autor advierte de la presencia de errores.
+- Los pesos solo funcionan con el programa `pes`; no hay conversión a GGUF, MLX ni compatibilidad con Transformers o llama.cpp.
+- La fidelidad de la cuantización HiRound ronda el 90 % de coincidencia en el siguiente token con el presupuesto de memoria probado, lo que implica degradación respecto al modelo original; con 4,25 bpw uniforme se llega al 96,4 % a cambio de más memoria.
+- El rendimiento depende críticamente de la velocidad de la SSD y de la RAM disponible; con almacenamiento lento el resultado empeora.
+- Requiere al menos 8 GB libres para el modelo, lo que excluye Macs de 8 GB.
+- No hay datos sobre sesgos, idiomas soportados, riesgo de alucinación ni límites de contexto documentados.
+- La licencia es la Mistral 5 Ecosystem Open Weight License: conviene revisar sus términos antes de cualquier uso comercial o redistribución.
+- No se especifican los datos de entrenamiento ni los ajustes de alineación (RLHF/DPO) del modelo base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mikelou/NemoChonk-Nano-95B-A7B-Preview-HiRound
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Modelo draft (tlwu): https://huggingface.co/tlwu/NemoChonk-Nano-95B-A7B-DFlash2
-- Paper SignRound: https://aclanthology.org/2024.findings-emnlp.662/
-- Dataset FineWeb (usado en `bench/`): https://huggingface.co/datasets/HuggingFaceFW/fineweb
-- Licencia: `LICENSE.md` en el repositorio del modelo
+- Runtime `pes`: https://github.com/mikelou1/pes
+- Paper de SignRound: https://aclanthology.org/2024.findings-emnlp.662/

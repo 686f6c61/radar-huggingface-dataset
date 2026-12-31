@@ -5,7 +5,7 @@
   "author": "qe2",
   "url": "https://huggingface.co/qe2/Qwen3.5-2B-captioner-NSFW",
   "created_at": "2026-12-30T23:09:48.000Z",
-  "updated_at": "2026-12-30T23:49:37.000Z",
+  "updated_at": "2026-12-31T01:06:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 2213241664,

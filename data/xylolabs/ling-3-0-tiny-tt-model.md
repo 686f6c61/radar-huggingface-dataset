@@ -1,88 +1,95 @@
 # Xylolabs/Ling-3.0-tiny-tt-model
 
 ## Resumen
-Ling-3.0-tiny-tt-model es un paquete de despliegue, publicado por Xylolabs, que permite ejecutar el modelo inclusionAI/Ling-3.0-tiny sobre hardware Tenstorrent Blackhole P150 (un chip). Incluye un servidor HTTP compatible con la API de OpenAI gestionado por tensix-runner sobre ttNN 0.83.0, de modo que se puede servir el modelo como endpoint de chat o generación de texto sin escribir código específico de la arquitectura.
 
-El repositorio no contiene pesos propios, sino la configuración, scripts y manifiesto que cargan los pesos cuantizados de Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix (formato bfp4, 15,80 GB) y compilan los kernels TT-NN necesarios para el acelerador. El modelo base Ling-3.0-tiny pertenece a la familia Ling 3.0 de inclusionAI, con arquitectura híbrida misturas de atención y tecnología de capas descrita en los tags como bailing_hybrid.
+Ling-3.0-tiny-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo de lenguaje inclusionAI/Ling-3.0-tiny sobre aceleradores Tenstorrent Blackhole P150 mediante la pila TT-NN y un servidor HTTP compatible con la API de OpenAI. No es un modelo entrenado desde cero: es un bundle de inferencia con scripts, manifiesto y pesos cuantizados en formato BFP4 (15,80 GB) procedentes del repositorio Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix (revision 0214b3bae78f).
 
-Su relevancia radica en que demuestra una ruta de inferencia completa y reproducible para modelos Ling 3.0 sobre silicio Tenstorrent: descarga, compilación de kernels, arranque del servidor, comprobación de tool calling y parada del servicio con comandos de tt-model-manager. Para desarrolladores que evalúan hardware alternativo a GPU, ofrece una alternativa concreta con arranque en caliente de unos 15 segundos.
+El interés del proyecto radica en que demuestra la ejecución de un transformer híbrido (etiqueta bailing_hybrid) sobre silicio no-GPU, con cuantización de bloque en punto flotante de 4 bits (BFP4) y soporte de tool calling y modo de razonamiento opcional. Está orientado a desarrolladores que quieren servir inferencia local sobre hardware Tenstorrent con una interfaz estándar, sin necesidad de GPUs NVIDIA o AMD.
 
-## Especificaciones técnicas
+El bundle se sirve con `tt-model` (tenstorrent/tt-model-manager) y tensix-runner sobre ttnn 0.83.0. La licencia del modelo base es MIT; los scripts y el manifiesto del bundle son Apache-2.0.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ling-3.0-tiny (base inclusionAI); tags bailing_hybrid, ejecutada sobre TT-NN en Tenstorrent Blackhole P150 |
-| Parametros totales | no disponible en la información proporcionada |
-| Parametros activos | no disponible en la información proporcionada |
-| Longitud de contexto | 4096 tokens (max_model_len del servidor) |
-| Tipos de cuantizacion | bfp4 (weights de referencia, 15,80 GB) |
+| Arquitectura | Transformer híbrido (etiqueta bailing_hybrid); detalles internos no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens (max_model_len = 4096 en el servidor) |
+| Tipos de cuantizacion | BFP4 (block floating point de 4 bits); pesos en bfp4/, 15,80 GB |
 | Idiomas soportados | no disponible |
-| Licencia | MIT para los pesos del modelo base; Apache-2.0 para scripts y manifiesto del bundle |
-| Formato de pesos | bfp4 empaquetado como bundle tt-model (repositorio de pesos separado); servidor compatible con OpenAI sobre tensix-runner |
+| Licencia | MIT (pesos del modelo, LICENSE-MODEL); Apache-2.0 (scripts y manifiesto) |
+| Formato de pesos | BFP4 empaquetado para TT-NN en el repo Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix |
 
 ## Arquitectura y entrenamiento
-El modelo base Ling-3.0-tiny pertenece a la familia Ling de inclusionAI y los tags del repositorio lo clasifican como bailing_hybrid, lo que indica una arquitectura híbrida. La información disponible no detalla la composición de capas, el número de parámetros ni el número de tokens de entrenamiento. El bundle de Xylolabs no redistribuye los pesos en safetensors ni en GGUF, sino que los referencia desde Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix con cuantización bfp4 y un total de 15,80 GB.
 
-La innovación técnica principal de este paquete está en el stack de ejecución: tensix-runner compila kernels TT-NN (ttnn 0.83.0) para el chip Blackhole P150 y los persiste en el directorio .tt-cache del bundle. El primer arranque compila los kernels y tarda un tiempo variable; los siguientes arrancan en aproximadamente 15 segundos sobre 4 núcleos de Ryzen 9 9950X. El servidor expone una API HTTP compatible con OpenAI con una única secuencia concurrente (max_num_seqs = 1) y una longitud máxima de modelo de 4096 tokens.
+El modelo base es inclusionAI/Ling-3.0-tiny, cuya arquitectura se describe con la etiqueta `bailing_hybrid`, indicando un diseño híbrido dentro de la familia Ling. La model card del bundle no documenta el número de capas, dimensión oculta, número de cabezas ni mecanismos de atención (lineal o completa), por lo que esos datos no están disponibles.
+
+Tampoco se dispone de información sobre datos de entrenamiento (número de tokens, composición del corpus, fases de RLHF o DPO). La capa diferencial de este repositorio es la cuantización BFP4 realizada por Xylolabs (repositorio tensix-bfp-gptq) y la compilación de kernels TT-NN para Blackhole P150. El modo de razonamiento se controla mediante `chat_template_kwargs.enable_thinking`, desactivado por defecto.
 
 ## Capacidades
-- Generación de texto de propósito general como base de la familia Ling 3.0.
-- Modo de razonamiento opcional: el pensamiento está desactivado por defecto y se activa pasando `chat_template_kwargs` con `enable_thinking` a true en la petición.
-- Soporte de tool calling: el servidor incluye comprobación de herramientas con `tt-model check --tools` y desde el 27 de diciembre de 2026 devuelve resultados tool en el formato del propio modelo y conserva las etiquetas tool en las respuestas.
-- Conversación multi-turno en chat a través de la API compatible con OpenAI, limitada a 4096 tokens de contexto por petición.
-- Ejecución íntegra en dispositivo Tenstorrent Blackhole P150 sin dependencia de GPU NVIDIA.
-- Servidor HTTP local gestionado por tt-model-manager: arranque, comprobación, parada y descarga con pesos.
+
+- Generación de texto en un servidor HTTP compatible con la API de OpenAI (single-request, `max_num_seqs = 1`).
+- Tool calling / function calling: el changelog del 2026-12-30 indica que las llamadas a herramientas conservan los tipos de los argumentos.
+- Flujos en streaming con soporte de listas y ocultación de stop strings.
+- Modo de pensamiento opcional activable por petición mediante `enable_thinking`.
+- Verificación rápida de herramientas con `tt-model check --tools`.
+- Gestión del ciclo de vida mediante `tt-model pull`, `serve` y `stop`.
+- Capacidades multilingües: no disponibles en la documentación.
 
 ## Casos de uso
-- Chat local de propósito general en máquinas con una Blackhole P150: se sirve como endpoint OpenAI y se consume desde clientes estándar (curl, bibliotecas openai) sin adaptaciones, aprovechando el contexto de 4096 tokens.
-- Aplicaciones de agentes en entorno embedded/Tenstorrent: la combinación de tool calling y modo de pensamiento opcional permite orquestar llamadas a funciones  calculadas en local, sin salir del dispositivo.
-- Evaluación de hardware Tenstorrent frente a GPU: el paquete permite medir latencia de arranque (unos 15 s en caliente), consumo y rendimiento en el chip frente a los informes publicados en el repositorio de pesos, que se pueden usar como comparación.
-- Prototipado offline y entornos de laboratorio con conectividad limitada: al cargar los pesos desde un bundle local y ejecutar el servidor en loopback, se puede trabajar sin dependencia de servicios en la nube una vez descargado.
-- Asistente interno de documentación o consulta técnica con información acotada al contexto: el límite de 4096 tokens obliga a diseñar un pipeline de recuperación (RAG) que seleccione fragmentos breves antes de la generación.
-- Generación de texto para pipelines de evaluación de modelos base Ling 3.0: permite obtener salidas del modelo completo en hardware Tenstorrent para comparar calidad y templates frente a las versiones en GPU.
-- Base para demos y tutoriales de serving OpenAI-compatible: los comandos de tt-model pull, serve, check y stop documentan una pila reproducible que sirve como plantilla para otros modelos del catálogo de Tenstorrent.
+
+- Inferencia local sobre hardware Tenstorrent: servir Ling-3.0-tiny en un Blackhole P150 con una interfaz OpenAI, útil para entornos donde no se quiere depender de CUDA y se dispone de aceleradores Tensix.
+- Asistentes de código con agentes: el soporte de tool calling con tipos preservados permite integrar el modelo en agentes que invocan herramientas externas mediante un endpoint OpenAI-compatible.
+- Automatización de flujos internos con razonamiento opcional: activando `enable_thinking` solo en peticiones complejas se evita el coste del modo de pensamiento en tareas rutinarias.
+- Prototipado y evaluación de modelos sobre silicio alternativo: el bundle permite medir el rendimiento de un transformer híbrido cuantizado a BFP4 en Blackhole sin montar un stack propio.
+- Chat multi-turno con contexto moderado: los 4096 tokens de ventana son suficientes para conversaciones acotadas, aunque limitan documentos largos.
+- Servicio de un único usuario concurrente: `max_num_seqs = 1` lo hace adecuado para estaciones de trabajo o demos, no para tráfico concurrente alto.
+- Integración en pipelines de CI/CD: el arranque tras la compilación inicial de kernels es de unos 15 segundos en 4 núcleos de Ryzen 9 9950X, lo que facilita pruebas repetidas.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información proporcionada. La model card indica que las mediciones de benchmark y los informes de precisión se publican en Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix, por lo que deben consultarse allí. Del paquete solo se conoce el tiempo de arranque en caliente (unos 15 segundos sobre 4 núcleos de Ryzen 9 9950X) y la restricción de una sola secuencia concurrente en el servidor.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix para informes de precisión y mediciones de rendimiento.
+
+Datos de desempeño del bundle: la primera ejecución de `serve` compila los kernels TT-NN (sin salida de progreso detallada); las siguientes arrancan en aproximadamente 15 segundos con 4 núcleos de Ryzen 9 9950X. No se indican tokens por segundo ni latencia por token.
 
 ## Requisitos de hardware
-- Dispositivo Tenstorrent Blackhole P150 obligatorio; no hay soporte para GPU NVIDIA ni para CPU en este bundle.
-- Sistema operativo Linux x86_64.
-- Driver TT-KMD versión 2.11 o superior.
-- tt-model-manager (tt-model) instalado.
-- Toolchain SFPI 7.96.0; install.sh lo provisiona en el entorno virtual del bundle si es necesario.
-- Almacenamiento para los pesos cuantizados bfp4 (15,80 GB en el repositorio Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix) más los kernels compilados del directorio .tt-cache.
-- Memoria del host no especificada; el arranque de referencia consume 4 núcleos de un Ryzen 9 9950X y completa en unos 15 segundos tras la primera compilación.
-- Opciones de despliegue: servidor HTTP compatible con OpenAI integrado en tensix-runner sobre ttnn 0.83.0, más tt-model-manager para descarga, arranque y verificación.
-- Límites del servidor: max_num_seqs = 1, max_model_len = 4096.
-- Latencia y throughput no disponibles en la información proporcionada.
+
+- Acelerador: 1 chip Tenstorrent Blackhole P150 obligatorio; no hay soporte documentado para GPU convencionales en este bundle.
+- Plataforma: Linux x86_64 con TT-KMD >= 2.11.
+- Software: ttnn 0.83.0, tensix-runner (commit 9941a1df), tt-model-manager, SFPI 7.96.0 (instalado por install.sh en el venv del bundle).
+- Tamaño de pesos: 15,80 GB en BFP4.
+- Cabe en GPU de consumo: no aplica; el bundle está dirigido a Tenstorrent Blackhole.
+- Opciones de despliegue: `tt-model serve` con servidor HTTP OpenAI-compatible, puerto configurable (ejemplo con 20000), `max_num_seqs = 1`, `max_model_len = 4096`.
+- Caché: los kernels compilados se almacenan en `.tt-cache` del bundle, reduciendo el tiempo de arranque posterior.
 
 ## Comparativa con modelos similares
 
-| Modelo | Dispositivo | Parámetros | Contexto | Cuantización | Licencia |
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ling-3.0-tiny-tt-model | Tenstorrent Blackhole P150 | no disponible | 4096 | bfp4 | MIT (pesos) y Apache-2.0 (bundle) |
-| inclusionAI/Ling-3.0-tiny (modelo base) | GPU/CPU típicas | no disponible | no disponible | no disponible | MIT |
-| Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix (pesos) | Tenstorrent Blackhole P150 | no disponible | no disponible | bfp4 (15,80 GB) | MIT |
-| Alternativa de despliegue estándar en GPU (p. ej. vLLM con pesos bf16) | GPU | no disponible | no disponible | bf16/GGUF | no disponible |
+| Ling-3.0-tiny-tt-model (Xylolabs) | no disponible | 4096 | Blackhole P150 | MIT (pesos), Apache-2.0 (scripts) | Hugging Face, descargas 0 |
+| inclusionAI/Ling-3.0-tiny | no disponible | no disponible | GPU convencional | MIT | Hugging Face |
+| Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix | no disponible | no disponible | Blackhole P150 | no disponible | Hugging Face |
 
-La comparación relevante no es solo de parámetros o contexto, sino de destino de ejecución: este paquete es una ruta de inferencia para silicio Tenstorrent, mientras que el modelo base y sus conversiones habituales están orientados a GPU y CPU. Los datos de rendimiento comparativos no están publicados en la información disponible.
+No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
-- El servidor limita a una única secuencia concurrente (max_num_seqs = 1) y a 4096 tokens de contexto; no es adecuado para cargas con alto paralelismo ni conversaciones muy largas.
-- El primer arranque compila kernels TT-NN y puede tardar bastante; no muestra progreso, por lo que en automatizaciones conviene precompilar el caché.
-- Los pesos bfp4 reducen la precisión frente a formato completo; no hay datos publicados de la magnitud de la pérdida de calidad en la información proporcionada.
-- La información sobre idiomas soportados, sesgos y alucinación del modelo base Ling-3.0-tiny no está disponible en este repositorio y debe consultarse en la model card del modelo base.
-- Licencia del bundle (Apache-2.0) y de los pesos (MIT) son distintas: cualquier redistribución debe respetar ambas y los avisos de NOTICE.
-- Restricción a Linux x86_64 con driver TT-KMD >= 2.11 y un dispositivo Blackhole P150; no es portátil a GPU ni a Apple Silicon sin otras conversiones.
-- Marca registrada: el proyecto es comunitario e independiente, no está afiliado ni patrocinado por Tenstorrent Inc.; "Tenstorrent", "Tensix", "Blackhole" y "Wormhole" son marcas de Tenstorrent Inc.
-- El modelo se descargó 0 veces y no tiene likes en la fecha de la consulta, lo que indica un proyecto nuevo sin validación de la comunidad; conviene revisar los informes de precisión publicados en el repositorio de pesos antes de usarlo en producción.
+
+- Ventana de contexto limitada a 4096 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Servidor de una sola petición simultánea (`max_num_seqs = 1`): no es apto para producción con concurrencia.
+- Solo se ejecuta en Tenstorrent Blackhole P150 con Linux x86_64 y TT-KMD >= 2.11; no hay ruta documentada para GPU.
+- La primera ejecución compila kernels y puede tardar sin mostrar progreso detallado.
+- Licencia: pesos bajo MIT del modelo base; scripts y manifiesto Apache-2.0. Revisar LICENSE-MODEL y las condiciones del modelo base antes de uso comercial.
+- Proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.; Blackhole, Tensix y Wormhole son marcas de Tenstorrent.
+- No se documentan sesgos, idiomas soportados ni tasas de alucinación; el bundle tiene 0 descargas y 0 likes en Hugging Face, con actualización reciente (2026-12-29), por lo que su madurez en producción no está contrastada.
+- El modo de razonamiento está desactivado por defecto; si se activa, el consumo de tokens y el coste de contexto aumentan.
 
 ## Enlaces
-- Hugging Face del bundle: https://huggingface.co/Xylolabs/Ling-3.0-tiny-tt-model
+
+- Hugging Face: https://huggingface.co/Xylolabs/Ling-3.0-tiny-tt-model
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Pesos cuantizados para Tenstorrent: https://huggingface.co/Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix
-- Guía de ejecución en el Model Zoo: https://modelzoo.xylolabs.com/m/ling-3.0-tiny-tt-model/
-- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- tensix-runner (rama/commit referenciados en la card): https://github.com/XylolabsInc/tensix-runner/tree/9941a1df401628eb7399368373cc5fa127e7bc3c
-- Repositorio tensix-bfp-gptq (assets de marca): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/ling-3.0-tiny-tt-model/
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner/tree/9941a1df401628eb7399368373cc5fa127e7bc3c
+- Repositorio de cuantización BFP4: https://github.com/XylolabsInc/tensix-bfp-gptq

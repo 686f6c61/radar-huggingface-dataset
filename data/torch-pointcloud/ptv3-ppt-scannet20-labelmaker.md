@@ -2,96 +2,103 @@
 
 ## Resumen
 
-PTv3-ppt.scannet20.labelmaker es un modelo de segmentacion semantica de nubes de puntos basado en Point Transformer V3 (PTv3), una arquitectura de atencion serializada por vecindad que prescinde de mecanismos costosos como el agrupamiento jerarquico o el vecino mas cercano exacto. Lo publica el proyecto torch-pointcloud (Arthur Dujardin) como checkpoint convertido desde labelmaker/PTv3-ARKit-LabelMaker, y esta entrenado para predecir las 20 clases semanticas del dataset ScanNet en escenas interiores 3D.
+`ptv3-ppt.scannet20.labelmaker` es un checkpoint de segmentacion semantica de nubes de puntos 3D basado en Point Transformer V3 (PTv3), publicado por la organizacion `torch-pointcloud` y convertido desde el modelo original `labelmaker/PTv3-ARKit-LabelMaker`. Resuelve la asignacion de una de 20 clases semanticas (suelo, pared, silla, mesa, etc.) a cada punto de una escena interior capturada con sensores de profundidad o LiDAR, con 97,3 millones de parametros y 6 canales de entrada (posicion, color y normal).
 
-El modelo resuelve la tarea de asignar una etiqueta semantica a cada punto de una nube 3D capturada con sensores de profundidad o reconstruccion, lo que resulta clave para robotica movil, realidad aumentada, modelado BIM y analisis de interiores. Con 97,5 millones de parametros, 6 canales de entrada (coordenadas, color y normales) y 64 caracteristicas internas, es un modelo compacto pensado para inferencia en GPU.
-
-Su relevancia actual radica en que incorpora Point Prompt Training (PPT), una tecnica de entrenamiento multi-dataset que permite compartir un mismo backbone entre varios conjuntos de etiquetas (ScanNet, ScanNet200, ScanNet++, Structured3D y ARKitScenes) manteniendo estadisticas de normalizacion y clasificadores lineales independientes por conjunto. El checkpoint se distribuye en formato safetensors bajo licencia MIT y se integra en la libreria torch-pointcloud.
+El modelo se entreno de forma conjunta sobre ScanNet, ScanNet200, ScanNet++, Structured3D y ARKit LabelMaker mediante Point Prompt Training (PPT), una tecnica que mantiene un conjunto de capas de normalizacion y un clasificador independiente por cada conjunto de etiquetas; este checkpoint conserva los de ScanNet (20 clases). Su relevancia practica radica en que PTv3 sustituye la atencion basada en vecinos kNN por atencion serializada sobre una rejilla espacial, lo que reduce el coste computacional y permite procesar escenas de decenas de miles de puntos en GPU de forma mucho mas eficiente que los transformers de puntos previos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Point Transformer V3 (atencion serializada por vecindad) |
-| Parametros totales | 97.570.018 (97,5 M) |
+| Arquitectura | Point Transformer V3 (PTv3) con atencion serializada por vecindad |
+| Parametros totales | 97,3 M (97.570.018 segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (nubes de puntos; ejemplo de 8192 puntos en la model card) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo 3D, no linguistico) |
+| Longitud de contexto | no disponible (modelo de nube de puntos, no de texto) |
+| Tipos de cuantizacion | no disponible (safetensors en punto flotante; sin versiones GGUF publicadas) |
+| Idiomas soportados | no disponible (no aplica: tarea de vision 3D) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Canales de entrada | 6 (posicion, color, normal) |
-| Clases de salida | 20 (ScanNet) |
+| Formato de pesos | safetensors (repo de 0,4 GB) |
+| Canales de entrada | 6 (posicion x,y,z + color RGB; el ejemplo de la model card admite tambien normales) |
+| Clases de salida | 20 (conjunto ScanNet20) |
 | Dimension de caracteristicas | 64 |
-| Tamano del repositorio | 0,4 GB |
 | Libreria | torch-pointcloud |
-| Dependencias | spconv, flash-attn (compilacion especifica por torch y CUDA) |
+| Dependencias | spconv y flash-attn compilados para la version de PyTorch y CUDA |
 
 ## Arquitectura y entrenamiento
 
-PTv3 es un transformer para nubes de puntos que sustituye el agrupamiento jerarquico y la busqueda exacta de vecinos por una atencion serializada que reorganiza los puntos en funcion de una curva de Hilbert 3D, de modo que los vecinos espaciales quedan contiguos en memoria y la atencion puede calcularse de forma eficiente con kernels tipo FlashAttention. Esta simplificacion reduce el coste computacional y de memoria frente a versiones anteriores (PTv1, PTv2) manteniendo o mejorando la precision. El modelo usa 6 canales de entrada y proyecta a 64 caracteristicas internas.
+La arquitectura es un transformer de puntos jerarquico de tipo encoder-decoder. PTv3 introduce la atencion serializada por vecindad: en lugar de construir un grafo kNN por capa, los puntos se ordenan sobre una rejilla espacial (pos_grid) de forma que los vecinos cercanos quedan contiguos en memoria, lo que permite aplicar atencion con ventanas deslizantes y reduce el coste frente a los mecanismos de atencion clasicos en nubes de puntos. El modelo opera con kernels GPU especificos (flash-attn y spconv), por lo que la inferencia es solo en GPU.
 
-El entrenamiento se realizo de forma conjunta sobre ScanNet, ScanNet200, ScanNet++, Structured3D y ARKit LabelMaker (ARKitScenes con etiquetas automaticas) aplicando Point Prompt Training: una unica normalizacion compartida y un clasificador lineal por conjunto de etiquetas. Este checkpoint predice por defecto las 20 clases de ScanNet, pero el parametro `condition=` en la llamada forward permite seleccionar otro conjunto (`"ScanNet200"`, `"ScanNet++"`, `"Structured3D"`, `"ALC"`). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF/DPO (no aplicable a un modelo de segmentacion).
+El entrenamiento es multi-dataset mediante Point Prompt Training (PPT): se entrena conjuntamente sobre ScanNet, ScanNet200, ScanNet++, Structured3D y ARKit LabelMaker (ARKitScenes con etiquetas automaticas), manteniendo una normalizacion y un clasificador por conjunto de etiquetas para evitar la interferencia entre taxonomias. Este checkpoint conserva la cabeza y las normalizaciones del conjunto ScanNet de 20 clases. No se dispone de informacion sobre el numero total de tokens, el numero de epocas, la composicion exacta del dataset ni si se aplico RLHF/DPO (no aplica en una tarea de segmentacion supervisada).
 
 ## Capacidades
 
-- Segmentacion semantica de nubes de puntos 3D en 20 clases de interiores (ScanNet).
-- Segmentacion multi-conjunto de etiquetas mediante `condition=` (ScanNet200, ScanNet++, Structured3D, ALC).
-- Extraccion de caracteristicas (embedding de 64 dimensiones por punto) mediante `forward_features` o `reset_classifier(num_classes=0)`.
-- Procesamiento de nubes de puntos con posicion, color y normales como entrada.
-- Inferencia exclusiva en GPU (kernels CUDA especificos via spconv y flash-attn).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas (no es un modelo de lenguaje).
+- Segmentacion semantica de nubes de puntos 3D en 20 clases de interior (ScanNet20).
+- Acepta como entrada posiciones (x, y, z), color RGB y normales, con 6 canales efectivos en el checkpoint.
+- Extraccion de caracteristicas por punto de dimension 64 mediante `forward_features` o vaciando el clasificador (`reset_classifier(num_classes=0)`), util para tareas posteriores de clasificacion, deteccion o segmentacion de instancias.
+- Procesamiento por lotes con `collate`, incluyendo `pos_grid` y `batch` para escenas con distinto numero de puntos.
+- No dispone de tool calling, razonamiento multi-paso ni capacidades de texto o audio: es un modelo puramente de vision 3D.
+- No es multilingue en sentido textual; no maneja idiomas.
 
 ## Casos de uso
 
-- Robotica movil y navegacion: el modelo etiqueta cada punto de la nube capturada por LiDAR o camaras de profundidad para identificar suelo, paredes, muebles y obstaculos, permitiendo planificacion de trayectorias y evitacion de colisiones en interiores.
-- Realidad aumentada: segmentar la escena en tiempo real para anclar objetos virtuales sobre superficies reales (mesas, paredes, suelo) con conocimiento semantico de la geometria.
-- Modelado BIM y digitalizacion de interiores: convertir escaneos 3D de edificios en mallas etiquetadas por clase, facilitando la generacion automatica de planos y modelos de informacion.
-- Analisis de escenas para retail y facility management: inventariar elementos (estanterias, sillas, mesas) en escaneos de tiendas u oficinas para analitica de espacio.
-- Preprocesado para pipelines de reconstruccion: usar las caracteristicas de 64 dimensiones como embedding para tareas downstream como deteccion de instancias, clasificacion de escenas o segmentacion few-shot.
-- Investigacion en vision 3D: servir como backbone preentrenado para experimentos de transferencia en nuevos datasets de nubes de puntos, gracias a la API de extraccion de caracteristicas.
-- Etiquetado automatico de datos: generar etiquetas semanticas preliminares sobre nuevos escaneos para acelerar la anotacion manual en proyectos de percepcion 3D.
+- Digitalizacion de interiores y gemelos digitales: el modelo etiqueta cada punto de un escaneo LiDAR o RGB-D con su clase semantica (suelo, pared, techo, mobiliario), lo que permite construir planos y modelos BIM a partir de escaneos de edificios. Su mIoU de 79,09 en ScanNet20 lo hace adecuado para pipelines de reconstruccion asistida.
+- Robotica movil y navegacion en interiores: integrado en un robot con camara de profundidad, el modelo genera una nube semantica en tiempo real que permite distinguir suelo transitable, obstaculos y mobiliario, alimentando planificadores de trayectoria y mapas de coste semanticos.
+- Realidad aumentada y mixta: en aplicaciones de AR, la segmentacion por punto permite ocluir objetos virtuales frente a superficies reales y anclar elementos virtuales sobre paredes o mesas identificadas por clase.
+- Segmentacion de instancias y deteccion 3D como etapa previa: las caracteristicas de 64 dimensiones por punto extraidas con `forward_features` sirven como backbone congelado para entrenar cabezas de deteccion 3D o segmentacion de instancias con menos datos y computo.
+- Analisis de espacios en arquitectura e ingenieria: cuantificar superficies de suelo, pared y mobiliario en escaneos de obra para estimar areas, volumenes o inventario de elementos, aprovechando la salida densa por punto.
+- Etiquetado asistido de datos 3D: usar el modelo como preetiquetador automatico sobre escaneos nuevos y revisar manualmente las predicciones, reduciendo el coste de anotacion de datasets propios de nubes de puntos.
+- Control de calidad de capturas: detectar regiones mal segmentadas o clases ausentes en escaneos para decidir si una captura necesita repeticion, usando la confianza de los logits por punto.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index (no verificados de forma independiente):
 
 | Metrica | Valor |
 |---|---|
 | mIoU (ScanNet 20 clases) | 79,09 |
-| OA (ScanNet 20 clases) | 92,69 |
+| OA (exactitud global) | 92,69 |
 | simple/mIoU | 77,35 |
 | simple/OA | 92,03 |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos en la model card.
+No se han publicado en la informacion disponible resultados adicionales ni comparaciones oficiales con otros modelos.
 
 ## Requisitos de hardware
 
-- Inferencia exclusiva en GPU: los kernels de spconv y flash-attn requieren CUDA; la model card indica `model.cuda().eval()` y "GPU-only kernels".
-- VRAM estimada: no disponible de forma explicita; con 97,5 M de parametros en fp32 el peso ocupa unos 0,4 GB, por lo que la VRAM adicional depende del numero de puntos procesados y del batch.
-- GPU recomendadas: no especificadas en la informacion disponible; por tamano del modelo cabe en GPUs consumer modernas (p. ej. RTX 3090/4090) siempre que se compile spconv y flash-attn para la version de CUDA correspondiente.
-- Despliegue: la libreria torch-pointcloud (PyTorch); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de nubes de puntos).
+- Inferencia solo en GPU: los kernels de PTv3 (flash-attn y spconv) no tienen implementacion CPU en este checkpoint.
+- VRAM estimada: no disponible de forma oficial. Con 97,3 M de parametros en punto flotante (unos 0,4 GB de pesos) y escenas de 8.192 a decenas de miles de puntos, el pico de memoria depende sobre todo de los mapas de atencion serializada y de spconv; se recomienda al menos 8-12 GB de VRAM para lotes pequenos de escenas de 8k-50k puntos, aunque el dato no esta confirmado por el autor.
+- GPU recomendadas: no disponible. Por el uso de flash-attn y spconv, se esperan GPUs NVIDIA con CUDA reciente (por ejemplo, RTX 3090/4090 para inferencia y A100/H100 para lotes grandes), pero el autor no publica requisitos concretos.
+- Cabe en GPU de consumo: previsiblemente si en tarjetas NVIDIA con 8 GB o mas, siempre que se compile spconv y flash-attn para la version de CUDA y PyTorch instalada.
+- Opciones de despliegue: la unica via documentada es la libreria `torch-pointcloud` (`pip install torch-pointcloud`) con `spconv` y `flash-attn`. No hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos en la informacion proporcionada. Como referencia cualitativa, el propio paper de PTv3 (arXiv:2312.10035) compara con PTv1 y PTv2, pero no se incluyen cifras en la model card. Se indica "no disponible" para una comparativa numerica fiable.
+| Modelo | Parametros | Tarea | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ptv3-ppt.scannet20.labelmaker | 97,3 M | Segmentacion semantica 3D (20 clases) | Nube de puntos, 6 canales | MIT | Hugging Face, libreria torch-pointcloud |
+| PTv3-ARKit-LabelMaker (labelmaker) | no disponible | Segmentacion semantica 3D multi-dataset | Nube de puntos | MIT | Hugging Face (origen de esta conversion) |
+| Otros modelos de segmentacion de nubes de puntos (PointNet++, MinkowskiNet, etc.) | no disponible | Segmentacion semantica 3D | Nube de puntos | variable | no disponible en la informacion proporcionada |
+
+No se dispone de datos comparativos de rendimiento con modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en escenas interiores de ScanNet; el rendimiento en exteriores u otros dominios no esta garantizado.
-- Requiere compilacion de spconv y flash-attn compatible con la version de torch y CUDA, lo que complica el despliegue.
-- Inferencia solo en GPU; no hay soporte CPU documentado.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`).
-- El checkpoint se entrena con datos de ARKitScenes y ScanNet++, que tienen sus propios terminos no comerciales; aunque la licencia del modelo es MIT, el uso de los datos subyacentes puede estar restringido.
-- Riesgo de confusion entre clases semanticas similares en escenas densas o con oclusiones; no se documentan sesgos especificos.
-- No es un modelo linguistico: no soporta generacion de texto, tool calling ni agentes.
+- Sesgos conocidos: no disponibles de forma explicita; el entrenamiento se centra en escenas interiores de ScanNet, Structured3D y ARKitScenes, por lo que el rendimiento en exteriores, escenas industriales o nubes con sensores distintos puede degradarse.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existen errores de clasificacion por punto en regiones ambiguas u ocluidas; los logits no estan calibrados de forma documentada.
+- Limitaciones de contexto o idioma: no maneja texto ni idiomas; la entrada esta limitada a nubes de puntos con posicion, color y normal, y el numero de puntos por escena debe gestionarse con `collate` y `pos_grid`.
+- Restricciones de licencia: el checkpoint es MIT, pero los datos de entrenamiento ScanNet++ y ARKitScenes tienen terminos no comerciales propios; el autor advierte explicitamente de esta circunstancia, por lo que conviene revisar el uso comercial del modelo entrenado con esos datasets.
+- Dependencias fragiles: requiere compilar `spconv` y `flash-attn` contra la version exacta de PyTorch y CUDA, lo que complica el despliegue en entornos no estandar.
+- Solo GPU: no hay ruta de inferencia en CPU documentada.
+- Verificacion: los resultados de benchmarks estan marcados como no verificados en el model-index.
+- No es un modelo de lenguaje: no debe usarse para generacion de texto, razonamiento, tool calling ni tareas conversacionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/torch-pointcloud/ptv3-ppt.scannet20.labelmaker
-- Paper PTv3: https://arxiv.org/abs/2312.10035
-- Paper Point Prompt Training: https://arxiv.org/abs/2308.09718
-- Modelo original convertido: https://huggingface.co/labelmaker/PTv3-ARKit-LabelMaker
+- Modelo original: https://huggingface.co/labelmaker/PTv3-ARKit-LabelMaker
 - Libreria torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
 - Guia de instalacion: https://pytorch-pointcloud.org/latest/installation/
+- Paper PTv3: https://arxiv.org/abs/2312.10035
+- Paper Point Prompt Training: https://arxiv.org/abs/2308.09718
+- Paper ScanNet: https://arxiv.org/abs/1702.04405
+- DOI de PyTorch PointCloud: https://doi.org/10.5281/zenodo.22159632

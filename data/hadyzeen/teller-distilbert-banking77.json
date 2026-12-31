@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "hadyzeen/teller-distilbert-banking77",
+  "slug": "hadyzeen-teller-distilbert-banking77",
+  "author": "hadyzeen",
+  "url": "https://huggingface.co/hadyzeen/teller-distilbert-banking77",
+  "created_at": "2026-12-31T17:35:23.000Z",
+  "updated_at": "2026-12-31T18:02:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "distilbert",
+    "text-classification",
+    "en",
+    "dataset:mteb/banking77",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:finetune:distilbert/distilbert-base-uncased",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 67012685,
+  "parameters_human": "67.0M",
+  "storage_bytes": 268063276,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": "distilbert/distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

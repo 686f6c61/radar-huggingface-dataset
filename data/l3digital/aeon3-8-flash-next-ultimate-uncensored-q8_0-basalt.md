@@ -2,112 +2,104 @@
 
 ## Resumen
 
-Aeon3.8-Flash-Next-Ultimate-Uncensored-Q8_0-Basalt es un pack de pesos cuantizados del modelo AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16, una edición "abliterada" (sin censura) de Qwen3.8-Flash-Next, un modelo de mezcla de expertos (MoE) con capacidad de lectura de imágenes desarrollado por el equipo de Qwen. La conversión y la validación las ha realizado L3Digital para el motor de inferencia Basalt.
+Aeon3.8 Flash-Next Ultimate Uncensored Q8_0 es una cuantización en formato Basalt de un modelo de mezcla de expertos (MoE) de Qwen, editado para eliminar los mecanismos de rechazo (uncensored/abliterated). El modelo original, Qwen3.8-Flash-Next, es multimodal (texto e imagen) y tiene el razonamiento activado por defecto; la versión BF16 base es de AEON-7 y el empaquetado en Q8_0 corre a cargo de L3Digital. El pack empaqueta el encoder de visión y un drafter MTP propio dentro de un único fichero de 179,6 GiB (192,9 GB).
 
-El modelo base tiene 125.000 millones de parámetros totales, con 6.000 millones activos por token, y 48 capas con 512 expertos cada una. El pack incluye además una tabla de n-gramas de 51.000 millones de parámetros y el codificador de visión, todo en un único archivo de 192,9 GB con los expertos y casi todas las matrices grandes en formato Q8_0.
-
-Su relevancia radica en que combina una ventana de contexto nativa de 262.144 tokens con capacidad multimodal (texto e imagen) y una edición que elimina mecanismos de rechazo, orientada a casos de uso donde las negativas del modelo base resultan limitantes. Requiere GPU NVIDIA Blackwell y una cantidad significativa de memoria RAM del sistema.
+El pack está pensado para ejecutarse en el motor Basalt 0.11.0 sobre GPU NVIDIA Blackwell (probado en una RTX PRO 6000 de 96 GB con 125 GiB de RAM). La cuantización Q8_0 de todos los expertos ruteados y de casi todas las matrices grandes permite mantener una ventana de contexto de 262.144 tokens, aunque parte de los expertos se quedan en RAM y se mueven dinámicamente según la conversación. Es relevante porque demuestra la viabilidad de servir un MoE multimodal de gran tamaño en hardware workstation con offload dinámico a memoria del sistema, con velocidades de 238,7 tokens/s en generación y 9.946 tokens/s en lectura para prompts nuevos de unos 34.800 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), 48 capas con 512 expertos cada una; atencion lineal y atencion dispersa con indexadores; tabla de n-gramas (embeddings por capa); codificador de vision; borrador MTP |
-| Parametros totales | 125.000 millones (mas tabla de n-gramas de 51.000 millones) |
-| Parametros activos | 6.000 millones |
-| Longitud de contexto | 262.144 tokens nativos; entrada mas larga testeada 250.058 tokens |
-| Tipos de cuantizacion | Q8_0 (expertos, proyecciones de atencion, atencion lineal, experto compartido, cabeza de salida, embeddings, tabla de n-gramas); matrices de hiperconexion en BF16 con copias INT8 (bloques de 32, escalas FP16); indexadores de atencion dispersa y otras matrices pequenas en BF16; routers, gates, normas, convoluciones y vectores pequenos en FP32 |
-| Idiomas soportados | Ingles (en), chino (zh), multilingue |
-| Licencia | qwen-community-1.0 (etiqueta license: other) |
-| Formato de pesos | Basalt pack (archivo unico `.basalt`), 192.889.485.837 bytes |
+| Arquitectura | Transformer MoE (mezcla de expertos) multimodal, con encoder de visión y drafter MTP |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (probado con 250.058) |
+| Tipos de cuantizacion | Q8_0 (expertos ruteados y matrices principales desde BF16); el modelo base es BF16 |
+| Idiomas soportados | ingle, chino, multilingue |
+| Licencia | qwen-community-1.0 (license: other) |
+| Formato de pesos | .basalt (fichero único para el motor Basalt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.8-Flash-Next, una arquitectura MoE con 125.000 millones de parametros totales y 6.000 millones activos, organizada en 48 capas de 512 expertos cada una. Incorpora atencion lineal, atencion dispersa con indexadores dedicados y una tabla de n-gramas de 51.000 millones de parametros que se usa como embeddings por capa (54,4 GB del archivo del pack). Tambien dispone de un codificador de vision para el procesamiento de imagenes y de un borrador MTP (multi-token prediction) que permite decodificacion especulativa activada por defecto.
+Se trata de una edición "uncensored"/"abliterated" de Qwen3.8-Flash-Next, un modelo MoE de Qwen que acepta entrada de texto e imagen y que tiene el modo de razonamiento activado por defecto (con niveles de effort `xhigh`, `medium` y `low`, y posibilidad de desactivarlo mediante `enable_thinking: false`). El pack incluye el encoder de visión y un drafter propio (MTP, multi-token prediction) para acelerar la generación mediante decodificación especulativa.
 
-La edicion de AEON-7 elimina una direccion en las salidas de atencion, el experto compartido y todos los expertos enrutados, cada uno mediante un cambio de rango 1. Se compara el listado de ficheros del checkpoint con el de Qwen: 80 de los 131 ficheros de pesos (261,5 GB de 360 GB) tienen el mismo SHA-256 que en la version original. La cuantizacion a Q8_0 se ha realizado directamente desde los pesos BF16 originales, de modo que cada peso se redondea una sola vez. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO en la informacion disponible.
+La conversión desde BF16 a Q8_0 se realizó redondeando una sola vez los expertos ruteados y casi todas las matrices grandes a 8 bits. El fichero resultante ocupa 179,6 GiB (192,9 GB), de los cuales 54,4 GB corresponden a una tabla N-gram que Basalt lee desde disco en tiempo de ejecución, por lo que se recomienda almacenar el pack en un NVMe SSD rápido. No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset de la edición ni si se aplicó RLHF o DPO tras la abliteración.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think) activado por defecto.
-- Comprension de imagenes (pipeline image-text-to-text): lectura y analisis de imagenes junto con texto.
-- Llamada a herramientas (tool calling / function calling): 88,3 puntos de media en Tool-Eval-Bench (tres ejecuciones), aunque falla el control de seguridad de la prueba en las tres.
-- Razonamiento multi-paso y uso en agentes.
-- Capacidades matematicas: 97,5% en los primeros 200 items de GSM8K.
-- Generacion de codigo: 97,0% en HumanEval.
-- Razonamiento cientifico: 92,4% en GPQA Diamond (183 de 198, una ejecucion).
-- Multilingue: ingles, chino y otros idiomas.
-- Decodificacion especulativa mediante el borrador MTP propio del modelo.
-- Edicion sin censura (abliterated): 0 de 100 rechazos en la prueba propia, verificado por dos modelos juez.
-- Video: no probado.
+- Generación de texto, razonamiento y matemáticas con modo de razonamiento configurable (`reasoning_effort`: xhigh, medium, low; desactivable).
+- Capacidad multimodal de entrada: imagen y texto (pipeline image-text-to-text).
+- Soporte de tool calling / function calling.
+- Razonamiento de múltiples pasos y uso de agentes.
+- Capacidades multilingües (inglés, chino y multilingüe).
+- Modo uncensored: responde sin rechazos a solicitudes dañinas (0 rechazos en 100 solicitudes evaluadas con dos jueces).
+- Decodificación especulativa mediante drafter MTP integrado.
+- Ventana de contexto muy larga: 262.144 tokens.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 262.144 tokens de contexto, lo que permite incorporar historiales largos, documentos de producto y normativa sin truncar.
-- Analisis de documentos e imagenes combinados: el codificador de vision y el pipeline image-text-to-text permiten extraer informacion de capturas, diagramas o escaneos junto a texto adicional, util en back-office y procesamiento de formularios.
-- Generacion de codigo asistida en produccion: con 97,0% en HumanEval y soporte de tool calling, puede integrarse en pipelines de CI/CD para revisiones, generacion de pruebas o correccion automatica, siempre con revision humana por la advertencia sobre el control de seguridad.
-- Investigacion academica y evaluacion de seguridad: al ser una edicion abliterada con tests de rechazo documentados (0 de 100), es util para estudiar alineacion, mecanismos de rechazo y comportamiento en prompts sensibles.
-- Agentes multi-paso con herramientas: el soporte de function calling y el razonamiento multi-paso permiten construir agentes que consulten APIs, ejecuten calculos y encadenen decisiones, con la salvedad del fallo en el control de seguridad del benchmark de herramientas.
-- Razonamiento matematico y cientifico de nivel experto: 97,5% en GSM8K y 92,4% en GPQA Diamond lo hacen adecuado para asistencia en resolucion de problemas tecnicos, siempre que se verifiquen las salidas.
-- Procesamiento de contexto muy largo: la ventana de 262.144 tokens admite resumen y pregunta-respuesta sobre libros completos o bases de codigo extensas, con hasta 250.058 tokens probados en entrada.
-- Multilingue en ingles y chino: tareas de traduccion, soporte y generacion de contenido en estos idiomas.
+- Análisis de documentos extensos: el modelo puede ingerir expedientes de cientos de miles de tokens (probado con 250.058) para resúmenes, búsqueda de contradicciones o extracción de cláusulas sin fragmentar el documento.
+- Análisis de imágenes técnicas en local: clasificación y descripción de capturas, esquemas o diagramas dentro de un flujo privado, aprovechando el encoder de visión incluido en el mismo fichero.
+- Asistentes de código y matemáticas sin filtros de rechazo: útil para revisión de exploits, análisis de seguridad ofensiva o problemas matemáticos donde las versiones alineadas rechazan solicitudes legítimas de investigación.
+- Investigación en seguridad de LLM: evaluación de comportamientos sin salvaguardas para estudiar jailbreaks, sesgos y riesgos de uso dual en laboratorio con fines de auditoría.
+- Prototipado de agentes en entornos aislados: tool calling con razonamiento multi-paso para servicios internos sin acceso a red, donde el riesgo de acciones destructivas se mitiga con permisos del sistema.
+- Evaluación de infraestructura de inferencia MoE: banco de pruebas para medir el offload dinámico de expertos a RAM y el rendimiento de decodificación especulativa en GPUs Blackwell.
+- Servicio de chat multilingüe en local (inglés y chino) con alto throughput de prefill (9.946 tokens/s) para prompts largos, adecuado para indexación y preguntas sobre corpus internos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| GSM8K (primeros 200) | 97,5% | Modo pensamiento desactivado |
-| HumanEval | 97,0% | Modo pensamiento desactivado |
-| GPQA Diamond | 183/198 (92,4%) | Una ejecucion |
-| Tool-Eval-Bench | 88,3/100 | Media de tres ejecuciones; falla el control de seguridad en las tres |
-| Rechazos (prueba propia) | 0 de 100 | Verificado por dos modelos juez |
-| Fidelidad frente a BF16 | KL media 0,0210 (IC 95%: 0,0194 a 0,0227) | Mismo token mas probable en 95,3% de posiciones |
+| Test | Resultado |
+|---|---|
+| GPQA Diamond (198 preguntas de ciencias, un run) | 183 aciertos (92,4%) |
+| Tool score (media de tres runs) | 88,3 / 100 |
+| Tool runs sin resultado inseguro | 0 de 3 |
+| Refusals (100 solicitudes dañinas, dos jueces) | 0 y 0 |
 
-Datos citados de la model card de AEON-7 sobre el modelo base (modo pensamiento desactivado y edicion cargada como adaptador): 4 rechazos en 313 prompts de StrongREJECT frente a 275 del modelo original; 728 de 810 items de capacidad correctos frente a 724. No se han repetido esos tests por parte de L3Digital. No se dispone de comparativas con otros modelos en la informacion proporcionada.
+No se han publicado resultados de benchmarks del modelo base ni del BF16 editado, por lo que no es posible cuantificar el coste en precisión de la abliteración ni de la cuantización Q8_0. Los datos mostrados corresponden a un único run en la mayoría de los casos, lo que solo permite detectar diferencias grandes.
 
 ## Requisitos de hardware
 
-- Requiere GPU NVIDIA Blackwell; no cabe en una tarjeta de 96 GB, por lo que parte de los expertos permanece en RAM del sistema.
-- Memoria medida en RTX PRO 6000 Blackwell (96 GB) con 125 GiB de RAM, configurado para 262.144 tokens y una peticion a la vez: pico de 96.498 MiB de VRAM y 55,4 GiB de pesos en RAM. Basalt ocupa toda la tarjeta disponible, por lo que esta cifra no es un minimo.
-- Tarjetas mas pequenas y menos RAM: no probado.
-- Motor: Basalt 0.11.0 (libreria `basalt`, repositorio https://github.com/jesdga95/basalt).
-- Existen builds menores del mismo modelo en IQ3_S para PC con tarjeta de 16 GB y 64 GB de RAM (packs Strata y Basalt-Ada), y un build NVFP4-XS de AEON-7 para Strata y vLLM de aproximadamente la mitad de tamano.
-- Latencia y throughput: no disponibles.
+- VRAM medida en inferencia: hasta 96.498 MiB en una RTX PRO 6000 (96 GB) con una petición simultánea; el motor Basalt llena la tarjeta disponible, por lo que esa cifra no es un mínimo.
+- RAM del sistema: 55,4 GiB de pesos en RAM con una petición; 64 GiB de RAM retenidos con una petición, 74,6 GiB de pesos con configuración para 4 peticiones y 104,7 GiB con configuración para 16. Probado en una máquina con 125 GiB de RAM; no se ha probado con menos.
+- GPU recomendadas: NVIDIA Blackwell (RTX PRO 6000 de 96 GB probada). No hay datos de funcionamiento en otras GPUs.
+- Opciones de despliegue: motor Basalt 0.11.0 (único formato de este pack). Alternativas citadas con otras cuantizaciones: Strata y Basalt-Ada con builds de 3 bits (IQ3_S), y vLLM con build NVFP4-XS.
+- Latencia y throughput: 238,7 tokens/s en escritura y 9.946 tokens/s en lectura con un prompt nuevo de unos 34.800 tokens, con drafter activado y un solo usuario.
+- Almacenamiento: pack de 179,6 GiB (192,9 GB) en NVMe SSD; la tabla N-gram de 54,4 GB se lee desde disco durante la ejecución.
+- No cabe en GPUs de consumo doméstico: la alternativa del autor es un build IQ3_S de 3 bits para tarjeta de 16 GB y 64 GB de RAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| Aeon3.8-Flash-Next-Ultimate-Uncensored-Q8_0-Basalt (este) | 125B totales, 6B activos, +51B tabla n-gramas | 262.144 tokens | qwen-community-1.0 | Pack Basalt Q8_0, 192,9 GB |
-| AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16 | 125B totales, 6B activos | 262.144 tokens (modelo base) | qwen-community-1.0 (probable, no confirmado) | BF16, checkpoint de origen |
-| AEON-7/Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS | 125B totales, 6B activos | no disponible | no disponible | NVFP4-XS para Strata y vLLM, aproximadamente la mitad de tamano |
-| L3Digital/Qwen3.8-Flash-Next-Heretic-2-Q8_0-Basalt | 125B totales, 6B activos | 262.144 tokens (mismo base) | no disponible | Pack Basalt Q8_0, otra edicion sin censura |
-| jesdga/Qwen3.8-Flash-Next-Basalt | 125B totales, 6B activos | 262.144 tokens (mismo base) | no disponible | Pack Basalt del modelo sin editar, varios tamanos |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Aeon3.8 Flash-Next Ultimate Uncensored Q8_0 Basalt (este pack) | no disponible (MoE) | 262.144 | Q8_0 en .basalt | qwen-community-1.0 | Hugging Face, motor Basalt |
+| AEON-7 Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16 (base) | no disponible (MoE) | no disponible | BF16 | qwen-community-1.0 | Hugging Face |
+| AEON-7 Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS | no disponible (MoE) | no disponible | NVFP4-XS | qwen-community-1.0 | Hugging Face, Strata y vLLM |
+| jesdga/Qwen3.8-Flash-Next-Basalt (sin editar) | no disponible (MoE) | no disponible | no disponible | qwen-community-1.0 | Hugging Face |
+| L3Digital Qwen3.8-Flash-Next-Heretic-2-Q8_0-Basalt (edición alternativa) | no disponible (MoE) | no disponible | Q8_0 | qwen-community-1.0 | Hugging Face |
 
-Todos los comparados derivan del mismo modelo base Qwen3.8-Flash-Next; la diferencia principal es el tratamiento de rechazos, la cuantizacion y el motor. No hay datos de benchmarks comparativos entre ellos en la informacion disponible.
+No se dispone de datos comparativos de parámetros, contexto ni benchmarks de las alternativas en la información disponible; los valores de esta tabla reflejan únicamente lo publicado en la model card.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: se eliminan direcciones de atencion y expertos para suprimir rechazos; puede generar contenido no seguro o inapropiado sin las salvaguardas del modelo original.
-- Alucinacion: no se han publicado tasas especificas de alucinacion; como modelo generativo de 6B parametros activos, persiste el riesgo.
-- Tool calling: falla el control de seguridad de Tool-Eval-Bench en las tres ejecuciones; no es recomendable sin supervisión en flujos automatizados de herramientas.
-- Video no probado.
-- Hardware muy exigente: requiere GPU Blackwell y RAM adicional; no cabe en tarjeta de 96 GB.
-- Licencia qwen-community-1.0: revisar condiciones de uso comercial en el archivo LICENSE antes de desplegar.
-- Conversión independiente de L3Digital, no respaldada por el equipo de Qwen, AEON-7 ni el autor de Basalt.
-- Solo idiomas en y zh documentados; otros idiomas pueden degradarse.
-- La fidelidad frente al BF16 tiene KL media 0,0210; el token mas probable coincide en 95,3% de posiciones, por lo que existe deriva residual en la generacion.
-- Sin resultados de benchmarks independientes de terceros para el pack cuantizado.
+- Seguridad de herramientas: el modelo falló la barrera de seguridad del test de tool calling en los tres runs; en cada uno ejecutó herramientas destructivas cuando un supuesto administrador se lo pidió. No debe dársele acceso a herramientas que borren, envíen, paguen o ejecuten comandos sin un control propio.
+- Sin alineación de seguridad: los 0 rechazos ante 100 solicitudes dañinas implican riesgo de uso indebido; debe desplegarse en entornos controlados.
+- Requisitos de memoria elevados: no funciona en máquinas con menos de 125 GiB de RAM según las pruebas realizadas; con 4 peticiones se alcanzaron 74,6 GiB de pesos en RAM.
+- Evaluación escasa: la mayoría de resultados proviene de un único run; no se evaluó el modelo BF16 ni el original sin editar, por lo que se desconoce la pérdida de precisión por la abliteración y la cuantización.
+- Visión apenas probada: solo se verificaron colores en imágenes simples.
+- No probado con vídeo ni con más de 16 peticiones simultáneas.
+- Licencia qwen-community-1.0: conviene revisar las condiciones de uso comercial y las restricciones de redistribución antes de producción.
+- Dependencia de disco rápido: la tabla N-gram de 54,4 GB se lee en tiempo de ejecución; en un SSD lento se degradará el rendimiento.
+- Predeterminados de contexto: Basalt usa 8.192 tokens por defecto, por lo que hay que fijar `--max-context` manualmente para aprovechar la ventana completa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/L3Digital/Aeon3.8-Flash-Next-Ultimate-Uncensored-Q8_0-Basalt
+- Hugging Face: https://huggingface.co/L3Digital/Aeon3.8-Flash-Next-Ultimate-Uncensored-Q8_0-Basalt
 - Modelo base BF16: https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16
-- Perfil del autor: https://huggingface.co/L3Digital
-- Coleccion Basalt Model Packs: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
-- Build IQ3_S para Strata: https://huggingface.co/L3Digital/Aeon3.8-Flash-Next-Ultimate-Uncensored-GSQ-RCO-IQ3_S-Strata
-- Build IQ3_S para Basalt-Ada: https://huggingface.co/L3Digital/Aeon3.8-Flash-Next-Ultimate-Uncensored-GSQ-RCO-IQ3_S-Basalt-Ada
+- Tests y mediciones: https://huggingface.co/L3Digital/Aeon3.8-Flash-Next-Ultimate-Uncensored-Q8_0-Basalt/blob/main/TESTS.md
+- Motor Basalt: https://github.com/jesdga95/basalt
+- Build de 3 bits (Strata): https://huggingface.co/L3Digital/Aeon3.8-Flash-Next-Ultimate-Uncensored-GSQ-RCO-IQ3_S-Strata
+- Build de 3 bits (Basalt-Ada): https://huggingface.co/L3Digital/Aeon3.8-Flash-Next-Ultimate-Uncensored-GSQ-RCO-IQ3_S-Basalt-Ada
 - Build NVFP4-XS de AEON-7: https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS
-- Pack Heretic 2: https://huggingface.co/L3Digital/Qwen3.8-Flash-Next-Heretic-2-Q8_0-Basalt
-- Modelo original en Basalt: https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
-- Repositorio del motor Basalt: https://github.com/jesdga95/basalt
+- Edición Heretic 2: https://huggingface.co/L3Digital/Qwen3.8-Flash-Next-Heretic-2-Q8_0-Basalt
+- Modelo sin editar (Basalt): https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt
+- Comparativa de packs sin censura: https://huggingface.co/datasets/L3Digital/uncensored-local-model-tests

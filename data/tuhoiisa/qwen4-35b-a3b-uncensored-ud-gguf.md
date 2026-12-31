@@ -2,94 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-UD-GGUF es una suite de cuantizaciones GGUF de precisión mixta del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, una variante con los filtros de rechazo eliminados ("uncensored") del Qwen4-35B-A3B de Alibaba Cloud. El modelo usa una arquitectura MoE (Mixture of Experts) de 35.000 millones de parámetros totales con 3.000 millones activos por token, lo que reduce mucho el coste de inferencia frente a un modelo denso del mismo tamaño.
+Qwen4-35B-A3B-Uncensored-UD-GGUF es una suite de cuantizaciones GGUF en precisión mixta (perfiles Unsloth Dynamic v3.5 y v3.1) del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, un modelo de 35B de parámetros totales y 3B activos con arquitectura de mezcla de expertos (MoE) derivado de Qwen4-35B-A3B. Lo publica el usuario tuhoiisa en Hugging Face y está calibrado con una importance matrix propia (`tuhoiisa/Qwen4-35B-A3B-imatrix`, `calibration_datav3.txt`).
 
-La relevancia de esta publicación está en el formato: no es un entrenamiento nuevo, sino una conversión a GGUF mediante perfiles dinámicos de Unsloth Dynamic v3.1 e importance matrix (imatrix) del repositorio unsloth/Qwen4-35B-A3B-GGUF. Esto permite ejecutar el modelo en llama.cpp, LM Studio, Ollama y Strata, tanto en local como en servidores, con opciones desde 26,76 GiB (UD-IQ3_XXS) hasta 48,63 GiB (UD-Q6_K_XL).
+El modelo base es multimodal (pipeline image-text-to-text) y se orienta a razonamiento, generación de código y flujos agénticos. La versión "Uncensored" elimina las capas de rechazo habituales del modelo original, lo que la hace relevante para desarrolladores que necesitan un modelo local sin filtros de contenido para investigación, evaluación de seguridad o aplicaciones que requieren respuestas sin restricciones editoriales.
 
-Se distribuye además un proyector de visión opcional (mmproj en BF16, 861 MiB) que habilita el modo multimodal imagen-texto-a-texto. Los metadatos del Hub declaran 56.376.690.560 parámetros de pesos completos y un tamaño de repositorio de 226,4 GB, lo que refleja la suma de todas las variantes de cuantización.
+La distribución cubre desde 22,27 GiB (UD-IQ2_XXS) hasta 48,63 GiB (UD-Q6_K_XL, dividida en tres shards), con opciones que caben en GPUs de consumo con cuantización agresiva o en configuraciones multi-GPU de mayor VRAM. El repositorio acumula 18.560 descargas y una licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer MoE (Mixture of Experts) |
-| Parametros totales | 35.000 millones (denominacion del modelo); 56.376.690.560 segun metadatos del Hub |
-| Parametros activos | 3.000 millones (denominacion A3B; no se detalla el desglose en la model card) |
-| Longitud de contexto | no disponible en los metadatos; los ejemplos de la model card arrancan llama-server con --ctx-size 32768 |
-| Tipos de cuantizacion | UD-IQ3_XXS, UD-IQ4_XS, UD-IQ4_NL, UD-Q4_K_XL, UD-Q5_K_XL, UD-Q6_K_XL (Unsloth Dynamic v3.1) + proyector de vision BF16 |
-| Idiomas soportados | ingles y multilingue (etiqueta generica "multilingual") |
+| Arquitectura | Mezcla de expertos (MoE) basada en Qwen4-35B-A3B; multimodal (image-text-to-text) con proyector vision BF16 opcional |
+| Parametros totales | 35B (metadatos del Hub: 56.376.690.560 parámetros en el modelo de pesos completos) |
+| Parametros activos | 3B (MoE, nomenclatura A3B) |
+| Longitud de contexto | Hasta 32.768 tokens en el ejemplo oficial con `--ctx-size 32768`; no se indica un máximo oficial en la model card |
+| Tipos de cuantizacion | GGUF: UD-IQ2_XXS, UD-IQ3_XXS, UD-Q3_K_XL, UD-IQ4_XS, UD-IQ4_NL, UD-Q4_K_XL, UD-Q5_K_XL, UD-Q6_K_XL (tres shards) y proyector vision BF16 |
+| Idiomas soportados | Inglés (en) y multilingüe según etiquetas; lista de idiomas concreta no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); Q6_K_XL dividido en 3 shards |
+| Formato de pesos | GGUF (llama.cpp); compatible con LM Studio, Ollama y Strata v0.2.35+ |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Qwen4-35B-A3B de Alibaba Cloud, un transformer con mezcla de expertos: 35.000 millones de parámetros totales de los que se activan 3.000 millones por token, lo que se traduce en un coste computacional y de memoria proporcionalmente menor que el de un modelo denso equivalente. La variante OpenUncensored aplica un proceso de desalineación de seguridad (ablación o fine-tuning para eliminar los rechazos), el conocido enfoque "uncensored".
+El modelo subyacente es una arquitectura de mezcla de expertos basada en Qwen4-35B-A3B, con 35B parámetros totales y 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamaño. El pipeline declarado es image-text-to-text, y la modalidad de visión se habilita mediante un proyector independiente en BF16 (`mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf`, 0,84 GiB) que se carga con `--mmproj`.
 
-Esta publicación concreta no entrena el modelo, sino que aplica los perfiles de tensor de precisión mixta de Unsloth Dynamic v3.1 junto con la imatrix de unsloth/Qwen4-35B-A3B-GGUF. La cuantización dinámica asigna bits distintos por tensor (más precisión a capas sensibles, como las densas o las compartidas, y menos a las redundantes), con resultado aproximado de 4 bits en las variantes XS y 5 bits en las XL. Todos los archivos usan el formato GGUF de llama.cpp y son compatibles con llama.cpp, LM Studio, Ollama y Strata v0.2.35+. No se detallan datos de entrenamiento (tokens, composición del dataset, RLHF/DPO) en la información disponible.
+Esta versión concreta no es un entrenamiento propio: es una cuantización del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, realizado con perfiles de precisión mixta Unsloth Dynamic v3.5 y v3.1 por tensor acorde a la importancia de cada tensor, y calibrado con una importance matrix específica (`calibration_datav3.txt`). Los datos de entrenamiento originales (número de tokens, composición del dataset, si hubo RLHF o DPO) no están documentados en la información disponible. La variante "Uncensored" implica una modificación del comportamiento de rechazo del modelo base, pero no se detalla el procedimiento en la model card.
 
 ## Capacidades
 
-- Generación de texto conversacional, en un solo turno y multi-turno.
-- Razonamiento (etiqueta "reasoning" en los tags del modelo).
-- Generación de código (etiqueta "coding").
-- Capacidades de agente y razonamiento multi-paso (etiqueta "agentic").
-- Multimodalidad imagen-texto-a-texto mediante el proyector de visión opcional mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf.
-- Soporte de tool calling y function calling mediante llama-server con --jinja (la plantilla de chat Jinja se aplica en el servidor; no se detalla una API de herramientas específica).
-- Idiomas: inglés y multilingüe (sin enumeración de idiomas en la model card).
-- Funcionamiento sin filtros de rechazo ("uncensored"), útil para casos que requieren respuestas sin bloqueos de seguridad.
+- Generación de texto conversacional multilingüe (etiqueta `conversational`, idiomas en y multilingüe).
+- Razonamiento y modo de razonamiento (etiquetas `reasoning`).
+- Generación y asistencia de código (etiqueta `coding`).
+- Soporte multimodal de imagen y texto (pipeline image-text-to-text con proyector vision BF16).
+- Flujos agénticos y multi-paso (etiqueta `agentic`); no se detalla en la card si hay soporte explícito de tool calling.
+- Respuestas sin filtros de contenido por ser una variante "Uncensored".
+- Ejecución local mediante llama.cpp con plantilla Jinja (`--jinja`).
 
 ## Casos de uso
 
-- Servidor de inferencia local para desarrolladores: desplegando llama-server con un cuant UD-Q4_K_XL (33,75 GiB) se obtiene una API OpenAI-compatible en hardware de una o dos GPUs, suficiente para desarrollo y experimentos sin depender de la nube.
-- Asistentes de programación con herramientas: los tags "coding" y "agentic" indican soporte de razonamiento multi-paso, y llama-server con --jinja puede integrarse en pipelines de desarrollo para aplicar cambios de código o consultar repositorios.
-- Análisis de imágenes en backends privados: el proyector BF16 (861 MiB) junto con el modelo en GGUF permite procesar capturas, documentos o diagramas sin enviar datos a un servicio externo.
-- Evaluación de técnicas de desalineación: el modelo uncensored es útil para investigar hasta qué punto la cuantización GGUF afecta al comportamiento respecto al modelo original en BF16/FP8, comparando variantes IQ3 vs Q6.
-- Despliegue en estaciones de trabajo con VRAM limitada: la variante UD-IQ3_XXS (26,76 GiB) permite ejecutar el modelo en una GPU de 32 GB o 48 GB, con contexto de 32K (ajustando la ventana según el presupuesto de memoria).
-- Investigación en agentes sobre un único servidor: por los 3.000 millones de parámetros activos y el soporte de contextos largos, el modelo MoE puede servir peticiones concurrentes de agentes con coste de cómputo reducido.
+- Investigación sobre seguridad y alineación: evaluar el comportamiento de un modelo sin capas de rechazo para comparar tasas de respuesta a prompts sensibles frente al modelo base.
+- Análisis de imagen en local: con el proyector BF16 se pueden procesar capturas, diagramas o documentos escaneados junto con texto en un servidor llama-server sin salida a la nube.
+- Asistentes de código offline: una cuantización UD-Q4_K_XL (34,10 GiB) ofrece precisión de 4 bits para autocompletado y revisión de código en entornos con requisitos de privacidad.
+- Desarrollo agéntico y automatización multi-paso: con 32K de contexto y 3B activos por token, es adecuado para cadenas de razonamiento largas con coste computacional contenido en hardware de gama alta de consumo.
+- Ficción y escritura creativa sin restricciones: útil para autores que trabajan con temáticas que los modelos alineados rechazan por defecto y necesitan un modelo local.
+- Despliegue en estaciones de trabajo con GPU única de 24-48 GB: las variantes UD-IQ3_XXS o UD-IQ4_XS permiten ejecutar el modelo en RTX 4090 (24 GB) con reducción de calidad, o en A6000/H100 para versiones de mayor precisión.
+- Chat de atención al cliente con contexto largo: el contexto de 32.768 tokens (ampliable si el host lo permite) permite conversaciones multi-turno con historial extenso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparativas con otros modelos o cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (tamaño del archivo GGUF + overhead de contexto y KV cache):
-  - UD-IQ3_XXS: 26,76 GiB (28,7 GB) — cabe en GPU de 32 GB o 48 GB con contexto moderado.
-  - UD-IQ4_XS: 29,84 GiB (32,0 GB) — cabe en GPU de 32 GB ajustando el contexto, mejor en 48 GB.
-  - UD-IQ4_NL: 30,83 GiB (33,1 GB) — idem anterior.
-  - UD-Q4_K_XL: 33,75 GiB (36,2 GB) — requiere 48 GB o descarga parcial en RAM.
-  - UD-Q5_K_XL: 40,23 GiB (43,2 GB) — requiere 48 GB o más.
-  - UD-Q6_K_XL: 48,63 GiB (52,2 GB) — requiere 64 GB o más.
-  - Proyector de visión BF16: 861 MiB (903 MB) adicionales si se usa multimodalidad.
-- GPUs recomendadas: NVIDIA A100 40/80 GB, H100 80 GB, RTX A6000/6000 Ada (48 GB) para los cuants Q4/Q5; RTX 3090/4090 (24 GB) solo pueden ejecutar las variantes pequeñas descargando a RAM o con sharding por capas.
-- CPU/Apple Silicon: llama.cpp permite descargar capas a RAM; en ese caso el rendimiento depende del ancho de banda de memoria.
-- Despliegue: llama.cpp (llama-server, con --mmproj y --jinja), LM Studio, Ollama, Strata v0.2.35+ (importación directa GGUF). vLLM y TGI no son compatibles con la distribución GGUF.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Memoria para cada cuantización (tamaño del archivo GGUF): UD-IQ2_XXS 22,27 GiB (23,9 GB); UD-IQ3_XXS 26,84 GiB (28,8 GB); UD-Q3_K_XL 28,76 GiB (30,9 GB); UD-IQ4_XS 29,84 GiB (32,0 GB); UD-IQ4_NL 30,83 GiB (33,1 GB); UD-Q4_K_XL 34,10 GiB (36,6 GB); UD-Q5_K_XL 40,23 GiB (43,2 GB); UD-Q6_K_XL 48,63 GiB (52,2 GB).
+- Proyector vision opcional: BF16, 0,84 GiB (0,9 GB) adicionales si se usa multimodalidad.
+- VRAM: hay que añadir overhead de contexto KV, por lo que conviene disponer de memoria total (VRAM + RAM) superior al tamaño del archivo; en la práctica, muchas variantes de 3-4 bits se ejecutan combinando VRAM y RAM.
+- GPU dedicada recomendada: A100 40/80 GB, H100, A6000 48 GB o RTX 6000 Ada para las variantes de 4 bits o superiores.
+- GPUs de consumo: UD-IQ2_XXS (22,27 GiB) y UD-IQ3_XXS (26,84 GiB) se acercan al límite de una RTX 4090 de 24 GB; las variantes de 3-4 bits caben en RTX 5090 (32 GB) o tarjetas duales. Para texto y contexto moderado, las variantes Q3/Q4 pueden ejecutarse con offload a RAM.
+- Opciones de despliegue: llama.cpp (llama-server, con `--jinja` y `--mmproj`), LM Studio, Ollama y Strata v0.2.35+ (importación directa); no se menciona vLLM ni TGI.
+- Latencia y throughput: no disponibles en la model card; dependen del hardware, de la cuantización y de la longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (Alibaba) | 35B MoE (3B activos) | no disponible | Apache 2.0 (segun ficha) | Hugging Face |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B MoE (3B activos) | no disponible | Apache 2.0 | Hugging Face |
-| tuhoiisa/Qwen4-35B-A3B-Uncensored-UD-GGUF | 35B MoE (3B activos), 56.376.690.560 parametros de pesos | 32.768 (ejemplo de la model card) | Apache 2.0 | Hugging Face (GGUF) |
-
-Compara: la diferencia entre las tres es el formato y el proceso de desalineación. El modelo de Alibaba es la base; la variante OpenUncensored elimina los filtros de rechazo; esta publicación lo empaqueta en GGUF con perfiles Unsloth Dynamic v3.1 e imatrix. No se dispone de información sobre modelos alternativos de la misma categoría (mismo tamaño MoE con licencia comercial permisiva) en el material proporcionado.
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-UD-GGUF | 35B totales / 3B activos | hasta 32.768 tokens (ejemplo oficial) | Sí (proyector BF16) | Apache 2.0 | GGUF en HF, 18.560 descargas | Cuantizaciones Unsloth Dynamic + imatrix propia |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | 35B / 3B | no disponible | no disponible | Apache 2.0 | Modelo fuente en HF | Base cuantizada por esta ficha |
+| Qwen/Qwen4-35B-A3B | 35B / 3B | no disponible | sí (base original) | Apache 2.0 | Modelo oficial en HF | Modelo base sin las modificaciones "uncensored" |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B / 3B | no disponible | no disponible | Apache 2.0 | GGUF en HF | Perfiles Dynamic v3.5/v3.1 sin retoque "uncensored" |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": los filtros de rechazo han sido eliminados o reducidos, por lo que puede producir contenido dañino, ofensivo o ilegal. Es responsabilidad del operador aplicar moderación externa si va a producción.
-- Riesgo de alucinación: no se han publicado benchmarks de precisión ni de fidelidad factual; no hay evaluación de seguridad disponible.
-- Idiomas: la model card declara "multilingual" pero no enumera los idiomas soportados; el comportamiento fuera del inglés no está verificado.
-- La cuantización GGUF, especialmente en IQ3 e IQ4, introduce pérdida de precisión frente al modelo original en BF16; el impacto en calidad no está cuantificado.
-- Compatibilidad: los archivos GGUF no son cargables por vLLM ni TGI; el despliegue se limita a llama.cpp y derivados (LM Studio, Ollama, Strata).
-- Licencia Apache 2.0: permite uso comercial, pero la derivación "uncensored" puede acarrear obligaciones adicionales según la normativa aplicable (p. ej. políticas de contenido).
-- El modelo base de Alibaba (Qwen4-35B-A3B) podría tener su propia licencia o política de uso; la model card de esta conversión solo cita Apache 2.0 para el paquete GGUF. Verificar la licencia del modelo origen antes de uso comercial.
+- Modelo "Uncensored": se eliminan o reducen los mecanismos de rechazo del modelo base, lo que aumenta el riesgo de generar contenido sensible, dañino o inapropiado si no se aplican controles externos.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se dispone de evaluaciones específicas de fiabilidad en esta model card.
+- Ámbito lingüístico: se declara en y multilingüe, pero no se especifican ni puntúan los idiomas cubiertos.
+- Limitación de contexto: el ejemplo oficial usa 32.768 tokens; no se confirma una ventana nativa mayor, y hay que ajustar `--ctx-size` en función de la memoria disponible.
+- Calidad inferior en cuantizaciones bajas: UD-IQ2_XXS y UD-IQ3_XXS introducen pérdida mayor de precisión que Q4-Q6, sobre todo en tareas de razonamiento y visión.
+- Compatibilidad con servidores y APIs: no se declara soporte de vLLM, TGI ni endpoints compatibles con OpenAI más allá de llama-server.
+- La modalidad vision requiere cargar el `mmproj` y añade ~0,84 GiB de memoria; omitirlo en despliegues solo de texto.
+- Licencia Apache 2.0 con atribución a Qwen y OpenUncensored; revisar casos de uso dudosos legalmente en jurisdicciones de la UE.
+- No se documentan sesgos ni evaluaciones de seguridad específicas de la variante "Uncensored".
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tuhoiisa/Qwen4-35B-A3B-Uncensored-UD-GGUF
-- Modelo base (Uncensored): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Arquitectura base (Alibaba Cloud): https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Perfiles Dynamic v3.1 e imatrix: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Repositorio GGUF: https://huggingface.co/tuhoiisa/Qwen4-35B-A3B-Uncensored-UD-GGUF
+- Modelo fuente: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Perfiles Dynamic v3.5/v3.1: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Importance matrix: https://huggingface.co/tuhoiisa/Qwen4-35B-A3B-imatrix
 - Apoyo al autor: https://buymeacoffee.com/tuhoiisa

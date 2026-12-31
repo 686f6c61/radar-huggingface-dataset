@@ -2,90 +2,87 @@
 
 ## Resumen
 
-Helical M-RoPE es un conjunto de checkpoints entrenados en PyTorch para modelos del mundo de vídeo causal, publicados por el usuario metanoetes. El artefacto principal es el repositorio de Hugging Face metanoetes/helical-mrope, que acompaña al artículo "Helical M-RoPE: Event-Clock Temporal Indexing and Trainable Physical KV Eviction for Causal Video World Models" y a su repositorio de GitHub. No es un modelo de lenguaje: es una familia de modelos de mundo para robótica, con pesos de 81,6 M a 197,0 M de parámetros entrenados sobre el conjunto DROID con condicionamiento por acciones.
+Helical M-RoPE es un conjunto de checkpoints de PyTorch entrenados para modelos del mundo de vídeo causal orientados a robótica. Lo publica el autor metanoetes bajo licencia MIT y lo acompaña del repositorio GitHub del mismo nombre, donde se describe la técnica completa: indexado temporal por reloj de eventos e invocación física entrenable de la caché KV. El repo de Hugging Face pesa 17,6 GB y contiene 52 artefactos organizados en directorios por configuración y semilla.
 
-El repositorio incluye 18 checkpoints (variantes Jacobian helical, M-RoPE estándar, FoX, CoPE, EMA-FoX y helical de una sola capa, con 2 o 3 semillas) más un split de validación de DROID en eval_data. Técnicamente, el trabajo propone un indexado temporal por reloj de eventos para el embedding posicional rotatorio (M-RoPE) y un mecanismo entrenable de evicción física de KV cache, orientado a modelar dinámica de vídeo de forma causal y eficiente en memoria.
+El modelo base es un transformer de ~81,6 millones de parámetros activos (el total ronda los 81,6-81,9 M según la variante) entrenado con la condición de acción del dataset DROID (demonstraciones robóticas reales). La contribución principal no es el tamaño, sino la modificación del mecanismo de position encoding: Helical M-RoPE sustituye el M-RoPE estándar por un índice temporal basado en "reloj de eventos" combinado con un mecanismo de eviction de memoria KV aprendible. Se publican además variantes control (M-RoPE estándar, FoX, CoPE, EMA-FoX, Wall-Clock, Jacobian, etc.) para comparar el efecto de cada componente.
 
-Su relevancia es acotada pero específica: es material reproducible y verificado con SHA256 para investigar la evicción de KV cache y el indexado temporal en modelos de mundo robóticos, con 7,9 GB de repo y licencia MIT. No hay información sobre idiomas, cuantización ni benchmarks publicados en la información disponible.
+Es relevante ahora porque propone una alternativa reproducible para world models causales de vídeo con memoria de contexto largo sin recomputar toda la ventana, y porque publica múltiples semillas (42, 101, 202) para evaluar varianza entre entrenamientos. La numeración de fases (Stage 12A/13C/14A) y la selección de variantes sugieren una publicación experimental más que un modelo listo para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal para modelado de vídeo (video-world-model) con M-RoPE; indexado temporal helical por reloj de eventos y evicción de KV cache entrenable |
-| Parametros totales | 81,6 M / 81,8 M / 81,9 M (variantes 2-tier) y 197,0 M / 197,3 M (variantes de mayor tamaño) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoints en PyTorch .pt; el manifiesto menciona w4 y w2 como configuraciones de ventana, no como cuantización de pesos) |
-| Idiomas soportados | no aplica (modelo de vídeo/robótica) |
+| Arquitectura | Transformer causal para world model de vídeo (variantes M-RoPE, Helical, FoX, CoPE, Wall-Clock) |
+| Parametros totales | ~81,6 M en la variante Helical; ~81,9 M en M-RoPE estándar; ~81,8 M en FoX |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible; solo se publican checkpoints `.pt` en PyTorch (fp32/bf16 según tamaño del fichero) |
+| Idiomas soportados | No disponible (modelo de vídeo, no de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (.pt), 19 archivos publicados con SHA256 en manifest.json |
+| Formato de pesos | PyTorch (`.pt`), 52 ficheros con SHA256 documentado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal para modelado de vídeo con codificación posicional rotatoria multimodal (M-RoPE). Sobre esa base se introduce el indexado temporal "helical", basado en un reloj de eventos, y una evicción de KV cache de tipo "física" entrenable. El repositorio permite comparar ablaciones: Jacobian helical de 2 tier, M-RoPE estándar de 2 tier, FoX (Fox/Dekker), CoPE por frame, EMA-FoX y una variante helical ingenua de 1 tier con rotación media. Las variantes llevan identificadores de configuración como w4 y w2, además de etapas de entrenamiento s3000 y s3500, lo que indica brazos controlados frente a líneas base.
+La familia es un transformer causal para predicción de vídeo condicionada por acciones (act-cond). El checkpoint principal de 81,6 M se describe como "Helical (2-tier, C=1, D=1, B=0)", donde los flags indican qué componentes están activos: C corresponde a la codificación Helical, D a decay de Dekker y B al bias Jacobiano (la combinación exacta no se desarrolla en la información disponible, pero el nombre de ficheros lo evidencia). Los checkpoints se entrenaron durante 3000 pasos, con semillas 42, 101 y 202 para medir variabilidad.
 
-El entrenamiento usa DROID con condicionamiento por acciones: los checkpoints del grupo droid_82m_act se entrenaron durante 3000 pasos y los de droid_197m_act durante 3500 pasos, con semillas 42, 101 y 202 en el caso de 81,6 M. No se indica el número de tokens, la composición del dataset ni si hubo RLHF o DPO. El split de validación incluido cubre n=128 a 15 fps, ref128 y n=32 a 5 fps con Pause64 tokens y acciones de 16 dimensiones, lo que confirma que las acciones son vectores de 16 componentes.
+El mecanismo key es el emparejamiento de M-RoPE con un "reloj de eventos" (event-clock temporal indexing) y un esquema de eviction de la caché KV entrenable con regularización física. El repositorio incluye variantes de ablación: M-RoPE estándar (baseline), FoX, EMA-FoX, CoPE, Wall-Clock Jacobian, Wall-Clock + Dekker Decay, Wall-Clock + Decay + Bias, Helical No-Decay y Jacobian No-Decay. La nomenclatura "2-tier" se refiere a un diseño de dos niveles en la caché. Los datos de entrenamiento son DROID (demonstraciones reales de manipulación robótica) condicionadas por acción; no se documentan en la model card el número de tokens, el mix completo ni el uso de RLHF/DPO.
 
 ## Capacidades
 
-- Modelado y predicción de vídeo causal condicionado por acciones para robótica.
-- Indexado temporal por reloj de eventos (helical) sobre M-RoPE, con varias líneas base para comparar.
-- Evicción de KV cache entrenable, pensada para reducir memoria en secuencias largas.
-- Variantes con distintos esquemas posicionales: helical 2-tier, M-RoPE estándar, FoX, CoPE y EMA-FoX.
-- Verificación reproducible de checkpoints mediante SHA256 y script de validación.
-- No soporta generación de texto, código, matemáticas ni diálogo multilingüe: no es un modelo de lenguaje.
-- No se documenta soporte de tool calling, agentes, visión general ni modo thinking.
+- Predicción de vídeo causal condicionada por acciones en entornos robóticos (dataset DROID).
+- Indexado temporal basado en eventos frente a reloj de pared o posición de frame.
+- Eviction de caché KV aprendible para manejar ventanas largas sin recomputar todo el histórico.
+- Reproducibilidad entre semillas: 3 seeds por variante (42, 101, 202).
+- API de verificación de checkpoints (`scripts/verify_hf_checkpoint.py`) con hash SHA256.
+- No se documentan capacidades de texto, código, matemáticas ni visión generalista.
 
 ## Casos de uso
 
-- Investigación en modelos del mundo de vídeo: utilidad para replicar el artículo sobre indexado temporal helical y evicción de KV cache usando los checkpoints con semillas fijas.
-- Benchmarking de esquemas posicionales: comparar directamente Jacobian helical frente a M-RoPE, FoX y CoPE en la misma configuración DROID act-cond y así aislar el efecto del indexado temporal.
-- Planificación robótica basada en modelo: usar los checkpoints de 81,6 M y 197,0 M para predecir rollouts condicionados por acciones de 16 dimensiones sobre trayectorias del dominio DROID.
-- Evaluación de eficiencia de memoria: medir el impacto de la evicción física de KV cache frente a la variante base en ventanas de contexto controladas (w4 frente a w2).
-- Reproducibilidad de experimentos: validar integridad de pesos con manifest.json y el script scripts/verify_hf_checkpoint.py antes de entrenar o evaluar.
-- Prototipado en investigación con presupuesto de cómputo limitado: los tamaños de 82 M y 197 M permiten iteraciones rápidas en GPU de gama media frente a modelos de vídeo de miles de millones de parámetros.
-- Docencia sobre atención y memoria en modelos generativos de vídeo: el abanico de líneas base sirve para ilustrar diferencias entre esquemas posicionales y estrategias de evicción.
+- Evaluación de ablaciones en investigación: las 13 variantes publicadas (Helical, M-RoPE, FoX, CoPE, Wall-Clock, Jacobian, etc.) permiten comparar directamente el efecto de cada componente (C, D, B) sobre la predicción, manteniendo el mismo modelo base y las mismas semillas.
+- Planificación de manipulación robótica: el modelo se entrenó con DROID act-cond, por lo que puede usarse como world model para predecir el siguiente estado visual dado un comando de acción en un brazo manipulador.
+- Validación de memoria a largo plazo en vídeo: los mecanismos de eviction (Dekker decay, Jacobian bias) están diseñados para mantener coherencia temporal con contexto extenso sin coste cuadrático; útil para probar hasta qué frame mantiene el modelo la predicción.
+- Reproducción de entrenamiento: el repo GitHub incluye el código y la nomenclatura de checkpoints permite reentrenar con distintos seeds (42, 101, 202) para cuantificar varianza.
+- Benchmark interno de position encoding para vídeo: la estructura de ficheros (directorio `droid_82m_act/`) actúa como manifest de evaluación, útil para comparar M-RoPE vs Helical vs FoX vs CoPE sin reentrenar.
+- Conexión con pipelines de robotics: al tratarse de un pipeline declarado `robotics`, encaja en entornos que requieran predicción de estado visual condicionada por acción en tiempo de inferencia (si se integra con el código del repo).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card funciona como manifest de checkpoints y remite al repositorio GitHub para datasets y evaluación, sin tabla de métricas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; por tamaño de checkpoint, los pesos en fp32 ocupan del orden de 312 MB (81,6 M) a 752 MB (197 M). Con estado de KV cache, estado de optimizador o procesamiento de vídeo a 15 fps, el consumo real será mayor y no está documentado.
-- GPU recomendadas: no disponibles. Los checkpoints se distribuyen como PyTorch .pt para manipulación en entrenamiento y evaluación, no como GGUF o safetensors de despliegue.
-- Cabe en GPU de consumo: sí en términos de peso (menos de 1 GB), pero no hay datos sobre VRAM real con lotes de vídeo.
-- Opciones de despliegue: no se documentan servidores de inferencia (vLLM, TGI, Ollama, llama.cpp). El flujo indicado es instalar el repositorio de GitHub y ejecutar scripts/verify_hf_checkpoint.py.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: un checkpoint de 81,6 M en bf16 ocupa ~163 MB de pesos; en fp32 ~326 MB (los ficheros `.pt` pesan ~311,4 MB, compatibles con fp32 con cabecera). El pico de VRAM en inferencia de world model de vídeo depende del número de frames de contexto, no documentado.
+- GPU recomendadas: cualquiera con ≥2 GB de VRAM para el modelo en sí; el contexto de vídeo y las capas de atención dicten el requisito real. No se especifican A100/H100 como requisito.
+- Cabe en consumer GPU: sí, cualquier RTX consumer moderna con ≥4 GB es suficiente para los pesos; el cuello de botella es la ventana de vídeo, no el tamaño.
+- Despliegue: PyTorch nativo mediante el repositorio GitHub (`pip install git+https://github.com/metanoetes/helical-mrope.git`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son para modelos de lenguaje, no para este world model).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Helical M-RoPE (este) | 81,6 M / 197,0 M | no disponible | Modelo de mundo de vídeo con M-RoPE helical y evicción de KV cache entrenable | MIT | PyTorch .pt en Hugging Face y GitHub |
-| M-RoPE estándar (incluido como línea base) | 81,9 M / 197,3 M | no disponible | M-RoPE convencional en la misma configuración DROID | MIT | Mismo repo |
-| FoX / CoPE (incluidos como líneas base) | 81,8 M | no disponible | Codificación posicional alternativa en la misma configuración | MIT | Mismo repo |
-| Modelos de mundo basados en vídeo de gran escala | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Helical M-RoPE (este) | ~81,6 M | no disponible | World model de vídeo causal con M-RoPE modificado y eviction de KV | MIT | Hugging Face + GitHub |
+| M-RoPE estándar (variante del repo) | ~81,9 M | no disponible | Baseline de position encoding para vídeo | MIT | Incluido en el mismo repo |
+| FoX / CoPE (variantes del repo) | ~81,8 M | no disponible | Alternativas de position encoding para contexto largo | MIT | Incluido en el mismo repo |
+| Wall-Clock Jacobian (variante del repo) | ~81,6 M | no disponible | Reloj de pared + bias Jacobiano | MIT | Incluido en el mismo repo |
 
-No se han identificado en la información disponible modelos externos comparables con los que contrastar parámetros, contexto y rendimiento.
+Los modelos comparables externos (world models de vídeo como IRIS, DreamerV3 o Genie) no están documentados en la información proporcionada como benchmarks en la model card, por lo que no se pueden tabular con datos verificados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generalista: está entrenado específicamente sobre DROID con condicionamiento por acciones y no cubre tareas de lenguaje, código o diálogo.
-- Descargas 0 y likes 0 en el momento de la consulta; no hay evidencia de uso de terceros ni evaluación independiente.
-- No se documentan métricas de rendimiento, ni número de tokens de entrenamiento, ni composición del dataset; la reproducibilidad de la calidad del modelo no está verificada más allá del hash de los pesos.
-- El tamaño del repositorio es de 7,9 GB repartido en 19 archivos de hasta 752 MB, lo que implica requisitos de almacenamiento y descarga relevantes.
-- Riesgo de alucinación: no aplica directamente al tratarse de un modelo de vídeo, pero no hay garantía documentada sobre fidelidad física de los rollouts generados.
-- Sesgos: desconocidos; dependen del dataset DROID, cuya composición demográfica y de escenarios no se detalla aquí.
-- El mecanismo de evicción de KV cache es una contribución experimental (variantes w4 y w2) y no hay evidencia publicada de comportamiento en producción.
-- La licencia MIT permite uso comercial y modificación, pero el material se presenta como checkpoints de investigación; no se ofrece soporte ni mantenimiento.
-- Las etiquetas indican region:us y no se informa de restricciones geográficas adicionales.
+- Modelo de investigación: la numeración Stage 12A/13C/14A y la multiplicidad de variantes indican un experimento en curso, no un modelo estable con API pública de inferencia.
+- Sin benchmarks publicados en la model card: imposible comparar objetivamente con modelos externos.
+- Descargas = 0 en el momento de la consulta: sin validación comunitaria.
+- Longitud de contexto no especificada: el diseño de eviction sugiere manejo de ventanas largas, pero no se documenta el máximo efectivo.
+- Dataset de entrenamiento limitado a DROID (robótica manipulativa): no se espera generalización a vídeo natural ni a otras tareas robóticas fuera de esa distribución.
+- Licencia MIT: permisiva para uso comercial, pero el modelo no viene con garantías de precisión ni con un contrato de soporte.
+- Idiomas: no aplica (modelo de vídeo); no se debe asumir capacidad de texto o generación de lenguaje.
+- Eviction de KV entrenable: introduce un componente aprendido en la inferencia que puede derivar si el régimen de datos en producción se aleja del de DROID.
+- Sin checkpoint de cuantización (GGUF, AWQ, etc.): el despliegue en entornos de bajo VRAM requiere cuantización manual por parte del usuario.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/metanoetes/helical-mrope
-- Repositorio de GitHub: https://github.com/metanoetes/helical-mrope
-- Script de verificación: scripts/verify_hf_checkpoint.py (en el repositorio de GitHub)
-- Manifiesto de checksums: manifest.json (en el repositorio de Hugging Face)
-- Paper, blog y demo: no disponibles en la información proporcionada
+- Hugging Face: https://huggingface.co/metanoetes/helical-mrope
+- Repositorio GitHub: https://github.com/metanoetes/helical-mrope
+- Script de verificación: `scripts/verify_hf_checkpoint.py` dentro del repo anterior
+- No se proporcionan papers, blogs ni demos adicionales en la información disponible.

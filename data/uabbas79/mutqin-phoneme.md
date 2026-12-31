@@ -2,99 +2,108 @@
 
 ## Resumen
 
-Mutqin (مُتقِن) es un modelo de reconocimiento fonético del Corán basado en `facebook/wav2vec2-xls-r-1b` y entrenado con CTC para transcribir la recitación coránica (lectura Hafs 'an 'Asim) en forma de fonemas, incluyendo vocales cortas, longitud vocálica y sukun, sin necesidad de conocer previamente la aleya. Lo desarrolla el usuario `uabbas79` y se publica como versión de investigación v0.10 bajo licencia Apache-2.0.
+Mutqin (مُتقِن) es un modelo de reconocimiento de fonemas para recitacion del Coran (tradicion Hafs 'an 'Asim) desarrollado por el usuario de Hugging Face uabbas79. Se basa en un ajuste fino de `facebook/wav2vec2-xls-r-1b` con cabeza CTC (`enc-ctc`) y ~967 millones de parametros, entrenado para transcribir los sonidos recitados (incluyendo vocales cortas, longitud vocalica y sukun) sin conocer previamente la aleya, y para senalar, dado el texto de la aleya, la palabra recitada de forma distinta a las lecturas legales.
 
-El modelo resuelve un problema muy específico: detectar errores de tajweed (reglas de recitación) en grabaciones de audio coránico y señalar la palabra probablemente recitada de forma incorrecta cuando se le proporciona el texto de la aleya. Con unos 967 millones de parámetros (encoder más cabeza CTC), su ventana de contexto de audio no está indicada en la información disponible, pero la arquitectura wav2vec2 procesa tramas de 20 ms convertidas a 40 ms.
+Es relevante porque aborda una tarea muy especifica y de alto valor cultural: la deteccion automatica de errores de tajwid en recitaciones coranicas. La version v0.11 anade un modo robusto (`--robust`) para grabaciones con ruido o reverberacion, ademas de verificaciones opcionales de tajwid (`--madd`, `--ghunna`) y una "segunda opinion" para relocalizar banderas de error. Se trata de una release de investigacion, no un producto listo para produccion, con 172 descargas y soporte unicamente para arabe.
 
-Su relevancia actual radica en que la versión v0.10 incorpora dos comprobaciones opcionales de tajweed (madd y ghunna) y una "segunda opinión" para grabaciones sin bandera, construidas sobre la salida `phone_v422/` sin nuevos pesos. El conjunto completo de pesos ocupa aproximadamente 12,6 GB en fp32 para los cuatro modelos que intervienen en el pipeline.
+El modelo reporta un PER (phoneme error rate) del 0,54 % en el conjunto de test `correct_t1p_test` del Quran Tajweed Benchmark, segun los datos declarados por el autor en el model-index (verificado: falso).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (base `facebook/wav2vec2-xls-r-1b`): 48 capas Transformer, anchura 1280, cabeza CTC |
-| Parametros totales | 967.470.251 (encoder + cabeza CTC) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos publicados están en fp32) |
-| Idiomas soportados | árabe (recitación coránica, Hafs 'an 'Asim) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
-
-Detalles adicionales de la cabeza: trama del encoder de 20 ms, convolución con stride a 40 ms, GELU, LayerNorm, dropout 0,1 y capa lineal de 43 salidas.
+| Arquitectura | wav2vec2 (XLS-R 1B) con cabeza CTC; modelo base `facebook/wav2vec2-xls-r-1b` |
+| Parametros totales | 967.470.251 (~967 M) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (repo de 17,7 GB; se menciona fp32 en la model card) |
+| Idiomas soportados | arabe (`ar`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-Mutqin es un fine-tuning de `facebook/wav2vec2-xls-r-1b` (Apache-2.0), un encoder Transformer de 48 capas y anchura 1280, con una cabeza CTC de 43 salidas sobre tramas de audio de 40 ms derivadas de las tramas de 20 ms del encoder. El modelo no está diseñado para transcribir texto árabe estándar, sino fonemas de la recitación coránica: emite sonidos (vocales cortas, longitud vocálica, sukun) y, cuando se le facilita el texto de la aleya, puede señalar la palabra cuyo sonido difiere de las lecturas legales.
+El modelo es un ajuste fino de `facebook/wav2vec2-xls-r-1b`, un transformer de reconocimiento automatico del habla de tipo wav2vec2 con ~1.000 millones de parametros, al que se le anade una cabeza de clasificacion CTC para emitir secuencias de fonemas. La salida se organiza en subdirectorios de modelos (`phone/`, `phone_v422/`, `add_h1c/` y cabezas auxiliares), lo que refleja un diseno de ensemble: distintas copias del modelo especializadas en deteccion de errores, telefonIa de banda estrecha y relocalizacion de banderas.
 
-No se detalla en la información disponible el número exacto de tokens de audio ni la composición completa del dataset; sí se citan como fuentes `obadx/muaalem-annotated-v3`, `tarteel-ai/tlog` y `fawazahmed0/quran-audio`. No se menciona RLHF ni DPO. Las innovaciones técnicas destacadas en la model card son incrementales: v0.4 introduce un ensemble para audio de banda telefónica (detección de energía por encima de 4 kHz, combinación de `phone/` y `phone_v422/`), v0.6 añade un cuarto modelo `add_h1c/` para proponer una bandera adicional de vocal élo longitud cuando el resto no señala nada, v0.8 incorpora reubicación de banderas (una cabeza sobre capas medias de `phone_v422/` y un modelo logístico de 10 características) y v0.9 una "segunda opinión" con una copia fine-tuneada de la mitad superior de `phone_v422/`. v0.10 añade las banderas de madd y ghunna reutilizando la salida `phone_v422/`.
+El entrenamiento combina tres fuentes de datos declaradas: `obadx/muaalem-annotated-v3`, `tarteel-ai/tlog` y `fawazahmed0/quran-audio`. La model card no detalla el numero de tokens ni si hubo fases de RLHF o DPO; al tratarse de una tarea de transcripcion fonetica supervisada con CTC, el entrenamiento es tipicamente por maximizacion de verosimilitud. Las innovaciones tecnicas destacables son: (a) una verificacion automatica de banda telefonica para decidir que modelo puntua cada grabacion; (b) un modo ensemble que fusiona dos modelos de fonemas para band-limited; (c) cabezas ligeras sobre capas intermedias para relocalizar banderas de error; y (d) un modo robusto que enruta todas las grabaciones por los modelos `phone` para reducir falsos positivos en audio ruidoso.
 
 ## Capacidades
 
-- Transcripción fonética de recitación coránica sin necesidad de conocer la aleya previa.
-- Señalado de la palabra recitada de forma incorrecta cuando se proporciona el texto de la aleya.
-- Manejo de audio de banda telefónica mediante ensemble de dos modelos y detección de energía en alta frecuencia.
-- Verificación opcional de longitudes vocálicas (madd) y de la nasalización en nun y mim con shadda (ghunna).
-- Segunda opinión para grabaciones sin bandera clara.
-- Reubicación de banderas para acercar la marca al error probable.
-- Salida de fonemas en tramas de 40 ms (cabeza CTC de 43 clases).
-
-No se indica soporte de tool calling, agentes, visión, audio multimodal ni razonamiento en varios pasos; el modelo es un sistema de reconocimiento fonético específico.
+- Transcripcion de recitacion coranica a nivel de fonema (vocales cortas, longitud vocalica, sukun).
+- Deteccion de errores de recitacion a nivel de palabra cuando se proporciona el texto de la aleya.
+- Modo robusto (`--robust`) para grabaciones con ruido o reverberacion.
+- Verificacion de tajwid opcional: `--madd` (longitud de vocal larga) y `--ghunna` (noon y meem con mushaddad).
+- Segunda opinion: un modelo auxiliar puede anadir una bandera cuando los principales no detectan error.
+- Relocalizacion de banderas para apuntar a la palabra mas probable de ser errónea.
+- Deteccion de errores de vocal o longitud vocalica (`add_h1c/`) en grabaciones sin banderas previas.
+- Manejo de audio telefonico de banda estrecha (señal limitada a menos de 4 kHz).
+- Soporte multilingue limitado al arabe para recitacion coranica en Hafs 'an 'Asim.
+- No se describe soporte de tool calling, vision ni audio general.
 
 ## Casos de uso
 
-- Corrección de recitación coránica: el usuario recita una aleya y el modelo, con el texto de referencia, señala la palabra probablemente incorrecta, útil en aplicaciones de aprendizaje de tajweed.
-- Evaluación automática en plataformas de memorización del Corán: el modelo permite dar retroalimentación inmediata sobre errores de vocales y longitudes sin revisión humana.
-- Detección de errores en grabaciones de banda telefónica: el ensemble de la v0.4 hace viable el análisis de audio de baja calidad procedente de llamadas.
-- Verificación de madd y ghunna en contexto de producción: las banderas opcionales `--madd` y `--ghunna` permiten auditar grabaciones completas sin nuevos pesos.
-- Segmentación y anotación fonética de corpus: la salida de fonemas en tramas de 40 ms sirve para construir datasets anotados de recitación.
-- Control de calidad en bibliotecas de audio coránico: revisar automáticamente colecciones procedentes de `fawazahmed0/quran-audio` y detectar recitaciones con errores.
-- Investigación en reconocimiento fonético árabe: base para experimentos sobre CTC, ensembles y detección de errores en dominios muy específicos.
+- **Correccion de recitacion en aplicaciones de aprendizaje**: el modelo transcribe fonos y compara contra el texto esperado para señalar la palabra donde el estudiante diverge, algo util para plataformas de memorizacion (hifz) con feedback automatizado.
+- **Verificacion de calidad en produccion de audio coranico**: un estudio o plataforma editorial puede pasar las grabaciones por el modelo para detectar recitaciones con errores de tajwid antes de publicar, filtrando entre recitaciones validas.
+- **Evaluacion en tiempo real de pruebas de recitacion**: en examenes o concursos, el modelo puede servir como primera pasada para localizar candidatos a error, dado el PER declarado del 0,54 % sobre audio de estudio en el benchmark.
+- **Transcripcion fonetica para corpus linguistico**: investigadores pueden obtener anotaciones fonemicas automaticas de archivos de `fawazahmed0/quran-audio` para estudios comparativos de recitadores o de variantes de lectura.
+- **Procesado de grabaciones de baja calidad**: el modo `--robust` permite usar el modelo con audio telefónico o con reverberacion, escenarios donde los modelos de fonemas reducen falsos positivos.
+- **Pipeline de verificacion de tajwid (madd y ghunna)**: al activar `--madd` y `--ghunna` se obtienen veredictos especificos de longitud de vocal larga y de ghunna, utiles para auditar lecciones de tajwid de forma automatica.
+- **Investigacion en deteccion de errores de pronunciacion**: el diseno de ensemble y de banderas relocalizadas proporciona una base experimental reutilizable para otros dominios de autocorreccion de lectura.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Datos declarados por el autor (model-index y model card). El PER es el metrico reportado; el resto de cifras son las publicadas por el autor en la model card.
 
-| Tarea | Dataset | Métrica | Valor |
+| Benchmark | Metrica | Valor | Notas |
 |---|---|---|---|
-| Reconocimiento de fonemas coránicos | Quran Tajweed Benchmark, `correct_t1p_test` | Phoneme error rate (%) | 0,54 |
+| Quran Tajweed Benchmark, `correct_t1p_test` | PER (phoneme error rate, %) | 0,54 | declarado por el autor; `verified: false` |
+| PER en test de estudio (v0.4.2, `phone_v422/`) | PER (%) | 0,54 (v0.4.2 menor que 0,86 de version anterior) | comparativa interna de versiones |
+| PER en test telefonico (v0.4.2) | PER (%) | 1,88 (v0.4.1: 4,73) | audio simulado |
+| Tajweed Value (v0.8) | Tajweed Value | 51,90 (v0.6: 48,71) | errores reales en test |
+| Phone (v0.8) | phone score | 43,48 (v0.6: 41,70) | errores reales |
+| Unseen phone (v0.8) | score | 41,42 (v0.6: 39,52) | errores reales |
+| Board score (v0.8) | board score | 79,13 (v0.6: 77,30) | errores reales |
+| Board score (v0.4, estudio) | board score | 77,35 (v0.3: 77,45; v4.2.2: 74,80) | Tajweed Value 48,86 |
+| Board score (v0.4, telefonico) | board score | 71,16 (v0.3: 67,84; v4.2.2: 69,41) | recitaciones correctas mal marcadas: 7,9 % |
 
-La model card informa de otras cifras de detección de errores (Tajweed Value 53,68 en v0.10 frente a 51,90 en v0.8; phone 45,78 frente a 43,48; unseen phone 43,60 frente a 41,42; board score 80,78 / 74,53 / 73,56 respectivamente), aunque corresponden a la detección de errores y no a benchmarks públicos estándar. No hay resultados de MMLU, HumanEval ni GSM8K por tratarse de un modelo de reconocimiento de voz.
+No se han publicado resultados de benchmarks adicionales (por ejemplo MMLU, HumanEval o GSM8K) en la informacion disponible, pues corresponden a tareas de texto y no aplican a un modelo ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la model card indica que cuatro modelos en fp32 ocupan unos 12,6 GB y necesitan GPU con al menos 16 GB, más para grabaciones largas. Con `--no_phone` solo se necesita el modelo principal.
-- GPU recomendadas: GPU con 16 GB o más; no se especifican modelos concretos (A100, H100, RTX 4090 no se mencionan en la información disponible).
-- En GPU de consumo: 16 GB permite ejecutar el pipeline completo; las tarjetas con menos VRAM podrían no soportar el ensemble de cuatro modelos, aunque no hay datos concretos para modelos de consumo.
-- Opciones de despliegue: el modelo es compatible con biblioteca `transformers` (encoder CTC); el repo está marcado como compatible con endpoints. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada**: la model card indica que el ensemble completo necesita una GPU con al menos 16 GB para grabaciones cortas (mas para grabaciones largas), con cuatro modelos de unos 12,6 GB en fp32.
+- **GPU recomendadas**: no se listan modelos concretos; por el tamano (~967 M de parametros) y el requisito de 16 GB, encaja en GPU de datacenter como A100, H100 o L40S, y en consumer de gama alta como RTX 4090/3090 si se ejecuta un unico modelo.
+- **Consumer GPU**: el modelo base (~1 B de parametros) cabe en una RTX 4090 con cuantizacion, aunque la model card no documenta opciones de cuantizacion; el ensemble completo no cabe en GPUs de gama media-baja.
+- **Opciones de despliegue**: `transformers` con `pipeline_tag: automatic-speech-recognition`; el repo es `endpoints_compatible`. No se documentan soportes de vLLM, llama.cpp, Ollama o TGI.
+- **Latencia y throughput**: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Benchmarks | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Observaciones |
 |---|---|---|---|---|---|
-| mutqin-phoneme v0.10 | 967 M | no disponible | PER 0,54 % (correct_t1p_test) | Apache-2.0 | Hugging Face, `transformers` |
-| quran-phoneme-w2v-bert (uabbas79) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| facebook/wav2vec2-xls-r-1b (base) | 967 M | no disponible | no disponible | Apache-2.0 | Hugging Face, `transformers` |
-
-La model card compara internamente versiones de Mutqin (v0.2, v0.3, v0.4, v0.4.1, v0.4.2, v0.6, v0.8, v0.9, v0.10) y con `quran-phoneme-w2v-bert` v4.2.2, v4.5 y v4.7, pero no con modelos de terceros. No hay datos completos para comparar con alternativas externas.
+| uabbas79/mutqin-phoneme | ~967 M | no disponible | Apache 2.0 | HF, 172 descargas | Es el modelo analizado; ensemble de 4 modelos |
+| uabbas79/quran-phoneme-w2v-bert | no disponible | no disponible | no disponible en esta ficha | HF | Mencionado como fuente de tecnicas (`phone_v422/` v4.2.2) y de cabezas de tajwid; citado como base de comparacion en la model card |
+| facebook/wav2vec2-xls-r-1b | ~1 B | no disponible | no disponible en esta ficha | HF | Modelo base preentrenado; no especializado en fonemas coranicos |
+| Modelos ASR generales en arabe | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Lanzamiento de investigación: la propia model card advierte de que los test de v0.6 se compararon post-hoc y sus números son evidencia más débil que una primera lectura.
-- Sesgos y dominio: el modelo solo cubre recitación coránica en árabe (Hafs 'an 'Asim); no se ha evaluado para árabe general ni otros idiomas.
-- Falsos positivos: la model card informa de que entre el 7,98 % y el 11,29 % de las recitaciones correctas reciben alguna bandera errónea, dependiendo de la condición.
-- Dependencia del conjunto: el pipeline completo necesita cuatro pesos (unos 12,6 GB) y GPU de 16 GB o más; las grabaciones largas requieren más memoria.
-- Alucinación: no se documenta, pero el modelo es un reconocedor CTC con salidas acotadas a 43 fonemas; el riesgo de inventar texto no aplica igual que en LLM.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar los términos de los datasets de origen (`obadx/muaalem-annotated-v3`, `tarteel-ai/tlog`, `fawazahmed0/quran-audio`), que podrían imponer sus propios términos.
-- Cualquier despliegue en producción debería validarse con las banderas de v0.10 (`--madd`, `--ghunna`) desactivadas primero para reproducir el comportamiento de versiones anteriores.
+- **Release de investigacion**: la model card la etiqueta explicitamente como `research release`, sin garantias de robustez en produccion.
+- **Dominio muy restringido**: solo recitacion coranica en Hafs 'an 'Asim en arabe; no es un ASR general.
+- **Metricas no verificadas**: el PER de 0,54 % esta marcado como `verified: false`; proviene del propio autor.
+- **Seleccion post-hoc**: la v0.6 se eligio tras comparar variantes en las mismas grabaciones de test, por lo que sus numeros de test son evidencia mas debil que una primera lectura.
+- **Falsos positivos**: las recitaciones correctas mal marcadas suben del 7,98 % al 8,48 % y hasta el 11,29 % segun la version; marcador relevante para no penalizar recitadores correctos.
+- **Modo robusto**: reduce falsos positivos en ruido a costa de detectar menos errores en audio de studio limpio.
+- **Alucinacion/transcripcion erronea**: en grabaciones con errores reales, la transcripcion puede desviarse (12,28 % vs 13,99 % de la version anterior); no sustituye a la revision humana.
+- **Requisitos de hardware**: el ensemble completo exige al menos 16 GB de GPU, lo que excluye estaciones modestas.
+- **Licencia**: Apache 2.0 permite uso comercial, pero conviene revisar atribuciones y las licencias de los datasets de origen (`tarteel-ai/tlog`, `fawazahmed0/quran-audio`, `obadx/muaalem-annotated-v3`).
+- **Sesgos**: no se documentan sesgos conocidos; al centrarse en una tradicion de recitacion concreta, puede no generalizar a otras lecturas (qira'at).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/uabbas79/mutqin-phoneme
-- Modelo base: https://huggingface.co/facebook/wav2vec2-xls-r-1b
+- Hugging Face: https://huggingface.co/uabbas79/mutqin-phoneme
 - Modelo relacionado: https://huggingface.co/uabbas79/quran-phoneme-w2v-bert
+- Modelo base: https://huggingface.co/facebook/wav2vec2-xls-r-1b
 - Dataset: https://huggingface.co/datasets/obadx/muaalem-annotated-v3
 - Dataset: https://huggingface.co/datasets/tarteel-ai/tlog
 - Dataset: https://huggingface.co/datasets/fawazahmed0/quran-audio
-- Dataset de benchmark: https://huggingface.co/datasets/Quran-Lab/quran-tajweed-benchmark
+- Benchmark: Quran-Lab/quran-tajweed-benchmark (no se proporciona URL directa en la informacion disponible)

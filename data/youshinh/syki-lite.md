@@ -2,115 +2,111 @@
 
 ## Resumen
 
-syki-lite es una coleccion de modelos destilados y cuantizados en GGUF (principalmente Q4_K_M) orientados a asistencia de texto rapida y totalmente offline en japones e ingles. Lo desarrolla youshinh como parte del proyecto syki (Apache 2.0), una aplicacion de escritorio local. El modelo se obtiene mediante destilacion de `third-intelligence/edama-petit-0.1-31b-a3b-gguf` (un MoE de 31B con 3B activos) sobre dos bases de Qwen: `Qwen/Qwen3.5-4B` y `Qwen/Qwen3.5-2B`, ambas bajo Apache 2.0.
+syki-lite es un conjunto de modelos ligeros de generacion de texto en japones e ingles, publicados por youshinh como pesos GGUF para llama.cpp y como asistente offline de la aplicacion syki (licencia Apache 2.0). Los modelos se obtienen por destilacion del modelo abierto japones `third-intelligence/edama-petit-0.1-31b-a3b` sobre dos bases de Qwen: `Qwen/Qwen3.5-4B` (familia 4B, versiones v8.4, v8.2, v8 y v7) y `Qwen/Qwen3.5-2B` (familia 2B, versiones v8-mini y v7-mini).
 
-La ficha del Hub declara 1.881.825.088 parametros en pesos completos y una licencia Apache 2.0. El repositorio publica varias versiones: 4B (v8.2 recomendada, v8, v7, v5 legacy sobre Qwen3) y 2B (v8-mini recomendada y v7-mini). El objetivo es doble: mejorar el seguimiento de instrucciones estrictas en japones y eliminar fugas de chino simplificado y bucles repetitivos, manteniendo un tamano de 1,20-2,55 GiB por fichero que permita inferencia en CPU o GPU modesta con llama.cpp.
+Resuelve un problema muy concreto: disponer de un asistente local que siga instrucciones en japones de forma estricta (reescritura, resumen, estructuracion en Markdown, notas tecnicas) sin fugas de chino simplificado, ejecutable en CPU o en GPU de consumo. La version destacada, v8.4 sobre 4B, incorpora DPO con restricciones practicas, GRPO on-policy selectivo y WiSE-FT, y ocupa 2.5530 GiB en cuantizacion Q4_K_M. El modelo 2B v8-mini ocupa 1.20 GiB y esta pensado para maquinas sin GPU.
 
-Su relevancia actual radica en que demuestra que un ajuste fino con destilacion y LoRA-Muon sobre bases de 2B y 4B puede superar a la base original en tareas de instruccion japonesa (M-IFEval-Ja: 62,73% frente a 39,7% de Qwen3.5-4B base) manteniendo un consumo de recursos muy bajo y un regimen de licencia permisivo para uso comercial.
+El proyecto tiene traccion practica (14.597 descargas en el Hub, actualizacion el 30 de diciembre de 2026) y su relevancia actual radica en que demuestra un pipeline completo de destilacion, alineamiento y cuantizacion reproducible para un modelo japones pequeno y desplegable en local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3.5-4B / Qwen3.5-2B), mas destilacion y ajuste con LoRA-Muon; los ficheros publicados son cuantizaciones GGUF para llama.cpp |
-| Parametros totales | 1.881.825.088 segun metadatos del Hub; variantes en el repo correspondientes a bases de 4B y de 2B (el conteo exacto por variante no esta disponible) |
-| Parametros activos | no disponible (el modelo destilador `edama-petit-0.1-31b-a3b` es MoE, pero la base final Qwen3.5 no se declara como MoE) |
-| Longitud de contexto | no confirmada en la model card; los ejemplos de despliegue usan `-c 4096` para la variante 4B y `-c 2048` para 2B |
-| Tipos de cuantizacion | Q4_K_M (valores Q4_K_M en el nombre de fichero); etiqueta `q4_k_m` |
-| Idiomas soportados | Japones (principal), ingles; depurado para evitar fugas de chino simplificado ("cn=0") |
+| Arquitectura | Transformer basado en Qwen3.5 (no disponible el detalle interno exacto) |
+| Parametros totales | 1.881.825.088 (metadatos del Hub para los pesos publicados); familia 4B y 2B segun version |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 4096 tokens en el ejemplo de llama-server para 4B y 2048 para 2B (contexto nativo de la base no disponible) |
+| Tipos de cuantizacion | Q4_K_M (unico formato publicado) |
+| Idiomas soportados | Japones (ja) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`library_name: gguf`, `llama.cpp`) |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-Base embebida: transformers decoder-only de Qwen 3.5 (variantes 4B y 2B), con thinking mode opcional activado por plantilla de chat. La model card indica que el entrenamiento incorpora distillation a partir de `third-intelligence/edama-petit-0.1-31b-a3b-gguf` y una fase de ajuste LoRA-Muon ("lora-muon" en los tags y en el README). El autor reporta que en la comparacion con la base se aplica verifier japones `M-IFEval-Ja v2` (161 prompts) y una bateria `eval_60` propia.
+syki-lite parte de `Qwen/Qwen3.5-4B` y `Qwen/Qwen3.5-2B`, ambos con licencia Apache 2.0, y se entrena mediante destilacion desde `third-intelligence/edama-petit-0.1-31b-a3b-gguf`, un modelo abierto japones de 31B con 3B activos. El proceso combina fine-tuning con LoRA-Muon, DPO, GRPO y WiSE-FT. En la version v8.4 se aplica DPO con restricciones practicas ("Pure B") y GRPO on-policy quirurgico junto con WiSE-FT, con el objetivo declarado de mejorar el seguimiento de instrucciones en japones y eliminar fugas de chino simplificado en el conjunto de test final reservado.
 
-No se publica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal. El autor si senala una depuracion especifica: eliminar bucles y fugas de chino simplificado respecto a los modelos base, y recomienda desactivar el thinking mode (`--reasoning off`, `chat_template_kwargs: {"enable_thinking": false}`) para evitar que las etiquetas think se filtren en la salida.
+El modo de razonamiento de Qwen3.5 se desactiva de forma fija en produccion (`enable_thinking=False` o `--reasoning off`) para evitar que las etiquetas think se filtren en las respuestas. El empaquetado se realiza en GGUF Q4_K_M, con un archivo de 2.5530 GiB (2.741.241.792 bytes) para la variante 4B v8.4 y de 1.20 GiB para la 2B. No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni el proceso de anotacion de preferencias.
 
 ## Capacidades
 
-- Generacion de texto en japones e ingles, con especial enfasis en seguimiento estricto de instrucciones en japones.
-- Reescritura, resumen y estructura en Markdown (la variante 2B v8-mini obtiene 13/13 en `markdown_struct` segun el autor).
-- Notas tecnicas y documentacion estructurada.
-- Conversacion multiturno (pipeline `text-generation`, tag `conversational`).
-- API compatible con OpenAI via `llama-server` (tag `endpoints_compatible`).
-- Inferencia local/offline en CPU y GPU (Vulkan) mediante llama.cpp.
-- Modo "thinking" opcional heredado de Qwen3.5, recomendado desactivar para uso productivo segun la model card.
-- Tool calling / function calling y capacidad de agentes: no documentadas en la informacion disponible.
-- Capacidades de vision o audio: no documentadas.
+- Generacion de texto conversacional en japones e ingles con seguimiento estricto de instrucciones en japones.
+- Reescritura de textos, resumen y estructuracion en Markdown (tarea `markdown_struct` con 13/13 en la variante 2B v8-mini).
+- Redaccion y organizacion de notas tecnicas.
+- Inferencia local y offline, orientada a CPU, con soporte de llama.cpp y servidor compatible con la API de OpenAI.
+- Control explicito del modo de razonamiento mediante parametros de chat template (`enable_thinking`).
+- Multilingue limitado a ja y en; no hay soporte declarado de tool calling, function calling ni de agentes multi-paso.
+- No hay capacidades de vision, audio ni multimodalidad.
 
 ## Casos de uso
 
-- Asistente de escritorio en local: integrado en `syki` (Windows x64), el modelo gestiona reescritura, resumen y estructura de Markdown con el thinking mode desactivado y liberacion de memoria al quedar inactivo; adecuado por su tamano reducido (1,20-2,55 GiB) y su ajuste en japones.
-- Atencion al cliente en japones: la variante 4B v8.2 logra 62,73% en M-IFEval-Ja, util para respuestas guiadas por consignas estrictas en hilos multiturno con plantillas de chat propias.
-- Postprocesado de notas tecnicas: conversion de transcripciones o apuntes a Markdown estructurado, gracias a `markdown_struct 13/13` en la variante 2B v8-mini.
-- Despliegue en portatiles o equipos sin GPU: la variante 2B v7-mini mide 207,2 tok/s en Vulkan y puede ejecutarse con `-ngl 0` en CPU, adecuada para flujos billinguales japones/ingles sin conexion.
-- Normalizacion de texto y resumen en entornos empresariales con banca o datos sensibles: al ser offline y con pesos en local, permite evitar envios a APIs externas; la licencia Apache 2.0 no restringe el uso comercial interno.
-- Generacion de respuestas de bajo coste en pipelines de CI: el binario `llama-server` expone un endpoint compatible con OpenAI, por lo que puede encolarse en tareas de redaccion, comprobacion de formatos y generacion de esqueletos de documentacion.
-- Evaluacion de modelos locales: por su reducido tamano y su bateria propia (`eval_60`, `M-IFEval-Ja`), es util como referencia minima en benchmarks de destilacion sobre bases Qwen.
+- Asistentes de escritura en japones: el modelo reescribe y resume textos manteniendo registro y formato, con evaluacion especifica en `eval_60` (95,0% en la version v8.4 con criterio v3/loose).
+- Generacion de documentacion tecnica en Markdown: la tarea `markdown_struct` (13/13 en 2B v8-mini) lo hace adecuado para convertir notas en documentos estructurados localmente.
+- Integracion en aplicaciones de escritorio offline: el proyecto syki lo usa como motor por defecto con liberacion de memoria en reposo, sin conexion a Internet.
+- Procesamiento por lotes en CPU: la variante 2B v7-mini alcanza 207,2 tok/s en el barrido de llama-server, lo que permite resumir lotes de textos en servidores sin GPU.
+- Asistencia a traductores japones-ingles: el modelo cubre ambos idiomas y puede servir de apoyo en la redaccion de borradores y revisiones de estilo.
+- Entornos con restricciones de privacidad: al ser local y Apache 2.0, permite procesar contenido sensible sin salida de datos, siempre que se respete la licencia y no se dependa de servicios en la nube.
+- Prototipado de agentes ligeros con API compatible con OpenAI: puede conectarse a clientes existentes mediante llama-server en localhost, aunque sin tool calling nativo.
 
 ## Benchmarks y rendimiento
 
-Evaluacion publicada por el autor con `llama-server b12818` (Vulkan), Q4_K_M, temperatura 0,0 y thinking desactivado.
+| Modelo | Evaluacion | Resultado |
+|---|---|---|
+| 4B v8.4 | Final Test `suite_test_v4` | 63,75% (`k=3 +8,75pt`) |
+| 4B v8.4 | Dev `Pure B` | 77,78% |
+| 4B v8.4 | `eval_60` (v3/loose · strict) | 95,0% · 70,0% |
+| 4B v8.2 | `M-IFEval-Ja` | 62,73% |
+| 4B v8.2 | `eval_60` | 95,0% |
+| 4B v8 | `M-IFEval-Ja` | 60,87% |
+| 4B v8 | `eval_60` | 93,3% |
+| 4B v7 | `JMMLU` | 70,24% |
+| 4B v7 | `eval_60` | 95,0% |
+| 2B v8-mini | `eval_60` | 90,0% |
+| 2B v8-mini | `markdown_struct` | 13/13 |
+| 2B v8-mini | `JMMLU` | 48,21% |
+| 2B v7-mini | `eval_60` | 85,0% |
 
-Clase 4B (~2,3-2,9 GiB):
-
-| Modelo | Tamano | Velocidad | `eval_60` (60) | M-IFEval-Ja | JMMLU (168) | Fugas cn / bucles |
-|---|---|:---:|:---:|:---:|:---:|:---:|
-| syki-lite-v8.2 (4B) | 2,55 GiB | 98,8 tok/s | 57/60 (95,0%) | 62,73% (v2, 161) | 67,26% | 0 / 0 |
-| syki-lite-v8 (4B) | 2,55 GiB | 96,6 tok/s | 56/60 (93,3%) | 60,87% (v2, 161) | 68,45% | 0 / 0 |
-| syki-lite-v7 (4B) | 2,55 GiB | 106,2 tok/s | 57/60 (95,0%) | 42,24% (v2, 161) | 70,24% | 0 / 0 |
-| syki-lite-v5 (legacy, Qwen3) | 2,33 GiB | 137,3 tok/s | 53/60 (88,3%) | 44,0% (141) | 60,1% | 0 / 1 |
-| Qwen3.5-4B (base) | 2,55 GiB | 111,7 tok/s | 53/60 (88,3%) | 39,7% (141) | 69,0% | 0 / 0 |
-| Qwen3-4B-Instruct-2507 | 2,33 GiB | 142,9 tok/s | 50/60 (83,3%) | datos truncados | datos truncados | datos truncados |
-
-Clase 2B: segun la model card, `syki-lite-v8-mini` (Qwen3.5-2B) obtiene 90,0% en `eval_60`, 48,21% en JMMLU y 13/13 en `markdown_struct`; `syki-lite-v7-mini` obtiene 85,0% en `eval_60` y 207,2 tok/s. El autor indica ademas que `v8-mini` elimina los bucles observados en `Qwen3.5-2B`. Los datos de comparativa de `gemma-4-E2B-it`, `gemma-3-4b-it` y `LFM3-1.7B` se mencionan en texto pero no aparecen con cifras completas en la informacion disponible.
-
-Otros datos del autor: frente a la base `Qwen3.5-4B`, la v8.2 gana +4 items en `eval_60` y +23 puntos en M-IFEval-Ja; el incremento de M-IFEval-Ja entre v7 y v8.2 es de +20,50 puntos con `p_holm < 0,0001`.
+Throughput declarado: 122,41 tok/s para 4B v8.4 en RTX 4070 Vulkan (`-np 1`, serial); 179,8 tok/s para 2B v8-mini y 207,2 tok/s para 2B v7-mini en el barrido con llama-server b12818.
 
 ## Requisitos de hardware
 
-- Fichero 4B v8.2/v8/v7: 2,55 GiB en Q4_K_M; reproduce 98,8-106,2 tok/s en entorno de referencia del autor con backend Vulkan. `-c 4096` recomendado en los ejemplos.
-- Fichero 2B v8-mini / v7-mini: 1,20 GiB en Q4_K_M; hasta 207,2 tok/s en Vulkan en el entorno del autor.
-- Fichero 4B v5 legacy (Qwen3): 2,33 GiB; 137,3 tok/s medidos.
-- Ejecuta en CPU (ejemplo oficial con `-ngl 0 -t 4` para 2B) e idealmente en GPU con `-ngl 99`; la model card no enumera GPU concretas (no disponible si se referencian A100/H100/RTX 4090).
-- Cabe en GPU de consumo por el tamano de los ficheros (2,55 GiB para 4B, 1,20 GiB para 2B), pero no se documentan modelos concretos.
-- Despliegue soportado: `llama.cpp` (`llama-server`), aplicacion `syki` (escritorio, Windows x64). No hay referencias a vLLM, TGI, Ollama ni a cuantizaciones GGUF adicionales distintas de Q4_K_M.
-- Latencia y throughput: los valores publicados son los indicados arriba (98,8-207,2 tok/s en Vulkan); no se reportan latencias de primera token.
+- Memoria del fichero: 2.5530 GiB (4B v8.4, Q4_K_M) y 1.20 GiB (2B v8-mini y v7-mini).
+- VRAM estimada para inferencia: aproximadamente 3-4 GB para el modelo 4B con contexto de 4096 y 1,5-2 GB para el 2B, segun capas descargadas a GPU (`-ngl 99`).
+- GPU recomendadas: RTX 4070 (medida de referencia en Vulkan para 4B v8.4, 122,41 tok/s); H100, A100 o RTX 4090 son sobredimensionadas pero compatibles con llama.cpp; el 2B funciona sin GPU con `-ngl 0`.
+- Cabe en GPU de consumo: si, el 4B y el 2B en tarjetas con 4-6 GB de VRAM o mas.
+- Despliegue: llama.cpp (`llama-server`), la aplicacion syki (Windows x64) y clientes compatibles con OpenAI (`chat_template_kwargs` para desactivar el modo de razonamiento). No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: 122,41 tok/s en 4B v8.4 a `-np 1`; 179,8 tok/s en 2B v8-mini; 207,2 tok/s en 2B v7-mini (mediciones con llama-server). No se dispone de datos de latencia p95 ni de throughput en CPU medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | Rendimiento clave (fuente) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| syki-lite-v8.2 (4B) | base Qwen3.5-4B, GGUF Q4_K_M 2,55 GiB | no disponible (ejemplo a 4096) | eval_60 95,0%; M-IFEval-Ja 62,73%; JMMLU 67,26% | Apache 2.0 | Hugging Face (youshinh/syki-lite) |
-| Qwen3.5-4B (base) | 4B, 2,55 GiB Q4_K_M | no disponible | eval_60 88,3%; M-IFEval-Ja 39,7% (141); JMMLU 69,0% | Apache 2.0 | Hugging Face (Qwen) |
-| Qwen3-4B-Instruct-2507 | 4B, 2,33 GiB Q4_K_M | no disponible | eval_60 83,3% (50/60) | Apache 2.0 | Hugging Face (Qwen) |
-| syki-lite-v8-mini (2B) | base Qwen3.5-2B, Q4_K_M 1,20 GiB | no disponible (ejemplo a 2048) | eval_60 90,0%; JMMLU 48,21%; markdown_struct 13/13 | Apache 2.0 | Hugging Face (youshinh/syki-lite) |
-| LFM3-1.7B (mencionado) | 1,7B, ~1 GiB | no disponible | solo se cita que no es Apache 2.0 | no disponible en detalle | Hugging Face |
-| gemma-4-E2B-it / gemma-3-4b-it (mencionados) | 2B / 4B; ~1,3-2,7 GiB | no disponible | el autor indica +7 a +16 items en eval_60 a favor de syki-lite-v8.2 | licencia Gemma (no Apache 2.0) | Hugging Face |
+| syki-lite v8.4 (4B) | ~1,88B en pesos publicados (base Qwen3.5-4B) | 4096 en ejemplo | `suite_test_v4` 63,75%; `eval_60` 95,0% | Apache 2.0 | GGUF en HF |
+| syki-lite v8-mini (2B) | base Qwen3.5-2B | 2048 en ejemplo | `eval_60` 90,0%; `JMMLU` 48,21% | Apache 2.0 | GGUF en HF |
+| edama-petit-0.1-31b-a3b (fuente de destilacion) | 31B totales, 3B activos | No disponible | No disponible | Apache 2.0 | GGUF en HF |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible | No disponible | Apache 2.0 | HF |
+
+No se dispone de comparativas directas publicadas frente a otros modelos de 2B-4B de la familia Qwen.
 
 ## Limitaciones y advertencias
 
-- Es un ajuste fino de Qwen3.5 con destilacion; hereda sesgos y errores facticos de las bases y del modelo destilador. El autor no publica analisis de sesgos.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; los benchmarks propios son de instruccion y conocimiento general (JMMLU, eval_60), no de fidelidad factual.
-- Ambito linguistico: japones e ingles; no hay datos de rendimiento en castellano u otros idiomas. Se ha depurado explicitamente la fuga de chino simplificado ("cn=0"), pero no se garantiza para entradas mixtas.
-- El thinking mode de Qwen3.5 debe desactivarse en produccion (los ejemplos usan `--reasoning off` y `enable_thinking: false`); en caso contrario pueden aparecer etiquetas think en la salida.
-- Los datos de rendimiento proceden de un unico entorno de prueba (Vulkan, `llama-server b12818`, Q4_K_M) y no estan replicados por terceros.
-- Solo se publican cuantizaciones Q4_K_M para uso directo en llama.cpp; no hay FP16/BF16 ni versiones para vLLM o TGI en el repositorio.
-- Licencia Apache 2.0 sin restricciones adicionales de uso comercial, pero las bases de Qwen estan bajo Apache 2.0 y el destilador bajo Apache 2.0; el usuario debe verificar el cumplimiento de los textos de licencia de cada componente.
-- La model card no documenta tool calling ni uso agentico; no debe asumirse su soporte en integraciones con herramientas.
-- El modelo referencia el proyecto `syki` como aplicacion; se asume una integracion con ese ecosistema, no probada en otros clientes sin contrato de plantilla de chat compatible.
+- Sesgos: destilado de un modelo japones de 31B y entrenado con DPO/GRPO sobre datasets no publicados; existe riesgo de sesgo linguistico y de estilo heredado de la base y de los datos de preferencias.
+- Riesgo de alucinacion: en un modelo de menos de 2B parametros en pesos publicados, el conocimiento factuario es limitado (`JMMLU` 48,21% en 2B); no es apto para datos factuales criticos sin verificacion.
+- Contexto limitado: los ejemplos usan 2048-4096 tokens; tareas de contexto largo no estan soportadas de forma documentada.
+- Idiomas: solo japones e ingles; no apto para castellano ni otros idiomas.
+- Licencia: Apache 2.0 permite uso comercial, pero no se documentan los terminos de los datasets de entrenamiento ni de la base; conviene revisar las condiciones de Qwen3.5.
+- Produccion: el modo de razonamiento de Qwen3.5 debe desactivarse explicitamente; de lo contrario se filtran etiquetas think en las salidas.
+- Solo se publican pesos GGUF Q4_K_M, lo que limita la precision maxima disponible (no hay FP16 ni safetensors publicados).
+- Faltan datos experimentales sobre su comportamiento fuera del dominio de evaluacion japonés (benchmarks, latencia en carga y estabilidad en contexto largo).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/youshinh/syki-lite
 - README en japones: https://huggingface.co/youshinh/syki-lite/blob/main/README.ja.md
-- Repositorio syki (GitHub): https://github.com/youshinh/syki
-- Releases de syki: https://github.com/youshinh/syki/releases/latest
-- Training & Audit Log (Zenn, JA): https://zenn.dev/youshin/scraps/c299d951d87931
-- Video de presentacion (JA): https://youtu.be/Oflt-sd5Lps
-- Product Film (EN): https://youtu.be/EKQ3n2gvK8s
-- Modelo destilador: https://huggingface.co/third-intelligence/edama-petit-0.1-31b-a3b-gguf
-- Modelo base (4B): https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo base (2B): https://huggingface.co/Qwen/Qwen3.5-2B
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Demo en el navegador: https://huggingface.co/spaces/youshinh/syki-lite-demo
+- Registro de entrenamiento y auditoria: https://zenn.dev/youshin/scraps/c299d951d87931
+- Repositorio syki: https://github.com/youshinh/syki
+- Releases del proyecto: https://github.com/youshinh/syki/releases/latest
+- Video en japones: https://youtu.be/Oflt-sd5Lps
+- Video en ingles: https://youtu.be/EKQ3n2gvK8s
+- Modelo fuente de destilacion: https://huggingface.co/third-intelligence/edama-petit-0.1-31b-a3b-gguf
+- Licencia: https://www.apache.org/licenses/LICENSE-2.0

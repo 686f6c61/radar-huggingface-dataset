@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Ling-3.0-tiny-DEEPX es un paquete de grafos DXNN preparado por Xylolabs para ejecutar el modelo InclusionAI Ling-3.0-tiny sobre la NPU DEEPX DX-M1 mediante el runtime dx-open-runtime (v0.7.0 o superior). No es un modelo entrenado desde cero, sino una cuantización y compilación del modelo base inclusionAI/Ling-3.0-tiny para aceleración en el borde (edge NPU), con pesos en formato safetensors y grafos listos para el hardware DX-M1.
+Ling-3.0-tiny-DEEPX es un paquete de grafos DXNN del modelo inclusionAI/Ling-3.0-tiny, preparado por Xylolabs para ejecutarse en la NPU DEEPX DX-M1 mediante el runtime dx-open-runtime v0.7.0+. El modelo base es un MoE de la familia Ling 3.0, cuantizado a 4-bit GPTQ en sus capas de expertos (capas 1 a 23, con 128 expertos enrutados cada una) y a 6-bit (con algunas filas a 8-bit) en el resto de pesos que van a la NPU. Las embeddings, el enrutamiento, las normalizaciones y la atención se ejecutan en el host.
 
-El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con capacidades de generación de texto y razonamiento. En este paquete, las capas 1 a 23 utilizan 128 expertos enrutados cada una, cuantizados en 4 bits con GPTQ, mientras que el resto de pesos de la NPU usan 6 bits (algunas filas, 8 bits). Las embeddings, el enrutamiento, las normas y la atención se ejecutan en el host (CPU), no en la NPU.
+El paquete está pensado para despliegue en edge con aceleración NPU: ocupa 3,84 GiB en la tarjeta, decodifica a 29,3 tok/s con un host Ryzen 5 9600X y lee un prompt de 128 tokens en 4,4 s. Es relevante ahora porque permite ejecutar localmente un MoE con modo de razonamiento (etiquetas think) sobre hardware de bajo consumo, sin GPU dedicada, con runtime open source y traza de verificación frente al simulador del compilador dx-open-compiler.
 
-Es relevante para desarrolladores que quieran desplegar modelos MoE de forma local sobre hardware de bajo consumo con NPU dedicada: el paquete reporta 29,3 tok/s de decodificación y 3,84 GiB de memoria en tarjeta con un host Ryzen 5 9600X. La licencia es MIT, igual que el modelo original.
+El repo ocupa 4,7 GB y se distribuye en formato safetensors dentro de un flujo de librería propia (`dx-open-runtime`), no como checkpoint estándar de transformers: la tokenización se hace por separado con el tokenizador del subdirectorio `hf`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), empaquetado como grafos DXNN para NPU |
+| Arquitectura | MoE (transformer con 128 expertos enrutados por capa en capas 1 a 23; embeddings, routing, norms y atención en host) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE con 128 expertos enrutados en las capas 1-23) |
-| Longitud de contexto | no disponible en la ficha; el ejemplo de ejecucion usa --ctx 1024 |
-| Tipos de cuantizacion | GPTQ 4 bits en expertos (capas 1-23), 6 bits en el resto de pesos NPU, algunas filas en 8 bits |
-| Idiomas soportados | ingles (en), coreano (ko) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1024 tokens (valor usado en el comando de ejemplo; máximo no disponible) |
+| Tipos de cuantizacion | GPTQ 4-bit en expertos enrutados (capas 1-23); 6-bit en el resto de pesos NPU; algunas filas a 8-bit |
+| Idiomas soportados | en, ko |
 | Licencia | MIT |
-| Formato de pesos | safetensors + grafos DXNN (runtime dx-open-runtime) |
+| Formato de pesos | safetensors + grafos DXNN (librería dx-open-runtime); tokenizador en subdirectorio `hf` |
 
 ## Arquitectura y entrenamiento
 
-El paquete deriva de inclusionAI/Ling-3.0-tiny, un modelo MoE de generacion de texto. La adaptacion a DX-M1 reparte la ejecucion entre NPU y host: las capas MoE (1 a 23) con 128 expertos enrutados se cuantizan con GPTQ a 4 bits y se compilan como grafos DXNN para la NPU; el resto de pesos de la NPU usan 6 bits, con algunas filas a 8 bits. Las capas de embedding, el router de expertos, las normalizaciones y la atencion permanecen en el host.
+El modelo base es inclusionAI/Ling-3.0-tiny, un MoE de la familia Ling 3.0. En esta versión, solo las capas 1 a 23 (con 128 expertos enrutados cada una) se ejecutan en la NPU DX-M1 en 4-bit GPTQ; el resto de pesos del grafo NPU está en 6-bit, con algunas filas a 8-bit. Las embedding, el enrutamiento de expertos, las normalizaciones y el bloque de atención permanecen en el host (CPU con AVX2/FMA), lo que explica la naturaleza híbrida host+NPU del runtime.
 
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO en el modelo base. El empaquetado incluye un simulador (dx-open-compiler) que coincide con la tarjeta en las 3.060 llamadas a NPU de una ejecucion, y se reportan metricas de fidelidad respecto a FP32 (KL 0,0574; 89,1% de coincidencia de token top-1 en 16.276 tokens).
+No hay información en la ficha sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base; esos datos corresponden a la model card de inclusionAI/Ling-3.0-tiny y no se incluyen aquí. La innovación destacable de este paquete es de despliegue: grafos DXNN verificados contra el simulador de dx-open-compiler (igualdad en las 3.060 llamadas NPU de una ejecución), más una emulación GPU de referencia que reporta divergencia KL de 0,0574 frente a FP32 en 16.276 tokens y coincidencia del token top-1 en el 89,1% de los casos.
 
 ## Capacidades
 
-- Generacion de texto en ingles y coreano.
-- Modo de razonamiento (thinking): la plantilla de chat soporta la opcion enable_thinking, activable o desactivable.
-- Razonamiento de multiples pasos: el autor reporta 7 de 7 aciertos en preguntas de razonamiento con thinking activado.
-- Capacidad MoE con 128 expertos enrutados por capa en las capas 1-23.
-- Ejecucion en NPU DX-M1 con decodificacion codiciosa (greedy) en el ejemplo proporcionado.
-- Soporte de planificacion de memoria del dispositivo mediante --ling3-plan.
-- No se mencionan capacidades de vision, audio ni tool calling en la informacion disponible.
+- Generación de texto en inglés y coreano.
+- Modo de razonamiento activable/desactivable (etiquetas think) mediante el parámetro `enable_thinking` del chat template.
+- Ejecución en NPU con planificador de memoria (`--ling3-plan`) para estimar el consumo de la tarjeta.
+- Decodificación por lotes empaquetados (`--batch-packed`, `--batch-tails`) para procesar prompts de distinta longitud.
+- Compatible con chat templates de transformers mediante el tokenizador extraído del subdirectorio `hf`.
+- No se declara soporte de tool calling, function calling, visión, audio ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Asistencia en el borde (edge) con NPU: desplegar generacion de texto en un dispositivo con DX-M1 M.2 a 29,3 tok/s, adecuado para asistentes locales que no dependen de la nube.
-- Generacion de texto en ingles y coreano: atender consultas bilingues en aplicaciones locales (por ejemplo, soporte en dispositivos coreanos o comunidades bilingues).
-- Razonamiento con modo thinking: activar el modo de razonamiento para preguntas complejas en entornos sin conexion donde se necesita una respuesta razonada y verificable.
-- Automatizacion de pipelines en el host: usar el runtime dx-open-runtime y el formato de ids como entrada para integrar la generacion en scripts o servicios locales.
-- Evaluacion y simulacion de rendimiento: ejecutar el modelo en el simulador de dx-open-compiler para validar fidelidad frente a FP32 antes de desplegar en la tarjeta real.
-- Despliegue de bajo consumo en hardware limitado: con 3,84 GiB en tarjeta y ejecucion repartida NPU/host, encaja en sistemas embebidos o mini-PC con Ryzen 5 9600X.
-- Prototipado de modelos MoE en edge: estudiar el comportamiento de un MoE cuantizado con 128 expertos por capa bajo cuantizacion GPTQ 4 bits.
+- Inferencia local en edge con NPU DX-M1: el paquete está construido específicamente para ejecutar el MoE en una tarjeta M.2 de 3,84 GiB de consumo, lo que permite desplegar generación de texto en dispositivos embebidos sin GPU.
+- Asistentes de razonamiento en dispositivo: con `enable_thinking` activado, el modelo obtiene 7 de 7 en preguntas de razonamiento según la benchmark del autor; útil en aplicaciones donde no se puede enviar tráfico a la nube.
+- Cuestionarios y respuesta breve de baja latencia: la evaluación de preguntas cortas con thinking desactivado obtiene 24 de 33 frente a 25 de 33 del BF16 en GPU, suficiente para tareas de Q&A cerradas con contexto de hasta 1024 tokens.
+- Procesamiento de prompts fijos en pipelines embebidos: la lectura de un prompt de 128 tokens en 4,4 s y la decodificación a 29,3 tok/s permiten integrar el modelo en flujos de resumen o clasificación de mensajes en IoT industrial.
+- Prototipado de modelos MoE en runtime propio: al ser compatible con dx-open-runtime y estar verificado contra el simulador de dx-open-compiler, sirve como referencia para validar grafos NPU antes de pasar a hardware.
+- Soporte multilingüe inglés-coreano: aplicaciones de atención o automatización documental orientadas a mercados con esos dos idiomas.
+- Verificación de cuantización: los datos de divergencia KL frente a FP32 permiten usar el pack como caso de estudio para calibrar esquemas GPTQ 4/6/8-bit en aceleradores NPU.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la tarjeta (DX-M1 M.2, firmware 2.8.1, Ryzen 5 9600X, decodificacion greedy):
+Los datos publicados en la model card son pruebas de patrón y métricas de fidelidad frente a FP32, no benchmarks estándar (MMLU, HumanEval, GSM8K). No hay valores de esos benchmarks en la información disponible.
 
 | Test | Este paquete | BF16 (GPU) |
-|---|---:|---:|
+| --- | ---: | ---: |
 | Preguntas cortas, thinking off | 24 de 33 | 25 de 33 |
 | Preguntas de razonamiento, thinking on | 7 de 7 | 7 de 7 |
+| Token siguiente de FP32 en primera posición (7 prompts) | 91,5% a 99,3% | no disponible |
+| Divergencia KL frente a FP32 (16.276 tokens) | 0,0574 | no disponible |
+| Mismo token top-1 que FP32 (16.276 tokens) | 89,1% | no disponible |
 
-Metricas de fidelidad en el simulador (dx-open-compiler):
-
-| Metrica | Valor |
-|---|---:|
-| Siguiente token de FP32 en primera posicion (siete prompts) | 91,5 a 99,3% |
-| Divergencia KL respecto a FP32 (16.276 tokens) | 0,0574 |
-| Mismo token top-1 que FP32 (16.276 tokens) | 89,1% |
-
-Rendimiento en tarjeta: 29,3 tok/s en decodificacion, 4,4 s para leer un prompt de 128 tokens, 3,84 GiB de memoria en tarjeta.
+Medidas de ejecución en tarjeta DX-M1 M.2, firmware 2.8.1, host Ryzen 5 9600X, driver dxm1-open, decodificación greedy, runtime v0.7.0 sobre driver 3.2.3: 29,3 tok/s de decodificación, 4,4 s de lectura de un prompt de 128 tokens y 3,84 GiB de memoria en tarjeta. El autor advierte que la prueba de patrón puntúa solo resultados finales y que una respuesta correcta identificó erróneamente la luz azul como la longitud de onda más larga. La verificación en simulador coincide con la tarjeta en las 3.060 llamadas NPU de una ejecución.
 
 ## Requisitos de hardware
 
-- NPU DEEPX DX-M1 (formato M.2), firmware 2.8.1, con driver dxm1-open.
-- Host con Ubuntu 26.04 x86-64, AVX2/FMA y curl.
-- 3,84 GiB de memoria en la tarjeta NPU (medicion del autor).
-- Host de referencia del autor: Ryzen 5 9600X.
-- No cabe en GPU de consumo en este formato: es un paquete compilado para NPU DX-M1 y ejecutado por dx-open-runtime; el host requiere una CPU compatible.
-- Opciones de despliegue: dx-open-runtime v0.7.0+ (ejecucion en tarjeta) y dx-open-compiler (simulador). El ejemplo usa 6 threads y un contexto de 1024.
-- Latencia y throughput estimados: 29,3 tok/s de decodificacion y 4,4 s para un prompt de 128 tokens segun el autor.
+- NPU DEEPX DX-M1 (formato M.2), firmware 2.8.1, driver dxm1-open; consumo de memoria en tarjeta de 3,84 GiB.
+- Host x86-64 con Ubuntu 26.04, AVX2/FMA y curl; la atención, el enrutamiento, las normas y las embedding se ejecutan en CPU host.
+- Host de referencia medido: Ryzen 5 9600X con 6 hilos (`--threads 6`).
+- No está soportado en GPU de consumo (RTX 4090, etc.) ni en Apple Silicon según la información disponible: los grafos son DXNN específicos de la NPU DX-M1.
+- Despliegue con dx-open-runtime v0.7.0+ (instalación vía script `install.sh --prebuilt --version v0.7.4`), más `uv`/`uvx` y huggingface-hub para descarga. No se declara soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento conocido: 29,3 tok/s de decodificación y 4,4 s para un prompt de 128 tokens con `--steps 256 --ctx 1024 --batch-packed --batch-tails`.
+- No se han publicado requisitos de VRAM ni latencias para despliegues alternativos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Formato | Cuantización | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ling-3.0-tiny-DEEPX | MoE, 128 expertos en capas 1-23 (total no disponible) | no disponible | 24/33 cortas; 7/7 razonamiento (tarjeta) | MIT | Hugging Face |
-| inclusionAI/Ling-3.0-tiny (BF16) | no disponible | no disponible | 25/33 cortas; 7/7 razonamiento (GPU BF16) | no disponible en la informacion | Hugging Face |
+| Ling-3.0-tiny-DEEPX | DXNN + safetensors (dx-open-runtime) | GPTQ 4-bit expertos, 6/8-bit resto | 1024 tokens en ejemplo (máximo no disponible) | MIT | Hugging Face, uso con NPU DX-M1 |
+| inclusionAI/Ling-3.0-tiny | Modelo base (formato no disponible) | FP16/BF16 en GPU según referencia del autor | no disponible | no disponible | Hugging Face |
+| Otros MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No hay datos suficientes en la información proporcionada para comparar rendimiento (benchmarks estándar) con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El paquete esta compilado exclusivamente para la NPU DEEPX DX-M1 y el runtime dx-open-runtime; no es portable a GPU o CPU sin el modelo base.
-- Las embeddings, el enrutamiento, las normas y la atencion se ejecutan en el host, por lo que el requisito de CPU (AVX2/FMA) es critico.
-- El benchmark de preguntas cortas marca 24/33 frente a 25/33 del BF16, y el autor advierte de una respuesta erronea sobre la longitud de onda de la luz azul en la comprobacion de patrones; existe riesgo de alucinacion.
-- Los idiomas soportados son solo ingles y coreano; no hay soporte documentado de espanol u otros idiomas.
-- El paquete tiene 0 descargas y 0 likes en el momento de la ficha, y el proyecto se declara independiente y no afiliado a DEEPX Co., Ltd.
-- La licencia MIT se mantiene igual que el modelo base; revisar NOTICE para atribuciones.
-- No se documentan sesgos especificos del modelo base ni datos de entrenamiento en la informacion disponible.
+- La ventana de contexto usada en los comandos de ejemplo es de 1024 tokens; no se indica un máximo superior, lo que limita conversaciones largas y documentos extensos.
+- Solo se declaran idiomas inglés y coreano (en, ko), pese a que el modelo base puede tener otros; la evaluación multilingüe no está publicada.
+- Riesgo de alucinación: la propia model card documenta un error en una respuesta correcta (identificar la luz azul como la longitud de onda más larga), y recomienda usar las pruebas de patrón solo como verificación superficial.
+- La decodificación medida es greedy; no hay datos de muestreo, temperatura ni evaluación de robustez en producción.
+- Restricción de hardware: el paquete depende de la NPU DX-M1 y del runtime dx-open-runtime; no es portable a GPU o CPU sin el simulador del compilador.
+- Fidelidad frente a FP32 limitada: 89,1% de coincidencia en token top-1 y divergencia KL de 0,0574 en 16.276 tokens, con la cautela de que la emulación GPU puede diferir en el último bit.
+- Licencia MIT heredada del upstream (ver NOTICE), sin afiliación ni respaldo de DEEPX Co., Ltd.; los nombres DEEPX y DX-M1 son marcas de esa compañía y su uso comercial debe respetar esas marcas.
+- Métricas medidas sobre una build de desarrollo del runtime (v0.4.0 documentada en la sección "on the card") frente a v0.7.0 en el quickstart; conviene validar en la versión desplegada.
+- Repositorio sin descargas ni likes en el momento de la consulta, con madurez de proyecto comunitario independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Ling-3.0-tiny-DEEPX
-- Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny/tree/9a98e35fe1c9ee255f78dd64771c7ae15a799481
-- Runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Compilador y simulador: https://github.com/XylolabsInc/dx-open-compiler
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Ling-3.0-tiny-DEEPX
+- Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- Revisión del base citada: https://huggingface.co/inclusionAI/Ling-3.0-tiny/tree/9a98e35fe1c9ee255f78dd64771c7ae15a799481
+- Guía del model zoo: https://modelzoo.xylolabs.com/m/ling-3.0-tiny-deepx/
+- Runtime dx-open-runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Compilador dx-open-compiler: https://github.com/XylolabsInc/dx-open-compiler
 - Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Instalador del runtime: https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.2/scripts/install.sh
-- Instalador de uv: https://astral.sh/uv/0.14.0/install.sh
+- Script de instalación (v0.7.4): https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.4/scripts/install.sh
+- Instalador de uv 0.14.0: https://astral.sh/uv/0.14.0/install.sh

@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Qwen3-ASR-0.6B-Cantonese-HK-ONNX es la distribucion en formato ONNX del modelo de reconocimiento automatico del habla (ASR) Qwen3-ASR-0.6B-Cantonese-HK, publicado por el usuario koelony. Se trata de un modelo de 0,6 mil millones de parametros derivado de Qwen3-ASR, ajustado especificamente para cantonés coloquial de Hong Kong (yue-HK) con mezcla de ingles (code-switching) y salida en chino tradicional de Hong Kong.
+Qwen3-ASR-0.6B-Cantonese-HK-ONNX es la variante cuantizada en ONNX int8 para navegador del modelo de reconocimiento automático del habla koelony/Qwen3-ASR-0.6B-Cantonese-HK, un modelo de 0.6B de parámetros derivado de la familia Qwen3-ASR y ajustado específicamente para cantonés coloquial de Hong Kong (yue-HK) con alternancia de códigos con inglés. Lo publica el usuario koelony (autor Joe2643) bajo licencia Apache 2.0 y está orientado a inferencia 100 % en cliente mediante onnxruntime-web, con ejecución en WebGPU y respaldo en WASM multihilo.
 
-El paquete esta pensado para inferencia directamente en navegador mediante onnxruntime-web, con ejecucion en WebGPU y respaldo en WASM multihilo. Los pesos se cuantizan a int8 (variante int8-web-20261114) y se trocean en 54 ficheros de como maximo 24 MiB para facilitar su almacenamiento en la Cache API del navegador y su distribucion desde CDN.
+El paquete pesa aproximadamente 1,17 GB y se distribuye en 54 fragmentos de como máximo 24 MiB indexados por un manifest.json, de modo que puede almacenarse en la Cache API del navegador y servirse desde CDN estáticos. Está especializado en la salida en chino tradicional de Hong Kong (caracteres como 係, 喺, 嘅, 咗, 㗎 o 閂) y en transcripciones con palabras clave (hotwords) y alternancia chino-inglés, dos de los principales retos del ASR en el contexto hongkonés.
 
-Su relevancia actual radica en que ofrece ASR de cantonés con calidad especifica de dominio (caracteres tradicionales hongkoneses como 係, 喺, 嘅, 咗) sin necesidad de servidor, lo que habilita transcripcion local en aplicaciones web y entornos con requisitos de privacidad.
+Su relevancia actual radica en que hace posible transcripción de voz en el propio dispositivo sin servidor, sin enviar audio a terceros y sin depender de GPU dedicada, algo útil para aplicaciones web de dictado, subtitulado o asistentes con requisitos de privacidad. La versión int8 reduce el peso y permite ejecutarlo en equipos de consumo mediante WebGPU.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder tipo Qwen3-ASR (transformer), exportado a tres sesiones ONNX: encoder, decoder_init y decoder_step |
-| Parametros totales | 0,6B (modelo base de 600 millones de parametros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | ONNX int8 (paquete int8-web-20261114); embeddings en float16 |
-| Idiomas soportados | yue (cantonés), zh (chino), en (ingles) |
+| Arquitectura | ASR basado en Qwen3-ASR (encoder + decoder), exportado a ONNX en tres sesiones (encoder, decoder_init, decoder_step) |
+| Parámetros totales | 0.6B (aproximado, según el nombre del modelo) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | INT8 (variante int8-web-20261114); embeddings en float16 |
+| Idiomas soportados | yue (cantonés de Hong Kong), zh, en |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (encoder.onnx, decoder_init.onnx, decoder_step.onnx, decoder_weights.data, embed_tokens.bin) troceado en 54 partes de hasta 24 MiB con manifest.json |
-
-Tamano del repositorio: 1,2 GB. Tamano del paquete de artefactos: 1.165.015.959 bytes en 54 ficheros de parte, 1.165.020.780 bytes incluyendo manifest.json (4.821 bytes).
+| Formato de pesos | ONNX con datos externos (encoder.onnx, decoder_init.onnx, decoder_step.onnx, decoder_weights.data, embed_tokens.bin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3-ASR, un sistema encoder-decoder para reconocimiento de voz. En esta distribucion, la inferencia se descompone en tres sesiones ONNX independientes: el encoder (216.349.953 bytes), una fase de inicializacion del decoder (decoder_init.onnx, 578.375 bytes) y un paso iterativo del decoder (decoder_step.onnx, 561.847 bytes) que consume pesos externos en decoder_weights.data (633.466.880 bytes). El preprocesado de audio emplea filtros mel tipo Whisper (mel_filters.bin) y la decodificacion usa BPE con un vocabulario de 2.776.833 bytes.
+El modelo sigue la arquitectura de Qwen3-ASR, un sistema de reconocimiento del habla con encoder de audio y decoder autorregresivo. Para la exportación a navegador se ha dividido en tres grafos ONNX: encoder.onnx (216,3 MB), decoder_init.onnx (578 KB) y decoder_step.onnx (561 KB), que consume los pesos externos decoder_weights.data (633,5 MB) y los embeddings de tokens en float16 embed_tokens.bin (311,2 MB). El preprocesado utiliza filtros log-mel compatibles con Whisper (mel_filters.bin) y decodificación BPE con vocabulario de 2,78 MB.
 
-El ajuste fino se realizo sobre el modelo base koelony/Qwen3-ASR-0.6B-Cantonese-HK, orientado a cantonés coloquial de Hong Kong con salida en chino tradicional de la region y soporte de mezcla de ingles. La cuantizacion a int8 y el troceado en partes de 24 MiB son innovaciones de empaquetado orientadas a la ejecucion en navegador con onnxruntime-web sobre WebGPU y WASM multihilo (requiere aislamiento cross-origin COOP/COEP). No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+El ajuste fino se realizó sobre el modelo base Qwen3-ASR-0.6B para cantonés coloquial de Hong Kong con alternancia de códigos inglés, y la model card indica soporte explícito de hotwords. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación principal de este repositorio no es arquitectónica, sino de empaquetado: cuantización INT8, troceado en partes de hasta 24 MiB para almacenamiento en navegador y ejecución con onnxruntime-web en WebGPU o WASM multihilo con aislamiento COOP/COEP.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (speech-to-text) en cantonés de Hong Kong (yue-HK), chino y ingles.
-- Manejo de code-switching cantonés-ingles, habitual en el habla real de Hong Kong.
-- Salida en chino tradicional de Hong Kong con caracteres coloquiales especificos (係, 喺, 嘅, 咗, 㗎, 閂).
-- Soporte de hotwords (palabras clave personalizadas) segun los tags del repositorio y la referencia a la model card del modelo base.
-- Inferencia en navegador mediante onnxruntime-web, con backend WebGPU y respaldo WASM multihilo.
-- Preprocesado de audio integrado basado en log-mel tipo Whisper y decodificacion BPE.
-- Capacidad monodireccional de transcripcion: no se documentan capacidades de vision, audio generativo ni tool calling.
+- Reconocimiento automático del habla (speech-to-text) en cantonés de Hong Kong (yue-HK) con salida en chino tradicional.
+- Soporte de alternancia de códigos (code-switching) cantonés-inglés, con etiquetas de idioma yue, zh y en.
+- Manejo de vocabulario coloquial hongkonés en la salida (係, 喺, 嘅, 咗, 㗎, 閂).
+- Soporte de hotwords para sesgar la transcripción hacia términos concretos.
+- Preprocesado log-mel estilo Whisper y decodificación BPE.
+- Ejecución en navegador con onnxruntime-web sobre WebGPU, con fallback a WASM multihilo.
+- No dispone de capacidades de visión, generación libre ni razonamiento; el modelo es exclusivamente de transcripción de voz.
 
 ## Casos de uso
 
-- Transcripcion de audio en aplicaciones web sin servidor: el paquete ONNX int8 se carga en el navegador via onnxruntime-web y permite transcribir grabaciones de usuarios localmente, evitando enviar audio a un backend y reduciendo costes de infraestructura.
-- Subtitulado de contenido en cantonés de Hong Kong: util para videos, podcasts o reuniones donde los hablantes mezclan cantonés e ingles, gracias al ajuste especifico en yue-HK y code-switching.
-- Atencion al cliente en mercados hongkoneses: transcripcion de llamadas o mensajes de voz con salida en chino tradicional de Hong Kong, manteniendo la ortografia coloquial esperada por el usuario.
-- Aplicaciones de accesibilidad: dictado por voz en navegador para usuarios que hablan cantonés, aprovechando la ejecucion local para preservar la privacidad.
-- Busqueda y catalogacion de archivos de audio: indexacion de grabaciones mediante transcripcion ONNX en pipelines de CDN/estaticos, usando las partes de 24 MiB para carga incremental.
-- Prototipado y demos interactivas: el empaquetado con manifest.json y troceado facilita demos publicas en navegador (como demo.koelony.com) sin necesidad de GPU en servidor.
-- Transcripcion en entornos con conectividad limitada: una vez cacheados los 54 ficheros en la Cache API, la inferencia puede ejecutarse en cliente sin dependencia continua de red.
+- Dictado por voz en aplicaciones web: el paquete ONNX permite transcribir audio del micrófono directamente en el navegador, sin servidor ni envío de datos, gracias a la ejecución WebGPU/WASM.
+- Subtitulado en directo de contenido en cantonés e inglés: la alternancia de códigos y la salida en chino tradicional de Hong Kong lo hacen adecuado para vídeos, entrevistas o streaming locales.
+- Atención al cliente en Hong Kong: transcripción de llamadas o mensajes de voz con jerga coloquial y términos en inglés, almacenando el texto sin exponer el audio fuera del entorno del usuario.
+- Aplicaciones de privacidad y salud: transcripción local en dispositivos de consumo, útil cuando el audio es sensible y no puede salir del terminal del usuario.
+- Hotwords en dominios específicos: con el soporte de hotwords se pueden forzar nombres de producto, marcas o jerga técnica en la transcripción.
+- Accesibilidad web: transcripción de voz a texto para usuarios con discapacidad auditiva o para crear actas de reuniones en cantonés desde el navegador.
+- Integración en PWA y extensiones: la distribución en fragmentos de hasta 24 MiB y el manifest.json facilitan la carga desde CDN y el almacenamiento en la Cache API del navegador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a las tablas de benchmarks en BF16 del modelo base koelony/Qwen3-ASR-0.6B-Cantonese-HK, pero no se incluyen cifras en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. La model card enlaza una demo pública y menciona benchmarks, pero los datos numéricos no aparecen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el paquete int8 ocupa aproximadamente 1,17 GB en disco o cache del navegador, por lo que el pico de memoria de ejecucion sera del orden de esa cifra mas buffers intermedios.
-- GPU recomendadas: no se especifican modelos concretos; el diseno apunta a WebGPU en navegador, por lo que cualquier GPU con soporte WebGPU (integrada o dedicada) es candidata.
-- Cabe en GPU de consumo: si, al ser un modelo de 0,6B cuantizado a int8; tambien puede ejecutarse en CPU mediante WASM multihilo.
-- Opciones de despliegue: onnxruntime-web (WebGPU / WASM con COOP/COEP); para el modelo base en BF16 se mencionan transformers, qwen-asr y vLLM; para GGUF, llama.cpp.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el paquete INT8 ocupa alrededor de 1,17 GB en disco y en memoria; la ejecución completa en GPU necesita espacio para los grafos ONNX y los estados intermedios, por lo que se estima un consumo de memoria gráfica en el entorno de 1,5-2 GB, aunque no se han publicado mediciones oficiales.
+- GPU recomendadas: cualquier GPU con soporte WebGPU en navegador (Chrome, Edge y derivados); en servidor no es el formato objetivo.
+- Cabe en GPUs de consumo: sí, al ser un modelo de 0.6B en INT8 y ejecutarse sobre WebGPU o WASM, está pensado para portátiles y equipos de escritorio sin GPU dedicada.
+- Opciones de despliegue: onnxruntime-web (WebGPU o WASM multihilo con COOP/COEP); para servidor existen las variantes hermanas BF16 con transformers, vLLM, GGUF con llama.cpp y Munia.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
+| Modelo | Parámetros | Formato | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| koelony/Qwen3-ASR-0.6B-Cantonese-HK-ONNX (este) | 0,6B | No disponible | yue, zh, en | Apache-2.0 | ONNX int8 para navegador (onnxruntime-web) |
-| koelony/Qwen3-ASR-0.6B-Cantonese-HK | 0,6B | No disponible | yue, zh, en | Apache-2.0 | BF16 Transformers (transformers, qwen-asr, vLLM) |
-| koelony/Qwen3-ASR-0.6B-Cantonese-HK-GGUF | 0,6B | No disponible | yue, zh, en | Apache-2.0 | GGUF Q4_K_M / Q6_K / Q8_0 + mmproj para llama.cpp |
-| koelony/Qwen3-ASR-1.7B-Cantonese-HK | 1,7B | No disponible | yue, zh, en | Apache-2.0 | BF16 (y GGUF) para servidor / escritorio |
+| Qwen3-ASR-0.6B-Cantonese-HK-ONNX | 0.6B | ONNX INT8 | yue, zh, en | Apache-2.0 | Hugging Face (este repositorio) |
+| Qwen3-ASR-0.6B-Cantonese-HK | 0.6B | BF16, Transformers | yue, zh, en | Apache-2.0 | Hugging Face |
+| Qwen3-ASR-0.6B-Cantonese-HK-GGUF | 0.6B | GGUF Q4_K_M / Q6_K / Q8_0 | yue, zh, en | Apache-2.0 | Hugging Face |
+| Qwen3-ASR-1.7B-Cantonese-HK | 1.7B | BF16 y GGUF | yue, zh, en | Apache-2.0 | Hugging Face |
 
-La diferencia principal entre las variantes es el formato y el objetivo de despliegue: esta version prioriza ejecucion en navegador con cuantizacion int8, mientras que el modelo base en BF16 y la version 1.7B estan orientados a maxima precision en servidor o escritorio.
+La diferencia clave de esta variante frente a las hermanas es el formato: ONNX INT8 con troceado para navegador, frente a BF16 para servidor o GGUF para llama.cpp. La versión de 1.7B se presenta como la opción de mayor precisión para servidor o escritorio.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar ajustado a cantonés de Hong Kong, el rendimiento fuera de ese registro linguistico puede degradarse.
-- Riesgo de alucinacion: los modelos ASR pueden generar transcripciones plausibles pero incorrectas en audio ruidoso, con acentos no vistos o en segmentos musicales; no se documentan tasas concretas.
-- Limitaciones de contexto o idioma: el soporte se centra en yue, zh y en; no se documenta cobertura de otros idiomas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de la licencia del modelo base y de los modelos de los que deriva.
-- Caveat de despliegue: en navegador, la ejecucion WASM multihilo requiere cabeceras COOP/COEP de aislamiento cross-origin; el paquete debe cargarse respetando el orden de las 54 partes descrito en manifest.json y verificar los SHA-256.
-- La cuantizacion int8 puede introducir una perdida de precision frente a la version BF16 del modelo base; no se aportan metricas comparativas en la informacion disponible.
+- El modelo está especializado en cantonés de Hong Kong con alternancia inglés; el rendimiento en chino mandarín o en otros dialectos no está documentado.
+- Riesgo de alucinación y errores de transcripción en audio ruidoso, voces superpuestas o acentos no vistos en el ajuste; no se aportan métricas de error.
+- La salida utiliza caracteres tradicionales de Hong Kong; aplicaciones que esperen chino simplificado necesitarán conversión posterior.
+- La ventana de contexto y el tratamiento de audios largos no se detallan en la información disponible.
+- Aunque la licencia es Apache-2.0, la atribución y las condiciones de redistribución deben respetarse en despliegues comerciales.
+- El formato ONNX está pensado para inferencia en navegador; no es la variante recomendada para servir en GPU de servidor, donde conviene la versión BF16 o GGUF.
+- El paquete requiere cabeceras de aislamiento cruzado (COOP/COEP) para el modo WASM multihilo.
+- La cuantización INT8 puede degradar ligeramente la precisión frente al modelo base BF16; no se han publicado comparativas.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/koelony/Qwen3-ASR-0.6B-Cantonese-HK-ONNX
-- Modelo base BF16: https://huggingface.co/koelony/Qwen3-ASR-0.6B-Cantonese-HK
+- Hugging Face: https://huggingface.co/koelony/Qwen3-ASR-0.6B-Cantonese-HK-ONNX
+- Modelo base: https://huggingface.co/koelony/Qwen3-ASR-0.6B-Cantonese-HK
 - Variante GGUF: https://huggingface.co/koelony/Qwen3-ASR-0.6B-Cantonese-HK-GGUF
 - Variante 1.7B: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK
 - Variante 1.7B GGUF: https://huggingface.co/koelony/Qwen3-ASR-1.7B-Cantonese-HK-GGUF
-- Codigo de inferencia (GitHub): https://github.com/koelony/qwen3-asr-cantonese-hk
-- Demo en vivo (ingles): https://demo.koelony.com/en/
-- Demo en vivo (cantonés): https://demo.koelony.com/
-- Sitio del proyecto: https://koelony.com/asr/
-- Sitio del autor: https://koelony.com
-- Perfil del autor en Hugging Face: https://huggingface.co/joe2643
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Código de inferencia: https://github.com/koelony/qwen3-asr-cantonese-hk
+- Demo: https://demo.koelony.com/en/
+- Demo en cantonés: https://demo.koelony.com/
+- Proyecto: https://koelony.com/asr/
+- Autor: https://huggingface.co/joe2643
+- Licencia: https://www.apache.org/licenses/LICENSE-2.0

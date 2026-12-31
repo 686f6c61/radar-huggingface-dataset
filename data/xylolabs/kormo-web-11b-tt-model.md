@@ -2,91 +2,98 @@
 
 ## Resumen
 
-KORMo-Web-11B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo de visión-lenguaje KORMo-VL/KORMo-Web-11B sobre un único acelerador Tenstorrent Blackhole P150. No se trata de pesos nuevos: el bundle contiene manifiesto, scripts de instalación e integración con `tt-model-manager`, mientras que los pesos cuantizados en bfp8 (13,27 GB, directorio `bfp8-packed/`) se cargan desde el repositorio hermano Xylolabs/KORMo-Web-11B-Tenstorrent-Tensix.
+KORMo-Web-11B-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo KORMo-VL/KORMo-Web-11B sobre un acelerador Tenstorrent Blackhole P150 mediante el stack TT-NN (ttnn 0.83.0). No se trata de un modelo entrenado desde cero: es un bundle de inferencia con scripts, manifiesto y pesos precompilados en formato bfp8 (13,27 GB) que expone el modelo base a través de un servidor HTTP compatible con la API de OpenAI.
 
-El modelo base, KORMo-Web-11B, es un derivado de la familia LLaVA-OneVision con aproximadamente 11.000 millones de parámetros, orientado a tareas de navegación web y ejecución de acciones de navegador (generación de llamadas `click` y similares). Esta variante `-tt-model` sirve únicamente la parte textual del modelo: entrada de texto, salida de texto, a través de un servidor HTTP compatible con la API de OpenAI implementado sobre `ttnn==0.83.0`, `tensix-runner` y `tensix-kernels`.
+El modelo base, KORMo-Web-11B, es un modelo de 11.000 millones de parámetros orientado a tareas web y entrenado para emitir acciones de navegador (por ejemplo, llamadas de tipo `click`). El bundle sirve únicamente la parte de texto (texto de entrada, texto de salida) y está pensado para entornos Linux x86_64 con una Blackhole P150, TT-KMD >= 2.11 y el gestor `tt-model` de Tenstorrent.
 
-Su relevancia es de nicho pero concreta: ofrece un camino reproducible para ejecutar un modelo de 11B en hardware de Tenstorrent (no NVIDIA) con cuantización de bloque bfp8, lo que interesa a quienes evalúan infraestructura de inferencia alternativa o despliegues en el dispositivo QuietBox 2. La versión actual soporta una sola petición simultánea (`max_num_seqs = 1`) y una longitud máxima de modelo de 4224 tokens.
+Su relevancia actual es de nicho pero concreta: ofrece una vía reproducible para ejecutar un modelo de 11B en hardware Tenstorrent sin GPU NVIDIA, con cuantización bfp8 nativa del acelerador y servidor compatible con OpenAI. El proyecto es una iniciativa comunitaria independiente, sin afiliación con Tenstorrent Inc., y se publica bajo Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; el modelo base pertenece a la familia LLaVA-OneVision (transformer multimodal, tag `llava_onevision`) |
-| Parametros totales | ~11B (según nomenclatura 11B del modelo base; cifra exacta no disponible) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4224 tokens (`max_model_len = 4224` en el servidor de servicio) |
-| Tipos de cuantizacion | bfp8 (formato Tenstorrent, pesos en `bfp8-packed/`) |
+| Arquitectura | No disponible en la informacion proporcionada (el tag `llava_onevision` sugiere una base tipo LLaVA-OneVision, sin confirmacion del autor) |
+| Parametros totales | 11B (segun el nombre del modelo base, KORMo-Web-11B) |
+| Parametros activos | No aplica / no disponible |
+| Longitud de contexto | 4224 tokens (`max_model_len = 4224`) |
+| Tipos de cuantizacion | bfp8 (pesos empaquetados en `bfp8-packed/`) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Pesos Tenstorrent en bfp8 empaquetado (13,27 GB); no se indica safetensors ni GGUF |
+| Licencia | Apache-2.0 (scripts y manifiesto: Copyright 2026 Jiyong Youn (hletrd), Xylolabs Inc.; pesos: Apache-2.0 segun el modelo base) |
+| Formato de pesos | Pesos precompilados para TT-NN en `bfp8-packed/` (13,27 GB), cargados desde Xylolabs/KORMo-Web-11B-Tenstorrent-Tensix |
 
 ## Arquitectura y entrenamiento
 
-El modelo base KORMo-VL/KORMo-Web-11B se etiqueta como `llava_onevision`, lo que implica una arquitectura transformer de visión-lenguaje con proyección de características visuales a tokens del LLM. Esta variante `tt-model` solo sirve el componente textual: no hay información sobre el estado del encoder visual ni sobre si se incluye en el despliegue. El paquete en sí no aporta datos de entrenamiento del modelo base; no se dispone de número de tokens, composición del dataset ni si hubo RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base KORMo-Web-11B: no se especifica si es un transformer denso, MoE o hibrido, ni el numero de capas, dimensiones o cabezas de atencion. El tag `llava_onevision` apunta a que el modelo base deriva de la familia LLaVA-OneVision, pero el bundle `tt-model` sirve exclusivamente la parte de texto, por lo que las capacidades de vision del modelo original no estan expuestas en esta distribucion.
 
-La innovación técnica relevante está en el runtime, no en los pesos: ejecución sobre un chip Blackhole P150 mediante kernels Tensix propios (`tensix-runner`, `tensix-kernels`) sobre `ttnn==0.83.0`, con pesos preconformados en bfp8 y un servidor HTTP compatible con OpenAI. La primera ejecución compila los kernels TT-NN; la segunda tardó 3 minutos en 4 núcleos de un Ryzen 9 9950X según la model card. El modo "thinking" está desactivado por defecto y se activa mediante `chat_template_kwargs.enable_thinking = true` (etiquetas think).
+Tampoco se publican datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Lo unico que indica la model card es que KORMo-Web esta entrenado para acciones de navegador: si se le ofrece otra herramienta, puede seguir respondiendo con una llamada `click`, igual que el modelo original. La innovacion tecnica del bundle es de despliegue: compilacion de kernels TT-NN, cuantizacion bfp8 para Tensix y un servidor HTTP compatible con OpenAI con `max_num_seqs = 1` y `max_model_len = 4224`.
 
 ## Capacidades
 
-- Generación de texto con soporte de modo razonamiento opcional (etiquetas think, desactivado por defecto).
-- Ejecución de acciones de navegador: el modelo está entrenado en acciones de web y puede emitir llamadas de herramienta como `click` aunque se le ofrezcan otras.
-- Tool calling / function calling en formato propio del modelo, con devolución de resultados de herramientas en ese mismo formato.
-- Servir texto de entrada y texto de salida (la modalidad visual del base no está expuesta en esta variante).
-- Compatibilidad con la API HTTP de OpenAI a través de `tt-model serve` en el puerto 20000.
-- Capacidades multilingües: no disponible.
+- Generacion de texto (entrada de texto, salida de texto; la parte de vision del modelo base no se sirve en este bundle).
+- Llamadas a herramientas (tool calling): la model card confirma que las llamadas a herramientas conservan los tipos de los argumentos y que el streaming mantiene las listas y oculta las cadenas de parada.
+- Comportamiento orientado a agentes web: el modelo base esta entrenado para emitir acciones de navegador, como llamadas `click`.
+- Modo de razonamiento opcional: desactivado por defecto; se activa por peticion con `"chat_template_kwargs": {"enable_thinking": true}` (etiquetas think).
+- Servidor HTTP compatible con OpenAI para integracion directa con clientes existentes.
+- Capacidades multilingues: no disponible.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Automatización de navegación web en entornos controlados: el modelo puede recibir el estado de una página y emitir acciones como `click`, integrándose en un bucle agente-cliente que ejecute las acciones y devuelva resultados en el formato esperado por el modelo.
-- Despliegue en hardware Tenstorrent no NVIDIA: útil para laboratorios que evalúan o producen sobre Blackhole P150 y QuietBox 2 y necesitan un LLM de 11B con licencia permisiva.
-- Banco de pruebas de cuantización bfp8: sirve para medir la pérdida de calidad de KORMo-Web-11B al pasar a bfp8 y estudiar el impacto en tareas de acción web.
-- Agente de un solo usuario para asistentes de escritorio o CLI: con `max_num_seqs = 1`, encaja en escenarios interactivos unipersonales donde no se requiere concurrencia.
-- Reproducción de resultados en investigación: el bundle fija commits de `tensix-runner` y `tensix-kernels` en `install.sh`, lo que facilita reproducir una configuración concreta para experimentos comparativos de inferencia.
-- Servidor local compatible con OpenAI en prototipos: permite reutilizar clientes existentes que hablan con la API de OpenAI sin cambios de código de cliente.
+- Automatizacion de navegador con agentes: el modelo puede recibir el estado de una pagina y emitir acciones como `click` mediante tool calling, lo que permite construir agentes web que operen sobre el DOM o capturas descritas en texto.
+- Integracion en pipelines con clientes OpenAI: al exponer un endpoint compatible con la API de OpenAI en el puerto 20000, se puede conectar a librerias y frameworks que ya hablan ese protocolo sin escribir adaptadores nuevos.
+- Despliegue en hardware Tenstorrent sin GPU NVIDIA: el bundle esta pensado para una Blackhole P150 con TT-KMD >= 2.11, lo que permite evaluar cargas de 11B en aceleradores Tensix en lugar de CUDA.
+- Pruebas de cuantizacion bfp8: util para medir el impacto de la cuantizacion bfp8 nativa de Tensix frente a FP16/BF16 en tareas de generacion de texto y llamadas a herramientas.
+- Prototipado de agentes de un solo hilo: con `max_num_seqs = 1` y 4224 tokens de contexto, encaja en escenarios de un unico usuario o tareas secuenciales donde no se requiere concurrencia alta.
+- Evaluacion comparativa de stacks de inferencia: sirve como referencia para comparar el rendimiento de TT-NN frente a vLLM en GPU con el mismo modelo base y la misma ventana de contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a Xylolabs/KORMo-Web-11B-Tenstorrent-Tensix para métricas de rendimiento y precisión, pero no se incluyen cifras en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a Xylolabs/KORMo-Web-11B-Tenstorrent-Tensix para mediciones de rendimiento y precisión, pero no incluye cifras en esta ficha.
+
+Datos operativos conocidos: la primera ejecucion compila los kernels TT-NN; el siguiente arranque tardo 3 minutos en 4 nucleos de un Ryzen 9 9950X. El servidor es de peticion unica (`max_num_seqs = 1`, `max_model_len = 4224`). No hay cifras de latencia ni de throughput (tokens/s) publicadas.
 
 ## Requisitos de hardware
 
-- VRAM/memoria del dispositivo: pesos en bfp8 con tamaño de 13,27 GB; el modelo requiere un único chip Blackhole P150.
-- GPU/acelerador recomendado: Tenstorrent Blackhole P150 (1 chip). No se indica compatibilidad con NVIDIA u otros aceleradores a través de este bundle.
-- Requisitos de sistema: Linux x86_64, TT-KMD >= 2.11, `tt-model-manager` instalado; `install.sh` instala SFPI 7.96.0 en el venv del bundle si es necesario.
-- Despliegue: `tt-model pull`, `tt-model serve --port 20000`, `tt-model check` y `tt-model stop`; servidor HTTP compatible con OpenAI sobre `ttnn==0.83.0`.
-- Concurrencia y latencia: `max_num_seqs = 1` y `max_model_len = 4224`; la compilación inicial de kernels TT-NN es costosa y una segunda ejecución tardó 3 minutos en 4 núcleos de Ryzen 9 9950X. No se publican cifras de tokens por segundo.
-- No cabe en GPU de consumo: el despliegue depende de un chip Blackhole P150.
+- Acelerador obligatorio: 1 chip Tenstorrent Blackhole P150.
+- Sistema operativo: Linux x86_64.
+- Requisito de driver: TT-KMD >= 2.11.
+- Software: `tt-model` (tenstorrent/tt-model-manager), `ttnn==0.83.0`, `tensix-runner` y `tensix-kernels` con commits fijados en `install.sh`; SFPI 7.96.0 se aprovisiona en el venv del bundle si hace falta.
+- Peso en disco: 13,27 GB de pesos en `bfp8-packed/`.
+- No cabe en GPU de consumo: el bundle no se ejecuta sobre CUDA ni sobre GPU consumer; requiere hardware Tenstorrent.
+- Despliegue: `tt-model pull Xylolabs/KORMo-Web-11B-tt-model --with-weights`, `tt-model serve ... --port 20000`, `tt-model check "..."`, `tt-model stop ...`.
+- Latencia y throughput: no disponibles; el arranque tras compilacion tarda unos 3 minutos en 4 nucleos de un Ryzen 9 9950X.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de rendimiento ni de especificaciones comparables en la informacion proporcionada para construir una comparativa fiable.
+
 | Modelo | Parametros | Contexto | Licencia | Hardware objetivo |
 |---|---|---|---|---|
-| KORMo-Web-11B-tt-model (este) | ~11B (modelo base) | 4224 tokens | Apache-2.0 | 1 Blackhole P150 (bfp8) |
-| KORMo-VL/KORMo-Web-11B (base) | ~11B | No disponible | Apache-2.0 | No disponible |
-| Xylolabs/KORMo-Web-11B-Tenstorrent-Tensix | ~11B | No disponible | Apache-2.0 | Tenstorrent Tensix (pesos bfp8) |
-
-La comparativa se limita a variantes del mismo modelo base porque no se dispone de alternativas de la misma categoría con datos verificables en la información proporcionada. El modelo base conserva la modalidad visual completa; las variantes Tenstorrent están orientadas a ejecución cuantizada bfp8 en hardware específico.
+| KORMo-Web-11B-tt-model | 11B | 4224 tokens | Apache-2.0 | Tenstorrent Blackhole P150 |
+| KORMo-VL/KORMo-Web-11B | 11B | No disponible | Apache-2.0 | GPU / CPU (segun despliegue) |
+| Xylolabs/KORMo-Web-11B-Tenstorrent-Tensix | 11B | No disponible | Apache-2.0 | Tenstorrent Tensix |
+| Alternativas de 11B en GPU | No disponible | No disponible | No disponible | CUDA |
 
 ## Limitaciones y advertencias
 
-- Solo se sirve el componente textual: el modelo no atiende entradas de imagen en esta variante, aunque el base sea multimodal.
-- Concurrencia limitada a una petición simultánea (`max_num_seqs = 1`), lo que lo descarta para cargas multi-cliente.
-- Ventana de contexto recortada a 4224 tokens frente al contexto potencial del base (no disponible).
-- Sesgos conocidos: no se documenta en la información disponible.
-- Riesgo de alucinación: no se documenta; el modelo está orientado a acciones web y puede emitir llamadas `click` no intencionadas cuando se le ofrecen otras herramientas.
-- Requiere hardware y software muy específicos: Linux x86_64, Blackhole P150, TT-KMD >= 2.11 y `tt-model-manager`; no es portable a otros aceleradores.
-- La compilación inicial de kernels TT-NN añade latencia de arranque importante.
-- Licencia Apache-2.0 para scripts y manifiesto (copyright de Jiyong Youn y Xylolabs Inc.); los pesos siguen la licencia del modelo base (apache-2.0). El proyecto es comunitario y no está afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; comunidad muy pequeña, poca validación externa.
+- Solo texto: el bundle sirve la parte de texto del modelo base; las capacidades de vision sugeridas por el tag `llava_onevision` no estan expuestas.
+- Contexto corto: 4224 tokens, inferior a la mayoria de modelos contemporaneos, lo que limita conversaciones largas y entradas extensas.
+- Sin concurrencia: `max_num_seqs = 1` implica una sola peticion en vuelo; no es adecuado para servir a multiples usuarios en produccion.
+- Sesgo hacia navegacion: el modelo esta entrenado para acciones de navegador y puede responder con una llamada `click` aunque se le ofrezca otra herramienta, tal como advierte la model card.
+- Riesgo de alucinacion: no se han publicado evaluaciones de precision ni de tasas de alucinacion; el modelo no incluye garantias al respecto.
+- Idioma: no hay informacion sobre idiomas soportados; no se puede asumir un buen rendimiento en castellano.
+- Licencia: Apache-2.0 en scripts y manifiesto; los pesos siguen la licencia del modelo base (Apache-2.0). El proyecto es comunitario y no esta afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Entorno rigido: requiere Linux x86_64, driver TT-KMD >= 2.11 y una Blackhole P150; no hay ruta de despliegue alternativa documentada.
+- Primera ejecucion lenta: compilacion de kernels TT-NN con arranques posteriores de unos 3 minutos.
+- Modo de razonamiento desactivado por defecto: hay que activarlo explicitamente por peticion con `enable_thinking`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/KORMo-Web-11B-tt-model
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/KORMo-Web-11B-tt-model
 - Modelo base: https://huggingface.co/KORMo-VL/KORMo-Web-11B
-- Pesos Tenstorrent (bfp8): https://huggingface.co/Xylolabs/KORMo-Web-11B-Tenstorrent-Tensix
-- Guía de ejecución en el Model Zoo: https://modelzoo.xylolabs.com/m/kormo-web-11b-tt-model/
+- Pesos en formato Tenstorrent: https://huggingface.co/Xylolabs/KORMo-Web-11B-Tenstorrent-Tensix
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/kormo-web-11b-tt-model/
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
 - tensix-runner: https://github.com/XylolabsInc/tensix-runner
 - tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- tensix-bfp-gptq (repositorio de assets): https://github.com/XylolabsInc/tensix-bfp-gptq

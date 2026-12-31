@@ -2,97 +2,105 @@
 
 ## Resumen
 
-Elkady/Qwen4-35B-A3B-AD-Q4_K_M-Compact-MTP-v2-Basalt es un empaquetado (pack) en formato Basalt de la cuantización GGUF Q4_K_M-Compact-MTP-v2, en variante abliterated (AD), del modelo multimodal Qwen/Qwen4-35B-A3B, preparado por el usuario elkady. El modelo base es un transformer de arquitectura MoE (mixture of experts) de 35.000 millones de parámetros totales y 3.000 millones de parámetros activos, con torre de visión y capacidad image-text-to-text.
+Basalt pack del modelo Qwen4-35B-A3B de Qwen en su variante AD (abliterated) con cuantización Q4_K_M-Compact-MTP-v2, distribuido por el usuario elkady. Se trata de un empaquetado multimodal que incorpora vision tower y un drafter de decodificación especulativa DFlash2/MTP, probado sobre una Nvidia RTX 3060 de 12 GB. El modelo base Qwen/Qwen4-35B-A3B es una arquitectura Mixture-of-Experts con 35.000 millones de parámetros totales y 3.000 millones activos, según la nomenclatura A3B del propio identificador.
 
-El pack añade a la cuantización de texto dos componentes: la torre de visión y un drafter DFlash2 para decodificación especulativa, con el objetivo de habilitar inferencia multimodal con aceleración especulativa en una GPU de gama consumer como la Nvidia RTX 3060. La cuantización procede de AtomicChat (Qwen4-35B-A3B-GGUF) y los componentes de visión y drafter se copian del pack florian862-art/Qwen4-35B-A3B-STQ-Basalt.
+El problema que resuelve es el despliegue de un modelo MoE multimodal de gran contexto (131k tokens declarados) en hardware consumer de 12 GB de VRAM, mediante caché de expertos de 8 GB y streaming de los expertos restantes por PCIe. Es relevante porque combina cuantización agresiva, decodificación especulativa y soporte de imagen/vídeo en una sola librería (basalt), con métricas de rendimiento declaradas por el autor.
 
-Es relevante ahora porque demuestra que un MoE multimodal de ~35B parámetros puede empaquetarse en formato Q4_K_M con expertos en precisión mixta (IQ4_XS + Q5_K) y decodificación especulativa para ejecutarse en hardware de consumo, aunque requiere una versión específica del motor Basalt (≥ v0.11.0-ampere.4). El modelo se publica bajo licencia Apache 2.0 y es de reciente creación (28 de diciembre de 2026), sin descargas ni likes registrados en el momento de la búsqueda.
+El pack tiene 112 descargas y 1 like en el momento de redactar esta ficha, con licencia Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) transformer, multimodal image-text-to-text; cuantización GGUF Q4_K_M-Compact-MTP-v2 con precisión mixta (IQ4_XS + Q5_K) en los bloques de expertos blk.17/18/20/22/23 |
-| Parametros totales | 35B (según nombre del modelo) |
-| Parametros activos | 3B (según nombre A3B; valor no desglosado en la model card) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M-Compact-MTP-v2 (IQ4_XS + Q5_K mixto en expertos); otros tipos no disponibles |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (texto, 2 shards) empaquetado en formato Basalt (library_name: basalt), con SHA256SUMS |
-| Motor requerido | basalt ≥ v0.11.0-ampere.4 (kernels de decodificación GPU para tensores mixtos IQ4_XS/Q5_K) |
-| Componentes incluidos | Torre de visión (copiada de florian862-art/Qwen4-35B-A3B-STQ-Basalt), drafter DFlash2 para decodificación especulativa |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal con vision tower y drafter especulativo MTP/DFlash2 |
+| Parametros totales | 35B (deducido del identificador Qwen4-35B-A3B; no confirmado en la model card) |
+| Parametros activos | 3B (deducido del identificador Qwen4-35B-A3B; no confirmado en la model card) |
+| Longitud de contexto | 131k tokens (declarado en la model card) |
+| Tipos de cuantizacion | Q4_K_M (denominación Compact-MTP-v2) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (apache-2.0) |
+| Formato de pesos | GGUF (dos shards, según el upstream AtomicChat/Qwen4-35B-A3B-GGUF); repo de 37,5 GB |
+| Libreria | basalt >= v0.11.0-ampere.4 (requisito explícito) |
+| Entrada / salida | imagen, texto y vídeo como entrada; texto como salida |
 | Modelo base | Qwen/Qwen4-35B-A3B |
-| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de arquitectura Mixture of Experts (MoE) multimodal con aproximadamente 35.000 millones de parámetros totales y 3.000 millones activos por token (nomenclatura A3B), lo que reduce el coste de inferencia por token frente a un modelo denso del mismo tamaño total. El pack incluye una torre de visión para tareas image-text-to-text y un drafter DFlash2 que habilita decodificación especulativa, una técnica que predice varios tokens por paso y los verifica con el modelo principal para aumentar el throughput.
+El modelo invierte sobre una arquitectura MoE multimodal de Qwen (familia Qwen4) con vision tower integrado. Esta publicación no reentrena el modelo: es un repackaging de la cuantización AD Q4_K_M-Compact-MTP-v2 de AtomicChat y de los componentes de visión y drafter tomados de florian862-art/Qwen4-35B-A3B-STQ-Basalt. La cuantización Q4_K_M reduce los pesos a 4 bits con mezcla del método k-quant y el fireg de shards; la variante "AD" (abliterated) es una modificación de los pesos orientada a eliminar rechazos del modelo alineado original, sin detalles de método publicados en la información disponible.
 
-La cuantización Q4_K_M-Compact-MTP-v2 aplica precisión mixta en los tensores de expertos: IQ4_XS y Q5_K en los bloques 17, 18, 20, 22 y 23, lo que requiere kernels de decodificación específicos en GPU (basalt ≥ v0.11.0-ampere.4) y hace fallar la carga en motores anteriores. La variante AD es una versión abliterated, es decir, con el rechazo alineado del modelo base atenuado o eliminado mediante edición de pesos. No se dispone en la información proporcionada de datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni otros detalles del proceso de cuantización.
+El componente destacable es la integración de decodificación especulativa: un drafter DFlash2/MTP (multi-token prediction) con aceptación de borrador declarada de 59–74% y longitud media de borrador de 2,3–3,6 tokens. Además, el pack usa una caché de expertos de 8 GB en VRAM y streaming de los expertos no residentes por PCIe, mecanismo propio de la librería basalt. La ejecución de kernels de decodificación en GPU depende de basalt >= v0.11.0-ampere.4; versiones anteriores fallan al cargar algunos expertos. No se publican datos sobre tokens de entrenamiento, composición del dataset, RLHF o DPO de este pack ni del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el modelo base Qwen4-35B-A3B.
-- Procesamiento multimodal image-text-to-text mediante la torre de visión incluida en el pack.
-- Inferencia con decodificación especulativa mediante el drafter DFlash2, orientada a reducir la latencia por token.
-- Ejecución en GPU consumer Nvidia RTX 3060 según la validación declarada por el autor ("packaged & tested on Nvidia RTX 3060").
-- Variante abliterated (AD): menor probabilidad de rechazo de peticiones marcadas como sensibles o potencialmente inseguras.
-- Capacidades de tool calling, function calling, agentes y multi-step reasoning: no disponibles en la información proporcionada.
-- Capacidades multilingües: no disponibles (idiomas soportados no especificados).
-- Capacidades de audio: no disponibles.
+- Generación de texto a partir de entradas multimodales: imagen, texto y vídeo como entrada, texto como salida (pipeline `image-text-to-text`).
+- Razonamiento de agente multi-paso: el autor describe 11 peticiones de agente simultáneas sobre contextos de 87k–100k tokens.
+- Uso de contexto largo: ventana declarada de 131k tokens, con caché de prefijos que alcanza 94–99% de aciertos en sesiones de agente.
+- Decodificación especulativa propia (DFlash2/MTP) para acelerar la generación.
+- Cuantización orientada a consumo doméstico (RTX 3060 de 12 GB).
+- No se documenta en la información disponible: tool calling, function calling, capacidades de audio, capacidades específicas de matemáticas o código, multilingüismo ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Asistentes multimodales en equipos de gama consumer: un desarrollador con una RTX 3060 puede desplegar un asistente que acepte imágenes y texto (por ejemplo, describir capturas o explicar gráficos) gracias a la torre de visión empaquetada y a la cuantización Q4_K_M pensada para esta GPU.
-- Procesamiento local de documentos con imágenes: el modelo puede recibir páginas escaneadas o capturas y generar resúmenes o extracciones de texto descriptivo en un flujo local, sin depender de APIs externas.
-- Prototipado de aplicaciones image-text-to-text sobre motor Basalt: el pack está pensado para cargarse directamente en Basalt ≥ v0.11.0-ampere.4, por lo que sirve para evaluar la inferencia multimodal con decodificación especulativa antes de escalar a hardware mayor.
-- Redacción de descripciones de imágenes en pequeño corpus: con 3B parámetros activos por token y cuantización de ~4 bits, el coste por inferencia permite ejecutar lotes de descripciones en una sola GPU de consumo.
-- Evaluación de cuantizaciones y comparación de packs: al incluir SHA256SUMS y estar construido sobre la cuantización de AtomicChat, sirve como referencia reproducible para comparar variantes IQ4_XS/Q5_K y medir el impacto de la decodificación especulativa (DFlash2) en latencia.
-- Investigación sobre modelos abliterated: la variante AD permite estudiar el comportamiento de un MoE multimodal tras eliminar mecanismos de rechazo, tanto en calidad de respuesta como en tasas de alucinación y sesgo.
-- Pruebas de inferencia especulativa con drafter: DFlash2 integrado permite medir speedups de decodificación especulativa en un MoE multimodal sin construir un pipeline adicional.
+- Agentes locales de larga duración: con 131k tokens de contexto y caché de prefijos al 94–99%, el modelo puede mantener sesiones de agente extensas en una sola GPU de gama media, reduciendo el TTFT a 0,2–0,7 s en peticiones repetidas.
+- Análisis de documentos e imágenes en local: al aceptar imagen y texto, permite clasificar, resumir o extraer información de páginas escaneadas y capturas en un bastidor sin dependencia de la nube.
+- Procesado de vídeo ligero: la model card declara vídeo como entrada, lo que habilita un uso de descripción de fotogramas o resumen de clips cortos en hardware consumer.
+- Asistentes de programación en escritorio: el modelo puede emitir código y razonamiento sobre contextos de repositorio muy largos, aunque no se documenta soporte explícito de tool calling.
+- Prototipado de pipelines multimodales para investigación: la combinación de GGUF, MoE y drafter especulativo facilita comparar configuraciones de streaming de expertos y velocidad de decodificación en una máquina de pruebas.
+- Entornos de pruebas sin censura: la variante AD (abliterated) está pensada para experimentación con prompts que el modelo alineado rechazaría; conviene evaluar el impacto en calidad antes de usar en producción.
+- Inferencia de bajo presupuesto: el pack cabe en 12,3 GB de VRAM con 8 GB de caché de expertos, adecuado para laboratorios con GPUs de 12 GB o menos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K, MMMU ni de throughput/latencia; únicamente declara que el pack ha sido empaquetado y probado en una Nvidia RTX 3060.
+La model card no presenta benchmarks académicos (MMLU, HumanEval, GSM8K, etc.). Sí publica métricas de inferencia medidas en una RTX 3060 12 GB (driver 620.73.04), basalt v0.11.0-ampere.4, caché KV int8 y contexto de 131k, sobre el cuantizado hermano del pack (Uncensored IQ3_S, misma arquitectura y drafter MTP):
+
+| Metrica | Valor |
+|---|---|
+| Decodificacion | 105–138 tok/s en 11 peticiones de agente simultaneas a 87k–100k tokens; ~246 tok/s en streaming limpio (~156 tok/s extremo a extremo) |
+| Prefill | ~2.700–3.100 tok/s en prompts nuevos (85k tokens en ~27 s) |
+| TTFT | 0,2–0,7 s con caché de prefijos (94–99% de acierto) |
+| Decodificacion especulativa | DFlash2/MTP, 59–74% de aceptación, longitud media de borrador 2,3–3,6 |
+| VRAM | ~11,3 / 12,3 GB (8 GB de caché de expertos + arena; expertos restantes por PCIe) |
+
+Advertencia: estas cifras corresponden al cuantizado IQ3_S hermano y no a este Q4_K_M; no hay mediciones comparativas de calidad (perplejidad, MMLU u otras) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible como cifra en la model card. Con 35B parámetros totales en cuantización Q4_K_M (≈4-4,5 bits por parámetro con escalas), el peso en disco ronda la mitad de una cuantización de 4 bits homogénea; el modelo se distribuye en 2 shards GGUF, más torre de visión y drafter DFlash2. Como referencia, el autor indica que funciona en una RTX 3060 (12 GB o versión de 6-8 GB, no especificado), lo que sugiere que el pack cabe en torno a 12 GB de VRAM para los componentes cargados simultáneamente; no se dispone de desglose por componente.
-- GPU recomendadas: Nvidia RTX 3060 (validación del autor). No se especifican otras GPU (A100, H100, RTX 4090, etc.) en la información proporcionada.
-- GPU consumer: sí, Nvidia RTX 3060 según la model card.
-- Motor de despliegue: Basalt ≥ v0.11.0-ampere.4 obligatorio; motores anteriores carecen de kernels de decodificación GPU para los tensores IQ4_XS + Q5_K de blk.17/18/20/22/23 y fallan al cargarlos. No se indican otros motores (vLLM, llama.cpp, Ollama, TGI) para este pack.
-- Latencia y throughput: no disponibles. La inclusión del drafter DFlash2 está orientada a mejorar la decodificación especulativa, pero no se publican cifras.
-- Verificación de integridad: SHA256SUMS incluido en el repositorio para comprobar la descarga.
+- VRAM estimada: ~11,3 GB ocupados de 12,3 GB en el escenario medido (nivel de cuantización Q4_K_M y el hermano IQ3_S), con 8 GB destinados a caché de expertos y arena.
+- GPU objetivo declarada: Nvidia RTX 3060 de 12 GB, único hardware con pruebas publicadas.
+- Cabe en GPU consumer de 12 GB (RTX 3060 12 GB y equivalentes); no se documenta comportamiento en 8, 16 o 24 GB.
+- Se requiere la librería basalt >= v0.11.0-ampere.4; versiones anteriores fallan al cargar algunos expertos y carecen de kernels de decodificación en GPU.
+- Opciones de despliegue: el pack está publicado como librería basalt, no como GGUF directo; el GGUF subyacente proviene de AtomicChat/Qwen4-35B-A3B-GGUF (dos shards), lo que permitiría, a priori, extraerlo para otros runners, aunque no está documentado en la model card.
+- No se documenta rendimiento en vLLM, llama.cpp, Ollama o TGI para este pack.
+- Latencia y throughput: ver la tabla de benchmarks (TTFT 0,2–0,7 s, decodificación ~246 tok/s en streaming limpio, prefill ~2.700–3.100 tok/s), todos medidos sobre el cuantizado hermano IQ3_S.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| elkady/Qwen4-35B-A3B-AD-Q4_K_M-Compact-MTP-v2-Basalt | 35B totales / 3B activos | No disponible | Apache 2.0 | GGUF en pack Basalt | Variante abliterated, multimodal, con drafter DFlash2, validado en RTX 3060 |
-| AtomicChat/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | No disponible | No disponible en la información proporcionada (base Apache 2.0) | GGUF | Cuantización upstream de texto en 2 shards; sin torre de visión ni drafter declarados en este pack |
-| florian862-art/Qwen4-35B-A3B-STQ-Basalt | 35B totales / 3B activos | No disponible | No disponible en la información proporcionada (base Apache 2.0) | Basalt | Origen de la torre de visión y del drafter DFlash2; fuente de los componentes multimodales y de decodificación especulativa |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | Apache 2.0 | Pesos originales | Modelo base sin cuantizar ni abliterar |
+| elkady/Qwen4-35B-A3B-AD-Q4_K_M-Compact-MTP-v2-Basalt (este) | 35B totales / 3B activos (según identificador) | 131k | 105–138 tok/s en agente (RTX 3060); 59–74% aceptación de borrador | Apache 2.0 | Hugging Face, formato basalt; 112 descargas |
+| AtomicChat/Qwen4-35B-A3B-GGUF | 35B / 3B (modelo base) | no disponible | no disponible | Apache 2.0 (heredada) | GGUF, 2 shards |
+| florian862-art/Qwen4-35B-A3B-STQ-Basalt | 35B / 3B (modelo base) | no disponible | no disponible | no disponible | Basalt; origen de vision tower y drafter |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B (según identificador) | no disponible | no disponible | Apache 2.0 | Modelo original |
 
-No se dispone de rendimiento comparado (benchmarks) entre estas variantes en la información suministrada.
+Observación: este pack añade cuantización Q4_K_M, modo AD (abliterated) y configuración basalt sobre el GGUF de AtomicChat, con el stack multimodal y el drafter de florian862-art. No hay datos de rendimiento comparativo entre el Q4_K_M y el IQ3_S hermano, ni benchmarks de calidad, por lo que no es posible cuantificar la degradación.
 
 ## Limitaciones y advertencias
 
-- Alucinación: no hay datos publicados sobre tasas de alucinación; al ser una variante abliterated y cuantizada a ~4 bits con precisión mixta en expertos, la fiabilidad de las respuestas no está verificada en la model card.
-- Sesgos: los sesgos del modelo base Qwen/Qwen4-35B-A3B no están documentados en la información disponible; la ablación de mecanismos de rechazo puede incrementar la exposición a contenido sensible.
-- Idiomas: no se especifican los idiomas soportados; no asumir cobertura multilingüe sin verificación.
-- Contexto: la longitud de contexto no está declarada en la información suministrada.
-- Compatibilidad de motor: el pack exige basalt ≥ v0.11.0-ampere.4; versiones anteriores fallan al cargar los tensores de expertos mixtos IQ4_XS/Q5_K. No se garantiza el funcionamiento en llama.cpp, Ollama, vLLM ni TGI.
-- Licencia: Apache 2.0, permite uso comercial y modificación con atribución; no obstante, las licencias del modelo base y de la cuantización upstream deben respetarse igualmente (Apache 2.0 para el base, según la card).
-- Integridad de la cuantización: el uso de precisión mixta en bloques concretos de expertos introduce una degradación de calidad no cuantificada en la documentación.
-- Bajo impacto comunitario: 0 descargas y 0 likes en el momento de la consulta; el pack es de creación muy reciente (28 de diciembre de 2026) y no cuenta con validación externa.
-- Variante abliterated: puede producir respuestas que el modelo base rechazaría, por lo que no se recomienda en producción orientada a usuarios sin filtros adicionales.
+- Variante abliterated (AD): los pesos han sido modificados para reducir rechazos; puede degradar la calidad y aumentar la probabilidad de contenido inseguro o sesgado. No se publica evaluación de seguridad.
+- Riesgo de alucinación inherente a un modelo cuantizado a Q4_K_M sin métricas de perplejidad publicadas.
+- Semivida desconocida en hardware distinto de la RTX 3060 12 GB; las cifras de rendimiento pertenecen al cuantizado IQ3_S hermano y no a este Q4_K_M.
+- Dependencia estricta de basalt >= v0.11.0-ampere.4; con versiones anteriores falla la carga de expertos.
+- Streaming de expertos por PCIe: el rendimiento depende de la velocidad del bus PCIe y del intercambio de expertos; no se documenta en otras GPUs.
+- Idiomas soportados no declarados.
+- Licencia Apache 2.0 heredada del modelo base; la variante abliterated podría afectar a la aplicabilidad de garantías y responsabilidades en uso comercial.
+- El paquete no incluye SHA256 firmado; el autor remite a un archivo SHA256SUMS en el repo.
+- No se documentan capacidades de tool calling ni modo de razonamiento explícito.
 
 ## Enlaces
 
-- Repositorio Hugging Face del pack: https://huggingface.co/elkady/Qwen4-35B-A3B-AD-Q4_K_M-Compact-MTP-v2-Basalt
+- Hugging Face: https://huggingface.co/elkady/Qwen4-35B-A3B-AD-Q4_K_M-Compact-MTP-v2-Basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización upstream (AtomicChat): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-GGUF
-- Pack de origen de visión y drafter (florian862-art): https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt
-- Archivo de integridad: https://huggingface.co/elkady/Qwen4-35B-A3B-AD-Q4_K_M-Compact-MTP-v2-Basalt/blob/main/SHA256SUMS
+- Cuantizado GGUF upstream: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-GGUF
+- Origen del vision tower y drafter: https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0.txt
+- Integridad (archivo en repo): SHA256SUMS

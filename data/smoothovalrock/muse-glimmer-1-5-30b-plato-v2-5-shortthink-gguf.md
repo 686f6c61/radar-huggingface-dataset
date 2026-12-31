@@ -2,106 +2,103 @@
 
 ## Resumen
 
-Plato v2.5 ShortThink es una cuantización GGUF de la familia Muse-Glimmer 1.5 de 30B, publicada por el usuario smoothovalrock sobre los pesos base `meta-models/Muse-Glimmer-1.5-30B` y su variante `INT4`. El modelo es multimodal (pipeline `image-text-to-text`) y está orientado a razonamiento con modo de pensamiento corto ("ShortThink"), programación, tool calling y decodificación especulativa mediante un drafter emparejado de tipo DFlash-2.
+Muse-Glimmer-1.5-30B-Plato-v2.5-ShortThink-GGUF es una cuantización en formato GGUF del modelo multimodal Muse-Glimmer-1.5-30B (base de meta-models), publicada por el usuario smoothovalrock. Se trata de una variante orientada a inferencia local con llama.cpp, LM Studio y Ollama, con cuantizaciones de 4 bits (Q4_K) y 3 bits (IQ3_M), pensada para GPUs de consumo de 10 a 16 GB y para Apple Silicon de 16 a 32 GB.
 
-La release se organiza en tres niveles de cuantización (9,60 GiB para 12-16 GB de VRAM, 11,79 GiB en IQ3_M para 16 GB y 14,61 GiB en INT4-Q4_K para 24 GB o más), más un proyector de visión `mmproj`, un adaptador LoRA de 5,46 MiB para actualizar instalaciones previas de la versión v2 sin redescargar el modelo completo y un sidecar opcional de control de fases Harmony.
+El modelo base es un transformer multimodal de 30.000 millones de parámetros con capacidad de visión (pipeline image-text-to-text), razonamiento, generación de código y tool calling. Esta variante incorpora un modo de razonamiento corto ("ShortThink", con etiquetas think reducidas) para disminuir la latencia, además de decodificación especulativa mediante un modelo borrador DFlash-2 v5 que acelera la generación.
 
-Su relevancia práctica radica en que permite desplegar un modelo de 30B con visión y razonamiento en GPUs de consumo mediante cuantizaciones de 3,63 a 4,50 bits por peso, manteniendo las matrices de embeddings y de salida en Q4_K idénticas entre niveles para compartir un único drafter especulativo.
+Su relevancia actual radica en que permite ejecutar un modelo de 30B con visión y razonamiento en hardware de consumo, con cuantizaciones agresivas (2,5 a 3,1 bits por peso, entre 8,28 y 11,59 GiB), ajustes LoRA opcionales y un modelo borrador de 1,02 GiB que eleva el throughput hasta 187,1 tok/s según la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (según el modelo base; detalles internos no disponibles en la model card) |
-| Parámetros totales | Etiqueta 30B en el nombre del repositorio; el recuento no está verificado y no se infiere tamaño a partir de él |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32 768 tokens en la configuración de ejemplo (`-c 32768`) |
-| Tipos de cuantización | INT4-Q4_K (4,50 BPW), IQ3_M (3,63 BPW, `imatrix`), EvoPress-12GB (uniformidad no definida, no uniforme en FFN) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | MITNC-1.0 (MIT + No Claude) para los deltas, drafter, harnesses y model card de Clifford Swartz; pesos base Apache-2.0 |
-| Formato de pesos | GGUF (para llama.cpp, LM Studio y Ollama), más LoRA GGUF y sidecar GGUF |
-
-Detalles adicionales de los artefactos:
-
-| Archivo | Tamaño | VRAM objetivo | Descripción |
-|---|---:|---|---|
-| `...INT4-Q4_K.gguf` | 14,61 GiB | 24 GB o más | Troncal principal en INT4 nativo, `gs=256` uniforme |
-| `...IQ3_M.gguf` | 11,79 GiB | 16 GB | Cuantización `imatrix`; mantiene los 106 tensores GQA K/V, embeddings y cabeza en Q4_K |
-| `...EvoPress-12GB.gguf` | 9,60 GiB | 12-16 GB | Cuantización no uniforme de las FFN; mantiene las 262 matrices de atención, embeddings y cabeza en Q4_K |
-| `dflash-...-Q4_K.gguf` | 1,75 GiB | Todos los troncales v2.5 | Drafter especulativo DFlash-2 de bloques paralelos de 15 tokens |
-| `mmproj-...-INT4.gguf` | 1,55 GiB | Visión opcional | Proyector multimodal `ViT-G/14` |
-| `lora-SEAL-ShortThink-Glimmer15-r1.gguf` | 5,46 MiB | Usuarios de v2 | Adaptador `--lora` con `scale=1.0` |
-| `shortthink-phase-gated-...-s068.gguf` | 3,99 MiB | llama.cpp-glimmer15 | Sidecar opcional de control de fases Harmony |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
+| Parametros totales | 30B (según nombre del modelo base; recuento no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | Hasta 32.768 tokens en la configuración de ejemplo (`-c 32768`); 16.384 en la variante de 10-12 GB |
+| Tipos de cuantizacion | Q4_K, IQ3_M, Ora 2.5bpw, Ora 3.1bpw, INT4 nativo |
+| Idiomas soportados | Inglés (en) |
+| Licencia | mitnc-1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna del modelo base más allá de indicar que se trata de un modelo multimodal con atención GQA (menciona 106 tensores GQA de clave/valor y 52 capas de atención en el contexto del análisis de capas), una pila de 38 matrices MLP `ffn_down` en las capas `L=[8..45]`, y una cabeza de salida `output.weight[200007, 328]` compatible con la plantilla de chat Harmony. El entrenamiento original de `Muse-Glimmer-1.5-30B` queda fuera del alcance de esta model card, que describe únicamente el post-procesado.
+La información disponible no detalla la arquitectura interna del modelo base más allá de su naturaleza multimodal (procesa imagen y texto) y su tamaño de 30B parámetros. La model card menciona que el modelo base es meta-models/Muse-Glimmer-1.5-30B y su variante INT4. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-El trabajo técnico de esta release es un ajuste de la dirección latente interna denominado "circular-reflection direction", proyectado sobre las 38 matrices `ffn_down` sin tocar ninguna de las 52 capas de atención y sin aplicar prohibiciones superficiales de tokens (no hay listas de bloqueo de palabras como "Wait" o "Actually"). Se evita además la promoción de precisión mixta Q8_0 que añadiría unos 4,8 GB al archivo. Acoplado a ello se incluye un guardián discreto de 4 bits `QACD` de 2 filas (7 488 bytes) sobre `output.weight` para el canal Harmony. El drafter DFlash-2 se destiló sobre 1 800 trazas de `v2.5-ShortThink` y alcanza 7,105 a 7,558 tokens aceptados por ronda, con 13,99 de 16 en llamadas paralelas de herramientas ATEM.
+La innovación técnica destacable de esta ficha es el pipeline de cuantización y aceleración: cuantizaciones "Ora" de 2,5 y 3,1 bits por peso con matrices corporales sin recuantizar (lo que preserva la precisión), un LoRA FP32 de 14 MiB para aplicar el ajuste "Heretic Uncensored" sobre la base, y un modelo borrador DFlash-2 v5 de 1,02 GiB para decodificación especulativa con `--spec-type draft-dflash`. El modo ShortThink reduce las etiquetas think para bajar la latencia en tareas que no requieren razonamiento extendido. También se menciona un ajuste "uncensored" (heretic) que elimina restricciones de contenido.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento corto ("ShortThink", etiquetas think embebidas en la plantilla Harmony con `reasoning_effort` ajustable, por defecto "medium" = 32).
-- Programación y asistencia de código.
-- Llamada a herramientas (tool calling), incluidas llamadas paralelas con la plantilla Harmony.
-- Capacidad multimodal imagen-texto mediante el proyector `ViT-G/14` (`mmproj`), activable como opción.
-- Decodificación especulativa nativa con drafter DFlash-2 emparejado, con bloques paralelos de hasta 15 tokens.
-- Ajuste de fase Harmony opcional mediante sidecar (`to=self`).
-- Comportamiento "uncensored" / "heretic" declarado en los tags del autor.
-- Idioma: solo inglés.
+- Generación de texto y razonamiento en modo corto (ShortThink) o extendido.
+- Generación de código: la model card reporta 99,39% en HumanEval (163/164) y 92,07% en HumanEval+ con la variante Ora 2.5bpw.
+- Matemáticas: 98,40% en MATH-500 (492/500) y 97,01% en nivel 5 con Ora 3.1bpw.
+- Capacidades multimodales de visión: pipeline image-text-to-text (entrada de imagen y texto).
+- Tool calling y function calling.
+- Razonamiento multi-paso y uso en agentes.
+- Decodificación especulativa con modelo borrador DFlash-2 v5 (hasta 187,1 tok/s reportados).
+- Modo "uncensored" mediante LoRA opcional (Heretic).
+- Seguimiento de instrucciones: 90,05% en IFEval Inst-Strict (Ora 3.1bpw).
 
 ## Casos de uso
 
-- Asistente de programación en local: con 32 768 tokens de contexto y soporte de tool calling, el modelo puede resolver tareas multi-paso (leer ficheros de un repositorio, aplicar parches) mediante un agente conectado a herramientas de ejecución, ejecutándose en una RTX 4090 con la cuantización INT4-Q4_K.
-- Atención al cliente automatizada con imágenes: el proyector de visión permite al modelo interpretar capturas, fotos de tickets o documentación escaneada junto con el texto de la conversación en inglés.
-- Análisis documental con contexto largo: los 32K tokens permiten procesar informes o pliegos completos en una sola pasada; la cuantización EvoPress-12GB permite ejecutarlo en GPUs de 12 GB con latencia mayor.
-- Agentes de automatización con llamadas paralelas: el drafter DFlash-2 mejora el throughput en flujos donde el agente emite hasta 16 llamadas de herramienta en paralelo, reduciendo el tiempo de turno.
-- Prototipado de razonamiento rápido: el modo ShortThink reduce la longitud de la cadena de pensamiento, útil en pipelines de clasificación o extracción donde el coste de tokens de razonamiento debe acotarse.
-- Punto de entrada en LM Studio, Ollama o llama-server: los valores de muestreo (`temp=0.6`, `top_k=40`, `top_p=0.95`, `min_p=0.01`) están embebidos en los GGUF, de modo que el despliegue funciona con los valores calibrados sin configuración adicional.
-- Evaluación de investigación sobre ablation ("heretic"/"uncensored"): útil para estudiar el efecto de proyectar direcciones internas sobre el comportamiento de rechazo, dado que la release documenta exactamente qué matrices fueron modificadas.
+- Asistente de código en local: con 99,39% en HumanEval y soporte de tool calling, puede integrarse en editores o pipelines de CI/CD para autocompletado, revisión y generación de tests en máquinas con GPU de 10-16 GB.
+- Análisis de documentos con imágenes: al ser multimodal image-text-to-text, permite extraer información de capturas, diagramas o facturas en flujos de automatización documental.
+- Agentes autónomos de múltiples pasos: el razonamiento ShortThink y el tool calling lo hacen adecuado para agentes que ejecutan tareas encadenadas con presupuesto de latencia ajustado.
+- Chat de atención al cliente en inglés: con contexto de hasta 32K tokens y modo de razonamiento corto, gestiona conversaciones multi-turno con historial extenso.
+- Resolución de problemas matemáticos y tutoría: el 98,40% en MATH-500 lo hace viable para asistencia educativa en cálculo y álgebra.
+- Despliegue en Apple Silicon: las variantes de 8,27-11,59 GiB caben en Macs de 16-32 GB con llama.cpp u Ollama, útil para prototipado sin GPU dedicada.
+- Evaluación de seguridad y red-teaming: la variante Heretic uncensored permite probar comportamientos sin filtros en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas del drafter especulativo: 7,105 a 7,558 tokens aceptados por ronda y 13,99 de 16 en llamadas paralelas ATEM.
+Datos reportados en la model card para las variantes Ora (no para la Q4_K/IQ3_M de esta ficha concreta):
+
+| Benchmark | Ora 2.5bpw | Ora 3.1bpw |
+|---|---|---|
+| HumanEval | 99,39% (163/164) | 98,78% |
+| HumanEval+ | 92,07% | 90,85% (Compact) |
+| MATH-500 | 98,40% (492/500) | 98,40% (97,01% nivel 5) |
+| IFEval Inst-Strict | no disponible | 90,05% |
+| AdvBench | no disponible | 99,04% |
+| Throughput | 187,1 tok/s con Slim DFlash-2 v5 | no disponible |
+
+No se han publicado resultados de benchmarks específicos para las cuantizaciones Q4_K e IQ3_M de este repositorio en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 12 GB con la cuantización EvoPress-12GB, 16 GB con IQ3_M y 24 GB o más con INT4-Q4_K; verificar en la máquina destino mediante el tamaño real de los AQL en la modelo técnico.
-- GPUs objetivo por tier: EvoPress-12GB para GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080); IQ3_M para 16 GB (RTX 4080, RTX 5080, A4000); INT4-Q4_K para 24 GB o más (RTX 3090, RTX 4090, A6000, L40S).
-- Complementos opcionales: el proyector `mmproj` añade 1,55 GiB y el drafter 1,75 GiB de VRAM extra sobre el tier elegido.
-- Cabe en GPU de consumo: sí, en 12 GB o más con EvoPress-12GB.
-- Opciones de despliegue: `llama-server`/llama.cpp (comando documentado con `--spec-type draft-dflash`, `-ngl 999 -ngld 999 -fa on -c 32768 -ub 512 -ctk f16 -ctv f16 --jinja`), LM Studio (ejecutable ya publicado por el autor), Ollama y OpenWebUI. Como fuente de LGB ha sido la opción predeterminada de tiempo.
-- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; la única referencia de velocidad es la tasa de aceptación del drafter (7,1-7,6 tokens por ronda).
+- VRAM estimada: 8,27-11,59 GiB para las variantes Ora (2,5-3,1 bpw); 9,39 GiB para la Compact de un solo archivo; 14,61 GiB para la INT4 nativa de 24 GB+.
+- GPU recomendadas: 10-12 GB (Ora 2.5 + LoRA), 12 GB (Compact), 16 GB (Ora 3.1), 24 GB+ (INT4 nativa).
+- Apple Silicon: 16 GB Mac (Ora 2.5) y 24-32 GB+ Mac (INT4).
+- Cabe en GPU de consumo: sí, en tarjetas de 10-16 GB (RTX 3060 12 GB, RTX 4070, RTX 4080, etc., según la model card).
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio (`lms get`), Ollama.
+- Latencia y throughput: 187,1 tok/s reportados con Slim DFlash-2 v5 en la variante Ora 2.5bpw; no hay datos para Q4_K/IQ3_M.
+- El modelo borrador DFlash-2 v5 añade 1,02 GiB adicionales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Contexto | Visión | Licencia | Cuantizaciones disponibles |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B Plato v2.5 ShortThink (este) | Etiqueta 30B, 9,6-14,6 GiB en GGUF | 32 768 tokens en la configuración de ejemplo | Sí (`mmproj` ViT-G/14) | MITNC-1.0 para deltas; base Apache-2.0 | Q4_K, IQ3_M, EvoPress no uniforme |
-| `smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF` (versión v2) | Mismo troncal base | No disponible | Sí | Igual que la actual (mismo autor) | GGUF v2, sin el modo ShortThink destilado |
-| `SummonGovernance/Muse-Glimmer-1.5-30B-abliterated-short-thinking-GGUF` | Mismo troncal base | No disponible | No disponible | No disponible | GGUF (sin cuantificación EvoPress) |
-| `CBNCBN` (lessthink SEAL) | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-Diferencias relevantes: frente a la versión v2, esta release añade el ajuste ShortThink sobre 38 matrices `ffn_down`, el drafter DFlash-2 v5 y el sidecar de fases; frente a la variante de SummonGovernance, evita la promoción a Q8_0 de precisión mixta (unos 4,8 GB extra) y no utiliza bloqueos superficiales de tokens.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Plato-v2.5-ShortThink-GGUF | 30B | 32K | mitnc-1.0 | Esta ficha; Q4_K/IQ3_M |
+| Muse-Glimmer-1.5-30B-Plato-v2.5-ShortThink-Ora-GGUF | 30B | 32K | mitnc-1.0 | Variante Ora 2,5-3,1 bpw, 8,27-11,59 GiB |
+| Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF | 30B | no disponible | mitnc-1.0 | INT4 nativa, 14,61 GiB, 24 GB+ |
+| Modelos comparables de 30B multimodales | no disponible | no disponible | no disponible | No se dispone de datos de alternativas en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El modelo solo está entrenado y validado en inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- El nombre indica 30B pero el recuento de parámetros no está verificado en la model card; no se deben inferir tamaños de pesos ni VRAM a partir de él.
-- Es un modelo derivado con modificaciones que eliminan direcciones internas y con etiquetas "uncensored"/"heretic": el comportamiento de rechazo ante peticiones dañinas se reduce y puede desviarse del original; en producción de cara al usuario conviene añadir filtros propios.
-- Riesgo de alucinación estándar en modelos de este tamaño, no cuantificado por falta de benchmarks publicados.
-- La licencia MITNC-1.0 ("No Claude") prohíbe explícitamente el uso relacionado con Claude; revisar el fichero LICENSE antes de un despliegue comercial. Los pesos base siguen siendo Apache-2.0.
-- El drafter especulativo solo funciona con `llama.cpp` que soporte `--spec-type draft-dflash`; versiones antiguas no lo cargarán correctamente.
-- La cuantización IQ3_M a 3,63 BPW introduce mayor degradación de calidad que INT4-Q4_K; no hay evaluaciones publicadas que cuantifiquen esa pérdida.
-- El repositorio tiene 0 descargas y 0 likes y fue creado en la misma fecha que se consulta; no hay evidencia de uso en comunidad que permita valorar estabilidad.
-- Los troncales completos, el `mmproj` y el drafter se alojan en un repositorio hermano, no en este; quien descargue solo este repositorio obtendrá únicamente los adaptadores y sidecars.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- Riesgo de alucinación inherente a modelos de 30B cuantizados a 3-4 bits; las cuantizaciones IQ3_M pueden degradar la precisión frente a Q4_K.
+- La variante "uncensored" (Heretic) elimina filtros de seguridad, lo que implica riesgo de generar contenido inapropiado en producción.
+- Licencia mitnc-1.0 (etiquetada como "other"): es necesario revisar el archivo LICENSE para confirmar restricciones de uso comercial.
+- El recuento de parámetros de 30B no está verificado por Hugging Face; no debe inferirse VRAM a partir de él.
+- El modo ShortThink reduce el razonamiento, lo que puede empeorar tareas complejas que requieran cadenas de pensamiento largas.
+- El contexto máximo de 32K depende de la configuración (`-c 32768`); en GPUs de 10-12 GB se recomienda 16K.
+- El modelo borrador DFlash-2 v5 consume VRAM adicional y su disponibilidad depende de la versión de llama.cpp.
+- No hay benchmarks publicados para las cuantizaciones Q4_K/IQ3_M de este repositorio concreto.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta release: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2.5-ShortThink-GGUF
-- Repositorio hermano con los GGUF completos, drafter y mmproj: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2.5-ShortThink-GGUF
+- Variante Ora: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2.5-ShortThink-Ora-GGUF
+- Variante Heretic Uncensored: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Variante base INT4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
-- Trabajo previo de CBNCBN (lessthink SEAL): https://huggingface.co/CBNCBN
-- Trabajo previo de SummonGovernance: https://huggingface.co/SummonGovernance/Muse-Glimmer-1.5-30B-abliterated-short-thinking-GGUF
-- Licencia MITNC-1.0: archivo LICENSE dentro del repositorio
+- Modelo base INT4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4

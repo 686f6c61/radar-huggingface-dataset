@@ -49,6 +49,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "sufficiency judging",
+      "dataset": "DEV split, 15,000 records / 60,000 (record,question) rows",
+      "metric": null,
+      "value": 0.9681
+    },
+    {
+      "task": "sufficiency judging",
+      "dataset": "DEV split, 15,000 records / 60,000 (record,question) rows",
+      "metric": null,
+      "value": 0.0396
+    }
+  ],
   "sources": []
 }

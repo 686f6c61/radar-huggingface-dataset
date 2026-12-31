@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Arch-Router-1.5B-i1-GGUF es la version cuantizada en formato GGUF del modelo Arch-Router-1.5B de Katanemo, publicada por el usuario ggufvault. Se trata de un modelo especializado en enrutamiento de consultas (routing) y clasificacion de preferencias, disenado para decidir que modelo o dominio debe atender una peticion dentro de un sistema multi-modelo. Su relevancia actual radica en que permite desplegar un enrutador ligero en local, sin depender de APIs externas.
+Arch-Router-1.5B-i1-GGUF es la versión cuantizada en formato GGUF del modelo katanemo/Arch-Router-1.5B, un modelo de 1.543.714.304 parámetros (1,54B) orientado a enrutamiento de consultas y preferencias, construido sobre la arquitectura Qwen2ForCausalLM y con una ventana de contexto de 32.768 tokens. La cuantización la ha realizado el usuario ggufvault mediante llama.cpp usando cuantizaciones no lineales del tipo IQ (IQ4_NL, IQ4_XS, IQ3_M) con protección de tensores de salida y embeddings en Q8_0, calibradas con el corpus bartowski_v6.
 
-El modelo base emplea la arquitectura Qwen2ForCausalLM con 1.543.714.304 parametros totales (aproximadamente 1,54B) y una ventana de contexto de 32.768 tokens. Esta version i1-GGUF aplica cuantizaciones no lineales compactas con proteccion de tensores de salida y embedding en Q8_0, pensadas para ejecucion en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+El modelo resuelve un problema específico: decidir a qué modelo, ruta o política debe enviarse una petición en un sistema con múltiples LLM o múltiples flujos de trabajo, tarea conocida como routing o preference routing. Su utilidad práctica reside en que, con solo 1,54B de parámetros y cuantizaciones de 3 a 4 bits, puede ejecutarse localmente en hardware modesto (incluso en portátiles con GPU de gama media) y actuar como capa de decisión previa a modelos mucho más grandes, reduciendo coste y latencia.
 
-La ficha corresponde exclusivamente a la variante cuantizada; los datos de entrenamiento y capacidades del modelo original se desconocen en detalle mas alla de lo indicado en la model card, por lo que se marcan como no disponibles cuando corresponde.
+La relevancia actual del repositorio es la distribución de esta capacidad de enrutamiento en formato GGUF, compatible con Ollama, llama.cpp, LM Studio, Jan y Open WebUI, además de su integración con Transformers. El repositorio tiene 4.052 descargas y la licencia del modelo es "other".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen2ForCausalLM (transformer causal) |
-| Parametros totales | 1.543.714.304 (1,54B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen2ForCausalLM (transformer decoder-only) |
+| Parámetros totales | 1.543.714.304 (1,54B) |
+| Parámetros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (imatrix); Q8_0/Q6_K/Q5_K_M/Q4_K_M en repo separado |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantización | IQ4_NL, IQ4_XS, IQ3_M (edición i1-GGUF con iMatrix); Q8_0, Q6_K, Q5_K_M y Q4_K_M disponibles en ggufvault/Arch-Router-1.5B-GGUF |
+| Idiomas soportados | en (inglés) |
 | Licencia | other |
-| Formato de pesos | GGUF (llama.cpp); plantilla ChatML embebida |
-
-Datos adicionales: modelo base katanemo/Arch-Router-1.5B, linaje upstream Qwen/Qwen2.5-1.5B-Instruct, tamano del repositorio 2,8 GB, libreria transformers, pipeline text-generation. Parametros de generacion por defecto del origen: temperature=0,7, top_p=0,8, top_k=20, repetition_penalty=1,1.
+| Formato de pesos | GGUF (cuantizado), con plantilla de chat ChatML embebida en tokenizer.chat_template |
+| Modelo base | katanemo/Arch-Router-1.5B |
+| Linaje | Qwen/Qwen2.5-1.5B-Instruct |
+| Tamaño del repositorio | 2,8 GB |
+| Etiquetas de parada / EOS | `<im_end|>`, `<im_start|>` (etiquetas ChatML; se escriben sin escapado en la model card) |
+| Ajustes de generación por defecto | temperature=0,7, top_p=0,8, top_k=20, repetition_penalty=1,1 |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso de la familia Qwen2 (Qwen2ForCausalLM), con 1,54B de parametros y contexto de 32K tokens. La cuantizacion se ha realizado con llama.cpp mediante cuantizaciones no lineales compactas del tipo IQ* con proteccion de tensores de salida y embedding en Q8_0, un perfil denominado sota_protect y construido a partir del corpus de referencia bartowski_v6.
+El modelo base mantiene la arquitectura de Qwen2.5-1.5B-Instruct, un transformer decoder-only con mecanismo de atención estándar (no es MoE ni SSM híbrido). El repo GGUF preserva la arquitectura Qwen2ForCausalLM, la plantilla de chat ChatML de 2.506 caracteres copiada de katanemo/Arch-Router-1.5B y la configuración de generación del modelo original. No consta en la información disponible el número de tokens de entrenamiento ni si se aplicaron técnicas de RLHF, DPO u otras; únicamente el modelo base está etiquetado como "conversational" y orientado a routing/preference.
 
-El corpus de calibracion es el GGUFVault v6 Hybrid, compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, es decir, una mezcla estratificada de chat multi-turno, tool calling, cadenas de pensamiento matematicas y codigo. No se dispone de informacion sobre el entrenamiento del modelo base original (tokens, composicion del dataset, uso de RLHF o DPO) ni sobre innovaciones tecnicas especificas de ese entrenamiento: no disponible.
+En cuanto a la cuantización, el proceso utiliza iMatrix (matrices de importancia) con el corpus de calibración bartowski_v6, compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. La combinación es deliberada: chat multi-turno, llamadas a herramientas/funciones, cadena de pensamiento matemática y código. Se aplica protección de tensores de salida y embeddings en Q8_0 (perfil sota_protect), lo que reduce la degradación típica de las cuantizaciones IQ de bajo bit-width.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla ChatML.
-- Enrutamiento de consultas y seleccion de preferencias, tarea principal del modelo segun sus etiquetas (routing, preference).
-- Soporte de tool calling / function calling mediante etiquetas XML `tools`, `tool_call` y `tool_response` en la plantilla Jinja2.
-- Capacidad de clasificacion de dominio sobre prompts largos gracias a la ventana de 32K tokens.
-- Integracion en conversaciones multi-turno con roles system, user, assistant y tool.
-- Compatibilidad con los endpoints y clientes habituales de llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto con plantilla ChatML, orientada a conversación multi-turno.
+- Routing de consultas y preferencias: la finalidad declarada del modelo es categorizar o enrutar peticiones.
+- Soporte de tool calling / function calling mediante las etiquetas XML `<tool_call></tool_call>` y el bloque `<tools>` (formato integrado en la plantilla Jinja2).
+- Plantilla lista para `--jinja` en llama.cpp, con bloques de herramientas y respuestas de herramienta `<tool_response>`.
+- Capacidad conversacional en inglés (el modelo se declara solo en inglés).
+- No se documentan capacidades de visión, audio, razonamiento matemático avanzado ni azilidad de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Enrutamiento multi-modelo en produccion: Arch-Router decide que modelo o proveedor debe responder a cada consulta, ahorrando coste y latencia al no enviar todas las peticiones al modelo mas grande.
-- Clasificacion de dominios en un gateway LLM: integrado como primer eslabon de un proxy de inferencia, etiqueta la consulta (codigo, matematicas, chat, tool use) antes de redirigirla.
-- Seleccion de preferences en aplicaciones personalizadas: el modelo puntua o clasifica preferencias del usuario para elegir entre respuestas candidatas.
-- Filtrado de intenciones en sistemas de agentes: con contexto de 32K puede recibir el historial completo y decidir si la siguiente accion requiere tool calling.
-- Despliegue local en portatil o estacion de trabajo con Ollama o LM Studio: al tratarse de una cuantizacion IQ3_M/IQ4_XS de 1,54B, cabe en GPUs consumer y permite probar el enrutador sin infraestructura en nube.
-- Pipeline de evaluacion de routers: usado como linea base comparativa al medir la precision de seleccion de modelo frente a heuristicas o a clasificadores tradicionales.
-- Preprocesamiento de datos en fine-tuning: etiquetar consultas por dominio en un dataset de instrucciones antes de entrenar o curar un SFT.
+- Enrutamiento de peticiones entre múltiples LLM: el modelo clasifica la consulta del usuario y decide a qué modelo o endpoint derivarla, aprovechando sus 32.768 tokens de contexto para incluir el historial reciente en la decisión.
+- Capa de decisión previa en arquitecturas mixtas: desplegar Arch-Router-1.5B en local (GGUF + Ollama o llama.cpp) y encaminar solo las consultas complejas a modelos de mayor tamaño, reduciendo coste y latencia.
+- Clasificación de preferencias en sistemas de recomendación o asignación de tareas: el modelo evalúa la consulta y selecciona la ruta o política más adecuada.
+- Integración con LM Studio, Jan y Open WebUI: al tener plantilla ChatML embebida, el modelo puede cargarse como backend de decisión en estos entornos sin configuración adicional.
+- Tool calling encadenado: el soporte de `<tool_call>` permite que el modelo emita llamadas estructuradas a funciones de enrutamiento o consulta de catálogo antes de derivar la petición.
+- Filtrado y enrutamiento en pipelines de atención al cliente: decidir si una consulta va a un modelo de chat, a uno de código o a uno de matemáticas, usando el requerimiento en inglés que soporta el modelo.
+- Prototipado de routers personalizados: la cuantización de 3-4 bits permite ejecutarlo en un portátil para experimentar con lógicas de enrutamiento sin infraestructura GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con cuantizaciones IQ3_M/IQ4_XS, aproximadamente 1,0-1,5 GB de VRAM para los pesos mas el contexto KV; con Q4_K_M en torno a 1,2 GB; con IQ4_NL/XS ligeramente por debajo.
-- Cabe en GPUs consumer: si, en tarjetas de 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, RTX 4090 con enorme margen) y en Apple Silicon con 8 GB unificados.
-- GPUs de datacenter: compatible con A100, H100, L40S y similares, aunque el modelo es mucho mas pequeno de lo que estas tarjetas justificarian.
-- Despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repo indica compatibilidad con endpoints; TGI y vLLM no se mencionan en la informacion disponible.
-- Plantilla Jinja2: incluida en el GGUF (`tokenizer.chat_template`, 2.506 caracteres) y lista para `--jinja`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,9-1,1 GB con IQ3_M, 1,1-1,3 GB con IQ4_XS y 1,2-1,4 GB con IQ4_NL (estimación a partir de 1,54B parámetros y cuantización de 3-4 bits; el repo completo ocupa 2,8 GB porque incluye varias cuantizaciones).
+- GPU recomendadas: cualquier GPU consumer con 2 GB o más de VRAM es suficiente; RTX 3060 12GB, RTX 4060 8GB, RTX 4070 y similares funcionan con holgura. En hardware profesional (A100, H100) es viable pero sobredimensionado para este tamaño.
+- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM, y también en CPU (inferencia viable por el tamaño reducido).
+- Opciones de despliegue: llama.cpp (nativo, con soporte `--jinja`), Ollama, LM Studio, Jan, Open WebUI y Transformers (pipeline text-generation). El repositorio indica compatibilidad con endpoints.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño (1,54B) y las cuantizaciones de 3-4 bits, se espera una latencia baja en GPU consumer, pero no hay cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Arch-Router-1.5B-i1-GGUF (este) | 1,54B | 32K | Routing / preference | other | HF (GGUF) |
-| katanemo/Arch-Router-1.5B | 1,54B | 32K | Routing / preference | other | HF (full weights) |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32K | Chat general | no disponible | HF |
-| ggufvault/Arch-Router-1.5B-GGUF | 1,54B | 32K | Routing / preference | other | HF (K-quants) |
-
-El modelo base comparte arquitectura y tamano con Qwen2.5-1.5B-Instruct, del que deriva, por lo que la diferencia funcional es la especializacion en enrutamiento. No se dispone de datos comparativos de rendimiento entre estas variantes.
+| ggufvault/Arch-Router-1.5B-i1-GGUF (este) | 1,54B | 32.768 | other | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | Cuantización iMatrix; routing/preference; solo inglés |
+| ggufvault/Arch-Router-1.5B-GGUF | 1,54B | 32.768 | other | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | K-quants estándar del mismo base model |
+| katanemo/Arch-Router-1.5B | 1,54B | 32.768 | other | safetensors | Modelo base original sin cuantizar |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,54B | 32.768 | no disponible | safetensors | Linaje del modelo; conversacional general, no específico de routing |
 
 ## Limitaciones y advertencias
 
-- Licencia `other`: es necesario revisar los terminos especificos del modelo base katanemo/Arch-Router-1.5B antes de uso comercial; no se detallan en la informacion disponible.
-- Idioma: solo ingles; el rendimiento en castellano no esta garantizado.
-- Alucinacion: como todo modelo generativo, puede producir etiquetas o decisiones de enrutamiento incorrectas; conviene validar con umbrales y evaluacion propia.
-- Cuantizacion agresiva: las variantes IQ3_M e IQ4_XS pueden degradar ligeramente la precision de clasificacion frente a los pesos completos; se recomienda validar la variante elegida con un conjunto representativo de consultas.
-- Uso en produccion: el modelo no incluye mecanismos propios de seguridad ni moderacion; requiere filtros adicionales en el gateway.
-- Plantilla ChatML y tokens EOS (`<|im_start|>`, `<|im_end|>`): un uso incorrecto de la plantilla degradara la salida, especialmente en tool calling.
-- Sesgos conocidos: no disponible.
-- Contexto: aunque soporta 32K tokens, no se dispone de informacion sobre la calidad del modelo en ventanas muy largas.
+- Idioma: el modelo declara solo inglés; no garantiza comportamiento correcto en castellano ni en otros idiomas.
+- Especialización: está orientado a routing/preference y conversación; no se documentan capacidades de razonamiento matemático o código avanzadas, y su rendimiento fuera de la tarea de enrutamiento no está verificado.
+- Riesgo de alucinación: al ser un modelo de 1,54B y cuantizado a 3-4 bits, la probabilidad de respuestas incorrectas o incoherentes aumenta, especialmente con cuantizaciones IQ3_M.
+- Cuantización agresiva: IQ3_M e IQ4_XS pueden degradar la precisión respecto al modelo base; conviene validar el impacto en la tarea de enrutamiento con muestras propias antes de producción.
+- Licencia "other": no se especifican términos en la información disponible; es necesario revisar la licencia del modelo base katanemo/Arch-Router-1.5B antes de uso comercial.
+- Etiquetas de parada: la model card lista `<im_start|>` y `<im_end|>` sin el escape habitual de Markdown; al integrar la plantilla en otros runtimes conviene verificar que las etiquetas se procesan correctamente.
+- Longitud: el contexto de 32.768 tokens debe verificarse con el runtime concreto, ya que algunas cuantizaciones y versiones de llama.cpp pueden limitarlo.
+- No se han publicado benchmarks en la información disponible, por lo que no se puede comparar objetivamente frente a alternativas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ggufvault/Arch-Router-1.5B-i1-GGUF
+- Repositorio GGUF (este modelo): https://huggingface.co/ggufvault/Arch-Router-1.5B-i1-GGUF
 - Modelo base: https://huggingface.co/katanemo/Arch-Router-1.5B
-- Linaje upstream: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Repo de K-quants estandar: https://huggingface.co/ggufvault/Arch-Router-1.5B-GGUF
-- Pagina del autor: https://huggingface.co/ggufvault
+- Linaje: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Cuantizaciones K-quants estándar: https://huggingface.co/ggufvault/Arch-Router-1.5B-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Datasets de calibración: https://huggingface.co/teknium/OpenHermes-2.5, https://huggingface.co/datasets/openai/gsm8k, https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

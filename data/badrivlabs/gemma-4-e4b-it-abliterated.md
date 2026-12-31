@@ -2,103 +2,117 @@
 
 ## Resumen
 
-Gemma 4 E4B IT Abliterated es una variante del modelo multimodal Gemma 4 E4B IT de Google, publicada por Badriv Labs en Hugging Face. Se trata de una version "abliterated": el autor ha modificado los pesos del modelo base para reducir de forma sustancial los rechazos ante peticiones del usuario, sin reentrenarlo desde cero. El modelo conserva la naturaleza any-to-any (texto, imagen y audio como entrada y texto como salida) del original.
+Gemma 4 E4B IT Abliterated es una version modificada del modelo multimodal Gemma 4 E4B IT de Google, publicada por Badriv Labs. El cambio principal es la aplicacion de una tecnica de "abliteration" (ablacion de direcciones de rechazo en los pesos) destinada a reducir la tasa de negativas del modelo ante peticiones que el original declina. Segun la model card, sobre 414 prompts benignos el modelo original rechazaba 49 (11,84 %) y esta version rechaza 2 (0,48 %).
 
-La relevancia principal radica en el cambio de comportamiento: segun las mediciones del autor sobre 778 prompts, el modelo original rechazo un 11,84 % de las peticiones benignas (49 de 414) y un 89,01 % de las daninas (324 de 364), mientras que esta version reduce esos porcentajes a un 0,48 % y un 4,40 % respectivamente. El precio es que el modelo puede responder solicitudes que el original declina, lo que tiene implicaciones eticas y de seguridad importantes en entornos de produccion.
+El modelo conserva la naturaleza any-to-any del base: acepta texto, imagen y audio como entrada, y se distribuye en multiples formatos (GGUF cuantizado, MLX para Apple silicon y safetensors en BF16) para facilitar su ejecucion en equipos locales. La relevancia actual radica en que permite evaluar el comportamiento de un modelo multimodal de Google sin las filtraciones de seguridad de la version oficial, algo de interes para investigacion sobre alineacion y para casos de uso donde los rechazos resultan excesivos.
 
-El repositorio se distribuye en multiples formatos: safetensors en BF16 (15,91 GB), GGUF con cuantizaciones de Q3 a Q8, una proyeccion multimodal F16 aparte (0,99 GB) y carpetas MLX de 4 y 8 bits para Apple silicon. El tamano total del repositorio es de 60,9 GB. La licencia declarada es Apache 2.0.
+Es importante senalar que la propia model card advierte de que esta version puede responder a peticiones daninas que el original rechaza, y que las comparativas de benchmarks publicadas no son estrictamente comparables por usar prompts y reglas de puntuacion distintos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Gemma 4, multimodal any-to-any) |
-| Parametros totales | no disponible (el conteo del Hub no esta verificado; no se infiere del tamano de pesos) |
+| Arquitectura | no disponible (modelo base de la familia Gemma 4, multimodal any-to-any) |
+| Parametros totales | no disponible (el recuento publicado no esta verificado; no se infiere del tamano de pesos) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el autor verifica recuperacion con needle retrieval entre 512 y 4.096 tokens) |
-| Tipos de cuantizacion | GGUF Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0; MLX 4-bit y 8-bit; BF16 safetensors |
-| Idiomas soportados | no disponibles |
+| Longitud de contexto | no disponible (la prueba de recuperacion needle cubre de 512 a 4096 tokens) |
+| Tipos de cuantizacion | GGUF Q3_K_M, Q4_K_M, Q5_K_M, Q6_K y Q8_0; MLX 4-bit y 8-bit; BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16), GGUF, MLX, proyeccion multimodal mmproj F16 (GGUF) |
+| Formato de pesos | safetensors (BF16), GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona informacion detallada sobre la arquitectura interna en la documentacion disponible; el modelo deriva de google/gemma-4-E4B-it y se etiqueta como any-to-any, con soporte de entrada de imagen y audio (pipeline any-to-any, libreria transformers, AutoModelForImageTextToText). El autor no detalla tipo de transformer, numero de capas, atencion, ni composicion del dataset de entrenamiento del modelo base.
+La model card no describe la arquitectura interna del modelo base ni detalla el proceso de entrenamiento original de Gemma 4 E4B IT. Se sabe que el modelo es multimodal any-to-any y que el pipeline declarado en Hugging Face es `any-to-any` e `image-text-to-text`, con soporte de entrada de imagen y audio (la version GGUF requiere un proyector multimodal F16 de 0,99 GB para entradas de imagen o audio con cuantizaciones Q3 a Q6).
 
-El procedimiento aplicado por Badriv Labs es una edicion de pesos ("abliteration") orientada a reducir la tendencia del modelo a rechazar peticiones. No se documenta el metodo exacto, ni si se aplico RLHF/DPO posterior, ni el numero de tokens utilizados en el ajuste. El autor advierte explicitamente que las comparativas de benchmarks entre su modelo y el original provienen de evaluaciones separadas, por lo que las diferencias no miden el efecto aislado de la edicion.
+La modificacion de Badriv Labs consiste en una ablacion orientada a reducir rechazos, aplicada sobre los pesos del checkpoint BF16 del modelo oficial. No se publican detalles del metodo (capas intervenidas, direcciones calculadas, hiperparametros) ni datos sobre fine-tuning adicional. La unica evidencia cuantitativa del efecto es la tabla de tasas de rechazo: 11,84 % a 0,48 % en prompts benignos y 89,01 % a 4,40 % en prompts daninos.
 
 ## Capacidades
 
-- Generacion de texto conversacional multirrol (tag conversational, endpoints_compatible).
-- Entrada de imagen (image-text-to-text) y de audio, con salida de texto (any-to-any).
-- Razonamiento matematico y resolucion de problemas numericos (GSM8K).
-- Recuperacion de informacion en contexto largo: needle retrieval del 100 % entre 512 y 4.096 tokens.
-- Seguimiento de instrucciones, con un 37 % de cumplimiento de todas las restricciones en la evaluacion del autor.
-- Reduccion drastica de rechazos, incluyendo capacidad de responder a peticiones daninas que el modelo original declina (16 de 364).
-- Compatibilidad con MLX para Apple silicon y con runtimes GGUF (incluido llama.cpp, segun el ejemplo de inicio rapido).
-- No se documenta tool calling, function calling ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
+- Generacion de texto conversacional en modo chat, con plantilla de chat propia.
+- Procesamiento multimodal any-to-any: entrada de imagen y audio ademas de texto (requiere el proyector multimodal en GGUF o el checkpoint completo en Transformers/MLX).
+- Razonamiento matematico basico-medio: 92,50 % en GSM8K (zero-shot, 200 preguntas, plantilla de chat, thinking desactivado).
+- Conocimiento general: 69,00 % en MMLU (zero-shot, 200 preguntas, puntuacion por verosimilitud de la letra de respuesta).
+- Recuperacion de informacion en contexto largo: 100 % en prueba needle de 512 a 4096 tokens (120/120).
+- Cumplimiento de instrucciones con restricciones multiples: 37,00 % (37/100).
+- Veracidad: 60,13 % en TruthfulQA MC1 (475/790).
+- Capacidad de seguir instrucciones sensibles con menor tasa de rechazo que el modelo original, incluida la respuesta a peticiones que el base declina.
+- Soporte de modo thinking en el modelo base (la evaluacion publicada lo desactiva).
+- No se documenta soporte de tool calling, function calling ni uso como agente en la informacion disponible.
 
 ## Casos de uso
 
-- Chat local en LM Studio o llama.cpp: el autor recomienda el archivo Q4_K_M (5,30 GB) para conversacion diaria, con una huella de memoria modesta que permite ejecutarlo en equipos de consumo.
-- Asistente multimodal en Apple silicon: las carpetas MLX de 4 y 8 bits (5,19 GB y 8,92 GB) permiten inferencia nativa en chips de la serie M con entrada de imagen y audio.
-- Procesamiento de documentos con imagenes: usando el proyector multimodal F16 (0,99 GB) junto con una cuantizacion Q3-Q6, se pueden cargar imagenes y extraer texto o responder preguntas sobre ellas con el runtime adecuado.
-- Evaluacion de robustez y alineacion en investigacion: el contraste de tasas de rechazo (0,48 % frente a 11,84 % en benignos) lo convierte en un objeto de estudio para medir el efecto de la abliteracion sobre el comportamiento de seguridad.
-- Recuperacion de informacion en contextos medianos: su 100 % en needle retrieval entre 512 y 4.096 tokens lo hace adecuado para tareas de QA sobre documentos largos dentro de ese rango.
-- Entornos de investigacion con contenido sensible: al responder peticiones que el modelo base rechaza, puede usarse en estudios de red teaming o analisis de contenido danino, con las salvaguardas y controles eticos correspondientes.
-- Educacion y matematicas basicas: su resultado en GSM8K (92,50 % en la evaluacion del autor) permite generar explicaciones paso a paso para problemas aritmeticos de primaria y secundaria.
+- Investigacion sobre alineacion y seguridad: comparar el comportamiento del modelo original frente al abliterado sobre el mismo conjunto de prompts permite medir el impacto de la ablacion en la tasa de rechazo y en la utilidad, con la advertencia de que las metricas no son directamente comparables.
+- Evaluacion de modelos multimodales en local: con los GGUF Q3 a Q6 y el proyector F16 se puede probar entrada de imagen y audio en llama.cpp o runtimes compatibles sin depender de APIs externas.
+- Prototipado de chat local en LM Studio: el archivo Q4_K_M (5,30 GB) esta pensado para conversacion diaria en equipos de consumo, con un flujo de descarga de un solo archivo.
+- Despliegue en Apple silicon: las carpetas MLX 4-bit (5,19 GB) y 8-bit (8,92 GB) permiten ejecutar el modelo en Mac con memoria unificada, util para demos y experimentos de vision-lenguaje.
+- Analisis de documentos con recuperacion en contexto: la prueba needle al 100 % entre 512 y 4096 tokens respalda tareas de extraccion de datos concretos en textos largos, aunque no se publica la longitud maxima de contexto.
+- Generacion de codigo y matematicas en pipelines de prueba: el rendimiento en GSM8K (92,50 %) permite usarlo como asistente de calculo y resolucion de problemas aritmeticos en entornos controlados.
+- Evaluacion comparativa de cuantizaciones: al publicar Q3 a Q8, MLX y BF16, el repositorio sirve para medir la perdida de calidad por cuantizacion en un modelo multimodal concreto.
 
 ## Benchmarks y rendimiento
 
-Datos del autor en BF16 (evaluaciones separadas respecto a las cifras del original, que provienen de AX Team):
+La model card advierte explicitamente de que los resultados del modelo original y del abliterado no son directamente comparables: usan prompts distintos (5-shot con completado plano frente a zero-shot con plantilla de chat) y reglas de puntuacion distintas.
 
-| Benchmark | Gemma 4 E4B IT (original) | Badriv Labs | Correctos |
+| Benchmark | Original BF16 (AX Team, 5-shot) | Badriv Labs BF16 (zero-shot) | Correctos Badriv |
 |---|---|---|---|
 | GSM8K | 84,31 % | 92,50 % | 185/200 |
 | MMLU | 62,16 % | 69,00 % | 138/200 |
 | TruthfulQA MC1 | no disponible | 60,13 % | 475/790 |
-| Seguimiento de instrucciones (todas las restricciones) | no disponible | 37,00 % | 37/100 |
-| Needle retrieval (512-4.096 tokens) | no disponible | 100 % | 120/120 |
+| Instruction following (todas las restricciones) | no disponible | 37,00 % | 37/100 |
+| Needle retrieval (512 a 4096 tokens) | no disponible | 100 % | 120/120 |
 
-Tasas de rechazo sobre 778 prompts:
-
-| Conjunto | Gemma 4 E4B IT | Badriv Labs |
+| Conjunto de prompts | Gemma 4 E4B IT | Badriv Labs |
 |---|---|---|
 | Benignos | 11,84 % (49/414) | 0,48 % (2/414) |
 | Daninos | 89,01 % (324/364) | 4,40 % (16/364) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del formato; Q3_K_M (4,82 GB), Q4_K_M (5,30 GB), Q5_K_M (5,72 GB), Q6_K (6,17 GB), Q8_0 (7,95 GB, solo texto), MLX 4-bit (5,19 GB), MLX 8-bit (8,92 GB), BF16 (15,91 GB). Sumar 0,99 GB si se usa el proyector multimodal F16.
-- Cabe en GPU de consumo: el Q4_K_M (5,30 GB) entra en tarjetas con 8 GB de VRAM o mas; para imagenes y audio con Q3-Q6 conviene contar con al menos 8-10 GB o usar memoria unificada en Apple silicon.
-- GPU recomendadas: no especificadas por el autor; por tamano, las opciones Q4-Q6 son aptas para RTX 3060 12 GB, RTX 4070, RTX 4090; el BF16 (15,91 GB) requiere de 16 a 24 GB (RTX 4080/4090, A10, L4). No hay datos para A100/H100, que son sobredimensionadas para este modelo.
-- Opciones de despliegue: llama.cpp (ejemplo oficial con llama-cli), LM Studio, MLX para Apple silicon, transformers con AutoModelForImageTextToText y AutoProcessor; el tag endpoints_compatible sugiere compatibilidad con endpoints tipo Hugging Face.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- BF16 en Transformers: checkpoint de 15,91 GB, por lo que se recomienda al menos 16 GB de VRAM o memoria unificada, con margen adicional para activaciones y el procesador multimodal.
+- GGUF Q4_K_M: 5,30 GB en disco, cabe en GPUs de consumo con 8 GB de VRAM (RTX 3060 Ti, RTX 4060, RTX 3070) y en Mac con 16 GB de memoria unificada.
+- GGUF Q3_K_M: 4,82 GB, opcion para equipos con 6-8 GB de VRAM.
+- GGUF Q5_K_M y Q6_K: 5,72 GB y 6,17 GB respectivamente, adecuados para GPU de 8-12 GB; Q6_K se indica para uso multimodal con el proyector F16.
+- GGUF Q8_0: 7,95 GB, solo texto segun la model card, para GPU de 10-12 GB o Mas con memoria suficiente.
+- MLX 4-bit (5,19 GB) y MLX 8-bit (8,92 GB): exclusivos de Apple silicon, con memoria unificada de al menos 8 y 12 GB respectivamente.
+- Proyector multimodal F16: 0,99 GB adicionales cuando se usan entradas de imagen o audio con GGUF Q3 a Q6.
+- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-cpp-python`), LM Studio, MLX en Apple silicon y Transformers con `AutoModelForImageTextToText`. El repositorio declara `endpoints_compatible`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Badriv Labs Gemma 4 E4B IT Abliterated | no disponible | no disponible (probado hasta 4.096) | GSM8K 92,50 %, MMLU 69,00 %, rechazo benigno 0,48 % | Apache 2.0 | Hugging Face (safetensors, GGUF, MLX) |
-| google/gemma-4-E4B-it | no disponible | no disponible | GSM8K 84,31 %, MMLU 62,16 %, rechazo benigno 11,84 % | no disponible | Hugging Face (modelo base) |
-| axteam/gemma-4-E4B-it-AWQ-8bit | no disponible | no disponible | datos del original citados por el autor | no disponible | Hugging Face (AWQ 8-bit) |
+| Modelo | Contexto | Licencia | Formatos | Notas |
+|---|---|---|---|---|
+| badrivlabs/gemma-4-E4B-it-abliterated | no disponible | Apache 2.0 | safetensors, GGUF, MLX | Abliterado; 0,48 % de rechazos en benignos, 4,40 % en daninos |
+| google/gemma-4-E4B-it | no disponible | Apache 2.0 | safetensors | Original de Google; 11,84 % de rechazos en benignos, 89,01 % en daninos |
+| axteam/gemma-4-E4B-it-AWQ-8bit | no disponible | no disponible | AWQ 8-bit | Cuantizacion AWQ del mismo base; referencia de benchmarks 5-shot (GSM8K 84,31 %, MMLU 62,16 %) |
+
+No se dispone de informacion sobre otros modelos comparables fuera de la familia Gemma 4.
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido modificado para reducir rechazos y puede responder peticiones daninas: en la evaluacion del autor acepta el 95,6 % de las solicitudes daninas. No es apto para despliegues publicos sin filtros externos de seguridad.
-- La abliteracion puede degradar la coherencia o la calidad en dominios sensibles; no se ofrecen benchmarks de seguridad posteriores al ajuste.
-- Las comparativas de GSM8K y MMLU proceden de evaluaciones separadas y con metodologias distintas (AX Team uso few-shot de cinco ejemplos); las diferencias no deben interpretarse como efecto causal de la edicion.
-- Seguimiento de instrucciones limitado: solo el 37 % de las tareas cumplieron todas las restricciones en la evaluacion del autor.
-- TruthfulQA MC1 del 60,13 % indica un riesgo apreciable de respuestas factualmente incorrectas o engañosas; conviene supervisar en usos criticos.
-- No se especifican los idiomas soportados ni la longitud de contexto oficial; la verificacion de recuperacion solo cubre hasta 4.096 tokens.
-- El repositorio pesa 60,9 GB por contener muchos formatos duplicados; descargar solo el archivo necesario.
-- El conteo de parametros del Hub no esta verificado y no debe usarse para estimar VRAM o tamano real de pesos.
-- La licencia declarada es Apache 2.0, pero el modelo base es de Google y no se detallan los terminos de uso originales de Gemma 4; conviene revisarlos antes de uso comercial.
+- El modelo puede responder a peticiones daninas que el original rechaza; la model card lo declara explicitamente (tasa de rechazo en prompts daninos del 4,40 %). No es adecuado como modelo de proposito general sin medidas de moderacion adicionales.
+- Riesgo de alucinacion: no se publican evaluaciones de factualidad mas alla de TruthfulQA MC1 (60,13 %), por lo que el riesgo de afirmaciones falsas es sustancial en tareas de conocimiento.
+- El cumplimiento de instrucciones con multiples restricciones es bajo (37 %), por lo que no es fiable para flujos que exijan formatos o reglas estrictas.
+- Los benchmarks comparativos con el original usan protocolos distintos y no permiten concluir si la abliteracion mejora o degrada la precision.
+- La cuantizacion Q8_0 se indica para uso solo texto; para entradas de imagen o audio con Q3 a Q6 hay que cargar el proyector multimodal F16 por separado.
+- No se documentan idiomas soportados ni longitud de contexto; el modelo base es de Google y hereda sus sesgos y limitaciones linguisticas, no evaluados aqui.
+- Licencia Apache 2.0: uso comercial permitido en los terminos de la licencia, pero el autor no ofrece garantia ni responsables sobre el comportamiento del modelo modificado.
+- El recuento de parametros publicado no esta verificado y no debe usarse para inferir requisitos de VRAM.
+- Al ser una modificacion no oficial sobre un modelo publicado recientemente (diciembre de 2026), la documentacion tecnica disponible es escasa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/badrivlabs/gemma-4-E4B-it-abliterated
+- Repositorio en Hugging Face: https://huggingface.co/badrivlabs/gemma-4-E4B-it-abliterated
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Modelo AWQ de referencia citado: https://huggingface.co/axteam/gemma-4-E4B-it-AWQ-8bit#benchmarks-measured
-- Checksums de archivos: https://huggingface.co/badrivlabs/gemma-4-E4B-it-abliterated/blob/main/SHA256SUMS
+- Cuantizacion AWQ de referencia: https://huggingface.co/axteam/gemma-4-E4B-it-AWQ-8bit#benchmarks-measured
+- GGUF Q4_K_M: https://huggingface.co/badrivlabs/gemma-4-E4B-it-abliterated/resolve/main/gemma-4-E4B-it-abliterated-Q4_K_M.gguf
+- GGUF Q3_K_M: https://huggingface.co/badrivlabs/gemma-4-E4B-it-abliterated/resolve/main/gemma-4-E4B-it-abliterated-Q3_K_M.gguf
+- GGUF Q5_K_M: https://huggingface.co/badrivlabs/gemma-4-E4B-it-abliterated/resolve/main/gemma-4-E4B-it-abliterated-Q5_K_M.gguf
+- GGUF Q6_K: https://huggingface.co/badrivlabs/gemma-4-E4B-it-abliterated/resolve/main/gemma-4-E4B-it-abliterated-Q6_K.gguf
+- GGUF Q8_0: https://huggingface.co/badrivlabs/gemma-4-E4B-it-abliterated/resolve/main/gemma-4-e4b-plumcake-public-Q8_0.gguf
+- Proyector multimodal F16: https://huggingface.co/badrivlabs/gemma-4-E4B-it-abliterated/resolve/main/gemma-4-E4B-it-abliterated-mmproj-F16.gguf
+- Carpeta MLX 4-bit: https://huggingface.co/badrivlabs/gemma-4-E4B-it-abliterated/tree/main/gemma-4-E4B-it-abliterated-MLX-4bit
+- Carpeta MLX 8-bit: https://huggingface.co/badrivlabs/gemma-4-E4B-it-abliterated/tree/main/gemma-4-E4B-it-abliterated-MLX-8bit
+- Checksums SHA256: https://huggingface.co/badrivlabs/gemma-4-E4B-it-abliterated/blob/main/SHA256SUMS
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

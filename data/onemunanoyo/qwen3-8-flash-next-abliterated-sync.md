@@ -2,98 +2,110 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next Abliterated Sync es una publicacion derivada del modelo Qwen3.8-Flash-Next de Alibaba Qwen, distribuida por el usuario onemunanoyo en Hugging Face. No se trata de un entrenamiento nuevo, sino de una transferencia quirurgica de la direccion de rechazo (refusal direction) extraida del modelo abliterado de Huihui AI sobre los pesos cuantizados del formato Sync-Strata de hiru2005. El objetivo es eliminar el comportamiento de rechazo del modelo original manteniendo intactas las escalas de cuantizacion y los 24.576 expertos MoE enrutados.
+Qwen3.8-Flash-Next-Abliterated-Sync es una variante "abliterated" (pesos editados para eliminar mecanismos de rechazo) del modelo Qwen3.8-Flash-Next, publicada por el usuario onemunanoyo en Hugging Face. El modelo parte del checkpoint abliterado de huihui-ai y de los pesos compartidos de hiru2005/Sync-shared, y se distribuye exclusivamente como GGUF cuantizado para el runtime Sync-Strata (packs Sync-XS, Sync-S y Sync-M). El resultado es un archivo GGUF de 32,69 GB (30,45 GiB) que actua como reemplazo directo del archivo compartido `Qwen3.8-Flash-Next-Sync-common.gguf`.
 
-La relevancia de esta ficha es doble: por un lado, documenta una tecnica de abliteracion de precision controlada (fixed-scale, byte-auditable) que modifica solo 72 tensores densos de las capas 6 a 41, unos 431 MiB de un total de 30,45 GiB; por otro, expone las peculiaridades de un ecosistema de inferencia alternativo (Sync-Strata, Strata) que no sigue los canales habituales de llama.cpp, vLLM u Ollama. El modelo base declarado tiene 56.147.944.320 parametros segun los safetensors del repositorio, aunque el artefacto principal es un GGUF compartido de 32.692.038.016 bytes.
+La intervencion es puramente de edicion de pesos, sin entrenamiento, fine-tuning ni destilacion: se modifican 72 tensores residuales densos en las capas 6-41 (`ffn_down_shexp.weight`, `ssm_out.weight` y `attn_output.weight`) con un factor α = 1,95. Todos los expertos MoE enrutados (24.576), las escalas de cuantizacion, el tokenizador, las tablas PLE, el head LM y las capas 0-5 y 42-47 permanecen identicos bit a bit al original. Ademas se ofrece un parche de 431 MiB para aplicar sobre una copia existente de los pesos compartidos.
 
-Conviene subrayar que la model card esta mayoritariamente en ingles, que el pipeline no esta declarado y que no se publican resultados de benchmarks en la informacion disponible. Esta ficha refleja fielmente esos huecos en lugar de rellenarlos con estimaciones.
+El modelo es relevante para la comunidad de IA open source interesada en eliminacion de negativas (abliteration) y en despliegues MoE altamente cuantizados con arquitecturas hibridas (dense + SSM + MoE). Con aproximadamente 56,15 mil millones de parametros totales y una licencia comunitaria de Qwen, cubre un nicho especifico de experimentacion e investigacion en lugar de una produccion generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts) derivado de Qwen3.8-Flash-Next; pesos en formato Sync-Strata con GGUF denso compartido y expertos enrutados en `experts.v2.bin` |
-| Parametros totales | 56.147.944.320 (safetensors del repo) |
+| Arquitectura | Hibrida: capas densas, SSM (`ssm_out`) y MoE enrutado, con tablas PLE y modulo `mtp-rt` |
+| Parametros totales | 56.147.944.320 (~56,15 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantizacion propietaria Sync-Strata (Gyro-S Hadamard-rotated, segun creditos de Agention); GGUF denso compartido; no se documentan niveles tipo Q4_K_M, Q8_0, etc. |
-| Idiomas soportados | no disponibles |
-| Licencia | qwen-community-1.0 (declarada como `other` con `license_name: qwen-community-1.0`) |
-| Formato de pesos | GGUF (`Qwen3.8-Flash-Next-Abliterated-Sync-common.gguf`), parche binario (`.patch.bin`), safetensors en el repo base |
-| Tamano del repo | 33,1 GB |
-| Descargas | 606 |
-| Fecha de creacion | 2026-11-27 |
+| Tipos de cuantizacion | GGUF (cuantizacion nativa en el archivo compartido); niveles exactos no detallados en la model card |
+| Idiomas soportados | no disponible |
+| Licencia | Qwen Community License 1.0 (`qwen-community-1.0`) |
+| Formato de pesos | GGUF (`native-gguf/Qwen3.8-Flash-Next-Abliterated-Sync-common.gguf`) + parche binario (`dense_mid_6_41_a195_dual.patch.bin`) |
+
+Datos adicionales del repositorio:
+
+| Parametro | Valor |
+|---|---|
+| Tamano del repositorio | 33,1 GB |
+| Tamano del GGUF comun | 32,69 GB (30,45 GiB), 32.692.038.016 bytes |
+| Tamano del parche | 0,45 GB (431 MiB / 0,42 GiB) |
+| Descargas | 834 |
+| Likes | 0 |
+| Pipeline | text-generation (con tag image-text-to-text) |
+| Idiomas | no disponibles |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Qwen3.8-Flash-Next original, un transformer con capas de mezcla de expertos (MoE). La model card menciona explicitamente 24.576 expertos MoE enrutados, almacenados en ficheros `experts.v2.bin` dentro de los packs Sync-XS, Sync-S y Sync-M. El artefacto publicado no reentrena nada: aplica una rotacion Hadamard (Gyro-S, atribuida a Agention) sobre los pesos cuantizados y transfiere un vector unitario de rechazo `r ∈ ℝ²⁵⁶⁰` extraido del modelo abliterado de Huihui AI. La operacion afecta solo a 72 tensores densos residuales en las capas 6 a 41, lo que supone aproximadamente 431 MiB de los 30,45 GiB del GGUF comun.
+El modelo hereda la arquitectura de Qwen3.8-Flash-Next, que la model card describe como un modelo hibrido que combina bloques densos con capas SSM (`ssm_out.weight`) y capas MoE enrutadas (24.576 expertos en `experts.v2.bin`). El conjunto de pesos compartido incluye ademas tablas PLE (probablemente embeddings posicionales o de posicion aprendidos, segun la nomenclatura del proyecto Sync-Strata) y un componente `mtp-rt` (multi-token prediction / runtime). El head de atencion incluye `attn_output.weight` y componentes QKV y routers de atencion, que no se modifican en esta edicion.
 
-La innovacion tecnica principal es la preservacion de escalas: el parche no toca ninguna escala de cuantizacion ni ningun experto enrutado, y el autor publica un manifiesto (`patch_manifest.json`) con hashes SHA-256 por tensor, offsets y un script `apply_patch.py` de auditoria. El proceso se describe como "fixed-scale, byte-auditable". No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO o ajuste por preferencias en el modelo base. Tampoco se detalla el mecanismo de atencion mas alla de la herencia del modelo Qwen original.
+No se trata de un modelo entrenado por el autor del fork: la edicion es exclusivamente de pesos. El autor aplico una direccion de edicion (`refusal_dir.npy`, vector `float64`) sobre 72 tensores residuales densos en las capas 6-41 con factor α = 1,95, un procedimiento tipico de abliteration para suprimir comportamientos de rechazo. Los pesos base provienen de la version abliterada en BF16 de huihui-ai, que a su vez deriva del Qwen3.8-Flash-Next original. No hay datos disponibles sobre el numero de tokens de entrenamiento ni sobre el dataset del modelo original, y la model card no documenta RLHF, DPO ni otras tecnicas de alineacion.
+
+El procedimiento se limita a los tensores indicados: el archivo de parche contiene el payload bruto de los 72 tensores editados y un manifiesto (`patch_manifest.json`) con offsets y hashes por tensor. El autor incluye un script `apply_patch.py` en Python 3 (solo biblioteca estandar) para aplicar el parche y auditar la integridad.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` y el pipeline declarado en la model card apuntan a un uso de chat multi-turno, aunque el pipeline oficial no esta declarado en los metadatos de Hugging Face.
-- Razonamiento y codigo: heredadas del modelo base Qwen3.8-Flash-Next; no se documentan evaluaciones especificas en la informacion disponible.
-- Soporte de tool calling / function calling: no confirmado en la model card; el modelo base Qwen suele incluir esta capacidad, pero no se verifica para este derivado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no disponibles; la model card esta en ingles y japones, pero no se enumeran idiomas soportados por el modelo.
-- Modo thinking: no se menciona en la informacion disponible; si el modelo base lo incorpora, el derivado no lo documenta.
-- Vision o audio: no disponible.
-- Efecto de la abliteracion: se espera reduccion del comportamiento de rechazo, pero no se cuantifica en la model card mas alla de la metrica de alineacion Gram y deriva ortogonal en `patch_report.json`.
+- Generacion de texto en modalidad conversacional (tag `conversational`).
+- Razonamiento y generacion de texto general, heredados del modelo base Qwen3.8-Flash-Next.
+- Capacidad multimodal image-text-to-text (tag en el repositorio, aunque el pipeline principal declarado es text-generation).
+- Ejecucion bajo el runtime Sync-Strata con los packs Sync-XS, Sync-S y Sync-M, todos alimentados desde el mismo archivo GGUF compartido.
+- Drop-in replacement del archivo compartido: mismo tamano exacto en bytes que el archivo upstream, sin necesidad de flags adicionales en Sync-Strata.
+- Aplicacion de parche sobre copias existentes de `hiru2005/Sync-shared` mediante `apply_patch.py`.
+- Comportamiento conversacional con menor tasa de rechazo (efecto de la abliteration; no se publican metricas especificas del cambio).
+- No se documenta soporte de tool calling, function calling, agentes, modo thinking ni capacidades de audio en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion sobre abliteracion y alineacion: el repositorio incluye el vector de rechazo (`refusal_dir.npy`), el informe de parche y el resumen de evaluacion, lo que permite reproducir y auditar la transferencia de direccion sobre pesos cuantizados. Es adecuado porque el autor publica hashes por tensor y un script de verificacion.
-- Despliegue en el ecosistema Sync-Strata: el GGUF comun sustituye directamente al original en `models/native-gguf/` y es reconocido por Sync-XS, Sync-S y Sync-M sin flags adicionales. Util para quien ya opera este stack y quiere el comportamiento abliterado sin recompilar.
-- Pruebas de robustez de filtros de seguridad: al disponer de un modelo con rechazo reducido y otro sin modificar (el original de Qwen), se pueden comparar respuestas y medir la eficacia de clasificadores externos. Requiere precauciones eticas y legales.
-- Auditoria de integridad de pesos cuantizados: el parche de 431 MiB y el manifiesto permiten verificar que solo se modificaron los tensores declarados, util en pipelines de validacion de artefactos.
-- Experimentacion con cuantizacion rotada (Gyro-S Hadamard): el modelo sirve como caso de estudio de cuantizacion con rotaciones ortogonales y su impacto en la calidad de las respuestas.
-- Fine-tuning ligero sobre el GGUF comun: al mantener intactos los expertos enrutados y las escalas, se puede partir de este artefacto para ajustes posteriores sin perder la estructura de cuantizacion, aunque no se documenta soporte oficial para ello.
+- Investigacion en abliteration y seguridad: el modelo sirve como referencia reproducible para estudiar el efecto de editar 72 tensores residuales densos con α = 1,95 sobre el comportamiento de rechazo, comparando con el modelo base no editado y con el abliterado de huihui-ai.
+- Despliegue en Sync-Strata: entornos que ya ejecutan los packs Sync-XS, Sync-S o Sync-M pueden sustituir el archivo `Qwen3.8-Flash-Next-Sync-common.gguf` por este GGUF sin cambios de configuracion, ya que el tamano en bytes es identico.
+- Evaluacion comparativa de variantes: los scripts de evaluacion incluidos (`audit/eval_summary.json`) permiten contrastar puntuaciones agregadas de Sync-XS y Sync-S frente al original, util para decidir si la edicion compensa en una carga concreta.
+- Auditoria de integridad de pesos: el manifiesto y el script `--verify` permiten comprobar bit a bit que todo el archivo fuera de los 72 tensores editados coincide con el original, un requisito habitual en flujos de verificacion de artefactos.
+- Prototipado de asistentes conversacionales sin restricciones en entornos cerrados de investigacion: la eliminacion de rechazos es util para probar limites de modelos y analizar sesgos, siempre con supervision humana.
+- Estudio de arquitecturas hibridas dense+SSM+MoE con cuantizacion agresiva: el GGUF de 30,45 GiB permite experimentar con capturas y latencias de una arquitectura de ~56 mil millones de parametros en un unico archivo compartido.
+- Integracion en pipelines de generacion de texto via endpoints compatibles (tag `endpoints_compatible`): el formato puede consumirse desde infraestructura tipo inferencia gestionada, siempre que el runtime soporte la variante GGUF de este modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye `audit/eval_summary.json` con numeros agregados para Sync-XS y Sync-S, pero el contenido no se reproduce en la model card y no se ha podido consultar. No se inventan cifras.
+La model card referencia `audit/eval_summary.json` y una seccion `EVALUATION.md` con tablas de evaluacion, pero no incluye valores numericos concretos en la informacion proporcionada. El unico dato explicito es que se evaluo con los packs `Sync-XS` y `Sync-S` en Sync-Strata, y que el runtime fue verificado localmente. No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud, el GGUF comun pesa 30,45 GiB, por lo que la inferencia completa requiere al menos esa cantidad de memoria mas los expertos enrutados del pack Sync correspondiente; el total real dependera del pack (XS, S o M) y no se documenta.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano del artefacto, un despliegue completo no cabe en GPUs de consumo de 24 GB sin offloading o sin usar packs reducidos.
-- ¿Cabe en consumer GPU?: el GGUF comun de 30,45 GiB no cabe en una RTX 4090 (24 GB) ni en una RTX 3090 (24 GB) sin particionar o descargar a RAM/CPU. No se documentan variantes cuantizadas de menor tamano.
-- Opciones de despliegue: el motor oficial es Sync-Strata (`sync up`, `sync chat`, API, GUI) y el binario `strata` con flags `--native` y `--ple-gguf` apuntando al mismo path. No se menciona compatibilidad con llama.cpp, vLLM, TGI ni Ollama en la informacion disponible.
+- VRAM estimada para inferencia: el GGUF comun ocupa 30,45 GiB en disco; el autor advierte explicitamente que los tamanos de archivo no equivalen a requisitos de RAM o VRAM. No se publica una estimacion oficial de memoria en ejecucion.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano de pesos, una ejecucion completa del archivo comun en 16 bits no cabe en GPUs de consumo; en precisiones reducidas necesita aceleradores de nivel servidor (A100 80 GB, H100, L40S o similares). No se detalla una GPU concreta.
+- Que tolera GPU consumer: no disponible. Con cuantizaciones agresivas del archivo compartido seria posible aproximarse a GPUs de gama alta con 24 GB (RTX 4090, RTX 3090), pero el autor no lo documenta ni lo recomienda.
+- Opciones de despliegue: Sync-Strata (`Sync-XS`, `Sync-S`, `Sync-M` y Sync-Strata Desktop). El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo servidor, pero no se listan runtimes como vLLM, llama.cpp, Ollama ni TGI. El autor solo menciona el CLI `strata` con `--native` y `--ple-gguf` apuntando al mismo archivo.
 - Latencia y throughput: no disponibles.
+- Aviso operativo: tras sustituir el archivo no debe ejecutarse la reparacion SHA-256 upstream de Sync-Strata sobre `native-gguf`, porque compara contra el hash original y marcaria o sobrescribiria esta copia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Distribucion |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next Abliterated Sync (este) | 56,1 B (MoE) | no disponible | qwen-community-1.0 | GGUF Sync-Strata + parche | Derivado abliterado con escalas fijas |
-| Qwen/Qwen3.8-Flash-Next (base) | 56,1 B (MoE) | no disponible | qwen-community-1.0 | safetensors | Modelo original sin abliterar |
-| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated | no disponible | no disponible | no disponible | no disponible | Fuente del vector de rechazo, en BF16 |
-| hiru2005/Sync-shared | no disponible | no disponible | no disponible | GGUF Sync-Strata | Pesos compartidos sin abliterar |
+| Qwen3.8-Flash-Next-Abliterated-Sync | 56,15 B totales (activos no disponibles) | no disponible | Evaluado con Sync-XS y Sync-S; cifras no publicadas | Qwen Community License 1.0 | GGUF compartido (30,45 GiB) + parche |
+| Qwen/Qwen3.8-Flash-Next | no disponible en esta informacion | no disponible | Base de referencia | Qwen Community License 1.0 | Original |
+| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated | no disponible en esta informacion | no disponible | Fuente abliterada en BF16 | Qwen Community License 1.0 | BF16 |
+| hiru2005/Sync-shared | Pesos compartidos (30,45 GiB) | no disponible | Upstream del formato Sync-Strata | no disponible en esta informacion | GGUF compartido |
 
-No se dispone de datos de rendimiento comparado (benchmarks) para ninguna de las filas, por lo que la comparativa se limita a parametros, licencia y formato.
+Las tres alternativas son la cadena directa de derivacion, no competidores externos. No hay datos publicados en la informacion disponible para comparar con modelos de la misma categoria (misma tarea o mismo tamano) ajenos a esta familia.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina o reduce el rechazo, lo que puede facilitar la generacion de contenido danino, ilegal o inseguro. El uso en produccion requiere filtros externos y revision legal.
-- La licencia qwen-community-1.0 impone condiciones adicionales al uso comercial; conviene revisar el fichero LICENSE del repositorio antes de desplegar.
-- El modelo depende de un ecosistema propietario (Sync-Strata, Strata) no compatible de forma documentada con llama.cpp, vLLM u Ollama; la portabilidad es muy limitada.
-- El autor advierte de no usar el boton de reparacion SHA-256 de Sync-Strata sobre `native-gguf`, porque sobrescribiria el parche abliterado con el original.
-- Al ejecutar `strata` directamente, hay que pasar `--native` y `--ple-gguf` con la misma ruta; dos rutas distintas provocan registro duplicado de tensores densos.
-- No se documentan idiomas soportados, contexto, benchmarks ni sesgos conocidos; la evaluacion cualitativa queda a cargo del usuario.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero inherente a los modelos generativos de este tamano.
-- El repositorio tiene 0 likes y 606 descargas en la fecha de consulta, lo que sugiere poca validacion comunitaria independiente.
-- La fecha de creacion (2026-11-27) y el nombre del modelo base deben tratarse con cautela; conviene verificar la existencia y vigencia de los repositorios enlazados antes de integrarlos.
+- La abliteration busca eliminar rechazos; puede degradar la utilidad, la coherencia en temas sensibles y la adherencia a politicas de seguridad. No hay metricas publicadas que cuantifiquen esa degradacion.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje generativos; no se documentan mitigaciones ni tasas.
+- El autor aclara que la eleccion del archivo compartido en los ejemplos de USAGE.md es una decision de ejemplo, no una recomendacion medida.
+- Contexto, idiomas y parametros activos no estan documentados en la informacion disponible.
+- Licencia: Qwen Community License 1.0; conviene revisar sus restricciones de uso comercial antes de desplegar (no se detallan en la informacion proporcionada).
+- Requiere un pack Sync-Strata (Sync-XS, Sync-S o Sync-M) que contenga expertos enrutados, `mtp-rt`, tokenizador y tablas PLE; el repositorio solo trae el archivo denso compartido y el parche.
+- No ejecutar la reparacion SHA-256 upstream de Sync-Strata sobre `native-gguf` tras sustituir el archivo.
+- Al usar `strata` por CLI, `--native` y `--ple-gguf` deben apuntar al mismo archivo; con dos rutas distintas se registran los tensores densos dos veces.
+- Solo se modifican 72 tensores; cualquier otro ajuste de abliteration en las capas 0-5 o 42-47, routers o expertos MoE no esta cubierto por esta edicion.
+- El tag `image-text-to-text` aparece en el repositorio, pero no hay documentacion que acredite el flujo multimodal ni sus limites en esta cuantizacion.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/onemunanoyo/Qwen3.8-Flash-Next-Abliterated-Sync
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Modelo abliterado de Huihui AI: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated
-- Sync-shared (hiru2005): https://huggingface.co/hiru2005/Sync-shared
-- Sync-XS (hiru2005): https://huggingface.co/hiru2005/Sync-XS
-- Sync-S (hiru2005): https://huggingface.co/hiru2005/Sync-S
-- Sync-M (sync-strata): https://huggingface.co/sync-strata/Sync-M
-- Repositorio Sync-Strata en GitHub: https://github.com/hiruhiru2005/sync-strata
-- Motor Sync-Strata: https://github.com/hiruhiru2005/sync-strata-engine
-- Motor Strata: https://github.com/Niko1221/Strata
+- Hugging Face: https://huggingface.co/onemunanoyo/Qwen3.8-Flash-Next-Abliterated-Sync
+- Archivo GGUF comun: https://huggingface.co/onemunanoyo/Qwen3.8-Flash-Next-Abliterated-Sync/blob/main/native-gguf/Qwen3.8-Flash-Next-Abliterated-Sync-common.gguf
+- Parche binario: https://huggingface.co/onemunanoyo/Qwen3.8-Flash-Next-Abliterated-Sync/blob/main/patch/dense_mid_6_41_a195_dual.patch.bin
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Fuente abliterada BF16: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated
+- Pesos compartidos Sync: https://huggingface.co/hiru2005/Sync-shared
+- Runtime Sync-Strata: https://github.com/hiruhiru2005/sync-strata
+- Apoyo al autor: https://ko-fi.com/onemunanoyo

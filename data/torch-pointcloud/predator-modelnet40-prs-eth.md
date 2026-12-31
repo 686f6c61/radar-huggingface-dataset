@@ -2,104 +2,93 @@
 
 ## Resumen
 
-Predator es una red neuronal para el registro de nubes de puntos 3D (point cloud registration), es decir, la estimacion de la transformacion rigida que alinea dos escaneos parciales de una misma escena. Este checkpoint concreto, `predator.modelnet40.prs-eth`, es una conversion a la libreria `torch-pointcloud` del modelo original publicado por el grupo de investigacion de ETH Zurich (PRS-ETH) en el articulo "PREDATOR: Registration of 3D Point Clouds with Low Overlap" (CVPR 2021). El modelo esta entrenado sobre el dataset sintetico ModelNet40 y cuenta con 22,6 millones de parametros.
+Predator es un modelo de registro de nubes de puntos 3D diseñado específicamente para escenarios de bajo solapamiento entre dos nubes. Lo desarrolla el grupo PRS-ETH (Shengyu Huang, Zan Gojcic y colaboradores) y se publicó en CVPR 2021 con el artículo "PREDATOR: Registration of 3D Point Clouds with Low Overlap". Esta ficha corresponde al checkpoint concreto `predator.modelnet40.prs-eth`, convertido desde el repositorio original `prs-eth/OverlapPredator` y empaquetado para la librería torch-pointcloud.
 
-El problema que resuelve es el de la baja superposicion (low overlap): en la practica, dos escaneos de la misma escena rara vez comparten mas de una fraccion de su superficie, lo que rompe los metodos clasicos basados en correspondencias densas. Predator introduce un mecanismo de atencion sobre las regiones de solapamiento que aprende a ponderar los puntos compartidos antes de estimar la transformacion, mejorando la robustez frente a pares con poco solape.
+El modelo resuelve el problema de estimar la transformación rígida (rotación y traslación) que alinea dos nubes de puntos cuando solo comparten una fracción pequeña de superficie. Para ello predice primero la probabilidad de solapamiento punto a punto mediante atención entre nubes y, a partir de ahí, genera descriptores de puntos que alimentan un módulo posterior de estimación de correspondencias y transformación. Cuenta con unos 22,6 millones de parámetros y acepta nubes con coordenadas de 3 dimensiones sin canales adicionales.
 
-Este checkpoint es relevante para desarrolladores que trabajan con pipelines de vision 3D en PyTorch y quieren integrar registro de nubes de puntos sin reimplementar el modelo original: la conversion a `torch-pointcloud` permite cargarlo con una sola llamada (`tp.create_model`) y obtener directamente la matriz de transformacion 4x4 y las correspondencias. No es un modelo de lenguaje ni un modelo generativo: es un modelo geometrico de regresion.
+Es relevante porque el registro de bajo solapamiento es un cuello de botella clásico en reconstrucción 3D, robótica y emparejamiento de escaneos parciales, donde los métodos basados solo en geometría local fallan. El checkpoint está entrenado sobre ModelNet40 y se publica con licencia MIT, lo que facilita su integración en pipelines académicos y comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Predator: red de atencion sobre solapamiento con descriptores de puntos (point cloud registration) |
-| Parametros totales | 22.567.513 (22,6 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo geometrico; entrada de hasta 8192 puntos en el ejemplo de uso) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF/INT8 publicadas) |
-| Idiomas soportados | no aplica (modelo no linguistico) |
+| Arquitectura | Red de atencion para solapamiento y descriptores de puntos (Predator), orientada a registro de nubes de puntos |
+| Parametros totales | 22,6 millones |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de nube de puntos; la model card muestra ejemplos con 8192 puntos) |
+| Tipos de cuantizacion | no disponible (checkpoint en safetensors/FP32; la model card no documenta cuantizaciones) |
+| Idiomas soportados | no disponible (modelo 3D, no textual) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Canales de entrada | 1 |
-| Dimension de features | 2048 |
-| Dataset de entrenamiento | ModelNet40 |
-| Libreria | torch-pointcloud (requiere `pyg-lib`) |
+| Formato de pesos | safetensors (libreria torch-pointcloud) |
+
+Otros datos técnicos destacados: canales de entrada 1, dimensión de características 2048, dataset de entrenamiento ModelNet40, tamaño del repositorio 0,1 GB.
 
 ## Arquitectura y entrenamiento
 
-Predator es una red de deep learning para nubes de puntos que combina un backbone de extraccion de features por punto con un modulo de atencion sobre el solapamiento. El modelo procesa dos nubes (source y reference) de forma conjunta, estima para cada punto un descriptor y una probabilidad de pertenecer a la region de solapamiento, y a partir de las correspondencias ponderadas calcula la transformacion rigida. La innovacion central del articulo es precisamente ese mecanismo de overlap attention, que permite descartar puntos sin correspondencia valida antes de la estimacion final, algo critico cuando el solape entre escaneos es bajo.
+Predator es una arquitectura de red neuronal profunda para nubes de puntos. Su innovación principal es un módulo de atención de solapamiento que estima, mediante mecanismos de atención entre las dos nubes, qué puntos pertenecen a la región compartida; esa información sirve para ponderar la extracción de descriptores y reducir el impacto de los puntos sin correspondencia, algo crítico en bajo solapamiento. Sobre esos descriptores se construye después el emparejamiento de correspondencias y la estimación de la transformación rígida (matriz 4x4), tal como expone la API `model(...)` y `model.decode(out)` en el ejemplo de uso.
 
-El checkpoint se ha entrenado sobre ModelNet40, un dataset de 12.311 modelos CAD de 40 categorias de objetos, del que se generan pares de nubes de puntos sinteticos con transformaciones conocidas. La model card no detalla el numero de tokens ni la composicion exacta del dataset de entrenamiento, ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a este tipo de modelo). La conversion desde el repositorio original `prs-eth/OverlapPredator` (MIT) a `torch-pointcloud` la firma Arthur Dujardin, autor de la libreria.
+Según la model card, el checkpoint se entrenó sobre el conjunto de datos ModelNet40 (Zhirong Wu et al., CVPR 2015) y procede de la conversión del repositorio `prs-eth/OverlapPredator` (MIT). El artículo de referencia es "PREDATOR: Registration of 3D Point Clouds with Low Overlap" (CVPR 2021). No se proporciona en la información disponible el número de tokens ni la composición exacta de los datos de entrenamiento, ni si se aplicaron etapas de RLHF o DPO (no aplicables a este dominio), ni detalles adicionales sobre innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Registro de nubes de puntos 3D: estima la transformacion rigida (matriz 4x4) que alinea un par de nubes source/reference.
-- Estimacion de correspondencias punto a punto entre ambas nubes.
-- Prediccion de la probabilidad de solapamiento por punto, que permite filtrar correspondencias no fiables.
-- Manejo de pares con baja superposicion gracias al modulo de overlap attention.
-- Entrada de hasta 8192 puntos en el ejemplo oficial de uso (configurable segun memoria).
-- Salida directa de la transformacion y las correspondencias mediante `model.decode(out)`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente geometrico.
+- Registro de nubes de puntos 3D: estima la transformación rígida de 4x4 (rotación y traslación) entre una nube origen y una nube referencia.
+- Estimación de solapamiento: calcula qué puntos de cada nube pertenecen a la zona compartida, clave para escenarios de bajo solapamiento.
+- Generación de descriptores de puntos de dimensión 2048 para emparejamiento de correspondencias.
+- Predicción de correspondencias punto a punto mediante el método `decode`.
+- Trabajo con pares de nubes de puntos de entrada de 3 canales (coordenadas XYZ) y procesamiento por lotes (`batch`, `batch_ref_pos`).
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión 2D, tool calling ni agentes.
+- No se documentan capacidades multilingües ni modo de razonamiento (etiquetas think) por ser un modelo 3D especializado.
+- Inferencia en PyTorch mediante la librería torch-pointcloud; requiere `pyg-lib` compilado para la versión de torch y CUDA correspondiente.
 
 ## Casos de uso
 
-- Reconstruccion 3D por escaneo multiple: alinear sucesivos escaneos parciales de un objeto o escena para fusionarlos en una unica nube de puntos, usando la transformacion 4x4 que devuelve el modelo para encadenar las poses.
-- Localizacion y mapeo visual en robotica: registrar la nube de puntos actual del sensor LiDAR contra un mapa previo para estimar la pose del robot, aprovechando la robustez frente a bajo solape.
-- Inspeccion industrial y control de calidad: comparar la nube de puntos de una pieza escaneada con el modelo CAD de referencia y calcular la desviacion geometrica tras el registro.
-- Digitalizacion de patrimonio: alinear escaneos parciales de esculturas o edificios tomados desde angulos distintos para obtener un modelo completo.
-- Realidad aumentada y vision por computador: estimar la pose relativa entre la nube de puntos del entorno captada por el dispositivo y un modelo 3D conocido, para anclar contenido virtual.
-- Preprocesado en pipelines de aprendizaje automatico 3D: generar pares alineados y sus transformaciones ground-truth para aumentar datasets de entrenamiento de otros modelos de registro o segmentacion.
-- Odometria LiDAR en vehiculos autonomos: usar el registro entre escaneos consecutivos como estimacion del movimiento relativo, combinado con filtros de estado.
+- Reconstrucción 3D de escenas: alinear escaneos parciales de una misma escena capturados desde distintas posiciones, aprovechando la estimación de solapamiento para descartar puntos sin correspondencia en zonas con poca superposición.
+- Emparejamiento de escaneos LiDAR en robótica: registrar nubes consecutivas de un sensor LiDAR donde el movimiento del robot deja solo una fracción común de la escena, usando la transformación 4x4 predicha para actualizar la pose.
+- Registro en SLAM y odometría: emplear el transform predicho como inicialización o verificación de la pose relativa entre fotogramas de nube de puntos.
+- Modelado de objetos y escáner 3D: fusionar dos capturas parciales de una pieza mecánica o una escultura obtenidas desde ángulos distintos, corrigiendo la posición relativa con la salida del modelo.
+- Benchmarking de métodos de registro: usar el checkpoint como referencia reproducible sobre ModelNet40 con las métricas RRE, RTE y RMSE documentadas por el autor.
+- Investigación en aprendizaje de descriptores 3D: servir de base para entrenar o evaluar modelos de correspondencia de puntos en datasets derivados de ModelNet40.
+- Integración en pipelines de visión 3D en PyTorch: cargar el modelo con `tp.create_model(..., pretrained=True)` y procesar lotes de pares de nubes mediante `collate`, con soporte de GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, `verified: false`), sobre el dataset ModelNet40 y la tarea de registro de nubes de puntos:
+Resultados declarados por el autor en el model-index de la model card (no verificados):
 
-| Metrica | Valor | Conjunto |
-|---|---|---|
-| RRE (Rotation Relative Error) | 1,752 | ModelNet40 |
-| RTE (Translation Relative Error) | 0,018 | ModelNet40 |
-| RMSE | 0,018 | ModelNet40 |
-| ModelLoNet/RRE | 4,983 | ModelNet40 |
-| ModelLoNet/RTE | 0,131 | ModelNet40 |
-| ModelLoNet/RMSE | 0,128 | ModelNet40 |
+| Metrica | Valor | Tarea | Dataset |
+|---|---|---|---|
+| RRE | 1,939 | point-cloud-registration | ModelNet40 |
+| RTE | 0,022 | point-cloud-registration | ModelNet40 |
+| RMSE | 0,021 | point-cloud-registration | ModelNet40 |
+| ModelLoNet/RRE | 5,784 | point-cloud-registration | ModelNet40 |
+| ModelLoNet/RTE | 0,129 | point-cloud-registration | ModelNet40 |
+| ModelLoNet/RMSE | 0,127 | point-cloud-registration | ModelNet40 |
 
-No se han publicado en la informacion disponible resultados comparativos adicionales (por ejemplo frente a otros metodos de registro) ni curvas de entrenamiento.
+No se han publicado en la información disponible comparaciones con otros modelos ni resultados adicionales (por ejemplo, MMLU, HumanEval o GSM8K, no aplicables a este dominio).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa aproximadamente 0,1 GB en safetensors; con activaciones para 8192 puntos el consumo real sera mayor, pero no se dispone de cifras oficiales (no disponible).
-- GPU recomendadas: cualquier GPU CUDA compatible con PyTorch y `pyg-lib`; para el ejemplo de 8192 puntos una GPU consumer moderna (RTX 3060 o superior) deberia ser suficiente, aunque no hay datos publicados de consumo.
-- Cabe en GPU consumer: si, dado el tamano reducido del modelo (22,6 M de parametros); las GPU integradas o CPU no estan documentadas.
-- Opciones de despliegue: `torch-pointcloud` (recomendado, es la libreria nativa del checkpoint); requiere `pyg-lib` compilado contra la version de torch y CUDA del entorno. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no aplicables).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 22,6 millones de parámetros, el checkpoint en precisión completa ocupa del orden de decenas de MB, aunque el consumo en inferencia depende del número de puntos y del grafo/atención construido en `pyg-lib`.
+- GPU recomendadas: no disponible; cualquier GPU con CUDA compatible con la build de `pyg-lib` y la versión de PyTorch instalada debería ser suficiente.
+- Cabida en GPU de consumo: no disponible de forma explícita; por tamaño de parámetros es un modelo pequeño, pero el coste real lo determina la nube de puntos (el ejemplo de la model card usa 8192 puntos), no el número de parámetros.
+- Opciones de despliegue: PyTorch con la librería torch-pointcloud (`pip install torch-pointcloud`) y `pyg-lib` compilado para la versión correspondiente de torch y CUDA; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo 3D de este tipo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| predator.modelnet40.prs-eth (este) | 22,6 M | hasta 8192 puntos (ejemplo) | Registro de nubes de puntos | MIT | Hugging Face, torch-pointcloud |
-| Predator original (prs-eth/OverlapPredator) | 22,6 M (misma arquitectura) | no disponible | Registro de nubes de puntos | MIT | GitHub (referencia) |
-| Otros metodos de registro (D3Feat, RPM-Net, GeoTransformer) | no disponible en la informacion | no disponible | Registro de nubes de puntos | no disponible | no disponible |
-
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada; solo se dispone de los resultados del propio modelo sobre ModelNet40.
+No disponible. La información proporcionada no incluye comparaciones con otros modelos de registro de nubes de puntos (como GeoTransformer, RPMNet o D3Feat) ni datos de los mismos.
 
 ## Limitaciones y advertencias
 
-- Modelo geometrico, no linguistico: no genera texto, no razona y no soporta instrucciones en lenguaje natural.
-- Entrenado sobre ModelNet40, un dataset sintetico de objetos CAD; su generalizacion a escaneos reales con ruido, oclusiones y densidades distintas no esta documentada.
-- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados.
-- Requiere `pyg-lib` compilado contra la version concreta de torch y CUDA, lo que complica el despliegue en entornos heterogeneos.
-- No se han publicado variantes cuantizadas ni pesos en formatos ligeros (GGUF, ONNX), lo que limita opciones de despliegue optimizado.
-- Riesgo de fallo en pares con solape extremadamente bajo o con simetrias geometricas, donde la transformacion puede ser ambigua.
-- Licencia MIT: permite uso comercial y modificacion, pero conviene conservar el aviso de copyright y la cita del paper original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni validacion por la comunidad.
+- Sesgos conocidos: no documentados en la información disponible. El modelo está entrenado sobre ModelNet40, un dataset sintético de objetos, por lo que su generalización a escenas reales, LiDAR o dominios distintos no está garantizada.
+- Riesgo de alucinación: no aplica en el sentido textual; en cambio, puede producir correspondencias y transformaciones incorrectas en pares con muy bajo solapamiento o con geometrías fuera de la distribución de entrenamiento.
+- Limitaciones de contexto o idioma: no aplica idioma; la limitación relevante es el tamaño de la nube de puntos procesada y la dependencia de `pyg-lib`.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, siempre que se conserve el aviso de copyright y la atribución correspondiente.
+- Caveats para producción: los resultados del model-index figuran como no verificados; la instalación requiere compilar `pyg-lib` para la versión exacta de PyTorch y CUDA; el checkpoint procede de una conversión del repositorio original (`prs-eth/OverlapPredator`), por lo que conviene validar la equivalencia numérica frente al original; las métricas se declaran sobre ModelNet40 y no se aportan resultados en otros conjuntos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/torch-pointcloud/predator.modelnet40.prs-eth
-- Paper PREDATOR (arXiv): https://arxiv.org/abs/2011.13005
-- Repositorio original OverlapPredator: https://github.com/prs-eth/OverlapPredator
-- Libreria torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
-- Documentacion de instalacion de torch-pointcloud: https://pytorch-pointcloud.org/latest/installation/
-- Dataset ModelNet40 (paper 3D ShapeNets, CVPR 2015): no disponible como enlace directo en la informacion proporcionada
+- Hugging Face: https://huggingface.co/torch-pointcloud/predator.modelnet40.prs-eth
+- Artículo PREDATOR: https://arxiv.org/abs/2011.13005
+- Repositorio original (OverlapPredator): https://github.com/prs-eth/OverlapPredator
+- Librería torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
+- Documentación de instalación: https://pytorch-pointcloud.org/latest/installation/

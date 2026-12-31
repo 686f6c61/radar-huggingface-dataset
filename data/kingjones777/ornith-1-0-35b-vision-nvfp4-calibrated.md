@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Ornith-1.0-35B-Vision-NVFP4-Calibrated es una cuantización NVFP4 (4 bits en coma flotante) del modelo multimodal Ornith-1.0-35B, desarrollada por kingjones777 con NVIDIA ModelOpt. El modelo base, creado por ornith-ai (DeepReinforce AI), es un MoE basado en arquitectura Qwen3.5, post-entrenado con aprendizaje por refuerzo para optimizar generación de scaffolds y soluciones en tareas de codificación agéntica. Esta versión cuantizada destaca por estar calibrada con datos reales (a diferencia de otras cuantizaciones comunitarias sin datos) y por mantener la torre de visión completa en BF16, lo que permite su uso multimodal directamente en vLLM sobre hardware Blackwell.
+Ornith-1.0-35B-Vision-NVFP4-Calibrated es una cuantizacion NVFP4 del modelo multimodal ornith-ai/Ornith-1.0-35B, publicada por el usuario kingjones777 mediante NVIDIA ModelOpt. El modelo base sigue la arquitectura Qwen3.5-MoE y procesa entradas de texto e imagen, por lo que su pipeline es image-text-to-text. La cuantizacion reduce el repositorio a 21,9 GB y mantiene la torre de vision completa en BF16, un detalle poco habitual que permite conservar capacidad visual frente a cuantizaciones agresivas.
 
-El modelo se sirve con vLLM en GPUs Blackwell (verificado en GB10, sm_121) y ocupa 21,9 GB en disco. Según los datos de safetensors, contiene 18.296.542.576 parámetros, aunque el nombre del modelo base sugiere 35B totales; la discrepancia puede deberse a la representación cuantizada o a la convención de nomenclatura. La licencia MIT permite uso comercial sin restricciones, y el contexto nativo del modelo base alcanza 256K tokens, aunque el ejemplo de despliegue usa 8192.
+El modelo esta pensado para servir en vLLM sobre GPUs Blackwell, verificado por el autor en una GB10 (sm_121) con CUDA 13.0, ModelOpt 0.44 y vLLM nightly cu130. Su relevancia es practica: ofrece una alternativa reproducible frente a la cuantizacion NVFP4 de la comunidad (sakamakismile/Ornith-1.0-35B-NVFP4), con metodologia de calibracion y verificacion explicita. Las mediciones publicadas muestran paridad de velocidad con esa alternativa, no superioridad.
+
+La licencia MIT permite uso comercial y modificaciones, aunque el autor advierte de un caveat critico: las 30.720 proyecciones de expertos fusionados se cuantizan sin datos en ambas versiones, porque la ruta AWQ de ModelOpt no alcanza el contenedor de expertos fusionados de transformers 5.x.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5-MoE (Mixture of Experts) multimodal, con torre de visión |
-| Parametros totales | 18.296.542.576 (segun safetensors; el modelo base se anuncia como 35B) |
-| Parametros activos | no disponible (MoE, no se especifica el numero de activos) |
-| Longitud de contexto | 256K (modelo base); 8192 en el ejemplo de vLLM |
-| Tipos de cuantizacion | NVFP4 (4 bits), con calibracion AWQ en capas no expertas |
-| Idiomas soportados | no disponible |
+| Arquitectura | Qwen3.5-MoE (mixture of experts) multimodal con torre de vision de 27 bloques |
+| Parametros totales | No disponible (el alcance del recuento de parametros no esta verificado; no inferir del tamano de pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible en la model card; el ejemplo de despliegue usa --max-model-len 8192 |
+| Tipos de cuantizacion | NVFP4 (ModelOpt) en capas Linear; torre de vision, gates del router MoE y lm_head en BF16; embed_tokens en BF16 |
+| Idiomas soportados | No disponibles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (servido con vLLM) |
+| Formato de pesos | safetensors (NVFP4); repositorio de 21.900.812.936 bytes |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ornith-1.0-35B emplea una arquitectura MoE basada en Qwen3.5, con 35B parámetros totales según la documentación oficial. Fue post-entrenado mediante aprendizaje por refuerzo para optimizar conjuntamente la generación de scaffolds y los rollouts de soluciones en tareas de codificación agéntica, lo que le permite auto-mejorarse en entornos de agente. La versión cuantizada aquí descrita aplica NVFP4 a todas las capas `Linear` excepto la torre de visión (27 bloques, mantenidos en BF16), los router gates del MoE y `lm_head` (también en BF16). La calibración se realizó con datos reales (192 conversaciones de UltraChat-200k y 64 archivos de código Python) sobre las 310 capas `Linear` no expertas; las 30.720 proyecciones de expertos fusionados se cuantizaron sin datos porque ModelOpt no puede alcanzar el contenedor fused expert de transformers-5.x. Se descartó una variante `awq_lite` por exportar tensores `pre_quant_scale` que vLLM ignora silenciosamente.
+El modelo base es Ornith-1.0-35B, de arquitectura Qwen3.5-MoE y caracter multimodal (image-text-to-text). Esta version es una cuantizacion: se aplica NVFP4 a todas las capas `Linear` excepto la torre de vision (27 bloques, BF16), los gates del router MoE (BF16) y `lm_head` (BF16). `embed_tokens` es `nn.Embedding` y permanece en BF16 en ambas cuantizaciones, ya que las recetas NVFP4 solo actuan sobre capas `Linear`. Las 30.720 proyecciones de expertos fusionados se cuantizan sin datos, porque la ruta AWQ de ModelOpt no llega al contenedor de expertos fusionados de transformers 5.x.
+
+No se dispone de datos sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO). Si se documentan detalles del proceso de cuantizacion: construido con NVIDIA ModelOpt 0.44 en una GB10 con CUDA 13.0 y vLLM nightly cu130. El autor probo una variante `awq_lite` y la descarto porque exporta tensores `pre_quant_scale` que vLLM ignora silenciosamente, lo que produciria matematicas incorrectas aparentando funcionar. La verificacion incluye una prueba greedy de 10 prompts contra el base BF16 sin divergencias, comprobaciones de correccion (operacion aritmetica, capital de Japon, dias de 2024) y una prueba de vision con una imagen de cuatro cuadrantes de color.
 
 ## Capacidades
 
-- Generación de texto y código: el modelo base está especializado en codificación agéntica, capaz de generar código, scaffolds y soluciones completas.
-- Razonamiento explícito: según BenchLM, incorpora un modo de razonamiento que mejora la resolución de problemas complejos a costa de mayor latencia y consumo de tokens.
-- Visión multimodal: la torre de visión se mantiene en BF16 y se verificó su funcionamiento con pruebas de imagen (4 cuadrantes de color), respondiendo correctamente.
-- Tool calling y funciones de agente: al ser un modelo de codificación agéntica, soporta interacción con herramientas y flujos multi-paso, aunque no se detalla en la model card.
-- Multilingüismo: no se especifican idiomas soportados; probablemente herede las capacidades de Qwen3.5, pero no hay confirmación.
-- Compatibilidad con vLLM: se sirve directamente en vLLM sobre Blackwell, con verificación de corrección y sin divergencia frente al modelo BF16 base en pruebas de sonda.
+- Generacion de texto conversacional en formato image-text-to-text.
+- Comprension de imagenes mediante la torre de vision, mantenida en BF16 y verificada con una prueba de cuatro cuadrantes de color (4/4).
+- Razonamiento basico y aritmetica verificados en los gates del autor (3/3 en las pruebas de correccion).
+- Capacidades multilingues: no disponibles en la informacion.
+- Tool calling / function calling: no documentado en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- La model card cita respuestas con contenido y campo de razonamiento, pero no detalla un modo de pensamiento explicito.
 
 ## Casos de uso
 
-- Asistente de programación en IDE: el modelo puede generar código, explicar fragmentos y sugerir refactorizaciones, aprovechando su entrenamiento en codificación agéntica y su ventana de contexto de 256K para manejar proyectos completos.
-- Agente autónomo de resolución de issues: integrado en pipelines de CI/CD, puede analizar un repositorio, generar un scaffold de solución y ejecutar pruebas, gracias a su capacidad de razonamiento multi-paso y tool calling.
-- Análisis de capturas de pantalla y diagramas: al ser multimodal, puede interpretar imágenes de interfaces, diagramas de arquitectura o errores visuales y generar código o explicaciones asociadas.
-- Generación de documentación técnica: con su contexto largo, puede resumir grandes bases de código y producir documentación coherente, incluyendo ejemplos de uso.
-- Chat conversacional con soporte de contexto largo: para atención al cliente o asistentes virtuales que necesiten recordar conversaciones extensas, aunque su especialización principal es código.
-- Prototipado rápido de aplicaciones: un desarrollador puede describir una funcionalidad en texto o imagen y obtener un esqueleto de aplicación funcional, reduciendo el tiempo de arranque.
+- Preguntas y respuestas sobre imagenes en produccion: el modelo acepta texto e imagen con la torre de vision en BF16, por lo que se puede usar para descripcion, clasificacion o extraccion de informacion de capturas, facturas o fotografias dentro de un flujo conversacional.
+- Asistente multimodal interno sobre vLLM en hardware Blackwell: el ejemplo de despliegue (`vllm serve` con `--max-model-len 8192`) sirve directamente una API compatible con OpenAI para integrar en aplicaciones existentes.
+- Evaluacion de cuantizaciones: la receta documentada y los gates reproducibles permiten usar este modelo como referencia para comparar NVFP4 frente a BF16 o frente a otras cuantizaciones en pruebas de calidad y latencia.
+- Despliegue de bajo consumo de memoria frente al BF16: con 21,9 GB de pesos, encaja en GPUs o nodos donde el modelo base en BF16 no cabria, manteniendo la modalidad visual.
+- Prototipos de inspeccion visual automatizada: las pruebas de vision por cuadrantes de color sugieren utilidad para tareas de deteccion de regiones y verificacion de contenido visual simple en pipelines de QA.
+- Experimentacion en investigacion: la licencia MIT y el formato safetensors permiten estudiar el efecto de NVFP4 en capas Linears de un MoE multimodal, con la advertencia de que los expertos fusionados no se calibraron con datos.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). En su lugar, proporciona una comparación controlada frente a la cuantización comunitaria `sakamakismile/Ornith-1.0-35B-NVFP4`, ejecutada en el mismo hardware (GB10) y con los mismos flags de vLLM:
+Mediciones publicadas por el autor sobre una GB10 (sm_121), comparando esta version con sakamakismile/Ornith-1.0-35B-NVFP4 en el mismo vLLM y los mismos flags, de forma secuencial:
 
-| Metrica | Este build | Comunidad NVFP4 |
+| Metrica | Esta version | Comunidad NVFP4 |
 |---|---|---|
-| Decode mediana (5 muestras, 2 warm-ups) | 61,29 tok/s | 60,07 tok/s |
-| Correccion (17×23, capital de Japon, dias en 2024) | 3/3 | 3/3 |
+| Decode mediana (5 muestras, 2 calentamientos emparejados) | 61,29 tok/s | 60,07 tok/s |
+| Correccion (17x23, capital de Japon, dias de 2024) | 3/3 | 3/3 |
 | Vision (imagen de 4 cuadrantes de color) | 4/4 | 4/4 |
-| Sonda greedy de 10 prompts vs BF16 base | sin divergencia | sin divergencia |
+| Sonda greedy de 10 prompts contra el base BF16 | sin divergencia | sin divergencia |
 | Tamano | 21.900.812.936 B | 21.901.607.200 B |
 
-No se han publicado resultados de benchmarks estándar en la información disponible.
+El resumen del autor es paridad de velocidad con gates identicos. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el tamaño del repo es 21,9 GB, por lo que se necesita al menos 24 GB de VRAM para cargar los pesos, más overhead de KV cache y activaciones. Con cuantización NVFP4, la huella de memoria es menor que la del BF16 original.
-- GPU recomendadas: verificado en NVIDIA GB10 (Blackwell, sm_121). También debería funcionar en GPUs Blackwell como B200, RTX 5090 o similares con soporte NVFP4. No se garantiza en GPUs Ampere o anteriores.
-- En consumer GPU: una RTX 4090 (24 GB) podría servir con `--max-model-len` reducido, pero no está verificado. La dependencia de NVFP4 y vLLM limita el despliegue a hardware Blackwell.
-- Opciones de despliegue: vLLM (recomendado, con el comando `vllm serve kingjones777/Ornith-1.0-35B-Vision-NVFP4-Calibrated --max-model-len 8192`). No se mencionan otros runners como llama.cpp u Ollama.
-- Latencia y throughput: 61,29 tok/s de decode mediana en GB10, medido con 5 muestras y 2 warm-ups.
+- VRAM estimada: los pesos ocupan 21,9 GB, por lo que la inferencia necesita al menos ese margen mas la cache KV y overhead de ejecucion; no se ha publicado una cifra de VRAM total.
+- GPU recomendadas: Blackwell segun el autor, con construccion y verificacion en GB10 (sm_121); el kernel NVFP4 depende de hardware compatible.
+- Cabe en GPU consumer solo si esta soporta NVFP4; no se especifica ningun modelo consumer compatible.
+- Opciones de despliegue: vLLM (verificado, `vllm serve`, `--max-model-len 8192`); llama.cpp, Ollama y TGI no se mencionan y no esta documentada su compatibilidad.
+- Throughput medido: 61,29 tok/s de decodificacion en GB10; la latencia de prefill, la latencia de vision y el throughput con imagenes no estan disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Cuantizacion | Vision | Licencia | Tamano | Contexto |
 |---|---|---|---|---|---|
-| Ornith-1.0-35B (base) | 35B (MoE) | 256K | BF16 | MIT | Hugging Face |
-| kingjones777/Ornith-1.0-35B-Vision-NVFP4-Calibrated | 18,3B (segun safetensors) | 256K (base) | NVFP4 calibrado | MIT | Hugging Face |
-| sakamakismile/Ornith-1.0-35B-NVFP4 | 18,3B (aprox.) | 256K (base) | NVFP4 sin datos | MIT | Hugging Face |
-
-La principal diferencia entre las dos cuantizaciones NVFP4 es la calibración: este build calibra las capas no expertas con datos reales, mientras que la comunidad usa `memoryless_minmax` sin datos. En las pruebas controladas, ambos ofrecen velocidad y corrección similares. No se dispone de comparación con otros MoE de 35B como Qwen3-30B-A3B en esta información.
+| kingjones777/Ornith-1.0-35B-Vision-NVFP4-Calibrated | NVFP4, calibrada | Si, torre BF16 | MIT | 21,9 GB | No disponible (ejemplo: 8192) |
+| sakamakismile/Ornith-1.0-35B-NVFP4 | NVFP4, sin datos | Si (verificado) | No disponible | 21,9 GB | No disponible |
+| ornith-ai/Ornith-1.0-35B (base) | BF16 | Si | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Las 30.720 proyecciones de expertos fusionados están cuantizadas sin calibración de datos, lo que puede introducir errores en tareas que dependen fuertemente de esas capas.
-- La calibración solo cubre 310 capas `Linear` no expertas; el resto sigue un esquema dataless, por lo que la ganancia de precisión puede ser marginal en algunos workloads.
-- El modelo se sirve con `--max-model-len 8192` en el ejemplo, muy por debajo del contexto nativo de 256K; usar contextos más largos puede requerir ajustes de memoria y no está verificado.
-- Al ser una cuantización de 4 bits, puede haber pérdida de precisión frente al modelo BF16, especialmente en tareas de razonamiento complejo o generación de código largo.
-- No se especifican idiomas soportados; aunque Qwen3.5 suele ser multilingüe, no hay confirmación para esta versión.
-- El despliegue está limitado a hardware Blackwell con soporte NVFP4 y vLLM; no es compatible con GPUs antiguas ni con otros runners sin adaptación.
-- Riesgo de alucinación y sesgos inherentes al modelo base, no mitigados por la cuantización.
+- Los 30.720 expertos fusionados se cuantizan sin datos porque ModelOpt AWQ no accede al contenedor de expertos fusionados de transformers 5.x; la calidad de esas capas es una incognita.
+- La variante `awq_lite` fue descartada por el autor; no hay que confundirla con esta version.
+- Dependencia de hardware Blackwell y de una version nocturna de vLLM (cu130, ModelOpt 0.44); puede haber problemas de compatibilidad en versiones estables.
+- No hay datos publicados sobre idiomas, sesgos, riesgo de alucinacion ni benchmark estandar; los gates del autor son pruebas muy limitadas (3/3, 4/4, 10 prompts).
+- El alcance de parametros no esta verificado y no debe inferirse del tamano de pesos.
+- Licencia MIT para el repo de cuantizacion; conviene revisar la licencia del modelo base ornith-ai/Ornith-1.0-35B antes de uso comercial.
+- El modelo tiene 26 descargas y 0 likes; es una publicacion pequena de la comunidad, no un modelo oficial.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/Ornith-1.0-35B-Vision-NVFP4-Calibrated
+- Hugging Face: https://huggingface.co/kingjones777/Ornith-1.0-35B-Vision-NVFP4-Calibrated
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.0-35B
-- GitHub de Ornith-1: https://github.com/ornith-ai/Ornith-1
-- Web de Ornith AI: https://ornith.online/
-- Benchmarks y contexto en BenchLM: https://benchlm.ai/models/ornith-1-0-35b
-- Cuantizacion GGUF alternativa: https://huggingface.co/SC117/Ornith-1.0-35B-MTP-APEX-GGUF
+- Cuantizacion comparable de la comunidad: https://huggingface.co/sakamakismile/Ornith-1.0-35B-NVFP4

@@ -2,108 +2,121 @@
 
 ## Resumen
 
-`wiltodelta/raiw-source-classify` es un clasificador de imágenes orientado a la detección de contenido generado por IA y a la atribución del proveedor que lo produjo. Lo desarrolla Victor Kuznetsov (wiltodelta) como parte del proyecto remove-ai-watermarks / raiw.cc, y se distribuye bajo licencia Apache-2.0. Resuelve un problema doble: por un lado, decidir si una imagen tiene evidencia de haber sido generada sintéticamente; por otro, identificar, cuando la evidencia en píxeles es lo bastante fuerte, la familia de proveedor (OpenAI/GPT-Image/DALL-E, Google/Imagen, Flux, Midjourney, Stable Diffusion, Ideogram, Firefly, Seedream, Grok) e incluso la subfamilia de versión.
+`raiw-source-classify` es un clasificador de imágenes desarrollado por Victor Kuznetsov (wiltodelta) que combina detección de imágenes generadas por IA con atribución de proveedor y, en algunos casos, de versión del modelo. Está pensado para ejecutarse en CPU, sin GPU, y se distribuye tanto como modelo de Hugging Face (pipeline `image-classification`) como en formato ONNX integrado en un paquete de Python con CLI (`raiw-source-classify`) y un bundle de pesos de 61,3 MB.
 
-El modelo parte del backbone finetuneado `OwensLab/commfor-model-384` (tarea image-classification en transformers) y añade módulos Python personalizados para clasificación open-set, de modo que puede abstenerse y devolver `unknown` en lugar de forzar una etiqueta de proveedor. El paquete pesa 61,3 MB en pesos y el repositorio ocupa 4,1 GB, con inferencia pensada para ejecutarse en CPU mediante ONNX Runtime y NumPy dentro del paquete `raiw-source-classify` (pip/CLI), y también a través del pipeline de Transformers usando el ID del modelo.
+El modelo parte de `OwensLab/commfor-model-384` y añade una capa de clasificación multi-proveedor y un clasificador abierto de detección. Las etiquetas cubren familias como OpenAI (GPT-Image, DALL-E), Google (Imagen), Flux, Midjourney, Stable Diffusion, Ideogram, Firefly, Seedream y Grok, además de una clase `unknown` cuando la evidencia de píxeles no es suficiente. Es relevante ahora porque propone un enfoque abierto y verificable de atribución de origen de imágenes con licencia Apache-2.0 y evaluación reproducible frente a un benchmark abierto de 578 imágenes.
 
-Su relevancia actual está en que acompaña los resultados con un benchmark abierto y reproducible de 578 imágenes (200 trampas no-AI y 378 imágenes AI nativas y transcodificadas) y un test sellado de 4.421 padres, con una tasa de falsos positivos del 0 % sobre las 200 trampas no-AI y un ROC-AUC nativo de 0,9996. Es importante señalar que no es un detector de SynthID ni verifica marcas de agua criptográficas: trabaja únicamente sobre píxeles.
+El autor advierte explícitamente de que el modelo trabaja solo con evidencia de píxeles: no verifica metadatos, no es un detector de SynthID ni decodifica marcas de agua invisibles o criptográficas. La detección de IA y la atribución de proveedor pueden estar confundidas por el pipeline de renderizado, geometría, codificación, post-procesado y estado de marca de agua.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de clasificación de imágenes derivada de `OwensLab/commfor-model-384` (backbone no especificado en detalle), con módulos `custom_code` de clasificación open-set y atribución de proveedor |
+| Arquitectura | Backbone de clasificación de imágenes derivado de `OwensLab/commfor-model-384` con cabecera de clasificación multi-proveedor; código personalizado (`custom_code`) y exportación ONNX |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible; se ofrece un bundle ONNX para ejecución en CPU (`multi-provider-source-v12.npz`) |
-| Idiomas soportados | no disponible (las etiquetas de salida son en inglés: nombres de proveedor, `unknown`, `abstained`, `feature_unavailable`) |
+| Tipos de cuantizacion | no disponible (pesos ONNX y bundle `multi-provider-source-v12.npz` de 61,3 MB) |
+| Idiomas soportados | no disponible (modelo multimodal de clasificación de imágenes) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `multi-provider-source-v12.npz` (bundle con modelo ONNX incluido) y carga vía Transformers con archivos de configuración y módulos Python personalizados |
+| Formato de pesos | ONNX, safetensors (repo de Transformers de 4,1 GB) y bundle `multi-provider-source-v12.npz` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una red de clasificación de imágenes basada en el backbone `OwensLab/commfor-model-384`, sobre el que se construye un cabezal de clasificación abierto (`open-set-classification`) orientado a dos tareas simultáneas: detección binaria de imagen sintética y atribución multi-proveedor con nivel de subfamilia de versión. El modelo produce un campo `synthetic_detected`, una etiqueta `label` (proveedor o `unknown`), `version_subfamily`, y un campo `reason` que explica la abstención (`abstained`, `feature_unavailable`). Los pesos y la lógica de inferencia se encapsulan en un bundle `.npz` que contiene el modelo ONNX y puede ejecutarse en CPU con ONNX Runtime y NumPy.
+El modelo se presenta como un clasificador de imágenes construido sobre `OwensLab/commfor-model-384`, un backbone de 384 píxeles de resolución, con módulos Python personalizados que Transformers carga a través de `custom_code`. La salida combina una puntuación de detección (`synthetic_detected`), una etiqueta de proveedor o `unknown`, una posible subfamilia de versión (`version_subfamily`) y un campo `reason` (por ejemplo, `abstained` o `feature_unavailable`). El autor lo describe como un clasificador de "source-pipeline": las etiquetas corresponden a pipelines completos de generación y exportación, no a modelos individuales.
 
-No se han publicado en la información disponible el número de tokens, la composición del dataset de entrenamiento, ni detalles sobre etapas de RLHF o DPO (no aplicables a un modelo de clasificación). Sí se referencia el dataset `wiltodelta/ai-image-detector-false-positives-bench` y dos bancos de evaluación: el benchmark abierto `raiw-open-578` y un test sellado `raiw-locked-test` de 4.421 imágenes padre. El modelo está etiquetado como `finetune` de `OwensLab/commfor-model-384`.
+No hay información detallada en la model card sobre número de tokens, composición del dataset de entrenamiento, uso de RLHF/DPO ni técnicas de decodificación especulativa o atención lineal. Sí se cita un dataset asociado, `wiltodelta/ai-image-detector-false-positives-bench`, y dos conjuntos de evaluación: el benchmark abierto de 578 imágenes (200 trampas no-AI + 378 imágenes AI nativas y transcodificadas) y un test sellado de 4.421 imágenes padre. La inferencia en CPU usa NumPy y ONNX Runtime.
 
 ## Capacidades
 
-- Detección binaria de imágenes generadas por IA a partir de píxeles, con puntuación `synthetic_detected`.
-- Atribución de proveedor multi-familia: OpenAI / GPT-Image / DALL-E, Google / Imagen, Flux, Midjourney, Stable Diffusion, Ideogram, Firefly, Seedream, Grok, además de etiqueta `unknown`.
-- Identificación opcional de la subfamilia de versión del modelo generador cuando la evidencia es suficiente.
-- Clasificación open-set: el modelo puede abstenerse y devolver `unknown` con un motivo explícito (`abstained`, `feature_unavailable`).
-- Ejecución en CPU sin GPU mediante ONNX Runtime y NumPy, pensada para escaneo de imágenes sueltas o de carpetas completas.
-- Interfaz de paquete Python y CLI (`pip install raiw-source-classify`; `raiw-source-classify image.jpg --json`) con salida JSON estructurada.
-- Inferencia offline: posibilidad de usar un bundle de pesos local mediante la variable de entorno `RAIW_SOURCE_CLASSIFY_WEIGHTS`.
-- Integración con Transformers mediante `pipeline` usando el ID del modelo (requiere configuración y módulos Python personalizados).
+- Detección de imágenes generadas por IA a partir de píxeles, con umbrales de decisión sobre `synthetic_detected`.
+- Atribución de proveedor: OpenAI (GPT-Image, DALL-E), Google (Imagen), Flux, Midjourney, Stable Diffusion, Ideogram, Firefly, Seedream y Grok, con 10 familias más versión según el autor.
+- Clasificación abierta: devuelve `unknown` cuando la evidencia de píxeles no permite nombrar proveedor o versión, y puede abstenerse (`reason: abstained`).
+- Señal de detección independiente de la atribución: una imagen reescalada puede parecer sintética aunque el proveedor quede como `unknown`.
+- Ejecución en CPU mediante ONNX Runtime y NumPy, tanto desde Python/CLI como en modo offline con el bundle de pesos.
+- Integración con el pipeline `image-classification` de Transformers mediante el ID del modelo y sus módulos personalizados.
+- Salida en JSON desde la CLI (`raiw-source-classify image.jpg --json`).
+- No soporta autenticación de metadatos, verificación de Content Credentials, ni detección o decodificación de SynthID o marcas de agua invisibles (`watermark_truth="unknown"`).
+- Capacidades multilingües, tool calling, agentes y razonamiento multi-paso: no disponibles (no aplican a este tipo de modelo).
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas: el detector permite marcar imágenes subidas por usuarios como probablemente generadas por IA con FPR del 0 % sobre las 200 trampas no-AI del benchmark (fotos de cámara, capturas de UI, diagramas científicos y documentos escaneados), reduciendo falsos positivos en contenido legítimo no-AI.
-- Forense de imágenes y análisis periodístico: combinar el veredicto binario `synthetic_detected` con el campo de proveedor y la subfamilia de versión permite recabar indicios de origen antes de verificar credenciales de contenido firmadas por separado.
-- Clasificación por lotes de archivos en archivos digitales o repositorios: la CLI puede escanear una carpeta completa en CPU, con ~354 ms por imagen en el benchmark del autor, lo que permite auditar colecciones sin infraestructura GPU.
-- Redacción editorial y verificación previa a publicación: el modelo puede usarse en un paso previo a la publicación para señalar imágenes sospechosas y derivarlas a revisión humana cuando el resultado sea `unknown` o `abstained`.
-- Pipelines de atribución de contenido en productos de IA: cuando la evidencia en píxeles es fuerte, la etiqueta de proveedor puede alimentar sistemas de trazabilidad de contenido o informes de auditoría.
-- Integración en servicios de plataforma sin GPU: al ejecutarse en CPU con ONNX Runtime y ocupar 61,3 MB el bundle de pesos, encaja en microservicios o contenedores ligeros de despliegue.
-- Evaluación comparativa de detectores: el modelo está integrado en el benchmark abierto de 20 modelos y su leaderboard, útil para investigadores que quieran reproducir comparativas.
+- Moderación de contenido generado por IA en plataformas: clasificar imágenes subidas por usuarios para marcar posibles imágenes sintéticas y, cuando la evidencia sea fuerte, indicar el proveedor probable; la ejecución en CPU permite desplegarlo en servidores sin GPU.
+- Flujos de verificación editorial y periodismo: análisis previo de imágenes recibidas de fuentes externas para señalar candidatas a revisión humana, teniendo en cuenta que la atribución es probabilística y no una prueba de autoría.
+- Auditoría de dataset para entrenamiento: escaneo masivo de carpetas de imágenes para estimar la proporción de contenido sintético y su distribución por proveedor antes de usar el dataset en entrenamiento o evaluación.
+- Sistemas de confianza y seguridad en marketplaces: filtrado de fotos de producto o perfiles falsos, aprovechando que el modelo mantiene un FPR del 0,0 % en las 200 trampas no-AI del benchmark abierto.
+- Investigación en forense de imágenes: comparar resultados del modelo con otros detectores del leaderboard de 20 modelos para estudiar sesgos entre proveedores y regímenes de transcodificación.
+- Pipelines de cumplimiento y etiquetado de contenido: combinar la puntuación de detección con la etiqueta de proveedor para generar informes JSON de procedencia estimada en flujos internos de revisión.
+- Herramientas de escritorio offline: integrar el bundle `multi-provider-source-v12.npz` en aplicaciones sin conexión para revisar imágenes localmente con el CLI o la API de Python.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados) en su model-index:
+Resultados declarados por el autor (no verificados de forma independiente; `verified: false` en el model-index):
 
-| Benchmark | Metrica | Valor | Verificado |
-|---|---|---|---|
-| Open 578-Image Multi-Regime AI Detector Benchmark (200 trampas no-AI + 378 AI) | Non-AI False Positive Rate (200 trampas) | 0,0 % | No |
-| Open 578-Image Multi-Regime AI Detector Benchmark | Precision | 100 % | No |
-| Open 578-Image Multi-Regime AI Detector Benchmark | Overall AI Recall (378) | 84,9 % | No |
-| Open 578-Image Multi-Regime AI Detector Benchmark | Native AI Recall (125) | 96,0 % | No |
-| Open 578-Image Multi-Regime AI Detector Benchmark | Transcoded Arena AI Recall (253) | 79,4 % | No |
-| Sealed Locked Test (4.421 padres) | ROC-AUC (Native) | 0,9996 | No |
-| Sealed Locked Test (4.421 padres) | Native Synthetic Recall | 97,16 % | No |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| Open 578-Image Multi-Regime AI Detector Benchmark (200 trampas no-AI + 378 AI) | Non-AI False Positive Rate (200 trampas) | 0,0 % |
+| Open 578-Image Multi-Regime AI Detector Benchmark | Precision | 100 % |
+| Open 578-Image Multi-Regime AI Detector Benchmark | Overall AI Recall (378) | 84,9 % |
+| Open 578-Image Multi-Regime AI Detector Benchmark | Native AI Recall (125) | 96 % |
+| Open 578-Image Multi-Regime AI Detector Benchmark | Transcoded Arena AI Recall (253) | 79,4 % |
+| Sealed Locked Test (4.421 padres) | ROC-AUC (Native) | 0,9996 |
+| Sealed Locked Test (4.421 padres) | Native Synthetic Recall | 97,16 % |
 
-Según la tabla comparativa del autor en la model card (20-detector benchmark), el modelo reporta 354 ms por imagen en CPU y 61,3 MB de pesos, frente a `s-gehring/detectra-openfake` (91,5 % de recall AI, pero licencia CC-BY-NC-4.0 no comercial y sin atribución de proveedor) y `OwensLab/commfor-model-384` (57,1 % de recall AI, licencia MIT, sin atribución de proveedor). La tabla de la model card se interrumpe en la tercera fila, por lo que no se dispone de más comparaciones completas.
+Comparación con otros detectores en el mismo benchmark abierto (según la tabla de la model card):
+
+| Modelo | Licencia | Pesos | CPU ms | Non-AI FPR (200 trampas) | AI Recall (378) | Provider + version |
+|---|---|---:|---:|---:|---:|---|
+| `wiltodelta/raiw-source-classify` | Apache-2.0 | 61,3 MB | 354 ms | 0,0 % | 84,9 % (96,0 % native) | 10 familias + versión |
+| `s-gehring/detectra-openfake` | CC-BY-NC-4.0 (no comercial) | 29 MB | 305 ms | 0,0 % | 91,5 % | No |
+| `OwensLab/commfor-model-384` | MIT | 83 MB | 260 ms | 0,0 % | 57,1 % | No |
+| `abacusai/Smaug-AI-I…` (entrada truncada en la model card) | no disponible | no disponible | no disponible | no disponible | no disponible | No |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo está diseñado para CPU con ONNX Runtime y NumPy; el benchmark del autor reporta ~354 ms por imagen.
-- VRAM estimada: no aplica en el flujo principal, que es CPU-only; no se proporcionan estimaciones de VRAM en la información disponible.
-- GPU recomendadas: no disponibles; el modelo no está presentado como orientado a GPU.
-- Cabida en GPU consumer: no aplica al flujo principal documentado (CPU).
-- Opciones de despliegue: paquete pip/CLI `raiw-source-classify`, ONNX Runtime en CPU, bundle offline `.npz` con `RAIW_SOURCE_CLASSIFY_WEIGHTS`, y pipeline de Transformers mediante el ID del modelo.
-- Latencia y throughput estimados: 354 ms por imagen en CPU según el benchmark abierto del autor; el resto de las métricas de latencia y throughput no están disponibles.
+- VRAM: no requiere GPU; la inferencia está pensada para CPU con ONNX Runtime y NumPy.
+- Bundle de pesos: 61,3 MB (`multi-provider-source-v12.npz`), frente a los 4,1 GB del repositorio completo de Transformers.
+- Rendimiento en CPU reportado por el autor: aproximadamente 354 ms por imagen en el benchmark de 20 detectores.
+- GPU recomendadas: no disponibles ni necesarias; cualquier CPU razonable es suficiente. No hay datos de latencia en GPU.
+- Consumer GPU: no aplica (el modelo está optimizado para CPU).
+- Opciones de despliegue: paquete PyPI `raiw-source-classify` (Python y CLI), ejecución offline con `RAIW_SOURCE_CLASSIFY_WEIGHTS`, pipeline de Transformers con el ID del modelo y módulos personalizados, y exportación ONNX.
+- Latencia y throughput: 354 ms/imagen en CPU según la tabla del autor; no se publican cifras de throughput por lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Licencia | Pesos | CPU ms | Non-AI FPR (200 trampas) | AI Recall (378) | Proveedor + version |
-|---|---|---|---|---|---|---|
-| `wiltodelta/raiw-source-classify` | Apache-2.0 | 61,3 MB | 354 ms | 0,0 % | 84,9 % (96,0 % nativo) | 10 familias + version |
-| `s-gehring/detectra-openfake` | CC-BY-NC-4.0 (no comercial) | 29 MB | 305 ms | 0,0 % | 91,5 % | No |
-| `OwensLab/commfor-model-384` | MIT | 83 MB | 260 ms | 0,0 % | 57,1 % | No |
+| Modelo | Parámetros | Contexto | Rendimiento (benchmark abierto 578) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `wiltodelta/raiw-source-classify` | no disponible | no aplica | FPR 0,0 %, recall 84,9 % (96 % native), atribución 10 familias + versión | Apache-2.0 | Hugging Face, PyPI, releases de GitHub |
+| `s-gehring/detectra-openfake` | no disponible | no aplica | FPR 0,0 %, recall 91,5 %, sin atribución de proveedor | CC-BY-NC-4.0 (no comercial) | Hugging Face |
+| `OwensLab/commfor-model-384` | no disponible | no aplica | FPR 0,0 %, recall 57,1 %, sin atribución de proveedor | MIT | Hugging Face |
+| `abacusai/Smaug-AI-I…` | no disponible | no aplica | no disponible (entrada truncada en la model card) | no disponible | no disponible |
 
-Datos tomados de la tabla comparativa del autor en la model card; la tabla original está incompleta en la información disponible, por lo que no se dispone de más comparadores del benchmark de 20 detectores.
+`raiw-source-classify` se diferencia de los detectores binarios por añadir atribución de proveedor y versión y por su licencia Apache-2.0, con un recall total inferior al de `detectra-openfake` pero con capacidad de atribución que este no ofrece.
 
 ## Limitaciones y advertencias
 
-- No es un detector de SynthID ni decodifica ni verifica cargas de marca de agua criptográficas o invisibles: el campo `watermark_truth` es `unknown`. Un resultado `unknown` no implica ausencia de SynthID, y una etiqueta de proveedor no prueba su presencia.
-- La estimación procede únicamente de píxeles: no autentica metadatos ni prueba quién creó la imagen. Las afirmaciones de origen firmadas deben verificarse por separado con credenciales de contenido.
-- Las etiquetas describen pipelines completos de generación y exportación, por lo que pueden estar confundidas por renderizador, geometría, codificación, postprocesado y estado de marca de agua. Una imagen reescalada puede seguir pareciendo sintética aunque el proveedor sea `unknown`.
-- Un resultado negativo puede omitir imágenes de IA (falsos negativos); el recall global declarado es del 84,9 %, y baja al 79,4 % en imágenes AI transcodificadas.
-- Riesgo de abstención: si `reason` es `feature_unavailable`, el clasificador no pudo evaluar la imagen.
-- No se dispone de datos sobre sesgos demográficos o de otra índole, ni sobre idiomas soportados distintos de las etiquetas en inglés.
-- Licencia Apache-2.0 permite uso comercial con las obligaciones habituales de atribución y notificación de cambios; consultar el texto exacto de la licencia.
-- Los resultados de benchmark son declarados por el autor con `verified: false`, por lo que conviene tratarlos como no auditados de forma independiente.
-- El repositorio ocupa 4,1 GB aunque el bundle de pesos sea de 61,3 MB; prever espacio para archivos auxiliares y para Transformers.
+- No verifica metadatos ni Content Credentials; solo estima a partir de píxeles.
+- No es un detector de SynthID ni decodifica marcas de agua invisibles o criptográficas; `watermark_truth="unknown"` y `unknown` no implica ausencia de SynthID.
+- Las etiquetas confunden pipelines completos de generación y exportación: renderizado, geometría, codificación, post-procesado y estado de marca de agua pueden alterar la atribución.
+- Un resultado negativo puede omitir imágenes generadas por IA (recall del 79,4 % en imágenes AI transcodificadas del benchmark abierto).
+- Una imagen reescalada puede clasificarse como sintética aunque el proveedor quede como `unknown`.
+- El clasificador puede abstenerse (`reason: abstained`) o fallar al evaluar (`reason: feature_unavailable`).
+- Las métricas del model-index están marcadas como `verified: false`: son declaradas por el autor y no verificadas de forma independiente.
+- Uso comercial permitido por la licencia Apache-2.0, pero el modelo base y el dataset asociado tienen sus propias licencias que conviene revisar.
+- Sesgos conocidos y cobertura de idiomas: no disponibles en la información proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wiltodelta/raiw-source-classify
-- Archivos del repositorio: https://huggingface.co/wiltodelta/raiw-source-classify/tree/main
-- Leaderboard de 20 detectores: https://huggingface.co/spaces/wiltodelta/ai-image-detector-leaderboard
-- Liberación de pesos en GitHub: https://github.com/wiltodelta/raiw-source-classify/releases
-- Repositorio `remove-ai-watermarks`: https://github.com/wiltodelta/remove-ai-watermarks
-- Notebook de demostración: https://colab.research.google.com/github/wiltodelta/raiw-source-classify/blob/main/demo.ipynb
+- Archivos del repositorio en Hugging Face: https://huggingface.co/wiltodelta/raiw-source-classify/tree/main
+- PyPI: https://pypi.org/project/raiw-source-classify/
+- GitHub del modelo: https://github.com/wiltodelta/raiw-source-classify
+- Releases de pesos: https://github.com/wiltodelta/raiw-source-classify/releases/latest
+- Leaderboard interactivo de 20 detectores: https://huggingface.co/spaces/wiltodelta/ai-image-detector-leaderboard
+- Demo en Colab: https://colab.research.google.com/github/wiltodelta/raiw-source-classify/blob/main/demo.ipynb
 - Página del proyecto: https://wiltodelta.com/projects/raiw-source-classify/
-- Sitio del autor: https://wiltodelta.com/
-- Proyecto raiw.cc: https://raiw.cc
-- Paquete en PyPI: no disponible (referenciado por nombre en la model card: `raiw-source-classify`)
+- Proyecto remove-ai-watermarks: https://github.com/wiltodelta/remove-ai-watermarks
+- raiw.cc: https://raiw.cc
+- Autor: https://wiltodelta.com/
+- Dataset asociado: https://huggingface.co/datasets/wiltodelta/ai-image-detector-false-positives-bench
+- Modelo base: https://huggingface.co/OwensLab/commfor-model-384

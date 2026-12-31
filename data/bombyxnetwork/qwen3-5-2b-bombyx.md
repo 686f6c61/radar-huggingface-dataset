@@ -2,91 +2,94 @@
 
 ## Resumen
 
-Qwen3.5-2B-bombyx es una configuración certificada de pesos y manifiesto de pasarela para el modelo base Qwen/Qwen3.5-2B (revisión fijada `15852e8c16360a2fea060d615a32b45270f8a8fc`), publicada por BombyxNetwork. No es un modelo reentrenado: se trata de una cuantización simétrica por fila en `int7` (`w8a8-int7-pouw-all`) aplicada a todas las capas lineales del transformer, pensada para ejecutarse dentro de la red de proveedores Bombyx con prueba de trabajo útil (PoUW, NoisyGEMM) sobre CUDA (sm61+), Metal y CPU x86/ARM.
+BombyxNetwork/Qwen3.5-2B-bombyx es un ajuste derivado de Qwen/Qwen3.5-2B, un modelo de generacion de texto de aproximadamente 1.882 MB de parametros (1.881.825.088 parametros segun los metadatos del Hub) orientado a inferencia en precision reducida. El autor, BombyxNetwork, publica pesos calibrados mediante SmoothQuant y QAT-LoRA para cuantizacion int7 con cuantizacion simetrica por fila en el rango [-63, 63], con el objetivo de reducir la perdida de calidad frente al modelo base en BF16.
 
-El repositorio contiene un `manifest.json` y la configuración de inferencia, no los pesos completos (tamaño del repo: 0.0 GB); el proveedor debe descargar los pesos originales de Qwen/Qwen3.5-2B en la revisión indicada. Su relevancia es de nicho: sirve a operadores que quieran minar bloques de la red Bombyx mientras sirven inferencia con resultados bit-exactos respecto a la cuantización de referencia.
+La propuesta del proyecto Bombyx (PoUW, proof of useful work) es servir como pesos "int7-ready" listos para ejecutarse con los runtimes bombyx-worker, bombyx-cuda y bombyx-metal, manteniendo compatibilidad con transformers y vLLM. Los pesos se exportan como safetensors en BF16 estandar, con los deltas de QAT y la calibracion SmoothQuant fusionados en capas nn.Linear y RMSNorm convencionales, de modo que no hay sobrecoste en tiempo de ejecucion y no se requiere codigo personalizado para cargar el modelo.
 
-Los límites operativos publicados son 8.192 tokens de entrada, 512 tokens de salida máxima y 64 líneas por lote, con precios de pasarela de 0,01 BOMX/1k tokens de entrada y 0,04 BOMX/1k tokens de salida.
+Su relevancia actual es acotada: es un artefacto reciente (creado el 28 de diciembre de 2026) con muy poca traccion (108 descargas, 1 like) y documentacion centrada en metricas de calibracion, no en capacidades. Resulta util para quien necesite evaluar una ruta de cuantizacion int7 sobre Qwen3.5-2B sin modificar el modelo base, pero no sustituye a las fuentes oficiales para datos de arquitectura, contexto o licencia aplicada al base.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-2B) |
-| Parámetros totales | 2B (modelo base; no se detalla desglose) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 8.192 tokens de entrada (límite de la pasarela Bombyx); 512 tokens de salida máxima |
-| Tipos de cuantización | int7 simétrico por fila (`w8a8-int7-pouw-all`, perfil `pouw-int7-all-profile4`) |
+| Arquitectura | Transformer derivada de Qwen3.5 (tipo de pesos qwen3_5_text); detalles de la arquitectura base no disponibles |
+| Parametros totales | 1.881.825.088 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Int7 simetrico por fila [-63, 63] calibrado (SmoothQuant + QAT-LoRA); pesos publicados en BF16 safetensors |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | No se distribuyen pesos en el repo (0.0 GB); manifiesto `manifest.json` que referencia los pesos de Qwen/Qwen3.5-2B en la revisión `15852e8c16360a2fea060d615a32b45270f8a8fc` |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (BF16, nn.Linear y RMSNorm estandar) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen/Qwen3.5-2B, un transformer de 2B parámetros; esta ficha no aporta detalles adicionales sobre capas, atención o composición del dataset de entrenamiento del modelo base. Lo específico de esta publicación es la capa de cuantización: cuantización simétrica por fila a `int7` sobre todas las capas lineales del transformer, con kernel NoisyGEMM que ejecuta la prueba de trabajo útil (PoUW) de Bombyx de forma simultánea a la inferencia, con resultado bit-exacto frente a la referencia int7.
+El modelo hereda la arquitectura de Qwen/Qwen3.5-2B (tipo de pesos `qwen3_5_text`, libreria `bombyx` en el Hub). La model card no detalla dimensiones de capas, atencion, contexto nativo ni composicion del dataset del modelo base, por lo que esos datos deben consultarse en la ficha oficial de Qwen.
 
-No consta información sobre datos de entrenamiento, RLHF, DPO ni innovaciones de atención o decodificación especulativa en esta publicación. El perfil de kernel es `pouw-int7-pouw-all-profile4` y el tokenizer se fija por SHA-256 (`5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42`), lo que garantiza reproducibilidad entre proveedores. La relación con el modelo base es de cuantización (`base_model_relation: quantized`).
+El entrenamiento declarado por BombyxNetwork consiste en una fase de calibracion y ajuste de cuantizacion: SmoothQuant con `alpha=0.0` y `alpha_down=0.5`, seguido de un LoRA de rango 64 (`lora_alpha=128.0`) entrenado sobre 3.061 secuencias con 62.624.000 parametros entrenables durante 969,2 segundos en CUDA, evaluado sobre cuantizacion int7 exacta por fila. Los resultados notificados son una KL media frente a BF16 de 0,042861 (Top-1 match 62,174 %) frente a 0,046624 de SmoothQuant sin QAT y 0,078587 de int7 sin calibrar, lo que supone una reduccion del 45,46 % del KL respecto a la cuantizacion ingenua. No se informa de RLHF, DPO ni datos de preentrenamiento propios. El SHA-256 del safetensors publicado es `482a37aff0129632cc17e1380439833cc2847dc9715ab02a34328a56a16107bf`.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, tags `conversational`).
-- Inferencia bit-exacta en int7 respecto al perfil de referencia, en CUDA (sm61+), Apple Metal y CPU x86/ARM.
-- Ejecución simultánea de PoUW (minado de bloques Bombyx) mientras se sirve tráfico, mediante kernels NoisyGEMM con `__dp4a` en CUDA.
-- Servicio a través de pasarela con precios, límites de contexto y de salida definidos por el manifiesto.
-- Soporte de tool calling, agentes, visión, audio, razonamiento explícito o modo thinking: no disponible en la información proporcionada.
-- Multilingüismo: no disponible.
+- Generacion de texto y razonamiento heredados de Qwen/Qwen3.5-2B; la model card no detalla las capacidades especificas del base.
+- Ejecucion en precision mixta BF16 y en int7 calibrado mediante los runtimes bombyx (worker, cuda, metal).
+- Compatibilidad declarada con transformers y vLLM para inferencia estandar con pesos BF16.
+- Soporte de tool calling / function calling: no disponible (no confirmado en la informacion proporcionada).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Multilingue: no disponible (no se declara lista de idiomas).
+- Capacidades especiales (vision, audio, thinking mode): no disponible, con la salvedad de que el modelo base pertenece a la familia Qwen3.5 y la ficha no aclara que capacidades conserva.
 
 ## Casos de uso
 
-- Operación de un proveedor Bombyx: desplegar el contenedor `ghcr.io/bombyxnetwork/bombyx-worker:cuda` con el `manifest.json` de este repo y los pesos de Qwen/Qwen3.5-2B en la revisión fijada, sirviendo peticiones de la red a la vez que se minan bloques.
-- Monetización de GPU de escritorio: en una RTX 4090 el perfil mide 184 tok/s en modo plano y 148 tok/s con minado activo, lo que permite cubrir carga de inferencia pequeña con retorno adicional.
-- Inferencia en Mac con Apple Silicon: la ruta `bombyx-metal` ofrece 15,0 tok/s en un único flujo en M4 Max, con una mejora de 3,8x en GEMM frente a CPU, adecuada para prototipos locales y nodos ligeros.
-- Verificación de reproducibilidad de cuantización: el tokenizer fijado por SHA-256 y la cuantización bit-exacta permiten validar que dos proveedores devuelven salidas idénticas para el mismo prompt, útil para auditoría de operadores.
-- Chat conversacional de longitud acotada: los límites de 8.192 tokens de entrada y 512 de salida encajan en asistentes y resúmenes de documentos breves servidos por la pasarela a 0,01/0,04 BOMX por 1k tokens.
-- Evaluación de costes de pasarela: con precio por token fijo, es un banco de pruebas para estimar el coste de cargas del tipo preguntas frecuentes o clasificación de texto antes de migrar a modelos mayores.
+- Evaluacion de pipelines de cuantizacion int7: usar este checkpoint como referencia calibrada frente a Qwen3.5-2B en BF16 para medir KL y Top-1 match en tareas propias antes de desplegar int7 en produccion.
+- Despliegue en nodos Bombyx PoUW: los pesos encajan en los runtimes bombyx-worker/cuda/metal sin cambios de codigo, al exportarse como nn.Linear y RMSNorm estandar.
+- Servidor de texto en GPU de gama media: al ser un modelo de ~1.900 millones de parametros, cabe en memoria de GPUs consumer para pruebas de generacion a baja concurrencia.
+- Prototipado con vLLM o transformers: la compatibilidad declarada permite integrar el checkpoint en servidores de inferencia existentes sin adaptadores personalizados.
+- Bateria de pruebas de regresion de calidad: comparar las salidas del modelo calibrado con las del base Qwen3.5-2B en BF16 para detectar degradaciones introducidas por la cuantizacion.
+- Integracion en herramientas de terceros que consumen safetensors BF16 (pipelines de evaluacion, harness de benchmarks).
+- Usos conversacionales o de codigo en produccion: solo adecuados tras validar las capacidades del modelo base, ya que esta ficha no documenta tool calling, agentes ni contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K ni similares) en la información disponible. Los únicos datos medidos son de rendimiento del kernel:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La unica evaluacion numérica presente es el impacto de la cuantizacion:
 
-| Hardware | Backend | Throughput | Notas |
-|---|---|---:|---|
-| NVIDIA RTX 4090 | `bombyx-worker:cuda` (`__dp4a`, device-direct) | 148 tok/s con minado / 184 tok/s en modo plano (batch=16) | int7 bit-exacto, mina bloques mientras sirve |
-| Apple M4 Max | `bombyx-metal` (Metal) | 15,0 tok/s (flujo único) | int7 bit-exacto, 3,8x de mejora en GEMM frente a CPU |
+| Etapa | KL media vs BF16 | Top-1 match |
+|---|---|---|
+| Int7 naive (sin calibrar) | 0,078587 | 53,613 % |
+| SmoothQuant int7 (alpha=0.0, alpha_down=0.5) | 0,046624 | 65,788 % |
+| SmoothQuant + QAT-LoRA (fusionado) | 0,042861 | 62,174 % |
+
+Reduccion total de KL frente a int7 naive: -45,46 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no publicada. Para un modelo de 2B en int7 puede estimarse por cálculo propio (aproximadamente 2 GB de pesos más activaciones y overhead del runtime), pero el autor no aporta cifra.
-- GPU soportadas: NVIDIA con CUDA sm61+ (la RTX 4090 es la única medida) y Apple Silicon con Metal (M4 Max medido).
-- CPU: x86 y ARM soportados; el manifiesto cita la ruta CPU como respaldo.
-- Cabe en GPU de consumo: sí, cualquier NVIDIA sm61+ con memoria suficiente para un 2B en 7 bits y Apple Silicon compatibles con Metal.
-- Opciones de despliegue: contenedor oficial `ghcr.io/bombyxnetwork/bombyx-worker:cuda` y runtime `bombyx-metal`; no consta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 148/184 tok/s en RTX 4090 con batch 16; 15,0 tok/s por flujo en M4 Max. Latencia por token no publicada.
+- VRAM estimada para inferencia en BF16: alrededor de 3,8 GB para pesos (coincide con el tamano del repo, 3,8 GB), mas cache KV.
+- VRAM estimada en int7: no confirmada en la informacion proporcionada; el formato int7 reduce el peso teorico a aproximadamente la mitad del BF16.
+- GPU recomendadas: no especificadas por el autor. Para BF16, cualquier GPU con 8 GB o mas de VRAM deberia ser suficiente para un batch pequeno, asumiendo que el contexto lo permita (valor de contexto no disponible).
+- GPU consumer: un modelo de 1,9 B en BF16 a 3,8 GB deberia caber en GPUs consumer de 8 GB o superiores (por ejemplo, seria esperable en RTX 3060/4060/4090); sin datos oficiales publicados.
+- Opciones de despliegue: bombyx-worker, bombyx-cuda, bombyx-metal (declarados), transformers y vLLM (declarados compatibles). Soporte de llama.cpp, Ollama o TGI: no disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay datos de calidad publicados para esta variante que permitan comparar rendimiento con otros modelos. A nivel estructural:
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BombyxNetwork/Qwen3.5-2B-bombyx | 2B | 8.192 entrada / 512 salida (pasarela) | Apache-2.0 | Manifiesto de cuantización; pesos no incluidos |
-| Qwen/Qwen3.5-2B (modelo base) | 2B | El del modelo base (no disponible aquí; valores de la pasarela no aplican) | Apache-2.0 | Pesos originales en Hugging Face |
-| Otras cuantizaciones de Qwen3.5-2B | 2B | Las del runtime elegido | Según cuantización | no disponible en la información proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BombyxNetwork/Qwen3.5-2B-bombyx | 1.881.825.088 | no disponible | Sin benchmarks de tarea; KL 0,042861 vs BF16 en int7 | apache-2.0 | Hugging Face (108 descargas) |
+| Qwen/Qwen3.5-2B (base) | ~1.900 M (mismo orden) | no disponible en la informacion proporcionada | Referencia BF16; sin datos aquí | no disponible en la informacion proporcionada | Hugging Face (modelo oficial) |
+| Otras variantes cuantizadas de Qwen3.5-2B | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Los pesos no están en el repositorio (0.0 GB): este repo solo puede usarse junto con los pesos originales de Qwen/Qwen3.5-2B en la revisión fijada; no carga ni funciona de forma autónoma.
-- El contexto efectivo queda recortado a 8.192 tokens de entrada y 512 de salida máxima por petición, por debajo de lo que normalmente ofrece un modelo de 2B, lo que descarta tareas de documentos largos.
-- Licencia Apache-2.0, permisiva para uso comercial, pero el modelo base pertence a Qwen; conviene verificar condiciones del modelo base y de la pasarela Bombyx por separado.
-- Al ser una cuantización int7 con kernel propio, la salida puede diferir de la del modelo en fp16/bf16; la garantía de bit-exactitud es frente a la referencia int7 de Bombyx, no frente al modelo original.
-- Riesgo de alucinación inherente a un modelo de 2B; no hay benchmarks de calidad que permitan acotarlo.
-- Idiomas soportados no publicados: no hay garantía de comportamiento en castellano específicamente.
-- Dependencia de la pasarela y del runtime: la inferencia fuera del worker de Bombyx no está documentada.
-- Cero descargas y cero likes en el momento de la recogida; proyecto reciente (creado y actualizado el 2026-12-28), sin evidencias externas de uso en producción.
+- La model card no documenta sesgos, idiomas ni comportamiento del modelo base; cualquier evaluacion de sesgo debe heredarse del estudio de Qwen/Qwen3.5-2B.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; los modelos de ~2 B suelen degradar tareas de razonamiento largo y hechos.
+- La cuantizacion int7 reduce calidad frente a BF16 (KL 0,042861, Top-1 match 62,174 % segun el autor); para tareas sensibles es preferible BF16.
+- Longitud de contexto no disponible: limita planificar cargas con contexto largo.
+- Licencia declarada apache-2.0 en el Hub, pero no se incluye el contenido del archivo de licencia en la informacion proporcionada; para uso comercial conviene verificar los terminos del modelo base Qwen3.5-2B.
+- Proyecto incipiente: 108 descargas y 1 like, creado el 28 de diciembre de 2026; sin garantias de mantenimiento ni soporte.
+- Compatibilidad con llama.cpp/Ollama no confirmada.
+- La metrica Top-1 match empeora ligeramente con QAT-LoRA frente a SmoothQuant puro (62,174 % frente a 65,788 %) aunque la KL media mejora; el autor no analiza esta discrepancia.
+- No se especifican requisitos de licencia o atribucion adicionales para los runtimes bombyx.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BombyxNetwork/Qwen3.5-2B-bombyx
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Documentación de proveedores: https://docs.bombyx.network
-- Imagen de contenedor: ghcr.io/bombyxnetwork/bombyx-worker:cuda
+- Paper, blog, repositorio de codigo y demo: no disponibles en la informacion proporcionada.

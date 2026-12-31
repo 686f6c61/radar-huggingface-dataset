@@ -9,7 +9,7 @@
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "hyperflare",
   "languages": [],
   "tags": [
     "hyperflare",

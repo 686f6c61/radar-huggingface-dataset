@@ -2,104 +2,101 @@
 
 ## Resumen
 
-Foundation-Sec-8B-GGUF es la redistribución en formato GGUF del modelo Foundation-Sec-8B, un modelo de lenguaje de 8.031.309.888 parámetros (8,03 B) especializado en ciberseguridad y desarrollado por fdtn-ai, sobre la base de Llama 3.1 8B de Meta. La conversión a GGUF la realiza ggufvault mediante `llama.cpp` con cuantizaciones estáticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M), lo que permite ejecutar el modelo en local con Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+Foundation-Sec-8B-GGUF es la version cuantizada en formato GGUF del modelo Foundation-Sec-8B, desarrollado originalmente por fdtn-ai y derivado de la arquitectura Llama 3.1 8B. Esta variante ha sido producida por el usuario ggufvault mediante conversion estatica con llama.cpp, y su proposito es facilitar el despliegue local del modelo en herramientas como Ollama, LM Studio, Jan y llama.cpp, sin necesidad de infraestructura de servidor.
 
-El modelo resuelve el problema de desplegar capacidades de analista de seguridad (clasificación de inteligencia de amenazas, razonamiento sobre informes CTI) en hardware de consumo, sin depender de APIs propietarias. La relevancia actual radica en que combina una ventana de contexto de 131.072 tokens con pesos bajo licencia Apache 2.0 y formatos cuantizados de 5,36 GB a 8,54 GB.
+El modelo base esta especializado en tareas de ciberseguridad, con enfasis en inteligencia de amenazas (CTI, Cyber Threat Intelligence), y se distribuye bajo licencia Apache 2.0. Con 8.031 millones de parametros y una ventana de contexto de 131.072 tokens, cubre casos de analisis de amenazas, clasificacion de incidentes y generacion de informes tecnicos de seguridad.
 
-El repositorio tiene 1.804 descargas y 0 likes en el momento de la consulta, con un tamaño total de 26,9 GB y fecha de actualización del 28 de diciembre de 2026.
+Su relevancia actual radica en que ofrece una alternativa cuantizada y ejecutable en hardware de consumo para tareas de seguridad que normalmente requieren modelos de mayor tamano o servicios en la nube, manteniendo un rendimiento competitivo frente a Llama 3.1 8B y acercandose a Llama 3.1 70B en benchmarks especificos de ciberseguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer decoder-only, linaje Llama 3.1 8B) |
-| Parametros totales | 8.031.309.888 (8,03 B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 131.072 tokens (128 K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticos via llama.cpp) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repositorio base en safetensors, no incluido aqui) |
+| Arquitectura | LlamaForCausalLM (transformer decoder-only) |
+| Parametros totales | 8.031.309.888 (8.03B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); variantes iMatrix IQ4_NL, IQ4_XS, IQ3_M en repositorio separado |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de tipo `LlamaForCausalLM` con 8,03 B de parametros densos y ventana maxima de 131.072 tokens, heredera de la arquitectura Llama 3.1 8B. No se dispone de informacion detallada en la documentacion proporcionada sobre el proceso de entrenamiento del modelo base fdtn-ai/Foundation-Sec-8B (numero de tokens, composicion del dataset, uso de RLHF o DPO).
+El modelo sigue la arquitectura LlamaForCausalLM de tipo transformer decoder-only, heredada de Llama 3.1 8B, con 8.031 millones de parametros y una ventana de contexto maxima de 131.072 tokens. La version GGUF aqui descrita es una conversion estatica mediante llama.cpp con cuantizacion K-Quant en cuatro niveles (Q8_0, Q6_K, Q5_K_M y Q4_K_M), calibrada con el corpus bartowski_v6 (mezcla hibrida de chat, tool calling, codigo y chain-of-thought).
 
-Para la generacion de los archivos GGUF se empleo una conversion estática K-Quant con `llama.cpp` y un corpus de calibracion denominado "bartowski_v6 — GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)", que combina `calibration_datav5.txt` de Bartowski, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El objetivo declarado es una mezcla estratificada multidominio de chat multiturno, function calling, razonamiento matematico encadenado y fragmentos de codigo. Ademas, ggufvault ofrece aparte cuantizaciones con iMatrix (`IQ4_NL`, `IQ4_XS`, `IQ3_M`) en el repositorio `ggufvault/Foundation-Sec-8B-i1-GGUF`.
+El corpus de calibracion combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, lo que busca preservar precision en conversacion multi-turno, llamadas a funciones, razonamiento matematico y fragmentos de codigo. No se dispone de informacion detallada sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset original, uso de RLHF o DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento sobre contenido de ciberseguridad (inteligencia de amenazas, analisis de incidentes).
-- Razonamiento matematico encadenado (el corpus de calibracion incluye GSM8K).
-- Generacion de codigo y snippets de programacion Python (`python_code_instructions_18k_alpaca`).
-- Soporte de tool calling / function calling inferido del corpus de calibracion, que incluye datos de herramientas; no se documenta en la model card la existencia de una plantilla de chat o esquema de herramientas especifico.
-- Uso via servidor compatible con la API de OpenAI (`llama-server --port 8080`).
-- Despliegue en interfaces de chat como Open WebUI, LM Studio, Jan y KoboldCpp.
-- Multilingue: limitado al ingles segun los metadatos (`language: en`).
-- Modo "thinking": no disponible en la documentacion proporcionada.
+- Generacion de texto en ingles con soporte de conversaciones multi-turno.
+- Razonamiento especializado en ciberseguridad: analisis de inteligencia de amenazas (CTI), clasificacion de incidentes y evaluacion de riesgos.
+- Soporte de tool calling y function calling, segun la mezcla de calibracion empleada.
+- Capacidad de razonamiento multi-paso y chain-of-thought para problemas tecnicos y matematicos.
+- Generacion y analisis de codigo, incluyendo scripts de automatizacion y analisis de seguridad.
+- Capacidades matematicas basicas e intermedias (calibrado con gsm8k).
+- Ventana de contexto extensa de 131.072 tokens, adecuada para documentos tecnicos largos como informes de vulnerabilidades o logs.
+- No se ha documentado soporte de vision, audio ni modo thinking explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Clasificacion de inteligencia de amenazas en local: el modelo obtiene 67,39 en CTI-MCQA y 75,26 en CTI-RCM, metricas de comprension de informes CTI; puede integrarse en un pipeline que ingiera boletines de seguridad y los etiquete sin enviar datos a la nube.
-- Análisis de incidentes con contexto extenso: la ventana de 131.072 tokens permite cargar logs de eventos o informes forenses completos y solicitar resúmenes o extracciones de indicadores de compromiso.
-- Asistente de seguridad dentro de Open WebUI / LM Studio: con Q4_K_M (5,36 GB) se ejecuta en un portatil con GPU de 8 GB y permite consultas interactivas sobre configuraciones o procedimientos de seguridad.
-- Revision y generacion de scripts con `llama-cli`: la conversion conserva capacidades de codigo gracias a la calibracion con instrucciones Python; util para automatizar tareas de parseo de logs o generacion de comandos.
-- Servidor OpenAI-compatible en red interna: `llama-server -hf ggufvault/Foundation-Sec-8B-GGUF:Q4_K_M -ngl 99 -fa auto -c 32768` expone un endpoint que se puede conectar a herramientas internas sin salida a internet.
-- Fine-tuning o destilacion sobre dominio propio: al estar bajo Apache 2.0 y con pesos GGUF, aunque el repo base en safetensors sigue siendo `fdtn-ai/Foundation-Sec-8B`, se puede partir de la version BF16 para adaptaciones específicas.
-- Evaluacion comparativa de cuantizaciones: disponibilidad de Q8_0, Q6_K, Q5_K_M y Q4_K_M permite medir el impacto de la cuantizacion sobre tareas de seguridad específicas antes de elegir una en produccion.
+- Analisis de inteligencia de amenazas (CTI): el modelo puede procesar informes tecnicos extensos de hasta 131.072 tokens y resumir indicadores de compromiso (IoC), tacticas MITRE ATT&CK y patrones de ataque, aprovechando su especializacion en ciberseguridad.
+- Clasificacion y triaje de alertas de seguridad: integrado en un pipeline SOC, el modelo evalua descripciones de alertas y asigna severidad o categoria, con soporte de tool calling para consultar sistemas internos.
+- Generacion de informes de vulnerabilidades: a partir de descripciones CVE y resultados de escaneo, el modelo redacta resumenes tecnicos y recomendaciones de mitigacion en ingles.
+- Asistente de analisis de codigo seguro: revision de fragmentos de codigo para detectar patrones inseguros, con la ventaja de ejecutarse localmente mediante llama.cpp u Ollama sin enviar codigo propietario a servicios externos.
+- Automatizacion de respuesta a incidentes: el modelo puede generar borradores de runbooks o playbooks de respuesta a partir de descripciones de incidentes, aprovechando su contexto largo para incluir politicas y procedimientos internos.
+- Despliegue en entornos air-gapped: gracias al formato GGUF y a la licencia Apache 2.0, el modelo puede ejecutarse en estaciones de trabajo sin conexion a internet, algo critico en entornos de seguridad con requisitos de confidencialidad.
+- Chatbot de soporte tecnico especializado en seguridad: conversaciones multi-turno con usuarios internos sobre politicas, procedimientos o dudas tecnicas de ciberseguridad.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor del modelo base (cifras pre-cuantizacion, copiadas de fdtn-ai/Foundation-Sec-8B):
+Los siguientes resultados corresponden al modelo base antes de la cuantizacion, copiados de la model card de fdtn-ai/Foundation-Sec-8B:
 
-| Benchmark | Foundation-sec-8B | Llama 3.1 8B | Llama 3.1 70B |
-|---|---:|---:|---:|
-| CTI-MCQA | 67,39 | 64,14 | 68,23 |
-| CTI-RCM | 75,26 | 66,43 | 72,66 |
+| Benchmark | Foundation-Sec-8B | Llama 3.1 8B | Llama 3.1 70B |
+|---|---|---|---|
+| CTI-MCQA | 67.39 | 64.14 | 68.23 |
+| CTI-RCM | 75.26 | 66.43 | 72.66 |
 
-No se han publicado resultados especificos de las cuantizaciones GGUF (Q4_K_M, Q5_K_M, Q6_K, Q8_0) en la informacion disponible.
+No se han publicado resultados de benchmarks especificos para las versiones cuantizadas GGUF en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima por cuantizacion segun la model card: Q4_K_M 6,6 GB, Q5_K_M 7,4 GB, Q6_K 8,4 GB, Q8_0 10,4 GB.
-- Tamano de fichero: Q4_K_M 5,36 GB, Q5_K_M 6,10 GB, Q6_K 6,88 GB, Q8_0 8,54 GB.
-- Cabe en GPU de consumo: Q4_K_M en GPUs de 8 GB (RTX 3060 Ti, RTX 4060, RTX 3070), Q5_K_M y Q6_K en 8-10 GB, Q8_0 en 12 GB o mas (RTX 4070, RTX 3060 12 GB).
-- Recomendado para servidores: A100, H100 o GPUs profesionales en caso de servir peticiones concurrentes con contexto de 32 K o superior.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (`ollama run hf.co/ggufvault/Foundation-Sec-8B-GGUF:Q4_K_M`), LM Studio, Jan, Open WebUI y KoboldCpp.
-- Con `-ngl 99 -fa auto` (descarga completa a GPU y Flash Attention automatico) se obtiene la maxima velocidad; la model card no publica valores de latencia ni tokens/s.
-- Para contextos largos (hasta 131.072 tokens) la memoria KV escala con el contexto; en GPU de 8 GB conviene limitar `-c` a 8 K-16 K.
+- VRAM/RAM estimada para inferencia segun cuantizacion (datos de la model card):
+  - Q8_0: ~10,4 GB, archivo de 8,54 GB.
+  - Q6_K: ~8,4 GB, archivo de 6,88 GB.
+  - Q5_K_M: ~7,4 GB, archivo de 6,10 GB.
+  - Q4_K_M: ~6,6 GB, archivo de 5,36 GB (recomendado como equilibrio velocidad/calidad).
+- GPU recomendadas: no disponible de forma explicita en la informacion; por tamano, Q4_K_M cabe en GPUs consumer con 8 GB o mas de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090) y en GPUs de datacenter como A100 o H100 con margen amplio.
+- Cabe en GPU consumer: si, con cuantizaciones Q4_K_M y Q5_K_M en GPUs de 8 GB o mas; Q8_0 requiere al menos ~10,4 GB.
+- Opciones de despliegue: llama.cpp (CLI y servidor OpenAI-compatible), Ollama, LM Studio, Jan, KoboldCpp y Open WebUI. La model card incluye comandos para llama serve, ollama run y llama-server.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| ggufvault/Foundation-Sec-8B-GGUF | 8,03 B | 131.072 | CTI-MCQA 67,39; CTI-RCM 75,26 (BF16 equivalente) | Apache 2.0 | GGUF en HF |
-| fdtn-ai/Foundation-Sec-8B | 8,03 B | 131.072 | CTI-MCQA 67,39; CTI-RCM 75,26 | Apache 2.0 | Safetensors en HF |
-| meta-llama/Llama-3.1-8B | 8,03 B | 131.072 | CTI-MCQA 64,14; CTI-RCM 66,43 | Llama 3.1 Community License | Safetensors y GGUF comunitarios |
-| meta-llama/Llama-3.1-70B | 70 B | 131.072 | CTI-MCQA 68,23; CTI-RCM 72,66 | Llama 3.1 Community License | Safetensors y GGUF comunitarios |
+| Modelo | Parametros | Contexto | CTI-MCQA | CTI-RCM | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Foundation-Sec-8B (base) | 8.03B | 131.072 | 67.39 | 75.26 | Apache 2.0 | Hugging Face (fdtn-ai) |
+| Foundation-Sec-8B-GGUF | 8.03B | 131.072 | no disponible (cuantizado) | no disponible (cuantizado) | Apache 2.0 | Hugging Face (ggufvault) |
+| Llama 3.1 8B | 8B | 131.072 | 64.14 | 66.43 | Llama 3.1 Community | Hugging Face (meta-llama) |
+| Llama 3.1 70B | 70B | 131.072 | 68.23 | 72.66 | Llama 3.1 Community | Hugging Face (meta-llama) |
 
-Comparado con Llama 3.1 8B, Foundation-Sec-8B mejora claramente en ambas metricas de ciberseguridad (+3,25 en CTI-MCQA y +8,83 en CTI-RCM) y alcanza o supera al modelo de 70 B en CTI-RCM con un octavo de los parametros.
+Foundation-Sec-8B supera a Llama 3.1 8B en CTI-MCQA (+3,25 puntos) y CTI-RCM (+8,83 puntos), y en CTI-RCM supera incluso a Llama 3.1 70B (+2,6 puntos), lo que indica una especializacion efectiva en tareas de ciberseguridad con un coste computacional mucho menor.
 
 ## Limitaciones y advertencias
 
-- Modelo solo en ingles; el resto de idiomas no estan documentados.
-- Es un modelo de 8 B: en tareas abiertas de proposito general puede rendir por debajo de modelos mayores; su ventaja es especifica de dominio (CTI).
-- No se han publicado evaluaciones de las versiones cuantizadas; Q4_K_M puede degradar tareas sensibles a precision.
-- Riesgo de alucinacion, especialmente en CVE, direcciones IP, hashes y detalles tecnicos de seguridad: verificar cualquier dato operativo generado.
-- La licencia del GGUF es Apache 2.0, pero el modelo base original trae linaje Llama 3.1; conviene revisar las condiciones heredadas de Meta antes de distribuir derivados.
-- La model card no documenta una plantilla de chat ni esquema de tool calling; su uso en modo conversacional o con herramientas puede requerir configuracion adicional.
-- El repositorio base en safetensors (`fdtn-ai/Foundation-Sec-8B`) es el que declara la licencia sobre los pesos originales; la cuantizacion no anula sesgos presentes en el modelo base.
-- Sesgos conocidos del modelo base no documentados en la informacion disponible.
+- Sesgos conocidos: no disponible en la informacion proporcionada; al derivar de Llama 3.1 8B, es previsible heredar los sesgos del modelo original.
+- Riesgo de alucinacion: presente, como en cualquier modelo de 8B; en dominios de seguridad, las alucinaciones sobre vulnerabilidades o IoC pueden tener consecuencias graves, por lo que se recomienda verificacion humana.
+- Limitaciones de idioma: el modelo solo soporta ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificaciones; aun asi, al derivar de Llama 3.1, conviene revisar las condiciones de la licencia original de Meta en el modelo base.
+- Caveat para produccion: los benchmarks publicados corresponden al modelo base sin cuantizar; el rendimiento real de las versiones GGUF puede variar y no se han publicado mediciones especificas.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto a BF16; para tareas criticas de seguridad se recomienda Q6_K o Q8_0.
+- El repositorio tiene 0 likes y fue creado recientemente; la trazabilidad y el mantenimiento continuado por parte del cuantizador no estan garantizados.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/ggufvault/Foundation-Sec-8B-GGUF
-- Repositorio de cuantizaciones iMatrix (IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/Foundation-Sec-8B-i1-GGUF
-- Organizacion ggufvault: https://huggingface.co/ggufvault
+- Repositorio GGUF: https://huggingface.co/ggufvault/Foundation-Sec-8B-GGUF
 - Modelo base: https://huggingface.co/fdtn-ai/Foundation-Sec-8B
-- Linaje Llama 3.1 8B: https://huggingface.co/meta-llama/Llama-3.1-8B
+- Variantes iMatrix (IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/Foundation-Sec-8B-i1-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Linea upstream (Llama 3.1 8B): https://huggingface.co/meta-llama/Llama-3.1-8B
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Fichero Q4_K_M directo: https://huggingface.co/ggufvault/Foundation-Sec-8B-GGUF/resolve/main/Foundation-Sec-8B-Q4_K_M.gguf
-- Dataset de calibracion (OpenHermes-2.5): https://huggingface.co/datasets/teknium/OpenHermes-2.5
-- Dataset de calibracion (GSM8K): https://huggingface.co/datasets/openai/gsm8k
-- Dataset de calibracion (instrucciones de codigo Python): https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

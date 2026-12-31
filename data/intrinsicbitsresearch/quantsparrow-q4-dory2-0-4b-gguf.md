@@ -2,110 +2,128 @@
 
 ## Resumen
 
-QuantSparrow Q4 Dory2.0-4B GGUF es una pareja de cuantizaciones (Q4_K_M y Q8_0) publicada por IntrinsicBitsResearch a partir del GGUF BF16 oficial de NVIDIA Nemotron Labs Dory2.0-4B. El modelo original es un transformer conversacional de aproximadamente 4.116 millones de parámetros orientado a generación de texto en chino e inglés, con especial atención a tareas estructuradas como la extracción de campos de pedidos.
+QuantSparrow-Q4-Dory2.0-4B-GGUF es una compilación de pesos cuantizados en formato GGUF derivada del modelo NVIDIA Nemotron Labs Dory2.0-4B (4.116.202.816 parámetros). La publica el usuario IntrinsicBitsResearch bajo el proyecto QuantSparrow (麻雀), que distribuye variantes de cuantización del modelo base de NVIDIA en dos perfiles: Q4_K_M (archivo D4.gguf) y Q8_0 (archivo D8.gguf). El problema que resuelve es el despliegue de un modelo de ~4.000 millones de parámetros en GPU de consumo de 8 a 16 GB de VRAM, manteniendo tensores seleccionados en BF16.
 
-La publicación no es un entrenamiento nuevo: es una conversión con `llama-quantize` que conserva determinados tensores en BF16 y redistribuye el resto en bloques de 4 y 8 bits, reduciendo el repositorio completo a 7,5 GB y permitiendo que los dos perfiles quepan en tarjetas de 8 y 12 GB. La relevancia de esta release radica en que incluye una evaluación propia y reproducible sobre el modelo cuantizado frente al BF16 de referencia en IFEval y GSM8K, además de un protocolo de cuatro pasadas con caché por pasada y un conjunto de pruebas específico de extracción de pedidos en chino.
+El repositorio está orientado a la generación de texto conversacional en chino e inglés, con una evaluación específica sobre extracción estructurada de pedidos en chino (identificador, estado, cantidad, precio unitario, importe y fecha de entrega). Es relevante porque incluye mediciones reproducibles de exactitud, latencia y memoria en tarjetas de gama media (RTX 3070, RTX 4070, RTX 4060 Ti 16 GB), además de comparativas frente al modelo BF16 original y a una cuantización de terceros.
 
-Es, por tanto, una ficha útil para desarrolladores que quieran ejecutar Dory2.0-4B en equipos de consumo o en nodos modestos con backend GGUF, asumiendo que la información disponible sobre arquitectura interna, contexto nativo y licencia comercial es limitada.
+La información disponible no detalla la arquitectura interna del modelo base, la composición del dataset de entrenamiento ni la longitud de contexto nominal; solo se documentan pruebas empíricas con ventanas de 32K y 128K tokens.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer conversacional (familia NVIDIA Nemotron Labs Dory2.0); detalles internos no disponibles |
+| Arquitectura | no disponible (modelo base: NVIDIA Nemotron Labs Dory2.0-4B) |
 | Parametros totales | 4.116.202.816 |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (D4.gguf, 2.930.687.008 bytes) y Q8_0 (D8.gguf, 4.540.660.768 bytes); ambos conservan tensores selectos en BF16 |
-| Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | OpenMDW-1.1 (etiquetada como `other` en el Hub; copyright NVIDIA Corporation) |
-| Formato de pesos | GGUF (dos ficheros: D4.gguf y D8.gguf) |
+| Parametros activos | no aplica / no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible como especificación; se han realizado pruebas con 32.768 y 131.072 tokens |
+| Tipos de cuantizacion | Q4_K_M (D4.gguf) y Q8_0 (D8.gguf), con tensores seleccionados retenidos en BF16 |
+| Idiomas soportados | chino (zh) e inglés (en) |
+| Licencia | OpenMDW-1.1 (campo `license: other`, `license_name: openmdw-1.1`) |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Datos adicionales del repositorio: tamaño total del repo 7,5 GB; D4.gguf ocupa 2.930.687.008 bytes y D8.gguf 4.540.660.768 bytes. Registro en el Hub creado el 2026-12-28 y actualizado el 2026-12-29. Descargas acumuladas: 2.453; likes: 1. Revisión upstream del modelo base: `a08b6fd522cfca5b2a5d63cb075073da944125c9`.
 
 ## Arquitectura y entrenamiento
 
-El autor de la cuantización no documenta la arquitectura interna del modelo base más allá de su condición de transformer de generación de texto. La model card indica que Intrinsic Bits Research partió del GGUF BF16 publicado por NVIDIA (`nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF`, revisión `a08b6fd522cfca5b2a5d63cb075073da944125c9`) y aplicó `llama-quantize` para producir dos perfiles: Q4_K_M y Q8_0. En ambos perfiles se retienen ciertos tensores en BF16 para preservar precisión en las capas consideradas sensibles.
+La información disponible no documenta la arquitectura del modelo base (tipo de transformer, mecanismo de atención, datos de entrenamiento, número de tokens ni si hubo RLHF o DPO). Lo que sí se especifica es el proceso de cuantización: Intrinsic Bits Research tomó el GGUF oficial en BF16 de NVIDIA (`nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF`) y lo cuantizó con `llama-quantize` a Q4_K_M y Q8_0, conservando determinados tensores en BF16 para preservar precisión.
 
-No hay información disponible sobre el número de tokens de entrenamiento, la composición del corpus, si hubo ajuste con RLHF o DPO ni sobre innovaciones técnicas concretas del modelo original. Sí se describe el procedimiento de evaluación: cuatro pasadas en bucle con caché por pasada. Para el perfil D8 se recomienda el uso de QuantAll Runtime en su versión de vista previa, con la salvedad de que el kit y el backend personalizado se distribuyen por separado; el perfil D4 se evaluó de forma independiente y no ha sido validado con ese lanzador.
+Las pruebas publicadas indican un flujo de inferencia con «cuatro bucles y caché por bucle», una configuración de decodificación asociada al runtime QuantAll, cuyo backend es un componente separado del paquete. La variante D8 ha sido validada con ese lanzador; D4 se evaluó de forma independiente y no se ha validado con él. No se aportan detalles sobre innovaciones arquitectónicas del modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional multirrondo en chino e inglés.
-- Extracción de campos estructurados en documentos de pedido en chino: identificador de pedido, estado, cantidad, precio unitario, importe total y fecha de entrega.
-- Seguimiento de instrucciones complejas verificable (tarea IFEval).
-- Razonamiento aritmético y resolución de problemas de matemáticas elementales (tarea GSM8K).
-- Compatible con `endpoints_compatible` para su despliegue con la infraestructura de Inference Endpoints de Hugging Face.
-- No se documentan capacidades de visión, audio, tool calling, modo de pensamiento ni etiquetas think; no disponibles en la información proporcionada.
+- Generación de texto conversacional en chino e inglés (pipeline `text-generation`, etiqueta `conversational`).
+- Extracción de campos estructurados de documentos de pedido en chino: identificador de pedido, estado, cantidad, precio unitario, importe y fecha de entrega.
+- Razonamiento aritmético y resolución de problemas matemáticos de primaria (evaluado con GSM8K).
+- Seguimiento de instrucciones con formato estricto (evaluado con IFEval en modo prompt-level strict).
+- Recuperación de registros en contextos largos: 25/30 aciertos con 32K tokens y 11/30 con 128K tokens en una prueba de localización de registros de libro mayor.
+- Compatibilidad declarada con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Digitalización de pedidos en chino: el modelo devuelve un borrador estructurado con los seis campos clave de un pedido extraído de texto libre; el 65 % de aciertos exactos con D4 y el 72 % con D8 exigen validación humana contra el documento original antes de introducir datos en un ERP.
-- Clasificación y ordenación de correos comerciales: extraer estado, cantidad y fecha de entrega de mensajes de proveedores para alimentar un flujo de logística, usando el perfil D8 en un equipo de 12 GB.
-- Asistente documental en entornos con GPU de consumo: despliegue en una RTX 3070 de 8 GB con D4 o en una RTX 4070 de 12 GB con D8 mediante `llama.cpp`, sin necesidad de infraestructura en la nube.
-- Generación asistida de respuestas de atención al cliente en chino e inglés, con revisión humana posterior y control del sesgo por truncación de respuestas.
-- Evaluación comparativa de cuantizaciones: los dos perfiles sirven como banco de pruebas para medir la degradación Q4_K_M frente a Q8_0 y BF16 en tareas de seguimiento de instrucciones y matemáticas.
-- Filtro previo de contenido en pipelines de datos: usar D4 en un nodo con 8 GB para resumir o reformatear lotes de textos mixtos chino-inglés antes de enviarlos a un modelo mayor.
-- Prueba de integración con QuantAll Runtime: validar el backend personalizado y el bucle de cuatro pasadas con caché en D8 antes de adoptarlo en producción.
+- Procesamiento de pedidos en chino: extraer seis campos (ID, estado, cantidad, precio unitario, importe, fecha de entrega) de borradores de pedido. En pruebas internas con 100 casos, D4 obtiene 65/100 y D8 obtiene 72/100 con los seis campos exactos; en pedidos simples ambas variantes logran 20/20. Adecuado para entornos con revisión humana obligatoria.
+- Búsqueda en documentos extensos: localizar registros concretos en contextos de 32K tokens con 25/30 de acierto documentados; para 128K el acierto cae a 11/30, por lo que el uso realista se limita a ventanas de 32K.
+- Clasificación y resumen conversacional en chino e inglés: el modelo solo soporta esos dos idiomas, lo que lo hace apto para backends bilingües pero no para despliegues multilingües.
+- Evaluación de cadenas de cuantización: el repositorio aporta comparativas Q4_K_M frente a Q8_0 y frente al BF16 original, útil para decidir el compromiso memoria/exactitud en un pipeline de despliegue.
+- Despliegue en estaciones de trabajo con GPU de 8-12 GB: D4 cabe y se ha probado en una RTX 3070 de 8 GB; D8 se ha probado en una RTX 4070 de 12 GB y una RTX 4060 Ti de 16 GB, con 9,166 GiB de pico de memoria.
+- Generación de borradores asistidos con validación posterior: la arquitectura de referencia incluye un verificador independiente de siete campos que en prueba ciega aceptó 12/100 borradores correctos y 0/300 incorrectos, lo que sirve como esquema de control de calidad en producción.
+- Tareas de aritmética y seguimiento de instrucciones en tamaño 4B: resultados de 186/200 en GSM8K y 155/200 en IFEval para la variante Q8_0 en 200 ítems por tarea.
 
 ## Benchmarks y rendimiento
 
-Evaluación con las mismas 200 preguntas por tarea en una única H100. IFEval con puntuación estricta por nivel de instrucción y límite de 1.024 tokens; GSM8K con verificación numérica exacta y límite de 512 tokens. Las respuestas truncadas se puntúan tal cual se devuelven.
+Resultados publicados en la model card (mismas 200 preguntas por tarea, ejecución en una sola H100; IFEval con puntuación estricta a nivel de prompt y límite de 1.024 tokens; GSM8K con verificación numérica exacta y límite de 512 tokens; las respuestas truncadas se puntúan tal cual):
 
-| Modelo | IFEval | GSM8K |
+| Perfil | IFEval | GSM8K |
 |---|---:|---:|
-| Dory2.0-4B BF16 | 152/200 | 183/200 |
-| QuantSparrow D8 (Q8_0) | 155/200 | 186/200 |
-| AI Labs D8 (Q8_0) | 152/200 | 186/200 |
+| BF16 (modelo base) | 152/200 | 183/200 |
+| QuantSparrow Q8_0 (D8) | 155/200 | 186/200 |
+| AI Labs Q8_0 (cuantización de terceros) | 152/200 | 186/200 |
 
-Evaluación propia de extracción de pedidos en chino (seis campos, todos deben coincidir):
+Pruebas de extracción de pedidos en chino (seis campos exactos, 100 casos):
 
-| Perfil | Pedidos simples | Pedidos con modificación de cantidad retirada | Exactos totales | GPU de prueba |
-|---|---:|---:|---:|---|
-| D4.gguf (Q4_K_M) | 20/20 | 8/20 | 65/100 | RTX 3070, 8 GB |
-| D8.gguf (Q8_0) | 20/20 | 8/20 | 72/100 | RTX 4070, 12 GB |
+| Variante | GGUF | GPU de prueba | Pedidos exactos |
+|---|---|---|---:|
+| D4 | Q4_K_M | RTX 3070 · 8 GB | 65/100 |
+| D8 | Q8_0 | RTX 4070 · 12 GB | 72/100 |
 
-Advertencia del autor: las dos pruebas se ejecutaron en GPU distintas, de modo que la diferencia entre perfiles no puede atribuirse únicamente a la precisión de la cuantización.
+Ambas variantes obtuvieron 20/20 en pedidos simples y 8/20 en los casos con una modificación de cantidad revocada. El autor advierte de que las dos pruebas usaron GPU distintas, por lo que la diferencia no puede atribuirse solo a la precisión de la cuantización.
+
+Prueba de contexto largo con D8 (Q8_0) en RTX 4060 Ti de 16 GB, 131.072 tokens de entrada y 256 tokens generados, cinco ejecuciones cronometradas:
+
+| Metrica | Valor |
+|---|---:|
+| Espera mediana hasta el primer token | 126,26 s |
+| Decodificación mediana | 16,61 tokens/s |
+| Pico de memoria GPU | 9,166 GiB |
+
+Verificador independiente de siete campos en prueba ciega: aceptó 12/100 borradores correctos y 0/300 incorrectos; con estados contradictorios en el origen, 3/32 errores pasaron una segunda revisión.
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en D4.gguf (Q4_K_M): fichero de 2,93 GB; verificado en una RTX 3070 de 8 GB con holgura para activaciones y caché KV.
-- Inferencia en D8.gguf (Q8_0): fichero de 4,54 GB; verificado en una RTX 4070 de 12 GB.
-- Cabe en GPU de consumo: RTX 3070 (8 GB) para D4, RTX 4070 (12 GB) para D8. No se han publicado pruebas con GPUs de datacenter para los perfiles cuantizados; los benchmarks de calidad se ejecutaron en una H100 (BF16, Q8 de QuantSparrow y Q8 de AI Labs).
-- Despliegue: GGUF es compatible con `llama.cpp`, Ollama y backends derivados; el autor recomienda QuantAll Runtime (vista previa) para D8 y señala que D4 no se ha validado con ese lanzador.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Repositorio completo: 7,5 GB (incluye ambos GGUF, LICENSE y NOTICE).
+- VRAM para inferencia: D4.gguf (Q4_K_M) ocupa 2,73 GiB en disco; probado en RTX 3070 de 8 GB. D8.gguf (Q8_0) ocupa 4,23 GiB en disco; con 131.072 tokens de entrada alcanzó un pico de 9,166 GiB en una RTX 4060 Ti de 16 GB, por lo que en contextos largos necesita más de 12 GB.
+- GPU recomendadas: RTX 3070 (8 GB) para D4; RTX 4070 (12 GB) para D8 en contextos moderados; RTX 4060 Ti 16 GB para D8 con ventanas de 128K. Los benchmarks comparativos se ejecutaron en una H100.
+- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más con la variante Q4_K_M; la variante Q8_0 requiere al menos 12 GB para ventanas cortas.
+- Opciones de despliegue: llama.cpp y formatos GGUF; la model card recomienda el runtime QuantAll (preview) para D8, cuyo backend de inferencia es un componente aparte. No se documenta compatibilidad explícita con vLLM, TGI ni Ollama.
+- Latencia y throughput: con 128K tokens de entrada en RTX 4060 Ti 16 GB, mediana de 126,26 s hasta el primer token y 16,61 tokens/s en decodificación. No hay mediciones publicadas para contextos cortos.
+- Caché de inferencia: el flujo documentado usa cuatro bucles con caché por bucle, lo que afecta a la planificación de memoria en contextos largos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Cuantización | IFEval | GSM8K | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Dory2.0-4B BF16 (NVIDIA) | 4,116 M | BF16 | 152/200 | 183/200 | OpenMDW-1.1 | GGUF oficial en el Hub |
-| QuantSparrow D8 (Q8_0) | 4,116 M | Q8_0 | 155/200 | 186/200 | OpenMDW-1.1 | GGUF en IntrinsicBitsResearch |
-| QuantSparrow D4 (Q4_K_M) | 4,116 M | Q4_K_M | No evaluado en IFEval/GSM8K | No evaluado | OpenMDW-1.1 | GGUF en IntrinsicBitsResearch |
-| AI Labs D8 (Q8_0) | No disponible | Q8_0 | 152/200 | 186/200 | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| QuantSparrow Q4 Dory2.0-4B (D8, Q8_0) | 4,12 B | 131.072 tokens probados (no especificado como límite) | IFEval 155/200; GSM8K 186/200 | OpenMDW-1.1 | Hugging Face, GGUF |
+| NVIDIA Nemotron Labs Dory2.0-4B (BF16, base) | 4,12 B | no disponible | IFEval 152/200; GSM8K 183/200 | no disponible | Hugging Face, GGUF BF16 |
+| AI Labs Q8_0 (cuantización de terceros del mismo base) | 4,12 B | no disponible | IFEval 152/200; GSM8K 186/200 | no disponible | no disponible |
+| QuantSparrow Q4 Dory2.0-4B (D4, Q4_K_M) | 4,12 B | 131.072 tokens probados | 65/100 pedidos exactos; sin IFEval ni GSM8K publicados | OpenMDW-1.1 | Hugging Face, GGUF |
 
-Las cifras de IFEval y GSM8K con D8 igualan o superan ligeramente al BF16 de referencia en el mismo conjunto de 200 ítems, aunque las diferencias de 3 y 3 puntos sobre 200 no deben interpretarse como una mejora real sin intervalo de confianza. No se dispone de comparación con GPT-4o mini, Qwen o Llama de tamaño equivalente en la información proporcionada.
+No se dispone de datos de modelos comparables de otros desarrolladores ajenos a la familia Dory2.0-4B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Extracción de campos no fiable en casos de modificación: con una modificación de cantidad retirada en el pedido, solo 8 de 20 se resuelven correctamente tanto en D4 como en D8; el autor exige verificar cada borrador contra el documento fuente antes de introducirlo en un sistema de negocio.
-- Diferencia de calidad D4 vs D8 confundida con hardware: los testes usaron una RTX 3070 y una RTX 4070, respectivamente, por lo que la caída de 72/100 a 65/100 no puede atribuirse por completo a la cuantización Q4_K_M.
-- Sesgos y alucinaciones: no se documentan en la ficha del autor; en tareas extractivas y aritméticas el modelo puntúa por debajo del 100 %, por lo que produce contenido incorrecto con suficiente frecuencia para requerir validación.
-- Idiomas: solo chino e inglés; no hay cobertura declarada de castellano ni de otras lenguas.
-- Longitud de contexto no documentada; el autor fija límites de 1.024 y 512 tokens únicamente en su evaluación, no como contexto máximo del modelo.
-- Licencia: OpenMDW-1.1 con copyright de NVIDIA Corporation; se etiqueta como `other` en el Hub y no se documentan aquí las condiciones para uso comercial, razón por la cual conviene leer LICENSE y NOTICE antes de cualquier despliegue productivo.
-- Compatibilidad de ejecución: D4 no está validado con QuantAll Runtime; dos tensores selectos se mantienen en BF16 en ambos perfiles, así que una cuantización adicional puede degradar el comportamiento de forma impredecible.
-- Proyecto con 0 descargas y 0 likes en el momento de la consulta y publicado el 28-12-2026: no hay señal de comunidad ni de mantenimiento a largo plazo.
-- La marca «Q4» del nombre del repositorio describe el tamaño del modelo (unos 4 BO), no la cuantización; el mismo repositorio contiene un perfil de 8 bits.
+- Idioma: solo chino e inglés. Cualquier uso en castellano u otros idiomas carece de soporte declarado.
+- Extracción de pedidos: 100 casos de prueba arrojan 65/100 (D4) y 72/100 (D8) de exactitud en los seis campos; en casos con modificación de cantidad revocada, ambas variantes bajan a 8/20. El autor exige revisión humana antes de introducir datos en un sistema de negocio.
+- Verificación automática insuficiente: el verificador de siete campos solo aceptó 12/100 borradores correctos y, en presencia de estados contradictorios en el documento fuente, dejó pasar 3/32 errores tras una segunda comprobación.
+- Contexto largo degradado: el acierto de localización de registros cae de 25/30 a 32K tokens a 11/30 a 128K. Los 126,26 s de espera hasta el primer token a 128K hacen impractical el uso interactivo con contextos muy largos.
+- Riesgo de alucinación: no se publican evaluaciones de fidelidad factual fuera de los conjuntos IFEval y GSM8K; los resultados de 186/200 en GSM8K no son extrapolables a tareas abiertas.
+- Comparabilidad de mediciones: D4 y D8 se evaluaron en GPU distintas (RTX 3070 y RTX 4070), por lo que las diferencias de 65/100 frente a 72/100 no aíslan el efecto de la cuantización.
+- Compatibilidad de runtime: D4 no se ha validado con el lanzador QuantAll recomendado para D8; el backend personalizado de ese runtime es un componente independiente que hay que suministrar aparte.
+- Licencia: OpenMDW-1.1 con copyright de NVIDIA Corporation. El campo `license` del Hub figura como `other`; conviene revisar `LICENSE` y `NOTICE` en el repositorio antes de cualquier uso comercial.
+- Los archivos incluyen tensores en BF16 retenidos, de modo que el tamaño real en disco (2,93 GB para D4 y 4,54 GB para D8) es superior al que cabría esperar de una cuantización pura de 4 y 8 bits.
+- El repo apenas tiene tracción comunitaria (2.453 descargas y 1 like en dos días), por lo que no hay validación externa independiente de los resultados publicados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Dory2.0-4B-GGUF
-- Fichero D4.gguf (Q4_K_M): https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Dory2.0-4B-GGUF/blob/main/D4.gguf
-- Fichero D8.gguf (Q8_0): https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Dory2.0-4B-GGUF/blob/main/D8.gguf
-- Modelo base oficial: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
-- Colección QuantSparrow: https://huggingface.co/IntrinsicBitsResearch/QuantSparrow
-- Web oficial en chino: https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantSparrow/?lang=zh
-- Web oficial en inglés: https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantSparrow/?lang=en
-- Informe bilingüe (PDF): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantSparrow/QuantSparrow-Report.pdf?v=20261228-200#page=10
-- QuantAll Runtime (vista previa): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantAll-Runtime/?lang=zh#sparrow
-- QuantAll Runtime en inglés: https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantAll-Runtime/?lang=en#sparrow
+- Archivo D4.gguf (Q4_K_M): https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Dory2.0-4B-GGUF/blob/main/D4.gguf
+- Archivo D8.gguf (Q8_0): https://huggingface.co/IntrinsicBitsResearch/QuantSparrow-Q4-Dory2.0-4B-GGUF/blob/main/D8.gguf
+- Modelo base (NVIDIA, GGUF BF16): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
+- Serie completa QuantSparrow: https://huggingface.co/IntrinsicBitsResearch/QuantSparrow
+- Sitio web (chino): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantSparrow/?lang=zh
+- Sitio web (inglés): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantSparrow/?lang=en
+- Informe bilingüe (PDF): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantSparrow/QuantSparrow-Report.pdf?v=20261229
+- QuantAll Runtime (chino): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantAll-Runtime/?lang=zh#sparrow
+- QuantAll Runtime (inglés): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantAll-Runtime/?lang=en#sparrow
+- Informe de backends de QuantAll Runtime (PDF): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantAll-Runtime/QuantAll-Runtime-Report.pdf?v=20261229
+- Vídeo bilingüe de 60 segundos: https://kelvinfkr.github.io/IntrinsicBitsResearch/?cut=bi#quantall

@@ -1,98 +1,96 @@
 # ambitionmagician/drbrentallenjensen-mineralogy
 
 ## Resumen
+`ambitionmagician/drbrentallenjensen-mineralogy` es un ajuste especializado en mineralogía y geología creado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Parte de `HuggingFaceTB/SmolLM3-3B`, al que se ha fusionado un adaptador experto y después se ha cuantizado en formato GGUF Q4_K_M. El resultado es un modelo de texto conversacional orientado a la identificación de minerales, interpretación de propiedades físicas y química mineral, distribuido como demostración gratuita de su autor.
 
-Modelo especializado en mineralogía y geología, publicado por el usuario `ambitionmagician` (atribuido a Dr. Brent Allen Jensen, investigador independiente de Radical Blueprinting Research) sobre el modelo base HuggingFaceTB/SmolLM3-3B. Es un ajuste fino de dominio con un adaptador fusionado en los pesos y posteriormente cuantizado a GGUF en formato Q4_K_M, orientado a consultas sobre identificación de minerales, propiedades diagnósticas, fórmulas químicas y métodos de ensayo. El modelo resuelve un problema acotado: dar respuestas directas sobre mineralogía en un equipo de consumo, sin conexión a internet ni registro.
+El modelo está pensado para ejecutarse completamente sin conexión en un PC convencional, con un repositorio de 1,9 GB y una única cuantización Q4_K_M asociada a su librería `gguf` y a Ollama. Su propuesta no es competir con modelos generales en razonamiento abierto, sino cubrir un nicho concreto: consultas cortas y directas sobre minerales, pruebas de dureza, raya, exfoliación, sistema cristalino, densidad específica, fórmula química y hábitat. La licencia Apache-2.0 y la disponibilidad en Hugging Face y Ollama lo hacen fácil de probar sin registro.
 
-Con 3.075.098.624 parámetros y un repositorio de 1,9 GB, está diseñado para ejecutarse en CPU (medida no aplicable: el modelo no es MoE, por lo que no tiene parámetros activos). Su relevancia actual es la de un ejemplo de especialización de bajo coste sobre un modelo pequeño (3B), demostrando que un ajuste de dominio puede mejorar sustancialmente una tarea acotada frente al base: en un examen de 150 preguntas fuera de entrenamiento, el token-F1 pasa de 0,1660 en el base a 0,7661 en el especialista (+0,6002), aunque el propio autor advierte que el examen está dentro de la distribución de entrenamiento.
+Con 3.075.098.624 parámetros (3B) y un contexto heredado de SmolLM3, es un modelo ligero de un solo adaptador, sin datos públicos sobre longitud de contexto real, idiomas adicionales ni benchmarks estándar. Su autor publica una única evidencia interna: evaluación de 150 preguntas retenidas, con F1 por tokens de 0,1660 en la base y 0,7661 en el especialista.
 
-La licencia es Apache-2.0, el idioma declarado es inglés y la biblioteca de publicación es `gguf`, compatible con el pipeline de Ollama y con la API de inferencia de Hugging Face (endpoints compatibles).
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en SmolLM3-3B (transformador decoder-only); el ajuste es de fusion de adaptador, sin cambios estructurales declarados |
-| Parametros totales | 3.075.098.624 |
-| Parametros activos | No aplicable (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del base SmolLM3-3B, no declarada en la ficha) |
-| Tipos de cuantizacion | GGUF Q4_K_M (única publicada); no se listan otras variantes |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer (derivada de SmolLM3-3B) con adaptador especializado fusionado |
+| Parametros totales | 3.075.098.624 (3B) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | GGUF Q4_K_M (único archivo publicado, ~1,9 GB) |
+| Idiomas soportados | Inglés (`en`) según la model card; no se documentan otros |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (repositorio de 1,9 GB); no se publican safetensors en el repo |
-
-Datos adicionales del Hub: pipeline `text-generation`, etiquetas `geology`, `mineralogy`, `ollama`, `conversational`, `endpoints_compatible`; 402 descargas; 0 likes; creado el 2026-12-21 y actualizado el 2026-12-27.
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo se construye sobre `HuggingFaceTB/SmolLM3-3B`, un transformer causal de 3B parámetros con licencia Apache-2.0. El autor indica que ha fusionado en el modelo base un adaptador especializado en mineralogía y geología, y que posteriormente ha cuantizado el resultado a GGUF Q4_K_M para ejecución en CPU. No se documenta el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o SFT con preferencias; solo se indica que el adaptador se entrenó para responder preguntas estructuradas de mineralogía.
 
-El modelo se construye a partir de HuggingFaceTB/SmolLM3-3B, un transformer causal de 3B parámetros, sobre el que se fusiona un adaptador de especialista en mineralogía. El artefacto publicado es el resultado cuantizado a GGUF con la receta Q4_K_M (bloques de 4 bits con algunos tensores en mayor precisión), lo que explica el tamaño de 1,9 GB frente a los aproximadamente 6 GB que ocuparían los pesos en FP16 para 3,075B parámetros.
-
-No se proporcionan en la información disponible datos sobre el corpus de entrenamiento (número de tokens, composición del dataset), ni sobre el uso de RLHF, DPO o aprendizaje por preferencias en el ajuste. La única evidencia de entrenamiento es la "prueba sellada" del autor: un conjunto de 150 preguntas retenidas de mineralogía estructurada, con token-F1 de 0,1660 para el base y 0,7661 para el especialista. El autor afirma explícitamente que el examen está en distribución, por lo que la mejora es evidencia de especialización, no garantía de rendimiento en campo. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal ni modo de razonamiento con etiquetas think.
+La única evidencia cuantitativa de entrenamiento es una "evaluación sellada" de 150 preguntas retenidas, con F1 por tokens de 0,1660 para SmolLM3-3B base y 0,7661 para el especialista (ganancia de +0,6002). El propio autor advierte que la evaluación es in-distribution, es decir, del mismo estilo estructurado que el dataset de entrenamiento, por lo que no constituye garantía de generalización en campo.
 
 ## Capacidades
-
-- Identificación y clasificación de minerales a partir de propiedades observadas en muestra de mano.
-- Interpretación de propiedades diagnósticas: dureza y prueba de raya (scratch test), color de raya (streak), exfoliación (cleavage), brillo y hábito.
-- Cálculo de gravedad específica, incluida la formulación y el procedimiento del cálculo.
-- Formulación de sistemas cristalinos y asignación de grupos minerales.
-- Recuperación de fórmulas químicas de minerales y explicación de familias o grupos.
-- Discriminación de minerales parecidos (por ejemplo, cuarzo frente a calcita) con criterios de contraste.
-- Contexto de yacimiento (occurrence) y aplicaciones o usos de cada mineral.
-- Generación de texto conversacional en inglés, formato compatible con chat.
-- No consta soporte de tool calling, agentes, visión, audio ni capacidades multilingües; la ficha únicamente declara generación de texto en inglés.
+- Generación de texto conversacional en inglés con respuestas breves y directas.
+- Identificación y clasificación de minerales a partir de propiedades observables.
+- Interpretación de pruebas de dureza y raya, exfoliación y fractura.
+- Cálculo y verificación de densidad específica.
+- Formulación y consulta de fórmulas químicas y grupos minerales.
+- Determinación de sistemas cristalinos.
+- Diferenciación de minerales visualmente parecidos mediante propiedades diagnósticas.
+- Información sobre ocurrencia, yacimientos y usos industriales o de colección.
+- Soporte de tool calling y function calling: no documentado; no disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas; el modelo es de respuesta puntual.
+- Capacidades multilingües: no documentadas; solo inglés declarado.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles; el tag `conversational` sugiere uso de chat simple, sin tubería multimodal.
 
 ## Casos de uso
-
-- Identificación preliminar de muestras en laboratorio docente: el modelo responde a consultas del tipo "qué mineral raya el vidrio, no tiene exfoliación y deja raya blanca", proponiendo candidatos y las pruebas que los discriminarían. Su ventaja es que funciona offline en un PC de aula y la respuesta llega en el propio equipo de laboratorio.
-- Asistencia de campo sin cobertura: al estar cuantizado a GGUF Q4_K_M (1,9 GB) y en un modelo de 3B, se puede ejecutar en un portátil modesto con Ollama, sin dependencia de red, lo que encaja con prospección en zonas sin conectividad.
-- Docencia y autoaprendizaje de mineralogía: sirve para generar explicaciones de sistemas cristalinos, grupos minerales y criterios diagnósticos, y para ensayar preguntas de examen antes de recurrir a un manual de referencia.
-- Apoyo en la elaboración de fichas de catálogo de colecciones: el modelo puede redactar descripciones de propiedades (raya, exfoliación, dureza, gravedad específica) y usos, que luego se validan con referencia bibliográfica y pruebas físicas.
-- Cálculo de gravedad específica en prácticas: pide la fórmula y comprueba los pasos del cálculo a partir de pesos medidos, un uso que no requiere más que aritmética y conocimiento de procedimiento.
-- Integración como asistente de dominio en entornos compatibles con endpoints de Hugging Face: la etiqueta `endpoints_compatible` permite desplegarlo en la infraestructura de inferencia del Hub y usarlo en un chat interno orientado a geología, siempre como ayuda diagnóstica y no como verificador final.
-- Prefiltro en evaluación de muestras para aficionados ("rockhounds"): el modelo acota hipótesis antes de consultar una guía, reduciendo el número de pruebas físicas a realizar.
+- Identificación guiada de muestras de mano: un estudiante introduce dureza, raya, exfoliación y color, y el modelo propone minerales candidatos y descarta descartes plausibles, útil como primera criba antes de consultar bibliografía.
+- Soporte docente en prácticas de cristalografía: generación de preguntas y explicaciones sobre sistemas cristalinos y grupos minerales para preparar ejercicios de aula.
+- Cálculo de densidad específica en laboratorio: el modelo puede explicar y comprobar el procedimiento para obtener masa y volumen desplazado, y verificar resultados.
+- Asistencia a aficionados y coleccionistas: consultas offline durante salidas de campo o en zonas sin cobertura, ejecutando el GGUF en portátil con Ollama.
+- Preparación de fichas de catálogo mineralógico: redacción de descripciones técnicas consistentes para guías de colección o pequeños museos.
+- Filtro cualitativo previo en prospección: el modelo distingue combinaciones habituales de propiedades (p. ej., mineral que raya al vidrio, sin exfoliación, raya blanca) antes de enviar muestras a análisis instrumentales.
+- Apoyo a técnicos no especialistas: consultas rápidas sobre uso de minerales (abrasivos, refractarios, menas) en contextos logísticos o de compras industriales.
+- Herramienta de estudio autónomo para rockhounds: repetición de conceptos y resolución de dudas puntuales en inglés sin coste de API.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible. La única métrica facilitada es interna y no comparable con benchmarks estándar:
 
-| Metrica | SmolLM3-3B base | Especialista mineralogia | Delta |
+| Evaluación | SmolLM3-3B base | Mineralogy (este modelo) | Diferencia |
 |---|---|---|---|
-| Examen retenido de 150 preguntas (token-F1) | 0,1660 | 0,7661 | +0,6002 |
+| F1 por tokens, 150 preguntas retenidas de mineralogía | 0,1660 | 0,7661 | +0,6002 |
 
-Nota del autor: el examen está en distribución (preguntas estructuradas de mineralogía del mismo tipo que el especialista fue entrenado), por lo que la puntuación evidencia mejora de materia, no garantía de campo. No se han publicado resultados en benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+El propio autor advierte que la evaluación es in-distribution y, por tanto, indica mejora en la tarea pero no puede extrapolarse a preguntas abiertas ni a diagnósticos reales.
 
 ## Requisitos de hardware
-
-- Inferencia en CPU viable: el autor indica que la cuantización Q4_K_M (aproximadamente 1,9 GB) funciona offline en CPU una vez descargada.
-- VRAM estimada: por tamaño de archivo, cabe en GPUs con 2-4 GB de VRAM libres usando Q4_K_M y, con margen, en tarjetas de 6-8 GB con la KV cache en contexto largo. No hay mediciones publicadas de VRAM pico ni de throughput.
-- GPUs recomendadas: no constan recomendaciones del autor. Por tamaño del modelo, cualquier GPU de consumo con al menos 4 GB (por ejemplo, gamas RTX con 6-8 GB o superiores) puede albergarlo; tarjetas de datacenter como A100 o H100 son innecesarias para esta cuantización.
-- Despliegue: `ollama run ambitionmagician/drbrentallenjensen-mineralogy` es la vía documentada; al ser GGUF, es compatible con llama.cpp, llama-server y con los backends de inferencia de Hugging Face (etiqueta `endpoints_compatible`). No se mencionan vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles; no se publican tiempos por token ni cifras de tokens por segundo.
+- VRAM estimada para inferencia: ~2,0–2,4 GB con Q4_K_M en una única GPU; aproximadamente 2,5–3,0 GB contando la caché KV.
+- Ejecución en CPU: viable, según el autor, con precisión Q4_K_M y ~1,9 GB de disco; velocidad no especificada.
+- GPU recomendadas: no se publican datos oficiales. Por tamaño, cabe en cualquier GPU con ≥4 GB VRAM (GTX 1650 4 GB en adelante, RTX 3060, RTX 4090); en GPU profesional (A100, H100) funciona con holgura.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más, y en Apple Silicon mediante llama.cpp/Ollama.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-mineralogy`), llama.cpp, servidores compatibles con GGUF; no se documentan vLLM ni TGI porque el repositorio solo publica GGUF.
+- Latencia y throughput estimados: no disponibles; no constan mediciones del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Foco | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-mineralogy | 3,075B | No disponible | Mineralogía (ajuste de dominio sobre SmolLM3-3B) | Apache-2.0 | Hugging Face y Ollama (GGUF Q4_K_M) |
-| HuggingFaceTB/SmolLM3-3B | 3B | Heredado del base, no declarado aquí | Modelo generalista | Apache-2.0 | Hugging Face |
-| Otros especialistas en mineralogía | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `ambitionmagician/drbrentallenjensen-mineralogy` | 3,075 B | No disponible | Mineralogía (ajuste específico) | Apache-2.0 | HF GGUF + Ollama |
+| `HuggingFaceTB/SmolLM3-3B` (base) | 3,075 B | Contexto público de SmolLM3 (no incluido en la información) | propósito general | Apache-2.0 | HF |
+| Modelos generales de ~3B (familia Qwen, Llama, por ejemplo) | ~3–4 B | Habitualmente ≥8k en sus fichas | razonamiento general | Variables | HF, Ollama |
 
-No se dispone de datos de otros modelos especializados en mineralogía para comparar en la información proporcionada. Frente a su base, la única diferencia cuantificada es la del examen retenido (0,1660 frente a 0,7661 de token-F1); no hay comparativas con modelos generalistas de mayor tamaño.
+La diferencia más relevante frente a modelos de propósito general de la misma talla es que este modelo está ajustado y evaluado exclusivamente en mineralogía, con F1 de 0,7661 frente a 0,1660 de su base en la prueba interna del autor. No hay datos comparativos frente a otros especialistas de geología o minería en la información disponible, por lo que esa comparativa no puede establecerse.
 
 ## Limitaciones y advertencias
-
-- Modelo pequeño (3B) con riesgo explícito de fluidez engañosa: el autor advierte que puede ser "fluent and wrong", especialmente con minerales parecidos.
-- Alucinaciones en datos verificables: fórmulas químicas, constantes de dureza, gravedad específica y yacimientos pueden ser incorrectos; toda respuesta debe validarse con pruebas físicas (dureza, raya, exfoliación, ácido, gravedad específica) y con una referencia fiable.
-- El examen que respalda la mejora está dentro de la distribución de entrenamiento; no hay medida de generalización fuera de ese formato.
-- Idioma: solo inglés; no se garantiza calidad en castellano ni en otras lenguas.
-- Longitud de contexto y comportamiento con conversaciones largas: no documentados en la información disponible.
-- Uso profesional: no sustituye el juicio profesional, un ensayo de laboratorio ni los procedimientos de seguridad de una obra o explotación.
-- Licencia Apache-2.0: permite uso comercial y redistribución, con conservación de aviso de licencia y del fichero de cambios, si procede; no se declaran restricciones adicionales. Se aconseja revisar la atribución al autor granítico y al modelo base en casos de redistribución.
-- Sesgos conocidos no documentados: no se publica ninguna evaluación de sesgos.
-- No apto como sistema de decisión autónoma en geología aplicada, valoración de yacimientos o seguridad minera.
+- Tamaño reducido y ajuste de un solo adaptador: el autor advierte explícitamente que el modelo puede ser fluido y estar equivocado, en especial con minerales de aspecto parecido.
+- Riesgo de alucinación en fórmulas, propiedades y localidades: cualquier dato debe verificarse con pruebas físicas (dureza, raya, exfoliación, ácido, densidad específica) y referencias externas.
+- No sustituye juicio profesional, análisis de laboratorio ni protocolos de sitio; es una ayuda de estudio e identificación.
+- Solamente inglés declarado; no hay evidencia de calidad en castellano ni otros idiomas.
+- Longitud de contexto y límites de ventana no documentados; conviene usarlo en conversaciones cortas.
+- Evaluación única in-distribution: la mejora de F1 no está validada por evaluaciones externas ni por páneles independientes.
+- Sin datos de sesgos documentados por el autor; por su herencia de SmolLM3 y su entrenamiento de nicho, no se recomienda para usos fuera de mineralogía.
+- APD-2.0 permite uso comercial y modificaciones; conviene conservar los avisos de licencia.
+- Origen comercial de kits Pro: este modelo es una demostración; las funcionalidades adicionales del autor se venden por separado.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-mineralogy
-- Página en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-mineralogy
-- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Kit Pro del autor (enlace citado en la ficha): https://drbrentallenjensen.gumroad.com
-- Kit Pro, producto concreto (enlace citado en la ficha): https://drbrentallenjensen.gumroad.com/l/kyzlcr
+- Modelo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-mineralogy
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Kit Pro del autor: https://drbrentallenjensen.gumroad.com/l/kyzlcr
+- Página del autor: https://drbrentallenjensen.gumroad.com
+- Contacto directo con el autor: no disponible.

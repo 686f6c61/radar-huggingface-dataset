@@ -2,114 +2,116 @@
 
 ## Resumen
 
-`ggufvault/gemma-4-31B-it-assistant-GGUF` es un repositorio de cuantizaciones GGUF en formato estático K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp a partir del modelo base `google/gemma-4-31B-it-assistant`. Lo publica el usuario ggufvault, que actúa como cuantizador, no como desarrollador del modelo original. El propósito es habilitar la ejecución local en runtimes como llama.cpp, Ollama, LM Studio, Jan y Open WebUI sin necesidad de GPUs de gran memoria.
+`ggufvault/gemma-4-31B-it-assistant-GGUF` es un repositorio de cuantizaciones GGUF estáticas (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp a partir del modelo `google/gemma-4-31B-it-assistant`. Lo publica el usuario ggufvault, no Google, y su propósito es facilitar el despliegue local en runtimes como llama.cpp, Ollama, LM Studio, Jan y Open WebUI sin necesidad de servidores de inferencia propietarios.
 
-Un detalle importante: pese al nombre comercial "31B", los metadatos del Hub y la propia model card indican 469.518.852 parámetros (aproximadamente 470M), con arquitectura `Gemma4AssistantForCausalLM` (`gemma4_assistant`). El repo pesa 1,8 GB en total y los ficheros GGUF individuales oscilan entre 0,42 GB (Q4_K_M) y 0,51 GB (Q8_0). La licencia declarada es Apache 2.0.
+La ficha presenta una discrepancia notable de nomenclatura: el identificador y la model card hablan de un modelo "31B", pero los metadatos del Hub y del propio README cifran los parámetros en 469.518.852 (unos 470 millones) y el tamaño del repositorio en 1,8 GB, con ficheros Q4_K_M de 0,42 GB. También se declara la arquitectura `Gemma4AssistantForCausalLM` (`gemma4_assistant`) y la etiqueta `any-to-any`, aunque el pipeline registrado es `text-generation`. Cualquier evaluador debe verificar el modelo base antes de asumir capacidades multimodales o un tamaño de 31B.
 
-La relevancia de este repositorio es doble: por un lado ofrece versiones cuantizadas listas para consumo en entornos de escritorio y edge; por otro, la model card reproduce la tabla de benchmarks del modelo base Gemma 4 31B, que sirve como referencia de las capacidades esperadas de la familia (razonamiento, código, visión, audio y contexto largo).
+El interés práctico del repositorio radica en que ofrece cuantizaciones listas para consumo con una calibración híbrida documentada (chat, tool calling, código y cadena de razonamiento) y bajo licencia Apache 2.0, lo que simplifica su integración en prototipos y entornos de desarrollo locales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma4AssistantForCausalLM (`gemma4_assistant`), transformer causal |
-| Parametros totales | 469.518.852 (~470M segun metadatos del Hub y model card) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card de la cuantizacion (la tabla del base incluye evaluacion a 128k) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); variantes iMatrix iQuant (IQ4_NL, IQ4_XS, IQ3_M) en repo separado |
+| Arquitectura | Gemma4AssistantForCausalLM (`gemma4_assistant`) |
+| Parametros totales | 469.518.852 (según metadatos del Hub y README); el nombre del modelo indica "31B", dato contradictorio |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-quants estáticos); IQ4_NL, IQ4_XS, IQ3_M en el repo i1-GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (generado con llama.cpp) |
+| Formato de pesos | GGUF (generado con llama.cpp); el repo declara librería `transformers` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal de la familia Gemma 4 en su variante "assistant", identificada en la arquitectura como `Gemma4AssistantForCausalLM`. La cuantizacion se ha realizado mediante conversion estatica K-Quant con llama.cpp, sin fine-tuning posterior: se trata de una reduccion de precision de los pesos del modelo original `google/gemma-4-31B-it-assistant`.
+La model card identifica la arquitectura como `Gemma4AssistantForCausalLM`, con clave de arquitectura `gemma4_assistant`, derivada del modelo base `google/gemma-4-31B-it-assistant`. No se detalla si se trata de un transformer denso, un MoE o una arquitectura híbrida, ni se documentan el número de capas, la dimensión oculta, el mecanismo de atención ni la ventana de contexto efectiva. Tampoco se indica el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. La etiqueta `any-to-any` sugiere capacidades multimodales de entrada y salida, pero no hay documentación que las respalde en esta ficha.
 
-El proceso de calibracion empleado por ggufvault usa el corpus `bartowski_v6` en su variante "GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)", compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Esta mezcla estratificada busca preservar calidad en conversacion multi-turno, function/tool calling, razonamiento matematico con cadena de pensamiento y fragmentos de codigo. No se documentan detalles sobre el entrenamiento original del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la informacion disponible.
-
-El formato de prompt es el "Gemma 4 Turn Format", con tokens de parada `<turn|>` y `<eos>`, y roles `system`, `user` y `model`. Los valores por defecto de generacion del modelo base son `temperature=1.0`, `top_p=0.95` y `top_k=64`.
+La única información técnica propia del cuantizador es el proceso de conversión: K-quants estáticos mediante llama.cpp con corpus de calibración `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Esta mezcla estratificada busca preservar calidad en conversación multiturno, llamadas a funciones, razonamiento matemático y código. Los valores por defecto de muestreo heredados de `generation_config.json` son `temperature=1.0`, `top_p=0.95` y `top_k=64`, con tokens de parada `<turn|>` y `<eos>` y un formato de turnos Gemma 4 (`<bos><|turn>system ... <turn|><|turn>user ... <turn|><|turn>model`).
 
 ## Capacidades
 
-- Generacion de texto en formato conversacional multi-turno con roles system/user/model.
-- Razonamiento y matematicas: la tabla del modelo base reporta AIME 2026 sin herramientas del 89,2% y BigBench Extra Hard del 74,4%.
-- Generacion de codigo: LiveCodeBench v6 del 80,0% y Codeforces ELO de 2150 en el modelo base.
-- Vision: el modelo base reporta MMMU Pro del 76,9% y MATH-Vision del 85,6%, lo que sugiere soporte multimodal en el modelo original (etiqueta `any-to-any` en los tags del repo).
-- Audio: la tabla del base incluye CoVoST y FLEURS para la variante 12B Unified; no se confirma soporte de audio en esta variante concreta.
-- Tool calling y function calling: la calibracion incluye datos de herramientas y la tabla del base reporta Tau2 del 76,9%.
-- Razonamiento agente multi-paso: Tau2 y HLE with search (26,5% en el base) apuntan a capacidades de agente con busqueda.
-- Contexto largo: la tabla del base reporta MRCR v2 8 needle 128k del 66,4%.
-- Modo thinking: la comparativa del base incluye una columna "Gemma 3 27B (no think)", lo que indica que la familia Gemma 4 incorpora modo de razonamiento extendido (etiquetas think).
-- Capacidades multilingues: MMMLU del 88,4% en el base; la lista concreta de idiomas no esta disponible.
+- Generación de texto conversacional en formato de turnos Gemma 4, con soporte de mensaje de sistema, usuario y modelo.
+- Razonamiento y matemáticas: la calibración incluye GSM8K, y la tabla de benchmarks del modelo base reporta resultados en AIME 2026 y GPQA Diamond, aunque corresponden al modelo base completo, no a esta cuantización.
+- Generación de código: la calibración incorpora instrucciones de código Python y la tabla de referencia incluye LiveCodeBench v6 y Codeforces ELO.
+- Tool calling y function calling: la mezcla de calibración incluye ejemplos de herramientas y la tabla de referencia reporta Tau2.
+- Capacidades multimodales declaradas mediante la etiqueta `any-to-any` (visión y audio en la tabla de referencia del base), si bien no se documenta su disponibilidad efectiva en estos GGUF ni en el pipeline `text-generation`.
+- Capacidades multilingües: no disponible; no se enumeran idiomas soportados.
+- Modo de razonamiento extendido: la tabla comparativa del base incluye una columna "Gemma 3 27B (no think)", lo que sugiere un modo de pensamiento, pero no se documenta en esta cuantización.
 
 ## Casos de uso
 
-- Asistente local en escritorio: con Q4_K_M (0,42 GB) o Q8_0 (0,51 GB) el modelo cabe en cualquier GPU consumer o incluso en CPU, lo que permite desplegar un asistente conversacional offline en LM Studio, Ollama o Jan sin depender de la nube.
-- Prototipado de agentes con tool calling: la calibracion incluye datos de function calling y el formato de turnos de Gemma 4 permite integrar el modelo en bucles de agente con llamadas a herramientas en entornos de desarrollo locales.
-- Generacion de codigo asistida en IDE: los 470M parametros y el formato GGUF lo hacen adecuado para autocompletado y explicacion de codigo en plugins locales (por ejemplo, continuacion de codigo o generacion de tests) donde la latencia y la privacidad importan mas que la calidad maxima.
-- Razonamiento matematico en entornos educativos: la mezcla de calibracion incluye GSM8K y el modelo base destaca en AIME y BigBench Extra Hard, por lo que puede usarse como tutor de matematicas paso a paso en aplicaciones offline.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece Q8_0, Q6_K, Q5_K_M y Q4_K_M del mismo modelo, lo que permite medir la degradacion de calidad frente al BF16 en tareas de chat, codigo y matemáticas antes de elegir una cuantizacion para produccion.
-- Integracion en pipelines de CI/CD para revision de codigo: al ser un modelo pequeno y determinista en formato de prompt, puede incrustarse en scripts que revisen diffs o generen resumenes de cambios sin coste de API.
-- Despliegue en edge o dispositivos con poca memoria: los ficheros de 0,42-0,51 GB y los requisitos de RAM/VRAM de ~1 GB permiten ejecutar el modelo en Raspberry Pi, mini-PCs o portatiles sin GPU dedicada.
-- Experimentacion academica con cuantizacion: investigadores pueden reproducir la calibracion `bartowski_v6` y comparar el impacto de K-Quants frente a iQuants (repo i1-GGUF) en un modelo de ~470M.
+- Asistente conversacional local en estaciones de trabajo: el formato de turnos Gemma 4 y los ficheros Q4_K_M de 0,42 GB permiten ejecutar un asistente de chat en CPU o en GPU de gama baja mediante Ollama o llama.cpp, con contexto de sistema configurable.
+- Automatización de soporte con tool calling: la calibración híbrida incluye ejemplos de llamadas a funciones, de modo que el modelo puede emitir llamadas estructuradas en flujos de atención al cliente integrados con APIs internas.
+- Generación asistida de código en el editor: la inclusión de `python_code_instructions_18k_alpaca` en la calibración favorece la retención de sintaxis y patrones de código, útil para autocompletado y explicación de fragmentos en LM Studio o Jan.
+- Resolución de problemas matemáticos paso a paso: la presencia de GSM8K en el corpus de calibración apunta a un ajuste orientado a razonamiento aritmético, adecuado para tutores educativos o validación de cálculos en pipelines de datos.
+- Prototipado de agentes multi-paso en local: la combinación de tool calling y cadena de razonamiento en la calibración permite construir agentes que encadenan varias llamadas a herramientas sin depender de servicios en la nube.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece cuatro niveles K-quant más el repositorio i1-GGUF con iQuants ponderados, lo que facilita estudios de degradación de calidad frente a tamaño en entornos de investigación.
+- Despliegue en entornos con requisitos de privacidad: el formato GGUF y los runtimes locales permiten ejecutar el modelo sin salida de datos a terceros, relevante en sectores regulados.
 
 ## Benchmarks y rendimiento
 
-La model card reproduce la tabla de benchmarks del modelo base `google/gemma-4-31B-it-assistant` antes de cuantizar. No se han publicado resultados de benchmarks especificos de las versiones GGUF en la informacion disponible.
+La model card incluye la tabla de referencia del modelo base `google/gemma-4-31B-it-assistant`, copiada antes de la cuantización. No hay mediciones específicas de las cuantizaciones GGUF de este repositorio.
 
 | Benchmark | Gemma 4 31B | Gemma 4 26B A4B | Gemma 4 12B Unified | Gemma 4 E4B | Gemma 4 E2B | Gemma 3 27B (no think) |
 |---|---|---|---|---|---|---|
-| MMLU Pro | 85,2% | 82,6% | 77,2% | 69,4% | 60,0% | 67,6% |
-| AIME 2026 no tools | 89,2% | 88,3% | 77,5% | 42,5% | 37,5% | 20,8% |
-| LiveCodeBench v6 | 80,0% | 77,1% | 72,0% | 52,0% | 44,0% | 29,1% |
+| MMLU Pro | 85,2 % | 82,6 % | 77,2 % | 69,4 % | 60,0 % | 67,6 % |
+| AIME 2026 sin herramientas | 89,2 % | 88,3 % | 77,5 % | 42,5 % | 37,5 % | 20,8 % |
+| LiveCodeBench v6 | 80,0 % | 77,1 % | 72,0 % | 52,0 % | 44,0 % | 29,1 % |
 | Codeforces ELO | 2150 | 1718 | 1659 | 940 | 633 | 110 |
-| GPQA Diamond | 84,3% | 82,3% | 78,8% | 58,6% | 43,4% | 42,4% |
-| Tau2 (media de 3) | 76,9% | 68,2% | 69,0% | 42,2% | 24,5% | 16,2% |
-| HLE no tools | 19,5% | 8,7% | 5,2% | - | - | - |
-| HLE with search | 26,5% | 17,2% | - | - | - | - |
-| BigBench Extra Hard | 74,4% | 64,8% | 53,0% | 33,1% | 21,9% | 19,3% |
-| MMMLU | 88,4% | 86,3% | 83,4% | 76,6% | 67,4% | 70,7% |
-| MMMU Pro (vision) | 76,9% | 73,8% | 69,1% | 52,6% | 44,2% | 49,7% |
+| GPQA Diamond | 84,3 % | 82,3 % | 78,8 % | 58,6 % | 43,4 % | 42,4 % |
+| Tau2 (media de 3) | 76,9 % | 68,2 % | 69,0 % | 42,2 % | 24,5 % | 16,2 % |
+| HLE sin herramientas | 19,5 % | 8,7 % | 5,2 % | - | - | - |
+| HLE con búsqueda | 26,5 % | 17,2 % | - | - | - | - |
+| BigBench Extra Hard | 74,4 % | 64,8 % | 53,0 % | 33,1 % | 21,9 % | 19,3 % |
+| MMMLU | 88,4 % | 86,3 % | 83,4 % | 76,6 % | 67,4 % | 70,7 % |
+| MMMU Pro (visión) | 76,9 % | 73,8 % | 69,1 % | 52,6 % | 44,2 % | 49,7 % |
 | OmniDocBench 1.5 (menor es mejor) | 0,131 | 0,149 | 0,164 | 0,181 | 0,290 | 0,365 |
-| MATH-Vision | 85,6% | 82,4% | 79,7% | 59,5% | 52,4% | 46,0% |
-| MedXPertQA MM | 61,3% | 58,1% | 48,7% | 28,7% | 23,5% | - |
-| CoVoST (audio) | - | - | 38,5 | 35,54 | 33,47 | - |
-| FLEURS (menor es mejor) | - | - | 0,069 | 0,08 | 0,09 | - |
-| MRCR v2 8 needle 128k | 66,4% | 44,1% | 43,4% | 25,4% | 19,1% | 13,5% |
+| MATH-Vision (visión) | 85,6 % | 82,4 % | 79,7 % | 59,5 % | 52,4 % | 46,0 % |
+| MedXPertQA MM (visión) | 61,3 % | 58,1 % | 48,7 % | 28,7 % | 23,5 % | - |
+| FLEURS (menor es mejor, audio) | - | - | 0,069* | 0,08 | 0,09 | - |
+| MRCR v2 8 needles 128k (contexto largo) | 66,4 % | 44,1 % | 43,4 % | 25,4 % | 19,1 % | 13,5 % |
 
-Advertencia: estas cifras corresponden al modelo base de 31B, no al modelo de 470M de parametros que contiene este repositorio. La discrepancia entre el nombre "31B" y los 469.518.852 parametros reales no esta explicada en la informacion disponible.
+*Fila de audio: CoVoST solo reporta 38,5* en Gemma 4 12B Unified, 35,54 en E4B y 33,47 en E2B.
+
+Advertencia: estos resultados corresponden al modelo base sin cuantizar; no debe asumirse que las cuantizaciones Q4_K_M o Q5_K_M reproduzcan estas cifras, y tampoco están verificados frente a los metadatos de parámetros de este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (segun la model card): ~1,1 GB para Q8_0 y Q6_K; ~1,0 GB para Q5_K_M; el Q4_K_M, al ser el mas pequeno (0,42 GB), cabe por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente (GTX 1650, RTX 3050, RTX 4060, RTX 4090, etc.). No se requiere A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM, y tambien en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI. El repo es compatible con endpoints (`endpoints_compatible` en los tags).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada según los ficheros publicados: ~1,1 GB de RAM/VRAM mínimos para Q8_0 (0,51 GB) y Q6_K (0,47 GB); ~1,0 GB para Q5_K_M (0,44 GB); Q4_K_M ocupa 0,42 GB. Estas cifras son coherentes con un modelo de ~470 M de parámetros y entran en conflicto con una lectura de "31B".
+- GPU recomendadas: no disponible; el tamaño declarado de los pesos permite ejecución en cualquier GPU consumer (RTX 3060, RTX 4090), en iGPU y en CPU con llama.cpp.
+- Cabe en GPU consumer: sí, con margen amplio según los tamaños de fichero; incluso en dispositivos de gama de entrada y en Apple Silicon.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y, según la etiqueta `endpoints_compatible`, endpoints compatibles con la API de Hugging Face.
+- Latencia y throughput: no disponible; no se publican cifras de tokens por segundo ni de latencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables de ~470M en la informacion proporcionada. La model card solo ofrece comparativa frente a otras variantes de la familia Gemma 4 (31B, 26B A4B, 12B Unified, E4B, E2B) y Gemma 3 27B, todas ellas de mayor tamano que los 470M declarados en este repositorio. Comparar directamente un modelo de 470M con variantes de 12B-31B no seria metodologicamente correcto, por lo que se indica "no disponible".
+| Modelo | Parámetros | Contexto | Benchmarks propios | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ggufvault/gemma-4-31B-it-assistant-GGUF (esta ficha) | 469.518.852 según metadatos; "31B" en el nombre | no disponible | Heredados del base; sin mediciones de la cuantización | apache-2.0 | Hugging Face, GGUF Q8_0 a Q4_K_M |
+| google/gemma-4-31B-it-assistant | no disponible en esta información | no disponible | Tabla de referencia incluida en esta ficha | no disponible en esta información | Hugging Face, pesos originales |
+| ggufvault/gemma-4-31B-it-assistant-i1-GGUF | mismo base | no disponible | no disponible | no disponible en esta información | Hugging Face, iQuants ponderados |
+| Alternativas de ~500 M de parámetros | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparación con modelos densos de tamaño similar no resulta posible con los datos disponibles: el repositorio mezcla un identificador de 31B con metadatos de 470 M y no publica evaluaciones de la cuantización.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de tamano: el nombre del repositorio sugiere un modelo de 31B, pero los metadatos del Hub y la model card indican 469.518.852 parametros (~470M). Hay que verificar el modelo base antes de asumir capacidades equivalentes a las de la tabla de benchmarks.
-- Los benchmarks publicados corresponden al modelo base de 31B, no a esta cuantizacion de 470M; no deben extrapolarse.
-- La cuantizacion introduce degradacion de calidad respecto al BF16 original, especialmente en Q4_K_M; no se publican evaluaciones cuantitativas de esa perdida.
-- Riesgo de alucinacion: no se documenta en la model card; en modelos pequenos de ~470M el riesgo suele ser alto, pero no hay datos disponibles.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento en castellano.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base `google/gemma-4-31B-it-assistant` (la model card declara apache-2.0, aunque las condiciones de Gemma suelen tener terminos adicionales; no se detalla en la informacion disponible).
-- El repositorio no incluye evaluaciones de seguridad, red teaming ni filtros de contenido.
-- La calibracion se realizo con un corpus en ingles (`bartowski_v6`, OpenHermes, GSM8K, python_code_instructions), lo que puede sesgar el rendimiento hacia el ingles.
-- No se especifica la longitud de contexto soportada por la cuantizacion; la tabla del base evalua a 128k, pero el modelo de 470M podria tener una ventana distinta.
+- Discrepancia de tamaño sin resolver: el nombre del modelo indica 31B, pero los metadatos del Hub y el README indican 469.518.852 parámetros y ficheros de 0,42 a 0,51 GB. Hay que verificar el modelo base antes de usarlo en producción.
+- Ambigüedad de arquitectura: se desconoce si es denso, MoE o híbrido, y no se documenta la longitud de contexto.
+- Capacidades multimodales no confirmadas: la etiqueta `any-to-any` y los benchmarks de visión y audio provienen del modelo base; no hay pruebas de que las cuantizaciones GGUF expongan esas modalidades, y el pipeline registrado es `text-generation`.
+- Riesgo de alucinación: no hay evaluaciones de fidelidad ni mediciones de la cuantización; los K-quants de 4 bits pueden degradar tareas sensibles a precisión (matemáticas, código).
+- Idiomas: no se enumeran idiomas soportados; el comportamiento multilingüe es desconocido.
+- Licencia: Apache 2.0 en este repositorio de cuantización; deben revisarse los términos del modelo base `google/gemma-4-31B-it-assistant`, cuyo licenciamiento no se detalla en la información disponible.
+- Tokens de parada: es necesario configurar `<turn|>` y `<eos` correctamente, junto con el formato de turnos Gemma 4, o las respuestas se truncarán o se desbordarán en conversaciones multiturno.
+- Fecha de creación (2026-12-15) y actualización (2026-12-29) recientes, con 1120 descargas y 0 likes: el repositorio carece de validación comunitaria significativa.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/gemma-4-31B-it-assistant-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it-assistant
-- Repositorio de iQuants (iMatrix): https://huggingface.co/ggufvault/gemma-4-31B-it-assistant-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Fichero Q4_K_M recomendado: https://huggingface.co/ggufvault/gemma-4-31B-it-assistant-GGUF/resolve/main/gemma-4-31B-it-assistant-Q4_K_M.gguf
+- Cuantizaciones iQuant: https://huggingface.co/ggufvault/gemma-4-31B-it-assistant-i1-GGUF
+- Perfil del autor: https://huggingface.co/ggufvault
+- Fichero Q4_K_M: https://huggingface.co/ggufvault/gemma-4-31B-it-assistant-GGUF/resolve/main/gemma-4-31B-it-assistant-Q4_K_M.gguf
+- Fichero Q5_K_M: https://huggingface.co/ggufvault/gemma-4-31B-it-assistant-GGUF/resolve/main/gemma-4-31B-it-assistant-Q5_K_M.gguf
+- Fichero Q6_K: https://huggingface.co/ggufvault/gemma-4-31B-it-assistant-GGUF/resolve/main/gemma-4-31B-it-assistant-Q6_K.gguf
 - Fichero Q8_0: https://huggingface.co/ggufvault/gemma-4-31B-it-assistant-GGUF/resolve/main/gemma-4-31B-it-assistant-Q8_0.gguf
+- llama.cpp: https://github.com/ggml-org/llama.cpp

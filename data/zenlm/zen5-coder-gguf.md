@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Zen 5 Coder GGUF es la distribucion en formato GGUF del modelo Zen 5 Coder, publicado por la organizacion zenlm (Hanzo AI, Inc.) bajo licencia Apache-2.0. Se trata de una build orientada a inferencia local y cuantizada que la propia model card enmarca dentro de la "generacion Zen 5" de la familia Zen, junto a otros modelos de la misma linea como Zen 5 Nano (9B), Zen 6 (27B) y Zen 7 (35B-A3B).
+Zen 5 Coder (GGUF) es un repositorio de documentación y metadatos de especificación publicado por zenlm, una iniciativa asociada a Hanzo AI, Zoo Labs Foundation y Zoo Network. Aunque su nombre y sus etiquetas lo presentan como un modelo de código en formato GGUF, la propia model card indica que el repositorio no aloja pesos GGUF en la actualidad: solo contiene documentación, sumas SHA256, licencia y aviso de atribución.
 
-El repositorio ocupa 159,4 GB, lo que indica que aloja multiples ficheros GGUF de distintas cuantizaciones de un modelo de gran tamano, aunque la model card no declara explicitamente el numero de parametros del modelo base. La informacion publicada se centra en la pertenencia a la familia Zen y en enlaces a releases hermanas, no en detalles tecnicos del propio Coder.
+El modelo de referencia aguas arriba es Qwen3-Coder-Next, según el archivo NOTICE. Los pesos descargables que el autor enlaza son los de Zen 5 9B en formato MLX de 4 bits, disponibles en el repositorio zenlm/zen5, no en este. Por tanto, este repositorio debe tratarse como una ficha de especificación y trazabilidad, no como un artefacto listo para inferencia.
 
-Es relevante ahora porque la licencia Apache-2.0 permite uso comercial sin restricciones adicionales y el formato GGUF habilita despliegues en llama.cpp, Ollama y otros runtimes locales, si bien la documentacion disponible es muy escasa y obliga a verificar los ficheros del repo antes de adoptarlo en produccion.
+Su relevancia ahora es limitada pero informativa: sirve para verificar la procedencia y la licencia Apache-2.0 de la familia Zen 5, y para localizar el repositorio correcto donde sí hay pesos. El tamaño del repositorio (159,4 GB) no se corresponde con pesos GGUF publicados según la propia model card, por lo que conviene no asumir que contiene artefactos utilizables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card no especifica; la familia Zen emplea modelos transformer, dato no confirmado para este checkpoint) |
-| Parametros totales | No disponible |
+| Arquitectura | No disponible (referencia aguas arriba: Qwen3-Coder-Next) |
+| Parametros totales | No disponible en este repositorio (la familia Zen 5 incluye una variante de 9B en MLX 4 bits) |
 | Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF; cuantizaciones concretas no detalladas en la model card (el repo contiene 159,4 GB de ficheros) |
+| Tipos de cuantizacion | GGUF (segun el nombre del repositorio, aunque no se alojan pesos GGUF); MLX 4 bits en zenlm/zen5 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | No se alojan pesos en este repositorio; solo documentación, SHA256SUMS, LICENSE y NOTICE |
 
 ## Arquitectura y entrenamiento
 
-La model card de zenlm/zen5-coder-gguf no proporciona informacion sobre la arquitectura del modelo (tipo de transformer, atencion, capas, dimensiones), ni sobre el proceso de entrenamiento: no se declara el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se ha publicado información sobre la arquitectura, el número de parámetros, los datos de entrenamiento ni el proceso de alineación (RLHF, DPO u otro) en la información disponible. La única referencia técnica es que el modelo se vincula aguas arriba con Qwen3-Coder-Next, sin que se detallen las modificaciones aplicadas por zenlm.
 
-El unico contexto tecnico disponible proviene de la lista de releases de la linea Zen que la propia model card enlaza: Zen 5 Nano (9B), Zen 6 (27B, con variante MLX), Zen 7 Flagship (35B-A3B, variantes NVFP4, MLX 4-bit y GGUF) y Zen 7 Mini (ternario, con `PTQ1_0` y `PLE-Q8_0.gguf`). Estos datos corresponden a otros modelos de la familia y no pueden atribuirse a Zen 5 Coder GGUF. La nomenclatura "Coder" sugiere un enfoque en generacion de codigo, pero no hay documentacion que lo desarrolle.
+Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal u otras. La model card se limita a describir el propósito del repositorio como contenedor de especificación y metadatos, con verificación de integridad mediante SHA256SUMS y atribución mediante NOTICE.
 
 ## Capacidades
 
-- No hay documentacion especifica de capacidades en la model card.
-- Por el nombre ("Coder") y la pertenencia a la linea Zen, se presume orientacion a generacion y asistencia de codigo, sin confirmacion publicada.
-- Soporte de tool calling / function calling: no disponible.
+- Generación de texto y código: inferida por la denominación "Coder" y la referencia a Qwen3-Coder-Next, aunque no se documenta en este repositorio.
+- Razonamiento y matemáticas: no disponible.
+- Soporte de tool calling o function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Capacidades multilingües: no disponible (el campo de idiomas figura como no disponible).
+- Capacidades especiales (modo de pensamiento con etiquetas think, visión, audio): no disponible.
+- Verificación de integridad de artefactos: el repositorio publica SHA256SUMS para comprobar digests de ficheros.
+- Trazabilidad de licencia y atribución: incluye LICENSE (Apache-2.0) y NOTICE con la referencia aguas arriba.
 
 ## Casos de uso
 
-- Asistente de codigo en IDE local: al distribuirse en GGUF, puede cargarse en extensiones basadas en llama.cpp u Ollama para autocompletado y explicacion de codigo sin enviar datos a la nube; la idoneidad concreta depende de la cuantizacion elegida y del hardware.
-- Revision de codigo en pipelines internos: la licencia Apache-2.0 permite integrar el modelo en herramientas de CI/CD de la empresa sin obligaciones de atribucion adicionales mas alla de las estandar.
-- Generacion de documentacion tecnica: uso de inferencia local para resumir modulos y generar docstrings en entornos con requisitos de confidencialidad.
-- Prototipado de aplicaciones con inferencia en el borde: el formato GGUF facilita desplegar el modelo en estaciones de trabajo o servidores sin GPU de datacenter.
-- Evaluacion comparativa de la linea Zen: util para equipos que quieran probar la generacion Zen 5 frente a Zen 5 Nano, Zen 6 y Zen 7 con la misma infraestructura de llama.cpp.
-- Fine-tuning o destilacion posterior: los pesos GGUF no son el formato ideal para reentrenar; para ese caso conviene localizar el checkpoint en safetensors del modelo base, que no se referencia en esta model card.
+- Auditoría de procedencia y licencia: un equipo legal o de cumplimiento puede consultar NOTICE y LICENSE para confirmar que la familia Zen 5 se distribuye bajo Apache-2.0 y que deriva de Qwen3-Coder-Next, antes de adoptarla en un producto.
+- Verificación de integridad en pipelines de suministro: los SHA256SUMS permiten validar que los ficheros asociados a la especificación no han sido alterados, integrándolos en controles de CI.
+- Localización del artefacto correcto: un desarrollador que busque pesos GGUF puede comprobar en este repositorio que no existen y redirigirse a zenlm/zen5 para la variante MLX 4 bits, evitando descargas inútiles de 159,4 GB.
+- Documentación interna de modelos: los equipos de plataforma pueden usar esta ficha como referencia canónica del estado de publicación (solo documentación) frente a otros repositorios de la misma familia.
+- Evaluación preliminar de un modelo de código: aunque sin pesos, la referencia a Qwen3-Coder-Next permite orientar pruebas comparativas con modelos de código de la misma clase antes de decidir una integración.
+- Seguimiento de actualizaciones: la fecha de actualización (2026-12-30) permite monitorizar si el autor publica finalmente pesos GGUF, algo relevante para quienes planifican despliegues con llama.cpp u Ollama.
+- Formación y divulgación: sirve como ejemplo de repositorio de especificación sin pesos, útil para explicar buenas prácticas de atribución y verificación en el ecosistema open source.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye metricas `SEI v1.0` para otros modelos de la familia (Zen 5 Nano: 25,51/100; Zen 6: 56,22/100; Zen 7 Flagship NVFP4: 69,75/100; Zen 7 Flagship MLX 4-bit: 68,14/100), pero ninguna corresponde a Zen 5 Coder GGUF.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (el numero de parametros no se declara; el repo de 159,4 GB sugiere un modelo grande y varias cuantizaciones).
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no confirmable sin conocer el tamano del modelo.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; vLLM y TGI no consumen GGUF de forma nativa sin conversion previa a safetensors.
+- VRAM para inferencia: no disponible para este repositorio, ya que no aloja pesos GGUF.
+- GPU recomendadas: no disponibles. Como referencia, la variante Zen 5 9B en MLX 4 bits de zenlm/zen5 está orientada al ecosistema Apple Silicon (MLX), aunque no se especifican requisitos oficiales.
+- Ejecución en GPU de consumo: no se puede confirmar para este repositorio; para la variante de 9B en 4 bits sería esperable que cupiera en equipos con memoria unificada de 16 GB o más, pero es una estimación no documentada.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM o TGI requieren pesos GGUF o safetensors que aquí no existen; la variante MLX requiere el runtime MLX en macOS con Apple Silicon.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| zenlm/zen5-coder-gguf | No disponible | No disponible | Apache-2.0 | Hugging Face (GGUF, 159,4 GB) |
-| zenlm/zen5 (Zen 5 Nano) | 9B | No disponible | Apache-2.0 | Hugging Face |
-| zenlm/zen6 | 27B | No disponible | Apache-2.0 | Hugging Face (incl. MLX) |
-| zenlm/zen7-35b-a3b-nvfp4 | 35B-A3B | No disponible | Apache-2.0 | Hugging Face (NVFP4, MLX 4-bit, GGUF) |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|---|
+| zenlm/zen5-coder-gguf | No disponible | No disponible | Solo documentación | Apache-2.0 | Sin pesos en el repositorio |
+| zenlm/zen5 | 9B | No disponible | MLX 4 bits | No disponible en la informacion | Pesos descargables |
+| Qwen3-Coder-Next (referencia aguas arriba) | No disponible | No disponible | No disponible | No disponible | Repositorio de referencia citado en NOTICE |
 
-La comparativa se limita a la propia familia Zen porque la informacion disponible no identifica modelos externos equivalentes ni datos de rendimiento del Coder que permitan contrastarlo con alternativas de codigo de otros autores.
+No se dispone de datos suficientes para comparar rendimiento con modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Documentacion muy escasa: no se declaran parametros, contexto, idiomas ni datos de entrenamiento, lo que impide evaluar su idoneidad tecnica con rigor.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks ni evaluaciones publicadas no puede estimarse su fiabilidad en codigo.
-- Sesgos conocidos: no disponibles.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion con las obligaciones estandar (incluir aviso de licencia y cambios); no se declaran restricciones adicionales.
-- El repositorio ocupa 159,4 GB, por lo que conviene descargar solo el fichero de cuantizacion necesario en lugar del repo completo.
-- Las metricas `SEI v1.0` que menciona la model card pertenecen a otros modelos de la familia y no deben extrapolarse a este checkpoint.
-- Para produccion se recomienda verificar la integridad de los GGUF, la version de llama.cpp compatible y realizar evaluaciones propias antes de adoptarlo.
+- El repositorio no contiene pesos GGUF, pese a su nombre y a las etiquetas; no es utilizable para inferencia directa.
+- El tamaño del repositorio (159,4 GB) puede llevar a error sobre su contenido real; la model card indica explícitamente que solo hay documentación y metadatos.
+- No se documentan arquitectura, contexto, idiomas, parámetros ni datos de entrenamiento, lo que impide evaluar su idoneidad técnica.
+- Riesgo de alucinación y sesgos: no evaluables sin pesos ni benchmarks publicados.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero debe mantenerse la atribución y el NOTICE con la referencia a Qwen3-Coder-Next; conviene revisar las condiciones de la licencia del modelo aguas arriba.
+- Antes de producción, es imprescindible verificar en zenlm/zen5 (u otro repositorio) la disponibilidad real de pesos, su licencia concreta y sus requisitos de hardware.
+- Los campos de idioma y pipeline figuran como no disponibles, por lo que no se debe asumir soporte multilingüe.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/zenlm/zen5-coder-gguf
-- Organizacion zenlm: https://huggingface.co/zenlm
-- Zen 5 Nano (9B): https://huggingface.co/zenlm/zen5
-- Zen 6 (27B): https://huggingface.co/zenlm/zen6
-- Zen 6 MLX: https://huggingface.co/zenlm/zen6-mlx
-- Zen 7 Flagship NVFP4: https://huggingface.co/zenlm/zen7-35b-a3b-nvfp4
-- Zen 7 Flagship MLX 4-bit: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-4bit
-- Zen 7 Flagship GGUF: https://huggingface.co/zenlm/zen7-35b-a3b-GGUF
-- Zen 7 Mini GGUF: https://huggingface.co/zenlm/zen7-mini-35b-a3b-GGUF
-- Zen 7 Mini MLX 2-bit: https://huggingface.co/zenlm/zen7-mini-35b-a3b-mlx-2bit
-- Benchmarks de la linea Zen: https://hanzo.ai/benchmarks
-- Hanzo AI: https://hanzo.ai
+- Repositorio en Hugging Face: https://huggingface.co/zenlm/zen5-coder-gguf
+- NOTICE (atribución y referencia aguas arriba): https://huggingface.co/zenlm/zen5-coder-gguf/raw/main/NOTICE
+- Licencia Apache-2.0: https://huggingface.co/zenlm/zen5-coder-gguf/raw/main/LICENSE
+- SHA256SUMS: https://huggingface.co/zenlm/zen5-coder-gguf/raw/main/SHA256SUMS
+- Pesos Zen 5 9B en MLX 4 bits: https://huggingface.co/zenlm/zen5
+- Sitio del autor: https://zenlm.io
+- Hanzo AI, Inc.: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo
+- Zoo Network: https://zoo.network

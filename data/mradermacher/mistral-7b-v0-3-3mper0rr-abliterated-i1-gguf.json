@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Mistral-7B-v0.3-3MPER0RR-abliterated-i1-GGUF",
   "created_at": "2026-09-08T15:12:16.000Z",
-  "updated_at": "2026-09-08T16:59:54.000Z",
+  "updated_at": "2026-12-31T03:42:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,9 @@
   "tags": [
     "transformers",
     "gguf",
+    "text-generation-inference",
+    "abliterated",
+    "mistralai",
     "en",
     "base_model:3MPER0RR/Mistral-7B-v0.3-3MPER0RR-abliterated",
     "base_model:quantized:3MPER0RR/Mistral-7B-v0.3-3MPER0RR-abliterated",
@@ -46,31 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Mistral-7B-Instruct-v0.3-abliterated-i1-GGUF - Hugging Face",
-      "url": "https://huggingface.co/mradermacher/Mistral-7B-Instruct-v0.3-abliterated-i1-GGUF",
-      "snippet": "We’re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Facebook",
-      "url": "https://www.facebook.com/",
-      "snippet": "Connect and share with friends, family, and the world on Facebook."
-    },
-    {
-      "title": "mradermacher/Mistral-7B-v0.3-OBLITERATED-i1-GGUF · Hugging Face",
-      "url": "https://huggingface.co/mradermacher/Mistral-7B-v0.3-OBLITERATED-i1-GGUF",
-      "snippet": "Instructions to use mradermacher/Mistral-7B-v0.3-OBLITERATED-i1-GGUF with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Facebook",
-      "url": "https://www.facebook.com/index.php/?lang=ar",
-      "snippet": "Connect with friends, family, and communities on Facebook. Share updates, photos, and more to stay connected."
-    },
-    {
-      "title": "GitHub - inferless/mistral-7b: A 7B autoregressive language model by ...",
-      "url": "https://github.com/inferless/mistral-7B",
-      "snippet": "Mistral 7B is a powerful language model released by Mistral AI, boasting 7.3 billion parameters. This model outperforms other models like Llama 2 13B and Llama 1 34B on various benchmarks. Mistral 7B excels in tasks such as mathematics, code generation, and reasoning due to its innovative features like Grouped-query Attention (GQA) for faster inference and Sliding Window Attention (SWA) for ..."
-    }
-  ]
+  "sources": []
 }

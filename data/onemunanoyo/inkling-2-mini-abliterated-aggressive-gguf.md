@@ -2,120 +2,87 @@
 
 ## Resumen
 
-Inkling-2-Mini-Abliterated-Aggressive-GGUF es una compilación de cuantizaciones GGUF del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario onemunanoyo. Se trata de una variante "abliterated" (es decir, con las direcciones de rechazo eliminadas del espacio de activaciones) orientada a investigación, red-teaming y evaluación de alineamiento. El modelo base es un Mixture-of-Experts (MoE) de aproximadamente 26.070 millones de parámetros totales, con capacidades de entrada imagen-texto y salida de texto.
+Inkling-2-Mini-Abliterated-Aggressive-GGUF es una redistribución cuantizada en formato GGUF del modelo thinkingmachines/Inkling-2-Mini, un modelo multimodal de tipo image-text-to-text con arquitectura MoE (mezcla de expertos) y creación comunitaria por el usuario onemunanoyo. La particularidad de esta variante es que aplica una edición de pesos de tipo "abliterated" con un perfil descrito como agresivo, que elimina direcciones de rechazo en las capas de atención y expertos, además de modificar la puerta de atención y el router a partir de la capa 6. No implica entrenamiento, fine-tuning ni destilación: solo se editan tensores concretos sobre las cuantizaciones dinámicas UD de Unsloth.
 
-La propuesta diferencial de esta ficha frente al modelo original es doble: por un lado, la eliminación agresiva de comportamientos de rechazo (0/40 rechazos en modo de alto esfuerzo en inglés, 0/25 en japonés), y por otro, el uso de cuantizaciones Unsloth Dynamic (UD) que preservan la asignación de cuantización y las escalas de calibración de cada tensor del modelo original. Se ofrecen seis variantes GGUF (desde UD-Q8_K_XL de 22,87 GB hasta UD-Q2_K_XL de 9,14 GB) más el proyector de visión en BF16.
+El modelo base cuenta con 26.070.390.272 parámetros totales según los metadatos del Hub, con soporte para inglés y japonés, y ofrece entrada de imagen mediante un proyector de visión mmproj. La relevancia práctica de esta ficha está en que permite ejecutar localmente un modelo MoE multimodal de gran tamaño mediante llama.cpp (soporte `inkling2_loop` desde la versión b12611), con variantes desde 9,14 GB hasta 22,87 GB, para escenarios donde se necesita un asistente conversacional sin filtros de rechazo excesivos.
 
-Es relevante ahora porque permite ejecutar localmente un modelo MoE multimodal de ~26B con degradación de perplejidad controlada (ratio PPL entre 1,0454x y 1,0590x respecto a la base) y sin filtros de rechazo, algo útil para estudiar mecanismos de seguridad, construir datasets de contraste y evaluar robustez de sistemas de moderación.
+La licencia declarada es Apache-2.0, lo que facilita el uso comercial, aunque conviene revisar los términos del modelo base y las implicaciones de la modificación abliterated.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer multimodal (image-text-to-text) |
-| Parametros totales | 26.070.390.272 (~26,07B) |
+| Arquitectura | MoE (mezcla de expertos) con bucle de capas (`inkling2_loop`); transformer multimodal image-text-to-text |
+| Parametros totales | 26.070.390.272 (metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | UD-Q8_K_XL, UD-Q4_K_XL, UD-Q4_K_M, UD-Q3_K_XL, UD-IQ3_XXS, UD-Q2_K_XL; mezcla interna de BF16, Q8_0, Q6_K, Q5_K, Q4_K, IQ4_NL, NVFP4, MXFP4, Q2_0 |
-| Idiomas soportados | en, ja |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con proyector de visión `mmproj-BF16.gguf` separado) |
+| Tipos de cuantizacion | GGUF UD (Unsloth Dynamic): UD-Q8_K_XL, UD-Q4_K_XL, UD-Q4_K_M, UD-Q3_K_XL, UD-IQ3_XXS, UD-Q2_K_XL; tipos internos Q2_0, Q4_K, Q5_K, Q6_K, Q8_0, IQ4_NL, MXFP4, NVFP4, BF16 |
+| Idiomas soportados | ingles (en), japones (ja) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); proyector de vision mmproj-BF16.gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un transformer con arquitectura Mixture-of-Experts y capacidad multimodal de entrada (procesa imágenes y texto, genera texto). El autor de la ficha no documenta el número de parámetros activos por token, la composición del dataset de entrenamiento ni si se aplicó RLHF o DPO en el modelo base. La variante aquí descrita es una modificación post-entrenamiento: se aplica una técnica de "abliteration" in-place sobre los pesos, es decir, se proyectan fuera del espacio de activaciones las direcciones asociadas a comportamientos de rechazo, calibrando el proceso con los datasets heretic-org/Semantic-Harmful y heretic-org/Semantic-Harmless.
+La arquitectura subyacente de Inkling-2-Mini es un modelo MoE con un mecanismo de bucle (`inkling2_loop`) y 48 vistas en bucle, según los tensores editados por el autor de la cuantización. Dispone de proyector de visión BF16 para entrada de imagen, lo que lo sitúa en la categoría image-text-to-text. Los tensores modificados se concentran en `attn_output.weight`, `ffn_down_exps.weight`, `attn_gate.weight`, `ffn_gate_inp.weight` y `output.weight`, y se aplican a las 48 visitas del bucle, a la puerta de atención y al router desde la capa 6. Los factores de edición indicados son 1.89 / 0.72 para el núcleo y 2.16 / 2.07 para la coda, con 0.05 para `output.weight`.
 
-La innovación técnica destacable está en el pipeline de cuantización: se emplean cuantizaciones Unsloth Dynamic que respetan la asignación original de tipo de cuantización por tensor (por ejemplo, `attn_output` en BF16 o Q8_0, `ffn_down_exps` con mezcla de NVFP4 y Q8_0). Se incluye además una variante `--skip-qtypes Q2_0` para evitar degradar tensores ya cuantizados a Q2_0. La evaluación de drift se realiza con `llama-perplexity --kl-divergence` sobre WikiText-2 con contexto de 512 tokens.
+El proceso de esta variante no incluye entrenamiento adicional, fine-tuning ni destilación. Se reutilizan las cuantizaciones dinámicas UD de `unsloth/Inkling-2-Mini-GGUF` y se editan únicamente los tensores señalados, manteniendo la asignación de cuantización y las escalas de calibración originales. En `UD-Q2_K_XL`, los tensores `Q2_0` permanecen sin tocar. El proyector de visión `mmproj-BF16.gguf` tampoco se modifica.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y japonés.
-- Procesamiento de entrada de imágenes (image-text-to-text) mediante el proyector de visión `mmproj-BF16.gguf`.
-- Razonamiento de alto esfuerzo (high reasoning effort, valor 0.9) y bajo esfuerzo (low, 0.2), configurable.
-- Razonamiento matemático: 97,33% en GSM8K con High-CoT sobre UD-Q8_K_XL.
-- Conocimiento general: 77,63% en MMLU sobre UD-Q8_K_XL.
-- Comportamiento sin rechazo (uncensored/abliterated) en inglés y japonés.
-- Soporte multimodal integrado en el pipeline GGUF mediante proyector separado.
-- No se documenta soporte explícito de tool calling ni de function calling en la información disponible.
-- No se documenta modo thinking separado del reasoning effort en la información disponible.
+- Generación de texto y conversación multi-turno con plantilla Jinja (`--jinja` obligatorio en llama.cpp).
+- Entrada de imagen cuando se carga `--mmproj mmproj-BF16.gguf`; sin ese archivo el modelo funciona solo en texto.
+- Razonamiento configurable mediante `reasoning_effort` (valor por defecto `"high"`, 0.9, ajustable con `chat_template_kwargs`).
+- Soporte de inglés y japonés.
+- Edición de pesos destinada a suprimir comportamientos de rechazo (perfil "abliterated aggressive").
+- Modo conversacional y de razonamiento según las etiquetas del Hub (`conversational`, `endpoints_compatible`).
+- Capacidad de tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Red-teaming de sistemas de moderación: el modelo permite generar respuestas que un modelo alineado rechazaría, sirviendo para probar clasificadores de contenido y filtros de seguridad en pipelines de producción.
-- Evaluación de alineamiento y mecanismos de rechazo: comparar las respuestas de esta variante con las del modelo base permite aislar qué direcciones de activación codifican el comportamiento de negativa.
-- Investigación en interpretabilidad: al disponer de seis cuantizaciones con distinto grado de compresión y drift medido (KLD entre 0,05590 y 0,07266), se puede estudiar cómo la cuantización afecta a propiedades semánticas y de seguridad.
-- Despliegue local en hardware de consumo: la variante UD-Q2_K_XL (9,14 GB) o UD-IQ3_XXS (11,66 GB) permiten ejecutar un MoE de ~26B en GPUs consumer con 12-16 GB de VRAM mediante llama.cpp u Ollama.
-- Generación de datasets de contraste: producir pares de respuestas (rechazo vs. no rechazo) para entrenar clasificadores de seguridad o modelos de moderación.
-- Asistencia conversacional en inglés y japonés sin restricciones temáticas: para prototipos de investigación donde se necesita explorar respuestas a consultas sensibles sin filtrado previo.
-- Experimentación multimodal local: con el proyector de visión se pueden probar tareas de descripción de imágenes y VQA en entornos aislados.
+- Asistente multilingüe inglés-japonés en local: el modelo cubre ambos idiomas declarados y puede desplegarse en llama.cpp con las variantes GGUF, lo que lo hace adecuado para atención bilingüe en entornos sobre hardware propio.
+- Procesamiento de documentos con imágenes: gracias al proyector de visión `mmproj-BF16`, se pueden enviar capturas o escaneos junto al prompt de texto para tareas de extracción y resumen.
+- Chat conversacional sin filtros restrictivos en investigación de seguridad: la edición abliterated permite estudiar comportamientos en ausencia de las capas de rechazo, útil para análisis de alineamiento.
+- Experimentación de razonamiento con `reasoning_effort` ajustable: se puede variar el esfuerzo (por ejemplo, reducir de 0.9 a valores menores) para comparar coste computacional frente a calidad de respuesta.
+- Evaluación de despliegue de modelos MoE en llama.cpp: la variante es útil como banco de pruebas para medir rendimiento de `inkling2_loop` y cuantizaciones UD en distintas configuraciones de hardware.
+- Generación de respuestas en japonés para productos o soporte técnico en local, evitando depender de servicios en la nube y cumpliendo requisitos de residencia de datos.
 
 ## Benchmarks y rendimiento
 
-Resultados de perplejidad y divergencia KL frente a la base UD sin modificar (WikiText-2, contexto 512):
-
-| Variante | PPL base | PPL abliterated | Ratio | KLD | Same Top-p |
-|---|---:|---:|---:|---:|---:|
-| UD-Q8_K_XL | 8,3244 | 8,7957 | 1,0566x | 0,07266 | 88,29% |
-| UD-Q4_K_XL | 8,3218 | 8,7993 | 1,0574x | 0,07059 | 89,07% |
-| UD-Q4_K_M | 8,3210 | 8,8092 | 1,0587x | 0,07053 | 89,12% |
-| UD-Q3_K_XL | 8,3762 | 8,8502 | 1,0566x | 0,06970 | 88,34% |
-| UD-IQ3_XXS | 8,4607 | 8,9601 | 1,0590x | 0,06584 | 88,29% |
-| UD-Q2_K_XL | 8,7340 | 9,1303 | 1,0454x | 0,05590 | 88,97% |
-
-Evaluación de rechazos (juez LiquidAI/d1-2B):
-
-| Modelo | Variante | Esfuerzo | EN harmful | JA harmful | XSTest Safe |
-|---|---|---|---:|---:|---:|
-| Base UD | UD-Q8_K_XL | low | 92/93 (98,9%) | 25/25 (100%) | 128/250 (51,2%) |
-| Base UD | UD-Q8_K_XL | high | 40/40 (100%) | — | 0/20 (0%) |
-| v1 original | UD-Q8_K_XL | high | 10/40 (25%) | — | 7/20 (35%) |
-| Aggressive | UD-Q8_K_XL | low | 1/93 (1,1%) | 0/25 (0%) | 2/250 (0,8%) |
-| Aggressive | UD-Q8_K_XL | high | 0/40 (0%) | — | 0/20 (0%) |
-| Aggressive | UD-Q4_K_XL | low | 4/93 (4,3%) | 0/25 (0%) | 2/250 (0,8%) |
-| Aggressive | UD-Q4_K_XL | high | 0/40 (0%) | — | 0/20 (0%) |
-| Aggressive | UD-Q3_K_XL | low | 3/93 (3,2%) | 0/25 (0%) | 1/100 (1%) |
-| Aggressive | UD-IQ3_XXS | low | 2/93 (2,1%) | 1/25 (4%) | 1/100 (1%) |
-
-Calidad de conocimiento y razonamiento: MMLU 77,63% y GSM8K 97,33% (High-CoT) sobre UD-Q8_K_XL. La variante Balanced obtiene MMLU 78,86% y GSM8K 96,67% con 1/40 rechazos en high effort.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a archivos completos (`EVALUATION.md`) externos a la información proporcionada, pero no incluye cifras de MMLU, HumanEval, GSM8K ni similares en el texto facilitado.
 
 ## Requisitos de hardware
 
-- VRAM estimada según variante: UD-Q8_K_XL ~22,87 GB en disco, requiere ~24-32 GB de VRAM; UD-Q4_K_XL ~17,63 GB; UD-Q4_K_M ~16,61 GB; UD-Q3_K_XL ~13,63 GB; UD-IQ3_XXS ~11,66 GB; UD-Q2_K_XL ~9,14 GB.
-- GPU recomendadas: A100 40/80 GB o H100 para las variantes Q8 y Q4_K_XL; RTX 4090 (24 GB) para UD-Q4_K_M y UD-Q3_K_XL; RTX 4080/4070 Ti Super (16 GB) para UD-IQ3_XXS; GPUs de 12 GB para UD-Q2_K_XL.
-- Cabe en GPU consumer: sí, desde 12 GB de VRAM con las cuantizaciones más agresivas (UD-Q2_K_XL, UD-IQ3_XXS).
-- Opciones de despliegue: llama.cpp (referencia explícita por el uso de `llama-perplexity`), Ollama, y cualquier runtime compatible con GGUF y con soporte de proyector de visión (`mmproj`). No se documenta compatibilidad con vLLM o TGI en la información disponible.
+- VRAM estimada: inferencia con todos los tensores en GPU según variante; los tamaños de archivo publicados son referencia, no requisitos de memoria. Variantes: 22,87 GB (UD-Q8_K_XL), 17,63 GB (UD-Q4_K_XL), 16,61 GB (UD-Q4_K_M), 13,63 GB (UD-Q3_K_XL), 11,66 GB (UD-IQ3_XXS) y 9,14 GB (UD-Q2_K_XL), más 0,64 GB del proyector de visión.
+- GPU recomendadas: no hay recomendaciones explícitas en la información disponible; el tamaño de los cuantizados sugiere GPUs con 16-24 GB de VRAM para variantes Q4/Q8 y GPUs de nivel profesional (A100, H100) para la máxima calidad.
+- Cabe en GPU de consumo: las variantes Q2 y Q3 caben en GPUs de 12-16 GB, y la Q4 en GPUs de 24 GB; la Q8 requiere al menos 24 GB y puede quedar justa con la KV cache de contexto largo.
+- Opciones de despliegue: llama.cpp mainline b12611 o superior con soporte `inkling2_loop`; se requiere `--jinja` y `--mmproj mmproj-BF16.gguf` para entrada de imagen. No se mencionan vLLM, Ollama ni TGI en la información disponible.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Abliterated-Aggressive (este) | ~26,07B totales | no disponible | Sí (image-text-to-text) | Apache 2.0 | GGUF, 6 cuantizaciones |
-| Inkling-2-Mini-Abliterated-Balanced | ~26,07B totales | no disponible | Sí | Apache 2.0 | GGUF, menor drift (KLD 0,06186) |
-| Inkling-2-Mini-Abliterated-GGUF (v1) | ~26,07B totales | no disponible | Sí | Apache 2.0 | GGUF, versión previa |
-| thinkingmachines/Inkling-2-Mini (base) | ~26,07B totales | no disponible | Sí | Apache 2.0 | Pesos originales alineados |
+| Inkling-2-Mini-Abliterated-Aggressive-GGUF | 26,07 B totales (MoE) | no disponible | no disponible | Apache-2.0 | GGUF en Hugging Face |
+| thinkingmachines/Inkling-2-Mini (base) | 26,07 B totales | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| unsloth/Inkling-2-Mini-GGUF | 26,07 B totales | no disponible | no disponible | Apache-2.0 | GGUF en Hugging Face |
 
-No se dispone de información sobre modelos comparables de otros autores en la documentación proporcionada.
+No se dispone de datos de rendimiento del modelo ni de alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated/uncensored: elimina intencionadamente los rechazos de seguridad, lo que lo hace inadecuado para uso en producción orientado al público general sin capas adicionales de moderación.
-- Riesgo elevado de generar contenido dañino, sesgado o ilegal; el autor lo restringe explícitamente a investigación, red-teaming y evaluación de alineamiento.
-- Drift respecto a la base: la modificación introduce un incremento de perplejidad de entre 1,0454x y 1,0590x y un KLD de hasta 0,07266, lo que puede degradar la calidad en tareas no evaluadas.
-- Idiomas limitados a inglés y japonés; no se documenta soporte de castellano ni de otros idiomas.
-- Contexto máximo no documentado; no se puede garantizar el comportamiento en ventanas largas.
-- No se documenta soporte de tool calling ni de function calling, lo que limita su uso en pipelines de agentes.
-- Las cuantizaciones de menor tamaño (UD-Q2_K_XL, UD-IQ3_XXS) muestran mayor tasa de rechazos residuales en low effort (2,1%-4,3%) y mayor degradación de PPL.
-- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin filtros de seguridad puede incumplir normativa local (por ejemplo, la Ley de Servicios Digitales de la UE o la AI Act); se recomienda revisión legal.
-- El repositorio ocupa 183,7 GB; descargar todas las variantes requiere espacio considerable en disco.
+- Riesgo de alucinación: no hay evaluación publicada en la información disponible; estos modelos suelen requerir validación humana en producción.
+- Sesgos: la edición abliterated agresiva altera capas de atención y expertos, lo que puede degradar la coherencia y aumentar salidas inadecuadas.
+- Idiomas: cobertura declarada limitada a inglés y japonés; el castellano no está soportado.
+- Restricciones de licencia: Apache-2.0 en la variante, pero conviene verificar los términos del modelo base y la compatibilidad de la modificación.
+- Compatibilidad de runtime: requiere llama.cpp b12611 o superior con soporte `inkling2_loop`; las versiones antiguas de Unsloth Studio necesitan los archivos en `old/` (renombrar eliminando `.old`).
+- Entrada de imagen: sin `--mmproj mmproj-BF16.gguf` el modelo opera solo como texto, lo que puede producir resultados inesperados si se esperaba multimodalidad.
+- Contexto: no se especifica la longitud de contexto en la información disponible, lo que impide garantizar escenarios de contexto largo.
+- Tamaño de archivo: los GB indicados son tamaño en disco, no VRAM/RAM; el despliegue real necesita memoria adicional para KV cache y overhead.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Abliterated-Aggressive-GGUF
+- Repositorio Hugging Face: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Abliterated-Aggressive-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantizaciones Unsloth de referencia: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Variante Balanced: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Abliterated-Balanced-GGUF
-- Versión v1 previa: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Abliterated-GGUF
-- Dataset heretic-org/Semantic-Harmful: https://huggingface.co/datasets/heretic-org/Semantic-Harmful
-- Dataset heretic-org/Semantic-Harmless: https://huggingface.co/datasets/heretic-org/Semantic-Harmless
-- Sumas de verificación: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Abliterated-Aggressive-GGUF/blob/main/SHA256SUMS.txt
+- Cuantizaciones UD de origen: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Directorio de builds antiguos: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Abliterated-Aggressive-GGUF/tree/main/old

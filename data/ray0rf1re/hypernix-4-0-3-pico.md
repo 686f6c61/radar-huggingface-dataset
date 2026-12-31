@@ -2,87 +2,86 @@
 
 ## Resumen
 
-hyperNix.4.0.3-pico es un modelo de lenguaje conversacional experimental de 3,53 millones de parametros desarrollado por ray0rf1re y publicado en Hugging Face el 28 de diciembre de 2026. Pertenece a la familia HyperNix0x-V3 (denominada "Tidepool + Keel" en la model card) y se distribuye bajo la libreria propia `hypernix` en formato safetensors con pesos fp32.
+hyperNix.4.0.3-pico es un modelo de lenguaje conversacional de 3,53 millones de parámetros publicado por el usuario ray0rf1re en Hugging Face, basado en la arquitectura propietaria HyperNix0xV3 (denominada Tidepool + Keel). Se trata de un experimento de escala muy reducida, entrenado en una única GTX 1080 durante 399 pasos y 42,49 millones de tokens, orientado a generación de texto en inglés con formato ChatML.
 
-El modelo se entrenó en una GPU GTX 1080 durante 399 pasos sobre 42,49 millones de tokens, con una arquitectura transformer de 4 capas, dimension de modelo 192, 4 cabezas de atencion y dimension feed-forward de 704. Su longitud de contexto es de 1.664 tokens y utiliza el formato de chat ChatML con un tokenizador de 6.147 tokens.
-
-Su relevancia es limitada y de caracter experimental: se trata de un modelo extremadamente pequeno (3,53M parametros) pensado como prueba de concepto de la arquitectura HyperNix0x-V3 y del pipeline de entrenamiento, no como un modelo apto para produccion. El autor advierte explicitamente de errores factuales, aritmetica debil y repeticiones, y de la ausencia de ajuste de seguridad.
+El modelo no resuelve ninguna carencia del ecosistema: el propio autor recomienda explícitamente no utilizarlo. Su relevancia es, por tanto, documental y educativa: sirve como ejemplo reproducible de un pipeline completo de entrenamiento (tokenizador de 6.147 tokens, soporte nativo para el runtime `hypernix`, curva de pérdida, metadatos de entrenamiento y muestras de generación) ejecutado en hardware de consumo. Los pesos se distribuyen en fp32 con un tamaño de repositorio prácticamente nulo (0,0 GB reportados por el Hub) y una ventana de contexto de 1.664 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (HyperNix0x-V3, "Tidepool + Keel"); d_model=192, layers=4, heads=4, d_ff=704 |
+| Arquitectura | HyperNix0xV3 (Tidepool + Keel); d_model=192, 4 capas, 4 cabezas, d_ff=704 |
 | Parametros totales | 3.530.900 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.664 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32) |
-| Idiomas soportados | ingles (en) |
-| Licencia | MITNC-1.0 (MIT + NO CLAUDE License) |
-| Formato de pesos | safetensors (fp32, formato nativo HyperNix) |
+| Tipos de cuantizacion | fp32 (pesos nativos; no se documentan otros formatos) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | mitnc-1.0 (MIT + NO CLAUDE) |
+| Formato de pesos | safetensors (nativo de HyperNix) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer densa con 4 capas, dimension de modelo 192, 4 cabezas de atencion y dimension feed-forward de 704, integrada en la arquitectura propietaria HyperNix0x-V3 que el autor describe como "Tidepool + Keel". No se dispone de detalles adicionales sobre mecanismos de atencion, normalizacion o inicializacion en la informacion proporcionada.
+La arquitectura HyperNix0xV3 combina dos componentes denominados Tidepool y Keel, sobre un transformer de 4 capas con dimensión de modelo 192, 4 cabezas de atención y una dimensión de feed-forward de 704. El tokenizador es propio y cuenta con 6.147 tokens, lo que implica un vocabulario muy reducido y una tokenización potencialmente frágil en inglés poco común. El formato de conversación es ChatML, con marcadores del tipo `|im_start|` y `|im_end|`, y la generación debe detenerse en los token IDs 6146 y 6144.
 
-El entrenamiento se realizo en una GTX 1080 con 399 pasos y 42.491.904 tokens, usando el optimizador AdamW y un esquema de learning rate con 100 pasos de warmup, fase de plateau y cosine cooldown durante los ultimos 99 pasos hasta 4e-05. La perdida de validacion paso de 4,1219 a 3,5931 nats/token. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion adicionales, y el autor confirma que el modelo no ha recibido ajuste de seguridad.
+El entrenamiento consta de 399 pasos sobre 42.491.904 tokens con el optimizador AdamW. El calendario de tasa de aprendizaje aplica 100 pasos de calentamiento, una fase de meseta y una reducción coseno durante los últimos 99 pasos hasta 4e-05. La pérdida de validación bajó de 4,1219 a 3,5931 nats/token. No se documenta el uso de RLHF, DPO ni ajuste de seguridad.
 
 ## Capacidades
 
-- Generacion de texto en ingles en formato conversacional ChatML.
-- Soporte de conversaciones de un solo turno o multi-turno dentro de la ventana de 1.664 tokens.
-- No dispone de capacidad de razonamiento avanzado, codigo, matematicas ni vision mas alla de lo que un modelo de 3,53M parametros puede ofrecer (el autor advierte debilidad aritmetica).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Multilingue limitado: solo ingles.
-- Capacidades especiales: ninguna documentada (sin modo thinking, vision ni audio).
+- Generación de texto libre en inglés, orientada a formato conversacional de un solo turno o multiturno breve.
+- Seguimiento básico del formato ChatML si se aplican las plantillas y los tokens de parada indicados.
+- Tokenizador propio de 6.147 entradas, con token IDs de parada documentados (6146 y 6144).
+- No se documenta soporte de tool calling, function calling ni agentes.
+- No se documenta razonamiento multi-paso, modo thinking ni capacidades de visión o audio.
+- Capacidad aritmética y factual muy limitada según las limitaciones declaradas por el autor.
 
 ## Casos de uso
 
-- Prototipado de pipelines de generacion de texto: util como banco de pruebas para validar integraciones con la libreria `hypernix` y el formato ChatML antes de pasar a modelos mayores.
-- Pruebas de infraestructura de inferencia en hardware modesto: con 3,53M parametros en fp32 puede ejecutarse en CPU o en GPUs consumer muy antiguas (incluso la GTX 1080 usada en entrenamiento), lo que lo hace adecuado para experimentar con despliegues ligeros.
-- Investigacion sobre tokenizacion y formatos de chat: su tokenizador de 6.147 tokens y el esquema ChatML con tokens de parada 6146 y 6144 permiten estudiar el comportamiento de modelos pequenos con vocabularios reducidos.
-- Demostraciones educativas de entrenamiento de LLM: la model card documenta pasos, tokens, learning rate y curva de perdida, lo que facilita reproducir el flujo completo de entrenamiento en clase o en articulos tecnicos.
-- Generacion de texto corto y plantillas: puede usarse para completar frases o rellenar plantillas simples en ingles dentro de su contexto de 1.664 tokens, aceptando la baja calidad esperada.
-- Evaluacion comparativa de arquitecturas experimentales: sirve como referencia minima para medir mejoras de arquitecturas sucesoras dentro de la familia HyperNix0x.
+- Aprendizaje sobre pipelines de entrenamiento: el repositorio incluye `train_info.json` y `loss.png`, de modo que un desarrollador puede reproducir la curva de pérdida y estudiar la evolución de 4,1219 a 3,5931 nats/token como referencia de un entrenamiento con ventana de 1.664 tokens.
+- Desarrollo de plugins para el runtime `hypernix`: al ser un modelo nativo de esa librería, permite validar cargadores de `model.safetensors`, lectura de `config.json` y gestión de tokens de parada sin depender de transformadores estándar.
+- Pruebas de integración de servidores de inferencia: con registro de sesión de 146 descargas, sirve para comprobar el arranque de un endpoint de `text-generation` con un modelo fp32 de 3,53 M de parámetros y verificar el corte de secuencia en los token IDs 6146 y 6144.
+- Prototipado de plantillas ChatML: se puede usar para validar el formateo `{role}\n{content}` con marcadores de inicio y fin antes de aplicar la misma plantilla a modelos mayores.
+- Docencia sobre tokenización: el tokenizador de 6.147 tokens permite analizar en clase las consecuencias de un vocabulario pequeño sobre la longitud efectiva de la secuencia dentro de una ventana de 1.664 tokens.
+- Pruebas de regresión de infraestructura en GPU de gama baja: el modelo cabe con holgura en una GTX 1080 (hardware de entrenamiento) y puede actuar como recurso de smoke test en pipelines de CI antes de lanzar modelos mayores.
+- Estimación de coste energético y de tamaño de pesos: con 3.530.900 parámetros en fp32 sirve para ejercicios de cálculo de memoria (aproximadamente 4 bytes por parámetro) y de huella del repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perdida de validacion durante el entrenamiento: 4,1219 nats/token inicial y 3,5931 nats/token final tras 399 pasos y 42.491.904 tokens.
+No se han publicado resultados de benchmarks en la informacion disponible. Los únicos datos de rendimiento disponibles son la pérdida de validación (4,1219 → 3,5931 nats/token a lo largo de 399 pasos), los 42.491.904 tokens de entrenamiento y la ventana de contexto de 1.664 tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (3,53M parametros, aproximadamente 14 MB de pesos), con overhead adicional despreciable.
-- GPU recomendadas: cualquier GPU desde una GTX 1080 en adelante es sobrada; tambien es viable en CPU.
-- Cabe en cualquier GPU consumer, incluidas integradas y modelos muy antiguos.
-- Opciones de despliegue: no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI; la unica libreria indicada es `hypernix`, propia del autor.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en fp32: unos 14 MB para los pesos (3.530.900 parámetros × 4 bytes), más la memoria del estado de atención y del KV cache para 1.664 tokens con 4 capas y 4 cabezas.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; el propio autor entrenó el modelo en una GTX 1080.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta moderna (GTX 1060, RTX 2060, RTX 3060, RTX 4090) y previsiblemente en CPU sin problemas, dado el reducido tamaño.
+- Opciones de despliegue: la librería nativa `hypernix` y la pipeline `text-generation` del Hub; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ni existe versión GGUF.
+- Latencia y throughput: no disponible. No se publican mediciones de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoria; se trata de un modelo experimental con arquitectura propia y no se han publicado benchmarks que permitan una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Idioma | Licencia | Rendimiento publicado | Disponibilidad |
+|---|---|---|---|---|---|---|
+| hyperNix.4.0.3-pico | 3,53 M | 1.664 tokens | Ingles | mitnc-1.0 (MIT + NO CLAUDE) | Perdida de validacion 3,5931 nats/token | Hugging Face, runtime `hypernix` |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| hyperNix.4.0.3-pico | 3.530.900 | 1.664 tokens | MITNC-1.0 | Hugging Face (0 descargas) | Modelo experimental de ray0rf1re |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se encontraron referencias en la informacion proporcionada |
+No se dispone información de modelos comparables en la documentación proporcionada; no se ofrecen cifras de terceros para no introducir datos no verificados.
 
 ## Limitaciones y advertencias
 
-- Modelo extremadamente pequeno (3,53M parametros): se esperan errores factuales, aritmetica debil y repeticiones, segun advierte el autor.
-- No ha recibido ajuste de seguridad; puede generar contenido inapropiado o danino sin filtro.
-- Contexto muy limitado de 1.664 tokens, insuficiente para documentos o conversaciones largas.
-- Solo soporta ingles; el rendimiento en otros idiomas no esta garantizado.
-- Sesgos conocidos: no disponibles en la documentacion.
-- Licencia MITNC-1.0 (MIT + NO CLAUDE): restringe el uso en productos o herramientas de Claude/Anthropic; revisar el archivo LICENSE antes de cualquier uso comercial.
-- Descargas registradas: 0 en el momento de la consulta; no hay evidencia de adopcion ni de pruebas externas.
-- No documento soporte para frameworks estandar de inferencia, lo que complica su integracion en produccion.
+- El autor advierte explícitamente: "I DO NOT RECOMEND USING THIS MODEL"; se trata de un experimento de 3,53 M de parámetros.
+- Se esperan errores factuales, aritmética débil y repeticiones en la generación.
+- No ha recibido ajuste de seguridad ni alineamiento (sin RLHF ni DPO documentados), por lo que puede producir contenido inapropiado.
+- El entrenamiento se limita a 42,49 millones de tokens, una cantidad muy reducida que explica la calidad baja de las respuestas.
+- La ventana de contexto de 1.664 tokens restringe cualquier conversación multiturno a diálogos muy breves.
+- Soporte exclusivo de inglés; no se documenta ningún otro idioma.
+- El vocabulario de 6.147 tokens puede fragmentar términos comunes en muchas piezas y degradar la coherencia.
+- Licencia MITNC-1.0: MIT con la restricción adicional "NO CLAUDE", que impide su uso en relación con Claude; conviene revisar `LICENSE` antes de cualquier uso comercial o redistribución.
+- Formato de pesos propietario (`hypernix` / `safetensors` nativo) sin conversión documentada a formatos estándar como GGUF, lo que limita el despliegue en herramientas habituales.
+- Sesgos conocidos: no disponible; el autor no documenta análisis de sesgo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ray0rf1re/hyperNix.4.0.3-pico
-- Licencia: https://huggingface.co/ray0rf1re/hyperNix.4.0.3-pico/blob/main/LICENSE
-- Formato de chat: https://huggingface.co/ray0rf1re/hyperNix.4.0.3-pico/blob/main/CHAT_FORMAT.md
-- Ejemplos: https://huggingface.co/ray0rf1re/hyperNix.4.0.3-pico/tree/main/examples
+- Modelo en Hugging Face: https://huggingface.co/ray0rf1re/hyperNix.4.0.3-pico
+- Formato de chat (referenciado en la model card): https://huggingface.co/ray0rf1re/hyperNix.4.0.3-pico/blob/main/CHAT_FORMAT.md
+- Directorio de ejemplos (referenciado en la model card): https://huggingface.co/ray0rf1re/hyperNix.4.0.3-pico/tree/main/examples
+- Licencia (referenciada en la model card): https://huggingface.co/ray0rf1re/hyperNix.4.0.3-pico/blob/main/LICENSE
 - Muestra de generacion: https://huggingface.co/ray0rf1re/hyperNix.4.0.3-pico/blob/main/GENERATION_SAMPLE.md
-- Paper, blog o repositorio adicional: no disponible en la informacion proporcionada.

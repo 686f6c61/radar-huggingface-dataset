@@ -2,97 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-16GB-Mac-GGUF es una cuantizacion GGUF del modelo MoE Qwen4-35B-A3B de Qwen, publicada por el usuario AntonBaron y disenada especificamente para ejecutar el modelo en Macs de 16 GB de memoria unificada (Apple Silicon M1/M2 en adelante). La propuesta tecnica es inusual: en lugar de comprimir todos los tensores de forma agresiva, mantiene los expertos enrutados en 4,5-5,5 bits (IQ4_XS para gate/up, Q5_K para down) y todo lo demas en Q8_0, con una receta "calibration-free" sin imatrix ni GPTQ y sin rotacion Hadamard.
+Qwen4-35B-A3B-16GB-Mac-GGUF es una cuantizacion GGUF de terceros del modelo Qwen4-35B-A3B de Qwen, publicada por AntonBaron el 28 de diciembre de 2026. Se trata de un modelo de arquitectura MoE (mixture of experts) que el autor del repositorio describe con 35B de parametros y 3B activos, con soporte para ejecucion en Macs de 16 GB mediante llama.cpp y el motor Splash. El objetivo es hacer viable un modelo MoE de gran tamano en Apple Silicon de gama de entrada, a costa de leer desde SSD la mayor parte de los expertos.
 
-El modelo base tiene 56.376.690.560 parametros totales y una arquitectura MoE con tres mil millones de parametros activos por token (segun el nombre A3B). El repositorio ocupa 44,4 GB, repartidos en una parte principal de 22,4 GB y una tabla n-gram (PLE) de 21,8 GB que se lee bajo demanda desde el SSD. La licencia es Apache-2.0.
+La relevancia de esta ficha radica en su enfoque de cuantizacion sin calibracion ("calibration-free"): no emplea imatrix ni GPTQ, solo tipos nativos de llama.cpp, y mantiene los tensores generales en Q8_0 (copiados del GGUF Q8_0 de unsloth) mientras cuantiza los expertos enrutados a IQ4_XS y Q5_K. El resultado son dos ficheros: una parte principal de 22,4 GB y una tabla n-gram (PLE) de 21,8 GB, sumando un repositorio de 45,1 GB.
 
-Su relevancia ahora es practica: demuestra que un MoE de 56B puede servirse en un Mac de 16 GB con un motor modificado (Splash 1.9.2 con soporte GPU Apple8) que mantiene aproximadamente el 29 % de los expertos en memoria y lee el resto del SSD, alcanzando 24-29 tokens/s en modo exacto y 27-43 tokens/s en modo `--fast`, con KL divergencia frente a Q8_0 de 0,033 a 0,065 nats por token segun idioma.
+El repositorio incluye scripts de instalacion (`app/install.sh`) y un lanzador (`qwen4`) que descarga el modelo, levanta una pagina de chat y expone una API compatible con OpenAI en `http://127.0.0.1:8000`. La licencia del modelo base es Apache-2.0. El pipeline no esta especificado en el Hub y no se detallan idiomas soportados en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (base Qwen/Qwen4-35B-A3B) |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | 3B (indicado en el nombre A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS (gate/up experts), Q5_K (down experts), Q8_0 (resto de tensores y tabla n-gram PLE) |
-| Idiomas soportados | no disponible (la model card incluye evaluaciones en ru, en y codigo) |
+| Arquitectura | MoE (mixture of experts), formato GGUF para llama.cpp |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el autor indica modelo base de 35B-A3B |
+| Parametros activos | 3B (segun la nomenclatura A3B del autor; no se detalla en la tarjeta) |
+| Longitud de contexto | 32K tokens por defecto; ampliable a 65.536 con `--context 65536` (con penalizacion de memoria) |
+| Tipos de cuantizacion | IQ4_XS (`ffn_gate_exps`, `ffn_up_exps`), Q5_K (`ffn_down_exps`), Q8_0 (resto de tensores, tabla n-gram/PLE) |
+| Idiomas soportados | no disponible en la model card (en la tabla de calidad se evaluan ruso, ingles y codigo) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (tipos nativos de llama.cpp, sin imatrix ni GPTQ) |
+| Formato de pesos | GGUF (`qwen4exp`, leible por llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un MoE con 56,4B parametros totales y aproximadamente 3B activos por token. La cuantizacion de AntonBaron conserva los expertos enrutados de las capas feed-forward en precision reducida (IQ4_XS en `ffn_gate_exps` y `ffn_up_exps`, Q5_K en `ffn_down_exps`) mientras mantiene en Q8_0 todos los demas tensores, incluida la tabla n-gram PLE, copiada byte a byte del GGUF Q8_0 de unsloth. No se usa datos de calibracion (sin imatrix, sin GPTQ) ni rotacion Hadamard: la version rotada H128-M2 ofrecia una KL divergencia casi identica (0,064 vs 0,065 en ruso, 0,033 en codigo), por lo que se descarto.
+El modelo base es Qwen4-35B-A3B, un transformer de tipo mezcla de expertos (MoE). Esta publicacion concreta no entrena el modelo: parte del GGUF Q8_0 de unsloth y recuantiza los tensores de expertos enrutados a IQ4_XS (`ffn_gate_exps`, `ffn_up_exps`) y Q5_K (`ffn_down_exps`), dejando el resto de tensores (incluida la tabla n-gram/PLE) en Q8_0 copiados byte a byte del original. No se usa imatrix ni GPTQ ni rotacion Hadamard, y el autor indica que la rotacion no aporto mejora medible a esta precision, por lo que se descarta.
 
-La innovacion principal no esta en el entrenamiento sino en el esquema de despliegue: el repositorio incluye una aplicacion (`app/`, modificada a partir de Splash 1.9.2, Apache-2.0, con el soporte GPU Apple8 del PR #767) que sirve una pagina de chat y una API compatible con OpenAI en `http://127.0.0.1:8000`. El motor mantiene en memoria alrededor del 29 % de los expertos y lee el resto desde el SSD; en modo exacto se usan todos los expertos a los que enruta cada token, y en modo `--fast` los tokens draft esperan solo a sus dos expertos mas pesados. Datos de entrenamiento del modelo base: no disponibles.
+Los datos de entrenamiento del modelo base no se detallan en la informacion disponible. Tampoco se especifica el metodo de alineacion (RLHF, DPO u otros).
+
+La innovacion tecnica destacable esta en el runtime: el modo `--fast` controla cuantos de los ocho expertos enrutados por token se esperan antes de continuar, leyendo el resto desde SSD segun el orden de paso (token siguiente, primero/segundo/tercer borrador y resto). El autor reporta con `--fast=43222` un KL frente a Q8_0 de ~0,064 (frente a 0,042 en modo exacto), y con `--fast=11111` ~0,089. La velocidad depende principalmente del SSD (benchmarks hechos sobre un M5 Max ralentizado para simular un M2 Pro, 5 GB/s SSD y `--max-memory 11300M`).
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline y datasets etiquetados como conversacionales; la aplicacion incluida expone chat y API OpenAI-compatible).
-- Inferencia MoE con enrutado de expertos por token, en modo exacto o aproximado (`--fast`).
-- Evaluacion verificada en ruso, ingles y codigo mediante perplejidad y KL divergencia frente a los logits del Q8_0.
-- Ejecucion local en Macs de 16 GB con streaming de expertos desde SSD.
-- Soporte de API compatible con OpenAI (`http://127.0.0.1:8000`) para integracion programatica.
-- Capacidades de tool calling, agentes, razonamiento, vision, audio o modo thinking: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional (el repositorio incluye pagina de chat).
+- API compatible con OpenAI en `http://127.0.0.1:8000`.
+- Modo de razonamiento multi-paso con borradores encadenados tipos n-gram/PLE y decodificacion especulativa.
+- Ejecucion sobre Apple Silicon (M1/M2 y posteriores) con macOS 26.4+.
+- Uso de GPU via la compilacion Apple8 de Splash 1.9.2 (parche del PR #767).
+- Solo texto: el autor indica explicitamente "text only".
+- No se documentan tool calling, function calling, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en un Mac de 16 GB: el instalador `install.sh` y el comando `qwen4` descargan el modelo y levantan un chat web con API OpenAI-compatible sin compilacion manual ni permisos de administrador.
-- Desarrollo de aplicaciones con punto de conexion local: la API en `http://127.0.0.1:8000` permite sustituir llamadas a servicios en la nube en prototipos y herramientas internas que corran en un Mac.
-- Evaluacion de cuantizaciones sin calibracion: util como referencia reproducible para medir el coste en calidad (perplejidad +1,0 % en ruso, +0,7 % en ingles y codigo frente a Q8_0) de recetas calibration-free.
-- Investigacion sobre offloading SSD-memoria en MoE: el reparto 29 % en memoria / 71 % en SSD y los datos de throughput (24-29 tok/s exacto, 27-43 tok/s con `--fast`) sirven para estudiar arquitecturas de streaming de expertos.
-- Generacion y analisis de codigo en local: la evaluacion en codigo muestra una KL divergencia de 0,033 nats/token frente al Q8_0, la mas baja de las tres lenguas medidas, lo que sugiere degradacion minima en codigo.
-- Entornos con requisitos de privacidad o sin conectividad: al ejecutarse totalmente en local con pesos Apache-2.0, el modelo es apto para procesar texto que no puede salir de la maquina, con la salvedad de que solo es texto y la model card indica que no se ha medido en un Mac de 16 GB real.
+- Asistente de chat local en un Mac de 16 GB: el modelo sirve una pagina de chat y una API OpenAI-compatible sin privilegios de administrador, lo que permite integrarse en herramientas de desarrollo locales.
+- Desarrollo offline en portatiles Apple Silicon: al ejecutarse por completo con llama.cpp/Splash y no requerir conexion a la nube, resulta util en entornos sin red o con politicas de datos estrictas.
+- Prototipado de agentes ligeros sobre API compatible con OpenAI: la misma URL puede conectarse a un cliente que use el estandar OpenAI, aunque el soporte de tool calling no esta documentado en la model card.
+- Evaluacion de estrategias de cuantizacion sin calibracion: el repositorio y su comparativa de KL frente a Q8_0 (0,065 en ruso, 0,053 en ingles, 0,033 en codigo) sirven de referencia para validar cuantizaciones IQ4_XS/Q5_K en modelos MoE.
+- Inferencia con streaming desde SSD: la lectura de expertos bajo demanda permite atender tareas de generacion con contexto de 32K sin cargar todos los expertos en memoria, util en maquinas con 10-12 GB disponibles para el proceso.
+- Analisis de codigo y textos en ingles o ruso: los benchmarks del autor sugieren un uso razonable para esas lenguas, aunque no hay datos para espanol.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas en la model card (`llama-perplexity -c 512 --chunks 40`, KL divergencia en nats por token frente a los logits del Q8_0):
+Resultados reportados por el autor (perplejidad con `llama-perplexity -c 512 --chunks 40`, KL en nats por token contra logits Q8_0 del GGUF de unsloth, no BF16):
 
-| Metrica | Este archivo | H128-M2 (rotado, misma receta) | unsloth UD-Q4_K_XL (imatrix, 24,7 GB) |
+| Version | ru | en | code |
 |---|---|---|---|
-| KL divergencia, ruso | 0,065 | 0,064 | 0,059 |
-| KL divergencia, ingles | 0,053 | no disponible | no disponible |
-| KL divergencia, codigo | 0,033 | 0,033 | 0,023 |
-| Perplejidad frente a Q8_0 | +1,0 % (ru), +0,7 % (en), +0,7 % (codigo) | no disponible | no disponible |
+| Esta cuantizacion | 0,065 | 0,053 | 0,033 |
+| H128-M2 (misma receta, rotacion Hadamard) | 0,064 | no disponible | 0,033 |
+| unsloth UD-Q4_K_XL (imatrix, 24,7 GB) | 0,059 | no disponible | 0,023 |
+| Perplejidad vs Q8_0 | +1,0 % | +0,7 % | +0,7 % |
 
-Rendimiento de generacion medido en una simulacion (M5 Max limitado a un M2 Pro: SSD de 5 GB/s, tiempo GPU extra por capa, 11,1 GB de modelo): 24-29 tokens/s en modo exacto, 27-43 tokens/s con `--fast`, y 25-41 tokens/s si se eleva el limite de memoria cableada de la GPU (`sudo sysctl iogpu.wired_limit_mb=13312`). No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible. La model card advierte de que no se ha medido todavia en un Mac de 16 GB real.
+Throughput del runtime (M5 Max ralentizado a M2 Pro, 5 GB/s SSD, cuatro respuestas cortas):
+
+| Modo | tokens/s | KL vs Q8_0 |
+|---|---|---|
+| `--fast=11111` | 49 | 0,089 |
+| `--fast` (43222) | 39 | 0,064 |
+| `--fast=44444` | 33 | 0,054 |
+| exacto | 19 | 0,042 |
+
+El autor marca que no se ha medido en un Mac de 16 GB real; los rangos simulados son 24-34 tokens/s (exacto) y 32-52 tokens/s (`--fast`) con 12 GB asignados, 21-23 / 24-42 con 10 GB y 17-19 (exacto) con 9 GB. No hay benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: disenado para 16 GB de memoria unificada en Apple Silicon; la parte principal ocupa 22,4 GB y la tabla n-gram 21,8 GB, por lo que la mayor parte se lee desde el SSD.
-- GPU: Apple Silicon M1/M2 en adelante con GPU Apple8, macOS 26.4+; la simulacion realizada usa un M5 Max artificialmente ralentizado.
-- Almacenamiento: descarga de 45 GB en el primer arranque; el rendimiento depende principalmente de la velocidad del SSD (5 GB/s en la simulacion).
-- Cabe en GPU consumer: si, en Macs con Apple Silicon; no hay datos para GPUs NVIDIA/AMD en esta informacion.
-- Despliegue: aplicacion empaquetada `qwen4` (basada en Splash 1.9.2 modificado, con API OpenAI-compatible en localhost:8000); los tags incluyen `llama.cpp` y `gguf`, pero no se documenta compatibilidad concreta con vLLM, Ollama ni TGI.
-- Latencia y throughput: 24-29 tok/s exacto y 27-43 tok/s con `--fast` en la simulacion; nota de la model card de que no se ha medido en un 16 GB real.
+- Repositorio total: 45,1 GB en disco (22,4 GB parte principal + 21,8 GB tabla n-gram/PLE).
+- RAM/VRAM: reparto de ~10 GB por defecto (`--max-memory 10G`) en Macs de 16 GB; aproximadamente el 23 % de los expertos permanecen en memoria y el resto se lee desde SSD. Se puede subir a 12 GB con `sudo sysctl iogpu.wired_limit_mb=13312` (requiere reinicio del sistema para revertir).
+- Solo Apple Silicon: M1/M2 y posteriores con macOS 26.4+; el autor indica compilacion con soporte GPU Apple8.
+- No disponible para GPU NVIDIA/AMD en la informacion proporcionada (solo se documenta ruta Apple Silicon via Splash/llama.cpp).
+- Motor de ejecucion: build modificado de Splash 1.9.2 (Apache-2.0) con parche del PR #767; formato GGUF `qwen4exp` compatible con llama.cpp.
+- Rendimiento dependiente del SSD: el propio autor señala que "los numeros reales dependen mayormente del SSD" (3,1-5 GB/s en pruebas simuladas).
+- No cabe en GPU consumer con menos de 16 GB dedicados en el modo actual: requiere lectura parcial desde SSD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Tipo | Tamano | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este archivo (AntonBaron, 16GB-Mac) | 56,4B totales / 3B activos | no disponible | GGUF (IQ4_XS/Q5_K/Q8_0) | Apache-2.0 | Calibration-free, sin rotacion; KL 0,065/0,053/0,033 (ru/en/codigo) |
-| AntonBaron H128-M2-GGUF | mismos que el base | no disponible | GGUF | Apache-2.0 | Misma receta con rotacion Hadamard; KL 0,064 (ru), 0,033 (codigo) |
-| unsloth UD-Q4_K_XL (Qwen4-35B-A3B) | mismos que el base | no disponible | GGUF (imatrix) | Apache-2.0 | 24,7 GB; KL 0,059 (ru), 0,023 (codigo) |
-| unsloth Q8_0 (Qwen4-35B-A3B) | mismos que el base | no disponible | GGUF Q8_0 | Apache-2.0 | Referencia de los logits usados para la KL; fuente de todos los tensores no-expertos |
+| Este GGUF (AntonBaron) | GGUF MoE recuantizado | 45,1 GB repo; ~23 % expertos en memoria | 32K (ampliable a 65.536) | Apache-2.0 | Sin calibracion; KL vs Q8_0 0,042-0,089 |
+| unsloth Qwen4-35B-A3B-GGUF (Q8_0) | GGUF Q8_0 | no disponible en la card | no disponible | Apache-2.0 (base) | Origen de los tensores no-expertos |
+| unsloth UD-Q4_K_XL | GGUF con imatrix | 24,7 GB | no disponible | Apache-2.0 (base) | KL vs Q8_0: 0,059 ru, 0,023 code |
+| H128-M2 (misma receta, rotacion Hadamard) | GGUF rotado | no disponible | no disponible | Apache-2.0 (base) | Sin mejoras medibles sobre esta version |
 
 ## Limitaciones y advertencias
 
-- Solo texto: la model card indica explicitamente "Text only"; cualquier capacidad multimodal no esta soportada.
-- No se ha probado en un Mac de 16 GB real; todas las cifras de rendimiento provienen de una simulacion.
-- El rendimiento depende criticamente del SSD y de macOS (26.4+); con menos memoria cableada disponible entran menos expertos en RAM.
-- El modo `--fast` sacrifica precision al esperar solo a los dos expertos mas pesados por token.
-- Degradacion medible frente a Q8_0: +1,0 % de perplejidad en ruso y +0,7 % en ingles y codigo; frente a la cuantizacion con imatrix de unsloth, la KL es peor en ruso (0,065 vs 0,059) y codigo (0,033 vs 0,023).
-- Requiere 45 GB de disco para la descarga; la tabla n-gram (21,8 GB) se lee desde SSD, lo que puede penalizar el rendimiento con almacenamiento lento.
-- El ajuste `sudo sysctl iogpu.wired_limit_mb=13312` requiere permisos de administrador, aplica hasta reiniciar y reduce la memoria disponible para macOS.
-- Licencia Apache-2.0 permite uso comercial; la aplicacion incluida deriva de Splash 1.9.2 (Apache-2.0) con el parche de PR #767, cuyo uso debe verificarse conforme a los terminos de dicha licencia.
-- Sin datos sobre sesgos, riesgo de alucinacion, idiomas oficialmente soportados ni contexto maximo en la informacion disponible.
+- Solo texto: el autor indica explicitamente que esta build no soporta vision, audio ni otras modalidades.
+- Solo Apple Silicon: no hay ruta documentada para NVIDIA/AMD en la informacion disponible.
+- Modo `--fast`: introduce degradacion medible (KL ~0,064 frente a 0,042 exacto). No debe usarse cuando la precision sea critica.
+- Rendimiento dependiente del SSD: la lectura de expertos desde disco limita el throughput; discos lentos degradan notablemente la velocidad.
+- Memoria: en 16 GB puede no arrancar si hay otros programas abiertos; el autor sugiere cerrar aplicaciones o bajar a `--max-memory 9G`.
+- Streaming desde SSD: si se usa `--context 65536`, se reduce el numero de expertos en memoria (~100 de los 3000), afectando velocidad.
+- Idiomas: la model card no documenta la lista de idiomas soportados; las pruebas del autor cubren ruso, ingles y codigo, no espanol.
+- Calidad: no hay datos de benchmarks de tareas (razonamiento, codigo, matematicas) para esta cuantizacion concreta; los datos disponibles son solo de perplejidad/KL.
+- Recomendacion de uso: los modos `--fast` con digitos bajos (1) pueden producir respuestas menos fieles; el propio autor advierte que "mas es mas preciso y mas lento".
+- Licencia: Apache-2.0 en la model card, pero conviene revisar los terminos del modelo base Qwen/Qwen4-35B-A3B si se usa comercialmente.
+- El modelo no ha sido medido en un Mac de 16 GB real, segun el propio autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AntonBaron/Qwen4-35B-A3B-16GB-Mac-GGUF
+- Hugging Face: https://huggingface.co/AntonBaron/Qwen4-35B-A3B-16GB-Mac-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion Q8_0 de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Variante H128-M2: https://huggingface.co/AntonBaron/Qwen4-35B-A3B-H128-M2-GGUF
-- Splash (motor base): https://github.com/incoai/splash
-- Instalador: https://huggingface.co/AntonBaron/Qwen4-35B-A3B-16GB-Mac-GGUF/resolve/main/app/install.sh
+- GGUF Q8_0 de referencia: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Motor Splash: https://github.com/incoai/splash
+- PR de soporte Apple8 (Splash #767): https://github.com/incoai/splash/pull/767
+- Instalador referenciado: https://huggingface.co/AntonBaron/Qwen4-35B-A3B-16GB-Mac-GGUF/resolve/main/app/install.sh

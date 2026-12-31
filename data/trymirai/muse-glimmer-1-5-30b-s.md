@@ -1,97 +1,94 @@
 # trymirai/Muse-Glimmer-1.5-30B-S
 
 ## Resumen
+Muse-Glimmer-1.5-30B-S es una cuantificacion de 2 bits del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada por trymirai (Mirai Labs) bajo licencia Apache-2.0. El checkpoint reduce el peso del modelo de lenguaje a 8,71 GB (10,70 GB en total incluyendo el codificador de vision Glimmer 1.5 Vision-L en 8 bits RTN) para permitir inferencia local eficiente en Apple silicon mediante el runtime uzu.
 
-Muse-Glimmer-1.5-30B-S es una cuantizacion de baja precision del modelo multimodal Muse-Glimmer-1.5-30B de Meta, publicada por trymirai (Mirai Labs) bajo el nombre de Mirai Small 2.0. El objetivo es reducir el peso del modelo hasta unos 8,71 GB de pesos del modelo de lenguaje (10,70 GB en total, incluyendo el encoder de vision Glimmer 1.5 Vision-L) manteniendo una divergencia KL baja frente a la version BF16. El checkpoint esta pensado para inferencia local eficiente en Apple silicon mediante la herramienta CLI `mirai` y la libreria `uzu`.
+La cuantificacion emplea trellis-coded quantization con estructura tail-biting (estilo QTIP) y rotaciones Hadamard aleatorias de bloques de 128x128 para reducir valores atipicos (outliers) en los pesos. Segun la model card, el checkpoint alcanza 0,0696 KL y un 91,8 % de acuerdo top-1 frente al modelo base en BF16, con un rendimiento en evaluaciones de agentes practicamente identico.
 
-Se trata de una cuantizacion post-entrenamiento seguida de destilacion con conciencia de cuantizacion (quantization-aware distillation). Segun la model card, el resultado consigue 0.0696 KL y un 91,8 % de acuerdo top-1 frente al BF16 en la evaluacion por defecto romakl de 20 conversaciones, y practicamente iguala al original en evaluaciones de agentes (88 % en Terminal-Bench 2.1 y 98 % en DABstep). Su relevancia actual reside en que permite ejecutar un modelo de la clase 30B con pesos de 2 a 4 bits en hardware de consumo, algo historicamente reservado a GPUs de centro de datos.
-
-El modelo base pertenece a Meta y el repo declara licencia Apache 2.0 heredada del original. El identificador del repo y el nombre del checkpoint (30B) hacen referencia al modelo original, mientras que los metadatos del Hub reportan 4.917.118.096 parametros de pesos almacenados, coherente con un checkpoint cuantizado de ese tamano nominal.
+Es relevante ahora porque demuestra que un modelo de aproximadamente 30.000 millones de parametros puede ejecutarse en equipos de consumo con silicon de Apple manteniendo calidad cercana a la del modelo original, ademas de incluir un asistente de decodificacion especulativa cuantificado en 2 bits (speculator/).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer multimodal con encoder de vision Glimmer 1.5 Vision-L; detalles en la model card del base) |
-| Parametros totales | 4.917.118.096 (pesos en el Hub); nombre nominal 30B |
+| Arquitectura | no disponible (modelo base de Meta; el checkpoint redistribuye pesos en trellis QTIP-style) |
+| Parametros totales | 4.917.118.096 segun metadatos del Hub (el nombre indica un modelo base de 30B; la cifra de metadatos corresponde al checkpoint cuantificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2-bit y 4-bit (trellis-coded QTIP-style, D4 lattice, 8-bit RTN en el encoder de vision) |
+| Tipos de cuantizacion | 2-bit y 8-bit (2 bits para el cuerpo del modelo de lenguaje, 4 bits para la cabeza de salida y los embeddings mas frecuentes, 2 bits con red D4 para el resto de embeddings, 8-bit RTN para el codificador de vision) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, libreria uzu |
 
 ## Arquitectura y entrenamiento
+No se proporciona informacion detallada de la arquitectura interna del modelo base en la informacion disponible; segun la model card, esta se describe en la ficha de meta-models/Muse-Glimmer-1.5-30B. El checkpoint incluye un codificador de vision Glimmer 1.5 Vision-L cuantificado en 8 bits RTN con una proyeccion de parche (patch projection) en BF16, lo que implica que el modelo base es multimodal (lenguaje y vision).
 
-El modelo base es Muse-Glimmer-1.5-30B de Meta, un modelo multimodal con un encoder de vision denominado Glimmer 1.5 Vision-L. La model card remite a la del modelo original para los detalles de arquitectura, datos de entrenamiento y evaluaciones; la informacion disponible no especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
-
-La cuantizacion empleada, Mirai Small 2.0, utiliza cuantizacion trellis con codificacion convolucional "tail-biting" (un trellis de estilo QTIP cuyos estados inicial y final coinciden, de modo que no se gastan bits en el estado inicial). Los bits de cada grupo de capas se eligen a partir de la KL medida. Se aplican rotaciones de Hadamard aleatorias sobre bloques de 128x128 para reducir los valores atipicos de los pesos. La cabeza de salida y los embeddings de tokens mas frecuentes se almacenan como enteros de 4 bits, mientras que el resto de embeddings usan un lattice D4 de 2 bits. El encoder de vision Glimmer 1.5 Vision-L se cuantiza a 8 bits con RTN y una proyeccion de parche en BF16. El proceso completo combino cuantizacion post-entrenamiento y destilacion con conciencia de cuantizacion.
+El metodo de cuantificacion es Mirai Small 2.0: cuantizacion post-entrenamiento de trellis con emparejamiento de estados inicial y final (tail-biting), asignacion de bits por grupos de capas guiada por KL medido, y rotaciones Hadamard aleatorias de 128x128 para reducir outliers. La cabeza de salida y los embeddings mas frecuentes se almacenan en enteros de 4 bits; el resto de embeddings usa una red D4 de 2 bits. Se aplico cuantizacion post-entrenamiento seguida de destilacion consciente de cuantizacion (quantization-aware distillation). No se detallan datos de entrenamiento (tokens, composicion, RLHF/DPO) en la informacion disponible.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva (pipeline `text-generation`).
-- Razonamiento de multiples pasos y uso como agente: la model card reporta evaluaciones en Terminal-Bench 2.1 y DABstep.
-- Entrada de imagenes a traves del encoder Glimmer 1.5 Vision-L, siempre que el runtime soporte la vision de Glimmer 1.5.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no se menciona explicitamente en la informacion disponible.
-- Modo "thinking": no disponible.
-- Capacidades de codigo y matematicas: no se detallan en la informacion disponible, aunque Terminal-Bench 2.1 sugiere uso en tareas de terminal/agentes.
+- Generacion de texto (pipeline text-generation).
+- Capacidad de vision por imagen segun la inclusion del codificador Glimmer 1.5 Vision-L, sujeta a un runtime que soporte Glimmer 1.5 vision.
+- Razonamiento agente y tareas multi-paso evaluadas en benchmarks de agente (Terminal-Bench 2.1 y DABstep).
+- Decodificacion especulativa mediante un asistente DFlash2 cuantificado en 2 bits incluido en speculator/.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (idiomas no listados).
+- Thinking mode / etiquetas think: no mencionado.
 
 ## Casos de uso
-
-- Inferencia local en Mac con Apple silicon: la model card documenta un flujo directo con `brew install --cask mirai` y `mirai --model trymirai/Muse-Glimmer-1.5-30B-S`, lo que permite ejecutar un modelo de la clase 30B en un portatil o Mac de sobremesa sin GPU dedicada.
-- Agentes autonomos en terminal: con 88 % en Terminal-Bench 2.1 (34 tareas) frente a 87 % del BF16, es adecuado para automatizacion de tareas de linea de comandos en entornos controlados.
-- Automatizacion de tareas de datos/analisis: 98 % en DABstep (38 tareas), identico al BF16, lo que lo hace util para pipelines de analisis de datos asistidos por el modelo.
-- Asistentes multimodales en local con entrada de imagen: al incluir el encoder Glimmer 1.5 Vision-L, puede procesar imagenes siempre que el runtime lo soporte.
-- Despliegues con restricciones de memoria: con 10,70 GB en total, es viable en maquinas con 16 GB o mas de memoria unificada, reduciendo el coste frente al BF16.
-- Prototipado de aplicaciones de texto en entornos sin conectividad: al ejecutarse localmente, sirve para desarrollo offline con licencia Apache 2.0.
-- Investigacion sobre cuantizacion: el checkpoint documenta KL y acuerdo top-1 frente al BF16, por lo que es util como referencia reproducible de tecnicas trellis + Hadamard.
+- Inferencia local en Apple silicon: ejecutar un modelo de clase 30B en un Mac con 16 GB o 32 GB de memoria unificada usando el runtime uzu, con un checkpoint de 10,70 GB totales; encaja en equipos donde un BF16 de 30B (unos 60 GB) no cabe.
+- Automatizacion de tareas de terminal y agentes: la model card reporta un 88 % en Terminal-Bench 2.1 (34 tareas), por lo que resulta adecuado para agentes que ejecutan comandos y resuelven problemas de shell sin necesidad de infraestructura en la nube.
+- Analitica de datos asistida por agente: con un 98 % en DABstep (38 tareas), encaja en pipelines que interpretan preguntas sobre conjuntos de datos tabulares.
+- Procesamiento multimodal local: al incluir el codificador de vision Glimmer 1.5 Vision-L, sirve para tareas de comprension imagen-texto en entornos locales sin API externa, siempre que el runtime soporte vision.
+- Desarrollo y pruebas de pipelines de agentes: util como checkpoint de bajo coste para validar flujos de herramienta y planeacion antes de desplegar el modelo BF16 completo.
+- Decodificacion especulativa en produccion local: el asistente DFlash2 de 2 bits incluido permite acelerar la generacion sin salir del dispositivo, manteniendo la calidad del modelo objetivo.
+- Prototipado en portatiles con GPU de consumo: el tamano de 8,71 GB de pesos de lenguaje hace viable experimentar con un modelo de clase 30B en hardware consumer (el soporte concreto para CUDA no se detalla).
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Muse-Glimmer-1.5-30B-S | BF16 Muse-Glimmer-1.5-30B |
+| Evaluacion | Muse-Glimmer-1.5-30B-S | Muse-Glimmer-1.5-30B (BF16) |
 |---|---|---|
-| KL (romakl, 20 conversaciones) | 0.0696 | referencia |
-| Acuerdo top-1 | 91,8 % | referencia |
+| KL (romakl, 20 conversaciones) | 0,0696 | 0 (referencia) |
+| Acuerdo top-1 vs BF16 | 91,8 % | — |
 | Terminal-Bench 2.1 (34 tareas, 3 ejecuciones) | 88 % | 87 % |
 | DABstep (38 tareas, 3 ejecuciones) | 98 % | 98 % |
+| MMLU | no disponible | no disponible |
+| HumanEval | no disponible | no disponible |
+| GSM8K | no disponible | no disponible |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Nota: las evaluaciones de KL y agente corresponden unicamente al modelo de lenguaje; el checkpoint total incluye el codificador de vision.
 
 ## Requisitos de hardware
-
-- Peso del modelo de lenguaje: 8,71 GB; total con encoder de vision: 10,70 GB (segun la model card).
-- Tamano del repositorio en el Hub: 21,1 GB (incluye artefactos auxiliares).
-- Disenado explicitamente para Apple silicon con macOS 27 o posterior mediante la CLI `mirai` y la libreria `uzu`.
-- No se especifican GPU NVIDIA recomendadas ni opciones de despliegue con vLLM, llama.cpp, Ollama o TGI; la model card solo documenta el runtime `uzu`/`mirai`.
-- Latencia y throughput: no disponibles.
-- Cabe en equipos con 16 GB o mas de memoria unificada en Apple silicon, dado el total de 10,70 GB mas el overhead del runtime.
+- Memoria: 8,71 GB para pesos del modelo de lenguaje; 10,70 GB para el checkpoint completo (incluye vision).
+- Hardware recomendado: Apple silicon con macOS 27 o posterior (los desarrolladores lo preparan para inferencia local en Apple silicon); no se especifican modelos concretos de chip ni versiones de memoria unificada.
+- Cabe en GPU de consumo: si, en equipos Apple silicon; no se detalla compatibilidad ni rendimiento en GPU CUDA de consumo.
+- Opciones de despliegue: runtime uzu a traves de la CLI de Mirai (`mirai --model trymirai/Muse-Glimmer-1.5-30B-S`); no se mencionan vLLM, llama.cpp, Ollama u otras.
+- Latencia y throughput: no disponibles (la decodificacion especulativa con el asistente DFlash2 esta disponible para acelerar la generacion, sin cifras publicadas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / formato | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-S (este) | 4,92B pesos almacenados, 2/4-bit, 10,70 GB total | no disponible | Apache 2.0 | Hugging Face, runtime `uzu` en Apple silicon |
-| Muse-Glimmer-1.5-30B (BF16 base) | 30B nominal, BF16 | no disponible | Apache 2.0 | Hugging Face, meta-models |
-| Otros modelos cuantizados de 30B | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre modelos comparables adicionales en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| trymirai/Muse-Glimmer-1.5-30B-S | 30B (checkpoint de 4,9B segun metadatos del Hub) | no disponible | 2-bit / 8-bit, safetensors (uzu) | Apache-2.0 | Hugging Face, 363 descargas |
+| meta-models/Muse-Glimmer-1.5-30B | 30B (nombre) | no disponible | BF16 | Apache-2.0 | Hugging Face (modelo base) |
+| meta-models/Muse-Glimmer-1.5-30B-assistant | no disponible | no disponible | BF16 (asistente para decodificacion especulativa) | Apache-2.0 | Hugging Face |
+| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Riesgo de alucinacion inherente a modelos generativos; no se detalla en la informacion disponible.
-- La entrada de imagenes requiere un runtime que soporte Glimmer 1.5 vision; las evaluaciones y la grafica de KL cubren solo el modelo de lenguaje.
-- La cuantizacion introduce una ligera degradacion: 0.0696 KL y 91,8 % de acuerdo top-1 frente al BF16.
-- No se documentan sesgos conocidos ni limitaciones de idioma en la informacion disponible.
-- El uso especifico en Apple silicon con macOS 27 o superior puede limitar el despliegue en otras plataformas; no se confirma soporte para Linux o GPU NVIDIA.
-- Licencia Apache 2.0, pero el enlace de licencia apunta al archivo LICENSE del modelo base de Meta; conviene verificar la compatibilidad de terminos al reutilizarlo en produccion.
-- La model card remite a la del modelo base para limitaciones completas, que no se recogen en la informacion proporcionada.
+- La cuantificacion introduce una divergencia medida de 0,0696 KL respecto al modelo BF16; el acuerdo top-1 es del 91,8 %, por lo que un 8,2 % de tokens predichos difieren del modelo base.
+- Las capacidades de vision requieren un runtime que soporte Glimmer 1.5 vision; el checkpoint de vision esta en 8-bit RTN, no en 2 bits, y las evaluaciones publicadas no cubren la rama visual.
+- El runtime es especifico de Apple silicon (uzu, macOS 27+); no se documenta soporte para GPU CUDA ni otro backend.
+- Los idiomas soportados no estan listados, por lo que no se puede garantizar el rendimiento multilingue.
+- La longitud de contexto no esta documentada en la informacion disponible.
+- El modelo puede alucinar como cualquier modelo de lenguaje; no se publican evaluaciones especificas de sesgo o seguridad para este checkpoint cuantificado.
+- La licencia Apache-2.0 permite uso comercial, pero las condiciones completas se remiten al fichero LICENSE del modelo base en meta-models/Muse-Glimmer-1.5-30B.
+- Los benchmarks de agente (Terminal-Bench 2.1 y DABstep) cuentan con 34 y 38 tareas respectivamente, una muestra pequena, y solo se ejecutaron tres veces por tarea.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/trymirai/Muse-Glimmer-1.5-30B-S
-- Modelo base en Hugging Face: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Model card del base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/README.md
-- Licencia del base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/trymirai/Muse-Glimmer-1.5-30B-S
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Ficha del modelo base (README): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/README.md
+- Licencia del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/LICENSE
+- Asistente DFlash2 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Licencia del asistente: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant/blob/f8417c127ef82fd30337acd210ea2a89c9f9f65c/LICENSE
+- Repositorio de uzu: https://github.com/trymirai/uzu
 - Blog de cuantizacion de Mirai: https://trymirai.com/blog/quantization
-- Repositorio de Uzu: https://github.com/trymirai/uzu#development

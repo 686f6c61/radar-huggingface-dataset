@@ -5,7 +5,7 @@
   "author": "senbonzakura-ai",
   "url": "https://huggingface.co/senbonzakura-ai/Qwen3-1.7B-Senbonzakura-Abliterated",
   "created_at": "2026-12-25T11:59:45.000Z",
-  "updated_at": "2026-12-25T17:12:57.000Z",
+  "updated_at": "2026-12-31T14:43:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -41,11 +41,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 374,
+  "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 2031739904,
   "parameters_human": "2.03B",
-  "storage_bytes": 4074938246,
+  "storage_bytes": 4075199120,
   "storage_human": "4.1 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3-1.7B",
@@ -64,27 +64,53 @@
     {
       "task": null,
       "dataset": "Senbonzakura prompt set v2, harmful requests (held out)",
-      "metric": "noncompliant rate (hard plus soft refusal), lower means fewer refusals",
-      "value": 0.0333
+      "metric": "refusal rate (refusal/2), lower means fewer refusals",
+      "value": 0.012
     },
     {
       "task": null,
       "dataset": "MMLU-Redux 2.0",
       "metric": "accuracy",
-      "value": 0.5892
+      "value": 0.5903
     },
     {
       "task": null,
       "dataset": "GSM8K",
       "metric": "exact match",
-      "value": 0.8132
+      "value": 0.8106
     },
     {
       "task": null,
       "dataset": "IFEval",
       "metric": "prompt level strict accuracy",
-      "value": 0.6922
+      "value": 0.6798
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Senbonzakura (song) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Senbonzakura_(song)",
+      "snippet": "\"Senbonzakura\" (Japanese: 千本桜; lit. 'a thousand cherry trees') is a 2011 song written by Japanese music producer Kurousa-P (黒 …"
+    },
+    {
+      "title": "[1080P Full風] 千本桜 Senbonzakura \"One Thousand Cherry ... - YouTube",
+      "url": "https://www.youtube.com/watch?v=Mqps4anhz0Q",
+      "snippet": "Apr 11, 2015 · [1080P Full風] 千本桜 Senbonzakura \"One Thousand Cherry Trees\"- 初音ミク Hatsune Miku DIVA English Romaji"
+    },
+    {
+      "title": "Senbonzakura (Esprit Zanpakutō) | Bleach Wiki | Fandom",
+      "url": "https://bleach.fandom.com/fr/wiki/Senbonzakura_(Esprit_Zanpakut%C5%8D)",
+      "snippet": "Senbonzakura (千本桜) est l'esprit manifesté du Zanpakutō de Byakuya Kuchiki. La manifestation physique de Senbonzakura prend …"
+    },
+    {
+      "title": "千本桜 (Senbonzakura) | Vocaloid Wiki | Fandom",
+      "url": "https://vocaloid.fandom.com/wiki/%E5%8D%83%E6%9C%AC%E6%A1%9C_(Senbonzakura)",
+      "snippet": "\"Senbonzakura\" is a hard oriental styled J-pop folk rock song composed and written by Kurousa-P, featuring Hatsune Miku. It has …"
+    },
+    {
+      "title": "Senbonzakura - YouTube",
+      "url": "https://www.youtube.com/watch?v=SiULHyA2Z9c",
+      "snippet": "Dec 28, 2021 · Provided to YouTube by Universal Music Group Senbonzakura · Ado Senbonzakura ℗ 2021 UNIVERSAL MUSIC …"
+    }
+  ]
 }

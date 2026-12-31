@@ -5,10 +5,10 @@
   "author": "onemunanoyo",
   "url": "https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated",
   "created_at": "2026-12-18T19:43:22.000Z",
-  "updated_at": "2026-12-18T20:41:48.000Z",
+  "updated_at": "2026-12-31T03:55:40.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "image-text-to-text",
   "library": null,
   "languages": [
     "en",
@@ -62,12 +62,13 @@
     "or"
   ],
   "tags": [
-    "vLLM",
     "abliterated",
+    "safetensors",
+    "nemochonk",
     "mistral",
     "moe",
-    "mxfp4",
-    "reasoning",
+    "image-text-to-text",
+    "conversational",
     "en",
     "fr",
     "de",
@@ -131,8 +132,10 @@
   "storage_human": "63.3 GB",
   "context_length": null,
   "base_model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
-  "formats": [],
-  "is_conversational": false,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,

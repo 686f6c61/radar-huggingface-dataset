@@ -1,92 +1,117 @@
 # Clank-Lab/Clank-9B-v1.0-GGUF
 
 ## Resumen
-Clank-9B v1.0 es un ajuste fino de Qwen/Qwen3.5-9B distribuido en formato GGUF por Clank-Lab, orientado a ejecucion local en equipos de 12-16 GB y enfocado en preguntas de matematicas y conocimiento de mayor dificultad. Mantiene la torre de vision del modelo base practicamente intacta (diferencia KL de 0,00041) y anade capacidades de tool calling y vision, con cuantizacion generada mediante llama-imatrix.
 
-Con 9.197.093.888 parametros y licencia Apache-2.0, el modelo se publica como alternativa ligera a modelos de mayor tamano para despliegue en consumer hardware. El autor es explicito sobre la magnitud real de las mejoras: los deltas medidos frente a Qwen3.5-9B stock son pequenos y no estadisticamente significativos (p > 0,05), por lo que debe tratarse como un modelo equivalente al base mas que como una mejora sustancial. Es relevante ahora porque ofrece soporte multimodal, tool calling y pesos GGUF listos para Ollama y llama.cpp con un unico artefacto de 5,8 GB.
+Clank-9B v1.0 es un ajuste fino (fine-tuning) de Qwen/Qwen3.5-9B publicado por Clank-Lab, distribuido unicamente en formato GGUF cuantizado con `llama-imatrix`. El modelo esta orientado a razonamiento dificil (matematicas y conocimiento) en maquinas de 12-16 GB de memoria, e incorpora capacidad multimodal de lectura de imagenes mediante un proyector de vision empaquetado por separado.
+
+Se entrena sobre el dataset Team-ACE/ToolACE con GRPO on-policy (Dr.GRPO, `mean_kl = 0.00598`) y conserva bit-exacto el torre de vision del modelo base. Con 9,2 mil millones de parametros, licencia Apache-2.0 y soporte de tool calling y vision, se posiciona como alternativa local a modelos de 9B en tareas de razonamiento y agentes.
+
+La relevancia inmediata es practica: un unico archivo Q4_K_M de 5,8 GB cabe en GPU consumer o en un portatil con 16 GB de RAM, y el autor publica pruebas pareadas frente al Qwen3.5-9B stock en BFCL v4, MATH-500, MMLU-Pro y MMMU, con avisos honestos sobre la magnitud (no significativa) de las mejoras.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer, finetune de Qwen/Qwen3.5-9B; vision tower congelada (bit-exact) |
-| Parametros totales | 9.197.093.888 (~9,2B) |
+| Arquitectura | Transformer (derivada de Qwen3.5-9B; multimodal image-text-to-text con torre de vision y proyector mmproj) |
+| Parametros totales | 9.197.093.888 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (los benchmarks se evaluaron a 4096 tokens de contexto) |
-| Tipos de cuantizacion | Q4_K_M (imatrix); proyector de vision en F16 |
+| Longitud de contexto | no disponible (el autor evalua a 4096 tokens; soporta KV cache cuantizado a q8_0 para contexto largo) |
+| Tipos de cuantizacion | Q4_K_M (imatrix); proyector de vision en f16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (clank-9b-v1-Q4_K_M.gguf 5,8 GB; clank-9b-v1-mmproj-f16.gguf 0,92 GB) |
+| Formato de pesos | GGUF (`clank-9b-v1-Q4_K_M.gguf` 5,8 GB; `clank-9b-v1-mmproj-f16.gguf` 0,92 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen/Qwen3.5-9B y se ajusta con ToolACE (dataset Team-ACE/ToolACE) en un esquema de RL on-policy con Dr.GRPO, con una divergencia KL media de 0,00598 frente al modelo base. La torre de vision se conserva sin cambios, lo que explica la KL de 0,00041 en tareas visuales frente al stock. La cuantizacion se realizo con llama-imatrix para Q4_K_M.
 
-El ajuste se orienta a mejorar el soporte de llamadas a herramientas (tool calling) y el razonamiento en matematicas y conocimiento. Los datos proporcionados no detallan el numero total de tokens de entrenamiento ni la composicion completa del dataset mas alla de ToolACE. La inferencia con vision en llama.cpp requiere cargar el proyector mmproj por separado (0,92 GB), de modo que el peso completo con vision ocupa aproximadamente 6,7 GB en disco.
+Clank-9B es un fine-tuning de Qwen/Qwen3.5-9B, un modelo multimodal que procesa texto e imagenes. El pipeline es `image-text-to-text`: el modelo base incluye una torre de vision que el autor preserva bit-exacta (`vision KL = 0.00041`), y la entrada de imagenes se sirve mediante un proyector `mmproj` en f16 separado del archivo principal, opcional si solo se usa texto.
+
+El entrenamiento usa GRPO on-policy puro sobre el dataset Team-ACE/ToolACE, con una divergencia KL media frente al modelo base de 0,00598, lo que indica un ajuste conservador. La cuantizacion Q4_K_M se realiza con `llama-imatrix`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion completa del dataset ni si hubo etapas adicionales de RLHF o DPO mas alla del GRPO sobre ToolACE.
 
 ## Capacidades
-- Generacion de texto conversacional en formato multi-turno.
-- Razonamiento y matematicas de mayor dificultad (evaluado en MATH-500 Hard).
-- Conocimiento general de dominio amplio (evaluado en MMLU-Pro).
-- Generacion de codigo (evaluado en HumanEval+).
-- Tool calling y function calling (BFCL v4, con 94% en live_multiple).
-- Capacidades de vision mediante entrada image-text-to-text con proyector mmproj separado.
-- Soporte de agentes y razonamiento multi-paso, coherente con el entrenamiento en ToolACE.
-- Compatible con endpoints y despliegue local (tags endpoints_compatible, local-ai).
+
+- Generacion de texto y razonamiento en tareas dificiles de matematicas y conocimiento (math, MMLU-Pro).
+- Generacion de codigo (evaluado con HumanEval+).
+- Vision: descripcion y comprension de imagenes en modo image-text-to-text, con proyector mmproj f16.
+- Tool calling / function calling: evaluado con BFCL v4, con 94 % en `live_multiple`.
+- Soporte de agentes y razonamiento multi-paso (tool calling encadenado, orientado por el dataset ToolACE).
+- Modo thinking: la model card indica que las pruebas se realizan con "Thinking Off", por lo que el modelo soporta alternar pensamiento, aunque no se dan detalles adicionales.
+- Decodificacion especulativa local: soporta MTP nativo (cabeza integrada) y DFlash con el borrador `z-lab/Qwen3.5-9B-DFlash`.
+- Compatible con inferencia local en Ollama y llama.cpp (llama-server, llama-mtmd-cli).
 
 ## Casos de uso
-- Inferencia local en equipos de 12-16 GB: la cuantizacion Q4_K_M (5,8 GB) cabe en GPU consumer como una RTX 4070 Ti/4080 o una RTX 3090/4090 con margen para el proyector de vision, permitiendo ejecutar razonamiento y tool calling sin servicios en la nube.
-- Asistente de atencion al cliente con tool calling: el modelo ejecuta llamadas a funciones (consultas de pedidos, actualizaciones) con resultados de 88% en BFCL v4, adecuado para agentes conversacionales multi-turno desplegados con vLLM o llama.cpp.
-- Analisis de imagenes en flujo local: tareas de image-text-to-text (descripcion, extraccion) con resultados de 54% en MMMU a 768 px, comparable al base Qwen y 10 puntos por encima de Gemma 4 E4B segun el autor.
-- Apoyo a resolucion de problemas matematicos: MATH-500 Hard a 4096 con 93,3% (28/30), util como asistente de estudio en offline o entornos con restricciones de privacidad.
-- Generacion y revision de codigo en pipelines de desarrollo: HumanEval+ 75,0% (79/80 identicos al base), apto para auto-completado y generacion de tests insertado en herramientas locales.
-- Prototipado de agentes con tool calling: combinado con Ollama (ollama run hf.co/Clank-Lab/Clank-9B-v1.0-GGUF:Q4_K_M), permite validar rapidamente agentes que combinan razonamiento multi-paso y acceso a herramientas.
-- Preguntas de conocimiento general con contexto de 4096 tokens: MMLU-Pro 76,0% (38/50), util para consultas documentales y QA interno sin dependencia de API externa.
+
+- Atencion al cliente local con tool calling: el modelo puede decidir llamadas a funciones (BFCL v4 88 %) para consultar pedidos o CRM, y ejecutarse en modo on-premise en 12-16 GB.
+- Tutoria en matematicas de nivel avanzado: resuelve problemas de MATH-500 Hard (83,8 % en Q4_K_M) y puede servir respuestas con etiquetas think activables en un asistente de estudio.
+- Analisis de imagenes en escritorio: con `llama-mtmd-cli` y el proyector mmproj, se puede describir documentos, capturas o fotos sin enviar datos a la nube (MMMU 54,0 %).
+- Agentes en CI/CD para revisiones menores: pese a no ser su fuerte, HumanEval+ 75,0 % permite tareas de generacion de codigo asistida en repositorios privados y sin coste de API.
+- Investigacion academica reproducible: modelo Apache-2.0 en GGUF que se puede correr en portatiles, util para comparar tecnicas GRPO/quantizacion con `mean_kl` documentado.
+- Asistente RAG sobre corpus pequenos: con KV cache cuantizado q8_0 y `--jinja`, se usa en contextos de 4096+ tokens para preguntas sobre documentos internos.
+- Integracion en Ollama como fallback offline: se arranca con un comando (`ollama run hf.co/Clank-Lab/Clank-9B-v1.0-GGUF:Q4_K_M`) y sirve como respaldo si el proveedor en la nube cae.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Qwen3.5-9B stock | Clank-9B v1.0 | Paired W/L (p) |
-|---|---:|---:|---:|
-| BFCL v4 (300 tareas) | 87,0% | 88,0% (live_multiple 94%) | 5W/2L (0,45) |
-| MATH-500 Hard no visto (30 @ 4096) | 90,0% | 93,3% (28/30) | 2W/1L (1,00) |
-| MMLU-Pro no visto (50 @ 4096) | 74,0% | 76,0% (38/50) | 1W/0L (1,00) |
-| Razonamiento combinado no visto (80 @ 4096) | 80,0% | 82,5% | 3W/1L (0,63) |
-| HumanEval+ (80 tareas @ 4096) | 76,3% | 75,0% (79/80 identicos) | 0W/1L (1,00) |
-| MMMU vision (100 tareas @ 768) | 54,0% | 54,0% (KL = 0,0004) | 1W/1L (1,00) |
+Resultados publicados por el autor en la model card. "Stock" es Qwen/Qwen3.5-9B sin ajustar, a BF16 y con thinking desactivado.
 
-Los resultados se tomaron en BF16 con el modo de pensamiento desactivado. Comparacion con Gemma 4 E4B segun el autor: empatan en text80 no visto (82,5%), Gemma 4 E4B lidera HumanEval+ en una sola pasada (82,5% frente a 75,0%) y Clank-9B gana 10 puntos en MMMU-100 vision (54,0% frente a 44,0%) y en live_multiple (94%).
+### Q4_K_M frente a Clanker-4B (180 tareas de razonamiento, @ 4096)
+
+| Benchmark | Clanker-4B Q4_K_M (2,8 GB) | Clank-9B Q4_K_M (5,8 GB) | Delta y emparejado |
+|---|---:|---:|---:|
+| Todas las tareas hard reasoning (180) | 72,8 % (131/180) | 78,3 % (141/180) | +5,6 pp (20W/10L, p = 0,099) |
+| MATH-500 Hard (80) | 76,3 % (61/80) | 83,8 % (67/80) | +7,5 pp |
+| MMLU-Pro (100) | 70,0 % (70/100) | 74,0 % (74/100) | +4,0 pp |
+
+### Frente a Qwen3.5-9B stock (BF16, thinking off)
+
+| Benchmark | Stock Qwen3.5-9B | Clank-9B v1.0 | Emparejado (p) |
+|---|---:|---:|---:|
+| BFCL v4 oficial (300) | 87,0 % | 88,0 % (live_multiple 94 %) | 5W/2L (0,45) |
+| MATH-500 Hard no visto (30, @ 4096) | 90,0 % | 93,3 % (28/30) | 2W/1L (1,00) |
+| MMLU-Pro no visto (50, @ 4096) | 74,0 % | 76,0 % (38/50) | 1W/0L (1,00) |
+| Razonamiento combinado no visto (80, @ 4096) | 80,0 % | 82,5 % (+7,5 pp sobre Clanker 4B) | 3W/1L (0,63) |
+| HumanEval+ (80, @ 4096) | 76,3 % | 75,0 % (79/80 identicas) | 0W/1L (1,00) |
+| MMMU vision (100, @ 768) | 54,0 % | 54,0 % (KL = 0,0004) | 1W/1L (1,00) |
+
+El autor indica que las diferencias emparejadas frente al stock a n = 80-300 no son estadisticamente significativas (p > 0,05) y que el modelo debe considerarse equivalente al Qwen3.5-9B stock. Frente a Gemma 4 E4B (5,0 GB), el autor afirma que empata en text80 (82,5 %) pero Clank-9B gana +10 pp en MMMU-100 (54,0 % vs 44,0 %) y 94 % en `live_multiple`.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: cuantizacion Q4_K_M de 5,8 GB; con proyector de vision F16 (0,92 GB) y KV cache para 4096 tokens, aproximadamente 7-9 GB de VRAM.
-- GPU recomendadas: RTX 4080, RTX 4090, RTX 3090 y superiores para uso con vision; A100 y H100 para despliegue de mayor throughput.
-- Cabe en GPU consumer: si, en tarjetas de 12 GB o mas (RTX 3060 12GB, RTX 4070, RTX 4080, RTX 4090); en 8 GB solo sin vision y con contexto reducido.
-- Opciones de despliegue: Ollama (`ollama run hf.co/Clank-Lab/Clank-9B-v1.0-GGUF:Q4_K_M`) y llama.cpp (`llama-mtmd-cli` para vision). El repositorio incluye Modelfile, LICENSE-APACHE-2.0.txt y SHA256SUMS.
-- Latencia y throughput: no disponible.
+
+- VRAM/RAM para Q4_K_M: 5,8 GB de pesos; con KV cache q8_0 se recomienda un minimo de 8 GB libres para texto a 4096 tokens.
+- Vision: sumar 0,92 GB del `mmproj-f16.gguf` (total ~6,7 GB de pesos).
+- Objetivo declarado del autor: maquinas de 12-16 GB (portatil o GPU consumer).
+- GPU recomendadas: el autor no publica una lista concreta; por tamano caben en GPU consumer de 8-16 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB) y en A100/H100 para concurrencia alta.
+- Opciones de despliegue: Ollama (`ollama run hf.co/Clank-Lab/Clank-9B-v1.0-GGUF:Q4_K_M`), llama.cpp (llama-server, con `--jinja`, `-fa on`, `-ctk q8_0 -ctv q8_0`, `-ngl 999`), llama-mtmd-cli para imagenes. No se documenta vLLM, TGI ni SGLang (solo GGUF publicado).
+- Decodificacion especulativa: MTP nativo con `--spec-type mtp --spec-draft-p-min 0.75`, o DFlash con el borrador `z-lab/Qwen3.5-9B-DFlash` (`--spec-type draft-dflash`, descrito como sin perdida).
+- Latencia y throughput: no se publican cifras numericas; el autor solo indica que en Q4_K_M el modelo corre a "aproximadamente la mitad" de la velocidad de tokens de Clanker-4B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Clank-9B v1.0 | ~9,2B | no disponible (evaluado a 4096) | Apache-2.0 | GGUF en HF, Ollama y llama.cpp |
-| Qwen3.5-9B (base) | ~9,2B | no disponible | segun el base (no disponible) | no disponible |
-| Gemma 4 E4B | no disponible | no disponible | no disponible | citado por el autor como 5,0 GB |
-| Clanker 4B v1.0 | no disponible | no disponible | no disponible | GGUF en HF (Clank-Lab) |
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento destacado (segun fuente) |
+|---|---|---|---|---|---|
+| Clank-9B v1.0 | 9,2 B | no disponible | Apache-2.0 | GGUF Q4_K_M | 78,3 % Hard Reasoning (180), 83,8 % MATH-500 Hard, 54,0 % MMMU |
+| Clanker 4B (mismo autor) | ~4 B (no confirmado) | no disponible | Apache-2.0 | GGUF Q4_K_M (2,8 GB) | 72,8 % Hard Reasoning, 76,3 % MATH-500 Hard; mayor velocidad, -5,6 pp |
+| Qwen3.5-9B stock | 9,2 B (base) | no disponible | Apache-2.0 | BF16 (base) | 87,0 % BFCL v4, 90,0 % MATH-500 Hard, 76,3 % HumanEval+ |
+| Gemma 4 E4B | no disponible | no disponible | no disponible | GGUF (5,0 GB) | 82,5 % text80, 82,5 % HumanEval+ single-pass, 44,0 % MMMU-100 |
 
-Clank-9B supera a Clanker 4B en razonamiento combinado en 7,5 puntos, al precio de mayor tamano y requisitos de memoria, mientras que Clanker 4B rinde mejor en tareas cotidianas de imagen y tool calling segun el propio autor. Frente a Gemma 4 E4B, los dos empatan en razonamiento de texto, con ventaja de Clank-9B en vision (54,0% frente a 44,0%).
+Diferencias clave: Clank-9B y Qwen3.5-9B stock rinden a la par (p > 0,05), por lo que la mejora real frente al stock no es significativa; frente a Clanker 4B gana en razonamiento a cambio de la mitad de velocidad; frente a Gemma 4 E4B gana en vision (+10 pp en MMMU) pero pierde en HumanEval+ single-pass.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponible en la informacion proporcionada; al heredar Qwen3.5-9B, conviene evaluar sesgos antes de uso en produccion.
-- Riesgo de alucinacion: no hay mediciones especificas de fidelidad; el modelo retiene el riesgo del base en tareas de conocimiento (MMLU-Pro 76,0%).
-- Las mejoras frente a Qwen3.5-9B no son estadisticamente significativas (p > 0,05, n = 80-300); debe usarse como modelo equivalente al base, no como una mejora fiable.
-- Limitacion de contexto: no se publica la ventana real; los benchmarks se ejecutaron a 4096 tokens, por lo que no hay garantias por encima de ese valor.
-- Idiomas soportados: no disponible; el rendimiento fuera del ingles o del chino no ha sido evaluado.
-- Vision: la torre de vision no fue entrenada durante el ajuste; el rendimiento en imagenes fue identico al del base (KL = 0,00041).
-- Licencia Apache-2.0 permite uso comercial, pero el autor no documenta restricciones adicionales derivadas del modelo base Qwen3.5-9B; verificar sus terminos antes de comercializar.
-- Requiere cargar un fichero mmproj adicional para usar imagenes; en despliegues sin ese fichero la entrada multimodal no funciona.
+
+- Mejoras frente al modelo base (BFCL, MATH-500, MMLU-Pro) con p > 0,05 y n = 80-300: no son estadisticamente significativas; el autor recomienda tratarlo como equivalente al Qwen3.5-9B stock.
+- Caida de codigo: HumanEval+ baja 1,3 pp frente al stock (76,3 % -> 75,0 %) y pierde claramente frente a Gemma 4 E4B (82,5 %).
+- Velocidad: aproximadamente la mitad de tokens/segundo que Clanker-4B en Q4_K_M; puede ser insuficiente para agentes con muchas iteraciones.
+- Vision limitada: 54,0 % en MMMU-100 es modesto; el propio autor recomienda Clanker-4B para uso cotidiano en imagen y tool calling y reserva Clank-9B para razonamiento dificil.
+- Idiomas: no se declaran idiomas soportados; el autor solo documenta evaluaciones en ingles.
+- Contexto: no se especifica la longitud maxima de contexto; las evaluaciones se hacen a 4096 tokens y el KV cache q8_0 sugiere uso en memorias ajustadas, pero no garantiza contexto largo fiable.
+- Alucinacion: no hay evaluacion especifica de factualidad ni tasa de alucinacion; el modelo es un fine-tuning de 9B, por lo que persiste el riesgo tipico en tareas de conocimiento.
+- Licensing: Apache-2.0 permite uso comercial, pero Qwen/Qwen3.5-9B es el modelo base y su licencia debe verificarse por separado si se redistribuye.
+- Formato: solo se publica GGUF Q4_K_M; no hay BF16/FP16 ni cuantizaciones mas agresivas (Q3, Q2) ni pesos para vLLM/TGI, lo que limita despliegues de alta concurrencia.
+- Reputacion: el repo tiene solo 1 like y 576 descargas; no hay revision independiente de los benchmarks publicados.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Clank-Lab/Clank-9B-v1.0-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo hermano (Clanker 4B): https://huggingface.co/Clank-Lab/Clanker-4B-v1.0-GGUF
-- Benchmarks y metodologia del autor: https://clank.online/benchmarks
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelo hermano Clanker 4B: https://huggingface.co/Clank-Lab/Clanker-4B-v1.0-GGUF
 - Dataset ToolACE: https://huggingface.co/datasets/Team-ACE/ToolACE
-- Resultados de la busqueda web: los enlaces encontrados (clank.world, espritjeu.com, direwolfdigital.com, boardgamegeek.com, philibertnet.com) corresponden a un juego de mesa y a un sitio de rol, no estan relacionados con el modelo y no se incluyen como referencias tecnicas.
+- Borrador especulativo DFlash: https://huggingface.co/z-lab/Qwen3.5-9B-DFlash
+- Benchmarks y metodologia del autor: https://clank.online/benchmarks

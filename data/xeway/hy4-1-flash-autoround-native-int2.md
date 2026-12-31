@@ -2,100 +2,119 @@
 
 ## Resumen
 
-Hy4.1-Flash-AutoRound-Native-INT2 es un empaquetado cuantizado en formato propietario XeWay Native (variante `xeway-native-plain-v1`, arquitectura `hy_v4_flash`) del modelo Hy4.1-Flash de Tencent, derivado a su vez del checkpoint AutoRound MXFP4/MXFP8 publicado por Intel (`intel-ai/Hy4.1-flash-MXFP4-AutoRound`, revisión `ef8237b5816e966177ce025a6420dca28d3944fc`). Lo publica el usuario XeWay en Hugging Face y su proposito es ejecutar un modelo MoE de gran escala en GPU Intel Arc (Alchemist y Battlemage) mediante el motor de inferencia XeWay, que expone una API compatible con OpenAI y Anthropic.
+Hy4.1-Flash-AutoRound-Native-INT2 es un empaquetado cuantizado en precisión mixta del modelo Hy4.1-flash, publicado por el usuario XeWay sobre una cuantización previa AutoRound MXFP4 de Intel (`intel-ai/Hy4.1-flash-MXFP4-AutoRound`), que a su vez deriva del modelo base de Tencent (`tencent/Hy4.1-flash`). No es un modelo nuevo: es un artefacto de distribución orientado al motor de inferencia local XeWay, diseñado para ejecutar el modelo en GPUs Intel Arc (Alchemist y Battlemage) con una API compatible con OpenAI y Anthropic.
 
-El modelo es un MoE de 42 bloques (41 capas MoE con 512 expertos enrutados y 16 activos por token) mas cuatro capas Engram, con una ventana de contexto configurable de hasta 1.048.576 tokens. La particularidad de este pack es la cuantizacion agresiva de los expertos enrutados a 2 bits por peso (AutoRound2, group-128 afino, 2,25 bpw), lo que reduce el repositorio a 178,7 GB (166,4 GiB) frente a los 215,8 GB del pack MXFP4 y permite que un modelo de este tamano quepa en configuraciones multi-GPU Intel Arc con desbordamiento a RAM del sistema.
+El modelo subyacente consta de 42 bloques: un bloque denso inicial y 41 capas MoE con 512 expertos enrutados y 16 activos por token, más 4 capas Engram y un borrador especulativo DFly2.1 de 5 capas. Este paquete aplica una cuantización agresiva de 2,25 y 3,25 bits por peso, reduciendo el tamaño total a 122,1 GB (113,7 GiB) y la huella residente en VRAM a 52,7 GB (49,1 GiB), con la tabla Engram de 67,3 GB transmitida bajo demanda en lugar de residente.
 
-Es relevante ahora porque muestra una via practica de servir MoE masivos en hardware Intel Arc domestico y de gama profesional, combinando decodificacion especulativa nativa (DFly2.1), una tabla Engram de 118 GiB mapeada bajo demanda y un formato de pesos disenado para lectura parcial desde disco. La contrapartida es que no es portable: no existe GGUF ni metadatos estandar, y solo puede ejecutarse con XeWay.
+Su relevancia radica en que demuestra inferencia de un MoE de gran escala totalmente residente en VRAM en tres tarjetas Intel Arc Pro B70 de 32 GB con contexto de 131.072 tokens, algo que las cuantizaciones de 4 bits habituales no permiten en ese hardware. La información pública del repositorio es escasa (0 descargas, 1 like, creado el 28 de diciembre de 2026) y buena parte de los datos de arquitectura del modelo original no están disponibles en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 42 bloques (41 capas MoE, 512 expertos enrutados, 16 activos por token), cuatro capas Engram y atencion MLA con indexador disperso |
-| Parametros totales | no disponible (el repo ocupa 178,7 GB / 166,4 GiB) |
-| Parametros activos | no disponible (16 de 512 expertos enrutados por token y por capa MoE) |
-| Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`); benchmark medido del drafter con 3 GPU a 32.768 tokens |
-| Tipos de cuantizacion | Expertos enrutados AutoRound2 (128 codigos afinos de 2 bits + escala/sesgo FP16 por cada 128 valores, 2,25 bpw); proyecciones densas, atencion, MLA, disperso y compartido en Q8_0 (8,5 bpw); embeddings en BF16; cabeza de salida en Q8_0; tabla Engram en BF16; drafter mixto (F32, BF16, Q8_0) |
+| Arquitectura | Transformer MoE híbrido: 42 bloques (1 denso inicial + 41 capas MoE con 512 expertos enrutados y 16 activos por token), 4 capas Engram, atención con ventana deslizante y capas de atención dispersa, más borrador especulativo DFly2.1 de 5 capas |
+| Parametros totales | no disponible |
+| Parametros activos | 16 expertos activos por token sobre 512 enrutados por capa (cifra de parámetros activos totales no disponible) |
+| Longitud de contexto | 131.072 tokens (configuración medida con `--max-context 131072`) |
+| Tipos de cuantizacion | Precisión mixta: 21 roles (bloques frontera `blk.1, 2, 40, 41` y `down_proj` de 9 capas dispersas/DFly) en AutoRound3 con MSE-clipping y mínimos cuadrados, grupo 128, 3,25 bpw; 102 roles de ventana deslizante en AutoRound2 con MSE-clipping y afinidad afín de mínimos cuadrados, grupo 128, 2,25 bpw; proyecciones densas, LM head y embeddings en GGML Q8_0; normas, routers, indexadores y hyper-connections en F32 exacto; tabla Engram en Q8_0 (102 B/fila) |
 | Idiomas soportados | no disponible |
-| Licencia | `tencent-hy-license` (campo `license: other`) |
-| Formato de pesos | XeWay Native pack (`xeway-native-plain-v1`): `tensors.bin` + `tensors.txt`, `experts.bin` + `native_experts.txt`, `dfly/`, `tokenizer/`, `model.meta`, `xeway_model.json`; no hay GGUF |
+| Licencia | tencent-hy-license (licencia "other" con nombre específico) |
+| Formato de pesos | Paquete XeWay Native propio (`xeway-native-plain-v1`): `xeway_model.json`, `experts.bin`, `tensors.bin`, `dfly/tensors.bin` y directorio `tokenizer/`. No usa GGUF |
+| Tamano del repositorio | 298,7 GB (tamano del paquete declarado: 122,1 GB / 113,7 GiB; residente en VRAM: 52,7 GB / 49,1 GiB) |
+| Tokenizador | BPE nativo `hy_v4`, vocabulario de 120.832 tokens, 119.744 fusiones, mapeo especial `:opensource` y plantilla de chat |
+| Capacidades multimodales | no (paquete de solo texto, `max_par: 1`) |
+| Hardware objetivo | GPUs Intel Arc Alchemist y Battlemage mediante XeWay |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura `hy_v4_flash` combina 41 capas de mezcla de expertos con enrutado disperso (512 expertos por capa, 16 activos por token) y cuatro capas Engram en los indices 1, 11, 21 y 31, que comparten una unica tabla BF16 de 660.006.416 filas por 96 valores (126,72 GB / 118,0 GiB) dentro de `tensors.bin`. Las filas de la tabla se leen del fichero solo cuando colisiona un bucket de hash, de modo que la tabla no necesita residir en VRAM. El resto del modelo incluye matrices de atencion/MLA, un indexador disperso, expertos compartidos y matrices FFN densas en Q8_0, mas tensores de router, normas, gates, sinks y conexiones hiper (cuatro streams), embeddings de tokens en BF16 y cabeza de salida en Q8_0. El tokenizador es `hy_v4` BPE con 120.832 tokens y 119.744 merges (BOS 120000, EOS 120025, PAD 120002).
+La arquitectura del modelo subyacente combina un bloque denso de entrada con 41 capas de mezcla de expertos (512 expertos enrutados por capa y 16 activos por token), 4 capas Engram y un mecanismo de atención con ventana deslizante además de capas con atención dispersa. El paquete conserva el borrador especulativo DFly2.1 presente en el checkpoint, compuesto por 5 capas que apuntan a las capas objetivo 25, 29, 33, 37 y 41 del modelo principal, con 97 tensores y 2.064.383.232 bytes. Este borrador se almacena con vectores F32 protegidos, proyecciones BF16 y tensores `k_b`/`v_b` por cabeza y un `lm_head` privado en Q8_0.
 
-Sobre el entrenamiento original de Hy4.1-Flash no se proporciona informacion en la model card: no hay datos sobre numero de tokens, composicion del dataset ni si se empleo RLHF o DPO. La innovacion tecnica destacable del pack es la combinacion de cuantizacion AutoRound2 solo en expertos (los tensores masicos) con Q8_0 en las proyecciones densas, y la inclusion del drafter DFly2.1 del propio checkpoint (`dfly/`, 97 tensores, 2.064.383.232 bytes): 5 capas, 7 drafts por bloque, tamano de bloque 8, capas objetivo 25, 29, 33, 37 y 41, token de mascara 120009, `fuse012`, correccion de logits de rango 128 y cabeza de confianza. Se activa con `--spec 8 --max-t 8 --draft mtp` y se desactiva con `--spec 0`; en reparto multi-tarjeta las capas objetivo deben quedar en la ultima etapa (por ejemplo, `--layer-split 12,25 --split-device 1,2` para tres GPU).
+El proceso de cuantización de este paquete es una segunda etapa sobre la cuantización AutoRound MXFP4/MXFP8 de Intel, fijada en la revisión `ef8237b5816e966177ce025a6420dca28d3944fc`. La estrategia protege las capas de frontera y las proyecciones `down_proj` de las 9 capas objetivo del borrador especulativo, que reciben cuantización AutoRound3 optimizada por error cuadrático medio con recorte y solución de mínimos cuadrados por grupo de 128 (3,25 bpw), mientras que los 102 roles restantes de la ventana deslizante se cuantizan a AutoRound2 con recorte óptimo en Morse y afinidad afín en forma cerrada (2,25 bpw). Dense, embed y head van en Q8_0 y la tabla Engram de 660.006.416 × 96 se almacena en Q8_0 (67.320.654.432 bytes) para ser transmitida bajo demanda en lugar de permanecer residente.
+
+No consta en la información proporcionada ningún dato sobre volumen de tokens de entrenamiento, composición del dataset ni fases de RLHF o DPO, ni sobre innovaciones en atención lineal más allá de las mencionadas. La innovación destacable del paquete es precisamente la cuantización heterogénea guiada por la importancia de cada rol dentro de la red y la preservación del borrador especulativo, que en la configuración medida alcanzó una tasa de aceptación del 22,7% (2.497 de 10.980 borradores aceptados).
 
 ## Capacidades
 
-- Generacion de texto y respuesta conversacional de un solo chat a la vez (`max_par: 1`).
-- Razonamiento y generacion de codigo, sujetos a la calidad del cuantizado a 2 bits de los expertos.
-- Contexto muy largo: hasta 1.048.576 tokens, adecuado para documentos extensos y repositorios completos.
-- Decodificacion especulativa integrada mediante el drafter DFly2.1, con 7 drafts por bloque y 5 capas objetivo.
-- Ejecucion parcial desde disco para expertos y tabla Engram (`--mmap-experts`, `--expert-cache`), lo que permite servir modelos mayores que la VRAM disponible.
-- Compatibilidad de API con OpenAI y Anthropic a traves del motor XeWay.
-- Soporte multi-tarjeta con reparto de capas (`--layer-split`, `--split-device`).
-- Capacidades de vision: ausentes en este pack (el manifiesto registra `vision.status = absent`).
-- Soporte de tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto en modo solo texto (`max_par: 1`), con soporte de plantilla de chat nativa del tokenizador `hy_v4`.
+- Razonamiento y matemáticas básicas: la batería de comprobación del autor incluye una operación corta (`391`, repetida dos veces de forma idéntica) y la prueba determinista codiciosa `q0..q8` superada 9/9.
+- Tool calling / function calling: supera 40 de 40 llamadas en la prueba `qual.py tools`; el motor expone API compatible con OpenAI y Anthropic, incluido el endpoint `/v1/messages`.
+- Razonamiento multi-paso y agentes: el tamaño de contexto de 131.072 tokens permite cadenas de herramientas largas, y el repositorio especifica la existencia de plantilla de chat para conversación estructurada.
+- Recuperación de información en contexto largo: medida con agujas (needles) a 8.000, 32.000 y 120.000 tokens, con acierto en los tres casos.
+- Decodificación especulativa mediante el borrador integrado DFly2.1 (5 capas, capas objetivo 25, 29, 33, 37 y 41) y el modo `--draft mtp` del motor.
+- Soporte de streaming SSE comprobado en las pruebas del autor.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Capacidades de visión, audio o modo de pensamiento extendido: no disponibles (el paquete es explícitamente solo texto).
 
 ## Casos de uso
 
-- Servicio de chat local en estacion de trabajo con GPU Intel Arc: un unico usuario atendido a la vez con las APIs compatibles de OpenAI o Anthropic, sufficient para entornos de desarrollo y pruebas internas.
-- Analisis de documentos largos: el contexto de 1.048.576 tokens permite cargar manuales tecnicos, expedientes o conjuntos de informes completos en una sola peticion sin troceado previo.
-- Revisio de codigo sobre repositorios extensos: al caber el arbol de un proyecto mediano en la ventana de contexto, el modelo puede razonar sobre dependencias entre ficheros en una unica pasada.
-- Laboratorio de investigacion sobre cuantizacion a 2 bits: el pack sirve para medir degradacion de calidad de AutoRound2 en MoE frente a los packs INT3, INT4 y MXFP4 del mismo autor con el mismo motor.
-- Despliegue en granja de GPU Intel Arc con reparto de capas: combinando tres B70 y lectura de expertos desde RAM o disco (`--mmap-experts`) se puede servir un modelo de 166 GiB penalizando latencia a cambio de capacidad.
-- Benchmarking de decodificacion especulativa: el drafter DFly2.1 incluido permite compara `--spec 0` frente a `--spec 8 --max-t 8 --draft mtp` en condiciones controladas sobre el mismo conjunto de pruebas.
+- Servicio local de atención al cliente con contexto largo: el modelo puede gestionar conversaciones multi-turno con historiales superiores a 100.000 tokens gracias a la ventana de 131.072 tokens medida, y el reparto por capas en varias tarjetas Intel Arc permite atenderlo sin depender de GPU de centro de datos. Resulta adecuado porque el paquete está calibrado para ejecutarse residente en VRAM con `--layer-split` y mantiene la calidad en recuperación de aguja a 120.000 tokens.
+- Agentes con llamadas a herramientas sobre backend propio: con 40/40 en la prueba de tool calling y API compatible con OpenAI y Anthropic, puede insertarse como servidor local detrás de frameworks de agentes sin cambiar el código cliente; la decodificación especulativa mitiga la penalización de latencia del cuantizado agresivo.
+- Generación de código asistida en estación de trabajo con GPU Intel Arc: el modelo soporta chat con plantilla nativa y streaming SSE; integrándolo en un plugin que consuma la API compatible con OpenAI, se obtiene un asistente local sin salida de datos, condicionado a que el hardware objetivo sea Alchemist o Battlemage.
+- Análisis de documentos extensos fuera de línea: con 131.072 tokens de contexto y agujas verificadas a 117.685 tokens de entrada, puede resumir contratos, informes técnicos o registros largos en una sola pasada, evitando pipelines de RAG cuando el corpus cabe en contexto.
+- Entorno de investigación en cuantización de precisión ultra baja: el paquete documenta de forma reproducible las decisiones de cuantización (roles protegidos, bpw por grupo, bytes por tensor y SHA-256 de cada archivo), lo que permite comparar contra los paquetes hermanos MXFP4 e INT3 y medir el impacto de cada escalón de bpw.
+- Evaluación comparativa de motores y hardware Intel: las métricas de 29,0 tok/s medianos agregados y 34,0 tok/s por chat en 3× Arc Pro B70 permiten al investigador probar el rendimiento de la pila XeWay frente a otras alternativas en el mismo absoluto de VRAM.
+- Despliegue de un asistente on-premise en estaciones con varias tarjetas Arc de 32 GB: la ocupación medida de 16,0 / 16,9 / 25,9 GiB sobre el total de 31,9 GiB en cada tarjeta deja margen suficiente para atender peticiones concurrentes moderadas con el contexto máximo configurado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona un benchmark de smoke con una B70 y un benchmark de drafter con 3x B70 ejecutado a 32.768 tokens, sin cifras de rendimiento ni de calidad asociadas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la información disponible. El autor sí publica mediciones propias de funcionamiento y calidad determinista, que se recogen a continuación.
+
+| Comprobacion | Resultado |
+|---|---|
+| Arranque del servidor y VRAM | 66,02 s; VRAM 16,0 / 16,9 / 25,9 GiB sobre 31,9 GiB por tarjeta (3× Intel Arc Pro B70 32 GB) |
+| Pruebas funcionales y escalera de contexto | 8/8 comprobaciones no gramaticales superadas: matemática corta (`391`, 2 veces idéntica), streaming SSE, `/v1/messages` de Anthropic, agujas a 8.000 (7.925 tokens en 6,286 s), 32.000 (31.445 tokens en 26,281 s) y 120.000 (117.685 tokens en 136,075 s); límite excedido devuelve HTTP 400 |
+| Tool calling (`qual.py tools`, 40 llamadas) | 40/40 superadas |
+| Calidad determinista codiciosa (`q0..q8`) | 9/9 superadas en 513,4 s |
+| Decodificación (`c=1`, 4 prompts de escritura × 512 tokens, sin modo de pensamiento, temperatura 0, 2 repeticiones) | 29,0 tok/s mediana agregada; 34,0 tok/s por chat |
+| Aceptación del borrador DFly2.1 | 22,7% (2.497 / 10.980 borradores aceptados) |
+
+Configuración empleada: `--layer-split 12,25 --split-device 1,2 --max-context 131072 --mmap-experts --spec 8 --max-t 8 --draft mtp`, con `xe0`, `xe1` y `xe2`, 91,7 GiB de RAM, almacenamiento local SATA SSD o NVMe y compilación `release/xeway-2.0.0` con `-DXEWAY_INTEL_ONLY=ON`. Los 20.992 de 20.992 slots quedaron residentes al 100% en VRAM a 131K. Quedan sin medir, según el propio autor, las configuraciones de una, dos y cuatro o más tarjetas, las de menor VRAM, el hardware Alchemist, la visión nativa (el paquete es solo texto) y la sonda completa de 24 preguntas con muestreo y codicia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el pack completo ocupa 178,7 GB (166,4 GiB); con lectura de expertos desde RAM o disco (`--mmap-experts`, `--expert-cache`) la VRAM necesaria baja del tamano total, pero no se publican cifras de consumo minimo.
-- GPU admitidas: unicamente Intel Arc Alchemist y Battlemage. Medidas publicadas: 1x B70 (smoke) y 3x B70 (benchmark de drafter INT2).
-- Configuraciones no medidas segun el autor: menor VRAM, mas tarjetas y Alchemist.
-- GPU consumer de otros fabricantes (A100, H100, RTX 4090): no soportadas, porque el pack solo se ejecuta con XeWay.
-- Despliegue: motor XeWay (repositorio en GitHub `WelcomeToTheWeb/XeWay`). No es compatible con llama.cpp, vLLM, Ollama ni TGI, ya que no existe GGUF ni metadatos estandar.
-- Latencia y throughput: no disponible.
-- Almacenamiento: 178,7 GB de disco para el pack; el fichero `tensors.bin` contiene la tabla Engram de 118 GiB, por lo que el acceso aleatorio al almacenamiento afecta directamente a la latencia.
-- Paralelismo: un solo chat concurrente (`max_par: 1`).
+- VRAM residente: 52,7 GB (49,1 GiB) para dense y expertos, más la tabla Engram de 67,3 GB (62,7 GiB) transmitida bajo demanda desde almacenamiento, y el borrador DFly2.1 de 2,06 GB.
+- Configuración mínima verificada: 3× Intel Arc Pro B70 de 32 GB con reparto de capas `--layer-split 12,25` y `--split-device 1,2`, más 91,7 GiB de RAM del sistema; el sistema informa de 20.992 de 20.992 slots residentes en VRAM a 131.072 tokens.
+- GPUs compatibles: exclusivamente Intel Arc Alchemist y Battlemage, por ser el motor XeWay específico de esa familia (`-DXEWAY_INTEL_ONLY=ON`). No consta soporte de NVIDIA ni AMD en la información disponible.
+- Consumo en tarjetas de la prueba: 16,0 GiB, 16,9 GiB y 25,9 GiB sobre 31,9 GiB en cada Arc Pro B70.
+- Almacenamiento: el repositorio ocupa 298,7 GB y el paquete 122,1 GB; el autor reporta mediciones con SATA SSD y NVMe, y recomienda almacenamiento rápido porque la tabla Engram se transmite bajo demanda.
+- Motor de despliegue: XeWay (`release/xeway-2.0.0`, `engine/xestrata-engine`), no compatible con vLLM, llama.cpp, Ollama ni TGI al usar un formato de pesos propio `xeway-native-plain-v1` sin GGUF.
+- Arranque e interacción: servidor listo en 66,02 s; API compatible con OpenAI y Anthropic, incluido streaming SSE.
+- Rendimiento: 29,0 tok/s medianos agregados y 34,0 tok/s por chat con `c=1`, especulación con 8 borradores y aceptación del 22,7%.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamano | Expertos | Contexto | Licencia | Ejecutable en |
-|---|---|---|---|---|---|---|
-| XeWay/Hy4.1-Flash-AutoRound-Native-INT2 | XeWay Native | 178,7 GB (166,4 GiB) | AutoRound2, 2,25 bpw | 1.048.576 | tencent-hy-license | XeWay sobre Intel Arc |
-| XeWay/Hy4.1-Flash-AutoRound-Native-INT3 | XeWay Native | 197,2 GB (183,7 GiB) | AutoRound3 group-128, 3,25 bpw | 1.048.576 | tencent-hy-license | XeWay sobre Intel Arc |
-| XeWay/Hy4.1-Flash-AutoRound-Native-INT4 | XeWay Native | 213,5 GB (198,8 GiB) | AutoRound4 group-128, 4,125 bpw | 1.048.576 | tencent-hy-license | XeWay sobre Intel Arc |
-| XeWay/Hy4.1-Flash-AutoRound-Native-MXFP4 | XeWay Native | 215,8 GB (201,0 GiB) | MXFP4, 4,25 bpw | 1.048.576 | tencent-hy-license | XeWay sobre Intel Arc |
-| intel-ai/Hy4.1-flash-MXFP4-AutoRound | AutoRound MXFP4/MXFP8 | no disponible | MXFP4/MXFP8 | no disponible | no disponible | no disponible |
+| Modelo | Tamano del paquete | VRAM residente | Cuantizacion de expertos | Contexto | Licencia |
+|---|---|---|---|---|---|
+| Hy4.1-Flash-AutoRound-Native-INT2 (este) | 122,1 GB (113,7 GiB) | 52,7 GB (49,1 GiB) | 21 roles AutoRound3 (3,25 bpw) + 102 roles AutoRound2 (2,25 bpw) | 131.072 tokens | tencent-hy-license |
+| Hy4.1-Flash-AutoRound-Native-INT3 | 140,7 GB (131,0 GiB) | 71,3 GB (66,4 GiB) | 21 roles MXFP4 sin pérdida + 102 roles AutoRound3 (3,25 bpw) | no disponible | tencent-hy-license |
+| Hy4.1-Flash-AutoRound-Native-MXFP4 (principal) | 156,1 GB (145,3 GiB) | 86,7 GB (80,7 GiB) | MXFP4 sin pérdida (41 capas, 4,25 bpw) | no disponible | tencent-hy-license |
+| intel-ai/Hy4.1-flash-MXFP4-AutoRound | no disponible | no disponible | MXFP4 / MXFP8 (no detallado) | no disponible | no disponible |
 
-La comparativa se limita a los otros packs del mismo autor porque la informacion disponible no incluye modelos comparables de otros proyectos en terminos de parametros, contexto o resultados. El pack INT2 es el mas pequeno de la familia, con 19,2 GB menos que INT3 y 37,1 GB menos que MXFP4, a costa de cuantizar los expertos enrutados a 2 bits.
+Los tres paquetes XeWay comparten dense, embed, head y tabla Engram en Q8_0, borrador DFly2.1 y tokenizador idéntico; difieren en el tratamiento de expertos. El INT2 es el que más reduce la huella residente (49,1 GiB frente a 66,4 y 80,7 GiB), a costa de bajar de 4,25 a 2,25 bpw en 102 roles. No se han encontrado modelos comparables de otros autores de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2 bits de los expertos enrutados introduce perdida de calidad apreciable frente a los packs INT3, INT4 y MXFP4; no hay benchmarks publicados que cuantifiquen esa degradacion.
-- Riesgo de alucinacion: no medido; los modelos MoE cuantizados agresivamente suelen degradar la fidelidad factual, y el autor no publica evaluaciones.
-- Sin capacidades multimodales: el pack carece de torre de vision (`vision.status = absent`).
-- Idiomas soportados: no disponible. No hay garantias de rendimiento multilingue mas alla de la composicion original de Hy4.1-Flash.
-- Concurrencia nula: `max_par: 1`, un solo chat a la vez. No sirve para servir peticiones concurrentes sin replicar instancias.
-- Bloqueo de proveedor: solo funciona con XeWay y solo sobre GPU Intel Arc en Linux; no hay GGUF, no hay soporte en llama.cpp, vLLM ni TGI, y no se puede migrar el checkpoint a otras plataformas sin reconvertirlo.
-- Reparto multi-tarjeta restringido: en reparto por capas, las capas objetivo del drafter (25, 29, 33, 37 y 41) deben permanecer en la ultima etapa; una configuracion incorrecta invalida la decodificacion especulativa.
-- Tabla Engram de 118 GiB: aunque se lee bajo demanda, el almacenamiento que la contenga debe ofrecer acceso aleatorio con suficiente throughput, y `tensors.bin` no puede distribuirse de forma independiente.
-- Licencia `tencent-hy-license` (`license: other`): es necesario revisar las condiciones del fichero LICENSE del repositorio `tencent/Hy4.1-flash` antes de cualquier uso comercial, y no se detallan restricciones concretas en la informacion disponible.
-- Configuraciones de hardware sin verificar: el propio autor indica que VRAM menor, mas tarjetas y Alchemist no han sido medidas, por lo que el comportamiento en esas configuraciones es desconocido.
-- Repositorio recien creado (28 de diciembre de 2026) con cero descargas y cero likes: sin validacion comunitaria ni reportes independientes.
+- Es un paquete de cuantización, no un modelo nuevo. Su calidad depende íntegramente de `tencent/Hy4.1-flash` y de la cuantización intermedia de Intel; no hay datos de evaluación estándar publicados que permitan atribuir la calidad del paquete.
+- Los 102 roles cuantizados a 2,25 bpw en grupo de 128 introducen error de cuantización no medido en tareas abiertas. El propio autor deja sin medir la sonda completa de 24 preguntas con muestreo y codicia.
+- El borrador especulativo DFly2.1 tiene una tasa de aceptación baja, del 22,7%, por lo que la ganancia de velocidad puede ser limitada frente a la decodificación sin especulación.
+- Exclusivo de GPUs Intel Arc y del motor XeWay: no hay GGUF ni compatibilidad con llama.cpp, vLLM, Ollama o TGI; usar este paquete ata el despliegue a una pila de software todavía en versión 2.0.0.
+- La transmisión bajo demanda de la tabla Engram (67,3 GB) convierte el rendimiento en dependiente del almacenamiento y añade latencia; conviene prever NVMe y suficiente ancho de banda.
+- Solo texto: no hay visión ni audio en este paquete (`max_par: 1`), al contrario que otras variantes del modelo base.
+- Idiomas soportados no documentados: sin lista oficial, las capacidades multilingües son desconocidas.
+- Requiere un mínimo medido de tres Intel Arc Pro B70 de 32 GB, hardware de gama profesional no disponible en GPU de consumo; las configuraciones de una, dos, cuatro y más tarjetas no están verificadas.
+- Licencia `tencent-hy-license` (categoría "other"): no es de código abierto estándar. Antes de cualquier uso comercial es obligatorio revisar los términos enlazados en el repositorio.
+- Riesgo de alucinación inherente a los modelos de lenguaje: el repositorio no documenta taxa de alucinación ni mecanismo de mitigación más allá del contexto largo y la búsqueda de agujas.
+- Hay un fallo conocido reportado por el propio autor: la respuesta a límite excedido con `json_schema` topa con un error preexistente de `plain_generate.cpp` (campo `default_eos` vacío en paquetes nativos), no imputable al paquete pero presente en la pila.
+- No constan datos sobre sesgos del modelo, composición del corpus de entrenamiento ni filtros de seguridad aplicados.
+- Verificar integridad: los SHA-256 de `xeway_model.json`, `experts.bin`, `tensors.bin` y `dfly/tensors.bin` están publicados en el archivo; conviene comprobarlos tras la descarga.
+- Nota de contexto: no se han comprobado combinaciones adicionales más allá del tamaño del repositorio (que duplica el paquete publicado, 298,7 GB frente a 122,1 GB), por lo que el espacio en disco debe preverse con margen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/XeWay/Hy4.1-Flash-AutoRound-Native-INT2
-- Modelo base (Tencent): https://huggingface.co/tencent/Hy4.1-flash
-- Checkpoint base de Intel: https://huggingface.co/intel-ai/Hy4.1-flash-MXFP4-AutoRound
-- Licencia: https://huggingface.co/tencent/Hy4.1-flash/blob/main/LICENSE
+- Paquete principal MXFP4: https://huggingface.co/XeWay/Hy4.1-Flash-AutoRound-Native-MXFP4
+- Paquete INT3: https://huggingface.co/XeWay/Hy4.1-Flash-AutoRound-Native-INT3
+- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
+- Cuantización intermedia de Intel: https://huggingface.co/intel-ai/Hy4.1-flash-MXFP4-AutoRound
 - Motor XeWay: https://github.com/WelcomeToTheWeb/XeWay
-- Pack hermano MXFP4: https://huggingface.co/XeWay/Hy4.1-Flash-AutoRound-Native-MXFP4
-- Pack hermano INT4: https://huggingface.co/XeWay/Hy4.1-Flash-AutoRound-Native-INT4
-- Pack hermano INT3: https://huggingface.co/XeWay/Hy4.1-Flash-AutoRound-Native-INT3
+- Licencia: https://huggingface.co/tencent/Hy4.1-flash/blob/main/LICENSE

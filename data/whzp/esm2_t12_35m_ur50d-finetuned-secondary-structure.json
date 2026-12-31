@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "whzp/esm2_t12_35M_UR50D-finetuned-secondary-structure",
+  "slug": "whzp-esm2_t12_35m_ur50d-finetuned-secondary-structure",
+  "author": "whzp",
+  "url": "https://huggingface.co/whzp/esm2_t12_35M_UR50D-finetuned-secondary-structure",
+  "created_at": "2026-12-31T02:09:37.000Z",
+  "updated_at": "2026-12-31T16:13:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "esm",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 33270976,
+  "parameters_human": "33.3M",
+  "storage_bytes": 798644017,
+  "storage_human": "799 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

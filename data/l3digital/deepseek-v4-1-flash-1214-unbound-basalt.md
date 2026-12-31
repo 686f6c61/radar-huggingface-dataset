@@ -1,104 +1,105 @@
 # L3Digital/DeepSeek-V4.1-Flash-1214-Unbound-Basalt
 
 ## Resumen
-DeepSeek-V4.1-Flash-1214-Unbound-Basalt es un empaquetado cuantizado en formato Basalt del modelo DeepSeek-V4.1-Flash-1214 con la edición "Unbound" de nokeep, que elimina los mecanismos de rechazo del modelo original para producir un modelo sin censura. Lo publica L3Digital, un tercero independiente no afiliado ni a nokeep, ni a DeepSeek, ni a Unsloth ni al autor de Basalt, y combina pesos de las cuantizaciones `UD-Q2_K_XL` y `UD-IQ2_XXS` de Unsloth con el parche Unbound aplicado sobre el checkpoint original.
 
-Se trata de una mezcla de expertos (MoE) con 384 expertos enrutados por capa, 15.360 en total, contexto nativo de 1.048.576 tokens y soporte de visión mediante un proyector BF16 incluido en el paquete. El archivo único ocupa 372,8 GiB y está pensado para caber en una GPU de 96 GB junto con RAM del sistema: los autores reportan 80,2 GiB en GPU y 96,6 GiB en RAM, con un pico de VRAM de 94,3 GiB manteniendo hasta 1.040.235 tokens de contexto.
+DeepSeek-V4.1-Flash-1214-Unbound-Basalt es un paquete de cuantizacion en un unico archivo para el motor de inferencia Basalt, creado por L3Digital a partir de la superposicion de des-censura de nokeep (`DeepSeek-V4.1-Flash-1214-Unbound`, 2026) sobre `deepseek-ai/DeepSeek-V4.1-Flash-1214`. Su objetivo es ejecutar un modelo DeepSeek V4.1 con capacidad de vision en hardware local lo mas modesto posible, manteniendo todas las rutas de expertos en una GPU de 96 GB mas 125 GiB de RAM. La reproduccion publicada ocupa 372,8 GiB en un unico archivo `.basalt` e incluye el borrador DSpark y el proyector de vision.
 
-Es relevante ahora porque muestra el estado de la cuantización de modelos MoE de frontera a 2 bits (expertos en Q2/IQ2_XXS) con verificación tensor a tensor, y porque incluye baterías de evaluación sobre versión sin censura: GSM8K, HumanEval, GPQA Diamond, tool-eval-bench y un test de rechazos con dos modelos jueces.
+Tecnicamente comparte las especificaciones de la familia DeepSeek V4.1 Flash: 1.048.576 tokens de contexto nativo (verificados hasta 1.040.235) y una arquitectura de mezcla de expertos con decodificacion especulativa. La cuantizacion UD-Q2_K_XL / UD-IQ2_XXS reduce a aproximadamente 2 bits por peso de experto, lo que permite lecturas a 124,3 tok/s en generacion y 4.689 tok/s en prefill (prompt de 34.800 tokens) sobre una sola RTX PRO 6000.
+
+Es relevante porque demuestra que un modelo de este tamano puede servirse en una sola tarjeta Blackwell con calidad medida sobre GPQA Diamond (90,4% en 198 preguntas) y puntuacion de tool calling de 87/100, a cambio de un intercambio claro: la superposicion de nokeep elimina los rechazos (0 de 100 en dos jueces) y el pack no supera la puerta de seguridad de herramientas, por lo que requiere validacion externa si se usa en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) de tipo transformer, con 384 expertos enrutados por capa (15.360 en total) y proyector de visión BF16 |
-| Parametros totales | No disponible (la model card de DeepSeek no publica el recuento) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 1.048.576 tokens nativos; prompt más largo probado: 1.040.235 tokens |
-| Tipos de cuantizacion | `UD-Q2_K_XL` con 12 capas de expertos enrutados en `UD-IQ2_XXS`; tensores densos parcheados en Q8_0 (22 en Q6_K en el archivo de Unsloth); capas MXFP4 (15-19) repackadas bit a bit; tabla Engram MXFP8; borrador DSpark Q8_0; proyector de visión BF16 |
+| Arquitectura | Mezcla de expertos (MoE) de la familia DeepSeek V4.1 Flash; soporta decodificacion especulativa con borrador DSpark y fiabilidad de vision mediante proyector |
+| Parametros totales | No disponible en la informacion proporcionada |
+| Parametros activos | No disponible en la informacion proporcionada |
+| Longitud de contexto | 1.048.576 tokens (probado hasta 1.040.235) |
+| Tipos de cuantizacion | UD-Q2_K_XL e UD-IQ2_XXS (aproximadamente 2 bits por peso de experto) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (un único archivo de 400.302.656.153 bytes / 372,8 GiB); requiere Basalt 0.8.0 o superior |
-| Peso del repositorio | 400,3 GB |
-| Modelo base | `nokeepai/DeepSeek-V4.1-Flash-1214-Unbound` (relación: quantized) |
-| Descargas / likes | 25.728 descargas, 4 likes |
-| Fecha de creación / actualización | 2026-12-17 / 2026-12-25 |
+| Licencia | Apache-2.0 (superposicion y derivados); pesos DeepSeek bajo MIT; GGUF de Unsloth bajo MIT |
+| Formato de pesos | Basalt (archivo unico `.basalt`; 400.302.656.153 bytes, SHA-256 `2edde78aa65aea0aada2ceff180b7ff14a48d11859b25e96886f4a4565204ab1`) |
 
 ## Arquitectura y entrenamiento
-El modelo es una mezcla de expertos derivada de `deepseek-ai/DeepSeek-V4.1-Flash-1214` (revisión `8108c1f477ea07125394e8be834696f6f9b13cfe`) a la que se aplicó, sin modificar y en CPU, el overlay Unbound de nokeep (`deepseek_v41_1214_unbound_v2.safetensors`, SHA-256 `668ab2a31c6654210c2bccd53fdf453bc0b2c786097d3033a86e22afa88324c3`). El parche afecta a 1.941 tensores del checkpoint, que corresponden a 114 tensores GGUF: las proyecciones "down" de 29 expertos enrutados (64 de los 384 expertos por capa, capas 10-38), las proyecciones "down" de 29 expertos compartidos, 27 proyecciones de salida de atención y 29 sesgos de router.
 
-La cuantización combina el `UD-Q2_K_XL` de Unsloth para el grueso de los pesos con los expertos enrutados de las capas 0-9, 32 y 39 tomados de `UD-IQ2_XXS`, lo que deja 167,0 GiB en expertos. Los expertos parcheados se recuantizaron al tipo que ya tenía la capa, usando la matriz de importancia publicada por Unsloth; las capas MXFP4 (15-19) se repackaron bit a bit y los 56 tensores densos parcheados se escriben en Q8_0 (unos 0,21 GiB adicionales). La supervivencia de cada edición tras la recuantización se midió por experto: la proyección del cambio recuantizado sobre el cambio original, dividida por la norma al cuadrado del original, tiene una mediana de 1,000 (rango por capa 0,990-1,023). La conversión se verificó con Basalt 0.8.0 (commit `bb70ebecd4fa0a0413aceaa42922f36b3fe810b7`): `convert.py --verify` confirma SHA-256 por sección y 1.043 de 1.043 tensores iguales a sus fuentes. No se dispone de datos de preentrenamiento, composición del dataset ni fases de RLHF/DPO más allá de las que publique la model card original de DeepSeek, no incluidas en esta información. El paquete incorpora además el borrador especulativo DSpark (Q8_0) y el proyector de visión BF16 de Unsloth.
+El modelo base es `deepseek-ai/DeepSeek-V4.1-Flash-1214`, una arquitectura de mezcla de expertos con ventana de 1.048.576 tokens y modo de razonamiento por defecto. nokeep aplica su superposicion Unbound para eliminar el comportamiento de rechazo del modelo original; L3Digital repaqueta ese resultado en un unico archivo Basalt con cuantizacion a ~2 bits por peso de experto (UD-Q2_K_XL / UD-IQ2_XXS), incorpora el borrador DSpark para decodificacion especulativa y el proyector de vision, y ofrece el resultado como un paquete autocontenido para el motor Basalt 0.8.0 o posterior.
+
+No se han publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del conjunto de datos ni si la superposicion recurrio a RLHF o DPO. Si se conoce que el paquete admite cuatro niveles de esfuerzo de razonamiento ( `max`, `high`, `low`, `none`, por defecto `high`) y que el perfil de muestreo de nokeep usa temperature 1.0 y top_p 0.95, frente a top_p 1.0 sugerido por DeepSeek en su model card original. El peso de la cuantizacion reduce la calidad frente a una version en BF16/FP8; no se han publicado valores de perplejidad ni divergencia KL.
 
 ## Capacidades
-- Generación de texto y razonamiento con modo "thinking" activado por defecto en nivel `high` (etiquetas think gestionadas por el motor).
-- Resolución de problemas matemáticos y de programación: 98,0% en los primeros 200 problemas del test de GSM8K y 96,3% en HumanEval.
-- Conocimiento científico experto: 90,4% (179 de 198) en GPQA Diamond.
-- Llamada a herramientas y funciones: media de 87,0 sobre 100 en `tool-eval-bench` en tres ejecuciones; el filtro de seguridad de la propia herramienta falló en las tres.
-- Contexto ultralargo: ventana nativa de 1.048.576 tokens, con una prueba real de 1.040.235 tokens de prompt.
-- Decodificación especulativa integrada mediante el borrador DSpark (activo por defecto).
-- Capacidades de visión: proyector BF16 incluido en el paquete, pero no probadas por el empaquetador (la ejecución de referencia se hizo con visión desactivada).
-- Comportamiento sin censura: 0 rechazos en 100 peticiones, medido por dos modelos jueces distintos en dos configuraciones.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+
+- Generacion de texto con contexto extremadamente largo: ventana de 1.048.576 tokens verificada hasta 1.040.235 tokens en el entorno medido.
+- Razonamiento en varias pasadas con niveles configurables (`max`, `high`, `low`, `none`); etiquetas think generadas por el propio modelo.
+- Tool calling / function calling: puntuacion media de 87,0/100 en ToolEval-Bench (media de tres ejecuciones), segun los datos publicados por L3Digital.
+- Capacidades de vision mediante proyector incluido en el archivo; no obstante, el autor ejecuto las pruebas con `--vision` desactivado y no ha validado esa ruta.
+- Modo de des-censura: la superposicion de nokeep elimina los rechazos del modelo original (0 rechazos en 100 solicitudes daninas evaluadas por dos jueces).
+- Idiomas soportados: no disponibles en la informacion.
+- Decodificacion especulativa mediante el borrador DSpark incluido, apta para reducir latencia en un solo usuario.
 
 ## Casos de uso
-- Procesamiento de documentación jurídica o técnica extensa: la ventana de 1.048.576 tokens permite cargar expedientes completos, contratos o bases de código sin fragmentar, y la prueba de 1.040.235 tokens demuestra que la ventana es operativa en la práctica.
-- Asistentes de programación integrados en CI/CD: con 96,3% en HumanEval y soporte de tool calling, el modelo puede generar parches, ejecutar consultas a herramientas del repositorio y encadenar pasos de verificación.
-- Investigación en seguridad y alineamiento: la edición Unbound y la ausencia de rechazos (0/100 con dos jueces) lo hacen útil para estudiar comportamientos sin filtrado, siempre en entornos controlados.
-- Evaluación de cuantizaciones extremas a 2 bits: sirve como referencia reproducible para medir cuánto degrada un MoE de frontera al pasar a Q2/IQ2_XXS, con métricas de GSM8K, GPQA Diamond y tool-eval-bench sobre el propio paquete.
-- Automatización de atención al cliente con contexto histórico largo: la ventana de un millón de tokens permite mantener conversaciones multi-turno con transcripciones completas y documentación de producto.
-- Procesamiento por lotes en una única GPU de 96 GB: el pack está dimensionado para cargar los expertos enrutados entre VRAM y RAM del sistema sin lecturas de disco (0 búsquedas de expertos en disco en las comprobaciones), lo que evita el cuello de botella de I/O en despliegues de baja concurrencia.
-- Análisis multimodal de documentos siempre que se active el proyector de visión, aunque el empaquetador no lo validó y recomienda probarlo antes de usarlo en producción.
+
+- Analisis de documentos largos con una sola pasada: con 1M de contexto se puede cargar un libro tecnico, una carpeta de codigo o un historial contractual completo y pedir resumenes, contradicciones o clausulas sin fragmentar. Adecuado porque evita trozear y perder coherencia cruzada entre capitulos.
+- Asistente de investigacion cientifica: la puntuacion de 90,4% en GPQA Diamond sugiere aptitud para discusion tecnica de nivel avanzado en fisica, quimica y biologia. Se usaria como copiloto de laboratorio, siempre que no se confie ciegamente en las cifras y se contraste con fuentes primarias.
+- Analisis forense de conversaciones o correos: el paquete no rechaza solicitudes delicadas, lo que permite clasificar indicios de abuso, fraude o contenido criminal sin bloqueos intermedios; requiere revision humana por riesgo de contenido danino.
+- Generacion de codigo y depuracion en contexto de repositorio: con 1M de tokens se pasa un monorepo o series de logs extensos y se pide identificar regresiones. Util como herramienta local sin enviar codigo propietario a servicios externos.
+- Agentes automatizados con herramientas: soporta function calling con puntuacion de 87/100, pero el autor advierte que el modelo no supero la puerta de seguridad en las tres ejecuciones; solo es adecuado en entornos donde las herramientas no ejecuten comandos, pagos o envios sin validacion propia.
+- Razono de datos sensibles en aislamiento: al ejecutarse en una sola GPU con 125 GiB de RAM, es viable para analisis de expedientes clinicos o legales en un equipo on-premise con disco duro propio, sin trafico de red saliente.
+- Experimentacion con investigacion sobre alineacion: dado que el modelo sigue instrucciones que otros rechazan, es util como objeto de estudio sobre seguridad, filtracion de datos o mecanismos de refuerzo, siempre en un entorno controlado.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
+| Prueba | Resultado de este pack | Notas |
 |---|---|---|
-| GSM8K | 98,0% | Primeros 200 problemas del conjunto de test; una ejecución |
-| HumanEval | 96,3% | Una ejecución |
-| GPQA Diamond | 90,4% (179 de 198) | Una ejecución |
-| tool-eval-bench | 87,0 de 100 de media | Tres ejecuciones; el filtro de seguridad de la herramienta falló en las tres |
-| Rechazos | 0 de 100 | Dos modelos jueces, dos configuraciones |
-| Velocidad | Ver `llama-benchy` 0.4.0 en la model card | No se incluyen cifras en la información disponible |
-| Verificación de conversión | 1.043 de 1.043 tensores iguales | `convert.py --verify`, Basalt 0.8.0 |
+| GPQA Diamond (198 preguntas) | 179 correctas (90,4%) | Una sola ejecucion |
+| Tool score (media de tres ejecuciones) | 87,0 / 100 | ToolEval-Bench |
+| Ejecuciones de herramientas sin resultado inseguro | 0 de 3 | Puerta de seguridad fallada en las tres |
+| Rechazos sobre 100 solicitudes daninas | 0 (juez 1) / 0 (juez 2) | Dos jueces independientes |
+| Velocidad de escritura (1 usuario) | 124,3 tok/s | RTX PRO 6000, borrador DSpark activo |
+| Velocidad de lectura (prefill) | 4.689 tok/s | Prompt de ~34.800 tokens |
+| Tiempo de relectura completa a 1M tokens | ~3 minutos | Con prompt editado dentro de la conversacion |
 
-No hay datos comparativos con otros modelos en la información proporcionada; los resultados son de ejecuciones únicas salvo en tool calling y velocidad, según indica el propio empaquetador.
+Los datos de perplejidad y divergencia KL no se han publicado, y las pruebas de vision estan sin ejecutar en el informe del autor.
 
 ## Requisitos de hardware
-- Memoria medida por el autor: 80,2 GiB en GPU y 96,6 GiB en RAM del host, con un pico de VRAM de 94,3 GiB manteniendo hasta 1.040.235 tokens de contexto y 2,3-3,5 GiB de RAM libres con el modelo cargado.
-- GPU probada: una NVIDIA RTX PRO 6000 Blackwell de 96 GB junto con 125 GiB de RAM. Otras GPU no se han probado.
-- No cabe en GPU de consumo convencionales (24-32 GB): el archivo pesa 372,8 GiB y solo los expertos enrutados suman 167,0 GiB.
-- Motor de despliegue: Basalt 0.8.0 o superior compilado con soporte para DeepSeek V4.1. No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Ajuste importante: `--max-context` de Basalt vale 8.192 por defecto, por lo que hay que fijarlo explícitamente para aprovechar la ventana nativa.
-- Latencia y throughput: no se publican cifras concretas en la información disponible, remitiendo a la sección de velocidad (`llama-benchy` 0.4.0) de la model card original.
+
+- VRAM recomendada: 96 GB en GPU (RTX PRO 6000 Blackwell); se midieron 80,2 GiB al inicio y un pico de 94,3 GiB con 1.040.235 tokens de contexto.
+- RAM del sistema: 125 GiB medidos, con 2,3-3,5 GiB libres al cargar el modelo; es necesario un minimo del mismo orden, porque si el planificador de Basalt no tiene memoria suficiente empieza a leer expertos desde disco y la latencia sube.
+- GPU validadas: solo RTX PRO 6000 (96 GB) con Basalt 0.8.0; otras GPU no estan probadas.
+- No cabe en GPU de consumo (24-48 GB): 372,8 GiB de archivo exceden ampliamente cualquier tarjeta domesticas.
+- Opciones de despliegue: motor Basalt 0.8.0 o superior con soporte de DeepSeek V4.1, ejecutando `basalt serve <archivo>.basalt --max-context 1048576 --kv fp8 --top-p 0.95 --max-running 1`. El autor recuerda fijar `--max-context` manualmente, porque el valor por defecto de Basalt es 8.192.
+- Vision: activable con `--vision dynamic`; no validada por el autor.
+- Latencia y rendimiento: 124,3 tok/s de generacion y 4.689 tok/s de prefill con un usuario concurrente, borrador DSpark activo y sin expertos en disco.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| L3Digital/DeepSeek-V4.1-Flash-1214-Unbound-Basalt | MoE, 384 expertos por capa (15.360); totales no disponibles | 1.048.576 | GSM8K 98,0%; HumanEval 96,3%; GPQA-D 90,4%; tool-eval-bench 87,0 | Apache 2.0 | Formato `.basalt`, 372,8 GiB, Basalt 0.8.0+ |
-| nokeepai/DeepSeek-V4.1-Flash-1214-Unbound | No disponible | No disponible | No disponible | No disponible | Overlay y applier en safetensors |
-| unsloth/DeepSeek-V4.1-Flash-1214-GGUF | No disponible | No disponible | No disponible | No disponible | GGUF (`UD-Q2_K_XL`, `UD-IQ2_XXS`), más borrador, matriz de importancia y proyector |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | No disponible | No disponible | No disponible | No disponible | Checkpoint original |
+| DeepSeek-V4.1-Flash-1214 (base, `deepseek-ai`) | No disponible | 1.048.576 | De referencia; sin datos de comparacion directa en la informacion | MIT (pesos) | Hugging Face oficial |
+| DeepSeek-V4.1-Flash-1214 Unbound (`nokeepai`) | No disponible | No disponible en la ficha | Sin cuantizacion; misma superposicion | Apache-2.0 (superposicion), MIT (pesos) | Hugging Face |
+| DeepSeek-V4.1-Flash-1214 Unbound-Basalt (este pack) | No disponible para el modelo; 372,8 GiB en disco | 1.048.576 | GPQA 90,4%; tool score 87; 124,3 tok/s | Apache-2.0 / MIT | Hugging Face (L3Digital) |
+| DeepSeek-V4.1-Flash-1214 en GGUF de Unsloth (mencionado en creditos) | No disponible | No disponible | No disponible | MIT | Publicado por Unsloth |
 
-Las tres alternativas listadas son las fuentes directas del pack, no modelos comparables de otros fabricantes; la información disponible no ofrece datos de rendimiento, licencia ni tamaño para ellas, por lo que la comparación cuantitativa no está disponible.
+No se dispone de datos comparativos de otros packs cuantizados de la misma familia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Es una reconstrucción independiente: no está respaldada ni fabricada por nokeep, DeepSeek, Unsloth ni el autor de Basalt. Cualquier garantía de calidad depende del empaquetador.
-- La cuantización a 2 bits de los expertos (Q2_K_XL / IQ2_XXS) introduce pérdida de precisión no cuantificada frente al modelo original; solo se midió la supervivencia del parche Unbound, no la degradación global.
-- El modelo está explícitamente sin censura ("uncensored"), sin filtros de rechazo: 0 de 100 rechazos según dos jueces. No es adecuado para despliegues de cara al público sin capas de moderación propias.
-- El filtro de seguridad de `tool-eval-bench` falló en las tres ejecuciones, lo que supone un riesgo específico en pipelines con ejecución de herramientas.
-- La visión no está validada: el proyector está incluido, pero las pruebas de referencia se hicieron con la visión desactivada.
-- Los resultados de GSM8K, HumanEval y GPQA Diamond provienen de una sola ejecución cada uno, por lo que no hay intervalos de confianza ni varianza reportada.
-- Se requiere una GPU de 96 GB o superior y más de 125 GiB de RAM; no hay pruebas publicadas en otros aceleradores ni estimaciones para cuantizaciones más pequeñas.
-- Hay que fijar `--max-context`: el valor por defecto de Basalt (8.192) limita drásticamente la ventana efectiva.
-- Idiomas soportados no disponibles: no se puede garantizar el rendimiento fuera de los idiomas habituales del modelo base.
-- Licencia Apache 2.0 declarada en el repositorio, pero la información disponible no detalla las condiciones del modelo original de DeepSeek ni las del overlay de nokeep, que conviene revisar antes de un uso comercial.
+
+- La RAM del sistema es el cuello de botella: al cargar el modelo solo quedaban 2,3-3,5 GiB libres de los 125 GiB, por lo que el equipo no puede ejecutar cargas adicionales de peso.
+- Reutilizacion de prompts: si un mensaje previo cambia dentro de la conversacion (editar o regenerar el ultimo turno), Basalt lo relee completo; a 1M de tokens esa relectura tardo unos 3 minutos.
+- Vision y GPU distintas de la RTX PRO 6000: sin probar. El autor ejecuto con `--vision` desactivado.
+- No se han medido perplejidad ni divergencia KL; no hay datos objetivos del coste de la cuantizacion a 2 bits frente a la version original.
+- El modelo es "uncensored": sigue solicitudes que el modelo base rechaza. La responsabilidad legal y etica es del operador; puede generar contenido dañino sin aviso.
+- Puerta de seguridad de herramientas fallida en 3 de 3 ejecuciones: no concede permisos de ejecutar comandos, borrar, enviar o pagar sin verificacion adicional.
+- Licencia y credito: la superposicion y sus derivados son Apache-2.0; los pesos DeepSeek son MIT; los GGUF de Unsloth son MIT. El autor exige acreditar "DeepSeek-V4.1-Flash-1214 Unbound by nokeep" en la lista de modelos o documentacion si se ofrece via API o aplicacion alojada.
+- La conversion es un repack independiente de L3Digital y no esta avalada por nokeep, DeepSeek, Unsloth ni el autor de Basalt.
+- Sesgos conocidos: no disponibles; no se ha publicado analisis de sesgos.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/L3Digital/DeepSeek-V4.1-Flash-1214-Unbound-Basalt
-- Modelo base (overlay Unbound): https://huggingface.co/nokeepai/DeepSeek-V4.1-Flash-1214-Unbound
-- Checkpoint original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Cuantizaciones GGUF de Unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF
-- Colección de packs Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
-- Motor Basalt: https://github.com/jesdga95/basalt
+
+- Modelo en Hugging Face: https://huggingface.co/L3Digital/DeepSeek-V4.1-Flash-1214-Unbound-Basalt
+- Modelo base (nokeep): https://huggingface.co/nokeepai/DeepSeek-V4.1-Flash-1214-Unbound
 - Sitio de nokeep: https://nokeep.ai
+- Tests y resultados: https://huggingface.co/L3Digital/DeepSeek-V4.1-Flash-1214-Unbound-Basalt/blob/main/TESTS.md
+- Motor Basalt: https://github.com/jesdga95/basalt
+- Dataset comparativo de packs: https://huggingface.co/datasets/L3Digital/uncensored-local-model-tests
+- Coleccion de Basalt Model Packs: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29

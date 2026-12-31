@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Névé Berry Heat es una red neuronal informada por la física (PINN) de autoría de pgodlews que estima la temperatura de los racimos de uva y su exposición térmica en episodios de ola de calor. El modelo envuelve una red residual en torno al balance radiativo-convectivo del racimo y aprende tanto la temperatura media como la dispersión entre racimos individuales, devolviendo probabilidades calibradas `P(berry > 35 °C)` y `P(berry > 40 °C)` con resolución de 10 minutos.
+Névé Berry Heat & Sunburn-Exposure Residual PINN es una red neuronal residual guiada por física (physics-informed neural network, PINN) desarrollada por el usuario pgodlews para estimar la temperatura de racimos de uva y su exposición térmica en viñedos. El modelo añade un residuo neuronal sobre un anclaje de balance térmico radiativo-convectivo (`T_berry_eq = T_air + c_rad · solar / (1 + c_wind · wind)`) y predice tanto la temperatura media del racimo como su dispersión entre racimos individuales, emitiendo probabilidades calibradas `P(berry > 35°C)` y `P(berry > 40°C)` cada 10 minutos.
 
-Se publica en dos variantes con pesos safetensors de 3.323 y 3.371 parámetros respectivamente (unos 13 KB por miembro): una alimentada con datos ERA5 y otra que incorpora un termómetro de aire en la zona de frutos. Fue evaluada en ambas direcciones de validación cruzada entre años (2020 → 2021 y 2021 → 2020) sobre 362.532 lecturas emparejadas de Cehegín (Murcia, España), reduciendo el error máximo diario de temperatura del racimo desde 4,61 °C con ERA5 bruto hasta 1,10 °C, y el error de horas diarias por encima de 35 °C de 2,08 a 0,76 horas/día.
+Con solo 3.323 parámetros por miembro (aproximadamente 13 KB), el modelo aborda un problema agronómico concreto: la temperatura dentro de un racimo soleado puede superar en 5-10°C la previsión meteorológica regional, lo que dificulta anticipar daños por golpe de calor. Se distribuyen dos checkpoints (uno basado en ERA5 y otro en termómetro de aire de zona frutal) entrenados con datos de Cehegín (Murcia, España) de 2020-2021, con validación cruzada entre años que reduce el error diario máximo de 4,61°C a 1,10°C frente a ERA5 en bruto.
 
-Su relevancia es doble: demuestra que un modelo de apenas 3.323 parámetros puede superar a referencias ajustadas en una tarea agronómica concreta, y documenta la limitación de generalización al tratarse de un prototipo de un solo viñedo y una sola variedad (Monastrell regada en Cehegín), por lo que sus coeficientes físicos requieren calibración local antes de usarse en otros climas o sistemas de conducción.
+Es relevante ahora porque demuestra que modelos de muy bajo coste computacional, con anclaje físico explícito y validación temporal estricta, pueden sustituir o complementar sensores en viñedo para sistemas de alerta temprana de estrés térmico, un caso de uso creciente en viticultura mediterránea bajo escenarios de olas de calor más frecuentes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal residual con restricción física (PINN); balance radiativo-convectivo más término residual; miembro único por checkpoint (sin datos de tamaño de ensamblado) |
-| Parametros totales | 3.323 (`era5_berry_pinn`) / 3.371 (`local_air_berry_pinn`) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No aplica (modelo de regresión puntual sobre vectores de 10 o 11 características) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (salida numérica, sin texto) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (PyTorch) |
+| Arquitectura | MLP residual guiado por física (PINN) sobre anclaje radiativo-convectivo; ensemble de miembros |
+| Parámetros totales | 3.323 (`era5_berry_pinn`) / 3.371 (`local_air_berry_pinn`) por miembro |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo tabular, sin ventana de contexto) |
+| Tipos de cuantización | no disponible (pesos safetensors en precisión de entrenamiento; ~13 KB por miembro) |
+| Idiomas soportados | no disponible (modelo numérico tabular, sin capacidades lingüísticas) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | safetensors (carga vía `BerryHeatEnsemble.from_pretrained`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la ecuación física `T_berry = T_air + c_rad · solar / (1 + c_wind · wind) + residual`: la temperatura del racimo se modela como temperatura del aire más un incremento radiativo amortiguado por el viento, y una red neuronal residual aprende las correcciones que la física simple no captura (incluida la dispersión entre racimos soleados y sombreados). La salida incluye una media (`mu_berry_c`), una desviación (`sigma_berry_c`) y probabilidades calibradas de superar 35 °C y 40 °C, lo que permite sumar probabilidades para obtener horas diarias esperadas de estrés térmico.
+El modelo es una red neuronal feed-forward residual (MLP) que opera sobre 10 características tabulares: temperatura de rejilla (`grid_c`), cambio de temperatura (`grid_change`), radiación solar (`solar_wm2`), punto de rocío (`dew_c`), viento (`wind_ms`), cuatro codificaciones cíclicas del reloj diurno (`sin`, `cos`, `sin2`, `cos2`) y día de temporada (`season_day`). Sobre esa entrada, el modelo calcula un anclaje físico de equilibrio térmico radiativo-convectivo y aprende un residuo neuronal que corrige el sesgo del anclaje y modela la dispersión entre racimos. La salida incluye media (`mu_berry_c`), desviación (`sigma_berry_c`) y probabilidades calibradas de superar umbrales de 35°C y 40°C.
 
-La variante ERA5 recibe 10 características (temperatura de rejilla, variación de temperatura, radiación solar en W/m², punto de rocío, viento y codificaciones armónicas de la hora del día y del día de temporada). La variante de aire local añade la lectura del termómetro de la zona de frutos (11 características). El entrenamiento se realizó sobre el conjunto de datos `pgodlews/neve-era5`, con las 362.532 lecturas de 10 minutos de 2020 y 2021 en Cehegín, y la evaluación se hizo en validación cruzada entre años en ambos sentidos únicamente sobre parcelas control sin calefacción (186 días-raíz en 2021 y 184 en 2020).
+El entrenamiento se realizó con el dataset `pgodlews/neve-era5`, sobre 362.532 lecturas emparejadas cada 10 minutos de viñedos Monastrell de regadío en Cehegín (Murcia, España) durante 2020-2021, en parcelas control sin calefacción. La validación es estricta en ambas direcciones entre años (2020 → 2021 y 2021 → 2020). Los checkpoints publicados agrupan ambas temporadas (53.280 filas) para maximizar cobertura de despliegue, por lo que no deben reevaluarse sobre Cehegín 2020-2021 como muestra fuera de entrenamiento. No se especifica en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación (no aplicables a un modelo tabular).
 
 ## Capacidades
 
-- Estimación de temperatura de racimo cada 10 minutos a partir de variables meteorológicas o de un termómetro de zona de frutos.
-- Cálculo de probabilidades calibradas `P(berry > 35 °C)` y `P(berry > 40 °C)` por intervalo de 10 minutos.
-- Derivación de horas diarias esperadas por encima de umbrales térmicos mediante suma de probabilidades.
-- Modelado de la dispersión entre racimos individuales (media y desviación) dentro de una misma cepa.
-- Estimación del error de exposición diaria (MAE de horas por encima de umbral).
-- Ejecución en CPU o GPU muy ligera por el reducido tamaño (3.323 parámetros, 13 KB).
-- No dispone de generación de texto, visión, audio, tool calling ni capacidades de agente.
+- Regresión tabular de temperatura de racimo de uva a resolución de 10 minutos.
+- Predicción de la dispersión entre racimos individuales (media y desviación calibrada).
+- Estimación de probabilidades calibradas de superar umbrales térmicos: `P(berry > 35°C)` y `P(berry > 40°C)`.
+- Cálculo de horas diarias esperadas por encima de umbrales mediante suma de probabilidades.
+- Dos modos de entrada: sin sensor en planta (a partir de variables ERA5) o con termómetro de aire de zona frutal.
+- Integración de un anclaje físico radiativo-convectivo que impone estructura monótona en la componente principal (aunque el residuo MLP puede invertir derivadas locales).
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües: es un modelo numérico puro.
 
 ## Casos de uso
 
-- Aviso de ola de calor en viñedo: alimentando el checkpoint ERA5 con la previsión meteorológica de rejilla, el modelo estima cada 10 minutos la probabilidad de que los racimos superen 35 °C y 40 °C, permitiendo activar riego, sombreo o vendimia anticipada antes de que el episodio sea evidente en la temperatura del aire.
-- Planificación de protección solar con sensores en planta: usando el checkpoint `local_air_berry_pinn` con un termómetro de zona de frutos, se traducen lecturas de aire bajo la cubierta a exposición térmica real de los racimos soleados y sombreados para decidir el momento de aplicar malla o caolín.
-- Registro histórico de exposición térmica: reanálisis ERA5 de temporadas pasadas con el checkpoint ERA5 para reconstruir las horas anuales por encima de 35 °C y 40 °C en una parcela y comparar años, variedades o fechas de poda.
-- Evaluación de riesgo de quemado de baya: integrando las probabilidades en un índice de exposición acumulada por día, el modelo aporta una señal continua de estrés térmico que puede correlacionarse posteriormente con daños observados en campo.
-- Calibración de estaciones y sensores: al comparar la salida ERA5 con la salida con termómetro local en la misma parcela, se cuantifica la discrepancia entre el modelo de rejilla y la medición in situ y se decide si merece la pena instalar sensores en la zona de frutos.
-- Investigación agronómica reproducible: el código y los pesos son independientes y con licencia MIT, por lo que pueden integrarse en cuadernos de análisis de microclima para reproducir el estudio 2020 ↔ 2021 o como referencia base frente a la que medir nuevos modelos.
-- Integración en sistemas de soporte a la decisión de riego: las horas diarias estimadas por encima de 35 °C y 40 °C pueden alimentar umbrales de programación de riego, ya que la exposición térmica se relaciona con la demanda hídrica en episodios cálidos.
+- **Alertas tempranas de golpe de calor en viñedo**: el modelo emite `P(berry > 40°C)` cada 10 minutos a partir de variables ERA5, lo que permite activar protocolos de sombreo, riego o vendimia anticipada sin necesidad de sensores en planta.
+- **Traducción de lecturas de termómetro de zona frutal a exposición real del racimo**: con el checkpoint `local_air_berry_pinn`, una lectura de aire bajo dosel se convierte en exposición térmica de racimos soleados y sombreados, algo que un termómetro de aire no captura directamente.
+- **Planificación de vendimia y calidad enológica**: la suma de probabilidades por encima de umbrales da horas diarias esperadas de estrés térmico, un indicador útil para decidir fechas de recolección y estimar impacto en acidez y aromas.
+- **Evaluación de riesgo climático histórico y futuro**: al funcionar sobre series ERA5, el modelo puede aplicarse a reanálisis de décadas pasadas o proyecciones climáticas para cuantificar cambios en exposición térmica de racimos en una parcela o comarca.
+- **Investigación agronómica comparativa**: permite comparar orientación de filas, manejo de canopy o aclareo de hojas evaluando cómo cambia la distribución de temperaturas de racimo bajo distintos escenarios, siempre con recalibración local.
+- **Sustitución parcial de sensores en plantaciones comerciales**: en parcelas sin presupuesto para redes de termopares, el checkpoint ERA5 ofrece una estimación con error diario máximo de ~1,1°C, suficiente para sistemas de decisión de riego y sombreo.
+- **Validación de modelos meteorológicos de alta resolución**: el modelo sirve como referencia física para comprobar si las predicciones de mesoescala subestiman la temperatura real de los racimos en días de radiación intensa.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados en validación cruzada entre años sobre parcelas control sin calefacción (datos de la model card):
+Resultados verificados en validación cruzada entre años (parcelas control sin calefacción, 2020 ↔ 2021) según la model card:
 
-| Año de test (`n` días-raíz) | Modelo | MAE temperatura 10 min (°C) | MAE máx. diario (°C) | MAE horas >35 °C | MAE horas >40 °C | Brier >35 °C | Brier >40 °C |
+| Año test (n días-raíz) | Modelo | MAE temp. 10 min (°C) | MAE máx. diario (°C) | MAE horas >35°C | MAE horas >40°C | Brier >35°C | Brier >40°C |
 |---|---|---:|---:|---:|---:|---:|---:|
-| 2021 (186) | `ERA5_raw` | 2,688 | 4,605 | 2,075 | 0,575 | 0,08876 | 0,02530 |
-| 2021 (186) | `F40_ERA5_ridge` (referencia ajustada) | 1,45 | 1,45 | 0,94 | 0,38 | 0,0408 | 0,0173 |
-| 2021 (186) | `M6_ERA5_BerryPINN` | 1,284 | 1,099 | 0,755 | 0,347 | 0,03918 | 0,01617 |
-| 2021 (186) | `LocalAir_raw` | 0,583 | 1,141 | 0,827 | 0,286 | 0,04174 | 0,01478 |
-| 2021 (186) | `M6_LocalAir_BerryPINN` | 0,543 | 0,802 | 0,538 | 0,255 | 0,03035 | 0,01326 |
-| 2020 (184) | `ERA5_raw` → `M6_ERA5_BerryPINN` | 2,78 → 1,250 | 5,16 → 1,625 | 2,23 → 0,765 | 0,45 → 0,323 | 0,094 → 0,04630 | 0,0185 → 0,01544 |
-| 2020 (184) | `LocalAir_raw` → `M6_LocalAir_BerryPINN` | 0,85 → 0,628 | 1,73 → 1,053 | 1,01 → 0,683 | 0,40 → 0,248 | 0,059 → 0,04048 | 0,0188 → 0,01452 |
+| 2021 (186) | ERA5_raw | 2,688 | 4,605 | 2,075 | 0,575 | 0,08876 | 0,02530 |
+| 2021 (186) | F40_ERA5_ridge (ref.) | 1,45 | 1,45 | 0,94 | 0,38 | 0,0408 | 0,0173 |
+| 2021 (186) | M6_ERA5_BerryPINN | 1,284 | 1,099 | 0,755 | 0,347 | 0,03918 | 0,01617 |
+| 2021 (186) | LocalAir_raw | 0,583 | 1,141 | 0,827 | 0,286 | 0,04174 | 0,01478 |
+| 2021 (186) | F40_local_fit (ref.) | 0,65 | no disponible | 0,504 | 0,251 | 0,03602 | 0,01593 |
+| 2021 (186) | M6_LocalAir_BerryPINN | 0,543 | 0,802 | 0,538 | 0,255 | 0,03035 | 0,01326 |
+| 2020 (184) | ERA5_raw | 2,776 | 5,162 | 2,234 | 0,445 | 0,09401 | 0,01854 |
+| 2020 (184) | F40_ERA5_ridge (ref.) | no disponible | no disponible | 0,80 | 0,29 | 0,0462 | 0,0147 |
+| 2020 (184) | M6_ERA5_BerryPINN | 1,250 | 1,625 | 0,765 | 0,323 | 0,04630 | 0,01544 |
+| 2020 (184) | LocalAir_raw | 0,853 | 1,731 | 1,008 | 0,396 | 0,05947 | 0,01882 |
+| 2020 (184) | F40_local_fit (ref.) | no disponible | no disponible | 0,932 | 0,382 | 0,06157 | 0,01995 |
+| 2020 (184) | M6_LocalAir_BerryPINN | 0,628 | 1,053 | 0,683 | 0,248 | 0,04048 | 0,01452 |
 
-No se han publicado resultados de benchmarks estándar de PNL (MMLU, HumanEval, GSM8K ni similares) porque el modelo no es de lenguaje, sino de regresión numérica.
+Resumen: el checkpoint ERA5 reduce el MAE de máximo diario de 4,61°C a 1,10°C en 2021 y de 5,16°C a 1,63°C en 2020 frente a ERA5 en bruto. El checkpoint local-air mejora la referencia ridge `F40_local_fit` en Brier y MAE de temperatura en la mayoría de métricas, aunque la ridge mantiene ventaja en horas >40°C de 2020 y horas >35°C con aire local en 2021.
 
 ## Requisitos de hardware
 
-- VRAM estimada: menos de 1 MB para pesos (13 KB por miembro) más el estado de numpy; inferencia completamente viable en CPU.
-- GPU recomendadas: no requiere GPU; cualquier CPU, GPU integrada o GPU consumer (RTX 4090, RTX 3060, etc.) es sobredimensionada para este tamaño.
-- Cabe en consumer GPU: sí, en cualquier GPU consumer y en CPU de un solo núcleo.
-- Opciones de despliegue: PyTorch o numpy en Python; no hay disponibilidad documentada para vLLM, llama.cpp, Ollama o TGI porque no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponible; con 3.323 parámetros, la inferencia puntual es del orden de microsegundos o milisegundos por lote en CPU.
+- **VRAM estimada**: inferior a 1 MB por miembro (3.323 parámetros en safetensors, ~13 KB); el modelo cabe holgadamente en CPU.
+- **GPU recomendadas**: no requiere GPU. Cualquier CPU moderna ejecuta la inferencia en microsegundos por lote; opcionalmente puede ejecutarse en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) sin aprovechamiento real.
+- **Cabe en consumer GPU**: sí, en cualquier GPU y también en Raspberry Pi o microcontroladores con Python.
+- **Opciones de despliegue**: carga directa con PyTorch vía `BerryHeatEnsemble.from_pretrained` desde el Hub de Hugging Face; no aplican vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo de lenguaje.
+- **Latencia y throughput estimados**: no disponibles en la información proporcionada; por el tamaño (3.323 parámetros) se espera latencia submilisegundo por muestra en CPU, pero no hay medición publicada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos PINN de microclima de racimo en la información disponible. Los modelos comparables documentados en la misma suite son:
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Névé Berry Heat PINN (ERA5) | 3.323 | no aplica | PINN residual sobre anclaje radiativo-convectivo | cc-by-4.0 | Hugging Face |
+| Névé Berry Heat PINN (local air) | 3.371 | no aplica | PINN residual con termómetro de zona frutal | cc-by-4.0 | Hugging Face |
+| F40_ERA5_ridge (referencia del autor) | no disponible | no aplica | Regresión ridge sobre variables ERA5 | no disponible | Referencia interna del estudio |
+| F40_local_fit (referencia del autor) | no disponible | no aplica | Regresión ridge sobre aire local | no disponible | Referencia interna del estudio |
 
-| Modelo | Dominio | Parámetros | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `pgodlews/neve-berry-heat-pinn` (este) | Exposición térmica de racimo y probabilidades >35/40 °C | 3.323 / 3.371 | MIT | Hugging Face |
-| `pgodlews/neve-heat-et0-drift` | Ola de calor, demanda hídrica ET₀ y detección de deriva de sensores | No disponible | No disponible | Hugging Face |
-| `pgodlews/neve-vine-phenology` | Calendario fenológico de la vid (probabilidades diarias) | ~2.200 | No disponible | Hugging Face |
-| `pgodlews/neve-frost-dual-height` | Riesgo de helada a 5 cm a partir de lectura a 2 m | No disponible | No disponible | Hugging Face |
+No se han identificado en la información disponible otros modelos públicos comparables de estimación de temperatura de racimo basados en PINN; las alternativas más cercanas son las regresiones ridge del propio autor, que el PINN supera en la mayoría de métricas de temperatura y Brier, con excepciones puntuales ya señaladas.
 
 ## Limitaciones y advertencias
 
-- Prototipo de un solo sitio y una sola variedad: entrenado exclusivamente con Monastrell regada en Cehegín (Murcia) en 2020 y 2021. La arquitectura del dosel, la orientación de las filas, el desfilado de hojas, el albedo de la uva blanca frente a la tinta y el clima afectan de forma fuerte al calentamiento del racimo; no se deben asumir los mismos coeficientes en viñedos de clima fresco o con otra conducción sin calibración local.
-- Exposición térmica no equivale a daño por quemado: el modelo predice umbrales de temperatura del racimo (>35 °C, >40 °C), no quemado observado en baya, arrugamiento ni pérdida de calidad enológica.
-- Sesgo potencial hacia condiciones de riego y una gestión de dosel concreta del sitio de entrenamiento; no se documenta el rendimiento en otros tipos de suelo ni en parcelas sin riego.
-- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de extrapolación física fuera del rango de entrada visto durante el entrenamiento (temperaturas, radiación y viento no cubiertos).
-- Licencia MIT: uso comercial permitido; conlleva obligación de atribución y descargo de garantías.
-- Tamaño de repositorio indicado como 0,0 GB; la documentación no describe los archivos auxiliares de resultados (`results/m6_berry_heat_summary.csv`, gráficos SVG) en la información disponible.
-- El paquete de código `modeling_berry_heat` debe importarse desde el repositorio del modelo; no se documenta su empaquetado en PyPI.
+- **Anclaje físico blando, no restricción monótona dura**: aunque el término radiativo-convectivo crece estrictamente con la radiación solar y decrece con el viento, el residuo MLP también recibe esas variables y puede invertir la derivada local. Añadir +2 m/s de viento en sol intenso predice racimos ligeramente más calientes en ~52% de las franjas para `local_air_berry_pinn` (cambio medio −0,06°C) y ~31% para `era5_berry_pinn` (cambio medio −0,22°C). No debe usarse para simulaciones contrafactuales de intervención de viento.
+- **Prototipo de un solo sitio y una sola variedad**: entrenado exclusivamente con Monastrell de regadío en Cehegín (Murcia) durante 2020-2021. La arquitectura del dosel, la orientación de filas, el aclareo de hojas, el albedo de la piel de la uva y el clima afectan fuertemente al calentamiento de racimos; no asumir que los coeficientes transfieren a climas fríos o sistemas de conducción distintos sin recalibración local.
+- **Exposición térmica ≠ daño por golpe de calor**: el modelo predice umbrales de temperatura de racimo (>35°C, >40°C), no daño observado por asoleado ni pasificación.
+- **Sesgo de validación**: los checkpoints publicados agrupan 2020 y 2021, por lo que las métricas de la tabla corresponden a validación cruzada entre años y no a evaluación fuera de muestra de los pesos publicados.
+- **Sin capacidades lingüísticas ni multimodales**: no es un LLM; no admite prompts en texto, tool calling ni razonamiento multi-paso.
+- **Licencia cc-by-4.0**: permite uso comercial con atribución; el código de modelado (`modeling_berry_heat.py`) se indica como MIT en la model card.
+- **Riesgo de alucinación**: no aplica en sentido lingüístico, pero el residuo MLP puede extrapolar de forma no física fuera del rango de entrenamiento (temperaturas, radiación o viento fuera de los valores observados en Cehegín 2020-2021).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/pgodlews/neve-berry-heat-pinn
-- Dataset: https://huggingface.co/datasets/pgodlews/neve-era5
-- Suite completa (repositorios relacionados):
-  - https://huggingface.co/pgodlews/neve-frost-dual-height
-  - https://huggingface.co/pgodlews/neve-vine-phenology
-  - https://huggingface.co/pgodlews/neve-microclimate-lidar
-  - https://huggingface.co/pgodlews/neve-evening-frost
-  - https://huggingface.co/pgodlews/neve-heat-et0-drift
-  - https://huggingface.co/pgodlews/neve-vineyard-vision
+- Dataset asociado: https://huggingface.co/datasets/pgodlews/neve-era5
+- Código de modelado (MIT): `modeling_berry_heat.py` en el repositorio del modelo
+- Resumen visual de resultados: `assets/m6_berry_heat_summary.svg` en el repositorio
+- Resultados en CSV: `results/m6_berry_heat_summary.csv` y `berry40_probabilities.csv` en el repositorio

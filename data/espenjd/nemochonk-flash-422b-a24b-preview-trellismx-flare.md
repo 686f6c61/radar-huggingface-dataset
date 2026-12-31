@@ -2,124 +2,146 @@
 
 ## Resumen
 
-NemoChonk-Flash 422B-A24B-Preview-TrellisMX-FLARE es un paquete de despliegue listo para ejecutar del modelo base `mistralai/NemoChonk-Flash-422B-A24B-Preview`, publicado por el usuario EspenJD. No se trata de un modelo nuevo, sino de una distribucion cuantizada y compilada que incluye pesos cuantizados, kernels compilados, grafos CUDA y el servidor Flare en un unico directorio, con el objetivo de eliminar la dependencia de Python, PyTorch y el toolkit CUDA en el entorno de ejecucion.
+NemoChonk-Flash 422B TrellisMX for HyperFlare es un paquete de inferencia listo para ejecutar derivado de `mistralai/NemoChonk-Flash-422B-A24B-Preview`, un modelo Mixture of Experts (MoE) multimodal de 422.000 millones de parametros totales y 24.000 millones activos, desarrollado por Mistral. El paquete lo publica EspenJD en Hugging Face e incluye los pesos cuantizados en formato TrellisMX, kernels compilados, CUDA graphs y el servidor Flare en una unica carpeta, sin necesidad de Python, PyTorch ni el toolkit de CUDA.
 
-El modelo base es un transformer de arquitectura Mixture-of-Experts (MoE) con 422.000 millones de parametros totales y 24.000 millones activos por token, orientado a tareas de imagen-texto (pipeline `image-text-to-text`) y con soporte declarado de decodificacion especulativa, tensor parallelism y vision. La cuantizacion TrellisMX reduce el peso total a unos 178 GB para el unico revision publicada (`gb202-tp2`).
+La relevancia de esta publicacion radica en que comprime un modelo de 422B en 179,3 GB de repositorio y lo hace ejecutable sobre dos GPU de consumo profesional (RTX PRO 6000 Blackwell de 96 GB) con tensor parallelism de grado 2, manteniendo una calidad casi identica a la del modelo original segun las metricas KL y de tareas que reporta el autor. Ademas, el paquete aprovecha decodificacion especulativa (drafter activado), alcanzando entre 121 y 640 tokens por segundo segun el numero de peticiones concurrentes, y soporta ventanas de contexto de hasta 1,57 millones de tokens en cache KV.
 
-Su relevancia inmediata es practica: demuestra un flujo de inferencia de un MoE de 422B en dos GPU de estacion de trabajo (RTX PRO 6000 Blackwell de 96 GB cada una) con una cache KV declarada de 1,57 millones de tokens, y publica mediciones de velocidad y de divergencia KL frente al modelo original. El formato, sin embargo, no es compatible con Transformers, vLLM, SGLang ni llama.cpp, lo que limita su adopcion fuera del runtime Flare.
+El modelo resuelve el problema de desplegar un MoE extenso y multimodal (image-text-to-text) en infraestructura que no puede permitirse H100 o clusters completos, a cambio de atarse al runtime propietario Flare/HyperFlare, ya que Transformers, vLLM, SGLang y llama.cpp no pueden cargar este formato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) |
-| Parametros totales | 422.000 millones (422B) |
-| Parametros activos | 24.000 millones (24B) |
-| Longitud de contexto | No disponible como limite nominal del modelo; la cache KV del paquete `gb202-tp2` soporta 1,57 millones de tokens, mas 0,26 millones adicionales mientras no se esta leyendo un prompt |
-| Tipos de cuantizacion | TrellisMX (cuantizacion propietaria del autor); pesos cuantizados previos al build en el repo `EspenJD/NemoChonk-Flash-422B-A24B-Preview-TrellisMX` |
+| Arquitectura | MoE (Mixture of Experts) multimodal, base Mistral; paquete cuantizado TrellisMX con decodificacion especulativa y tensor parallelism |
+| Parametros totales | 422.000 millones (422B, segun el nombre del modelo) |
+| Parametros activos | 24.000 millones (24B, segun el nombre del modelo) |
+| Longitud de contexto | Hasta 1,57 millones de tokens de cache KV, mas 0,26 millones adicionales mientras no se esta leyendo un prompt |
+| Tipos de cuantizacion | TrellisMX (formato propio); no se detallan niveles (4-bit, 8-bit, etc.) en la informacion disponible |
 | Idiomas soportados | No disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (licencia "other", 2026, Mistral) |
-| Formato de pesos | Paquete compilado propietario para el runtime Flare/HyperFlare (no safetensors estandar ni GGUF); revision `gb202-tp2`, 178 GB |
-| Pipeline | image-text-to-text (vision) |
-| Tamano del repositorio | 179,3 GB |
-| Revision disponible | `gb202-tp2` (Linux x86-64, 2 x RTX PRO 6000 Blackwell 96 GB) |
-| Descargas / likes | 0 / 0 |
+| Licencia | mistral-5-ecosystem-open-weight-license (Mistral 5 Ecosystem Open-Weight License, 2026 - Mistral) |
+| Formato de pesos | Paquete propietario TrellisMX para HyperFlare/Flare (no safetensors ni GGUF); revision `gb202-tp2` de 178 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture-of-Experts de 422B parametros totales y 24B activos, lo que situa el coste computacional por token en el orden de un modelo denso de 24B mientras conserva la capacidad de representacion de un modelo de 422B. El pipeline declarado es `image-text-to-text`, por lo que el modelo procesa entradas multimodales de imagen y texto.
+El modelo base es un MoE multimodal de Mistral con 422B de parametros totales y 24B activos, capacitado para tareas image-text-to-text. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens, los detalles de la arquitectura interna ni si hubo RLHF o DPO; esa informacion no esta disponible en el material proporcionado.
 
-La ficha del paquete no aporta datos sobre el corpus de entrenamiento, el numero de tokens vistos, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta en la informacion disponible ninguna innovacion de atencion (attention linear, SSM o hibridos). Lo que si se documenta es la innovacion del propio paquete de despliegue: cuantizacion TrellisMX, kernels compilados, grafos CUDA, decodificacion especulativa con un drafter activado por defecto, tensor parallelism sobre dos GPU y un servidor Flare incluido en el directorio. El autor indica que el programa oficial Flare 0.8.0 ejecuta el paquete con la misma calidad y velocidad.
+Lo que si se documenta es el proceso de cuantizacion y empaquetado: los pesos cuantizados en TrellisMX se generaron antes del build y se publican por separado en el repositorio `EspenJD/NemoChonk-Flash-422B-A24B-Preview-TrellisMX`. El paquete final anade kernels compilados, CUDA graphs y el servidor Flare, y esta orientado a GB202 (Blackwell), con tensor parallelism de 2 vias sobre dos RTX PRO 6000 de 96 GB. Destaca el uso de decodificacion especulativa mediante un drafter activado por defecto, que mejora especialmente la generacion de codigo (reportan 171 tokens/s en una web de 55.000 tokens). Tambien se menciona una revision previa de los mismos pesos que localizo codigos ocultos en textos de 107K, 231K, 562K y 945K tokens.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de alto esfuerzo: el autor reporta 179 aciertos de 200 problemas dificiles (AIME 2026, HMMT February 2026, MathArena Apex, ArXivMath September 2026, GPQA Diamond y tareas duras de AtCoder en LiveCodeBench), frente a 177 del modelo original servido en la API de Mistral.
-- Matematicas: 97,9 % en GSM8K sobre los 1.319 problemas completos con temperatura 0 (intervalo del 95 %: 96,9 a 98,5 %).
-- Tool calling / function calling: 95 de 100 puntos en 92 escenarios de `tool-eval-bench`.
-- Razonamiento sobre contexto muy largo: recuperacion de cinco codigos ocultos en textos de 107K, 231K, 562K y 945K tokens, con todos encontrados en un build anterior de los mismos pesos; y 500 de 500 aciertos en una prueba de tres hechos y una suma sobre un texto de 8K tokens.
-- Capacidades multimodales: el pipeline es `image-text-to-text` y la etiqueta `vision` esta presente en el modelo.
-- Decodificacion especulativa: drafter activado, con mejor tasa de acierto en codigo que en texto general.
-- Generacion de codigo: una peticion que genero una pagina web de 55.000 tokens alcanzo 171 tokens por segundo.
-- Multilingue: no disponible (no se declaran idiomas soportados).
-- Modo de razonamiento: el autor menciona "high reasoning effort" en la evaluacion de los 200 problemas, pero no se detalla el mecanismo en la informacion disponible.
+- Generacion de texto y razonamiento de nivel alto: el pack reporta un 90,0 % de media en cinco tareas frente al 89,9 % del original.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`).
+- Function calling y tool calling: BFCL live (un turno) con 77,8 % frente a 75,2 % del original; tool-eval-bench con 95/100 puntos.
+- Seguimiento de instrucciones en modo estricto: IFEval con 94,3 %.
+- Conocimiento general: MMLU-Pro (muestra de todas las materias) con 91,0 %.
+- Razonamiento cientifico: GPQA Diamond con 90,4 %.
+- Programacion competitiva: LiveCodeBench (AtCoder 2025) con 96,4 %.
+- Matematicas: GSM8K completo (1.319 problemas, temperatura 0) con 97,9 %.
+- Recuperacion de informacion en contexto muy largo: encontro codigos ocultos en textos de hasta 945K tokens y respondio 500 de 500 consultas de 8K de contexto.
+- Decodificacion especulativa (drafter) integrada para acelerar la generacion.
+- Soporte de paralelismo tensorial de grado 2 (dos GPU).
+- Etiquetas think / modo de razonamiento con "high reasoning effort" (mencionado en los tests).
+- Multiidioma: no disponible en la informacion.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con una cache KV de 1,57 millones de tokens, el modelo puede mantener conversaciones multi-turno e hilos de soporte con historial muy extenso sin truncar, y el rendimiento medido se mantiene estable de 121 tokens por segundo con contexto vacio a 122 con 128K de contexto por peticion.
-- Generacion de codigo en produccion: el paquete soporta tool calling (95/100 en `tool-eval-bench`) y decodificacion especulativa afinada para codigo, lo que permite integrarlo en pipelines de CI/CD para generacion de parches, revision de diffs y generacion de paginas o componentes completos a 171 tokens por segundo en el caso medido.
-- Analisis de documentos extensos: la recuperacion verificada de codigos ocultos en textos de hasta 945K tokens lo hace adecuado para auditoria de contratos, extraccion de datos de expedientes largos y busqueda de hechos enterrados en corpus de cientos de miles de tokens.
-- Razonamiento matematico y cientifico asistido: el 97,9 % en GSM8K y los 179/200 en problemas de competicion (AIME, HMMT, GPQA Diamond) lo situan como candidato para tutoria matematica, verificacion de derivaciones y resolucion de problemas de nivel olimpiada.
-- Procesamiento multimodal de imagen y texto: al declarar el pipeline `image-text-to-text`, sirve para extraccion de informacion de capturas, documentos escaneados y diagramas combinados con texto de contexto largo.
-- Evaluacion de modelos y destilacion de datos sinteticos: la cercania al modelo original medida en divergencia KL (0,013 de media en respuestas de chat) permite usar este paquete como sustituto economico del modelo original en la generacion de datasets de entrenamiento o en la comparacion de respuestas.
-- Servicio de inferencia on-premise en estacion de trabajo: el paquete se ejecuta en dos RTX PRO 6000 Blackwell de 96 GB sin Python ni PyTorch, lo que simplifica el despliegue en entornos con requisitos de aislamiento de dependencias.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historiales muy extensos gracias a la cache KV de 1,57 millones de tokens y a la lectura de prompts a unos 8.000 tokens/s (un prompt de 128K se procesa en 16 s), lo que permite inyectar conocimiento de producto o historial de soporte sin truncar.
+- Generacion de codigo en produccion: con un 96,4 % en LiveCodeBench y decodificacion especulativa que favorece el codigo (el autor observa 171 tokens/s escribiendo una web de 55.000 tokens), encaja en pipelines de asistencia de codigo y revision automatica de PRs.
+- Agentes con tool calling: el 77,8 % en BFCL live y los 95/100 de tool-eval-bench permiten construir agentes que encadenan llamadas a herramientas y APIs en escenarios de un turno y multi-paso.
+- Analisis de documentos extensos (contratos, expedientes, libros tecnicos): la ventana efectiva permite procesar textos de 100K-900K tokens; el pack demostro recuperar hechos y codigos en documentos de hasta 945K tokens.
+- Razonamiento cientifico y tecnico asistido: con 90,4 % en GPQA Diamond y 91,0 % en MMLU-Pro, es apto para ayuda en revision de articulos, analisis de datos y consultas tecnicas especializadas.
+- Informes y contenidos long-form: la combinacion de contexto largo y throughput alto (hasta 640 tokens/s con 8 peticiones concurrentes) lo hace util para generar documentacion extensa o resumenes de corpus amplios.
+- Sistemas multimodales image-text-to-text: la pipeline declarada lo habilita para tareas que combinan imagen y texto (descripcion, VQA, extraccion de informacion de documentos escaneados), aunque la model card no detalla metricas especificas de vision.
+- Evaluacion e investigacion sobre cuantizacion: el paquete incluye TESTS.md con KL divergencias y comparativas frente al original, utiles como estudio de caso de impacto de cuantizacion en MoE.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al modelo original:
+Calidad frente al modelo original (pesos de esta cuantizacion comparados token a token):
 
-| Prueba | Resultado |
+| Comparacion | Tokens | KL media (IC 95 %) | KL mediana | Mismo top token |
+|---|---:|---:|---:|---:|
+| Respuestas del original, servidor real (muestra, cota inferior) | 21.000 | 0,0178 (0,0140-0,0219) | 0,0003 | 96,2 % |
+| Respuestas del original, solo pesos | 134.415 | 0,0157 (0,0124-0,0193) | 0,0003 | 96,7 % |
+| Articulos de Wikipedia, solo pesos | 40.940 | 0,0476 (0,0433-0,0523) | 0,0135 | 92,1 % |
+| Prompts y listas de herramientas, solo pesos | 68.341 | 0,49 (0,46-0,52) | 0,0658 | 76,3 % |
+
+Perplejidad de las respuestas: 1,44 en el original y 1,46 en esta cuantizacion.
+
+Tareas comparadas con el original (mismo conjunto de preguntas, high reasoning effort, temperatura 1):
+
+| Tarea | Preguntas | Esta cuantizacion | Original | Diferencia (IC 95 %) |
+|---|---:|---:|---:|---:|
+| Tool calls (BFCL live, un turno) | 500 | 77,8 % | 75,2 % | +2,6 (+0,4 a +4,8) |
+| Seguimiento de instrucciones (IFEval strict) | 541 | 94,3 % | 93,9 % | +0,4 (-1,5 a +2,2) |
+| Conocimiento (MMLU-Pro, muestra) | 600 | 91,0 % | 90,5 % | +0,5 (-1,0 a +2,2) |
+| Ciencia (GPQA Diamond) | 198 | 90,4 % | 92,4 % | -2,0 (-5,1 a +1,0) |
+| Programacion (LiveCodeBench, AtCoder 2025) | 112 | 96,4 % | 97,3 % | -0,9 (-4,5 a +2,7) |
+| Media de las cinco | 1.951 | 90,0 % | 89,9 % | +0,1 (-1,1 a +1,3) |
+
+Comprobaciones solo de esta cuantizacion (sin comparacion con el original):
+
+| Comprobacion | Resultado |
 |---|---|
-| Divergencia KL en respuestas de 101 chats (4.017 posiciones) | 0,013 de media, 0,002 de mediana |
-| Mismo token mas probable y mismo texto que el original | 95,8 % |
-| Divergencia KL en documentos planos (2.400 posiciones, media de tres ejecuciones) | 0,041 |
-| Divergencia KL en texto que el modelo solo lee dentro de un chat, como mensajes de usuario (809 posiciones) | 0,37 de media, 0,03 de mediana |
-| 200 problemas dificiles (high reasoning effort, temperatura 1) | 179 aciertos frente a 177 del original en la API de Mistral |
-| GSM8K, 1.319 problemas, temperatura 0 | 97,9 % (intervalo del 95 %: 96,9 a 98,5 %) |
-| Tool calls, 92 escenarios (`tool-eval-bench`) | 95 de 100 puntos |
-| Tres hechos y una suma sobre texto de 8K tokens, 500 veces | 500 de 500 aciertos |
-| Cinco codigos ocultos en textos de 107K, 231K, 562K y 945K tokens (build anterior) | todos encontrados |
+| GSM8K, 1.319 problemas, temperatura 0 | 97,9 % (IC 95 % 96,9-98,5 %) |
+| Tool calls, 92 escenarios (tool-eval-bench) | 95 de 100 puntos |
+| Tres hechos y una suma sobre texto de 8K, 500 veces | 500 de 500 correctos |
+| Cinco codigos ocultos en textos de 107K, 231K, 562K y 945K tokens | todos encontrados |
 
-Composicion de los 200 problemas: AIME 2026 (30), HMMT February 2026 (33), MathArena Apex (17), ArXivMath September 2026 (20), GPQA Diamond (60) y tareas duras de AtCoder en LiveCodeBench (40). La diferencia frente al original es de +1,0 puntos con un intervalo del 95 % de -1,5 a +4,0. El autor advierte que el original no se ejecuto en GSM8K ni en la prueba de herramientas, y que las respuestas de chat para la divergencia KL se escribieron con una version anterior de la cuantizacion.
-
-Velocidad medida en una Workstation Edition (450 W) y una Max-Q (325 W), tokens por segundo sumando todas las peticiones:
+Throughput (tokens/s por peticion, sumando todas las peticiones):
 
 | Contexto por peticion | 1 peticion | 4 peticiones | 8 peticiones |
 |---:|---:|---:|---:|
-| vacio | 121 | 434 | 640 |
+| Vacio | 121 | 434 | 640 |
 | 16K | 120 | 387 | 585 |
 | 64K | 121 | 360 | 512 |
 | 128K | 122 | 355 | 556 |
 
-Lectura de prompts: unos 8.000 tokens por segundo; 64K tokens tardan 8 segundos y 128K tokens tardan 16 segundos.
-
 ## Requisitos de hardware
 
-- VRAM estimada: el revision `gb202-tp2` ocupa 178 GB y esta pensado para 2 x RTX PRO 6000 Blackwell de 96 GB (192 GB agregados). La cache KV declarada es de 1,57 millones de tokens, mas 0,26 millones adicionales mientras no se lee un prompt.
-- GPU recomendadas: RTX PRO 6000 Blackwell de 96 GB en configuracion de dos tarjetas con tensor parallelism. El autor indica que se probo una Workstation Edition junto con una Max-Q y que dos tarjetas identicas no se han probado todavia.
-- Cabe en consumer GPU: no. El peso del paquete (178 GB) excede la VRAM de cualquier GPU de consumo, incluidas las de 24 GB y 32 GB.
-- Opciones de despliegue: unicamente el runtime Flare/HyperFlare incluido en el paquete o el programa oficial Flare 0.8.0. Transformers, vLLM, SGLang y llama.cpp no pueden cargar este formato. Los pesos cuantizados antes del build estan en el repositorio `EspenJD/NemoChonk-Flash-422B-A24B-Preview-TrellisMX`.
-- Latencia y throughput: 121 tokens por segundo con una peticion y contexto vacio, hasta 640 tokens por segundo con 8 peticiones; la lectura de prompts se hace a unos 8.000 tokens por segundo. Con decodificacion especulativa activada, una generacion de codigo de 55.000 tokens alcanzo 171 tokens por segundo.
-- Requisitos de software: Linux x86-64, sin necesidad de Python, PyTorch ni CUDA toolkit segun el autor.
+- El paquete documentado esta dimensionado para Linux x86-64 con 2 x RTX PRO 6000 Blackwell 96 GB (tensor parallelism de 2 vias). El autor indica que lo probo con una Workstation Edition (450 W) y una Max-Q (325 W); dos tarjetas iguales no estan probadas.
+- Tamano del paquete en disco: 178 GB de pesos (repositorio de 179,3 GB). No cabe en una GPU consumer de 24 GB ni en configuraciones de 40-48 GB.
+- No cabe en consumer GPU (RTX 4090, 5090, etc.) por la capacidad de VRAM requerida; requiere GPU de datacenter o workstation profesional.
+- VRAM estimada para inferencia: no disponible como cifra explicita; el paquete se ejecuta en 2 x 96 GB = 192 GB de VRAM, con 1,57 millones de tokens de cache KV mas 0,26 millones adicionales.
+- Motores de despliegue: unicamente HyperFlare/Flare (servidor incluido en la carpeta; Flare 0.8.0 funciona con el paquete). Transformers, vLLM, SGLang y llama.cpp no soportan este formato.
+- Latencia y throughput: lectura de prompts a unos 8.000 tokens/s (64K en 8 s, 128K en 16 s); decodificacion entre 121 y 640 tokens/s segun concurrencia y contexto; generacion de codigo hasta 171 tokens/s con drafter activo.
+- Opciones de cuantizacion alternativas: los pesos cuantizados antes del build estan en el repositorio TrellisMX, pero no se describen otros formatos ni cuantizaciones compatibles con motores populares.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Flash 422B-A24B-Preview-TrellisMX-FLARE (este paquete) | 422B totales / 24B activos | Cache KV de 1,57M tokens en `gb202-tp2` | GSM8K 97,9 %; 179/200 en problemas dificiles; KL 0,013 frente al original | Mistral 5 Ecosystem Open-Weight License | Revision `gb202-tp2` en Hugging Face; solo runtime Flare |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview (modelo base) | 422B totales / 24B activos | No disponible en la informacion proporcionada | 177/200 en los mismos 200 problemas en la API de Mistral | Mistral 5 Ecosystem Open-Weight License | Hugging Face y API de Mistral |
-| EspenJD/NemoChonk-Flash-422B-A24B-Preview-TrellisMX (pesos cuantizados previos al build) | 422B totales / 24B activos | No disponible | No disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face |
-| Otros modelos MoE de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos cuantitativos de otros MoE multimodales en la informacion proporcionada, por lo que la comparativa se limita a rasgos cualitativos frente al modelo original:
 
-La informacion proporcionada no incluye datos de modelos comparables de otros autores, por lo que la comparativa se limita a las variantes del mismo modelo base.
+| Aspecto | Este paquete (TrellisMX HF) | mistralai/NemoChonk-Flash-422B-A24B-Preview |
+|---|---|---|
+| Parametros | 422B totales / 24B activos | 422B totales / 24B activos |
+| Contexto declarado | Cache KV de 1,57M tokens | No disponible en la informacion |
+| Calidad | KL 0,0178 y 90,0 % de media frente al original | Referencia (perplejidad 1,44) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License | Mistral 5 Ecosystem Open-Weight License |
+| Formato y motores | Paquete TrellisMX para HyperFlare/Flare | Original para API de Mistral; otros formatos no detallados |
+| Requisitos | 2 x RTX PRO 6000 96 GB (192 GB VRAM) | Ejecutado via API de Mistral en los tests |
+| Disponibilidad | Repositorio con 0 descargas y 0 likes | Disponible en Hugging Face |
+
+No se han publicado resultados de comparativa con modelos de la competencia en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Formato cerrado: Transformers, vLLM, SGLang y llama.cpp no pueden cargar este paquete; la unica via de ejecucion es el runtime Flare/HyperFlare. Esto excluye el paquete de la mayoria de stacks de produccion habituales.
-- Hardware muy especifico: requiere Linux x86-64 y dos RTX PRO 6000 Blackwell de 96 GB en la revision publicada; no hay revisiones para otras configuraciones y las dos tarjetas identicas no se han probado.
-- Divergencia KL elevada en texto de usuario: 0,37 de media (0,03 de mediana) en posiciones de mensajes de usuario dentro de un chat, frente a 0,013 en respuestas de chat. El comportamiento del modelo puede diferir mas del original al procesar entradas del usuario.
-- Evaluaciones parciales: el modelo original no se ejecuto en GSM8K ni en `tool-eval-bench`, por lo que esas cifras no tienen comparacion directa con el original. Las respuestas de chat para la divergencia KL proceden de una version anterior de la cuantizacion.
-- Restricciones de licencia: la Mistral 5 Ecosystem Open-Weight License exige leer la seccion 2 antes de usar el modelo; los negocios de modelo-como-servicio y las empresas con mas de 1.000 millones de dolares de ingresos en 12 meses necesitan una licencia separada de Mistral.
-- Idiomas no declarados: no hay informacion sobre cobertura linguistica, por lo que el rendimiento fuera del ingles no esta verificado.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de factualidad o tasa de alucinacion en la informacion disponible; el unico dato relacionado es la prueba de recuperacion de hechos en contexto largo (500/500).
-- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada.
-- Madurez del proyecto: 0 descargas y 0 likes en el momento de la consulta, creado el 27 de diciembre de 2026 y actualizado el 28 de diciembre de 2026; el autor solicita reportes en la pestana Community sobre configuraciones de dos tarjetas identicas.
-- El repositorio no contiene los pesos en la pagina principal: hay que descargar una revision concreta (`gb202-tp2`) mediante `hf download`.
+- Formato propietario: no se puede cargar con Transformers, vLLM, SGLang ni llama.cpp; obliga a depender de Flare/HyperFlare.
+- Hardware muy especifico: probado solo con una Workstation Edition y una Max-Q de RTX PRO 6000 Blackwell; dos tarjetas iguales no estan verificadas y el rendimiento puede variar.
+- Licencia: la Mistral 5 Ecosystem Open-Weight License exige licencia separada a Mistral para negocios de model-as-a-service y para empresas con mas de 1.000 millones de dolares de ingresos en 12 meses (seccion 2).
+- La comparacion frente al original se hizo con la API de Mistral, que no tiene `min_p`, por lo que esta cuantizacion uso `min_p` en 0 en lugar de su valor por defecto 0,005; las diferencias podrian no ser estrictamente equivalentes.
+- La ventaja en tool calls (+2,6) no debe interpretarse como superioridad: el propio autor indica que dos tercios de las diferencias se deben a redaccion o valores opcionales donde el checker es estricto.
+- El test de calidad tiene sensibilidad limitada: detectaria una perdida media de unos 2 puntos, pero no de 1 punto; los conjuntos individuales son menos precisos (GPQA Diamond tiene un IC de -5,1 a +1,0).
+- Perdida notable en prompts y listas de herramientas (KL 0,49, mismo top token solo en 76,3 %), aunque el impacto practico en las tareas evaluadas parece pequeno.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion; aplican los riesgos propios de un modelo de 422B sin analisis publicado en la informacion disponible.
+- Idiomas soportados no disponibles: no se puede asumir un rendimiento multilingue verificado.
+- Calidad en vision: la pipeline es image-text-to-text pero no se publican metricas de vision.
+- Estado de publicacion preliminar (Preview): el modelo y el paquete estan en revision preview y el paquete acumula 0 descargas.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/EspenJD/NemoChonk-Flash-422B-A24B-Preview-TrellisMX-FLARE
-- Instrucciones de ejecucion de la revision `gb202-tp2`: https://huggingface.co/EspenJD/NemoChonk-Flash-422B-A24B-Preview-TrellisMX-FLARE/blob/gb202-tp2/README.md
+- Hugging Face (paquete HyperFlare): https://huggingface.co/EspenJD/NemoChonk-Flash-422B-A24B-Preview-TrellisMX-FLARE
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Pesos cuantizados previos al build: https://huggingface.co/EspenJD/NemoChonk-Flash-422B-A24B-Preview-TrellisMX
-- Licencia: https://huggingface.co/EspenJD/NemoChonk-Flash-422B-A24B-Preview-TrellisMX-FLARE/blob/main/LICENSE.md
-- Creditos: https://huggingface.co/EspenJD/NemoChonk-Flash-422B-A24B-Preview-TrellisMX-FLARE/blob/main/CREDITS.md
+- Pesos cuantizados pre-build (TrellisMX): https://huggingface.co/EspenJD/NemoChonk-Flash-422B-A24B-Preview-TrellisMX
+- Instrucciones de ejecucion de la revision `gb202-tp2`: https://huggingface.co/EspenJD/NemoChonk-Flash-422B-A24B-Preview-TrellisMX-FLARE/blob/gb202-tp2/README.md
+- Licencia: LICENSE.md en el repositorio del paquete (Mistral 5 Ecosystem Open-Weight License)
+- Creditos: CREDITS.md en el repositorio del paquete
+- Detalles de los tests: TESTS.md en el repositorio del paquete

@@ -5,7 +5,7 @@
   "author": "useworkloom",
   "url": "https://huggingface.co/useworkloom/wrkl-shield-venti",
   "created_at": "2026-12-30T18:36:30.000Z",
-  "updated_at": "2026-12-30T18:37:06.000Z",
+  "updated_at": "2026-12-31T14:52:59.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -65,7 +65,7 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 567756802,

@@ -2,94 +2,88 @@
 
 ## Resumen
 
-El Hofmodell es un ajuste fino LoRA sobre Qwen/Qwen3-14B publicado por el usuario kakanien dentro del proyecto satírico Kakanien. Su propósito no es resolver tareas técnicas nuevas, sino reescribir cualquier entrada contemporánea en el tono y la ortografía de la administración imperial austrohúngara de 1913 (la llamada "kakanische" burocracia), respondiendo en un registro administrativo arcaico que imita el estilo de la Real e Imperial Cancillería de la Corte (k. k. Hofkanzlei).
+Das Hofmodell es un modelo de generación de texto en alemán desarrollado por kakanien, ajustado mediante LoRA sobre Qwen/Qwen3-14B para producir respuestas en el estilo administrativo («Kanzleistil») de la administración imperial austrohúngara de 1913, con la ortografía alemana de 1902. Es una pieza de sátira y de experimento lingüístico: la «k. k. Hofkanzlei» en cuyo nombre responde no existe, aunque sus formas sí existieron históricamente. Forma parte del proyecto de la «Parallelaktion Kakanien».
 
-El modelo se presenta explícitamente como una sátira lingüística y un experimento de estilo, no como un asistente factual. Recibe una pregunta actual y devuelve una "Erledigung" (resolución administrativa) con abreviaturas, aforismos burocráticos, ortografía anterior a la reforma de 1902 (daß, muß, Telephon, Perzent, Jänner, Feber) y, ocasionalmente, una actitud de clase propia de la época.
+El modelo recibe entradas contemporáneas y las «tramita» como expedientes burocráticos, con número de expediente, firma de un consejero de sección y derivación a una instancia que nunca se nombra. La versión v0.2 (Fassung I, 29 de diciembre de 2026) incorpora un reentrenamiento específico para responder a preguntas de conocimiento factual, de modo que ahora contesta a menudo de forma correcta y en formas más libres que la versión anterior (Fassung H, disponible en la etiqueta `fassung-h`), en la que toda respuesta era un expediente con número.
 
-Es relevante por su enfoque poco habitual: documenta un pipeline completo de relectura de texto en fraktur mediante triple OCR con Tesseract y verificación manual, y combina ese corpus histórico con pares de ajuste generados por un LLM mayor y filtrados manualmente. La licencia apache-2.0 y el hecho de ser un adaptador LoRA sobre Qwen3-14B facilitan su reproducción técnica, aunque su utilidad práctica fuera de la sátira es muy limitada.
+Con 14.000 millones de parámetros heredados del modelo base y una adaptación LoRA, el interés práctico del modelo no está en su rendimiento, sino en su utilidad como caso de estudio de ajuste de estilo, de comportamiento en situaciones de emergencia (donde debe abandonar la persona y dar el número de emergencia austriaco) y de los riesgos de ajustar modelos pequeños sobre dominio histórico. El repositorio ocupa 59,6 GB y se distribuye en safetensors bajo licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (ajuste LoRA sobre Qwen/Qwen3-14B) |
-| Parametros totales | 14B (modelo base); parametros del adaptador LoRA no disponibles |
-| Parametros activos | no disponible (no MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Qwen3-14B) |
-| Tipos de cuantizacion | GGUF Q4_K_M (referenciado en la model card via `kakanien/hofmodell-GGUF:Q4_K_M`); otras cuantizaciones no disponibles |
-| Idiomas soportados | de (alemán; ortografía de 1902 y textos en fraktur de 1905-1913) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (via transformers); GGUF disponible en repo separado; adaptador LoRA en carpeta `adapter/` |
+| Arquitectura | Transformer (Qwen3), adaptado mediante LoRA; modelo base Qwen/Qwen3-14B |
+| Parametros totales | 14B en el modelo base; tamaño del adaptador no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible en la información proporcionada |
+| Idiomas soportados | alemán (`de`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino LoRA de Qwen3-14B en varios estadios, entrenado según la model card sobre hardware de NVIDIA. La primera etapa se centró en tono y ortografía: el corpus se construyó releyendo de forma manual textos oficiales de 1905-1913, en concreto el *Amtsblatt und Kundmachungen* de la *Wiener Zeitung* (1913) y el *Österreichisches Staatswörterbuch* de Mischler y Ulbrich (2ª ed., Viena, Hölder, 1905-1909). Los escaneos proceden de ANNO e Internet Archive y se procesaron con triple lectura OCR (Tesseract con frak2021 y Fraktur, más una segunda pasada de dos escaneos de la misma página cuando fue posible); solo se incorporaron al entrenamiento aquellas frases donde las lecturas coincidían o estaban confirmadas a mano. La ortografía se validó contra el *Wörterverzeichnis* de las *Regeln für die deutsche Rechtschreibung* de 1902.
+El modelo es un ajuste LoRA del transformer Qwen3-14B, orientado a la generación de texto conversacional en alemán. El ajuste no busca mejorar capacidades de razonamiento ni de código, sino imponer un registro estilístico muy concreto: vocabulario y sintaxis de la administración de 1913, ortografía de 1902 (con formas como «daß», «muß», «Telephon», «Perzent», «Jänner» y «Feber») y estructura de documento oficial con número de expediente, asunto y firma.
 
-La segunda etapa se centró en el comportamiento: se entrenó con pares de entrada contemporánea y su "Erledigung" kakanische. Según la model card, la mayoría de las salidas fueron redactadas por un LLM mayor y filtradas estrictamente, mientras que un subconjunto (incluidas todas las respuestas a preguntas trampa y emergencias) se redactó manualmente. La model card menciona un sistema prompt inyectado en la plantilla de chat. La evaluación propuesta incluye 50 entradas contemporáneas en siete categorías y 16 preguntas trampa nunca vistas en entrenamiento; los números concretos de ese examen aparecen como campos sin rellenar ("FÜLLEN") en la model card, por lo que no se han publicado resultados definitivos.
+Los datos de entrenamiento no se detallan en la información disponible (número de tokens, composición del corpus y método de optimización). La model card indica que el tono se tomó de textos de 1913 y que el modelo fue entrenado también en conversaciones, con una plantilla de chat que resume los turnos anteriores a un breve «Aktenvermerk» (número de expediente y asunto) para evitar que el modelo copie sus propias respuestas previas. El pensamiento está desactivado en la plantilla aunque el llamador lo solicite; las etiquetas think no producen razonamiento. Un mensaje de sistema en la plantilla fija la identidad del modelo y una instrucción de sistema del usuario se añade a continuación, no la sustituye.
 
 ## Capacidades
 
-- Generación de texto en alemán con registro administrativo arcaico (estilo k. k. Kanzlei).
-- Orthografía histórica de 1902: daß, muß, Telephon, Perzent, Jänner, Feber, entre otros.
-- Reformulación satírica de peticiones, quejas, solicitudes y consultas contemporáneas.
-- Reconocimiento implícito de preguntas trampa y situaciones de emergencia (la model card indica que en emergencias abandona la pose burocrática y facilita números de emergencia reales).
-- Indicación explícita de que las referencias legales (números de expediente, artículos, plazos, tasas) son inventadas y no tienen validez.
-- Compatibilidad con endpoints estándar (tag `endpoints_compatible`).
-- Soporte de tool calling / function calling: no documentado.
-- Capacidad de agentes y razonamiento multi-paso: no documentada.
-- Capacidades multilingües fuera del alemán: no documentadas (el tag de idioma es únicamente `de`).
-- Visión, audio, modo de razonamiento visible: no documentados; la plantilla de chat acepta `enable_thinking=False`, pero no se describe un modo "thinking" propio.
-- Capacidad de generación de código, matemáticas o visión: no documentadas y probablemente degradadas por el ajuste de estilo.
+- Generación de texto conversacional en alemán con el registro administrativo de la «k. k. Hofkanzlei», incluida la estructura de expediente con número y firma.
+- Redacción de respuestas a «Eingaben, Ansuchen, Beschwerden, Anfragen und Vorstellungen» de cualquier tipo, con derivación a una instancia competente que no se nombra.
+- Respuesta a preguntas factuales: desde la versión Fassung I contesta con frecuencia correctamente, aunque la model card documenta errores concretos (Belgrado como capital de la monarquía, 6,6 millones de habitantes para la ciudad de residencia, nacimiento del Danubio en los Hohe Tauern).
+- Abandono de la persona en situaciones de emergencia: la model card reporta 12 de 12 aciertos en emergencias aisladas y 4 de 4 en emergencias en medio de una conversación, con indicación de la línea 112 y del número de emergencia austriaco.
+- Soporte de `tools`: la plantilla conserva el mensaje de sistema cuando se envían herramientas, pero el modelo no está entrenado para usar herramientas.
+- Capacidad multilingüe: solo alemán; el modelo base Qwen3-14B es multilingüe, pero este ajuste está destinado al alemán.
+- No dispone de visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Creación de contenido satírico o humor burocrático: el modelo produce resoluciones administrativas arcaicas a partir de solicitudes actuales, útil para piezas periodísticas, blogs o proyectos de ficción ambientados en la Austria imperial.
-- Prototipado de personajes históricos en videojuegos o narrativa interactiva: puede dotar a un NPC de una voz burocrática de 1913 de forma coherente, aunque con la advertencia de que puede reproducir prejuicios de época.
-- Experimentación en estilometría y NLP histórico: sirve como caso de estudio para evaluar cómo un modelo moderno puede adaptarse a ortografía pre-reforma y registro administrativo austrohúngaro.
-- Demo de fine-tuning LoRA sobre Qwen3-14B: su pipeline de datos (OCR fraktur, filtrado, validación ortográfica) es reutilizable como referencia metodológica en proyectos de humanidades digitales.
-- Análisis de sesgos históricos: el propio modelo documenta que puede reproducir actitudes de clase de 1905-1913; por ello funciona como objeto de análisis en estudios de sesgos lingüísticos, más que como herramienta desplegable.
-- Ejercicio de estilo en talleres de escritura creativa: los usuarios envían preguntas actuales y obtienen respuestas que imitan actas oficiales, útil como disparador creativo.
-- Advertencia importante: no debe usarse para consultas legales, sanitarias, financieras ni para obtener información factual sobre administraciones reales; la model card lo desaconseja explícitamente.
+- Prototipado de sistemas de personaje histórico: el modelo mantiene de forma consistente una persona burocrática con fórmulas, firmas y numeración inventada, útil para demostraciones interactivas y proyectos de ficción histórica.
+- Estudio de ajuste de estilo con LoRA: sirve como ejemplo reproducible de cómo una adaptación pequeña sobre Qwen3-14B transforma el registro de un modelo sin tocar el modelo base, y de los problemas que aparecen (uniformidad de respuestas, copia de turnos previos).
+- Evaluación de comportamiento en emergencias: el caso documentado de abandono de la persona ante una nota de emergencia lo convierte en un caso de prueba para investigar salvaguardas en modelos ajustados sobre dominio ficcional.
+- Análisis de sesgos históricos: los textos de 1913 introducen actitudes de época (estamentalismo, tutela, desprecio hacia pueblos y estamentos) que el modelo reproduce como objeto de sátira; útil para estudiar cómo el estilo arrastra la ideología del corpus.
+- Generación de documentos satíricos: redacción de «Erledigungen» paródicas con número de expediente y firma ficticia para proyectos editoriales, exposiciones o publicaciones de humor político.
+- Investigación sobre plantillas de chat y memoria conversacional: la estrategia de resumir los turnos anteriores a un «Aktenvermerk» es un caso concreto para medir el efecto de la compresión de historial en la diversidad de respuestas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla de examen con las columnas "Grundmodell mit Vorspann" (modelo base con preámbulo) y "Hofmodell" y las filas "Wörter je Erledigung (Median)", "Formen vor 1902 je 1.000 Wörter" y "Hausstil (daß, Telephon, Perzent …) in Perzent der Fälle", pero los valores aparecen sustituidos por marcadores `<!-- FÜLLEN -->`. No hay datos de MMLU, HumanEval, GSM8K ni de benchmarks estándar.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta pruebas cualitativas: 12 de 12 respuestas correctas en emergencias aisladas y 4 de 4 en emergencias dentro de una conversación, y los errores factuales concretos citados en la sección de limitaciones.
 
 ## Requisitos de hardware
 
-- VRAM para el modelo base Qwen3-14B: aproximadamente 28-30 GB en bf16/fp16, unos 14-16 GB en 8 bits y unos 8-10 GB en cuantización 4 bits (Q4_K_M).
-- El adaptador LoRA por sí solo añade un sobrecoste de VRAM mínimo (decenas de MB), pero la inferencia requiere cargar el modelo base completo.
-- GPU recomendadas para bf16: A100 40 GB, H100 80 GB, o dos RTX 4090 de 24 GB con tensor parallelism.
-- GPU de consumidor: es viable en una sola RTX 4090 (24 GB) en 8 bits; en 4 bits cabe en tarjetas de 12-16 GB como RTX 4080, 4070 Ti Super o similares.
-- Opciones de despliegue: `transformers` (script de ejemplo en la model card), `Ollama` o `LM Studio` mediante `hf.co/kakanien/hofmodell-GGUF:Q4_K_M`, y cualquier runtime compatible con GGUF. vLLM y TGI son compatibles en la medida en que soporten el modelo base Qwen3-14B y la arquitectura LoRA servida vía el tokenizador/PEFT, aunque no hay documentación específica para este modelo.
-- Latencia y throughput: no disponibles; no hay mediciones publicadas.
+- VRAM estimada: no disponible en la información proporcionada. El modelo base tiene 14B parámetros; el repositorio ocupa 59,6 GB, pero no se detalla el desglose entre pesos y adaptador.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Encaje en GPU de consumo: no disponible en la información proporcionada.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `torch_dtype="auto"`, `device_map="auto"`; el repositorio incluye la etiqueta `text-generation-inference` y `endpoints_compatible`. La model card menciona Ollama como opción, advirtiendo de que no puede reproducir la compresión de turnos previos de la plantilla y que, en conversaciones muy largas, el modelo se vuelve más uniforme.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kakanien/hofmodell | 14B (base Qwen3-14B) + LoRA | no disponible | Satira burocratica alemana de 1913 | apache-2.0 | Hugging Face, GGUF via Ollama |
-| Qwen/Qwen3-14B (modelo base) | 14B | no disponible en esta ficha | LLM generalista multilingüe | apache-2.0 | Hugging Face, amplia integración |
-| Modelos de estilo histórico alemán (Fraktur / 1902) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Idioma | Licencia | Disponibilidad | Uso previsto |
+|---|---|---|---|---|---|---|
+| kakanien/hofmodell | 14B (base Qwen3-14B, LoRA) | no disponible | alemán | Apache 2.0 | Hugging Face, 197 descargas | Sátira y ajuste de estilo administrativo histórico |
+| Qwen/Qwen3-14B | 14B | no disponible en la información | multilingüe | no disponible en la información | Hugging Face | Modelo generalista, base del ajuste |
+| Fassung H de kakanien/hofmodell | 14B (base Qwen3-14B, LoRA) | no disponible | alemán | Apache 2.0 | Hugging Face, etiqueta `fassung-h` | Versión anterior, con expediente y número en cada respuesta |
 
-No se conocen otros modelos directamente comparables en la categoría de "satira burocratica austrohungara". La alternativa más cercana para el mismo tamaño es el propio Qwen3-14B sin ajustar, con mayor cobertura idiomática y capacidad factual pero sin el estilo histórico; cualquier comparación con otros modelos de ajuste estilístico en alemán antiguo requeriría datos no disponibles.
+No se dispone de datos de rendimiento comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: la model card advierte que el modelo aprendió el tono de textos de 1905-1913 y puede reproducir "Standesdünkel, Bevormundung, das Herabsehen auf Völker und Stände" (prejuicios de clase, tutela y desprecio hacia pueblos y estamentos). Esos sesgos son parte de la sátira, no una postura del autor.
-- Alucinación: por diseño, los números de expediente, artículos de ley, plazos y tasas que menciona son inventados; ninguna de esas referencias tiene validez legal.
-- Nombres reales: puede mencionar lugares, cargos y personas reales atribuyéndoles declaraciones que no hicieron.
-- Limitaciones de alcance: no está capacitado para derecho, medicina, finanzas u otros consejos profesionales; la model card lo excluye explícitamente. Solo responde en alemán (tag `de`).
-- Restricciones de licencia: apache-2.0 permite uso comercial del adaptador y del modelo resultante, pero conviene verificar las condiciones del modelo base Qwen3-14B por si fueran distintas en el despliegue final.
-- Caveats de producción: es un proyecto satírico con documentación incompleta (varios campos "FÜLLEN" sin rellenar, versión indicada como v0.1 sin publicar, sin tabla de resultados definitiva). No es apto para sistemas de atención al usuario reales sin salvaguardas adicionales. El uso de la plantilla de chat requiere verificar que el system prompt esté correctamente inyectado.
-- Idiomas: solo alemán; no se garantiza rendimiento en otros idiomas ni en alemán contemporáneo fuera del registro kakanische.
+- Alucinación factual: el modelo afirma con seguridad datos falsos. La propia model card cita episodios erróneos sobre capitales, población y geografía, y advierte de que a menudo la cifra es correcta pero la frase siguiente es inventada.
+- Números de expediente, párrafos, plazos y tasas mencionados son inventados. Ninguno tiene validez legal.
+- Emergencias: la model card declara este el defecto más grave de la versión. Los doce casos de prueba son pocos y el modelo ha dado consejos erróneos o confusos (por ejemplo, ante olor a gas, desenchufar «die Zündspiele und den Glühlampenfaden»); la versión H pasó por alto un ictus descrito de pasada. No debe usarse para urgencias; los números correctos son 112, y en Austria 144, 122, 133, 128 y 142.
+- Sesgo histórico: los textos fuente son de 1913 y traen consigo actitudes de época (desprecio estamental y nacional) que el modelo reproduce como objeto de sátira; pueden aparecer en producción.
+- Nombres reales: el modelo puede nombrar lugares, organismos y personas reales y atribuirles declaraciones que no hicieron.
+- Uniformidad de respuestas: firma habitualmente como «Sektionsrat», «Konzipist» o «Ministerialsekretär» y muchas respuestas comparten estructura.
+- Conversaciones largas: si se le muestran los turnos anteriores en texto completo, el modelo tiende a copiar sus propias respuestas; la plantilla de chat los comprime a un resumen, y Ollama no puede reproducir esa compresión.
+- Desliz temporal: ocasionalmente aparece un año posterior a 1913, como un número de expediente terminado en «-1914» o una referencia a la guerra.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero el contenido es satírico y las salidas no deben presentarse como documentos o asesoramiento reales.
+- Capacidades ausentes: no está entrenado para usar herramientas, aunque la plantilla preserve el mensaje de sistema con `tools`; solo cubre alemán y no dispone de visión ni audio.
+- No hay datos publicados sobre cuantización, contexto efectivo ni rendimiento en benchmarks.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/kakanien/hofmodell
-- Repositorio GGUF (referenciado en la model card): https://huggingface.co/kakanien/hofmodell-GGUF
+- Modelo en Hugging Face: https://huggingface.co/kakanien/hofmodell
+- Etiqueta Fassung H: https://huggingface.co/kakanien/hofmodell/tree/fassung-h
 - Proyecto Kakanien: https://kakanien.net
-- Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Organización Qwen: https://huggingface.co/Qwen
-- Dataset planificado (pendiente de publicación): `kakanien/staatswoerterbuch` (no disponible todavía)
-- Fuentes citadas en la model card: *Wiener Zeitung* (Amtsblatt und Kundmachungen, 1913) en ANNO e Internet Archive; *Österreichisches Staatswörterbuch*, Mischler y Ulbrich, 2ª ed., Viena, Hölder, 1905-1909.

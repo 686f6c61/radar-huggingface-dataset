@@ -30,12 +30,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 33,
+  "downloads_30d": 37,
   "trending_score": 0,
   "parameters": 4539265536,
   "parameters_human": "4.54B",
-  "storage_bytes": 15400610478,
-  "storage_human": "15.4 GB",
+  "storage_bytes": 19187260918,
+  "storage_human": "19.2 GB",
   "context_length": null,
   "base_model": "scienceverse/bibr-extract-qwen35-4b",
   "formats": [

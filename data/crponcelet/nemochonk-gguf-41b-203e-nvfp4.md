@@ -1,117 +1,91 @@
 # crponcelet/NemoChonk-GGUF-41B-203E-NVFP4
 
 ## Resumen
+NemoChonk-GGUF-41B-203E-NVFP4 es una versión cuantizada en GGUF para llama.cpp de NemoChonk-41B-203E-NVFP4, un modelo de mezcla de expertos (MoE) multimodal obtenido mediante poda de expertos a partir de Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview). Lo publica el usuario crponcelet como trabajo independiente, no afiliado ni respaldado por Mistral ni por NVIDIA. El modelo conserva 203 de los 512 expertos del original y mantiene los pesos NVFP4 de los expertos copiados bit a bit desde la versión vLLM, lo que permite ejecutarlo en llama.cpp sin forks ni parches.
 
-NemoChonk-GGUF-41B-203E-NVFP4 es una conversion a formato GGUF de un modelo Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) al que se le ha practicado un recorte de expertos: de los 512 expertos originales de la mezcla se conservan 203, lo que reduce el modelo de 95B a 40.732.185.899 parametros totales. El autor de la conversion y del pruning es el usuario de Hugging Face crponcelet, en un trabajo independiente no afiliado a Mistral ni a NVIDIA. La arquitectura subyacente es un transformer de tipo mixture-of-experts (MoE) con capacidades de vision (pipeline image-text-to-text), tool calling y una ventana de contexto de 256.000 tokens.
-
-La relevancia practica del modelo esta en que cabe en una unica GPU de 32 GB: el archivo GGUF principal ocupa 26,6 GB y, con los 256k tokens de contexto llenos mas una imagen, el pico de memoria medido es de 29,8 GiB sin MTP y de 31,6 GiB con el borrador MTP. Los pesos de los expertos se copian bit a bit desde la version NVFP4 para vLLM sin recomprimir, y el resto de capas lineales se convierte de FP8 a Q8_0 con aproximadamente un 0,55% de error relativo en las tres capas medidas.
-
-Es un lanzamiento experimental pensado para entusiastas de IA local, desarrolladores e investigadores que quieran probar, estudiar o mejorar el pruning de expertos en llama.cpp. El propio autor advierte de que el recuerdo de datos factuales es debil y de que el modelo no debe usarse para decisiones medicas, legales, financieras o de seguridad, ni para agentes desatendidos. Solo se ha probado en una RTX PRO 6000, no en RTX 5090, Mac, GPU AMD ni CPU.
+Su relevancia radica en que comprime un modelo de ~95B parámetros totales y 7B activos hasta un archivo de 26,6 GB que cabe en una GPU de 32 GB, con ventana de contexto de 256k tokens y soporte de visión y tool calling. Es una release experimental: el autor advierte de que el recuerdo factual es débil y los benchmarks no se repitieron sobre el GGUF. Está pensado para entusiastas de IA local, desarrolladores e investigadores interesados en probar, estudiar o mejorar técnicas de poda de expertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) con recorte de expertos; soporte multimodal image-text-to-text y cabeza MTP opcional |
-| Parametros totales | 40.732.185.899 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 256.000 tokens (262.144 configurados, verificados con contexto lleno) |
-| Tipos de cuantizacion | Expertos en NVFP4 (copiados bit a bit de la version vLLM); otras capas lineales en Q8_0; mmproj de vision en Q8_0 y BF16; MTP en GGUF |
-| Idiomas soportados | Ingles y frances |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other" en el Hub) |
-| Formato de pesos | GGUF (llama.cpp) |
-
-Archivos publicados en el repositorio:
-
-| Archivo | Tamano | Uso |
-|---|---|---|
-| NemoChonk-GGUF-41B-203E-NVFP4.gguf | 26,6 GB | Modelo principal (llama.cpp mantiene 1,6 GB de embeddings de token en memoria del sistema) |
-| mmproj-NemoChonk-GGUF-41B-203E-NVFP4-Q8_0.gguf | 1,8 GB | Proyector de vision usado en las pruebas del autor |
-| mmproj-NemoChonk-GGUF-41B-203E-NVFP4-BF16.gguf | 3,4 GB | Proyector de vision a precision completa (convertido, no probado) |
-| mtp-NemoChonk-GGUF-41B-203E-NVFP4.gguf | 3,0 GB | Borrador MTP opcional para decodificacion especulativa |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal, transformer con cabeza MTP; derivado de Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) mediante poda de expertos |
+| Parametros totales | 40.732.185.899 (~40,7B, según metadatos del Hub); el modelo original tiene ~95B |
+| Parametros activos | No disponible en la información proporcionada (el origen se denomina A7B, ~7B activos) |
+| Longitud de contexto | 256k tokens (262.144) verificados con contexto relleno |
+| Tipos de cuantizacion | GGUF con expertos NVFP4 (copiados de la versión vLLM), capas lineales en Q8_0, mmproj en Q8_0 y BF16; archivo principal de 26,6 GB |
+| Idiomas soportados | Inglés (en) y francés (fr) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | GGUF para llama.cpp (archivo principal + mmproj de visión + draft MTP opcional) |
 
 ## Arquitectura y entrenamiento
+El modelo es una mezcla de expertos multimodal de la familia Mistral 5 Nano, creada por Mistral y preentrenada conjuntamente con NVIDIA en el marco de la Nemotron Coalition, según la model card original. El autor aplicó una poda que reduce los expertos de 512 a 203, manteniendo la cabeza MTP (que tiene su propio número de expertos, 128). El formato NVFP4 de los expertos fue creado por NVIDIA, y en la destilación se usaron datos Nemotron. La conversión a GGUF se realizó con el convertidor propio de llama.cpp más un pequeño parche (incluido en `conversion/`) que lee expertos NVFP4 y cabezas MTP con conteo de expertos propio; el parche solo es necesario para rehacer la conversión, no para ejecutar el modelo.
 
-El modelo es un recorte de Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview), un transformer MoE desarrollado por Mistral con preentrenamiento conjunto de NVIDIA a traves de la Nemotron Coalition, segun la model card del original. El pruning aqui es de expertos, no de bits: de los 512 expertos de la mezcla original se conservan 203, con el objetivo de reducir el numero de parametros totales manteniendo el formato NVFP4 creado por NVIDIA para los expertos. La cabeza MTP tiene su propio numero de expertos (128) y se convierte con un parche especifico.
-
-La conversion a GGUF se realizo con el conversor propio de llama.cpp mas un parche incluido en el directorio `conversion/` del repositorio, que lee expertos NVFP4 y la cabeza MTP con su conteo de expertos independiente. El parche solo es necesario para repetir la conversion, no para ejecutar el modelo. Los pesos de los expertos se copiaron desde la version vLLM de NVFP4 sin recomprimir: se muestrearon 368 matrices de todas las capas MoE y de la cabeza MTP y resultaron identicas. Las demas capas lineales se convirtieron de FP8 a Q8_0 con aproximadamente un 0,55% de error relativo en las tres capas medidas.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO en el modelo original. El autor menciona el uso de datos Nemotron de NVIDIA en la destilacion, pero no detalla el proceso.
+La verificación publicada por el autor indica que 368 matrices muestreadas de todas las capas MoE y de la cabeza MTP son idénticas bit a bit a las de la versión vLLM. Las capas lineales no-MoE, convertidas de FP8 a Q8_0, presentan un error relativo de aproximadamente 0,55 % en las tres capas medidas. El modelo soporta modo de razonamiento (etiquetas think y parámetro `--reasoning-effort`), muestreo recomendado con temperatura 1.0, top_p 1.0 y min_p 0.005, y decodificación especulativa mediante el draft MTP opcional. No se detalla el número de tokens de entrenamiento ni la composición del dataset en la información disponible.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno con ventana de 256.000 tokens.
-- Razonamiento matematico y demostraciones cortas (verificado con una prueba matematica breve en las comprobaciones del autor).
-- Tool calling y function calling, verificado con y sin MTP.
-- Capacidades de vision: lectura de texto en imagenes y respuesta image-text-to-text, con contexto verificado de 259.000 tokens leyendo un numero en una imagen.
-- Soporte de modo de razonamiento configurable (`--reasoning-effort high` en llama-server), con etiquetas think.
-- Decodificacion especulativa mediante borrador MTP opcional.
-- Multilingue limitado a ingles y frances.
-- Compatible con endpoints OpenAI de llama-server.
+- Generación de texto conversacional multi-turno con contexto de hasta 256k tokens.
+- Razonamiento en modo think (esfuerzo de razonamiento configurable).
+- Capacidades de visión: entrada de imagen y texto (pipeline image-text-to-text), con lectura de números en imágenes verificada incluso con 259k tokens de contexto.
+- Tool calling y function calling (comprobado con una llamada a herramienta correcta, con y sin MTP).
+- Razonamiento matemático básico y demostraciones cortas (se han verificado aritmética y una prueba matemática breve).
+- Multilingüe limitado a inglés y francés.
+- Decodificación especulativa mediante cabeza MTP opcional para acelerar la generación.
+- API compatible con OpenAI a través de llama-server y página web integrada.
 
 ## Casos de uso
-
-- Pruebas de investigacion sobre pruning de expertos: el modelo sirve como banco de pruebas reproducible para estudiar el impacto del recorte de 512 a 203 expertos en un MoE, comparando directamente contra la version vLLM de NVFP4 y contra builds alternativos como el de ISTA DASLab.
-- Despliegue local en una unica GPU de 32 GB: con 26,6 GB de pesos y un pico de 29,8 GiB a 256k de contexto, permite ejecutar un MoE de 40B en hardware de una sola tarjeta profesional (RTX PRO 6000) sin infraestructura multi-GPU.
-- Asistente de programacion con tool calling: la verificacion de una llamada a herramienta y el soporte de API OpenAI en llama-server permiten integrarlo en flujos de edicion asistida de codigo con herramientas externas.
-- Analisis de imagenes con documentacion extensa: la lectura de un numero en una imagen con 259.000 tokens de contexto demuestra la capacidad de procesar capturas o documentos junto a grandes cantidades de texto de referencia.
-- Generacion de codigo asistida por recuperacion: dada la debilidad en recuperacion factual, el caso realista es conectar el modelo a documentos propios o a busqueda y usarlo como generador sobre ese contexto, no como fuente de conocimiento.
-- Traduccion y generacion bilingue ingles-frances: con solo dos idiomas declarados, es adecuado para tareas de traduccion y redaccion en ese par linguistico, no para otras lenguas.
-- Prototipado de decodificacion especulativa con MTP: el borrador MTP de 3,0 GB permite medir ganancias de velocidad (131 frente a 179 tokens/s en la prueba del autor) en un entorno controlado de un solo usuario.
+- Estudio e investigación de poda de expertos: el modelo permite experimentar con un MoE podado en llama.cpp estándar y comparar el efecto de la poda (203 expertos) frente a alternativas que conservan todos los expertos en menos bits.
+- Asistente local multimodal en una estación de trabajo con GPU de 32 GB: puede atender consultas que combinan texto e imagen, como extraer datos de capturas o leer cifras de un documento fotografiado, con la ventaja de no requerir conexión a internet.
+- Procesamiento de documentos largos en inglés o francés: sus 256k tokens de contexto permiten analizar informes o bases de conocimiento completas en una sola sesión, con conectores a documentos externos para compensar el débil recuerdo factual.
+- Pipelines de agentes con tool calling en entornos controlados: el soporte de function calling y razonamiento multi-paso permite prototipar flujos que consultan herramientas o APIs, siempre con supervisión humana (el autor desaconseja agentes desatendidos).
+- Generación aumentada por recuperación (RAG) local: al conectar el modelo a documentos propios o búsqueda se mitiga su limitación de recuerdo factual, y su contexto largo aprovecha más fragmentos recuperados.
+- Pruebas comparativas de renderizado y rendimiento en llama.cpp: los archivos MTP y mmproj permiten medir el impacto de la decodificación especulativa (131 frente a 179 tokens/s según la prueba del autor) y del soporte visual en hardware concreto.
 
 ## Benchmarks y rendimiento
+El autor indica que los benchmarks no se repitieron sobre el GGUF; los resultados mostrados corresponden a la versión vLLM con esfuerzo alto:
 
-Los benchmarks no se volvieron a ejecutar sobre la version GGUF. Los datos disponibles corresponden a la version vLLM de NVFP4 con esfuerzo de razonamiento alto, y el autor advierte de que en GGUF puede haber pequenas diferencias.
-
-| Benchmark | NemoChonk vLLM (pruned) | Original (Mistral 5 Nano) |
+| Benchmark | NemoChonk-41B-203E-NVFP4 (vLLM) | Original (Mistral 5 Nano) |
 |---|---|---|
-| GPQA Diamond | 73,7% | 90,4% |
-| HMMT 2026 | 84,8% | 93,9% |
-| AA-Omniscience (exact) | 10,0% | 27,0% |
+| GPQA Diamond | 73,7 % | 90,4 % |
+| HMMT 2026 | 84,8 % | 93,9 % |
+| AA-Omniscience (exact) | 10,0 % | 27,0 % |
 
-Rendimiento de inferencia medido por el autor en RTX PRO 6000 (un usuario, un problema de prueba): 131 tokens/s sin MTP y 179 tokens/s con el borrador MTP. Memoria pico con 256k de contexto lleno mas una imagen: 29,8 GiB sin MTP y 31,6 GiB con MTP.
+Referencia externa citada en la model card: los builds GGUF de ISTA DASLab que conservan los 512 expertos a 2,25–3,25 bits reportan 88,9 % en GPQA Diamond con un archivo de 28 GB, frente al 73,7 % de este modelo en vLLM.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 26,6 GB para los pesos GGUF principales, mas 1,8 GB del proyector de vision Q8_0. Pico medido de 29,8 GiB con 256k de contexto lleno y una imagen sin MTP; 31,6 GiB con MTP. llama.cpp mantiene 1,6 GB de embeddings de token en memoria del sistema.
-- GPU probada: RTX PRO 6000 (32 GB). No se ha probado en RTX 5090, Mac, GPU AMD ni CPU, aunque el autor solicita resultados en el tab de comunidad.
-- En tarjetas de 32 GB: no usar MTP a 256k de contexto, o reducir `-c` para poder usar el borrador.
-- Despliegue: llama.cpp con soporte para NemoChonk (probado con el commit `5f73971` del 28 de diciembre de 2026), via llama-server con API OpenAI compatible y pagina web incluida.
-- Muestreo recomendado: temperature 1.0, top_p 1.0, min_p 0.005, con limite de tokens obligatorio.
-- Latencia y throughput: 131 tokens/s sin MTP y 179 tokens/s con MTP en el escenario de prueba del autor; no hay datos para otros hardware.
+- VRAM estimada: el archivo principal ocupa 26,6 GB (llama.cpp mantiene 1,6 GB de embeddings de tokens en memoria del sistema). Con 256k de contexto relleno más una imagen, el pico medido es de 29,8 GiB sin MTP y 31,6 GiB con MTP.
+- GPUs recomendadas: RTX PRO 6000 (único hardware probado por el autor). Cabe en GPUs de 32 GB si se omite el draft MTP a 256k o se reduce `-c`; no se ha probado en RTX 5090, Mac, AMD ni CPU.
+- Consumo con contexto completo: la ventana estimada para una GPU de 32 GB obliga a renunciar al draft MTP o a recortar la longitud de contexto.
+- Rendimiento medido por el autor (RTX PRO 6000, un usuario, un problema de prueba): 131 tokens/s sin MTP y 179 tokens/s con draft MTP.
+- Opciones de despliegue: llama.cpp (commit `5f73971` o posterior con soporte NemoChonk) mediante `llama-server` con API compatible con OpenAI; no se han documentado vLLM, TGI ni Ollama para este GGUF.
+- Ficheros auxiliares: mmproj Q8_0 de 1,8 GB (visión, el usado en los tests), mmproj BF16 de 3,4 GB (sin probar) y draft MTP de 3,0 GB opcional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-GGUF-41B-203E-NVFP4 | 40,7B totales (203 expertos) | 256k | Pruning de expertos, GGUF NVFP4 | mistral-5-ecosystem-open-weight-license | Hugging Face (GGUF), llama.cpp |
-| ISTA-DASLab NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF | 95B totales (512 expertos) | no disponible | Cuantizacion a 2,25-3,25 bits, 28 GB | no disponible | Hugging Face, llama.cpp |
-| crponcelet/NemoChonk-41B-203E-NVFP4 (vLLM) | 40,7B totales (203 expertos) | no disponible | Mismo pruning, formato vLLM NVFP4 | mistral-5-ecosystem-open-weight-license | Hugging Face, vLLM |
-| Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) | 95B totales | no disponible | Modelo original completo | no disponible | Hugging Face (mistralai) |
-
-El autor recoge en su model card la comparacion clave: ISTA DASLab mantiene los 512 expertos a 2,25-3,25 bits y reporta 88,9% en GPQA Diamond para un archivo de 28 GB, frente al 73,7% de la version vLLM de este modelo.
+| Modelo | Parametros | Expertos | Contexto | GPQA Diamond | Tamaño archivo | Licencia |
+|---|---|---|---|---|---|---|
+| NemoChonk-GGUF-41B-203E-NVFP4 | ~40,7B totales | 203 de 512 | 256k | 73,7 % (vLLM) | 26,6 GB | mistral-5-ecosystem-open-weight-license |
+| ISTA-DASLab GGUF (referencia citada) | ~95B originales | 512 de 512 | No disponible | 88,9 % | 28 GB | No disponible en la información proporcionada |
+| Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview) | ~95B totales (~7B activos) | 512 de 512 | No disponible | 90,4 % | Peso completo, tamaño GGUF no disponible | Mistral 5 ecosystem open weight (versión de referencia) |
+| NemoChonk-41B-203E-NVFP4 (vLLM) | ~40,7B totales | 203 de 512 | No disponible | 73,7 % | No disponible | mistral-5-ecosystem-open-weight-license |
 
 ## Limitaciones y advertencias
-
-- Recuperacion factual debil: el autor indica explicitamente que no debe usarse para responder preguntas factuales de memoria y recomienda conectarlo a documentos propios o a busqueda. AA-Omniscience cae al 10,0% exact frente al 27,0% del original.
-- Perdida de rendimiento por pruning: GPQA Diamond baja de 90,4% a 73,7% y HMMT 2026 de 93,9% a 84,8% respecto al original, segun los datos de la version vLLM.
-- Riesgo de razonamiento sin conclusion: el autor advierte de que el modelo a veces razona sin concluir, por lo que recomienda siempre fijar un limite de tokens.
-- No apto para: decisiones medicas, legales, financieras o de seguridad, agentes desatendidos.
-- Cobertura de hardware: solo probado en RTX PRO 6000; sin datos en RTX 5090, Mac, AMD o CPU.
-- Idiomas: solo ingles y frances; no hay soporte declarado para castellano ni otras lenguas.
-- Licencia: mistral-5-ecosystem-open-weight-license, etiquetada como "other"; hay que revisar LICENSE.md para condiciones de uso comercial, que no se detallan en la informacion disponible.
-- Lanzamiento experimental: 0 descargas y 0 likes en el momento de la captura; no hay garantias de estabilidad ni de mantenimiento.
-- Benchmarks no reejecutados en GGUF: los numeros provienen de la version vLLM y pueden variar en la version llama.cpp.
-- Descargo del autor: trabajo independiente, no afiliado ni respaldado por Mistral o NVIDIA.
+- Release experimental: el autor no recomienda su uso para decisiones médicas, legales, financieras o de seguridad, ni para agentes desatendidos.
+- Recuerdo factual débil: no debe usarse para responder preguntas factuales de memoria; se aconseja conectarlo a documentos o búsqueda (RAG o herramientas).
+- Los benchmarks publicados corresponden a la versión vLLM, no al GGUF; pueden existir pequeñas diferencias de rendimiento.
+- Alucinaciones: la advertencia sobre recuerdo factual y el consejo de fijar siempre un límite de tokens (el modelo a veces razona sin concluir) indican riesgo de respuestas no fiables o divagaciones.
+- La poda de expertos reduce la puntuación de forma sustancial frente al original (GPQA Diamond de 90,4 % a 73,7 %, HMMT de 93,9 % a 84,8 %, AA-Omniscience de 27,0 % a 10,0 % exacto).
+- Idiomas limitados a inglés y francés; no se menciona soporte de castellano.
+- Hardware probado únicamente en RTX PRO 6000; no hay datos de RTX 5090, Apple Silicon, AMD ni CPU.
+- Licencia "mistral-5-ecosystem-open-weight-license" con etiqueta "other": es necesario revisar el archivo LICENSE.md para conocer restricciones de uso comercial.
+- La conversión de capas lineales de FP8 a Q8_0 introduce un error relativo de ~0,55 % en las capas medidas.
+- Para rehacer la conversión se necesita un parche (en `conversion/`); para ejecutar el modelo no.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/crponcelet/NemoChonk-GGUF-41B-203E-NVFP4
-- Version vLLM del mismo pruning: https://huggingface.co/crponcelet/NemoChonk-41B-203E-NVFP4
-- Modelo original Mistral 5 Nano: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Builds GGUF alternativos de ISTA DASLab: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
-- Comparativa pruning frente a menos bits: https://huggingface.co/crponcelet/NemoChonk-41B-203E-NVFP4#pruning-or-fewer-bits
-- Evaluacion completa de la version vLLM: https://huggingface.co/crponcelet/NemoChonk-41B-203E-NVFP4#evaluation
-- Tab de discusiones y resultados de la comunidad: https://huggingface.co/crponcelet/NemoChonk-GGUF-41B-203E-NVFP4/discussions
-- Version francesa de la model card: https://huggingface.co/crponcelet/NemoChonk-GGUF-41B-203E-NVFP4/README.fr.md
-- Repo de llama.cpp: https://github.com/ggml-org/llama.cpp (mencionado en la model card como motor; el commit probado es `5f73971`)
+- Modelo en Hugging Face: https://huggingface.co/crponcelet/NemoChonk-GGUF-41B-203E-NVFP4
+- Archivos del repositorio: https://huggingface.co/crponcelet/NemoChonk-GGUF-41B-203E-NVFP4/tree/main
+- Discusiones y resultados de la comunidad: https://huggingface.co/crponcelet/NemoChonk-GGUF-41B-203E-NVFP4/discussions
+- Versión vLLM (modelo base): https://huggingface.co/crponcelet/NemoChonk-41B-203E-NVFP4
+- Evaluación y comparación de la versión vLLM: https://huggingface.co/crponcelet/NemoChonk-41B-203E-NVFP4#evaluation
+- Alternativa GGUF de ISTA DASLab citada en la model card: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+- Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview

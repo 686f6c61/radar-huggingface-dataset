@@ -2,95 +2,98 @@
 
 ## Resumen
 
-XeWay/Qwen4-35B-A3B-AutoRound-Native-INT3 es un empaquetado cuantizado en formato propietario XeWay Native del modelo Qwen4-35B-A3B de Qwen, un transformer disperso (MoE) de 35.000 millones de parametros totales con 3.000 millones activos por token, pensado para ejecutarse en una unica GPU Intel Arc (familias Alchemist y Battlemage) mediante el motor de inferencia local XeWay. El paquete ha sido generado por el usuario XeWay a partir de la revision `98de0d6ff9b8407189f1f2c6d505c1c3243fdb3d` de la cuantizacion AutoRound W4A16 `intel-ai/Qwen4-35B-A3B-W4A16-BF16PLE-AutoRound`, y re-cuantiza los expertos enrutados a 3 bits (AutoRound3, grupo de 128 con codigos afines de 3 bits y escala/sesgo FP16, 3,25 bits por peso).
+XeWay/Qwen4-35B-A3B-AutoRound-Native-INT3 es un empaquetado de cuantizacion en formato propietario XeWay Native (variante `xeway-native-auto-round-v1`, arquitectura `qwen4exp`) del modelo Qwen4-35B-A3B de Qwen, en su version previamente cuantizada por Intel (intel-ai/Qwen4-35B-A3B-W4A16-BF16PLE-AutoRound). Lo publica el usuario XeWay, autor del motor de inferencia homonimo orientado a GPU Intel Arc (Alchemist y Battlemage), con API compatible con OpenAI y Anthropic.
 
-El interes practico reside en que comprime el modelo a 40,6 GB (37,9 GiB) de repo y permite que un unico acelerador Intel Arc de 32 GB aloje todos los expertos enrutados, delegando en RAM del sistema los expertos que no caben cuando la tarjeta es mas pequena. Incluye ademas la torre de vision nativa de Qwen3-VL (entrada de imagen y video), un drafter MTP propio para decodificacion especulativa, la tabla n-gram por capa del modelo (PLE) en `ple.bin` y el tokenizador BPE de Qwen4. El contexto maximo declarado alcanza 1.048.576 tokens y la licencia es Apache 2.0.
+El modelo base es un Mixture-of-Experts de 35.000 millones de parametros totales con 3.000 millones activos por token, que ademas incorpora vision y video mediante una torre Qwen3-VL, un drafter MTP propio para decodificacion especulativa y una tabla de n-gramas por capa (PLE) de unos 20.500 millones de parametros. El pack reduce los expertos enrutados a AutoRound3 group-128 a 3,25 bits por peso, de modo que el conjunto completo ocupa 40,6 GB (37,9 GiB) repartidos en ficheros `.bin` propios, y permite ejecutar el modelo en una sola tarjeta Intel Arc de 32 GB con desbordamiento a RAM del sistema.
 
-Es relevante ahora porque la cuantizacion a 3 bits del camino MoE mantiene los tensores densos criticos en Q8_0 y deja los expertos en codigos afines, reduciendo el peso total sin tocar la ruta densa del modelo, algo que las herramientas habituales (llama.cpp, vLLM) no pueden cargar en este formato.
+Su relevancia es acotada pero clara: es una de las pocas rutas practicas para servir un MoE multimodal de 35B en hardware Intel Arc de consumo o gama profesional, sacrificando portabilidad (no hay GGUF ni safetensors para llama.cpp o vLLM) a cambio de encajar los expertos en VRAM. El repositorio es muy reciente (creado el 28 de diciembre de 2026), con 0 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE dispersa (transformer con GDN, QSA y hyper-connections de 4 streams), torre de vision Qwen3-VL y drafter MTP; identificador XeWay `qwen4exp` |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B por token (8 expertos enrutados + 1 compartido por token) |
-| Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`); configuracion generada inicial de 131.072; planificador de ajuste propone 256K × 1 en 32 GB |
-| Tipos de cuantizacion | Expertos enrutados AutoRound3 grupo-128 (3,25 bpw); proyecciones Q8_0 (8,5 bpw); router, hyper-connections y normas en BF16/F32/F16; tabla n-gram Q8_0; output head Q8_0; embedding BF16; drafter MTP Q8_0; media ~5,59 bpw con tabla n-gram y ~3,89 bpw sin ella |
+| Arquitectura | Transformer MoE multimodal con expertos enrutados, atencion con GDN/QSA, hyper-connections de 4 flujos, tabla PLE de n-gramas por capa y torre de vision Qwen3-VL; identificador XeWay `qwen4exp` |
+| Parametros totales | 35B en el modelo base (3B activos por token en los expertos enrutados); la tabla PLE anade unos 20,5B parametros de lookup |
+| Parametros activos | 3B (8 expertos activos + 1 compartido por token, sobre 256 expertos y 40 capas) |
+| Longitud de contexto | Hasta 1.048.576 tokens con `--max-context`; configuracion generada por defecto de 131.072; el planificador de ajuste ofrece 256K en una tarjeta de 32 GB |
+| Tipos de cuantizacion | Expertos enrutados AutoRound3 group-128 affine (3,25 bpw); proyecciones Q8_0 (8,5 bpw); router, hyper-connections, normas y tensores pequenos en BF16/F32/F16; head de salida Q8_0; embeddings BF16; tabla PLE Q8_0; drafter MTP en Q8_0 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | XeWay Native (`xeway-native-auto-round-v1`): `dense.bin` + `index.txt` (930 tensores densos), `experts.bin` + `native_experts.txt`, `ple.bin`, `mtp-rt/`, `vision.safetensors`, `tokenizer/`, `xeway_model.json`, `model.meta`; sin GGUF ni safetensors unicos |
-| Capa de vision | Qwen3-VL nativa: 334 tensores, 27 bloques, dimension de proyeccion 2048; lineales BF16 y normas/sesgos/embeddings F32 (902.834.224 B) |
-| Drafter | Bloque 40 del propio modelo: 26 tensores densos (67.713.024 B) + expertos Q8_0 (256 expertos, 855.638.016 B) |
-| Tabla n-gram por capa (PLE) | 160.003.584 filas × 128, Q8_0 (`ple.bin`, 21.760.487.424 B / 20,27 GiB) |
-| Exclusiones | No se ha publicado ninguna de arquitectura interna detallada (dims, cabezas, capas explicitas) mas alla de las 40 capas × 256 expertos mencionadas; parametros activos "3B" es dato del autor |
+| Formato de pesos | XeWay Native (`xeway-native-auto-round-v1`): `dense.bin` + `index.txt`, `experts.bin` + `native_experts.txt`, `ple.bin`, `mtp-rt/`, `vision.safetensors`, `tokenizer/`; sin GGUF ni shards safetensors estandar |
+
+Datos adicionales del pack: media de bits por peso sobre el modelo de lenguaje (sin drafter ni vision) de aproximadamente 5,59 con la tabla PLE y 3,89 sin ella. Tamano total del repositorio: 40,6 GB (37,9 GiB). El fichero `ple.bin` ocupa 21.760.487.424 bytes (20,27 GiB) y contiene 160.003.584 filas x 128. El head de salida Q8_0 ocupa 540.344.320 bytes y los embeddings BF16 1.017.118.720 bytes. Las 251 filas de proyeccion Q8_0 suman 2.033.254.400 bytes. El drafter `mtp-rt/` tiene 26 tensores densos (67.713.024 bytes) mas 256 expertos Q8_0 (855.638.016 bytes). La torre de vision tiene 334 tensores, 27 bloques y dimension de proyeccion 2048 (902.834.224 bytes). SHA-256 de `xeway_model.json`: `4f17d8a4a14dae89faebe923ed6deab6a0fd4fbe0a259ebd2050609519ed5593`; de `experts.bin`: `6a739b678456e5f8ed6a1ace45f1dab8e0e6ba6df86bd07614fc144bfce84e52`.
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer MoE de 35B parametros totales con 3B activos por token, con 40 capas y 256 expertos enrutados por capa (8 activos mas 1 compartido por token) segun la descripcion del paquete. Ademas de la atencion convencional incorpora bloques GDN (gate/linear/dense attention) y QSA (query-side attention), junto con hyper-connections de 4 streams, todas las cuales se conservan en BF16/F32/F16 o Q8_0 segun la capa. El modelo dispone tambien de una tabla n-gram por capa que asigna un embedding en funcion del hash de los ultimos tres tokens en 8 cabezas de ~10 millones de filas cada una, sumando la fila al estado de entrada de la capa; la tabla tiene unos 20,5B parametros pero solo se leen unas pocas filas por token, por lo que el almacenamiento (20,27 GiB en `ple.bin`) puede residir en RAM del sistema (`--ple-io ram`).
+El pack deriva de Qwen/Qwen4-35B-A3B a traves de la revision `98de0d6ff9b8407189f1f2c6d505c1c3243fdb3d` de intel-ai/Qwen4-35B-A3B-W4A16-BF16PLE-AutoRound, una cuantizacion W4A16 realizada con AutoRound. Sobre esa base, XeWay reempaqueta los tensores: mantiene BF16/F32/F16 en router, parametros alfa/beta de GDN, hyper-connections y normas, pasa proyecciones de atencion, GDN, QSA, expertos compartidos y head de salida a Q8_0, y comprime unicamente los expertos enrutados a AutoRound3 group-128 (128 codigos afines de 3 bits mas escala y sesgo FP16 por cada 128 valores). Los expertos del drafter MTP permanecen en Q8_0.
 
-No se dispone de datos publicados sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si el modelo base paso por RLHF/DPO o metodos de alineacion. El paquete incluye el drafter MTP (bloque 40) que permite decodificacion especulativa con verificacion contra la salida del modelo (la salida greedy es identica con `--spec 4 --draft mtp` y con `--spec 0`, segun el autor). La torre de vision corresponde a la arquitectura Qwen3-VL y acepta imagenes y video via API (el servidor muestrea el video en frames con marca de tiempo).
+La arquitectura del modelo base combina capas MoE (40 capas x 256 expertos, 8 activos mas 1 compartido por token) con mecanismos de atencion GDN y QSA, hyper-connections de 4 flujos y una tabla PLE (per-layer n-gram embedding) indexada por el hash de los tres ultimos tokens en 8 cabezas de unos 10 millones de filas, cuyas filas se suman a la entrada de cada capa. Esa tabla tiene 20,5B parametros pero se comporta como lookup: solo se leen unas pocas filas por token, por lo que puede residir en RAM del sistema en lugar de VRAM. Para decodificacion especulativa se incluye el bloque 40 del propio modelo como drafter MTP, con configuracion por defecto `--spec 4 --draft mtp`, y los tokens propuestos se verifican contra la salida del modelo, de modo que la salida greedy no cambia al activar o desactivar el drafting.
+
+No se dispone de informacion sobre el corpus de entrenamiento del modelo base (numero de tokens, composicion, uso de RLHF o DPO), ya que la model card se centra exclusivamente en el formato de empaquetado y la cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto en modo chat con protocolo compatible OpenAI y Anthropic segun el motor XeWay.
-- Entrada multimodal de imagen y video (imagen-texto-a-texto), con torre de vision Qwen3-VL y muestreo temporal de video en el servidor.
-- Razonamiento multi-paso y modo conversacional con multiples chats simultaneos.
-- Decodificacion especulativa con el propio drafter MTP para reducir latencia.
-- Contexto largo de hasta 1.048.576 tokens (`--max-context`); planificador de ajuste con 256K × 1 en 32 GB.
-- Cache KV comprimible con `--kv int8`.
-- Sin datos publicados de soporte de tool calling/function calling, agentes, codigo, matematicas o idiomas concretos.
+- Generacion de texto y razonamiento en un MoE de 35B con 3B activos por token.
+- Entrada multimodal de imagen y video: torre de vision nativa en formato Qwen3-VL (27 bloques, proyeccion 2048); el servidor muestrea el video en fotogramas con marca de tiempo.
+- Decodificacion especulativa con drafter MTP integrado, con salida greedy identica respecto a no usar drafting.
+- Contexto muy largo, hasta 1.048.576 tokens, con KV cache cuantizable en int8 mediante `--kv int8`.
+- Servido mediante API compatible con OpenAI y Anthropic a traves del motor XeWay, con soporte de multiples chats simultaneos.
+- Capacidad de ejecucion con desbordamiento a RAM del sistema: los expertos que no caben en la tarjeta permanecen en memoria principal, y la tabla PLE puede leerse desde disco o mantenerse en RAM con `--ple-io ram`.
+- Paralelismo multi-tarjeta: tensor parallel a dos tarjetas (`xeway set <id> layout tensor` o `xeway halves <id>`), layer split, replicas y tarjeta auxiliar.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling ni protocolo de agentes.
 
 ## Casos de uso
 
-- Gestion de conversaciones documentales extensas: con hasta 1.048.576 tokens de contexto y `--kv int8`, el modelo puede ingerir manuales o expedientes largos y mantener el hilo sin truncar; la tabla n-gram y la arquitectura MoE mantienen el coste por token en 3B activos.
-- Analisis de imagenes y video en local: la torre Qwen3-VL permite subir capturas, diagramas o video (muestreado en frames con timestamp) a un endpoint compatible OpenAI en la propia tarjeta Intel Arc sin salida a la nube.
-- Despliegue de chat multi-sesion en una unica estacion de trabajo: XeWay expone API compatible OpenAI y Anthropic y permite replicas y split por capas, algo util para equipos con varias tarjetas Arc o una sola de 32 GB compartiendo varios chats.
-- Asistencia de codigo y razonamiento offline en entornos aislados: al ser Apache 2.0 y correr sobre hardware Intel Arc, es una opcion viable para portatiles o estaciones con Battlemage o Alchemist sin GPU NVIDIA, usando el drafter MTP para bajar la latencia de generacion.
-- Investigacion y evaluacion de cuantizacion a 3 bits en MoE: el repositorio publica el SHA-256 de cada archivo, la composicion exacta por tensor y la comparacion INT4/INT3/INT2, lo que sirve como referencia reproducible de calidad y tamano de cuantizacion en modelos de codigos afines.
-- Analisis de capturas de pantalla o interfaces en pipelines de automatizacion local: entrada de imagen + chat con protocolo compatible con OpenAI permite integrar el modelo en un flujo de extraccion de informacion visual sobre hardware Intel Arc sin dependencia de vLLM o llama.cpp.
+- Asistente multimodal local sobre Intel Arc: el modelo acepta imagenes y video en peticiones de chat con API compatible con OpenAI, de modo que puede sustituir a un endpoint en la nube en flujos de analisis de capturas, documentos escaneados o grabaciones muestreadas en fotogramas, manteniendo el dato en hardware propio.
+- Atencion al cliente con contexto muy largo: con hasta 1.048.576 tokens de ventana y KV cache en int8, cabe el historial completo de una conversacion extensa o el manual de producto entero en el mismo prompt sin truncado agresivo.
+- Procesamiento de documentos tecnicos extensos: combinando la ventana de contexto con la entrada de imagen, se pueden pasar paginas escaneadas o diagramas junto a su texto y pedir resumenes o extraccion estructurada en una sola pasada.
+- Servicio multichat en una sola tarjeta de 32 GB: con el pack INT3 los 16,61 GB de expertos caben en VRAM junto al camino denso, y el servidor XeWay gestiona varias conversaciones concurrentes con un planificador de ajuste que propone 256K de contexto.
+- Despliegue en estaciones Intel Arc de gama profesional: en tarjetas con menos de 32 GB el exceso de expertos queda en RAM del sistema, lo que permite servir el modelo en equipos con 24 GB de VRAM y memoria principal amplia sin cambiar de modelo ni de runtime.
+- Escalado horizontal por replicas o tensor parallel: para reducir latencia por peticion se puede partir el modelo en dos tarjetas Arc y, para aumentar concurrencia, desplegar replicas con reparto por capas.
+- Analisis de video muestreado: el servidor divide la entrada de video en fotogramas con marca de tiempo, adecuado para revision de grabaciones de vigilancia, inspeccion de lineas de produccion o material de formacion con transcripcion anotada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo documenta datos de ingenieria (tamanos de archivo, bits por peso, SHA-256 y layouts recomendados) y no incluye metricas como MMLU, HumanEval, GSM8K o ninguna evaluacion comparativa.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el paquete INT3 ocupa 40,6 GB (37,9 GiB) en almacenamiento; segun el autor, una tarjeta Intel Arc de 32 GB puede alojar la ruta densa y todos los expertos enrutados de 16,61 GB en el caso del paquete INT4. En tarjetas mas pequenas los expertos que no caben permanecen en RAM del sistema.
-- La tabla n-gram (20,27 GiB) se lee por defecto del archivo; con `--ple-io ram` reside en memoria del sistema, aliviando la VRAM. Solo se leen unas pocas filas por token.
-- GPUs objetivo: Intel Arc Alchemist y Battlemage (unica familia soportada por XeWay). No se documenta soporte en NVIDIA, AMD ni Apple Silicon dentro de esta informacion.
-- No cabe en GPUs de consumo convencionales de 8/16/24 GB sin recurrir a la ruta de expertos en RAM del sistema.
-- Despliegue: exclusivamente mediante el motor XeWay (repositorio `WelcomeToTheWeb/XeWay`), con API compatible OpenAI y Anthropic. No hay soporte en vLLM, llama.cpp ni Ollama: el formato `xeway-native-auto-round-v1` no es GGUF ni safetensors estandar.
-- Opciones de paralelismo: dos tarjetas en tensor parallel (`xeway set <id> layout tensor` o `xeway halves <id>`), split por capas, replicas y tarjeta auxiliar.
-- Latencia y throughput: no disponible; el autor no publica cifras de tokens por segundo. La decodificacion especulativa con `--spec 4 --draft mtp` se ofrece como mecanismo para reducir latencia, con la garantia de salida greedy identica con y sin drafting.
+- VRAM en una sola tarjeta: el pack completo ocupa 40,6 GB (37,9 GiB) en disco; en una Intel Arc de 32 GB caben el camino denso y los 16,61 GB de expertos. En tarjetas menores, los expertos que no caben permanecen en RAM del sistema.
+- La tabla PLE (`ple.bin`, 20,27 GiB) se lee por defecto desde disco y solo se consultan unas pocas filas por token; con `--ple-io ram` ResIDE en memoria principal.
+- GPU soportadas: Intel Arc Alchemist y Battlemage con el motor XeWay. No se documenta soporte para NVIDIA (A100, H100, RTX 4090) ni AMD en la informacion disponible.
+- Opciones de despliegue: exclusivamente XeWay (libreria `xeway`, formato `xeway-native-auto-round-v1`); no hay GGUF ni shards safetensors estandar, por lo que no es ejecutable con llama.cpp, vLLM, TGI u Ollama.
+- Recomendaciones de contexto segun hardware: configuracion generada con 131.072 tokens por defecto; el planificador de ajuste ofrece 256K x 1 en una tarjeta de 32 GB; `--kv int8` reduce el coste del KV cache.
+- Latencia y throughput: no disponibles. La decodificacion especulativa con `--spec 4 --draft mtp` esta activada por defecto y no altera la salida greedy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Cuantizacion disponible | Motor | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| XeWay/Qwen4-35B-A3B-AutoRound-Native-INT3 | 35B | 3B | Hasta 1.048.576 | AutoRound3 + Q8_0 + BF16/F32 | XeWay (Intel Arc) | Apache 2.0 | Hugging Face (este repo) |
-| XeWay/Qwen4-35B-A3B-AutoRound-Native-INT2 | 35B | 3B | Hasta 1.048.576 | AutoRound2 grupo-128, 2,25 bpw (36,6 GB) | XeWay (Intel Arc) | Apache 2.0 | Hugging Face (`XeWay/Qwen4-35B-A3B-AutoRound-Native-INT2`) |
-| XeWay/Model-INTx-Autoround | 35B | 3B | No disponible en este paquete; referencia INT4 44,2 GB | AutoRound4 grupo-128, 4,125 bpw | XeWay (Intel Arc) | Apache 2.0 | Hugging Face (`XeWay/Model-INTx-Autoround`) |
-| intel-ai/Qwen4-35B-A3B-W4A16-BF16PLE-AutoRound | 35B | 3B | No disponible | AutoRound W4A16 | AutoRound / no especificado | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| XeWay/Qwen4-35B-A3B-AutoRound-Native-INT3 (este) | 35B (3B activos); expertos 3,25 bpw | Up to 1.048.576 tokens | XeWay Native; solo XeWay | Apache 2.0 | Repo Hugging Face, 0 descargas, 1 like |
+| XeWay/Qwen4-35B-A3B-AutoRound-Native-INT4 | 35B (3B activos); expertos 4,125 bpw | Up to 1.048.576 tokens | XeWay Native; 44,2 GB | Apache 2.0 | Repo Hugging Face |
+| XeWay/Qwen4-35B-A3B-AutoRound-Native-INT2 | 35B (3B activos); expertos 2,25 bpw | Up to 1.048.576 tokens | XeWay Native; 36,6 GB | Apache 2.0 | Repo Hugging Face |
+| intel-ai/Qwen4-35B-A3B-W4A16-BF16PLE-AutoRound | 35B (3B activos); W4A16 | No disponible en esta ficha | Checkpoint AutoRound W4A16 | No disponible en esta ficha | Repo Hugging Face (revision `98de0d6...`) |
+| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) | No disponible en esta ficha | Pesos del modelo original | No disponible en esta ficha | Repo Hugging Face |
 
-Las comparaciones con modelos de la misma categoria (otros 35B MoE como Qwen3-30B-A3B o Mixtral) no estan disponibles en la informacion proporcionada; los datos solo permiten comparar dentro de la propia familia de empaquetados XeWay e Intel.
+No se dispone en la informacion proporcionada de datos de rendimiento comparativo entre estas variantes; las diferencias documentadas son de tamano (36,6 GB / 40,6 GB / 44,2 GB) y de bits por peso en los expertos (2,25 / 3,25 / 4,125 bpw).
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 3 bits de los expertos enrutados, aunque mantiene los tensores densos en Q8_0 y BF16/F32, introduce perdida de precision frente al modelo base Qwen4-35B-A3B; el autor no publica evaluacion de degradacion.
-- Formato propietario: no se puede cargar en llama.cpp, vLLM, TGI, Ollama ni otras herramientas habituales; obliga a usar XeWay y, por tanto, hardware Intel Arc.
-- La tabla n-gram de 20,5B parametros consume 20,27 GiB en disco; sin `--ple-io ram` o con tarjetas pequenas, hay que prestar atencion al intercambio con RAM del sistema.
-- No hay cifras de benchmarks ni de sesgos publicadas; no se conocen los idiomas soportados ni el alcance de alucinacion o calidad en tareas concretas (codigo, matematicas).
-- El modelo solo declara licencia Apache 2.0 en el paquete; las obligaciones concretas de atribucion del modelo base Qwen4-35B-A3B y del checkpoint AutoRound de Intel no se detallan en la informacion disponible.
-- El repositorio se ha creado y actualizado el mismo dia (28 de diciembre de 2026), con 0 descargas y 0 likes: no existe validacion de terceros ni evidencia publica de estabilidad.
-- El autor afirma que la salida greedy es identica con y sin drafting, pero no se han publicado pruebas reproducibles.
-- Al ser un empaquetado de terceros sobre un checkpoint Intel, cualquier regresion de calidad respecto a la revision original `98de0d6ff9b8407189f1f2c6d505c1c3243fdb3d` no esta documentada.
+- Dependencia exclusiva del runtime: el pack usa el formato propietario XeWay Native (`xeway-native-auto-round-v1`, arquitectura `qwen4exp`), sin GGUF ni safetensors de pesos estandar; no se puede ejecutar en llama.cpp, vLLM, TGI, Ollama ni en GPU NVIDIA o AMD.
+- Hardware fijado a Intel Arc: requiere tarjetas Alchemist o Battlemage y el motor XeWay; la configuracion por defecto del autor asume 32 GB de VRAM para retener todos los expertos.
+- La cuantizacion INT3 group-128 en los expertos enrutados introduce error de cuantizacion adicional respecto al checkpoint AutoRound W4A16 de Intel y a los pesos originales; no se publican evaluaciones de degradacion en esta informacion.
+- Cuantizar el KV cache en int8 (`--kv int8`) es una opcion adicional que puede afectar a la precision del contexto largo; no se documentan mediciones al respecto.
+- El repositorio es muy reciente (creado y actualizado el 28 de diciembre de 2026) con 0 descargas y 1 like, y la model card no documenta evaluaciones de calidad, seguridad ni sesgos.
+- No hay informacion sobre idiomas soportados, por lo que no se puede garantizar un buen comportamiento en castellano o en otros idiomas distintos del ingles sin verificar.
+- No se documentan capacidades de tool calling, function calling ni agentes; no se pueden asumir en produccion.
+- La integridad del pack depende de ficheros grandes (`ple.bin`, 20,27 GiB; `experts.bin`) con SHA-256 publicados en `xeway_model.json`; conviene verificarlos tras la descarga.
+- La licencia Apache 2.0 declarada en el repo debe contrastarse con la del modelo base Qwen4-35B-A3B y con la del checkpoint de Intel, cuyas condiciones no aparecen en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/XeWay/Qwen4-35B-A3B-AutoRound-Native-INT3
-- Motor de inferencia XeWay: https://github.com/WelcomeToTheWeb/XeWay
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint AutoRound de Intel: https://huggingface.co/intel-ai/Qwen4-35B-A3B-W4A16-BF16PLE-AutoRound
-- Variante INT4: https://huggingface.co/XeWay/Model-INTx-Autoround
+- Variante INT4: https://huggingface.co/XeWay/Qwen4-35B-A3B-AutoRound-Native-INT4
 - Variante INT2: https://huggingface.co/XeWay/Qwen4-35B-A3B-AutoRound-Native-INT2
+- Checkpoint de partida (Intel): https://huggingface.co/intel-ai/Qwen4-35B-A3B-W4A16-BF16PLE-AutoRound
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Motor de inferencia XeWay: https://github.com/WelcomeToTheWeb/XeWay

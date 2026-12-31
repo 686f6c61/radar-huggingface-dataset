@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Qwen3-4B-IFStruct es un ajuste fino de Qwen/Qwen3-4B orientado a un unico objetivo: seguir instrucciones de salida estructurada en JSON y YAML con precision estricta sobre nombres de campo, tipos, rangos numericos, valores permitidos, longitudes de lista, objetos envolventes y bloques de codigo. Lo publica el usuario wangmingye0119 bajo licencia Apache 2.0 y esta disponible en formato safetensors (pesos completos fusionados tras QLoRA) y GGUF (incluida una cuantizacion Q8_0 usada para la evaluacion).
+Qwen3-4B-IFStruct es un ajuste fino (fine-tuning) de Qwen/Qwen3-4B orientado a una tarea muy concreta: seguir instrucciones de salida estructurada en JSON y YAML de forma estricta, respetando nombres de campo, tipos, rangos numericos, valores permitidos, longitudes de lista, objetos envolventes y bloques de codigo. Lo publica el usuario wangmingye0119, que lo entrena mediante QLoRA y DPO sobre datos sinteticos generados con el propio Qwen3-4B, en un portatil con una RTX 5060 de 8 GB.
 
-El modelo parte de la arquitectura Qwen3-4B de 4.000 millones de parametros y fue entrenado integramente en un portatil con una RTX 5060 de 8 GB mediante QLoRA en rango 32, con rondas de datos sinteticos seguidas de optimizacion por preferencias (DPO) y una extrapolacion final de pesos sin entrenamiento adicional. La ultima ronda reporta 91,40 sobre 100 en IFStruct v1.0 (2.000 prompts, 1.828 respuestas validas), frente a los 83,15 de la primera ronda.
+La relevancia del modelo esta en su especializacion: en lugar de competir en capacidades generales, optimiza el cumplimiento estricto de esquemas, un requisito habitual en pipelines de extraccion de datos, validacion de formularios y generacion de configuraciones. El autor reporta 91,40 sobre el benchmark IFStruct v1.0 (1.828 de 2.000 prompts), frente a 83,15 en la primera ronda del ajuste, con una licencia Apache 2.0 permisiva y pesos disponibles en safetensors y GGUF.
 
-Su relevancia es acotada pero concreta: para pipelines que exigen conformidad estricta con un esquema de salida, este modelo ofrece una alternativa especializada sobre Qwen3-4B a la REVISION CONSTRAINED DECODING, aunque a costa de no medir capacidades generales y de posibles regresiones fuera de dominio.
+El modelo se distribuye con 587 descargas y 1 like en el momento de la consulta, con un repositorio de 12,3 GB que incluye multiples formatos de pesos. El autor advierte explicitamente de que la evaluacion no es completamente ciega y de que las capacidades generales no se han medido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen/Qwen3-4B) |
-| Parametros totales | 4B (modelo base Qwen3-4B; alcance del recuento sin verificar segun la ficha de Hugging Face) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (Q8_0 confirmado en el repo); configuracion nf4 usada durante el entrenamiento QLoRA |
-| Idiomas soportados | Ingles (tag de la ficha: en) |
+| Arquitectura | Transformer derivada de Qwen3-4B (detalles de capas no disponibles) |
+| Parametros totales | 4B (segun el nombre del modelo base Qwen3-4B; cifra no verificada en la model card) |
+| Parametros activos | No aplica (no es MoE; no disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Safetensors (pesos fusionados sin cuantizar), GGUF Q8_0 incluido en el repositorio; otras cuantizaciones no disponibles |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | Safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura y el tamano de Qwen/Qwen3-4B y anade un ajuste QLoRA (cuantizacion nf4, rango 32) fusionado en los pesos completos. El entrenamiento es exclusivamente supervisado y por preferencias sobre tareas sinteticas generadas con un generador propio de temas, listas de campos y listas de opciones: los contenidos se produjeron con Qwen3-4B en decodificacion restringida, se renderizaron por codigo y solo se conservaron las muestras que el validador de IFStruct acepto.
+El modelo parte de Qwen/Qwen3-4B y se ajusta con QLoRA en cuantizacion nf4 con rango 32, fusionando posteriormente los adaptadores en los pesos completos. Los datos de entrenamiento son tareas sinteticas generadas por un generador propio con temas, listas de campos y listas de opciones propias: el contenido lo redacta el propio Qwen3-4B con decodificacion restringida, se renderiza mediante codigo y solo se conserva si el validador de IFStruct lo acepta.
 
-El proceso consta de seis rondas documentadas: ronda 1 con 2.047 ejemplos y 2 epocas; ronda 2 con 1.928 ejemplos y 1 epoca incluyendo fallos de la ronda 1; ronda 3 con DPO sobre unos 150 pares (respuesta correcta frente a respuesta erronea propia); ronda 4 con 3.304 ejemplos y 1 epoca seguida de DPO sobre 265 pares; ronda 5 con DPO sobre 219 pares nuevos; y ronda 6 sin entrenamiento, mediante extrapolacion de pesos (ronda 5 + 1,0 x (ronda 5 - modelo de ronda 4 antes de su DPO)), con el factor 0,5 o 1,0 seleccionado sobre tareas propias y verificado en un conjunto fresco de 600. Destaca como innovacion tecnica propia la extrapolacion de tareas (task arithmetic) como sustituto de un entrenamiento adicional.
+El proceso se desarrollo en varias rondas. La primera uso 2.047 ejemplos durante 2 epocas; la segunda, 1.928 ejemplos durante 1 epoca incluyendo las tareas falladas en la primera ronda. La tercera introdujo entrenamiento por preferencias (DPO) sobre unas 150 parejas de respuesta correcta y respuesta erronea del propio modelo. La cuarta anadio 3.304 ejemplos durante 1 epoca y DPO sobre 265 parejas; la quinta, DPO sobre 219 parejas nuevas. La sexta ronda no contiene entrenamiento adicional: los pesos se extrapolaron como ronda 5 + 1,0 x (ronda 5 - modelo de ronda 4 antes de su DPO), con el factor 0,5 o 1,0 elegido sobre tareas propias y comprobado en un conjunto nuevo de 600.
 
 ## Capacidades
 
-- Generacion de texto con ad hoc a formatos: salida conforme a esquemas JSON y YAML con nombres de campo, tipos, rangos numericos, valores permitidos y longitudes de lista exactos.
-- Control de elementos estructurales: objetos envolventes y bloques de codigo (code fences) segun lo pida la instruccion.
-- Generacion condicionada por esquema en tareas sinteticas con listas de opciones extensas y rangos numericos amplios.
-- Modo de pensamiento desaconsejado: la tarjeta indica usar `enable_thinking=False`.
-- Capacidad multilingue: limitada al ingles segun los tags de la ficha.
-- No hay datos sobre tool calling, function calling ni comportamiento de agente en la informacion disponible.
+- Generacion de texto e instrucciones de salida estructurada en JSON y YAML con cumplimiento estricto de campos, tipos, rangos numericos, valores permitidos, longitudes de lista, objetos envolventes y bloques de codigo.
+- Cumplimiento de esquemas validables automaticamente mediante el evaluador IFStruct.
+- Conversacion y generacion de texto en ingles (pipeline text-generation, tag conversational).
+- Compatible con endpoints (tag endpoints_compatible).
+- Soporte de modo en etiquetas think heredado de Qwen3, aunque el autor recomienda desactivarlo (enable_thinking=False) para esta tarea.
+- Soporte de tool calling, agentes, multilingue, vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Validacion de extraccion de datos en pipelines de ingesta: el modelo devuelve JSON con tipos y rangos respetados, lo que permite validar contra esquema sin decodificacion restringida adicional y reducir reintentos en ETL.
-- Generacion de configuraciones YAML para herramientas internas: al respetar objetos envolventes y valores permitidos, la salida puede cargarse directamente en CI sin capas de reparacion.
-- Formularios estructurados en aplicaciones de backoffice: conversiones de texto libre a JSON con longitudes de lista y valores enumerados fijos, utiles para integrar con APIs existentes.
-- Relleno de plantillas de informes tecnicos: los campos de texto largo permiten anotaciones narrativas dentro de un esquema fijo, aunque con la caveat de repeticiones en textos muy largos.
-- Evaluacion y benchmarking de conformidad estructural: sirve como referencia especializada para comparar tasas de conformidad frente a decodificacion restringida o modelos generalistas.
-- Pruebas de pipelines de CI/CD en local: disponible en GGUF (incluido Q8_0), puede ejecutarse con llama.cpp en una GPU consumer de 8 GB para tests de integracion de formatos antes de desplegar.
-- Extraccion en entorno de baja latencia con llama.cpp servido en paralelo: la evaluacion oficial se ejecuto con 8 peticiones paralelas sobre Q8_0, lo que documenta un perfil de despliegue ligero.
+- Extraccion de datos estructurados en pipelines ETL: recibir texto no estructurado y producir JSON validado contra un esquema con tipos y rangos controlados, aprovechando que el modelo fue entrenado especificamente para respetar restricciones de campo y valor.
+- Generacion de configuraciones YAML para infraestructura o aplicaciones: el modelo enuncia que sigue instrucciones sobre nombres de campo, valores permitidos y anidamiento, lo que reduce la necesidad de postprocesado y validadores adicionales.
+- Rellenado automatico de formularios y pasarelas de validacion: en encuestas o backends con reglas de campos obligatorios, listas cerradas y rangos de valores, el modelo puede generar respuestas que pasen la validacion al primer intento, algo relevante cuando reintentar es costoso.
+- Produccion de respuestas para APIs que exigen contrato rigido: endpoints que devuelven objetos con envolventes concretos y listas de longitud fija, donde el modelo esta entrenado para respetar objectos envolventes y longitudes de lista.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 4B con GGUF Q8_0 disponible y entrenado en una GPU de 8 GB, es adecuado para inferencia local o en servidores modestos mediante llama.cpp.
+- Evaluacion comparativa de cumplimiento de esquemas: el uso del validador IFStruct permite integrar el modelo en baterias de pruebas internas de robustez ante instrucciones de formato en competencia con modelos base.
+- Prototipado rapido de asistentes con salida estructurada en investigacion: como punto de partida reproducible sobre Qwen3-4B con licencia Apache 2.0, sirve para experimentar con ajuste fino por preferencias aplicado a formatos.
 
 ## Benchmarks y rendimiento
 
-| Modelo / ronda | IFStruct v1.0 (2.000 prompts) |
+| Modelo | IFStruct v1.0 (2.000 prompts) |
 |---|---|
-| Ronda 1 | 83,15 |
-| Ronda 3 | 87,30 |
-| Ronda 4 | 88,75 |
-| Ronda 5 | 89,50 |
-| Ronda 6 (Qwen3-4B-IFStruct) | 91,40 (1.828 de 2.000) |
+| Qwen3-4B-IFStruct ronda 1 | 83,15 |
+| Qwen3-4B-IFStruct ronda 3 | 87,30 |
+| Qwen3-4B-IFStruct ronda 4 | 88,75 |
+| Qwen3-4B-IFStruct ronda 5 | 89,50 |
+| Qwen3-4B-IFStruct ronda 6 (este modelo) | 91,40 (1.828 de 2.000) |
 
-Condiciones de la evaluacion: ejecucion unica con el evaluador oficial sobre el conjunto de test completo, temperatura 0, max_tokens 16.000, sin decodificacion restringida, pensamiento desactivado, archivo GGUF Q8_0 servido con llama.cpp a 8 peticiones paralelas y sin reintentos. Las peticiones que superan el limite de 120 s del evaluador cuentan como fallo (19 de 2.000 sin respuesta), por lo que un hardware mas lento puede puntuar menos. Error de muestreo estimado en +-1,2 puntos; el salto de la ronda 4 a la 5 podria deberse al azar. Los pesos safetensors no se puntuaron por separado y Qwen3-4B sin modificar no se ejecuto en esta evaluacion.
+Detalles de la evaluacion oficial reportada por el autor: un unico ejecucion sobre todo el conjunto de pruebas, temperatura 0, max_tokens 16.000, sin decodificacion restringida, thinking desactivado, con el archivo GGUF Q8_0 del repositorio servido por llama.cpp con 8 peticiones en paralelo y sin reintentos. Las peticiones que superaron el limite de 120 segundos del evaluador cuentan como fallos (19 de 2.000 sin respuesta), de modo que hardware mas lento puede obtener puntuaciones inferiores. El error de muestreo se estima en mas o menos 1,2 puntos. Los pesos safetensors corresponden al mismo modelo antes de la cuantizacion y no se puntuaron por separado. El Qwen3-4B sin modificar no se ejecuto sobre el test oficial en esta evaluacion.
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 5 GB para el GGUF Q8_0 de un modelo de 4B (según las convenciones habituales de cuantizacion); no hay peticiones de memoria medidas en la tarjeta.
-- Hardware de entrada documentado: el ajuste se realizo en una RTX 5060 de 8 GB mediante QLoRA con cuantizacion nf4.
-- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 5060, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090); A100/H100 no son necesarias pero sirven para mayor concurrencia.
-- Despliegue: llama.cpp (configuracion oficial documentada en formato GGUF Q8_0 con 8 peticiones paralelas); no hay informacion sobre soporte verificado en vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles; la evaluacion impone 120 s por peticion y 19 de 2.000 superaron ese limite.
+- VRAM estimada para inferencia: no disponible de forma cifrada; al tratarse de un derivado de Qwen3-4B, el archivo GGUF Q8_0 del repositorio es la opcion de despliegue cuantizada documentada, y el autor confirma haber servido con llama.cpp en una RTX 5060 de 8 GB con 8 peticiones en paralelo.
+- GPU recomendadas: no disponibles de forma especifica en la documentacion del modelo; la propia model card acredita la RTX 5060 de 8 GB como suficiente para servirlo en Q8_0 mediante llama.cpp.
+- Cabe en GPU de consumo: si, segun el autor, en una RTX 5060 de 8 GB con el archivo Q8_0.
+- Opciones de despliegue: llama.cpp con GGUF Q8_0 (documentado por el autor); el repositorio es compatible con endpoints (tag endpoints_compatible). Otras opciones (vLLM, Ollama, TGI) no estan documentadas en la informacion disponible.
+- Latencia y throughput estimados: no disponibles; la evaluacion oficial impuso un limite de 120 segundos por peticion, con 19 de 2.000 sin respuesta en el hardware usado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | IFStruct v1.0 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wangmingye0119/Qwen3-4B-IFStruct | 4B | no disponible | 91,40 (1.828/2.000) | Apache 2.0 | Hugging Face (safetensors y GGUF) |
-| Qwen/Qwen3-4B (base) | 4B | no disponible en la ficha | No ejecutado en la evaluacion oficial | Apache 2.0 | Hugging Face |
-| Alternativas especializadas en salida estructurada | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen3-4B-IFStruct | 4B (segun base) | No disponible | IFStruct v1.0: 91,40 | Apache 2.0 | Hugging Face, safetensors y GGUF |
+| Qwen/Qwen3-4B | 4B | No disponible | No ejecutado sobre IFStruct en esta evaluacion | Apache 2.0 (licencia del base) | Hugging Face |
+| Otros modelos de 4B para salida estructurada | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La tarjeta no publica comparativas con otros modelos; la unica referencia emperica es la propia progresion por rondas. Qwen3-4B sin modificar no se evaluo oficialmente en este conjunto.
+La unica comparacion con datos en la informacion proporcionada es frente a las rondas previas del propio ajuste y frente a la referencia negativa de que el Qwen3-4B base no se evaluo en el test oficial. No hay datos de terceros comparables.
 
 ## Limitaciones y advertencias
 
-- Ajuste fino orientado a una habilidad acotada: las capacidades generales no se midieron y pueden ser peores que las del modelo base.
-- Los campos de texto muy largos pueden terminar en repeticiones.
-- Puntuacion no completamente ciega: el formato del test se estudio de antemano (estadisticas globales y seis prompts de ejemplo) y, tras la ronda 1, se usaron recuentos de tipos de error del test para ampliar las tareas de entrenamiento (listas de opciones mas largas, textos mas largos, rangos numericos mas dificiles). El test oficial se ejecuto cinco veces (rondas 1, 3, 4, 5 y 6); la unica lista de opciones compartida con el test es easy/medium/hard.
-- Error de muestreo de aproximadamente +-1,2 puntos; el paso de la ronda 4 a la 5 podria ser casualidad.
-- Condiciones de reproduccion sensibles al hardware: peticiones que superen los 120 s cuentan como fallo, por lo que equipos mas lentos pueden obtener puntuaciones inferiores.
-- Requisitos de uso explicitos: pensamiento desactivado (`enable_thinking=False`) y temperatura 0.
-- Idiomas: solo ingles segun los tags; comportamiento en castellano no medido.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones estandar (atribucion, inclusion del aviso de licencia), sin restricciones adicionales conocidas.
-- Nota de transparencia del autor: la mayor parte del codigo y los experimentos fueron asistidos por un asistente de IA (Claude); conviene tenerlo presente para reproducibilidad y trazabilidad.
-- El resumen de parametros de la ficha de Hugging Face esta sin verificar; no se deben inferir tamanos de pesos o VRAM de ese dato.
+- Especializacion estrecha: el modelo esta ajustado para una unica habilidad y las capacidades generales no se midieron, por lo que pueden ser peores que las del modelo base Qwen3-4B.
+- Evaluacion no completamente ciega: no se usaron prompts del test para entrenar ni temas del test, pero el formato del test se estudio de antemano (estadisticas globales y seis prompts de muestra) y, tras la primera ronda, los recuentos de tipos de error en el conjunto de test se usaron para ampliar las tareas de entrenamiento (listas de opciones mas largas, textos mas largos, rangos numericos mas dificiles).
+- El test oficial se ejecuto cinco veces (rondas 1, 3, 4, 5 y 6); cada ronda llego al test oficial solo despues de superar al modelo anterior en tareas propias, lo que puede inflar la puntuacion final por seleccion.
+- La unica lista de opciones compartida con el test es easy/medium/hard.
+- La ronda 6 no tiene entrenamiento: es una extrapolacion de pesos (ronda 5 + 1,0 x (ronda 5 - ronda 4), y el factor 0,5 o 1,0 se eligio en tareas propias y se comprobo en un conjunto nuevo de 600 ejemplos).
+- El salto de la ronda 4 a la 5 podria deberse al azar, segun el propio autor.
+- Los campos de texto muy largos aun pueden acabar en repeticion.
+- Solo se declara soporte de ingles.
+- Riesgo de alucinacion: aunque el modelo se mide por cumplimiento de esquema, no hay datos sobre exactitud factual en la informacion disponible.
+- La puntuacion se obtuvo con hardware concreto y limite de 120 segundos; en hardware mas lento puede bajar.
+- Recomendacion de uso: desactivar thinking (enable_thinking=False) y usar temperatura 0.
+- Licencia Apache 2.0, permisiva para uso comercial, aunque la limitacion de capacidades generales debe tenerse en cuenta en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wangmingye0119/Qwen3-4B-IFStruct
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Paper, blog, repositorio o demo adicionales: no disponibles en la informacion proporcionada.

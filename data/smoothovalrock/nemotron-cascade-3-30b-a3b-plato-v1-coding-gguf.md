@@ -2,113 +2,100 @@
 
 ## Resumen
 
-Nemotron-Cascade-3-30B-A3B Plato v1 Coding GGUF es una cuantizacion en formato GGUF del modelo NVIDIA Nemotron-Labs-Cascade-3-30B-A3B, publicada por el usuario smoothovalrock. Se trata de un ajuste derivado del modelo base de NVIDIA que combina una arquitectura hibrida NemotronH (capas Mamba-2 y capas de atencion global con MoE) con una destilacion especifica orientada a codificacion y uso agentico. El modelo base cuenta con 31.577.940.288 parametros totales y aproximadamente 3.000 millones de parametros activos, con una longitud de contexto nativa de 1 millon de tokens.
+Nemotron-Cascade-3-30B-A3B-Plato-v1-Coding-GGUF es una cuantización en formato GGUF del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B, publicada por el usuario smoothovalrock. Se trata de una variante ajustada mediante la técnica denominada Plato's Key, orientada a reducir el consumo de tokens en tareas de razonamiento y a mejorar el rendimiento en programación y uso de herramientas (tool calling). El modelo conserva la arquitectura híbrida NemotronH del original: 31.580 millones de parámetros totales con 3.000 millones activos por token, combinando capas Mamba-2 SSM, atención global y capas MoE con 128 expertos.
 
-La relevancia de esta variante radica en su enfoque de eficiencia computacional: el autor reporta reducciones del 57 % en el numero de tokens necesarios para resolver tareas ("matched-solve tokens") y mejoras notables en herramientas de llamada a funciones paralelas (BFCL de 56,2 % a 82,8 %) y en LiveCodeBench v6, segun la informacion de la model card. Ademas, incluye un LoRA conmutador de 1,5 MiB para alternar una version sin censura, y se distribuye en cuantizaciones GGUF listas para usar con llama.cpp, Ollama y LM Studio.
+El modelo está pensado para ejecución local en GPUs de consumo y estaciones de trabajo, con soporte nativo para llama.cpp, Ollama y LM Studio. Su contexto nativo alcanza 1 millón de tokens, aunque la cuantización GGUF distribuida está configurada para ventanas prácticas de 131.072 tokens. La licencia es MITNC-1.0 para los deltas propios del autor (MIT con restricción adicional) y OpenMDW-1.1 para los pesos base de NVIDIA.
 
-El modelo esta orientado a un unico idioma, ingles, y se publica bajo una licencia dual: MITNC-1.0 para los cambios propios del autor y OpenMDW-1.1 para los pesos base upstream de NVIDIA.
+La relevancia actual radica en que ofrece un motor de programación agéntica local con un rendimiento declarado de ~143 tok/s en una sola GPU de 24 GB, y una caché KV aproximadamente 16 veces menor que la de un transformer estándar de 30B, gracias a que solo 6 de las 52 capas asignan caché KV.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida NemotronH (Mamba-2 + atencion global + MoE) |
-| Parametros totales | 31.577.940.288 |
-| Parametros activos | Aproximadamente 3.000 millones (MoE, 128 expertos por capa) |
-| Longitud de contexto | 1.000.000 de tokens (nativa) |
-| Tipos de cuantizacion | GGUF con variantes Q4_0-Q8Trunk, FiskQ-Q5_0 entre otras; matrices troncales en Q8_0 y routers MoE en FP32 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | MITNC-1.0 (MIT + No Claude) para los cambios propios; OpenMDW-1.1 para los pesos base de NVIDIA |
-| Formato de pesos | GGUF (safetensors para el modelo base upstream) |
-| Tamano del repositorio | 115,2 GB |
-| Modelo base | nvidia/Nemotron-Labs-Cascade-3-30B-A3B |
-| Biblioteca | GGUF |
-| Descargas | 1.942 |
-| Fecha de creacion | 2026-12-25 |
-| Fecha de actualizacion | 2026-12-27 |
+| Arquitectura | NemotronH híbrida: 23 capas Mamba-2 SSM + 6 capas de atención global NoPE con 2 cabezas KV + 23 capas MoE de 128 expertos con activación relu2 |
+| Parametros totales | 31.577.940.288 (~31,58B) |
+| Parametros activos | ~3B (MoE) |
+| Longitud de contexto | 1M nativo en el modelo base; 131.072 configurados en el ejemplo de ejecución GGUF |
+| Tipos de cuantizacion | GGUF (variantes Q4_0-Q8Trunk, FiskQ-Q5_0, entre otras) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MITNC-1.0 (deltas Plato's Key) + OpenMDW-1.1 (pesos base NVIDIA) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Nemotron-Labs-Cascade-3-30B-A3B presenta una arquitectura hibrida NemotronH compuesta por 23 capas de SSM Mamba-2, 6 capas de atencion global sin posicionamiento (Global-NoPE con 2 cabezas KV) y 23 capas MoE de 128 expertos cada una con activacion `relu2`. De los 52 niveles totales, solo 6 asignan cache KV, lo que reduce el uso de memoria de contexto aproximadamente 16 veces respecto a un transformer estandar de 30B. Segun la model card, el 93 % de los parametros (29,37B / 31,58B) reside en los expertos enrutados de las capas MoE.
+El modelo base emplea la arquitectura NemotronH, un diseño híbrido que alterna capas Mamba-2 (modelo de espacio de estados) con capas de atención global sin codificación posicional (NoPE) y capas MoE con 128 expertos y función de activación relu2. Solo 6 de las 52 capas totales asignan caché KV, y cada una con únicamente 2 cabezas KV, lo que reduce drásticamente el consumo de memoria en contextos largos frente a un transformer convencional de tamaño similar.
 
-El ajuste Plato v1 se realizo mediante destilacion dual desde los profesores DeepSeek-V4.1-Flash-1214 y Amazon Ergo 1.1T, usando proyeccion lineal CKA sin sesgo y GRPO bimodal ("Dr. GRPO"). La intervencion se concentra exclusivamente en las 116 matrices troncales puras (24 de atencion Global-NoPE, 46 de Mamba-2 y 46 de expertos compartidos) mediante LoRA con rango 64, asi como en los 23 routers MoE en FP32 sin cuantizar. No se modifico ninguno de los 2.944 expertos enrutados (0 / 2.944), con el objetivo de evitar la "putrefaccion" por cuantizacion del MoE. Se incluye ademas un LoRA conmutador de 1,5 MiB para alternar a la variante sin censura.
+El ajuste Plato v1 se realizó mediante destilación de dos profesores (DeepSeek-V4.1-Flash-1214 y Amazon Ergo 1.1T) usando proyección lineal CKA imparcial y Dr. GRPO bimodal, aplicada exclusivamente a las 139 matrices densas del tronco y al router en FP32, sin modificar ninguno de los 2.944 expertos enrutados. Según la model card, este proceso reduce un 57,0% los tokens necesarios para resolver la misma tarea (2,33 veces más rápido) y mejora el rendimiento en tool calling paralelo (BFCL de 56,2% a 82,8%) y en LiveCodeBench v6 (2,5 veces más resueltos). También se menciona una LoRA conmutadora de 1,5 MiB para alternar entre la versión limpia y la ajustada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en ingles con modo de pensamiento ("thinking mode") controlado por etiquetas think.
-- Generacion de codigo en tareas de LiveCodeBench v6, algoritmos y poliglotas, segun reporta el autor.
-- Llamada a funciones y herramientas paralelas (BFCL reportado de 82,8 % tras el ajuste).
-- Uso agentico y razonamiento en multiples pasos, orientado a entornos de terminal (Terminal-Bench 2.1 en el modelo base).
-- Capacidad de codificacion agentica en entornos locales (suite de 16 tareas en RX 7900 XTX).
-- Ventana de contexto extendida de 1M tokens para revisiones de repositorios largos.
-- Optimizacion de eficiencia de tokens: modo "efficient-thinking" y "token-efficient" segun las etiquetas de la model card.
-- LoRA conmutador incluido para eliminar filtros de censura de forma opcional.
-- No consta soporte de vision ni audio en la informacion disponible.
+- Generación de texto y razonamiento de múltiples pasos, con modo de pensamiento eficiente en tokens (etiquetas think).
+- Programación y resolución de algoritmos: el autor reporta mejoras en LiveCodeBench v6 y en un conjunto local de Polyglot + Hard Algorithms.
+- Tool calling y function calling, incluido tool calling paralelo (BFCL).
+- Flujos agénticos: Terminal-Bench 2.1 (85,3% en el base) y SWE-bench Pro V2 (95,3% en el base).
+- Capacidades multilingües limitadas al inglés según los metadatos del Hub.
+- Contexto largo de hasta 1M tokens en el modelo base, útil para repositorios completos o documentos extensos.
+- Compatibilidad con endpoints y servidores compatibles con la API de chat (llama.cpp, Ollama, LM Studio).
 
 ## Casos de uso
 
-- Revision de repositorios de codigo extensos: la ventana nativa de 1M tokens permite cargar proyectos completos y analizar dependencias cruzadas sin troceado manual, aprovechando la cache KV reducida (solo 6 capas con asignacion KV).- Asistentes de autocompletado agentico en IDE: el modelo soporta llamadas a herramientas y multi-step reasoning, por lo que puede integrarse en plugins tipo Continue o Cline que ejecutan acciones sobre el sistema de ficheros.- Pipelines de generacion de codigo con llamadas a funciones paralelas: con BFCL del 82,8 % en herramientas paralelas, es adecuado para orquestar APIs en flujos de trabajo donde se invocan varias funciones simultaneamente.- Despliegue local en equipos de desarrollo: con cuantizaciones GGUF de 16-24 GB y un rendimiento reportado de ~143 tok/s en una GPU de 24 GB, es viable ejecutarlo en estaciones de trabajo con RTX 4090, RX 7900 XTX o similares sin depender de la nube.- Atencion al cliente tecnica especializada: la combinacion de contexto largo, llamada a herramientas y razonamiento en multiples pasos permite integrarlo en sistemas de soporte que consultan documentacion o sistemas internos mediante function calling.- Agentes de automatizacion en terminal: el modelo hereda capacidades para entornos de terminal del base (85,3 % en Terminal-Bench 2.1), util para agentes que ejecutan comandos y verifican resultados.- Destilacion y evaluacion comparativa: el LoRA de 1,5 MiB y el metodo "Plato's Key" permiten aplicar el ajuste sobre他の GGUFs de Cascade-3 existentes, util para investigacion sobre destilacion sin reentrenamiento masivo.
+- Asistente de programación local en IDE: el modelo puede autocompletar y refactorizar código en una GPU de 24 GB con ~143 tok/s, manteniendo el contexto de un repositorio mediano gracias a la ventana de 131K tokens configurada.
+- Agente de terminal autónomo: con soporte de tool calling y multi-step reasoning, puede ejecutar comandos, interpretar salidas y corregir errores en pipelines de automatización de sistemas.
+- Generación de pruebas y corrección de bugs en CI/CD: su rendimiento en SWE-bench Pro V2 y Terminal-Bench 2.1 lo hace adecuado para tareas de parcheo automático y validación de cambios.
+- Atención al cliente técnica con contexto largo: la ventana extendida permite mantener historiales de conversación y documentación de producto sin truncar.
+- Análisis de código en repositorios grandes: la arquitectura híbrida Mamba-2 reduce la caché KV, permitiendo procesar archivos extensos en hardware de consumo.
+- Evaluación y benchmarking de modelos locales: útil para investigadores que necesitan comparar cuantizaciones GGUF y técnicas de destilación en entornos sin clúster.
+- Despliegue en estaciones de trabajo con GPU AMD (RX 7900 XTX) o NVIDIA: el autor reporta ejecución nativa en una RX 7900 XTX con 9/16 tareas resueltas en su suite local.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card del ajuste Plato v1 frente al modelo base:
+Los datos disponibles provienen de la model card del autor y comparan la variante Plato v1 frente al modelo base Cascade-3 en tareas seleccionadas. No se han publicado resultados completos de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información proporcionada.
 
-| Benchmark | Base Cascade-3 | Plato v1 | Variacion |
+| Benchmark | Base Cascade-3 | Plato v1 | Mejora |
 |---|---|---|---|
-| BFCL (tools paralelas) | 56,2 % | 82,8 % | +26,6 pp |
-| LiveCodeBench v6 | 6,2 % | 15,6 % | 2,5x |
-| MMLU-Pro Graduate STEM | 70,3 % | 79,7 % | +9,4 pp |
-| Poliglota + Algos duros (RX 7900 XTX, 16 tareas) | 8 / 16 | 9 / 16 | +1 |
-| Algos duros (RX 7900 XTX, 10 tareas) | 4 / 10 | 6 / 10 | +50 % |
-| Tareas retenidas (320 tareas) | 60,0 % | 65,6 % | +18 en neto (McNemar p = 0,0505) |
+| BFCL (tool calling paralelo) | 56,2% | 82,8% | +26,6 pp |
+| LiveCodeBench v6 | 6,2% | 15,6% | 2,5× |
+| MMLU-Pro Graduate STEM | 70,3% | 79,7% | +9,4 pp |
+| Suite local Polyglot + Hard Algos (RX 7900 XTX) | 8/16 | 9/16 | +1 tarea (Hard Algos 4/10 → 6/10) |
+| Tareas retenidas (320 tareas) | 60,0% | 65,6% | +18 resueltas netas (McNemar p = 0,0505) |
+| Tokens por tarea resuelta | — | -57,0% | 2,33× más rápido |
 
-Otras metricas citadas para el modelo base: 95,3 % en SWE-bench Pro V2 y 85,3 % en Terminal-Bench 2.1. El modelo base se distribuye en 320 tareas retenidas con un rendimiento nativo de ~143,9 tok/s en una unica GPU.
-
-Reduccion de tokens: -57,0 % en tokens para resolver tareas equivalentes (2,33x mas rapido), con -32,4 % en tokens en las tareas de algoritmos duros del conjunto local.
+El modelo base declara además 95,3% en SWE-bench Pro V2 y 85,3% en Terminal-Bench 2.1, aunque no se especifica si estos valores se mantienen íntegramente tras la cuantización GGUF.
 
 ## Requisitos de hardware
 
-- VRAM estimada: cuantizaciones Q4 a Q5 de un modelo de ~31,58B parametros requieren aproximadamente 16-24 GB de VRAM; el autor menciona variantes GGUF listas para ejecutar de 16 GB, 20 GB y 24 GB.
-- GPU recomendadas: segun el autor, funciona en una RX 7900 XTX (24 GB) con ~143 tok/s nativos en una unica GPU; tambien encaja en RTX 4090 (24 GB), A6000, H100 y A100 segun el perfil de cuantizacion.
-- Cabe en GPU de consumo: si, en GPUs con 24 GB o mas como RTX 4090 o RX 7900 XTX usando cuantizaciones Q4/Q5. Las variantes Q8 y mayores probablemente necesiten 32-48 GB.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama (`ollama run hf.co/...:FiskQ-Q5_0`), LM Studio (`lms get ...`) y cualquier runtime compatible con GGUF. La model card recomienda el flag `--jinja` para plantillas de chat.
-- Latencia y throughput estimados: ~143,9 tok/s nativos en GPU unica segun el autor. El ahorro de tokens del ajuste Plato v1 se traduce en respuestas 2,33 veces mas rapidas en terminos de tiempo hasta solucion.
+- VRAM estimada: el repo GGUF ocupa 115,2 GB en total, pero las variantes cuantizadas individuales permiten ejecución en 16–24 GB. La variante Q4_0-Q8Trunk está pensada para GPUs de 24 GB; la FiskQ-Q5_0 para rangos similares.
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB), A100, H100 para despliegues de mayor throughput; el autor reporta funcionamiento nativo en AMD RX 7900 XTX.
+- Cabe en GPU de consumo: sí, en GPUs de 24 GB con cuantizaciones Q4/Q5; para 16 GB se requiere cuantización más agresiva o descarga parcial de capas.
+- Opciones de despliegue: llama.cpp (llama-server), Ollama, LM Studio, y servidores compatibles con la API de chat.
+- Latencia y throughput: ~143 tok/s nativos en una sola GPU de 24 GB según el autor; sin necesidad de drafter especulativo.
+- Caché KV: aproximadamente 16 veces menor que un transformer estándar de 30B, gracias a que solo 6 capas asignan KV con 2 cabezas cada una.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Nemotron-Cascade-3-30B-A3B Plato v1 | Base Nemotron-Labs-Cascade-3-30B-A3B | Otros MoE ~30B activos (~3B) |
-|---|---|---|---|
-| Parametros totales | 31,58B | 31,58B | variable |
-| Parametros activos | ~3B | ~3B | variable |
-| Contexto | 1M | 1M | tipicamente 128K-256K |
-| BFCL tools paralelas | 82,8 % | 56,2 % | no disponible en la informacion |
-| LiveCodeBench v6 | 15,6 % | 6,2 % | no disponible en la informacion |
-| SWE-bench Pro V2 | no disponible | 95,3 % | no disponible |
-| Terminal-Bench 2.1 | no disponible | 85,3 % | no disponible |
-| Licencia | MITNC-1.0 / OpenMDW-1.1 | OpenMDW-1.1 | variable |
-| Formato de pesos | GGUF | safetensors (base) | variable |
-| Idioma principal | ingles | ingles | variable |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nemotron-Cascade-3-30B-A3B (base) | 31,58B totales / 3B activos | 1M | OpenMDW-1.1 | Hugging Face (NVIDIA) |
+| Nemotron-Cascade-3-30B-A3B-Plato-v1-Coding-GGUF | 31,58B totales / 3B activos | 1M nativo, 131K configurado | MITNC-1.0 + OpenMDW-1.1 | Hugging Face (smoothovalrock) |
+| Qwen4-35B-A3B-Plato-v5.6-Coding (mismo autor) | ~35B totales / ~3B activos | no disponible en la información | MITNC-1.0 (según enlaces) | Hugging Face (smoothovalrock) |
+| Gemma-4-26B-A4B-Plato-v2 (mismo autor) | ~26B totales / ~4B activos | no disponible en la información | MITNC-1.0 (según enlaces) | Hugging Face (smoothovalrock) |
 
-Los datos de modelos comparables (como variantes Qwen MoE o DeepSeek ligeros) no estan en la informacion proporcionada; se recomienda consultar los benchmarks publicados por sus respectivos autores para comparar.
+La comparativa con modelos de otros autores no está disponible en la información proporcionada. Los modelos del mismo autor comparten la técnica Plato y el enfoque de eficiencia en tokens, pero difieren en arquitectura base y tamaño.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no hay informacion publicada sobre evaluaciones de sesgos; el modelo solo soporta ingles, lo que limita su uso en entornos hispanohablantes sin ajuste adicional.
-- Riesgo de alucinacion: como cualquier modelo generativo, puede producir contenido verosimil pero incorrecto; en codigo y llamadas a functions conviene validar resultados con tests automatizados antes de aplicarlos en produccion.
-- Tendencias de razonamiento: la model card reporta que el modelo base puede entrar en bucles de autoduda de 3.072-4.096 tokens durante el bloque think; conviene configurar limites de tokens y validar el comportamiento con presupuestos acotados.
-- Licencia dual: los cambios propios del autor estan bajo MITNC-1.0 (MIT con restriccion "No Claude"), que prohibe usos asociados a Claude. Los pesos base de NVIDIA estan bajo OpenMDW-1.1. Cualquier uso comercial debe revisar ambas condiciones; el uso en productos derivados esta sujeto a la licencia mas restrictiva.
-- Modelo no oficial de NVIDIA: se trata de un ajuste derivado, no avalado por NVIDIA; el autor del ajuste es un usuario individual de Hugging Face (smoothovalrock). Conviene auditar los pesos antes de desplegarlos en produccion.
-- Tareas agenticas y ejecucion de comandos: como cualquier modelo de estas caracteristicas, ejecutar acciones del modelo en terminal o sistemas de ficheros requiere aislamiento y permit-list por parte del orquestador.
-- Idioma unico: no se han publicado evaluaciones multilingues; el rendimiento en castellano puede degradarse notablemente respecto al ingles.
-- Eficiencia en produccion: la ventana de 1M tokens es nativa pero el coste de memoria de contexto no se especifica para cada cuantizacion concreta; verificar con pruebas propias.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un modelo entrenado principalmente en inglés, puede presentar sesgos culturales y lingüísticos propios de ese dominio.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; como todo modelo generativo, puede producir contenido incorrecto, especialmente en contextos largos.
+- Limitaciones de contexto e idioma: el modelo está etiquetado solo para inglés; el soporte multilingüe no está garantizado. La ventana de 1M es nativa del base, pero la cuantización GGUF se distribuye con configuración de 131K.
+- Restricciones de licencia: MITNC-1.0 incluye una cláusula "No Claude" que puede restringir el uso en determinados productos o servicios; los pesos base de NVIDIA están bajo OpenMDW-1.1, que debe respetarse en redistribuciones.
+- Caveats para producción: los benchmarks reportados provienen del autor y de conjuntos locales, no de evaluaciones independientes; la cuantización GGUF puede degradar ligeramente el rendimiento frente al modelo base en precisión completa. La LoRA conmutadora de 1,5 MiB añade complejidad operativa si se desea alternar entre versiones.
+- El modelo es una cuantización de terceros (smoothovalrock), no una publicación oficial de NVIDIA; la reproducibilidad y el soporte dependen del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/smoothovalrock/Nemotron-Cascade-3-30B-A3B-Plato-v1-Coding-GGUF
+- Hugging Face: https://huggingface.co/smoothovalrock/Nemotron-Cascade-3-30B-A3B-Plato-v1-Coding-GGUF
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Coleccion Plato Distills: https://huggingface.co/collections/smoothovalrock/plato-token-efficient-qwen4-and-coding-distills-6b23bd1498a184edcbe58389
-- Hermano sin censura: https://huggingface.co/smoothovalrock/Nemotron-Cascade-3-30B-A3B-Plato-v1-Heretic-Uncensored-GGUF
-- Repositorio GitHub del metodo: https://github.com/Clifford-Swartz/platos-key
+- Repositorio GitHub Plato's Key: https://github.com/Clifford-Swartz/platos-key
+- Colección Plato Distills: https://huggingface.co/collections/smoothovalrock/plato-token-efficient-qwen4-and-coding-distills-6b23bd1498a184edcbe58389
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Muse-Glimmer-1.5-30B-Plato-v2: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-GGUF
-- Qwen4-35B-A3B-Plato-v5: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Coding-GGUF
+- Hermano uncensored: https://huggingface.co/smoothovalrock/Nemotron-Cascade-3-30B-A3B-Plato-v1-Heretic-Uncensored-GGUF

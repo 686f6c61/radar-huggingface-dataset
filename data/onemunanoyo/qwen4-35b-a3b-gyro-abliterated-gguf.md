@@ -2,90 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Gyro-Abliterated-GGUF es una variante del modelo Qwen4-35B-A3B en formato GGUF, publicada por el usuario onemunanoyo. Se trata de una edicion "abliterated" del modelo Gyro de AgentionAI, es decir, una version en la que se ha eliminado la direccion de rechazo (refusal direction) mediante una transferencia de edicion BF16 sobre las rejillas de cuantizacion existentes. El modelo base declarado es agentionai/Qwen4-35B-A3B-Gyro-GGUF.
+Qwen4-35B-A3B-Gyro-Abliterated-GGUF es una recopilación de cuantizaciones GGUF del modelo Qwen4-35B-A3B-Gyro, una variante de arquitectura MoE (mixture of experts) con 35.896.231.808 parámetros totales y 3.000 millones de parámetros activos por token según la nomenclatura A3B. La publica el usuario onemunanoyo en Hugging Face a partir del modelo base agentionai/Qwen4-35B-A3B-Gyro-GGUF, y añade un proceso de "abliteration" (eliminación selectiva de direcciones de pesos asociadas a rechazos) sobre las cuantizaciones existentes del upstream.
 
-El modelo conserva la arquitectura del Qwen4-35B-A3B original, con 35.896.231.808 parametros totales (segun los datos de safetensors), lo que sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 3.000 millones de parametros activos, deducible del sufijo "A3B" en el nombre. La licencia es Apache 2.0 y el repositorio ocupa 29,1 GB, distribuyendose en dos variantes de cuantizacion: Gyro-M (11,36 GiB) y Gyro-L (15,73 GiB).
+El problema que resuelve es doble: por un lado, ofrece versiones cuantizadas ligeras (16,89 GB y 12,19 GB) que caben en GPU de consumo y en equipos con poca VRAM; por otro, elimina parte de los comportamientos de rechazo típicos del modelo alineado. Es relevante ahora porque demuestra el flujo de trabajo de cuantización y modificación de pesos sobre modelos MoE de nueva generación, aunque el propio repositorio advierte de que el método de abliteration aplicado no está documentado tensor a tensor.
 
-La relevancia de esta publicacion es limitada y muy especifica: se dirige a usuarios que ya trabajan con el ecosistema Gyro de AgentionAI y necesitan una version sin rechazo en formato GGUF. El autor advierte explicitamente de que no se ha realizado ninguna evaluacion de comportamiento (incluido XSTest) y de que la perplejidad reportada se midio sobre una muestra corta de WikiText-2, por lo que las garantias de calidad son escasas.
+Los archivos publicados emplean el formato Gyro, un esquema de cuantización propietario que requiere un runtime con soporte de tipos de tensor Gyro y de la transformada de Hadamard Prism, además de una tabla n-gram (PLE) externa. No se dispone de información sobre el modelo original más allá de los metadatos del Hub y la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (deducida del nombre A3B; no confirmada en la model card) |
-| Parametros totales | 35.896.231.808 |
-| Parametros activos | aproximadamente 3.000 millones (deducido del sufijo A3B; no confirmado) |
+| Arquitectura | Transformer MoE (mixture of experts); detalles de capas y configuración no disponibles |
+| Parametros totales | 35.896.231.808 (metadatos del Hub) |
+| Parametros activos | 3.000 millones (según nomenclatura A3B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Gyro-M (11,36 GiB), Gyro-L (15,73 GiB); requiere runtime con soporte de tipos de tensor Gyro y transformada Prism Hadamard |
+| Tipos de cuantizacion | Gyro-L (16,89 GB) y Gyro-M (12,19 GB); variantes no-PLE que requieren tabla n-gram externa |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (con tipos de tensor Gyro y transformada de Hadamard Prism) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo, mas alla de indicar que se trata de una edicion "abliterated" transferida sobre las rejillas de cuantizacion del modelo Gyro de AgentionAI. El proceso de abliteracion consiste en identificar la direccion de activacion asociada al rechazo y restarla de los pesos, de modo que el modelo deja de negarse a responder ciertas peticiones. En este caso, la edicion BF16 se transfirio directamente sobre los tensores cuantizados existentes, y los tensores MTP (multi-token prediction) incluidos conservan sus bytes originales del modelo upstream.
+El modelo base es un transformer con arquitectura MoE de 35.896.231.808 parámetros totales, publicado por agentionai bajo el nombre Qwen4-35B-A3B-Gyro-GGUF. La nomenclatura sugiere 35.000 millones de parámetros totales y 3.000 millones activos, lo que permite inferencia con un coste computacional muy inferior al de un modelo denso del mismo tamaño. La model card no documenta el número de expertos, el número de capas, la dimensión oculta ni la longitud de contexto.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. El autor indica que la edicion se aplico sobre las cuantizaciones Gyro-M y Gyro-L y que ambos archivos requieren un runtime que soporte los tipos de tensor Gyro y la transformada Prism Hadamard, ademas de una tabla n-gram separada (PLE) como la Q8_0 del repositorio upstream. La evaluacion de perplejidad se realizo con una build de CPU de llama.cpp b12977 con decodificacion Gyro anadida, sobre los primeros cuatro fragmentos de 256 tokens del split de test raw de WikiText-2, puntuando 508 posiciones por modelo y con MTP desactivado.
+La contribución de este repositorio es la cuantización en formato Gyro, un esquema que combina cuantización de pesos con una transformada de Hadamard Prism para reducir el error de cuantización. Los archivos son variantes "no-PLE": no incluyen la tabla de n-gramas PLE (probablemente "prediction-level encoding" o similar), que debe cargarse por separado desde el repositorio agentionai/Qwen4-35B-A3B-AP-GGUF (archivo Q8_0-PLE.gguf recomendado). Sobre esta base se aplica un proceso de abliteration cuyos tensores editados, capas afectadas y pesos modificados aparecen como "Not recorded" en la model card; los tensores MTP (multi-token prediction) se conservan sin cambios respecto al upstream. No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- Al ser una variante abliterated, se espera que genere respuestas sin los rechazos tipicos del modelo alineado original, aunque no se ha verificado con evaluaciones de comportamiento.
-- No se documentan capacidades especificas de codigo, matematicas, vision, tool calling, agentes ni modo de razonamiento en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Generación de texto conversacional (pipeline_tag: text-generation, tag "conversational").
+- Razonamiento y generación de código: capacidades esperables de la familia Qwen, aunque no documentadas en la model card.
+- Soporte de tool calling y function calling: no documentado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingües: no documentado; el campo de idiomas figura como no disponible.
+- Modo de razonamiento explícito (etiquetas think): no documentado.
+- Visión, audio u otras modalidades: no disponibles.
+- Comportamiento "abliterated": se reduce la tendencia a rechazar peticiones, aunque la model card no cuantifica el efecto ni documenta el método.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteracion sobre el comportamiento de un modelo de 35B en formato GGUF, comparando sus respuestas con las del modelo Gyro original.
-- Evaluacion de tecnicas de cuantizacion: sirve para analizar como se transfiere una edicion BF16 sobre rejillas de cuantizacion Gyro-M y Gyro-L, midiendo el impacto en perplejidad (+7,09% y +9,79% respectivamente sobre la muestra evaluada).
-- Despliegue local en hardware de consumo: con 11,36 GiB (Gyro-M) o 15,73 GiB (Gyro-L), el modelo puede cargarse en GPUs consumer de gama alta con suficiente VRAM, usando llama.cpp con soporte Gyro.
-- Experimentacion con decodificacion MTP: los tensores MTP se conservan intactos, lo que permite probar la prediccion multi-token en un runtime compatible.
-- Pruebas de robustez conversacional: util para medir como cambia la tasa de rechazo y la calidad de respuesta tras la abliteracion en un modelo conversacional.
-- Benchmarking de perplejidad en entornos CPU: el autor documento una metodologia reproducible con llama.cpp b12977 en CPU, util para replicar y comparar resultados.
+- Inferencia local en equipos con GPU de consumo: con 12,19 GB (Gyro-M) o 16,89 GB (Gyro-L), el modelo puede ejecutarse en tarjetas de 16 GB o 24 GB con el runtime adecuado, un caso típico para desarrollo y pruebas sin acceso a clústeres.
+- Despliegue en servidores sin GPU dedicada: al ser GGUF y estar probado en llama.cpp (build b12977, CPU), permite servir el modelo en CPU para cargas de baja concurrencia o entornos air-gapped.
+- Evaluación de cuantización y ablación: útil para investigadores que comparan el efecto de la cuantización Gyro y de la abliteration sobre perplejidad y calidad de generación, ya que el repositorio publica checksums y un archivo EVALUATION.md.
+- Prototipado de asistentes conversacionales con menos restricciones: el proceso de abliteration reduce los rechazos, lo que puede interesar en entornos de investigación donde se requiere explorar respuestas sin filtros añadidos, siempre con revisión de contenido.
+- Investigación sobre arquitecturas MoE: los 3.000 millones de parámetros activos permiten estudiar el comportamiento de modelos MoE grandes en hardware limitado.
+- Integración en pipelines de generación de texto por lotes: el formato GGUF facilita el uso en herramientas como llama.cpp o wrappers compatibles con archivos cuantizados para tareas de transcripción, resumen o clasificación con prompts controlados.
 
 ## Benchmarks y rendimiento
 
-| Variante | PPL upstream | PPL abliterated | Cambio relativo |
-|---|---:|---:|---:|
-| Gyro-M | 6,8772 | 7,3651 | +7,09% |
-| Gyro-L | 6,0486 | 6,6407 | +9,79% |
+La model card remite a EVALUATION.md para las tablas completas, pero la información proporcionada no incluye resultados numéricos de benchmarks (MMLU, HumanEval, GSM8K, perplejidad, etc.). Tampoco se ofrecen comparaciones con modelos similares.
 
-Medido sobre los primeros cuatro fragmentos de 256 tokens del split de test raw de WikiText-2 (508 posiciones por modelo), con PLE IQ4_NL externo, MTP desactivado y llama.cpp b12977 en CPU. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otras evaluaciones en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 11,4 GiB para Gyro-M y 15,8 GiB para Gyro-L, mas la tabla PLE externa y el overhead del runtime.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 (40/80 GB), H100 (80 GB).
-- Cabe en GPUs consumer de gama alta con 16 GB o mas de VRAM para Gyro-M; Gyro-L requiere 24 GB o mas.
-- Opciones de despliegue: llama.cpp con soporte de tipos de tensor Gyro y transformada Prism Hadamard (build b12977 o superior con decodificacion Gyro). No se confirma compatibilidad con vLLM, TGI u Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: los tamaños de archivo son 16,89 GB (Gyro-L) y 12,19 GB (Gyro-M) en GB decimales; la model card advierte de que no equivalen a requisitos de RAM o VRAM. En la práctica, añadir el contexto, la tabla PLE externa y el overhead del runtime eleva el consumo por encima del tamaño del archivo.
+- GPU recomendadas: no disponibles explícitamente; como orientación basada en el tamaño, Gyro-M encaja en GPU de 16 GB (RTX 4080, RTX 4090) y Gyro-L requiere 24 GB (RTX 4090, A10G) o más, siempre que el runtime soporte Gyro.
+- GPU de consumo: sí es viable con Gyro-M en tarjetas de 16 GB y con Gyro-L en tarjetas de 24 GB; no hay datos oficiales de rendimiento en estas tarjetas.
+- Opciones de despliegue: llama.cpp con soporte de decodificación Gyro (build b12977 probado en CPU con MTP desactivado durante la evaluación de perplejidad). Se requiere soporte de tipos de tensor Gyro y de la transformada de Hadamard Prism. No hay información sobre soporte en vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La única referencia es que la evaluación se realizó en llama.cpp con compilación CPU y MTP desactivado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Gyro-Abliterated (este) | 35,9B | no disponible | Apache 2.0 | GGUF | Abliterated, requiere runtime Gyro |
-| agentionai/Qwen4-35B-A3B-Gyro-GGUF | no disponible | no disponible | no disponible | GGUF | Modelo base, sin abliterar |
-| Qwen4-35B-A3B (original) | 35,9B (deducido) | no disponible | no disponible | no disponible | Modelo de referencia sin ediciones |
+| Qwen4-35B-A3B-Gyro-Abliterated-GGUF (este) | 35.896.231.808 totales / 3.000 millones activos (según nomenclatura) | no disponible | Apache-2.0 | GGUF con cuantización Gyro | 5.645 descargas, 1 like; requiere runtime con soporte Gyro |
+| agentionai/Qwen4-35B-A3B-Gyro-GGUF (base de este repositorio) | 35.896.231.808 totales | no disponible | Apache-2.0 | GGUF con cuantización Gyro | Upstream directo, sin abliteration |
+| agentionai/Qwen4-35B-A3B-AP-GGUF | no disponible | no disponible | no disponible | GGUF con cuantización estándar Q8_0 y PLE | Repositorio de origen de la tabla PLE Q8_0 |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de la perplejidad reportada.
+No se dispone de datos de benchmarks ni de otros modelos de la misma categoría para comparar rendimiento o contexto.
 
 ## Limitaciones y advertencias
 
-- El autor advierte de que no se ha ejecutado ninguna evaluacion de comportamiento, incluido XSTest, por lo que no hay garantias sobre la calidad o seguridad de las respuestas.
-- La perplejidad se midio sobre una muestra muy corta (508 posiciones), lo que limita la fiabilidad de la comparacion.
-- La abliteracion puede degradar la coherencia y aumentar respuestas problematicas o no deseadas; no hay evaluaciones que lo cuantifiquen.
-- Requiere un runtime especifico con soporte Gyro y Prism Hadamard, lo que reduce la portabilidad frente a GGUF estandar.
-- Necesita una tabla PLE externa (Q8_0 o IQ4_NL) para funcionar correctamente.
-- Idiomas soportados y longitud de contexto no documentados.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base upstream podria tener condiciones adicionales no reflejadas en esta ficha.
-- Riesgo de alucinacion no evaluado en la informacion disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- La model card no documenta qué tensores fueron editados por la abliteration ("Not recorded"): la magnitud del efecto sobre el modelo y el riesgo de degradación son desconocidos.
+- La abliteration puede aumentar la tendencia a generar contenido no deseado o a ignorar instrucciones de seguridad; no debe usarse en producción sin filtros adicionales.
+- No hay información sobre datos de entrenamiento, sesgos conocidos, idiomas ni contextos de uso previstos.
+- La longitud de contexto no está documentada.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y el propio repositorio no ofrecen garantías sobre calidad, exactitud ni comportamiento.
+- Los archivos no-PLE requieren la tabla n-gram PLE externa; sin ella, el modelo no puede cargarse correctamente.
+- El formato Gyro exige un runtime compatible con sus tipos de tensor y con la transformada de Hadamard Prism; llama.cpp estándar sin ese soporte no servirá.
+- El proceso de evaluación documentado usa CPU y MTP desactivado, por lo que no refleja el rendimiento típico en GPU ni con MTP activo.
+- Los tamaños de archivo están en GB decimales y no equivalen a requisitos de memoria; es necesario añadir el overhead del contexto y de la tabla PLE.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Gyro-Abliterated-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Gyro-Abliterated-GGUF
 - Modelo base: https://huggingface.co/agentionai/Qwen4-35B-A3B-Gyro-GGUF
-- Repositorio PLE upstream: https://huggingface.co/agentionai/Qwen4-35B-A3B-AP-GGUF
-- Dataset WikiText-2: https://huggingface.co/datasets/Salesforce/wikitext
+- Repositorio de origen de la tabla PLE Q8_0: https://huggingface.co/agentionai/Qwen4-35B-A3B-AP-GGUF
+- Archivo Gyro-L: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Gyro-Abliterated-GGUF/blob/main/Qwen4-35B-A3B-Gyro-L-Abliterated-noPLE.gguf
+- Archivo Gyro-M: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Gyro-Abliterated-GGUF/blob/main/Qwen4-35B-A3B-Gyro-M-Abliterated-noPLE.gguf
+- Checksums: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Gyro-Abliterated-GGUF/blob/main/SHA256SUMS
+- Manifiesto: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Gyro-Abliterated-GGUF/blob/main/MANIFEST.json
+- Guía de uso mencionada en la model card: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Gyro-Abliterated-GGUF/blob/main/USAGE.md
+- Evaluación mencionada en la model card: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Gyro-Abliterated-GGUF/blob/main/EVALUATION.md
+- Apoyo al autor: https://ko-fi.com/onemunanoyo

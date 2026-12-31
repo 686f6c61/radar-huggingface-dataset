@@ -2,100 +2,96 @@
 
 ## Resumen
 
-RegTR es un modelo de registro de nubes de puntos (point cloud registration) que estima la transformación rígida entre dos nubes mediante la predicción directa de correspondencias punto a punto con un transformer. Este checkpoint concreto, publicado por el proyecto torch-pointcloud, es la conversión del modelo original de Zi Jian Yew y Gim Hee Lee (CVPR 2022) entrenado sobre el conjunto de datos 3DMatch, y está empaquetado en formato safetensors para su uso con la librería `torch-pointcloud`.
+`regtr.3dmatch.zi-jian-yew` es un modelo de registro de nubes de puntos 3D que predice correspondencias entre dos escaneos y la transformación rígida que los alinea. Lo desarrollan Zi Jian Yew y Gim Hee Lee (paper REGTR, CVPR 2022) y esta versión concreta es una conversión a la librería `torch-pointcloud` de Arthur Dujardin, publicada en el Hub de Hugging Face bajo el identificador `torch-pointcloud/regtr.3dmatch.zi-jian-yew`.
 
-El modelo resuelve el problema clásico de alineamiento de escaneos 3D: dadas dos vistas parciales de una misma escena, predice qué puntos de una corresponden a puntos de la otra y deriva de ahí la matriz de transformación 4x4. Frente a pipelines tradicionales basados en descriptores locales más RANSAC, RegTR aborda el problema de extremo a extremo y evita el coste computacional del muestreo aleatorio.
+El modelo tiene 11,7 millones de parámetros, recibe un canal de entrada por punto y trabaja con representaciones de 1024 características. Está entrenado sobre el conjunto 3DMatch (interiores RGB-D reconstruidos) y reporta un recall (RR) de 92,16 en 3DMatch y de 64,72 en 3DLoMatch, el subconjunto de pares con solapamiento bajo.
 
-Con 11,7 millones de parámetros, es un modelo compacto y ligero, orientado a inferencia sobre GPU de gama media. Su relevancia actual está en el ecosistema de robótica, reconstrucción 3D y SLAM, donde el registro de escaneos RGB-D o LiDAR es una operación fundamental y donde disponer de checkpoints reproducibles en safetensors simplifica el despliegue.
+Su relevancia práctica está en que resuelve el registro de forma *end-to-end* con transformers: en lugar de extraer descriptores, emparejarlos con RANSAC y estimar la transformación en etapas, el modelo regresa directamente las correspondencias y la matriz de transformación 4x4. Es un checkpoint pequeño (11,7 M de parámetros), con licencia MIT y pesos en safetensors, utilizable en pipelines de reconstrucción 3D, robótica o SLAM.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer para regresión de correspondencias punto a punto (RegTR) |
-| Parametros totales | 11.714.739 (11,7 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (opera sobre nubes de puntos, no secuencias de texto) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantización estándar de PyTorch no documentada) |
+| Arquitectura | Transformer para registro de nubes de puntos (regresión de correspondencias y transformación rígida, REGTR) |
+| Parámetros totales | 11.714.739 (aprox. 11,7 M) |
+| Parámetros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no aplica: entrada de nube de puntos con número variable de puntos; ejemplo de la model card con 8192 puntos) |
+| Tipos de cuantización | no disponible (pesos en safetensors sin cuantizar; el repo no declara variantes GGUF/INT8) |
 | Idiomas soportados | no disponible (modelo geométrico, no lingüístico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Canales de entrada | 1 |
-| Dimension de features | 1024 |
-| Dataset de entrenamiento | 3DMatch |
-| Libreria | torch-pointcloud |
+| Formato de pesos | safetensors (librería `torch-pointcloud`; requiere `pyg-lib` compilado para la versión de torch y CUDA) |
+
+Otros datos de la model card: canales de entrada 1, dimensionalidad de características 1024, conjunto de entrenamiento 3DMatch, biblioteca `torch-pointcloud`, pipeline del Hub no disponible.
 
 ## Arquitectura y entrenamiento
 
-RegTR es un transformer que procesa dos nubes de puntos de forma conjunta y predice, para cada punto de la nube fuente, una posición correspondiente en la nube de referencia, junto con una puntuación de confianza. A partir de esas correspondencias, un módulo de decodificación estima la transformación rígida (matriz 4x4) sin recurrir a RANSAC. La arquitectura emplea atención sobre features geométricas de 1024 dimensiones y un canal de entrada, con un total de 11,7 M de parámetros.
+REGTR es una arquitectura basada en transformer que opera sobre nubes de puntos representadas como conjuntos: un encoder compartido extrae características por punto y un módulo de atención cruzada entre la nube fuente y la de referencia infiere correspondencias punto a punto. A partir de esas correspondencias, el modelo regresa la transformación rígida (matriz 4x4) de forma diferenciable, prescindiendo del postprocesado clásico con RANSAC o SVD. El checkpoint usa 1 canal de entrada y 1024 características, con 11,7 millones de parámetros totales.
 
-El checkpoint fue entrenado sobre el conjunto 3DMatch, un benchmark de registro de escaneos RGB-D de interiores ampliamente utilizado. La model card no detalla el número de tokens ni la composición exacta del dataset más allá de la referencia a 3DMatch, ni indica si se aplicaron etapas de refinamiento posteriores al entrenamiento supervisado. El modelo original se describe en el paper REGTR (arXiv:2203.14517) y este checkpoint es una conversión directa del repositorio oficial `yewzijian/RegTR`, también bajo licencia MIT.
+El entrenamiento se realizó sobre 3DMatch, un dataset de fragmentos de reconstrucciones RGB-D de interiores, y se evalúa en 3DMatch y 3DLoMatch (pares con bajo solapamiento). La model card no detalla el número de tokens/iteraciones, la composición exacta del dataset, ni si se empleó RLHF/DPO (no aplica a un modelo geométrico); esa información figura, en su caso, en el paper original. La conversión a `torch-pointcloud` proviene del repositorio de referencia `yewzijian/RegTR` (MIT).
 
 ## Capacidades
 
-- Registro de nubes de puntos: estima la transformación rígida entre dos vistas parciales de una escena 3D.
-- Predicción de correspondencias punto a punto con puntuaciones de confianza asociadas.
-- Funcionamiento de extremo a extremo sin RANSAC ni muestreo aleatorio en la fase de decodificación.
-- Manejo de pares de nubes con solapamiento parcial, incluidos casos de bajo solapamiento (evaluado en 3DLoMatch).
-- Entrada geométrica pura (coordenadas 3D), sin dependencia de color ni intensidad.
-- Integración con la librería `torch-pointcloud` mediante `tp.create_model` y API de decodificación.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades lingüísticas: es un modelo puramente geométrico.
+- Estimación de correspondencias punto a punto entre dos nubes de puntos 3D.
+- Regresión directa de la transformación rígida (matriz 4x4) a partir de las correspondencias, sin postprocesado iterativo obligatorio.
+- Registro end-to-end de fragmentos de escaneo de interiores (3DMatch/3DLoMatch).
+- Manejo de pares con solapamiento parcial, incluidos escenarios de bajo solapamiento (evaluados en 3DLoMatch).
+- Procesamiento por lotes (`batch`) de pares de nubes mediante la API de `torch-pointcloud`.
+- No dispone de capacidades de texto, visión 2D, tool calling ni agentes: es un modelo puramente geométrico.
 
 ## Casos de uso
 
-- Reconstrucción 3D de interiores: alinear secuencias de escaneos RGB-D de una misma habitación para fusionarlas en una malla única; el modelo está entrenado específicamente en 3DMatch, cuyo dominio son escenas de interior.
-- SLAM y odometría visual: estimar el desplazamiento relativo entre dos capturas consecutivas de una cámara de profundidad para cerrar bucles en un mapa 3D.
-- Registro de escaneos LiDAR de corto alcance: alinear nubes de puntos parciales en robótica móvil cuando el solapamiento es moderado o bajo, aprovechando su rendimiento en 3DLoMatch.
-- Digitalización de patrimonio y objetos: emparejar vistas parciales de una escultura o pieza para generar un modelo completo a partir de múltiples ángulos.
-- Automatización en inspección industrial: comparar la nube de puntos de una pieza escaneada con la nube de referencia CAD para detectar desviaciones geométricas.
-- Preprocesado en pipelines de aprendizaje 3D: generar correspondencias y transformaciones pseudo-etiquetadas para entrenar otros modelos de segmentación o detección.
-- Prototipado rápido en investigación: al ser un checkpoint ligero (11,7 M de parámetros) en safetensors, permite iterar en experimentos de registro sin infraestructura pesada.
+- Reconstrucción 3D de interiores: alinear fragmentos parciales de escaneos RGB-D para fusionarlos en una malla o nube global coherente; el modelo está entrenado específicamente sobre 3DMatch, el dominio de interiores.
+- Robótica de interiores y navegación: estimar el desplazamiento relativo entre dos tomas consecutivas de profundidad para localización y mapeo, aprovechando que el modelo devuelve directamente la transformación 4x4.
+- SLAM de baja sobrecarga: usar el modelo como módulo de relocalización cuando el solapamiento entre tomas es bajo, escenario cubierto por su evaluación en 3DLoMatch.
+- Escaneo con dispositivos móviles o de consumo: el tamaño de 11,7 M de parámetros permite ejecutar la inferencia en GPUs de gama media o incluso en CPU para lotes reducidos.
+- Repositorio base para fine-tuning: al ser un checkpoint MIT de una arquitectura publicada, se puede reentrenar sobre dominios propios (por ejemplo, exteriores o LiDAR) partiendo de pesos preentrenados en 3DMatch.
+- Integración en pipelines de visión por computador en PyTorch: la API de `torch-pointcloud` expone `create_model` y `decode`, lo que facilita encadenar el registro con etapas posteriores de reconstrucción o detección.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo en la model card (no verificados de forma independiente):
+Datos declarados por el autor del modelo en el `model-index` de la model card (no verificados, `verified: false`):
 
-| Metrica | Dataset | Valor |
-|---|---|---|
-| RR (recall de registro) | 3DMatch | 92,08 |
-| 3DLoMatch / RR | 3DLoMatch | 64,63 |
+| Tarea | Dataset | Métrica | Valor |
+|---|---|---|---|
+| Point-cloud-registration | 3DMatch | RR (recall) | 92,16 |
+| Point-cloud-registration | 3DLoMatch | RR (recall) | 64,72 |
 
-No se han publicado en la información disponible otros resultados de benchmarks (como métricas de error de rotación o traslación) ni comparaciones directas con modelos alternativos.
+No se han publicado en la información disponible resultados adicionales de benchmarks (por ejemplo, métricas de error de rotación/traslación o comparaciones con otros métodos) más allá de los valores anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy reducida; con 11,7 M de parámetros los pesos ocupan del orden de decenas de MB en fp32, y la memoria dominante la determina el número de puntos de entrada (por ejemplo, 8192 puntos en el ejemplo de la model card).
-- GPU recomendadas: cualquier GPU con soporte CUDA moderna; una RTX 3060 o superior es más que suficiente. Para lotes grandes de nubes de puntos conviene una RTX 4090, A100 o H100.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer con al menos unos pocos GB de VRAM, dado el tamaño del modelo.
-- Opciones de despliegue: `torch-pointcloud` con PyTorch; requiere `pyg-lib` compilado para la versión concreta de torch y CUDA. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que son entornos de modelos de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 11,7 M de parámetros (unos 47 MB en FP32 para los pesos), la huella dominante será la memoria de las nubes de puntos de entrada (por ejemplo, 8192 puntos por nube en el ejemplo de la model card) y los tensores intermedios de atención.
+- GPU recomendadas: no se especifica ninguna; por tamaño, cualquier GPU con soporte CUDA compatible con `pyg-lib` debería ser suficiente (GTX/RTX de gama media o superior, A100/H100 si se requiere mayor throughput).
+- ¿Cabe en GPU de consumo? Por número de parámetros sí es viable en GPUs de consumo; el límite real vendrá de la compilación de `pyg-lib` para la versión de torch y CUDA instalada y del número de puntos por nube.
+- Opciones de despliegue: la model card solo documenta `torch-pointcloud` (instalación vía `pip install torch-pointcloud` más `pyg-lib`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RegTR (este checkpoint) | 11,7 M | Nubes de puntos 3D | RR 92,08 en 3DMatch; 64,63 en 3DLoMatch | MIT | Hugging Face (torch-pointcloud) |
-| Predator | no disponible en la información | Nubes de puntos 3D | no disponible en la información | no disponible | no disponible |
-| GeoTransformer | no disponible en la información | Nubes de puntos 3D | no disponible en la información | no disponible | no disponible |
+No se han proporcionado datos de modelos comparables en la información disponible. Como referencia internar del propio modelo, su paper original (REGTR, CVPR 2022) es la única fuente citada, y la model card no incluye tabla comparativa frente a otros métodos de registro.
 
-No se dispone en la información proporcionada de datos verificados de parámetros, contexto o rendimiento de Predator ni GeoTransformer, por lo que la comparación cuantitativa no puede completarse. RegTR destaca por su enfoque de extremo a extremo sin RANSAC y por su reducido tamaño.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| regtr.3dmatch.zi-jian-yew | 11,7 M | no aplica | RR 92,16 (3DMatch), RR 64,72 (3DLoMatch) | MIT | Hugging Face (`torch-pointcloud/regtr.3dmatch.zi-jian-yew`) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente en 3DMatch (escenas de interior RGB-D); su generalización a escenas exteriores, LiDAR de largo alcance o dominios muy distintos no está garantizada.
-- El rendimiento cae notablemente en condiciones de bajo solapamiento: el recall en 3DLoMatch (64,63) es sustancialmente inferior al de 3DMatch (92,08).
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados; conviene reproducirlos antes de usarlos en producción.
-- No es un modelo de lenguaje: no procesa texto, no soporta tool calling, agentes ni razonamiento multi-paso.
-- Requiere `pyg-lib` compilado para la combinación exacta de PyTorch y CUDA, lo que puede complicar el despliegue en entornos heterogéneos.
-- Riesgo de alucinación en el sentido geométrico: puede predecir correspondencias espurias en regiones sin solapamiento real; las puntuaciones de confianza deben filtrarse.
-- Licencia MIT: permite uso comercial y modificación, pero se recomienda conservar la atribución a los autores originales y al proyecto torch-pointcloud.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por parte de la comunidad.
+- Dominio de entrenamiento limitado: entrenado en 3DMatch (escaneos RGB-D de interiores). Su rendimiento en exteriores, LiDAR o geometrías muy distintas no está garantizado.
+- Solapamiento: aunque se evalúa en 3DLoMatch, el recall cae de 92,16 a 64,72 en pares de bajo solapamiento; en escenarios reales con solapamiento muy reducido puede fallar.
+- Sin verificación independiente: los resultados del `model-index` están marcados como `verified: false`, es decir, son cifras declaradas por el autor.
+- Licencia MIT: permite uso comercial con atribución; no obstante, conviene revisar las licencias de las dependencias (`pyg-lib`, `torch-pointcloud`) y del dataset 3DMatch si se reentrena.
+- Requisito de compilación: `pyg-lib` debe compilarse para la versión exacta de PyTorch y CUDA; esto puede dificultar el despliegue en entornos no reproducibles.
+- Uso no lingüístico: no soporta texto, idiomas ni razonamiento; no debe tratarse como un modelo generativo.
+- Punto de entrada: la model card no documenta límites máximos de puntos, ni el comportamiento con nubes muy densas o muy dispersas; hay que validarlo en cada caso de uso.
+- Datos incompletos: no hay información sobre cuantización, latencia, requisitos exactos de VRAM ni sesgos específicos más allá de los propios del dataset.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/torch-pointcloud/regtr.3dmatch.zi-jian-yew
+- Hugging Face: https://huggingface.co/torch-pointcloud/regtr.3dmatch.zi-jian-yew
 - Paper REGTR: https://arxiv.org/abs/2203.14517
-- Repositorio original: https://github.com/yewzijian/RegTR
+- Repositorio original RegTR: https://github.com/yewzijian/RegTR
 - Librería torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
-- Guía de instalación de torch-pointcloud: https://pytorch-pointcloud.org/latest/installation/
+- Guía de instalación de PyTorch PointCloud: https://pytorch-pointcloud.org/latest/installation/
+- Dataset 3DMatch (paper CVPR 2017): https://arxiv.org/abs/1703.02915
 - DOI de PyTorch PointCloud: https://doi.org/10.5281/zenodo.22159632

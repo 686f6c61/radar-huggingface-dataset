@@ -1,0 +1,92 @@
+{
+  "schema": 2,
+  "id": "tokens/synapseguard-v3",
+  "slug": "tokens-synapseguard-v3",
+  "author": "tokens",
+  "url": "https://huggingface.co/tokens/synapseguard-v3",
+  "created_at": "2026-12-30T16:00:38.000Z",
+  "updated_at": "2026-12-31T17:30:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "tr",
+    "zh",
+    "ja",
+    "ro",
+    "ru"
+  ],
+  "tags": [
+    "onnx",
+    "prompt-injection",
+    "indirect-prompt-injection",
+    "mcp-security",
+    "tool-poisoning",
+    "guardrail",
+    "rust",
+    "calibration",
+    "conformal-prediction",
+    "mmbert",
+    "text-classification",
+    "en",
+    "fr",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "tr",
+    "zh",
+    "ja",
+    "ro",
+    "ru",
+    "base_model:jhu-clsp/mmBERT-small",
+    "base_model:quantized:jhu-clsp/mmBERT-small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 598894054,
+  "storage_human": "599 MB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-small",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Token : Qu'est-ce Que C'est ? Définition et Explication Simple",
+      "url": "https://actufinance.fr/token/",
+      "snippet": "Jul 23, 2026 · Les tokens fongibles sont des jetons échangeables et divisibles que vous pouvez utiliser pour payer des services. Ils …"
+    },
+    {
+      "title": "Elite Tokens",
+      "url": "https://elitetokens.gg/",
+      "snippet": "Free to Enter, Win Tokens Join our free-to-enter tournaments across multiple games, outlast the competition in a variety of …"
+    },
+    {
+      "title": "Qu'est-ce qu'un token ? Définition et fonctionnement",
+      "url": "https://cryptonaute.fr/tokens/",
+      "snippet": "Apr 20, 2023 · Comme il y a plusieurs niches dans le marché crypto, il est normal qu’ une grande diversité de tokens soit apparue. …"
+    }
+  ]
+}

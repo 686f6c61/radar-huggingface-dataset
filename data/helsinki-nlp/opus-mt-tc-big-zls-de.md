@@ -1,105 +1,92 @@
 # Helsinki-NLP/opus-mt-tc-big-zls-de
 
 ## Resumen
+`opus-mt-tc-big-zls-de` es un modelo de traducción automática neuronal desarrollado por el grupo de Tecnología Lingüística de la Universidad de Helsinki dentro del proyecto OPUS-MT. Traduce desde siete variantes de lenguas eslavas del sur (búlgaro, croata, macedonio, serbocroata, esloveno y serbio en alfabetos cirílico y latino) hacia alemán. La arquitectura es un transformer encoder-decoder de tipo "big" procedente de Marian NMT, convertido posteriormente a PyTorch para su uso con la librería `transformers`.
 
-opus-mt-tc-big-zls-de es un modelo de traduccion automatica neuronal (NMT) desarrollado por el grupo de investigacion en Tecnologias del Lenguaje de la Universidad de Helsinki dentro del proyecto OPUS-MT. Su tarea es traducir de lenguas eslavas meridionales (bulgaro, croata, macedonio, esloveno, serbio en alfabeto cirilico y latino, y serbocroata) al aleman.
-
-Forma parte de la familia "tc-big" del Tatoeba Translation Challenge, entrenada con Marian NMT y distribuida mediante la libreria transformers de Hugging Face. El modelo tiene 237.364.351 parametros en una arquitectura transformer-big encoder-decoder y esta pensado para traduccion multilingue de muchos a uno con un unico checkpoint.
-
-Es relevante para pipelines de traduccion que necesitan cubrir varios idiomas minoritarios o de menos recursos hacia aleman sin desplegar un modelo separado por par de lenguas. Su licencia dual Apache 2.0 o CC-BY 4.0 facilita el uso comercial.
+Con aproximadamente 237 millones de parámetros, el modelo se publicó en 2022 como parte de la Tatoeba Translation Challenge y sigue recibiendo actualizaciones en el Hub. Su relevancia actual reside en que cubre pares lingüísticos de bajos recursos que los modelos multilingües generalistas suelen resolver peor, con pesos ligeros y licencia permisiva (Apache 2.0 o CC-BY 4.0). No es un modelo generativo conversacional: es un sistema de traducción especializado, entrenado con datos del corpus OPUS y evaluado en FLORES-101 y Tatoeba.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Marian, variante big) |
+| Arquitectura | Transformer encoder-decoder (Marian NMT, variante "big") |
 | Parametros totales | 237.364.351 |
-| Parametros activos | No procede (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | bg, de, hr, mk, sh, sl, sr (sr_Cyrl, sr_Latn) |
-| Licencia | Apache 2.0 o CC-BY 4.0 (dual) |
-| Formato de pesos | safetensors, PyTorch, TensorFlow |
+| Parametros activos | No aplica (el modelo no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible en la información proporcionada (pesos en punto flotante; el modelo es compatible con cuantización genérica de PyTorch/transformers) |
+| Idiomas soportados | Origen: búlgaro (bg), croata (hr), macedonio (mk), serbocroata (sh/hbs), esloveno (sl), serbio cirílico (sr_Cyrl) y latino (sr_Latn); destino: alemán (de) |
+| Licencia | Apache 2.0 o CC-BY 4.0 (doble licencia declarada) |
+| Formato de pesos | safetensors, PyTorch y TensorFlow (repositorio de 3,1 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura transformer encoder-decoder completa, en la configuración "big" de Marian NMT, un framework de traducción automática escrito en C++. Originalmente se entrenó con Marian y después se convirtió a PyTorch para integrarse en `transformers`. El modelo se entrenó para el par multilingüe zls-de (lenguas eslavas del sur a alemán), con datos procedentes del corpus OPUS.
 
-El modelo sigue la arquitectura transformer seq2seq de Marian NMT en configuracion "big": codificador y decodificador con atencion completa, entrenado con los procedimientos de OPUS-MT-train. Tras el entrenamiento original en Marian NMT (C++), los pesos se convirtieron a PyTorch para su uso con la libreria transformers de Hugging Face mediante la clase MarianMT.
-
-Los datos de entrenamiento proceden del corpus OPUS y de la compilacion del Tatoeba Translation Challenge (version opusTCv20210807, checkpoint del 26 de julio de 2022). Cubre pares de bulgaro, serbocroata, croata, macedonio, esloveno y serbio (cirilico y latino) hacia aleman. La model card no proporciona el numero exacto de tokens de entrenamiento ni detalla tecnicas de RLHF o DPO, ya que es un modelo NMT supervisado puro. El checkpoint original esta disponible como opusTCv20210807_transformer-big_2022-07-26.zip.
+El entrenamiento siguió los procedimientos de la pipeline OPUS-MT-train y forma parte de la Tatoeba Translation Challenge (versión del modelo original: `opusTCv20210807_transformer-big_2022-07-26`). La información disponible no detalla el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de optimización como RLHF o DPO; en modelos Marian de esta familia no es habitual y no se declara como tal. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Traduccion automatica de lenguas eslavas meridionales al aleman: bulgaro, croata, macedonio, esloveno, serbio (cirilico y latino) y serbocroata hacia aleman.
-- Generacion de texto a texto en el marco de la tarea de traduccion (text2text-generation).
-- Soporte multilingue en un unico checkpoint para varios pares de idiomas de origen y un mismo idioma destino.
-- Normalizacion de alfabetos: acepta serbio en cirilico (sr_Cyrl) y en latino (sr_Latn).
-- No soporta tool calling, funcion calling, agentes, vision, audio ni modo "thinking"; es exclusivamente un modelo de traduccion.
+- Traducción automática neuronal directa desde búlgaro, croata, macedonio, serbocroata, esloveno y serbio (cirílico y latino) hacia alemán.
+- Generación de texto condicionada a la tarea de traducción (text-to-text generation), con token de prefijo/dirección del par lingüístico.
+- Manejo de varias escrituras de origen: alfabeto cirílico (sr_Cyrl, mkd, bul) y latino (sr_Latn, hrv, slv, hbs).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modos de pensamiento: es un modelo de traducción puro.
+- No dispone de capacidades de visión, audio, código ni matemáticas más allá de lo que aparezca como texto en la entrada.
+- Compatible con la librería `transformers` (pipeline `translation`) y con endpoints de Hugging Face.
 
 ## Casos de uso
-
-- Traduccion de documentacion tecnica y manuales de producto: el modelo traduce textos de lenguas eslavas meridionales al aleman en un pipeline estandar de transformers, lo que permite a empresas europeas mantener versiones en aleman de su documentacion sin depender de APIs de pago.
-- Localizacion de contenidos web y comercio electronico: puede integrarse en un backend que recibe fichas de producto o articulos en croata, esloveno o bulgaro y produce versiones en aleman para el mercado DACH.
-- Traduccion de comentarios y reseñas de usuarios: utiles en plataformas que agregan opiniones en multiples idiomas balcanicos y necesitan consolidarlas en aleman para analisis de sentimiento o moderacion.
-- Preprocesamiento para analitica de datos: traducir al aleman corpus de noticias o foros procedentes de paises balcanicos para alimentar sistemas de NLP entrenados en aleman.
-- Subtitulado y doblaje asistido: generar primeras versiones de subtitulos en aleman a partir de transcripciones en serbio, croata o macedonio, que despues revisa un traductor humano.
-- Traduccion en contextos legales o administrativos de baja criticidad: borradores de correspondencia y documentos internos entre filiales balcanicas y la sede alemana, con revision humana posterior.
+- **Localización de producto a alemán**: traducción de fichas de producto, textos de catálogo y descripciones escritas en serbocroata o esloveno al alemán para mercados DACH, usando el pipeline `translation` de `transformers` en lotes de frases.
+- **Subtitulación y subtitulado corporativo**: traducción de guiones y transcripciones en eslavas del sur a alemán como paso previo a la revisión humana, dado el rendimiento medido en Tatoeba (BLEU 53-56 en varios pares).
+- **Soporte multilingüe en atención al cliente**: traducción automática de tickets y correos de usuarios balcánicos a alemán para equipos de soporte que operan en alemán, integrando el modelo en un servicio de inferencia por lotes.
+- **Procesamiento de documentación legal y administrativa**: normalización de expedientes y contratos en croata, serbio o macedonio a alemán para revisión jurídica, con validación posterior por traductores humanos debido a los riesgos de error.
+- **Curación de corpus para investigación**: generación de traducciones automáticas para ampliar datasets paralelos con dirección zls-de, usando FLORES-101 y Tatoeba como puntos de referencia de calidad.
+- **Indexación y búsqueda semántica**: traducción de contenido multilingüe a un único idioma (alemán) para construir índices de búsqueda y embeddings homogéneos en una plataforma de contenidos.
+- **Enriquecimiento de datos de entrenamiento**: uso del modelo como generador débil de pseudoetiquetas para entrenar o evaluar modelos de traducción más grandes en pares de bajos recursos.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor del modelo (no verificados):
 
-Resultados declarados por el autor en la model card (datos no verificados):
-
-| Dataset | Par | BLEU | chr-F |
+| Par | Dataset | BLEU | chr-F |
 |---|---|---|---|
-| flores101-devtest | bul-deu | 28.4 | 0.57688 |
-| flores101-devtest | hrv-deu | 27.4 | 0.56674 |
-| flores101-devtest | mkd-deu | 29.3 | 0.57688 |
-| flores101-devtest | slv-deu | 26.7 | 0.56258 |
-| flores101-devtest | srp_Cyrl-deu | 30.7 | 0.59271 |
-| tatoeba-test-v2021-08-07 | bul-deu | 54.5 | 0.71220 |
-| tatoeba-test-v2021-08-07 | hbs-deu | 54.8 | 0.71283 |
-| tatoeba-test-v2021-08-07 | hrv-deu | 53.1 | 0.69448 |
-| tatoeba-test-v2021-08-07 | slv-deu | 21.1 | 0.36339 |
-| tatoeba-test-v2021-08-07 | srp_Latn-deu | 56.0 | 0.72489 |
+| bul-deu | FLORES-101 devtest | 28,4 | 0,57688 |
+| hrv-deu | FLORES-101 devtest | 27,4 | 0,56674 |
+| mkd-deu | FLORES-101 devtest | 29,3 | 0,57688 |
+| slv-deu | FLORES-101 devtest | 26,7 | 0,56258 |
+| srp_Cyrl-deu | FLORES-101 devtest | 30,7 | 0,59271 |
+| bul-deu | Tatoeba v2021-08-07 | 54,5 | 0,71220 |
+| hbs-deu | Tatoeba v2021-08-07 | 54,8 | 0,71283 |
+| hrv-deu | Tatoeba v2021-08-07 | 53,1 | 0,69448 |
+| slv-deu | Tatoeba v2021-08-07 | 21,1 | 0,36339 |
+| srp_Latn-deu | Tatoeba v2021-08-07 | 56,0 | 0,72489 |
 
-No se han publicado tablas comparativas contra otros modelos en la informacion disponible.
+No se han publicado en la información disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros de tareas generativas), ya que no aplican a un modelo especializado en traducción.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en fp32: en torno a 1 GB (237 M de parametros); en fp16 o bf16 aproximadamente 0,5-0,6 GB.
-- GPU recomendadas: cualquier GPU de NVIDIA con al menos 2-4 GB de VRAM; tambien funciona en CPU, ya que el tamano es contenido.
-- Cabe holgadamente en GPU consumer (RTX 3050, RTX 3060, RTX 4090, GTX 1650, e incluso gama integrada con precaucion).
-- Opciones de despliegue: transformers (MarianMTModel), servidor de inferencia de Hugging Face, TGI si se convierte al formato adecuado, y exportaciones ONNX mediante el ecosistema transformers/onnx.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Al ser un modelo Marian de 237 M de parametros, el despliegue en GPU suele ofrecer baja latencia por frase, pero no hay cifras oficiales.
+- **VRAM estimada para inferencia**: con 237 millones de parámetros, en punto flotante de 16 bits (fp16/bf16) los pesos ocupan en torno a 0,5 GB; en fp32, aproximadamente 0,9 GB. Sumando activaciones y caché, la inferencia cabe con holgura en tarjetas con 2-4 GB de VRAM.
+- **GPU recomendadas**: cualquier GPU consumer moderna es suficiente; no requiere A100, H100 ni tarjetas de centro de datos. Se puede ejecutar en CPU sin problemas para cargas por lotes moderadas.
+- **Cabe en GPU consumer**: sí, en todas las generaciones actuales (RTX 3060/4060/4090 y superiores), así como en GPUs integradas o Apple Silicon con MPS.
+- **Opciones de despliegue**: `transformers` (pipeline `translation`), Hugging Face Inference Endpoints, servidores con Marian NMT (el formato original está en el zip de Tatoeba-MT) y ONNX tras conversión no documentada en la información disponible.
+- **Latencia y throughput estimados**: no disponibles en la información proporcionada; al tratarse de un modelo de 237 millones de parámetros, el throughput en GPU debería ser alto, pero no se documentan cifras.
 
 ## Comparativa con modelos similares
+No se dispone de información sobre modelos comparables en los datos proporcionados. A modo orientativo, dentro del propio proyecto OPUS-MT existen variantes "big" y no "big" por par lingüístico, pero no se ofrecen sus métricas en la información disponible.
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Helsinki-NLP/opus-mt-tc-big-zls-de | 237 M | no disponible | Traduccion zls→de | Apache 2.0 / CC-BY 4.0 | Hugging Face |
-| Otros checkpoint OPUS-MT tc-big (misma familia, otros pares) | ~237 M | no disponible | Traduccion multilingue | Apache 2.0 / CC-BY 4.0 | Hugging Face |
-| OPUS-MT tc-base (misma familia, variante base) | Menor que big (no disponible) | no disponible | Traduccion multilingue | Apache 2.0 / CC-BY 4.0 | Hugging Face |
-| M2M-100 418M | 418 M | no disponible | Traduccion multilingue 100 idiomas | MIT (segun publicacion) | Hugging Face |
-
-No hay datos de rendimiento comparativo en la informacion disponible para enlazar estos modelos con resultados de benchmark directos.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| opus-mt-tc-big-zls-de | 237.364.351 | No disponible | Apache 2.0 / CC-BY 4.0 | Hugging Face |
+| Alternativas de la misma familia OPUS-MT | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- El modelo se entreno con corpus publicos de OPUS que pueden contener contenido ofensivo, sesgado o perturbador; la propia model card advierte sobre ello.
-- Al ser un modelo NMT sin control de calidad editorial, puede generar traducciones incorrectas o alucinaciones en frases ambiguas o dominios muy especializados.
-- La cobertura linguistica se limita a los idiomas y pares indicados (eslavas meridionales a aleman); otros idiomas no estan soportados.
-- La direccion de traduccion es solo hacia aleman; no sirve para traducir de aleman a eslavo meridional.
-- Las cifras de BLEU en slv-deu en Tatoeba son sensiblemente inferiores a las de otros pares (21.1 BLEU frente a 53-56 de otros idiomas), lo que sugiere menor calidad en esloveno sobre ese dataset.
-- Restricciones de licencia: licencia dual Apache 2.0 o CC-BY 4.0; el uso comercial es posible, pero conviene revisar las condiciones de atribucion de cada una.
-- En produccion se recomienda validacion humana y medicion de calidad en el dominio concreto antes de sustituir traductores humanos en contenidos sensibles.
+- **Datos de entrenamiento públicos sin filtrar**: el autor advierte de que el modelo se entrenó con datasets públicos variados que pueden contener contenido perturbador, ofensivo o que propague sesgos históricos y actuales.
+- **Riesgo de alucinación y errores de traducción**: en un modelo seq2seq de este tamano son habituales las omisiones, repeticiones y traducciones incorrectas de terminología especializada; en esloveno a alemán el BLEU en Tatoeba es notablemente bajo (21,1).
+- **Alcance lingüístico estricto**: solo traduce de las lenguas eslavas del sur listadas al alemán; no funciona en la dirección inversa ni hacia otros destinos.
+- **Sin control de calidad integrado**: no dispone de mecanismos de razonamiento, verificación o búsqueda que compensen errores; se recomienda revisión humana en documentos legales, médicos o con impacto regulatorio.
+- **Licencia dual**: se declara Apache 2.0 o CC-BY 4.0; conviene revisar cuál de las dos aplicar en uso comercial y mantener la atribución correspondiente.
+- **Uso en producción**: el repositorio ocupa 3,1 GB por incluir pesos en múltiples formatos; si se despliega en producción se puede descargar solo el formato necesario para reducir el espacio en disco.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-zls-de
-- Checkpoint original (zip): https://object.pouta.csc.fi/Tatoeba-MT-models/zls-deu/opusTCv20210807_transformer-big_2022-07-26.zip
-- Repositorio OPUS-MT: https://github.com/Helsinki-NLP/Opus-MT
-- Repositorio OPUS-MT-train: https://github.com/Helsinki-NLP/OPUS-MT-train
-- Modelos zls-deu en Tatoeba Challenge: https://github.com/Helsinki-NLP/Tatoeba-Challenge/tree/master/models/zls-deu/README.md
-- Tatoeba Translation Challenge: https://github.com/Helsinki-NLP/Tatoeba-Challenge/
-- Documentacion de Marian en transformers: https://huggingface.co/docs/transformers/model_doc/marian
-- Marian NMT: https://marian-nmt.github.io/
-- OPUS: https://opus.nlpl.eu/
+- Proyecto OPUS-MT: https://github.com/Helsinki-NLP/Opus-MT
+- Framework Marian NMT: https://marian-nmt.github.io/
+- Pipeline de entrenamiento OPUS-MT-train: https://github.com/Helsinki-NLP/OPUS-MT-train
+- Corpus OPUS: https://opus.nlpl.eu/
+- Tatoeba Translation Challenge: https://github.com/Helsinki-NLP/Tatoeba-Challenge
+- README de OPUS-MT para zls-deu: https://github.com/Helsinki-NLP/Tatoeba-Challenge/tree/master/models/zls-deu/README.md
+- Documentación de Marian en transformers: https://huggingface.co/docs/transformers/model_doc/marian

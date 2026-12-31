@@ -2,60 +2,52 @@
 
 ## Resumen
 
-Nemotron-Labs Dory 2.0 4B es un modelo de lenguaje de 4.000 millones de parámetros desarrollado por NVIDIA (en su línea Nemotron Labs) con una arquitectura poco habitual: un bloque compartido de 24 capas que se ejecuta entre una y cuatro veces por cada token. Esta naturaleza "looped" permite que un único checkpoint intercambie velocidad por precisión en tiempo de inferencia, sin necesidad de cargar un segundo modelo.
+Nemotron-Labs-Dory2.0-4B-MLX-8bit es una construcción cuantizada en 8 bits (formato MLX) del modelo NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16, publicada por netprojects (Paris Michalas) para su ejecución en macOS con Apple Silicon. Se trata de un modelo de lenguaje de 4.000 millones de parámetros con arquitectura "looped" (con bucles recurrentes): comparte un bloque de 24 capas que se recorre entre 1 y 4 veces por token, lo que permite intercambiar velocidad por precisión sin cambiar de checkpoint. El modelo base lo desarrolla NVIDIA Labs y está optimizado para razonamiento y llamadas a herramientas.
 
-La versión aquí descrita es una cuantización a 8 bits en formato MLX, realizada por Paris Michalas (NetProjects, sin afiliación con NVIDIA), pensada para Macs con Apple Silicon. El modelo base es `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16`. Soporta contextos validados de hasta 256.000 tokens, razonamiento explícito activado por defecto (etiquetas think) y llamadas a herramientas, y está orientado a tareas de razonamiento, matemáticas, agentes y programación.
-
-Su relevancia ahora radica en que demuestra que una arquitectura recurrente con capas compartidas puede competir en benchmarks exigentes (AIME25, SWE-bench Verified, GPQA) con un presupuesto de parámetros de 4B, y en que la variante MLX 8-bit mantiene el 98,3 % de coincidencia del siguiente token respecto al BF16 original con una huella de memoria de 5,1 GB.
+La relevancia de esta versión concreta reside en su relación entre fidelidad y tamaño: el paquete pesa 4,39 GB y, según el autor, reproduce el siguiente token del modelo BF16 en el 98,3 % de las posiciones evaluadas, con una divergencia KL de 0,0015. Incluye una implementación MLX propia (dory2.py) que requiere `trust_remote_code`, y admite `mlx_lm` y `mlx-serve` en Apple Silicon. Soporta contexto validado de hasta 256K tokens y búsqueda en profundidad mediante un modo de razonamiento activado por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con bloque recurrente compartido de 24 capas (mezcla de capas recurrentes Gated DeltaProduct y 6 capas de atención), con 1 a 4 bucles por token |
-| Parametros totales | 4B (según el nombre del modelo; recuento de parámetros no verificado en el repo MLX) |
-| Parametros activos | no disponible (no es un MoE, sino un modelo recurrente con capas compartidas) |
-| Longitud de contexto | hasta 256.000 tokens (validado por NVIDIA) |
-| Tipos de cuantizacion | 8 bits (esta build); el autor ofrece también 6 bits, BF16 y GGUF de llama.cpp |
-| Idiomas soportados | no disponible |
-| Licencia | OpenMDW 1.1 (`openmdw-1.1`) |
-| Formato de pesos | safetensors (formato MLX, librería `ml-`mlx`), requiere `--trust-remote-code` por incluir `dory2.py` |
+| Arquitectura | Transformer híbrido con bloques recurrentes (looped): capas Gated DeltaProduct más 6 capas de atención; bloque compartido de 24 capas repetido de 1 a 4 veces |
+| Parametros totales | 4B (según denominación del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 256K tokens (validado por NVIDIA) |
+| Tipos de cuantizacion | 8 bits (MLX); el ecosistema incluye además builds en 6 bits, bf16 y GGUF |
+| Idiomas soportados | No disponible |
+| Licencia | openmdw-1.1 (https://openmdw.ai/license/1-1/) |
+| Formato de pesos | MLX (safetensors) con código personalizado (`dory2.py`, requiere `trust_remote_code`) |
 
 ## Arquitectura y entrenamiento
 
-Dory 2.0 es un modelo de lenguaje recurrente ("looped") de 4B parámetros. En lugar de un apilamiento lineal de capas únicas, utiliza un bloque compartido de 24 capas que se ejecuta de 1 a 4 veces por token. Las capas combinan mecanismos recurrentes Gated DeltaProduct con seis capas de atención convencional, un diseño híbrido que busca equilibrar coste computacional y capacidad de modelado de secuencias largas. La longitud de contexto validada por NVIDIA llega a los 256K tokens.
+Dory 2.0 utiliza una arquitectura looped en la que un bloque de 24 capas —compuesto por capas recurrentes Gated DeltaProduct combinadas con seis capas de atención— se ejecuta de una a cuatro veces por token. Este diseño permite que un único conjunto de pesos ajuste su capacidad computacional en tiempo de inferencia mediante el parámetro `n_recurrent_loops` (de 1 a 4), sin necesidad de descargar un segundo modelo. NVIDIA ha validado contextos de hasta 256K tokens.
 
-El número de bucles no modifica los pesos: es un parámetro de ejecución configurable mediante la variable `DORY2_LOOPS`, el argumento `model_config={"n_recurrent_loops": N}` en Python o `model.set_loops(N)` entre peticiones. Según NVIDIA, más bucles mejoran la precisión del razonamiento y además reducen el número de tokens necesarios para completar una respuesta. El modelo piensa antes de responder por defecto (etiquetas think) y soporta tool calling. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, composición del dataset ni si se usó RLHF o DPO. La cuantización MLX 8-bit de esta build consigue un 98,3 % de coincidencia de siguiente token con el BF16 de referencia y un KL de 0,0015 sobre 8.192 posiciones de documentos y código no usados en la creación de las builds.
+El modelo está orientado al razonamiento y a la ejecución de herramientas: piensa antes de responder por defecto y soporta tool calling. Según el autor de esta build, NVIDIA reporta que con más bucles el modelo razona mejor y genera menos tokens para completar la tarea; en concreto, a cuatro bucles obtiene 94,6 en AIME25 y 65,5 en SWE-bench Verified. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Esta build MLX, realizada por Paris Michalas, replica con fidelidad el comportamiento del checkpoint BF16: ejecutada en float32 elige el mismo siguiente token en todas las posiciones comparadas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento explícito (modo thinking activado por defecto; desactivable con `enable_thinking: false`).
-- Razonamiento matemático de competición: AIME25, AIME26, IMO-AnswerBench.
-- Programación y tareas de ingeniería: SciCode, SWE-bench Verified (65,5 a 4 bucles), Terminal-Bench 2.1.
-- Llamadas a herramientas / function calling, con salida estructurada en el campo `tool_calls` del servidor compatible con OpenAI.
-- Razonamiento multi-paso y comportamiento de agente (τ³-Banking, GDPval).
-- Conocimiento experto y científico (GPQA, HLE).
-- Control de coste/calidad mediante el número de bucles (1 a 4) sin cambiar de checkpoint.
-- Caché de atención optimizada: modo `last_loop` que mantiene el uso de memoria de caché al tamaño de 1 bucle independientemente del número de bucles.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Visión y audio: no disponibles.
+- Generación de texto, razonamiento matemático avanzado y resolución de problemas de competición (AIME25, AIME26, GPQA, IMO-AnswerBench).
+- Razonamiento de tipo "thinking" activado por defecto, exportado en el campo `reasoning`; se puede desactivar con `enable_thinking: false`.
+- Soporte de tool calling / function calling, con llamadas devueltas en el campo `tool_calls`; el autor confirma que funciona en esta build.
+- Capacidad para agentes y tareas de múltiples pasos (τ³-Banking, Terminal-Bench 2.1, SWE-bench Verified).
+- Elección del número de bucles (1 a 4) para intercambiar velocidad por precisión; el número de bucles no altera los pesos.
+- Modo de caché KV optimizado (`last_loop`) que mantiene la memoria de caché en el tamaño equivalente a 1 bucle independientemente del número de bucles.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Asistente de razonamiento matemático en Mac local: con 4 bucles, AIME25 alcanza 94,6 y AIME26 93,4, por lo que puede resolver problemas de competición en un portátil Apple Silicon sin depender de la nube, usando `DORY2_LOOPS=4`.
-- Agente de programación y edición de código: SWE-bench Verified de 65,5 con 4 bucles y soporte de tool calling permiten integrarlo en flujos que editan repositorios y ejecutan comandos; el modo `last_loop` de caché mantiene el consumo de memoria contenido.
-- Automatización de tareas de terminal: Terminal-Bench 2.1 de 30,8 a 3 bucles lo hace apto para agentes que interactúan con shells y utilidades de línea de comandos en un entorno controlado.
-- Servidor OpenAI-compatible para prototipos de agentes: `mlx_lm.server` expone campo `reasoning` y `tool_calls`, de modo que se puede conectar un cliente estilo OpenAI y alternar bucles entre peticiones sin reiniciar el modelo.
-- Procesamiento de documentos largos: con contextos validados de hasta 256K tokens, puede resumir o responder preguntas sobre contratos, informes o bases de código extensas en una sola pasada.
-- Investigación científica asistida: GPQA de 75,6 y SciCode lo sitúan como apoyo para consultas técnicas de dominio científico con razonamiento verificable.
-- Evaluación de precisión frente a rendimiento en un mismo modelo: útil en investigación para estudiar el efecto del número de bucles (1 a 4) sobre precisión y número de tokens generados, cambiando solo la configuración de ejecución.
-- Despliegue en MacBook Pro con M5 Max o superior: rendimiento medido de 111/77/48 tokens por segundo a 1/2/4 bucles con 5,1 GB de memoria pico, lo que permite uso interactivo en local.
+- Razonamiento matemático y científico en local: el modelo alcanza 94,6 en AIME25 y 75,6 en GPQA a cuatro bucles, por lo que puede utilizarse en un Mac para resolver problemas de competición y de física sin enviar datos a la nube.
+- Automatización de tareas de conocimiento (GDPval): con 4 bucles obtiene 943 de Elo, lo que lo hace adecuado para flujos de trabajo administrativos y análisis de documentos de forma local.
+- Integración como agente de terminal y operaciones: Terminal-Bench 2.1 (30,8 a 3 bucles) y τ³-Banking (20,0 a 3 bucles) indican uso en pipelines agenticos de automatización de tareas en sistemas.
+- Llamadas a herramientas en aplicaciones macOS: el backend `mlx_lm.server` expone una API compatible con OpenAI, permitiendo integrar el modelo en flujos que requieran `tool_calls` con contexto largo (hasta 256K tokens).
+- Asistente de código fuera de línea: aunque SWE-bench Verified se reporta en 65,5 a 4 bucles (dato de NVIDIA en el checkpoint base), el modelo puede usarse en editor local para refactorización y generación de pruebas, aceptando la penalización de latencia.
+- Pruebas y desarrollo de agentes con presupuesto de memoria limitado: la combinación de 8 bits (5,1 GB de memoria pico) y la caché `last_loop` permite desplegar un modelo de razonamiento con ventana muy larga en un MacBook.
+- Evaluación comparativa de cuantizaciones: los datos de fidelidad (98,3 % de coincidencia de siguiente token, KL 0,0015) permiten usar esta build como referencia frente a 6 bits o GGUF en estudios de degradación por cuantización.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por NVIDIA en su model card (según la model card de esta build):
-
-| Benchmark | 1 bucle | 2 bucles | 3 bucles | 4 bucles |
+| Benchmark | 1 loop | 2 loops | 3 loops | 4 loops |
 |---|---|---|---|---|
 | GDPval (Elo) | 651 | 878 | 941 | 943 |
 | τ³-Banking | 10,7 | 18,4 | 20,0 | 19,7 |
@@ -64,61 +56,60 @@ Resultados publicados por NVIDIA en su model card (según la model card de esta 
 | GPQA | 65,7 | 72,5 | 74,6 | 75,6 |
 | AIME25 | 74,8 | 91,4 | 93,2 | 94,6 |
 | AIME26 | 72,8 | 89,6 | 91,4 | 93,4 |
-| IMO-AnswerBench | 59,2 | 76,6 | 81,4 | 82,8 |
+| IMO-AnswerBench | 59,2 | — | — | — |
 
-Métricas de calidad de la cuantización MLX 8-bit frente al BF16 de referencia (2 bucles, 8.192 posiciones):
+Datos reproducidos de la model card de NVIDIA. La tabla original aparece truncada en IMO-AnswerBench; no se dispone de más valores.
 
-| Build | Descarga | Coincidencia siguiente token vs BF16 | KL vs BF16 | Velocidad 1/2/4 bucles | Memoria pico |
-|---|---|---|---|---|---|
-| 6-bit | 3,41 GB | 96,3 % | 0,0058 | 128 / 88 / 54 tok/s | 4,1 GB |
-| 8-bit (esta) | 4,39 GB | 98,3 % | 0,0015 | 111 / 77 / 48 tok/s | 5,1 GB |
-| BF16 | 8,25 GB | referencia | referencia | 64 / 46 / 29 tok/s | 8,9 GB |
+Métricas de fidelidad de esta build (respecto a BF16, a 2 bucles):
 
-Medido en un MacBook Pro M5 Max (128 GB) el 23 de diciembre de 2026, con una petición generando 128 tokens. La implementación MLX reproduce el comportamiento de llama.cpp con el GGUF BF16 de NVIDIA en float32 (informe de KL en torno a 0,000001).
+| Métrica | Valor |
+|---|---|
+| Coincidencia de siguiente token con BF16 | 98,3 % |
+| Divergencia KL frente a BF16 | 0,0015 |
+| Comparativa 6 bits | 96,3 % / 0,0058 |
+| Comparativa bf16 | referencia / referencia |
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada estimada para esta build 8-bit: 5,1 GB de memoria pico en mlx-lm.
-- Alternativas del propio autor: 6-bit con 4,1 GB, BF16 con 8,9 GB, GGUF de llama.cpp entre 1,83 y 4,39 GB.
-- GPU recomendadas: Apple Silicon (mlx); rendimiento medido en MacBook Pro M5 Max de 128 GB. No se han publicado requisitos para GPUs NVIDIA en esta build MLX concreta.
-- Cabe en consumer GPU: sí, en equipos con Apple Silicon y al menos ~6-9 GB de memoria unificada disponibles; el modo de caché `last_loop` mantiene la memoria de caché al tamaño de 1 bucle independientemente del número de bucles.
-- Opciones de despliegue: `mlx-lm` (versión 0.32.2, con `--trust-remote-code`), `mlx_lm.server` (API compatible con OpenAI), `mlx-serve` (soporte desde el PR #2053, disponible en main desde el 27 de diciembre de 2026) y GGUF para `llama.cpp` en una build separada del mismo autor.
-- Latencia/throughput medidos: 111 / 77 / 48 tokens por segundo a 1 / 2 / 4 bucles en M5 Max, con 128 tokens generados por petición.
-- Nota: la longitud de contexto validada por NVIDIA es de 256K tokens, pero el consumo de memoria crece con el contexto; con contextos muy largos y varios bucles se recomienda activar `DORY2_KV_CACHE=last_loop`.
+- Memoria pico de esta build: 5,1 GB (frente a 4,1 GB en 6 bits y 8,9 GB en bf16), medida en un MacBook Pro M5 Max.
+- Descarga del repositorio: 4,39 GB.
+- Rendimiento en Apple Silicon M5 Max (una petición, 128 tokens generados): 111 tok/s a 1 bucle, 77 tok/s a 2 bucles y 48 tok/s a 4 bucles. En 6 bits: 128 / 88 / 54 tok/s; en bf16: 64 / 46 / 29 tok/s.
+- GPU: exclusivamente Apple Silicon (M-series); no es compatible de forma nativa con A100, H100 ni RTX 4090, que deberían usar los formatos MLX alternativos, GGUF o el modelo BF16 original.
+- Opciones de despliegue: `mlx-lm` (0.32.2 o superior) con `--trust-remote-code`, `mlx_lm.generate`, `mlx_lm.server` (API compatible con OpenAI) y `mlx-serve` (desde la integración de la PR #2053, con inicio a 2 bucles configurable de 1 a 4). Existe además una build GGUF para llama.cpp.
+- Ajuste de bucle: variable de entorno `DORY2_LOOPS` en CLI y servidores; `model_config={"n_recurrent_loops": N}` en Python; `DORY2_KV_CACHE=last_loop` para reducir memoria de caché.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Benchmarks (referencia) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-Labs Dory2.0 4B (esta build MLX 8-bit) | 4B | hasta 256K (validado por NVIDIA) | AIME25 94,6; GPQA 75,6; SWE-bench Verified 65,5 (4 bucles) | OpenMDW 1.1 | Apple Silicon (MLX); BF16 y GGUF del mismo autor |
-| Nemotron-Labs Dory2.0 4B 6-bit (misma familia) | 4B | igual | Referencia aproximada: 96,3 % coincidencia vs BF16 | OpenMDW 1.1 | MLX; menos memoria (4,1 GB), mayor velocidad (128 tok/s a 1 bucle) |
-| Nemotron-Labs Dory2.0 4B BF16 (referencia NVIDIA) | 4B | igual | referencia de cuantización | OpenMDW 1.1 | Nuevo; requiere `trust_remote_code` |
-| Otros modelos 4B de razonamiento (p. ej. Gemma, Qwen de tamaño similar) | ~4B | no disponible | no disponible en la información proporcionada | diversas | no disponible |
+| Nemotron-Labs-Dory2.0-4B-MLX-8bit (esta build) | 4B | 256K | AIME25 94,6 y TC 98,3 % de fidelidad a BF16 (4 bucles; fidelidad a 2 bucles) | openmdw-1.1 | Hugging Face (MLX, Apple Silicon) |
+| Nemotron-Labs-Dory2.0-4B-MLX-6bit | 4B | 256K | AIME25 94,6/idéntico base; 96,3 % de fidelidad, KL 0,0058; 3,41 GB | openmdw-1.1 | Hugging Face (MLX) |
+| Nemotron-Labs-Dory2.0-4B-MLX-bf16 | 4B | 256K | Referencia; 8,25 GB, 64 tok/s a 1 bucle | openmdw-1.1 | Hugging Face (MLX) |
+| Nemotron-Labs-Dory2.0-4B-GGUF | 4B | 256K | Formato para llama.cpp; 1,83–4,39 GB | openmdw-1.1 | Hugging Face (GGUF) |
 
-No se dispone en la información proporcionada de comparativas externas frente a otros modelos 4B; la comparativa disponible es la de builds y cuantizaciones de la misma familia.
+No se dispone en la información proporcionada de comparaciones con modelos de otros proveedores.
 
 ## Limitaciones y advertencias
 
-- Modelo cuantizado a 8 bits: aunque retiene el 98,3 % de coincidencia con el BF16 y un KL de 0,0015, puede mostrar degradaciones puntuales en tareas muy sensibles frente al original.
-- El modelo base requiere `trust_remote_code`; `dory2.py` (implementación MLX de la arquitectura) se ejecuta desde el propio repo, lo que implica confianza en el código del autor de la build.
-- Idiomas soportados no disponibles en la información proporcionada: no conviene asumir calidad multilingüe.
-- Alucinación: como cualquier LLM, puede generar contenido plausible pero incorrecto; los bucles adicionales reducen pero no eliminan el riesgo.
-- Licencia OpenMDW 1.1: conviene revisar los términos concretos antes de usos comerciales; no se dispone aquí de un resumen del texto de la licencia.
-- El usuario debe gestionar manualmente el número de bucles: más bucles mejoran precisión pero reducen velocidad (48 tok/s a 4 bucles frente a 111 a 1 bucle en M5 Max).
-- El modo de caché `last_loop` es un ahorro de memoria con compromiso: mantiene la memoria al tamaño de 1 bucle, lo que puede afectar a la precisión de la atención en contextos muy largos si se compara con el cache completo.
-- No hay datos publicados sobre sesgos del modelo ni sobre idiomas distintos del inglés (pipeline y benchmarks en inglés).
-- Los benchmarks publicados provienen de la model card de NVIDIA y de la medición del autor de la build; no están verificados de forma independiente en esta ficha.
-- No está afiliado a NVIDIA; el autor es un desarrollador independiente (NetProjects).
-- No se ha publicado el recuento exacto de parámetros en el repo MLX; el tamaño de 4B proviene del nombre del modelo.
+- Fidelidad cuantizada: se produce una degradación no nula respecto a BF16 (98,3 % de coincidencia de siguiente token y KL de 0,0015), con mayor riesgo de desviación en secuencias largas o contextos de 256K tokens.
+- Memoria de caché: sin la opción `last_loop`, la caché KV crece con el número de bucles; en contextos muy largos puede ser relevante.
+- Latencia: cada bucle adicional reduce el rendimiento drásticamente (de 111 a 48 tok/s a 1 y 4 bucles en M5 Max); en tareas de larga duración el coste por token puede ser alto.
+- Datos de benchmarks y rendimiento: proceden de la model card de NVIDIA para el modelo base y de mediciones del autor en una sola máquina; no se han reproducido de forma independiente.
+- Idiomas y sesgos: no se dispone de información sobre los idiomas soportados ni de evaluaciones de sesgo; se recomienda validar el comportamiento lingüístico antes de usarlo en producción.
+- Código personalizado: requiere `trust_remote_code=True` para cargar `dory2.py`; conviene revisar el código antes de ejecutarlo en entornos de producción.
+- Licencia: openmdw-1.1; posee condiciones específicas que deben revisarse y no se debe asumir uso comercial sin verificar los términos.
+- Alcance del recuento de parámetros: el autor advierte que el recuento sin verificar no debe usarse para inferir el tamaño de los pesos ni la VRAM; los valores de memoria pico reportados son los medidos.
+- Afiliación: esta build no está afiliada a NVIDIA; el modelo base y la arquitectura son propiedad de NVIDIA Labs.
+- Plataforma: solo Apple Silicon; no puede desplegarse directamente en GPUs NVIDIA u otras plataformas sin emplear otros formatos.
 
 ## Enlaces
 
-- Repo Hugging Face (esta build): https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-MLX-8bit
-- Modelo base BF16 (NVIDIA): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Build 6-bit del mismo autor: https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-MLX-6bit
-- Build BF16 MLX del mismo autor: https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-MLX-bf16
-- Build GGUF para llama.cpp: https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-GGUF
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- NetProjects: https://netprojects.com
-- mlx-serve (repositorio): https://github.com/ddalcu/mlx-serve
-- PR #2053 de mlx-serve (soporte de esta build): https://github.com/ddalcu/mlx-serve/pull/2053
+- https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-MLX-8bit
+- https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+- https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-MLX-6bit
+- https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-MLX-bf16
+- https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-GGUF
+- https://openmdw.ai/license/1-1/
+- https://netprojects.com
+- https://github.com/ddalcu/mlx-serve
+- https://github.com/ddalcu/mlx-serve/pull/2053

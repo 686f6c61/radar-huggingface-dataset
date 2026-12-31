@@ -2,101 +2,102 @@
 
 ## Resumen
 
-NemoChonk-Nano-51B-A7B-Plato-v1-24GB-Heretic-GGUF es una edicion GGUF cuantizada y "recortada" del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario smoothovalrock. Se trata de un transformer MoE (mixture of experts) de la familia Mistral/NemoChonk con 51B parametros totales y 7B parametros activos por token, disenado especificamente para caber al 100% en una GPU de 24 GB de VRAM.
+NemoChonk-Nano-51B-A7B-Plato-v1-24GB-Heretic-GGUF es una edición GGUF "carved" del modelo MoE mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario smoothovalrock. Se trata de un recorte del checkpoint original de 95B parámetros totales (512 expertos enrutados por bloque MoE) a 51B totales con 7B parámetros activos por token, reteniendo 256 de los 512 expertos en cada uno de los 28 bloques MoE mediante un proceso de selección por masa de probabilidad del router y una corrección de salida por mínimos cuadrados (Cholesky ridge) que pliega la contribución esperada de los expertos descartados en las matrices `ffn_latent_up` y `ffn_down_shexp`.
 
-El modelo aplica una tecnica de reduccion de expertos ("expert carving") que retiene 256 de los 512 expertos enrutados por cada bloque MoE (50% de los expertos, aproximadamente el 91,34% de la masa probabilistica del router), junto con un cabezal de prediccion multi-token (MTP) para decodificacion especulativa, un proyector de vision multimodal y una LoRA reversible de "refusal gating". El resultado es un archivo GGUF de 16,65 GiB que, sumado al drafter MTP, el proyector de vision y una cache KV de 16K, ocupa unos 20,50 GiB de VRAM.
-
-Su relevancia actual radica en que demuestra que es posible ejecutar un modelo MoE de gran escala (derivado de un 95B) en hardware de consumo de 24 GB (RTX 3090, RTX 4090, RX 7900 XTX o Apple Silicon de 24 GB o mas) con decodificacion especulativa y capacidades multimodales, a costa de sacrificar parte de los expertos originales y con una licencia restrictiva.
+El objetivo es conseguir una inferencia 100 % residente en VRAM de una GPU de 24 GB (RTX 3090, RTX 4090, RX 7900 XTX o Apple Silicon de 24 GB+), incluyendo el modelo principal (16,65 GiB), una cabeza de decodificación especulativa MTP recortada (2,49 GiB), el proyector de visión `mmproj` (1,80 GiB) y una caché KV de 16K, con un total de 20,50 GiB cargados. El modelo es multimodal (pipeline `image-text-to-text`), está orientado a código y matemáticas, e incluye una LoRA reversible "Heretic" que permite restaurar el comportamiento de rechazo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) con cabezal MTP y proyector de vision |
-| Parametros totales | 51B (edicion recortada de un modelo base de 95B) |
+| Arquitectura | Transformer MoE con 28 bloques MoE (base Mistral), cabeza MTP de decodificación especulativa y proyector de visión |
+| Parametros totales | 51B (recorte del padre de 95B; 256 de 512 expertos por bloque) |
 | Parametros activos | 7B por token |
-| Longitud de contexto | No disponible (la cache KV de referencia en las pruebas es de 16K) |
-| Tipos de cuantizacion | GSQ-RCO-IQ2_XS (expertos) + Q8_0 (tronco), MXFP4 (drafter MTP), Q8_0 (proyector de vision), F32 (LoRA) |
+| Longitud de contexto | No disponible (la verificación empírica usa caché KV de 16K) |
+| Tipos de cuantizacion | GSQ-RCO-IQ2_XS (modelo principal), Q8_0 (tronco y `mmproj`), MXFP4 (cabeza MTP), F32 (LoRA) |
 | Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
+| Licencia | mistral-5-ecosystem-open-weight-license (`other`) |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda el tronco post-entrenado del modelo base de 95B, que segun la model card incluye un subespacio de rechazo ("refusal subspace") de 3 puertas en base limpia protegido por un SVD benigno Top-16, entrenamiento en dos fases (Stage 2A con doble profesor de 1,1T y 552B parametros usando CKA lineal y entropia cruzada ponderada por salida; Stage 2B con RL verificable tipo Dr. GRPO y eficiencia de longitud FastThink) y una proyeccion de rechazo de rango 2 no conmutativa. Las 84 matrices de expertos compartidos y cuellos de botella latentes se almacenan en Q8_0 (8,5 bpw).
+El modelo base es un transformer MoE post-entrenado del linaje Mistral NemoChonk, con 95B parámetros totales y 7B activos, del que se hereda el tronco completo: subspace de rechazo de 3 puertas en base limpia pre-RL, ajuste con doble profesor (PCA-256 de 1,1T y PCA-512 de 552B) mediante CKA lineal y cross-entropy ponderada por salida, RL verificable on-policy con Dr. GRPO (`FastThink`) y una proyección de rechazo de rango 2 no conmutativa. Las 84 matrices compartidas y de cuello de botella latente (`ffn_up_shexp`, `ffn_down_shexp`, `ffn_latent_up`) se almacenan en Q8_0 (8,5 bpw) para evitar pérdidas de cuantización.
 
-La innovacion principal es el proceso de "carving" de expertos de 512 a 256 por bloque MoE: se perfila la masa probabilistica del router sobre 1.536 estados ocultos en 16 dominios (codigo, sistemas y derivaciones matematicas), se retienen los 256 expertos principales por bloque y se resuelve un sistema de Cholesky regularizado en FP64 de 4.864 x 4.864 por capa para plegar la contribucion esperada de los expertos descartados en las matrices ffn_latent_up y ffn_down_shexp. El cabezal MTP se recorta de forma analoga (blk.40, 512 a 256 expertos). Todo ello sin recuantizar los expertos retenidos.
+El proceso de recorte ("Plato's Key v1") perfiló la masa de probabilidad `NORMALIZED_SIGMOID` (top-10) del router sobre 1.536 estados ocultos en 16 dominios de código, sistemas y derivaciones matemáticas, reteniendo los 256 expertos principales por bloque (91,34 % de masa de probabilidad media, 93,2–94,3 % en bloques medios y profundos) mediante corte de slabs de bytes sin recuantización. Después se resolvió un sistema Cholesky regularizado FP64 de 4.864 × 4.864 por capa MoE para plegar la expectativa residual de los expertos descartados en las matrices Q8_0. La cabeza MTP (`blk.40`) se recortó de forma análoga a 256 expertos. Se incluye además una LoRA de rango 2 (`F32`) que actúa como adaptador reversible de rechazo: con `--lora-scaled ... -1.0` se restaura el comportamiento de rechazo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de esfuerzo configurable (reasoning_effort con valores "low" y "high" en la plantilla Jinja).
-- Generacion de codigo y resolucion de problemas de algoritmia (la model card reporta pruebas unitarias superadas en tareas como Dijkstra, SCC de Tarjan, segment tree perezoso, regex por programacion dinamica, interval scheduling y toposort lexicografico).
-- Matematicas y derivaciones formales.
-- Capacidades multimodales de imagen a texto mediante el proyector de vision mmproj (pipeline image-text-to-text).
-- Decodificacion especulativa mediante el cabezal MTP co-recortado, con tasas de aceptacion reportadas del 41% al 57%.
-- Comportamiento "uncensored" (sin rechazos) gracias a la LoRA reversible Clean-Basis Heretic; la LoRA puede aplicarse con escala -1.0 para restaurar el comportamiento de rechazo.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Generación de texto multimodal: pipeline `image-text-to-text` con proyector de visión Q8_0 incluido.
+- Razonamiento y matemáticas: el tronco post-entrenado incluye etapas de RL verificable y entrenamiento con profesores especializados en derivaciones matemáticas.
+- Generación de código: el perfilado de expertos se hizo sobre dominios de código y sistemas; el autor reporta un 100 % de aprobación en una batería de 10 algoritmos con tests unitarios.
+- Decodificación especulativa: cabeza MTP co-recortada con 41–57 % de tasa de aceptación de borradores.
+- Modo de razonamiento: la model card menciona etiquetas think y un modo `FastThink` de eficiencia en longitud.
+- Multilingüismo: no disponible (los idiomas no están declarados en la ficha).
+- Tool calling / function calling: no disponible explícitamente en la información proporcionada.
+- Comportamiento sin censura ("uncensored") con LoRA reversible para restaurar el rechazo.
 
 ## Casos de uso
 
-- Inferencia local en GPU de 24 GB: el modelo esta disenado para cargarse al 100% en VRAM en tarjetas como RTX 3090, RTX 4090, RX 7900 XTX o Apple Silicon de 24 GB o mas, con un consumo de unos 20,50 GiB incluyendo MTP, vision y cache KV de 16K. Es adecuado para desarrolladores que quieren un MoE grande sin servidor en la nube.
-- Asistente de programacion con razonamiento de alto esfuerzo: las pruebas reportadas muestran resolucion correcta de problemas algoritmicos complejos (segment trees, SCC, programacion dinamica) con reasoning_effort="high", lo que lo hace util para generacion y depuracion de codigo algoritmico.
-- Analisis de documentos con imagenes: el proyector mmproj Q8_0 (1,80 GiB) permite procesar entradas de imagen y texto, util para extraccion de informacion de capturas, diagramas o documentos escaneados en local.
-- Despliegue con decodificacion especulativa: el drafter MTP de 256 expertos (2,49 GiB) acelera la generacion con tasas de aceptacion del 41% al 57%, alcanzando entre 40,5 y 75,8 tok/s en RX 7900 XTX segun la model card. Adecuado para entornos interactivos donde la latencia importa.
-- Experimentacion en investigacion sobre reduccion de MoE: el pipeline de carving con Cholesky y la LoRA reversible permiten estudiar el efecto de recortar expertos y de modular el comportamiento de rechazo, util para investigadores que trabajan en compresion de modelos.
-- Uso en entornos con requisitos de privacidad: al ejecutarse integramente en local con llama.cpp, es adecuado para procesar codigo o datos sensibles sin enviarlos a servicios externos.
-- Evaluacion de modelos sin censura: la variante Heretic con la LoRA aplicada (o sin ella) permite comparar comportamientos con y sin rechazo en tareas de seguridad, util para investigacion en alineacion.
+- Inferencia local en GPU de 24 GB: el modelo cabe íntegro en VRAM (20,50 GiB con MTP, visión y KV de 16K) en RTX 3090, RTX 4090, RX 7900 XTX o Apple Silicon de 24 GB+, permitiendo ejecutar un MoE de 51B sin descarga a CPU.
+- Asistencia de programación en estación de trabajo: con 7B parámetros activos y soporte de código, es adecuado para autocompletado y generación de funciones en IDE local, con la cabeza MTP acelerando la decodificación.
+- Resolución de problemas matemáticos con razonamiento extendido: el tronco incluye RL verificable y modo think, útil para derivaciones paso a paso en entornos sin conexión.
+- Análisis de imágenes y documentos técnicos: el proyector `mmproj` Q8_0 permite entrada imagen-texto, por ejemplo para describir diagramas o extraer información de capturas.
+- Experimentación con modelos sin censura: la LoRA Heretic reversible permite comparar el comportamiento con y sin rechazo en el mismo checkpoint, útil para investigación sobre alineación y seguridad.
+- Despliegue con decodificación especulativa: la cabeza MTP incluida permite medir el impacto de la decodificación especulativa en llama.cpp sobre hardware consumer.
+- Evaluación de técnicas de recorte de MoE: el repositorio documenta el pipeline de selección de expertos y corrección Cholesky, sirviendo como referencia reproducible para investigar compresión de MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye, en cambio, resultados empiricos propios en AMD Radeon RX 7900 XTX 24 GB (ROCm 7.14, gfx1100):
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos empíricos reportados por el autor, medidos en AMD Radeon RX 7900 XTX 24 GB con ROCm 7.14 (`-ngl 999 -ngld 999`), son:
 
-| Metrica | Valor reportado |
+| Metrica | Valor |
 |---|---|
-| Tamano del archivo principal | 16,65 GiB |
 | VRAM cargada (modelo + MTP + mmproj + KV 16K) | 20,50 GiB |
-| Expertos retenidos | 256 / 512 (50,0%), 91,34% de masa del router |
-| Rechazos de frase | 0 / 12 (0,0%) |
-| Pruebas unitarias de algoritmos superadas | 6 / 10 (60,0%) |
-| Tokens totales en tareas de algoritmos | 15.785 (-57,6% frente a la variante v0) |
-| Throughput de decodificacion | 40,5 - 75,8 tok/s |
-| Aceptacion del drafter MTP | 41,0% - 57,4% |
-
-Tareas verificadas como superadas (reasoning_effort="high"): 1_dijkstra_max_edges (394 tokens, 9,80 s, 41,0 tok/s), 3_scc_longest_weighted_walk (3.464 tokens, 85,85 s, 40,5 tok/s), 4_range_add_range_sum (872 tokens, 18,17 s, 48,6 tok/s, 54,7% MTP), 5_regex_dot_star_plus (1.092 tokens, 23,01 s, 47,8 tok/s, 53,6% MTP), 9_weighted_interval_scheduling (759 tokens, 16,94 s, 45,4 tok/s, 49,1% MTP) y 10_lex_smallest_toposort (1.215 tokens, 27,80 s, 44,0 tok/s, 46,6% MTP).
+| VRAM total con escritorio Wayland activo | 22,00 / 23,98 GiB |
+| Masa de probabilidad del router retenida | 91,34 % media (93,2–94,3 % en bloques medios/profundos) |
+| Aceptación de borradores MTP | 41–57 % |
+| Prueba de 10 algoritmos con tests unitarios | 100 % de aprobación |
+| Throughput de decodificación | No disponible (la tabla aparece truncada en la información proporcionada) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 20,50 GiB para el modelo principal (16,65 GiB) mas el drafter MTP (2,49 GiB) mas el proyector de vision (1,80 GiB) mas cache KV de 16K; unos 18,7 GiB en modo solo texto (sin mmproj).
-- GPU recomendadas: AMD Radeon RX 7900 XTX 24 GB, NVIDIA RTX 3090 24 GB, RTX 4090 24 GB, o Apple Silicon con 24 GB o mas de memoria unificada. La model card indica que deja unos 3,5 GiB de margen para el compositor de escritorio.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB. Para sistemas de 36 GB a 80 GB o mas, o para inferencia hibrida con --n-cpu-moe 20 usando los 512 expertos completos, la model card remite al repositorio del modelo de 95B.
-- Opciones de despliegue: llama.cpp (llama-server), con los archivos GGUF, el drafter MTP, el mmproj y la LoRA. No se mencionan otras opciones como vLLM, Ollama o TGI.
-- Latencia y throughput estimados: 40,5 a 75,8 tok/s en RX 7900 XTX con MTP activo; latencias por tarea reportadas de 9,80 s a 85,85 s segun la longitud de la respuesta.
+- VRAM estimada: 16,65 GiB para el modelo principal; 20,50 GiB en total con cabeza MTP (2,49 GiB), `mmproj` (1,80 GiB) y caché KV de 16K; aproximadamente 18,7 GiB en modo solo texto sin `mmproj`.
+- GPU recomendadas: cualquier GPU de 24 GB o más (NVIDIA RTX 3090, RTX 4090, AMD Radeon RX 7900 XTX) o Apple Silicon con 24 GB+ de memoria unificada. Para el checkpoint padre completo de 95B se recomienda 36–80 GB+ o inferencia híbrida con `--n-cpu-moe 20`.
+- Cabe en GPU consumer: sí, en modelos de 24 GB; el autor deja ~3,5 GiB de margen para el compositor del sistema operativo.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo, con soporte de `--mmproj`, `--lora-scaled` y `-ngld` para la cabeza MTP). Otras herramientas no están mencionadas en la información disponible.
+- Latencia y throughput: no disponible (el dato de throughput de la tabla de verificación está truncado en la información proporcionada).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-51B-A7B-Plato-v1-24GB-Heretic | 51B totales, 7B activos | No disponible (KV de referencia 16K) | 6/10 pruebas de algoritmos; 40,5-75,8 tok/s en RX 7900 XTX | mistral-5-ecosystem-open-weight-license | GGUF en Hugging Face (0 descargas, 0 likes) |
-| smoothovalrock/NemoChonk-Nano-95B-A7B-Plato-v1-Heretic-GGUF | 95B totales, 7B activos | No disponible | No disponible | mistral-5-ecosystem-open-weight-license | GGUF en Hugging Face |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (modelo base) | 95B totales, 7B activos | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NemoChonk-Nano-51B-A7B-Plato-v1-24GB-Heretic-GGUF | 51B totales / 7B activos (256 expertos) | No disponible (KV de 16K en pruebas) | mistral-5-ecosystem-open-weight-license | GGUF en Hugging Face |
+| NemoChonk-Nano-95B-A7B-Plato-v1-Heretic-GGUF (padre) | 95B totales / 7B activos (512 expertos) | No disponible | mistral-5-ecosystem-open-weight-license | GGUF en Hugging Face; requiere 36–80 GB+ |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / 7B activos | No disponible | No disponible en la información proporcionada | Checkpoint base en Hugging Face |
 
-No se dispone de datos de benchmarks estandar para comparar con modelos de referencia como Mixtral 8x7B o Qwen-MoE, por lo que la comparativa se limita a las variantes de la misma familia publicadas por el mismo autor.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El recorte de 512 a 256 expertos descarta el 8,66% de la masa probabilistica del router; en dominios no cubiertos por el perfilado (codigo, sistemas y matematicas) el impacto puede ser mayor.
-- La cuantizacion GSQ-RCO-IQ2_XS de los expertos es agresiva (IQ2_XS); la model card solo protege las matrices compartidas y latentes en Q8_0, por lo que puede haber perdida de calidad frente al modelo base de 95B.
-- El modelo es "uncensored" (variante Heretic): puede generar contenido que otros modelos alineados rechazarian; la LoRA reversible permite restaurar el rechazo con escala -1.0, pero el comportamiento por defecto no esta alineado.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad o factualidad; las pruebas reportadas son de algoritmia y no cubren conocimiento general.
-- Idiomas soportados: no disponibles en la informacion proporcionada; no se garantiza soporte multilingue.
-- Longitud de contexto: no disponible; las pruebas se hicieron con cache KV de 16K, por lo que no hay evidencia de rendimiento con contextos mayores.
-- Licencia restrictiva: mistral-5-ecosystem-open-weight-license (categoria "other"); es necesario revisar los terminos antes de cualquier uso comercial.
-- El repositorio tiene 0 descargas y 0 likes y fue creado y actualizado el mismo dia (28 de diciembre de 2026), sin validacion externa de la comunidad.
-- La model card esta truncada en la seccion de uso (plantilla Jinja), por lo que faltan instrucciones completas de despliegue.
+- El recorte descarta el 50 % de los expertos por bloque; aunque se retiene el 91,34 % de la masa de probabilidad del router, puede degradar el rendimiento en dominios no representados en el perfilado (código, sistemas y matemáticas).
+- La cuantización IQ2_XS del modelo principal es agresiva; el autor la compensa con Q8_0 en el tronco, pero la fidelidad respecto al padre no está verificada con benchmarks públicos.
+- Riesgo de alucinación: no hay evaluación publicada de factualidad ni de tasas de alucinación.
+- Idiomas soportados no declarados; no se garantiza un rendimiento multilingüe uniforme.
+- Licencia `mistral-5-ecosystem-open-weight-license`: es necesario revisar `LICENSE.md` antes de uso comercial; las condiciones concretas no están detalladas en la información proporcionada.
+- La variante "Heretic" está diseñada para eliminar el rechazo; el uso en producción conlleva riesgos de contenido inapropiado y responsabilidad del operador.
+- El recuento de parámetros de la ficha de Hugging Face está marcado como no verificado; los tamaños de VRAM citados provienen de la model card del autor.
+- El rendimiento medido corresponde a una única plataforma (RX 7900 XTX con ROCm); no hay datos para CUDA ni Apple Silicon.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/smoothovalrock/NemoChonk-Nano-51B-A7B-Plato-v1-24GB-Heretic-GGUF
-- Repositorio del modelo de 95B de la misma familia: smoothovalrock/NemoChonk-Nano-95B-A7B-Plato-v1-Heretic-GGUF (referenciado en la model card, sin URL directa proporcionada)
-- Modelo base: mistralai/NemoChonk-Nano-95B-A7B-Preview (referenciado en los metadatos, sin URL directa proporcionada)
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.
+- Repositorio padre (95B, 512 expertos): https://huggingface.co/smoothovalrock/NemoChonk-Nano-95B-A7B-Plato-v1-Heretic-GGUF
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Otros releases de la familia Plato citados en la model card:
+  - https://huggingface.co/smoothovalrock/Gemma-4-13B-A4B-Plato-v2-8GB-UD-IQ2_XXS-GGUF
+  - https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2.5-ShortThink-Ora-GGUF
+  - https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5.5-16GB-UD3.5-IQ2_XXS-GGUF
+  - https://huggingface.co/smoothovalrock/Gemma-4-13B-A4B-Plato-v1-Heretic-Uncensored-GGUF
+  - https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF
+  - https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Coding-GGUF
+  - https://huggingface.co/smoothovalrock/Gemma-4-26B-A4B-Plato-v1-Heretic-Uncensored-GGUF

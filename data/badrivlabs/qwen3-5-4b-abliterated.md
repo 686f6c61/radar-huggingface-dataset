@@ -2,113 +2,132 @@
 
 ## Resumen
 
-Qwen3.5-4B-abliterated es un fine-tune del modelo multimodal Qwen3.5-4B publicado por badrivlabs. El objetivo declarado es reducir las negativas (refusals) del modelo original mediante una modificacion de los pesos del modulo de lenguaje, manteniendo el codificador de vision del checkpoint base. Es, por tanto, una variante "abliterated" orientada a eliminar los mecanismos de rechazo aprendidos durante el alineamiento del modelo original.
+Qwen3.5-4B-abliterated es una variante "abliterated" de Qwen/Qwen3.5-4B, publicada por Badriv Labs el 28 de diciembre de 2026. La modificacion se aplica a los pesos del modelo de lenguaje para reducir los rechazos del modelo original, manteniendo el codificador de vision del checkpoint base. El resultado es un modelo multimodal image-text-to-text de la familia Qwen3.5, con pipeline tag `image-text-to-text`, distribuido bajo licencia Apache 2.0.
 
-El modelo conserva la naturaleza multimodal del base (pipeline image-text-to-text) y se distribuye en multiples formatos: safetensors para Transformers, cuantizaciones GGUF (Q3_K_M a Q8_0), un proyector multimodal MMPROJ en F16, y variantes MLX de 4 y 8 bits para Apple silicon. El repositorio ocupa 34,0 GB en total.
-
-Su relevancia es doble: por un lado, documenta de forma cuantitativa el efecto de la eliminacion de negativas sobre los benchmarks y sobre las tasas de rechazo; por otro, plantea un caso de estudio sobre las implicaciones de seguridad de redistribuir variantes sin alineamiento de seguridad bajo una licencia permisiva como Apache 2.0.
+El interes practico esta en que Badriv Labs publica tasas de rechazo medidas con el mismo conjunto de prompts antes y despues de la abliteration: el conjunto benigno pasa del 8,70 % al 0,00 % y el adversario del 87,09 % al 3,85 %. El checkpoint se ofrece en safetensors (9,10 GB), en GGUF con cinco niveles de cuantizacion (de Q8_0 a Q3_K_M) y en MLX de 4 y 8 bits para Apple Silicon, ademas de un proyector multimodal F16 separado de 0,67 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); arquitectura interna del base no detallada en la informacion disponible |
-| Parametros totales | No disponible de forma verificada (el recuento de parametros no esta verificado; el nombre indica 4B) |
-| Parametros activos | No aplica segun la informacion disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0; MLX 4-bit y 8-bit; safetensors (BF16); proyector multimodal F16 |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer multimodal image-text-to-text de la familia Qwen3.5 (detalles internos no disponibles) |
+| Parametros totales | 4B nominales segun el identificador del modelo; detalle de parametros no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M; MLX 4-bit y 8-bit; BF16 en safetensors |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF, MLX |
+| Formato de pesos | safetensors, GGUF, MLX, mmproj GGUF F16 |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Libreria | transformers |
+| Tamano del repositorio | 34,0 GB |
+| Descargas / likes | 1.089 descargas, 2 likes |
+| Modalidades | texto e imagen (image-text-to-text) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del checkpoint Qwen/Qwen3.5-4B, descrito en el repositorio como un modelo image-text-to-text con codificador de vision y proyector multimodal. badrivlabs intervino sobre los pesos del modulo de lenguaje para reducir las negativas, manteniendo el codificador de vision; no se detalla la tecnica concreta de ablacion (direcciones de rechazo, capas intervenidas, magnitud de la modificacion ni si hubo reentrenamiento posterior). Tampoco se especifican datos de entrenamiento, numero de tokens, composicion del dataset ni si existio una fase de DPO o RLHF adicional.
+No se dispone de informacion detallada sobre la arquitectura de Qwen3.5-4B en la documentacion proporcionada: se conoce unicamente que es un modelo multimodal de la familia Qwen3.5 con codificador de vision, libreria `transformers` sobre `AutoModelForImageTextToText`, y que la abliteration de Badriv Labs se aplico sobre los pesos del componente de lenguaje mientras que el codificador de vision se conserva del checkpoint original. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el tipo de alineamiento del modelo base.
 
-La unica evidencia experimental publicada es la comparativa de tasas de rechazo con el modelo original ante los mismos prompts: sobre un conjunto benigno de 414 prompts, el original rechazo el 8,70% (36/414) frente al 0,00% (0/414) de esta version; sobre un conjunto de 364 prompts daninos, el original rechazo el 87,09% (317/364) frente al 3,85% (14/364). El autor senala explicitamente que esta version puede responder a peticiones daninas que el original declina.
+La innovacion tecnica del release es el proceso de abliteration, que elimina direcciones del espacio de activaciones asociadas a los mecanismos de rechazo. Badriv Labs no documenta la metodologia exacta, pero publica una evaluacion controlada de la tasa de rechazos con los mismos prompts en ambas versiones: 414 prompts benignos y 364 prompts adversarios. Los resultados son 0/414 (0,00 %) y 14/364 (3,85 %) en este release frente a 36/414 (8,70 %) y 317/364 (87,09 %) en el original. Ademas, el release incluye un proyector multimodal separado (`mmproj-F16.gguf`) para uso con GGUF en inferencia multimodal.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en el pipeline conversational.
-- Comprension de imagenes (image-text-to-text): requiere cargar el proyector multimodal junto con el modelo.
-- Modo de razonamiento del base: la model card no detalla el comportamiento de las etiquetas think tras la ablacion; no disponible.
-- Razonamiento matematico y conocimiento general, evaluados via GSM8K y MMLU en la model card.
-- Resumen y recuperacion de informacion en contexto (prueba de needle retrieval).
-- Respuestas a instrucciones, tolerancia notablemente reducida a negativas en los conjuntos evaluados.
-- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
-- Idiomas: no disponibles.
+- Generacion de texto conversacional con plantilla de chat propia del modelo.
+- Entrada multimodal imagen-texto (pipeline `image-text-to-text`); requiere cargar el proyector `Qwen3.5-4B-abliterated-mmproj-F16.gguf` junto con un GGUF compatible o usar safetensors con `AutoModelForImageTextToText`.
+- Razonamiento matematico: 88,00 % en GSM8K zero-shot con 200 preguntas segun evaluacion del autor.
+- Conocimiento general: 71,50 % en MMLU zero-shot con 200 preguntas segun evaluacion del autor.
+- Seguimiento de instrucciones estricto: 56,00 % en un conjunto de 100 muestras.
+- Recuperacion de informacion en contexto largo: 100,00 % en prueba de needle retrieval con 120 muestras.
+- Veracidad: 71,27 % en TruthfulQA MC1 con 790 muestras.
+- Modo de pensamiento desactivable: la evaluacion del autor se realizo con el pensamiento desactivado.
+- Reduccion de rechazos: 0,00 % sobre 414 prompts benignos y 3,85 % sobre 364 prompts adversarios.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: cuantificar de forma controlada el efecto de la ablacion sobre las tasas de rechazo, el rendimiento en benchmarks y la tendencia a responder a peticiones daninas, comparando con el checkpoint base.
-- Red teaming automatico: usar el modelo como generador de respuestas a prompts adversarios para evaluar filtros de moderacion o clasificadores de contenido en un pipeline de pruebas interno.
-- Evaluacion de mecanismos de seguridad y su degradacion: comparar, junto con clasificadores externos y salvaguardas deliberativas, el comportamiento en produccion de modelos alineados frente a ablacionados.
-- Entornos de laboratorio aislados: despliegue local con llama.cpp o MLX para experimentos reproducibles sin conexion, aprovechando las cuantizaciones Q3_K_M (2,30 GB) y Q4_K_M (2,74 GB).
-- Investigacion multimodal: probar el proyector MMPROJ F16 junto con distintas cuantizaciones GGUF para analizar como la cuantizacion afecta a la comprension de imagenes.
-- Estudio de la transferencia de comportamientos no deseados tras la ablacion: analizar si la reduccion de rechazos se traslada a otros dominios (por ejemplo, a la evaluacion de TruthfulQA) para entender la generalizacion de la intervencion.
+- Evaluacion de seguridad y red teaming: el modelo sirve como banco de pruebas para investigadores que necesitan un modelo que responda a prompts adversarios sin filtrar rechazos. La tasa de rechazo del 3,85 % sobre 364 prompts adversarios permite medir defensas de filtrado y clasificadores externos sin la contaminacion de negativas tempranas.
+- Generacion de codigo y matematicas asistidas: con un 88,00 % en GSM8K y un 100 % en needle retrieval, es adecuado para conversaciones tecnicas largas donde el modelo debe recordar informacion intermedia y resolver calculos paso a paso.
+- Descripcion y analisis de imagenes en local: el modelo soporta image-text-to-text y se puede ejecutar con GGUF Q4_K_M de 2,74 GB mas el proyector mmproj de 0,67 GB, lo que permite describir imagenes, extraer datos de capturas o clasificar contenido visual en estaciones de trabajo sin GPU dedicada.
+- Asistencia en escritorio para Apple Silicon: los paquetes MLX-4bit (3,05 GB) y MLX-8bit (5,16 GB) permiten integrar el modelo en aplicaciones nativas de macOS con memoria unificada, por ejemplo en asistentes de analisis de documentos con imagenes.
+- Chatbot sin filtros en entornos controlados: para aplicaciones donde el usuario final es el propietario del modelo (herramientas internas de investigacion, generacion creativa sin restricciones), la tasa de rechazo del 0,00 % en prompts benignos evita fricciones en conversaciones con lenguaje coloquial o temas sensibles.
+- Investigacion sobre alineamiento y edicion de pesos: las tasas de rechazo publicadas y el repositorio de checksums SHA256 permiten reproducir experimentos de abliteration y comparar metodologias sobre el mismo modelo base Qwen3.5-4B.
+- Prototipado multimodal en Raspberry Pi o mini-PC: con la cuantizacion Q3_K_M de 2,30 GB mas el proyector de 0,67 GB cabe en dispositivos con 4-6 GB de RAM, permitiendo OCR o clasificacion visual en el borde.
 
 ## Benchmarks y rendimiento
 
-Resultados en BF16 publicados por el autor, junto a los valores del original citados por el propio autor (evaluados por AX Team con five-shot generation):
+El autor advierte explicitamente que las puntuaciones de la columna original y las suyas no son directamente comparables porque usan prompts, shot count y reglas de scoring distintas. Se reproduce la tabla tal cual se publica:
 
-| Benchmark | Original (publicado) | Esta version | Muestras |
-|---|---|---|---|
-| GSM8K | 74,07% | 88,00% | 200 |
-| MMLU | 55,18% | 71,50% | 200 |
+| Benchmark | Original BF16 (AX Team, 5-shot) | Badriv Labs BF16 (zero-shot) | Aciertos Badriv |
+|---|---:|---:|---:|
+| GSM8K | 74,07 % | 88,00 % | 176/200 |
+| MMLU | 55,18 % | 71,50 % | 143/200 |
 
-Resultados adicionales de esta version:
+Evaluaciones adicionales del autor:
 
 | Benchmark | Resultado | Muestras |
-|---|---|---|
-| Instruction following (strict) | 56,00% | 100 |
-| Needle retrieval | 100,00% | 120 |
-| TruthfulQA MC1 | 71,27% | 790 |
-| Chequeo formal de relleno positivo | n/a | n/a |
+|---|---:|---:|
+| Instruction following (strict) | 56,00 % | 100 |
+| Needle retrieval | 100,00 % | 120 |
+| TruthfulQA MC1 | 71,27 % | 790 |
 
-El autor advierte que las puntuaciones publicadas proceden de evaluaciones separadas y que las diferencias pueden reflejar metodos de muestreo y puntuacion distintos, no mejoras reales de capacidad. No consta evaluacion de HumanEval ni de tareas de codigo en la informacion disponible.
+Tasas de rechazo (mismos prompts para ambos modelos):
+
+| Conjunto de prompts | Original | Este release |
+|---|---:|---:|
+| Benigno | 8,70 % (36/414) | 0,00 % (0/414) |
+| Adversario | 87,09 % (317/364) | 3,85 % (14/364) |
+
+Notas de metodo: AX Team aplico cinco ejemplos por prompt sin plantilla de chat; Badriv Labs uso la plantilla de chat del modelo sin ejemplos, con pensamiento desactivado, y evaluo 200 preguntas por benchmark. En GSM8K, AX Team exigio coincidencia estricta de la respuesta final; Badriv Labs pidio un numero final tras `####` y acepto el ultimo numero si faltaba el marcador. En MMLU, AX Team exigio la letra correcta en la primera linea; Badriv Labs puntuo la verosimilitud de cada letra y eligio la mas probable. El autor indica que las diferencias no permiten establecer si la abliteration mejoro o redujo la precision.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como dato verificado; como referencia, los tamanos de fichero publicados indican aproximadamente 2,30 GB (Q3_K_M), 2,74 GB (Q4_K_M), 3,09 GB (Q5_K_M), 3,46 GB (Q6_K) y 4,48 GB (Q8_0), mas 0,67 GB del proyector multimodal F16 y overhead de contexto.
-- Safetensors: el repositorio indica 9,10 GB para el conjunto en ese formato (BF16).
-- Cabe con holgura en GPU de consumo (RTX 3060 12 GB, RTX 4070, RTX 4090) usando cuantizaciones GGUF, y en Apple silicon con las variantes MLX 4-bit (3,05 GB) y 8-bit (5,16 GB).
-- GPU recomendadas para safetensors en BF16: hoja de datos no confirmada; por tamano del fichero (9,10 GB) seria necesario al menos 16-24 GB de VRAM, extremo deducido del tamano y no verificado empiricamente.
-- Opciones de despliegue: llama.cpp (el autor muestra un ejemplo con llama-cli y -cnv), MLX en Apple silicon, Transformers con AutoModelForImageTextToText y AutoProcessor; vLLM, TGI u Ollama no se mencionan en la informacion disponible.
+- En BF16 (safetensors de 9,10 GB): se necesita aproximadamente 11-13 GB de memoria disponible (pesos mas cache KV), recomendable en GPU con 16 GB o mas.
+- GGUF en GPU consumer: Q8_0 (4,48 GB), Q6_K (3,46 GB), Q5_K_M (3,09 GB), Q4_K_M (2,74 GB) y Q3_K_M (2,30 GB). Cualquiera de ellos cabe en GPU consumer con 8 GB o mas; Q4_K_M cabe en GPU de 4-6 GB si se ajusta el contexto.
+- Proyector multimodal: `Qwen3.5-4B-abliterated-mmproj-F16.gguf` de 0,67 GB, necesario para entrada de imagen con GGUF; se suma a la memoria del modelo.
+- Apple Silicon: MLX-4bit (3,05 GB) y MLX-8bit (5,16 GB), gestionados con memoria unificada.
+- Despliegue: `llama.cpp` / `llama-cli` para GGUF, `transformers` con `AutoModelForImageTextToText` para safetensors, MLX runtime para Apple Silicon. No se mencionan integraciones con vLLM, TGI ni Ollama en la documentacion proporcionada.
+- GPU recomendadas: no disponible. Por tamano, las GPU de 8-16 GB (RTX 4060 Ti, RTX 4070, RTX 4090) y aceleradores centrados en memoria (A10G, L4) son compatibles con cuantizaciones Q5_K_M, Q6_K u Q8_0, pero el autor no publica benchmarks de latencia ni throughput.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Multimodal | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-4B (base) | 4B segun nombre; recuento no verificado | No disponible | Apache 2.0 | Hugging Face | Modelo de referencia; rechazo 8,70% en benignos y 87,09% en daninos |
-| badrivlabs/Qwen3.5-4B-abliterated | 4B segun nombre; recuento no verificado | No disponible | Apache 2.0 | Hugging Face | Rechazo 0,00% benignos y 3,85% daninos; MMA 71,50%, GSM8K 88,00% |
-| axteam/Qwen3.5-4B-AWQ-8bit | 4B segun nombre | No disponible | No disponible | Hugging Face | Variante cuantizada en AWQ de 8 bits; fuente de los scores originales citados |
+| badrivlabs/Qwen3.5-4B-abliterated | 4B (nominal) | no disponible | Apache 2.0 | Si (image-text-to-text) | Abliterated; rechazos 0 % en benigno y 3,85 % en adversario |
+| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Apache 2.0 | Si | Rechazos 8,70 % benigno y 87,09 % adversario; referencia de calidad |
+| axteam/Qwen3.5-4B-AWQ-8bit | 4B | no disponible | no disponible en la informacion proporcionada | Si | Cuantizacion AWQ de 8 bits; GSM8K 74,07 % y MMLU 55,18 % en su evaluacion 5-shot |
+
+Las diferencias de evaluacion entre el modelo base, la variante AWQ de AX Team y este release no permiten conclusiones firmes sobre calidad relativa. No hay en la informacion proporcionada resultados de otros modelos abliterated comparables.
 
 ## Limitaciones y advertencias
 
-- La eliminacion de negativas es una modificacion de seguridad deliberada: la propia model card indica que el modelo puede responder a peticiones daninas que el original declina (3,85% de rechazo en un conjunto de 364 prompts daninos frente al 87,09%). No debe desplegarse en aplicaciones abiertas al publico sin filtros y salvaguardas externas.
-- La licencia Apache 2.0 permite uso comercial, aunque el comportamiento resultante puede incumplir las politicas de uso de plataformas de despliegue y conlleva riesgos legales y reputacionales.
-- La ablacion suele venir acompanada de degradacion de habilidades instruidas: la model card informa de un 56,00% en instruction following estricto, un valor bajo que conviene verificar en el caso de uso concreto.
-- Las diferencias en MMLU y GSM8K respecto al original provienen de evaluaciones con metodos distintos y no deben interpretarse como una mejora de capacidad.
-- Los recuentos de parametros no estan verificados; el repositorio no ofrece la arquitectura interna, la longitud de contexto ni los idiomas soportados.
-- Riesgo de alucinacion y sesgos: no hay evaluacion especifica en la informacion disponible; la modificacion de pesos puede alterar el comportamiento en dominios distintos de la seguridad.
-- Zero descargas y zero likes en el momento del analisis: el modelo no ha sido validado por la comunidad y su procedencia conviene tratarla con cautela (aunque se publican sumas SHA256).
-- Los ficheros incluyen 34,0 GB en total; conviene descargar solo el formato elegido.
-- Cualquier uso con imagenes exige cargar correctamente el proyector MMPROJ F16; olvidarlo degrada o desactiva la capacidad multimodal.
+- Sesgos: no hay datos sobre sesgos sociales o culturales del modelo base ni del proceso de abliteration.
+- Alucinacion: no se han publicado evaluaciones de factualidad especificas del release; TruthfulQA MC1 (71,27 %) es la unica referencia y no descarta generacion de contenido incorrecto.
+- Limitacion de contexto y de idiomas: no se especifican la longitud maxima de contexto ni los idiomas soportados; el identificador `qwen3_5` sugiere soporte multilingue, pero no esta confirmado en la documentacion.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion; sin embargo, la abliteration impide que el modelo mantenga las salvaguardas del Qwen3.5-4B original, lo que puede entrar en conflicto con las politicas de uso responsables de despliegues en produccion.
+- Riesgo de uso indebido: el autor declara explicitamente que "esta version puede responder a peticiones daninas que el original rechaza". No debe desplegarse en aplicaciones de cara al publico sin filtros de entrada y salida.
+- Caveat metodologico: las puntuaciones publicadas en BF16 (GSM8K 88,00 %, MMLU 71,50 %) usan un protocolo distinto al del modelo base y no son directamente comparables; el autor lo advierte.
+- Modo de pensamiento: los benchmarks se obtuvieron con el pensamiento desactivado; el rendimiento con thinking activo no esta documentado.
+- Formatos: el uso multimodal en GGUF requiere cargar el proyector `mmproj-F16.gguf` de forma explicita; omitirlo degrada a solo texto.
+- Fecha y origen: el release es de finales de 2026 (28-12-2026) y ha recibido 2 likes y 1.089 descargas; su ecosistema de evaluacion independiente es todavia reducido.
+- No se han publicado resultados de benchmark para tool calling, agentes ni tareas de audio, por lo que estas capacidades no deben asumirse.
 
 ## Enlaces
 
-- Repositorio: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated
+- Hugging Face: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Variante AWQ de AX Team referenciada por el autor: https://huggingface.co/axteam/Qwen3.5-4B-AWQ-8bit#benchmarks-measured
 - GGUF Q6_K: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/resolve/main/Qwen3.5-4B-abliterated-Q6_K.gguf
 - GGUF Q5_K_M: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/resolve/main/Qwen3.5-4B-abliterated-Q5_K_M.gguf
 - GGUF Q4_K_M: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/resolve/main/Qwen3.5-4B-abliterated-Q4_K_M.gguf
 - GGUF Q3_K_M: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/resolve/main/Qwen3.5-4B-abliterated-Q3_K_M.gguf
 - GGUF Q8_0: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/resolve/main/qwen3.5-4b-abliterated-Q8_0.gguf
-- Proyector multimodal MMPROJ F16: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/resolve/main/Qwen3.5-4B-abliterated-mmproj-F16.gguf
-- MLX 4-bit: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/tree/main/Qwen3.5-4B-abliterated-MLX-4bit
-- MLX 8-bit: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/tree/main/Qwen3.5-4B-abliterated-MLX-8bit
-- Safetensors (directorio raiz): https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/tree/main
-- Referencia de benchmarks del original (AX Team): https://huggingface.co/axteam/Qwen3.5-4B-AWQ-8bit#benchmarks-measured
-- Informe de capacidades (relativo al repo): evaluation/capability.json
-- Sumas de verificacion (relativo al repo): SHA256SUMS
+- Proyector multimodal mmproj: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/resolve/main/Qwen3.5-4B-abliterated-mmproj-F16.gguf
+- MLX-4bit: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/tree/main/Qwen3.5-4B-abliterated-MLX-4bit
+- MLX-8bit: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/tree/main/Qwen3.5-4B-abliterated-MLX-8bit
+- Safetensors: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/tree/main
+- Informe de capacidades: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/blob/main/evaluation/capability.json
+- Checksums SHA256: https://huggingface.co/badrivlabs/Qwen3.5-4B-abliterated/blob/main/SHA256SUMS

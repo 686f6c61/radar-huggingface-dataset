@@ -1,98 +1,99 @@
 # tobrun/functiongemma-270m-it-amos-mobile-actions
 
 ## Resumen
-FunctionGemma 270M para AMOS Mobile Actions es un ajuste fino de `google/functiongemma-270m-it` publicado por el usuario tobrun, orientado a convertir una peticion breve en ingles dirigida a un telefono en una unica llamada a funcion. El modelo cubre exactamente ocho herramientas de un asistente movil (`open_app`, `set_alarm`, `create_event`, `share_text`, `get_location`, `get_calendar`, `find_contact` y `get_notifications`) y responde `SERVER` para cualquier otra peticion, delegando en un modelo mayor.
 
-Su relevancia viene de su tamano: 268 millones de parametros permiten ejecutar la decision de enrutamiento en el propio dispositivo, evitando enviar texto del usuario al servidor cuando la accion puede resolverse localmente. El entrenamiento se hizo sobre el dataset `tobrun/amos-mobile-actions` y el autor advierte explicitamente de que no es un modelo general de function calling: solo es valido para esas ocho herramientas y debe acompanarse del codigo de validacion proporcionado en `copied.py`.
+`tobrun/functiongemma-270m-it-amos-mobile-actions` es un ajuste fino (fine-tuning) de `google/functiongemma-270m-it`, un modelo de 268 millones de parámetros orientado a la generación de llamadas a funciones. Lo publica el usuario tobrun el 28 de diciembre de 2026 y está entrenado sobre el dataset `tobrun/amos-mobile-actions` para convertir una petición breve en inglés dirigida a un teléfono en exactamente una llamada a función.
 
-La model card reporta 95,1% de aciertos en el conjunto de validacion (800 lineas) y solo un 0,1% de llamadas erroneas, frente al 20,1% de llamadas erroneas del modelo base sin ajustar. No obstante, muchos conjuntos de evaluacion influyeron en el desarrollo, por lo que las cifras deben leerse con cautela.
+El modelo conoce únicamente ocho herramientas de Android: `open_app`, `set_alarm`, `create_event`, `share_text`, `get_location`, `get_calendar`, `find_contact` y `get_notifications`. Para cualquier otra petición responde con el literal `SERVER`, indicando que la solicitud debe delegarse a un modelo mayor. No es un modelo general de function calling y el autor advierte explícitamente de que no se ha probado con otras herramientas.
+
+Su relevancia radica en el enfoque de despliegue: un modelo muy pequeño que ejecuta en dispositivo (on-device), combinado con una comprobación determinista en código (`copied.py`) que rechaza llamadas cuyos argumentos (nombre de app, título de evento, texto compartido o contacto) no aparecen literalmente en la petición. Con ese filtro, el autor reporta un 0,1 % de llamadas erróneas en validación frente al 20,1 % del modelo base sin ajustar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `gemma3_text` (transformer decoder-only) |
-| Parametros totales | 268.098.176 (~270M) |
+| Arquitectura | Transformer decoder-only de la familia Gemma 3 text (`gemma3_text`) |
+| Parametros totales | 268.098.176 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Gemma |
+| Tipos de cuantizacion | no disponible en la model card (pesos en safetensors de precisión completa) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | Gemma (`gemma`) |
 | Formato de pesos | safetensors |
-| Modelo base | google/functiongemma-270m-it |
-| Dataset de entrenamiento | tobrun/amos-mobile-actions |
-| Tamano del repositorio | 0,6 GB |
-| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `google/functiongemma-270m-it`, una variante de 268 millones de parametros adaptada por Google para function calling sobre la arquitectura `gemma3_text`. El ajuste se realizo sobre el dataset `tobrun/amos-mobile-actions`, cuyas lineas se componen de peticiones en ingles etiquetadas por tipo de accion (`find_contact`, `steps`, `get_notifications`, `unclear`, `create_event`, `question`, `set_alarm`, `get_location`, `negation`, `get_calendar`, `open_app` y `share_text`). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset ni el uso de tecnicas de RLHF o DPO.
 
-La innovacion operativa no esta en la arquitectura, sino en el protocolo de uso. El modelo emite llamadas en el formato de FunctionGemma (etiquetas de funcion y respuesta) y debe detenerse en `<end_of_turn>` y `<start_function_response>`. El autor exige acompanarlo de un filtro en codigo (`copied.py`) que rechaza cualquier llamada en la que el nombre de una app, el titulo de un evento, un texto compartido o el nombre de un contacto no aparezca literalmente en la peticion; en ese caso la peticion se reenvia al servidor. Sin ese filtro, el modelo solo no respetaba los limites definidos (2% de llamadas erroneas en `unseen` y 1 llamada erronea como maximo en `test2`).
+El modelo parte de `google/functiongemma-270m-it`, un modelo de tipo `gemma3_text` con 268,1 millones de parámetros en arquitectura transformer decoder-only, especializado en tool calling. El ajuste se realizó sobre el dataset `tobrun/amos-mobile-actions`, cuyo contenido no se detalla; la model card describe el conjunto como peticiones en inglés de telefonía etiquetadas con una de las ocho herramientas o con la etiqueta de delegación `SERVER`.
+
+El entrenamiento no emplea técnicas de RLHF o DPO según la información disponible. Se distinguen cuatro conjuntos de evaluación: `validation` (800 líneas), `unseen` (360 líneas con nombres, títulos, textos y apps distintos de los de entrenamiento), `outside` (1.073 líneas con valores de datos externos y peticiones externas) y `test2` (60 peticiones no generadas desde plantillas). La innovación práctica del autor no es arquitectónica sino de entorno: la comprobación en `copied.py`, escrita en código Java/Kotlin --el modelo no se usa nunca por separado--, que verifica que los argumentos de la llamada aparezcan literalmente en la petición y, en caso contrario, redirige al servidor.
 
 ## Capacidades
-- Enrutamiento de peticiones en ingles a una de ocho funciones concretas de dispositivo movil.
-- Generacion de argumentos estructurados para cada funcion: consulta de app, hora de alarma, titulo de evento, texto a compartir o nombre de contacto.
-- Decision de abandono controlada: devuelve `SERVER` cuando la peticion no corresponde a ninguna de las ocho herramientas.
-- Manejo de casos de intencion no clara (`unclear`), preguntas (`question`) y negaciones (`negation`).
-- Ajuste a las convenciones de FunctionGemma: salida con etiquetas de funcion y respuesta, pensadas para integrarse con el formato estandar de tool calling de Gemma.
-- Ejecucion en dispositivo: el tamano de 270M hace viable la inferencia local en Android.
-- Multi-step reasoning: no disponible; el modelo emite como maximo una llamada a funcion por peticion.
-- Vision, audio y capacidades multimodales: no disponibles.
-- Capacidades multilingues: limitadas al ingles.
+
+- Generación de llamadas a función (function calling) restringida a ocho herramientas de Android: `open_app`, `set_alarm`, `create_event`, `share_text`, `get_location`, `get_calendar`, `find_contact`, `get_notifications`.
+- Decisión de delegación: devuelve `SERVER` cuando la petición no puede resolverse con esas ocho herramientas.
+- Gestión de casos `unclear`, `negation`, `question` y `steps` en las evaluaciones del autor (categorías del dataset, no herramientas).
+- Capacidad multilingüe: únicamente inglés.
+- No existen habilidades de razonamiento general, matemáticas, código, visión ni audio documentadas más allá del propósito de function calling.
 
 ## Casos de uso
-- Asistente de voz en Android con enrutamiento local: el modelo recibe la transcripcion y decide si la accion puede ejecutarse en el telefono (por ejemplo, `set_alarm`) o si requiere el servidor (`SERVER`), reduciendo el trafico de red y la exposicion de datos del usuario.
-- Control de aplicaciones instaladas: un comando como "start up my plantpal app" se traduce en una llamada `open_app` con el nombre de la app; el filtro en `copied.py` verifica que el nombre aparezca literalmente en la peticion antes de ejecutar.
-- Gestion de alarmas y eventos de calendario: las peticiones de crear alarma o evento generan argumentos estructurados que el sistema operativo puede aplicar directamente, sin requerir un modelo en la nube.
-- Consulta de contactos y ubicacion: `find_contact` y `get_location` permiten resolver acciones rapidas como buscar un contacto o consultar coordenadas cuando el argumento es explicito; en caso contrario el modelo emite `SERVER`.
-- Comparticion de texto: `share_text` enruta peticiones de compartir a la hoja de compartir del sistema, con el texto extraido literalmente de la peticion.
-- Clasificacion previa a backend como capa de triaje: por debajo del umbral de confianza o ante peticiones que no corresponden a las ocho herramientas, el modelo responde `SERVER` y delega en un LLM mayor, reduciendo coste de tokens en la nube.
-- Integracion en pipelines de asistentes corporativos: como primer eslabon de una cadena de agentes, el modelo apenas consume CPU y decide de forma determinista si la peticion exige el clasificador completo; la validacion en codigo protege frente a llamadas erroneas.
+
+- Apertura de aplicaciones por voz o texto en un asistente Android: el modelo emite `open_app` con el identificador de app extraído de la petición; el filtro `copied.py` impide que se invoque una app cuyo nombre no figure literalmente en el texto.
+- Creación de recordatorios y alarmas: `set_alarm` convierte peticiones cortas en llamadas con hora y etiqueta; desviar a `SERVER` las variantes ambiguas.
+- Gestión de agenda: `create_event` y `get_calendar` cubren creación y consulta de eventos; la comprobación de título literal reduce el riesgo de insertar eventos inventados.
+- Compartir texto desde el dispositivo: `share_text` con verificación del contenido compartido, útil en asistentes de accesibilidad o automatización de capturas.
+- Consulta de ubicación y notificaciones: `get_location` y `get_notifications` para respuestas rápidas en dispositivo sin llamar a la nube en peticiones simples.
+- Búsqueda de contactos: `find_contact` sobre peticiones tipo "busca a X"; las variantes fonéticas ("find Teun" → nombre "Tees") son el caso de fallo documentado y se envían al servidor.
+- Enrutado de peticiones complejas: el modelo actúa como clasificador de primera línea en un pipeline de asistente, enviando a un LLM de mayor tamaño todo lo que no coincida con las ocho herramientas.
 
 ## Benchmarks y rendimiento
-La model card no publica MMLU, HumanEval, GSM8K ni benchmarks de proposito general. Los datos disponibles son resultados especificos para el dominio de herramientas moviles, generados por el autor:
 
-| Conjunto | Lineas | Llamadas erroneas, modelo solo | Acierto en herramientas, modelo solo | Llamadas erroneas, con filtro | Acierto en herramientas, con filtro |
+Resultados reportados por el autor de la model card. "Right" significa herramienta esperada con argumentos esperados (o ausencia de llamada para peticiones `SERVER`); "wrong call" es cualquier otra llamada válida, el resultado peligroso porque el teléfono ejecuta una acción equivocada.
+
+| Conjunto | Líneas | Wrong calls, solo modelo | Right, solo modelo | Wrong calls, con check | Right, con check |
 |---|---:|---:|---:|---:|---:|
-| `validation` | 800 | 1 (0,1%) | 95,1% | 1 (0,1%) | 95,1% |
-| `unseen` | 360 | 8 (2,2%) | 89,2% | 2 (0,6%) | 89,6% |
-| `outside` | 1.073 | 6 (0,6%) | 90,3% | 2 (0,2%) | 90,3% |
-| `test2` | 60 | 2 (3,3%) | 92,5% | 1 (1,7%) | 92,5% |
+| `validation` | 800 | 1 (0,1 %) | 95,1 % | 1 (0,1 %) | 95,1 % |
+| `unseen` | 360 | 8 (2,2 %) | 89,2 % | 2 (0,6 %) | 89,6 % |
+| `outside` | 1.073 | 6 (0,6 %) | 90,3 % | 2 (0,2 %) | 90,3 % |
+| `test2` | 60 | 2 (3,3 %) | 92,5 % | 1 (1,7 %) | 92,5 % |
 
-El modelo base `google/functiongemma-270m-it` sin ajustar obtiene 20,1% de llamadas erroneas y 40,7% de acierto en herramientas sobre `validation`. El autor advierte de que `validation` y `unseen` se usaron durante el desarrollo (se compararon muchos modelos y se decidio el filtro tras ver los errores en `unseen`), por lo que sus cifras estan optimistamente sesgadas. `test2` se ejecuto una sola vez y consta de 60 peticiones escritas por un agente de IA, sin revision humana, por lo que un solo error altera el resultado.
+Como referencia, el modelo base `google/functiongemma-270m-it` sin ajustar obtiene un 20,1 % de llamadas erróneas y un 40,7 % de aciertos en `validation`.
 
-Desglose de `validation` por tipo con filtro: `steps` 96 aciertos, `get_notifications` 67, `open_app` 67, `get_location` 67, `set_alarm` 66, `create_event` 64 (1 llamada erronea, 2 fallbacks), `share_text` 63, `get_calendar` 60, `find_contact` 56 (11 fallbacks, el mayor volumen), `unclear` 54, `negation` 34 y `question` 80; total 774 aciertos, 1 llamada erronea y 25 fallbacks.
+Desglose de `validation` con check (800 líneas): 774 aciertos, 1 llamada errónea y 25 fallbacks. Por herramienta: `find_contact` 56/0/11, `create_event` 64/1/2, `get_calendar` 60/0/7, `share_text` 63/0/4, `set_alarm` 66/0/1; el resto sin errores ni fallbacks.
+
+Desglose de `test2` con check (60 peticiones): 57 aciertos, 1 llamada errónea y 2 fallbacks. Los tres casos no correctos: `open_app` con "start up my plantpal app"; fallback en `get_location` con "Look up my GPS position, I need the latitude and longitude for a form"; y fallback en `find_contact` con "find Teun in my contacts" ("Tees"). Nota del autor: 6 de las 60 peticiones aparecen en los datos de entrenamiento con otra fecha; sin ellas, el modelo con check tiene 1 llamada errónea en 54.
 
 ## Requisitos de hardware
-- VRAM estimada: el repositorio ocupa 0,6 GB en safetensors, coherente con ~1,07 GB en FP32 o ~0,54 GB en BF16; en cuantizacion de 8 bits cabria en menos de 400 MB y en 4 bits en torno a 200 MB, aunque los tipos de cuantizacion no estan documentados por el autor.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente; tambien puede ejecutarse en CPU.
-- GPU consumer: cabe en RTX 3050, RTX 4060, RTX 4090 y practicamente cualquier tarjeta moderna, con margen amplio.
-- Despliegue: compatible con transformers y con text-generation-inference segun los metadatos del repositorio; tambien es viable en llama.cpp u Ollama si se convierte a GGUF, aunque no se publican pesos en ese formato. Para Android, el escenario natural es inferencia en dispositivo con LiteRT o librerias de transformers para movil.
-- Latencia y throughput: no disponibles. Por tamano, un modelo de 270M es apto para respuestas subsegundo en GPU consumer y de pocos cientos de milisegundos en CPU moderna, pero esto no esta medido en la informacion proporcionada.
+
+- El modelo tiene 268,1 millones de parámetros y el repositorio ocupa 0,6 GB, por lo que la inferencia en precisión completa necesita menos de 1 GB de VRAM; en cuantizaciones de 4 u 8 bits quedaría por debajo de 0,5 GB, aunque los tipos de cuantización concretos no están documentados en la model card.
+- Cabe en cualquier GPU de consumo, incluso en GPU integradas o en CPU; está pensado para ejecutarse en dispositivo (tags `android`).
+- GPU recomendadas: no hay recomendaciones publicadas; el tamaño permite ejecución sin GPU en la mayoría de móviles modernos.
+- Opciones de despliegue: compatibilidad con `transformers` y con text-generation-inference (tags `endpoints_compatible`), además de vLLM o llama.cpp si se dispone de pesos convertidos, que no se publican en el repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Función principal | Rendimiento documentado |
 |---|---|---|---|---|---|
-| tobrun/functiongemma-270m-it-amos-mobile-actions | 268M | no disponible | 8 herramientas moviles concretas | Gemma | Hugging Face, safetensors |
-| google/functiongemma-270m-it | 268M | no disponible | Function calling general sobre FunctionGemma | Gemma | Hugging Face |
-| google/gemma-3-270m | 268M | no disponible | Modelo base de texto | Gemma | Hugging Face |
-
-El modelo ajustado empeora intencionadamente la generalidad para ganar precision en las ocho herramientas: frente al base de Google, pasa de 20,1% de llamadas erroneas a 0,1% sobre `validation`. A cambio, cualquier herramienta distinta de las ocho queda fuera de su alcance y responde `SERVER`. No se dispone de datos comparativos con modelos de function calling como Qwen o Llama en esta ficha.
+| `tobrun/functiongemma-270m-it-amos-mobile-actions` | 268 M | no disponible | Gemma | 8 herramientas Android + `SERVER` | 95,1 % aciertos / 0,1 % errores en validación con check |
+| `google/functiongemma-270m-it` (base) | 268 M | no disponible | Gemma | Function calling general | 40,7 % aciertos / 20,1 % errores en validación |
+| Modelos de tool calling de tamaño medio (p. ej. Gemma 3 4B IT) | varios miles de millones | no disponible para esta comparación | Gemma | Function calling general | no disponible en la información proporcionada |
 
 ## Limitaciones y advertencias
-- Entrenado exclusivamente para ocho herramientas; no debe usarse como modelo general de function calling y nadie lo ha probado con otras herramientas.
-- Solo soporta ingles; las peticiones en otro idioma no estan cubiertas.
-- Requiere obligatoriamente el filtro en codigo (`copied.py`) que compara nombres de app, titulos, textos y contactos contra la peticion original. Sin el, el modelo supera los limites definidos de llamadas erroneas en `unseen` (2,2%) y `test2` (2 llamadas).
-- Riesgo de alucinacion en argumentos: aunque el filtro reduce llamadas erroneas, se han observado casos como `find Teun in my contacts` resuelto como `Tees` o `start up my plantpal app` produciendo una llamada `open_app` imperfecta.
-- Cifras de evaluacion sesgadas: `validation` y `unseen` participaron en la seleccion del modelo y del filtro; `test2` tiene solo 60 lineas escritas por un agente de IA sin revision humana.
-- En `outside` (peticiones ajenas) el modelo solo baja al 0,6% de llamadas erroneas, y no se fijo limite para ese conjunto.
-- Volumen notable de fallbacks: en `validation` se derivaron 25 peticiones al servidor, 11 de ellas en `find_contact`, lo que indica menor cobertura en esa herramienta.
-- Licencia Gemma: tiene condiciones de uso especificas que pueden restringir el uso comercial y los fines prohibidos; conviene revisarlas antes de desplegar en producto.
-- El modelo no hace razonamiento multi-paso: como maximo emite una llamada por peticion.
-- Sin datos publicados de cuantizacion, latencia ni contexto maximo, lo que dificulta estimar coste en produccion.
+
+- El modelo solo cubre las ocho herramientas listadas; no es un model general de function calling y no se ha probado con otras.
+- El autor advierte de que el modelo por sí solo no respeta los límites declarados (2 % máximo de llamadas erróneas en validación y unseen, y un máximo de 1 en test2) y que debe usarse siempre junto con la comprobación de `copied.py`.
+- Sesgo y riesgo de alucinación: el fallo típico documentado es la corrupción de argumentos (`find Teun` → `Tees`), que se mitiga con el check literal pero no se elimina.
+- Los resultados sin check en `unseen` (2,2 %) y en `test2` (3,3 %) superan los límites que el autor se fijó.
+- Sobreestimación de las métricas: el check se añadió tras ver los errores en `unseen`; se compararon muchos modelos sobre `validation` y `unseen` y se añadieron líneas de entrenamiento derivadas de esos errores; `test2` solo tiene 60 líneas, por lo que un error decide el resultado.
+- El conjunto `test` original del dataset no es válido como prueba porque un modelo anterior falló en él con 6 llamadas erróneas y el trabajo posterior usó la causa de ese fallo.
+- Idiomas: solo inglés; no se documenta comportamiento en castellano.
+- Licencia Gemma: existen restricciones y obligaciones de uso comercial, aunque no se detallan en la información disponible.
+- Uso en producción: la carga de trabajo asume un servidor de respaldo para todo lo que el modelo marque como `SERVER` o rechace el check.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/tobrun/functiongemma-270m-it-amos-mobile-actions
+
+- Hugging Face: https://huggingface.co/tobrun/functiongemma-270m-it-amos-mobile-actions
+- Dataset: https://huggingface.co/datasets/tobrun/amos-mobile-actions
 - Modelo base: https://huggingface.co/google/functiongemma-270m-it
-- Dataset de entrenamiento: https://huggingface.co/datasets/tobrun/amos-mobile-actions
+- Fichero de comprobación mencionado: `copied.py` (mencionado en la model card; no se proporciona URL directa)
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información disponible.

@@ -2,90 +2,90 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-L es una cuantización de 8 bits del modelo base meta-models/Muse-Glimmer-30B, publicada por trymirai (Mirai Labs) bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero, sino de un checkpoint derivado cuyo objetivo es reducir el coste de memoria y cómputo para permitir inferencia local eficiente en hardware Apple silicon. El repositorio declara 28.295.168.512 parámetros en formato safetensors, lo que corresponde al modelo denso de aproximadamente 30B parámetros del que parte.
+Muse-Glimmer-30B-L es una cuantización de 8 bits del modelo base meta-models/Muse-Glimmer-30B, publicada por trymirai (Mirai Labs) bajo el identificador `trymirai/Muse-Glimmer-30B-L`. No es un modelo entrenado desde cero, sino un checkpoint cuantizado mediante quantización post-entrenamiento diseñado específicamente para inferencia local eficiente en Apple silicon a través de la librería `uzu` y la CLI de Mirai.
 
-La relevancia de esta ficha reside en su método de cuantización: enteros simétricos de 8 bits con escalas bfloat16 y tamaño de grupo 64, complementado con transformadas de Hadamard aleatorias de bloque diagonal (tamaño de bloque 32) para mitigar los valores atípicos en activaciones y pesos. Según el autor, el checkpoint se sitúa en la frontera de Pareto entre tamaño y divergencia KL, y su calidad sería comparable al GGUF UD-Q8_K_XL de Unsloth en las evaluaciones internas de Mirai.
+El checkpoint contiene 28.295.168.512 parámetros en un repositorio de 152,7 GB y se distribuye con licencia Apache 2.0, heredada del modelo original. Su interés radica en la combinación de cuantización de 8 bits simétrica con transformadas de Hadamard aleatorias en bloques que reducen los valores atípicos de activaciones y pesos, y en la inclusión de un subdirectorio `speculator/` con un modelo borrador DFlash y un modelo Weaver de una capa para decodificación especulativa.
 
-La información pública disponible es limitada: la model card remite al modelo original para arquitectura, datos de entrenamiento y evaluaciones, y no detalla idiomas soportados ni resultados de benchmarks propios. La inferencia está restringida, por ahora, a Apple silicon mediante la librería uzu y la CLI mirai.
+El modelo está orientado a generación de texto y su ecosistema de ejecución está restringido a Apple silicon en el momento de la publicación (diciembre de 2026). Para detalles de arquitectura, entrenamiento y evaluación del modelo base, la model card remite a la ficha de meta-models/Muse-Glimmer-30B.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de meta-models/Muse-Glimmer-30B; el repositorio solo declara text-generation) |
-| Parametros totales | 28.295.168.512 (aproximadamente 28,3B) |
-| Parametros activos | no aplica (no se declara variante MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits entero simetrico, escalas bfloat16, group size 64; transformadas de Hadamard aleatorias de bloque diagonal con bloque 32 |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (heredada de meta-models/Muse-Glimmer-30B) |
+| Parámetros totales | 28.295.168.512 |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 8-bit simétrico entero, escalas bfloat16, group size 64, post-training quantization |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria uzu) |
+| Formato de pesos | safetensors (librería `uzu`); repo de 152,7 GB |
+
+Datos adicionales relevantes: el checkpoint emplea transformadas de Hadamard aleatorias de bloque diagonal con tamaño de bloque 32 para atenuar valores atípicos. Incluye artefactos de decodificación especulativa en `speculator/`: un draft model DFlash y un modelo Weaver de una capa que construye el árbol de tokens candidatos.
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna del modelo base; la model card remite explícitamente a meta-models/Muse-Glimmer-30B para los detalles de arquitectura, uso previsto, evaluaciones y limitaciones. Lo que sí se especifica es el proceso de cuantización: cuantización post-entrenamiento (PTQ) a 8 bits simétricos con escalas en bfloat16 y agrupación de 64 elementos, junto con transformadas de Hadamard aleatorias de bloque diagonal (bloque de 32) aplicadas para reducir los valores atípicos tanto en activaciones como en pesos. No se indica si hubo entrenamiento adicional, destilación o ajuste fino tras la cuantización.
+La arquitectura subyacente corresponde al modelo original meta-models/Muse-Glimmer-30B, cuyos detalles completos no aparecen en la información disponible; esta ficha solo describe la transformación de quantización aplicada por Mirai Labs. El método es una quantización post-entrenamiento de 8 bits simétrica con escalas en bfloat16 y tamaño de grupo 64, reforzada con transformadas de Hadamard aleatorias de bloque diagonal (bloque de 32) para reducir los valores atípicos tanto en activaciones como en pesos. En las evaluaciones internas de divergencia KL de Mirai, el checkpoint se declara comparable a la variante GGUF `UD-Q8_K_XL` de Unsloth para el mismo modelo base.
 
-Tampoco se detallan los datos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO) ni innovaciones de decodificación. La evaluación interna de la cuantización se realizó sobre una mezcla compuesta por un 45% de datos públicos de tipo agéntico, un 30% de datos públicos de SFT y contexto largo, y un 25% de datos privados de chat, midiendo divergencia KL frente al checkpoint original.
+La mezcla de datos empleada en la evaluación de KL se compone de un 45 % de datos públicos agénticos, un 30 % de datos públicos de SFT y contexto largo, y un 25 % de datos privados de conversación. El repo añade, además de los pesos cuantizados, un modelo borrador DFlash y un modelo Weaver de una capa para decodificación especulativa basada en árbol de candidatos, lo que busca acelerar la generación en silicio Apple. No se ha publicado información sobre RLHF, DPO u otros métodos de alineación en la información disponible.
 
 ## Capacidades
 
-- Generación de texto: el pipeline declarado es text-generation, con soporte multi-turno heredado del modelo base.
-- Razonamiento y contexto largo: la mezcla de evaluación incluye un 30% de datos de SFT y contexto largo, lo que sugiere capacidad para tareas de contexto extendido, aunque la longitud exacta no se publica.
-- Uso agéntico: el 45% de los datos de evaluación son de tipo agéntico público, lo que apunta a un modelo orientado a flujos con herramientas y múltiples pasos, si bien la model card no confirma formalmente tool calling ni function calling.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento explícito, visión o audio: no disponible.
-- Inferencia local en Apple silicon mediante la CLI mirai y la librería uzu.
+- Generación de texto: pipeline declarado `text-generation`.
+- Inferencia local optimizada para Apple silicon mediante la librería `uzu` y la CLI `mirai` (instalable con Homebrew).
+- Decodificación especulativa: soporte de borrador DFlash y árbol de tokens candidatos mediante el modelo Weaver incluido en `speculator/`.
+- Cuantización de baja degradación: el autor reporta estar en la frontera de Pareto tamaño-KL según sus evaluaciones internas.
+- Capacidades de razonamiento, código, matemáticas, visión, tool calling, agentes o multilingüismo: no disponible en la información proporcionada (dependen del modelo base y deben consultarse en su ficha).
 
 ## Casos de uso
 
-- Asistentes de chat locales en macOS: el modelo se ejecuta con `mirai --model trymirai/Muse-Glimmer-30B-L` en Apple silicon, lo que permite desplegar un asistente conversacional privado sin enviar datos a la nube.
-- Prototipado de agentes en estación de trabajo: la mezcla de evaluación con un 45% de datos agénticos sugiere buen comportamiento en bucles de razonamiento multi-paso, útil para validar flujos de agentes antes de moverlos a producción.
-- Procesamiento de documentos largos: el componente de contexto largo de la evaluación interna indica que puede emplearse para resumir o extraer información de documentos extensos, siempre que se verifique empíricamente la ventana real del modelo base.
-- Desarrollo y revisión de código en local: al ser un modelo de propósito general de unos 28B parámetros, es adecuado para autocompletado y revisión de código en entornos con requisitos de privacidad, sin depender de APIs externas.
-- Investigación sobre cuantización: el checkpoint sirve como referencia para estudiar el impacto de la cuantización de 8 bits con transformadas de Hadamard en la divergencia KL frente al modelo original.
-- Evaluación comparativa de herramientas de inferencia: permite contrastar el rendimiento de uzu/mirai frente a otras implementaciones (llama.cpp, MLX) sobre el mismo modelo base en hardware Apple.
-- Despliegue en equipos con memoria unificada limitada: al reducir el peso respecto a bfloat16, facilita ejecutar un modelo de 28B en Mac con 64 GB o más de memoria unificada.
+- Ejecución local en portátiles y equipos de sobremesa con Apple silicon: instalar `mirai` vía Homebrew y lanzar el modelo con `mirai --model trymirai/Muse-Glimmer-30B-L` permite generar texto sin enviar datos a la nube, lo que es adecuado para datos confidenciales.
+- Aceleración de inferencia con decodificación especulativa: el modelo Weaver de una capa y el borrador DFlash en `speculator/` permiten construir árboles de candidatos y reducir la latencia por token, útil en aplicaciones interactivas.
+- Prototipado de aplicaciones de chat y asistentes de texto en macOS: el formato 8-bit y la CLI reducen la barrera de entrada para desarrolladores que quieren evaluar un modelo de ~28 mil millones de parámetros localmente.
+- Evaluación de la relación entre tamaño de checkpoint y fidelidad de quantización: el check figura en la frontera tamaño-KL declarada por Mirai, por lo que es útil como referencia en estudios de trade-off de compresión.
+- Uso en investigación sobre quantización post-entrenamiento: el método (Hadamard de bloque + 8 bits con group size 64) es reproducible y sirve de línea base para experimentos con transformadas ortogonales.
+- Despliegue dentro del stack `uzu`: proyectos que ya usen esta librería pueden integrar el checkpoint sin cambios de código, aprovechando el soporte nativo de cuantización y speculator.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es cualitativa: el autor afirma que, en sus evaluaciones internas de divergencia KL, este checkpoint es comparable al GGUF UD-Q8_K_XL de Unsloth para el mismo modelo base, y que se sitúa en la frontera de Pareto tamaño-KL (ningún checkpoint menor presenta menor divergencia). No se aportan valores numéricos de MMLU, HumanEval, GSM8K ni de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible. El autor menciona evaluaciones internas de KL (divergencia de Kullback-Leibler) frente al tamaño del checkpoint, con una gráfica `kl-vs-size.svg` y una afirmación de paridad con `unsloth/Muse-Glimmer-30B-GGUF/UD-Q8_K_XL`, pero no se incluyen cifras numéricas de MMLU, HumanEval, GSM8K u otros benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: con 28,3B parámetros en 8 bits, el peso ronda los 28-30 GB, más overhead de escalas bfloat16 y caché KV; se recomienda un mínimo de 36-48 GB de memoria disponible.
-- Plataforma soportada: exclusivamente Apple silicon según la model card; no se declara soporte para CUDA, ROCm ni CPU x86.
-- GPU recomendadas: no disponible para NVIDIA/AMD; en Apple, se requiere un Mac con memoria unificada suficiente (orientativamente 64 GB o más para contexto largo).
-- Cabe en GPU de consumo: en el ecosistema Apple, sí en configuraciones de gama alta (M-series Pro/Max/Ultra con 64 GB o más); en NVIDIA de consumo no se declara soporte.
-- Opciones de despliegue: CLI mirai (Homebrew) y librería uzu; el autor enlaza una guía para compilar desde el código fuente. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible. El repo ocupa 152,7 GB en disco para 28.295.168.512 parámetros en 8 bits; la huella efectiva en memoria durante la inferencia depende de la implementación de `uzu` y no se ha publicado.
+- GPU recomendadas: no aplicable en la información disponible. El soporte oficial es exclusivamente para Apple silicon; no se documenta soporte CUDA, ROCm ni Vulkan.
+- ¿Cabe en GPU consumer? No disponible. El autor no publica requisitos de memoria unificada para modelos concretos de Apple (M1/M2/M3/M4). Por el tamaño del repo (152,7 GB) conviene prever equipos Apple con memoria unificada amplia o almacenamiento NVMe suficiente; no se confirmó ninguna cifra.
+- Opciones de despliegue: `mirai` CLI (`brew install mirai`) y librería `uzu` sobre Apple silicon. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; el equivalente GGUF ha de buscarse en las variantes de Unsloth del mismo modelo base.
+- Latencia y throughput: no disponibles. La model card indica que la decodificación especulativa está soportada (DFlash + Weaver), pero no aporta cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Despliegue |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| trymirai/Muse-Glimmer-30B-L | 28,3B | no disponible | 8-bit INT, group 64 | Apache 2.0 | Apple silicon (uzu/mirai) |
-| meta-models/Muse-Glimmer-30B | no disponible (aprox. 30B) | no disponible | bfloat16 original | Apache 2.0 | Segun model card original |
-| unsloth/Muse-Glimmer-30B-GGUF (UD-Q8_K_XL) | aprox. 30B | no disponible | GGUF Q8_K_XL | Apache 2.0 | llama.cpp y derivados |
+| trymirai/Muse-Glimmer-30B-L | 28,3 mil millones (8 bits) | No disponible | safetensors (`uzu`) | Apache 2.0 | Apple silicon |
+| meta-models/Muse-Glimmer-30B | No disponible | No disponible | original | Apache 2.0 | General |
+| unsloth/Muse-Glimmer-30B-GGUF (UD-Q8_K_XL) | 28 mil millones aprox. | No disponible | GGUF | Apache 2.0 (heredada) | Multiplataforma |
 
-La comparación se limita al mismo modelo base en distintas representaciones, ya que la información proporcionada no incluye alternativas de otros desarrolladores. No se dispone de datos de rendimiento comparativo más allá de la afirmación del autor sobre paridad en divergencia KL con el GGUF de Unsloth.
+La comparativa se limita a variantes del mismo modelo base: el checkpoint original de meta-models (mayor tamaño y sin cuantizar), la cuantización GGUF de Unsloth (equivalente en calidad según el autor, multiplataforma) y esta variante de Mirai (nativa para Apple silicon con `uzu` y decodificación especulativa). El autor solo aporta una comparación cualitativa de frontera tamaño-KL, sin números de benchmarks. No se dispone de datos de modelos comparables de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, tasas de alucinación ni limitaciones idiomáticas; deben consultarse en la ficha del modelo original.
-- La cuantización de 8 bits introduce degradación respecto al checkpoint bfloat16, aunque el autor la califica de comparable a un Q8 GGUF; no se aportan métricas absolutas de pérdida.
-- Soporte de inferencia restringido a Apple silicon; no hay evidencia de funcionamiento en CUDA, ROCm ni CPU genérica.
-- No se especifica la longitud de contexto real, lo que impide garantizar casos de uso con ventanas largas sin validación empírica.
-- No se confirma formalmente soporte de tool calling ni de plantillas de chat específicas; la orientación agéntica se infiere de la mezcla de evaluación, no de una declaración explícita.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base enlazada en la model card antes de desplegar en producción.
-- El repositorio tiene un volumen de descargas bajo (586) y solo 2 likes, lo que reduce la validación comunitaria disponible.
+- La model card no documenta sesgos, riesgos de alucinación ni limitaciones de idioma; el comportamiento en estos aspectos depende del modelo base y debe revisarse en su ficha.
+- Idiomas soportados: no documentados. No asumir cobertura multilingüe sin verificación.
+- Contexto: longitud máxima no disponible.
+- Restricción de plataforma: el autor indica que solo se admite inferencia en Apple silicon con `uzu`. Quien necesite CUDA, ROCm o Linux deberá recurrir a la variante GGUF de Unsloth u otras alternativas.
+- Tamaño del repo (152,7 GB): requiere almacenamiento NVMe amplio y, previsiblemente, mucha memoria unificada en Apple silicon; no hay cifras oficiales de requisitos mínimos.
+- Calidad de quantización: la afirmación de equivalencia con UD-Q8_K_XL proviene de evaluaciones internas de KL del autor; no se aportan resultados de benchmarks estándar independientes.
+- Licencia: Apache 2.0, heredada de meta-models/Muse-Glimmer-30B; el `license_link` apunta al fichero LICENSE del modelo base. En reproducción y redistribución, cumplir con atribución y avisos.
+- Decodificación especulativa: `speculator/` requiere una implementación compatible (Weaver + DFlash); el uso fuera de `uzu` no está documentado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/trymirai/Muse-Glimmer-30B-L
+- Hugging Face: https://huggingface.co/trymirai/Muse-Glimmer-30B-L
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
 - Model card del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B/blob/main/README.md
 - Licencia del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B/blob/main/LICENSE
-- GGUF de referencia de Unsloth: https://huggingface.co/unsloth/Muse-Glimmer-30B-GGUF/blob/main/Muse-Glimmer-30B-UD-Q8_K_XL.gguf
-- Blog de cuantización de Mirai: https://trymirai.com/blog/quantization
+- Variante GGUF comparable (Unsloth): https://huggingface.co/unsloth/Muse-Glimmer-30B-GGUF/blob/main/Muse-Glimmer-30B-UD-Q8_K_XL.gguf
+- Documentación de `uzu` para ejecutar el modelo: https://github.com/trymirai/uzu/blob/how-to/docs/how-to-run-uzu.md
 - Página del modelo en Mirai: https://trymirai.com/local-models/meta-muse-glimmer-30b-mirai-mirai-l-8
-- Guía de ejecución de uzu: https://github.com/trymirai/uzu/blob/how-to/docs/how-to-run-uzu.md
+- Blog de quantización de Mirai: https://trymirai.com/blog/quantization

@@ -2,111 +2,102 @@
 
 ## Resumen
 
-`opus-mt-tc-big-gmw-gmw` es un modelo de traduccion automatica neuronal desarrollado por el grupo de investigacion Helsinki-NLP (Universidad de Helsinki), perteneciente a la familia OPUS-MT y concretamente a la variante `tc-big` (Transformer de mayor capacidad). Es un modelo multilingue de traduccion entre idiomas germano-occidentales (gmw) e ingles, que cubre pares linguisticos entre afrikaans, aleman, neerlandes, frisio, bajo aleman, luxemburgues, gos, hrx y otras lenguas y dialectos germanicos, con el ingles como pivot frecuente.
+`opus-mt-tc-big-gmw-gmw` es un modelo de traducción automática neuronal multilingüe desarrollado por el grupo Helsinki-NLP (Language Technology Research Group de la Universidad de Helsinki) dentro de la familia OPUS-MT. Pertenece a la variante "tc-big", orientada a traducción entre lenguas germánicas occidentales (código `gmw`), e incluye idiomas como alemán, inglés, neerlandés, afrikáans, frisón, luxemburgués, bajo alemán, entre otros.
 
-El modelo resuelve el problema de la traduccion multilingue "todos-a-todos" dentro de un grupo linguistico proximo mediante un unico modelo de seq2seq con codificacion de idioma, en lugar de desplegar un par de modelos por cada combinacion de idiomas. Con aproximadamente 213 millones de parametros y arquitectura Marian transformer, se entrenó con datos de OPUS y ofrece pesos en safetensors, PyTorch y TensorFlow.
+El modelo se basa en la arquitectura Marian (transformer encoder-decoder) con aproximadamente 213 millones de parámetros y está diseñado para traducción multilingüe many-to-many dentro del grupo germánico occidental. Se distribuye bajo licencias Apache 2.0 y CC-BY 4.0, lo que facilita su uso comercial con atribución.
 
-Es relevante para desarrolladores que necesitan traduccion de alta calidad entre lenguas germanicas de recursos medios y bajos (frisio, bajo aleman, luxemburgues) sin entrenar modelos dedicados, y sigue siendo un punto de referencia en pipelines de traduccion dentro de entornos Hugging Face Transformers con licencia permisiva.
+Su relevancia radica en cubrir combinaciones de lenguas germánicas de bajos recursos (frisón, bajo alemán, luxemburgués, dialectos) dentro de un único modelo, algo poco habitual en sistemas comerciales. Es un modelo especializado en traducción, no un modelo generativo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Marian transformer (seq2seq encoder-decoder) |
-| Parametros totales | 212.947.826 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | af, de, en, fy, gos, hrx, lb, multilingual, nds, nl |
-| Licencia | apache-2.0 (la model card declara tambien cc-by-4.0) |
+| Arquitectura | Transformer encoder-decoder (Marian) |
+| Parámetros totales | 212.947.826 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos en safetensors y formatos transformers/tf) |
+| Idiomas soportados | af, de, en, fy, gos, hrx, lb, nds, nl (y variantes del grupo gmw) |
+| Licencia | Apache 2.0 y CC-BY 4.0 |
 | Formato de pesos | safetensors, PyTorch, TensorFlow |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Marian transformer, un encoder-decoder de tipo seq2seq disenado especificamente para traduccion automatica, con mecanismos de atencion y codificacion de idioma de origen y destino (enfoque `tc`, "translation with codes"). La variante `big` indica una configuracion de mayor capacidad que las variantes base de OPUS-MT, coherente con sus ~213 millones de parametros.
+El modelo sigue la arquitectura Marian, un transformer encoder-decoder estándar para traducción automática, con aproximadamente 213 millones de parámetros. La variante "tc-big" corresponde a la versión de mayor capacidad dentro de la familia OPUS-MT tc (translation corpus), entrenada sobre grandes volúmenes de datos paralelos del proyecto OPUS.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del corpus ni el uso de tecnicas de alineacion o RLHF. El modelo procede del proyecto OPUS y de la linea de trabajo OPUS-MT de Helsinki-NLP, entrenado sobre corpus paralelos recopilados en OPUS. No hay informacion sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) en los datos proporcionados.
+No se dispone en la información proporcionada de detalles sobre el número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal. El modelo es una traducción neuronal supervisada clásica, entrenada con datos paralelos multilingües del corpus OPUS.
 
 ## Capacidades
 
-- Traduccion automatica multilingue entre idiomas germano-occidentales (af, de, en, fy, gos, hrx, lb, nds, nl) y combinaciones con el ingles.
-- Generacion de texto de tipo text2text a partir de una entrada en el idioma de origen.
-- Manejo de idiomas de recursos bajos o regionales como frisio (fy), bajo aleman (nds), luxemburgues (lb) y gos.
-- Traduccion bidireccional cuando el par existe en los datos de entrenamiento (por ejemplo deu-eng, eng-deu, afr-eng, eng-afr).
-- Compatible con la pipeline `translation` de Hugging Face Transformers y con `endpoints_compatible`.
-- No dispone, segun la informacion disponible, de capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio.
+- Traducción automática multilingüe many-to-many entre lenguas germánicas occidentales (alemán, inglés, neerlandés, afrikáans, frisón, luxemburgués, bajo alemán y otras).
+- Generación de texto condicionada a tarea de traducción (text2text-generation).
+- Cobertura de pares de lenguas de bajos recursos dentro del grupo gmw.
+- Soporte multilingüe declarado en la model card (af, de, en, fy, gos, hrx, lb, nds, nl).
+- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni modalidades de visión o audio.
+- No es un modelo conversacional ni de instrucciones; su uso está orientado a la tarea específica de traducción.
 
 ## Casos de uso
 
-- Traduccion de noticias y prensa aleman-ingles: el modelo declara BLEU de 27.2 en deu-eng sobre news-test2008, adecuado para pipelines de localizacion de contenido periodistico.
-- Traduccion de documentacion tecnica entre neerlandes, aleman e ingles en entornos corporativos multilingues europeos.
-- Localizacion de productos para mercados regionales: frisio, bajo aleman y luxemburgues, lenguas con pocos recursos que suelen carecer de motores comerciales especificos.
-- Traduccion de contenidos de usuario (comentarios, resenas, soporte) entre afrikaans y neerlandes o ingles, con BLEU entorno a 55-56 en tatoeba-test.
-- Procesamiento de corpus paralelos para investigacion en linguistica computacional de lenguas germanicas.
-- Generacion de subtitulos o transcripciones traducidas en entornos de medios con pares deu-eng y nld-deu.
-- Integracion en herramientas de traduccion asistida como pre-traduccion automatica de segmentos antes de revision humana.
-- Traduccion de bajo aleman (deu-nds, BLEU 23.2) para digitalizacion de patrimonio cultural y textos historicos regionales.
+- Traducción de documentación técnica entre alemán, inglés y neerlandés: el modelo puede traducir manuales y guías dentro de pipelines de localización, aprovechando su entrenamiento en el corpus OPUS.
+- Localización de contenidos para lenguas germánicas de bajos recursos: frisón, bajo alemán o luxemburgués, donde existen pocos sistemas comerciales disponibles, se benefician de un modelo único many-to-many.
+- Traducción de textos legales o administrativos en entornos multilingües europeos: combinaciones como deu-nld o deu-eng con calidad medida en BLEU en torno a 54 para tatoeba y 23-27 en news-test2008.
+- Procesamiento de corpus de investigación en lingüística comparada germánica: permite generar traducciones paralelas para estudios diacrónicos o dialectales.
+- Integración en servicios de subtitulado o transcripción multilingüe como paso de traducción posterior a ASR.
+- Normalización de contenidos en comercio electrónico para mercados de habla germánica (Alemania, Países Bajos, Bélgica, Sudáfrica con afrikáans).
+- Traducción de reseñas y contenido generado por usuarios en plataformas con audiencias multilingües dentro del espacio germánico.
 
 ## Benchmarks y rendimiento
-
-Resultados declarados por el autor en el model-index (no verificados):
 
 | Tarea | Dataset | BLEU | chr-F |
 |---|---|---|---|
 | deu-eng | news-test2008 | 27.2 | 0.54584 |
 | eng-deu | news-test2008 | 23.7 | 0.53204 |
-| afr-deu | tatoeba-test (2020-07-28 / 2021-08-07) | 50.3 | 0.68633 |
-| afr-eng | tatoeba-test | 56.4 | 0.70502 |
-| afr-nld | tatoeba-test | 55.5 | 0.71500 |
-| bar-bar | tatoeba-test | 54.1 | 0.57238 |
-| deu-afr | tatoeba-test | 54.2 | 0.70191 |
-| deu-deu | tatoeba-test | 34.6 | 0.57304 |
-| deu-eng | tatoeba-test | 48.4 | 0.65919 |
-| deu-nds | tatoeba-test | 23.2 | 0.48028 |
-| deu-nld | tatoeba-test | 54.4 | 0.71366 |
-| deu-tpi | tatoeba-test | 42.9 | 0.61690 |
-| drt-deu | tatoeba-test | 53.4 | 0.71148 |
-| drt-eng | tatoeba-test | 41.9 | 0.60142 |
-| drt-fry | tatoeba-test | 26.3 | 0.43513 |
-| drt-nld | tatoeba-test | 62.9 | 0.73241 |
-| eng-afr | tatoeba-test | 56.4 | 0.71940 |
+| afr-deu | tatoeba-test-v2020-07-28-v2021-08-07 | 50.3 | 0.68633 |
+| afr-eng | tatoeba-test-v2020-07-28-v2021-08-07 | 56.4 | 0.70502 |
+| afr-nld | tatoeba-test-v2020-07-28-v2021-08-07 | 55.5 | 0.71500 |
+| deu-afr | tatoeba-test-v2020-07-28-v2021-08-07 | 54.2 | 0.70191 |
+| deu-eng | tatoeba-test-v2020-07-28-v2021-08-07 | 48.4 | 0.65919 |
+| deu-nds | tatoeba-test-v2020-07-28-v2021-08-07 | 23.2 | 0.48028 |
+| deu-nld | tatoeba-test-v2020-07-28-v2021-08-07 | 54.4 | 0.71366 |
+| drt-deu | tatoeba-test-v2020-07-28-v2021-08-07 | 53.4 | 0.71148 |
+| eng-afr | tatoeba-test-v2020-07-28-v2021-08-07 | 56.4 | 0.71940 |
 
-Los resultados adicionales del model-index (como eng-deu en tatoeba-test) aparecen truncados en la informacion disponible.
+Los resultados declarados provienen del model-index de la model card del autor y no están verificados externamente. La información disponible está truncada; pueden existir más pares evaluados no incluidos en este extracto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,5-2 GB en fp32 para los ~213 millones de parametros; en fp16 alrededor de 1 GB; con int8 puede bajar a menos de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, incluidas GTX 1650, RTX 3050 o superiores; tambien A10, T4, A100 o H100 para alto throughput.
-- Cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090; tambien es viable en CPU para procesamiento por lotes.
-- Opciones de despliegue: Hugging Face Transformers (`pipeline("translation")`), servidores de inferencia compatibles con `endpoints_compatible`, TensorFlow Serving y conversiones a ONNX si se realizan manualmente.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: con ~213 millones de parámetros en FP32 se requieren aproximadamente 0,9 GB solo para pesos, más overhead de activaciones; en FP16/BF16 alrededor de 0,5 GB.
+- El modelo cabe holgadamente en GPU de consumo: RTX 3060, RTX 4070, RTX 4090 o incluso GPUs con 4 GB de VRAM.
+- GPU recomendadas para producción de alto throughput: A100, H100 o L40S para servir múltiples instancias en paralelo.
+- Opciones de despliegue: transformers (PyTorch/TensorFlow), servidores de inferencia compatibles con Marian/transformers como TGI o vLLM (verificar compatibilidad con la arquitectura Marian), y exportación a ONNX.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (deu-eng news-test2008) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Helsinki-NLP/opus-mt-tc-big-gmw-gmw | 212.947.826 | no disponible | BLEU 27.2 / chr-F 0.54584 | apache-2.0 / cc-by-4.0 | Hugging Face |
-| Helsinki-NLP/opus-mt-de-en (referencia OPUS-MT) | no disponible | no disponible | no disponible en la informacion | apache-2.0 | Hugging Face |
-| Modelos de traduccion generica multilingue (por ejemplo, familias tipo NLLB) | no disponible en la informacion | no disponible | no disponible en la informacion | no disponible en la informacion | no disponible |
+| Modelo | Parámetros | Idiomas | Licencia | Notas |
+|---|---|---|---|---|
+| Helsinki-NLP/opus-mt-tc-big-gmw-gmw | 213 M | Germánicas occidentales (af, de, en, fy, gos, hrx, lb, nds, nl) | Apache 2.0 / CC-BY 4.0 | Modelo many-to-many especializado en gmw |
+| Helsinki-NLP/opus-mt-de-en (familia opus-mt) | ~70-80 M | Par único deu-eng | Apache 2.0 | Específico de par, menor tamaño, sin cobertura multilingüe |
+| NLLB-200 (Meta) | Hasta 54 B | 200 idiomas | CC-BY-NC 4.0 | Mucho mayor, cobertura global, licencia no comercial |
+| M2M-100 (Meta) | Hasta 10 B | 100 idiomas | MIT (según versión) | Mayor tamaño, cobertura multilingüe amplia |
 
-No se dispone de datos comparativos de benchmarks de modelos alternativos en la informacion suministrada, por lo que la comparativa cuantitativa queda limitada a los resultados declarados por el propio autor.
+Los datos de parámetros de los modelos comparados no aparecen en la información proporcionada; se indican valores generales conocidos de la familia y deben verificarse antes de citarse en producción.
 
 ## Limitaciones y advertencias
 
-- Los resultados de BLEU y chr-F estan marcados como no verificados en el model-index; proceden del autor.
-- Es un modelo especializado en un grupo linguistico (germanico occidental) con el ingles como pivot; no cubre el espanol ni otros idiomas fuera de la lista declarada.
-- Riesgo de alucinacion y de traducciones fluidas pero inexactas inherente a los modelos seq2seq de traduccion neuronal.
-- La calidad es muy variable segun el par: pares como deu-nds (BLEU 23.2) o drt-fry (26.3) son notablemente inferiores a pares como eng-afr (56.4).
-- La model card declara dos licencias (apache-2.0 y cc-by-4.0); conviene verificar las condiciones de atribucion aplicables antes de uso comercial.
-- No se documenta el numero de tokens de entrenamiento ni la composicion del dataset, lo que dificulta evaluar sesgos y cobertura.
-- La longitud maxima de contexto no esta documentada; los modelos Marian suelen limitar a segmentos de unas pocas centenas de tokens, pero este dato no aparece en la informacion proporcionada.
-- No se han documentado mecanismos de seguridad, filtrado de contenido ni evaluacion de sesgos de genero o culturales.
-- El tamano del repositorio (5,0 GB) incluye pesos en multiples frameworks; para despliegue conviene descargar solo el formato necesario.
+- Es un modelo especializado en traducción; no debe usarse como modelo conversacional o de razonamiento general.
+- El alcance lingüístico se limita a lenguas germánicas occidentales; no cubre castellano ni otras familias.
+- Los resultados de benchmarks proceden del autor y no están verificados externamente.
+- Riesgo de alucinación y de traducciones literales en dominios muy técnicos o con terminología específica no representada en el corpus de entrenamiento.
+- Longitud de contexto no documentada; para documentos largos será necesario segmentar el texto.
+- Licencia dual Apache 2.0 / CC-BY 4.0: para uso comercial se debe respetar la atribución correspondiente a la parte CC-BY.
+- El repo ocupa 5,0 GB, lo que incluye múltiples formatos de pesos (PyTorch, TF, safetensors); en producción conviene descargar solo el formato necesario.
+- No dispone de salvaguardas de contenido ni filtros; el uso responsable recae en el integrador.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-gmw-gmw
-- Organizacion Helsinki-NLP: https://huggingface.co/Helsinki-NLP
-- Proyecto OPUS: https://opus.nlpl.eu/
-- Paper y repositorio de OPUS-MT: no disponible en la informacion proporcionada
-- Demos o blogs adicionales: no disponible en la informacion proporcionada
+- Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-gmw-gmw
+- Organización Helsinki-NLP en Hugging Face: https://huggingface.co/Helsinki-NLP
+- Proyecto OPUS-MT (Language Technology Research Group, Universidad de Helsinki): https://blogs.helsinki.fi/language-technology/
+- Corpus OPUS: https://opus.nlpl.eu/
+- Paper de referencia OPUS-MT: https://arxiv.org/abs/2004.11867 (Tiedemann y Thottingal, 2020)

@@ -1,86 +1,85 @@
 # reaperdoesntknow/SharperSwarm
 
 ## Resumen
-SharperSwarm es un modelo de generación de texto publicado por el usuario `reaperdoesntknow` (Convergent Intelligence LLC, división de investigación) bajo el identificador `reaperdoesntknow/SharperSwarm`. Según su model card, se presenta como la versión 3.2 de una línea denominada SAGI (Swarm AGI), que combina dinámicas de inteligencia de enjambre con una arquitectura transformer: la cognición se modela como varios "agentes" internos que colaboran mediante enrutado diferenciable, mecanismos de confianza y memoria compartida. La versión descrita añade una capa de autoevaluación orientada a predecir el rendimiento propio, detectar carencias de habilidades y generar currículos de aprendizaje.
+SharperSwarm (identificado en su model card como SAGI V3.2, "Swarm AGI") es un modelo de lenguaje causal de tipo transformer desarrollado por el usuario reaperdoesntknow, publicado bajo el paraguas de Convergent Intelligence LLC. Su propuesta es integrar dinamicas de inteligencia de enjambre en la arquitectura: varios "agentes" internos (la model card menciona 20 en el bloque Swarm Core) que colaboran mediante enrutamiento diferenciable, mecanismos de confianza y memoria compartida.
 
-El repositorio ocupa aproximadamente 0,4 GB y los metadatos del Hub contabilizan 103.177.597 parámetros de pesos completos. Se distribuye en formato safetensors, está etiquetado para inglés (`en`), usa la librería `transformers` y declara compatibilidad con endpoints. La licencia es Apache 2.0 y el pipeline es `text-generation`.
+El modelo tiene 103.177.597 parametros de pesos completos segun los metadatos del Hub y un repositorio de 0,4 GB, lo que indica pesos en fp32. La model card anade una capa de autoevaluacion con predictor de rendimiento, analizador de brechas de habilidad y generador de curriculo automatico, asi como una taxonomia de 24 habilidades. La longitud de contexto no se especifica en la informacion disponible.
 
-Su relevancia práctica es limitada: se trata de un prototipo de investigación experimental, con 2.291 descargas y 1 like en el momento de la consulta, cuyo propio autor advierte de que no está pensado para uso en producción. La model card menciona además una versión posterior denominada `reaperdoesntknow/CasualSwarms` como `new_version`.
+Es relevante para desarrolladores e investigadores por su caracter de prototipo experimental abierto (Apache 2.0) que plantea un enfoque alternativo al escalado clasico de parametros, con enfasis en ejecucion en CPU y en fp32. El propio autor advierte de que no esta pensado para produccion y remite a una version posterior llamada CasualSwarms.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de lenguaje causal con "Swarm Core" de agentes internos y enrutado diferenciable (según model card) |
-| Parametros totales | 103.177.597 (metadatos de pesos completos del Hub) |
-| Parametros activos | No aplica (no se describe como MoE) |
+| Arquitectura | Transformer de lenguaje causal con "Swarm Core" (20 agentes internos, enrutamiento diferenciable y activacion basada en confianza) y capa de autoevaluacion |
+| Parametros totales | 103.177.597 (metadatos del Hub) |
+| Parametros activos | No disponible (no se describe como MoE con activacion dispersa) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; el repositorio se etiqueta con fp32 en la model card |
-| Idiomas soportados | Inglés (`en`) |
+| Tipos de cuantizacion | No disponible (el repo se distribuye en fp32; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
-La model card describe una arquitectura en tres bloques: una capa de autoevaluación (predictor de rendimiento, analizador de brechas de habilidad, generador automático de currículo, detector de errores en tiempo real y detector de límites de capacidad), un núcleo AGI con siete subsistemas (memoria jerárquica, modelo causal del mundo, meta-aprendiz, biblioteca de conceptos, motor de reflexión, razonador de incertidumbre y auto-juego adversario) y un Swarm Core de 20 agentes con enrutado diferenciable, gestión dinámica de recursos y activación basada en confianza. No se publican detalles verificables sobre número de capas, dimensión oculta, cabezas de atención ni mecanismo de atención concreto.
+La model card describe una arquitectura en tres capas: una capa de autoevaluacion (predictor de rendimiento, analizador de brechas de habilidad, generador de curriculo automatico, detector de errores en tiempo real y detector de limites de capacidad), un "AGI Core" con siete subsistemas (memoria jerarquica, modelo causal del mundo, meta-aprendiz, biblioteca de conceptos, motor de reflexion, razonador de incertidumbre y autoaprendizaje adversario) y un "Swarm Core" con 20 agentes vectorizados, enrutamiento diferenciable, gestion dinamica de recursos y activacion basada en confianza. El flujo de decision descrito pasa por preevaluacion, ejecucion, monitorizacion en tiempo real, postevaluacion y aprendizaje.
 
-Los conjuntos de datos declarados en las etiquetas del repositorio son `roneneldan/TinyStories`, `openai/gsm8k`, `MuskumPillerum/General-Knowledge`, `agentica-org/DeepCoder-Preview-Dataset` y `tangyuhang/KnowLogic`. No se indica el número de tokens de entrenamiento, la composición porcentual del dataset, ni si se aplicaron fases de RLHF, DPO u otro ajuste por preferencias. Tampoco se documentan innovaciones verificables como decodificación especulativa o atención lineal; las afirmaciones sobre "conciencia de sí mismo" y "AGI" proceden únicamente del texto promocional de la model card y no van acompañadas de resultados experimentales.
+Los datasets listados en la model card son roneneldan/TinyStories, openai/gsm8k, MuskumPillerum/General-Knowledge, agentica-org/DeepCoder-Preview-Dataset y tangyuhang/KnowLogic. No se informa del numero de tokens de entrenamiento, de la composicion exacta del dataset ni de si se aplicaron fases de RLHF o DPO. Tampoco se documentan innovaciones verificadas de inferencia como decodificacion especulativa o atencion lineal. La model card declara capacidades de uso de herramientas con sandbox de Python, pero no se aportan detalles tecnicos de implementacion.
 
 ## Capacidades
-- Generación de texto autoregresiva en inglés mediante `AutoModelForCausalLM` y `AutoTokenizer`.
-- Razonamiento y matemáticas: el autor declara entrenamiento con `openai/gsm8k`, aunque no publica métricas que lo respalden.
-- Código: se declara el uso de `agentica-org/DeepCoder-Preview-Dataset`; la model card menciona capacidades de uso de herramientas con un sandbox de Python.
-- Planificación y descomposición de objetivos, según la taxonomía de 24 habilidades descrita (cognición, conocimiento, código, creatividad, planificación y metacognición).
-- Autoevaluación declarada: predicción de probabilidad de éxito, detección de errores durante la generación y cuantificación de incertidumbre.
-- Soporte multilingüe: no disponible; solo se declara inglés.
-- Modo de razonamiento extendido o etiquetas think: no disponible.
-- Visión y audio: no disponibles.
+- Generacion de texto en ingles con `pipeline_tag: text-generation` y carga estandar via `transformers` (`AutoModelForCausalLM`).
+- Razonamiento y resolucion de problemas matematicos, coherente con el dataset gsm8k declarado (sin datos de rendimiento publicados).
+- Generacion y comprension de codigo, coherente con DeepCoder-Preview-Dataset y las habilidades de sintaxis, diseno de algoritmos, depuracion y optimizacion que enumera la model card.
+- Uso de herramientas (tool use) con sandbox de Python, segun la seccion de seguridad de la model card; el autor recomienda precaucion.
+- Taxonomia de 24 habilidades declarada en cinco areas: cognicion, conocimiento, codigo, creatividad, planificacion y metacognicion.
+- Comportamiento de agente y razonamiento multietapa segun la descripcion del flujo de decision de cinco fases.
+- Autoevaluacion declarada: prediccion de exito, deteccion de errores en tiempo real y generacion de curriculo propio.
+- Capacidad multilingue limitada al ingles: no se documentan otros idiomas.
+- Compatible con endpoints de Hugging Face (etiqueta `endpoints_compatible`).
 
 ## Casos de uso
-- Investigación académica sobre enrutado diferenciable y sistemas multiagente internos: el modelo sirve como banco de pruebas reproducible de 103 millones de parámetros para estudiar si el enrutado por confianza aporta ventajas frente a un transformer denso equivalente.
-- Experimentos educativos de ajuste fino: con 0,4 GB de pesos en fp32 cabe en una GPU de consumo y permite ejecutar ejercicios de fine-tuning supervisado sobre datasets pequeños sin infraestructura dedicada.
-- Evaluación comparativa de prototipos: útil para contrastar afirmaciones de model cards (taxonomía de habilidades, autoevaluación) con mediciones reales en tareas de razonamiento y código antes de adoptar arquitecturas similares.
-- Generación de texto breve en inglés para pruebas de integración: el pipeline `text-generation` de `transformers` permite validar extremo a extremo un servicio de inferencia con un modelo pequeño y de licencia permisiva.
-- Base para destilación o investigación de mecánicas de memoria jerárquica: los subsistemas descritos (memoria jerárquica, biblioteca de conceptos) pueden servir de hipótesis a validar en entornos controlados.
-- Prototipado de agentes con sandbox de Python en entornos aislados: la model card declara capacidades de uso de herramientas, por lo que puede probarse en un contenedor sin acceso a red para estudiar flujos de ejecución de código, siempre con supervisión y sin exposición a producción.
+- Prototipado e investigacion academica de enrutamiento tipo enjambre: el modelo permite experimentar con activacion basada en confianza y enrutamiento diferenciable sobre un checkpoint pequeno (103 M de parametros) que cabe en un equipo domestico.
+- Evaluacion de mecanismos de autoevaluacion en LLM: util para medir si las predicciones de exito y la deteccion de errores declaradas correlationan con el resultado real en tareas controladas de generacion.
+- Generacion de codigo en entornos de pruebas: con 103 M de parametros y soporte de tool calling declarado, sirve para validar pipelines de ejecucion de codigo asistida en un sandbox antes de pasar a modelos mayores.
+- Experimentos de curriculo de aprendizaje automatico: el generador de curriculo automatico de la model card facilita estudiar estrategias de autoentrenamiento sobre tareas sinteticas derivadas de TinyStories y GSM8K.
+- Docencia y formacion en arquitecturas transformer: un checkpoint de 0,4 GB en fp32 ejecutable en CPU es adecuado para demostraciones en aula de inferencia autoregresiva y atencion.
+- Base para fine-tuning en tareas de razonamiento de juguete: su tamano permite iteraciones rapidas de ajuste supervisado en GPU consumer antes de migrar a modelos de mayor escala.
+- Pruebas de integracion en aplicaciones de chat en ingles: mediante el pipeline estandar de transformers se puede montar una API de generacion de texto para validar el flujo de extremo a extremo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Aunque la model card menciona gsm8k y deepcoder como datasets y describe tasas de exito predictivas en su capa de autoevaluacion, no se aportan cifras comparables (MMLU, HumanEval, GSM8K u otras) para este checkpoint.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp32: aproximadamente 0,41 GB solo para pesos (103,2 M de parámetros a 4 bytes), más el estado de la caché KV y las activaciones; en la práctica, menos de 2 GB en total para contextos moderados.
-- VRAM estimada en fp16/bf16: en torno a 0,21 GB de pesos; en cuantización de 8 bits, unos 0,10 GB; en 4 bits, unos 0,05 GB, aunque el repositorio no publica versiones cuantizadas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el modelo está etiquetado con `cpu`, por lo que la inferencia en CPU es viable.
-- Cabe en GPU de consumo: sí, en modelos como GTX 1060 6 GB, RTX 2060, RTX 3060, RTX 4060 o superiores, y también en Apple Silicon.
-- Opciones de despliegue: `transformers` (librería declarada), endpoints compatibles del Hub; vLLM, llama.cpp, Ollama y TGI no están confirmados en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp32: aproximadamente 0,4 GB de pesos, con overhead adicional de activaciones y cache KV segun la longitud de secuencia; cifra exacta de contexto no disponible.
+- GPU recomendadas: cualquier GPU con >= 1 GB de VRAM es suficiente; el modelo esta etiquetado como compatible con CPU.
+- Cabe en GPU consumer: si, en cualquier GPU moderna (RTX 20/30/40 series, incluso iGPU con suficiente memoria compartida).
+- Opciones de despliegue: carga directa con `transformers`; no se confirma soporte documentado de vLLM, llama.cpp, Ollama, TGI ni de formatos GGUF (solo safetensors).
+- Latencia y throughput estimados: no se han publicado datos. Con 103 M de parametros la generacion en CPU debe ser viable, pero no se documentan mediciones.
 
 ## Comparativa con modelos similares
+No disponible: la informacion proporcionada no incluye modelos comparables de la misma categoria con datos verificables. El autor menciona una version posterior del mismo linaje (reaperdoesntknow/CasualSwarms) y la model card incluye una tabla de descargas del "laboratorio", pero no ofrece cifras de parametros, contexto ni rendimiento de esas alternativas.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SharperSwarm (`reaperdoesntknow`) | 103,2 M | No disponible | Apache 2.0 | Hugging Face, `transformers` | Prototipo experimental, solo inglés |
-| GPT-2 small (OpenAI) | 124 M | 1.024 tokens | MIT / modificada según versión | Hugging Face, `transformers` | Referencia densa clásica en este rango de tamaño |
-| SmolLM2-135M (Hugging Face) | 135 M | 8.192 tokens | Apache 2.0 | Hugging Face, `transformers`, llama.cpp | Modelo pequeño moderno con benchmarks publicados |
-| Qwen2.5-0.5B | 494 M | 32.768 tokens | Apache 2.0 | Hugging Face, `transformers`, vLLM, Ollama | Multilingüe y con métricas publicadas |
-
-La comparación se basa en datos públicos de los modelos alternativos; para SharperSwarm no hay métricas de rendimiento publicadas que permitan contrastar calidad.
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| SharperSwarm (SAGI V3.2) | 103.177.597 | No disponible | Apache 2.0 | Disponible |
+| CasualSwarms (reaperdoesntknow) | No disponible | No disponible | No disponible | Anunciado como nueva version |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-- La model card lo califica explícitamente como prototipo de investigación experimental no destinado a producción.
-- Las afirmaciones de "AGI", "autoconciencia" y "aprendizaje autónomo" no están respaldadas por benchmarks ni evaluaciones publicadas; deben tratarse como hipótesis del autor, no como capacidades demostradas.
-- Riesgo elevado de alucinación y de texto incoherente: el tamaño (103 M de parámetros) y la inclusión de `TinyStories` en el entrenamiento apuntan a un dataset con cuentos infantiles sintéticos, poco adecuado para conocimiento factual fiable.
-- Solo se declara inglés; no hay soporte multilingüe verificado.
-- La model card advierte de que el modelo incluye capacidades de uso de herramientas con un sandbox de Python; debe ejecutarse en entornos aislados y sin acceso a red.
-- La model card menciona "motivación intrínseca" y patrones de crecimiento impredecibles en sistemas auto-mejorables; si existen bucles de autoactualización en el código, deben desactivarse en cualquier uso real.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de pruebas de calidad y seguridad desaconseja su empleo en aplicaciones con usuarios finales.
-- Existe un identificador `new_version` (`reaperdoesntknow/CasualSwarms`) que sugiere que esta versión puede quedar obsoleta.
+- Prototipo experimental: la propia model card indica explicitamente que no esta destinado a uso en produccion.
+- Solo ingles: la etiqueta de idiomas es exclusivamente `en`, sin evidencia de soporte multilingue.
+- Longitud de contexto no documentada: no se puede planificar el uso en conversaciones o documentos largos sin medirla previamente.
+- Riesgo de alucinacion: no hay benchmarks publicados ni evaluacion de fidelidad, por lo que la calidad de la generacion no esta contrastada.
+- Capacidades declaradas no verificadas: las funciones de autoevaluacion, deteccion de errores en tiempo real y curriculo autonomico aparecen en la model card sin datos de soporte.
+- Ejecucion de codigo: la model card advierte de que incluye capacidades de tool use con sandbox de Python y recomienda precaucion; en produccion seria necesario aislar la ejecucion.
+- Sistemas auto-mejorables: el autor senala que estos sistemas pueden mostrar patrones de crecimiento impredecibles.
+- Sesgos: no hay informacion sobre datos de filtrado o analisis de sesgos en los datasets declarados (TinyStories, GSM8K, General-Knowledge, DeepCoder-Preview-Dataset, KnowLogic).
+- Coherencia de identificadores: la model card describe el modelo como SAGI/Swarm-8 V3.2, mientras que el repositorio se llama SharperSwarm y el ejemplo de codigo carga `reaperdoesntknow/SAGI`; conviene verificar el repo efectivo antes de integrarlo.
+- Licencia Apache 2.0 permite uso comercial con atribucion, pero el caracter experimental del checkpoint desaconseja su empleo directo en produccion.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/reaperdoesntknow/SharperSwarm
-- Version posterior declarada: https://huggingface.co/reaperdoesntknow/CasualSwarms
+- Version posterior anunciada en la model card: reaperdoesntknow/CasualSwarms (no se proporciona URL en la informacion)
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
-- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset General-Knowledge: https://huggingface.co/datasets/MuskumPillerum/General-Knowledge
-- Dataset DeepCoder-Preview-Dataset: https://huggingface.co/datasets/agentica-org/DeepCoder-Preview-Dataset
-- Dataset KnowLogic: https://huggingface.co/datasets/tangyuhang/KnowLogic
+- Organizacion referida en la model card: Convergent Intelligence LLC, Research Division (sin URL adicional)
+- Datasets declarados: roneneldan/TinyStories, openai/gsm8k, MuskumPillerum/General-Knowledge, agentica-org/DeepCoder-Preview-Dataset, tangyuhang/KnowLogic (hospedados en Hugging Face)
+- Paper, blog, demo o repositorio adicionales: no disponibles en la informacion proporcionada

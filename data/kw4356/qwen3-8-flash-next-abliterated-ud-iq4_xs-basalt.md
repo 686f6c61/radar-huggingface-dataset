@@ -1,72 +1,91 @@
 # kw4356/Qwen3.8-Flash-Next-Abliterated-UD-IQ4_XS-Basalt
 
 ## Resumen
-`kw4356/Qwen3.8-Flash-Next-Abliterated-UD-IQ4_XS-Basalt` es un repositorio publicado en Hugging Face el 28 de diciembre de 2026 por el usuario `kw4356`. Por el nombre del identificador, se trata de una cuantizacion en formato GGUF de un supuesto modelo basado en Qwen 3.8 Flash Next, con sufijos que sugieren una variante "abliterated" (eliminacion de direcciones de rechazo), "UD" (unstructured data o derivado de un dataset propio) e "IQ4_XS", que en la nomenclatura de llama.cpp corresponde a una cuantizacion de 4 bits con calibracion de importancia. El sufijo "Basalt" es un nombre de marca o variante sin definicion tecnica publicada.
+Qwen3.8 Flash Next Abliterated-UD-IQ4_XS-Basalt es una conversion al formato Basalt de un pack GGUF (UD-IQ4_XS) del modelo Qwen3.8-Flash-Next-Abliterated publicado por el usuario SC117. El modelo original procede de la familia Qwen (equipo Qwen) y esta distribuido con la arquitectura de mezcla de expertos (MoE), con capacidad multimodal image-text-to-text. La variante "abliterated" es una edicion comunitaria que elimina o atenua direcciones de rechazo del modelo base Qwen3.8-Flash-Next.
 
-La model card es practicamente vacia: unicamente declara la cabecera `license: apache-2.0`, sin descripcion, sin arquitectura, sin datos de entrenamiento ni de evaluacion. Los metadatos de Hugging Face indican 0 descargas, 1 like, sin etiqueta de pipeline y sin lista de idiomas soportados. No hay informacion contrastable sobre el modelo original del que deriva ni sobre el proceso de cuantizacion aplicado.
+La ficha corresponde a una cuantizacion IQ4_XS de 91 GB generada con Basalt-Ampere v0.11.0, orientada a ejecucion local en GPUs de gama consumer con memoria amplia o configuraciones multi-GPU. El punto de interes tecnico es la combinacion de una ventana de contexto configurable de hasta 262144 tokens, un borrador MTP (multi-token prediction) para decodificacion especulativa y procesamiento de vision con un proyector importado de Basalt.
 
-Por tanto, esta ficha recoge unicamente lo verificable en el repositorio y marca el resto de campos como "no disponible". Cualquier uso en produccion deberia ir precedido de una evaluacion propia del checkpoint, dado que el repositorio no aporta garantias tecnicas ni de calidad.
+No es un modelo para produccion directa: se trata de un artefacto de cuantizacion sin evaluacion publicada del autor ni benchmarks de calidad, por lo que su uso encaja mejor en experimentacion local, despliegue en entornos controlados y estudio de tecnicas de cuantizacion y decodificacion especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Mezcla de expertos (MoE), multimodal image-text-to-text; familia Qwen3.8 Flash Next |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS (segun el nombre del repositorio; no confirmado en la model card) |
+| Longitud de contexto | Hasta 262144 tokens (configuracion recomendada por el autor) |
+| Tipos de cuantizacion | IQ4_XS (formato Basalt), derivado de un pack GGUF UD (Unsloth Dynamic) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el sufijo IQ4_XS sugiere GGUF, sin confirmar) |
+| Licencia | Apache 2.0 para esta conversion; el modelo base Qwen3.8-Flash-Next se rige por Qwen Community License 1.0 |
+| Formato de pesos | Basalt (biblioteca `basalt`), conversion desde GGUF |
+
+Datos adicionales del repositorio: tamano de 97.6 GB (el autor indica 91 GB de ficheros), pipeline `image-text-to-text`, autor `kw4356`, 0 descargas y 2 likes en el momento de la consulta. Creado el 2026-12-28 y actualizado el 2026-12-30.
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre la arquitectura del modelo: no figura tipo de transformer, numero de capas, dimensiones de atencion, uso de Mixture of Experts ni modulo de vision. El nombre sugiere que deriva de un modelo de la familia Qwen con sufijo "Flash Next", pero no hay documentacion en el repositorio que lo confirme.
+La arquitectura subyacente es un transformer de mezcla de expertos de la familia Qwen3.8 Flash Next, segun las etiquetas del repositorio (`moe`, `qwen3.8`) y el propio nombre del modelo. El artefacto publicado anade tres piezas propias de Basalt: el proyector de vision, el tokenizador y una seccion de drafter MTP (multi-token prediction) que habilita decodificacion especulativa en inferencia. La conversion fue realizada con Basalt-Ampere v0.11.0 y cuantizada en IQ4_XS a partir del pack UD-GGUF de SC117.
 
-Tampoco hay datos sobre el entrenamiento o el post-procesado. El sufijo "Abliterated" apunta, en la practica habitual de la comunidad, a una modificacion de los pesos para reducir los mecanismos de rechazo, y "UD" podria indicar el uso de un dataset de desbloqueo, pero ninguno de estos extremos esta documentado. No se indica si hubo RLHF, DPO, fine-tuning supervisado ni evaluaciones intermedias.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base o la variante abliterated han pasado por RLHF, DPO u otras etapas de alineamiento. Tampoco se detalla el metodo exacto de "abliteration" aplicado (habitualmente elimina o proyecta fuera la direccion de rechazo en las matrices de pesos). El modelo base original es Qwen/Qwen3.8-Flash-Next, del equipo Qwen.
 
 ## Capacidades
-- Generacion de texto: no se documenta ningun ejemplo, pero es la funcion basica esperable en un modelo de lenguaje de esta familia.
-- Razonamiento, codigo y matematicas: no disponible.
-- Vision: no disponible; no hay indicios de modulo multimodal.
-- Tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; la seccion de idiomas del repositorio esta vacia.
-- Modo de pensamiento o capacidades especiales: no disponible. Si el modelo base emplea etiquetas think, el repositorio no lo menciona.
+- Procesamiento multimodal image-text-to-text: entrada de imagenes junto con texto, mediante el proyector de vision incluido en el paquete.
+- Generacion de texto de contexto largo: soporte configurable de hasta 262144 tokens, con modo de razonamiento de esfuerzo variable (`reasoning-effort`: medium/low/high) y presupuesto de tokens de razonamiento.
+- Decodificacion especulativa: el paquete incluye un drafter MTP que permite acelerar la generacion en inferencia local.
+- Razonamiento multi-paso y modo de razonamiento con etiquetas think, heredado del modelo Qwen3.8.
+- Posible soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible, ya que no aparece documentado en la ficha del autor.
+- Multilingue: no disponible (no se detallan idiomas soportados).
+- Ajustes de inferencia recomendados por el autor: KV cache int8 con `kv-pool`, prefill de 4096 tokens, `temperature` 1.0, `top-p` 0.95, `top-k` 20 y `repetition_penalty` 1.05.
 
 ## Casos de uso
-Al no existir documentacion sobre capacidades ni evaluaciones, los casos de uso son hipotesis basadas en el tipo de repositorio, no recomendaciones respaldadas por datos.
-
-- Inferencia local en equipos de desarrollo: una cuantizacion de 4 bits con calibracion de importancia suele reducir el peso en disco y la memoria frente al checkpoint en precision completa, lo que facilita probar modelos en GPU de consumo; sin la ficha no se puede confirmar el tamano resultante.
-- Experimentacion con modelos desbloqueados: el sufijo "Abliterated" interesa a quien estudia mecanismos de rechazo y comportamiento bajo prompts adversarios, siempre que se evalue el posible degradacion en tareas seguras.
-- Prototipado rapido de asistentes conversacionales: requiere validar antes la longitud real de contexto y la estabilidad del modelo en conversaciones multi-turno.
-- Generacion de codigo en entornos aislados: solo tiene sentido si una evaluacion propia con benchmarks tipo HumanEval confirma una calidad aceptable, dato que no se aporta.
-- Investigacion sobre cuantizacion IQ4_XS: el repositorio puede servir para medir la perdida de calidad respecto al modelo original, aunque haria falta el identificador del modelo base.
-- Evaluacion de riesgo de un pipeline de terceros: util para auditar que ocurre al cargar checkpoints sin model card completa y con etiqueta de licencia Apache 2.0 sin documentacion de origen.
+- Laboratorio de cuantizacion: evaluar la calidad de IQ4_XS frente al GGUF original de SC117 en tareas de texto y vision, para decidir el nivel de calidad util en memoria consumer.
+- Inferencia local multimodal en estaciones de trabajo: procesar imagenes y preguntas asociadas (analisis de capturas, graficos o documentos) con un modelo MoE cuantizado de 91 GB en configuraciones multi-GPU como la del autor (2 x RTX 3080 20 GB + 128 GB DDR4).
+- Estudio de decodificacion especulativa: comparar throughput con y sin la seccion MTP del drafter en un contexto de 64K, donde el autor reporta 1500-1800 tps de prefill y 70-100 tps de decode.
+- Desarrollo de aplicaciones con contexto muy largo: experimentar con conversaciones de hasta 262144 tokens, util para resumenes de corpus extensos o analisis de documentos, siempre que se valide la calidad en la cuantizacion.
+- Base para ajuste fino o destilacion en investigacion academica: al estar liberado bajo Apache 2.0 en esta conversion, puede servir como punto de partida en entornos de investigacion sobre modelos sin alineamiento de rechazo.
+- Integracion en pipelines de evaluacion de seguridad: comparar el comportamiento de la variante abliterated frente al modelo original en tareas de generacion de contenido sensible, para documentar riesgos y capacidades.
+- Prototipado de agentes con razonamiento: usar el modo de razonamiento con presupuesto de 24000 tokens y el contexto largo para tareas de planificacion y ejecucion sobre herramientas, cuando se implementen en la capa de aplicacion.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+La ficha del autor proporciona datos de rendimiento de inferencia, no de calidad. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks publicados en la informacion disponible.
+
+| Metrica | Resultado (contexto 64K) |
+|---|---|
+| Throughput de prefill | 1500-1800 tps |
+| Throughput de decode | 70-100 tps |
+| Hardware de la medicion | 2 x RTX 3080 20 GB + 128 GB DDR4, split, KV cache int8 |
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible en la model card; el sufijo IQ4_XS indica aproximadamente 4 bits por peso mas la memoria de las capas de importancia, pero sin numero de parametros no se puede calcular la cifra real.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; depende del tamano del modelo base, que no se indica.
-- Opciones de despliegue: si el fichero es GGUF, funcionaria con llama.cpp, Ollama y sistemas compatibles; no confirmado porque no se listan los ficheros del repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: 91 GB de ficheros en disco; en GPU la cuantizacion IQ4_XS exige del orden de 45-55 GB de VRAM para caber los pesos en GPU, ademas de la KV cache (int8 configurada) y el proyector de vision. La configuracion del autor usa 2 x RTX 3080 20 GB (40 GB en GPU) con `gpu-mode: split`, `resident-experts: true` y 128 GB de DDR4 como apoyo; es un dato de hardware recomendado, no una estimacion oficial.
+- GPUs recomendadas: configuraciones multi-GPU de 24-48 GB o superiores para ejecucion comoda (2 x RTX 3090, 2 x RTX 4090, A6000, A100 40/80 GB, H100), o bien descomposicion GPU+RAM como en el ejemplo.
+- Cabe en consumer GPU: si, con dos o mas RTX 3080 20 GB como en la configuracion de referencia; una unica GPU de 24 GB no es suficiente para los pesos completos en GPU y requeriria descarga a RAM.
+- Opciones de despliegue: el paquete esta en formato Basalt, que requiere la libreria `basalt` (no compatible directamente con vLLM, llama.cpp u Ollama sin reconversion previa). Es posible partir del GGUF original SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF para usar llama.cpp u Ollama.
+- Latencia y throughput: prefill 1500-1800 tps y decode 70-100 tps a 64K de contexto en la configuracion descrita, con `prefill: 4096`, `spec: 6` y `max-running: 1`.
 
 ## Comparativa con modelos similares
-No disponible. No se ha identificado el modelo base ni se han encontrado datos de rendimiento que permitan compararlo con alternativas de la misma familia o tamano.
+
+No se dispone de modelos comparables documentados con datos cuantitativos en la informacion proporcionada. Las referencias mas directas son los dos artefactos de los que deriva este paquete:
+
+| Modelo | Formato | Tamano | Licencia | Contexto | Notas |
+|---|---|---|---|---|---|
+| kw4356/Qwen3.8-Flash-Next-Abliterated-UD-IQ4_XS-Basalt | Basalt, IQ4_XS | 91 GB | Apache 2.0 (conversion) | hasta 262144 tokens | Esta ficha; mediciones del autor |
+| SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF | GGUF (UD) | no disponible | Apache 2.0 | no disponible | Modelo base de esta conversion |
+| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | Qwen Community License 1.0 | no disponible | Modelo original del equipo Qwen |
 
 ## Limitaciones y advertencias
-- Model card vacia: no hay descripcion, arquitectura, datos de entrenamiento ni licencia explicitamente contextualizada, solo la etiqueta apache-2.0.
-- El sufijo "Abliterated" implica pesos modificados sin documentar el metodo, el alcance ni el impacto en calidad y seguridad; puede aumentar el riesgo de respuestas no deseadas o inseguras.
-- El sufijo "UD" no esta explicado: no hay forma de saber que datos se usaron en el post-entrenamiento.
-- Riesgo de alucinacion no cuantificado al no existir evaluaciones.
-- Idiomas soportados sin declarar; no se puede asumir soporte de castellano.
-- Cero descargas y un unico like: no hay evidencia de uso real por parte de terceros.
-- La licencia Apache 2.0 se declara en el README, pero conviene verificar que se cumple el requisito de perpetuar avisos de licencia del modelo original.
-- No se publican hashes, tamanos ni lista de ficheros en la informacion disponible; conviene inspeccionar el repositorio antes de descargar.
+- La variante "abliterated" elimina o atenua los mecanismos de rechazo: aumenta el riesgo de generar contenido sensible, ilegal o danino y reduce la utilidad de las salvaguardas del modelo original. No es recomendable exponerla en productos de cara al publico sin filtros y evaluacion propios.
+- No hay benchmarks de calidad publicados para esta cuantizacion: IQ4_XS puede introducir degradaciones notables en tareas de razonamiento y vision frente al modelo original en precision completa.
+- Riesgo de alucinacion: no se documenta la tasa de alucinacion; el modelo base es de 2026 y no hay evaluaciones publicadas en la informacion disponible.
+- Idiomas y datos de entrenamiento: no disponibles; no se confirma que el modelo este optimizado para castellano.
+- Licencia: la conversion se publica bajo Apache 2.0, pero el modelo base Qwen3.8-Flash-Next mantiene la Qwen Community License 1.0, que puede imponer condiciones adicionales (incluidos requisitos de atribucion y umbrales de uso comercial) que el conversor no puede relajar. Verificar antes de uso comercial.
+- Soporte de tool calling/function calling no confirmado en la informacion disponible.
+- Requiere la libreria `basalt`; no es directamente compatible con los servidores de inferencia mas habituales (vLLM, TGI, llama.cpp, Ollama) sin reconversion.
+- Tamano del repositorio de 97.6 GB (frente a los 91 GB declarados de ficheros): verificar integridad de las descargas.
+- Repositorio con 0 descargas y 2 likes: sin validacion comunitaria ni mantenimiento garantizado.
+- El modo de razonamiento y la etiqueta think deben supervisarse en produccion para controlar costes de tokens y latencia.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/kw4356/Qwen3.8-Flash-Next-Abliterated-UD-IQ4_XS-Basalt
-- No se han encontrado en la busqueda web enlaces adicionales relevantes sobre este modelo; el unico resultado devuelto correspondia a una pagina de intercambiadores de calor de Conflux Technology, sin relacion con el repositorio.
+- Hugging Face de esta cuantizacion: https://huggingface.co/kw4356/Qwen3.8-Flash-Next-Abliterated-UD-IQ4_XS-Basalt
+- Modelo base GGUF: https://huggingface.co/SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Repositorio de Basalt: https://github.com/jesdga95/basalt
+- Sin paper, blog ni demo adicionales en la informacion disponible.

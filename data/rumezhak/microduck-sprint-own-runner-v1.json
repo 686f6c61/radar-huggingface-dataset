@@ -20,7 +20,7 @@
     "base_model:finetune:dafrost22/microduck-rosscomp-shuffle-v1",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 28,
   "trending_score": 0,
   "parameters": null,

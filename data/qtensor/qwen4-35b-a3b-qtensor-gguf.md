@@ -2,118 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-qtensor-GGUF es una cuantizacion experimental publicada por Qtensor del modelo base Qwen/Qwen4-35B-A3B, un transformer de arquitectura Mixture of Experts (MoE) de 35.000 millones de parametros nominales con aproximadamente 3.000 millones activos por token, segun la nomenclatura del propio identificador. La release esta disenada para caber en una GPU consumer de 16 GB bajo Windows WDDM mediante una combinacion de cuantizacion agresiva del trunk (2,69 bits por peso, esquema bautizado por el autor como All-256) y descarga de la tabla Engram y del proyector multimodal a RAM del sistema.
+Qwen4-35B-A3B-qtensor-GGUF es una cuantización GGUF publicada por Qtensor del modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token. El paquete está diseñado específicamente para encajar en GPUs consumer de 16 GB de VRAM bajo Windows WDDM (verificado en una RTX 5080), combinando una parte del modelo en la GPU con una tabla Engram mapeada en RAM del sistema.
 
-La innovacion principal de esta release no es el modelo en si, sino su metodologia de cuantizacion y verificacion: el autor aplica QTensor Role-Constrained Fisher-MILP con reglas por capa (pesos de salida en Q6_K, convoluciones PLE en BF16, embeddings de parches de vision en F32 sobre un mmproj Q8_0), prohibe buses de cuantizacion IQ2_XS, conserva intacta la cabeza MTP de decodificacion especulativa de blk.40 y no poda ningun experto. Ademas, acompaña los pesos con un certificado criptografico `.qcert` firmado con Ed25519 que permite verificar la integridad de cada shard, y publica metricas de calidad (KLD, top-1 agreement, tool calling) frente al modelo BF16 de referencia.
+La cuantización se ha generado con la herramienta propietaria QTensor Role-Constrained Fisher-MILP a 2,69 bits por peso (esquema "All-256"), sin poda de expertos y preservando componentes críticos en mayor precisión: `output.weight` en Q6_K, `ple_conv1d` en BF16 y el cabezal de borrador MTP (`blk.40`) intacto. Incluye soporte multimodal (visión) mediante un proyector `mmproj-Q8_0` y una tabla Engram opcional en Q8_0 para equipos con más RAM.
 
-Es relevante para desarrolladores porque demuestra un caso extremo de despliegue local de un MoE de 35B con vision, tool calling y contexto de 32K en hardware de consumo, con trazabilidad forense de la degradacion introducida por la cuantizacion, algo poco habitual en el ecosistema GGUF. La contrapartida es que las metricas admitidas por el propio autor muestran una divergencia significativa respecto al original (KLD medio de 0,269 y top-1 agreement de 0,816), por lo que se trata de un artefacto para evaluacion, no de un reemplazo sin mas del modelo BF16.
+Es relevante porque demuestra que un MoE de 35B con contexto de 32K, tool calling y visión puede ejecutarse a velocidades interactivas (258,85 tok/s en decodificación con MTP-2) en hardware de consumo, algo habitualmente reservado a GPUs de centro de datos. La licencia Apache 2.0 permite uso comercial sin restricciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), basado en Qwen/Qwen4-35B-A3B; incluye cabeza MTP (multi-token prediction) para decodificacion especulativa y tabla Engram para contexto |
-| Parametros totales | 35B nominales en el nombre del modelo; 20.480.458.752 parametros reportados en los metadatos del Hub |
-| Parametros activos | ~3B (segun la nomenclatura A3B del modelo base; sin desglose detallado en la informacion disponible) |
-| Longitud de contexto | 32.768 tokens verificados (KV cache en q8_0); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | Trunk GGUF All-256 a 2,69 bits por peso (IQ2_XS prohibido, output.weight en Q6_K, ple_conv1d en BF16); tabla Engram por defecto en IQ4_NL y opcional en Q8_0; mmproj de vision en Q8_0 con v.patch_embd.weight en F32 |
-| Idiomas soportados | No disponible (los idiomas no figuran en la model card ni en los metadatos) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con cabezal MTP y tabla Engram |
+| Parametros totales | 20.480.458.752 (según metadatos del Hub; el nombre del modelo indica 35B) |
+| Parametros activos | ~3B (según el sufijo A3B del nombre; no confirmado en la model card) |
+| Longitud de contexto | 32.768 tokens (preset verificado) |
+| Tipos de cuantizacion | GGUF a 2,69 bpw ("All-256"), `IQ2_XS` prohibido; `output.weight` Q6_K, `ple_conv1d` BF16, `v.patch_embd.weight` F32, tabla Engram IQ4_NL (por defecto) u Q8_0 (opcional), KV cache q8_0 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), principalmente 2 shards default; vision via mmproj GGUF; certificado `.qcert` Ed25519 adjunto |
-
-Otros datos de la release: tamano total del repositorio de 47,6 GB, fecha de creacion 28 de diciembre de 2026, 1 descarga y 0 likes en el momento de la consulta.
+| Formato de pesos | GGUF (2 shards + `mmproj-Qwen4-35B-A3B-Q8_0.gguf` opcional + Engram Q8_0 opcional) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen4-35B-A3B, un Mixture of Experts con la nomenclatura habitual de Qwen para expertos dispersos, en el que solo una fraccion de los parametros se activa por token. De la model card se deduce que la arquitectura incluye al menos tres componentes reseñables: una cabeza MTP en blk.40 que se conserva intacta y permite decodificacion especulativa (especulacion draft-mtp con hasta 2 tokens de draft, con una tasa de aceptacion medida del 85,19 %), una tabla Engram de embeddings de contexto largo almacenada en un segundo shard aparte, y una torre de vision exportada en un mmproj separado con embeddings de parches en F32 para preservar calidad visual.
+El modelo base Qwen/Qwen4-35B-A3B es un transformer de mezcla de expertos. La model card de esta cuantización no detalla el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO), por lo que esos datos no están disponibles en la información proporcionada.
 
-El proceso de produccion no es un entrenamiento nuevo, sino una recuantizacion de los pesos BF16 originales del modelo base mediante el metodo propietario QTensor Role-Constrained Fisher-MILP. Un problema de optimizacion entera mixta (MILP) guia por bus de cuantizacion (256 niveles, de ahi el nombre All-256) con restricciones de rol por tensor: pesos criticos en precisiones mas altas (Q6_K para la proyeccion de salida, BF16 para ple_conv1d), IQ2_XS vetado, y cero poda de expertos. No hay informacion disponible sobre los datos de entrenamiento del modelo base, el numero de tokens, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. Tampoco se detalla la arquitectura concreta de los mecanismos de atencion o los parametros de la tabla Engram.
+La innovación técnica de esta publicación reside en el proceso de cuantización: QTensor Role-Constrained Fisher-MILP asigna precisión según la importancia de cada componente (Fisher), prohibiendo `IQ2_XS` y manteniendo en precisión alta pesos críticos como la cabeza de salida, las convoluciones del módulo Engram y el parche de visión. Además se conserva intacto el cabezal de borrador MTP (`blk.40`), lo que habilita decodificación especulativa MTP-2 con una tasa de aceptación del 85,19 %. La tabla Engram se separa en un segundo shard mapeado en RAM del host con `mmap` y carga diferida (`--lazy-mode on`), permitiendo que el tronco del modelo quepa en 12,799 GiB de VRAM. Todo el paquete está firmado criptográficamente mediante un archivo `.qcert` (Ed25519, `pki-local`) que cubre hashes de shards, LICENSE, NOTICE, README, plan.json, runtime_fp.json y metrics.json.
 
 ## Capacidades
 
-- Generacion de texto en modo thinking y en modo no-thinking, con recomendaciones de muestreo distintas para cada uno (temperatura 1,0 y top-p 0,95 frente a temperatura 0,7 y top-p 0,80 con presence penalty de 1,5).
-- Razonamiento y matematicas: 80/100 en MATH-500 con verificacion SymPy y 58/100 en modo estricto, en 100 problemas de niveles L3 a L5.
-- Generacion de codigo: 49/50 en HumanEval (98,00 %, intervalo de Wilson al 95 % [89,50 %, 99,65 %]).
-- Tool calling y function calling: 219/240 (91,25 %) en tool_calls_v1 completo sin thinking y 104/120 (86,67 %) en la variante estratificada con thinking.
-- Comportamiento agentico y ejecucion multi-paso, con una reliavilidad pass^k medida en tres ensayos: pass^1 = 0,8333 y pass^3 = 0,8333 en targeted_edits_6, y pass^1 = 0,7333 y pass^2 = 0,6333 en tool_calls_hard20 (pass^3 no consta en la informacion proporcionada).
-- Recuperacion en contexto largo: 10/10 en una prueba de retrieval fresco de 23,5K tokens con cache apagada dentro de una ventana de 32K.
-- Capacidades de vision multimodal via mmproj Q8_0, con un filtro de vision parcial (2/3 en una prueba de cordura, sin NaNs).
-- Decodificacion especulativa nativa con cabeza MTP intacta y aceptacion del 85,19 % con draft de 2.
-- Soporte de plantilla Jinja y modo servidor de llama.cpp (--jinja, --fit, mmap y lazy mode).
-- Capacidad multilingue: no disponible, los idiomas no estan declarados en la informacion proporcionada.
+- Generación de texto y razonamiento con modo thinking (etiquetas think) y modo no-thinking, con parámetros de muestreo diferenciados.
+- Tool calling / function calling: suite `tool_calls_v1` con 91,25 % en modo no-thinking y 86,67 % en modo thinking.
+- Razonamiento matemático: 80/100 en MATH-500 (nivel L3-L5) verificado con SymPy.
+- Generación de código: 98 % en HumanEval.
+- Visión (image-text-to-text) mediante proyector `mmproj-Q8_0` con offload en CPU (`--no-mmproj-offload`), latencia de 0,62-1,14 s por imagen.
+- Recuperación en contexto largo: 10/10 en prueba de retrieval fresco a 23,5K tokens con caché vacía.
+- Decodificación especulativa MTP-2 con 85,19 % de aceptación.
+- Soporte de plantilla Jinja (`--jinja`) para agentes y razonamiento multi-paso.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo con ejecucion de herramientas en local: el modelo supera el 91 % en tool_calls_v1 y alcanza 98 % en HumanEval, por lo que puede integrarse en un bucle agentico de edicion y ejecucion de codigo dentro de un IDE o CLI local sin depender de la nube, usando llama-server con plantilla Jinja.
-- Atencion al cliente automatizada con contexto largo: la ventana verificada de 32K tokens y el 10/10 en retrieval de 23,5K permiten mantener historiales de conversacion extensos, fichas de cliente y politicas en un unico prompt servido desde un PC con GPU de 16 GB.
-- Analisis documental con recuperacion por contexto: la tabla Engram almacenada en RAM (`--ple` opcional Q8_0) aloja memorias de contexto largo fuera de la VRAM y permite procesar documentos extensos con hasta 32K tokens sin ampliar el presupuesto grafico.
-- Razonamiento matematico y verificacion de soluciones: el modo thinking con 80/100 en MATH-500 (SymPy) es adecuado para tutores, asistentes de ejercicios o pipelines que necesitan justificaciones paso a paso y verificacion simbolica.
-- Inspeccion visual ligera en el dispositivo: el preset multimodal con el proyector en CPU (0,62-1,14 s por imagen y 15.517 MiB de pico) sirve para OCR, clasificacion de capturas o lectura de documentos escaneados en un entorno aislado sin salida de datos.
-- Pruebas de fiabilidad de agentes y evaluacion de cuantizaciones: el `.qcert` firmado, el plan de cuantizacion (`plan.json`) y las metricas de KLD y top-1 agreement permiten usar el artefacto como banco de pruebas reproducible para comparar esquemas de compresion antes de llevar un modelo a produccion.
-- Prototipado educativo de decodificacion especulativa: la cabeza MTP conservada y la opcion `--spec-type draft-mtp --spec-draft-n-max 2` con 258,85 tokens por segundo documentados son utiles para estudiar latencia y aceptacion de draft en MoE cuantizados.
+- Agentes locales con tool calling: el modelo alcanza 91,25 % en `tool_calls_v1` en modo no-thinking, por lo que puede orquestar llamadas a APIs y funciones en flujos agénticos ejecutados íntegramente en una RTX 5080 de 16 GB.
+- Asistente de código en IDE: con 98 % en HumanEval y soporte de plantilla Jinja, puede integrarse en extensiones tipo Continue o Cline para autocompletado y refactorización sin depender de la nube.
+- Análisis de documentos e imágenes: el preset multimodal con `--no-mmproj-offload` permite procesar capturas, diagramas o PDFs escaneados a 0,62-1,14 s por imagen, adecuado para extracción de información en escritorio.
+- Razonamiento matemático asistido: 80/100 en MATH-500 con verificación SymPy lo hace útil para tutores o validadores de ejercicios de nivel universitario ejecutados localmente.
+- Recuperación sobre contexto largo: 10/10 en retrieval a 23,5K tokens con ventana de 32K, apto para resumir contratos, informes o bases de código extensas en una sola pasada.
+- Automatización de escritorio con privacidad: al ejecutarse en hardware local con licencia Apache 2.0, encaja en entornos con requisitos de soberanía de datos (sanidad, legal, administración pública) donde no se permite enviar información a APIs externas.
+- Investigación en cuantización: el paquete incluye certificación `.qcert` con métricas de fidelidad (KLD, top-1 agreement), útil como referencia reproducible para estudiar el impacto de cuantizaciones agresivas en MoE.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos sobre RTX 5080 de 16 GB con Windows WDDM en 648 llamadas reales:
+Resultados de la suite de certificación en vivo (648 llamadas, RTX 5080 16 GB, Windows WDDM):
 
-| Suite | Modo | Resultado | IC Wilson 95 % | Bucles / NaN |
+| Suite | Modo | Resultado | IC 95 % Wilson | Loops / NaNs |
 |---|---|---|---|---|
-| tool_calls_v1 (240/240) | No thinking | 219/240 (91,25 %) | [86,99 %, 94,21 %] | 0 / 0 |
+| tool_calls_v1 (240/240) | No-thinking | 219/240 (91,25 %) | [86,99 %, 94,21 %] | 0 / 0 |
 | tool_calls_v1 (120 estratificado) | Thinking | 104/120 (86,67 %) | [79,44 %, 91,62 %] | 0 / 0 |
 | forensic_qa_v1 (45/45) | Thinking | 43/45 (95,56 %) | [85,17 %, 98,77 %] | 0 / 0 |
-| MATH-500 (100, L3-L5) | Thinking | 80/100 SymPy / 58/100 estricto | [71,12 %, 86,66 %] | 0 / 0 |
+| MATH-500 (100, L3-L5) | Thinking | 80/100 SymPy (58/100 estricto) | [71,12 %, 86,66 %] | 0 / 0 |
 | HumanEval (50) | Thinking | 49/50 (98,00 %) | [89,50 %, 99,65 %] | 0 / 0 |
-| Retrieval 32K (23,5K ptok, cached=0) | No thinking | 10/10 (100,0 %) | [72,25 %, 100,0 %] | 0 / 0 |
-| Estabilidad 5x 4K CoT (max_tokens=4096) | Thinking | 2/5 (40,0 %) | [11,76 %, 76,93 %] | 0 / 0 |
-| Cordura de vision (--no-mmproj-offload) | No thinking | 2/3 (66,7 %) | [20,77 %, 93,85 %] | 0 / 0 |
+| Retrieval 32K (23,5K ptok, cached=0) | No-thinking | 10/10 (100,0 %) | [72,25 %, 100,0 %] | 0 / 0 |
+| 5× 4K CoT (max_tokens=4096) | Thinking | 2/5 (40,0 % cerrados bajo 4K) | [11,76 %, 76,93 %] | 0 / 0 |
+| Vision sanity (--no-mmproj-offload) | No-thinking | 2/3 (66,7 %) | [20,77 %, 93,85 %] | 0 / 0 |
 
-Metricas de fidelidad frente al BF16 original obtenidas por el propio verificador `qtensor`:
+Fiabilidad `pass^k` (3 ensayos a T=1,0, 26 tareas difíciles): `targeted_edits_6` con `pass^1 = 0,8333`, `pass^2 = 0,8333`, `pass^3 = 0,8333`.
 
-| Metrica | Valor | Umbral policy default_agent | Umbral policy strict_enterprise |
-|---|---|---|---|
-| kld_mean | 0,268952 | max 0,05 (FALLA) | max 0,03 (FALLA) |
-| top1_agreement | 0,81642 | min 0,9 (FALLA) | min 0,93 (FALLA) |
-| token0_margin_min | 0,2782 | min 0,5 (FALLA) | min 0,7 (FALLA) |
-| tool_calls_v1 wilson_95.lower | 0,869945 | min 0,9 (FALLA) | min 0,95 (FALLA) |
-| forensic_qa_v1 wilson_95.lower | 0,851725 | no aplica | min 0,9 (FALLA) |
+Métricas de fidelidad frente al modelo original: `kld_mean = 0,268952`, `top1_agreement = 0,81642`, `token0_margin_min = 0,2782`, `tool_calls_v1 wilson_95.lower = 0,869945`, `forensic_qa_v1 wilson_95.lower = 0,851725`. Estas métricas no superan los umbrales de las políticas `default_agent_policy.yaml` y `strict_enterprise_policy.yaml` (exit 2, POLICY_FAIL), aunque sí pasan la verificación de integridad y runtime.
 
-Rendimiento de inferencia publicado: 258,85 tokens por segundo con MTP-2 y ventana de 32.163 tokens llena, con un pico de 15.461 MiB de VRAM (517 MiB libres).
+Rendimiento medido: 258,85 tok/s en decodificación con MTP-2 (85,19 % de aceptación) y contexto lleno de 32.163 tokens. Pico de VRAM: 15.461 MiB (517 MiB libres) en modo texto; 15.517 MiB (461 MiB libres) con visión y `--no-mmproj-offload`.
 
 ## Requisitos de hardware
 
-- VRAM: aproximadamente 12,8 GiB para el trunk en GPU mas 10,73 GiB en RAM de sistema para la tabla Engram por defecto (IQ4_NL); pico medido de 15.461 MiB con 32K tokens y KV en q8_0. Con el proyector de vision en CPU se midio un pico de 15.517 MiB.
-- RAM del sistema: minimo 32 GB segun el autor (pico de RSS medido de 26.756 MiB, unos 26,1 GiB); recomendado 48-64 GB o mas si se usa la tabla Engram Q8_0 opcional (20,266 GiB adicionales).
-- GPU recomendadas: RTX 5080 de 16 GB verificada y citada como objetivo; cualquier GPU de 16 GB con soporte llama.cpp y WDDM deberia poder ejecutar el artefacto, aunque no hay mediciones publicadas para otras tarjetas. Para el modelo base BF16 completo harian falta aproximadamente 70 GB de VRAM, fuera del alcance de GPUs consumer.
-- GPU consumer: si cabe en tarjetas de 16 GB (RTX 5080, con margen de unos 517 MiB a 32K); en tarjetas de 8-12 GB no hay datos que confirmen viabilidad.
-- Opciones de despliegue: llama.cpp (binario >= bin_b13559) con `llama-server`; no se publican instrucciones para vLLM, TGI, Ollama ni otros motor es.
-- Latencia y throughput: 258,85 tok/s en decodificacion con MTP-2 y 85,19 % de aceptacion de draft; codificacion de imagenes en CPU de 0,62 a 1,14 s por imagen; no hay medicion publicada de time-to-first-token.
+- VRAM: 12,799 GiB para el tronco del modelo en GPU; pico de 15.461 MiB con contexto de 32K lleno (KV q8_0 + MTP-2). Con visión y proyector en CPU, pico de 15.517 MiB.
+- RAM del sistema: mínimo 32 GB (RSS medido de 26.756 MiB / ~26,1 GiB con Engram IQ4_NL mapeada); recomendado 48-64+ GB si se usa la tabla Engram Q8_0 opcional (20,266 GiB).
+- GPU recomendadas: RTX 5080 16 GB (verificada). Cualquier GPU con 16 GB o más de VRAM bajo Windows WDDM debería encajar; no se han publicado pruebas en otras GPU.
+- Cabe en GPU consumer de 16 GB (RTX 5080, RTX 4080, RTX 4090 con margen amplio). No cabe en GPUs de 12 GB o menos.
+- Despliegue: `llama-server` de llama.cpp (versión >= bin_b13559) con `-ngl 99 -ot per_layer_token_embd=CPU --load-mode mmap --lazy-mode on -fa on -c 32768 -ctk q8_0 -ctv q8_0 --fit on --jinja --spec-type draft-mtp --spec-draft-n-max 2`. No se documenta compatibilidad con vLLM, Ollama o TGI.
+- Latencia y throughput: 258,85 tok/s en decodificación con MTP-2 sobre RTX 5080; 0,62-1,14 s por imagen en codificación visual con CPU de escritorio (varía según CPU).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-qtensor-GGUF (este) | 35B nominales / 20,48B reportados Hub, ~3B activos | 32K verificados | 98 % HumanEval, 91,25 % tool_calls_v1, 80 % MATH-500 SymPy, KLD 0,269 frente a BF16 | Apache 2.0 | GGUF en Hugging Face (1 descarga) |
-| Qwen/Qwen4-35B-A3B (original BF16) | 35B, ~3B activos | No disponible | Referencia de fidelidad; sus scores absolutos no constan en la informacion proporcionada | Apache 2.0 (heredada de la base) | Peso completo en Hugging Face |
-| Otras cuantizaciones GGUF de Qwen4-35B-A3B | 35B, ~3B activos | No disponible | No disponible | Apache 2.0 | No disponible |
+No se han publicado en la información disponible comparativas con modelos alternativos de la misma categoría (MoE de ~35B cuantizados para 16 GB de VRAM). Los datos disponibles solo permiten comparar esta cuantización con el modelo base Qwen/Qwen4-35B-A3B en términos de fidelidad (KLD 0,269, top-1 agreement 81,6 %), sin cifras del base para contrastar.
 
-No hay en la informacion proporcionada datos de modelos comparables de otros laboratorios, como Llama o Gemma de tamano similar, asi que la comparativa se limita al modelo base y a cuantizaciones alternativas del mismo, sin cifras publicadas.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-qtensor-GGUF | 20,48B (metadatos) / 35B (nombre) | 32.768 | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B (nombre) | No disponible | Apache 2.0 | Pesos BF16 en Hugging Face |
+| Alternativas de mismo tamaño | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Degradacion medible frente al BF16: KLD media de 0,269, top-1 agreement de 0,816 y margen minimo del primer token de 0,278. La propia policy por defecto de `qtensor verify` devuelve exit 2 (POLICY_FAIL), de modo que el artefacto no pasa los umbrales del propio autor para uso agentico por defecto.
-- Riesgo de alucinacion y perdida de coherencia: 2 de 5 cadenas de razonamiento de 4K no cerraron bajo el limite de 4096 tokens (40 %), y la prueba de vision solo acerto 2 de 3. Es esperable una tasa de fallo mayor en razonamiento largo que en el modelo de referencia.
-- No hay poda de expertos, pero la cuantizacion a 2,69 bits por peso con 256 niveles cerca el limite practico de llama.cpp y exige llama.cpp >= bin_b13559 y el manejo correcto de `--ple` y `--load-mode mmap`. Un cliente o version distinta puede cargar silenciosamente una precision peor.
-- Presion de RAM: se necesita un minimo de 32 GB; con la Engram en Q8_0 el uso de RAM puede superar los 45 GiB y, en maquinas de 32 GB con escritorio abierto, provocar swap.
-- Requisitos de VRAM ajustados: con el pico de 15.517 MiB deja 461 MiB libres en una RTX 5080 de 16 GB; otras aplicaciones graficas o drivers distintos pueden hacer fallar la carga.
-- Idiomas soportados no declarados en la release; no hay forma de verificar el soporte multilingue por debajo de la documentacion oficial del base.
-- Licencia Apache 2.0 sin restriccion explicita de uso comercial, pero sin textos adicionales de NOTICE en la informacion consultada; conviene revisar el archivo NOTICE dentro del repositorio antes de distribuir.
-- Advertencia de autor: la medicion de rendimiento se hizo en Windows bajo WDDM con una RTX 5080, y la latencia de vision depende de la CPU y no es transferible.
-- Verificador `.qcert` con `pki-local`: la cadena de confianza es local del autor, no una autoridad publica estandarizada, por lo que la firma acredita integridad y autoría del propio Qtensor, no auditoria independiente.
+- La cuantización a 2,69 bpw introduce degradación medible: KLD de 0,269 y top-1 agreement de 81,6 % frente al base. No supera las políticas de calidad `default_agent_policy.yaml` ni `strict_enterprise_policy.yaml` (POLICY_FAIL en `qtensor verify`).
+- El modo thinking muestra inestabilidad en cadenas de razonamiento largas: solo 2 de 5 pruebas de 4K CoT cerraron bajo el límite de 4096 tokens.
+- La prueba de visión sanity obtuvo 2/3 (66,7 %), con intervalo de confianza amplio; el rendimiento multimodal no está plenamente validado.
+- Requiere al menos 32 GB de RAM del sistema además de la VRAM; con aplicaciones de escritorio abiertas el margen es ajustado.
+- Dependencia de una versión concreta de llama.cpp (>= bin_b13559) y de opciones específicas (`--ot per_layer_token_embd=CPU`, `--lazy-mode on`, `--spec-type draft-mtp`); no se garantiza funcionamiento en otros motores de inferencia.
+- La verificación `.qcert` usa una clave `pki-local` (Ed25519) generada por el autor; no es una autoridad de certificación externa.
+- Idiomas soportados no documentados; no se puede asumir cobertura multilingüe más allá de lo que herede del modelo base.
+- Riesgo de alucinación inherente a modelos de este tamaño y a la cuantización agresiva; no se han publicado evaluaciones de sesgo.
+- Aunque la licencia Apache 2.0 permite uso comercial, las métricas de fidelidad por debajo de umbrales empresariales desaconsejan su uso en producción sin validación adicional por caso de uso.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/Qtensor/Qwen4-35B-A3B-qtensor-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Qtensor/Qwen4-35B-A3B-qtensor-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Revision del modelo base citada en la card: c93e56b88723044caa5fb44d752795e41f7a0cc8
-- Herramienta de verificacion: `qtensor verify` con certificado `Qwen4-35B-A3B-QTensor-16G.qcert` y clave `qtensor_release_pub.pem` (incluidos en el repositorio)
-- No se han encontrado en la informacion disponible enlaces a papers, blogs, repositorios de codigo ni demos adicionales.
+- Commit del modelo base citado: `c93e56b88723044caa5fb44d752795e41f7a0cc8`
+- Certificado de integridad: `Qwen4-35B-A3B-QTensor-16G.qcert` (incluido en el repositorio)
+- Tabla Engram Q8_0 opcional: `optional/Qwen4-35B-A3B-engram-Q8_0.gguf` (SHA-256: `f1ff5ab69df9530bbb40f7a534550e861a1d7acc10c3358c06c486273bf069c6`)
+- Proyector multimodal: `mmproj-Qwen4-35B-A3B-Q8_0.gguf` (incluido en el repositorio)

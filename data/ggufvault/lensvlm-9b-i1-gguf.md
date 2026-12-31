@@ -2,92 +2,91 @@
 
 ## Resumen
 
-LensVLM-9B-i1-GGUF es la version cuantizada en formato GGUF del modelo vision-language apple/LensVLM-9B, publicada por el usuario ggufvault el 15 de diciembre de 2026. Se trata de una cuantizacion iMatrix (perfil i1-GGUF) orientada a ejecucion local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI, e incluye los ficheros mmproj necesarios para el procesamiento visual.
+LensVLM-9B-i1-GGUF es la version cuantizada en formato GGUF del modelo vision-language LensVLM-9B de Apple, publicada por el usuario ggufvault. Se trata de un modelo multimodal de tipo image-text-to-text que combina un backbone de lenguaje basado en la familia Qwen3.5 con un codificador visual, y que ha sido convertido a GGUF mediante llama.cpp con cuantizacion iMatrix (IQ4_NL e IQ4_XS) para su despliegue local en entornos como Ollama, LM Studio o llama.cpp.
 
-El modelo base tiene 8.953.803.264 parametros segun los metadatos del Hub (la model card indica 9,41B), emplea la arquitectura Qwen3_5ForConditionalGeneration (etiqueta qwen3_5) y deriva de la linea Qwen/Qwen3.5-9B. Su pipeline es image-text-to-text, con soporte de imagenes y videos, contexto largo y compresion de texto visual segun las etiquetas de la model card.
+El modelo base tiene 8.953.803.264 parametros segun los metadatos del Hub (la model card indica 9,41B, probablemente incluyendo el componente visual), una arquitectura declarada como Qwen3_5ForConditionalGeneration y capacidades de contexto largo y compresion visual de texto. Esta orientado a tareas de comprension de imagenes y conversacion multimodal, y su relevancia actual radica en que permite ejecutar un VLM de ~9B en hardware de consumo mediante cuantizacion de 4 bits.
 
-La relevancia de esta publicacion radica en que permite desplegar localmente un VLM de ~9B con cuantizacion de 4 bits (IQ4_NL, IQ4_XS) en hardware de consumo, usando plantilla ChatML con soporte de tool calling y modo thinking-ready.
+La licencia es apple-amlr, una licencia propia de Apple que debe revisarse antes de cualquier uso comercial. El repositorio ocupa 12,3 GB e incluye ficheros GGUF junto con el proyector multimodal (mmproj) necesario para el procesamiento de imagenes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (derivada de Qwen/Qwen3.5-9B) |
-| Parametros totales | 8.953.803.264 (segun metadatos del Hub); 9,41B segun la model card |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible (etiqueta long-context sin cifra) |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS (iMatrix); Q8_0, Q6_K, Q5_K_M, Q4_K_M en el repo ggufvault/LensVLM-9B-GGUF |
-| Idiomas soportados | No disponible |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal, vision-language) |
+| Parametros totales | 8.953.803.264 (metadatos Hub); 9,41B segun la model card |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (la model card menciona "long-context" sin cifra) |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS (iMatrix); Q8_0, Q6_K, Q5_K_M, Q4_K_M en repo separado |
+| Idiomas soportados | no disponible |
 | Licencia | apple-amlr |
 | Formato de pesos | GGUF (llama.cpp) + mmproj para vision |
-| Tamano del repositorio | 12,3 GB |
-| Plantilla de chat | ChatML (Qwen / Thinking-Ready), 7.756 caracteres, compatible con --jinja |
-| Tokens de parada | \<|im_end|\>, \<|im_start|\> |
-| Metodo de cuantizacion | iMatrix ponderado con proteccion de tensores (sota_protect) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un vision-language model construido sobre la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal que procesa texto e imagenes (y videos, segun la plantilla Jinja2, que incluye tokens \<|vision_start|\>, \<|image_pad|\>, \<|video_pad|\> y \<|vision_end|\>). Los pesos cuantizados corresponden al modelo apple/LensVLM-9B y heredan su linaje de Qwen/Qwen3.5-9B. La model card menciona etiquetas de long-context y visual-text-compression, aunque no detalla el mecanismo concreto.
+El modelo sigue una arquitectura de transformer multimodal de tipo vision-language, con un backbone de lenguaje derivado de Qwen/Qwen3.5-9B y un codificador visual acoplado mediante un proyector (mmproj en el formato GGUF). La plantilla de chat es ChatML con soporte de razonamiento (etiquetas think) y de llamadas a herramientas, con tokens de parada `<|im_end|>` y `<|im_start|>`.
 
-El proceso de cuantizacion de ggufvault se realizo con llama.cpp en perfil i1-GGUF usando iMatrix y un corpus de calibracion hibrido llamado bartowski_v6 (GGUFVault v6: chat, tool calling, codigo y chain-of-thought). La composicion del corpus incluye Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, con parametros --chunks 40 y --chunk 512 (aproximadamente 20.480 tokens de calibracion). No se dispone de informacion sobre el entrenamiento original del modelo base (tokens, datos, RLHF/DPO).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La model card de esta cuantizacion describe el proceso de calibracion iMatrix: corpus `bartowski_v6` (mezcla de chat multi-turno, tool calling, matemáticas CoT y codigo), con 40 chunks de 512 tokens (~20.480 tokens de calibracion) y perfil de proteccion de tensores `sota_protect`. Esta calibracion afecta unicamente a la cuantizacion, no al entrenamiento del modelo original.
 
 ## Capacidades
 
-- Generacion de texto e interaccion conversacional multi-turno con plantilla ChatML.
-- Comprension de imagenes (pipeline image-text-to-text) con ficheros mmproj.
-- Soporte de entrada de video segun la plantilla Jinja2 (tokens vision_start/video_pad/vision_end).
-- Tool calling y function calling mediante bloques \<tool_call\> con formato JSON o formato \<function=\>/\<parameter=\>.
-- Modo thinking-ready (la plantilla de chat se declara "Thinking-Ready"; la activacion depende del prompt del usuario).
-- Procesamiento de contexto largo (etiqueta long-context; longitud exacta no disponible).
-- Capacidad de razonamiento y matematicas inferida de la inclusion de gsm8k en la calibracion, aunque no se documentan resultados.
+- Generacion de texto y conversacion multi-turno en formato ChatML.
+- Comprension de imagenes (image-text-to-text) mediante el proyector mmproj.
+- Soporte de razonamiento con modo thinking (etiquetas think en la plantilla).
+- Soporte de tool calling / function calling con formato `<tool_call>`.
+- Capacidades de contexto largo (segun los tags del repositorio, sin cifra concreta).
+- Compresion visual de texto (tag `visual-text-compression`).
+- Capacidades multilingues: no disponible (no se especifican idiomas).
+- Capacidad de video: la plantilla Jinja contempla entradas de video (`<|video_pad|>`), aunque no se detalla el soporte efectivo.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo puede recibir capturas de pantalla o fotos de incidencias junto con texto y responder en conversaciones multi-turno, facilitando soporte tecnico con evidencia visual.
-- Extraccion de informacion de documentos escaneados: procesar facturas, tickets o formularios en imagen y devolver campos estructurados en JSON, integrable en pipelines de digitalizacion.
-- Asistencia en accesibilidad: describir imagenes y generar alt-text o resumenes de contenido visual para lectores de pantalla y publicacion web.
-- Agente con tool calling local: usando el formato de funciones de la plantilla ChatML, el modelo puede invocar APIs o scripts en flujos automatizados, con el modo thinking para tareas de varios pasos.
-- Analisis de imagenes medicas o industriales no criticas: clasificacion y anotacion preliminar de fotos de producto o de equipos, con revision humana posterior dado el riesgo de alucinacion.
-- Revision de codigo con capturas de terminal o IDE: el modelo combina vision y capacidad de codigo (calibrado con instrucciones de Python) para diagnosticar errores a partir de capturas.
-- Prototipado local sin nube: despliegue en portatil o equipo de sobremesa con Ollama o LM Studio para experimentar con un VLM sin enviar datos a servicios externos.
+- Asistente multimodal local: ejecutar el modelo en un portatil o estacion de trabajo con GPU de consumo para responder preguntas sobre imagenes sin enviar datos a la nube, gracias a la cuantizacion de 4 bits y al formato GGUF.
+- Analisis de documentos escaneados: extraer y resumir texto de capturas o PDFs renderizados como imagen, aprovechando la capacidad de compresion visual de texto.
+- Automatizacion de atencion al cliente con imagenes: gestionar conversaciones multi-turno donde el usuario adjunta capturas de pantalla o fotos de productos, con soporte de tool calling para consultar sistemas internos.
+- Agentes con vision en pipelines de automatizacion: integrar el modelo en flujos que requieran interpretar imagenes y ejecutar funciones (por ejemplo, clasificar tickets con adjuntos y llamar a APIs de gestion).
+- Prototipado e investigacion en vision-language: evaluar un VLM de ~9B en local con llama.cpp u Ollama antes de escalar a infraestructura mayor, gracias a la disponibilidad de cuantizaciones IQ4.
+- Generacion asistida de codigo con contexto visual: describir diagramas o interfaces en imagenes y obtener codigo o explicaciones, combinando las capacidades de codigo del backbone Qwen3.5 con la entrada visual.
+- Despliegue en entornos con requisitos de privacidad: usar LM Studio, Jan u Open WebUI para procesar imagenes confidenciales en local sin salida de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo detalla el corpus y los parametros de calibracion, sin metricas de evaluacion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta el proceso de calibracion de la cuantizacion (corpus, chunks y perfil de proteccion de tensores), sin cifras de MMLU, HumanEval, GSM8K ni evaluaciones multimodales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con cuantizacion IQ4 (aproximadamente 4-4,5 bits por peso), los ~9B de parametros ocupan en torno a 5-6 GB para los pesos, mas el mmproj y el overhead de contexto KV, situando el total realista en 7-10 GB segun longitud de contexto y resolucion de imagen.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para contexto largo y varias imagenes; RTX 4070/4080 (12-16 GB) para uso normal; A100/H100 solo necesarias para despliegue concurrente o contexto extremo.
-- Cabe en GPU de consumo: si, en cualquier GPU con 8-12 GB o mas, y parcialmente en 6-8 GB con contextos reducidos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y runtimes compatibles con GGUF; requiere fichero mmproj para las capacidades de vision.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: en torno a 5-6 GB para los ficheros IQ4_XS/IQ4_NL de ~9B, mas el proyector mmproj y el espacio de contexto (no se proporcionan cifras oficiales).
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cabria en GPUs de consumo de 8-12 GB (RTX 3060 12GB, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) para mayor throughput.
+- Cabe en consumer GPU: si, previsiblemente en GPUs con 8 GB o mas de VRAM usando cuantizacion IQ4; no confirmado por el autor.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (mencionados en la model card); el repositorio es compatible con endpoints (`endpoints_compatible`).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LensVLM-9B-i1-GGUF (este) | 8,95B (metadatos) | No disponible (long-context) | Si (imagen y video) | apple-amlr | GGUF en Hugging Face |
-| apple/LensVLM-9B | ~9,4B | No disponible | Si | apple-amlr | Pesos originales en Hugging Face |
-| Qwen3.5-9B | 9B | No disponible | No (solo texto, segun la informacion) | No disponible | Hugging Face |
-| ggufvault/LensVLM-9B-GGUF (K-Quants) | ~9,4B | No disponible | Si | apple-amlr | GGUF en Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LensVLM-9B-i1-GGUF (este) | ~8,95B (9,41B segun card) | no disponible | apple-amlr | GGUF (IQ4_NL, IQ4_XS) |
+| LensVLM-9B-GGUF (K-quants) | ~8,95B | no disponible | apple-amlr | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) |
+| apple/LensVLM-9B (base) | ~8,95B | no disponible | apple-amlr | Pesos originales (transformers) |
+| Qwen/Qwen3.5-9B (lineage) | ~9B | no disponible | no disponible | no disponible |
+
+La comparativa con otros VLM de tamano similar (por ejemplo, modelos de 7-9B con vision) no esta disponible en la informacion proporcionada; solo se conocen las variantes del propio LensVLM-9B y su modelo de origen Qwen3.5-9B.
 
 ## Limitaciones y advertencias
 
-- Licencia apple-amlr: no es una licencia open source estandar; es necesario revisar sus terminos antes de cualquier uso comercial o redistribucion.
-- La cuantizacion a IQ4 puede degradar la calidad en tareas visuales finas (OCR de texto pequeno, detalles de imagen) respecto a los pesos originales.
-- Riesgo de alucinacion en descripciones visuales y en tool calling: se recomienda validar las salidas antes de ejecutar acciones.
-- No se documentan idiomas soportados; el rendimiento en castellano no esta verificado.
-- La longitud de contexto no se especifica numericamente, por lo que el consumo de VRAM con contexto largo debe medirse empiricamente.
-- El modelo base no incluye informacion sobre sesgos conocidos en la model card disponible.
-- Requiere los ficheros mmproj para procesar imagenes; sin ellos el despliegue funciona solo como modelo de texto.
-- Los metadatos del Hub indican 8,95B parametros mientras la model card indica 9,41B; conviene verificar el conteo exacto con la herramienta de llama.cpp.
+- Licencia apple-amlr: es una licencia propia de Apple cuyos terminos deben revisarse con detalle antes de uso comercial o redistribucion.
+- Sesgos conocidos: no disponible; no se documentan sesgos en la informacion proporcionada.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje y vision-language; no hay evaluaciones publicadas que lo cuantifiquen.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados ni longitud de contexto concreta, lo que dificulta planificar despliegues multilingues o de contexto largo.
+- La cuantizacion IQ4 introduce perdida de precision respecto al modelo original; para tareas sensibles conviene comparar con las versiones K-quants del repo ggufvault/LensVLM-9B-GGUF.
+- El modelo requiere el fichero mmproj adicional para el procesamiento de imagenes; sin el, solo funcionaria como modelo de texto.
+- No se han publicado benchmarks, por lo que el rendimiento real en tareas multimodales no esta verificado.
+- La model card indica 9,41B parametros mientras los metadatos del Hub indican 8.953.803.264; la discrepancia no se explica en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/LensVLM-9B-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/LensVLM-9B-i1-GGUF
 - Modelo base: https://huggingface.co/apple/LensVLM-9B
-- Linea upstream: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio K-Quants del mismo autor: https://huggingface.co/ggufvault/LensVLM-9B-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+- Variante K-quants: https://huggingface.co/ggufvault/LensVLM-9B-GGUF
+- Lineage Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

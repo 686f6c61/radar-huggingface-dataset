@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "enstazao/clm_from_scratch",
+  "slug": "enstazao-clm_from_scratch",
+  "author": "enstazao",
+  "url": "https://huggingface.co/enstazao/clm_from_scratch",
+  "created_at": "2026-12-31T17:20:57.000Z",
+  "updated_at": "2026-12-31T19:03:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "contrastive-learning",
+    "decision-model",
+    "qwen3",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:finetune:Qwen/Qwen3-8B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 151104648,
+  "storage_human": "151 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "afk mouse clicking app??? - Discussion - Minecraft: Java Edition ...",
+      "url": "https://www.minecraftforum.net/forums/minecraft-java-edition/discussion/3150120-afk-mouse-clicking-app",
+      "snippet": "May 12, 2022 · Posts: 0 Quote from nomadsworld » I currently have the OP auto clicker and it works great for my afk fishing but it …"
+    }
+  ]
+}

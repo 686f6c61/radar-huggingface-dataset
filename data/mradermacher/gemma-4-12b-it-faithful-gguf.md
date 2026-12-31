@@ -2,54 +2,51 @@
 
 ## Resumen
 
-`mradermacher/gemma-4-12B-it-faithful-GGUF` es una coleccion de cuantizaciones GGUF estaticas del modelo `abacusai/gemma-4-12B-it-faithful`, un modelo de la familia Gemma 4 de 12B parametros ajustado para tareas de sumarizacion con enfasis en fidelidad y reduccion de alucinaciones (etiquetas `summarization`, `faithfulness`, `hallucination`, `dial`). Lo publica el usuario mradermacher, conocido por generar y distribuir versiones cuantizadas de modelos abiertos en formato GGUF para su uso con llama.cpp y derivados.
+`mradermacher/gemma-4-12B-it-faithful-GGUF` es una coleccion de cuantizaciones en formato GGUF del modelo `abacusai/Smaug-gemma-4-12B-it-faithful`, un modelo afinado de 12B de parametros orientado a resumen fiel y reduccion de alucinaciones. Lo publica mradermacher, autor especializado en convertir pesos de modelos a formatos cuantizados para ejecucion local con llama.cpp y derivados, con el respaldo empresarial de nethype GmbH. El modelo base esta construido sobre la familia Gemma 4 de 12B en version instruct y su metadato de pesos completos es de 11.907.350.576 parametros.
 
-El interes practico de este repositorio es que permite ejecutar un modelo de ~11,9 mil millones de parametros en hardware de consumo mediante cuantizaciones que van desde Q2_K (4,9 GB) hasta Q8_0 (12,8 GB), manteniendo el pipeline de `summarization` y las capacidades conversacionales del modelo base. Ademas incluye los ficheros `mmproj` (multi-modal supplement), lo que sugiere soporte de entrada multimodal en el modelo original.
+El problema que resuelve es la generacion de resumenes verificables en entornos locales: el ajuste del modelo base esta etiquetado con fines de summarization, faithfulness y reduccion de hallucination, y se apoya en el conjunto de datos DIAL. Esta version GGUF permite ejecutar el modelo en hardware de consumo sin depender de una GPU de datacenter, algo relevante para prototipar pipelines de resumen sobre documentos propios.
 
-La licencia declarada es Apache 2.0 y el modelo esta pensado principalmente para ingles (`language: en`), aunque la model card del cuantizador no detalla el conjunto completo de idiomas soportados.
+La ficha se publica el 19 de diciembre de 2026 y se actualizo el 31 de diciembre de 2026, acumulando casi 5000 descargas. La licencia declarada es Apache 2.0. El repositorio pesa 83,7 GB porque incluye 13 variantes GGUF desde Q2_K (4,9 GB) hasta Q8_0 (12,8 GB), mas dos suplementos multimodales `mmproj`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4); detalles concretos no disponibles |
-| Parametros totales | 11.907.350.576 (~11,9B) |
+| Arquitectura | Transformer (derivada de Gemma 4 12B instruct; detalles de capas no disponibles) |
+| Parametros totales | 11.907.350.576 (pesos completos segun metadatos del Hub) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en f16 y Q8_0 |
-| Idiomas soportados | Ingles (`en` en la model card); no se detallan otros |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en formato transformers/safetensors |
-| Tamano del repositorio | 83,7 GB (incluye todas las cuantizaciones y ficheros mmproj) |
-| Libreria | transformers (metadatos), GGUF (pesos) |
-| Pipeline | summarization |
-| Modelo base | abacusai/gemma-4-12B-it-faithful |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-f16, mmproj-Q8_0 (version imatrix en repo `i1-GGUF`) |
+| Idiomas soportados | ingles (`language: en` en la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (transformers/llama.cpp); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio es una derivacion cuantizada del modelo `abacusai/gemma-4-12B-it-faithful`, que a su vez pertenece a la familia Gemma 4 (arquitectura transformer decoder-only con ~11,9B parametros). La model card del cuantizador no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el ajuste del modelo base.
+El modelo base `abacusai/Smaug-gemma-4-12B-it-faithful` desciende de Gemma 4 12B en su variante instruct, segun se deduce del nombre y de la etiqueta `gemma4`. El modelo se presenta como ajuste especifico para summarization y faithfulness, con tags que lo vinculan al dataset DIAL y a la mitigacion de hallucination. No se publican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias.
 
-La innovacion destacable de este repositorio es el proceso de cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf) realizada por mradermacher, que ofrece un rango amplio de niveles de compresion. Se indica que las cuantizaciones ponderadas/imatrix estan disponibles en un repositorio separado (`mradermacher/gemma-4-12B-it-faithful-i1-GGUF`), lo que sugiere que este repositorio contiene cuantizaciones estaticas "clasicas". La presencia de ficheros `mmproj` indica que el modelo base soporta entradas multimodales (probablemente vision), aunque la model card no lo detalla.
+La contribucion de este repositorio concreto es la cuantizacion: mradermacher aplica el esquema de conversion `convert_type: hf` con `quantize_version: 2` y `output_tensor_quantised: 1`, generando los ficheros GGUF por bloques (K-quants y quantizaciones dinamicas IQ). Existe ademas una version con importancia/imatrix en `gemma-4-12B-it-faithful-i1-GGUF` que ofrece mejor calidad a igual tamano. Se incluyen dos ficheros `mmproj` (f16 y Q8_0), lo que indica que el modelo base conserva algun componente multimodal, probablemente visual, aunque la model card no detalla su arquitectura.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tag `conversational`).
-- Sumarizacion con enfasis en fidelidad al texto fuente (`summarization`, `faithfulness`).
-- Reduccion de alucinaciones, orientado a tareas de resumen verificable (`hallucination`).
-- Capacidad multimodal probable: el repositorio incluye ficheros `mmproj` (multi-modal supplement) en f16 y Q8_0.
-- Soporte de cuantizacion para despliegue en CPU/GPU via llama.cpp y ecosistema GGUF.
+- Generacion de texto y resumen fiel de documentos, con reduccion explicita de alucinacion como objetivo del ajuste.
+- Dialogo conversacional multi-turno (pipeline `summarization`, tags `conversational` y `transformers`).
+- Capacidad multimodal via ficheros `mmproj` (suplementos para proyectores multimodales en llama.cpp).
 - Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Capacidades de razonamiento, codigo o tool calling: no disponibles en la informacion proporcionada.
+- Ejecucion en CPU y GPU mediante llama.cpp, Ollama, LM Studio y otros runners GGUF.
+- Idioma predominante: ingles segun la model card; el soporte de otros idiomas no esta confirmado.
+- Tool calling, function calling y modo agente: no disponibles en la informacion publicada.
+- Etiquetas think o modo razonamiento explicito: no disponibles en la informacion publicada.
 
 ## Casos de uso
 
-- Resumen fiel de documentos largos: el modelo esta ajustado especificamente para summarization con faithfulness, por lo que es adecuado para generar resumenes de informes, articulos o actas donde la fidelidad al original es critica y las alucinaciones representan un riesgo inaceptable.
-- Verificacion de contenido en flujos editoriales: puede usarse para resumir borradores o noticias y comprobar que el resumen no introduce afirmaciones ausentes en el texto fuente, aprovechando su entrenamiento orientado a reducir alucinaciones.
-- Procesamiento de documentacion tecnica en local: con cuantizaciones Q4_K_M (7,5 GB) o Q5_K_M (8,6 GB) puede ejecutarse en una GPU de consumo (por ejemplo, RTX 4090 con 24 GB) para resumir documentacion interna sin enviar datos a la nube.
-- Asistente conversacional de resumen en aplicaciones de escritorio: el tag `conversational` y el pipeline de summarization permiten integrarlo en herramientas de escritorio que resumen correos, hilos o notas, usando llama.cpp u Ollama.
-- Analisis de documentos con imagenes: si se confirma el soporte multimodal mediante los ficheros `mmproj`, podria resumir documentos escaneados o capturas con texto.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 11 niveles de cuantizacion, lo que permite a investigadores medir el impacto de la compresion en la fidelidad de los resumenes (por ejemplo, comparando Q2_K frente a Q8_0 sobre un corpus de referencia).
-- Despliegue en entornos con recursos limitados: las versiones Q2_K (4,9 GB) y Q3_K_S (5,6 GB) permiten ejecutar el modelo en equipos con 8 GB de VRAM o incluso en CPU, a costa de calidad.
+- Resumen de informes tecnicos con verificabilidad: el ajuste especifico de faithfulness permite resumir documentos largos minimizando detalles inventados; util en entornos donde el resumen se usa como fuente en auditorias.
+- Enriquecimiento de resultados en un RAG local: usar el modelo como paso posterior a la recuperacion para condensar los top-k fragmentos en un resumen con citas, ejecutandose en estaciones sin GPU de datacenter gracias a cuantizaciones Q4_K_M.
+- Analisis de contratos y documentos legales en ingles: el enfasis en reducir hallucination es adecuado cuando un resumen erroneo tiene coste legal, y permite ejecucion aislada en una estacion de trabajo.
+- Activacion de pipelines de resumen sobre correos y minutas: con el fichero Q4_K_S (7,1 GB) se obtiene buena velocidad en GPU de consumo para procesar lotes diarios.
+- Prototipado academico en investigacion sobre faithfulness: la disponibilidad de 13 cuantizaciones permite comparar la degradacion de calidad por cuantizacion en tareas de resumen fiel.
+- Procesado en edge o servidor pequeño sin conexion a Internet: el modelo en Q2_K ocupa 4,9 GB y puede ejecutarse en CPU con llama.cpp para aplicaciones de privacidad estricta.
+- Integracion en pipelines CI/CD mediante endpoints compatibles: util para generar changelogs o resumenes de incidencias a partir de registros tecnicos.
 
 ## Benchmarks y rendimiento
 
@@ -57,47 +54,52 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun tamano de cuantizacion, aproximando ~1 GB adicional para contexto y overhead):
-  - Q2_K (4,9 GB): ~6 GB de VRAM.
-  - Q3_K_S / Q3_K_M / Q3_K_L (5,6-6,7 GB): ~7-8 GB de VRAM.
-  - IQ4_XS (6,8 GB): ~8 GB de VRAM.
-  - Q4_K_S / Q4_K_M (7,1-7,5 GB): ~8-9 GB de VRAM.
-  - Q5_K_S / Q5_K_M (8,4-8,6 GB): ~9-10 GB de VRAM.
-  - Q6_K (9,9 GB): ~11 GB de VRAM.
-  - Q8_0 (12,8 GB): ~14 GB de VRAM.
-- GPU recomendadas: RTX 4090 (24 GB) ejecuta comodamente Q8_0; RTX 4080/4070 Ti (16 GB) ejecutan Q6_K o Q8_0 con contexto moderado; RTX 4060 Ti (16 GB) y RTX 4070 (12 GB) ejecutan Q4_K_M o Q5_K_M; GPUs de 8 GB (RTX 3060 Ti, RTX 4060) pueden ejecutar Q2_K a Q4_K_S con contexto reducido.
-- Cabe en GPU de consumo: si, desde Q2_K hasta Q8_0 segun la VRAM disponible.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y cualquier runtime compatible con GGUF; el modelo base puede servirse con vLLM o TGI en formato transformers/safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada segun cuantizacion, con overhead aproximado de contexto:
+  - Q2_K: 4,9 GB de pesos, tiende a 6 GB de VRAM con contexto moderado.
+  - Q3_K_M: 6,2 GB, aprox. 7,5 GB de VRAM.
+  - Q4_K_S: 7,1 GB (recomendado por el autor como fast), aprox. 8-9 GB de VRAM.
+  - Q4_K_M: 7,5 GB (fast, recommended), aprox. 9 GB de VRAM.
+  - Q5_K_M: 8,6 GB, aprox. 10 GB de VRAM.
+  - Q6_K: 9,9 GB (very good quality), aprox. 11-12 GB de VRAM.
+  - Q8_0: 12,8 GB (fast, best quality), aprox. 14-15 GB de VRAM.
+  - Suplementos mmproj: 0,2 GB (f16) y 0,3 GB (Q8_0), que se suman en caso de uso multimodal.
+- GPU de datacenter: A100 40 GB, H100 80 GB y L40S permiten cargar Q8_0 con gran margen y contextos amplios.
+- GPU de consumo: RTX 4090 (24 GB) ejecuta Q8_0 holgadamente; RTX 3090 (24 GB) y RTX 4080 (16 GB) soportan Q6_K y Q5_K_M; RTX 4060 Ti 16 GB soporta Q6_K; RTX 4070 (12 GB) o RTX 3060 12 GB soportan Q4_K_M y Q5_K_M; tarjetas de 8 GB pueden cargar Q3_K_M o Q3_K_L.
+- CPU: Q2_K y Q3_K_S son las variantes viables con 8-16 GB de RAM en llama.cpp.
+- Despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, KoboldCpp y endpoints compatibles (tag endpoints_compatible). El formato GGUF impide usarse directamente en vLLM o TGI sin conversion previa al modelo Hugging Face original.
+- Latencia y throughput: no se publican mediciones del autor. Como referencia estructural, un 12B en Q4_K_M sobre RTX 4090 rinde tipicamente por encima de 40 tokens/s en generacion, pero estos datos no estan proporcionados para este modelo concreto y no deben tomarse como cifras oficiales.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base `abacusai/gemma-4-12B-it-faithful` (formato transformers, sin cuantizar) es la alternativa directa para entornos con GPU de mayor capacidad o servidores de inferencia, mientras que este repositorio GGUF es la opcion para despliegue local y cuantizado.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| mradermacher/gemma-4-12B-it-faithful-GGUF | ~11,9B | no disponible | Apache 2.0 | GGUF | Hugging Face |
-| abacusai/gemma-4-12B-it-faithful | ~11,9B | no disponible | Apache 2.0 | transformers/safetensors | Hugging Face |
-| mradermacher/gemma-4-12B-it-faithful-i1-GGUF | ~11,9B | no disponible | Apache 2.0 | GGUF (imatrix) | Hugging Face |
+| mradermacher/gemma-4-12B-it-faithful-GGUF | 11,9B | no disponible | apache-2.0 | GGUF | Cuantizado para ejecucion local; foco en summarization fiel |
+| abacusai/Smaug-gemma-4-12B-it-faithful | 11,9B | no disponible | apache-2.0 | safetensors | Modelo original, mismo entrada; usa transformers/vLLM |
+| mradermacher/gemma-4-12B-it-faithful-i1-GGUF | 11,9B | no disponible | apache-2.0 | GGUF (imatrix) | Variante imatrix con mejor calidad a igual tamano |
+| Gemma 4 12B instruct base | 12B | no disponible | no disponible | safetensors | Modelo base sin ajuste de faithfulness; resultados de faithfulness comparativos no publicados |
+
+No se dispone de modelos directamente comparables en tarea (summarization fiel con reduccion de alucinacion) dentro de los datos proporcionados; los demas modelos del ecosistema de la misma categoria de 12B no aparecen en la busqueda. No disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion disponible; al tratarse de un modelo derivado de Gemma 4, cabe esperar los sesgos habituales de los modelos entrenados con datos web, pero no hay datos especificos.
-- Riesgo de alucinacion: el modelo esta ajustado precisamente para reducir alucinaciones en tareas de sumarizacion, pero no se han publicado metricas de fidelidad que cuantifiquen el riesgo residual.
-- Limitaciones de idioma: la model card declara unicamente ingles (`en`); el rendimiento en castellano u otros idiomas no esta documentado.
-- Limitaciones de contexto: la longitud de contexto no se indica en la informacion proporcionada, por lo que no se puede garantizar el manejo de documentos largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin restricciones copyleft significativas; deben cumplirse las condiciones de la licencia (incluir aviso de copyright y licencia).
-- Caveats de produccion: las cuantizaciones Q2_K y Q3_K degradan notablemente la calidad respecto a Q4_K_M o superiores; para tareas de fidelidad en resumenes se recomienda Q4_K_M o superior. Los ficheros `mmproj` son necesarios para las capacidades multimodales y deben descargarse por separado.
-- El repositorio ocupa 83,7 GB en total; descargar solo la cuantizacion deseada, no el repositorio completo.
+- Idiomas: el modelo se declara solo en ingles; no hay evidencia de calidad en castellano ni otros idiomas, y la ficha no publica evaluacion multilingue.
+- Contexto: la longitud de contexto no se especifica en la model card; conviene verificar la configuracion antes de usarlo con documentos largos.
+- Tasa de alucinacion: aunque el ajuste esta orientado a reducirla, no hay metricas publicadas de hallucination rate ni de fidelidad en conjuntos como FEVER o XSum; no debe asumirse alucinacion cero en produccion.
+- Datos de entrenamiento y evaluacion desconocidos: el autor no publica composicion del dataset ni si hubo calibracion contra sesgos. Riesgo de sesgo no medido.
+- Uso comercial: la licencia declarada es Apache 2.0 en este repo GGUF, pero debe verificarse la licencia del modelo base upstream `abacusai/Smaug-gemma-4-12B-it-faithful` y de Gemma 4 origen, ya que las cuantizaciones heredan restricciones si las hay en la fuente.
+- Compatibilidad de cuantizaciones bajas: Q2_K y Q3_K_S degradan notablemente la calidad de resumen fiel; el autor recomienda Q4_K_S, Q4_K_M o superiores.
+- Ficheros `mmproj` presentes pero sin documentacion: el uso multimodal (vision, si la hay) no esta descrito; su funcion exacta en esta version no es verificable.
+- Rendimiento: sin benchmarks publicados no es posible confirmar ventajas frente a otros modelos de 12B en tareas de faithfulness.
+- Fecha de lanzamiento reciente (diciembre de 2026) y cero likes en el Hub: poca validacion de la comunidad; conviene probar antes de adoptar en produccion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/gemma-4-12B-it-faithful-GGUF
-- Modelo base: https://huggingface.co/abacusai/gemma-4-12B-it-faithful
-- Cuantizaciones imatrix: https://huggingface.co/mradermacher/gemma-4-12B-it-faithful-i1-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#gemma-4-12B-it-faithful-GGUF
-- Guia de uso de GGUF (ejemplo de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de modelos al cuantizador: https://huggingface.co/mradermacher/model_requests
-- Empresa del cuantizador: https://www.nethype.de/
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/gemma-4-12B-it-faithful-GGUF
+- Modelo base upstream: https://huggingface.co/abacusai/Smaug-gemma-4-12B-it-faithful
+- Variante imatrix: https://huggingface.co/mradermacher/gemma-4-12B-it-faithful-i1-GGUF
+- Pagina de vista rapida del modelo: https://hf.tst.eu/model#gemma-4-12B-it-faithful-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad por cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Repositorio de solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Compania organizadora: https://www.nethype.de/

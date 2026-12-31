@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "SFAgen/robotwin_beat_block_hammer_recorded_50_3cam_smolvla_b32",
+  "slug": "sfagen-robotwin_beat_block_hammer_recorded_50_3cam_smolvla_b32",
+  "author": "SFAgen",
+  "url": "https://huggingface.co/SFAgen/robotwin_beat_block_hammer_recorded_50_3cam_smolvla_b32",
+  "created_at": "2026-12-31T17:04:14.000Z",
+  "updated_at": "2026-12-31T17:05:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "smolvla",
+    "robotics",
+    "dataset:SFAgen/robotwin_beat_block_hammer_recorded_50_3cam",
+    "arxiv:2506.01844",
+    "base_model:lerobot/smolvla_base",
+    "base_model:finetune:lerobot/smolvla_base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 450046176,
+  "parameters_human": "450.0M",
+  "storage_bytes": 906731080,
+  "storage_human": "907 MB",
+  "context_length": null,
+  "base_model": "lerobot/smolvla_base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "DappRadar - EU-Startups",
+      "url": "https://www.eu-startups.com/directory/dappradar/",
+      "snippet": "DappRadar tracks over 2,500 dapps across seven blockchains, including Ethereum, EOS, ONT and TRON, with plans to expand to …"
+    },
+    {
+      "title": "The main store to find your next blockchain app – Investing in DappRadar",
+      "url": "https://nordicninja.com/investing-in-dappradar/",
+      "snippet": "May 7, 2021 · DappRadar is the number one store for decentralised apps. In our article, our Managing Director Tomosaku opens the …"
+    }
+  ]
+}

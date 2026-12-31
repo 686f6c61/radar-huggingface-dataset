@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Qemma-Q14B es un modelo híbrido experimental publicado por el usuario reaperdoesntknow (Convergent Intelligence LLC: Research Division) que fusiona a nivel de pesos dos arquitecturas distintas: el cuerpo MLP de Gemma-3-1B-it y la atención de Qwen3-14B, proyectadas y alineadas al tamaño oculto de Gemma. El resultado se afinó con SFT sobre UltraChat 200k y MathInstruct para instrucciones y razonamiento paso a paso. El repositorio ocupa 24,3 GB y los metadatos del Hub informan de 1.009.478.016 parámetros de pesos completos, una cifra que no concuerda con el tamaño declarado de ninguna de las dos arquitecturas de origen ni con el peso en disco.
+Qemma-Q14B es un modelo híbrido experimental publicado en Hugging Face por el usuario reaperdoesntknow (Convergent Intelligence LLC: Research Division). Se construye fusionando a nivel de pesos dos arquitecturas distintas: el cuerpo MLP de Gemma-3 (1B) y la atención/cabeza de Qwen3-14B, proyectadas y alineadas al tamaño oculto de Gemma. No emplea adaptadores: la fusión es directa sobre los pesos, y después se somete a un ajuste supervisado (SFT) para razonamiento paso a paso.
 
-La relevancia del modelo es metodológica más que de rendimiento: propone una técnica de fusión capa por capa con realineación de embeddings posterior, y la acompaña de un marco matemático propio ("Discrepancy Calculus" y "Gap Envelope Integral") para cuantificar las discontinuidades que aparecen en las fronteras de fusión. La variante Redux añade escalado RoPE de tipo YaRN con `max_position_embeddings` de 524288. Todo el entrenamiento documentado es muy corto: unas 512 iteraciones de warm-start más 256 pasos de SFT.
+El modelo se presenta como una demostración de una formulación matemática propia del autor, el Gap Envelope Integral (GEI), incluida dentro de un marco llamado Discrepancy Calculus (DISC) para medir discontinuidades en la fusión de geometrías de pesos heterogéneas. Es relevante como caso de estudio de fusión cross-architecture y como ejemplo de modelo híbrido de bajo número de parámetros efectivos con contexto muy extendido mediante RoPE scaling de tipo YaRN.
 
-El modelo está etiquetado solo para inglés, con licencia OSL-3.0, y se distribuye en formato safetensors para transformers. Por su naturaleza de experimento de investigación con datos incompletos y cifras internas contradictorias, debe tratarse como objeto de estudio, no como modelo de producción.
+Los metadatos del Hub indican 1.009.478.016 parámetros totales en los pesos (aproximadamente 1B), pese al sufijo "Q14B" del nombre, que hace referencia a Qwen3-14B como uno de los modelos base. El repositorio ocupa 24,3 GB. La licencia es Open Software License 3.0 (OSL-3.0) y el modelo solo declara inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida por fusión de pesos: cuerpo MLP de Gemma-3-1B + atención estilo Qwen proyectada al tamaño oculto de Gemma |
-| Parametros totales | 1.009.478.016 segun metadatos del Hub; la model card cita componentes de Qwen3-14B, dato no coherente con la cifra anterior |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | `max_position_embeddings` = 524288 con RoPE scaling YaRN |
-| Tipos de cuantizacion | No disponible (solo safetensors en bf16 en el repo) |
-| Idiomas soportados | Ingles (etiqueta `en`) |
-| Licencia | OSL-3.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Híbrida transformer: backbone Gemma-3 (26 capas, hidden 1152, MLP 6912) + atención estilo Qwen regrouped a cabezas 4x256; head_dim=128, hidden=5120, intermediate_size=17408, num_attn_heads=40, KV heads=8, num_hidd_layers=40 |
+| Parametros totales | 1.009.478.016 (según metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 524288 (max_position_embeddings con YaRN RoPE scaling, ratio 1:*) |
+| Tipos de cuantizacion | no disponible (solo se distribuyen pesos en bfloat16/safetensors según el quick start) |
+| Idiomas soportados | en (inglés) |
+| Licencia | OSL-3.0 (Open Software License 3.0) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card declara un esqueleto Gemma-3 de 26 capas, dimensión oculta 1152 y MLP de 6912, combinado con una atención de estilo Qwen reagrupada a 4 cabezas de 256 y `head_dim` de 128. Las cifras de la propia card se contradicen: también se listan hidden 5120, `intermediate_size` 17408, 40 cabezas de atención, 8 KV heads y 40 capas, que corresponden a la arquitectura de Qwen3-14B y no a la descripción híbrida. La tokenización emplea el tokenizer y la plantilla de chat de Gemma-3 (`chat_template.jinja`). La variante Redux incorpora escalado RoPE de tipo YaRN con una configuración de ratio 1:* sobre un máximo de 524288 posiciones, y actualiza la lógica de fusión para trabajar capa por capa con alineación posterior de embeddings.
+El modelo combina el backbone de Gemma-3 1B, con 26 capas, dimensión oculta 1152 y MLP de 6912, con mecanismos de atención de estilo Qwen3-14B reagrupados a la configuración de cabezas de Gemma (4x256). El autor indica head_dim=128, hidden=5120, intermediate_size=17408, 40 cabezas de atención y 8 cabezas KV, con 40 capas ocultas. La fusión se realiza directamente a nivel de pesos, proyectando y alineando las representaciones a la dimensión oculta de Gemma, sin adaptadores. El tokenizador y la plantilla de chat son los de Gemma-3. Esta variante "Redux" añade además un segundo merge entre Qemma-redux y Qwen3-14B y un esquema de RoPE scaling basado en YaRN con ratio 1:* y max_position_embeddings = 524288.
 
-El entrenamiento documentado consta de aproximadamente 512 pasos de warm-start sobre HuggingFaceH4/ultrachat_200k, una ronda posterior de 8 pasos orientada a realinear embeddings y cerca de 256 pasos de SFT con TIGER-Lab/MathInstruct y UltraChat 200k. El framework citado es TRL 0.25.0, Transformers 4.57.1, PyTorch 2.8.0+cpu, Datasets 4.4.1 y Tokenizers 0.22.1. La card incluye un apartado teórico sobre "Discrepancy Calculus" y el operador de discrepancia, con referencias a una monografía interna de Convergent Intelligence (2026); esta parte no aporta evidencia empírica de mejora de rendimiento. No se documenta RLHF, DPO ni validación con benchmarks.
+El entrenamiento posterior a la fusión consistió en aproximadamente 512 pasos de warm-start con HuggingFaceH4/ultrachat_200k, seguidos de una ronda breve de 8 pasos para favorecer la realineación de embeddings tras la fusión, y aproximadamente 256 pasos de SFT con TIGER-Lab/MathInstruct y ultrachat_200k. La lógica de fusión se actualiza para permitir fusión por capa y alineación de embeddings posterior a la fusión. El marco teórico declarado es Discrepancy Calculus (DISC), con el operador de discrepancia y el Gap Envelope Integral descrito en la model card, orientado a cuantificar el salto entre representaciones en los límites de cada capa fusionada. Las versiones de herramientas indicadas son TRL 0.25.0, Transformers 4.57.1, PyTorch 2.8.0+cpu, Datasets 4.4.1 y Tokenizers 0.22.1.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con plantilla de chat de Gemma-3.
-- Seguimiento de instrucciones tras SFT sobre datos conversacionales y matemáticos.
-- Razonamiento paso a paso: la plantilla de ejemplo abre con etiquetas think y un paso de razonamiento explícito.
-- Ayuda con código y análisis, según la sección de usos previstos de la card (sin evaluaciones que lo respalden).
-- Base para experimentos adicionales de SFT o RLHF, tal como declara el autor.
-- Ventana de contexto nominal muy grande (524288 posiciones con YaRN), sin evidencia publicada de calidad en rangos largos.
-- No se documenta tool calling, uso de agentes, visión, audio ni capacidades multilingües.
+- Generación de texto en inglés con plantilla de chat específica de Gemma-3.
+- Razonamiento paso a paso y seguimiento de instrucciones, entrenado mediante SFT sobre ultrachat_200k y MathInstruct.
+- Razonamiento matemático básico derivado de MathInstruct.
+- Soporte de modo de razonamiento con etiquetas think en la plantilla de entrada.
+- Uso como base para investigación en fusión de arquitecturas y como punto de partida para SFT o RLHF adicionales.
+- No se documenta soporte de tool calling, function calling, capacidades de agente, visión, audio ni multilingüismo más allá del inglés.
 
 ## Casos de uso
 
-- Investigación sobre fusión de arquitecturas: el modelo sirve como artefacto reproducible para experimentar con la proyección de pesos entre Gemma-3 y Qwen3, y para replicar o criticar el marco de "Discrepancy Calculus" propuesto por el autor.
-- SFT experimental de bajo coste: el proceso documentado (warm-start breve más SFT ligero sobre UltraChat y MathInstruct) es una plantilla útil para estudiar cómo se comporta un modelo fusionado tras pocos pasos de ajuste supervisado.
-- Estudio de escalado RoPE y YaRN: la configuración de `max_position_embeddings` y el ratio declarado permiten analizar cómo responde un modelo fusionado a extensiones de contexto, midiendo degradación por posición en lugar de asumir calidad.
-- Demostraciones de razonamiento estructurado en inglés: la plantilla con etiquetas think puede usarse en entornos de laboratorio para probar formatos de cadena de razonamiento, siempre con validación humana.
-- Generación de texto en prototipos de chat en inglés: utilizable en pruebas internas con transformers y, potencialmente, en servidores TGI o endpoints compatibles, dado el etiquetado del Hub.
-- Aula o taller de divulgación: la ficha de modelo y la discusión matemática asociada lo convierten en un caso práctico para explicar fusiones de modelos y sus riesgos (cifras contradictorias, ausencia de benchmarks).
+- Investigación en fusión de modelos: el modelo sirve como banco de pruebas para estudiar la fusión por capas entre Gemma-3 y Qwen3 y medir el efecto de la alineación de embeddings posterior a la fusión.
+- Estudio del Gap Envelope Integral: permite validar empíricamente el marco DISC comparando las discontinuidades introducidas en los límites de capa con el comportamiento observado en generación.
+- Base para SFT adicional: al ser un modelo de aproximadamente 1B con tokenizador Gemma-3 y plantilla de chat lista, puede usarse como punto de partida para ajustes supervisados específicos de dominio con presupuesto de cómputo reducido.
+- Experimentos de contexto largo: con max_position_embeddings de 524288 y YaRN, permite probar conversaciones o documentos extensos, siempre que se valide la calidad real en longitudes altas.
+- Generación de texto conversacional en inglés: para prototipos de asistentes de chat ligeros con ultrachat_200k como referencia de entrenamiento.
+- Evaluación de ruido de razonamiento: útil para comparar la calidad del modo think frente a otros modelos pequeños con etiquetas think, como línea base en estudios de razonamiento stepwise.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra medición comparativa, y no hay documentación de evaluación en el repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: alrededor de 2 GB para 1.000 millones de parámetros efectivos según los metadatos del Hub; sin embargo, el repositorio pesa 24,3 GB, lo que sugiere pesos adicionales (probablemente componentes de Qwen3-14B) y exigiría del orden de 28-30 GB en bf16. No disponible con certeza por la contradicción de cifras.
-- GPU recomendadas: no disponible (no hay guía del autor). Con 1B efectivo cabría en RTX 3060 de 12 GB, RTX 4070 o RTX 4090; con el posible componente de 14B haría falta A100 40 GB, H100 80 GB o desplegar en CUDA con offload en CPU.
-- Opciones de despliegue: transformers (único formato publicado, safetensors); el Hub lo marca como compatible con text-generation-inference y endpoints. No hay GGUF ni cuantizaciones publicadas del repositorio, por lo que llama.cpp, Ollama o LM Studio no están soportados sin cuantizar previamente.
-- Latencia y throughput: no disponibles; el ejemplo de la card se ejecuta en CPU (PyTorch 2.8.0+cpu) y no reporta tiempos.
+- Con 1.009.478.016 parámetros, en bfloat16 los pesos ocupan aproximadamente 2 GB; en otras precisiones o cuantizaciones concretas no hay datos publicados, pero el orden de magnitud es inferior a 1-2 GB para formatos de 4 bits.
+- El repo ocupa 24,3 GB por los checkpoints y artefactos adicionales, lo que conviene considerar en almacenamiento.
+- Cabe en GPUs de consumo: cualquier tarjeta con 4-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4090, etc.) es suficiente para inferencia en bfloat16 o cuantizada, sujeta a la longitud de contexto efectiva.
+- GPU de datacenter como A100 o H100 no son necesarias para inferencia, pero pueden acelerar experimentos de entrenamiento o evaluación a contexto largo.
+- Opciones de despliegue: transformers (la única ruta documentada en la model card, con AutoModelForCausalLM en bfloat16). No hay GGUF publicado ni instrucciones para llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles. La model card no reporta tiempos de generación ni tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento evaluado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento publicado |
 |---|---|---|---|---|---|
-| Qemma-Q14B | 1.000 M segun metadatos; arquitectura híbrida no verificada | 524288 nominal con YaRN | No disponible | OSL-3.0 | Hugging Face, safetensors |
-| Qwen3-14B (base) | 14.000 M | No evaluado en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
-| Gemma-3-1B-it (base) | 1.000 M aprox. | No evaluado en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| Qemma-Q14B | 1.009.478.016 | 524288 (YaRN) | OSL-3.0 | Hugging Face | no disponible |
+| google/gemma-3-1b-it (base) | aproximadamente 1B | no disponible en la información | Gemma Terms | Hugging Face | no disponible |
+| Qwen/Qwen3-14B (base) | 14B | no disponible en la información | Apache/otro según repo | Hugging Face | no disponible |
+| Qwen3-1.7B-Thinking-Distil (mismo autor) | 1.7B | no disponible | no disponible | Hugging Face | no disponible |
 
-No hay modelos comparables de fusión cruzada Gemma-Qwen publicados por el autor ni por terceros en la información disponible. La comparación relevante es con sus dos modelos base, y en ambos casos los datos de benchmarks no se han recogido en esta ficha.
+La comparación directa está limitada porque la información disponible no aporta cifras de benchmarks ni especificaciones completas de los modelos base; los modelos equivalentes más naturales son los dos modelos base de la fusión y otros modelos pequeños de la misma colección del autor.
 
 ## Limitaciones y advertencias
 
-- Cifras contradictorias: el Hub informa de 1.009.478.016 parámetros y 24,3 GB de repo, mientras la card describe componentes de Qwen3-14B; imposible deducir la arquitectura real sin inspeccionar el checkpoint.
-- La descripción de capas, cabezas y dimensiones de la card mezcla valores incompatibles entre Gemma-3-1B y Qwen3-14B; no es fiable como especificación técnica.
-- Entrenamiento extremadamente corto (unos 512 pasos de warm-start y 256 de SFT): alto riesgo de degradación, repetició­n y respuestas incoherentes.
-- Riesgo elevado de alucinación, admitido por el autor ("may hallucinate"); no apto para decisiones médicas, legales, financieras o críticas para la seguridad.
-- Solo inglés etiquetado; sin garantías multilingües.
-- La licencia OSL-3.0 impone obligaciones específicas de código abierto; conviene revisar sus cláusulas antes de cualquier uso comercial o redistribución.
-- Ausencia total de benchmarks, evaluación de contexto largo o pruebas de seguridad.
-- La formulación matemática asociada ("Discrepancy Calculus", "Gap Envelope Integral") es una propuesta teórica del autor sin revisión por pares documentada en la información disponible, y no compensa las carencias empíricas.
-- No hay cuantizaciones (GGUF) publicadas; en consumo se depende de safetensors y bf16.
+- Modelo experimental de investigación; la model card advierte explícitamente que puede alucinar y que no debe usarse en decisiones críticas de seguridad, médicas, legales o financieras.
+- Solo declara inglés; no hay evidencia de calidad multilingüe.
+- El nombre "Q14B" puede sugerir un tamaño que no se corresponde con los parámetros reales declarados en el Hub (aproximadamente 1B), lo que exige verificar especificaciones antes de integrarlo.
+- Licencia OSL-3.0: es una licencia de código abierto con determinadas obligaciones (por ejemplo, copyleft sobre artefactos derivados según su redacción); conviene revisarla antes de uso comercial.
+- Contexto nominal muy alto (524288) mediante YaRN, pero no hay evaluación publicada de calidad a contextos largos, por lo que la ventana efectiva podría ser mucho menor.
+- La fusión cross-architecture introduce posibles discontinuidades entre capas; sin benchmarks no se puede confirmar estabilidad numérica ni coherencia en razonamiento.
+- No hay formatos GGUF ni cuantizaciones publicadas, lo que restringe el despliegue a transformers o requiere cuantización propia.
+- El uso de un tokenizador Gemma-3 con atención estilo Qwen puede provocar comportamientos de generación imprevistos; la plantilla de chat debe aplicarse correctamente (chat_template.jinja).
+- Los detalles de la model card sobre el marco DISC (Gap Envelope Integral) son material teórico del autor y no sustituyen una evaluación empírica del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Qemma-Q14B
-- Autor y portafolio: https://huggingface.co/reaperdoesntknow
-- Colección de modelos: https://huggingface.co/collections/reaperdoesntknow/distilqwen-69bf40ec669117e3f069ef1c
+- Página del modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Qemma-Q14B
+- Perfil del autor: https://huggingface.co/reaperdoesntknow
+- Modelo base Gemma-3 1B IT: https://huggingface.co/google/gemma-3-1b-it
 - Modelo base Qwen3-14B: https://huggingface.co/Qwen/Qwen3-14B
-- Modelo base Gemma-3-1B-it: https://huggingface.co/google/gemma-3-1b-it
-- Dataset UltraChat 200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Dataset MathInstruct: https://huggingface.co/datasets/TIGER-Lab/MathInstruct
-- Repositorio TRL: https://github.com/huggingface/trl
+- Dataset de SFT: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset de SFT matemático: https://huggingface.co/datasets/TIGER-Lab/MathInstruct
+- Repositorio de TRL: https://github.com/huggingface/trl
+- Portfolio del autor (colección DistilQwen): https://huggingface.co/collections/reaperdoesntknow/distilqwen-69bf40ec669117e3f069ef1c
+- Modelo del mismo autor (referencia): https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Thinking-Distil
+- Otras referencias de la model card (paper "On the Formal Analysis of Discrepancy Calculus", CIx 2026, Convergent Intelligence LLC: Research Division): sin URL disponible en la información proporcionada.

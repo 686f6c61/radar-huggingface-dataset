@@ -1,137 +1,108 @@
 # strangecreator/Conductor-2665
 
 ## Resumen
+Conductor-2665 es un fine-tune directo de Qwen4-35B-A3B, un modelo mixtura de expertos (MoE) multimodal desarrollado por el usuario strangecreator. El modelo se obtiene mediante ajuste fino con steering de activaciones basado en preferencias sobre los pesos originales de Qwen4, modificando las capas 14 a 27 del backbone. Conserva la naturaleza multimodal image-text-to-text y la arquitectura MoE del modelo base.
 
-Conductor-2665 es un fine-tune directo de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) multimodal de tipo image-text-to-text, publicado por el usuario strangecreator bajo licencia Apache 2.0. El modelo parte del checkpoint base de Qwen y aplica una edición de pesos basada en activation steering con preferencias, orientada a modular el comportamiento del modelo sin reentrenarlo desde cero.
+Con 56.823.261.843 parametros almacenados en pesos (formato BF16, 113,7 GB en el repositorio), el modelo esta orientado a tareas de razonamiento complejo, matematicas y programacion en Python, asi como busqueda y recuperacion de memoria. Su relevancia radica en que mejora ligeramente las metricas del Qwen4 original en varios regimenes de esfuerzo de razonamiento, con la ventaja de distribuirse tambien en cuantizaciones GGUF y MLX para hardware de consumo y Apple Silicon.
 
-La modificación afecta a las proyecciones de salida de atención en 14 de las 40 capas del modelo (capas 14 a 27, alternando atención lineal y atención completa). El ajuste añade una corrección de bajo rango (rango 58) y un reescalado por fila de salida, fusionada directamente en los pesos BF16. El resto de tensores coincide con el checkpoint original de Qwen.
-
-Con 56.823.261.843 parámetros en pesos completos (modelo MoE del linaje Qwen4-35B-A3B), el modelo se distribuye en varias build: BF16 (113,65 GB), MLX 8-bit y 4-bit para Apple silicon, y GGUF Q8_0 y Q4_K_M para llama.cpp. Su relevancia radica en que demuestra una técnica de edición de pesos con bajo coste computacional y publica una evaluación comparativa frente al modelo base en benchmarks de razonamiento, código y recuperación de memoria en herramientas.
+El repositorio ofrece builds empaquetados para distintos entornos: BF16 original para Transformers y vLLM, MLX en 8 y 4 bits, y GGUF en Q8_0 y Q4_K_M con un proyector de vision compartido en F16 (0,90 GB). La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal image-text-to-text, linaje Qwen4 |
-| Parametros totales | 56.823.261.843 (pesos completos, metadatos del Hub) |
-| Parametros activos | No disponible (el nombre del base sugiere 35B totales / 3B activos, pero no se confirma en la informacion proporcionada) |
-| Longitud de contexto | Hasta 32.768 tokens segun el ejemplo de despliegue con vLLM (`--max-model-len 32768`) |
+| Arquitectura | Mixture-of-experts (MoE) multimodal image-text-to-text, basada en Qwen4 |
+| Parametros totales | 56.823.261.843 (pesos completos en el Hub) |
+| Parametros activos | no disponible (el nombre del base sugiere 3B activos, no confirmado) |
+| Longitud de contexto | 32.768 tokens (configuracion de ejemplo en la model card) |
 | Tipos de cuantizacion | BF16, MLX 8-bit, MLX 4-bit, GGUF Q8_0, GGUF Q4_K_M |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16 y MLX), GGUF (llama.cpp); proyector de vision F16 en GGUF |
+| Formato de pesos | safetensors (BF16/MLX), GGUF |
+| Proyector de vision | GGUF F16 compartido (0,90 GB) para los builds GGUF |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
+Conductor-2665 parte de Qwen4-35B-A3B, un transformer MoE multimodal. El proceso de ajuste fino descrito en la model card consiste en "steering de activaciones basado en preferencias", aplicado especificamente sobre las capas 14 a 27 (de las 28 que indica la imagen del cabezal). No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; la informacion disponible indica unicamente el metodo (activation steering) y las capas editadas.
 
-El modelo es un fine-tune del checkpoint Qwen/Qwen4-35B-A3B, una arquitectura MoE multimodal con 40 capas y atención mixta: capas de atención lineal (`linear_attn.out_proj.weight`) y capas de atención completa (`self_attn.o_proj.weight`). Cada proyección de salida de atención mapea 4.096 características de atención a 2.048 canales de salida.
-
-El entrenamiento no es un fine-tune convencional, sino una edición de pesos mediante activation steering con preferencias. El proceso parte de una edición de steering y ajusta la corrección para que las activaciones del modelo editado se mantengan alineadas con los ejemplos de preferencia y permanezcan cercanas a las activaciones originales de Qwen en ejemplos de programación, matemáticas y conocimiento general. El ajuste introduce una corrección de bajo rango `A @ B` (A de forma 4.096 × 58 y B de 58 × 2.048) y un reescalado por fila (`scale`) de 2.048 valores por capa, con la formula `W_new = ((W.float() + (A @ B).T) * scale[:, None]).bfloat16()`.
-
-Las capas modificadas son 14, 16–18, 20–22 y 24–26 (atención lineal) y 15, 19, 23 y 27 (atención completa). Cada capa tiene sus propios factores y valores de escala; el resto de tensores del release BF16 coincide con el checkpoint original de Qwen (commit `c93e56b88723044caa5fb44d752795e41f7a0cc8`). No se informa del numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO en la informacion disponible; el metodo descrito es steering basado en preferencias, no RLHF.
+El modelo conserva la compatibilidad con el ecosistema Qwen4, incluida la modalidad de razonamiento configurable con niveles `off`, `low`, `high` y `xhigh`, el parser de razonamiento y la eleccion automatica de tool calls de vLLM, y una "tabla de consulta de n-gramas" que puede residir en memoria host mediante `--engram-config '{"cpu_offload":true}'`. Para inferencia multimodal con GGUF se requiere emparejar el modelo con el proyector de vision F16.
 
 ## Capacidades
-
-- Generacion de texto multimodal (image-text-to-text): procesamiento de imagenes junto con texto gracias al proyector de vision F16.
-- Razonamiento con niveles de esfuerzo configurables: el tokenizador Qwen4 soporta los modos `off`, `low`, `high` y `xhigh` de esfuerzo de razonamiento.
-- Generacion de codigo: evaluado en CodeMMLU (completion y repair) y LiveCodeBench Lite hard.
-- Matematicas: evaluado en AIME 2024/2025 y tinyGSM8K.
-- Tool calling y function calling: soporte nativo en vLLM mediante `--reasoning-parser qwen4`, `--enable-auto-tool-choice` y `--tool-call-parser qwen4`.
-- Uso como agente multi-paso: evaluado en BFCL V4 Memory retrieval y BrowseComp-Plus con busqueda local en 6 rondas.
-- Recuperacion de contexto largo: evaluado en RULER-style retrieval a 4K y 8K.
-- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`).
+- Generacion de texto y razonamiento complejo con niveles de esfuerzo configurables (off, low, high, xhigh).
+- Razonamiento matematico avanzado, evaluado en AIME 2024 y 2025.
+- Generacion y resolucion de problemas de programacion en Python (LiveCodeBench Lite).
+- Capacidades multimodales image-text-to-text (requiere proyector de vision en builds GGUF).
+- Soporte de tool calling y tool choice automatico en vLLM (parser qwen4).
+- Agentes de busqueda y recuperacion de memoria (evaluado en BrowseComp-Plus y BFCL).
+- Capacidad de sesiones precargadas y recuperacion de informacion de corpus indexados.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
 
 ## Casos de uso
-
-- Atencion al cliente automatizada: el modelo mantiene conversaciones multi-turno con contexto de hasta 32.768 tokens y puede gestionar hilos largos de soporte combinando texto e imagenes (capturas de pantalla, fotos de productos) mediante el proyector de vision.
-- Generacion de codigo en producción: soporta tool calling y puede integrarse en pipelines de CI/CD para tareas de completion y reparacion de codigo, con resultados documentados en CodeMMLU superiores al modelo base en completion (88,41 % Q4_K_M frente a 84,76 % Qwen BF16).
-- Agentes con memoria y herramientas: los resultados en BFCL V4 Memory retrieval (84,52 % frente a 78,71 % del base) lo hacen adecuado para asistentes que precalculan sesiones y ejecutan rondas de llamadas a herramientas.
-- Busqueda web integrada: evaluado en BrowseComp-Plus con busqueda BM25 local en 6 rondas, sirve para agentes de investigacion documental que planifican consultas iterativas.
-- Razonamiento matematico asistido: con esfuerzo de razonamiento `low` obtiene 85,00 % en AIME 2024+2025, util para tutoria o comprobacion de ejercicios en un entorno controlado.
-- Extraccion de informacion en contexto largo: la evaluacion RULER-style a 4K y 8K con 100 % de exito en recuperacion sintetica lo orienta a tareas de RAG con ventanas de hasta 32K tokens.
-- Despliegue en portatiles Apple: las build MLX 4-bit (35,27 GB) y 8-bit (60,33 GB) permiten ejecutar el modelo en Apple silicon para prototipado local de aplicaciones multimodales.
+- Razonamiento matematico asistido: el modelo alcanza 90,00% en AIME a esfuerzo high y 88,33% a low, lo que lo hace util para pipelines de verificacion de problemas matematicos en entornos educativos o de investigacion.
+- Generacion de codigo en produccion: con soporte de tool calling y parser qwen4 en vLLM, puede integrarse en agentes de auto-reparacion de codigo que editan repositorios y ejecutan tests.
+- Agentes de busqueda documental: el rendimiento de 34,53% en BrowseComp-Plus (esfuerzo off, 6 rondas) lo hace adecuado para agentes que consultan indices BM25 sobre corpus locales como el de 100.195 documentos usado en la evaluacion.
+- Asistentes con razonamiento multi-turno: los cuatro niveles de esfuerzo permiten ajustar la latencia y el presupuesto de tokens segun la dificultad de la tarea, desde consultas rapidas hasta tareas de xhigh.
+- Analisis de imagenes con preguntas en texto: el pipeline image-text-to-text y el proyector F16 permiten clasificacion y extraccion de informacion de capturas o documentos escaneados.
+- Despliegue en Apple Silicon: los builds MLX 4-bit (35,27 GB) y 8-bit (60,33 GB) permiten ejecutar localmente el modelo en Macs con memoria unificada suficiente para trabajo offline.
+- Entornos con recursos limitados: el GGUF Q4_K_M (37,11 GB) con el proyector F16 (0,90 GB) permite ejecutar inferencia en GPU de consumo de gama alta con llama.cpp.
 
 ## Benchmarks y rendimiento
+Los datos de la model card comparan Conductor-2665 BF16 con Qwen4 original. Las columnas de esfuerzo corresponden a los niveles de razonamiento. En negrita se muestran los valores medidos de Conductor.
 
-Ranking por respuesta directa con razonamiento desactivado (zero-shot, 12.330 preguntas, acierto de la siguiente letra tras barajar opciones):
+| Benchmark | Protocolo | Items | Esfuerzo | max_tokens | Qwen4 | Conductor BF16 |
+|---|---|---:|---|---:|---:|---:|
+| AIME 2024 + 2025 | Entero, 30 por año | 60 | off | 32.768 | 55,00% | **63,33%** |
+| AIME 2024 + 2025 | Entero, 30 por año | 60 | low | 32.768 | 83,33% | **88,33%** |
+| AIME 2024 + 2025 | Entero, 30 por año | 60 | high | 32.768 | 88,33% | **90,00%** |
+| AIME 2024 + 2025 | Entero, 30 por año | 60 | xhigh | 32.768 | **88,33%** | 83,33% |
+| LiveCodeBench Lite | Hard sample, Python pass@1 | 32 | off | 32.768 | 9,38% | **12,50%** |
+| LiveCodeBench Lite | Hard sample, Python pass@1 | 32 | low | 32.768 | 25,00% | **28,12%** |
+| LiveCodeBench Lite | Hard sample, Python pass@1 | 32 | high | 32.768 | 21,88% | **25,00%** |
+| LiveCodeBench Lite | Hard sample, Python pass@1 | 32 | xhigh | 32.768 | 18,75% | **25,00%** |
+| LiveCodeBench Lite | Hard test5–6, Python pass@1 | 154 | low | 32.768 | **30,52%** | 24,68% |
+| BrowseComp-Plus | Shard 1, BM25, 6 rondas | 139 | off | 6.144 | 31,65% | **34,53%** |
+| BrowseComp-Plus | Shard 1, BM25, 6 rondas | 139 | low | 6.144 | 33,09% | **35,25%** |
 
-| Benchmark | Protocolo | Items | Qwen BF16 | BF16 | MLX 8 | MLX 4 | Q8_0 | Q4_K_M |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| MMLU-Pro | 14 materias, deduplicado, tinyMMLU excluido | 11.590 | 50,47 % | 49,96 % | 49,67 % | 48,75 % | 49,86 % | 50,22 % |
-| CodeMMLU | Completion choice | 164 | 84,76 % | 86,59 % | 86,59 % | 87,20 % | 85,37 % | 88,41 % |
-| CodeMMLU | Repair choice | 76 | 59,21 % | 65,79 % | 59,21 % | 51,32 % | 63,16 % | 63,16 % |
-| tinyARC | Challenge test | 100 | 97,00 % | 98,00 % | 96,00 % | 96,00 % | 94,00 % | 97,00 % |
-| tinyHellaSwag | Next event | 100 | 84,00 % | 86,00 % | 86,00 % | 84,00 % | 83,00 % | 81,00 % |
-| tinyMMLU | Todas las materias | 100 | 74,00 % | 78,00 % | 77,00 % | 71,00 % | 74,00 % | 74,00 % |
-| tinyTruthfulQA | Single choice, MC1 | 100 | 78,00 % | 73,00 % | 73,00 % | 77,00 % | 76,00 % | 74,00 % |
-| tinyWinoGrande | XL, fill the blank | 100 | 83,00 % | 78,00 % | 77,00 % | 74,00 % | 73,00 % | 78,00 % |
-
-Comparaciones BF16 previas (un intento greedy por pregunta en vLLM; algunas preguntas sirvieron para seleccionar el checkpoint):
-
-| Benchmark | Esfuerzo | Protocolo / limite de salida | Items | Qwen BF16 | Conductor BF16 |
-|---|---|---|---:|---:|---:|
-| AIME 2024 + 2025 | low | Entero exacto, 32.768 | 60 | 88,33 % | 85,00 % |
-| LiveCodeBench Lite hard | low | test5-6, Python pass@1, 32.768 | 154 | 30,52 % | 24,68 % |
-| BFCL V4 Memory retrieval | low | 37 sesiones precargadas, 6 rondas de herramientas, 6.144 | 155 | 78,71 % | 84,52 % |
-| BrowseComp-Plus local search | low | Primer shard, BM25 local, 6 rondas, juez Qwen3-32B, 6.144 | 139 | 34,53 % | 35,97 % |
-| tinyGSM8K | off | Ultimo numero, 1.024 | 100 | 98,00 % | 99,00 % |
-| RULER-style retrieval | off | Recuperacion sintetica de claves a 4K y 8K, 48 | 32 | 100,00 % | 100,00 % |
+Notas de protocolo: en LiveCodeBench Lite, los 32 problemas forman parte del subconjunto de 154 problemas dificiles; a esfuerzo xhigh, Qwen4 alcanzo el limite de tokens en 23 de 32 problemas y Conductor en 21. En BrowseComp-Plus, con esfuerzo xhigh, Qwen4 finalizo 59 de 139 respuestas y Conductor 68; los intentos incompletos cuentan como fallo. La evaluacion de BrowseComp-Plus uso el juez Qwen3-32B y un indice local de 100.195 documentos.
 
 ## Requisitos de hardware
-
-- VRAM estimada en BF16: alrededor de 113,7 GB de pesos; con overhead de activaciones y cache KV para 32K de contexto se requiere un sistema con 140–160 GB de memoria GPU agregada o descarga de tablas n-gram a CPU (`--engram-config '{"cpu_offload":true}'`).
-- Quantizaciones GGUF: Q8_0 (59,51 GB) y Q4_K_M (37,11 GB), aptas para servidores con 48–80 GB de VRAM o configuraciones multi-GPU; el proyector de vision F16 añade 0,90 GB.
-- MLX en Apple silicon: MLX 8-bit (60,33 GB) y MLX 4-bit (35,27 GB), orientadas a equipos Apple con memoria unificada de al menos 64 GB y 36 GB respectivamente.
-- GPU recomendadas: para BF16 se necesitan GPUs de clase A100 80 GB (dos unidades) o H100 80 GB; para Q4_K_M puede caber en una RTX 6000 Ada, L40S o A100 40 GB con contexto limitado.
-- GPU consumer: el modelo no cabe en una RTX 4090 (24 GB) ni en GPUs de 24–32 GB en ninguna cuantizacion publicada.
-- Despliegue: vLLM con build compatible con Qwen4 (`--dtype bfloat16 --trust-remote-code --tokenizer-mode qwen4`), llama.cpp para GGUF y entorno MLX para Apple silicon. No se mencionan Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en BF16: 113,65 GB de pesos, lo que exige multiples GPU o aceleradores con memoria agregada suficiente (por ejemplo, 2 x 80 GB o 4 x 48 GB).
+- VRAM estimada en GGUF Q8_0: 59,51 GB, mas 0,90 GB del proyector F16; requiere GPU de 80 GB o reparto entre dos GPU.
+- VRAM estimada en GGUF Q4_K_M: 37,11 GB, mas 0,90 GB del proyector; viable en una GPU de 48 GB o en RTX 4090/5090 con offload parcial en CPU.
+- MLX 8-bit: 60,33 GB, adecuado para Mac con memoria unificada de 64 GB o superior.
+- MLX 4-bit: 35,27 GB, adecuado para Mac con memoria unificada de 36 GB o superior.
+- GPU recomendadas: para BF16 conviene H100/A100 de 80 GB o configuraciones multi-GPU; para cuantizaciones GGUF, RTX 4090 (24 GB) con offload parcial o GPU de 48 GB.
+- Motores de despliegue: vLLM (recomendado para CUDA), Transformers, llama.cpp (GGUF) y MLX para Apple Silicon.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Conductor-2665 | 56,8B (MoE, base Qwen4-35B-A3B) | 32.768 | CodeMMLU completion 88,41 % (Q4_K_M); BFCL V4 84,52 % | Apache 2.0 | safetensors, MLX, GGUF |
-| Qwen/Qwen4-35B-A3B (base) | No disponible (denominacion 35B-A3B) | No disponible | MMLU-Pro 50,47 %; AIME 88,33 %; LiveCodeBench 30,52 % | Apache 2.0 (base) | safetensors |
-| Qwen3-32B (utilizado como juez en BrowseComp-Plus) | 32B denso (segun denominacion) | No disponible | No disponible como comparativa directa | No disponible | No disponible |
-
-No hay otros modelos comparables documentados en la informacion proporcionada; las unicas alternativas identificables son el propio checkpoint base Qwen4-35B-A3B y Qwen3-32B, empleado como juez en una de las evaluaciones.
+| Conductor-2665 | 56.823.261.843 totales; activos no disponibles | 32.768 | AIME xhigh/high 88,33%/90,00%; LCB hard low 28,12% | Apache 2.0 | HF, GGUF, MLX |
+| Qwen4-35B-A3B | no disponible | 32.768 | AIME xhigh 88,33%; LCB hard low 30,52% | no disponible | HF (modelo base) |
+| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- El fine-tune sacrifica rendimiento en tareas de codigo y matematicas: AIME baja de 88,33 % a 85,00 % y LiveCodeBench de 30,52 % a 24,68 %; en CodeMMLU repair el base obtiene 59,21 % frente a 51,32 % en MLX 4-bit. Conviene evaluar por tarea antes de sustituir al modelo base.
-- Algunas preguntas de las comparaciones BF16 previas sirvieron para seleccionar el checkpoint, lo que puede introducir sesgo de seleccion en esos resultados.
-- La ventana de contexto documentada es de 32.768 tokens en el ejemplo de vLLM, inferior a los contextos de referencia de modelos actuales; la recuperacion evaluada solo se comprueba hasta 8K.
-- Los idiomas soportados no estan documentados; no se puede asumir cobertura multilingue mas alla del comportamiento del modelo base.
-- La cuantizacion MLX 4-bit degrada apreciablemente tinyMMLU (71 % frente a 78 %) y CodeMMLU repair (51,32 % frente a 65,79 %).
-- El metodo de edicion asume cargar el tokenizador original Qwen4 y requiere un build de vLLM compatible con Qwen4; no funcionara con infraestructura estandar sin esa compatibilidad.
-- No se han publicado datos sobre sesgos, tasas de alucinacion ni olvido de conocimientos tras la edicion de pesos; el riesgo de deriva en dominios no evaluados existe.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe verificarse por separado antes de producción.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; no existe validacion externa de terceros.
+- Sesgos conocidos: no disponible; la model card no documenta analisis de sesgo ni evaluaciones de toxicidad.
+- Riesgo de alucinacion: el modelo puede generar respuestas incorrectas en tareas de programacion, donde LiveCodeBench Lite registra 24,68% a 30,52% en problemas dificiles, lo que implica riesgo de codigo incorrecto en produccion.
+- En el regimen de esfuerzo xhigh, Conductor rinde por debajo de Qwen4 en AIME (83,33% frente a 88,33%) y alcanza el limite de tokens en 21 de 32 problemas de codigo, lo que puede provocar respuestas truncadas.
+- El repositorio original ocupa 113,7 GB; el despliegue completo en BF16 requiere hardware especializado.
+- La informacion sobre idiomas soportados no esta disponible en el Hub ni en la model card.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base Qwen4-35B-A3B, no detalladas en esta ficha.
+- El proyector de vision F16 (0,90 GB) es imprescindible para uso multimodal con GGUF; sin el, las capacidades de imagen no funcionan.
+- El despliegue en vLLM requiere una version compatible con Qwen4, parser qwen4 y tokenizer en modo qwen4; versiones incompatibles pueden generar errores de formato.
+- El modelo ha recibido 133 descargas y 2 likes desde su creacion el 28 de diciembre de 2026; la validacion comunitaria es limitada.
 
 ## Enlaces
-
-- [Hugging Face: Conductor-2665](https://huggingface.co/strangecreator/Conductor-2665)
-- [Modelo base Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-- [Checkpoint original de Qwen (commit c93e56b)](https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8)
-- [MLX 8-bit](https://huggingface.co/strangecreator/Conductor-2665-MLX-8bit)
-- [MLX 4-bit](https://huggingface.co/strangecreator/Conductor-2665-MLX-4bit)
-- [GGUF Q8_0](https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/Conductor-2665-Q8_0.gguf)
-- [GGUF Q4_K_M](https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/Conductor-2665-Q4_K_M.gguf)
-- [Proyector de vision F16](https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/mmproj-Conductor-2665-F16.gguf)
-- [Guia del tokenizador](./README-tokenizer.md)
-- [Resultados y huellas de entrada (benchmarks.json)](./benchmarks.json)
-- [Receta de vLLM para Qwen4](https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B)
-- [Dataset MMLU-Pro](https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro)
-- [Dataset CodeMMLU](https://huggingface.co/datasets/Fsoft-AIC/CodeMMLU/tree/main/code_completion)
-- [tinyARC](https://huggingface.co/datasets/tinyBenchmarks/tinyAI2_arc)
-- [tinyHellaSwag](https://huggingface.co/datasets/tinyBenchmarks/tinyHellaswag)
-- [tinyMMLU](https://huggingface.co/datasets/tinyBenchmarks/tinyMMLU)
-- [tinyTruthfulQA](https://huggingface.co/datasets/tinyBenchmarks/tinyTruthfulQA)
-- [tinyWinoGrande](https://huggingface.co/datasets/tinyBenchmarks/tinyWinogrande)
-- [tinyGSM8K](https://huggingface.co/datasets/tinyBenchmarks/tinyGSM8k)
-- [AIME 2024](https://huggingface.co/datasets/HuggingFaceH4/aime_2024)
-- [AIME 2025](https://huggingface.co/datasets/math-ai/aime25)
-- [LiveCodeBench Lite](https://huggingface.co/datasets/livecodebench/code_generation_lite)
-- [BFCL V4 Memory (blog)](https://gorilla.cs.berkeley.edu/blogs/16_bfcl_v4_memory.html)
-- [BrowseComp-Plus](https://huggingface.co/datasets/Tevatron/browsecomp-plus)
-- [Repositorio RULER](https://github.com/NVIDIA/RULER)
+- Modelo en Hugging Face: https://huggingface.co/strangecreator/Conductor-2665
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Recetas vLLM para Qwen4: https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B
+- Build MLX 8-bit: https://huggingface.co/strangecreator/Conductor-2665-MLX-8bit
+- Build MLX 4-bit: https://huggingface.co/strangecreator/Conductor-2665-MLX-4bit
+- Build GGUF (Q8_0 y Q4_K_M): https://huggingface.co/strangecreator/Conductor-2665-GGUF
+- Proyector de vision F16: https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/mmproj-Conductor-2665-F16.gguf
+- Dataset AIME 2024: https://huggingface.co/datasets/HuggingFaceH4/aime_2024
+- Dataset AIME 2025: https://huggingface.co/datasets/math-ai/aime25
+- Dataset LiveCodeBench Lite: https://huggingface.co/datasets/livecodebench/code_generation_lite/tree/0fe84c3912ea0c4d4a78037083943e8f0c4dd505
+- Dataset BrowseComp-Plus: https://huggingface.co/datasets/Tevatron/browsecomp-plus/tree/144cff8e35b5eaef7e526346aa60774a9deb941f
+- Corpus BrowseComp-Plus: https://huggingface.co/datasets/Tevatron/browsecomp-plus-corpus/tree/b27b02bc3e45511b8b82a13e6f90ce761df726f6
+- Juez Qwen3-32B: https://huggingface.co/Qwen/Qwen3-32B

@@ -9,11 +9,11 @@
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "hyperflare",
   "languages": [],
   "tags": [
-    "flare-runtime-package",
     "hyperflare",
+    "flare-runtime-package",
     "flare",
     "glm-5.3",
     "glm-steam",

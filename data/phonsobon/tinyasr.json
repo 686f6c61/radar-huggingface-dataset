@@ -5,7 +5,7 @@
   "author": "phonsobon",
   "url": "https://huggingface.co/phonsobon/TinyASR",
   "created_at": "2026-12-30T09:57:35.000Z",
-  "updated_at": "2026-12-30T09:59:26.000Z",
+  "updated_at": "2026-12-31T02:24:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -176,7 +176,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

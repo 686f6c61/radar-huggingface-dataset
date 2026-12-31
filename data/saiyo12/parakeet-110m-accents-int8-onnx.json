@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "saiyo12/parakeet-110m-accents-int8-onnx",
+  "slug": "saiyo12-parakeet-110m-accents-int8-onnx",
+  "author": "saiyo12",
+  "url": "https://huggingface.co/saiyo12/parakeet-110m-accents-int8-onnx",
+  "created_at": "2026-12-31T19:56:06.000Z",
+  "updated_at": "2026-12-31T19:56:10.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "ctc",
+    "int8",
+    "on-device",
+    "automatic-speech-recognition",
+    "en",
+    "dataset:ekacare/eka-medical-asr-evaluation-dataset",
+    "dataset:mozilla-foundation/common_voice_17_0",
+    "base_model:FeanorLabs/Kirinki-110M",
+    "base_model:quantized:FeanorLabs/Kirinki-110M",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 114250733,
+  "storage_human": "114 MB",
+  "context_length": null,
+  "base_model": "nvidia/parakeet-tdt_ctc-110m, FeanorLabs/Kirinki-110M, Scrya/parakeet-tdt_ctc-110m-singlish-v1",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

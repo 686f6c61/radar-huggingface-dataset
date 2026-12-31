@@ -2,127 +2,126 @@
 
 ## Resumen
 
-SmolLM3-3B-Base-GGUF es la versión cuantizada en formato GGUF del modelo base SmolLM3-3B-Base de HuggingFaceTB, publicada por el usuario ggufvault el 22 de diciembre de 2026. Se trata de un modelo de generación de texto de 3.075 millones de parámetros (aproximadamente 3,08 mil millones) con arquitectura SmolLM3ForCausalLM, una ventana de contexto máxima de 65.536 tokens y licencia Apache 2.0.
+SmolLM3-3B-Base-GGUF es una redistribucion cuantizada en formato GGUF del modelo base SmolLM3-3B-Base de HuggingFaceTB, publicada por el usuario ggufvault. Se trata de un modelo de lenguad causal de 3.075.098.624 parametros (3,08B) con una ventana de contexto maxima de 65.536 tokens, pensado para generacion de texto y desplegable en entornos locales mediante llama.cpp, Ollama, LM Studio, Jan o Open WebUI.
 
-El problema que resuelve es el despliegue local de un modelo de 3B con contexto largo (64K) sin necesidad de infraestructura GPU de datacenter: los ficheros GGUF permiten ejecutar el modelo en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, además de versiones para transformers.js y ONNX. La disponibilidad de cuantizaciones estáticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) permite ajustar el consumo de memoria entre aproximadamente 3,5 GB y 12 GB según la precisión elegida.
+El modelo original es un transformer autoregresivo de la familia SmolLM3 (arquitectura SmolLM3ForCausalLM) entrenado sobre un corpus multilingue que cubre ingles, frances, espanol, italiano, portugues, chino, arabe y ruso. Al ser una version "Base" (no instruct), esta orientado a continuar texto y servir como punto de partida para fine-tuning, no a seguir instrucciones de forma nativa.
 
-Es relevante ahora porque el modelo base destaca en razonamiento, conocimiento y contexto largo dentro de su categoría de 3B, y esta versión cuantizada lleva esas capacidades a portátiles y equipos de consumo con licencia permisiva Apache 2.0, además de soportar ocho idiomas (inglés, francés, español, italiano, portugués, chino, árabe y ruso).
+La relevancia de esta publicacion radica en que ofrece cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) calibradas con un corpus hibrido de chat, tool calling, codigo y chain-of-thought, lo que permite ejecutar un modelo de 3B con contexto de 64K en hardware de consumo. El repositorio ocupa 10,2 GB e incluye variantes para transformers.js y ONNX segun las etiquetas declaradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SmolLM3ForCausalLM (transformer causal) |
+| Arquitectura | SmolLM3ForCausalLM (transformer autoregresivo) |
 | Parametros totales | 3.075.098.624 (3,08B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens (64K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estáticos); iQuants IQ4_NL, IQ4_XS, IQ3_M en repo separado |
+| Longitud de contexto | 65.536 tokens |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant via llama.cpp); IQ4_NL, IQ4_XS, IQ3_M en repo separado i1-GGUF |
 | Idiomas soportados | en, fr, es, it, pt, zh, ar, ru |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repo principal); también ONNX y transformers.js según tags |
+| Formato de pesos | GGUF (tambien etiquetado transformers.js y ONNX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es SmolLM3-3B-Base de HuggingFaceTB, un transformer causal de 3,08B parámetros con una ventana de contexto máxima de 64K tokens. Esta versión no ha sido reentrenada: es una conversión de cuantización estática K-Quant realizada con llama.cpp a partir de los pesos originales del modelo base. El repo ocupa 10,2 GB y contiene múltiples ficheros GGUF correspondientes a cada nivel de cuantización.
+El modelo sigue la arquitectura SmolLM3ForCausalLM, un transformer decoder-only de 3,08B de parametros con ventana de contexto de 65.536 tokens. La model card de esta redistribucion no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base; esos datos corresponden a la model card de HuggingFaceTB/SmolLM3-3B-Base y no estan incluidos en la informacion proporcionada.
 
-La cuantización emplea un corpus de calibración denominado bartowski_v6 (GGUFVault v6 Hybrid), compuesto por una mezcla estratificada de datos multi-dominio: Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, cubriendo chat multi-turno, function/tool calling, razonamiento matemático con cadena de pensamiento y código Python. No consta en la información disponible si el modelo base recibió RLHF, DPO u otra fase de alineación, ni el número de tokens de entrenamiento del modelo base.
+La innovacion de esta publicacion es el proceso de cuantizacion: conversion estatica K-Quant mediante llama.cpp con un corpus de calibracion denominado `bartowski_v6` (GGUFVault v6 Hybrid, que combina chat, tool calling, codigo y chain-of-thought). La composicion declarada del dataset de calibracion es `Bartowski calibration_datav5.txt` + `teknium/OpenHermes-2.5` + `openai/gsm8k` + `iamtarun/python_code_instructions_18k_alpaca`, con el objetivo de estratificar dominios (conversacion multi-turno, function/tool calling, matematicas con razonamiento y fragmentos de codigo) para reducir la perdida de calidad en las cuantizaciones agresivas.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en ocho idiomas (inglés, francés, español, italiano, portugués, chino, árabe y ruso).
-- Razonamiento y sentido común evaluado en tareas como HellaSwag, ARC-CF, Winogrande, CommonsenseQA, PIQA, OpenBookQA y BoolQ.
-- Conocimiento enciclopédico evaluado con MMLU-CF y MMLU Pro (CF y MCF).
-- Matemáticas con evaluación en MATH (4-shot) y GSM8K (5-shot).
-- Generación y comprensión de código con resultados en HumanEval+ y MBPP+.
-- Procesamiento de contexto largo hasta 64K tokens, evaluado con Ruler 32k/64k/128k.
-- Compatible con tool calling y function calling a nivel de infraestructura de despliegue (el corpus de calibración incluye datos de herramientas, y la ficha etiqueta el modelo para uso con llama.cpp, Ollama, LM Studio).
-- Ejecutable en entornos locales y client-side vía transformers.js y ONNX según los tags del repositorio.
-- Etiquetas think: la model card no menciona etiquetas de razonamiento; el modelo base se presenta como Base (no instruct), por lo que no hay modo de pensamiento explícito documentado.
+- Generacion de texto autoregresiva en ocho idiomas (ingles, frances, espanol, italiano, portugues, chino, arabe y ruso).
+- Razonamiento y conocimiento general evaluados en benchmarks de commonsense, conocimiento y matematicas (ver seccion de benchmarks).
+- Generacion de codigo y resolucion de problemas matematicos (HumanEval+, MBPP+, MATH, GSM8k).
+- Manejo de contexto largo de hasta 65.536 tokens, con evaluacion en Ruler 32k, 64k y 128k.
+- Capacidad multilingue medida en frances, espanol, aleman, italiano y portugues.
+- Modelo **Base**: no dispone de plantilla de chat ni de entrenamiento instructivo, por lo que no se garantiza el seguimiento de instrucciones ni el tool calling nativo.
+- Las etiquetas del repositorio mencionan compatibilidad con transformers.js y ONNX, y la cuantizacion se calibro con datos de tool calling, pero no se documenta soporte nativo de function calling en el modelo base.
+- No se declaran capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Atención al cliente localizada: el modelo puede gestionar conversaciones multi-turno en ocho idiomas, incluido español, gracias a su ventana de 64K tokens; la versión Q4_K_M de ~3,5 GB permite desplegarlo en un servidor modesto atendiendo a usuarios sin enviar datos a la nube.
-- Resumen y extracción de información en documentos largos: los 65.536 tokens de contexto permiten procesar informes extensos o contratos completos en una sola pasada, evaluado con Ruler 64k (67,85) y Ruler 128k (61,03).
-- Generación de código en pipelines locales: los resultados de HumanEval+ (30,48) y MBPP+ (52,91) son suficientes para autocompletado y generación de scripts auxiliares, integrándose en Ollama o llama.cpp con function calling para consultar APIs internas.
-- Asistencia en matemáticas educativas: GSM8K 5-shot de 67,63 permite resolver problemas aritméticos de primaria y secundaria; el corpus de calibración incluye gsm8k, lo que refuerza esta capacidad tras la cuantización.
-- Prototipado rápido en investigación NLP: al ser un modelo base con licencia Apache 2.0 y pesos GGUF, sirve para fine-tuning con LoRA o para comparativas reproducibles entre cuantizaciones sin coste de licencia.
-- Ejecución en cliente (web/escritorio): las variantes ONNX y transformers.js permiten inferencia en navegador o en aplicaciones Electron para funciones de autocompletado o resumen sin backend.
-- Aplicaciones multilingües en Europa: el modelo cubre fr, es, it y pt con resultados competitivos en Global MMLU-CF (español 38,51; italiano 36,99; portugués 36,88), adecuado para clasificación o generación de contenido en mercados europeos.
+- Continuacion de texto y generacion de documentos largos: el modelo puede procesar hasta 65.536 tokens de contexto, adecuado para resumir o continuar documentos extensos en local sin depender de API externa.
+- Fine-tuning como punto de partida: al ser una version Base, es adecuado para adaptar con LoRA o SFT a dominios concretos (legal, medico, soporte tecnico) en idiomas como espanol o frances.
+- Generacion de codigo asistida en local: con resultados de 30,48 en HumanEval+ y 52,91 en MBPP+, puede integrarse en editores o pipelines de autocompletado en entornos sin conexion.
+- Resolucion de problemas matematicos: con 67,63 en GSM8k (5-shot) y 46,10 en MATH (4-shot), sirve para prototipos de tutoria matematica o generacion de pasos intermedios.
+- Procesamiento multilingue en el borde: despliegue en portatiles o dispositivos con GPU de consumo para traduccion, resumen o clasificacion en espanol, frances, italiano y portugues.
+- Prototipado de agentes en local: aunque el modelo base no tiene tool calling nativo, puede combinarse con frameworks de agentes tras fine-tuning, y las cuantizaciones Q4_K_M/Q5_K_M permiten iterar rapidamente en una sola GPU.
+- Evaluacion comparativa de cuantizaciones: util para investigadores que quieran medir el impacto de Q4_K_M frente a Q8_0 en tareas de contexto largo (Ruler 64k) o codigo.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card del modelo base (SmolLM3-3B-Base), por lo que corresponden a los pesos sin cuantizar; la model card no publica evolución de benchmarks tras la cuantización.
+Los siguientes datos corresponden al modelo base SmolLM3-3B-Base antes de la cuantizacion, copiados de su model card como referencia. No se han publicado resultados de benchmarks especificos para las versiones GGUF cuantizadas en la informacion disponible.
 
-| Categoría | Métrica | SmolLM3-3B | Qwen2.5-3B | Llama3.2 3B | Qwen3-1.7B-Base | Qwen3-4B-Base |
+| Categoria | Metrica | SmolLM3-3B | Qwen2.5-3B | Llama3-3.2B | Qwen3-1.7B-Base | Qwen3-4B-Base |
 |---|---|---|---|---|---|---|
-| Razonamiento y sentido común | HellaSwag | **76,15** | 74,19 | 75,52 | 60,52 | 74,37 |
-| | ARC-CF (media) | **65,61** | 59,81 | 58,58 | 55,88 | 62,11 |
-| | Winogrande | 58,88 | **61,41** | 58,72 | 57,06 | 59,59 |
-| | CommonsenseQA | 55,28 | 49,14 | **60,60** | 48,98 | 52,99 |
-| Conocimiento | MMLU-CF (media) | 44,13 | 42,93 | 41,32 | 39,11 | **47,65** |
-| | MMLU Pro CF | 19,61 | 16,66 | 16,42 | 18,04 | **24,92** |
-| | MMLU Pro MCF | 32,70 | 31,32 | 25,07 | 30,39 | **41,07** |
-| | PIQA | **78,89** | 78,35 | 78,51 | 75,35 | 77,58 |
-| | OpenBookQA | 40,60 | 40,20 | 42,00 | 36,40 | **42,40** |
-| | BoolQ | **78,99** | 73,61 | 75,33 | 74,46 | 74,28 |
-| Código y matemáticas | HumanEval+ | 30,48 | 34,14 | 25,00 | 43,29 | **54,87** |
-| | MBPP+ | 52,91 | 52,11 | 38,88 | 59,25 | **63,75** |
-| | MATH (4-shot) | 46,10 | 40,10 | 7,44 | 41,64 | **51,20** |
-| | GSM8K (5-shot) | 67,63 | 70,13 | 25,92 | 65,88 | **74,14** |
-| Contexto largo | Ruler 32k | 76,35 | 75,93 | 77,58 | 70,63 | **83,98** |
-| | Ruler 64k | 67,85 | 64,90 | **72,93** | 57,18 | 60,29 |
-| | Ruler 128k | 61,03 | 62,23 | **71,30** | 43,03 | 47,23 |
+| Razonamiento y sentido comun | HellaSwag | 76,15 | 74,19 | 75,52 | 60,52 | 74,37 |
+| | ARC-CF (media) | 65,61 | 59,81 | 58,58 | 55,88 | 62,11 |
+| | Winogrande | 58,88 | 61,41 | 58,72 | 57,06 | 59,59 |
+| | CommonsenseQA | 55,28 | 49,14 | 60,60 | 48,98 | 52,99 |
+| Conocimiento | MMLU-CF (media) | 44,13 | 42,93 | 41,32 | 39,11 | 47,65 |
+| | MMLU Pro CF | 19,61 | 16,66 | 16,42 | 18,04 | 24,92 |
+| | MMLU Pro MCF | 32,70 | 31,32 | 25,07 | 30,39 | 41,07 |
+| | PIQA | 78,89 | 78,35 | 78,51 | 75,35 | 77,58 |
+| | OpenBookQA | 40,60 | 40,20 | 42,00 | 36,40 | 42,40 |
+| | BoolQ | 78,99 | 73,61 | 75,33 | 74,46 | 74,28 |
+| Codigo y matematicas | HumanEval+ | 30,48 | 34,14 | 25,00 | 43,29 | 54,87 |
+| | MBPP+ | 52,91 | 52,11 | 38,88 | 59,25 | 63,75 |
+| | MATH (4-shot) | 46,10 | 40,10 | 7,44 | 41,64 | 51,20 |
+| | GSM8k (5-shot) | 67,63 | 70,13 | 25,92 | 65,88 | 74,14 |
+| Contexto largo | Ruler 32k | 76,35 | 75,93 | 77,58 | 70,63 | 83,98 |
+| | Ruler 64k | 67,85 | 64,90 | 72,93 | 57,18 | 60,29 |
+| | Ruler 128k | 61,03 | 62,23 | 71,30 | 43,03 | 47,23 |
 
-Resultados multilingües del modelo base (selección de la model card):
+Resultados multilingues del modelo base (referencia pre-cuantizacion):
 
-| Idioma | Métrica | SmolLM3-3B | Qwen2.5-3B | Llama3.2 3B | Qwen3-4B-Base |
-|---|---|---|---|---|---|
-| Español | MLMM Hellaswag | **65,85** | 58,25 | 59,39 | 61,85 |
-| | Belebele | 47,00 | 48,88 | 47,00 | **50,33** |
-| | Global MMLU (CF) | 38,51 | 35,84 | 35,60 | **41,22** |
-| | Flores-200 (5-shot) | 48,25 | 50,00 | 44,45 | **50,16** |
-| Francés | MLMM Hellaswag | **63,94** | 57,47 | 57,66 | 61,00 |
-| | Global MMLU (CF) | 38,37 | 34,22 | 33,71 | **41,80** |
-| Italiano | MLMM Hellaswag | **62,49** | 53,21 | 54,96 | 58,76 |
-| | Global MMLU (CF) | 36,99 | 33,91 | 32,79 | **39,26** |
-| Portugués | MLMM Hellaswag | **63,22** | 57,38 | 56,84 | 59,89 |
-| | Global MMLU (CF) | 36,88 | 34,72 | no disponible | **no disponible** |
+| Idioma | Metrica | SmolLM3-3B | Qwen2.5-3B | Llama3.2-3B | Qwen3-1.7B | Qwen3-4B |
+|---|---|---|---|---|---|---|
+| Frances | MLMM Hellaswag | 63,94 | 57,47 | 57,66 | 51,26 | 61,00 |
+| | Global MMLU (CF) | 38,37 | 34,22 | 33,71 | 34,94 | 41,80 |
+| Espanol | MLMM Hellaswag | 65,85 | 58,25 | 59,39 | 52,40 | 61,85 |
+| | Global MMLU (CF) | 38,51 | 35,84 | 35,60 | 34,79 | 41,22 |
+| Aleman | MLMM Hellaswag | 59,56 | 49,99 | 53,19 | 46,10 | 56,43 |
+| | Global MMLU (CF) | 35,10 | 33,19 | 32,60 | 32,73 | 38,70 |
+| Italiano | MLMM Hellaswag | 62,49 | 53,21 | 54,96 | 48,72 | 58,76 |
+| | Global MMLU (CF) | 36,99 | 33,91 | 32,79 | 35,37 | 39,26 |
+| Portugues | MLMM Hellaswag | 63,22 | 57,38 | 56,84 | 50,73 | 59,89 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q8_0 aproximadamente 3,5 GB de pesos (más overhead de KV cache, que crece con la longitud de contexto); Q6_K aproximadamente 2,7-3 GB; Q5_K_M aproximadamente 2,2-2,5 GB; Q4_K_M aproximadamente 2-2,5 GB. Con 64K tokens de contexto, el KV cache puede añadir varios GB adicionales, por lo que se recomienda GPU con 8-12 GB para uso de contexto largo intensivo.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 y H100 (sobredimensionadas para este tamaño; útiles si se necesita alto batch o contexto 64K).
-- ¿Cabe en consumer GPU? Sí. Cualquier GPU con 4 GB o más puede ejecutar Q4_K_M o Q5_K_M con contexto moderado; Q8_0 requiere 4-6 GB. También es viable en CPU con llama.cpp (rendimiento menor pero funcional con 8 GB de RAM).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (citados en la model card); transformers.js y ONNX para entornos cliente.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (3,08B parametros): aproximadamente 4,5 GB en Q8_0, 3,5 GB en Q6_K, 3,0 GB en Q5_K_M y 2,5 GB en Q4_K_M, mas el overhead del contexto KV (que crece con los 65.536 tokens).
+- GPU recomendadas: A100, H100 o GPUs de datacenter equivalentes para servir contexto completo de 64K con concurrencia; RTX 4090/3090 para uso individual con contexto largo; RTX 4060 Ti 16GB, RTX 4070 o incluso GPUs de 8 GB con Q4_K_M para contexto moderado.
+- Cabe en GPU de consumo: si, en cualquier GPU con 6-8 GB de VRAM usando Q4_K_M o Q5_K_M; para el contexto completo de 64K se recomienda al menos 12-16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, transformers.js y ONNX (segun etiquetas); tambien es compatible con endpoints de la infraestructura de Hugging Face (tag `endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Rendimiento destacado | Disponibilidad |
-|---|---|---|---|---|---|
-| SmolLM3-3B-Base (este, en GGUF) | 3,08B | 64K | Apache 2.0 | HellaSwag 76,15; MMLU-CF 44,13; Ruler 64k 67,85 | GGUF en Hugging Face (QA, Q6, Q5, Q4) |
-| Qwen2.5-3B | ~3B | no disponible en la ficha | no disponible en la ficha | HellaSwag 74,19; HumanEval+ 34,14; GSM8K 70,13 | Referencia en tabla del modelo base |
-| Llama3.2 3B | ~3B | no disponible en la ficha | no disponible en la ficha | Ruler 64k 72,93; Ruler 128k 71,30; CommonsenseQA 60,60 | Referencia en tabla del modelo base |
-| Qwen3-4B-Base | ~4B | no disponible en la ficha | no disponible en la ficha | HumanEval+ 54,87; MMLU-CF 47,65; Ruler 32k 83,98 | Referencia en tabla del modelo base |
+| Modelo | Parametros | Contexto | Licencia | Puntos fuertes medidos |
+|---|---|---|---|---|
+| SmolLM3-3B-Base (este, GGUF) | 3,08B | 65.536 | apache-2.0 | HellaSwag 76,15; ARC-CF 65,61; Ruler 64k 67,85 |
+| Qwen2.5-3B | ~3B | no disponible en la informacion | no disponible | Winogrande 61,41; GSM8k 70,13 |
+| Llama 3.2 3B | ~3B | no disponible en la informacion | no disponible | CommonsenseQA 60,60; Ruler 128k 71,30 |
+| Qwen3-4B-Base | ~4B | no disponible en la informacion | no disponible | MMLU-CF 47,65; HumanEval+ 54,87; GSM8k 74,14 |
 
-SmolLM3-3B destaca frente a Qwen2.5-3B y Llama3.2 3B en HellaSwag, MMLU-CF, BoolQ y en varios benchmarks multilingües (MLMM Hellaswag en español, francés, italiano y portugués). Queda por detrás de Qwen3-4B-Base en código, matemáticas y MMLU, y por detrás de Llama3.2 3B en contexto largo por encima de 64K.
+En comparacion con Qwen3-4B-Base, SmolLM3-3B-Base es mas fuerte en sentido comun y algunos benchmarks de razonamiento (HellaSwag, ARC-CF, PIQA, BoolQ), pero queda por detras en conocimiento, codigo, matematicas y ventanas largas de 128k. Frente a Llama 3.2 3B, destaca en razonamiento multilingue y en varios benchmarks de codigo y matematicas, mientras que Llama mantiene ventaja en Ruler a 64k y 128k.
 
 ## Limitaciones y advertencias
 
-- Es un modelo Base, no Instruct: no tiene instrucciones, chat template de alineación ni guardarraíles de seguridad de fábrica; requiere fine-tuning supervisado o prompts cuidados antes de uso en producción.
-- Riesgo de alucinación inherente a modelos de 3B: el conocimiento paramétrico es limitado (MMLU-CF 44,13) y no debe usarse como fuente de verdad sin verificación externa.
-- Los benchmarks publicados corresponden al modelo base sin cuantizar; las cuantizaciones Q4_K_M y Q5_K_M pueden degradar ligeramente los resultados, especialmente en tareas de código y matemáticas. No se publican mediciones de la pérdida de calidad tras cuantizar.
-- El contexto máximo de 64K es efectivo en Ruler 64K (67,85), pero el modelo pierde notablemente en configuraciones de 128K (61,03), por lo que no debe usarse por encima de la ventana declarada.
-- Idiomas: no se han publicado datos de rendimiento para árabe, chino ni ruso en la model card aunque figuran en la lista de idiomas; el soporte real en esos idiomas es, por tanto, no verificado.
-- Licencia Apache 2.0: permite uso comercial y modificaciones sin obligación de compartir derivados, pero requiere mantener avisos de licencia y de cambio. No hay restricciones específicas documentadas adicionales.
-- Tamaño de repo de 10,2 GB: la descarga completa incluye varias cuantizaciones; para solo una, seleccionar el fichero concreto.
-- No se documentan sesgos específicos ni evaluaciones de seguridad en la información proporcionada.
-- Etiquetas de razonamiento: no se mencionan etiquetas think en la model card; no hay modo de razonamiento extendido documentado.
+- Es un modelo **Base**, no instruct: no sigue instrucciones ni tiene plantilla de chat; requiere fine-tuning o un prompt de continuacion adecuado.
+- Riesgo de alucinacion inherente a un modelo de 3B con conocimiento limitado (MMLU-CF medio de 44,13).
+- Limitaciones de contexto: aunque declara 65.536 tokens, el rendimiento en Ruler cae de 76,35 a 32k hasta 67,85 a 64k y 61,03 a 128k, por lo que el contexto maximo debe usarse con cautela.
+- Rendimiento en codigo y matematicas inferior a competidores de 4B (HumanEval+ 30,48 frente a 54,87 en Qwen3-4B); no apto para tareas de programacion complejas sin ajuste.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base original y citar correctamente la autoria.
+- La calibracion de las cuantizaciones se realizo con un corpus hibrido; el impacto exacto de la cuantizacion sobre las metricas no esta publicado.
+- El repositorio ocupa 10,2 GB, aunque cada archivo GGUF individual es mucho menor; verificar el fichero concreto antes de descargar.
+- Si se despliega con contexto largo, el consumo de memoria KV cache puede exceder el de los pesos, especialmente en Q8_0.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/SmolLM3-3B-Base-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/SmolLM3-3B-Base-GGUF
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base
-- Repositorio de iQuants: https://huggingface.co/ggufvault/SmolLM3-3B-Base-i1-GGUF
+- Repositorio i1-GGUF (IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/SmolLM3-3B-Base-i1-GGUF
 - Perfil del autor: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Datasets de calibracion citados: https://huggingface.co/datasets/teknium/OpenHermes-2.5, https://huggingface.co/datasets/openai/gsm8k, https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca
+- Assets de marca: https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png

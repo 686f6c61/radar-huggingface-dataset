@@ -2,90 +2,95 @@
 
 ## Resumen
 
-meddroid-v9-second-opinion-gguf es un fine-tune de MedGemma-4B-it (Google) publicado por el usuario mehmetabak, exportado en formato GGUF Q4_K_M para ejecución offline. Se ha entrenado sobre el checkpoint CryptoGod97/meddroid-v9 con una receta de SFT multitarea orientada a producir salidas JSON estructuradas en formato "segunda opinión clínica": diagnóstico unificador de sistemas, sesgos de anclaje, redFlags accionables, códigos ICD-10 válidos, probabilidades calibradas y preguntas discriminantes.
+meddroid-v9-second-opinion-gguf es una cuantización GGUF de meddroid-v9, un modelo médico de 4B parámetros desarrollado por mehmetabak (a partir del trabajo de CryptoGod97) para el hackathon MedDroid-v9 Hackathon en su track principal de seguridad clínica. El modelo se presenta como un sistema de "segunda opinión" offline para personal clínico cualificado, diseñado para soportar decisiones diagnósticas diferenciales en entornos sin conectividad o con restricciones de privacidad.
 
-El modelo tiene 3.880.263.168 parámetros (capas de lenguaje de MedGemma-4B-it, con la torre de visión congelada; el tamaño efectivo de capas de texto es 4B). Se distribuye únicamente en inglés, bajo licencia HAI-DEF de Google complementada con restricciones del autor original, y está orientado a investigación y apoyo a la decisión clínica por profesionales cualificados. Su relevancia actual radica en que empaqueta un pipeline de validación de esquema (validator-gated) dentro del propio fine-tune y lo hace desplegable en entornos con hardware modesto gracias a la cuantización Q4_K_M.
+Técnicamente deriva de Google MedGemma-4B-it (arquitectura Gemma-3, 3.880.263.168 parámetros), con ajuste fino LoRA sobre las capas de texto mientras la torre de visión permanece congelada. Se distribuye como un único archivo Q4_K_M de 2,32 GiB (2.489.902.656 bytes), pensado para ejecutarse en Ollama o llama.cpp con configuración de generación T=0,2, top_k=40 y top_p=0,95.
 
-## Especificaciones técnicas
+Su relevancia radica en el enfoque "safety-first": el entrenamiento se orienta a maximizar la recall de diagnósticos diferenciales, la abstención explícita ante incertidumbre (campos `supported: false`), la detección de redFlags clínicas y la generación de avisos de contraindicaciones, en lugar de optimizar únicamente por precisión agregada.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only derivado de Gemma 3 / MedGemma-4B-it (torre de visión congelada, solo capas de lenguaje entrenadas) |
-| Parámetros totales | 3.880.263.168 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF Q4_K_M (exportación principal); otras cuantizaciones no disponibles |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Health AI Developer Foundations (HAI-DEF) de Google + restricciones adicionales del autor (uso no comercial libre; comercial con permiso) |
-| Formato de pesos | GGUF (Q4_K_M); repo de 7,5 GB |
+| Arquitectura | Gemma-3 (transformer, capas de texto; torre de visión congelada) |
+| Parametros totales | 3.880.263.168 (~4B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en este repo) |
+| Idiomas soportados | en (ingles) |
+| Licencia | other: health-ai-developer-foundations (HAI-DEF) de Google + condiciones adicionales de MedDroid-v9 |
+| Formato de pesos | GGUF (2.489.902.656 bytes, 2,319 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/medgemma-4b-it, un modelo multimodal médico de aproximadamente 4B parámetros construido sobre la familia Gemma 3. En esta variante solo se entrenan las capas de lenguaje; la torre de visión permanece congelada, por lo que el fine-tune es efectivamente de texto. Sobre el adaptador CryptoGod97/meddroid-v9-lora se continúa el entrenamiento con LR=3e-5, 2 épocas, pérdida de solo-respuesta mediada por `train_on_responses_only` (sin cómputo de pérdida sobre el prompt).
+El modelo base es Google MedGemma-4B-it, sobre cuya arquitectura Gemma-3 se aplica un LoRA de rango r ajustado exclusivamente a las capas de texto, dejando congelada la torre de visión. Sobre esa base, el autor describe una receta V7 "Safety-First Champion" que combina: (1) un constructor de `MedCaseReasoning` con 1.200 pares verificados, cada uno con 4-5 diagnósticos diferenciales estrictamente distintos, todos ellos mapeados a códigos ICD-10-CM 2026 de CDC/CMS mediante `simple-icd-10-cm` y un mapa de sinónimos clínicos de 55 términos; (2) 48 viñetas clínicas de seguridad escritas por clínicos (144 pares, peso 1x); (3) un 25 % de anclaje de razonamiento clínico en texto libre (450 pares del split TRAIN) para preservar recall de enfermedades raras (Top-1/Top-3/Top-5); y (4) SFT de una única época en modo response-only con LR 3,5e-05 (~112 pasos).
 
-La receta "V4 Gold-curriculum + validator-gated schema-calibrated" combina tres fuentes de datos: (1) un currículo de segunda opinión clínica autorado por clínicos (MIT) con 48 viñetas multisistema originales expandidas a 144 pares JSON validados; (2) 26 pares JSON derivados de self-distill y reranking sobre el split de entrenamiento de MedCaseReasoning (MIT, Stanford Zou Lab), filtrados y validados con meddroid_eval.validate(); y (3) 90 pares de razonamiento clínico de MedCaseReasoning como ancla para preservar cobertura diagnóstica de enfermedades raras. Aproximadamente el 78 % de las actualizaciones de gradiente corresponden al formato JSON de segunda opinión. No se reportan número total de tokens de entrenamiento ni uso explícito de RLHF/DPO en la información disponible.
+El proceso de merge utiliza un LoRA Soup mediante QR+SVD de rango r, combinando 0,42 del modelo original con 0,58 del V7, con una retención espectral del 99,891 %. Los datos provienen únicamente del split `train` de `zou-lab/MedCaseReasoning` (MIT) más las viñetas originales del autor (MIT), con garantía declarada de cero filtración (`0/20` de solapamiento con `test_cases_20`), sin APIs de docentes externos y sin PHI de pacientes. La exposición de datos de seguridad está balanceada: 465 casos sin `wd`, 212 con `wd` incorrecto marcados `supported: false`, 173 con `wd` correcto marcados `supported: true`, 350 de Call-2 `p_qt` y `redFlags` basadas en umbrales críticos de laboratorio (128 casos emergentes), preservando `["none"]` en casos electivos rutinarios.
 
 ## Capacidades
 
-- Generación de salidas JSON estructuradas con campos de diagnóstico unificador, probabilidades calibradas y `redFlags` accionables.
-- Razonamiento diagnóstico clínico multisistema con identificación de sesgos de anclaje.
-- Producción de códigos ICD-10 válidos y planes con pruebas diagnósticas costeadas en INR.
-- Formulación de preguntas clínicas discriminantes (3 por caso según la especificación del formato).
-- Detección de banderas rojas y recomendaciones urgentes (acciones inmediatas, medicamentos a suspender, pruebas a evitar).
-- Capacidad conversacional multiturno (el repositorio está etiquetado como `conversational`).
-- Capacidad multimodal heredada del base MedGemma-4B-it en la arquitectura, aunque la torre de visión no se ha reentrenado en esta versión.
-- Tool calling / function calling: no disponible en la información.
-- Soporte de agentes y multi-step reasoning: soportado parcialmente a través del esquema JSON y anchors de razonamiento; no documentado como framework de agentes.
+- Generación de texto clínico en inglés, centrada en razonamiento diagnóstico diferencial de casos.
+- Emisión estructurada de campos de soporte (`supported: true/false`) que permite advertir explícitamente cuando una hipótesis no está respaldada por la evidencia del caso.
+- Detección de banderas rojas clínicas (`redFlags`) basadas en umbrales críticos de laboratorio, con `["none"]` explícito en casos de rutina.
+- Identificación de contraindicaciones farmacológicas y pruebas que conviene evitar en viñetas de alta complejidad.
+- Soporte de casos emergentes y de consulta urgente dentro de las categorías cubiertas por el dataset ICD-10-CM 2026.
+- Formato conversacional (chat template de Gemma con token de parada `<end_of_turn>`), ejecutable en Ollama y llama.cpp.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- El modelo final se centra en texto: aunque derivado de MedGemma (que incluye torre de visión), la torre está congelada y no se documentan capacidades de visión en este paquete GGUF.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Segunda opinión diagnóstica en investigación clínica: el modelo produce un JSON estructurado con diagnóstico unificador, probabilidades calibradas y preguntas discriminantes que un clínico puede revisar caso a caso sobre viñetas de MedCaseReasoning u otros conjuntos.
-- Detección de sesgos de anclaje en literatura clínica: se puede alimentar un caso con un diagnóstico de trabajo "working" y comprobar la salida del modelo frente a diagnósticos alternativos sostenidos y no sostenidos.
-- Formación médica y simulación: los `redFlags` y las preguntas discriminantes generadas sirven para construir bancos de casos para residentes de medicina interna o urgencias.
-- Validación de esquemas en pipelines de investigación: al estar validado por `meddroid_eval.validate()`, se puede integrar como generador de propuestas que luego un validador JSON/ICD-10 filtra antes de ser añadidas a un dataset.
-- Apoyo al triaje en entornos sin conectividad: al distribuirse como GGUF Q4_K_M y pesar ~7,5 GB en el repo, cabe en portátiles o estaciones de trabajo modestas con llama.cpp para demostraciones offline.
-- Revisión de notas clínicas simuladas con coste: el modelo produce planes con 4-5 pruebas costeadas en INR, útil para ejercicios de optimización de recursos en entornos con recursos limitados.
-- Evaluación de fine-tunes de MedGemma: sirve como base cuantizada de referencia para comparar nuevos fine-tunes médicos sobre MedGemma-4B-it.
+- Segunda opinión diagnóstica offline en consultas rurales o sin conectividad: el modelo se carga en Ollama con el `Modelfile` incluido (T=0,2, top_k=40, top_p=0,95) y ofrece una lista de 4-5 diagnósticos diferenciales con códigos ICD-10-CM para que un clínico cualificado compare con su propia evaluación.
+- Triage de urgencias y detección de redFlags: con 128 casos emergentes en el entrenamiento y umbrales de laboratorio documentados, el modelo marca signos de gravedad en la entrada del paciente y sugiere priorización.
+- Apoyo a la decisión sobre farmacoterapia: los 48 casos clínicos de seguridad entrenan al modelo para señalar contraindicaciones de fármacos y pruebas inadecuadas en escenarios de alto riesgo.
+- Revisión sistemática de expedientes en investigación clínica sin salida a la nube: al ser un GGUF de 2,3 GiB con licencia médica específica, es viable ejecutarlo en estaciones aisladas sin enviar datos a terceros.
+- Segunda pasada sobre hipótesis clínicas de otros sistemas: el formato de salida con `supported: true/false` funciona como capa de verificación crítica cuando se integra con herramientas de documentación clínica existentes.
+- Formación médica y simulación de casos: las 1.200 parejas y las 48 viñetas permiten construir sesiones formativas donde el residente compara su diferencial con el del modelo y con los códigos ICD-10 verificados.
+- Generación de borradores de notas clínicas estructuradas en inglés con trazabilidad a ICD-10-CM 2026, siempre revisadas por personal sanitario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~2,5–3 GB con GGUF Q4_K_M (4B parámetros a ~4 bits por peso) más overhead de contexto.
-- GPU recomendadas: H100, A100 40GB/80GB para servir a múltiples usuarios; L4 o RTX A6000 para uso individual; RTX 4090 sobrada para un solo usuario.
-- Cabe en GPU de consumidor: sí, cualquier GPU con ≥6 GB de VRAM (RTX 3060, RTX 4060, etc.); también cabe en Apple Silicon vía llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, ejecución CPU con llama.cpp; vLLM con soporte GGUF no disponible; TGI no disponible para este formato.
-- Latencia y throughput estimados: no disponible.
+- VRAM para el GGUF Q4_K_M: aproximadamente 3,0-3,5 GiB en inferencia pura, ya que el fichero pesa 2,32 GiB y debe añadirse overhead de contexto KV.
+- Cabe en GPU de consumo: RTX 3060 (12 GB), RTX 4060 (8 GB), RTX 4070/4090; también puede ejecutarse en CPU moderna con núcleos amplios mediante llama.cpp.
+- GPU de datacenter: A100, H100 o L40S con margen amplio, aunque el tamaño del modelo no las justifica; la receta del autor se declara reproducible en T4 free-tier.
+- Opciones de despliegue: Ollama (se incluye `Modelfile`), llama.cpp con el GGUF y endpoints compatibles con la librería `gguf`. No se documenta integración con vLLM ni TGI para este paquete.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La configuración recomendada T=0,2, top_k=40, top_p=0,95 y parada en `<end_of_turn>` sugiere un uso orientado a precisión sobre latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| meddroid-v9-second-opinion-gguf | 3.880.263.168 | no disponible | GGUF Q4_K_M | HAI-DEF + restricciones MedDroid | Hugging Face (869 descargas) |
-| google/medgemma-4b-it (base) | ~4B | no disponible | safetensors | HAI-DEF | Hugging Face |
-| CryptoGod97/meddroid-v9 | no disponible | no disponible | no disponible | HAI-DEF (presumiblemente) | Hugging Face |
-| MedGemma-27B-it | 27B | no disponible | safetensors | HAI-DEF | Hugging Face |
+| meddroid-v9-second-opinion-gguf | ~4B (3.880.263.168) | no disponible | Segunda opinion clinica, seguridad y redFlags | HAI-DEF + condiciones MedDroid | GGUF en Hugging Face |
+| google/medgemma-4b-it (base) | ~4B (familia Gemma-3) | no disponible en la info disponible | Modelo medico multimodal generalista (texto + vision) | HAI-DEF | Hugging Face (Google) |
+| CryptoGod97/meddroid-v9 | no disponible | no disponible | Modelo base del que deriva la cuantizacion | no disponible | Hugging Face |
+| CryptoGod97/meddroid-v9-lora | no disponible | no disponible | Adaptador LoRA sobre MedGemma-4B-it | no disponible | Hugging Face |
 
-La ventaja diferencial de esta variante es la salida JSON validada por esquema y su empaquetado GGUF, que la hace desplegable en hardware de consumidor; frente a MedGemma-27B-it pierde capacidad paramétrica pero gana portabilidad. Frente al base medgemma-4b-it, añade entrenamiento específico de formato de segunda opinión clínica a costa de restringirse al inglés y a la tarea.
+La comparativa cuantitativa con benchmarks no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Aviso explícito del autor: no es un dispositivo médico ni produce diagnósticos; solo sirve como apoyo a la decisión para clínicos cualificados.
-- Riesgo de alucinación en códigos ICD-10, dosis y pruebas: el propio entrenamiento introduce un validador, pero no se garantiza ausencia de errores; la salida debe validarse externamente.
-- Idioma: únicamente inglés; no se ha entrenado en castellano ni en otros idiomas.
-- Licencia doble: HAI-DEF de Google restringe usos clínicos; adicionalmente el autor exige permiso para uso comercial (contacto indicado en la model card).
-- No apto para producción clínica sin supervisión médica, auditoría y validación regulatoria local.
-- La torre de visión no se ha reentrenado; las capacidades multimodales heredadas no están garantizadas ni documentadas.
-- No se ha publicado información sobre sesgos demográficos, de género o raciales del modelo.
-- La model card no incluye benchmarks ni métricas de evaluación independientes, por lo que no hay evidencia pública de mejora frente a MedGemma-4B-it.
+- El propio autor declara que el modelo es apoyo a la decisión para personal clínico cualificado y no un dispositivo médico ni un sistema de diagnóstico.
+- Licencia HAI-DEF de Google: requiere aceptar los términos de Health AI Developer Foundations y puede imponer restricciones a usos concretos.
+- Condiciones adicionales de MedDroid-v9: uso libre para investigación y no comercial; el uso comercial requiere permiso expreso (support@medicalandroid.com).
+- Solo inglés: no se documenta soporte multilingüe, lo que limita su uso en España para pacientes hispanohablantes sin traducción previa.
+- Riesgo de alucinación clínica intrínseco a un modelo de 4B; el autor mitiga con `supported: false` y salida ICD-10, pero el modelo puede generar diagnósticos plausibles no presentes en el caso.
+- Entrenado únicamente sobre el split TRAIN de MedCaseReasoning y 48 viñetas propias; sesgos heredados del dataset y del modelo base MedGemma-4B-it, incluidos sesgos demográficos y de representación de patologías raras.
+- Cobertura limitada de casos fuera de las categorías ICD-10-CM 2026 incluidas y de patologías no presentes en el dataset.
+- La torre de visión está congelada y este paquete GGUF está orientado a texto: no debe asumirse capacidad multimodal real en producción.
+- Longitud de contexto no confirmada en la documentación de este repositorio: no diseñar flujos que dependan de ventanas largas sin verificación previa.
+- En un contexto clínico real, toda salida debe ser revisada por un profesional; no se debe usar como única fuente para decisiones terapéuticas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mehmetabak/meddroid-v9-second-opinion-gguf
-- Modelo base intermedio: https://huggingface.co/CryptoGod97/meddroid-v9
+- Modelo base: https://huggingface.co/CryptoGod97/meddroid-v9
+- Adaptador LoRA: https://huggingface.co/CryptoGod97/meddroid-v9-lora
 - Modelo base original: https://huggingface.co/google/medgemma-4b-it
-- Términos Google HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
-- Hackathon MedDroid-v9 en Kaggle: https://www.kaggle.com/competitions/meddroid-v9-hackathon
-- Dataset MedCaseReasoning (Stanford Zou Lab): https://huggingface.co/datasets/zou-lab/MedCaseReasoning
+- Términos de licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Hackathon MedDroid-v9: https://www.kaggle.com/competitions/meddroid-v9-hackathon
+- Contacto comercial MedDroid: support@medicalandroid.com

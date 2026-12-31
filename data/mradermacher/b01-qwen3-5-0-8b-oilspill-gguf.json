@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/B01-Qwen3.5-0.8B-OilSpill-GGUF",
+  "slug": "mradermacher-b01-qwen3-5-0-8b-oilspill-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/B01-Qwen3.5-0.8B-OilSpill-GGUF",
+  "created_at": "2026-12-31T14:43:08.000Z",
+  "updated_at": "2026-12-31T14:43:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 0,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

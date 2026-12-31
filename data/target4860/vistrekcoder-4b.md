@@ -2,107 +2,96 @@
 
 ## Resumen
 
-VisTrekCoder-4B es un modelo de generación de código orientado a artefactos visuales, desarrollado por el usuario target4860 y afinado a partir de Qwen/Qwen3.5-4B (4.539.265.536 parámetros). Su tarea principal es, a partir de instrucciones en lenguaje natural y opcionalmente una imagen de referencia, producir un fichero de código completo (HTML, SVG, JavaScript, gráficos interactivos, etc.) que puede iterarse en turnos posteriores: el modelo recibe el historial de peticiones y el código anterior y devuelve la versión completa actualizada, manteniendo los requisitos previos.
+VisTrekCoder-4B es un modelo multimodal de generacion y edicion de codigo para artefactos visuales, desarrollado por el usuario de Hugging Face target4860. Se trata de un ajuste fino supervisado (SFT) del modelo base Qwen3.5-4B, entrenado sobre el dataset VisTrek-180K, que recibe instrucciones en ingles, imagenes de referencia opcionales y el codigo fuente de iteraciones anteriores, y devuelve un archivo fuente completo (por ejemplo HTML, SVG o JavaScript) que puede ser revisado en turnos posteriores.
 
-El modelo se apoya en el dataset de afinado VisTrek-180K y se evalúa en el VisTrekBench (concretamente VisTrekBench-Harbor), con tareas centradas en texto y centradas en visión. La ficha del Hub declara el pipeline `image-text-to-text`, lo que implica soporte de entradas multimodales imagen y texto, y está etiquetado como compatible con endpoints. Su relevancia actual radica en el uso creciente de modelos pequeños (4B) para agentes de codificación visual con edición multi-turno, donde el coste por petición y la capacidad de despliegue en un solo GPU importan.
+El modelo resuelve el problema del codigo visual iterativo: en lugar de generar fragmentos aislados, mantiene un bucle de edicion multi-turno donde el resultado de cada turno se realimenta como entrada del siguiente. Con 4.539.265.536 parametros en BF16 (9,08 GB en dos shards safetensors), esta pensado para ejecutarse en una sola GPU mediante vLLM, y forma parte de una familia junto a variantes de 9B y 27B, ademas del benchmark VisTrekBench y el dataset VisTrek-180K.
 
-El contexto máximo declarado en el ejemplo de uso es de 16.384 tokens (`max_model_len=16384`), y el repo ocupa 9,1 GB con pesos en safetensors y librería transformers. Los metadatos de licencia e idiomas no están disponibles en la información del Hub. Existen además variantes del mismo proyecto en 9B y 27B y un modelo hermano de evaluación, VisTrekBench-Harbor.
+Su relevancia actual reside en que cubre una tarea poco servida por los modelos generalistas: la generacion de visualizaciones interactivas y editables con coherencia entre turnos, con licencia Apache 2.0 y soporte de pipeline `image-text-to-text` en Transformers y vLLM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (pipeline image-text-to-text), derivada de Qwen/Qwen3.5-4B |
-| Parámetros totales | 4.539.265.536 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 16.384 tokens (valor usado en el ejemplo oficial con vLLM) |
-| Tipos de cuantización | no disponible en la model card; los pesos en safetensors permiten cuantización a otros formatos, pero no se documenta |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (repo de 9,1 GB, librería transformers) |
-| Tarea declarada | image-text-to-text |
-| Modelo base | Qwen/Qwen3.5-4B (finetune) |
-| Dataset de afinado | target4860/VisTrek-180K |
-| Benchmark asociado | target4860/VisTrekBench-Harbor |
+| Arquitectura | Transformer multimodal (base Qwen3.5-4B), pipeline image-text-to-text; detalles internos no disponibles |
+| Parametros totales | 4.539.265.536 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de vLLM configura `max_model_len=16384` |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | Ingles (unico idioma declarado) |
+| Licencia | Apache 2.0 (los datos de entrenamiento y materiales del benchmark tienen terminos separados) |
+| Formato de pesos | Safetensors, 2 shards, 9,08 GB en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Qwen/Qwen3.5-4B, un modelo multimodal de la familia Qwen3.5 que combina un encoder de visión con un decoder de texto basado en transformer. La model card no detalla la arquitectura interna de Qwen3.5-4B, por lo que se indica como no disponible cualquier detalle sobre atención lineal, decodificación especulativa o técnicas de atención empleadas más allá de lo que implica el tag `qwen3_5` y el pipeline `image-text-to-text`.
+VisTrekCoder-4B es un fine-tuning por supervisado (SFT) de Qwen3.5-4B, un modelo de arquitectura transformer con capacidad multimodal de entrada imagen-texto. La model card no detalla la arquitectura interna del backbone (numero de capas, dimensiones, mecanismo de atencion ni vision encoder), por lo que esos datos no estan disponibles. El modelo procesa tokens de imagen mediante los marcadores especiales `vision_start`, `image_pad` y `vision_end` intercalados en el contenido del usuario.
 
-El entrenamiento se realizó sobre el dataset VisTrek-180K, diseñado específicamente para la generación y edición de código de artefactos visuales, con datos multi-turno (tag `multi-turn`) donde cada respuesta es un fichero fuente completo y las ediciones posteriores conservan requisitos anteriores. No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF, DPO o similares. El prompt de sistema recomendado en la model card ("Return only the complete updated source file, without Markdown fences or explanations") y el uso de las etiquetas think en el formato de plantilla (ChatML de Qwen, `<|im_start|>` / `<|im_end|>`) indican que el modelo se entrenó para seguir el formato conversacional de Qwen con modo de razonamiento. Las entradas de imagen se insertan mediante los tokens especiales de visión (`<|vision_start|><|image_pad|><|vision_end|>`) y se pasan como `multi_modal_data` en vLLM.
+El entrenamiento se realizo sobre el dataset VisTrek-180K, orientado a generacion y edicion de programas visuales en multiples turnos. No se especifican el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO; la model card solo indica que los pesos fueron modificados mediante supervisado (SFT). La salida del modelo es siempre un archivo fuente completo, sin bloques Markdown ni explicaciones, disenado para que el turno siguiente pueda recibirlo como contexto de edicion. El prompt de ejemplo incluye etiquetas think vacias en el turno del asistente, lo que sugiere soporte para modo de razonamiento del modelo base, aunque no se documenta su uso.
 
 ## Capacidades
 
-- Generación de código para artefactos visuales: HTML, SVG, JavaScript, gráficos interactivos y visualizaciones basadas en datos, con fichero completo por respuesta.
-- Edición multi-turno: ante una petición de cambio, devuelve el fuente completo actualizado conservando los requisitos anteriores (colores, tooltips, orden) si no se han sustituido explícitamente.
-- Modo conversacional en formato ChatML de Qwen con soporte de etiquetas think para razonamiento explícito.
-- Entrada multimodal: admite una imagen de referencia para guiar la edición o generación, mediante tokens de visión y el `multi_modal_data` de vLLM.
-- Pensado para agentes de codificación: la model card describe el modelo como "visualization coding agent"; no se documenta soporte explícito de tool calling o function calling.
-- Soporte de edición condicionada por instrucciones precisas sobre el resultado visual (orden, paleta, tooltips), siempre que se mantenga el historial y el fuente anterior en la petición.
-- Capacidad de generación de código en un único fichero autocontenido, lo que facilita su ejecución en un entorno aislado y la verificación del resultado renderizado.
-- Capacidades multilingües: no disponibles (los idiomas no están declarados en el Hub).
-- No se documentan capacidades de audio, vídeo ni agentes con planificación multi-paso más allá del bucle de edición turno a turno.
+- Generacion de codigo para artefactos visuales: graficos SVG, graficos interactivos, paginas HTML y visualizaciones con tooltips, colores y ordenaciones.
+- Edicion de codigo multi-turno: recibe las peticiones anteriores y el ultimo codigo fuente para revisar el resultado preservando requisitos previos.
+- Entrada multimodal: acepta imagenes de referencia opcionales junto a la instruccion de texto.
+- Generacion de archivo completo: devuelve un unico archivo fuente (por ejemplo `/app/submission.html`) listo para evaluar.
+- Modo conversacional con formato de chat estilo Qwen (`im_start`/`im_end`) y etiquetas think.
+- Compatibilidad con vLLM (incluido `tensor_parallel_size` y `multi_modal_data`) y con Transformers.
+- Endpoints compatibles segun los tags del Hub.
+- Soporte de tool calling / function calling: no disponible (no se documenta).
+- Capacidades de agentes y razonamiento multi-paso: no disponible (el flujo es iterativo por turnos, pero no se declara soporte de agentes).
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Edición interactiva de gráficos en una aplicación web: el modelo recibe la petición inicial ("dibuja un gráfico de barras SVG con A=8, B=17, C=12 y tooltips") y las peticiones posteriores ("ordena de forma descendente manteniendo color y tooltip por categoría"), devolviendo siempre el HTML completo. Es adecuado porque está entrenado para preservar requisitos entre turnos.
-- Agente de codificación visual integrado en un editor: el usuario describe el artefacto que quiere y lo modifica por turnos; el modelo devuelve un único fichero sin explicaciones ni fences de Markdown, listo para escribir en disco y renderizar en un entorno aislado.
-- Generación de visualizaciones bajo demanda a partir de una imagen de referencia: si el usuario aporta una captura del gráfico o pantalla deseada, el modelo puede usarla como guía mediante los tokens de visión y el soporte `multi_modal_data` de vLLM para reproducir o adaptar el diseño.
-- Automatización de prototipos de dashboards y tarjetas visuales: dado que cada respuesta es un fichero HTML/SVG autocontenido, se puede integrar en pipelines que renderizan y comparan visualmente el resultado tras cada petición, con contexto de hasta 16.384 tokens para peticiones largas y fuentes extensos.
-- Evaluación de modelos de código visual en entornos de investigación: el modelo forma parte de un ecosistema con VisTrek-180K y VisTrekBench-Harbor, y las variantes 4B/9B/27B permiten estudiar escalado de tamaño con el mismo entrenamiento; sirve como modelo de referencia de 4B en estudios de rendimiento por coste.
-- Despliegue en entornos con recursos limitados: al ser un modelo de 4B con pesos safetensors de 9,1 GB, puede ejecutarse en una única GPU con vLLM (`tensor_parallel_size=1`) para casos de edición de visualizaciones en herramientas internas o prototipos educativos.
-- Asistencia en la creación de widgets y gráficos embebidos en documentación técnica: la instrucción de devolver solo el fichero completo sin markdown simplifica el post-procesado y la integración en generadores de sitios o pipelines de CI.
+- Generacion de graficos interactivos para dashboards: el modelo genera un HTML con SVG o JavaScript a partir de una peticion en lenguaje natural; es adecuado porque devuelve el archivo completo y permite iterar sobre el mismo sin reescribir el prompt desde cero.
+- Edicion iterativa de visualizaciones: el usuario pide cambiar la ordenacion, los colores o los tooltips y el modelo recibe el historial de peticiones y el ultimo codigo fuente, de modo que conserva los requisitos previos.
+- Replicacion de disenos a partir de imagenes de referencia: con una captura o mockup como imagen de entrada, el modelo puede generar el codigo visual correspondiente; util para prototipado rapido de interfaces y graficos.
+- Prototipado de componentes web en un pipeline de CI: como la salida es un archivo fuente unico y determinista con `temperature=0`, se puede integrar en un paso automatizado que genera artefactos y los valida en un entorno aislado.
+- Generacion de graficos para informes y documentacion tecnica: el modelo produce visualizaciones autocontenidas a partir de datos en texto, reduciendo la dependencia de librerias externas en el resultado.
+- Investigacion sobre edicion de codigo multimodal: el checkpoint, el dataset VisTrek-180K y el benchmark VisTrekBench sirven como base para experimentos de evaluacion y reproduction.
+- Asistencia en el bucle de desarrollo de visualizaciones: el desarrollador envia el codigo actual y una peticion de cambio, y el modelo devuelve la nueva version completa, evitando aplicar manualmente diffs.
 
 ## Benchmarks y rendimiento
 
-La model card incluye dos figuras enlazadas con los resultados de VisTrekBench (Table 3, tareas centradas en texto; Table 4, tareas centradas en visión), pero los valores numéricos no están transcritos en la información disponible: solo se referencian imágenes PNG en el repositorio VisTrekBench-Harbor.
+La model card referencia resultados del benchmark VisTrekBench mediante dos imagenes (Table 3 para tareas centradas en texto y Table 4 para tareas centradas en vision) alojadas en el dataset VisTrekBench-Harbor. Esas tablas no estan transcritas en el texto disponible, por lo que no se dispone de cifras numericas legibles.
 
-| Benchmark | Resultado de VisTrekCoder-4B | Fuente |
-|---|---|---|
-| VisTrekBench, tareas centradas en texto (Table 3) | no disponible en texto; figura enlazada en la model card | target4860/VisTrekBench-Harbor |
-| VisTrekBench, tareas centradas en visión (Table 4) | no disponible en texto; figura enlazada en la model card | target4860/VisTrekBench-Harbor |
-| MMLU, HumanEval, GSM8K y otros benchmarks de propósito general | no disponible | no publicados en la información proporcionada |
-
-No se han publicado resultados de benchmarks numéricos en la información disponible más allá de las figuras referenciadas del VisTrekBench.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos completos en safetensors suman 9,1 GB de repo para 4.539.265.536 parámetros; en punto flotante de 16 bits el modelo pesa aproximadamente 9 GB. No se documentan cuantizaciones oficiales, pero el tamaño es compatible con GPU de 16-24 GB en precisión nativa y con cuantizaciones a 8 o 4 bits en GPUs de 8-12 GB (estimación no confirmada por el autor).
-- GPU recomendadas: el ejemplo oficial funciona con `tensor_parallel_size=1` en una única GPU; NVIDIA RTX 4090 (24 GB), RTX 5090, A100 40/80 GB o H100 son opciones razonables para inferencia con el contexto de 16.384 tokens. No hay datos específicos de rendimiento por GPU.
-- Cabida en GPU de consumo: por tamaño de pesos (≈9 GB en fp16), es viable en RTX 3090/4090, RTX 4080/5080 de 16 GB o superiores; en GPUs de 8 GB solo con cuantización no documentada por el autor.
-- Opciones de despliegue: la model card y el quick start utilizan vLLM como motor principal, con `max_model_len=16384` y soporte de `multi_modal_data` para imagen. El tag `endpoints_compatible` indica compatibilidad con endpoints del Hub. No se mencionan llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput estimados: no disponibles; el autor no publica mediciones de latencia o tokens por segundo.
+- VRAM estimada para inferencia: los pesos en BF16 ocupan 9,08 GB; con `max_model_len=16384` y margen para cache KV y buffers de imagen se estima un requisito en torno a 12-16 GB en BF16 (estimacion propia, no confirmada por el autor).
+- GPU recomendadas: no especificadas por el autor; el ejemplo oficial usa una GPU con `tensor_parallel_size=1` y `max_model_len=16384`, por lo que cualquier GPU con 16 GB o mas deberia cubrir el caso base.
+- Cabe en consumer GPU: si, previsiblemente en RTX 4090 (24 GB) y tarjetas de 16 GB o superiores; no confirmado por el autor.
+- Opciones de despliegue: vLLM (documentado con ejemplo de codigo), Transformers; no se menciona soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| VisTrekCoder-4B | 4.539.265.536 | 16.384 tokens (en ejemplo oficial) | Generación y edición de código de artefactos visuales, multimodal imagen-texto | no disponible | Hugging Face (target4860) |
-| VisTrekCoder-9B | no disponible | no disponible | Misma tarea, variante mayor del mismo proyecto | no disponible | Hugging Face (target4860) |
-| VisTrekCoder-27B | no disponible | no disponible | Misma tarea, variante mayor del mismo proyecto | no disponible | Hugging Face (target4860) |
-| Qwen/Qwen3.5-4B | no disponible (modelo base de la familia Qwen3.5-4B) | no disponible | Modelo general multimodal, base del fine-tuning | no disponible en la información | Hugging Face (Qwen) |
+| VisTrekCoder-4B | 4,54 B | no disponible (ejemplo a 16K) | Apache 2.0 | Hugging Face | Ajuste fino de Qwen3.5-4B para codigo visual iterativo |
+| VisTrekCoder-9B | no disponible | no disponible | no disponible | Hugging Face (mismo autor) | Variante de 9B de la misma familia |
+| VisTrekCoder-27B | no disponible | no disponible | no disponible | Hugging Face (mismo autor) | Variante de 27B de la misma familia |
+| Qwen/Qwen3.5-4B | no disponible | no disponible | no disponible | Hugging Face | Modelo base a partir del cual se ha ajustado VisTrekCoder-4B |
 
-No se aportan en la información disponible comparativas de rendimiento numérico del VisTrekCoder-4B con modelos externos de la categoría de codificación visual (por ejemplo, Qwen2.5-Coder-VL o similares); las figuras de VisTrekBench comparan posiblemente con modelos de referencia, pero los valores no se pueden transcribir sin el contenido de las imágenes.
+No se han proporcionado datos comparativos de rendimiento frente a modelos de terceros en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si se permite uso comercial, redistribución o modificación; hay que consultar el repositorio antes de usarlo en producción.
-- Idiomas no declarados: se desconoce qué idiomas soporta de forma fiable; el prompt de ejemplo y la tarea están en inglés.
-- Ausencia de benchmarks numéricos: solo hay figuras enlazadas de VisTrekBench y no hay resultados en benchmarks estándar (HumanEval, MMLU, GSM8K), lo que dificulta evaluar su calidad general frente a alternativas.
-- Riesgo de alucinación de código: aunque se recomienda ejecutar los programas en un entorno aislado y verificar el resultado renderizado tras cada edición, la card no documenta métricas de fiabilidad ni tasas de error de ejecución.
-- Dependencia del historial completo: las ediciones dependen de incluir las peticiones previas y el fuente anterior en el prompt; su omisión puede perder requisitos, y el contexto de 16.384 tokens limita la longitud de historiales y ficheros acumulados.
-- Formato de salida estricto: el modelo espera que se le indique devolver solo el fichero completo sin fences ni explicaciones; fuera de ese prompt de sistema puede producir explicaciones o markdown no deseado (comportamiento no verificado en la información).
-- Datos de entrenamiento no auditables: no se publica composición de VisTrek-180K, ni sesgos, ni filtros de calidad o seguridad; los sesgos visuales o culturales de los datos de entrada no se documentan.
-- Uso en imagen: el soporte de imagen depende de la inserción manual de tokens de visión y del `multi_modal_data` de vLLM; no se documenta compatibilidad de imagen con otros motores ni con la API de transformers directa.
-- Poca tracción en el Hub: 25 descargas y 0 likes en la fecha de la ficha; el registro de mantenimiento y soporte del autor es limitado.
+- Sesgos conocidos: no documentados por el autor.
+- Riesgo de alucinacion: al generar codigo fuente completo sin ejecutarlo, el modelo puede producir programas que no renderizan o que no cumplen la peticion; la model card recomienda ejecutar los programas en un entorno aislado y comprobar el resultado tras cada edicion.
+- Idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta demostrado.
+- Ambito: el modelo esta especializado en codigo visual y de edicion multi-turno; su comportamiento en tareas de codigo general o razonamiento no se documenta.
+- Licencia: los pesos son Apache 2.0, pero los datos de entrenamiento y los materiales del benchmark tienen terminos separados que hay que revisar antes de uso comercial.
+- Ejecucion de codigo: el modelo no incluye sandbox; la ejecucion de la salida es responsabilidad del usuario y requiere aislamiento.
+- Seguridad de prompts: los ejemplos usan tokens especiales y un formato de chat concreto; insertar contenido no confiable en el historial puede afectar a la salida.
+- Sin datos de contexto: la longitud de contexto real del checkpoint no esta declarada; el valor de 16384 del ejemplo de vLLM es una configuracion de despliegue, no una especificacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/target4860/VisTrekCoder-4B
-- Dataset de afinado VisTrek-180K: https://huggingface.co/datasets/target4860/VisTrek-180K
-- Benchmark VisTrekBench-Harbor: https://huggingface.co/datasets/target4860/VisTrekBench-Harbor
-- Figura Table 3 (tareas centradas en texto): https://huggingface.co/datasets/target4860/VisTrekBench-Harbor/resolve/main/figures/table-3.png
-- Figura Table 4 (tareas centradas en visión): https://huggingface.co/datasets/target4860/VisTrekBench-Harbor/resolve/main/figures/table-4.png
-- Variante 9B: https://huggingface.co/target4860/VisTrekCoder-9B
-- Variante 27B: https://huggingface.co/target4860/VisTrekCoder-27B
 - Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
+- Dataset VisTrek-180K: https://huggingface.co/datasets/target4860/VisTrek-180K
+- Benchmark VisTrekBench-Harbor: https://huggingface.co/datasets/target4860/VisTrekBench-Harbor
+- Variante de 9B: https://huggingface.co/target4860/VisTrekCoder-9B
+- Variante de 27B: https://huggingface.co/target4860/VisTrekCoder-27B
+- Licencia: https://huggingface.co/target4860/VisTrekCoder-4B/blob/main/LICENSE

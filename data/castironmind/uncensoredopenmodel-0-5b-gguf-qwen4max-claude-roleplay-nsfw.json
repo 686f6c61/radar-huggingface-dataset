@@ -67,16 +67,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - ethanplusai/sellbird: Sellbird (formerly Harvey): the open ...",
-      "url": "https://github.com/ethanplusai/sellbird",
-      "snippet": "Sellbird (formerly Harvey): the open-source outreach platform that runs on your Claude or ChatGPT plan. Finds companies and …Read more"
-    },
-    {
-      "title": "ChatGPT和Claude为什么不让中国人用？ - 知乎",
-      "url": "https://www.zhihu.com/question/2064292826947522763",
-      "snippet": "ChatGPT是由OpenAI推出的一款AI聊天对话机器人，能够进行自然语言交互，帮助用户完成问答、写作、编程等多种任务。"
-    }
-  ]
+  "sources": []
 }

@@ -1,109 +1,100 @@
 # netprojects/Qwen3.8-27B-super-adapter-LayerFit-MLX-2bit
 
 ## Resumen
+Qwen3.8-27B-super-adapter-LayerFit-MLX-2bit es una cuantización de 2 bits en formato MLX del modelo harness-hub/Qwen3.8-27B-super-adapter, una fusión de los adaptadores de agentes de codificación pi, Hermes y OpenCode sobre la base Qwen3.8-27B. Lo publica netprojects (Paris Michalas, NetProjects) y está orientado a ejecución local en Apple Silicon, con un tamaño en disco de 9,1 GB que permite cargarlo en Macs de 16 GB.
 
-Qwen3.8-27B super-adapter LayerFit MLX 2-bit es una cuantizacion de 2 bits en formato MLX del modelo harness-hub/Qwen3.8-27B-super-adapter, publicada por netprojects (Paris Michalas). El modelo base es a su vez una fusion de tres adaptadores de agente de codigo (pi, Hermes y OpenCode) sobre Qwen3.8-27B, de modo que un unico modelo cubre varios arneses de agente. Esta build traslada ese modelo a Apple Silicon con un presupuesto de 9,1 GB en disco, pensado para Macs de 16 GB de memoria unificada.
+La particularidad del build es LayerFit, una búsqueda de precisión por capa que reparte el presupuesto de bits entre los bloques MLP, atención, atención lineal, embeddings y cabeza de salida en lugar de aplicar la misma precisión a todas las capas. En el harness del autor, con el mismo tamaño de archivo, la concordancia Top-1 con bf16 sube del 68,1% al 76,5% y el error KL baja un 45% (de 0,6794 a 0,3721). El modelo es solo texto (torre de visión eliminada), conserva una ventana de 262K tokens y no incluye cabeza MTP en esta variante de 2 bits.
 
-La innovacion principal es LayerFit, una busqueda de precision mixta por capa que asigna mas bits a las partes del modelo que mas degradan a baja precision (bloques MLP, atencion, atencion lineal, embeddings y cabeza de salida) y menos a las que toleran mejor la cuantizacion. Segun el autor, con el mismo tamano que un 2 bits estandar, LayerFit sube la concordancia top-1 con el modelo bf16 del 68,1 % al 76,5 % y reduce la divergencia KL de 0,6794 a 0,3721.
+Es relevante porque demuestra que un modelo fusionado de 27B orientado a agentes y programación puede caber en portátiles Mac de 16 GB manteniendo una coincidencia razonable con el original en bf16, y porque el formato es MLX estándar, cargable con mlx-lm, mlx-vlm y LM Studio sin conversiones adicionales. A finales de 2026 acumula 650 descargas y 0 likes.
 
-El resultado es un modelo de 26.895.998.464 parametros (unos 26,9 mil millones), solo texto (se elimina la torre de vision para caber en 16 GB), con 262K tokens de contexto y sin cabeza MTP en esta build. La licencia es Apache-2.0 y los pesos se distribuyen en safetensors para la libreria mlx-lm.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3.5 (tag qwen3_5) con atencion lineal; cuantizacion mixta por capa LayerFit |
-| Parametros totales | 26.895.998.464 (26,9 mil millones) |
+| Arquitectura | no disponible (tag de arquitectura: qwen3_5; transformer con bloques de atención lineal según la receta LayerFit) |
+| Parametros totales | no disponible (etiqueta nominal 27B en el nombre; recuento no verificado) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.000 tokens (262K) |
-| Tipos de cuantizacion | 2 bits con receta mixta por capa (LayerFit); el autor publica tambien builds de 2,5, 3, 4, 6 y 8 bits |
-| Idiomas soportados | no disponible (la model card no lista idiomas; el arnes de evaluacion incluye pasajes en ingles, otros idiomas, codigo, tool calls y matematicas) |
+| Longitud de contexto | 262K tokens |
+| Tipos de cuantizacion | 2 bits mixta por capa (LayerFit); existen builds 2.5, 3, 4, 6 y 8 bits del mismo modelo |
+| Idiomas soportados | no disponible (el harness de evaluación incluye inglés, otros idiomas, código, tool calls y matemáticas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (repo de 9,1 GB) |
+| Formato de pesos | MLX, safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo es una cuantización de pesos de harness-hub/Qwen3.8-27B-super-adapter, que a su vez es la fusión de tres adaptadores de agentes de codificación (pi, Hermes y OpenCode) sobre Qwen3.8-27B. La model card no detalla la arquitectura interna más allá del tag qwen3_5 y de mencionar bloques de "linear-attention" entre los componentes analizados por LayerFit, junto con MLP, atención, embeddings y cabeza de salida.
 
-El modelo base es un transformer de la familia Qwen3.5 (etiqueta qwen3_5) que combina bloques de atencion estandar con bloques de atencion lineal, segun se deduce de la descripcion de la receta LayerFit, que menciona explicitamente "every layer's MLP, attention and linear-attention blocks". Sobre el modelo Qwen3.8-27B, harness-hub fusiono tres adaptadores orientados a agentes de codigo (pi, Hermes y OpenCode) para obtener un unico modelo que funciona con varios arneses de agente.
-
-Esta publicacion no reentrena el modelo: aplica una cuantizacion post-entrenamiento de 2 bits con asignacion de bits por capa. El autor indica que la receta de bits es la que LayerFit encontro para la base Qwen3.8-27B y se revalido sobre este modelo; la receta exacta esta en el fichero `layerfit-recipe.json` del repositorio. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo original. Esta build elimina la torre de vision y la cabeza MTP (multi-token prediction), que segun el autor no aporta a 2 bits.
+El proceso de cuantización LayerFit mide cuánto sufre cada bloque del modelo al bajar a pocos bits y distribuye un presupuesto fijo de bits donde el impacto es mayor. La receta de bits empleada es la calculada por LayerFit para la base Qwen3.8-27B y revalidada sobre esta fusión; está publicada en el archivo `layerfit-recipe.json` del repositorio. El harness de evaluación usa solo pesos de lenguaje frente a la fusión bf16 del propio autor, con pasajes en inglés, otros idiomas, código, tool calls y matemáticas. No se indica en la información disponible qué datos de entrenamiento, RLHF o DPO se usaron para el modelo base ni el número de tokens.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multi-turno con ventana de 262K tokens.
-- Razonamiento con modo thinking (la model card reporta "Thinking 2/2: pass").
-- Generacion de codigo y tareas de agente de codigo, gracias a la fusion de los adaptadores pi, Hermes y OpenCode.
-- Tool calling y function calling (la model card reporta "Tool call and coding 2/3: pass").
-- Aritmetica y razonamiento matematico basico (GSM8K-50: 43/50 con thinking desactivado).
-- Capacidades multilingues: no disponibles de forma explicita; el arnes de evaluacion del autor incluye pasajes en varios idiomas.
-- Solo texto: no procesa imagenes en esta build (torre de vision eliminada).
-- Sin soporte de audio indicado.
+- Generación de texto solo de idioma natural y código: el build es text-only, con la torre de visión eliminada para ajustarse a 16 GB de memoria.
+- Razonamiento en modo thinking: el propio autor reporta 2/2 pruebas de thinking superadas; no se especifican aquí los literales de etiquetas que usa la model card.
+- Tool calling y function calling: reportado como pass en 2/3 pruebas de tool call y coding.
+- Agentes de codificación para varios harness: al estar fusionados los adaptadores de pi, Hermes y OpenCode, el modelo está pensado para distintos entornos de agente.
+- Contexto largo de hasta 262K tokens, adecuado para repositorios y conversaciones extensas.
+- Matemáticas elementales: GSM8K-50 con thinking desactivado da 43/50 según el autor.
+- Soporte multilingüe: no se documenta la lista de idiomas; el harness de evaluación cubre inglés y otros idiomas.
 
 ## Casos de uso
-
-- Asistente de codigo en local para Macs de 16 GB: el modelo cabe en 9,1 GB y se ejecuta con mlx-lm o LM Studio, lo que permite autocompletado, explicacion y refactorizacion de codigo sin enviar el codigo a la nube.
-- Agente de terminal o IDE con tool calling: los adaptadores fusionados (pi, OpenCode) estan pensados para arneses de agente, de modo que el modelo puede invocar herramientas, leer ficheros y ejecutar pasos multi-etapa en un pipeline de desarrollo.
-- Revision de pull requests y generacion de parches: con 262K de contexto puede ingerir varios ficheros y el diff completo en una sola pasada y proponer cambios coherentes.
-- Prototipado de agentes en Apple Silicon: util para desarrolladores que quieren probar flujos de agente (ReAct, tool use) sin GPU dedicada, aprovechando la memoria unificada del Mac.
-- Analisis de documentacion tecnica extensa: la ventana de 262K permite resumir o consultar manuales y especificaciones largas manteniendo el contexto.
-- Tareas de razonamiento y matematicas en local con modo thinking: adecuado para experimentos academicos o demos donde no se puede usar un servicio en la nube por privacidad.
-- Educacion y experimentacion con cuantizacion: el repositorio incluye la receta LayerFit, lo que permite estudiar el efecto de la precision mixta por capa en un modelo de ~27B.
+- Asistente de código local en un Mac de 16 GB: con 9,1 GB en disco y formato MLX estándar, se carga con mlx-lm o LM Studio sin conversiones, y los adaptadores de pi, Hermes y OpenCode permiten usarlo con distintos harness de agente sin reentrenar.
+- Revisión de repositorios completos: la ventana de 262K tokens permite pasar grandes cantidades de contexto de código para detectar cambios o generar parches en un solo paso.
+- Automatización con tool calling: las pruebas del autor muestran que el modelo emite tool calls y genera código de forma correcta en 2 de 3 pruebas; es utilizable en pipelines que invocan funciones o editores.
+- Prototipado de agentes multi-paso: el modo thinking con 2/2 pruebas superadas lo hace apto para razonamiento encadenado en entornos de agente de codificación, siempre con la cautela de que la cuantización de 2 bits reduce la fidelidad frente a bf16.
+- Resolución de problemas matemáticos y ejercicios: con GSM8K-50 en 43/50 sin thinking, sirve para asistencia educativa o verificación de cálculos simples en local.
+- Uso sin conexión y confidencialidad de datos: al ejecutarse en Apple Silicon con MLX, no requiere enviar código ni conversaciones a servicios externos, lo que encaja en entornos con restricciones de privacidad.
+- Escenarios de contexto extremo en portátil: la ventana de 262K permite resumir o consultar documentos largos, aunque en 16 GB conviene mantener prompts moderados según el propio autor.
 
 ## Benchmarks y rendimiento
+Los únicos datos disponibles son los publicados por el autor de la cuantización, no por el publisher del modelo base:
 
-| Prueba (segun el autor) | Resultado |
+| Prueba | Resultado |
 |---|---|
-| GSM8K-50, thinking off | 43/50 |
-| Tool call y coding | 2/3 (pass) |
-| Thinking | 2/2 (pass) |
-| Concordancia top-1 con bf16 (2 bits estandar) | 68,1 % |
-| Concordancia top-1 con bf16 (LayerFit 2 bits) | 76,5 % |
-| Divergencia KL con bf16 (2 bits estandar) | 0,6794 |
-| Divergencia KL con bf16 (LayerFit 2 bits) | 0,3721 (45 % menor) |
+| Concordancia Top-1 con bf16 (2 bits estándar, mismo tamaño) | 68,1% |
+| Concordancia Top-1 con bf16 (LayerFit 2 bits) | 76,5% |
+| Error KL (2 bits estándar) | 0,6794 |
+| Error KL (LayerFit 2 bits) | 0,3721 (45% menor) |
+| GSM8K-50 thinking off | 43/50 |
+| Tool call y coding | 2/3 pass |
+| Thinking | 2/2 pass |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval u otros benchmarks estandar para esta build. El autor remite a la model card del modelo base para los resultados del publicador.
+El harness de evaluación cubre pesos de lenguaje frente a la fusión bf16 de harness-hub/Qwen3.8-27B-super-adapter, con pasajes en inglés, otros idiomas, código, tool calls y matemáticas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible; el autor remite a la model card del publisher para sus propias cifras.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada: 9,1 GB de pesos; el autor recomienda que la descarga no supere en torno al 60 % de la memoria del equipo, por lo que esta build esta pensada para Macs de 16 GB.
-- GPU: exclusivamente Apple Silicon (MLX). No es una build para CUDA ni para GPU dedicadas tipo A100, H100 o RTX 4090.
-- Cabe en consumer: si, en Macs de 16 GB; el autor ofrece builds de 2,5 bits (11,5 GB) para 16 GB en modo stretch, 3 bits (13,1 GB) para 24 GB, 4 bits (16,5 GB) para 32 GB y 6/8 bits para 48 GB o mas.
-- Despliegue: mlx-lm (comando `mlx_lm.generate`), mlx-vlm y LM Studio, segun la model card.
-- Ajuste opcional: `sudo sysctl iogpu.wired_limit_mb=12800` para ampliar el limite de memoria de la GPU (se pierde al reiniciar).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/unified memory: 9,1 GB en disco; el autor lo indica como build para Macs de 16 GB, con la descarga como máximo un 60% de la memoria del sistema. Para el build 2.5 bits se explica que se puede forzar más memoria GPU con `sudo sysctl iogpu.wired_limit_mb=12800`, pero ese ajuste es para el stretch de 2.5 bits, no para este 2-bit.
+- GPUs: diseño para Apple Silicon (MLX). No hay soporte de CUDA indicado; para NVIDIA habría que convertir a GGUF.
+- Consumer GPU: cabe en Macs de 16 GB, 24 GB, 32 GB y superiores; no se reporta ejecución en GPUs NVIDIA consumer.
+- Opciones de despliegue: mlx-lm (`mlx_lm.generate --model netprojects/Qwen3.8-27B-super-adapter-LayerFit-MLX-2bit --prompt "Hello"`), mlx-vlm (aunque el build es text-only) y LM Studio, todos con formato MLX estándar.
+- Latencia y throughput: no disponibles.
+- Alternativas del mismo autor: build 2.5-bit (11,5 GB, stretch para 16 GB), 3-bit (13,1 GB, 24 GB), 4-bit (16,5 GB, 32 GB), 6-bit y 8-bit para 48 GB o más.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Formato | Tamaño | Contexto | Concordancia con bf16 / rendimiento reportado | Licencia |
 |---|---|---|---|---|---|
-| Qwen3.8-27B super-adapter LayerFit MLX 2-bit (esta build) | 26,9 mil M | 262K | 2 bits mixto, 9,1 GB | Apache-2.0 | MLX, solo Apple Silicon |
-| Qwen3.8-27B super-adapter LayerFit MLX 4-bit | 26,9 mil M | 262K | 4 bits, 16,5 GB | Apache-2.0 | MLX, Macs de 32 GB |
-| Qwen3.8-27B super-adapter MLX 6-bit / 8-bit | 26,9 mil M | 262K | 6/8 bits | Apache-2.0 | MLX, Macs de 48 GB o mas |
-| harness-hub/Qwen3.8-27B-super-adapter (base) | 26,9 mil M | no disponible | bf16 (sin cuantizar) | Apache-2.0 | Pesos completos, requiere mas memoria |
+| Este build (LayerFit MLX 2-bit) | MLX 2 bits | 9,1 GB | 262K | Top-1 76,5%, KL 0,3721; GSM8K-50 43/50 | Apache-2.0 |
+| Qwen3.8-27B-super-adapter-LayerFit-MLX-2.5bit | MLX 2,5 bits | 11,5 GB | 262K | no disponible | Apache-2.0 |
+| Qwen3.8-27B-super-adapter-LayerFit-MLX-4bit | MLX 4 bits | 16,5 GB | 262K | no disponible | Apache-2.0 |
+| Qwen3.8-27B-super-adapter (bf16, publisher) | safetensors bf16 | no disponible | no disponible | referencia bf16 del harness | Apache-2.0 |
 
-No se dispone de datos para comparar con modelos de otros fabricantes de la misma categoria en la informacion proporcionada.
+No se dispone de cifras de otros modelos de la misma categoría fuera de la familia LayerFit en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion a 2 bits degrada la calidad respecto al bf16: la concordancia top-1 con el modelo original es del 76,5 %, no del 100 %.
-- Solo texto: la torre de vision se ha eliminado, por lo que no puede procesar imagenes.
-- Sin cabeza MTP en esta build; el autor indica que a 2 bits no aporta.
-- La evaluacion reportada es limitada (GSM8K-50 y pruebas de tool call y thinking); no hay benchmarks estandar publicados para esta build.
-- Riesgo de alucinacion inherente a un modelo de ~27B cuantizado a 2 bits; conviene validar las salidas en produccion.
-- Idiomas soportados no documentados; el rendimiento fuera del ingles y del codigo no esta medido.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia Apache-2.0 permite uso comercial, pero el autor declara no estar afiliado a Alibaba Cloud, al equipo de Qwen ni a harness-hub; conviene revisar LICENSE y NOTICE del repositorio.
-- Dependencia de Apple Silicon: no se puede ejecutar en CUDA ni en GPU dedicadas sin reconvertir los pesos.
-- En Macs de 16 GB, los prompts largos pueden agotar la memoria; el autor recomienda limitar el prompt a unos miles de tokens.
+- La cuantización de 2 bits reduce la fidelidad: incluso con LayerFit, la concordancia Top-1 con bf16 es del 76,5%, por lo que una cuarta parte de las predicciones de siguiente token difieren del original en el harness del autor.
+- Sin capacidad de visión: la torre de visión se eliminó en este build; no puede procesar imágenes.
+- Sin cabeza MTP: el autor indica que a 2 bits no ayuda y se omitió; no se debe esperar aceleración especulativa por esa vía.
+- Idiomas: no se documenta cobertura multilingüe; el trabajo y las pruebas se centran en inglés, aunque el harness incluye otros idiomas.
+- Riesgo de alucinación: no cuantificado; el modo thinking y el tool calling pueden fallar ocasionalmente (2/3 en tool call y coding según el autor).
+- Licencia Apache-2.0 con archivos LICENSE y NOTICE; no se indican restricciones adicionales, pero es recomendable revisar el NOTICE al redistribuir.
+- Memoria: en Macs de 16 GB hay que dejar margen para macOS y prompts largos; el autor cifra la descarga en un máximo aproximado del 60% de la memoria.
+- Mantenimiento: es un build de terceros (NetProjects) no afiliado a Alibaba Cloud, al equipo Qwen ni a harness-hub; conviene validar contra la model card original del publisher.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-LayerFit-MLX-2bit
-- Modelo base: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
-- Build de 2,5 bits: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-LayerFit-MLX-2.5bit
-- Build de 3 bits: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-LayerFit-MLX-3bit
-- Build de 4 bits: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-LayerFit-MLX-4bit
-- Build de 6 bits: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-MLX-6bit
-- Build de 8 bits: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-MLX-8bit
-- Coleccion LayerFit MLX builds: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
+- Repositorio en Hugging Face: https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-LayerFit-MLX-2bit
+- Modelo base (fusión de adaptadores): https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
+- Build 2.5-bit (stretch para 16 GB): https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-LayerFit-MLX-2.5bit
+- Build 3-bit (24 GB): https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-LayerFit-MLX-3bit
+- Build 4-bit (32 GB): https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-LayerFit-MLX-4bit
+- Build 6-bit (48 GB o más): https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-MLX-6bit
+- Build 8-bit (48 GB o más): https://huggingface.co/netprojects/Qwen3.8-27B-super-adapter-MLX-8bit
+- Colección LayerFit MLX builds: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
 - Perfil del autor: https://huggingface.co/netprojects
-- Sitio del autor: https://netprojects.com
+- Web de NetProjects: https://netprojects.com

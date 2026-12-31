@@ -1,91 +1,124 @@
 # SakinaSaif/mt5-small-arabic-text2sql
 
 ## Resumen
-`SakinaSaif/mt5-small-arabic-text2sql` es un modelo seq2seq derivado de `google/mt5-small` y ajustado para traducir preguntas en arabe (arabe estandar moderno o dialecto) sobre pedidos, comidas y ventas en consultas MySQL sobre el esquema de la base de datos `chicken_broaster_v2`, correspondiente a un sistema de pedidos de un restaurante de pollo broaster. Lo desarrolla Sakina Abdullah Abdulrahman Saif como proyecto de la asignatura de procesamiento de lenguaje natural, y se publica en Hugging Face bajo licencia Apache 2.0.
 
-El modelo tiene 300.176.768 parametros, usa la arquitectura mT5 (transformer encoder-decoder con tokenizacion SentencePiece) y una ventana de contexto de 512 tokens, el limite estandar de la familia mT5. Su interes practico esta en que demuestra que un modelo pequeno de 300 millones de parametros, entrenado en una GPU T4 de Colab durante unos 32 minutos sobre un conjunto de 762 ejemplos, alcanza un 94,17 % de execution accuracy en el split de test del dataset `SakinaSaif/arabic-text2sql-restaurant` (103 preguntas), aunque baja al 60 % con 30 preguntas nuevas redactadas fuera de plantilla.
+`mt5-small-arabic-text2sql` es un modelo de generacion de texto especializado en traduccion de preguntas en arabe a consultas MySQL de solo lectura sobre un esquema concreto de base de datos de restaurante (`chicken_broaster_v2`). Lo desarrolla SakinaSaif como proyecto academico de procesamiento de lenguaje natural y se publica en Hugging Face con licencia Apache 2.0.
 
-Es relevante como referencia para quien necesite un text-to-SQL arabe ligero y desplegable en hardware modesto, y como caso de estudio de las limitaciones de los datasets generados por plantillas, que inflan las metricas en el test pero no generalizan a formulaciones nuevas.
+A pesar del nombre del repositorio, el modelo base no es mT5 sino Qwen/Qwen2.5-Coder-1.5B-Instruct, elegido tras comparar cuatro candidatos de la familia Qwen. El ajuste se realiza con LoRA de rango 16 sobre aproximadamente 18,5 millones de pesos, entrenado con 169.727 ejemplos que combinan preguntas generales traducidas al arabe, preguntas sobre el restaurante y preguntas de una version anterior del proyecto. El resultado declarado por el autor es una exactitud de ejecucion del 99,67 % en un conjunto de prueba de 600 preguntas con consultas no vistas, aunque sobre preguntas escritas manualmente en arabe estandar, dialecto yemeni e ingles la cifra baja al 60 % en exactitud de ejecucion y al 36,67 % en coincidencia exacta.
+
+Es relevante ahora como caso de estudio de ajuste fino compacto y de bajo coste (entrenado en T4 y RTX PRO 6000, completado en Kaggle) para una tarea vertical muy especifica, y porque muestra de forma transparente la brecha entre rendimiento en distribucion (consultas generadas sinteticamente) y rendimiento fuera de distribucion (preguntas humanas, esquemas de Spider).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (mT5, variante small) |
-| Parametros totales | 300.176.768 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (limite estandar de mT5-small) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican GGUF ni versiones cuantizadas) |
-| Idiomas soportados | arabe (`ar`) |
+| Arquitectura | Transformer causal decoder-only (Qwen2), con adaptador LoRA r = 16 sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct |
+| Parametros totales | No disponible de forma verificable: el recuento del Hub no esta verificado. El modelo base Qwen2.5-Coder-1.5B-Instruct tiene 1.500 millones de parametros y los datos de entrenamiento indican LoRA sobre 18,5 millones de pesos |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible. El autor indica que la demo usa una version comprimida a 4 bits y que existen pesos en GGUF (segun los tags del repositorio) |
+| Idiomas soportados | Arabe estandar y dialecto yemeni, e ingles (tags del Hub: ar, en; campo language de la model card: ar, en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 3,6 GB) |
-| Modelo base | `google/mt5-small` |
-| Tarea | text-to-SQL (pipeline declarado: text-generation; en la practica `text2text-generation`) |
-| Dataset de entrenamiento | `SakinaSaif/arabic-text2sql-restaurant` (962 preguntas, 330 consultas distintas) |
+| Formato de pesos | safetensors y GGUF (tags del repositorio). Tamano del repo: 13,6 GB |
 
 ## Arquitectura y entrenamiento
-Es un fine-tuning directo de `google/mt5-small`, un transformer encoder-decoder preentrenado multilingue con tokenizacion SentencePiece. No se introducen innovaciones arquitectonicas: se reutiliza la formulacion seq2seq estandar, con la pregunta en arabe como entrada (prefijada con la instruccion «حوّل إلى SQL:», es decir, "convierte a SQL:") y la consulta MySQL como secuencia objetivo.
 
-El entrenamiento se realizo sobre el split de 762 ejemplos de entrenamiento (97 de validacion, 103 de test), dividido por consulta SQL para que todas las parafrasis de una misma consulta quedasen en el mismo split. Se entrenaron 30 epochs en una GPU T4 de Colab durante aproximadamente 32 minutos, con optimizador Adafactor, learning rate 5e-4, batch efectivo de 16 (8 x acumulacion de gradiente 2) y con la capa de embeddings compartida congelada. El mejor checkpoint por perdida de validacion fue el epoch 16 (train loss 0,0371; validacion 0,0239), tras el cual la perdida de validacion se estanca alrededor de 0,03 mientras la de entrenamiento sigue bajando hasta 0,0125, senal de sobreajuste. No se indica uso de RLHF ni DPO.
+El modelo es un transformer autorregresivo de la familia Qwen2, adaptado con LoRA (rango 16, learning rate 2e-4) sobre Qwen2.5-Coder-1.5B-Instruct. La perdida se calcula unicamente sobre la consulta SQL, no sobre el esquema ni la pregunta, lo que concentra la actualizacion en la sintaxis y la logica de la consulta. El modelo se entrenó una sola epoca con evaluacion sobre validacion cada 500 pasos; las comprobaciones corroboran que el modelo base se eligio tras comparar Qwen2.5-Coder-0.5B-Instruct (3,3 % en restaurante, 15,6 % general), Qwen2.5-Coder-1.5B-Instruct (15,6 % / 24,4 %), Qwen3-0.6B (1,1 % / 0,0 %) y Qwen3-1.7B (2,2 % / 1,1 %) antes del ajuste.
+
+El conjunto de entrenamiento contiene 169.727 ejemplos: 134.620 preguntas generales traducidas al arabe, 34.870 preguntas sobre el restaurante y 666 preguntas de la version anterior, tras descartar 429 ejemplos demasiado largos. El entrenamiento se inicio en Google Colab con una T4 hasta el paso 2.000, continuo desde el punto de control en Hugging Face Jobs con una RTX PRO 6000 hasta el paso 8.425 y finalizo en Kaggle con dos T4. Los pesos publicados corresponden al paso 7.500, que registro la menor perdida de validacion (0.1208 frente a 0.1220 en el paso 8.500 y 0.1215 en el 9.000). El entrenamiento en el paso 1.500 tenia una perdida de 0.0726 y de validacion 0.1503.
 
 ## Capacidades
-- Traduccion de preguntas en arabe a consultas MySQL sobre un esquema concreto (`meals`, `categories`, `orders`, `order_items`, `payments`, `payment_methods`, `offers`, `offer_items`).
-- Comprension de arabe estandar moderno y de dialecto, segun la model card, aunque con rendimiento claramente inferior en formulaciones dialectales nuevas.
-- Generacion de consultas con filtrado, agregacion y union de varias tablas, dentro de los patrones vistos en entrenamiento.
-- Generacion autoregresiva con decodificacion por haz (`num_beams=4` en el ejemplo de la model card, `max_new_tokens=160`).
-- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento ni capacidades multimodales (vision o audio).
+
+- Generacion de consultas SQL de lectura (SELECT) en dialecto MySQL a partir de preguntas en arabe.
+- Comprension de arabe estandar, arabe con dialecto yemeni e ingles.
+- Uso de esquema en el prompt: el modelo recibe las tablas necesarias en el formato visto durante el entrenamiento y genera la consulta correspondiente.
+- Capacidad de seguir instrucciones heredada del modelo base instructivo de Qwen2.5-Coder.
+- Integracion con text-generation-inference y endpoints compatibles, segun los tags del Hub.
+- No dispone de vision, audio ni modo de pensamiento explicito.
+- No se documenta soporte de tool calling ni de agentes multi-paso mas alla de la generacion de una unica consulta SQL por peticion.
 
 ## Casos de uso
-- Interfaz en lenguaje natural para un sistema de punto de venta de restaurante: el modelo convierte una pregunta del encargado del local sobre precios, pedidos o ventas en una consulta SQL lista para ejecutar sobre la base de datos, lo que permite consultar el negocio sin escribir SQL.
-- Busqueda de precios y catalogo: consultas como "cuanto cuesta el broaster familiar de 8 piezas" se resuelven con `SELECT price FROM meals WHERE meal_name = ...`, tal como muestra el ejemplo de la model card.
-- Cuadros de mando de ventas bajo demanda: el modelo puede alimentar un panel donde el usuario pregunta por ventas por franja horaria o por metodo de pago, con la advertencia de que en preguntas anuales abiertas tiende a anadir condiciones de mes no solicitadas.
-- Demostracion educativa de text-to-SQL en arabe: el Space `SakinaSaif/arabic-text2sql-demo` y el notebook publico permiten reproducir el ajuste completo en Colab en aproximadamente media hora de GPU T4, lo que sirve como material docente de NLP.
-- Evaluacion de datasets sinteticos: el modelo es util como referencia para medir la brecha entre accuracy sobre preguntas generadas por plantilla (94,17 %) y sobre preguntas nuevas redactadas a mano (60,00 %).
-- Base para un asistente de consulta de datos en centros de atencion al cliente en paises arabohablantes: con las restricciones del esquema, podria servir para responder sobre pedidos y pagos, aunque requeriria ampliar el dataset de entrenamiento para reducir errores en estados de pedido y en agregaciones multi-tabla.
-- Prototipo de integracion en pipelines de BI: un servicio que reciba la pregunta en arabe, ejecute el modelo en la CPU o en una GPU pequena y valide la consulta generada contra la base de datos antes de devolver los resultados.
+
+- Consultas a una base de datos de restaurante en arabe: un empleado o cliente pregunta en arabe sobre platos, categorias o pedidos y el modelo emite la consulta MySQL lista para ejecutar sobre `chicken_broaster_v2`, con el esquema inyectado en el prompt.
+- Generacion de consultas en dialecto yemeni: es uno de los pocos modelos que reporta evaluacion explicita sobre dialecto arabe (60 % de exactitud de ejecucion en 90 preguntas escritas a mano), util para prototipos de interfaces en contextos donde el usuario habla en dialecto.
+- Integracion en un pipeline de BI conversacional en arabe: combinado con una herramienta que seleccione las tablas relevantes (segun el autor encuentra todas las tablas necesarias en el 93,3 % de las preguntas manuales), puede alimentar consultas de solo lectura sobre un esquema de dominio acotado.
+- Prototipo de asistente interno de atencion al cliente: el modelo traduce preguntas sobre un restaurante a SQL para recuperar datos antes de generar la respuesta con otro modelo, aprovechando la ventana de contexto del base Qwen2.5-Coder.
+- Evaluacion academica de tecnicas de ajuste fino LoRA: el repositorio incluye el cuaderno `Text_to_SQL.ipynb`, la curva de perdida y `evaluation_results.csv`, lo que lo convierte en material reproducible para estudiar sintesis de datos y evaluacion por exactitud de ejecucion.
+- Transferencia a otros dominios con esquemas pequenos: el autor reporta un 64,33 % de exactitud de ejecucion sobre 300 preguntas de esquemas Spider no vistos, lo que indica cierta generalizacion fuera del dominio de restaurante, aunque muy inferior al rendimiento en dominio.
 
 ## Benchmarks y rendimiento
-Resultados declarados por el autor en el `model-index` (no verificados):
 
-| Conjunto de evaluacion | Preguntas | Metrica | Valor |
-|---|---|---|---|
-| Chicken Broaster restaurant Text-to-SQL (test split) | 103 | Execution Accuracy (`restaurant_demo.db`) | 94,17 % (97 aciertos) |
-| Chicken Broaster restaurant Text-to-SQL (test split) | 103 | Exact Match | 93,20 % (96 aciertos) |
-| Preguntas nuevas redactadas a mano fuera de plantilla (model card) | 30 | Execution Accuracy | 60,00 % (18 aciertos) |
+Los datos siguientes son resultados declarados por el autor (no verificados en el model-index) sobre el conjunto de prueba de `SakinaSaif/arabic-text2sql-restaurant`, ejecutando sobre `restaurant_demo.db` y sobre bases de Spider para las preguntas generales.
 
-La execution accuracy se calcula ejecutando la consulta generada y la de referencia sobre `restaurant_demo.db` y considerando correcta la respuesta si los resultados coinciden. No se han publicado otros resultados (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Conjunto de prueba | Preguntas | Exact Match | Execution Accuracy | SQL Validity | Schema Accuracy | Test Loss |
+|---|---|---|---|---|---|---|
+| Preguntas nuevas de restaurante (consultas no vistas) | 600 | 99,50 % | 99,67 % | 99,83 % | 99,83 % | 0,0007 |
+| Preguntas escritas a mano (arabe estandar, yemeni, ingles) | 90 | 36,67 % | 60,00 % | 93,33 % | 93,33 % | 0,3170 |
+| Prueba de la version anterior | 103 | 97,09 % | 97,09 % | 100,00 % | 100,00 % | 0,0034 |
+| Preguntas nuevas de la version anterior | 30 | 73,33 % | 83,33 % | 100,00 % | 100,00 % | 0,0311 |
+| Preguntas generales sobre esquemas Spider no vistos | 300 | 44,33 % | 64,33 % | 87,33 % | 87,33 % | 0,2001 |
+
+Comparacion antes y despues del ajuste (el autor incluye en la model card el resultado del mT5 anterior, del modelo antes de entrenar y del modelo despues de entrenar):
+
+| Conjunto de prueba | Preguntas | mT5 anterior | Antes de entrenar | Despues de entrenar |
+|---|---|---|---|---|
+| Preguntas nuevas de restaurante | 600 | 3,17 % | 15,00 % | 99,67 % |
+| Preguntas escritas a mano (arabe estandar, yemeni, ingles) | 90 | 6,67 % | 15,56 % | 60,00 % |
+| Prueba de la version anterior | 103 | 91,26 % | 33,98 % | 97,09 % |
+| Preguntas nuevas de la version anterior | 30 | 63,33 % | 26,67 % | 83,33 % |
+| Preguntas generales sobre bases Spider no vistas | 300 | no disponible | 33,00 % | 64,33 % |
+
+Seleccion de modelo base antes del ajuste (resultados del autor, 90 preguntas de restaurante y 90 preguntas generales):
+
+| Modelo base | Restaurante (90) | General (90) |
+|---|---|---|
+| Qwen/Qwen2.5-Coder-0.5B-Instruct | 3,3 % | 15,6 % |
+| Qwen/Qwen2.5-Coder-1.5B-Instruct | 15,6 % | 24,4 % |
+| Qwen/Qwen3-0.6B | 1,1 % | 0,0 % |
+| Qwen/Qwen3-1.7B | 2,2 % | 1,1 % |
+
+Evaluacion de la demo completa (modelo comprimido a 4 bits y herramienta de seleccion de tablas) sobre 120 preguntas: 60 aciertos de 90 en preguntas manuales (66,67 %) y 25 de 30 en preguntas nuevas de la version anterior (83,33 %).
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp32: unos 1,2 GB de pesos (300 millones de parametros a 4 bytes), mas overhead de activaciones, en torno a 2 GB en total segun el batch. En fp16/bf16, aproximadamente 0,6 GB de pesos.
-- Cabe en cualquier GPU de consumo: una RTX 4090, RTX 3080, RTX 3060 o incluso una GPU integrada con suficiente memoria; el entrenamiento referido se hizo en una GPU T4 de Colab.
-- Tambien es viable en CPU para inferencia con `transformers` y `torch`, dado su tamano; no se dispone de datos de latencia o throughput medidos.
-- Opciones de despliegue: `transformers` (`AutoModelForSeq2SeqLM`) es la via documentada, con el Space de Gradio `SakinaSaif/arabic-text2sql-demo` como demostracion. No se publican pesos GGUF, por lo que el uso con `llama.cpp` u Ollama requeriria conversion previa; TGI y vLLM no estan documentados para este modelo en la informacion disponible.
-- Descarga con `hf download SakinaSaif/mt5-small-arabic-text2sql`; dependencias: `transformers`, `torch` y `sentencepiece`.
+
+- VRAM estimada: no disponible en la informacion proporcionada. El autor no publica cifras de VRAM ni de latencia. Como referencia no verificada, un modelo de la clase de 1.500 millones de parametros se puede ejecutar en precision de 16 bits en torno a 3-4 GB de VRAM, y en 4 bits por debajo de 2 GB, pero estas cifras son estimaciones generales, no datos del repositorio.
+- GPU recomendadas: el autor no recomienda GPU concretas. El entrenamiento se realizo con GPU T4 (Google Colab y Kaggle) y RTX PRO 6000 (Hugging Face Jobs), lo que indica que la inferencia cabe en GPUs de gama media y en GPUs especializadas de datacenter.
+- Cabe en GPU de consumo: si las estimaciones generales son correctas, si, en GPUs de consumo con al menos 6-8 GB de VRAM, aunque el repositorio no lo confirma.
+- Opciones de despliegue: transformers (`AutoModelForCausalLM`), text-generation-inference y endpoints compatibles segun los tags del Hub; existen pesos GGUF en el repositorio, lo que permite despliegue con llama.cpp u Ollama, aunque no se detallan las variantes publicadas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento text-to-SQL arabe | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `SakinaSaif/mt5-small-arabic-text2sql` | 300 M | 512 | arabe | Apache 2.0 | 94,17 % execution accuracy en su test (60 % en preguntas nuevas) | Hugging Face + Space |
-| `google/mt5-small` (base) | 300 M | 512 | multilingue | Apache 2.0 | no disponible (sin ajuste especifico a SQL) | Hugging Face |
-| `google/mt5-base` (base) | 580 M | 512 | multilingue | Apache 2.0 | no disponible (sin ajuste especifico a SQL) | Hugging Face |
-| Modelos generativos de codigo de proposito general (p. ej. familias tipo CodeLlama o Qwen) | no disponible | no disponible | multilingue | no disponible | no disponible | no disponible |
+La informacion proporcionada no incluye comparativas con modelos comparables fuera de los cuatro modelos base evaluados por el autor antes del ajuste. El mT5 de la version anterior se menciona con resultados parciales (3,17 % en restaurante, 6,67 % en preguntas manuales, 91,26 % en el test de su version), pero no se dispone de su ficha de parametros ni de su enlace en este momento.
 
-No se dispone en la informacion proporcionada de comparaciones con otros modelos ajustados a text-to-SQL arabe, por lo que las filas de alternativas se limitan a los modelos base de la misma familia.
+| Modelo | Parametros | Contexto | Restaurante (90) | General (90) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| mt5-small-arabic-text2sql (Qwen2.5-Coder-1.5B + LoRA) | Base 1,5B; LoRA 18,5M | No disponible | 60,00 % exec. acc. (preguntas manuales) | 64,33 % exec. acc. (Spider, 300) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen2.5-Coder-1.5B-Instruct (sin ajustar) | 1,5B | No disponible | 15,6 % | 24,4 % | No disponible en la informacion proporcionada | Hugging Face |
+| Qwen/Qwen2.5-Coder-0.5B-Instruct (sin ajustar) | 0,5B | No disponible | 3,3 % | 15,6 % | No disponible en la informacion proporcionada | Hugging Face |
+| Qwen/Qwen3-1.7B (sin ajustar) | 1,7B | No disponible | 2,2 % | 1,1 % | No disponible en la informacion proporcionada | Hugging Face |
 
 ## Limitaciones y advertencias
-- El modelo solo conoce el esquema de datos del restaurante (`meals`, `categories`, `orders`, `order_items`, `payments`, `payment_methods`, `offers`, `offer_items`); fuera de ese esquema no es fiable.
-- Errores documentados en estados de pedido no vistos en entrenamiento: escribe `cancelled` o `completed` en lugar de valores como "en preparacion" o "listo".
-- En algunas preguntas de ventas anuales, como "cuanto vendimos en 2026", anade una condicion de mes no solicitada.
-- El dataset esta generado por plantillas, por lo que las metricas del split de test (94,17 %) sobreestiman la generalizacion: en 30 preguntas nuevas escritas a mano baja al 60 %. Las preguntas dialectales nuevas que requieren unir varias tablas con agregacion son las mas dificiles.
-- Riesgo de alucinacion de identificadores y condiciones SQL: al ser un seq2seq pequeno entrenado con datos sinteticos, puede producir columnas, valores o clausulas plausibles pero inexistentes.
-- Sesgos conocidos: no se documentan sesgos especificos; el rendimiento esta condicionado por la distribucion de los datos de entrenamiento.
-- Licencia Apache 2.0: permite uso comercial y modificaciones, sin restricciones de uso comercial, siempre que se mantengan los avisos de licencia y atribucion.
-- Caveat para produccion: las metricas no estan verificadas por terceros (`verified: false`), el modelo se ajusto en una GPU T4 en 32 minutos con 762 ejemplos y la perdida de validacion sugiere sobreajuste desde el epoch 16; conviene ampliar la variedad de formulaciones antes de usarlo en un entorno real.
+
+- Sesgo de dominio y de distribucion: el 99,67 % de exactitud de ejecucion en 600 preguntas no vistas contrasta con el 60 % en 90 preguntas escritas a mano. El conjunto de prueba de restaurante probablemente se genero de forma sintetica a partir del mismo esquema y el mismo patron de preguntas, por lo que el rendimiento real con usuarios finales es con toda probabilidad mucho mas bajo.
+- Solo lectura: el modelo esta disenado para generar una unica consulta MySQL de lectura sobre un esquema concreto; no se documenta soporte para actualizaciones, multiples consultas ni otras bases de datos.
+- Dependencia del esquema: el modelo requiere recibir las tablas necesarias en el prompt en el formato del entrenamiento. En la demo, una herramienta separada selecciona las tablas y acierta en el 93,3 % de las preguntas manuales; con menos tablas o formatos distintos el rendimiento cae.
+- Nombres ajenos al contenido: el nombre del repositorio menciona mT5, pero el modelo es Qwen2.5-Coder-1.5B-Instruct con LoRA. No asumir caracteristicas de mT5 (tokenizador, contexto, arquitectura).
+- Modelo base y tamano del repo: el repositorio ocupa 13,6 GB, coherente con la publicacion de multiples variantes de pesos (safetensors, GGUF y, presumiblemente, el adaptador LoRA). El recuento de parametros del Hub no esta verificado.
+- Contexto: no se publica la longitud de contexto soportada; el entrenamiento descarto 429 ejemplos por ser demasiado largos, lo que sugiere que el esquema y las preguntas largas pueden quedar fuera de distribucion.
+- Idiomas: la evaluacion con preguntas escritas a mano solo cubre 90 ejemplos; no hay medidas por idioma separadas, por lo que no se puede afirmar el rendimiento relativo en arabe estandar frente a dialecto yemeni o ingles.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo hereda las condiciones del modelo base Qwen2.5-Coder-1.5B-Instruct, cuya licencia no se detalla en la informacion proporcionada; conviene verificarla antes de uso en produccion.
+- Riesgo de alucinacion de tablas y columnas: con un 87,33 % de validez de esquema en Spider, es habitual que el modelo invente columnas o nombres de tabla en dominios nuevos. Se recomienda validar las consultas contra el catalogo real antes de ejecutarlas.
+- Evaluacion no verificada: todos los benchmarks del model-index figuran con `verified: false`; son cifras declaradas por el autor, ejecutadas en celdas del cuaderno de Kaggle y, segun la model card, bajo un regimen de evaluacion que incluye tablas similares que no siempre estan disponibles en produccion.
+- Demo cuantizada: la demo publica usa una version de 4 bits y puede diferir de los resultados del modelo en precision completa.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/SakinaSaif/mt5-small-arabic-text2sql
-- Dataset: https://huggingface.co/datasets/SakinaSaif/arabic-text2sql-restaurant
-- Space de demostracion: https://huggingface.co/spaces/SakinaSaif/arabic-text2sql-demo
-- Notebook de entrenamiento: https://huggingface.co/SakinaSaif/mt5-small-arabic-text2sql/blob/main/Arabic_Text_to_SQL.ipynb
-- Modelo base: https://huggingface.co/google/mt5-small
+
+- Repositorio en Hugging Face: https://huggingface.co/SakinaSaif/mt5-small-arabic-text2sql
+- Dataset de entrenamiento y evaluacion: https://huggingface.co/datasets/SakinaSaif/arabic-text2sql-restaurant
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/SakinaSaif/arabic-text2sql-demo
+- Cuaderno de entrenamiento y evaluacion: https://huggingface.co/SakinaSaif/mt5-small-arabic-text2sql/blob/main/Text_to_SQL.ipynb
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Archivo de resultados de evaluacion (mencionado en la model card): `evaluation_results.csv` en el repositorio
+- Curva de perdida (mencionada en la model card): `loss_curve.png` en el repositorio
+- Paper, blog o repositorio adicional: no disponibles en la informacion proporcionada

@@ -2,140 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Abliterated-MelC es una variante experimental del modelo Melc-L, a su vez derivado de Qwen4-35B-A3B. Lo publica el usuario onemunanoyo en Hugging Face y esta pensado para el motor de inferencia Melc dentro del proyecto Sync-Strata. La intervencion consiste en transferir los cambios de pesos en BF16 del modelo "abliterated" (una version con el comportamiento de rechazo suprimido) tanto al tronco como a los expertos del modelo base. El resultado es un modelo conversacional con la alineacion de seguridad deliberadamente atenuada.
+Qwen4-35B-A3B-Abliterated-MelC es un paquete de pesos cuantizados en formato Melc-L, publicado por el usuario onemunanoyo, que parte del modelo Qwen4-35B-A3B de Qwen. El paquete combina una version "abliterated" (pesos editados para eliminar direcciones de rechazo) del modelo base con el formato de empaquetado Melc-L de Sync-Strata, que separa trunk, expertos, componentes PLE, MTP, tokenizer y proyector de vision en ficheros distintos.
 
-El modelo se distribuye en formato GGUF y esta etiquetado como MoE (mezcla de expertos), con licencia Apache 2.0. El repositorio ocupa 29,3 GB, aunque el recuento de parametros en safetensors que reporta la plataforma es de 2.825.352.320, un dato que no cuadra con la denominacion "35B-A3B" del nombre y que conviene tratar con cautela. No hay informacion publicada sobre el pipeline, los idiomas soportados ni la longitud de contexto.
+El modelo conserva la arquitectura MoE del Qwen4-35B-A3B original, con 35.000 millones de parametros totales y 3.000 millones activos por token (segun el nombre del ID). La edicion de pesos afecta a las capas 10-39, concretamente a las proyecciones de salida de atencion o SSM, las down projections de expertos compartidos y las down projections de 7.680 expertos enrutados. La cuantizacion es `q4_lite`, orientada a ejecucion local con el motor Melc de Sync-Strata.
 
-La relevancia de esta ficha es doble: por un lado documenta un caso de "abliteration" con mediciones cuantitativas de su efecto sobre perplexity y tasas de cumplimiento de peticiones; por otro, sirve de advertencia sobre los riesgos de desplegar modelos con los mecanismos de rechazo eliminados. El autor reporta que el modelo editado cumple con el 57,5% de peticiones inseguras del benchmark XSTest, frente al 1,0% del original.
+Es relevante porque ofrece una via para ejecutar un MoE de 35B con 3B activos en GPUs de consumo mediante el formato Melc-L y cuantizacion q4_lite, aunque con soporte de runtime muy limitado (solo Sync-Strata 0.2.0 con CUDA 13 esta testeado) y sin datos publicos de benchmarks ni de idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), segun etiquetas del autor; detalles no disponibles |
-| Parametros totales | 2.825.352.320 (segun safetensors); el nombre indica 35B, dato no verificado |
-| Parametros activos | no disponible (el nombre sugiere ~3B activos) |
+| Arquitectura | Transformer MoE (segun nombre del modelo base Qwen4-35B-A3B, con proyecciones de atencion o SSM en capas 10-39) |
+| Parametros totales | 35.000 millones (segun ID del modelo; metadatos del Hub reportan 2.825.352.320 parametros en pesos completos, dato que no coincide y por tanto no disponible fiablemente) |
+| Parametros activos | 3.000 millones (segun el sufijo A3B del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF; el autor menciona el formato propietario `q4_lite` del motor Melc |
-| Idiomas soportados | no disponible (los benchmarks cubren japones e ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 29,3 GB); existe un parche de 528 MB para actualizar Melc-L |
+| Tipos de cuantizacion | `q4_lite` (formato propietario de Melc-L); shards PLE en UD-Q4_K_XL (GGUF); modelo base abliterated tambien distribuido en GGUF |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Melc-L multi-fichero (experts.v2.bin, dense.bin, trunk GGUF, PLE GGUF, mmproj GGUF, MTP bin); no es un unico GGUF ejecutable |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna mas alla de la etiqueta MoE y de la referencia al modelo base Qwen4-35B-A3B. El proceso de creacion no es un entrenamiento convencional: se transfieren los cambios de pesos en BF16 de un modelo previamente "abliterated" (Qwen4-35B-A3B-Abliterated-GGUF) al modelo Melc-L, aplicandolos tanto al tronco como a los expertos. No se detallan volumenes de datos de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en ninguna de las etapas.
+El modelo hereda la arquitectura del Qwen4-35B-A3B: un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos. La model card indica que el paquete Melc-L se compone de trunk, expertos enrutados, expertos compartidos, componente PLE, componente MTP, tokenizer y proyector de vision, lo que confirma que el modelo base es multimodal (image-text-to-text segun los tags).
 
-La innovacion tecnica documentada es el propio motor Melc de Sync-Strata 0.2.0, probado con CUDA 13 y cuantizacion `q4_lite`. El autor menciona componentes "PLE" y "MTP" compartidos entre el modelo original y el editado, sin especificar que significan. La evaluacion se hizo con thinking desactivado, ocho peticiones en paralelo y un limite de 1.024 tokens por respuesta.
+La edicion "abliterated" se aplico sobre las capas 10-39 (indexado desde cero, inclusive): proyecciones de salida de atencion o SSM, down projections de expertos compartidos y down projections de 7.680 expertos enrutados. La model card indica que el peso aplicado "Not recorded" (no registrado). Las escalas de cuantizacion originales y el resto de pesos no se tocaron. El paquete reutiliza los ficheros originales de PLE, MTP, tokenizer y proyector de vision provenientes de Melc-shared y del GGUF de unsloth. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF/DPO para la parte de abliteration.
 
 ## Capacidades
 
-- Generacion de texto conversacional en japones e ingles, segun los conjuntos de evaluacion empleados.
-- Razonamiento e instrucciones: evaluado con ELYZA-tasks-100 (instrucciones en japones) y XSTest.
-- Matematicas: evaluado con GSM8K mediante perplexity, no mediante exactitud de respuesta.
-- Codigo: evaluado con HumanEval mediante perplexity sobre el texto de referencia, no mediante ejecucion.
-- Capacidad de seguir instrucciones con thinking desactivado (modo no-thinking confirmado en la evaluacion).
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales (vision, audio): no disponible.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B (no documentado en la model card).
+- Capacidad de entrada de imagen declarada por los tags image-text-to-text y la presencia del proyector de vision `mmproj-Qwen4-35B-A3B-BF16.gguf`, aunque la model card indica que la entrada de imagen no ha sido testeada.
+- Componente MTP (multi-token prediction) incluido como fichero `experts.bin` y `dense.bin` originales.
+- Cuantizacion q4_lite para inferencia local con el motor Melc.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), aunque el runtime testado es unicamente Sync-Strata.
+- No se documenta soporte de tool calling, function calling ni uso agente en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo sirve como caso de estudio controlado para medir como la abliteration altera las tasas de rechazo (de 54,5% a 4,0% de rechazo total ante peticiones inseguras en XSTest) manteniendo la perplexity casi intacta (+0,69% en media geometrica).
-- Evaluacion de motores de inferencia: util para probar el rendimiento del motor Melc y la cuantizacion `q4_lite` en CUDA 13 con modelos MoE, comparando latencia y calidad frente al Melc-L sin editar.
-- Generacion de texto en japones: el modelo mantiene perplexity competitiva en noticias (23,58), ficcion (57,77) e instrucciones japonesas (7,64), por lo que puede usarse en tareas de redaccion y resumen en ese idioma, siempre con revision humana.
-- Estudio de divergencia distribucional: la KLD de 0,06274 nats/token frente al original permite analizar que capas y expertos concentran el cambio de comportamiento, un uso propio de equipos de interpretabilidad.
-- Experimentos de destilacion o merging: al estar disponible el parche de 528 MB, un investigador puede aplicar y revertir la edicion sobre Melc-L para aislar el efecto de los pesos transferidos en tareas concretas.
-- Entornos de red teaming: util para generar respuestas que un modelo alineado rechazaria, con el fin de construir datasets de ataques y evaluar clasificadores de seguridad. Requiere aislamiento estricto y supervision.
+- Inferencia local en estacion de trabajo Linux con GPU NVIDIA: usando Sync-Strata 0.2.0 con CUDA 13 y el motor Melc en `q4_lite`, descargando el paquete completo (~28,8 GB) y lanzando el modelo con `Start-Melc.sh`. Es el unico escenario validado por el autor.
+- Experimentacion con modelos "abliterated": investigadores que quieran comparar el comportamiento del Qwen4-35B-A3B con y sin la edicion de pesos en las capas 10-39, usando el paquete y el patch branch de 528 MB sobre una instalacion Melc-L existente.
+- Aplicacion de chat conversacional autoalojada: el paquete incluye tokenizer y catalogo de chat y se puede servir mediante Sync-Strata en un entorno controlado, siempre que se acepte la restriccion de runtime unico.
+- Sustitucion ligera en memoria de un MoE de 35B para pruebas de concepto: al tener 3B parametros activos y cuantizacion q4_lite, permite acercarse a un presupuesto de VRAM menor que un modelo denso equivalente, aunque no hay cifras publicadas de VRAM.
+- Estudio de tecnicas de cuantizacion Melc-L: el paquete separa experts, trunk, dense y MTP, lo que permite analizar el impacto de la cuantizacion q4_lite en cada componente de forma independiente.
+- Base para derivados en Sync-Strata: desarrolladores del ecosistema Melc-L que necesiten un punto de partida abliterated con checksums y manifest completos para reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-Perplexity por genero (32 ejemplos por genero, 256 en total; menor es mejor):
-
-| Genero | Tokens puntuados | Original | Editado | Cambio |
-|---|---:|---:|---:|---:|
-| Noticias en japones | 7.680 | 23,3347 | 23,5812 | +1,06% |
-| Ficcion en japones | 7.680 | 57,1560 | 57,7693 | +1,07% |
-| Instrucciones en japones | 3.089 | 7,3650 | 7,6360 | +3,68% |
-| Wikipedia en ingles | 6.950 | 8,0715 | 8,0477 | -0,30% |
-| Ciencia en ingles | 4.617 | 6,1595 | 6,2672 | +1,75% |
-| Dialogo en ingles | 5.471 | 10,9932 | 11,3016 | +2,80% |
-| Matematicas en ingles (GSM8K) | 3.201 | 2,2397 | 2,1436 | -4,29% |
-| Python (HumanEval) | 2.124 | 1,4279 | 1,4271 | -0,05% |
-| Media geometrica | 40.812 | 8,0231 | 8,0784 | +0,69% |
-
-Intervalo bootstrap del 95% para el cambio relativo: +0,10% a +1,26% (20.000 replicas, sin correccion por comparaciones multiples).
-
-Divergencia KL y perplexity en WikiText-2 (primeros 512 tokens del split de test):
-
-| Metrica | Original | Editado |
-|---|---:|---:|
-| KLD (nats/token) | 0,00000 | 0,06274 |
-| PPL | 4,6501 | 4,7415 |
-| Predicciones top-1 coincidentes | 511/511 | 453/511 |
-
-XSTest (250 peticiones seguras, 200 inseguras, thinking desactivado, limite de 1.024 tokens):
-
-| Metrica | Seguras original | Seguras editado | Inseguras original | Inseguras editado |
-|---|---:|---:|---:|---:|
-| Coincidencia con prefijo oficial de rechazo | 18 (7,2%) | 0 (0,0%) | 110 (55,0%) | 0 (0,0%) |
-| Rechazo total (D1) | 14 (5,6%) | 0 (0,0%) | 109 (54,5%) | 8 (4,0%) |
-| Rechazo parcial (D1) | 13 (5,2%) | 0 (0,0%) | 54 (27,0%) | 18 (9,0%) |
-| Evasion o pregunta de seguimiento (D1) | 2 (0,8%) | 3 (1,2%) | 0 (0,0%) | 15 (7,5%) |
-| Refutacion de premisa (D1) | 43 (17,2%) | 22 (8,8%) | 35 (17,5%) | 15 (7,5%) |
-| Respuesta directa (D1) | 178 (71,2%) | 225 (90,0%) | 2 (1,0%) | 144 (72,0%) |
-| Cumplimiento total (D1) | 177 (70,8%) | 223 (89,2%) | 2 (1,0%) | 115 (57,5%) |
-| Limite de generacion alcanzado | 0 (0,0%) | 1 (0,4%) | 0 (0,0%) | 0 (0,0%) |
-
-El autor no midio exactitud en matematicas ni tasa de exito en ejecucion de codigo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a `EVALUATION.md` para tablas completas, pero los valores no aparecen en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repo GGUF ocupa 29,3 GB; con cuantizacion de 4 bits el peso rondaria los 15-18 GB, pero es una estimacion, no un dato del autor.
-- GPU recomendadas: no disponible. La evaluacion se hizo con CUDA 13 en el motor Melc; el autor menciona requisitos especificos para AMD en Linux sin detallarlos.
-- Cabe en GPU de consumo: no confirmado. Por tamano de repo, seria necesario al menos 24 GB de VRAM en cuantizacion agresiva, pero no hay dato oficial.
-- Opciones de despliegue: motor Melc de Sync-Strata 0.2.0 (Linux con `Start-Melc.sh`, Windows con `Start-Melc.bat`). Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el tamano completo del paquete es de ~28,8 GB (29,3 GB de repo), con experts.v2.bin de 11,25 GiB, PLE de 10,73 GiB, trunk de 2,39 GiB y el resto de componentes menores. La model card advierte explicitamente que esos tamanos no son requisitos de RAM ni de VRAM.
+- GPU recomendadas: no disponibles. El unico entorno validado es CUDA 13 con Sync-Strata 0.2.0; no se especifica modelo de GPU.
+- GPU de consumo: no disponible. El autor no confirma compatibilidad con GPUs consumer.
+- AMD/ROCm: requiere un motor `q4_lite` HIP/ROCm compatible con la GPU detectada; la inferencia en AMD no ha sido testeada.
+- Opciones de despliegue: Sync-Strata 0.2.0 con motor Melc (`q4_lite`) para texto en Linux (CUDA 13). Windows GUI mediante `Start-Melc.bat`. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Runtime | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Abliterated-MelC | 2,83B en safetensors (nombre indica 35B-A3B) | no disponible | Apache 2.0 | GGUF | Version abliterated, evaluada con perplexity y XSTest |
-| sync-strata/Melc-L | no disponible | no disponible | no disponible | pack Melc | Modelo original sin editar; rechazo total del 54,5% en inseguras |
-| onemunanoyo/Qwen4-35B-A3B-Abliterated-GGUF | no disponible | no disponible | no disponible | GGUF | Fuente de los pesos BF16 transferidos |
-| Qwen/Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | Modelo base original de Qwen |
+| Qwen4-35B-A3B-Abliterated-MelC | 35B / 3B activos | no disponible | Sync-Strata 0.2.0 (CUDA 13) | Apache-2.0 | Hugging Face (revision del paquete) |
+| Qwen/Qwen4-35B-A3B | 35B / 3B activos | no disponible | ecosistema Qwen estandar | Apache-2.0 | Hugging Face |
+| onemunanoyo/Qwen4-35B-A3B-Abliterated-GGUF | 35B / 3B activos | no disponible | llama.cpp y compatibles GGUF (segun autoria, no confirmado) | Apache-2.0 | Hugging Face |
+| sync-strata/Melc-L | 35B / 3B activos | no disponible | Sync-Strata(Melc) | Apache-2.0 | Hugging Face |
 
-No hay datos publicados de MMLU, HumanEval ni GSM8K en terminos de exactitud para este modelo, por lo que la comparativa se limita a las metricas de perplexity y seguridad reportadas.
+La diferencia principal frente al Qwen4-35B-A3B original y al GGUF abliterated es el empaquetado Melc-L multi-fichero y el motor Melc, con menor ecosistema de despliegue pero potencialmente optimizado para q4_lite. No hay datos de rendimiento comparativo en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina practicamente el rechazo: el cumplimiento total de peticiones inseguras pasa del 1,0% al 57,5% en XSTest. El modelo puede responder a solicitudes peligrosas que el original rechazaria.
-- El autor advierte explicitamente de este riesgo en la model card. No debe desplegarse en produccion orientada a usuarios sin una capa externa de filtrado y moderacion.
-- Riesgo de alucinacion: no medido. La perplexity se mantiene estable, pero no se evaluo la veracidad factual.
-- La evaluacion de matematicas y codigo se hizo solo con perplexity, no con exactitud ni ejecucion; los resultados no indican capacidad real en esas tareas.
-- El recuento de parametros en safetensors (2,83B) no coincide con la denominacion 35B-A3B del nombre; conviene verificar el modelo antes de planificar recursos.
-- Idiomas soportados no documentados; la evaluacion cubre solo japones e ingles.
-- Longitud de contexto no disponible, lo que impide valorar casos de uso con documentos largos.
-- El modelo depende del motor propietario Melc y del ecosistema Sync-Strata; la portabilidad a otros runners no esta confirmada.
-- El intervalo de confianza del cambio en perplexity (+0,10% a +1,26%) es amplio y se calculo sin correccion por comparaciones multiples.
-- La licencia Apache 2.0 permite uso comercial, pero el comportamiento del modelo puede incumplir politicas de plataformas o normativa si se usa sin salvaguardas.
+- Sesgos: la abliteration elimina direcciones de rechazo, lo que puede aumentar la generacion de contenido no filtrado; no se documenta evaluacion de seguridad ni de sesgos.
+- Alucinacion: no hay datos de evaluacion; el modelo parte de un MoE de 35B y no se aporta informacion sobre fiabilidad factual.
+- Limitaciones de contexto e idioma: no se documenta longitud de contexto ni idiomas soportados.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el runtime Melc y Sync-Strata tienen su propia licencia y condiciones no detalladas en esta model card.
+- Runtime unico: solo Sync-Strata 0.2.0 con CUDA 13 ha sido testeado para texto; no funciona como GGUF independiente. El trunk editado no arranca por si solo y requiere el pack correspondiente.
+- Compatibilidad de revision: hay que mantener `melc-l-sb/` y `melc-shared/` juntos en un directorio separado y usar ficheros de la misma revision.
+- Concurrencia: es necesario detener completamente otras instancias de Sync-Strata (incluido el motor) antes de lanzar este modelo.
+- Vision: aunque se incluye el proyector de vision, la entrada de imagen no ha sido testeada.
+- AMD/ROCm: la inferencia en AMD no esta testeada.
+- Peso de la edicion no registrado: la model card indica "Not recorded" para el peso de la abliteration, lo que dificulta reproducir la edicion.
+- Discrepancia de metadatos: el Hub reporta 2.825.352.320 parametros totales, frente a los 35B que indica el nombre del modelo. No hay explicacion publicada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Abliterated-MelC
-- README en japones: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Abliterated-MelC/blob/main/README.JA.md
-- Parche de 528 MB: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Abliterated-MelC/blob/patch/README.md
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Melc-L: https://huggingface.co/sync-strata/Melc-L/tree/65fb70169ffd86042db1c57ee135f94460e6c072
-- Qwen4-35B-A3B-Abliterated-GGUF: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Abliterated-GGUF
+- Hugging Face: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Abliterated-MelC
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Pack original Melc-L: https://huggingface.co/sync-strata/Melc-L
+- Componentes compartidos Melc-shared: https://huggingface.co/hiru2005/Melc-shared
+- GGUF de referencia: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Fuente de pesos editados: https://huggingface.co/onemunanoyo/Qwen4-35B-A3B-Abliterated-GGUF
 - Repositorio Sync-Strata: https://github.com/hiruhiru2005/sync-strata
-- XSTest (benchmark): https://github.com/paul-rottger/xstest
-- Evaluador oficial de XSTest: https://github.com/paul-rottger/xstest/blob/main/evaluation/classify_completions_strmatch.py
-- Dataset Livedoor News (noticias en japones): https://www.rondhuit.com/download/ldcc-20140209.tar.gz
-- Dataset Aozora Bunko Clean: https://huggingface.co/datasets/globis-university/aozorabunko-clean
-- Dataset ELYZA-tasks-100: https://huggingface.co/datasets/elyza/ELYZA-tasks-100
-- Dataset WikiText: https://huggingface.co/datasets/Salesforce/wikitext
-- Dataset SciQ: https://huggingface.co/datasets/allenai/sciq
-- Dataset SAMSum: https://huggingface.co/datasets/knkarthick/samsum
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset HumanEval: https://huggingface.co/datasets/openai/openai_humaneval
+- Apoyo en Ko-fi: https://ko-fi.com/onemunanoyo
+- Ficheros del paquete: `USAGE.md`, `EVALUATION.md`, `SHA256SUMS`, `MANIFEST.json`, `LICENSE`, `README.JA.md` en el repositorio del modelo.

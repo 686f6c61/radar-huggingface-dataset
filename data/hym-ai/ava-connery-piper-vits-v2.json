@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "hym-ai/ava-connery-piper-vits-v2",
+  "slug": "hym-ai-ava-connery-piper-vits-v2",
+  "author": "hym-ai",
+  "url": "https://huggingface.co/hym-ai/ava-connery-piper-vits-v2",
+  "created_at": "2026-12-13T20:18:33.000Z",
+  "updated_at": "2026-12-31T12:27:39.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": "piper",
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "piper",
+    "onnx",
+    "tts",
+    "persian",
+    "farsi",
+    "vits",
+    "text-to-speech",
+    "fa",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6381586477,
+  "storage_human": "6.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

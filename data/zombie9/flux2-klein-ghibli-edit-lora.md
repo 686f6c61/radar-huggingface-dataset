@@ -2,114 +2,96 @@
 
 ## Resumen
 
-`zombie9/flux2-klein-ghibli-edit-lora` es un adaptador LoRA de edicion de imagen (image-to-image) para el modelo base `black-forest-labs/FLUX.2-klein-base-4B`, desarrollado por el usuario zombie9. Su funcion es convertir una fotografia de entrada en una ilustracion con estetica de animacion japonesa estilo Studio Ghibli, manteniendo la composicion original de la imagen fuente. El adaptador se entreno con musubi-tuner sobre 400 pares de imagenes (foto de control y su version estilizada como objetivo).
+`zombie9/flux2-klein-ghibli-edit-lora` es un adaptador LoRA para edición de imagen (image-to-image) entrenado sobre el modelo base `black-forest-labs/FLUX.2-klein-base-4B`. Su función es convertir una fotografía de entrada en una versión redibujada con estética de anime pintado a mano al estilo de Studio Ghibli, manteniendo la composición original y, en el caso de retratos, la identidad, la pose y la ropa de las personas presentes.
 
-El repositorio publica el checkpoint del paso 1600 (cuarto epoch) en tres precisiones: float32 (92,4 MB), fp16 (46,2 MB) y fp8 e4m3fn (23,1 MB), ademas de un script de inferencia independiente de ComfyUI (`infer.py`) y los ficheros de configuracion de entrenamiento. Es relevante porque demuestra que un LoRA de bajo rango (0,2 GB de repositorio) puede aplicar una transferencia de estilo muy marcada sobre un modelo de difusion de 4B de parametros, ejecutable en GPUs de consumo con 8 GB de VRAM.
+El adaptador lo publica el usuario `zombie9` y se entrenó con musubi-tuner sobre 415 pares de imágenes (foto de control y versión Ghibli como objetivo) durante 4 épocas y 1660 pasos. La versión publicada es el checkpoint del paso 1600, que sustituye a una versión anterior del 16 de diciembre de 2026. El repositorio pesa 0,3 GB e incluye el peso LoRA en float32 (92,4 MB), un script de inferencia independiente de ComfyUI y los ficheros de entrenamiento.
 
-La ficha se centra en el adaptador, no en el modelo base, por lo que muchos parametros del modelo subyacente figuran como no disponibles en la informacion proporcionada.
+Es relevante porque demuestra un flujo de edición de imagen con preservación estricta de composición y sin añadir personas inventadas en paisajes, un fallo habitual en este tipo de adaptadores. La licencia Apache 2.0 y la disponibilidad de un script reproducible con parámetros fijos (40 pasos, CFG 4.0, seed 42) facilitan su evaluación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion FLUX.2 [klein] base 4B; el adaptador se aplica a los bloques DiT del modelo base |
-| Parametros totales | No disponible para el adaptador (peso float32 de 92,4 MB); el modelo base es de 4B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de difusion, no de lenguaje; el texto lo codifica Qwen3-4B) |
-| Tipos de cuantizacion | float32 (92,4 MB), float16 (46,2 MB) y float8_e4m3fn (23,1 MB); el modelo base admite fp8 escalado y fp8 en el text encoder |
-| Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria `diffusion-single-file`) |
-| Modelo base | black-forest-labs/FLUX.2-klein-base-4B |
-| Relacion con el modelo base | adapter |
-| Pipeline | image-to-image |
-| Tamano del repositorio | 0,2 GB |
-| Rank / alpha del LoRA | No disponible (la model card indica que los metadatos son identicos en las tres versiones, pero no publica los valores) |
-| Resolucion de entrenamiento | Aproximadamente 768 px en el lado largo |
-| Pasos de entrenamiento publicados | 1600 (cuarto epoch) |
-| Dataset de entrenamiento | 400 pares de imagenes (foto de control y version Ghibli objetivo) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion FLUX.2-klein-base-4B (DiT + VAE + codificador de texto Qwen3-4B) |
+| Parametros totales | No disponible para el LoRA (peso en disco de 92,4 MB en float32); el modelo base tiene 4B |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | El LoRA se distribuye en float32; en inferencia se recomienda fp8 para el DiT y para el codificador de texto (`--fp8_text_encoder`, `--fp8_scaled`) |
+| Idiomas soportados | Ingles y chino (prompts de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`ghibli_klein4b_edit_step1600.safetensors`, 92,4 MB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de bajo rango entrenado con musubi-tuner sobre el modelo de difusion FLUX.2 [klein] base 4B, un transformer de difusion (DiT) que opera en pipeline image-to-image. La edicion se condiciona mediante una imagen de control (la foto de entrada) y una instruccion textual codificada por el text encoder Qwen3-4B, mientras que el VAE de FLUX.2 (`ae.safetensors`) gestiona la codificacion y decodificacion latente.
+El artefacto es un adaptador LoRA de rango bajo pensado para el modelo de difusión FLUX.2-klein-base-4B, que combina un DiT, un VAE (`ai-toolkit/flux2_vae`) y el codificador de texto Qwen3-4B. El LoRA se entrenó con musubi-tuner sobre 415 pares emparejados de fotos y sus versiones en estilo Ghibli, durante 4 épocas y un total de 1660 pasos. No se empleó palabra de activación (trigger word); en su lugar se usan dos prompts canónicos distintos según el escenario (paisaje vacío o retrato con personas).
 
-El entrenamiento empleo 400 pares de imagenes: la fotografia original como imagen de control y su version en estilo Ghibli como objetivo. El autor publica el checkpoint del paso 1600, describiendolo como el de color mas saturado y estilo Ghibli mas marcado, con baja tendencia a introducir personas en escenas de paisaje. El repositorio incluye los scripts de cacheo y entrenamiento en la carpeta `training/`, asi como `quantize_lora.py`, que genera las versiones fp16 y fp8 a partir de los pesos originales. En las versiones cuantizadas solo se convierten los tensores `lora_down` y `lora_up`; los escalares `.alpha` de cada modulo permanecen en float32.
-
-Un detalle tecnico relevante es el comportamiento del modo batch de musubi-tuner (`--from_file`), que aplica el LoRA dos veces: las imagenes de ejemplo corresponden a una intensidad efectiva de 2.0. El autor verifico que la diferencia entre aplicar el LoRA una o dos veces es de aproximadamente 1/255 de diferencia media de pixel, apenas perceptible, con un color ligeramente mas saturado en el caso de doble aplicacion.
+Se revisaron 9 checkpoints (200, 400, 600, 800, 1000, 1200, 1400, 1600 y 1660) y se seleccionó el paso 1600 por su equilibrio entre transferencia de estilo y fidelidad a la imagen original; los pasos 1400 y 1660 dan resultados cercanos. El entrenamiento es de tipo supervisado sobre pares imagen-imagen, sin información sobre RLHF o DPO. El autor indica la ausencia de prompt negativo específico: musubi-tuner usa por defecto un espacio `" "` para este modelo base no destilado, y el CFG 4.0 es un genuino classifier-free guidance.
 
 ## Capacidades
 
-- Edicion de imagen image-to-image: transforma fotografias en ilustraciones de estilo Studio Ghibli manteniendo la composicion original.
-- Transferencia de estilo con control de estructura: la imagen de entrada actua como control, por lo que se preservan encuadre, perspectiva y disposicion de elementos.
-- Prompt de edicion en ingles con palabra de activacion `ghibli style`; el modelo base declara soporte para en y zh.
-- Control de escena mediante prompts predefinidos: `--scene landscape` y `--scene people`, ademas de la opcion `--no_people` para reducir la aparicion de figuras en paisajes.
-- Soporte de prompt negativo (el modelo base klein no esta destilado y usa CFG, por lo que admite negative prompt).
-- Control de intensidad del adaptador (`--strength`) y de la escala de guia (`--guidance`, por defecto 4.0).
-- Preservacion automatica del ratio de aspecto de la imagen de entrada, con lados ajustados a multiplos de 16, y rotacion automatica segun la orientacion EXIF.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente: es un adaptador de difusion, no un modelo de lenguaje.
+- Edición de imagen image-to-image: redibuja una foto en estilo anime pintado a mano tipo Studio Ghibli.
+- Preservación de composición: mantiene el encuadre y la disposición del original.
+- Transferencia de estilo controlada: colores planos suaves, cel shading suave y luz cálida.
+- Preservación de personas en retratos: misma identidad, pose, ropa y composición.
+- No invención de personas en paisajes: criterio de aceptación explícito ("landscapes must not gain invented people") verificado en 9 checkpoints.
+- Soporte bilingüe de prompts (inglés y chino).
+- Modo por lotes mediante `--from_file` de musubi-tuner.
+- Requiere clasificar previamente el escenario (paisaje o personas) y aplicar el prompt correspondiente sin mezclarlos.
+- Script `infer.py` independiente de ComfyUI; no requiere negative prompt (se usa un espacio).
 
 ## Casos de uso
 
-- Conversion de fotografia personal a estilo Ghibli: un usuario procesa un album de fotos con `infer.py` pasando una carpeta completa; el script carga el modelo una sola vez y genera una salida `_ghibli.png` por imagen, lo que hace viable el procesado por lotes en una GPU de 8 GB.
-- Ilustracion de fondos para proyectos creativos: a partir de fotografias de paisajes reales se obtienen fondos de estilo anime con la composicion original intacta, utiles para videojuegos, cortos o presentaciones; la opcion `--no_people` evita figuras no deseadas en escenas vacias.
-- Prototipado de direccion de arte: estudios y equipos de diseno pueden evaluar rapidamente como quedaria un concepto fotografico en estetica Ghibli antes de encargar ilustracion manual, usando `--strength` para graduar la intensidad del estilo.
-- Generacion de avatares y retratos estilizados: con `--scene people` y el prompt de personas, el adaptador conserva pose y composicion del retrato mientras aplica la estetica de ilustracion.
-- Integracion en pipelines de edicion por lotes: al no depender de ComfyUI, `infer.py` y el script `flux_2_generate_image.py` de musubi-tuner se pueden invocar desde scripts o colas de trabajo para procesar volumenes de imagenes con parametros fijos (semilla, pasos, CFG).
-- Experimentacion en investigacion sobre transferencia de estilo: el repositorio incluye dataset, scripts de cacheo y entrenamiento, lo que permite reproducir el entrenamiento o adaptar la receta a otros estilos con musubi-tuner.
-- Despliegue en equipos modestos: con las versiones fp16 o fp8 del LoRA y fp8 en el DiT, el pipeline completo cabe en GPUs de consumo de 8 GB, lo que facilita pruebas locales sin infraestructura de servidor.
+- Rotoscopia de paisajes: convertir fotos de viaje en fondos de animación manteniendo composición, con prompt de escena vacía para evitar personas inventadas.
+- Retratos ilustrados para merchandising: transformar retratos de clientes preservando identidad, pose y vestuario, pensado para productos personalizados.
+- Storyboarding y previsualización: generar viñetas estilizadas de localizaciones reales antes de producir anime o cómic.
+- Fondos para videojuegos y animación: convertir material fotográfico en fondos con estética Ghibli a 1024 px de lado mayor.
+- Prototipado editorial: portadas y artículos con imágenes estilizadas a partir de fotos de archivo bajo licencia Apache 2.0.
+- Cadena de edición reproducible: pipelines con parámetros fijos (40 pasos, CFG 4.0, seed 42, fuerza 1.0) que permiten repetir resultados de forma determinista.
+- Comparación entre estilificadores: el autor referencia una versión equivalente entrenada sobre Qwen-Image-Edit-2511 para validar estilo con el mismo dataset.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, al tratarse de un adaptador de difusion de imagen. El autor si publica una comparativa de fidelidad numerica entre las versiones cuantizadas y los pesos originales, medida como PSNR sobre tres imagenes con semilla 42, 768 px de lado largo, 40 pasos y CFG 4.0:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Comparacion | landscape_001 | landscape_150 | people_050 |
-|---|---|---|---|
-| fp16 frente a original (PSNR) | 35,1 dB | 46,8 dB | 38,7 dB |
-| fp8 frente a original (PSNR) | 27,3 dB | 34,5 dB | 32,3 dB |
-
-El autor indica que la version fp16 es visualmente casi indistinguible del original float32. La version fp8 muestra una fidelidad menor y la model card advierte de que el soporte de fp8 en la version actual de musubi-tuner presenta limitaciones (el texto disponible se interrumpe en ese punto).
-
-Datos de rendimiento de inferencia publicados: en una RTX 4060 Ti de 8 GB, con 768 px de lado largo, 40 pasos e inferencia fp8, el pico de VRAM es de aproximadamente 6-7 GB y la velocidad de muestreo de 3-4 segundos por paso; incluyendo la carga de modelos, cada imagen tarda unos minutos, aunque en modo lote el modelo se carga una sola vez.
+El repositorio solo aporta validación cualitativa mediante imágenes de ejemplo (paisajes y retratos) y el criterio de aceptación de no añadir personas en paisajes, comprobado en 9 checkpoints.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6-7 GB de pico en el escenario medido por el autor (768 px de lado largo, 40 pasos, DiT en fp8). Si falta memoria, la opcion `--blocks_to_swap` (por ejemplo 8-12) descarga bloques del DiT a memoria del sistema.
-- GPU recomendadas: el autor valida el pipeline en una RTX 4060 Ti de 8 GB. No se publican mediciones en A100, H100 ni otras GPUs de datacenter.
-- Cabe en GPU de consumo: si, con 8 GB de VRAM usando fp8 en el DiT y el text encoder. Las versiones fp16 y fp8 del LoRA reducen el peso del adaptador a 46,2 MB y 23,1 MB respectivamente, aunque el cuello de botella es el modelo base de 4B.
-- Opciones de despliegue: musubi-tuner (script `flux_2_generate_image.py` en modo monomagen o batch con `--from_file`), el script incluido `infer.py` que lo envuelve, y carga del LoRA en ComfyUI u otras herramientas compatibles con adaptadores FLUX.2 (el autor indica que en esos casos el LoRA se aplica una sola vez y recomienda intensidad aproximada de 2.0 para reproducir los ejemplos).
-- Dependencias del modelo base: `FLUX.2-klein-base-4B` (pesos DiT), `Qwen3-4B` (text encoder) y `flux2_vae/ae.safetensors` (VAE).
-- Latencia y throughput: 3-4 segundos por paso de muestreo en RTX 4060 Ti 8 GB; con 40 pasos, el muestreo ronda los 2-3 minutos por imagen, mas el tiempo de carga inicial de modelos.
-- Modos de atencion y precision del base: `--attn_mode sdpa`, `--fp8_scaled` y `--fp8_text_encoder` aparecen en el comando de ejemplo del autor.
+- El LoRA pesa 92,4 MB en float32; el coste de inferencia lo domina el base FLUX.2-klein-base-4B con VAE y Qwen3-4B como codificador de texto.
+- Se recomienda ejecutar con `--fp8_scaled` y `--fp8_text_encoder` para reducir VRAM.
+- El autor indica `--blocks_to_swap 12` como opción cuando hay VRAM insuficiente, lo que apunta a que el flujo completo requiere más memoria de la habitual en GPU de consumo.
+- No se especifican cifras exactas de VRAM recomendada ni GPU concretas (A100, H100, RTX 4090, etc.) en la información disponible.
+- Opciones de despliegue: musubi-tuner (`flux_2_generate_image.py`) y el script `infer.py` incluido; no se indica soporte oficial para vLLM, Ollama, llama.cpp o TGI, dado que es un modelo de difusión.
+- Latencia y throughput no disponibles; el autor fija 40 pasos de inferencia por imagen como configuración de referencia.
+- Resolución de salida de referencia: lado mayor de 1024 px, manteniendo el aspecto del original con lados múltiplos de 16.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros adaptadores LoRA de estilo Ghibli para FLUX.2 [klein] en la informacion proporcionada, por lo que la comparativa se limita a las variantes del propio adaptador y a su modelo base.
+| Modelo | Base | Parametros LoRA | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| zombie9/flux2-klein-ghibli-edit-lora | FLUX.2-klein-base-4B | 92,4 MB (float32) | No aplica | Sin benchmarks; validación cualitativa en 9 checkpoints | Apache 2.0 | Hugging Face (281 descargas) |
+| zombie9/ghibli-qwen-edit-lora | Qwen-Image-Edit-2511 | No disponible | No aplica | Referencia del autor para comparar estilo | No disponible | Hugging Face |
+| FLUX.2-klein-base-4B (base sin LoRA) | - | - | No aplica | No disponible | No disponible en esta ficha | Hugging Face (`black-forest-labs`) |
 
-| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| flux2-klein-ghibli-edit-lora (float32) | Adaptador LoRA de 92,4 MB sobre base 4B | Entrenado a ~768 px de lado largo | Referencia (PSNR base) | apache-2.0 | Hugging Face, repo de 0,2 GB |
-| flux2-klein-ghibli-edit-lora (fp16) | Adaptador de 46,2 MB | Igual | 35,1-46,8 dB PSNR frente a original | apache-2.0 | Incluido en el mismo repo |
-| flux2-klein-ghibli-edit-lora (fp8 e4m3fn) | Adaptador de 23,1 MB | Igual | 27,3-34,5 dB PSNR frente a original | apache-2.0 | Incluido en el mismo repo |
-| FLUX.2-klein-base-4B (modelo base, sin LoRA) | 4B | No disponible | No disponible | No disponible en la informacion proporcionada | Hugging Face (black-forest-labs) |
+No se dispone de más datos de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador de un unico estilo: solo aplica la estetica Ghibli para la que fue entrenado; no es un modelo de edicion generalista.
-- Entrenado con solo 400 pares de imagenes y en el paso 1600 de un cuarto epoch: el autor no documenta evaluaciones sistematicas de robustez, sesgos ni generalizacion fuera de la distribucion del dataset.
-- Tendencia a introducir figuras humanas en paisajes: el propio autor recomienda `--no_people` o `--scene landscape` para escenas sin personas, lo que indica que el problema existe y no esta eliminado.
-- La version fp8 muestra una fidelidad notablemente menor que fp16 (27,3-34,5 dB frente a 35,1-46,8 dB de PSNR) y el autor advierte de limitaciones del soporte fp8 en la version actual de musubi-tuner; para maxima calidad conviene fp16 o float32.
-- Ambiguedad de intensidad del LoRA: en modo batch de musubi-tuner (`--from_file`, usado por `infer.py`) el adaptador se aplica dos veces; en otras herramientas se aplica una, por lo que los resultados no son directamente comparables sin ajustar `--lora_multiplier` a ~2.0.
-- Idiomas declarados en y zh; los prompts de ejemplo y la palabra de activacion (`ghibli style`) estan en ingles, y no hay evidencia de soporte de prompts en castellano.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede alterar detalles finos de la imagen de entrada (texturas, objetos pequenos, rostros) aunque preserve la composicion global; no hay metricas publicadas de fidelidad estructural.
-- Restricciones de licencia: el adaptador declara apache-2.0, pero el uso comercial depende tambien de la licencia del modelo base `black-forest-labs/FLUX.2-klein-base-4B` y del text encoder `Qwen3-4B`, cuyos terminos no se detallan en la informacion disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion de la comunidad ni informes independientes de calidad.
-- La model card esta parcialmente truncada en la seccion de cuantizacion (el texto sobre fp8 y musubi-tuner queda cortado), por lo que pueden faltar advertencias adicionales del autor.
-- Requiere montar manualmente el entorno (musubi-tuner, pesos del DiT, Qwen3-4B y VAE); no es un unico fichero autocontenido a pesar de la etiqueta `diffusion-single-file`.
+- No se han publicado benchmarks cuantitativos (FID, CLIP, preferencia humana) que respalden la calidad de forma objetiva.
+- La edición solo cubre el estilo Ghibli; no es un adaptador generalista.
+- Requiere seleccionar el prompt correcto según el escenario (paisaje frente a personas); mezclarlos puede degradar el resultado.
+- El checkpoint recomendado es el paso 1600; los pasos 1400 y 1660 dan resultados similares y no se garantiza la consistencia de otros.
+- Riesgo de deriva de identidad en retratos no documentado con métricas, solo con inspección visual de ejemplos.
+- La licencia Apache 2.0 cubre el LoRA; las condiciones del modelo base (FLUX.2-klein-base-4B) y del VAE deben verificarse aparte antes de uso comercial en producción.
+- No hay información sobre sesgos demográficos o de estilo; el umbral de seguridad recae en el modelo base.
+- La model card está redactada principalmente en chino; los prompts de referencia se ofrecen en inglés.
+- Depende de Qwen3-4B como codificador de texto y del VAE de `ai-toolkit/flux2_vae`; la instalación completa exige descargar varios modelos base.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zombie9/flux2-klein-ghibli-edit-lora
-- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
-- Text encoder Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- VAE de FLUX.2: https://huggingface.co/ai-toolkit/flux2_vae
+- Repositorio Hugging Face: https://huggingface.co/zombie9/flux2-klein-ghibli-edit-lora
+- Modelo base FLUX.2-klein-base-4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
+- LoRA de referencia Ghibli sobre Qwen-Image-Edit-2511: https://huggingface.co/zombie9/ghibli-qwen-edit-lora
+- Codificador de texto Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- VAE: https://huggingface.co/ai-toolkit/flux2_vae
 - musubi-tuner (repositorio de entrenamiento e inferencia): https://github.com/kohya-ss/musubi-tuner

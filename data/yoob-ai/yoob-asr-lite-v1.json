@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "yoob-ai/Yoob-ASR-Lite-v1",
+  "slug": "yoob-ai-yoob-asr-lite-v1",
+  "author": "yoob-ai",
+  "url": "https://huggingface.co/yoob-ai/Yoob-ASR-Lite-v1",
+  "created_at": "2026-12-26T20:05:57.000Z",
+  "updated_at": "2026-12-31T16:07:26.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "coreml",
+    "onnx",
+    "safetensors",
+    "parakeet_tdt",
+    "feature-extraction",
+    "automatic-speech-recognition",
+    "speech-recognition",
+    "asr",
+    "transcription",
+    "english",
+    "on-device",
+    "offline",
+    "int8",
+    "int4",
+    "en",
+    "base_model:nvidia/parakeet-tdt_ctc-110m",
+    "base_model:finetune:nvidia/parakeet-tdt_ctc-110m",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 114158503,
+  "parameters_human": "114.2M",
+  "storage_bytes": 1365336467,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": "nvidia/parakeet-tdt_ctc-110m",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech recognition",
+      "dataset": "AMI (cleaned)",
+      "metric": "WER",
+      "value": 8.36
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Earnings-22 (cleaned)",
+      "metric": "WER",
+      "value": 7.26
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "GigaSpeech (cleaned)",
+      "metric": "WER",
+      "value": 7.71
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "SPGISpeech",
+      "metric": "WER",
+      "value": 2.4
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "VoxPopuli (cleaned)",
+      "metric": "WER",
+      "value": 2.01
+    }
+  ],
+  "sources": []
+}

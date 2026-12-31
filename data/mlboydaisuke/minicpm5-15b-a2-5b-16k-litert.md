@@ -2,106 +2,100 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-16k-LiteRT es una redistribución del modelo MiniCPM5-15B-A2.5B de OpenBMB, empaquetada en formato `.litertlm` para el runtime LiteRT-LM de Google sobre GPU de Apple Silicon. La modificación principal respecto al archivo original de OpenBMB es la ampliación de la ventana de contexto de 4.096 a 16.384 tokens, manteniendo los pesos byte a byte. El modelo base es un transformer con mezcla de expertos (MoE) de 15.000 millones de parámetros totales y 2.500 millones activos por token.
+MiniCPM5-15B-A2.5B-16k-LiteRT es una conversión del modelo MiniCPM5-15B-A2.5B de OpenBMB a un único archivo `.litertlm` para el runtime LiteRT-LM de Google, con la ventana de contexto ampliada de 4.096 a 16.384 tokens. El autor del repo, mlboydaisuke, mantiene los pesos del archivo original de OpenBMB sin cambios (expertos enrutados en int4, resto de matrices en int8) y modifica únicamente la sección `tf_lite_prefill_decode`, donde amplía la caché KV, reescribe las operaciones de atención como operaciones compuestas de GPU y añade una firma `prefill_1024` junto a la existente `prefill_128`.
 
-El propósito del autor, mlboydaisuke, es habilitar bucles de agente locales que requieran más de 4.096 tokens de contexto en un Mac con chip de la serie M. El archivo está pensado para ejecutarse exclusivamente con LiteRT-LM en GPU, no en CPU ni en teléfonos, y solo se ha validado con una versión nightly concreta del runtime (0.21.0.dev20261203) en un Mac Studio M4 Max de 128 GB.
+El modelo base es un MoE con 15.000 millones de parámetros totales y 2.500 millones activos por token, lo que permite ejecutarlo en un Mac con Apple Silicon (probado en un Mac Studio M4 Max de 128 GB). La conversión declara activaciones en fp32 en lugar de fp16 porque el cálculo de posición rotatoria en fp16 pierde precisión en enteros por encima de 2.048, lo que degrada la recuperación de información en contextos largos.
 
-La relevancia de esta ficha radica en que documenta una adaptación de bajo nivel de un modelo MoE para inferencia local en hardware de consumo profesional, con decisiones técnicas explícitas (activaciones en fp32, caché KV ampliada, operadores compuestos de GPU) y con comprobaciones empíricas publicadas por el autor. No se trata de un modelo nuevo, sino de un artefacto de despliegue derivado.
+Es relevante porque resuelve dos problemas prácticos del despliegue local de agentes: la ventana de 4.096 tokens del archivo original es insuficiente para bucles de agente con código, y el backend de GPU de LiteRT-LM en fp16 falla en contextos largos. El archivo resultante ocupa 8.288.837.552 bytes y está publicado bajo licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) dispersa, según el modelo base MiniCPM5-15B-A2.5B |
-| Parametros totales | 15.000 millones (según nomenclatura del modelo base) |
-| Parametros activos | 2.500 millones (según nomenclatura del modelo base) |
+| Arquitectura | MoE (mixture of experts) sparse, según la model card del modelo base |
+| Parámetros totales | 15.000 millones (15B) |
+| Parámetros activos | 2.500 millones (2.5B) |
 | Longitud de contexto | 16.384 tokens (prompt y respuesta juntos), declarada en el archivo |
-| Tipos de cuantizacion | Expertos enrutados en int4; resto de matrices (capas totalmente conectadas y tabla de tokens) en int8; activaciones en fp32 |
+| Tipos de cuantización | Expertos enrutados int4; resto de matrices (capas fully connected y tabla de tokens) int8; activaciones fp32 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (un único archivo de 8.288.837.552 bytes, sha256 7f32ca272770e667507d30a600c4791b64199c34680baa443fcfffa0a35c7ccc) |
+| Formato de pesos | `.litertlm` (bundle LiteRT-LM, 8.288.837.552 bytes, sha256 `7f32ca272770e667507d30a600c4791b64199c34680baa443fcfffa0a35c7ccc`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos dispersa: de los 15.000 millones de parámetros totales, solo 2.500 millones se activan por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamaño. Esta ficha no redistribuye ni reentrena los pesos: el autor declara que los bytes de los pesos son idénticos a los del archivo `sparse_mixed/minicpm5-sparse_mixed.litertlm` de OpenBMB en la revisión `45c328c9`, con expertos enrutados en int4 y el resto de matrices en int8.
+El modelo base, MiniCPM5-15B-A2.5B de OpenBMB, es un transformer con arquitectura de mezcla de expertos (MoE) dispersa: 15.000 millones de parámetros totales con 2.500 millones activos por token. El archivo LiteRT-LM conserva los pesos del archivo `sparse_mixed/minicpm5-sparse_mixed.litertlm` de OpenBMB en la revisión `45c328c9`, sin modificar los bytes de los pesos (mismo sha256 antes y después de cada paso de conversión). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-La intervención técnica se limita al grafo de ejecución dentro de la sección `tf_lite_prefill_decode`: se elevó la caché KV de 4.096 a 16.384 entradas, se reescribieron la actualización de caché y las matmuls de atención como operadores compuestos de GPU de LiteRT-LM, se añadió una firma `prefill_1024` junto a la existente `prefill_128` y se reempaquetó la sección declarando `prefer_activation_type = "fp32"` y `max_num_tokens: 16384`. El tokenizador y los datos del embedder no se modificaron. No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos ni si hubo RLHF o DPO en el modelo base.
-
-La decisión de usar activaciones en fp32 responde a un problema concreto: el grafo calcula la posición rotatoria a partir del índice del token en coma flotante, y fp16 no puede representar todos los enteros por encima de 2.048. El autor cita el issue #3913 de LiteRT-LM, que documenta salidas incorrectas a partir de unos 3.700 tokens con Gemma 4 E4B en GPU de iOS en fp16 y salidas correctas en float32.
+La conversión realizada por mlboydaisuke consiste en cuatro cambios sobre el grafo `tf_lite_prefill_decode`: elevar la caché KV de 4.096 a 16.384 entradas, reescribir la actualización de caché y las matmuls de atención como operaciones compuestas de GPU de LiteRT-LM, añadir una firma `prefill_1024` junto a `prefill_128` y empaquetar la sección de nuevo con `prefer_activation_type = "fp32"` declarado en la sección y en el embedder, además de `max_num_tokens: 16384` en los metadatos. El tokenizador y los datos del embedder no se tocan. La elección de fp32 en las activaciones responde a un problema concreto: en fp16 el cálculo de la posición rotatoria no puede representar todos los enteros por encima de 2.048 (van de dos en dos hasta 4.096 y luego con saltos mayores), lo que degrada la copia de líneas en entradas largas; en la prueba de copia con prompts de unos 8.000 y 12.000 tokens, el resultado pasa de 0/20 en fp16 a 12/20 en fp32.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de propósito general, heredados del modelo base MiniCPM5-15B-A2.5B.
-- Razonamiento matemático: el autor reporta 97/100 en las preguntas 0–99 de GSM8K con decodificación greedy y modo thinking desactivado.
-- Generación y edición de código: el caso de uso validado es un agente de programación que corrige tests de un proyecto Python.
-- Modo thinking activable y desactivable (etiquetas think), con comportamiento distinto en precisión y en consumo de contexto.
-- Capacidad de copia literal de fragmentos largos: el autor mide la habilidad de reproducir la línea siguiente a una cita en archivos de la biblioteca estándar de Python.
-- Soporte de conversaciones multi-turno mediante el objeto `create_conversation` de LiteRT-LM.
-- Capacidades de agente en bucle local: el modelo emite comandos y recibe resultados dentro de una aplicación de escritorio.
-- Capacidades multilingües: no disponible.
-- Soporte de tool calling o function calling nativo: no disponible en la información proporcionada.
+- Generación de texto en un único archivo `.litertlm` para LiteRT-LM, con backend de GPU en Apple Silicon.
+- Razonamiento con modo thinking activable y desactivable (la model card menciona pruebas con thinking on y `--no-think`).
+- Generación de código: el ejemplo oficial es una función Python que determina si un año es bisiesto, y el agente de código incluido corrige tests fallidos de un proyecto Python.
+- Uso en bucles de agente: la ventana de 16.384 tokens está pensada para agentes que necesitan más de 4.096 tokens de contexto.
+- Recuperación y copia de información en contextos largos (prompts de 8.000 y 12.000 tokens), con rendimiento medido en la model card.
+- Aritmética básica: sumas, restas y multiplicaciones, con un problema conocido en sumas (ver limitaciones).
+- Capacidad multilingüe: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Agente de corrección de tests en local: el escenario validado por el autor es una página local donde el modelo recibe un proyecto Python con tests fallando, emite comandos para inspeccionar y editar archivos, y repite hasta que los tests pasan. El contexto de 16.384 tokens permite mantener el historial de comandos y las salidas de error sin reiniciar la conversación.
-- Asistencia de programación en un Mac sin conexión: al ejecutarse sobre la GPU de un Apple Silicon con LiteRT-LM, el modelo permite autocompletar, explicar y refactorizar código sin enviar datos a servicios externos, lo que encaja en entornos con requisitos de confidencialidad.
-- Procesamiento de documentos de longitud media: con 16.384 tokens de ventana se pueden resumir o extraer datos de informes, contratos o transcripciones de varias páginas en una sola pasada, algo imposible con la versión de 4.096 tokens de OpenBMB.
-- Automatización de tareas de shell y DevOps: el modelo puede encadenar comandos y leer sus salidas dentro de un bucle de agente, útil para scripts de mantenimiento guiados por lenguaje natural en una estación de trabajo.
-- Análisis de trazas y registros: la ventana ampliada permite pegar bloques de logs de varios miles de tokens y pedir diagnóstico o resumen, aprovechando la capacidad de copia literal medida por el autor.
-- Prototipado e investigación de MoE en hardware de consumo: investigadores pueden estudiar el comportamiento de un MoE de 15B/2,5B activos con cuantización mixta int4/int8 en una GPU de Apple, sin necesidad de clústeres con A100 o H100.
-- Evaluación comparativa de runtimes: sirve como banco de pruebas para medir el efecto de fp32 frente a fp16 en tareas de contexto largo, dado que el autor publica resultados de ambos regímenes.
+- Agente de código local en Mac: el repo enlaza un agente de codificación que intenta arreglar tests fallidos de un proyecto Python; con este archivo, el ejemplo incluido (5 tests fallidos) pasa los 5 en 5 de 5 ejecuciones, frente a 4 ejecuciones fallidas con el archivo de OpenBMB de 4.096 tokens.
+- Asistente de programación con contexto de repositorio: la ventana de 16.384 tokens permite incluir varios archivos o un historial de conversación largo sin reiniciar la conversación, algo imposible con el límite de 4.096 tokens del archivo original.
+- Procesamiento de documentos largos en local: la prueba de copia con prompts de 8.000 y 12.000 tokens (12/20 aciertos en fp32) indica que el modelo puede localizar y reproducir líneas concretas dentro de entradas extensas, útil para extracción de campos en ficheros de código o texto.
+- Razonamiento matemático de nivel escolar: en GSM8K, con decodificación greedy (top-k 1) y thinking desactivado, obtiene 97/100 en las preguntas 0–99 con un máximo de 2.048 tokens nuevos, por delante de los 96/100 del archivo original de OpenBMB.
+- Despliegue offline en Apple Silicon sin dependencias de nube: un único archivo de 8,3 GB más unos 8 GB de caché de GPU en el primer arranque, ejecutable con el paquete `litert-lm-nightly` en Python 3.10 o superior.
+- Evaluación de cuantización y contextos largos en GPU móvil: el archivo sirve como referencia para comparar fp32 frente a fp16 en el backend de GPU de LiteRT-LM, un problema documentado en el issue #3913 del proyecto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la GPU de un Mac Studio M4 Max (128 GB, macOS 27.0) con litert-lm-nightly 0.21.0.dev20261203. GSM8K con decodificación greedy (top-k 1) y thinking desactivado; prueba de copia con el sampler por defecto y thinking desactivado; agente con los ajustes de la aplicación y thinking activado.
+Resultados publicados en la model card, medidos en la GPU de un Mac (M4 Max), con decodificación greedy (top-k 1) y thinking desactivado salvo donde se indica:
 
-| Prueba | Este archivo (fp32) | Este grafo en fp16 | Archivo de OpenBMB (fp32) |
+| Prueba | Este archivo (fp32) | Este grafo en fp16 | Archivo de OpenBMB (4.096 tokens) |
 |---|---:|---:|---:|
 | GSM8K, preguntas 0–99, máximo 2.048 tokens nuevos | 97/100 | — | 96/100 |
-| Copiar la línea siguiente a una cita, prompts de ~2.400 y ~3.600 tokens (80) | 46/80 | — | 45/80 |
-| La misma prueba, prompts de ~8.000 y ~12.000 tokens (20) | 12/20 | 0/20 | no aplica (ventana de 4.096) |
-| Agente de programación, ejemplo incluido (5 tests fallando) | 5 de 5 tests pasan en 5 de 5 ejecuciones | — | 4 ejecuciones sin cambios en el proyecto; tests siguen fallando |
+| Copiar la línea siguiente a una línea citada, prompts de ~2.400 y ~3.600 tokens (80) | 46/80 | — | 45/80 |
+| La misma prueba, prompts de ~8.000 y ~12.000 tokens (20) | 12/20 | 0/20 | no aplica (límite de 4.096 tokens) |
+| Agente de código, ejemplo incluido (5 tests fallidos) | 5 de 5 ejecuciones con los 5 tests en verde | — | 4 ejecuciones fallidas: tras 3 comandos la última respuesta no vacía quedó sin terminar y luego dos respuestas vacías; ningún archivo del proyecto cambió y los tests siguen fallando |
 
-En la prueba de copia con prompts largos, el archivo en fp32 obtiene 12/20 frente a 0/20 del mismo grafo en fp16, lo que confirma el problema de precisión de la posición rotatoria descrito en la sección de arquitectura. El autor no publica datos de latencia ni de throughput (tokens por segundo).
+Prueba de aritmética con thinking desactivado y decodificación greedy: 39 de 500 sumas incorrectas (7 de 250 con números de dos cifras y 32 de 250 con números de tres cifras); 250 de 250 restas de dos cifras correctas y 250 de 250 multiplicaciones de dos cifras por una cifra correctas.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada: el archivo pesa 8,3 GB; LiteRT-LM genera además unos 8 GB de caché de GPU en el primer arranque, por lo que se recomienda disponer de unos 17 GB de disco libre junto al modelo.
-- Hardware validado: Mac Studio M4 Max con 128 GB de memoria unificada y macOS 27.0, ejecutando en GPU.
-- Hardware no validado por el autor: otros Mac, CPU, teléfonos y otras versiones de LiteRT-LM.
-- GPU dedicadas (A100, H100, RTX 4090): no disponible; el artefacto está empaquetado para LiteRT-LM y no se distribuye en formatos para estos entornos.
-- Cabe en GPU de consumo: sí, en el sentido de que se ejecuta en la GPU integrada de un Apple Silicon con memoria unificada suficiente; no hay datos sobre GPUs discretas de consumo.
-- Opciones de despliegue: exclusivamente LiteRT-LM (paquete `litert-lm-nightly==0.21.0.dev20261203`), con backend GPU. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Requisito de Python: 3.10 o superior (el `/usr/bin/python3` de macOS 27.0 es 3.9.6 y no sirve).
-- Latencia y throughput: no disponible.
+- Tamaño del archivo: 8.288.837.552 bytes (unos 8,3 GB); el repo de Hugging Face ocupa 8,3 GB.
+- Espacio en disco: unos 17 GB libres, porque en el primer arranque LiteRT-LM escribe unos 8 GB de archivos de caché de GPU junto al modelo y los lee en arranques posteriores.
+- GPU recomendadas: Apple Silicon con GPU (probado en Mac Studio M4 Max de 128 GB con macOS 27.0 y en un Mac con M4 Max para las pruebas de sumas). No se ha probado en CPU, en teléfonos ni en otras Mac.
+- Compatibilidad con GPU de consumo: no disponible; no hay datos de RTX 4090, A100 ni H100, ya que el formato `.litertlm` está orientado al runtime LiteRT-LM.
+- Opciones de despliegue: LiteRT-LM con `litert-lm-nightly==0.21.0.dev20261203` (Python 3.10 o superior) y backend `litert_lm.Backend.GPU()`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota operativa: si un mensaje falla por falta de contexto (`RESOURCE_EXHAUSTED`), hay que iniciar una conversación nueva; en la comprobación con el contexto del motor fijado a 2.048 tokens, los dos mensajes siguientes en la misma conversación también fallaron (`Task failed with state: 7`) y una conversación nueva respondió.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-16k-LiteRT (este) | 15B totales / 2,5B activos | 16.384 | `.litertlm` | Apache 2.0 | Hugging Face, repo de 8,3 GB |
-| MiniCPM5-15B-A2.5B-LiteRT (OpenBMB) | 15B totales / 2,5B activos | 4.096 | `.litertlm` | Apache 2.0 | Hugging Face |
-| MiniCPM5-15B-A2.5B (OpenBMB) | 15B totales / 2,5B activos | no disponible | safetensors (previsiblemente) | Apache 2.0 | Hugging Face |
-
-La comparación relevante es con el artefacto del que deriva: este archivo cuadruplica la ventana de contexto y mejora la fiabilidad en el agente de programación (5 de 5 ejecuciones correctas frente a 4 ejecuciones fallidas), a cambio de requerir más memoria para la caché KV y de fijar activaciones en fp32. Frente al modelo base sin empaquetar, la diferencia es de formato y runtime, no de pesos.
+| MiniCPM5-15B-A2.5B-16k-LiteRT (este) | 15B totales / 2,5B activos | 16.384 | `.litertlm` | Apache 2.0 | Activaciones fp32; GSM8K 97/100; agente de código 5/5 |
+| openbmb/MiniCPM5-15B-A2.5B-LiteRT | 15B totales / 2,5B activos | 4.096 | `.litertlm` | Apache 2.0 | Archivo original de OpenBMB; GSM8K 96/100; el agente de código falla en 4 de 4 ejecuciones |
+| openbmb/MiniCPM5-15B-A2.5B | 15B totales / 2,5B activos | no disponible | no disponible | Apache 2.0 | Modelo base sin conversión a LiteRT-LM |
 
 ## Limitaciones y advertencias
 
-- Solo se ha probado con litert-lm-nightly 0.21.0.dev20261203 en la GPU de un Mac Studio M4 Max; el autor declara explícitamente que no ha probado otras versiones de LiteRT-LM, otros Mac, la CPU ni teléfonos.
-- El backend GPU genera unos 8 GB de caché en el primer arranque y los lee en arranques posteriores; sin ese espacio en disco el modelo no arrancará correctamente.
-- Si un mensaje no cabe en el contexto restante, LiteRT-LM devuelve `RESOURCE_EXHAUSTED`; en la comprobación del autor, los dos mensajes siguientes en la misma conversación también fallaron con `Task failed with state: 7`, y solo una conversación nueva respondió. No hay recuperación automática dentro de la conversación.
-- La ventana de 16.384 tokens incluye prompt y respuesta, por lo que el espacio efectivo para la respuesta se reduce a medida que crece el historial.
-- Las activaciones en fp32 son necesarias para la precisión en contextos largos; ejecutar el mismo grafo en fp16 degrada la copia de fragmentos largos a 0/20 en la prueba del autor.
-- No hay información sobre sesgos, tasas de alucinación ni cobertura idiomática del modelo base en la documentación proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus datos de entrenamiento pueden estar sujetos a condiciones adicionales no detalladas aquí.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación por parte de la comunidad.
-- El autor no publica métricas de latencia ni de throughput, imprescindibles para dimensionar un despliegue en producción.
+- Sumas incorrectas: con thinking desactivado y decodificación greedy, 39 de 500 sumas fallaron (7 de 250 de dos cifras y 32 de 250 de tres cifras). Ejemplo documentado: a "What is 58 + 84? Answer briefly." respondió 146. La causa no se conoce y no se probó con thinking activado, con la nightly indicada ni con el archivo de OpenBMB.
+- Dependencia de versión: solo se ha probado con `litert-lm-nightly 0.21.0.dev20261203` en la GPU de un Mac Studio M4 Max; no se ha probado en otras versiones de LiteRT-LM, otras Mac, CPU ni teléfonos.
+- Requisito de Python: los paquetes de LiteRT-LM necesitan Python 3.10 o superior; el `/usr/bin/python3` de macOS 27.0 es 3.9.6.
+- Gestión de contexto: al agotarse el contexto, los mensajes posteriores en la misma conversación fallan con `Task failed with state: 7`; hay que abrir una conversación nueva.
+- Precisión en contextos largos: la prueba de copia con prompts de 8.000 y 12.000 tokens solo acierta 12 de 20 casos en fp32, y 0 de 20 en fp16, por lo que la recuperación exacta en entradas muy largas no es fiable.
+- Idiomas soportados: no disponible; no se puede asumir cobertura multilingüe.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no cuantificado en la información proporcionada; los fallos aritméticos documentados son un indicador de que la generación no es fiable en tareas de cálculo exacto.
+- Licencia: Apache 2.0, la misma que el archivo de OpenBMB; no se indican restricciones adicionales para uso comercial.
+- Estado del repo: 394 descargas y 0 likes en el momento de la consulta; el autor no es el desarrollador del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/MiniCPM5-15B-A2.5B-16k-LiteRT
+- Repo en Hugging Face: https://huggingface.co/mlboydaisuke/MiniCPM5-15B-A2.5B-16k-LiteRT
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Artefacto LiteRT de OpenBMB: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-LiteRT
+- Archivo LiteRT-LM original de OpenBMB: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-LiteRT
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Issue #3913 de LiteRT-LM sobre fp16 y contexto largo: https://github.com/google-ai-edge/LiteRT-LM/issues/3913
-- Agente de programación para Mac del autor: https://github.com/john-rocky/LiteRT-Models/tree/main/minicpm5-agent-mac
+- Issue #3913 de LiteRT-LM (salida incorrecta en fp16 a unos 3.700 tokens): https://github.com/google-ai-edge/LiteRT-LM/issues/3913
+- Agente de código MiniCPM5 para Mac: https://github.com/john-rocky/LiteRT-Models/tree/main/minicpm5-agent-mac

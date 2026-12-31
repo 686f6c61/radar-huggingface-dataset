@@ -1,78 +1,132 @@
 # szymon-walczak/Qwen4-35B-A3B-NVFP4-LessReasoning-Infernix
 
 ## Resumen
-szymon-walczak/Qwen4-35B-A3B-NVFP4-LessReasoning-Infernix es un repositorio de pesos publicado en Hugging Face por el usuario szymon-walczak el 28 de diciembre de 2026, bajo licencia Apache 2.0. Por la nomenclatura del identificador se trata de una variante del modelo Qwen4 con arquitectura de mezcla de expertos (MoE) de 35 000 millones de parametros totales y 3 000 millones de parametros activos, cuantizada en NVFP4 (formato de coma flotante de 4 bits para GPU NVIDIA Blackwell) y con un ajuste orientado a reducir el razonamiento explicito ("LessReasoning").
 
-La model card publicada es practicamente vacia: solo contiene la linea de licencia. No hay descripcion del entrenamiento, datos de evaluacion, instrucciones de uso ni notas sobre el proceso de cuantizacion o del ajuste aplicado. La relevancia de la ficha es, por tanto, documentar la existencia del repositorio y dejar constancia explicita de que la informacion tecnica verificable es minima, lo que obliga a tratar cualquier dato derivado del nombre como no confirmado.
+Qwen4-35B-A3B-NVFP4-LessReasoning-Infernix es una reconstruccion cuantizada en NVFP4 (W4A16) del modelo ThinkingCap-Qwen4-35B-A3B, publicada por el usuario szymon-walczak. Se trata de un MoE de 35.000 millones de parametros totales con 3.000 millones activos por token, derivado de la familia Qwen4-A3B y ajustado para reducir la profundidad de razonamiento (etiquetas think mas breves) y favorecer respuestas rapidas en flujos agenticos y de uso de herramientas.
 
-No se han publicado resultados de benchmarks, ni datos de autores, ni documentacion adicional en la informacion disponible.
+La particularidad del artefacto no es solo la cuantizacion, sino el formato y el motor: los pesos se empaquetan en un formato propietario `.infernix` (weights densos NVFP4 con rotacion Hadamard `fastq_rht16` y bancos fusionados de expertos enrutados) que solo consume Infernix, un motor de inferencia escrito desde cero en C++/CUDA y orientado a una NVIDIA DGX Spark (GB10, sm_121a, 128 GB de memoria unificada). El modelo declara una ventana de 1.048.576 tokens y un borrador MTP para decodificacion especulativa.
+
+Es relevante ahora porque documenta un caso extremo de optimizacion para hardware con memoria unificada: 1M de contexto con concurrencia 2 usando unos 61 GiB, y ~200 tokens/s de decodificacion en el propio GB10 segun las mediciones del autor. No obstante, al no ofrecerse pesos en safetensors ni GGUF, su portabilidad fuera del ecosistema Infernix es practicamente nula.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (se infiere MoE por el sufijo A3B del identificador; no confirmado por el autor) |
-| Parametros totales | No disponible (se infiere 35B por el identificador; no confirmado) |
-| Parametros activos | No disponible (se infiere 3B por el identificador; no confirmado) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el identificador indica NVFP4; no confirmado) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (el identificador apunta a NVFP4; no confirmado) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con borrador MTP y vision; pesos densos en NVFP4 con rotacion Hadamard |
+| Parametros totales | 35.000 millones (segun el identificador 35B-A3B; no detallado en la model card) |
+| Parametros activos | 3.000 millones (segun el identificador A3B; no detallado en la model card) |
+| Longitud de contexto | 1.048.576 tokens (configuracion maxima); probado en needle-in-a-haystack hasta ~1M |
+| Tipos de cuantizacion | NVFP4 W4A16 (por defecto); variante opcional W4A4 con escalas de activacion; KV cache en int8 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.infernix` (propietario, ~22 GB) + volumen de borrador n-gram `~20 GB`; repo de 66,1 GB total |
 
 ## Arquitectura y entrenamiento
-No hay informacion publicada sobre la arquitectura del modelo base, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El identificador sugiere una base Qwen4 de 35B totales con 3B activos y un ajuste posterior orientado a reducir la verbosidad en el razonamiento, pero el autor no documenta ni el proceso de ajuste ni el de cuantizacion a NVFP4.
 
-El sufijo NVFP4 alude a un formato de cuantizacion de 4 bits con escala por bloques, habitual en pilas de inferencia para GPU NVIDIA Blackwell (serie RTX 50 / B200) mediante TensorRT-LLM y vLLM. Infernix aparece como nombre propio de la variante, sin explicacion de su significado. Todo ello debe considerarse informacion no verificada.
+La model card indica que se parte del fine-tune bottlecapai/ThinkingCap-Qwen4-35B-A3B y se reconvierte con el conversor Infernix en modo `fastq_rht16`: pesos densos cuantizados a NVFP4 con una rotacion Hadamard que reduce el error de cuantizacion, y bancos de expertos enrutados fusionados en el mismo artefacto. El archivo principal integra texto, vision y un drafter MTP, y se acompana de un volumen n-gram de unos 20 GB que actua como borrador adicional para decodificacion especulativa.
+
+El ajuste de "menos razonamiento" alude a un barrido de configuracion de servicio orientado a latencia y uso de herramientas mas que a profundidad de pensamiento. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del corpus, ni si hubo RLHF, DPO o entrenamiento con refuerzo en el fine-tune base. Tampoco se especifican detalles de atencion (completa frente a lineal/hibrida) mas alla de las menciones a `fp16-gdn-state` y a una cache KV en int8 en la configuracion de arranque, que sugieren un estado recurrente gradual en la atencion.
+
+En el plano del motor, Infernix anade rutas rapidas especificas: `screened-lm-head`, estado de atencion en FP16, cache de prefijos persistente en disco y gestion de llamadas a herramientas tolerante a errores de formato.
 
 ## Capacidades
-- Generacion de texto: no confirmada explicitamente, aunque es la capacidad esperada del modelo base.
-- Razonamiento: el nombre indica un modo de razonamiento reducido, sin detalles publicados sobre el mecanismo ni su efecto en calidad.
-- Codigo y matematicas: no disponible.
-- Vision o audio: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Soporte multilingue: no disponible (el campo de idiomas del repositorio no esta cumplimentado).
-- Modo de razonamiento extendido: no disponible; el identificador sugiere mas bien lo contrario.
+
+- Generacion de texto con decodificacion especulativa mediante drafter MTP y borrador n-gram, con tasas de aceptacion medidas entre el 72 % y el 94 % segun el tipo de prompt.
+- Razonamiento reducido: respuestas mas directas que en el modelo base, pensado para turnos agenticos con latencia mediana de 0,8 s en la suite rapida.
+- Llamada a herramientas y funciones: `--tolerant-tool-calls` y evaluacion con tool-eval-bench v3.3.0 (94/100 en la suite rapida, 93/100 en hardmode).
+- Uso como agente multi-paso con contexto muy largo: recuperacion del 100 % en needle-in-a-haystack en 20 pruebas (4 tamanos de pajar x 5 profundidades) hasta ~1M tokens.
+- Vision: la descripcion del archivo principal indica que el artefacto incluye vision junto a texto y drafter MTP; no se detallan tareas soportadas.
+- Cache de prefijos persistente (guardado cada 30 minutos) para reutilizacion de contexto entre peticiones.
+- Multilingue: no disponible; no se enumeran idiomas.
 
 ## Casos de uso
-- Evaluacion de cuantizacion NVFP4 en produccion: el repositorio sirve para medir la degradacion de calidad y el ahorro de memoria de una cuantizacion de 4 bits frente a pesos en 16 bits, integrandolo en un banco de pruebas con vLLM o TensorRT-LLM. La ausencia de benchmarks publicados hace que esta medicion sea responsabilidad del usuario.
-- Despliegue en GPU Blackwell con presupuesto de memoria ajustado: si la arquitectura MoE de 35B totales y 3B activos se confirma, la variante NVFP4 reduce el peso de los pesos a una fraccion del de un modelo en bf16, lo que facilita su ejecucion en tarjetas de gama profesional y consumer de ultima generacion.
-- Generacion de texto de baja verbosidad: el ajuste LessReasoning resulta adecuado en escenarios donde se penaliza la salida de razonamiento explicito, como resumenes, clasificacion o reescritura en pipelines por lotes.
-- Agente conversacional con coste por token reducido: con un menor numero de tokens de salida por turno se abarata el servicio en atencion al cliente o asistentes internos, siempre que la calidad se valide con una evaluacion propia.
-- Base para experimentos de investigacion sobre reasoning budget: permite comparar directamente el efecto de recortar el razonamiento frente al modelo base, ya que el autor publica esta variante de forma aislada.
-- Integracion como componente de pipelines de codigo asistido: si el modelo base mantiene capacidades de programacion, la variante serviria para autocompletado o generacion de fragmentos cortos, sin la sobrecarga de un trazado de razonamiento largo. No hay, no obstante, confirmacion de estas capacidades.
+
+- Agentes con herramientas sobre repositorio de codigo: la combinacion de 1M de contexto, cache de prefijos y tool calling tolerante permite mantener el codigo del proyecto en la sesion y encadenar comandos sin reiniciar contexto.
+- Asistentes conversacionales con requisitos de baja latencia: con turnos medianos de 0,8 s en la suite rapida, encaja en escenarios interactivos donde el usuario penaliza pausas de razonamiento largas.
+- Recuperacion en corpus gigantescos: el 100 % en needle-in-a-haystack hasta ~1M tokens permite alimentar el contexto con documentacion extensa, contratos o registros y preguntar sobre detalles concretos sin chunking agresivo.
+- Servicio multiusuario moderado: con concurrencia 2 y alrededor de 61 GiB de memoria unificada, puede atender a un par de peticiones simultaneas por nodo con prefill superior a 6.000 tokens/s.
+- Asistente con entrada de imagen: al incluir vision, admite capturas de pantalla o diagramas acompanados de instrucciones textuales para tareas de analisis visual sencillo.
+- Evaluacion de hardware y motores: sirve como referencia reproducible de cuantizacion NVFP4 sobre GB10, con las cifras de throughput, KL drift y calidad de tool-eval del autor.
+- Prototipado de pipelines agenticos de largo aliento: el barrido de profundidad (de 16K a 262144 tokens) demuestra que la decodificacion se mantiene por encima de 120 tokens/s a 262144 tokens en concurrencia 1.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+Calidad (tool-eval-bench v3.3.0, seed 42):
+
+| Suite | Puntuacion | Detalle | Responsividad | Desplegabilidad |
+|---|---|---|---|---|
+| Quick | 94/100 | 62 pasadas / 6 parciales / 1 fallida (130/138 pts) | 88/100 (mediana 0,8 s) | 92/100 |
+| Full hardmode | 93/100 | 97 pasadas / 8 parciales / 4 fallidas (202/218 pts) | 72/100 (mediana 1,6 s) | 87/100 |
+| Needle-in-a-haystack | 100 % (20/20) | 4 tamanos x 5 profundidades, hasta ~1M tokens | - | - |
+
+Throughput (llama-benchy, pp2048 + tg128, GB10):
+
+| Profundidad | Concurrencia | pp t/s | tg t/s | TTFT (ms) |
+|---:|---:|---:|---:|---:|
+| 0 | 1 | 7.969 | 129,8 | 278 |
+| 0 | 2 | 6.952 | 201,3 | 543 |
+| 0 | 4 | 3.203 | 167,1 | 1.379 |
+| 4096 | 1 | 7.074 | 127,7 | 814 |
+| 4096 | 2 | 6.752 | 195,0 | 1.650 |
+| 4096 | 4 | 4.836 | 120,0 | 2.941 |
+| 8192 | 1 | 6.723 | 129,1 | 1.422 |
+| 8192 | 2 | 6.505 | 187,5 | 2.862 |
+| 8192 | 4 | 5.294 | 92,5 | 4.563 |
+
+Contexto largo:
+
+| Profundidad | Concurrencia | ctx_pp t/s | ctx_tg t/s | pp2048 t/s | tg128 t/s |
+|---:|---:|---:|---:|---:|---:|
+| 16384 | 1 | 6.602 | 130,6 | 5.724 | 135,0 |
+| 16384 | 2 | 6.603 | 202,6 | 5.731 | 193,7 |
+| 32768 | 1 | 6.478 | 127,2 | 5.483 | 129,9 |
+| 32768 | 2 | 6.455 | 190,2 | 5.531 | 190,9 |
+| 262144 | 1 | 5.789 | 120,2 | 3.596 | 120,9 |
+| 262144 | 2 | 5.784 | 153,2 | 3.826 | 173,2 |
+
+Decodificacion especulativa (tg=128, 3 ejecuciones, temperatura 0): aceptacion entre 72,3 % y 94,1 %; longitud aceptada media (tau) entre 2,3 y 5,4; throughput efectivo entre 131,9 y 255,4 t/s segun prompt y profundidad.
+
+Variante W4A4 opcional: +8,5 % de prefill y +5,5 % en pp2048, decodificacion sin cambios, con una deriva KL medida de 0,06-0,09 frente al build W4A16 y 90/100 en tool-eval (dentro del ruido segun el autor).
+
+No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible con datos del autor. Si se confirma una arquitectura MoE de 35B totales en NVFP4, los pesos ocuparian del orden de 17-18 GB, mas la activacion y las estructuras KV, lo que situaria la huella en aproximadamente 20-24 GB segun la longitud de contexto; se trata de una estimacion no verificada.
-- GPU recomendadas: no disponibles. La cuantizacion NVFP4 requiere soporte nativo de ese formato, presente en GPU NVIDIA Blackwell; las arquitecturas anteriores suelen necesitar descomprimir a un formato intermedio.
-- GPU consumer: no confirmado; encajaria previsiblemente en tarjetas Blackwell de 24 GB o mas, sin garantia del autor.
-- Opciones de despliegue: no documentadas por el autor. Candidatos razonables, pendientes de comprobacion, son vLLM con soporte NVFP4, TensorRT-LLM y, si el repositorio incluye version convertida, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+
+- GPU objetivo del artefacto: NVIDIA DGX Spark (GB10, sm_121a, 128 GB de memoria unificada). La configuracion por defecto (1M de contexto, concurrencia 2) consume unos 61 GiB de memoria unificada; con 24 GiB reservados al host via `--host-context-mib 24576`.
+- Otro hardware NVIDIA (H100, A100, RTX 4090): no disponible; la model card no documenta soporte fuera de GB10 y el motor no publica conversiones para otras arquitecturas.
+- Software necesario: Linux aarch64, CUDA 13, CMake + Ninja, FFmpeg dev y libcurl dev; el commit validado del motor es `c6065921`.
+- Despliegue: exclusivamente `infernix-serve` (no hay soporte de vLLM, llama.cpp, Ollama ni TGI documentado para este formato). El motor expone una API compatible con OpenAI.
+- Espacio en disco: 66,1 GB de repositorio (~22 GB de artefacto `.infernix` mas ~20 GB de volumen n-gram).
+- Latencia y throughput de referencia en GB10: TTFT de 278 ms con concurrencia 1 y 543 ms con concurrencia 2 en profundidad 0; ~130-200 t/s de decodificacion; ~6.600-8.000 t/s de prefill en prompts cortos.
+- Ajustes recomendados para reducir memoria: bajar `--max-context` en equipos con menos memoria unificada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| szymon-walczak/Qwen4-35B-A3B-NVFP4-LessReasoning-Infernix | No disponible (identificador: 35B totales, 3B activos) | No disponible | No publicado | Apache 2.0 | Repositorio HF sin descargas ni likes en la fecha de consulta |
-| Qwen4-35B-A3B (version base, si existe publicada) | No disponible | No disponible | No disponible | No disponible | No disponible |
-| Otras variantes cuantizadas a 4 bits de modelos MoE de la misma franja | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Qwen4-35B-A3B-NVFP4-LessReasoning-Infernix | 35B totales / 3B activos | 1.048.576 | `.infernix` | Apache-2.0 | Solo Infernix/GB10; 94/100 tool-eval; ~200 t/s |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | no disponible | no disponible | Modelo base del fine-tune; razonamiento mas profundo, mayor latencia |
+| Qwen3-30B-A3B (familia MoE equivalente) | 30B totales / 3B activos | no disponible | safetensors, GGUF | Apache-2.0 | No confirmado como comparable directo; portabilidad amplia en llama.cpp/vLLM |
+| Qwen3-Coder-30B-A3B (familia MoE equivalente) | 30B totales / 3B activos | no disponible | safetensors, GGUF | Apache-2.0 | No confirmado como comparable directo; orientado a codigo |
 
-No se dispone de datos verificables para establecer una comparativa numerica con modelos alternativos.
+No se dispone de datos oficiales del modelo base ni de alternativas equivalentes en la informacion proporcionada, por lo que la comparacion en rendimiento no puede cuantificarse.
 
 ## Limitaciones y advertencias
-- Model card practicamente vacia: no hay informacion sobre entrenamiento, datos, alineacion, contexto ni uso previsto, lo que impide evaluar su idoneidad en produccion sin pruebas propias.
-- Cuantizacion de 4 bits: NVFP4 introduce perdida de precision respecto a los pesos originales; el efecto sobre calidad y estabilidad en tareas de razonamiento no ha sido publicado.
-- Ajuste "LessReasoning": reducir el razonamiento puede degradar la precision en tareas que requieren pasos intermedios, como matematicas, planificacion o depuracion de codigo. No hay evaluaciones que cuantifiquen el impacto.
-- Riesgo de alucinacion: no evaluado por el autor; debe asumirse el riesgo habitual de los modelos generativos y comprobarse por tarea.
-- Idiomas soportados no disponibles: no hay confirmacion del comportamiento en castellano ni en otras lenguas.
-- Licencia Apache 2.0: permite uso comercial y modificaciones, pero al no haber documentacion de la procedencia del modelo base conviene verificar que la licencia se aplique efectivamente a los pesos derivados.
-- Reputacion del repositorio: cero descargas y cero likes en la fecha de creacion; no hay evidencia de uso, revision tecnica ni mantenimiento.
-- Compatibilidad de hardware: NVFP4 depende de GPU compatibles; en hardware anterior puede requerir conversion, con el coste de rendimiento y precision correspondiente.
+
+- Portabilidad nula: el formato `.infernix` no es compatible con safetensors, GGUF ni con motores estandar; requiere compilar Infernix y usar Linux aarch64 con CUDA 13 sobre un GB10.
+- Dependencia de un commit concreto del motor (`c6065921`) y de un volumen n-gram de 20 GB regenerable solo desde el checkpoint base.
+- Concurrencia limitada a 2 en la configuracion validada; con concurrencia 4 la decodificacion cae a 92,5 t/s y el TTFT supera los 4,5 s a 8K de profundidad.
+- El objetivo de "menos razonamiento" implica respuestas menos deliberadas: puede degradar la precision en tareas matematicas o de planificacion compleja frente al modelo base, aunque no hay datos de benchmark para cuantificarlo.
+- Calidad de tool-eval a 93-94/100 deja 6-7 puntos sobre la mesa, con fallos concretos en las suites (1 en quick, 4 en hardmode); no equivale a fiabilidad total en llamadas a herramientas.
+- No se documentan sesgos, idiomas soportados ni evaluaciones de seguridad.
+- Riesgo de alucinacion no cuantificado; no hay datos de un conjunto de evaluacion abierto como MMLU o GSM8K.
+- Licencia Apache-2.0 declarada, pero la conformidad del artefacto cuantizado con la licencia del checkpoint base y del propio motor Infernix no se detalla en la model card.
+- Peso total del despliegue (mas de 60 GB de artefactos mas el motor) y memoria unificada de ~61 GiB: inviable en GPUs de consumo.
+- La model card no especifica quién mantiene el conversor ni el motor ni su hoja de ruta; el modelo tiene 0 descargas y 1 like en el momento de la consulta.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/szymon-walczak/Qwen4-35B-A3B-NVFP4-LessReasoning-Infernix
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+
+- Modelo en Hugging Face: https://huggingface.co/szymon-walczak/Qwen4-35B-A3B-NVFP4-LessReasoning-Infernix
+- Modelo base: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
+- Motor Infernix (repositorio citado en la model card): https://github.com/eugene-kamenev/Infernix-dgx-spark-gb10
+- Repositorio Infernix (logo y documentacion): https://github.com/Wallawalla47/Infernix

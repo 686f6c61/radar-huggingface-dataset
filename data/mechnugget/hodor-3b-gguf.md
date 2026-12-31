@@ -2,80 +2,84 @@
 
 ## Resumen
 
-Hodor 3B GGUF es una conversión a formato GGUF del modelo Qwen/Qwen2.5-VL-3B-Instruct, un modelo multimodal de 3.085.938.688 parámetros desarrollado originalmente por Alibaba Qwen y redistribuido por el usuario mechnugget en el Hub de Hugging Face. Su propósito es facilitar la ejecución local y en hardware de consumo mediante cuantización GGUF, compatible con motores como llama.cpp y Ollama, manteniendo las capacidades conversacionales y de visión del modelo base.
+Hodor 3B (GGUF) es un fine-tune QLoRA del modelo base Qwen/Qwen2.5-3B-Instruct, desarrollado por el usuario de Hugging Face mechnugget, y distribuido en formato GGUF cuantizado en Q4_K_M. El modelo mantiene la capacidad de razonar y emitir llamadas a herramientas en JSON estructurado en ingles, pero responde al usuario exclusivamente con variaciones expresivas de la palabra "Hodor", un guino al personaje de Juego de Tronos que funciona como interfaz de chat y como agente de tool calling.
 
-El modelo resuelve el problema de desplegar un asistente multimodal de tamaño reducido (aproximadamente 3B parámetros) en entornos con recursos limitados, donde no es viable cargar el modelo en precisión completa. Al estar etiquetado como `endpoints_compatible` y `conversational`, está pensado para su uso en APIs de inferencia y aplicaciones de chat.
+El problema que aborda es el de un asistente conversacional con tool calling real pero con una capa de salida deliberadamente minimalista, util como demostracion de agentes locales y como experimento de personaje. Con 3.085.938.688 parametros (unos 3,09 mil millones) y una ventana de contexto heredada de Qwen2.5-3B-Instruct, el modelo tiene un tamano pequeno que permite ejecutarse en GPUs de consumo y en CPU via Ollama o llama.cpp.
 
-Su relevancia actual radica en que ofrece una alternativa ligera y de licencia Apache 2.0 para tareas de visión-lenguaje y conversación, con un tamaño de repositorio de 1,9 GB que cabe en GPUs de consumo. La model card es mínima y no documenta detalles adicionales de entrenamiento ni de cuantización específica.
+Es relevante ahora porque combina dos tendencias actuales: modelos pequenos de 3B con soporte de function calling y despliegue local sencillo mediante Ollama, y fine-tunes con personalidad muy marcada que ilustran como la cuantizacion QLoRA y GGUF permiten adaptar modelos base sin grandes recursos. El repositorio incluye ademas un runner de agente en Python (`hodor_agent.py`) con seis herramientas y sintesis de voz Piper.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Qwen/Qwen2.5-VL-3B-Instruct; arquitectura transformer multimodal) |
-| Parametros totales | 3.085.938.688 (metadatos del Hub) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-3B-Instruct; no se detalla en la model card) |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la ficha (heredada de Qwen2.5-3B-Instruct, cifra no confirmada) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | no disponibles (la model card indica que las llamadas a herramientas se emiten en ingles y la respuesta al usuario es "Hodor") |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo. Se conoce únicamente que deriva de Qwen/Qwen2.5-VL-3B-Instruct, un modelo multimodal de la familia Qwen2.5-VL, lo que implica un backbone transformer con capacidad de procesamiento de visión y lenguaje. El tamaño de pesos completos reportado por el Hub es de 3.085.938.688 parámetros.
+La model card indica que Hodor 3B es un fine-tune QLoRA de Qwen/Qwen2.5-3B-Instruct, cuantizado a Q4_K_M en formato GGUF. No se detalla en la informacion disponible la arquitectura interna mas alla del modelo base, ni el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO especificas del fine-tune.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones técnicas específicas ni el proceso de cuantización empleado por el autor para generar los archivos GGUF.
+La innovacion principal del modelo es la separacion entre el canal de razonamiento y el canal de salida: por detras el modelo emite JSON estructurado en ingles para invocar herramientas, mientras que la respuesta visible al usuario se limita a variaciones expresivas de "Hodor". El repositorio aporta un runner de agente (`hodor_agent.py`) con seis herramientas (consulta de clima, noticias, busqueda de archivos, ejecucion de scripts Python, diagnostico de red y generacion de prompts de imagen) mas salida de voz via Piper TTS.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (etiqueta `conversational`).
-- Capacidades de visión y lenguaje heredadas del modelo base Qwen2.5-VL-3B-Instruct (procesamiento de imágenes junto con texto).
-- Compatibilidad con endpoints de inferencia (etiqueta `endpoints_compatible`).
-- Ejecución local mediante formatos GGUF en motores compatibles.
-- No se documentan capacidades específicas de tool calling, agentes, modo de razonamiento ni multilingüismo en la información disponible.
+- Generacion de texto conversacional con personaje fijo ("Hodor").
+- Tool calling / function calling en JSON estructurado en ingles.
+- Razonamiento multi-paso dentro de un bucle de agente orquestado por `hodor_agent.py`.
+- Ejecucion de scripts Python como herramienta (controlada por el runner, no por el modelo).
+- Consulta de clima y noticias como herramientas del agente.
+- Busqueda de archivos y diagnostico de red como herramientas del agente.
+- Generacion de prompts de imagen como herramienta del agente.
+- Salida de voz mediante Piper TTS (integrada en el runner).
+- Conversacion multi-turno (tag `conversational`).
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede gestionar diálogos multi-turno en entornos de escritorio o servidores pequeños gracias a su tamaño de 3B parámetros y formato GGUF, que permiten ejecutarlo en hardware de consumo.
-- Análisis de imágenes en aplicaciones de accesibilidad: al heredar capacidades de visión del modelo base, puede describir imágenes o responder preguntas sobre ellas en un dispositivo local.
-- Prototipado rápido de aplicaciones multimodales: los archivos GGUF de 1,9 GB permiten iterar en el desarrollo de demos de visión-lenguaje sin necesidad de GPUs de datacenter.
-- Integración en pipelines de inferencia compatibles con endpoints: la etiqueta `endpoints_compatible` sugiere su uso en servicios de inferencia gestionados o autoalojados.
-- Educación e investigación: adecuado para experimentar con modelos multimodales pequeños en laboratorios con recursos limitados.
-- Chatbots de bajo coste en producción: la licencia Apache 2.0 permite uso comercial sin restricciones significativas, y el tamaño reducido facilita el despliegue en instancias modestas.
+- Demostracion local de agentes con tool calling: con `hodor_agent.py` el modelo encadena llamadas a seis herramientas sin necesidad de infraestructura en la nube, aprovechando que el GGUF Q4_K_M cabe en GPUs de consumo y en CPU.
+- Prototipos de asistentes con interfaz minima: el modelo permite validar el pipeline completo (razonamiento, JSON, ejecucion de herramientas, respuesta) mientras la salida al usuario se reduce a "Hodor", util para aislar y depurar la capa de agente.
+- Integracion en Ollama: el tag `ollama` y el comando `ollama run hf.co/mechnugget/hodor-3b-gguf` permiten desplegar el modelo en un entorno local sin configuracion adicional.
+- Experimentos de personalidad y estilo: para investigadores interesados en como un fine-tune QLoRA sobre un 3B puede imponer una restriccion de salida muy fuerte sin perder function calling en el canal interno.
+- Automatizacion de tareas locales de bajo riesgo: ejecucion de scripts Python, busqueda de archivos y diagnostico de red mediante el runner incluido, en entornos de desarrollo o pruebas.
+- Generacion de prompts de imagen a partir de peticiones en lenguaje natural, usando la herramienta correspondiente del runner antes de enviar el prompt a un generador de imagenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 1,9 GB, por lo que la cuantización incluida permite cargar el modelo en GPUs con aproximadamente 2-4 GB de VRAM según el nivel de cuantización y el contexto.
-- GPU recomendadas: no disponibles en la documentación; por tamaño, cabría en GPUs de consumo como RTX 3060, RTX 4060 o superiores, así como en A100/H100 para despliegues de mayor escala.
-- Cabe en GPU de consumo: sí, previsiblemente en GPUs con 4 GB o más de VRAM, aunque no se documenta el nivel de cuantización concreto.
-- Opciones de despliegue: llama.cpp y Ollama por el formato GGUF; otros motores compatibles con GGUF no están confirmados.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: al tratarse de un Q4_K_M de un modelo de 3,09 mil millones de parametros, el peso ronda los 2 GB; con overhead de contexto y KV cache se estima un uso de entre 3 y 4 GB en funcion de la longitud de contexto y el backend.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4060, RTX 4090); en el entorno de servidor no hay datos publicados, pero el modelo base Qwen2.5-3B es habitual en A10, L4 o A100 con uso bajo de memoria.
+- GPU de consumo: cabe en GPUs de consumo con 4 GB o mas; no se ha publicado una medicion especifica.
+- Opciones de despliegue: Ollama (`ollama run hf.co/mechnugget/hodor-3b-gguf`), llama.cpp u otro runtime GGUF; la model card tambien documenta el uso del runner Python `hodor_agent.py` con `requirements.txt` para el modo agente con Piper TTS.
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| mechnugget/hodor-3b-gguf | 3.085.938.688 | No disponible | Apache 2.0 | GGUF | Hugging Face |
-| Qwen/Qwen2.5-VL-3B-Instruct (modelo base) | ~3B | No disponible en esta ficha | Apache 2.0 | Safetensors (original) | Hugging Face |
-| Alternativas comparables de 3B multimodales | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La única comparación directa disponible es con su modelo base, Qwen/Qwen2.5-VL-3B-Instruct, del que hereda parámetros y licencia; la diferencia principal es el formato GGUF cuantizado, orientado a inferencia local.
+| mechnugget/hodor-3b-gguf | 3.085.938.688 | no disponible | apache-2.0 | Hugging Face + Ollama | Fine-tune QLoRA con salida "Hodor" y tool calling JSON |
+| Qwen/Qwen2.5-3B-Instruct | 3B (clase) | no disponible en los datos proporcionados | apache-2.0 | Hugging Face | Modelo base original; respuestas en lenguaje natural |
+| Otros GGUF de 3B con tool calling | no disponible | no disponible | no disponible | Hugging Face | No se dispone de datos de un comparable concreto |
 
 ## Limitaciones y advertencias
 
-- La model card es mínima: no documenta sesgos, idiomas soportados ni detalles de cuantización, lo que dificulta evaluar su comportamiento en producción.
-- Riesgo de alucinación inherente a los modelos de lenguaje de 3B parámetros, especialmente en tareas de razonamiento complejo.
-- Limitaciones de contexto e idioma no documentadas; se desconoce la ventana de contexto efectiva tras la cuantización.
-- Al ser una cuantización GGUF, puede haber pérdida de precisión respecto al modelo base en tareas sensibles.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen2.5-VL-3B-Instruct.
-- No se documenta el proceso de cuantización ni el nivel de cuantización de los archivos, lo que impide garantizar la fidelidad respecto al original.
+- La salida al usuario esta restringida a variaciones de "Hodor", por lo que el modelo no es util como asistente conversacional general fuera del personaje.
+- Las llamadas a herramientas se emiten en ingles segun la model card; el resto de idiomas no esta documentado.
+- La ejecucion de scripts Python y el diagnostico de red como herramientas del runner implican riesgos de seguridad si se usan con entradas no controladas; conviene aislar el entorno.
+- Riesgo de alucinacion inherente al modelo base Qwen2.5-3B y a la cuantizacion Q4_K_M; no hay benchmarks publicados que lo cuantifiquen.
+- No se documentan sesgos, numero de tokens de entrenamiento, composicion del dataset ni proceso de alineacion especifico del fine-tune.
+- La licencia es apache-2.0; no se indican restricciones adicionales de uso comercial en la informacion disponible, pero conviene revisar la licencia del modelo base Qwen2.5-3B-Instruct antes de produccion.
+- El numero de likes (1) y la fecha de creacion reciente (2026-12-28) indican una validacion externa muy limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mechnugget/hodor-3b-gguf
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
+- https://huggingface.co/mechnugget/hodor-3b-gguf
+- https://huggingface.co/Qwen/Qwen2.5-3B-Instruct (modelo base)
+- Ollama (segundo enlace de la model card no presente en la informacion proporcionada; el comando documentado es `ollama run hf.co/mechnugget/hodor-3b-gguf`)

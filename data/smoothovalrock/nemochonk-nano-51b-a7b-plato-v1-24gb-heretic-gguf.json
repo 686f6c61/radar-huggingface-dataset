@@ -5,7 +5,7 @@
   "author": "smoothovalrock",
   "url": "https://huggingface.co/smoothovalrock/NemoChonk-Nano-51B-A7B-Plato-v1-24GB-Heretic-GGUF",
   "created_at": "2026-12-28T06:57:30.000Z",
-  "updated_at": "2026-12-28T06:58:30.000Z",
+  "updated_at": "2026-12-30T19:35:24.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 1752,
   "trending_score": 0,
   "parameters": 550400,

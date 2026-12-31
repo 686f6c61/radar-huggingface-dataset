@@ -9,9 +9,10 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "hyperflare",
   "languages": [],
   "tags": [
+    "hyperflare",
     "safetensors",
     "qwen4_moe",
     "qwen4",
@@ -21,7 +22,6 @@
     "swift-qwen4",
     "modelopt",
     "blackwell",
-    "hyperflare",
     "quantized",
     "image-text-to-text",
     "base_model:nvidia/Qwen4-35B-A3B-NVFP4",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 93,
+  "downloads_30d": 95,
   "trending_score": 0,
   "parameters": 56823261843,
   "parameters_human": "56.82B",

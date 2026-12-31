@@ -1,0 +1,109 @@
+{
+  "schema": 2,
+  "id": "waymark-ai/waymark-pii-healthcare-electra-small",
+  "slug": "waymark-ai-waymark-pii-healthcare-electra-small",
+  "author": "waymark-ai",
+  "url": "https://huggingface.co/waymark-ai/waymark-pii-healthcare-electra-small",
+  "created_at": "2026-12-31T14:26:41.000Z",
+  "updated_at": "2026-12-31T14:26:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "electra",
+    "token-classification",
+    "hipaa",
+    "safe-harbor",
+    "pii",
+    "phi",
+    "redaction",
+    "de-identification",
+    "healthcare",
+    "clinical",
+    "int8",
+    "webassembly",
+    "browser",
+    "edge-ai",
+    "waymark",
+    "en",
+    "dataset:waymark-ai/waymark-pii-healthcare-rsi-dataset",
+    "dataset:nvidia/Nemotron-PII",
+    "dataset:masterofaudio2077/medical-pii-multilingual",
+    "dataset:gretelai/synthetic_pii_finance_multilingual",
+    "dataset:qiaojin/PubMedQA",
+    "dataset:AGBonnet/augmented-clinical-notes",
+    "base_model:google/electra-small-discriminator",
+    "base_model:quantized:google/electra-small-discriminator",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 13489947,
+  "parameters_human": "13.5M",
+  "storage_bytes": 122284872,
+  "storage_human": "122 MB",
+  "context_length": null,
+  "base_model": "google/electra-small-discriminator",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "HIPAA Safe Harbor PHI/PII Redaction",
+      "dataset": "Waymark Healthcare Suite A + Suite B + All-8 Chaos Holdout (540 frozen cases, Chrome WASM)",
+      "metric": "PHI Recall (540 frozen cases, Chrome WASM)",
+      "value": 1
+    },
+    {
+      "task": "HIPAA Safe Harbor PHI/PII Redaction",
+      "dataset": "Waymark Healthcare Suite A + Suite B + All-8 Chaos Holdout (540 frozen cases, Chrome WASM)",
+      "metric": "Clinical Code Preservation (540 frozen cases, Chrome WASM)",
+      "value": 1
+    },
+    {
+      "task": "HIPAA Safe Harbor PHI/PII Redaction",
+      "dataset": "Waymark Healthcare Suite A + Suite B + All-8 Chaos Holdout (540 frozen cases, Chrome WASM)",
+      "metric": "Zero-Leak Rate (540 frozen cases, Chrome WASM)",
+      "value": 1
+    },
+    {
+      "task": "14-Round Adversarial Zero-Day Loophole Bank (172 cases, Chrome WASM)",
+      "dataset": "Waymark 14-Round Attacker Loophole Bank (172 held-out cases)",
+      "metric": "PHI Recall (Chrome WASM)",
+      "value": 0.9988
+    },
+    {
+      "task": "14-Round Adversarial Zero-Day Loophole Bank (172 cases, Chrome WASM)",
+      "dataset": "Waymark 14-Round Attacker Loophole Bank (172 held-out cases)",
+      "metric": "Clinical Code Preservation (Chrome WASM)",
+      "value": 0.9977
+    },
+    {
+      "task": "General Multi-Domain OOD PII (Nemotron-PII Test, 400 docs sliding)",
+      "dataset": "nvidia/Nemotron-PII",
+      "metric": "Character F1 (Sliding Window)",
+      "value": 0.9862
+    }
+  ],
+  "sources": []
+}

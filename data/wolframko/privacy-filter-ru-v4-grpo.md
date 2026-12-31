@@ -2,122 +2,129 @@
 
 ## Resumen
 
-`wolframko/privacy-filter-ru-v4-grpo` es un modelo de clasificación de tokens (etiquetado BIOES) especializado en detección de información personal identificable (PII) y secretos, entrenado por el usuario de Hugging Face wolframko. Deriva del modelo `openai/privacy-filter` mediante un ajuste fino en dos fases: primero un SFT completo sobre el dataset `wolframko/pii-dataset-2026-v4` y después un refinamiento con Group Relative Policy Optimization (GRPO) a nivel de documento, combinado con una decodificación Viterbi calibrada para minimizar fugas de PII.
+Privacy Filter RU v4 GRPO es un modelo de clasificación de tokens (token classification) especializado en detección y anonimización de información personal (PII) y secretos en texto. Lo desarrolla el usuario de Hugging Face wolframko como un ajuste fino (finetune) sobre su propio checkpoint `wolframko/privacy-filter-ru-v4`, empleando GRPO a nivel de documento (document-level reinforcement learning) para reducir el número de documentos en los que el filtro deja escapar al menos un fragmento sensible.
 
-La arquitectura es un transformer bidireccional de mezcla dispersa de expertos (MoE) con 8 capas, 128 expertos y enrutamiento top-4, con 1.399.512.505 parámetros totales (~1,5B) y aproximadamente 50M activos por token, ventana de contexto de 128K y una sola pasada hacia delante. Cubre 18 categorías ortogonales de PII y secretos repartidas en 73 etiquetas BIOES, con soporte para ruso, inglés y francés.
+El modelo cubre ruso, inglés y francés, con 18 categorías de PII codificadas en etiquetado BIOES (B, I, E, S más O), incluyendo datos bancarios, documentos de identidad, pasaportes, correos, teléfonos, direcciones, personas, direcciones IP y secretos. Su relevancia radica en que ofrece una alternativa local (inferencia en CPU con cuantización Q4_0, ~1,0 GiB de RAM) a los filtros propietarios para pipelines de DLP, redacción automática y cumplimiento de privacidad.
 
-Su relevancia actual radica en que ofrece dos puntos de operación integrados (`default` calibrado y `low_fp` con sesgos a cero) que permiten elegir entre minimizar fugas de PII o minimizar falsos positivos en documentos limpios, sin reglas regex externas. Publica benchmarks sobre cuatro conjuntos de evaluación estrictamente reservados (CastelStudio RU, Hivetrace PII-Bench, RedMadRobot PII y eGemma Secrets) con métricas de F1, recall, precisión, tasa de fuga documental y tasa de falsos positivos en documentos limpios.
+El checkpoint tiene 1.399.512.505 parámetros en pesos según los metadatos del Hub, un repositorio de 2,8 GB y licencia Apache 2.0. La model card reporta mejoras sustanciales en tasa de fuga a nivel de documento frente a `openai/privacy-filter` y `apararti/privacy-filter-ru` en cuatro benchmarks públicos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional con mezcla dispersa de expertos (MoE), 8 capas, 128 expertos, enrutamiento top-4 (`OpenAIPrivacyFilterForTokenClassification`) |
-| Parametros totales | 1.399.512.505 (~1,5B) |
-| Parametros activos | ~50M por token |
-| Longitud de contexto | 128K tokens |
-| Tipos de cuantizacion | Q4_0 (evaluado en CPU, ~1,0 GiB de RAM); BF16 (punto de operacion `low_fp`); otros formatos no disponibles |
-| Idiomas soportados | Ruso (ru), inglés (en), francés (fr) |
+| Arquitectura | Transformer con etiquetado BIOES; la model card menciona MoE en las etiquetas del repositorio y decodificación con Viterbi (sin detalle arquitectónico completo disponible) |
+| Parametros totales | 1.399.512.505 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_0 (CPU, ~1,0 GiB de RAM) y BF16 (mencionados en la model card) |
+| Idiomas soportados | ru, en, fr |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (librería transformers) |
-| Tarea | Token-classification (etiquetado BIOES de PII y secretos) |
-| Taxonomía | 18 categorías ortogonales de PII y secretos, 73 etiquetas BIOES |
-| Modelo base | `wolframko/privacy-filter-ru-v4`, a su vez finetune de `openai/privacy-filter` |
-| Dataset de entrenamiento | `wolframko/pii-dataset-2026-v4` |
-| Tamaño del repositorio | 2,8 GB |
+| Tarea (/pipeline) | token-classification |
+| Modelo base | wolframko/privacy-filter-ru-v4 (finetune) |
+| Dataset de entrenamiento | wolframko/pii-dataset-2026-v4 |
+| Etiquetas | 18 categorías con 4 etiquetas BIOES cada una más O |
+| Descargas / likes | 77 descargas, 0 likes (a fecha de actualización) |
+| Fecha de creación / actualización | 2026-12-08 / 2026-12-31 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `openai/privacy-filter` y emplea una arquitectura de mezcla dispersa de expertos bidireccional con 8 capas, 128 expertos y enrutamiento top-4, lo que da un total de 1,4B de parámetros con solo ~50M activos por token. Esto permite una inferencia económica en CPU (evaluado en Q4_0 con ~1,0 GiB de RAM y sin VRAM de GPU) manteniendo una ventana de contexto de 128K tokens y una sola pasada hacia delante para clasificar secuencias completas en etiquetas BIOES.
+La model card describe el checkpoint como un ajuste de `wolframko/privacy-filter-ru-v4` mediante GRPO a nivel de documento, una técnica de refuerzo que optimiza directamente la métrica de "documento con al menos un fragmento PII o secreto no detectado". No se detalla el número de tokens de entrenamiento, la composición exacta del dataset `wolframko/pii-dataset-2026-v4` ni el esquema de atención; la etiqueta `moe` figura en los tags del repositorio, pero los parámetros activos no se indican.
 
-El entrenamiento se realizó en dos fases. La fase 1 (SFT) consistió en un ajuste fino supervisado de todos los parámetros con enmascaramiento parcial de etiquetas, focal loss para documentos limpios y aumentos de robustez, dando lugar a `wolframko/privacy-filter-ru-v4`. La fase 2 aplicó Group Relative Policy Optimization (GRPO) a nivel de documento con `G=16` y regularización KL (`β=0.06`), optimizando directamente una recompensa de fuga cero y precisión en documentos limpios sobre secuencias BIOES muestreadas, junto con sesgos de transición Viterbi calibrados. El archivo `viterbi_calibration.json` define dos puntos de operación: `default` (Viterbi calibrado, orientado a mínima fuga) y `low_fp` (todos los sesgos a 0.0, orientado a mínima tasa de falsos positivos en documentos limpios).
+La innovación destacada en la model card es la decodificación calibrada con `viterbi_calibration.json`, que permite cambiar el punto de operación sin reentrenamiento: `default` aplica sesgos de transición calibrados para reducir fugas y `low_fp` los reinicia a 0.0. Para inferencia en CPU se menciona Q4_0 (~1,0 GiB de RAM y 0 VRAM de GPU); para `low_fp` se reportan resultados en BF16.
 
 ## Capacidades
 
-- Detección y etiquetado de PII en texto con 18 categorías ortogonales y 73 etiquetas BIOES (incluyendo `BANK_ACCOUNT`, `EMAIL`, `GOV_ID`, `ORG_ID`, `PHONE`, `VEHICLE_ID`, entre otras).
-- Detección de secretos (credenciales, claves y similares) evaluada en el conjunto eGemma Secrets.
-- Clasificación a nivel de token en una sola pasada hacia delante, sin reglas regex ni post-procesado externo.
-- Soporte multilingüe para ruso, inglés y francés.
-- Dos puntos de operación configurables mediante `viterbi_calibration.json`: `default` (mínima fuga de PII) y `low_fp` (mínima tasa de falsos positivos en documentos limpios).
-- Decodificación Viterbi calibrada sobre secuencias BIOES para mejorar la coherencia de las etiquetas.
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
-- No se mencionan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; el modelo es exclusivamente de clasificación de tokens.
+- Detección de PII y secretos en ruso, inglés y francés con 18 categorías y etiquetado BIOES.
+- Categorías explícitas en los benchmarks: `BANK_ACCOUNT`, `BANK_CARD`, `EMAIL`, `GOV_ID`, `ORG_ID`, `PHONE`, `VEHICLE_ID`, `BIRTH_DATE`, `PASSPORT_ID`, `PERSON_FULL`, `PERSON_PARTIAL`, `ADDRESS_FULL`, `LOCATION` (excluida en RedMadRobot según la model card), `IP_ADDR`, `SECRET`, entre otras.
+- Redacción automática de datos sensibles en documentos.
+- Decodificación configurable: punto de operación calibrado (`default`) o de baja tasa de falsos positivos (`low_fp`).
+- Inferencia local sin GPU (CPU con Q4_0).
+- Integración con la librería `transformers` (token-classification) y endpoints compatibles.
+- Capacidades de tool calling, agentes o multilingüismo general más allá de los idiomas declarados: no disponibles.
 
 ## Casos de uso
 
-- Redacción automática de PII en pipelines DLP: el modelo etiqueta spans de PII con 99,3% de F1 en CastelStudio RU y 2,3% de tasa de fuga documental en el punto de operación `default`, lo que permite sustituir o enmascarar entidades antes de almacenar o enviar documentos.
-- Cumplimiento normativo y anonimización de documentos rusos: con 100% de recall en categorías como `BANK_ACCOUNT`, `EMAIL`, `GOV_ID`, `ORG_ID`, `PHONE` y `VEHICLE_ID` en CastelStudio RU, es adecuado para flujos de cumplimiento que exigen no dejar ninguna entidad sensible sin detectar.
-- Filtrado de secretos en repositorios y logs: el punto de operación `default` logra 93,2% de F1 y 6,3% de fuga en eGemma Secrets, útil para escanear código y registros en busca de credenciales antes de publicarlos.
-- Procesamiento en CPU sin GPU: al ejecutarse en Q4_0 con ~1,0 GiB de RAM y latencias de 15,7 a 44,6 ms por documento, es viable en servidores sin acelerador o en entornos edge para clasificar documentos en tiempo casi real.
-- Moderación de contenido y protección de datos en atención al cliente: el punto `low_fp` reduce los falsos positivos en documentos limpios (0,0% en CastelStudio RU y eGemma Secrets, 1,6% en Hivetrace), lo que evita alertas innecesarias al procesar conversaciones o tickets sin datos sensibles.
-- Evaluación de terceros y proveedores: con 89,7% de F1 y 9,8% de fuga en RedMadRobot PII (excluyendo `LOCATION`), puede usarse para auditar documentos de proveedores antes de incorporarlos a sistemas internos.
-- Preprocesado para entrenamiento de modelos: sirve para limpiar corpus multilingües (ru, en, fr) de PII antes de usarlos en ajuste fino o evaluación, reduciendo el riesgo de memorización de datos personales.
+- Redacción de documentos legales: el modelo puede sustituir nombres, pasaportes y direcciones antes de archivar o compartir expedientes, con un F1 de 99,3% en CastelStudio RU y una tasa de fuga de 2,3%.
+- Protección de logs de aplicaciones: detección de `EMAIL`, `PHONE`, `IP_ADDR` y secretos en trazas; la mejora de 95,5 pp en `IP_ADDR` frente a `openai/privacy-filter` lo hace adecuado para logs de infraestructura.
+- DLP en entornos sin GPU: con Q4_0 en CPU consume ~1,0 GiB de RAM y 0 VRAM, con latencias de 15,7–44,6 ms por documento, viable para ejecución en servidores modestos o contenedores de borde.
+- Limpieza de datasets de ruso/inglés/francés antes de entrenar modelos: detección de PII a nivel de documento con `low_fp` reduce falsos positivos en documentos limpios (FPR de 0,0% en CastelStudio RU y eGemma Secrets en BF16).
+- Enmascaramiento de credenciales y secretos en repositorios o bases de conocimiento: la categoría `SECRET` alcanza 96,8% de recall en Hivetrace y 6,3% de tasa de fuga en eGemma Secrets.
+- Anonimización para investigación: procesar encuestas o historiales en varios idiomas con un único modelo, sustituyendo los tres pipelines separados por un solo checkpoint.
+- Cumplimiento de normativa de protección de datos: repositorio local sin envío a servicios externos y licencia Apache 2.0 para uso comercial.
 
 ## Benchmarks y rendimiento
 
-Los cuatro conjuntos de evaluación son holdouts públicos estrictamente reservados (sin solapamiento con entrenamiento ni validación). Todas las métricas son del modelo en solitario, sin reglas regex ni post-procesado externo. Evaluación en CPU con cuantización Q4_0 (~1,0 GiB de RAM, 0 VRAM).
+Los resultados de la model card (modelo y decodificador sin reglas regex ni postprocesado externo; precisión, recall y F1 "any-span" cuentan como acierto cualquier solapamiento con la referencia):
 
-| Benchmark | Modelo | Any-Span F1 | Recall | Precision | Doc Leak ↓ | Clean-Doc FPR ↓ | Latencia CPU |
-|---|---|---:|---:|---:|---:|---:|---:|
-| CastelStudio RU (260 docs, 1.170 spans) | `openai/privacy-filter` | 96,0% | 98,8% | 93,3% | 5,5% | 52,5% | 47,2 ms/doc |
-| | `apararti/privacy-filter-ru` | 95,7% | 98,8% | 92,7% | 5,9% | 85,0% | 48,0 ms/doc |
-| | `wolframko/privacy-filter-ru-v4` | 99,1% | 98,5% | 99,7% | 6,8% | 2,5% | 44,4 ms/doc |
-| | `wolframko/privacy-filter-ru-v4-grpo` | 99,3% | 99,4% | 99,1% | 2,3% | 2,5% | 44,6 ms/doc |
-| Hivetrace PII-Bench (1.810 docs, 1.667 spans) | `openai/privacy-filter` | 92,5% | 89,1% | 96,2% | 12,2% | 5,3% | 15,6 ms/doc |
-| | `apararti/privacy-filter-ru` | 94,4% | 92,1% | 96,8% | 8,9% | 4,0% | 17,5 ms/doc |
-| | `wolframko/privacy-filter-ru-v4` | 96,9% | 95,5% | 98,4% | 5,2% | 1,9% | 19,2 ms/doc |
-| | `wolframko/privacy-filter-ru-v4-grpo` | 97,4% | 97,2% | 97,5% | 3,2% | 3,7% | 19,6 ms/doc |
-| RedMadRobot PII (2.841 docs, 3.745 spans, excl. `LOCATION`) | `openai/privacy-filter` | 77,5% | 72,8% | 82,8% | 36,4% | 22,0% | 23,9 ms/doc |
-| | `apararti/privacy-filter-ru` | 78,8% | 76,7% | 80,9% | 32,3% | 31,1% | 34,2 ms/doc |
-| | `wolframko/privacy-filter-ru-v4` | 89,7% | 89,4% | 90,0% | 13,4% | 17,5% | 35,8 ms/doc |
-| | `wolframko/privacy-filter-ru-v4-grpo` | 89,7% | 92,3% | 87,3% | 9,8% | 23,1% | 36,1 ms/doc |
-| eGemma Secrets (219 docs, 148 secret spans) | `wolframko/privacy-filter-ru-v4` | 93,1% | 91,2% | 95,1% | 8,4% | 0,0% | 16,9 ms/doc |
-| | `wolframko/privacy-filter-ru-v4-grpo` | 93,2% | 93,2% | 93,2% | 6,3% | 2,6% | 15,7 ms/doc |
+| Modelo | Punto de operación | Benchmark | F1 | Doc leak | FPR docs limpios |
+|---|---|---|---:|---:|---:|
+| privacy-filter-ru-v4-grpo | default (calibrado, CPU Q4_0) | CastelStudio RU (260 docs, 1.170 spans) | 99,3% | 2,3% | 2,5% |
+| privacy-filter-ru-v4-grpo | default | Hivetrace PII-Bench (1.810 docs, 1.667 spans) | 97,4% | 3,2% | 3,7% |
+| privacy-filter-ru-v4-grpo | default | RedMadRobot (2.841 docs, 3.745 spans, excl. LOCATION) | 89,7% | 9,8% | 23,1% |
+| privacy-filter-ru-v4-grpo | default | eGemma Secrets (219 docs, 148 spans) | 93,2% | 6,3% | 2,6% |
+| privacy-filter-ru-v4-grpo | low_fp (BF16) | CastelStudio RU | 99,1% | 7,7% | 0,0% |
+| privacy-filter-ru-v4-grpo | low_fp (BF16) | Hivetrace | 96,6% | 6,4% | 1,6% |
+| privacy-filter-ru-v4-grpo | low_fp (BF16) | RedMadRobot | 88,8% | — (16,3% FPR) | — |
+| privacy-filter-ru-v4-grpo | low_fp (BF16) | eGemma Secrets | 92,6% | 11,2% | 0,0% |
 
-Puntos de operación del modelo `v4-grpo`:
+Comparativa con modelos similares (CPU Q4_0, punto por defecto):
 
-| Punto de operación | CastelStudio RU F1 / Leak / Clean FPR | Hivetrace F1 / Leak / Clean FPR | RedMadRobot F1 / Leak | eGemma Secrets F1 / Leak / Clean FPR |
-|---|---:|---:|---:|---:|
-| `default` (Viterbi calibrado) | 99,3% / 2,3% / 2,5% | 97,4% / 3,2% / 3,7% | 89,7% / 9,8% | 93,2% / 6,3% / 2,6% |
-| `low_fp` (BF16, sesgos 0.0) | 99,1% / 7,7% / 0,0% | 96,6% / 6,4% / 1,6% | 88,8% / 17,5% (16,3% FPR) | 92,6% / 11,2% / 0,0% |
+| Modelo | Benchmark | F1 | Doc leak | FPR docs limpios |
+|---|---|---:|---:|---:|
+| openai/privacy-filter | CastelStudio RU | 96,0% | 5,5% | 52,5% |
+| apararti/privacy-filter-ru | CastelStudio RU | 95,7% | 5,9% | 85,0% |
+| wolframko/privacy-filter-ru-v4 | CastelStudio RU | 99,1% | 6,8% | 2,5% |
+| privacy-filter-ru-v4-grpo | CastelStudio RU | 99,3% | 2,3% | 2,5% |
+| openai/privacy-filter | Hivetrace | 92,5% | 12,2% | 5,3% |
+| apararti/privacy-filter-ru | Hivetrace | 94,4% | 8,9% | 4,0% |
+| privacy-filter-ru-v4-grpo | Hivetrace | 97,4% | 3,2% | 3,7% |
+| openai/privacy-filter | RedMadRobot | 77,5% | 36,4% | 22,0% |
+| apararti/privacy-filter-ru | RedMadRobot | 78,8% | 32,3% | 31,1% |
+| privacy-filter-ru-v4 (SFT) | RedMadRobot | 89,7% | 13,4% | 17,5% |
+| privacy-filter-ru-v4-grpo | RedMadRobot | 89,7% | 9,8% | 23,1% |
 
-Recall por categoría en `v4-grpo` (CPU Q4_0): en CastelStudio RU, categorías `BANK_ACCOUNT`, `EMAIL`, `GOV_ID`, `ORG_ID`, `PHONE` y `VEHICLE_ID` alcanzan 100,0% de recall, frente a 98,1%–100% en `openai/privacy-filter` y 90,0%–100% en `apararti/privacy-filter-ru`. La información proporcionada se interrumpe en el desglose por categoría del resto de benchmarks, por lo que no se dispone de esos datos completos.
+Recall destacado por categoría (CPU Q4_0, GRPO): 100% en `BANK_ACCOUNT`, `EMAIL`, `GOV_ID`, `ORG_ID`, `PHONE`, `VEHICLE_ID` en CastelStudio RU; 93,5% en `BANK_CARD` en Hivetrace (+32,6 pp frente a `openai/privacy-filter`); 98,7% en `IP_ADDR` en RedMadRobot (+95,5 pp frente a `openai/privacy-filter`, que queda en 3,2%). Puntos débiles relativos: `PERSON_PARTIAL` (64,6% en RedMadRobot) y `ADDRESS_FULL` (85,0%).
+
+No se han publicado resultados de benchmarks del tipo MMLU, HumanEval o GSM8K, que no aplican a un modelo de clasificación de tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; evaluado en CPU con cuantización Q4_0 usando ~1,0 GiB de RAM y 0 VRAM de GPU.
-- GPU recomendadas: no especificadas en la información disponible.
-- ¿Cabe en GPU de consumo? No se indica; los benchmarks se ejecutaron en CPU con Q4_0, lo que sugiere que la inferencia es viable sin GPU.
-- Opciones de despliegue: librería `transformers`; compatibilidad con endpoints de Hugging Face (`endpoints_compatible`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: latencias por documento en CPU (Q4_0) de 44,6 ms/doc (CastelStudio RU), 19,6 ms/doc (Hivetrace), 36,1 ms/doc (RedMadRobot) y 15,7 ms/doc (eGemma Secrets). No se proporcionan cifras de throughput.
+- Inferencia en CPU: Q4_0 requiere ~1,0 GiB de RAM y 0 VRAM de GPU, con latencias de 15,7–44,6 ms por documento según el benchmark (model card).
+- Inferencia en BF16: requiere ~2,8 GiB de pesos en disco (tamaño del repositorio) y una GPU con al menos ~3-4 GiB de VRAM libre; no se especifica la VRAM exacta en la información disponible.
+- GPU: puede ejecutarse en GPUs consumer (RTX 3060, RTX 4060, RTX 4090) por el tamaño del modelo; no se indica una recomendación explícita de GPU en la model card.
+- Compatibilidad con llama.cpp/GGUF: no se confirma el formato GGUF en la información disponible; la model card menciona Q4_0 pero no detalla el motor.
+- Despliegue: librería `transformers` (token-classification) y endpoints compatibles según los tags del Hub. No se confirma vLLM, TGI ni Ollama más allá de la etiqueta `endpoints_compatible`.
+- Rendimiento: tasas de 44,6 ms/doc (CastelStudio RU), 19,6 ms/doc (Hivetrace), 36,1 ms/doc (RedMadRobot) y 15,7 ms/doc (eGemma Secrets) en CPU Q4_0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F1 CastelStudio RU | F1 Hivetrace | F1 RedMadRobot | F1 eGemma Secrets | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|---|
-| `wolframko/privacy-filter-ru-v4-grpo` | 1,4B totales / ~50M activos (MoE) | 128K | 99,3% | 97,4% | 89,7% | 93,2% | Apache 2.0 | Hugging Face |
-| `wolframko/privacy-filter-ru-v4` | no disponible | no disponible | 99,1% | 96,9% | 89,7% | 93,1% | Apache 2.0 | Hugging Face |
-| `openai/privacy-filter` | no disponible | no disponible | 96,0% | 92,5% | 77,5% | no evaluado en la tabla | no disponible | Hugging Face |
-| `apararti/privacy-filter-ru` | no disponible | no disponible | 95,7% | 94,4% | 78,8% | no evaluado en la tabla | no disponible | Hugging Face |
+| Modelo | Tarea | Idiomas | Licencia | F1 CastelStudio RU | Doc leak RedMadRobot | FPR docs limpios (CastelStudio RU) |
+|---|---|---|---:|---:|---:|---:|
+| wolframko/privacy-filter-ru-v4-grpo | token-classification PII | ru, en, fr | Apache 2.0 | 99,3% | 9,8% | 2,5% |
+| wolframko/privacy-filter-ru-v4 | token-classification PII | ru, en, fr | Apache 2.0 | 99,1% | 13,4% | 2,5% |
+| openai/privacy-filter | token-classification PII | no disponible | no disponible | 96,0% | 36,4% | 52,5% |
+| apararti/privacy-filter-ru | token-classification PII | no disponible | no disponible | 95,7% | 32,3% | 85,0% |
 
-El modelo `v4-grpo` mejora a `openai/privacy-filter` en F1 en todos los benchmarks evaluados (CastelStudio RU +3,3 puntos, Hivetrace +4,9, RedMadRobot +12,2) y reduce la tasa de fuga documental de forma notable (de 5,5% a 2,3% en CastelStudio RU; de 12,2% a 3,2% en Hivetrace; de 36,4% a 9,8% en RedMadRobot). Frente a `privacy-filter-ru-v4` (fase SFT), la mejora principal está en recall y tasa de fuga, con un ligero aumento de falsos positivos en documentos limpios en Hivetrace (de 1,9% a 3,7%) y RedMadRobot (de 17,5% a 23,1%), compensable con el punto `low_fp`.
+Frente al checkpoint SFT de la misma serie, GRPO mantiene el F1 pero reduce la fuga de documentos (13,4% a 9,8% en RedMadRobot) a costa de más falsos positivos en documentos limpios (17,5% a 23,1%). Frente a los modelos de OpenAI y apararti, la mejora es amplia tanto en F1 como en tasa de fuga y FPR. En BF16, el punto `low_fp` del GRPO tiene el FPR medio más bajo (4,48%) de los cuatro benchmarks.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos en la información proporcionada.
-- Riesgo de alucinación: al ser un modelo de clasificación de tokens, no genera texto; el riesgo se traduce en falsos positivos (marcar entidades inexistentes) y falsos negativos (no detectar PII), cuantificados en las tasas de fuga documental y de falsos positivos en documentos limpios.
-- El punto de operación `default` prioriza recall y reduce la fuga (2,3%–9,8%), pero eleva la tasa de falsos positivos en documentos limpios en RedMadRobot (23,1%) y Hivetrace (3,7%); para entornos sensibles a falsos positivos debe usarse `low_fp`.
-- Cobertura lingüística limitada a ruso, inglés y francés; el rendimiento en otros idiomas no está documentado.
-- En RedMadRobot PII la evaluación excluye la categoría `LOCATION`, por lo que el rendimiento en esa categoría no está cubierto por ese benchmark.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las obligaciones de atribución y la licencia del modelo base `openai/privacy-filter`, no detallada en la información disponible.
-- El repositorio tiene 57 descargas y 0 likes en el momento de la consulta; la adopción y el soporte de la comunidad son reducidos.
-- No se especifican requisitos de GPU ni formatos de cuantización distintos de Q4_0 y BF16, lo que limita la planificación de despliegues a gran escala.
+- Sesgos concretos no documentados en la información disponible; los benchmarks se centran en ruso y datos de identidad, por lo que la cobertura en inglés y francés depende de los datos de entrenamiento no detallados.
+- Riesgo de fuga de PII en rara ocasión: el modelo reporta entre 2,3% y 9,8% de documentos con al menos un fragmento no detectado en el punto calibrado; no debe usarse como único control de cumplimiento.
+- El punto de operación `default` aumenta los falsos positivos en documentos limpios (23,1% en RedMadRobot) frente al SFT; la model card sugiere `low_fp` cuando la prioridad es reducir falsas alarmas.
+- Rendimiento más débil en categorías `PERSON_PARTIAL` (64,6%) y `ADDRESS_FULL` (85,0%) en RedMadRobot.
+- La categoría `LOCATION` queda excluida de la evaluación de RedMadRobot, por lo que su calidad en ese tipo de entidad no está cuantificada en ese benchmark.
+- La etiqueta `moe` del repositorio no está respaldada por detalles de parámetros activos ni arquitectura en la model card; trátese con precaución.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento y evaluación, no detalladas.
+- No se especifica la longitud máxima de contexto; documentos muy largos pueden requerir troceado.
+- Inferencia en BF16 no está cuantificada en latencia ni memoria en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wolframko/privacy-filter-ru-v4-grpo
-- Modelo base (fase SFT): https://huggingface.co/wolframko/privacy-filter-ru-v4
-- Modelo original: https://huggingface.co/openai/privacy-filter
-- Dataset de entrenamiento: https://huggingface.co/datasets/wolframko/pii-dataset-2026-v4
-- Modelo comparable: https://huggingface.co/apararti/privacy-filter-ru
-- Enlaces adicionales (papers, blogs, repos, demos): no disponibles en la información proporcionada.
+- Hugging Face: https://huggingface.co/wolframko/privacy-filter-ru-v4-grpo
+- Modelo base: https://huggingface.co/wolframko/privacy-filter-ru-v4
+- Dataset de entrenamiento (referenciado): https://huggingface.co/datasets/wolframko/pii-dataset-2026-v4
+- Modelo comparativo `openai/privacy-filter`: no se proporciona URL en la información disponible
+- Modelo comparativo `apararti/privacy-filter-ru`: no se proporciona URL en la información disponible
+- Paper, blog o demo del autor: no disponible

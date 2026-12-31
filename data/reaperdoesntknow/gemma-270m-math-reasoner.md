@@ -2,91 +2,93 @@
 
 ## Resumen
 
-`reaperdoesntknow/gemma-270m-math-reasoner` es un ajuste fino experimental del modelo base `google/gemma-3-270m`, publicado por el usuario `reaperdoesntknow` bajo el sello Convergent Intelligence LLC. El objetivo declarado es que un modelo de tan solo 270 millones de parametros aprenda a producir razonamiento matematico paso a paso (formato de cadena de pensamiento) y no tanto a resolver correctamente los problemas.
+`reaperdoesntknow/gemma-270m-math-reasoner` es un ajuste fino (fine-tune) del modelo `google/gemma-3-270m` con 268.098.176 parámetros totales, entrenado para generar razonamiento matemático paso a paso. Lo publica el usuario `reaperdoesntknow` (bajo Convergent Intelligence LLC) como checkpoint experimental, y su propio autor lo presenta como artefacto de investigación más que como modelo de producción.
 
-Se trata de un artefacto de investigacion mas que de un modelo para produccion: el propio autor advierte de que el modelo ha aprendido la *forma* del razonamiento, pero a esa escala a menudo no logra sostener la aritmetica, generando cadenas convincentes que fallan a mitad de camino, especialmente en problemas verbales de varios pasos. Su interes actual reside en servir como linea base para estudiar hasta donde transfiere el entrenamiento en formato de razonamiento a escalas muy pequenas, y para experimentos en dispositivos de borde.
+El modelo emplea la arquitectura `gemma3_text` (transformer decoder-only) y se distribuye en formato safetensors para la librería `transformers`, con licencia Apache 2.0. El objetivo declarado del ajuste es estudiar hasta qué punto el entrenamiento en formato de razonamiento se transfiere a escala muy pequeña (270M parámetros).
 
-La ficha se basa exclusivamente en los metadatos del Hub y en una model card muy incompleta: los apartados de datos de entrenamiento, metodo, hardware y evaluacion estan sin rellenar, por lo que gran parte de los detalles tecnicos figuran como "no disponible".
+Su relevancia actual es doble: por un lado, es un caso de estudio sobre format-training en modelos diminutos; por otro, funciona como línea base (baseline) frente a destilaciones mayores. El autor anuncia una variante planificada de 1B parámetros. El checkpoint acumula 2766 descargas y 0 likes en el Hub, con lo que su validación independiente es escasa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`gemma3_text`), segun el tag de arquitectura del Hub |
-| Parametros totales | 268.098.176 |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, presumiblemente bf16/fp16 por el tamano del repo) |
-| Idiomas soportados | No disponible |
+| Arquitectura | `gemma3_text` (transformer decoder-only) |
+| Parámetros totales | 268.098.176 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible (pesos en safetensors; sin variantes GGUF publicadas en la información disponible) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria `transformers`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura `gemma3_text` de Google, un transformer decoder-only de 268 millones de parametros, heredada directamente del checkpoint `google/gemma-3-270m`. No se documenta ninguna modificacion estructural respecto al modelo base: el ajuste se limita a un entrenamiento supervisado (presumiblemente SFT o destilacion de trazas de razonamiento, segun el comentario `<!-- fill in: SFT / distillation, epochs, lr -->` de la model card) orientado a que el modelo emita cadenas de razonamiento matematico paso a paso.
+El modelo hereda la arquitectura `gemma3_text` del checkpoint base `google/gemma-3-270m`, un transformer decoder-only de 268 millones de parámetros. El autor indica que el ajuste se realizó para que el modelo produzca cadenas de razonamiento matemático explícitas (paso a paso) antes de dar una respuesta final.
 
-La informacion sobre el proceso de entrenamiento es practicamente inexistente: los campos de dataset, metodo, hiperparametros y hardware estan sin completar en la model card. Tampoco hay referencia a RLHF, DPO ni a tecnicas de decodificacion especulativa o atencion lineal. El autor menciona que tiene planificado publicar una variante de 1B parametros, lo que sugiere que este checkpoint es una prueba de concepto de capacidad a escala minima.
+La información disponible sobre el entrenamiento está incompleta: la model card deja sin completar las secciones de datos (`dataset(s) / trace source`), método (`SFT / distillation`, épocas, `lr`) y hardware empleado, mediante comentarios vacíos tipo `<!-- fill in -->`. Por tanto, no se puede confirmar ni el dataset de entrenamiento, ni el número de tokens, ni si hubo RLHF o DPO. Lo que sí se afirma explícitamente es que el entrenamiento buscaba imitar la **forma** del razonamiento (escribir pasos y converger a una respuesta), no necesariamente acertar en la aritmética.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat (la model card muestra `apply_chat_template` con mensajes de rol `user`).
-- Razonamiento matematico en formato paso a paso: el modelo ha aprendido a estructurar cadenas de pensamiento y llegar a una respuesta final, aunque la correccion aritmetica es baja a 270M.
-- Resolucion de problemas verbales sencillos de aritmetica (con fiabilidad limitada).
-- Generacion autoregresiva estandar de `transformers` (compatible con text-generation-inference y endpoints).
-- Capacidad multilingue: no documentada en la ficha del Hub.
-- Tool calling / function calling: no documentado.
-- Modo de pensamiento explicito, vision o audio: no disponible en este checkpoint (aunque la familia Gemma 3 incluye variantes con vision, este ajuste es solo de texto).
+- Generación de texto conversacional mediante `apply_chat_template` (etiqueta `conversational` en los metadatos).
+- Razonamiento matemático en formato de cadena de pasos: el modelo despliega el procedimiento antes de la respuesta final.
+- Resolución de problemas aritméticos de una o varias etapas, con fiabilidad muy limitada: el autor advierte que a 270M "a menudo no puede sostener la aritmética" y produce cadenas con apariencia segura que fallan a mitad de camino.
+- Ajuste al formato de chat y a la generación con `max_new_tokens` según el ejemplo de la model card.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso tipo agente: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles declaradas (campo de idiomas vacío).
+- Capacidades especiales (modo de pensamiento explícito con etiquetas, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre transferencia de formato de razonamiento a escala minima: usar el modelo como linea base para comparar con destilados de mayor tamano (1B, 3B, etc.) y medir cuanto de la capacidad aritmetica se conserva.
-- Experimentos en dispositivos de borde: con 268M parametros y pesos en safetensors de ~1 GB, cabe en telefonos, Raspberry Pi o microcontroladores con aceleracion moderada para prototipos de asistentes matematicos offline.
-- Generacion de trazas sinteticas de razonamiento para filtrar y curar datasets, descartando las cadenas incoherentes como ejemplo negativo.
-- Educacion y demostraciones: mostrar a estudiantes la estructura de un razonamiento paso a paso, siempre con supervision humana, dado el riesgo de errores aritmeticos intermedios.
-- Benchmark de infraestructura de inferencia: al ser tan pequeno, sirve para validar pipelines de `transformers`, TGI o endpoints con latencias muy bajas antes de escalar a modelos mayores.
-- Pruebas de cuantizacion y despliegue: validar conversiones a GGUF, ONNX o formatos de runtime movil con un checkpoint de bajo coste computacional antes de aplicarlas a modelos de produccion.
+- **Estudio de transferencia de formato de razonamiento a pequeña escala**: este es el uso declarado del autor. Sirve para investigar si el entrenamiento tipo "step-by-step" puede impartirse a un modelo de 270M y qué límites encuentra, mediante experimentos controlados frente al base `google/gemma-3-270m`.
+- **Línea base (baseline) para destilaciones mayores**: al publicar resultados de razonamiento en problemas matemáticos, sirve de punto de partida para medir cuánto mejora una versión de 1B o superior con el mismo método.
+- **Experimentos en dispositivos de borde y on-device**: por su tamaño (268M parámetros, repo de 1,1 GB) puede ejecutarse en dispositivos con poca memoria o en entornos sin GPU dedicada, útil para pruebas de viabilidad de inferencia local de razonamiento matemático, aunque con precisión baja.
+- **Evaluación de fallos de aritmética en modelos pequeños**: útil para construir taxonomías de error (cuándo y por qué una cadena parece correcta pero falla), y para diseñar mitigaciones como verificación externa.
+- **Investigación de metodologías de entrenamiento de razonamiento**: al documentar abiertamente sus resultados (aunque incompletos), permite reproducir el ajuste de `gemma-3-270m` en problemas matemáticos y comparar pipelines.
+- **Pruebas de integración con `transformers`/TGI**: el modelo está publicado como `text-generation-inference` y `endpoints_compatible`, por lo que puede servir como banco de pruebas para pipelines de servido de endpoints con modelos Gemma pequeños antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La propia model card indica "Not yet formally evaluated" y deja pendiente una ejecucion sobre un subconjunto de GSM8K (200 problemas) como ejemplo de evaluacion futura.
+No se han publicado resultados de benchmarks en la información disponible. La sección de evaluación de la model card empieza con "Not yet formally evaluated" y deja una plantilla sin completar para un subconjunto de GSM8K. No hay números de MMLU, GSM8K, HumanEval ni similares que reportar; únicamente la advertencia cualitativa del autor de que el modelo aprende la forma del razonamiento pero falla a menudo en la aritmética.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6-1,1 GB en fp16/bf16 (268M parametros x 2 bytes), y del orden de 0,2-0,4 GB en cuantizacion de 4 bits.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 en adelante) es mas que suficiente; tambien funciona en CPU, Apple Silicon (MPS) y GPUs de datacenter (A100, H100) donde el cuello de botella sera el lanzamiento de kernels, no la memoria.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con al menos 2 GB de VRAM, e incluso en iGPU y dispositivos moviles.
-- Opciones de despliegue: `transformers` (referencia de la model card), text-generation-inference (tag `text-generation-inference`), endpoints compatibles del Hub. No se documenta soporte GGUF ni Ollama, aunque al ser un transformer Gemma 3 estandar es plausible convertirlo con llama.cpp.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- **VRAM estimada en inferencia**: con 268M parámetros en FP16/BF16 se requieren aproximadamente 0,5–0,7 GB de pesos, más la memoria de activaciones y KV cache. En cuantización de 8 bits, alrededor de 0,3–0,4 GB; en 4 bits, en torno a 0,2 GB. No hay cifras oficiales publicadas, solo estimaciones a partir del recuento de parámetros.
+- **GPU recomendadas**: el modelo es lo bastante pequeño para ejecutarse en cualquier GPU consumer reciente (RTX 4090, RTX 3090, RTX 4060, incluso iGPU o CPU con memoria suficiente). Para servido con `text-generation-inference` o vLLM no requiere tarjetas de datacenter (A100, H100 no son necesarias).
+- **¿Cabe en GPU de consumo?** Sí, en todas las GPU consumer actuales con al menos 2 GB de VRAM, y con cuantización es viable en dispositivos de muy baja memoria.
+- **Opciones de despliegue**: la model card solo muestra `transformers` (`AutoTokenizer`, `AutoModelForCausalLM`). No hay publicación de pesos GGUF ni Ollama en la información disponible, aunque los metadatos incluyen `text-generation-inference` y `endpoints_compatible`, por lo que se puede servir vía TGI si se prepara el deployment correspondiente.
+- **Latencia y throughput estimados**: no disponibles; no hay mediciones reportadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Razonamiento matemático | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `reaperdoesntknow/gemma-270m-math-reasoner` | 268M | No disponible | Sin evaluar formalmente; errores aritmeticos frecuentes segun el autor | Apache 2.0 | Hugging Face (3.057 descargas, 0 likes) |
-| `google/gemma-3-270m` (base) | 268M | No disponible en la informacion | Modelo base generalista de Google, sin ajuste matematico | Gemma Terms of Use | Hugging Face, ampliamente distribuido |
-| `reaperdoesntknow/Gemma-3-270m-Opus-Distil` | 270M (base Gemma 3) | No disponible | Distilacion del mismo autor, sin evaluacion publica | No disponible en la informacion | Hugging Face (mismo autor) |
-| `reaperdoesntknow/Symiotic-14B` | 14B (aprox.) | No disponible | Modelo mucho mayor del mismo autor, sin evaluacion publica | No disponible en la informacion | Hugging Face (mismo autor) |
+| gemma-270m-math-reasoner | 268M | no disponible | Entrenado en formato paso a paso, precisión no medida; autor advierte de fallos aritméticos frecuentes | Apache 2.0 | Hugging Face (checkpoint experimental) |
+| google/gemma-3-270m (base) | 268M | no disponible | no entrenado específicamente en formato de razonamiento paso a paso | Apache 2.0 | Hugging Face (modelo base) |
+| Variante 1B anunciada por el autor | ~1B (planificada) | no disponible | no disponible | no disponible | no publicada |
+| Otras destilaciones del mismo autor (Gemma-3-270m-Opus-Distil) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-La comparativa con modelos de razonamiento matematico de escala similar (por ejemplo, destilados de Qwen o Llama de 0,5B-1B) no esta disponible en la informacion proporcionada.
+La comparativa fiable se limita al base `google/gemma-3-270m`, dado que son el mismo esqueleto de parámetros y licencia, y la diferencia introducida por el ajuste es la salida en formato paso a paso. No hay benchmarks públicos de ninguno de los dos en la información disponible para cuantificar la mejora.
 
 ## Limitaciones y advertencias
 
-- El propio autor lo describe como un checkpoint experimental y un artefacto de investigacion, no un modelo de matematicas para produccion.
-- A 270M parametros, el modelo a menudo no logra sostener la aritmetica en cadenas multi-paso y produce respuestas con apariencia segura pero incorrectas.
-- Riesgo de alucinacion elevado: puede inventar pasos intermedios o resultados sin base.
-- Sesgos conocidos: no documentados, pero al derivar de Gemma 3 hereda los sesgos del modelo base.
-- Idiomas soportados: no documentados; la model card solo muestra ejemplos en ingles.
-- Contexto maximo: no documentado en la ficha del Hub.
-- Licencia: Apache 2.0, lo que permite uso comercial segun los terminos de la licencia, aunque el modelo base Gemma 3 tiene sus propios terminos de uso que conviene revisar por la relacion de derivacion.
-- Ausencia de evaluacion formal: no hay benchmarks publicados, por lo que no se puede verificar la calidad real del ajuste.
-- Uso en produccion: no recomendado para tareas donde la correccion aritmetica sea critica sin verificacion externa.
+- **Fiabilidad aritmética muy baja**: el propio autor indica que a 270M el modelo "a menudo no puede mantener la aritmética" y genera cadenas de razonamiento que se equivocan a mitad de camino, especialmente en problemas de varias etapas.
+- **Checkpoint experimental, no de producción**: la model card lo describe explícitamente como artefacto de investigación y no como modelo de matemáticas para producción.
+- **Riesgo de alucinación**: el formato de razonamiento paso a paso puede producir respuestas de apariencia convincente pero incorrectas, además de posibles "alucinaciones" de pasos inexistentes.
+- **Metadatos de entrenamiento incompletos**: no se declaran dataset, método, ni hardware; esto limita la reproducibilidad y la evaluación de sesgos introducidos por los datos.
+- **Sesgos conocidos**: no hay información sobre sesgos en la documentación disponible; en cualquier caso, los sesgos heredados de `gemma-3-270m` no han sido analizados en esta versión.
+- **Idiomas**: el campo de idiomas está vacío en el Hub y la model card no especifica capacidades multilingües; no se recomienda asumir soporte de idiomas distintos del inglés más allá de lo que herede del base.
+- **Contexto**: no se declara longitud de contexto; debe verificarse experimentalmente antes de usarlo en tareas que dependan de ventana larga.
+- **Licencia Apache 2.0**: permite uso comercial, pero conviene verificar las condiciones heredadas del base `google/gemma-3-270m` y no confundir la licencia de este checkpoint con la licencia del modelo original de Google.
+- **Escasa validación externa**: 0 likes y 2766 descargas en el Hub; el autor no ha completado la sección de evaluación, por lo que no hay evidencia independiente de su rendimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/reaperdoesntknow/gemma-270m-math-reasoner
+- Hugging Face del modelo: https://huggingface.co/reaperdoesntknow/gemma-270m-math-reasoner
 - Modelo base: https://huggingface.co/google/gemma-3-270m
 - Otros modelos del autor:
   - https://huggingface.co/reaperdoesntknow/Gemma-3-270m-Opus-Distil
   - https://huggingface.co/reaperdoesntknow/Qwen3.5-0.8-Cyber-GGUF
   - https://huggingface.co/reaperdoesntknow/Qwen3.5-2B-CyberSec-GGUF
   - https://huggingface.co/reaperdoesntknow/Symiotic-14B
+- Papers, blogs y repos adicionales: no disponibles en la información proporcionada.

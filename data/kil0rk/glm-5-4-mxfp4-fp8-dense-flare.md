@@ -1,109 +1,93 @@
 # kil0rk/GLM-5.4-MXFP4-FP8-Dense-FLARE
 
 ## Resumen
+GLM-5.4-MXFP4-FP8-Dense-FLARE es un export firmado del núcleo de ejecución Flare para el checkpoint cuantizado `willyb23/GLM-5.4-MXFP4-FP8-Dense`, derivado a su vez del modelo multimodal `zai-org/GLM-5.4` de Z.ai. Lo publica el usuario `kil0rk` y está empaquetado específicamente para un clúster de cuatro nodos DGX Spark con GPU GB10 (arquitectura SM121), con paralelismo tensorial de tamaño 4 (TP4) y pesos residentes en memoria unificada, sin descarga de expertos MoE a disco.
 
-GLM-5.4-MXFP4-FP8-Dense-FLARE es un núcleo de ejecución (runtime core) firmado de Flare para el checkpoint cuantizado willyb23/GLM-5.4-MXFP4-FP8-Dense, a su vez una cuantización MXFP4 en expertos y FP8 en capas densas del modelo zai-org/GLM-5.4. Lo publica el usuario kil0rk y está empaquetado específicamente para un clúster de 4 nodos GB10 (SM121, DGX Spark) con paralelismo tensorial de tamaño 4.
+El modelo base es un transformer multimodal de texto e imagen con capa MoE cuantizada a MXFP4 en los expertos y FP8 en las capas densas, exportado con 77 shards de safetensors que suman 411 GB en el repositorio. La innovación principal del export es la sustitución de la capa MTP (posición 78 del stack) por un borrador especulativo DFlash2 de 5 capas en BF16, que acelera la decodificación con bloques de 8 tokens y hasta 7 propuestas por paso.
 
-No es un modelo entrenado desde cero, sino un export residente (sin descarga de expertos MoE a disco) dimensionado para el presupuesto de memoria unificada de GB10, con el drafter especulativo Inferact/GLM-5.4-DFlash2 fijado a una revisión concreta. Incluye visión y soporta generación de texto e image-text-to-text.
+Su relevancia ahora es práctica: permite ejecutar un modelo de contexto declarado de 1.048.576 tokens (300.480 tokens efectivos de KV en inferencia) en hardware de escritorio profesional GB10, con throughput de decodificación medido entre 26 y 39 tok/s y prefill de hasta 999 tok/s. Está pensado para despliegues de cluster con el runtime HyperFlare/Flare, no para inferencia genérica en GPU de consumo convencional.
 
-Su relevancia es de infraestructura: permite servir un modelo de contexto muy largo (techo de 1.048.576 tokens en el core, 300.480 tokens de capacidad KV en servicio) en hardware de escritorio de NVIDIA mediante un export multi-host firmado y reproducible, con métricas de rendimiento medidas en el propio clúster.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas MoE (expertos MXFP4) y capas densas FP8; 106 capas objetivo según el drafter; capa MTP 78 sustituida por DFlash2 |
-| Parametros totales | No disponible (los pesos residentes ocupan ~99,8 GiB por rank en MXFP4/FP8) |
-| Parametros activos | No disponible |
-| Longitud de contexto | Techo en el core: 1.048.576 tokens. Capacidad KV en servicio: 300.480 tokens con `--memory-limit=-0Gb` (281.280 con `--memory-limit=-1GiB`); `max_model_len` medido en `/v1/models`: 300.480 |
-| Tipos de cuantizacion | MXFP4 (expertos) y FP8 (capas densas), formato compressed-tensors; drafter DFlash2 en BF16 |
+| Arquitectura | Transformer con capas MoE (expertos MXFP4) y capas densas FP8, más capa de visión y borrador especulativo DFlash2 de 5 capas BF16 |
+| Parametros totales | no disponible (el repo pesa 411.0 GB;weights residentes ~99.8 GiB por rango) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens en el núcleo; 300.480 tokens de capacidad KV servida con `--memory-limit=-0Gb` (281.280 con `-1GiB`) |
+| Tipos de cuantizacion | MXFP4 (expertos) y FP8 (capas densas); borrador en BF16; formato `compressed-tensors` |
 | Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | GLM-5.4 License (`license: other`, `license_name: glm-5.4`) |
-| Formato de pesos | 77 shards safetensors en el checkpoint base; export Flare firmado con `publisher.json` |
+| Licencia | GLM-5.4 License (clasificada como "other", `license_name: glm-5.4`) |
+| Formato de pesos | safetensors (77 shards) y núcleo firmado Flare |
 
 ## Arquitectura y entrenamiento
+El checkpoint procede de `zai-org/GLM-5.4`, un modelo multimodal con 106 capas objetivo (`num_target_layers=106`), y se cuantiza en dos niveles: MXFP4 para los expertos MoE y FP8 para las capas densas. El export FLARE es un artefacto de despliegue, no un reentrenamiento: se exporta con `ignition export` en TP4 entre cuatro hosts (`dgx5`–`dgx8`), con visión habilitada, modo residente y concurrencia máxima de 4 (auto-seleccionada 2) y chunk de prefill de 4.096 tokens.
 
-El core es un export de inferencia construido sobre el checkpoint willyb23/GLM-5.4-MXFP4-FP8-Dense (revisión 0a3c733f5006e6c03afd60acff34099ceb23260f), cuantizado desde zai-org/GLM-5.4 con expertos en MXFP4 y capas densas en FP8. El export se realizó con `ignition export` en modo TP4 multi-host sobre nodos dgx5–dgx8, objetivo `sm_121`, residente y con visión habilitada; la capa MTP 78 se reemplaza por el drafter DFlash2.
-
-La decodificación especulativa usa Inferact/GLM-5.4-DFlash2 (revisión 395bae955efe3bb37d8ad810dc7c2faf61abc1bb), un drafter de 5 capas en BF16 (3.842.893.808 bytes) con taps efectivos sobre las capas `[82, 88, 94, 100, 106]`, bloques de 8 tokens, 7 propuestas y `num_target_layers=106`. Las anchuras de especulación configuradas son 1, 2, 4 y 8, con capacidad de tokens 8. El runtime es Flare reconstruido desde `hyperflare-src` en el commit `682c0947`, con recetas de `hyperflare-recipes` en `286c2f3d`. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni métodos de alineación (RLHF/DPO) del modelo base.
+La innovación técnica destacada es la decodificación especulativa DFlash2: el borrador `Inferact/GLM-5.4-DFlash2` (5 capas BF16, 3.842.893.808 bytes) toma *target taps* efectivos en `[82, 88, 94, 100, 106]` (salida del ciclo de bucle, capas coda 6/12/18 y normalización final), genera bloques de 8 tokens con profundidad de borrador 7 configurable en anchos 1, 2, 4 y 8, y se sustituye por la capa MTP 78. El export se firma con una clave de publicador (`publisher.json`, core ID `fb5133bf…`) y valida integridad en el primer uso. No se publican datos sobre volumen de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO; la información de la model card se limita a la cadena de cuantización y al proceso de export.
 
 ## Capacidades
-
-- Generación de texto y razonamiento de cadena larga (la prueba de humo reporta contenido de razonamiento coherente).
-- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`, visión habilitada en el export, `image-concurrency 4`).
-- Decodificación especulativa con DFlash2 para acelerar la generación.
-- Contexto extenso: hasta 1.048.576 tokens en el core y 300.480 tokens de KV en servicio.
-- Multilingüe limitado a inglés y chino.
-- Soporte de concurrencia: receta máxima de 4 peticiones, selección automática de 2.
-- No se documenta soporte explícito de tool calling, function calling ni uso como agente en la información disponible.
+- Generación de texto con razonamiento en modo extendido ("reasoning content" coherente en el smoke test), en inglés y chino.
+- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`, visión habilitada en el export, `--image-concurrency 4`).
+- Decodificación especulativa mediante borrador DFlash2 (anchos 1, 2, 4, 8; profundidad 7; capacidad de 8 tokens).
+- Servicio compatible con API OpenAI (`/v1/models`, `/health`) mediante el runtime Flare.
+- Ventana de contexto muy larga: 1.048.576 tokens en el núcleo y 300.480 tokens efectivos de KV en servicio con la configuración de memoria por defecto (`--memory-limit=-0Gb`).
+- No hay evidencia publicada en la información disponible sobre soporte de tool calling, function calling, agentes o razonamiento multi-paso; el texto de la model card está truncado antes de ese detalle.
 
 ## Casos de uso
-
-- Análisis de documentos extensos: con 300.480 tokens de KV en servicio, el modelo puede ingerir contratos, informes o bases de código completas en una sola petición sin troceado previo.
-- Procesamiento de documentación técnica en inglés y chino: la combinación de contexto largo y bilingüe permite traducir, resumir y extraer información de manuales y papers en ambos idiomas.
-- Descripción y análisis de imágenes en flujos de inspección: el pipeline image-text-to-text con concurrencia de imagen 4 permite procesar lotes pequeños de capturas o fotografías con preguntas asociadas.
-- Razonamiento sobre repositorios de código: el contexto de cientos de miles de tokens y el modo de razonamiento permiten responder preguntas sobre arquitecturas de proyectos completos en un nodo de escritorio.
-- Asistente local con privacidad de datos: al ejecutarse en 4 nodos GB10 sin depender de la nube, es adecuado para entornos donde los documentos no pueden salir de la infraestructura propia.
-- Evaluación e investigación de decodificación especulativa: el export incluye métricas comparativas entre el baseline MTP MXFP4 y la ruta DFlash2 (por ejemplo, 22,9 frente a 27,5 tok/s a contexto 0), lo que lo convierte en una plataforma de experimentación para técnicas de especulación.
+- Análisis de documentos muy largos en chino o inglés: el export soporta hasta 300.480 tokens de KV simultáneos, suficiente para procesar libros técnicos o expedientes completos en una sola petición sin troceado.
+- Atención al cliente multilingüe en entornos bilingües en/zh: el modelo atiende conversaciones multi-turno con contexto largo y puede desplegarse en un clúster DGX Spark local para no depender de nubes externas.
+- Procesamiento de pares imagen-texto: con visión habilitada y concurrencia de imagen de 4, es adecuado para clasificación o descripción de capturas de pantalla, gráficos o documentos escaneados.
+- Inferencia en clúster on-premise regulado: el modo residente sin descarga de expertos a disco, junto a la firma del publicador (`publisher.json`), encaja en entornos con requisitos de verificación de integridad del artefacto.
+- Evaluación y benchmarking de decodificación especulativa: el export incluye configuración reproducible (`ignition export ... --speculative-method dflash2`) y resultados medidos con `lil-bench 1.7.1`, útil para comparar variantes de cuantización MXFP4 en GB10.
+- Prototipado de asistentes de código o razonamiento en cargas interactivas de baja concurrencia: con concurrencia automática de 2 y hasta 38,9 tok/s en C2 a 8k de contexto, sirve para sesiones de pocos usuarios con respuestas largas.
+- Investigación en cuantización de precisión mixta: el checkpoint es un ejemplo funcional de MXFP4 en expertos más FP8 en capas densas empíricamente validado (prefill 999 tok/s a 8k, 961 tok/s a 32k).
 
 ## Benchmarks y rendimiento
+Resultados publicados en la model card (medidos en el propio clúster de cuatro GB10 con `lil-bench 1.7.1`, `--memory-limit=-1GiB` salvo donde se indique):
 
-Datos medidos por el autor con `lil-bench 1.7.1` en el clúster de 4 GB10:
+| Escenario | Prefill | TTFT | Decode C1 | Decode C2 |
+|---|---|---|---|---|
+| 8k (variante 300K KV) | 999 tok/s | 8,195 s | 33,1 tok/s @0 / 34,3 tok/s @8k | 37,0 tok/s @0 / 38,9 tok/s @8k |
+| 32k | 961 tok/s | 34,082 s | 27,5 tok/s @0 | no ejecutado |
+| 64k | no disponible | no disponible | 30,0 tok/s @64k | no ejecutado |
+| 128k | 870 tok/s | 150,68 s | 26,1 tok/s @128k | no disponible |
 
-| Prueba | Configuración | Resultado |
-|---|---|---|
-| Prefill 8k | quick, `--memory-limit=-0Gb` | 999 tok/s, TTFT 8,195 s |
-| Prefill 32k | estándar, `--memory-limit=-1GiB` | 961 tok/s, TTFT 34,082 s |
-| Prefill 128k | estándar, `--memory-limit=-1GiB` | 870 tok/s, TTFT 150,68 s |
-| Decode C1 @0 | DFlash2, `-1GiB` | 27,5 tok/s |
-| Decode C1 @64k | DFlash2, `-1GiB` | 30,0 tok/s |
-| Decode C1 @128k | DFlash2, `-1GiB` | 26,1 tok/s |
-| Decode C1 @0 / @8k | quick, `-0Gb` | 33,1 / 34,3 tok/s |
-| Decode C2 @0 / @8k | quick, `-0Gb` | 37,0 / 38,9 tok/s |
-| Baseline MXFP4 MTP, prefill 32k / 128k | clúster idéntico | 937 / 862 tok/s |
-| Baseline MXFP4 MTP, decode C1 @0/64k/128k | clúster idéntico | 22,9 / 22,3 / 22,4 tok/s |
-
-La prueba de humo corta registra `draft_n=18`, `draft_n_accepted=12` y 33,2 tok/s de decodificación. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible, y la evaluación completa de 109 escenarios de `tool-eval-bench` quedó sin completar.
+Comparación del carril DFlash2 frente a la línea base MXFP4 MTP del mismo clúster: prefill 937 tok/s a 32k y 862 tok/s a 128k en la base (961 y 870 con DFlash2); decode C1 22,9 / 22,3 / 22,4 tok/s a 0 / 64k / 128k en la base frente a 27,5 / 30,0 / 26,1 con DFlash2. El smoke test inicial midió 33,2 tok/s de decode con 18 tokens de borrador y 12 aceptados. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible, y la ejecución completa de `tool-eval-bench` (109 escenarios) no se completó.
 
 ## Requisitos de hardware
-
-- VRAM/memoria residente: ~99,8 GiB por rank; recursos fijos de dispositivo de 97,42–97,45 GiB por rank, 384,1 MiB de host mapeado por rank y 38 grafos por rank.
-- GPU soportadas: únicamente GB10 (SM121) en configuración de 4 nodos DGX Spark (dgx5–dgx8), paralelismo tensorial 4.
-- No cabe en GPU de consumo convencional (RTX 4090, etc.): el modelo exige 4 nodos con memoria unificada y el export está compilado para `sm_121`.
-- Despliegue: Flare (`flare orbit run --nodes ... --deployment gb10-tp4-cluster`), con arranque local por rank mediante `--gpus 0`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT de 8,195 s a 8k, 34,082 s a 32k y 150,68 s a 128k; decodificación entre 26,1 y 38,9 tok/s según contexto y concurrencia.
-- Concurrencia máxima 4 (automática 2); el tamaño de chunk de prefill es 4.096 tokens.
+- Memoria: aproximadamente 99,8 GiB de pesos residentes por rango, con recursos de dispositivo fijos de 97,42–97,45 GiB por rango, 384,1 MiB de host mapeado y 38 grafos por rango.
+- GPU: específicamente 4 × GPU GB10 (arquitectura SM121) en nodos DGX Spark, uno por host, en configuración tensor-parallel 4 (`gb10-tp4-cluster`).
+- No cabe en GPU de consumo estándar (RTX 4090, 3090): ni el peso por rango ni el formato del runtime Flare están pensados para hardware fuera de SM121/GB10.
+- Despliegue: exclusivamente mediante el runtime Flare/HyperFlare, con `flare orbit run` sobre los cuatro nodos o `--deployment gb10-tp4-cluster --gpus 0` local. No se mencionan soportes de vLLM, llama.cpp, Ollama ni TGI.
+- Configuración de memoria: `--memory-limit=-0Gb` produce 300.480 tokens de KV; `--memory-limit=-1GiB` reduce a 281.280 tokens de KV.
+- Throughput observado: 999 tok/s de prefill a 8k, 961 tok/s a 32k, 870 tok/s a 128k; decodificación entre 26,1 y 38,9 tok/s según concurrencia y longitud de contexto; TTFT de 8,195 s a 8k y 150,68 s a 128k.
+- Concurrencia: el máximo de la receta es 4, la concurrencia automática selecciona 2; los escenarios C8 y C16 se omiten por ese motivo.
 
 ## Comparativa con modelos similares
+No se dispone de datos de modelos comparables en la información proporcionada; la única referencia directa es la línea base interna del mismo clúster (MXFP4 MTP frente a DFlash2):
 
-| Modelo | Formato | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GLM-5.4-MXFP4-FP8-Dense-FLARE (este) | Export Flare residente TP4, MXFP4/FP8, drafter DFlash2 | 1.048.576 en core; 300.480 KV en servicio | GLM-5.4 License | Repositorio Hugging Face con core firmado y receta de ejecución |
-| willyb23/GLM-5.4-MXFP4-FP8-Dense | Checkpoint cuantizado MXFP4/FP8 (77 shards safetensors) | No disponible | No disponible | Hugging Face (modelo base de este export) |
-| Baseline MXFP4 MTP en el mismo clúster | Mismo checkpoint con decodificación especulativa MTP | Mismo hardware | GLM-5.4 License | Medido por el autor como referencia (22,9 tok/s C1 @0 frente a 27,5 con DFlash2) |
-| Inferact/GLM-5.4-DFlash2 | Drafter BF16 de 5 capas, 3.842.893.808 bytes | N/A (componente auxiliar) | No disponible | Hugging Face, revisión fijada |
+| Variante | Prefill 32k | Prefill 128k | Decode C1 @0 / 64k / 128k |
+|---|---|---|---|
+| GLM-5.4 MXFP4 MTP (línea base) | 937 tok/s | 862 tok/s | 22,9 / 22,3 / 22,4 tok/s |
+| GLM-5.4 MXFP4-FP8-Dense FLARE (DFlash2) | 961 tok/s | 870 tok/s | 27,5 / 30,0 / 26,1 tok/s |
 
-No se dispone de datos para comparar con alternativas de la misma categoría fuera del ecosistema GLM.
+Para comparar con alternativas como DeepSeek o Qwen en el mismo segmento de tamano y contexto, tendría que consultarse documentación externa no disponible aquí.
 
 ## Limitaciones y advertencias
-
-- Licencia GLM-5.4 License con campo `other`: es necesario revisar `LICENSE` y `NOTICE` antes de cualquier uso comercial; Flare puede solicitar la aceptación de términos del espacio de nombres `kil0rk` en el primer uso.
-- El export está atado a hardware muy concreto (4 GB10, SM121, TP4); no es portable a otras GPU sin reexportar.
-- La capacidad de contexto en servicio (300.480 tokens) es menor que el techo del core (1.048.576) y depende del ajuste `--memory-limit`; con `-1GiB` baja a 281.280 tokens.
-- La concurrencia efectiva es de 2 peticiones; no se ejecutaron pruebas C8/C16.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación propio de los modelos de lenguaje; no se aportan evaluaciones de calidad ni de sesgos.
-- La prueba `tool-eval-bench` completa no se finalizó, por lo que el soporte fiable de uso de herramientas en producción no está validado.
-- El runtime incorpora un parche de compatibilidad local (`b12x.attention.varlen._run_out_fake`) para handles AOT con `SymInt` sin respaldo; conviene auditar su efecto antes de actualizar dependencias.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de uso en producción.
+- Licencia GLM-5.4 con clausulas adicionales ("other", `license_name: glm-5.4`): es obligatorio revisar `LICENSE` y `NOTICE` antes de cualquier uso comercial; el texto completo no se incluye en la información disponible.
+- El export está acoplado a hardware y software concretos: SM121/GB10, cuatro nodos, runtime Flare/HyperFlare rebuild `682c0947` y receta `hyperflare-recipes` commit `286c2f3d`. No es portable a otros backends de inferencia sin reexportar.
+- Capacidad de contexto efectiva en servicio (300.480 tokens) inferior al techo declarado en el núcleo (1.048.576 tokens); además, TTFT de 150,68 s a 128k de prefill limita la interactividad en contextos muy largos.
+- Concurrencia máxima real de 2 a 4 peticiones, lo que descarta cargas de servidor de alta concurrencia.
+- Idiomas limitados a inglés y chino; no se indica cobertura multilingüe adicional.
+- Riesgo de alucinación inherente a un modelo de lenguaje de este tamano, sin datos públicos de evaluación de calidad (MMLU, HumanEval, GSM8K) que lo cuantifiquen.
+- El smoke test confirma coherencia en el contenido de razonamiento, pero no hay validación completa de tool calling ni de `tool-eval-bench` (109 escenarios no completados).
+- El modelo está cuantizado a MXFP4/FP8: puede haber degradación de precisión frente al GLM-5.4 original en tareas sensibles, no cuantificada en la model card.
+- El repositorio tiene 39 descargas y 1 like: es un artefacto reciente (creado el 28-12-2026) con poca validación comunitaria.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/kil0rk/GLM-5.4-MXFP4-FP8-Dense-FLARE
-- Rama de despliegue: https://huggingface.co/kil0rk/GLM-5.4-MXFP4-FP8-Dense-FLARE/tree/gb10-tp4
+- Repo Hugging Face: https://huggingface.co/kil0rk/GLM-5.4-MXFP4-FP8-Dense-FLARE
+- Rama de despliegue `gb10-tp4`: https://huggingface.co/kil0rk/GLM-5.4-MXFP4-FP8-Dense-FLARE/tree/gb10-tp4
 - Modelo base cuantizado: https://huggingface.co/willyb23/GLM-5.4-MXFP4-FP8-Dense
 - Modelo original: https://huggingface.co/zai-org/GLM-5.4
-- Drafter especulativo: https://huggingface.co/Inferact/GLM-5.4-DFlash2
-- Licencia: LICENSE (incluido en el repositorio)
-- Aviso legal: NOTICE (incluido en el repositorio)
-- Publicador: publisher.json (incluido en el repositorio)
+- Borrador especulativo DFlash2: https://huggingface.co/Inferact/GLM-5.4-DFlash2
+- Licencia y avisos (en el propio repo): `LICENSE`, `NOTICE`, `publisher.json`

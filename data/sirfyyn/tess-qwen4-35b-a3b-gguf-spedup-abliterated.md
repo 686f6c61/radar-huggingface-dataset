@@ -2,103 +2,107 @@
 
 ## Resumen
 
-Tess v2 Abliterated Qwen4-35B-A3B es una cuantizacion GGUF publicada por sirfyyn (`sirfyyn/Tess-Qwen4-35B-A3B-GGUF-SpedUp-Abliterated`) sobre el modelo base `ukisai/Swift-Qwen4-35B-A3B`, una variante post-entrenada de Qwen4-35B-A3B con arquitectura MoE de 35.896.231.808 parametros totales. El repositorio ocupa 60,6 GB y se distribuye como pesos GGUF para llama.cpp con cuantizaciones optimizadas por tamano de tarjeta grafica (recetas para 32, 24 y 16 GB de VRAM), pensadas para una unica GPU de consumo o profesional.
+Tess v2 (Qwen4-35B-A3B) es una cuantizacion GGUF de un modelo derivado de Qwen4-35B-A3B, publicado por el usuario sirfyyn bajo licencia Apache-2.0. Se trata de una variante "abliterated" (direccion de rechazo eliminada de los pesos) y ajustada mediante LoRA sobre el modelo base ukisai/Swift-Qwen4-35B-A3B, orientada a cargas de trabajo de agentes y tool calling en una unica GPU de consumo de 32, 24 o 16 GB. El modelo conserva la arquitectura MoE del original (35.896.231.808 parametros totales, con aproximadamente 3B activos segun la nomenclatura A3B) y soporta entrada de imagen y texto (pipeline image-text-to-text).
 
-El modelo incorpora un ajuste fino con LoRA sobre atencion, atencion lineal y experto compartido, entrenado con trayectorias de agentes y herramientas, conversaciones en aleman y respuestas de DeepSeek-V4.1-Flash, fusionado posteriormente con Tess v1 al 50 % y sometido a un proceso de abliteracion que elimina la direccion de rechazo (layer 24, fuerza 0,65, capas 6-39). Segun la model card, las peticiones daninas en ingles pasan de ser rechazadas en un 54 % de los casos a un 3 %. El pipeline declarado es `image-text-to-text`, por lo que el modelo soporta entrada de imagen y texto.
-
-Su relevancia actual radica en el rendimiento declarado en decodificacion sobre hardware de consumo: 361 tok/s en una tarjeta de 32 GB, 368 tok/s en 24 GB y 317 tok/s en 16 GB en tareas de agente con el motor FLE 2.1.0, ademas de un modo de razonamiento reducido a la mitad respecto a Tess v1 (50 % menos tokens de pensamiento y 29 % menos tiempo por respuesta en las tareas de agente del autor). La licencia es Apache-2.0.
+Su relevancia actual reside en el enfoque de despliegue: incluye recetas y archivos cuantizados especificos por tamano de VRAM, decodificacion especulativa mediante una cabeza draft MTP v3 y un motor propio (FLE 2.2.0) que reporta hasta 393 tok/s en una tarjeta de 32 GB y 403 tok/s en 24 GB en tareas de agente con el modo thinking desactivado. Ademas, el autor documenta mediciones de divergencia KL y de tasa de rechazo antes y despues del proceso de abliteration, lo que permite evaluar el coste de la modificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion lineal y mecanismo MTP (multi-token prediction) para decodificacion especulativa |
+| Arquitectura | Transformer MoE (derivada de Qwen4-35B-A3B) con atencion lineal y cabeza MTP para decodificacion especulativa |
 | Parametros totales | 35.896.231.808 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 64k (segun la receta de 16 GB de la model card) |
-| Tipos de cuantizacion | GGUF con tensor types elegidos por tamano mediante divergencia KL: `g23-hc16` (learned rounding, 32 GB), `iq4xs-r6-hc16` (learned rounding, 24 GB) y cuantizacion donante `D` (16 GB) |
-| Idiomas soportados | no disponible (la model card menciona conversaciones en aleman en el conjunto de entrenamiento) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B, no confirmado en la informacion) |
+| Longitud de contexto | 64k en la receta de 16 GB (unico valor documentado) |
+| Tipos de cuantizacion | GGUF: `g23-hc16` (32 GB), `iq4xs-r6-hc16` (24 GB), archivo partido en 2 shards para 16 GB; con learned rounding en 32 y 24 GB |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp / FLE) |
+| Tamano del repo | 60.6 GB |
+| Modelo base | ukisai/Swift-Qwen4-35B-A3B |
+| Pipeline | image-text-to-text (vision) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer de mezcla de expertos, y se ajusta sobre la variante Swift-Qwen4-35B-A3B de ukisai, que difiere de Qwen4 solo en los pesos de atencion y reduce a la mitad la longitud del razonamiento. Sobre esa base se entrenaron adaptadores LoRA en atencion, atencion lineal y el experto compartido, con trayectorias de agente y llamadas a herramientas puntuadas con 4 o 5 sobre 5 por un juez, conversaciones en aleman y respuestas generadas por DeepSeek-V4.1-Flash (MIT). Los adaptadores se fusionaron en los pesos.
+El modelo parte de Swift-Qwen4-35B-A3B (ukisai, Apache-2.0), un Qwen4-35B-A3B post-entrenado que difiere del original en los pesos de atencion y que razona aproximadamente la mitad de tiempo. Sobre esa base, el autor aplico un LoRA sobre atencion, atencion lineal y el experto compartido, entrenado con trayectorias de agente y herramientas puntuadas con 4 o 5 sobre 5 por un juez, conversaciones en aleman y respuestas de DeepSeek-V4.1-Flash (MIT). El LoRA se fusiono en los pesos. Posteriormente se hizo un merge 50/50 con Tess v1 para recuperar el razonamiento con el modo thinking desactivado.
 
-Posteriormente, el modelo se fusiono al 50 % con Tess v1 para recuperar el razonamiento cuando el bloque de pensamiento se desactiva (etiquetas think), ya que el modelo entrenado solo razonaba dentro de dicho bloque. La abliteracion se aplico tras la fusion, midiendo la direccion de rechazo sobre el propio modelo fusionado (capa 24, fuerza 0,65, capas 6-39). La cuantizacion final emplea tipos de tensor seleccionados por tamano segun mediciones de divergencia KL y redondeo aprendido en las variantes de 32 y 24 GB. El repositorio incluye ademas una cabeza de borrador MTP v3 (desde FLE 2.1.0) que aumenta la tasa de aceptacion de la decodificacion especulativa sin modificar los ficheros del modelo.
+Tras el merge se aplico abliteration con una direccion de rechazo medida sobre el propio modelo fusionado (capa 24, fuerza 0.65, capas 6-39), lo que redujo la tasa de rechazo ante peticiones daninas en ingles del 54 % al 3 %. La cuantizacion se realizo por tamano de tarjeta, con tipos de tensor elegidos a partir de mediciones de divergencia KL (0.0363 para la receta de calidad en 16 GB frente a 0.0961 para la receta por defecto) y redondeo aprendido para 32 y 24 GB. La decodificacion especulativa usa una cabeza draft MTP v3 introducida en FLE 2.1.0, con mayor tasa de aceptacion de borradores.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento con modo de pensamiento configurable mediante etiquetas think (activable o desactivable).
-- Entrada multimodal imagen-texto (`pipeline: image-text-to-text`).
-- Soporte de agentes y razonamiento multi-paso, orientado a trayectorias de agente y llamadas a herramientas.
-- Decodificacion especulativa mediante cabeza MTP v3 integrada en el ecosistema FLE.
-- Ejecucion de expertos en memoria del sistema con cache en GPU para configuraciones de 16 GB.
-- Capacidades multilingues: no disponibles de forma detallada; se cita entrenamiento con conversaciones en aleman.
+- Generacion de texto y razonamiento, con modo thinking activable y desactivable.
+- Capacidades de vision: el pipeline declarado es image-text-to-text; en la receta de 24 GB la vision se ejecuta en CPU.
+- Tool calling y function calling, con entrenamiento especifico en trayectorias de agente y herramientas.
+- Razonamiento multi-paso orientado a agentes.
+- Decodificacion especulativa mediante cabeza MTP v3 para acelerar la generacion.
+- Conversacion multi-turno (tag conversational).
+- Capacidades multilingues: no disponibles en la informacion; se mencionan conversaciones en aleman en el dataset de entrenamiento.
+- Modelo abliterated: no rechaza peticiones que el original rechazaba por motivos de seguridad.
 
 ## Casos de uso
 
-- Agentes locales en una sola GPU de consumo: con 361 tok/s en 32 GB o 368 tok/s en 24 GB, el modelo puede ejecutar bucles de razonamiento multi-paso con llamadas a herramientas en tiempo real sobre una RTX 5090 o RTX 4090.
-- Automatizacion de escritorio y asistentes personales sin conexion: las recetas de 16 GB caben en tarjetas como RTX 4080 o RTX 4060 Ti manteniendo 317 tok/s en tareas de agente, lo que permite asistentes conversacionales privados en local.
-- Procesamiento de documentos con imagenes: al aceptar entrada imagen-texto, sirve para extraer informacion de capturas, formularios o diagramas y responder preguntas sobre ellos junto con texto.
-- Generacion de codigo asistida en IDE local: el modo de razonamiento reducido a la mitad y la decodificacion especulativa reducen la latencia por respuesta, adecuado para autocompletado y refactorizacion interactiva.
-- Analisis de contextos largos de hasta 64k tokens: la receta de 16 GB mantiene 64k de contexto con parte de los expertos en RAM, util para resumir repositorios o contratos extensos.
-- Investigacion sobre alineacion y seguridad: al estar abliterado, permite estudiar el comportamiento de modelos sin direccion de rechazo y comparar tasas de cumplimiento de peticiones daninas (54 % frente a 3 % segun el autor).
-- Despliegue en entornos con RAM abundante y GPU modesta: la receta `16gb-quality` con 48 GB o mas de RAM ofrece una divergencia KL de 0,0363 frente a 0,0961 de la receta por defecto, adecuada cuando prima la fidelidad sobre la latencia del primer token.
+- Agentes autonomos con tool calling: el modelo fue entrenado con trayectorias de agente puntuadas por un juez y soporta function calling, por lo que encaja en bucles de planificacion-accion-observacion con contexto de hasta 64k tokens.
+- Asistentes de codigo en local: con 35.896 millones de parametros totales y ~3B activos, puede ejecutarse en una RTX 4090 o RTX 5090 y usarse en tareas de generacion y revision de codigo sin depender de la nube.
+- Analisis de imagenes y documentos: al soportar image-text-to-text, permite extraer informacion de capturas, diagramas o documentos escaneados; en la receta de 24 GB la vision corre en CPU.
+- Automatizacion de atencion al cliente multi-turno: la ventana de 64k y el modo thinking desactivable reducen la latencia en conversaciones largas con contexto acumulado.
+- Pipelines de CI/CD con agentes: la decodificacion especulativa (MTP v3) y el motor FLE permiten throughput alto (hasta 393-403 tok/s) en una sola GPU, adecuado para tareas repetitivas de agente.
+- Investigacion sobre alineacion y seguridad: al estar abliterated y documentar tasas de rechazo antes y despues (54 % a 3 %), sirve como caso de estudio controlado de los efectos de eliminar la direccion de rechazo.
+- Despliegue en estaciones de trabajo con 16 GB de VRAM: las recetas de 16 GB (por defecto y calidad) permiten ejecutar el modelo con parte de los expertos en RAM del sistema, con 32 GB o 48 GB de RAM respectivamente.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Tokens de pensamiento en tareas de agente (frente a Tess v1) | -50 % |
-| Tiempo por respuesta en tareas de agente (frente a Tess v1) | -29 % |
-| Decodificacion en 32 GB (FLE 2.1.0, tareas de agente) | 361 tok/s |
-| Decodificacion en 24 GB | 368 tok/s |
-| Decodificacion en 16 GB | 317 tok/s |
-| Velocidad frente a cuantizacion de unsloth del mismo tamano en 32 GB | 1,9x |
-| Divergencia KL, receta 16 GB por defecto | 0,0961 |
-| Divergencia KL, receta 16 GB quality | 0,0363 |
-| Lectura de prompt, receta 16 GB quality | 2.739 tok/s (frente a 3.392 tok/s) |
-| Rechazo de peticiones daninas en ingles | 54 % antes de abliterar, 3 % despues |
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Los datos de rendimiento disponibles son mediciones de velocidad y de divergencia KL:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Velocidad de decodificacion | 393 tok/s | 1 GPU de 32 GB, tareas de agente, thinking off, FLE 2.2.0 |
+| Velocidad de decodificacion | 403 tok/s | 1 GPU de 24 GB, mismas condiciones |
+| Velocidad de decodificacion | 363 tok/s | 1 GPU limitada a 16 GB |
+| Lectura de prompt (16 GB, receta calidad) | 6,581 tok/s | frente a 8,454 tok/s en la receta por defecto |
+| Divergencia KL (16 GB, receta calidad) | 0.0363 | frente a 0.0961 en la receta por defecto |
+| Reduccion de tokens de thinking | -50 % | frente a Tess v1 en tareas de agente |
+| Reduccion de tiempo por respuesta | -29 % | frente a Tess v1 en tareas de agente |
+| Tasa de rechazo (peticiones daninas en ingles) | 54 % antes, 3 % despues | tras abliteration |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, LiveCodeBench) en la informacion disponible; la model card menciona LiveCodeBench pero sin cifras.
 
 ## Requisitos de hardware
 
-- VRAM: 32 GB para el fichero `32GB` (22,95 GiB, todo en tarjeta), 24 GB para el fichero `24GB` (19,06 GiB, vision en CPU), 16 GB para el fichero `16GB` (14,47 GiB, parte de los expertos en RAM del sistema y vision en CPU).
-- GPU recomendadas: RTX 5090 o RTX PRO 4500 Blackwell para la receta de 32 GB; RTX 4090 o RTX 3090 para la de 24 GB; tarjetas de 16 GB con 32 GB de RAM del sistema para la receta por defecto.
-- RAM del sistema: 32 GB para las recetas de 32 y 16 GB por defecto; 48 GB o mas para la receta `16gb-quality`.
-- Almacenamiento: NVMe rapido para la tabla de n-gramas y los ficheros de expertos.
-- Caben en GPU de consumo: si, en RTX 5090, RTX 4090, RTX 3090 y GPUs de 16 GB con RAM suficiente.
-- Opciones de despliegue: llama.cpp (`llama-server --recipe ... --recipe-models`), FLE 2.1.0 (Linux y Windows) con `flelink` para descarga y arranque; el camino Basalt requiere GPU NVIDIA Blackwell (sm_120) en Linux.
-- Latencia y throughput: decodificacion de 317 a 368 tok/s en tareas de agente segun VRAM; lectura de prompt de 2.739 a 3.392 tok/s segun receta.
+- VRAM: 32 GB para el archivo `32GB.gguf` (22.95 GiB); 24 GB para el archivo `24GB.gguf` (19.06 GiB); 16 GB para el archivo partido en 2 shards (14.47 GiB el primer shard), con parte de los expertos en RAM del sistema.
+- GPU recomendadas: RTX 5090 y RTX PRO 4500 Blackwell (32 GB); RTX 4090 y RTX 3090 (24 GB); cualquier GPU NVIDIA de 16 GB para la receta de 16 GB.
+- RAM del sistema: 32 GB para las recetas de 32 GB y 16 GB por defecto; 24 GB para la de 24 GB; 48 GB o mas para la receta de calidad en 16 GB.
+- Almacenamiento: NVMe rapido recomendado para la tabla de n-gramas.
+- Aceleracion: la ruta Basalt (kernels de prompt, decode y draft dentro de FLE) requiere GPU NVIDIA Blackwell (sm_120) bajo Linux; en otras GPU y en Windows FLE calcula por su cuenta con los mismos archivos.
+- Opciones de despliegue: FLE 2.2.0 (Linux y Windows) con `flelink` o `llama-server --recipe`; la model card menciona comparativas con llama.cpp y Basalt en el repositorio SpedUp.
+- Latencia y throughput: 393 tok/s (32 GB), 403 tok/s (24 GB) y 363 tok/s (16 GB) en decodificacion con thinking off; lectura de prompt de 8,454 tok/s (16 GB por defecto) y 6,581 tok/s (16 GB calidad).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Tess v2 Abliterated Qwen4-35B-A3B (este) | 35.896.231.808 totales (MoE) | 64k | 361 tok/s en 32 GB; 368 tok/s en 24 GB; 317 tok/s en 16 GB | apache-2.0 | Hugging Face, GGUF |
-| Tess v1 (`Tess-Qwen4-35B-A3B-FLE-GGUF`) | no disponible | no disponible | Referencia: +50 % tokens de pensamiento y +29 % tiempo por respuesta frente a este modelo | no disponible | Hugging Face |
-| Tess v2 SpedUp (`Tess-Qwen4-35B-A3B-GGUF-SpedUp`) | no disponible | no disponible | Variante no abliterada de la misma linea | no disponible | Hugging Face |
-| Swift-Qwen4-35B-A3B (modelo base) | no disponible | no disponible | Razonamiento el doble de largo que Swift segun la model card | Apache-2.0 | Hugging Face |
+| Tess v2 Qwen4-35B-A3B (este) | 35.896M totales (MoE A3B) | 64k (receta 16 GB) | Apache-2.0 | GGUF en HF | Abliterated, LoRA de agente, MTP v3, FLE |
+| Tess v1 Qwen4-35B-A3B | ~35B (MoE A3B) | no disponible | Apache-2.0 | GGUF en HF | Version anterior; +50 % tokens de thinking y +29 % tiempo por respuesta frente a v2 |
+| Swift-Qwen4-35B-A3B (base) | ~35B (MoE A3B) | no disponible | Apache-2.0 | HF | Modelo base sin abliteration ni LoRA de agente |
+| Tess v2 SpedUp | ~35B (MoE A3B) | no disponible | Apache-2.0 | GGUF en HF | Misma velocidad, sin el ajuste de agente descrito |
+
+No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion con perdida de un modelo abliterado y ajustado: no equivale a Qwen4 ni a Swift en BF16.
-- La abliteracion elimina la direccion de rechazo de los pesos, por lo que el modelo no rechaza peticiones que el original rechazaba por seguridad; el usuario es responsable del uso.
-- Riesgo de alucinacion inherente a modelos generativos; no se han publicado evaluaciones estandar que lo cuantifiquen.
-- La receta de 16 GB por defecto presenta mayor divergencia KL (0,0961) que la receta quality (0,0363), con mayor degradacion respecto al modelo de origen.
-- El camino acelerado Basalt solo funciona en GPU NVIDIA Blackwell (sm_120) bajo Linux; en otras GPUs y en Windows el rendimiento es menor.
-- La vision se ejecuta en CPU en la receta de 24 GB y en la de 16 GB, lo que afecta a la latencia de tareas multimodales.
-- La licencia Apache-2.0 no impone restricciones de uso comercial, pero el autor advierte explicitamente de las implicaciones de usar un modelo sin rechazo de contenido danino.
-- No hay informacion detallada sobre sesgos ni sobre el conjunto completo de idiomas soportados.
+- Es una cuantizacion con perdida de un modelo fine-tuned y abliterated: no equivale a Qwen4 ni a Swift en BF16.
+- La abliteration elimina la direccion de rechazo: el modelo no rechaza peticiones que el original rechazaba por seguridad; la responsabilidad de uso recae en el usuario.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Idiomas soportados no documentados; el dataset de entrenamiento incluye aleman e ingles, pero no se confirma cobertura multilingue.
+- La ruta Basalt solo funciona en GPU NVIDIA Blackwell bajo Linux; en otras configuraciones el rendimiento puede diferir de las cifras publicadas.
+- La receta de calidad en 16 GB requiere 48 GB o mas de RAM y penaliza la lectura de prompts largos (6,581 frente a 8,454 tok/s).
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base y los datos de entrenamiento (DeepSeek-V4.1-Flash, MIT) imponen sus propias condiciones.
+- El proceso de abliteration y el merge 50/50 con Tess v1 son intervenciones del autor sin evaluacion independiente publicada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-GGUF-SpedUp-Abliterated
+- Hugging Face: https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-GGUF-SpedUp-Abliterated
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Variante Tess v2 SpedUp: https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-GGUF-SpedUp
+- Tess v2 SpedUp: https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-GGUF-SpedUp
 - Tess v1: https://huggingface.co/sirfyyn/Tess-Qwen4-35B-A3B-FLE-GGUF
-- FLE 2.1.0 (releases): https://github.com/sirfyyn/FastLocalExperts/releases/tag/v2.1.0
-- Instalador FLE Link: https://flelink.run/install.sh
+- FLE 2.2.0 (releases): https://github.com/sirfyyn/FastLocalExperts/releases/tag/v2.2.0
+- Instalador FLE: https://flelink.run/install.sh

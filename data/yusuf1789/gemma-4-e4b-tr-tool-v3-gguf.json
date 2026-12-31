@@ -5,7 +5,7 @@
   "author": "yusuf1789",
   "url": "https://huggingface.co/yusuf1789/gemma-4-E4B-tr-tool-v3-GGUF",
   "created_at": "2026-12-30T19:00:38.000Z",
-  "updated_at": "2026-12-30T21:54:47.000Z",
+  "updated_at": "2026-12-31T02:12:02.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,14 +25,14 @@
     "text-generation",
     "tr",
     "en",
-    "base_model:yusuf1789/gemma-4-E4B-tr-tool-v3",
-    "base_model:quantized:yusuf1789/gemma-4-E4B-tr-tool-v3",
+    "base_model:yusuf1789/gemma-4-E4B-tr-tool-dpo",
+    "base_model:quantized:yusuf1789/gemma-4-E4B-tr-tool-dpo",
     "license:gemma",
     "endpoints_compatible",
     "region:us",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 7463013674,
@@ -40,7 +40,7 @@
   "storage_bytes": 25171132672,
   "storage_human": "25.2 GB",
   "context_length": 131072,
-  "base_model": "yusuf1789/gemma-4-E4B-tr-tool-v3",
+  "base_model": "yusuf1789/gemma-4-E4B-tr-tool-dpo",
   "formats": [
     "gguf"
   ],
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "yusuf1789/gemma-4-E4B-tr-tool-dpo-GGUF",
+  "renamed_at": "2026-12-31T17:20:00.254Z",
   "benchmarks": [],
   "sources": []
 }

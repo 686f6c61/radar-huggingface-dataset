@@ -2,87 +2,91 @@
 
 ## Resumen
 
-mobilint/YOLOv5m es una versión cuantizada y compilada del detector de objetos YOLOv5m de Ultralytics, publicada por mobilint en formato propietario MXQ (MXQv7) para su acelerador ARIES-RB. No es un modelo entrenado desde cero por mobilint, sino una conversión del checkpoint original de YOLOv5m con relación de modelo base marcada como "quantized", orientada a la inferencia sobre el hardware de la compañía.
+`mobilint/YOLOv5m` es una version cuantizada y compilada del detector de objetos YOLOv5m de Ultralytics, publicada por Mobilint para su plataforma de aceleracion `aries-rb`. El repositorio no contiene pesos en formato generico, sino un artefacto propietario MXQv7 (formato de red neuronal compilada para el hardware de Mobilint) generado durante el proceso de verificacion de release de la toolchain.
 
-El modelo resuelve detección de objetos en imágenes (pipeline `object-detection`) con 5.000 muestras de evaluación sobre COCO val2017, donde alcanza un mAP@[0.5:0.95] de 0,44485, con una retención del 98,34 % respecto al modelo de referencia. El repositorio ocupa 0,2 GB y el fichero MXQ pesa 23.718.959 bytes.
+El modelo resuelve la tarea de deteccion de objetos en imagenes (bounding boxes sobre las 80 clases de COCO) y resulta relevante para desarrolladores que despliegan inferencia sobre aceleradores de Mobilint, ya que el artefacto ha sido validado con una metrica reproducible: 0,44485 de mAP@[0.5:0.95] sobre las 5000 muestras de COCO val2017, con una retencion del 98,35 % respecto al modelo base.
 
-Su relevancia es limitada fuera del ecosistema mobilint: la distribución en MXQ no es directamente ejecutable con frameworks estándar como PyTorch o ONNX Runtime, y la licencia GPL-3.0 impone obligaciones copyleft para uso comercial. Resulta útil únicamente para quien despliegue inferencia en el acelerador ARIES-RB.
+Se trata, por tanto, de una ficha de despliegue de un modelo cuantizado de terceros, con licencia GPL-3.0 heredada de Ultralytics, un unico artefacto de 23,7 MB y soporte declarado para los modos de ejecucion `single`, `multi`, `global4` y `global8`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv5m (red convolucional de detección de objetos en una etapa, familia YOLOv5) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; no aplica ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible (formato MXQv7 compilado; modos de ejecución soportados: `single`, `multi`, `global4`, `global8`) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible en detalle; familia YOLOv5 (detector one-stage, base `Ultralytics/YOLOv5`, variante `m`) |
+| Parametros totales | No disponible (el repositorio solo publica un artefacto cuantizado de 23,7 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision para deteccion de objetos) |
+| Tipos de cuantizacion | No disponible; el artefacto se distribuye compilado en formato MXQv7 con modos `single`, `multi`, `global4`, `global8` |
+| Idiomas soportados | No aplica / no disponible (modelo de vision; interfaz textual no documentada) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | MXQ (MXQv7); etiquetado también con el tag `onnx` |
+| Formato de pesos | MXQv7 (artefacto compilado para `aries-rb`); SHA-256 `32bb403cd68f79c435bf243d475a4ae34d42056adf3b3abe8f74391385e1a9b9` |
 
 ## Arquitectura y entrenamiento
 
-YOLOv5m es un detector de objetos de una sola etapa basado en una red convolucional con backbone CSPDarknet, cuello PANet y cabezas de predicción ancladas. El modelo publica únicamente el artefacto compilado (MXQv7) generado por la toolchain de mobilint (hash `2ce0bc8a4676`, release check 1.5.1, run `20261205T091459Z-e38aa6c1`); no se documentan en la model card el número de parámetros, los datos de entrenamiento, ni si hubo etapas de ajuste posteriores.
+El modelo es una conversion cuantizada de YOLOv5m de Ultralytics, un detector de objetos de una sola etapa basado en una red convolucional con cuello de agregacion multiescala. La model card no documenta detalles de la arquitectura interna, del dataset de entrenamiento original (mas alla de la evaluacion en COCO) ni de los hiperparametros de cuantizacion.
 
-La innovación técnica relevante es la compilación a MXQ con cuatro modos de ejecución (`single`, `multi`, `global4`, `global8`) orientados al acelerador ARIES-RB. El modelo se evaluó con el protocolo `coco/coco-bbox-map@1` sobre `coco/val2017/all` con 5.000 muestras, obteniendo mAP@[0.5:0.95] = 0,44485 y una retención del 98,34 % frente al modelo de referencia, lo que indica una pérdida de precisión mínima tras la cuantización.
+La innovacion relevante de esta publicacion no esta en el entrenamiento sino en el pipeline de compilacion: Mobilint genera un artefacto MXQv7 especifico para su hardware `aries-rb`, con cuatro modos de ejecucion (`single`, `multi`, `global4`, `global8`) y un esquema de inferencia `all`. La verificacion de release 1.5.1 (run `20261205T091459Z-e38aa6c1`, toolchain `2ce0bc8a4676`) reporta una retencion del 98,35 % en mAP@[0.5:0.95] sobre COCO val2017, lo que indica una perdida de precision por cuantizacion de aproximadamente 0,7 puntos porcentuales.
 
 ## Capacidades
 
-- Detección de objetos en imágenes con cajas delimitadoras (pipeline `object-detection`).
-- Inferencia sobre el acelerador ARIES-RB de mobilint en cuatro modos de ejecución (`single`, `multi`, `global4`, `global8`).
-- Evaluación validada sobre COCO val2017 (5.000 muestras) con mAP@[0.5:0.95] de 0,44485.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión-lenguaje, tool calling, agentes ni multilingüismo.
-- No se documenta soporte de segmentación, pose estimation ni clasificación; el pipeline declarado es exclusivamente detección de objetos.
+- Deteccion de objetos con bounding boxes sobre las 80 clases de COCO.
+- Metricas de evaluacion publicadas bajo el protocolo `coco/coco-bbox-map@1` sobre `coco/val2017/all`.
+- Ejecucion acelerada en la plataforma `aries-rb` de Mobilint en cuatro modos: `single`, `multi`, `global4` y `global8`.
+- Integracion mediante la libreria `mobilint` (campo `library_name: mobilint`).
+- No dispone de generacion de texto, tool calling, razonamiento multi-paso, capacidades de agente, segmentacion ni vision-lenguaje: es exclusivamente un detector de objetos.
+- No se documentan capacidades multilingues ni modos de pensamiento tipo etiquetas think.
 
 ## Casos de uso
 
-- Detección de objetos en tiempo real en dispositivos con acelerador ARIES-RB: el modelo compilado en MXQv7 está optimizado para ese hardware y permite ejecutar inferencia de detección sin depender de PyTorch en producción.
-- Monitorización de vídeo industrial: YOLOv5m ofrece un equilibrio entre precisión (mAP 0,44485 en COCO) y coste computacional adecuado para detectar defectos o presencia de objetos en líneas de producción.
-- Sistemas de vigilancia y conteo: detección de personas y vehículos en flujos de cámara, con la ventaja de que el artefacto MXQ reduce el consumo energético en el acelerador dedicado.
-- Automatización de inventario y logística: detección de paquetes o productos en imágenes de almacén, aprovechando que el modelo es una conversión fiel del YOLOv5m estándar (retención del 98,34 %).
-- Vehículos autónomos o robótica de bajo nivel: percepción de obstáculos y peatones en plataformas embebidas con ARIES-RB, donde el formato compilado simplifica el despliegue.
-- Validación de pipelines de cuantización: el repositorio incluye metadatos de evaluación (hashes de anotaciones y de lista de muestras) que permiten reproducir la comparación entre el modelo original y el compilado.
+- Inspeccion industrial en linea: el modelo se ejecuta sobre `aries-rb` para localizar piezas y defectos en imagenes de camara, usando el modo `single` cuando la latencia es critica y `global4`/`global8` cuando prima el rendimiento por lote.
+- Monitorizacion de trafico o aforo: deteccion de vehiculos y personas en capturas de camara fija, con la metrica mAP publicada como referencia de calidad antes de calibrar umbrales de confianza.
+- Verificacion de pipeline de cuantizacion: el artefacto sirve como referencia de reproducibilidad (SHA-256 y run id documentados) para validar futuras versiones de la toolchain 2ce0bc8a4676 o superiores.
+- Procesado por lotes en servidor: lotes de imagenes COCO-like evaluados con el modo `multi` para medir en produccion la misma metrica que reporta la model card.
+- Prototipado en borde con acelerador dedicado: despliegue en dispositivos con `aries-rb` donde no se dispone de GPU generalista (NVIDIA) y se necesita un detector ligero de 23,7 MB.
+- Control de calidad de datasets: ejecutar el detector sobre imagenes propias para preetiquetar bounding boxes y auditar anotaciones, aprovechando la inferencia de la libreria `mobilint`.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| COCO val2017 (5.000 muestras) | mAP@[0.5:0.95] | 0,44485 |
-| Retención frente al modelo de referencia | mAP@[0.5:0.95] | 98,34 % |
+| Metrica | Valor | Conjunto | Protocolo |
+|---|---|---|---|
+| mAP@[0.5:0.95] | 0,44485 | COCO val2017 (5000 muestras) | `coco/coco-bbox-map@1` |
+| Retencion de mAP@[0.5:0.95] | 98,3463 % | COCO val2017 | Frente al modelo base |
+| Tamano del artefacto | 23.718.959 bytes (aprox. 23,7 MB) | - | Formato MXQv7 |
+| Release check | 1.5.1, run `20261205T091459Z-e38aa6c1`, toolchain `2ce0bc8a4676` | - | - |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo es un detector de objetos y no un modelo de lenguaje.
+No se publican resultados adicionales (por ejemplo mAP@0.5, precision/recall por clase o latencia por modo) en la informacion disponible. Tampoco se ofrece comparativa numerica frente a otras variantes de YOLOv5.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el artefacto MXQ (23.718.959 bytes) está pensado para el acelerador ARIES-RB, no para GPU convencional.
-- GPU recomendadas: no aplica; el modelo compilado requiere hardware ARIES-RB de mobilint. El YOLOv5m original de Ultralytics puede ejecutarse en GPU NVIDIA (A100, H100, RTX 4090, etc.), pero esta conversión MXQ no es directamente portable a ellas.
-- Cabe en consumer GPU: no disponible para el formato MXQ; el YOLOv5m original sí cabe en GPUs de consumo (por ejemplo, RTX 3060 o superiores) con precisión FP16.
-- Opciones de despliegue: runtime de mobilint para ARIES-RB con los modos `single`, `multi`, `global4` y `global8`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un detector de objetos).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- El artefacto esta compilado exclusivamente para el acelerador `aries-rb` de Mobilint; no hay informacion de VRAM ni de consumo porque no se distribuyen pesos genericos.
+- No cabe en GPU consumer en su formato publicado: no existen pesos `safetensors`, `GGUF` ni `ONNX` en el repositorio (pese a la etiqueta `onnx`, el artefacto es MXQv7).
+- Opciones de despliegue: libreria `mobilint` sobre `aries-rb`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- Latencia y throughput: no disponibles.
+- Para ejecutar YOLOv5m en GPU generalista habria que emplear el modelo base `Ultralytics/YOLOv5` en su formato original, no este repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mobilint/YOLOv5m (MXQ) | no disponible | no aplica | mAP@[0.5:0.95] 0,44485 en COCO val2017 | GPL-3.0 | Solo hardware ARIES-RB |
-| Ultralytics/YOLOv5m (original) | no disponible en la información | no aplica | Referencia de la retención del 98,34 % | GPL-3.0 | PyTorch / ONNX, GPU convencional |
-| Otros detectores de la familia YOLO | no disponible | no aplica | no disponible | no disponible | no disponible |
+| mobilint/YOLOv5m (este) | No disponible (MXQv7 de 23,7 MB) | Solo inference en `aries-rb` | mAP@[0.5:0.95] = 0,44485 en COCO val2017 | GPL-3.0 | Hugging Face, uso ligado a hardware Mobilint |
+| Ultralytics/YOLOv5 (base, variante m) | No disponible en la informacion | No disponible | No disponible en la informacion | GPL-3.0 (segun el modelo base) | Repositorio original de Ultralytics |
+| Otras variantes de YOLOv5 (s, l, x) | No disponible | No disponible | No disponible en la informacion | GPL-3.0 | Repositorio de Ultralytics |
 
-No se dispone de datos suficientes en la información proporcionada para comparar con alternativas concretas como YOLOv8m o YOLOv11m.
+No se dispone de datos numericos de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a licencia, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El formato MXQv7 es propietario de mobilint y está atado al acelerador ARIES-RB; no se puede cargar con PyTorch, ONNX Runtime ni TensorRT sin la toolchain de mobilint.
-- Licencia GPL-3.0: cualquier uso comercial o distribución derivada obliga a liberar el código bajo la misma licencia, lo que puede ser incompatible con productos propietarios.
-- Riesgo de alucinación: en detección de objetos se traduce en falsos positivos y falsos negativos; el mAP de 0,44485 en COCO indica que la precisión no es alta en objetos pequeños o poco representados.
-- Sesgos conocidos: no se documentan, pero al derivar de YOLOv5m entrenado sobre COCO, hereda los sesgos de ese dataset (clases limitadas a 80 categorías, sesgo hacia objetos grandes y bien iluminados).
-- Limitaciones de idioma: no aplica; el modelo no procesa texto.
-- Caveat para producción: el repositorio tiene 5 descargas y 0 likes, y la fecha de creación (2026-02-04) y actualización (2026-12-16) son recientes; no hay evidencia de adopción ni de mantenimiento continuado.
-- La model card no documenta número de parámetros, datos de entrenamiento ni detalles de cuantización, lo que dificulta la reproducibilidad fuera del entorno mobilint.
+- El repositorio solo contiene un artefacto MXQv7 ligado al hardware `aries-rb`; fuera de esa plataforma el modelo no es utilizable sin recompilar.
+- La licencia GPL-3.0 impone obligaciones de copyleft: el uso en productos distribuidos puede exigir liberar codigo derivado. Conviene revisarla antes de un despliegue comercial.
+- Riesgo de alucinacion aplicable a deteccion: falsos positivos y cajas mal ajustadas en objetos pequenos u ocluidos, habitual en detectores one-stage; no se publican curvas por clase ni umbrales recomendados.
+- La precision reportada (0,44485 mAP@[0.5:0.95]) corresponde exclusivamente a COCO val2017; no hay evidencia de generalizacion a dominios propios (industrial, medico, aereo).
+- No hay informacion sobre sesgos por clase ni sobre el equilibrio del dataset de entrenamiento original.
+- El modelo no soporta tareas de texto, razonamiento ni agentes; cualquier uso de ese tipo requiere un modelo distinto.
+- La cuantizacion reduce la precision un 1,65 % en mAP respecto al modelo base (retencion del 98,3463 %).
+- La model card no documenta versionado de la toolchain fuera del hash `2ce0bc8a4676`; cambios de version pueden invalidar el artefacto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mobilint/YOLOv5m
-- Repositorio de artefactos mobilint: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/object_detection/YOLOv5m
-- YOLOv5 original (Ultralytics): https://github.com/ultralytics/yolov5
+- Modelo en Hugging Face: https://huggingface.co/mobilint/YOLOv5m
+- Repositorio de artefactos de Mobilint: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/object_detection/YOLOv5m
+- Repositorio original de YOLOv5: https://github.com/ultralytics/yolov5

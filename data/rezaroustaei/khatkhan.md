@@ -2,90 +2,100 @@
 
 ## Resumen
 
-Khatkhan (خط‌خوان) es un modelo de reconocimiento óptico de caracteres (OCR) especializado en texto persa impreso, desarrollado por RezaRoustaei. Se trata de un fine-tuning del modelo de reconocimiento móvil PP-OCRv5 de PaddleOCR para escritura árabe, empaquetado en formato ONNX para ejecutarse en CPU sin conexión de red, tanto en local mediante ONNX Runtime como en navegador mediante onnxruntime-web. El repositorio incluye además un detector de líneas de texto (PP-OCRv6 small, sin reentrenar), un lector secundario de números, un lector específico para tipografía Nastaliq y ficheros léxicos derivados de Wikipedia en persa.
+Khatkhan (خط‌خوان, "lector de líneas" en persa) es un modelo de reconocimiento óptico de caracteres (OCR) especializado en texto persa impreso, desarrollado por RezaRoustaei. Se distribuye como un conjunto de ficheros ONNX que ejecutan la inferencia en CPU, sin necesidad de red ni de GPU, y que también funcionan en el navegador mediante onnxruntime-web. No es un modelo de lenguaje: es un sistema de image-to-text compuesto por un detector de líneas de texto, un reconocedor de líneas y un pequeño clasificador de tipografía Nastaliq.
 
-El modelo está pensado para digitalizar libros, cartas, formularios, tablas y periódicos en persa a partir de escaneos o fotografías de móvil, con marcas explícitas en la salida para señalar líneas o números dudosos que requieran revisión humana. La versión principal (`rec.onnx`, denominada khatkhan-k8) ocupa unos 8 MB, lo que permite despliegue en dispositivos modestos. La licencia es Apache-2.0 para los pesos y el código, con excepción de los ficheros léxicos (CC BY-SA 4.0).
+Técnicamente, el reconocedor principal (`rec.onnx`, alias khatkhan-k8, 7.999.915 bytes) es un ajuste fino en varias etapas del modelo `PaddlePaddle/arabic_PP-OCRv5_mobile_rec` de PaddleOCR, mientras que el detector (`det/inference.onnx`, 9.880.512 bytes) es el PP-OCRv6 small de PaddleOCR sin reentrenar. El reconocedor de Nastaliq (`nastaliq/rec.onnx`, khatkhan-nastaliq-f) comparte tamaño con el principal y va acompañado de un clasificador de 49.617 bytes que distingue Nastaliq del resto de impresos.
+
+Su relevancia reside en el enfoque de despliegue: OCR de persa impreso (libros, formularios, tablas, periódicos) en máquinas de usuario con CPU convencional, con marcado explícito de líneas y números dudosos para revisión humana, y con número de nota al pie elevado preservado. El proyecto incluye código de conversión a PDF/DOCX, un generador de líneas sintéticas y un evaluador, todo bajo Apache-2.0. El modelo tiene 15 likes y 0 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de reconocimiento de texto (fine-tuning de PaddleOCR PP-OCRv5 mobile rec para escritura árabe); exportada a ONNX |
-| Parametros totales | No disponible (el fichero `rec.onnx` pesa 7.999.915 bytes; el detector `det/inference.onnx` pesa 9.880.512 bytes) |
+| Arquitectura | Reconocedor OCR de líneas derivado de PaddleOCR PP-OCRv5 mobile (rec) + detector PP-OCRv6 small (det) + clasificador binario de tipografía Nastaliq; todo exportado a ONNX |
+| Parametros totales | No disponible en número de parámetros; tamaños de fichero: rec.onnx 7.999.915 bytes, numbers.onnx 1.587.413 bytes, det 9.880.512 bytes, clasificador Nastaliq 49.617 bytes (~12.000 pesos), rec Nastaliq 7.999.915 bytes |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión, entrada por línea de texto) |
-| Tipos de cuantizacion | No disponible (distribución en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | Persa (fa); Dari y árabe mencionados en el entrenamiento pero sin conjunto de evaluación propio para Dari; árabe, urdu, pastún y kurdo no probados |
-| Licencia | Apache-2.0 (pesos y código); ficheros léxicos `words.tsv.gz` y `lexicon.txt.gz` bajo CC BY-SA 4.0; fuentes en `fonts/` bajo OFL 1.1 |
-| Formato de pesos | ONNX (`rec.onnx`, `numbers.onnx`, `det/inference.onnx`, `nastaliq/rec.onnx`, `nastaliq.onnx`) |
+| Longitud de contexto | No aplica (reconoce una línea de texto por llamada; el término "contexto" no es aplicable a un OCR) |
+| Tipos de cuantizacion | No disponible; los ficheros se distribuyen en ONNX (precisión no especificada en la model card) |
+| Idiomas soportados | Persa (fa), con dígitos persa y arábigo-índicos, medio espacio y formas persas de ک y ی; Dari comparte alfabeto pero no hay conjunto de prueba; árabe, urdu, pastún y kurdo no están probados |
+| Licencia | Apache-2.0 para modelo y código; `words.tsv.gz` y `lexicon.txt.gz` bajo CC BY-SA 4.0 (Wikipedia persa); fuentes en `fonts/` bajo OFL 1.1 |
+| Formato de pesos | ONNX (ONNX Runtime); incluye `rec.dict.txt` como alfabeto y ficheros auxiliares `words.tsv.gz` y `lexicon.txt.gz` |
 
 ## Arquitectura y entrenamiento
 
-El lector principal (`rec.onnx`, khatkhan-k8) deriva del modelo de reconocimiento móvil PP-OCRv5 de PaddleOCR para escritura árabe y se ha afinado en etapas sucesivas: primero un modelo previo del autor (j4) entrenado con líneas generadas en persa, dari y árabe; después las ejecuciones k1 a k5b sobre persa y dari únicamente; y finalmente k5c, k6, k7 (20.000 pasos) y k8 (16.000 pasos de 128 líneas cada uno). El conjunto de entrenamiento de k8 se compone en un 46 % de líneas generadas sintéticamente a partir de 60.000 frases de Wikipedia en persa (dump del 2023-11-01, CC BY-SA 4.0), nombres inventados, números, fechas, códigos y líneas de formulario, algunas con números de nota al pie elevados y otras en composición estrecha, dibujadas con 169 ficheros de fuentes y con daños simulados de impresión y de cámara de móvil. De esos 169 ficheros, 74 tienen licencias abiertas (OFL y similares) y 95 no las tienen o no está claro.
+El sistema combina un detector de líneas (PP-OCRv6 small de PaddleOCR, publicado tal cual, sin reentrenamiento) con reconocedores de línea. El reconocedor principal `rec.onnx` (khatkhan-k8) se ha ajustado en cadena de forma incremental: parte de `PaddlePaddle/arabic_PP-OCRv5_mobile_rec`, pasa por un modelo previo del autor (j4) entrenado con líneas generadas de persa, dari y árabe, luego por las ejecuciones k1 a k5b (solo persa y dari) y finalmente por k5c, k6, k7 (20.000 pasos) y k8 (16.000 pasos de 128 líneas cada uno).
 
-El pipeline completo combina varios componentes: el detector de líneas `det/inference.onnx` (PP-OCRv6 small, sin reentrenar), el lector principal `rec.onnx`, un lector secundario de números `numbers.onnx` que relee únicamente los números de la línea y distingue números de nota al pie elevados, un clasificador `nastaliq.onnx` (12.000 pesos) que identifica líneas en tipografía Nastaliq, y un lector específico `nastaliq/rec.onnx` (khatkhan-nastaliq-f) que solo se activa bajo petición (`--nastaliq`). Además, el código del proyecto aplica correcciones y marcas sobre la salida del lector: signos sin tinta debajo, números de forma imposible, discrepancias entre los dos lectores y posición de los números de nota al pie. El modelo también emplea ficheros léxicos (`words.tsv.gz`, `lexicon.txt.gz`) derivados de Wikipedia en persa para el modelo de palabras y las marcas de palabras dudosas.
+Datos de entrenamiento de k8: el 46 % son líneas generadas sintéticamente a partir de 60.000 frases de Wikipedia persa (volcado del 2023-11-01, CC BY-SA 4.0) más nombres inventados, números, fechas, códigos y líneas de formularios, dibujadas con 169 ficheros de fuentes y con daños simulados de impresión y fotografía de móvil (74 fuentes con licencia abierta, 95 sin licencia clara o no abierta, como las fuentes estándar IR iraníes). No se indica en la información disponible el número total de tokens ni si hubo RLHF o DPO (no aplica en un OCR).
+
+Hay también un segundo reconocedor, `numbers.onnx`, que relee únicamente los números de una línea para distinguir números de notas al pie elevados de otros números, y un clasificador de 12.000 pesos que determina si una línea es Nastaliq y activa el reconocedor específico `nastaliq/rec.onnx`. El código propio del proyecto aplica además reglas de corrección: signos sin tinta debajo, números de forma imposible, discrepancias entre los dos lectores y posición de los números de nota al pie.
 
 ## Capacidades
 
-- Reconocimiento de texto persa impreso a partir de escaneos o fotografías de móvil, procesando una línea de texto por inferencia.
-- Detección automática de líneas de texto en la página mediante el detector PP-OCRv6 small incluido.
-- Reconocimiento de dígitos persas y arábigo-índicos, semiespacio (نیم‌فاصله) y las variantes persas de ک y ی.
-- Lectura secundaria de números con distinción de números de nota al pie elevados.
-- Marcado de líneas o números dudosos en la propia salida, pensado para revisión humana.
-- Clasificación y lectura opcional de líneas en tipografía Nastaliq (solo con `--nastaliq`).
-- Ejecución en CPU sin red mediante ONNX Runtime, y en navegador mediante onnxruntime-web.
-- Conversión de PDF escaneado y DOCX mecanografiado a texto mediante la orden `khatkhan convert`.
+- Reconocimiento de texto impreso persa moderno en líneas individuales: libros, cartas, formularios, tablas y periódicos, a partir de escaneos planos o fotos de móvil.
+- Manejo de dígitos persa y arábigo-índicos, medio espacio (ZWNJ) y variantes persas de ک y ی.
+- Detección automática de líneas de texto en la página mediante el detector PP-OCRv6 small.
+- Segundo pase sobre números (`numbers.onnx`) para detectar números de nota al pie elevados y marcar inconsistencias entre lectores.
+- Marcado de líneas y números dudosos en la salida, pensado para revisión humana; el marcado forma parte de la salida.
+- Reconocimiento opcional de línea en tipografía Nastaliq impresa mediante el flag `--nastaliq` (modelo khatkhan-nastaliq-f).
+- Clasificación automática de líneas Nastaliq frente a otro tipo de impresión.
+- Conversión de escaneos a PDF con texto seleccionable y a DOCX (`khatkhan convert scan.pdf typed.docx`).
+- Ejecución sin red en CPU (ONNX Runtime) y en navegador (onnxruntime-web).
+- Integración mediante CLI (`khatkhan read page.jpg`) o carpeta de modelo local (`--model FOLDER`).
 
 ## Casos de uso
 
-- Digitalización de libros impresos en persa: el pipeline detecta líneas y las lee con `rec.onnx` sobre CPU, marcando las dudosas para revisión; adecuado por el tamaño reducido (8 MB) y la ejecución local sin red.
-- Procesamiento de formularios y tablas: el lector de números `numbers.onnx` relee los campos numéricos y marca discrepancias entre los dos lectores, útil para extraer importes, fechas o códigos con control de calidad.
-- Digitalización de prensa histórica: el modelo está entrenado con daños de impresión simulados y fuentes de época, aunque con la advertencia de que la tipografía de plomo anterior a 1930 se lee bastante peor.
-- Conversión de PDF escaneado a texto editable: la orden `khatkhan convert scan.pdf` integra detección, reconocimiento, corrección y marcado en un solo paso.
-- OCR en navegador para privacidad: mediante onnxruntime-web el texto se procesa en el propio navegador del usuario, sin enviar la imagen a ningún servidor, como en el sitio khatkhan.app.
-- Revisión asistida de documentos legales o administrativos: las marcas de salida señalan líneas y números dudosos, de modo que un operador humano revisa solo lo marcado en lugar de todo el documento.
-- Extracción de números de nota al pie en ediciones académicas: el pipeline distingue números elevados de números normales y los coloca tras su palabra.
+- Digitalización de libros impresos persas: el detector de líneas PP-OCRv6 y el reconocedor k8 procesan páginas escaneadas en CPU sin conexión; la salida convertida a PDF con texto permite búsqueda y copia, y los marcados de duda señalan qué páginas requieren revisión humana.
+- Extracción de datos de formularios y tablas administrativas: las líneas de formulario generadas sintéticamente durante el entrenamiento cubren campos de nombres, fechas, códigos y números; las columnas y tablas se detectan por líneas, aunque la model card advierte de pérdidas por orden de lectura en páginas multiccolumna.
+- Procesamiento de correspondencia y documentos de oficina: cartas y documentos mecanografiados se reconocen con la CLI y se convierten a DOCX; útil para archivos personales o institucionales que no deben salir de la máquina del usuario.
+- Edición de periódicos y publicaciones con notas al pie: el segundo lector de números distingue números de nota al pie elevados, de modo que se preserva su posición tras la palabra correspondiente al reconstruir el texto.
+- Reconocimiento Nastaliq para publicaciones en esa tipografía: activando `--nastaliq`, el clasificador delega en el reconocedor especializado; la model card indica que es una primera versión medida sobre todo con líneas generadas y solo 49 líneas reales, por lo que es adecuado para pre-extracción con revisión posterior.
+- Integración en herramientas de accesibilidad o de búsqueda local para usuarios persa-hablantes: al ejecutarse en navegador con onnxruntime-web y sin enviar la página al servidor, permite ofrecer lectura de texto en imágenes dentro de una aplicación web sin coste de inferencia en la nube.
+- Control de calidad de OCR en pipelines editoriales: el código de puntuación y el marcado de números imposibles o discrepancias entre los dos lectores sirven para decidir qué líneas enrutar a revisión humana en lugar de enviar todo el documento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona mediciones realizadas por el autor (líneas reales de prueba, tasas de error en números y comparación entre líneas ordenadas y perdidas), pero no se incluyen cifras concretas en la información proporcionada.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, etc., que además no aplican a un OCR) en la información disponible. La model card menciona mediciones propias por fichero (tasa de error de caracteres y de líneas perdidas, y tasa de números mal leídos sin marcar), pero no incluye las cifras concretas en la información proporcionada. También indica que la velocidad se midió en una única máquina de escritorio compartida y que no se evaluaron móviles ni portátiles antiguos. No se inventan números.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo está diseñado para ejecutarse en CPU con ONNX Runtime. El fichero principal pesa unos 8 MB y el detector unos 9,9 MB, por lo que la huella en memoria es mínima.
-- GPU recomendadas: no se documentan requisitos de GPU; el diseño apunta a ejecución en CPU y en navegador (onnxruntime-web).
-- Cabe en cualquier equipo: el autor indica que se ejecuta en un procesador ordinario, aunque la velocidad solo se midió en una máquina de escritorio compartida; no se midieron móviles ni portátiles antiguos.
-- Opciones de despliegue: ONNX Runtime en local (CPU), onnxruntime-web en navegador, y el paquete `khatkhan` instalable con `pip install "khatkhan[convert]"`. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo OCR de este tipo).
-- Latencia y throughput estimados: no disponibles; el autor solo indica que la velocidad se midió en una única máquina de escritorio compartida.
+- VRAM estimada para inferencia: no aplica; el proyecto está diseñado para CPU mediante ONNX Runtime, sin GPU. La memoria RAM necesaria no se cuantifica en la model card.
+- GPU recomendadas: no se especifican; el diseño es de CPU (incluido navegador con onnxruntime-web).
+- Cabe en GPU de consumidor: no es el objetivo; el modelo es lo bastante pequeño (suma de ficheros ONNX inferior a 28 MB) para ejecutarse en CPU, por lo que también cabría en cualquier GPU convencional, aunque no se documentan estas pruebas.
+- Opciones de despliegue: ONNX Runtime en CPU, onnxruntime-web en navegador, CLI `khatkhan` (pip install "khatkhan[convert]"), carpeta de modelo local con `--model`, y demo web en khatkhan.app. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un OCR ONNX.
+- Latencia y throughput: no disponibles; la model card solo indica que la velocidad se midió en un sobremesa compartido, sin publicar cifras en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Khatkhan (khatkhan-k8) | OCR de línea persa (ONNX) | ~8 MB (`rec.onnx`) + ~9,9 MB detector | Persa (Dari sin evaluar) | Apache-2.0 (léxicos CC BY-SA 4.0) | Hugging Face y GitHub |
-| PaddleOCR PP-OCRv5 mobile rec (árabe) | OCR de línea, modelo base | No disponible en la información | Escritura árabe en general | Apache-2.0 | PaddlePaddle |
-| PaddleOCR PP-OCRv6 small det | Detector de líneas | ~9,9 MB | Independiente del idioma | Apache-2.0 | Incluido en Khatkhan sin reentrenar |
+No se han publicado en la información disponible métricas propias de Khatkhan frente a alternativas, y la única comparación explícita de la model card es frente a sus propias versiones anteriores (k1 a k7) y frente al modelo base `PaddlePaddle/arabic_PP-OCRv5_mobile_rec`, del que desciende. Se ofrece una comparativa estructural con los modelos de la familia PaddleOCR mencionados:
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la información proporcionada.
+| Modelo | Tipo | Tamano del fichero | Contexto / formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Khatkhan k8 (`rec.onnx`) | OCR de líneas persa, ajuste fino sobre PP-OCRv5 mobile | 7.999.915 bytes | ONNX, CPU, browser | Apache-2.0 | Hugging Face (RezaRoustaei/khatkhan) y demo khatkhan.app |
+| `PaddlePaddle/arabic_PP-OCRv5_mobile_rec` | OCR de líneas para escritura árabe (modelo base) | No disponible en la información | PaddlePaddle / ONNX | Apache-2.0 | Hugging Face |
+| PaddleOCR PP-OCRv6 small detector | Detección de líneas de texto | 9.880.512 bytes | ONNX/PaddlePaddle | Apache-2.0 | Incluido tal cual en este repo |
+| Khatkhan nastaliq-f (`nastaliq/rec.onnx`) | OCR de líneas en tipografía Nastaliq impresa | 7.999.915 bytes | ONNX | Apache-2.0 | Incluido en este repo (opcional) |
+
+No se dispone de datos de rendimiento comparativo con otros OCR persas (Tesseract, EasyOCR, Surya) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La escritura manuscrita, la caligrafía y las litografías quedan fuera del alcance del modelo.
-- Árabe, urdu, pastún y kurdo no están probados; el dari se escribe con las mismas letras pero no hay conjunto de prueba, por lo que no se reclama nada para él.
-- Nastaliq: el lector ordinario no puede leerlo; el lector específico es una primera versión medida mayoritariamente en líneas generadas de una sola familia de fuentes y solo en 49 líneas reales, y está desactivado salvo petición explícita.
-- El texto en otras escrituras está pensado para salir marcado, no leído.
-- El orden de lectura en páginas a varias columnas, formularios, tablas y fotografías pierde más por orden de líneas y líneas perdidas que por letras erróneas; las dobles páginas y las páginas de periódico son aún más difíciles.
-- La tipografía de plomo anterior a 1930 se lee varias veces peor que la impresión moderna.
-- Números: algunos se leen mal sin marca, y ۴ y ۷ en sus formas urdu se malinterpretan; no debe usarse la salida para números importantes sin revisión humana.
-- La salida de `rec.onnx` por sí sola no es la que se mide: el código de Khatkhan corrige o marca signos sin tinta, números de forma imposible, discrepancias entre lectores y posición de notas al pie; usar el fichero sin ese código produce más errores y menos marcas.
-- La velocidad solo se midió en una máquina de escritorio compartida; no hay mediciones en móviles ni portátiles antiguos.
-- Licencia: Apache-2.0 para pesos y código, pero los ficheros léxicos son CC BY-SA 4.0 (Wikipedia) y las fuentes de `fonts/` son OFL 1.1; hay que respetar esas condiciones en redistribución.
-- El entrenamiento usó 95 ficheros de fuentes sin licencia abierta o con licencia poco clara (fuentes IR estándar iraníes, B antiguas, FarsiWeb, IranNastaliq 2.001 y fuentes de escritura árabe), lo que puede afectar a la redistribución de datos derivados.
+- La escritura manual, la caligrafía y las litografías están fuera del alcance del modelo.
+- El árabe, el urdu, el pastún y el kurdo no se han probado; el dari comparte alfabeto pero no hay conjunto de prueba, por lo que no se reclama rendimiento para él.
+- Nastaliq: el lector ordinario no puede leer esta tipografía; el lector específico es una primera versión, medida sobre todo con líneas generadas en una única familia de fuentes y solo 49 líneas reales, y desactivado salvo que se pida explícitamente.
+- El texto en otros alfabetos está pensado para salir marcado, no leído.
+- Orden de lectura: las páginas a varias columnas, los formularios, las tablas y las fotos pierden más por orden de líneas y líneas perdidas que por letras erróneas; las dobles páginas y los periódicos son más difíciles todavía.
+- La tipografía con plomo antigua (anterior a 1930 aproximadamente) se lee varias veces peor que la impresión moderna.
+- Números: algunos se leen mal sin marca (la model card remite a sus conteos, no incluidos en la información disponible), y ۴ y ۷ en sus formas urdu se leen erróneamente. No usar la salida para números críticos sin verificación humana.
+- `rec.onnx` por sí solo no es lo que se mide: el código de Khatkhan corrige o marca errores del fichero; quien use solo el ONNX obtendrá más errores y menos marcas.
+- La velocidad solo se midió en un sobremesa compartido; no hay datos de móviles ni de portátiles antiguos.
+- Licencias: modelo y código Apache-2.0, pero `words.tsv.gz` y `lexicon.txt.gz` son CC BY-SA 4.0 (derivados de Wikipedia persa) y las fuentes en `fonts/` son OFL 1.1; cualquier redistribución debe respetar esas condiciones y el fichero NOTICE.
+- El modelo se publicó el 2026-12-28 con 0 descargas en el repositorio de Hugging Face, por lo que la validación por terceros es aún inexistente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RezaRoustaei/khatkhan
-- Repositorio GitHub: https://github.com/RezaRoustaei/khatkhan
+- Modelo en Hugging Face: https://huggingface.co/RezaRoustaei/khatkhan
+- Demo web: https://khatkhan.app
+- Repositorio de código (Apache-2.0): https://github.com/RezaRoustaei/khatkhan
 - Documentación de entrenamiento: https://github.com/RezaRoustaei/khatkhan/blob/main/docs/training.md
-- Sitio de demostración en navegador: https://khatkhan.app/
 - Modelo base: https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec
+- PaddleOCR (proyecto de origen): https://github.com/PaddlePaddle/PaddleOCR

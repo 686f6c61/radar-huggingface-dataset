@@ -1,95 +1,82 @@
 # AlmostNobody/Pronghorn-35M-V5
 
 ## Resumen
-Pronghorn-35M-V5 es un modelo de lenguaje de 36,6 millones de parametros entrenado desde cero por el usuario AlmostNobody sobre texto de filosofia (dataset AlmostNobody/QUALIA-2B). Sigue la arquitectura de LlamaForCausalLM con RoPE, RMSNorm, SwiGLU, atencion con query grouping (GQA) y embeddings compartidos (tied embeddings), con 14 capas, tamano oculto 384 y 6 cabezas de atencion (2 cabezas clave/valor). Es, por tanto, un modelo muy pequeno, orientado a experimentacion y a la investigacion sobre modelos de lenguaje de escala reducida en un dominio concreto.
+Pronghorn-35M-V5 es un modelo de lenguaje causal de tipo decoder-only, con arquitectura Llama, desarrollado por AlmostNobody y entrenado desde cero sobre un corpus específicamente filosófico en inglés. Cuenta con 36.580.224 parámetros totales y una ventana de contexto de 1.024 tokens, y se distribuye como modelo base preentrenado, sin ajuste por instrucciones ni por preferencias humanas.
 
-Su relevancia radica en el proceso: entrenamiento desde cero con el optimizador Muon en matrices ocultas y AdamW en embeddings y normalizaciones, sobre 2 GPU Tesla T4 en 8,19 horas de tiempo de reloj y 729.415.680 tokens vistos (11.130 pasos con batch efectivo de 64 x 1024). La ventana de contexto es de 1024 tokens y el vocabulario de 16.384 entradas con tokenizador ByteLevel BPE.
+El modelo se entrenó con 729,4 millones de tokens procedentes de una mezcla 3:1 de subconjunto filosófico de FineFineWeb y PhiloText, integrados en el corpus AlmostNobody/QUALIA-2B. El entrenamiento se realizó durante unas 8 horas en 2 × NVIDIA Tesla T4 con DDP, usando Muon para las matrices de pesos ocultas y AdamW para embeddings y normas, hasta alcanzar una pérdida de validación de 3,3932 (perplejidad 29,76).
 
-No es un modelo para produccion general ni para tareas factuales: el propio autor lo describe como un modelo muy pequeno que puede mantener coherencia en tramos cortos pero es debil en recuperacion de hechos y razonamiento, y sin ajuste por instrucciones. Su interes es practico para estudiar tecnicas de entrenamiento, cuantizacion y despliegue de modelos diminutos.
+Su relevancia es experimental: sirve como referencia reproducible de preentrenamiento desde cero en hardware de consumo, publicado bajo licencia MIT y con pesos en safetensors compatibles con transformers. No obstante, por tamaño y datos, su utilidad práctica se limita a investigación sobre preentrenamiento y experimentos de continuación de texto en el dominio filosófico en inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (RoPE, RMSNorm, SwiGLU, grouped-query attention, tied embeddings) |
-| Parametros totales | 36.580.224 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-| Capas | 14 |
-| Tamano oculto | 384 |
-| Cabezas de atencion | 6 (2 cabezas clave/valor) |
-| Tokenizador | ByteLevel BPE, vocabulario 16.384 |
-| Tamano del repo | 9.2 GB |
+| Arquitectura | Transformer decoder-only estilo Llama (LlamaForCausalLM) |
+| Parámetros totales | 36.580.224 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens |
+| Tipos de cuantización | No disponible (los pesos se publican en safetensors; no se documentan formatos cuantizados) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MIT |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer causal denso de tipo Llama. Emplea atencion con agrupacion de cabezas (6 cabezas de consulta y 2 de clave/valor), embeddings de posicion rotatorios (RoPE), normalizacion RMSNorm pre-norm, activacion SwiGLU en las capas FFN y embeddings compartidos entre la capa de entrada y la cabeza de salida. El corpus de entrenamiento es AlmostNobody/QUALIA-2B; en total se procesaron 729.415.680 tokens en 11.130 pasos con batch efectivo de 64 secuencias de 1024 tokens.
+El modelo sigue la estructura estándar de `LlamaForCausalLM`: 14 capas, tamaño oculto de 384, tamaño intermedio de 1.536 y feed-forward SwiGLU. La atención es grouped-query attention con 6 cabezas de consulta, 2 cabezas clave-valor y dimensión de cabeza 64. Las posiciones usan RoPE con theta 10.000, la normalización es RMSNorm con epsilon 1e-5, no hay sesgos y los embeddings de entrada y salida están compartidos (6.291.456 parámetros). El tokenizador es ByteLevel BPE con vocabulario de 16.384 tokens y tokens especiales pad, bos, eos y unk.
 
-La optimizacion combina Muon para las matrices ocultas con AdamW para embeddings y normalizaciones, una tasa de aprendizaje maxima de 0,0003, calentamiento lineal de 200 pasos y decaimiento coseno hasta el 10%. El entrenamiento se realizo en dos Tesla T4 con precision float16 en 8,19 horas. La validacion se midio como entropia cruzada media sobre 200 secuencias retenidas: perdida final de entrenamiento 3,4814, ultima perdida de validacion 3,3937 y mejor perdida de validacion 3,3932 en el paso 11.000. El repositorio principal contiene el modelo final; los pesos del mejor checkpoint de validacion se conservan en la subcarpeta best/. No se documenta uso de RLHF, DPO ni ajuste por instrucciones.
+El entrenamiento consumió 729,4 millones de tokens (unos 20 tokens por parámetro) en 11.130 pasos de 65.536 tokens cada uno, con precisión fp16 y GradScaler. Se usó Muon (momentum 0,95, weight decay 0,05) para las matrices de pesos ocultas y AdamW (betas 0,9 y 0,95; weight decay 0,1 en embeddings y 0 en normas) para el resto, con tasa base de 3e-4, warmup de 200 pasos, decaimiento coseno hasta el 10 %, recorte de gradiente de 1,0 y semilla 1234. El rendimiento aproximado fue de 24.900 tokens por segundo en 2 × Tesla T4 mediante DDP. Los datos se intercalaron 3:1 en cada paso para mantener la proporción de fuentes a lo largo del entrenamiento; los pesos con mejor validación corresponden al paso 11.000.
 
 ## Capacidades
-- Generacion de texto autoregresiva en ingles sobre dominio filosofico.
-- Contexto maximo de 1024 tokens, adecuado para parrafos y conversaciones cortas.
-- Capacidad de continuacion textual con coherencia local limitada.
-- No dispone de tool calling ni function calling documentados.
-- No dispone de modo de razonamiento, agentes ni ejecucion multi-paso.
-- No dispone de capacidades de vision, audio ni multimodalidad.
-- Sin ajuste por instrucciones: responde como modelo base, no como asistente.
-- Multilingue: no; solo ingles segun la model card.
+- Continuación de texto en inglés en el dominio filosófico y de humanidades.
+- Generación causal autoregresiva con muestreo configurable (temperatura, top-p).
+- Modelo base sin ajuste por instrucciones: no ejecuta instrucciones ni mantiene formato conversacional.
+- No se documenta soporte de tool calling ni de function calling.
+- No se documentan capacidades de razonamiento multietapa, agentes, visión, audio ni modo de pensamiento.
+- Multilingüe limitado: solo se declara inglés; se espera comportamiento débil fuera de ese idioma.
 
 ## Casos de uso
-- Investigacion de tecnicas de entrenamiento: sirve como banco de pruebas reproducible para comparar optimizadores como Muon frente a AdamW en modelos diminutos, dado que el proceso completo (pasos, tasas de aprendizaje, perdidas) esta documentado.
-- Experimentos de cuantizacion y compresion: con 36,6 millones de parametros es un candidato ideal para validar pipelines de cuantizacion a int8 o 4 bits y medir el impacto en la perplejidad sin coste de infraestructura.
-- Generacion de texto filosofico de relleno: puede producir continuaciones estilisticamente reconocibles de prosa filosofica en ingles para prototipos editoriales o demos, aceptando que la exactitud factual no es fiable.
-- Docencia y formacion: util para explicar de forma practica que son RoPE, GQA, SwiGLU y embeddings compartidos, inspeccionando pesos y activaciones de un modelo real de 14 capas.
-- Pruebas de integracion de transformers y TGI: su tamano permite probar rapidamente pipelines de carga, generacion y despliegue en entornos con recursos muy limitados.
-- Base para fine-tuning ligero: puede usarse como punto de partida para experimentos de fine-tuning de dominio en filosofia o humanidades en ingles con presupuestos de computo minimos (una sola GPU consumer).
+- Investigación en preentrenamiento desde cero: reproduce un pipeline completo (Muon + AdamW, DDP, fp16) en dos T4, útil para validar recetas de entrenamiento con presupuesto reducido.
+- Experimentos de tokenización: permite evaluar el impacto de un vocabulario ByteLevel BPE de 16.384 tokens en un modelo pequeño y además publicar los pesos para replicar análisis.
+- Medición de leyes de escala y curvas de pérdida: la model card documenta pérdida de entrenamiento y validación cada 500 pasos, lo que facilita la comparación con modelos de tamaño similar.
+- Generación de texto de dominio filosófico para cribado de corpus: útil para muestrear continuaciones de resúmenes o pasajes de Filosofía y detectar patrones léxicos o estructuras recurrentes.
+- Baseline en benchmarking académico de modelos pequeños (SLM): sirve como referencia de perplejidad (29,76) frente a otros modelos preentrenados de ~35M parámetros.
+- Pruebas de ajuste fino (fine-tuning) posterior: al ser un base model con licencia MIT y pesos safetensors, sirve como inicialización para tareas de clasificación de texto filosófico o adaptación a subdominios concretos.
+- Educación e investigación didáctica: el código de ejemplo con `AutoModelForCausalLM` y `AutoTokenizer` permite demostrar a estudiantes el funcionamiento interno de un LLaMA mínimo sin necesidad de GPUs de gama alta.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la entropia cruzada de validacion:
-
-| Metrica | Valor |
-|---|---|
-| Perdida final de entrenamiento | 3,4814 |
-| Ultima perdida de validacion | 3,3937 |
-| Mejor perdida de validacion | 3,3932 |
-| Paso del mejor checkpoint | 11.000 |
-| Evaluacion | Entropia cruzada media sobre 200 secuencias retenidas |
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta pérdida de entrenamiento y validación. Los mejores valores registrados son pérdida de entrenamiento 3,4772 y pérdida de validación 3,3932 (perplejidad 29,76) en el paso 11.000; en el paso 11.130 son 3,4814 y 3,3937.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp16: aproximadamente 0,07 GB de pesos (36,6 millones de parametros x 2 bytes) mas la memoria de activaciones y prefijo KV; el modelo cabe holgadamente en cualquier GPU consumer moderna y tambien en CPU.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3060, RTX 4090, A100, H100) o incluso ejecucion en CPU.
-- Cabe en GPU consumer: si, con margen amplisimo en todas las gamas actuales.
-- Opciones de despliegue: transformers (metodo oficial), text-generation-inference (etiqueta TGI y endpoints_compatible), vLLM y llama.cpp/Ollama si se dispone de conversion a GGUF (no documentada en la informacion disponible).
-- Latencia y throughput estimados: no disponibles; el entrenamiento se hizo en 2x Tesla T4 en float16, lo que indica que la inferencia sera muy rapida en hardware similar o superior.
-- Nota sobre el repositorio: ocupa 9.2 GB a pesar del tamano de los pesos, lo que sugiere la presencia de checkpoints adicionales o historial; conviene revisar antes de descargar.
+- VRAM estimada en fp16: el modelo tiene 36,6M de parámetros, lo que equivale a unos 73 MB solo en pesos, más estado de activaciones y caché KV para 1.024 tokens; en la práctica cabe holgadamente en cualquier GPU con 2 GB o más de VRAM.
+- GPU recomendadas: NVIDIA Tesla T4 (fue el hardware de entrenamiento), RTX 3060, RTX 4090, A100 y H100; cualquier GPU moderna con al menos 2 GB de VRAM es suficiente.
+- Cabe en GPU de consumo sin problemas, incluso en GPU integradas con memoria compartida suficiente.
+- Opciones de despliegue: transformers (biblioteca de referencia), text-generation-inference por los tags del Hub (endpoints_compatible) y llama.cpp/Ollama si se convierte a GGUF, aunque no se publican pesos GGUF oficiales.
+- Latencia y throughput: no se documentan datos de inferencia; solo se indica ~24.900 tokens/s durante el entrenamiento en 2 × T4, que no equivale a throughput de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Rendimiento | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Pronghorn-35M-V5 | 36,6 M | 1024 | Apache 2.0 | en | Perdida val 3,3932 (dominio filosofia) | HF, transformers |
-| TinyLlama-1.1B | 1,1 B | 2048 | Apache 2.0 | en (multilenguaje parcial) | Benchmarks publicos disponibles | HF, amplia adopcion |
-| SmolLM-135M | 135 M | 2048 | Apache 2.0 | en | Benchmarks publicos disponibles | HF, transformers |
-| GPT-2 small | 124 M | 1024 | MIT | en | Benchmarks historicos | HF, amplia adopcion |
+| Modelo | Parámetros | Contexto | Licencia | Idiomas | Notas |
+|---|---|---|---|---|---|
+| Pronghorn-35M-V5 | 36,6M | 1.024 | MIT | en | Base model, entrenado desde cero en datos filosóficos; perplejidad de validación 29,76 |
+| Modelos tipo GPT-2 small (~124M) | 124M | 1.024 | MIT | en | No disponible en la información proporcionada; citado como referencia de categoría |
+| SmolLM-135M | ~135M | no disponible en la información proporcionada | Apache 2.0 (no verificable en esta ficha) | en | No disponible en la información proporcionada; citado como referencia de categoría |
+| TinyLlama-1.1B | 1,1B | no disponible en la información proporcionada | Apache 2.0 (no verificable en esta ficha) | en | No disponible en la información proporcionada; citado como referencia de categoría |
 
-Los tres modelos de referencia tienen entre 3,4 y 30 veces mas parametros que Pronghorn-35M-V5 y contextos iguales o superiores; no se dispone de comparaciones directas de rendimiento en el mismo dominio.
+Nota: los datos de comparación con modelos alternativos no están incluidos en la información proporcionada; la tabla recoge solo referencias de categoría sin cifras verificadas.
 
 ## Limitaciones y advertencias
-- Modelo muy pequeno (36,6 M de parametros) entrenado con solo 729 millones de tokens: capacidad de razonamiento y recuperacion factual muy limitada.
-- Sin ajuste por instrucciones: no responde a ordenes como asistente; produce continuaciones de texto.
-- Ventana de contexto de 1024 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Solo ingles; el uso en castellano no esta soportado.
-- Riesgo alto de alucinacion en datos factuales; el propio autor advierte de que no se use su salida como hecho.
-- Sesgos desconocidos: no se documenta analisis de sesgos del dataset QUALIA-2B; el dominio filosofico puede introducir sesgos de estilo y terminologia.
-- Licencia Apache 2.0: permite uso comercial con atribucion y aviso de cambios; no obstante, la utilidad practica en produccion es muy reducida.
-- El repositorio pesa 9.2 GB frente a unos 73 MB de pesos en fp16; es necesario identificar que contiene el resto antes de desplegarlo.
-- No hay informacion sobre cuantizaciones publicadas, por lo que el despliegue en llama.cpp/Ollama exigiria conversion propia.
+- Al ser un modelo base sin ajuste, no sigue instrucciones ni responde en formato de chat.
+- Puede inventar contenido, repetirse y argumentar de forma circular; no debe usarse como fuente de autoridad en filosofía.
+- La ventana de contexto es de solo 1.024 tokens, insuficiente para documentos largos o conversaciones extendidas.
+- Entrenado exclusivamente con texto filosófico en inglés: el rendimiento fuera de ese dominio y fuera del inglés es débil.
+- Sesgos potenciales derivados de los corpus FineFineWeb y PhiloText, que no han sido evaluados en la model card.
+- Riesgo de alucinación alto por tamaño y ausencia de RLHF/DPO.
+- No se documenta ningún proceso de alineación de seguridad ni de mitigación de contenido dañino.
+- Para uso comercial, la licencia MIT permite uso, modificación y redistribución, pero la calidad del modelo no está garantizada para producción.
+- El registro del Hub indica un tamaño de repositorio de 9,2 GB, coherente con pesos y posibles archivos de entrenamiento; conviene revisar qué se incluye antes de descargar.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/AlmostNobody/Pronghorn-35M-V5
-- Dataset de entrenamiento: AlmostNobody/QUALIA-2B (referenciado en la model card; no se proporciona URL directa)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.
+- Dataset QUALIA-2B: https://huggingface.co/datasets/AlmostNobody/QUALIA-2B
+- Dataset FineFineWeb: https://huggingface.co/datasets/m-a-p/FineFineWeb
+- Dataset PhiloText: https://huggingface.co/datasets/gustavecortal/PhiloText
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.

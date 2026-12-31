@@ -2,87 +2,86 @@
 
 ## Resumen
 
-Ornith-1.0-9B-i1-GGUF es una version cuantizada en formato GGUF del modelo multimodal Ornith-1.0-9B, publicado por el usuario ggufvault el 15 de diciembre de 2026. Se trata de un modelo de 9B parametros (8.953.803.264 pesos segun los metadatos del Hub) con arquitectura Qwen3_5ForConditionalGeneration, capaz de procesar entradas de imagen y texto, orientado a despliegue local en entornos con llama.cpp, Ollama y LM Studio.
+Ornith-1.0-9B-i1-GGUF es la cuantización en formato GGUF del modelo multimodal Ornith-1.0-9B, publicada por el usuario ggufvault. El modelo base, ornith-ai/Ornith-1.0-9B, es un modelo de 8.953.803.264 parámetros (aproximadamente 9.000 millones) orientado a tareas de image-text-to-text, es decir, entrada conjunta de imagen y texto con salida de texto. La cuantización emplea la arquitectura declarada Qwen3_5ForConditionalGeneration, lo que sitúa al modelo en la familia Qwen 3.5 y le permite heredar su plantilla de chat ChatML con soporte de razonamiento.
 
-La relevancia de esta publicacion reside en que aplica una cuantizacion iMatrix (imatrix) sobre el modelo base, preservando las capas mas sensibles del transformer y anadiendo el proyector multimodal (`mmproj`) para mantener las capacidades de vision tras la compresion. El repositorio ocupa 12,8 GB e incluye perfiles IQ4_NL e IQ4_XS, pensados para reducir el consumo de VRAM sin degradar significativamente la calidad respecto al modelo en precision completa.
+La relevancia de esta publicación radica en que ofrece pesos cuantizados con el método iMatrix de llama.cpp en perfiles IQ4_NL e IQ4_XS, pensados para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI. El repositorio incluye además el proyector multimodal (mmproj) necesario para el procesamiento de imágenes, y la licencia MIT facilita su uso comercial y su integración en productos propietarios.
 
-Esta ficha describe el paquete cuantizado distribuido por ggufvault, no el modelo base original de ornith-ai, cuyas especificaciones completas no se detallan en la informacion disponible.
+El modelo está etiquetado como conversational, con soporte de tool calling mediante el formato de plantilla Jinja2 embebido en el GGUF, y con capacidad de procesar tanto imágenes como vídeo según la plantilla de chat. La información disponible no detalla la longitud de contexto, los idiomas soportados ni los resultados de benchmarks del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal) |
-| Parametros totales | 8.953.803.264 (~9B) |
-| Parametros activos | no disponible |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con proyector de visión) |
+| Parametros totales | 8.953.803.264 (aproximadamente 9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS (iMatrix); Q8_0, Q6_K, Q5_K_M, Q4_K_M en repositorio separado |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS (iMatrix); Q8_0, Q6_K, Q5_K_M y Q4_K_M disponibles en repositorio separado |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp), con mmproj para vision |
+| Formato de pesos | GGUF (con archivo mmproj para visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ornith-1.0-9B emplea la arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal con soporte de texto, imagen y video, segun se deduce de las etiquetas de la model card (vision, mmproj, image-text-to-text) y de las etiquetas `<|vision_start|><|image_pad|><|vision_end|>` presentes en la plantilla de chat. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+El modelo base emplea la arquitectura Qwen3_5ForConditionalGeneration, una variante multimodal de la familia Qwen 3.5 que combina un decodificador de lenguaje con un codificador visual y un proyector que alinea las representaciones de imagen con el espacio de tokens del modelo de lenguaje. La plantilla de chat embebida en el GGUF confirma el soporte de tokens especiales de visión (`<|vision_start|>`, `<|image_pad|>`, `<|vision_end|>`) y de vídeo (`<|video_pad|>`), lo que indica que el modelo puede procesar secuencias de imagen y vídeo además de texto.
 
-La cuantizacion se realizo con llama.cpp y el perfil `sota_protect` de iMatrix (referencia `bartowski_v6`). El corpus de calibracion fue GGUFVault v6 Hybrid, que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con `--chunks 40` y `--chunk 512` (~20.480 tokens de calibracion). Esta mezcla busca cubrir chat multi-turno, tool calling, razonamiento matematico y codigo.
+La cuantización se realizó con llama.cpp mediante el método iMatrix, que emplea una matriz de importancia ponderada para proteger los tensores más sensibles durante la reducción de precisión. El perfil declarado es `sota_protect` con corpus de referencia `bartowski_v6`. El corpus de calibración es una mezcla híbrida de chat multi-turno, llamadas a funciones, razonamiento matemático de cadena de pensamiento y código, compuesta por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Los parámetros de calibración fueron `--chunks 40` y `--chunk 512`, lo que equivale a aproximadamente 20.480 tokens de calibración. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con plantilla ChatML de Qwen (compatible con modo thinking).
-- Comprension de imagenes y videos mediante el modulo `mmproj` (pipeline image-text-to-text).
-- Tool calling y function calling con formato `<tool_call>` / `<function=...>`.
-- Razonamiento de cadena de pensamiento (etiquetas think en la plantilla).
-- Generacion de codigo y resolucion de problemas matematicos segun el corpus de calibracion (no confirmado con benchmarks).
-- Soporte multilingue: no confirmado.
-- Compatibilidad con endpoints y runtimes locales (Ollama, llama.cpp, LM Studio, Jan, Open WebUI).
+- Generación de texto conversacional con plantilla ChatML (Qwen / Thinking-Ready), lista para razonamiento con etiquetas think.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector multimodal mmproj incluido en el repositorio.
+- Procesamiento de vídeo según la plantilla de chat embebida (tokens `<|video_pad|>`).
+- Soporte de tool calling y function calling mediante el formato `<tool_call>` con parámetros nombrados, integrado en la plantilla Jinja2.
+- Modo de razonamiento (thinking) heredado de la familia Qwen 3.5, con tokens de parada `<|im_end|>` y `<|im_start|>`.
+- Capacidad multilingüe: no disponible (no se especifican idiomas).
+- Compatibilidad con endpoints y runtimes de inferencia local (llama.cpp, Ollama, LM Studio, Jan, Open WebUI).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto amplio y tool calling para consultar sistemas internos (pedidos, stock) sin salir del entorno local.
-- Procesamiento de documentos escaneados: al soportar vision, permite extraer texto y resumir imagenes o capturas en flujos de archivado.
-- Generacion de codigo en entornos locales: puede integrarse en editores o scripts con llama.cpp para autocompletar y refactorizar sin conexion a la nube.
-- Analisis de capturas de pantalla en tareas de QA: el modelo puede describir pantallas, identificar errores visuales y responder preguntas sobre ellas.
-- Asistentes de escritorio con function calling: conectado a herramientas locales (calendario, terminal, busqueda de ficheros) en LM Studio o Jan.
-- Prototipado de agentes multi-paso: su formato de chat estructurado permite encadenar razonamiento y llamadas a herramientas en pipelines experimentales.
-- Traduccion o redaccion: no confirmado por ausencia de datos de idiomas.
+- **Atención al cliente multimodal**: el modelo puede recibir capturas de pantalla, fotografías de productos o documentos escaneados junto con la consulta del usuario, y responder en formato conversacional multi-turno. La plantilla ChatML y el soporte de tool calling permiten integrarlo con sistemas de ticketing y bases de conocimiento.
+- **Automatización de extracción de información de documentos**: con entrada de imagen y texto, el modelo puede transcribir y estructurar datos de facturas, formularios o recibos, devolviendo JSON mediante llamadas a funciones. El proyector mmproj permite procesar la imagen directamente en local.
+- **Asistente de código con contexto visual**: el modelo puede analizar diagramas de arquitectura, capturas de errores o interfaces de usuario y generar código o explicaciones. La calibración incluyó instrucciones de código Python, lo que favorece este tipo de tareas.
+- **Generación aumentada por recuperación (RAG) con imágenes**: en pipelines donde los documentos contienen figuras, gráficos o tablas, el modelo puede procesar la imagen junto con el texto recuperado y generar respuestas fundamentadas, ejecutándose en local con llama.cpp u Ollama.
+- **Análisis de vídeo para monitorización**: la plantilla de chat admite tokens de vídeo, lo que permite resumir o describir secuencias cortas en aplicaciones de vigilancia, inspección industrial o accesibilidad, siempre que el runtime soporte el procesamiento de vídeo.
+- **Agentes locales con tool calling**: el formato `<tool_call>` permite construir agentes que invocan funciones externas (búsqueda, cálculo, acceso a APIs) en entornos sin conexión, con la ventaja de la licencia MIT para distribución comercial.
+- **Prototipado y evaluación en estación de trabajo**: los perfiles IQ4_NL e IQ4_XS reducen el peso del modelo lo suficiente para ejecutarlo en GPUs de consumo, lo que facilita experimentar con modelos multimodales sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `eval-results`, pero no se aportan cifras concretas de MMLU, HumanEval, GSM8K u otros.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye la etiqueta `eval-results`, pero no se proporcionan tablas numéricas de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales en la información facilitada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial; con IQ4_XS (~4-5 GB) o IQ4_NL (~5 GB) mas el `mmproj` puede caber en GPUs consumer de 8-12 GB.
-- GPU recomendadas: no disponibles; para una inferencia fluida a 9B en cuantizacion 4-bit se recomiendan GPUs con 8-16 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4090) o superiores para contexto largo.
-- Cabe en GPU consumer: previsiblemente si en tarjetas con 8 GB o mas, aunque no se confirma oficialmente.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia**: con cuantización IQ4_NL o IQ4_XS, un modelo de aproximadamente 9.000 millones de parámetros ocupa del orden de 5 a 6 GB para los pesos, más la memoria del proyector multimodal (mmproj) y la caché KV. En la práctica se recomienda disponer de 8 a 10 GB de VRAM para contexto moderado.
+- **GPU recomendadas**: RTX 4090 (24 GB) para contexto largo y procesamiento de imágenes de alta resolución; RTX 3090 o RTX 4080 (16-24 GB) como alternativas; A100 o H100 para despliegue en servidor con mayor concurrencia.
+- **Compatibilidad con GPU de consumo**: sí, cabe en GPUs de consumo con 8 GB o más de VRAM usando IQ4_XS o IQ4_NL, siempre que se ajuste la longitud de contexto y el tamaño de la imagen de entrada.
+- **Opciones de despliegue**: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, según indica la model card. El repositorio incluye el archivo mmproj necesario para el procesamiento visual en llama.cpp.
+- **Latencia y throughput**: no disponible. No se proporcionan mediciones de tokens por segundo ni de latencia de procesamiento de imagen.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos comparativos publicados en la información proporcionada. Como referencia estructural, el modelo pertenece a la familia Qwen 3.5 con arquitectura Qwen3_5ForConditionalGeneration y aproximadamente 9.000 millones de parámetros, por lo que sería comparable a otros modelos multimodales de tamaño similar de la misma familia, pero no se han facilitado resultados de rendimiento ni especificaciones de contexto que permitan una comparación rigurosa.
+
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Ornith-1.0-9B-i1-GGUF (este) | ~9B | no disponible | MIT | Hugging Face (GGUF) |
-| Ornith-1.0-9B-GGUF (K-Quants) | ~9B | no disponible | MIT | Hugging Face (GGUF) |
-| Alternativas de 9B multimodal | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion suficiente para comparar con otros modelos concretos de la misma categoria.
+| Ornith-1.0-9B-i1-GGUF | ~9B | no disponible | MIT | GGUF en Hugging Face |
+| Alternativas de la familia Qwen 3.5 | no disponible | no disponible | no disponible | no disponible |
+| Otros modelos multimodales de ~9B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Al ser una cuantizacion 4-bit, puede haber perdida de precision frente al modelo base en tareas sensibles (matematicas, codigo complejo).
-- Riesgo de alucinacion inherente a modelos de 9B; no se han publicado evaluaciones especificas del cuantizado.
-- Idiomas soportados no disponibles; no conviene asumir cobertura multilingue amplia.
-- La licencia MIT permite uso comercial, pero conviene verificar los terminos del modelo base original y de los datasets de calibracion.
-- El repositorio ocupa 12,8 GB, lo que refleja la suma de todos los perfiles; descargar solo el fichero necesario.
-- El campo `Parameters` de la model card aparece como `1M`, en contradiccion con los 9B de los metadatos del Hub; debe tomarse como errata de la plantilla.
-- El modelo base Ornith-1.0-9B tiene licencia MIT segun la informacion proporcionada, pero no se detallan restricciones adicionales de uso.
+- **Sesgos conocidos**: no se documentan sesgos específicos en la información disponible; al ser un modelo entrenado sobre datos web y de código, es previsible que herede sesgos de esas fuentes.
+- **Riesgo de alucinación**: como todo modelo generativo, puede producir contenido plausible pero incorrecto, especialmente en tareas de descripción de imágenes o razonamiento matemático. No se han publicado evaluaciones de fidelidad.
+- **Limitaciones de contexto e idioma**: la longitud de contexto y los idiomas soportados no están documentados, lo que impide garantizar un rendimiento adecuado en idiomas distintos del inglés o en conversaciones muy largas.
+- **Restricciones de licencia**: la licencia MIT permite uso comercial, modificación y redistribución con atribución, pero el modelo base ornith-ai/Ornith-1.0-9B debe verificarse por si impone condiciones adicionales.
+- **Caveats para producción**: la cuantización IQ4 reduce la precisión respecto al modelo original en pesos completos; para tareas sensibles se recomienda evaluar los perfiles Q6_K o Q8_0 del repositorio separado. El soporte de vídeo depende del runtime y de la implementación de llama.cpp, por lo que conviene validar el pipeline antes de desplegar.
+- **Datos incompletos**: la model card indica "Parameters: 1M" en la insignia, lo que contradice los metadatos del Hub (8.953.803.264 parámetros); se debe tomar como valor fiable el de los metadatos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Ornith-1.0-9B-i1-GGUF
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.0-9B
-- Repositorio K-Quants: https://huggingface.co/ggufvault/Ornith-1.0-9B-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+- Repositorio de cuantizaciones K-Quants estándar: https://huggingface.co/ggufvault/Ornith-1.0-9B-GGUF
+- Perfil del autor de la cuantización: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

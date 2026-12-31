@@ -21,6 +21,7 @@
     "base_model:Qwen/Qwen3.8-27B",
     "base_model:quantized:Qwen/Qwen3.8-27B",
     "license:other",
+    "8-bit",
     "region:us"
   ],
   "likes": 11,

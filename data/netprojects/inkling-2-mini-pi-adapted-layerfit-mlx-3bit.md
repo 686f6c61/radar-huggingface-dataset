@@ -2,114 +2,118 @@
 
 ## Resumen
 
-Inkling-2-Mini-pi-adapted-LayerFit-MLX-3bit es una cuantizacion en 3 bits (con precision mixta LayerFit) del adaptador LoRA `harness-hub/Inkling-2-Mini-pi-adapted`, que a su vez se entrena sobre el modelo base `thinkingmachines/Inkling-2-Mini`. El adaptador se entreno con aprendizaje por refuerzo (AsyncGRPO de TRL) para operar el agente de programacion pi con esfuerzo de razonamiento alto, y este repositorio lo integra en los pesos y lo convierte al formato MLX para ejecutarlo en Apple Silicon sin cargar adaptadores por separado.
+Inkling-2-Mini-pi-adapted-LayerFit-MLX-3bit es una build cuantizada en MLX de Inkling 2 Mini, un modelo multimodal de tipo mezcla de expertos (MoE) desarrollado por thinkingmachines, sobre el que Harness Hub ha entrenado un adaptador LoRA (denominado "pi-adapted") para operar el agente de programación pi. Este repositorio, publicado por netprojects, integra ese adaptador directamente en los pesos, convierte el modelo a formato MLX y añade tanto el codificador de visión como el borrador de decodificación especulativa DSpark (`mtp.safetensors`), de forma que puede ejecutarse en un Mac sin cargar adaptadores externos.
 
-El modelo es de tipo MoE (mixture of experts) con vision encoder y un borrador de decodificacion especulativa DSpark (`mtp.safetensors`), lo que permite inferencia multimodal imagen-texto y aceleracion por especulacion. Su relevancia practica radica en que ofrece un build de 14,1 GB (mas 0,64 GB de borrador) que cabe en Macs de 32 GB de memoria unificada, manteniendo un 98,5% de coincidencia en el siguiente token y una KL de 0,0055 frente al build de referencia en 4/8 bits.
+La pieza diferencial es la cuantización LayerFit en 3 bits: una receta de precisión mixta que asigna bits por tensor para mantenerse cerca del modelo original a un tamaño reducido. La build ocupa 14,1 GB más 0,64 GB del borrador y, según el autor, reproduce el siguiente token de la build de referencia 4/8 bits en el 98,5 % de los casos, con una divergencia KL de 0,0055 sobre 12 textos de prueba (código, sesiones de shell, llamadas a herramientas y prosa en inglés, griego y alemán).
 
-La ficha se centra en el build de 3 bits, pensado para despliegue local en Apple Silicon mediante MLX-VLM y LM Studio, con soporte de tool calling en formato OpenAI y compatibilidad directa con el agente pi.
+Es relevante ahora porque permite ejecutar localmente un agente de programación orientado a tareas (terminal, edición de código, uso de herramientas) en hardware Apple Silicon con 24-32 GB de memoria unificada, manteniendo el modo de razonamiento `high` con el que se entrenó el adaptador y con soporte de llamadas a herramientas en servidores compatibles con OpenAI.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con encoder de vision y borrador de decodificacion especulativa DSpark; implementacion MLX (`inkling2_loop`) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3 bits con precision mixta (LayerFit); el repositorio ofrece builds alternativos en 4/8 bits, 4 bits, 2,5 bits y 2 bits |
-| Idiomas soportados | no disponible (la evaluacion de fidelidad de cuantizacion incluye textos en ingles, griego y aleman) |
+| Arquitectura | Transformer MoE multimodal (visión + texto) con bucle "inkling2_loop"; decodificación especulativa DSpark (borrador MTP) |
+| Parametros totales | No disponible (el recuento de parámetros no está verificado; no se infiere del tamaño de pesos) |
+| Parametros activos | No disponible (modelo MoE, pero no se publica el número de expertos activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 3-bit con precisión mixta LayerFit; build alternativos en 4/8-bit, 4-bit, 2,5-bit y 2-bit |
+| Idiomas soportados | No disponible (el conjunto de evaluación incluye inglés, griego y alemán) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX); tamano del repo 14,8 GB (14,1 GB de pesos + 0,64 GB de borrador) |
+| Formato de pesos | safetensors en formato MLX, más `mtp.safetensors` para el borrador especulativo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `thinkingmachines/Inkling-2-Mini`, de arquitectura MoE con capacidad de vision (pipeline `image-text-to-text`) y un modulo de decodificacion especulativa DSpark incluido como borrador (`mtp.safetensors`). Sobre el se aplico un adaptador LoRA entrenado por Harness Hub con aprendizaje por refuerzo usando AsyncGRPO de TRL, orientado a conducir el agente de codigo pi con esfuerzo de razonamiento `high`. El adaptador se fusiono en los pesos y se convirtio a MLX, anadiendo el encoder de vision y el borrador especulativo.
+El modelo subyacente es Inkling 2 Mini de thinkingmachines, un MoE multimodal (entrada imagen-texto, salida texto) con una arquitectura de bucle identificada como `inkling2_loop`, encoder de visión y un módulo de decodificación especulativa DSpark. Sobre el modelo base, Harness Hub entrenó un adaptador LoRA con aprendizaje por refuerzo (AsyncGRPO de TRL) para conducir el agente pi con esfuerzo de razonamiento `high`, optimizando tanto la tasa de éxito en tareas de agentes como la eficiencia (menos tokens de salida y menos llamadas a herramientas).
 
-La innovacion tecnica principal es LayerFit, una metodologia de cuantizacion de NetProjects que mide cada parte de cada capa por separado y busca la receta de precision mixta que minimiza la divergencia respecto al modelo original a un tamano fijo, asignando mas bits donde mas importan. En este build, todos los tensores coinciden byte a byte con `netprojects/Inkling-2-Mini-LayerFit-MLX-3bit` salvo las 96 proyecciones de atencion modificadas por el adaptador, que se recuantizaron desde los pesos bf16 fusionados exactamente con los bits que LayerFit eligio para ellas. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni detalles del proceso de RLHF/DPO mas alla de lo indicado.
+La build de netprojects fusiona el adaptador en los pesos en bf16 exacto y luego aplica la receta LayerFit: cada tensor de cada capa se mide por separado y se busca la asignación de bits que minimiza la divergencia respecto al original a tamaño fijo. Según la model card, todos los tensores coinciden byte a byte con la build `Inkling-2-Mini-LayerFit-MLX-3bit`, salvo las 96 proyecciones de atención modificadas por el adaptador, que se re-cuantizaron desde el peso fusionado bf16 exacto con los mismos bits elegidos por LayerFit. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think) devuelto de forma separada por el servidor.
-- Comprension de imagen y texto (pipeline `image-text-to-text`) mediante el encoder de vision incluido.
-- Programacion y tareas de agente de codigo: el adaptador esta entrenado especificamente para el agente pi.
-- Tool calling / function calling en formato OpenAI (`tool_calls`), soportado en MLX-VLM 0.8.1 o superior.
-- Razonamiento multi-paso y ejecucion de tareas agenticas de larga duracion (hasta 2 horas en evaluaciones).
-- Decodificacion especulativa mediante el borrador DSpark para acelerar la generacion.
-- Capacidades multilingues: no disponibles como lista oficial; la evaluacion de cuantizacion incluye textos en ingles, griego y aleman.
-- Compatibilidad con LM Studio y servidor compatible con OpenAI via `mlx_vlm.server`.
+- Generación de texto conversacional y multimodal (entrada de imagen y texto).
+- Razonamiento en modo `high` (etiquetas think devueltas por separado por el servidor MLX-VLM).
+- Llamadas a herramientas (tool calling / function calling) con formato OpenAI `tool_calls`.
+- Agentes de programación de múltiples pasos mediante el agente pi (edición de código, sesiones de shell, uso de herramientas).
+- Decodificación especulativa con borrador DSpark para acelerar la generación.
+- Capacidades multilingües no documentadas; la evaluación de fidelidad de la cuantización incluye inglés, griego y alemán.
+- Ejecución nativa en Apple Silicon vía MLX y MLX-VLM, con exposición de servidor compatible con OpenAI.
 
 ## Casos de uso
 
-- Agente de programacion local en Mac: el modelo se conecta a pi mediante la API `openai-completions` en `http://localhost:8000/v1` con esfuerzo de razonamiento `high`, resolviendo tareas de terminal y edicion de codigo sin salir del equipo. Es adecuado porque el adaptador se entreno y evaluo exactamente en ese harness.
-- Automatizacion de tareas de terminal: con Terminal-Bench 2.1 como referencia, el adaptador resuelve mas tareas (56,9% avg@3 frente a 44,2% del base) y con menos tokens de salida, lo que reduce coste y latencia en bucles agenticos.
-- Asistencia en refactorizacion y correccion de bugs en repositorios: el modelo ejecuta tool calls para leer, editar y ejecutar pruebas, con una reduccion del 33% en llamadas a herramientas en SWE-bench Pro respecto al base.
-- Procesamiento de capturas y diagramas tecnicos: al incluir encoder de vision, puede recibir imagenes (capturas de pantalla, diagramas de arquitectura) junto con texto para explicar o generar codigo asociado.
-- Servidor local compatible con OpenAI para equipos de desarrollo: `mlx_vlm.server` expone chat completions y tool calls, permitiendo integrar el modelo en herramientas existentes que hablen el protocolo OpenAI sin cambios de codigo.
-- Prototipado de agentes en Python: mediante `mlx_vlm.load` y `generate` se puede invocar el modelo en scripts para tareas de generacion de codigo, shell one-liners y razonamiento con contexto multimodal.
-- Evaluacion de cuantizacion y despliegue con restricciones de memoria: en Macs de 32 GB, este build de 3 bits es la opcion con mayor fidelidad (98,5% de coincidencia) dentro del presupuesto de memoria, util para equipos que no pueden usar el build de 4/8 bits de 19,5 GB.
+- Agente de programación local en un Mac: el modelo puede dirigir el agente pi contra un servidor MLX-VLM local en `http://localhost:8000/v1`, resolviendo tareas de terminal y edición de código con el modo de razonamiento `high` con el que se entrenó el adaptador.
+- Automatización de tareas de shell: con tool calling y razonamiento de múltiples pasos, puede encadenar comandos, interpretar salidas y corregir errores en sesiones interactivas.
+- Evaluación de código y revisión asistida: el modelo puede recibir fragmentos de código y contexto textual para señalar problemas y proponer parches, aprovechando la ventana multimodal si se adjuntan capturas o diagramas.
+- Prototipado en estaciones de trabajo sin GPU dedicada: al ocupar 14,1 GB más 0,64 GB de borrador, cabe en equipos Apple Silicon de 24-32 GB y permite probar flujos de agentes sin servidores externos.
+- Streaming de chat compatible con OpenAI: el servidor `mlx_vlm.server` expone chat completions con `tool_calls`, por lo que puede conectarse a clientes y frameworks que hablan la API de OpenAI.
+- Distribución de un agente preconfigurado sin gestión de adaptadores: al llevar el adaptador fusionado, un equipo puede clonar el repositorio y ejecutarlo con MLX-VLM sin pasos adicionales de carga de LoRA.
+- Experimento de cuantización extrema: como caso de estudio para comparar fidelidad frente a tamaño entre builds LayerFit de 2 a 4/8 bits con métricas documentadas (KL y coincidencia del siguiente token).
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden al adaptador evaluado con el modelo en bf16 servido por vLLM (cifras de Harness Hub, pi 1.7.0, razonamiento `high`, comparacion emparejada adaptador frente a base):
+Resultados de Harness Hub para el adaptador pi sobre el modelo bf16 servido con vLLM (pi 1.7.0, razonamiento `high`, comparación emparejada adaptador frente a base):
 
 | Benchmark | Inkling 2 Mini | pi-adapted | Diferencia |
 |---|---|---|---|
-| Terminal-Bench 2.1, avg@3, 1 h | 44,2% | 56,9% | +12,7 ± 6,4 |
-| Terminal-Bench 2.1, pass@3, 1 h | 56,2% | 70,8% | +14,6 ± 8,0 |
-| SWE-bench Pro (hard 51), 1 intento, 2 h | 66,7% | 70,6% | +3,9 ± 14,5 |
-| Tokens de salida en tareas resueltas por ambos, Terminal-Bench 2.1 | 15,8k | 9,8k | −38% |
-| Tokens de salida en tareas resueltas por ambos, SWE-bench Pro | 39,2k | 23,6k | −40% |
-| Llamadas a herramientas en tareas resueltas por ambos, SWE-bench Pro | 72 | 48 | −33% |
+| Terminal-Bench 2.1, avg@3, 1 h | 44,2 % | 56,9 % | +12,7 ± 6,4 |
+| Terminal-Bench 2.1, pass@3, 1 h | 56,2 % | 70,8 % | +14,6 ± 8,0 |
+| SWE-bench Pro (hard 51), 1 intento, 2 h | 66,7 % | 70,6 % | +3,9 ± 14,5 |
+| Tokens de salida en tareas resueltas por ambos (Terminal-Bench 2.1) | 15,8k | 9,8k | −38 % |
+| Tokens de salida en tareas resueltas por ambos (SWE-bench Pro) | 39,2k | 23,6k | −40 % |
+| Llamadas a herramientas en tareas resueltas por ambos (SWE-bench Pro) | 72 | 48 | −33 % |
 
-Fidelidad de la cuantizacion (medida sobre 12 textos de codigo, sesiones de shell, tool calls y prosa en ingles, griego y aleman; 256 tokens cada uno, teacher-forced, KL sobre los 64 tokens mas probables de la referencia):
+Fidelidad de la cuantización (teacher-forced, 12 textos de 256 tokens, KL sobre los 64 tokens más probables de la referencia):
 
-| Comparacion | Mismo siguiente token | KL |
+| Comparación | Mismo siguiente token | KL |
 |---|---|---|
-| Build LayerFit 3 bits vs build 4/8 bits de referencia | 98,4% | 0,0057 |
-| Este build (pi-adapted 3 bits) vs pi-adapted 4/8 bits | 98,5% | 0,0055 |
+| LayerFit MLX 3-bit frente a la build 4/8-bit estándar | 98,4 % | 0,0057 |
+| Esta build frente a la build pi-adapted 4/8-bit | 98,5 % | 0,0055 |
+| LayerFit MLX 2,5-bit frente a pi-adapted 4/8-bit | 97,4 % | 0,0200 |
+| LayerFit MLX 2-bit frente a pi-adapted 4/8-bit | 97,0 % | 0,0298 |
 
-Harness Hub advierte que los intervalos de confianza son amplios con estos volumenes de tareas y que las ganancias de eficiencia son la parte mas consistente.
+No hay resultados de benchmarks estándar de lenguaje (MMLU, GSM8K, HumanEval) publicados en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada: el build de 3 bits ocupa 14,1 GB mas 0,64 GB de borrador; el autor lo recomienda para Macs de 32 GB. Los builds alternativos cubren 64 GB (4/8 bits, 19,5 GB), 32 GB (4 bits, 16,5 GB), 24 GB (2,5 bits, 10,8 GB) y 24 GB (2 bits, 9,5 GB).
-- GPU: disenado para Apple Silicon (MLX); no se indican requisitos para GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: si, en equipos Apple Silicon con memoria unificada de 24-32 GB o superior segun el build; no se especifican modelos concretos de chip.
-- Despliegue: MLX-VLM 0.8.1 o superior desde PyPI; servidor compatible con OpenAI via `mlx_vlm.server`; LM Studio; opcionalmente `inkling2-mlx` v0.2.9 (MLX-VLM con kernels de velocidad de Inkling) para decodificacion mas rapida.
-- Latencia y throughput: no disponibles. El autor solo indica que `inkling2-mlx` decodifica mas rapido que MLX-VLM estandar y que la decodificacion especulativa DSpark esta incluida, sin cifras.
+- Memoria unificada estimada: la build ocupa 14,1 GB de pesos más 0,64 GB del borrador DSpark; con caché KV y overhead de MLX-VLM, plausible en equipos de 32 GB (el autor indica 32 GB como plataforma objetivo; la build 2,5-bit y 2-bit inciden en 24 GB).
+- Hardware de destino: Apple Silicon (MLX). Las builds de 4/8-bit y 4-bit están pensadas para 64 GB y 32 GB respectivamente.
+- Cabe en GPU de consumo: no en GPU NVIDIA con esta build; está orientada exclusivamente a Apple Silicon.
+- Opciones de despliegue: MLX-VLM 0.8.1 o superior (`mlx_vlm.server` con API compatible con OpenAI), inkling2-mlx v0.2.9 (MLX-VLM con kernels de velocidad de Inkling), y cliente LM Studio listado en las etiquetas.
+- Latencia y throughput: no disponibles cifras concretas; la model card indica que inkling2-mlx decodifica más rápido que MLX-VLM estándar, y la decodificación especulativa DSpark está activada por el borrador incluido.
+- Extra: la build 3-bit requiere instalar `mlx-vlm`, `torch` y `torchvision`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este build (pi-adapted LayerFit MLX 3 bits) | no disponible (MoE) | no disponible | 98,5% de coincidencia con el build 4/8 bits; KL 0,0055 | Apache 2.0 | Hugging Face, MLX/LM Studio |
-| pi-adapted MLX 4/8 bits | no disponible (MoE) | no disponible | referencia exacta de la fusion | Apache 2.0 | Hugging Face, MLX |
-| pi-adapted LayerFit MLX 4 bits | no disponible (MoE) | no disponible | 99,2% de coincidencia; KL 0,0013 | Apache 2.0 | Hugging Face, MLX |
-| Inkling-2-Mini-LayerFit-MLX-3bit (sin adaptador pi) | no disponible (MoE) | no disponible | 98,4% de coincidencia; KL 0,0057 | Apache 2.0 | Hugging Face, MLX |
+| Build | Tamaño | Mac objetivo | Mismo siguiente token | KL frente a 4/8-bit |
+|---|---|---|---|---|
+| pi-adapted MLX 4/8-bit | 19,5 GB + 0,64 GB | 64 GB o más | referencia (fusión exacta) | – |
+| pi-adapted LayerFit MLX 4-bit | 16,5 GB + 0,64 GB | 32 GB o más | 99,2 % | 0,0013 |
+| pi-adapted LayerFit MLX 3-bit (esta build) | 14,1 GB + 0,64 GB | 32 GB | 98,5 % | 0,0055 |
+| pi-adapted LayerFit MLX 2,5-bit | 10,8 GB + 0,64 GB | 24 GB | 97,4 % | 0,0200 |
+| pi-adapted LayerFit MLX 2-bit | 9,5 GB + 0,64 GB | 24 GB | 97,0 % | 0,0298 |
 
-No se dispone de comparativas con modelos de otras familias en la informacion proporcionada.
+Frente a modelos comparables fuera de la familia Inkling, no se dispone de datos en la información proporcionada; los benchmarks publicados comparan esta estirpe únicamente contra Inkling 2 Mini base.
 
 ## Limitaciones y advertencias
 
-- El adaptador se entreno y evaluo con la API `openai-completions`, no con la Responses API; usarlo con esta ultima puede degradar el comportamiento.
-- El adaptador no se entreno para esfuerzo de razonamiento `none`; se recomienda mantener `high`.
-- Los intervalos de confianza de los benchmarks son amplios (por ejemplo, ±14,5 en SWE-bench Pro), por lo que las mejoras de tasa de exito deben interpretarse con cautela; las ganancias de eficiencia son mas consistentes.
-- La cuantizacion a 3 bits introduce una divergencia pequena pero no nula (KL 0,0055; 98,5% de coincidencia en el siguiente token); para tareas sensibles a precision puede preferirse el build de 4 bits (KL 0,0013) o el de 4/8 bits.
-- No hay datos publicados sobre sesgos, riesgo de alucinacion, longitud de contexto ni lista oficial de idiomas soportados.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las condiciones de la licencia y las de los modelos base y adaptador de origen.
-- Requiere Apple Silicon y MLX; no es desplegable directamente en entornos CUDA sin conversion adicional.
-- El build depende de MLX-VLM 0.8.1 o superior; versiones anteriores pueden no soportar tool calls o el formato de pesos.
+- El adaptador fue entrenado y evaluado con la API `openai-completions`; la model card advierte de no usar la API Responses.
+- El adaptador se entrenó para esfuerzo de razonamiento `high` y no para `none`; mantener el valor por defecto.
+- Los intervalos de confianza de los benchmarks de agentes son amplios según Harness Hub (por ejemplo, ±14,5 en SWE-bench Pro), por lo que las ganancias individuales deben interpretarse con cautela; la eficiencia de tokens es la parte más consistente.
+- Riesgo de alucinación no evaluado en la información disponible; el modelo está orientado a tareas de código y agentes, no a respuestas factuales abiertas.
+- Sesgos conocidos e idiomas soportados no documentados (la model card declara los idiomas como no disponibles).
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el adaptador provienen de terceros; conviene revisar las condiciones de los repositorios upstream.
+- El recuento de parámetros no está verificado; el tamaño del repo (14,8 GB) no debe usarse como proxy del número de parámetros.
+- Requiere MLX-VLM 0.8.1 o superior; versiones anteriores no garantizan soporte de `tool_calls` ni del formato.
+- El borrador DSpark añade 0,64 GB y su uso se documenta como mejora de velocidad, sin cifras de latencia publicadas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/netprojects/Inkling-2-Mini-pi-adapted-LayerFit-MLX-3bit
-- Modelo base del adaptador: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
-- Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Build LayerFit 3 bits sin adaptador: https://huggingface.co/netprojects/Inkling-2-Mini-LayerFit-MLX-3bit
-- Build pi-adapted 4/8 bits: https://huggingface.co/netprojects/Inkling-2-Mini-pi-adapted-MLX-4-8bit
-- Build pi-adapted LayerFit 4 bits: https://huggingface.co/netprojects/Inkling-2-Mini-pi-adapted-LayerFit-MLX-4bit
-- Build pi-adapted LayerFit 2,5 bits: https://huggingface.co/netprojects/Inkling-2-Mini-pi-adapted-LayerFit-MLX-2.5bit
-- Build pi-adapted LayerFit 2 bits: https://huggingface.co/netprojects/Inkling-2-Mini-pi-adapted-LayerFit-MLX-2bit
+- Adaptador base: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
+- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Build LayerFit MLX 3-bit sin adaptador: https://huggingface.co/netprojects/Inkling-2-Mini-LayerFit-MLX-3bit
+- Build pi-adapted MLX 4/8-bit: https://huggingface.co/netprojects/Inkling-2-Mini-pi-adapted-MLX-4-8bit
+- Build pi-adapted LayerFit MLX 4-bit: https://huggingface.co/netprojects/Inkling-2-Mini-pi-adapted-LayerFit-MLX-4bit
+- Build pi-adapted LayerFit MLX 2,5-bit: https://huggingface.co/netprojects/Inkling-2-Mini-pi-adapted-LayerFit-MLX-2.5bit
+- Build pi-adapted LayerFit MLX 2-bit: https://huggingface.co/netprojects/Inkling-2-Mini-pi-adapted-LayerFit-MLX-2bit
 - Agente pi: https://github.com/earendil-works/pi
-- inkling2-mlx (kernels de velocidad): https://github.com/internet-projects/inkling2-mlx
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Runtime inkling2-mlx: https://github.com/internet-projects/inkling2-mlx
+- Licencia: https://www.apache.org/licenses/LICENSE-2.0

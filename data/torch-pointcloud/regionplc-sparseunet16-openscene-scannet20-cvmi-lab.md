@@ -2,103 +2,105 @@
 
 ## Resumen
 
-RegionPLC es un modelo de segmentación de nubes de puntos en 3D con capacidad de vocabulario abierto (open-vocabulary), desarrollado por el grupo CVMI-Lab y empaquetado para su distribución por el proyecto torch-pointcloud. Su objetivo es asignar una etiqueta semántica a cada punto de una escena 3D sin depender de un conjunto cerrado de clases predefinidas: en lugar de ello, alinea las representaciones de las regiones 3D con el espacio de texto de CLIP, de modo que la clase de cada punto se decide por similitud con un prompt de texto arbitrario.
+RegionPLC (SparseUNet16) es un modelo de segmentacion de nubes de puntos en 3D con vocabulario abierto, publicado en el Hub bajo el identificador `torch-pointcloud/regionplc-sparseunet16-openscene.scannet20.cvmi-lab`. Lo desarrolla el grupo CVMI-Lab y lo distribuye el proyecto PyTorch PointCloud; implementa el metodo RegionPLC, presentado en CVPR 2024, que alinea las caracteristicas regionales de una nube de puntos con el espacio de texto de CLIP mediante aprendizaje contrastivo punto-lenguaje.
 
-El checkpoint concreto que nos ocupa es un SparseUNet16 entrenado sobre ScanNet con 20 clases, con 7,58 millones de parámetros y una dimensión de embedding de 512 alineada con `openai/clip-vit-base-patch32`. La arquitectura es una U-Net de convoluciones dispersas (sparse convolutions) que procesa nubes de puntos con 6 canales de entrada (coordenadas y color), lo que la hace especialmente adecuada para escenas de interior capturadas con sensores RGB-D.
+El modelo resuelve la segmentacion semantica de escenas interiores sin depender de un conjunto cerrado de clases: produce embeddings de 512 dimensiones por punto, alineados con `openai/clip-vit-base-patch32`, de modo que cualquier etiqueta textual puede asignarse por similitud coseno. Esta version concreta se ha entrenado sobre ScanNet (17 clases) y cuenta con 7,58 millones de parametros.
 
-Su relevancia radica en que combina un modelo muy ligero (7,6 M de parámetros) con la flexibilidad del aprendizaje contrastivo punto-texto, permitiendo reutilizar la misma red para vocabularios personalizados sin reentrenamiento. Es un modelo de investigación orientado a visión 3D, no un modelo de lenguaje, y su pipeline en Hugging Face no está declarado.
+Es relevante porque permite reutilizar el mismo backbone para vocabularios personalizados sin reentrenar, algo practico en robotica, escaneado de interiores y analisis de escenas 3D, donde las categorias de interes cambian por proyecto. El checkpoint se ha convertido desde el repositorio original CVMI-Lab/PLA y se distribuye con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SparseUNet16 (U-Net de convoluciones dispersas) con alineación contrastiva a CLIP |
+| Arquitectura | U-Net convolucional dispersa (SparseUNet16) con alineamiento contrastivo region-texto |
 | Parametros totales | 7.583.792 (7,6 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; procesa nubes de puntos, no secuencias de texto) |
+| Longitud de contexto | no disponible (no aplica; entrada de 8192 puntos en el ejemplo de uso) |
 | Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
-| Idiomas soportados | no disponible (el modelo no procesa lenguaje de forma generativa; usa prompts de texto via CLIP) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Canales de entrada | 6 (posición + color) |
-| Dimension de embedding | 512 (alineada con openai/clip-vit-base-patch32) |
-| Canales de caracteristicas | 16 |
-| Dataset de entrenamiento | ScanNet (20 clases) |
-| Libreria | torch-pointcloud |
+| Idiomas soportados | no disponible (modelo multimodal 3D-texto; el espacio textual depende de CLIP ViT-B/32) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria `torch-pointcloud`) |
+| Canales de entrada | 6 (posicion xyz, color RGB, normales) |
+| Dimension del embedding | 512, alineado con `openai/clip-vit-base-patch32` |
+| Caracteristicas internas | 16 |
+| Dataset de entrenamiento | ScanNet (17 clases) |
+| Descargas / likes en el Hub | 75 / 0 |
+| Tamano del repositorio | 0,0 GB (redondeado en metadatos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseño RegionPLC, presentado en el paper *RegionPLC: Regional Point-Language Contrastive Learning for Open-World 3D Scene Understanding* (CVPR 2024). La columna vertebral es una SparseUNet16, una U-Net compuesta por convoluciones dispersas que operan directamente sobre la estructura de vóxeles de la nube de puntos, lo que evita el coste de densificar el espacio 3D. La red recibe 6 canales por punto (coordenadas espaciales y color) y produce un embedding de 512 dimensiones por punto, alineado con el espacio latente del codificador de texto de CLIP (`openai/clip-vit-base-patch32`).
+El backbone es una U-Net de convoluciones dispersas con 16 canales de caracteristica y 6 canales de entrada (posicion, color y normal por punto). Sobre esa red se aplica el esquema RegionPLC: las caracteristicas de region se proyectan a un embedding de 512 dimensiones que se alinea con el espacio de texto de CLIP ViT-B/32 mediante aprendizaje contrastivo a partir de descripciones regionales generadas para cada region de la nube de puntos. En inferencia, la segmentacion abierta se resuelve comparando el embedding de cada punto con los embeddings de texto de un vocabulario arbitrario y tomando el argmax de la similitud coseno.
 
-El entrenamiento se basa en aprendizaje contrastivo región-texto: las regiones 3D se emparejan con descripciones textuales (region captions) y se optimiza la similitud entre ambos espacios, lo que permite clasificar puntos por comparación con prompts de texto en lugar de con una cabeza de clasificación fija. El checkpoint se ha convertido desde el repositorio original CVMI-Lab/PLA (licencia Apache 2.0) al formato de la librería torch-pointcloud. No se detallan en la información disponible el número de tokens, la composición exacta del dataset más allá de ScanNet ni si se aplicaron etapas de RLHF o DPO (no aplicables a este tipo de modelo).
+No se dispone de datos sobre el numero de tokens, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO (no aplica a un modelo de vision). El checkpoint procede de la conversion del modelo original de CVMI-Lab/PLA y esta entrenado exclusivamente sobre ScanNet con 17 clases, excluyendo pared, suelo y otros muebles; segun advierte la propia model card, las metricas resultantes no son comparables con las de configuraciones de 20 clases. La inferencia requiere kernels GPU (spconv y pyg-lib compilados para la version de torch y CUDA del entorno).
 
 ## Capacidades
 
-- Segmentación semántica de nubes de puntos 3D con vocabulario abierto: cada punto se etiqueta por similitud coseno con prompts de texto de una clase arbitraria.
-- Extracción de características por punto mediante `forward_features`, con 16 canales de salida.
-- Alineación multimodal punto-texto: los embeddings 3D son compatibles con el espacio de CLIP, lo que permite definir vocabularios personalizados en tiempo de inferencia.
-- Procesamiento de escenas de interior con información de color (6 canales de entrada).
-- Uso de convoluciones dispersas (requiere `spconv`) para eficiencia sobre estructuras de vóxeles.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo puramente perceptivo de visión 3D.
-- Capacidades multilingües: no disponibles como tales; los prompts de texto dependen del codificador CLIP, cuyo comportamiento multilingüe no se declara.
+- Segmentacion semantica de nubes de puntos 3D con vocabulario abierto: asigna a cada punto la etiqueta textual mas cercana en el espacio de CLIP.
+- Extraccion de caracteristicas por punto mediante `forward_features` o con `reset_classifier(num_classes=0)`, que devuelve vectores de 16 dimensiones.
+- Generacion de embeddings de 512 dimensiones alineados con `openai/clip-vit-base-patch32`, lo que permite construir clasificadores lineales o busquedas por similitud sobre ellos.
+- Definicion dinamica del vocabulario en tiempo de inferencia: basta con cambiar la lista de prompts de texto, sin reentrenar el backbone.
+- Procesamiento de nubes de puntos con atributos de posicion, color y normal (6 canales de entrada).
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: es un modelo puramente de vision 3D.
+- No dispone de modo de pensamiento, audio ni capacidades generativas.
 
 ## Casos de uso
 
-- Segmentación semántica de escenas de interior: dado un escaneo RGB-D de una habitación, el modelo etiqueta cada punto como silla, mesa, pared, etc., usando un vocabulario de prompts definido por el usuario. Es adecuado por su entrenamiento específico sobre ScanNet.
-- Construcción de mapas semánticos para robótica móvil: integrado en un pipeline de percepción, permite que un robot doméstico identifique superficies y objetos navegables en tiempo real gracias a sus 7,6 M de parámetros.
-- Anotación asistida de datasets 3D: el modelo puede preetiquetar nubes de puntos para revisión humana, reduciendo el coste de anotación en proyectos de visión 3D.
-- Prototipado de vocabularios abiertos: al no requerir reentrenamiento, permite experimentar con nuevas categorías (por ejemplo, "monitor", "teclado") simplemente cambiando los prompts de texto y midiendo la similitud con CLIP.
-- Realidad aumentada y gemelos digitales: segmentación de escenas capturadas para insertar objetos virtuales con oclusión coherente respecto a la geometría real.
-- Investigación en aprendizaje punto-texto: sirve como baseline reproducible (Apache 2.0) para comparar métodos de alineación contrastiva 3D-texto sobre ScanNet.
-- Extracción de características para tareas posteriores: el método `forward_features` permite obtener descriptores por punto de 16 canales para clasificación, detección o clustering aguas abajo.
+- Segmentacion de escenas interiores en escaneos: el modelo etiqueta cada punto de una reconstruccion de ScanNet o de un escaneo propio con un vocabulario de mobiliario definido por el usuario, aprovechando que el embedding esta alineado con CLIP y no exige reentrenamiento.
+- Robotica de interiores con categorias personalizadas: un robot puede reclasificar objetos de una escena cambiando solo la lista de prompts (por ejemplo, "chair", "table", "wall"), lo que simplifica la adaptacion a nuevos entornos.
+- Etiquetado asistido para anotacion: los embeddings de 16 o 512 dimensiones sirven como preetiquetas para acelerar el etiquetado manual de nubes de puntos en pipelines de datos.
+- Busqueda semantica en catalogos 3D: calculando embeddings por region y comparandolos con consultas de texto en el espacio de CLIP se pueden recuperar objetos o zonas de un escaneo mediante descripciones en lenguaje natural.
+- Analisis de escenas para realidad aumentada: la segmentacion por punto permite delimitar superficies y objetos sobre los que superponer contenido, con la ventaja de que el vocabulario se ajusta al caso de uso.
+- Control de calidad en capturas 3D: detectar regiones que no encajan con ninguna etiqueta del vocabulario, usando la similitud coseno maxima como medida de confianza.
+- Prototipado de investigacion en vision 3D: el checkpoint es un punto de partida ligero (7,6 M de parametros) para experimentos de segmentacion abierta y aprendizaje punto-lenguaje.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados, `verified: false`) sobre ScanNet con 20 clases:
+Resultados declarados por el autor en el model-index del Hub, sobre ScanNet con 17 clases (sin pared, suelo y otros muebles):
 
-| Metrica | Valor |
-|---|---|
-| mIoU | 60,37 |
-| mAcc | 74,67 |
-| OA | 79,93 |
+| Conjunto de datos | Metrica | Valor | Verificado |
+|---|---|---|---|
+| ScanNet (17 clases) | mIoU | 60,37 | No |
+| ScanNet (17 clases) | mAcc | 74,67 | No |
+| ScanNet (17 clases) | OA | 79,93 | No |
 
-No se han publicado en la información disponible resultados comparativos con otros modelos en la misma tabla.
+No se han publicado en la informacion disponible resultados de benchmarks frente a otros modelos comparables. La model card advierte de que estas cifras corresponden a una evaluacion de 17 clases y no son comparables con las de configuraciones de 20 clases.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 7,6 M de parámetros el modelo es muy ligero, pero el consumo real depende del número de puntos y de la resolución de vóxeles de la escena.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA suficiente para `spconv`; el modelo exige kernels solo para GPU (`model.cuda()`), por lo que no se ejecuta en CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060, 4060 o superiores, dado el reducido tamaño del modelo; la memoria vendrá dominada por la nube de puntos y las estructuras dispersas, no por los pesos.
-- Opciones de despliegue: librería `torch-pointcloud` con `spconv` y `transformers` (para el codificador CLIP); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible en la informacion proporcionada. Con 7,6 M de parametros, los pesos en precision completa ocupan del orden de decenas de MB, pero el consumo real depende del numero de puntos procesados y de las estructuras dispersas de spconv.
+- GPU recomendadas: no disponible. El ejemplo de la model card ejecuta el modelo en CUDA (`model.cuda().eval()`), ya que requiere kernels GPU.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; al necesitar spconv y pyg-lib compilados, la viabilidad depende de la version de CUDA y de la tarjeta.
+- Opciones de despliegue: la libreria `torch-pointcloud` (con `transformers` para el codificador de texto CLIP). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Dataset | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RegionPLC SparseUNet16 (este) | 7,6 M | Nube de puntos, 6 canales | ScanNet (20 clases) | Apache 2.0 | Hugging Face (torch-pointcloud) |
-| RegionPLC original (CVMI-Lab/PLA) | no disponible | Nube de puntos | ScanNet | Apache 2.0 | GitHub |
-| Alternativas de segmentación 3D open-vocabulary | no disponible | Nube de puntos | ScanNet | no disponible | no disponible |
+No se dispone en la informacion proporcionada de datos de modelos comparables (por ejemplo, otras variantes de RegionPLC o metodos de segmentacion abierta sobre ScanNet) con los que contrastar parametros, contexto, rendimiento y licencia.
 
-No se dispone en la información proporcionada de resultados de benchmarks de modelos alternativos para establecer una comparación cuantitativa fiable.
+| Modelo | Parametros | Contexto | mIoU ScanNet | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| regionplc-sparseunet16-openscene.scannet20.cvmi-lab | 7,6 M | no aplica | 60,37 (17 clases) | Apache-2.0 | Hub de Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: los resultados de benchmarks están declarados por el autor y no verificados (`verified: false`).
-- Entrenado únicamente sobre ScanNet (escenas de interior, 20 clases); el rendimiento fuera de ese dominio (exteriores, objetos industriales) no está garantizado.
-- Requiere `spconv` compilado contra la versión concreta de PyTorch y CUDA, lo que complica el despliegue y la reproducibilidad.
-- Solo se ejecuta en GPU; no hay soporte CPU documentado.
-- El etiquetado depende del codificador de texto CLIP: prompts mal formulados o vocabularios alejados del dominio de CLIP pueden degradar la precisión.
-- Riesgo de confusión entre clases geométricamente similares y de errores en regiones con oclusión o ruido de sensor.
-- No es un modelo generativo: no produce texto, no razona y no admite tool calling; no debe presentarse como un LLM.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de las dependencias (`spconv`, CLIP, torch-pointcloud) antes de producción.
-- No se documentan sesgos específicos ni evaluaciones de robustez más allá de las métricas de ScanNet.
+- Las metricas publicadas (mIoU 60,37) corresponden a una evaluacion de 17 clases sin pared, suelo y otros muebles; no deben compararse con resultados de configuraciones de 20 clases.
+- El modelo esta entrenado solo sobre ScanNet; el rendimiento fuera del dominio de escenas interiores de ese dataset no esta documentado.
+- La calidad de la segmentacion abierta depende del vocabulario de prompts y de la calidad del codificador de texto CLIP ViT-B/32 empleado; prompts mal formulados degradan la asignacion.
+- Riesgo de asignacion erronea: al usar argmax sobre similitudes coseno, todos los puntos reciben una etiqueta aunque ningun prompt sea adecuado.
+- Requiere GPU y dependencias nativas (spconv, pyg-lib) que deben compilarse para la version exacta de torch y CUDA, lo que complica el despliegue en entornos heterogeneos.
+- La licencia Apache-2.0 permite uso comercial del modelo, pero el codificador de texto CLIP y las dependencias externas tienen sus propias condiciones que deben revisarse.
+- Los resultados del model-index estan marcados como no verificados.
+- El numero de descargas (75) y de likes (0) indica un uso muy limitado, por lo que el soporte y la validacion de la comunidad son escasos.
+- No dispone de funcionalidades de generacion de texto, tool calling ni agentes; cualquier flujo conversacional debe construirse sobre otro modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/torch-pointcloud/regionplc-sparseunet16-openscene.scannet20.cvmi-lab
-- Paper RegionPLC (arXiv): https://arxiv.org/abs/2304.00962
+- Modelo en Hugging Face: https://huggingface.co/torch-pointcloud/regionplc-sparseunet16-openscene.scannet20.cvmi-lab
+- Articulo RegionPLC (arXiv:2304.00962): https://arxiv.org/abs/2304.00962
 - Repositorio original CVMI-Lab/PLA: https://github.com/CVMI-Lab/PLA
-- Librería torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
-- Guía de instalación de torch-pointcloud: https://pytorch-pointcloud.org/latest/installation/
-- Dataset ScanNet: https://github.com/ScanNet/ScanNet
+- Libreria torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
+- Guia de instalacion de PyTorch PointCloud: https://pytorch-pointcloud.org/latest/installation/
+- DOI de PyTorch PointCloud: https://doi.org/10.5281/zenodo.22159632
+- Dataset ScanNet: no disponible en la informacion proporcionada
+- Codificador de texto CLIP ViT-B/32: modelo `openai/clip-vit-base-patch32` (enlace no disponible en la informacion proporcionada)

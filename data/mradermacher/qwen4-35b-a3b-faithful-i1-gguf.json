@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Qwen4-35B-A3B-Faithful-i1-GGUF",
   "created_at": "2026-12-25T10:08:32.000Z",
-  "updated_at": "2026-12-25T15:38:06.000Z",
+  "updated_at": "2026-12-31T13:20:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "summarization",
@@ -30,14 +30,14 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 8349,
+  "downloads_30d": 8469,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
   "storage_bytes": 687573695776,
   "storage_human": "687.6 GB",
   "context_length": 1048576,
-  "base_model": "abacusai/Qwen4-35B-A3B-Faithful",
+  "base_model": "abacusai/Smaug-Qwen4-35B-A3B-Faithful",
   "formats": [
     "gguf"
   ],

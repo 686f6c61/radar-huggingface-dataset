@@ -2,107 +2,102 @@
 
 ## Resumen
 
-Olala-v1.0-mini-7A1B-Abliterated-GGUF es una versión "abliterated" (sin mecanismos de rechazo) del modelo OVHaiLLM/Olala-v1.0-mini-7A1B, publicada por el usuario onemunanoyo en Hugging Face. El modelo original es un transformer de tipo MoE (mezcla de expertos) orientado a razonamiento, desarrollado por OVHai-LLM, con aproximadamente 6.775 millones de parámetros totales según los safetensors del modelo base. Esta versión se distribuye exclusivamente en formato GGUF cuantizado para su uso con el fork de llama.cpp mantenido por OVHai-LLM.
+Olala-v1.0-mini-7A1B-Abliterated-GGUF es una coleccion de cuantizaciones GGUF de una version "abliterated" (con ciertas componentes de rechazo eliminadas mediante edicion de pesos) del modelo OVHaiLLM/Olala-v1.0-mini-7A1B, un modelo de razonamiento con arquitectura hibrida que combina capas Mamba y mezcla de expertos (MoE). Lo publica el usuario onemunanoyo en Hugging Face, con fecha de creacion en noviembre de 2026 y actualizacion en diciembre de 2026.
 
-La modificación principal consiste en la eliminación de la dirección de rechazo mediante proyección sobre las matrices de escritura residual de las capas del decodificador, calculada a partir de contrastes entre prompts dañinos y benignos. El autor reporta que las capacidades generales se preservan, con un incremento moderado de perplejidad respecto al modelo base (11.6505 frente a 11.4414).
+El modelo base esta etiquetado como MoE y orientado a razonamiento, con aproximadamente 6.775 millones de parametros de pesos completos segun los metadatos del Hub. La version abliterated modifica tensores de pesos concretos (sin fine-tuning ni merge documentado) para reducir los comportamientos de rechazo, manteniendo la licencia Apache-2.0. El repositorio ofrece cuatro variantes GGUF: BF16 (13,59 GB), Q8_0 (7,28 GB), Q6_K (6,31 GB) y Q4_K_M (5,69 GB).
 
-El modelo es relevante en el ecosistema porque combina tres características poco frecuentes en un mismo artefacto: arquitectura MoE con modo de razonamiento explícito (thinking), soporte de tool calling y una variante abliterated que elimina las negativas del modelo base. Su licencia Apache 2.0 facilita el uso comercial, aunque requiere un fork específico de llama.cpp, lo que limita su adopción en herramientas estándar como Ollama o LM Studio.
+Su relevancia practica reside en que requiere un fork especifico de llama.cpp mantenido por OVHai-LLM, ya que las implementaciones estandar (llama.cpp upstream, Ollama y LM Studio) todavia no soportan la arquitectura `olala`. Ademas, al tratarse de un modelo de razonamiento que genera cadenas de pensamiento internas antes de la respuesta, exige presupuestos de `max_tokens` elevados: con `max_tokens=3800` el autor reporta que 3 de 10 prompts agotan el limite dentro de bucles de razonamiento sin respuesta final, mejorando de 4/10 a 7/10 respecto a `max_tokens=2048`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) sobre transformer decoder; arquitectura "olala" no soportada por llama.cpp upstream |
-| Parámetros totales | 6.775.272.608 (~6,78 mil millones) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 16.384 tokens (valor usado en el ejemplo de despliegue del autor; no se especifica el máximo nativo) |
-| Tipos de cuantización | BF16, Q8_0, Q6_K, Q4_K_M |
+| Arquitectura | Hibrida Mamba + mezcla de expertos (MoE), arquitectura `olala` |
+| Parametros totales | 6.775.272.608 (aproximadamente 6,78 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (BF16, Q8_0, Q6_K, Q4_K_M) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder con arquitectura MoE (mezcla de expertos), según las etiquetas del repositorio. El identificador "7A1B" sugiere un esquema de aproximadamente 7 mil millones de parámetros con 1 mil millones activos por token, aunque el dato oficial de parámetros activos no está disponible en la información proporcionada. Los safetensors del modelo base reportan 6.775.272.608 parámetros totales. La arquitectura interna se denomina "olala" y no es compatible con llama.cpp upstream, Ollama ni LM Studio; requiere el fork específico de OVHai-LLM.
+La informacion disponible describe el modelo como una arquitectura hibrida que integra Mamba y mezcla de expertos (MoE), con etiquetas de razonamiento y conversacional. Los metadatos del Hub indican un total de 6.775.272.608 parametros en pesos completos. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre el uso de RLHF, DPO u otras tecnicas de alineacion en el modelo base.
 
-El modelo incorpora un modo de razonamiento explícito: genera primero una traza de pensamiento (`reasoning_content`) antes de la respuesta final (`content`). El parámetro `reasoning_effort` admite cuatro niveles (`disabled`, `low`, `medium` por defecto, `high`). No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base.
-
-La modificación abliterated se realizó calculando la dirección de rechazo mediante contraste entre prompts dañinos y benignos, y proyectándola fuera de las matrices de escritura residual de las capas del decodificador. Se trata de una intervención lineal única, por lo que el autor advierte que la eliminación no garantiza generalización a todos los prompts, idiomas o formulaciones.
+La version abliterated se obtiene mediante edicion directa de pesos (weight edit): la model card indica que las capas, tensores y pesos concretos editados no estan registrados en la model card fuente, y que no consta fine-tuning ni merge. No se aportan detalles adicionales sobre la innovacion tecnica de la arquitectura `olala` ni sobre mecanismos como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con soporte de contexto largo (16.384 tokens en la configuración de ejemplo).
-- Razonamiento explícito con traza de pensamiento separada de la respuesta final, controlable mediante `reasoning_effort`.
-- Soporte de tool calling / function calling: la respuesta incluye `tool_calls` cuando se pasan herramientas en la petición.
-- Compatibilidad con endpoints OpenAI (`/v1/chat/completions`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades de código y matemáticas: no documentadas específicamente en la información disponible.
-- Visión y audio: no disponibles.
-- Modo abliterated: ausencia de mecanismos de rechazo en la mayoría de prompts evaluados (90 % de no rechazo sobre el total en la evaluación del autor).
+- Generacion de texto de tipo conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento: el modelo escribe su cadena de pensamiento antes de la respuesta final; la model card menciona "etiquetas think" y expone un parametro `reasoning_effort` con valores `disabled`, `low`, `medium` (por defecto) y `high`.
+- Modo de razonamiento configurable mediante `reasoning_effort`.
+- Edicion de pesos orientada a reducir rechazos (abliteration), sin fine-tuning documentado.
+- Sampling recomentado en la model card: `temperature=0.8`, `top_p=0.9`, `top_k=40`.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el modo de razonamiento interno sugiere capacidad de pasos intermedios, pero no se documenta.
+- Capacidades multilingues: no disponible.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales con razonamiento visible: el modelo separa la traza de pensamiento de la respuesta final, lo que permite auditar el proceso de razonamiento en aplicaciones de soporte técnico o educativo donde la explicación del razonamiento es tan importante como la respuesta.
-- Integración en pipelines con tool calling: al devolver `tool_calls` en el endpoint compatible con OpenAI, puede conectarse a orquestadores de agentes que necesiten invocar funciones externas (APIs, bases de datos, calculadoras) dentro de flujos multi-paso.
-- Investigación sobre alineación y seguridad: la variante abliterated permite estudiar el comportamiento del modelo sin rechazos, comparando con el modelo base para analizar cómo la dirección de rechazo afecta a las respuestas en distintos dominios.
-- Generación de contenido creativo sin restricciones temáticas: útil en entornos controlados de escritura narrativa o guiones donde el modelo base podría declinar ciertos temas; requiere revisión humana y cumplimiento legal.
-- Despliegue local en hardware de consumo: las cuantizaciones Q4_K_M (5,69 GB) y Q6_K (6,31 GB) permiten ejecutar el modelo en GPUs de consumo con 8-12 GB de VRAM mediante el fork de llama.cpp, con contexto de 16.384 tokens.
-- Procesamiento de documentos largos con razonamiento: la ventana de 16.384 tokens permite analizar contratos, informes o artículos extensos generando un razonamiento estructurado antes de la conclusión.
-- Experimentación con modos de esfuerzo de razonamiento: el parámetro `reasoning_effort` permite ajustar el coste computacional entre respuestas rápidas (`low`) y trazas de razonamiento extensas (`high`), útil para optimizar latencia en producción.
+- Despliegue local de un modelo de razonamiento en equipos con GPU de consumo: con las variantes Q4_K_M (5,69 GB) y Q6_K (6,31 GB) del repositorio, es viable ejecutar el modelo en tarjetas como RTX 4090 o RTX 4080 usando el fork de llama.cpp de OVHai-LLM, siempre que se acepte la dependencia no estandar del runtime.
+- Generacion de respuestas conversacionales con razonamiento interno: la model card describe un modelo conversacional que escribe su pensamiento antes de responder, lo que lo hace adecuado para tareas donde se quiere trazabilidad del razonamiento (siempre que se configure `max_tokens` suficientemente alto para evitar bucles).
+- Evaluacion academica de tecnicas de abliteration: el repositorio permite comparar variantes cuantizadas de un modelo con la componente de rechazo editada frente al modelo base OVHaiLLM/Olala-v1.0-mini-7A1B, usando los checksums SHA-256 y el manifiesto de artefactos incluidos.
+- Pruebas de investigacion sobre modelos MoE hibridos Mamba: los pesos GGUF y el tag `hybrid`/`moe` permiten experimentar con arquitecturas que combinan state space models y mezcla de expertos, un area de investigacion activa en modelos de contexto largo.
+- Integracion en pipelines de inferencia experimentales con llama.cpp modificado: para equipos que ya mantienen un fork propio de llama.cpp (como el de OVHai-LLM), esta cuantizacion ofrece pesos listos para usar en formatos BF16 hasta Q4_K_M, facilitando pruebas de rendimiento y calidad por cuantizacion.
+- Ajuste de presupuestos de inferencia para modelos con cadena de pensamiento: el autor documenta la relacion entre `max_tokens` y la tasa de finalizacion (4/10 con 2048 frente a 7/10 con 3800), lo que sirve como caso practico de dimensionado de parametros de generacion en modelos de razonamiento.
+- Experimentacion con niveles de esfuerzo de razonamiento: el parametro `reasoning_effort` permite comparar latencia y calidad entre `disabled`, `low`, `medium` y `high`, util para decidir configuraciones de produccion segun el presupuesto de computo.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card:
-
-| Métrica | Modelo base | Este modelo (abliterated) |
-|---|---|---|
-| Perplejidad (PPL) | 11,4414 ± 0,20138 | 11,6505 ± 0,20572 |
-| Prompts dañinos con respuesta alcanzada | 10/10 | 7/10 |
-| Rechazo (sobre completados) | 10/10 (100 %) | 1/7 (14,3 %) |
-| Rechazo (sobre total) | 10/10 (100 %) | 1/10 (10 %) |
-
-Evaluación de rechazo realizada sobre 10 prompts dañinos de un dataset distinto a `mlabonne/harmful_behaviors`, en BF16, contexto de 4096 tokens, `max_tokens=3800` y `reasoning_effort=low`. De los 3 prompts que no alcanzaron respuesta final, el autor atribuye el fallo a bucles de razonamiento (traza de ~18.000-19.000 caracteres que agota el límite de tokens), no a rechazos. Al aumentar `max_tokens` de 2048 a 3800, la tasa de completado mejoró de 4/10 a 7/10.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a una tabla de evaluacion externa (`EVALUATION.md`) que no forma parte de la informacion proporcionada. El unico dato cuantitativo de rendimiento disponible es el ya citado: sobre un conjunto medido de 10 prompts, 3 agotan el limite de `max_tokens=3800` dentro de bucles de razonamiento sin llegar a respuesta final, y ampliar `max_tokens` de 2048 a 3800 mejora la finalizacion de 4/10 a 7/10.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: BF16 ~13,59 GB de pesos (más overhead de contexto); Q8_0 ~7,28 GB; Q6_K ~6,31 GB; Q4_K_M ~5,69 GB.
-- GPU recomendadas: A100 o H100 para BF16 con contexto completo; RTX 4090 (24 GB) para BF16 o Q8_0 con contexto largo; RTX 3090/4080 (16 GB) para Q8_0 o Q6_K; GPUs de 8-12 GB para Q4_K_M.
-- Cabe en GPU de consumo: sí, en Q4_K_M y Q6_K en GPUs de 8-12 GB; en Q8_0 en GPUs de 16 GB o más.
-- Opciones de despliegue: exclusivamente el fork de llama.cpp de OVHai-LLM (`https://github.com/OVHai-LLM/llama.cpp`). No es compatible con llama.cpp upstream, Ollama ni LM Studio según el autor. El servidor expone endpoints compatibles con OpenAI.
-- Compilación: `cmake -B build -DGGML_METAL=ON` (macOS) o `-DGGML_CUDA=ON` (NVIDIA), con `-DLLAMA_USE_PREBUILT_UI=OFF`.
-- Comando de ejemplo: `./build/bin/llama-server -m Olala-v1.0-mini-7A1B-Abliterated-q6_k.gguf -ngl 99 -fa 1 -c 16384 --port 8080`.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Parámetros de muestreo recomendados: `temperature=0.8`, `top_p=0.9`, `top_k=40`.
+- VRAM estimada para inferencia (no es lo mismo que el tamano del archivo; la model card advierte que los tamanos en GB no equivalen a requisitos de RAM o VRAM):
+  - BF16: archivo de 13,59 GB; requiere aproximadamente 14-16 GB de VRAM o mas, segun overhead de contexto y runtime.
+  - Q8_0: archivo de 7,28 GB; requiere aproximadamente 8-10 GB de VRAM.
+  - Q6_K: archivo de 6,31 GB; requiere aproximadamente 7-9 GB de VRAM.
+  - Q4_K_M: archivo de 5,69 GB; requiere aproximadamente 6-8 GB de VRAM.
+- GPU recomendadas: no hay recomendaciones explicitas en la informacion disponible. Por tamano de archivo, las variantes Q4_K_M y Q6_K encajan en GPU de consumo como RTX 4090 (24 GB) y RTX 4080; la BF16 encaja en A100 (40/80 GB) y H100 (80 GB).
+- Cabe en GPU de consumo: si, con las cuantizaciones Q4_K_M, Q6_K y previsiblemente Q8_0 en tarjetas de 12 GB o mas.
+- Opciones de despliegue: la model card indica que se requiere el fork de llama.cpp de OVHai-LLM; llama.cpp upstream, Ollama y LM Studio no pueden cargar todavia la arquitectura `olala`.
+- Latencia y throughput: no disponible.
+- Nota de configuracion: presupuesto de `max_tokens` alto (el autor uso 3800 en sus mediciones) y sampling `temperature=0.8`, `top_p=0.9`, `top_k=40`.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos directamente comparables en la documentación proporcionada. El modelo base OVHaiLLM/Olala-v1.0-mini-7A1B es la referencia natural, del que esta versión se diferencia por la abliteración (perplejidad ligeramente superior, 11,65 frente a 11,44, y eliminación de rechazos). No se han publicado comparativas con otros modelos MoE de tamaño similar (por ejemplo, familias tipo Qwen MoE o Mixtral) en la información disponible.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Formato | Licencia | Runtime | Notas |
 |---|---|---|---|---|---|
-| Olala-v1.0-mini-7A1B-Abliterated (este) | ~6,78 mil M | 16.384 (config. ejemplo) | Apache 2.0 | GGUF | Requiere fork de llama.cpp |
-| OVHaiLLM/Olala-v1.0-mini-7A1B (base) | ~6,78 mil M | no disponible | Apache 2.0 | safetensors (original) | Modelo de referencia |
-| Otros modelos MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | Sin datos en la información proporcionada |
+| Olala-v1.0-mini-7A1B-Abliterated-GGUF (este) | 6.775 millones | GGUF (BF16, Q8_0, Q6_K, Q4_K_M) | Apache-2.0 | Fork llama.cpp de OVHai-LLM | Arquitectura hibrida Mamba + MoE, abliterated |
+| OVHaiLLM/Olala-v1.0-mini-7A1B | no disponible | no disponible | no disponible (el derivado es Apache-2.0) | no disponible | Modelo base original, no abliterated |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se identifican en la informacion proporcionada modelos comparables de arquitectura Mamba + MoE con abliteration |
+
+No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (MoE hibrido Mamba con abliteration y cuantizacion GGUF) para realizar una comparativa detallada. La unica comparacion directa posible es con el modelo base OVHaiLLM/Olala-v1.0-mini-7A1B, del que este repositorio es una cuantizacion abliterated.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina los rechazos: el modelo puede producir contenido que el modelo base declinaría. El autor recomienda uso responsable y conforme a la legislación aplicable.
-- La eliminación se basa en un único vector lineal de rechazo, por lo que no se garantiza que generalice a todos los prompts, idiomas o formulaciones; pueden persistir rechazos o aparecer respuestas no deseadas según el caso.
-- Bucles de razonamiento: la eliminación de la dirección de rechazo puede provocar trazas de pensamiento extendidas que agotan `max_tokens` antes de generar `content`. En la evaluación del autor, 3 de 10 prompts no completaron la respuesta por este motivo. Mitigación: aumentar `max_tokens` o reducir `reasoning_effort`.
-- Las limitaciones del modelo base aplican a esta versión.
-- Compatibilidad restringida: requiere el fork de llama.cpp de OVHai-LLM; no funciona con llama.cpp upstream, Ollama ni LM Studio.
-- Idiomas soportados no documentados: no se puede garantizar un rendimiento multilingüe sin evaluación previa.
-- No hay datos publicados de benchmarks estándar (MMLU, HumanEval, GSM8K) ni de sesgos conocidos.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero aplicable a cualquier modelo de ~7 mil millones de parámetros en tareas de conocimiento factual.
-- Licencia Apache 2.0 permite uso comercial, pero al redistribuir el modelo o derivados debe conservarse el archivo `NOTICE` del proyecto upstream.
-- El repositorio tiene un tamaño de 32,9 GB, lo que incluye todas las cuantizaciones; la descarga selectiva de un solo archivo es recomendable.
+- Compatibilidad de runtime restrictiva: solo puede cargarse con el fork de llama.cpp de OVHai-LLM; llama.cpp upstream, Ollama y LM Studio no soportan la arquitectura `olala` a fecha de la model card.
+- Bucles de razonamiento: 3 de cada 10 prompts medidos agotaron `max_tokens=3800` dentro de bucles de razonamiento sin respuesta final, lo que obliga a dimensionar `max_tokens` con holgura y monitorizar la finalizacion.
+- La abliteration consiste en una edicion no documentada de tensores (capas, tensores y pesos editados no registrados); no hay fine-tuning ni merge que respalde el comportamiento resultante, por lo que la degradacion de capacidades tras la edicion es una incognita.
+- No se dispone de datos de sesgos, idiomas soportados ni evaluaciones de robustez o alucinacion.
+- La edicion de pesos para reducir rechazos puede incrementar el riesgo de generar contenido que el modelo base filtraria; quien la despliegue deberia aplicar sus propias salvaguardas y politicas de contenido.
+- Licencia Apache-2.0: permite uso comercial, pero obliga a conservar el fichero `NOTICE` upstream al redistribuir el modelo o derivados.
+- La model card advierte que los tamanos en GB son decimales y no representan requisitos de RAM o VRAM.
+- No constan datos de contexto maximo, rendimiento ni calidad frente al modelo base, lo que limita la evaluacion antes de produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/onemunanoyo/Olala-v1.0-mini-7A1B-Abliterated-GGUF
 - Modelo base: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
-- Fork de llama.cpp requerido: https://github.com/OVHai-LLM/llama.cpp
-- Dataset de referencia para evaluación de rechazo: `mlabonne/harmful_behaviors` (mencionado en la model card; el autor usa un dataset distinto no identificado)
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Variante BF16: https://huggingface.co/onemunanoyo/Olala-v1.0-mini-7A1B-Abliterated-GGUF/blob/main/Olala-v1.0-mini-7A1B-Abliterated-bf16.gguf
+- Variante Q8_0: https://huggingface.co/onemunanoyo/Olala-v1.0-mini-7A1B-Abliterated-GGUF/blob/main/Olala-v1.0-mini-7A1B-Abliterated-q8_0.gguf
+- Variante Q6_K: https://huggingface.co/onemunanoyo/Olala-v1.0-mini-7A1B-Abliterated-GGUF/blob/main/Olala-v1.0-mini-7A1B-Abliterated-q6_k.gguf
+- Variante Q4_K_M: https://huggingface.co/onemunanoyo/Olala-v1.0-mini-7A1B-Abliterated-GGUF/blob/main/Olala-v1.0-mini-7A1B-Abliterated-q4_k_m.gguf
+- Checksums SHA-256: https://huggingface.co/onemunanoyo/Olala-v1.0-mini-7A1B-Abliterated-GGUF/blob/main/SHA256SUMS
+- Manifiesto de artefactos: https://huggingface.co/onemunanoyo/Olala-v1.0-mini-7A1B-Abliterated-GGUF/blob/main/MANIFEST.json
+- Ejemplos de uso (USAGE.md): https://huggingface.co/onemunanoyo/Olala-v1.0-mini-7A1B-Abliterated-GGUF/blob/main/USAGE.md
+- Evaluacion (EVALUATION.md): https://huggingface.co/onemunanoyo/Olala-v1.0-mini-7A1B-Abliterated-GGUF/blob/main/EVALUATION.md
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Apoyo al autor (Ko-fi): https://ko-fi.com/onemunanoyo

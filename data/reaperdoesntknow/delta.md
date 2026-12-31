@@ -1,88 +1,84 @@
 # reaperdoesntknow/delta
 
 ## Resumen
+delta es un checkpoint de lenguaje de la familia TAMELM, publicado por el usuario reaperdoesntknow en Hugging Face. Se trata de un modelo de investigacion con arquitectura propia (`tamelm_two_axis`) que combina atencion enrutada, atencion de profundidad y una mezcla de expertos (MoE) sin descarte de tokens. El repositorio incluye los pesos, la configuracion, el tokenizador y el codigo de implementacion (`modeling_tamelm.py`), con un total declarado de 410.256.184 parametros en los metadatos del Hub.
 
-**delta** es un checkpoint de un modelo de lenguaje de arquitectura propia denominada TAMELM, publicado por el usuario reaperdoesntknow en Hugging Face. Se presenta explicitamente como un modelo de investigacion conceptual ("research concept model") que explora una configuracion arquitectonica concreta: atencion enrutada, atencion de profundidad y un mixture-of-experts sin descarte de tokens (dropless MoE). No es una arquitectura nativa de Transformers: el repositorio incluye codigo propio (`modeling_tamelm.py`) cargado mediante `auto_map` con ejecucion remota.
+El modelo ocupa 4,9 GB en el repositorio y declara una longitud maxima de secuencia de 1024 tokens y un vocabulario de 49152 entradas. Su interes es principalmente arquitectonico: explora una configuracion concreta de atencion y MoE en 28 capas, y sirve como base para estudiar esa implementacion, no como un modelo listo para produccion. La model card advierte explicitamente de que no hay receta de entrenamiento ni evaluacion reproducible publicadas.
 
-El checkpoint tiene 410.256.184 parametros registrados en los metadatos del Hub, 28 capas, dimension de embedding de 512, 16 cabezas de consulta y 2 cabezas de clave/valor, con 4 expertos y top-k 2. La longitud maxima de secuencia configurada es de 1024 tokens y el vocabulario es de 49152 tokens. El repositorio ocupa 4,9 GB y acumula 2550 descargas, sin likes.
-
-Su relevancia es fundamentalmente experimental: sirve para estudiar una variante arquitectonica concreta, no como modelo listo para produccion. El autor no documenta receta de entrenamiento, datos, numero de tokens, proceso de evaluacion ni resultados de benchmarks, y no declara licencia.
+No se declara licencia, idiomas, regimen de entrenamiento ni resultados de benchmarks, por lo que cualquier uso en aplicaciones reales exige verificacion independiente y contactar con el autor para confirmar los terminos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TAMELM (`tamelm_two_axis`), transformer con atencion enrutada y atencion de profundidad; MoE dropless |
+| Arquitectura | TAMELM (`tamelm_two_axis`), transformers con codigo propio; 28 capas, dimension de embedding 512, 16 cabezas de consulta y 2 de clave/valor |
 | Parametros totales | 410.256.184 (metadatos del Hub) |
-| Parametros activos | no disponible (configuracion MoE con 4 expertos y top-k 2; no se publica el recuento activo) |
-| Longitud de contexto | 1024 tokens (maximo de secuencia configurado) |
-| Tipos de cuantizacion | no disponible (el autor no publica variantes cuantizadas; dtype configurado float32) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible (el autor no declara licencia en el repositorio) |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (MoE con 4 expertos y top-k 2; dimension oculta de experto 2048, pero sin recuento activo publicado) |
+| Longitud de contexto | 1024 tokens (maximo configurado) |
+| Tipos de cuantizacion | no disponible (dtype configurado en float32; no se publican artefactos cuantizados) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors, con codigo custom (`modeling_tamelm.py`), `config.json` y tokenizador incluidos |
 
-Otros parametros de configuracion publicados: dimension de embedding 512, 16 cabezas de consulta, 2 cabezas de clave/valor, 28 capas, 4 expertos con top-k 2, dimension oculta de experto 2048, modo de profundidad `attention` con dimension 512, 4 cabezas de profundidad y 16 slots de profundidad, backend de atencion `flex`, backend de expertos `grouped`, vocabulario de 49152 tokens, `use_cache` en `false` y version de Transformers registrada 5.5.0.
+Otros datos de configuracion: modo de profundidad `attention`, dimension de profundidad 512, 4 cabezas de profundidad, 16 slots de profundidad, backend de atencion `flex`, backend de expertos `grouped`, version de Transformers registrada 5.5.0 y `use_cache` en `false`.
 
 ## Arquitectura y entrenamiento
+El modelo se construye sobre una arquitectura TAMELM de dos ejes con 28 capas y dimension de embedding 512. Incluye atencion enrutada, atencion de profundidad (con 4 cabezas, dimension 512 y 16 slots) y una mezcla de expertos dropless con 4 expertos, seleccion top-k de 2 y dimension oculta de 2048 por experto. La implementacion incorpora alternativas densas de referencia y aceleracion opcional mediante CUDA FlexAttention y Triton grouped-GEMM, cuya compatibilidad depende del runtime, el hardware y las versiones instaladas.
 
-TAMELM es una arquitectura de transformer modificada con dos mecanismos diferenciados: atencion enrutada (routed attention) y atencion de profundidad (depth attention) con 16 slots y 4 cabezas, ademas de un mixture-of-experts sin descarte de tokens (dropless MoE) con 4 expertos, top-k 2 y dimension oculta de 2048 por experto. La configuracion usa atencion con backend FlexAttention y GEMM agrupado para los expertos, con alternativas densas/de referencia implementadas en el codigo. El `use_cache` esta desactivado en la configuracion publicada.
-
-El autor indica explicitamente que el repositorio no documenta una receta de entrenamiento completa ni un informe de evaluacion reproducible: no se especifican datasets ni sus licencias, preprocesado, duracion o numero de tokens de entrenamiento, hiperparametros de optimizador, hardware ni criterios de seleccion de checkpoint. Tampoco hay constancia de RLHF, DPO u otros metodos de alineacion. El dtype configurado es metadata de exportacion, no precision de entrenamiento.
+No hay informacion sobre el conjunto de datos de entrenamiento, el numero de tokens procesados, la composicion del corpus, tecnicas de ajuste como RLHF o DPO, la duracion del entrenamiento ni los criterios de seleccion de checkpoints. La model card indica que tampoco existe un informe de evaluacion reproducible que acompane al repositorio.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva (pipeline `text-generation`).
-- Exploracion de una arquitectura experimental con atencion enrutada, atencion de profundidad y MoE dropless.
-- Carga mediante codigo propio (`AutoConfig` y `AutoModelForCausalLM` mapeados a `TAMEConfig` y `TAMELM` en `modeling_tamelm.py`).
-- Aceleracion opcional con CUDA FlexAttention y Triton grouped-GEMM, sujeta a compatibilidad de runtime, hardware y paquetes instalados.
-- Soporte de tool calling, agentes, razonamiento multi-paso, vision, audio o modo de pensamiento: no disponible; el autor no atribuye ninguna de estas capacidades al checkpoint.
-- Capacidades multilingues: no disponibles; no se declaran idiomas soportados.
+- Generacion de texto autoregresiva mediante una interfaz compatible con `AutoModelForCausalLM` de Transformers.
+- Ejecucion de una arquitectura experimental de mezcla de expertos con enrutado top-2 sobre 4 expertos.
+- Uso de atencion enrutada y atencion de profundidad segun la configuracion publicada.
+- Soporte de atencion FlexAttention y grouped-GEMM en CUDA cuando el entorno lo permite.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- No se documentan capacidades de vision, audio ni modalidades distintas del texto.
+- No se ha declarado cobertura multilingue; se desconoce el idioma de entrenamiento.
 
 ## Casos de uso
-
-- Estudio de atencion enrutada y atencion de profundidad: el checkpoint permite inspeccionar el comportamiento de los 16 slots de profundidad y 4 cabezas de profundidad con una configuracion concreta de 28 capas y dimension 512, util en investigacion arquitectonica comparada.
-- Investigacion de MoE dropless: con 4 expertos y top-k 2 sin descarte de tokens, sirve como banco de pruebas para medir efectos de enrutamiento en tareas de lenguaje a pequena escala.
-- Validacion de implementaciones de FlexAttention y Triton grouped-GEMM: el repositorio incluye alternativas densas/de referencia, lo que permite contrastar el backend acelerado frente al de referencia en igualdad de condiciones.
-- Reproduccion de artefactos de investigacion: al fijar una revision del repositorio y cargar `config.json`, los pesos safetensors y el tokenizador, se puede replicar un entorno de carga controlado para auditorias de codigo y configuracion.
-- Pruebas de ventana de contexto corta: con un limite configurado de 1024 tokens, es adecuado para experimentos controlados sobre comportamiento en contextos breves y su degradacion al acercarse al limite.
-- Evaluacion interna de sesgos, memorizacion y seguridad previa a uso experimental: el autor recomienda evaluar accuracy, sesgo, memorizacion y seguridad antes de usar ninguna salida; el modelo sirve como objeto de esas pruebas en laboratorio.
+- Investigacion sobre arquitecturas nuevas: comprobar el comportamiento de la atencion enrutada, la atencion de profundidad y el MoE dropless con 4 expertos y top-2 en un modelo de 410 millones de parametros.
+- Reproduccion de configuraciones MoE pequenas: servir como referencia para experimentar con recuentos reducidos de expertos y evaluar el coste de memoria.
+- Estudio de implementaciones custom en Transformers: analizar el codigo `modeling_tamelm.py` y su mapeo `auto_map` para entender como se integra una arquitectura no estandar.
+- Pruebas de carga y compatibilidad de backends: verificar que el checkpoint carga con el codigo propio y que los caminos de FlexAttention y grouped-GEMM funcionan en el hardware disponible.
+- Generacion de texto de corta longitud: probar los pesos en prompts de hasta 1024 tokens en un entorno de laboratorio con evaluacion manual, dado que no hay datos de calidad.
+- Desarrollo de evaluaciones propias: usar el modelo como objeto de benchmarks de sesgo, memorizacion y seguridad, ya que el autor no publica metricas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El autor afirma explicitamente que el repositorio no documenta un informe de evaluacion reproducible ni puntuaciones comparativas, y advierte que los nombres de arquitectura y los campos de configuracion describen la implementacion, no una habilidad de razonamiento ni un rendimiento demostrados.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible como medicion. Orientativamente, con 410.256.184 parametros en float32 los pesos ocupan aproximadamente 1,64 GB (410 M x 4 bytes), mas overhead de activaciones, estado de atencion y buffers de FlashAttention/FlexAttention y de los expertos agrupados.
-- GPU recomendadas: no disponible; el autor no indica hardware de referencia. El codigo contempla aceleracion CUDA opcional, no obligatoria.
-- Cabe en GPU de consumo: no confirmado; por tamano de pesos en float32 el limite principal es el overhead de runtime y las dependencias de Triton/FlashAttention, no el volumen de pesos. No hay receta de inferencia validada de extremo a extremo para esta model card y el autor no ofrece garantia de inferencia independiente del hardware.
-- Opciones de despliegue: carga mediante Transformers con `trust_remote_code=True` (codigo propio) y version de Transformers registrada 5.5.0. No se publican integraciones con vLLM, llama.cpp, Ollama o TGI, ni formatos GGUF.
-- Latencia y throughput: no disponibles. `use_cache` esta desactivado en la configuracion publicada, lo que previsiblemente penaliza la decodificacion autoregresiva; no se publican mediciones.
+- VRAM estimada: con 410 millones de parametros en float32, los pesos ocupan aproximadamente 1,6 GB; el repositorio completo (4,9 GB) incluye artefactos adicionales. No se publican variantes cuantizadas.
+- En memoria de ejecucion hay que anadir estados intermedios de atencion y del MoE, por lo que conviene disponer de holgura por encima del peso puro.
+- GPU recomendadas: no hay recomendaciones del autor. El modelo cabe teoricamente en GPUs consumer modestas por tamano, pero el uso de FlexAttention y Triton grouped-GEMM depende de que existan kernels compatibles en la GPU y en la version de CUDA instalada.
+- Compatibilidad consumer: no verificada; no se ha validado una receta de carga y generacion completa.
+- Opciones de despliegue: Transformers con `trust_remote_code` y codigo propio del repositorio. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el soporte para codigo custom en esos runtimes no esta garantizado.
+- Latencia y throughput: no disponibles. La configuracion fija `use_cache` en `false`, lo que empeora el rendimiento en generacion autoregresiva salvo que se modifique.
 
 ## Comparativa con modelos similares
 
-No disponible. El autor no identifica modelos comparables ni publica resultados que permitan comparar con alternativas de tamano similar; las configuraciones de la familia TAMELM que menciona varian en tamano y setup y deben evaluarse individualmente.
-
-| Modelo | Parametros | Contexto | Licencia | Resultados | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Benchmarks |
 |---|---|---|---|---|---|
-| reaperdoesntknow/delta | 410.256.184 | 1024 | no disponible | no disponibles | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| delta (reaperdoesntknow) | 410 M | 1024 | no disponible | Hugging Face, codigo custom | no disponibles |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No hay informacion suficiente en la fuente para establecer comparaciones cuantitativas con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles; el autor no reporta evaluacion de sesgo y recomienda evaluar sesgo y memorizacion antes de usar salidas en cualquier aplicacion.
-- Riesgo de alucinacion: el autor advierte que las salidas pueden ser incorrectas, sesgadas o inseguras y que no deben usarse sin verificacion independiente en decisiones relevantes.
-- Limitaciones de contexto e idioma: ventana configurada de 1024 tokens (un limite configurado no implica calidad probada en contexto largo); no se declaran idiomas soportados.
-- Restricciones de licencia: no hay licencia de modelo declarada en el repositorio; el autor indica que no asigna una nueva ni la infiere de backbone, framework o dependencia. Confirmar terminos con el propietario antes de redistribuir o desplegar.
-- Codigo propio no auditado: la carga requiere ejecucion remota de `modeling_tamelm.py`; revisar la implementacion antes de habilitar `trust_remote_code` y fijar una revision del repositorio para reproducibilidad.
-- Dependencias no bloqueadas: la version de Transformers 5.5.0 es metadata de exportacion, no un lockfile probado.
-- Sin receta de entrenamiento ni evaluacion: no hay datos, numero de tokens, hiperparametros, hardware ni benchmarks publicados; no hay garantia de inferencia independiente del hardware ni receta validada de carga y generacion.
-- `use_cache` desactivado en la configuracion: esperar mayor coste de decodificacion por token.
-- No apto para produccion sin validacion propia: el autor no asume afirmaciones de producción-readiness.
+- No se declara licencia en el repositorio; redistribucion y uso comercial requieren confirmacion con el propietario.
+- No hay receta de entrenamiento especificada: se desconocen datasets, licencias de datos, numero de tokens y duracion.
+- No existen resultados de benchmarks ni evaluaciones comparativas que respalden calidad o rendimiento.
+- Riesgo de alucinacion y de contenido incorrecto, sesgado o inseguro, propio de un modelo sin evaluacion publicada.
+- La longitud de contexto de 1024 tokens es una configuracion, no una calidad de contexto largo demostrada.
+- El modelo requiere ejecucion de codigo remoto (`trust_remote_code`), con el riesgo asociado; conviene fijar una revision del repositorio.
+- La version de Transformers registrada (5.5.0) es metadato de exportacion, no un bloqueo de dependencias completamente probado.
+- Los backends FlexAttention y Triton grouped-GEMM solo funcionan con entorno, hardware y paquetes compatibles.
+- `use_cache` esta desactivado en la configuracion publicada, lo que penaliza la generacion de secuencias largas.
+- No se conoce el soporte idiomatico, ni en que idiomas el modelo tiene competencia real.
+- Existen numerosas configuraciones certificadas por el autor bajo la misma familia TAMELM; cada checkpoint debe evaluarse por separado.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/delta
-- Ficheros del repositorio: https://huggingface.co/reaperdoesntknow/delta/tree/main
-- Configuracion publicada: https://huggingface.co/reaperdoesntknow/delta/blob/main/config.json
-- Implementacion del modelo: https://huggingface.co/reaperdoesntknow/delta/blob/main/modeling_tamelm.py
+- [Modelo en Hugging Face](https://huggingface.co/reaperdoesntknow/delta)
+- [Archivos del repositorio](https://huggingface.co/reaperdoesntknow/delta/tree/main)
+- [Configuracion publicada](https://huggingface.co/reaperdoesntknow/delta/blob/main/config.json)
+- [Implementacion del modelo](https://huggingface.co/reaperdoesntknow/delta/blob/main/modeling_tamelm.py)

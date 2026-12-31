@@ -2,110 +2,104 @@
 
 ## Resumen
 
-Moon-Beam 2 · 8B-A1B · Research MLX 8-bit es una build experimental en cuantizacion 8-bit para Apple MLX de la primera iteracion de Moon-Beam 2, publicada por el usuario tablinum. Se trata de un modelo de tipo mixture-of-experts (MoE) con unos 8.000 millones de parametros totales y aproximadamente 1.000 millones activos, disenado especificamente para ejecutarse en Macs con Apple silicon mediante MLX y Metal.
+Moon-Beam 2 · 8B-A1B · Research MLX 8-bit es una build experimental de cuantización en 8 bits para MLX, el framework de Apple para Apple silicon, del modelo MoE Moon-Beam 2 (8B de parámetros totales, ~1B activos) desarrollado por tablinum. El paquete ocupa 8,87 GB en dos ficheros safetensors y expone una ventana de contexto de 131.072 tokens.
 
-El modelo parte de Moon-Beam 1 y le aplica un pequeno adaptador (0,29 % de los parametros) entrenado sobre 14 millones de tokens para que las capas intermedias se ejecuten dos veces. La build pesa 8,87 GB en dos ficheros safetensors y soporta una ventana de contexto de 131.072 tokens. Su interes principal es documental y cientifico: conserva las pesas del primer experimento, que sirvio de base para las etapas posteriores de entrenamiento con el bucle de capas duplicadas.
+No se trata de la release final, sino de la primera fase del experimento Moon-Beam 2: un adaptador pequeño (0,29 % de los parámetros) entrenado sobre Moon-Beam 1 durante 14M de tokens para que las capas intermedias se ejecutasen dos veces. El resultado mostró cambios mínimos, y por eso esta build ejecuta esas capas una sola vez. El autor recomienda usar la build MLX 8-bit terminada (misma huella de memoria, 3,1M tokens de contexto) para uso diario, y mantiene esta página para reproducir el experimento.
 
-El autor etiqueta esta pagina como research preview y recomienda no usarla en produccion; la version final (con contexto de 3,1 millones de tokens) se distribuye en una pagina distinta. El modelo esta liberado bajo licencia MIT.
+Su relevancia es acotada pero concreta: es un caso de estudio reproducible sobre inferencia MoE en Apple silicon con decodificación de "thinking" activada por defecto, y sirve como referencia de cómo se empaquetan pesos MLX 8-bit con cuantización afín de grupo 64.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida (tag `bailing_hybrid`), variante de Moon-Beam 1 con adaptador para duplicar capas intermedias |
-| Parametros totales | 8B (unos 8.000 millones) |
-| Parametros activos | ~1B (A1B) |
+| Arquitectura | MoE (tag `bailing_hybrid`), capas intermedias ejecutadas una vez en esta build |
+| Parametros totales | 8B (nomenclatura 8B-A1B; recuento sin verificar, no inferir tamaño de pesos) |
+| Parametros activos | ~1B (según nomenclatura A1B del autor) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | 8-bit affine, group size 64 (MLX); tambien existe version MLX 4-bit en otra pagina |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantizacion | 8-bit afín (affine) con group size 64; existe variante MLX 4-bit en otro repo |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX), 8,87 GB en dos archivos |
-| Libreria | mlx-lm (>= 0.32) |
-| Tamano del repositorio | 8,9 GB |
-| Modelo base | tablinum/Moon-Beam-2-8B-A1B-Research |
+| Formato de pesos | MLX (safetensors en dos shards, 8,87 GB), librería `mlx` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una variante MoE hibrida identificada con el tag `bailing_hybrid`, derivada de Moon-Beam 1, con un adaptador adicional que permite ejecutar las capas intermedias dos veces. En esta build el bucle de duplicacion se aplica solo una vez: el adaptador se entreno sobre 14 millones de tokens, pero los resultados de evaluacion mostraron que duplicar las capas intermedias apenas alteraba el rendimiento, lo que motivo que las etapas posteriores reentrenaran todos los pesos con el bucle activado.
+El modelo es una mezcla de expertos (MoE) etiquetada como `bailing_hybrid` en los metadatos de Hugging Face, con 8B de parámetros totales y aproximadamente 1B activos por token. Esta build concreta corresponde al primer experimento de la familia Moon-Beam 2: se entrenó un adaptador que representa el 0,29 % de los parámetros de Moon-Beam 1 sobre 14M de tokens, con el objetivo de que las capas intermedias se ejecutasen dos veces (dos pasadas por el mismo bloque). Los pesos resultantes se cuantizaron después a 8 bits afín con grupo de 64 para MLX.
 
-La cuantizacion aplicada en este repositorio es 8-bit affine con group size 64, generando un peso total de 8,87 GB en dos safetensors. No se detallan en la informacion disponible el numero de tokens totales del preentrenamiento original de Moon-Beam 1, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones especificas mas alla del bucle de capas intermedias (layer looping).
+El experimento no prosperó: ejecutar dos veces las capas intermedias apenas movió las métricas, de modo que esta build las ejecuta una vez. La evolución posterior de la familia pasó por un checkpoint completo (entrenamiento de los 8B parámetros con el bucle activo durante 2.278 pasos, ~300M tokens) y una fase final de contexto largo entrenada con secuencias de 384K tokens que alcanza 3,1M de tokens de ventana. No se detallan en la información disponible la composición exacta del dataset, ni si hubo RLHF/DPO, ni innovaciones técnicas más allá del bucle de capas y la plantilla de chat con modo "thinking".
 
 ## Capacidades
 
-- Generacion de texto en ingles con soporte conversacional (pipeline `text-generation`).
-- Modo de razonamiento activado por defecto mediante etiquetas think, desactivable con `enable_thinking: false` en la plantilla de chat.
-- Ventana de contexto larga de hasta 131.072 tokens.
-- Tareas de matematicas basicas (el ejemplo de la model card es `17 * 23`), con modo de razonamiento que puede extenderse hasta 32.768 tokens de generacion.
-- Aparente capacidad en tareas de razonamiento y preguntas de opcion multiple, inferida por los benchmarks reportados en el adaptador (ARC-Challenge, MMLU, GSM8K), aunque no medidos sobre esta build concreta.
-- Soporte de servidor API estilo OpenAI (mlx_lm.server), adecuado para integraciones conversacionales.
-- No se declaran capacidades de vision, audio, tool calling ni uso de agentes en la informacion disponible.
+- Generación de texto en inglés con modo "thinking" activado por defecto (etiquetas think), desactivable mediante `chat_template_kwargs` o `--chat-template-args`.
+- Conversación multi-turno mediante `chat_template.jinja`; el pipeline declarado es `text-generation` y el tag incluye `conversational`.
+- Aritmética básica y tareas de razonamiento de tipo ARC-Challenge, MMLU y GSM8K (medidas sobre el adaptador, no sobre esta build).
+- Ventana de contexto de 131.072 tokens para entradas largas.
+- Inferencia local en Apple silicon mediante Metal/MLX, con servidor compatible con la API de OpenAI (`mlx_lm.server`).
+- No se documentan tool calling, function calling, capacidades de agente, visión, audio ni multilingüismo más allá del inglés.
 
 ## Casos de uso
 
-- Experimentacion en Mac con Apple silicon: la build esta pensada para reproducir el primer experimento de Moon-Beam 2 sobre MLX, verificando el efecto de duplicar capas intermedias en una maquina de escritorio.
-- Servidor local de inferencia conversacional: `mlx_lm.server` expone una API compatible con OpenAI en `http://127.0.0.1:8000/v1`, util para prototipar clientes sin salir del entorno local.
-- Investigacion sobre layer looping en MoE: el adaptador documenta el impacto de ejecutar capas dos veces frente a una, y esta build lo materializa en pesos cuantizados para validar hipotesis de eficiencia.
-- Generacion de texto de proposito general en ingles: el modelo mantiene un pipeline `text-generation` funcional, apto para prompts simples de matematicas, definiciones o redaccion corta con el modo think activado.
-- Comparacion de cuantizaciones: al existir variantes MLX 4-bit, GGUF, NPU y NVFP4 de la misma etapa experimental, este repositorio permite medir diferencias de calidad y velocidad entre formatos.
-- Reproduccion de la trayectoria de Moon-Beam 2: la model card enlaza checkpoint 1 y la release final, de modo que esta build sirve como referencia intermedia para replicar el proceso de entrenamiento con bucle de capas.
+- Reproducción del experimento de bucle de capas: cargar esta build con `mlx_lm` y comparar con Moon-Beam 1 para validar que la doble pasada apenas altera resultados; es el propósito explícito de la página.
+- Benchmark de cuantización 8-bit en Apple silicon: medir perplejidad y calidad de generación frente a los pesos completos o a la variante MLX 4-bit del mismo experimento.
+- Prototipado de asistentes conversacionales en local en un Mac: levantar `mlx_lm.server` en `127.0.0.1:8000/v1` y consumirlo desde un cliente compatible con OpenAI.
+- Experimentos de razonamiento con modo "thinking": comparar respuestas con y sin `enable_thinking` en problemas tipo GSM8K o ARC-Challenge para estudiar el coste/beneficio del modo razonamiento.
+- Evaluación de prompts largos de hasta 131K tokens en un equipo de sobremesa Apple: resumen o pregunta-respuesta sobre documentos extensos, asumiendo la limitación de idioma inglés.
+- Docencia e investigación sobre arquitecturas MoE híbridas: inspeccionar `config.json` y la plantilla de chat para entender el enrutado de expertos y el formato MLX de pesos cuantizados.
+- Base para pipelines de evaluación comparativa de modelos pequeños en Mac: integrar esta build en un arnés de evaluación junto a la build final MLX 8-bit y la versión GGUF.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados corresponden al adaptador sobre Moon-Beam 1 (no a esta build), medidos en el repositorio `Moon-Beam-2-8B-A1B-Research`. El autor avisa de que esta build concretamente no ha sido evaluada.
+Los únicos datos publicados corresponden al adaptador de investigación (Moon-Beam 1 frente a la build con una y dos pasadas), no a esta build MLX 8-bit:
 
-| Modelo / configuracion | ARC-Challenge | MMLU | GSM8K |
+| Modelo | ARC-Challenge | MMLU | GSM8K |
 |---|---:|---:|---:|
 | Moon-Beam 1 | 90,7 % | 66,6 % | 89,0 % |
-| Adaptador, una pasada | 90,7 % | 67,8 % | 87,0 % |
-| Adaptador, dos pasadas | 91,3 % | 66,6 % | 87,0 % |
+| Research build, 1 pasada | 90,7 % | 67,8 % | 87,0 % |
+| Research build, 2 pasadas | 91,3 % | 66,6 % | 87,0 % |
 
-No se han publicado resultados de benchmarks sobre la build MLX 8-bit ni cifras de velocidad en Apple silicon.
+El autor indica explícitamente que estas cifras se midieron sobre el adaptador y no sobre este fichero, y que no ha medido ni la velocidad en Apple silicon ni la fidelidad de esta cuantización respecto a los pesos completos.
 
 ## Requisitos de hardware
 
-- Peso del modelo: 8,87 GB en 8-bit MLX, segun la model card.
-- Requiere Mac con Apple silicon (Metal). No se ha documentado soporte para GPU NVIDIA o AMD en esta build.
-- VRAM y memoria unificada: no disponible; el autor no ha publicado cifras. El tamano del repo (8,9 GB) da una referencia del espacio necesario en disco y en memoria para los pesos.
-- Latencia y throughput: no disponibles. El autor indica explicitamente que no ha medido velocidad en Apple silicon.
-- Software requerido: `mlx-lm>=0.32`.
-- Opciones de despliegue soportadas en la informacion: `mlx_lm.generate` (una peticion) y `mlx_lm.server` (servidor OpenAI-compatible). No se mencionan vLLM, TGI ni Ollama para esta build.
-- Parametros recomendados de muestreo: `--temp 1.0 --top-p 0.95 --top-k 20 --max-tokens 32768`. Con decoding greedy aparecen bucles de repeticion en respuestas largas.
+- Memoria: los pesos ocupan 8,87 GB; el consumo real de inferencia será superior por KV cache y overhead de MLX (no medido por el autor).
+- Hardware objetivo: exclusivamente Macs con Apple silicon (Metal/MLX). No hay soporte para CUDA ni ROCm en este formato.
+- No cabe en GPUs consumer de NVIDIA por formato incompatible (MLX), aunque el tamaño sí sería manejable en una tarjeta de 12-16 GB si se usase la versión GGUF.
+- Despliegue: `mlx-lm>=0.32` (`mlx_lm.generate` y `mlx_lm.server` con endpoint compatible OpenAI). Existen alternativas de la misma familia en GGUF, NVFP4 y NPU.
+- Latencia y throughput: no disponibles; el autor declara no haber medido la velocidad de esta build en Apple silicon.
+- Ajustes obligatorios de muestreo (`--temp 1.0 --top-p 0.95 --top-k 20 --max-tokens 32768`) para evitar bucles de repetición con decodificación greedy y los límites por defecto de 100 y 512 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Estado |
-|---|---|---|---|---:|---|
-| Moon-Beam 2 · 8B-A1B · MLX 8-bit (Research Preview) | 8B totales / ~1B activos | 131.072 | 8-bit affine MLX, safetensors | MIT | Research preview, no medido |
-| Moon-Beam 2 · 8B-A1B · MLX 8-bit | 8B totales / ~1B activos | 3,1M | 8-bit affine MLX | MIT | Release final recomendada |
-| Moon-Beam 1 | 8B-A1B | no disponible | GGUF disponible | MIT | Version previa |
-| Moon-Beam 2 · 8B-A1B · MLX 4-bit (Research Preview) | 8B totales / ~1B activos | 131K | 4-bit MLX | MIT | Variante experimental |
-| Moon-Beam 2 · 8B-A1B · GGUF / NPU / NVFP4 (Research Preview) | 8B totales / ~1B activos | 131.072 | GGUF, NPU, NVFP4 | MIT | Variantes experimentales |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| Moon-Beam 2 Research MLX 8-bit (este) | 8B totales / ~1B activos | 131.072 | ARC 90,7 / MMLU 67,8 / GSM8K 87,0 (medido en el adaptador) | MIT | MLX 8-bit en HF |
+| Moon-Beam 2 MLX 8-bit (build final) | 8B / ~1B activos | 3,1M | no disponible en la información | MIT | MLX 8-bit en HF |
+| Moon-Beam 2 GGUF (build final) | 8B / ~1B activos | 3,1M | no disponible en la información | MIT | GGUF en HF |
+| Moon-Beam 2 NVFP4 / NPU (research) | 8B / ~1B activos | 131.072 | no disponible | MIT | NVFP4 y NPU en HF |
 
-No hay modelos de terceros directamente comparables en la informacion proporcionada; la comparacion se limita a las variantes de la propia familia Moon-Beam.
+No se dispone de datos de modelos de terceros comparables (misma categoría MoE ~8B/1B activos) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una research preview: el autor recomienda usar la build final `Moon-Beam-2-8B-A1B-MLX-8bit` para uso cotidiano.
-- Esta build no ha sido evaluada por el autor: no existen cifras de velocidad en Apple silicon ni medidas de fidelidad respecto a los pesos completos.
-- No supera a Moon-Beam 1 en rendimiento segun la model card, lo que motivo reentrenar todos los pesos en etapas posteriores.
-- Ventana de contexto limitada a 131.072 tokens, frente a 3,1M en la release final; insuficiente para casos que necesiten contexto muy largo.
-- Solo ingles: no se declara soporte multilingue, incluido el espanol.
-- El decoding greedy provoca bucles de repeticion en respuestas largas; es necesario fijar los parametros de muestreo recomendados.
-- La longitud maxima de generacion en `mlx_lm.generate` es 100 tokens por defecto y 512 en `server`, a menos que se sobrescriba con `--max-tokens`.
-- Solo compatible con Apple silicon (MLX/Metal); no operable en GPU NVIDIA estandar sin otras variantes.
-- Riesgo de alucinacion no cuantificado; no se han publicado evaluaciones de sesgos.
-- Licencia MIT: permisiva para uso comercial, pero al ser una preview experimental no se recomienda su uso en produccion.
+- Build de investigación sin medir: no hay cifras de velocidad en Apple silicon ni de fidelidad respecto a los pesos completos.
+- No supera a Moon-Beam 1 en los benchmarks publicados; el bucle de doble pasada no aportó ganancias.
+- Contexto limitado a 131K tokens frente a los 3,1M de la build final; para producción conviene usar la release terminada.
+- Solo inglés; no se documentan otros idiomas.
+- Riesgo de bucles de repetición con decodificación greedy; exige los parámetros de muestreo y longitud recomendados.
+- Modo "thinking" activado por defecto, lo que incrementa el consumo de tokens si no se desactiva.
+- Cuantización 8-bit afín de grupo 64: posible degradación de calidad frente a los pesos originales, no cuantificada por el autor.
+- Licencia MIT, permisiva para uso comercial, pero al ser pesos derivados de Moon-Beam 1 conviene revisar la licencia del modelo base antes de un uso comercial en serio.
+- No hay soporte de tool calling, agentes ni visión documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-8bit-Research-Preview
-- Release final MLX 8-bit: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-8bit
-- Modelo base / adaptador de investigacion: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
+- Hugging Face: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-8bit-Research-Preview
+- Modelo base (adaptador de investigación): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-Research
+- Build MLX 8-bit terminada: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-8bit
 - Moon-Beam 2 GGUF (release final): https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF
-- Moon-Beam 2 GGUF Research: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
-- Moon-Beam 2 NPU Research Preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NPU-Research-Preview
-- Moon-Beam 2 NVFP4 Research Preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4-Research-Preview
-- Moon-Beam 2 MLX 4-bit Research Preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-Research-Preview
-- Moon-Beam 2 GGUF Preview Checkpoint 1: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1
-- Moon-Beam 2 pesos completos: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B
-- Moon-Beam 1 (GGUF): https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF
+- Pesos completos Moon-Beam 2: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B
+- GGUF de investigación: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research
+- NPU research preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NPU-Research-Preview
+- NVFP4 research preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-NVFP4-Research-Preview
+- MLX 4-bit research preview: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-MLX-Research-Preview
+- GGUF checkpoint 1: https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Preview-Checkpoint-1
+- Moon-Beam 1 GGUF: https://huggingface.co/tablinum/Moon-Beam-8B-A1B-GGUF

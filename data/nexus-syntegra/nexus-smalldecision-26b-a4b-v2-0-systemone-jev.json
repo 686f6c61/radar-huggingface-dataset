@@ -5,7 +5,7 @@
   "author": "nexus-syntegra",
   "url": "https://huggingface.co/nexus-syntegra/Nexus-SmallDecision-26B-A4B-v2.0-SystemOne-Jev",
   "created_at": "2026-11-21T04:16:40.000Z",
-  "updated_at": "2026-12-07T15:48:39.000Z",
+  "updated_at": "2026-12-31T04:46:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -67,27 +67,27 @@
     {
       "title": "Nexus Mods - Mods and Community",
       "url": "https://www.nexusmods.com/",
-      "snippet": "Nexus Mods News Statistics Careers About us Premium features Discover All games All mods New mods Popular mods Trending …Read more"
-    },
-    {
-      "title": "Mods - Nexus Mods",
-      "url": "https://www.nexusmods.com/mods",
-      "snippet": "Mod loader, mod manager and Lua API for Grounded 2. Build mods with custom items, buildings, creatures and quests"
+      "snippet": "Nexus Mods News Statistics Careers About us Premium features Discover All games All mods New mods Popular mods Trending …"
     },
     {
       "title": "Nexus – Magazine d’information indépendant",
       "url": "https://www.nexus.fr/",
-      "snippet": "Nexus publie une information libre et documentée qui revisite les concepts établis en science, santé, énergie, conscience, exologie, …Read more"
+      "snippet": "Nexus publie une information libre et documentée qui revisite les concepts établis en science, santé, énergie, conscience, exologie, …"
     },
     {
-      "title": "Magazine Nexus - YouTube",
-      "url": "https://www.youtube.com/channel/UCJRVmR4NWAKIx-e-c40qKxQ",
-      "snippet": "Nexus publie des sujets inédits en science, santé, spiritualité, société, environnement... 112 pages sans censure, sans pub, sans …Read more"
+      "title": "Mods - Nexus Mods",
+      "url": "https://www.nexusmods.com/mods",
+      "snippet": "The Golden Claw - Quest Expansion（Nexus 205819）v1.0.1 简体中文汉化：单 ESL ESP 简单直装，211 可见行 / 207 条唯一串全 …"
     },
     {
       "title": "Nexus — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Nexus",
-      "snippet": "Nexus, une revue publiée par l'Institut Nexus aux Pays-Bas, paraissant trois fois par an sous forme de livre (200 pages). Articles …Read more"
+      "snippet": "Nexus, une revue publiée par l'Institut Nexus aux Pays-Bas, paraissant trois fois par an sous forme de livre (200 pages). Articles …"
+    },
+    {
+      "title": "Nexusmods | Game Modding Community & Mod Manager",
+      "url": "https://us-nexusmods.com/",
+      "snippet": "Nexusmods is the largest game modding platform with mod hosting, discovery, and management tools. Browse thousands of mods, …"
     }
   ]
 }

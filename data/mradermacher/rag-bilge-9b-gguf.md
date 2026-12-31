@@ -1,87 +1,76 @@
 # mradermacher/RAG-Bilge-9B-GGUF
 
 ## Resumen
+RAG-Bilge-9B-GGUF es la distribucion cuantizada en formato GGUF del modelo ToprakGundogdu/RAG-Bilge-9B, un modelo de lenguaje de 9.031.693.312 parametros orientado a generacion aumentada por recuperacion (RAG) y citacion de fuentes, con soporte para turco e ingles. La cuantizacion ha sido realizada por mradermacher y publicada en el Hub el 28 de diciembre de 2026.
 
-RAG-Bilge-9B-GGUF es la version cuantizada en formato GGUF del modelo ToprakGundogdu/RAG-Bilge-9B, generada por el usuario mradermacher mediante su flujo habitual de conversion a quants estaticos. El modelo base tiene 9.031.693.312 parametros (aproximadamente 9,03 mil millones), por lo que se situa en la categoría de modelos de ~9B orientados a tareas de generacion de texto y, segun su nombre, a flujos de generacion aumentada por recuperacion (RAG).
+El modelo esta disenado para tareas de recuperacion y atribucion de citas, y se distribuye bajo la licencia bilge-community-1.0. Al estar en formato GGUF, puede ejecutarse con llama.cpp, Ollama y otros motores compatibles con arquitecturas de cuantizacion K-quant e I-quant, lo que reduce los requisitos de memoria frente a los pesos en punto flotante.
 
-El repositorio incluye un conjunto amplio de cuantizaciones (desde Q2_K hasta F16, pasando por Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 e IQ4_XS), lo que permite desplegar el modelo en un rango amplio de hardware, desde GPUs de consumo hasta servidores. El repo ocupa 52,6 GB, coherente con la suma de todos los ficheros de cuantizacion.
-
-La relevancia practica de esta ficha radica en que el modelo GGUF puede ejecutarse en motores como llama.cpp, Ollama o vLLM con soporte GGUF, y esta etiquetado como `endpoints_compatible` y `conversational` en el Hub. La model card no documenta detalles de arquitectura, datos de entrenamiento, benchmarks ni licencia, por lo que muchos apartados de esta ficha quedan marcados como "no disponible".
+La relevancia actual de esta publicacion radica en que ofrece doce variantes de cuantizacion (desde Q2_K de 3,7 GB hasta f16 de 18,2 GB) que cubren desde entornos con limitaciones severas de VRAM hasta despliegues de alta fidelidad. El repositorio ocupa 80,7 GB en total y acumula 1900 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 9.031.693.312 (~9,03B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Parametros totales | 9.031.693.312 (aprox. 9,03 mil millones) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato Hugging Face |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | turco (tr) e ingles (en) |
+| Licencia | bilge-community-1.0 (otra) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+La model card no proporciona informacion sobre la arquitectura del modelo base ToprakGundogdu/RAG-Bilge-9B: no se especifica si es un transformer denso o hibrido, ni el numero de capas, cabezas de atencion o dimensiones. Tampoco se detalla la ventana de contexto ni si emplea mecanismos como attention lineal o decodificacion especulativa.
 
-La informacion disponible no detalla la arquitectura del modelo base ToprakGundogdu/RAG-Bilge-9B. El conteo de parametros (9.031.693.312) sugiere un transformer denso de ~9B, pero no se confirma en la documentacion. Tampoco se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
-
-Lo unico documentado en la model card son los metadatos del proceso de cuantizacion: `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf` y la lista de cuantizaciones generadas. La model card enlaza al modelo base en https://huggingface.co/ToprakGundogdu/RAG-Bilge-9B. Se recomienda consultar esa ficha para obtener informacion sobre arquitectura, datos de entrenamiento e innovaciones tecnicas.
+Respecto al entrenamiento, no se indica el numero de tokens, la composicion del dataset ni si hubo fases de RLHF, DPO o instruccion con citas. Los metadatos y etiquetas unicamente confirman que el modelo esta orientado a RAG, citacion y generacion conversacional, e incluyen las etiquetas `rag`, `turkish`, `citation` y `bilge`. Las etiquetas `transformers` y `gguf` indican compatibilidad con la libreria Transformers y el formato GGUF, respectivamente.
 
 ## Capacidades
-
-- Generacion de texto conversacional (tag `conversational` en el Hub).
-- Orientado, por su nombre, a tareas de generacion aumentada por recuperacion (RAG), aunque no se documentan detalles del pipeline.
-- Compatible con endpoints de inferencia (`endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Generacion de texto conversacional en turco e ingles.
+- Tareas de generacion aumentada por recuperacion (RAG), con etiqueta explicita `rag` en el repositorio.
+- Atribucion y citacion de fuentes (etiquetas `citation` y `bilge`).
+- Funcionamiento como modelo base para pipelines de question answering con contexto recuperado.
+- Compatibilidad con el ecosistema Transformers (`library_name: transformers`).
+- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento en la informacion disponible.
 
 ## Casos de uso
-
-- Generacion de respuestas ancladas en documentos (RAG): usar el modelo como generador final en un pipeline de recuperacion, alimentando fragmentos recuperados en el prompt; su tamano ~9B y cuantizacion Q4_K_M permiten ejecutarlo en una sola GPU de consumo.
-- Asistentes conversacionales locales: desplegar via Ollama o llama.cpp en estaciones de trabajo para prototipos de chat sin dependencia de la nube.
-- Resumen de documentacion tecnica: procesar articulos o manuales recuperados y producir resumenes estructurados, con la cuantizacion Q5_K_M o Q6_K como equilibrio calidad/VRAM.
-- Busqueda semantica con generacion: combinar con un indice vectorial y usar el modelo para reformular consultas o sintetizar resultados.
-- Evaluacion comparativa de cuantizaciones: el repo incluye 12 variantes, lo que permite medir degradacion de calidad frente a rendimiento en un mismo modelo base.
-- Inferencia en entornos con VRAM limitada: usar Q2_K o Q3_K_S en GPUs de 8-12 GB para pruebas de concepto, y Q4_K_M o superiores cuando el hardware lo permita.
-- Despliegue con endpoints compatibles con la API de Hugging Face: el tag `endpoints_compatible` facilita integrar el modelo en infraestructuras que ya consumen ese formato.
+- Sistemas de atencion al ciudadano en turco: el modelo puede utilizarse como generador final de un pipeline RAG que recupere legislacion o documentacion oficial y produzca respuestas citando las fuentes empleadas, aprovechando su orientacion explicita a citacion.
+- Buscadores documentales corporativos: integrado con un indice vectorial, genera respuestas a partir de fragmentos recuperados de manuales y politicas internas, con atribucion a los documentos originales.
+- Asistencia legal y administrativa: la etiqueta `bilge` y el dominio turco sugieren adecuacion para consultas sobre normativa; el modelo redactaria resumenes con referencias a los articulos recuperados.
+- Analisis de politicas y documentos publicos: despliegue en entornos de investigacion para resumir y comparar documentos en turco e ingles, manteniendo trazabilidad de las fuentes.
+- Aplicaciones de bajo recurso en local: las cuantizaciones Q4_K_S (5,4 GB) y Q4_K_M (5,6 GB) permiten ejecutar el modelo en estaciones de trabajo sin GPU dedicada o con GPU de consumo, para prototipado rapido de asistentes documentales.
+- Evaluacion de calidad de recuperacion: como generador de respuestas en bancos de prueba de sistemas RAG turcos, donde la citacion permite medir la fidelidad frente a los documentos recuperados.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada (aproximada, segun cuantizacion y overhead): Q2_K ~3,5-4 GB; Q3_K_S ~4-5 GB; Q4_K_S / Q4_K_M ~5,5-6,5 GB; Q5_K_M ~6,5-7,5 GB; Q6_K ~7,5-8,5 GB; Q8_0 ~9,5-10 GB; F16 ~18 GB.
-- GPU recomendadas: NVIDIA A100 40 GB, H100, L40S o RTX 4090 24 GB para Q6_K/Q8_0/F16; RTX 3090 o 4080 para Q4_K_M y Q5_K_M.
-- Cabe en GPU de consumo: si, con Q4_K_M o Q5_K_M en tarjetas de 8-12 GB (con overhead suficiente en 12 GB); F16 requiere ~18 GB y no cabe en GPUs de 16 GB o menos.
-- Opciones de despliegue: llama.cpp, Ollama, TGI (soporte GGUF), vLLM (soporte GGUF), y servidores compatibles con la API de Hugging Face por el tag `endpoints_compatible`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: segun el tamano de cada cuantizacion, aproximadamente 3,7 GB para Q2_K, 4,2-5,0 GB para Q3_K, 5,1-5,6 GB para IQ4_XS/Q4_K, 6,4-6,5 GB para Q5_K, 7,5 GB para Q6_K, 9,7 GB para Q8_0 y 18,2 GB para f16, mas el overhead de contexto y KV cache.
+- GPU recomendadas: no disponible (no se especifican GPUs probadas por el autor).
+- Compatibilidad con GPU de consumo: las variantes Q2_K a Q6_K caben en GPUs con 8 GB de VRAM; Q8_0 requiere al menos 10-12 GB; f16 requiere 20-24 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; el modelo base es compatible con Transformers y con endpoints de inferencia.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-
-No hay datos de benchmarks ni de arquitectura del modelo base que permitan una comparativa cuantitativa fiable. Como referencia estructural, el modelo compite en la categoria de modelos ~9B en GGUF, donde existen alternativas como Llama 3.1 8B, Qwen2.5 7B o Mistral 7B, pero no se dispone de metricas de RAG-Bilge-9B para comparar rendimiento.
-
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF |
-|---|---|---|---|---|
-| RAG-Bilge-9B-GGUF | 9,03B | no disponible | no disponible | si (12 quants) |
-| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community | si (terceros) |
-| Qwen2.5 7B | 7,6B | 128K | Apache 2.0 / Qwen | si (terceros) |
-| Mistral 7B | 7,2B | 32K | Apache 2.0 | si (terceros) |
+No disponible: la informacion proporcionada no incluye modelos comparables de la misma categoria, tamano o tarea.
 
 ## Limitaciones y advertencias
-
-- La model card no documenta sesgos conocidos, datos de entrenamiento ni evaluaciones de seguridad.
-- Riesgo de alucinacion no cuantificado; en uso RAG conviene anclar respuestas a las fuentes recuperadas.
-- Longitud de contexto no disponible: no se puede planificar el tamano de los fragmentos de RAG sin consultar el modelo base.
-- Idiomas soportados no disponibles; el nombre del modelo sugiere posible orientacion al turco ("Bilge"), pero no se confirma.
-- Licencia no disponible: no se puede asumir uso comercial sin verificar la licencia del modelo base ToprakGundogdu/RAG-Bilge-9B.
-- Las cuantizaciones de menor bit (Q2_K, Q3_K_S) pueden degradar la calidad de forma notable en tareas de razonamiento y RAG.
-- El repo tiene 0 descargas en el momento de la consulta, lo que reduce la evidencia comunitaria sobre su comportamiento en produccion.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: no se cuantifica; en tareas de RAG y citacion, la ausencia de benchmarks publicados impide validar la fidelidad de las citas.
+- Cobertura idiomatica: el modelo declara solo turco e ingles; no se garantiza rendimiento en castellano ni en otros idiomas.
+- Contexto: la longitud de ventana no esta documentada, lo que limita el diseno de pipelines RAG que dependan de contextos extensos.
+- Licencia: bilge-community-1.0, una licencia personalizada distinta de las licencias permisivas habituales; debe revisarse el texto en https://bilge.gov.tr/license antes de uso comercial.
+- Cuantizaciones de baja precision: las variantes Q2_K y Q3_K tienen perdida de calidad significativa; la model card marca Q3_K_M como "lower quality".
+- No existen cuantizaciones ponderadas/imatrix disponibles por el autor en el momento de la publicacion.
+- El repositorio ocupa 80,7 GB en total, por lo que conviene descargar unicamente las cuantizaciones necesarias.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/mradermacher/RAG-Bilge-9B-GGUF
+- Hugging Face: https://huggingface.co/mradermacher/RAG-Bilge-9B-GGUF
 - Modelo base: https://huggingface.co/ToprakGundogdu/RAG-Bilge-9B
-- Perfil del autor de la cuantizacion: https://huggingface.co/mradermacher
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#RAG-Bilge-9B-GGUF
+- Enlace de licencia: https://bilge.gov.tr/license
+- Guia de uso de GGUF (referencia del autor): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

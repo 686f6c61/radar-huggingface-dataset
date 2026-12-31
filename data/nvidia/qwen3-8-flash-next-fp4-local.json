@@ -5,7 +5,7 @@
   "author": "nvidia",
   "url": "https://huggingface.co/nvidia/Qwen3.8-Flash-Next-FP4-Local",
   "created_at": "2026-10-08T16:20:17.000Z",
-  "updated_at": "2026-12-16T21:29:15.000Z",
+  "updated_at": "2026-12-30T17:29:01.000Z",
   "license": "nvidia-open-model-agreement",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -21,6 +21,9 @@
     "quantized",
     "FP4",
     "fp4",
+    "flare",
+    "hyperflare",
+    "flare-runtime-core",
     "image-text-to-text",
     "conversational",
     "base_model:Qwen/Qwen3.8-Flash-Next",
@@ -30,7 +33,7 @@
     "modelopt",
     "region:us"
   ],
-  "likes": 469,
+  "likes": 477,
   "downloads_30d": 28052,
   "trending_score": 12,
   "parameters": 187931804131,
@@ -53,29 +56,24 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "World Leader in Artificial Intelligence Computing | NVIDIA",
-      "url": "https://www.nvidia.com/",
-      "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …Read more"
-    },
-    {
       "title": "Téléchargez les pilotes NVIDIA officiels | NVIDIA",
       "url": "https://www.nvidia.com/fr-fr/drivers/",
       "snippet": "Téléchargez les pilotes NVIDIA officiels les plus récents pour optimiser votre expérience de jeu sur PC et faire tourner vos …"
     },
     {
+      "title": "World Leader in Artificial Intelligence Computing | NVIDIA",
+      "url": "https://www.nvidia.com/",
+      "snippet": "NVIDIA RTX™ powers the world’s fastest PCs and the ultimate platform for gamers and creators. Enjoy beautiful ray tracing, AI …"
+    },
+    {
+      "title": "Téléchargements de pilotes NVIDIA",
+      "url": "https://www.nvidia.fr/Download/indexsg.aspx?lang=fr",
+      "snippet": "Download drivers for NVIDIA products including GeForce graphics cards, nForce motherboards, Quadro workstations, and more. …"
+    },
+    {
       "title": "NVIDIA",
       "url": "https://www.nvidia.fr/default.htm",
       "snippet": "Explorez les dernières innovations et produits NVIDIA, leader en technologies graphiques et d'intelligence artificielle."
-    },
-    {
-      "title": "Nvidia - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Nvidia",
-      "snippet": "Founded in 1993 by Jensen Huang, Chris Malachowsky, and Curtis Priem, Nvidia has been widely described as a Big Tech …"
-    },
-    {
-      "title": "GeForce NOW",
-      "url": "https://play.geforcenow.com/",
-      "snippet": "Instantly play the most demanding PC games and seamlessly play across your devices."
     }
   ]
 }

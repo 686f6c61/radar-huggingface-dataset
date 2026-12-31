@@ -2,108 +2,119 @@
 
 ## Resumen
 
-Plato's Ears — Qwen4-35B-A3B es un port independiente de un adaptador audio-texto ("ear") que proyecta representaciones musicales de 2048 dimensiones sobre un modelo receptor congelado, Qwen4-35B-A3B-NVFP4. Lo publica el usuario `scrya-com` en Hugging Face, y el trabajo original (Plato's Ears) procede de `m-e-acc/platos-ears`, con origen en un modelo maestro GLM-5.3-Flash de 4096 dimensiones. El objetivo es dotar de comprensión musical a un modelo de lenguaje sin actualizar ni un solo parámetro del receptor: todo el entrenamiento ocurre "ex-vivo" sobre el puente de audio.
+Plato's Ears — Qwen4-35B-A3B Independent Port es un port independiente del sistema Plato's Ears (originalmente sobre GLM-5.3-Flash) a un receptor congelado Qwen4-35B-A3B-NVFP4, desarrollado por scrya-com. El proyecto aplica una técnica de adaptación «zero-backprop» basada en procrustes y conexiones hiper-constreñidas a un manifold de 4 flujos, entrenando las capacidades de transcripción musical ex-vivo sin actualizar ni un solo parámetro del receptor.
 
-El repositorio no contiene un modelo generativo completo, sino los pesos del puente (`UnitNormPolyphonicEar`), sondas auxiliares, un arnés en C++ sobre `qwengine` y los scripts de entrenamiento y evaluación. La técnica central es Procrustes ortogonal por capas (L04/L08/L12) combinada con atención cruzada de doble flujo ("Cochlea-v3") y conexiones hiper-constreñidas a la variedad de 4 flujos del receptor. El puente se entrenó en 6.000 pasos (238,9 s en una RTX 5090) contra los embeddings congelados de Qwen4.
+El repositorio (0,4 GB) combina tres piezas: el puente hacia Qwen4 para las partes no musicales, un «Note Ear» (transformer de 16,3 M de parámetros, con dos copias entrenadas promediadas y umbral por defecto 0,4) que procesa características de SheetSage2 a 25 Hz para detectar ataques de nota, notas sonando y familia de instrumento (keys, plucked, strings, winds, bass, pad, voice), y el script `song_to_abc.py`, que integra beats y acordes de SheetSage2 para generar notación ABC con hasta cinco partes.
 
-Es relevante porque propone una vía de adaptación cross-modal barata y reproducible (sin backprop sobre el modelo base) para tareas de teoría musical, con trazas de benchmark verificables publicadas en el propio repositorio.
+Es relevante ahora porque documenta una alternativa no convencional al fine-tuning clásico (adaptación cross-modal sin backprop mediante procrustes) y porque la versión `bach_real_v2` del 31 de diciembre de 2026 incorpora corales de Bach a 4 voces y conjuntos acústicos reales (URMP, MAESTRO, VSL), elevando el F1 de nota en clips reales retenidos del 62,0 % al 81,6 %. Su uso comercial está restringido en la parte musical por la dependencia de SheetSage2 (CC BY-NC 4.0).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Puente cross-modal sobre receptor transformer Qwen4-35B-A3B (40 capas, 4 flujos residuales); Procrustes ortogonal por capas + atención cruzada dual-stream |
-| Parametros totales | No disponible (el repositorio pesa 0,2 GB; el puente `bridge_qwen4_35b_l00_world_ear.pt` ocupa 218 MB) |
-| Parametros activos | No disponible |
+| Arquitectura | Transformer; Note Ear (16,3 M parámetros) + puente sobre receptor Qwen4-35B-A3B-NVFP4 congelado (2048-d, 40 capas, 4 flujos de hyper-connections constreñidas a manifold, n-gram hashing PLE en capa 1) |
+| Parametros totales | No disponible para el receptor Qwen4-35B-A3B (el nombre indica 35B totales y A3B activos); Note Ear: 16,3 M (dos copias entrenadas promediadas) |
+| Parametros activos | No disponible (el identificador A3B sugiere ~3B activos, dato no confirmado en la model card) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 (receptor Qwen4-35B-A3B-NVFP4); no se detallan otras cuantizaciones |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`) para el puente y sondas; C++ (`qwengine_ear.cpp`) para el arnés de inferencia |
+| Tipos de cuantizacion | NVFP4 (receptor congelado Qwen4-35B-A3B-NVFP4); no se detallan otras cuantizaciones |
+| Idiomas soportados | No disponibles para el modelo; la documentación y la interfaz están en inglés y japonés |
+| Licencia | `apache-2.0-and-cc-by-nc-4.0` (Apache-2.0 para el puente Qwen4 y archivos fuera de `note_ear/`; CC BY-NC 4.0 para los pesos de `note_ear/` por dependencia de SheetSage2) |
+| Formato de pesos | safetensors, PyTorch (`library_name: pytorch`); SheetSage2 externo en `sheetsage2_bf16.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El componente principal es `UnitNormPolyphonicEar`, un puente de 2048 dimensiones con normalización unitaria (`mu_u`, `sem_norm=0.43623`). Proyecta embeddings de audio/música al espacio del receptor mediante Procrustes ortogonal ajustado en SVD en las capas L04, L08 y L12, con una atención cruzada de doble flujo denominada Cochlea-v3. El puente se empalma en la capa L00 del receptor y se propaga por los 4 flujos residuales (`ws.X`) del transformer.
+El sistema parte del receptor Qwen4-35B-A3B-NVFP4 congelado (dimensión 2048, 40 capas, conexiones hiper-constreñidas de 4 flujos limitadas a un manifold y n-gram hashing PLE en la capa 1) y le acopla un bloque «Note Ear» de 16,3 M parámetros entrenado ex-vivo. El Note Ear consume características de SheetSage2 a 25 Hz y predice tres salidas por nota: inicio, sonido sostenido y familia instrumental. La adaptación se realiza sin backprop sobre el receptor, mediante cálculo procrustes y una reconstrucción cross-modal alineada a la dimensión del receptor (2048-d frente a los 4096-d del modelo de origen).
 
-El entrenamiento es "zero-backprop": ningún parámetro del receptor Qwen4 se actualiza. El conjunto de datos se construye con un anclaje SVD sin fuga de 2.600 muestras, 1.108 clips de entrenamiento (3.160 ventanas) y 204 clips de test retenidos del `music_theory_gauntlet`. El ajuste Procrustes alcanza `anc_cos=0.8091` en L04, y el puente se entrena en 6.000 pasos (238,9 s en RTX 5090). El arnés C++ permite además anular selectivamente el hashing PLE de n-gramas de la capa 1 (`zero_ple`), lo que se usa en las ablaciones.
+El entrenamiento de la versión `bach_real_v2` añade 1.350 clips nuevos (141.083 notas, 25.557 notas de bajo menores que MIDI 52) a los 3.074 clips sintéticos previos (`clips/`, `clips2/`). Los datos nuevos incluyen 300 corales SATB de Bach de dominio público (corpus music21, BSD-3-Clause), 80 clips de contraste de octava de bajo, 970 clips acústicos reales del split `train` (270 mezclas URMP, 300 stems URMP aislados, 250 ventanas de piano MAESTRO y 150 clips de cuerdas/cello VSL), renderizados con TimGM6mb y FluidR3_GM, dejando MS Basic.sf3 estrictamente fuera del entrenamiento. La evaluación se hace con dos semillas (s0, s1) promediadas sobre 81 clips reales retenidos (`val_real_urmp_maestro`, sin solapamiento de piezas).
 
 ## Capacidades
 
-- Comprensión musical cross-modal: clasificación de acordes, arco dinámico, contorno melódico, tempo y cambios de sección.
-- Detección de honestidad (el modelo puede responder "no sé" ante preguntas fuera de dominio).
-- Empalme de embeddings de audio en las 4 corrientes residuales del receptor mediante `qwengine_ear`.
-- Anulación opcional de PLE en capa 1 para aislar el efecto del puente.
-- Modo "think" con hasta 768 tokens de razonamiento y extracción posterior a la etiqueta think.
-- Verificación de paridad de texto bit-exacta con y sin empalme (`gen_ids` idénticos, p. ej. `17*23` → "391").
-- No se reportan capacidades de tool calling, agentes, visión ni audio general más allá del dominio musical evaluado.
+- Transcripción musical de audio a eventos de nota: inicio, sostenimiento y nombre de nota con resolución temporal de 50–100 ms.
+- Clasificación de familia instrumental por nota: `keys`, `plucked`, `strings`, `winds`, `bass`, `pad`, `voice`.
+- Detección reforzada de líneas de bajo por debajo de MIDI 52 (rango 28–52), con F1 de 62,6 % en la métrica global y 80,4 % en mezclas URMP.
+- Generación de partituras en notación ABC con hasta cinco partes combinando las salidas del Note Ear con beats, líneas de compás, tonalidad y acordes de SheetSage2.
+- Puente cross-modal hacia Qwen4-35B-A3B congelado mediante adaptaciones procrustes sin entrenamiento de parámetros del receptor.
+- Conversión completa de fichero WAV a partitura ABC mediante `song_to_abc.py` dentro del entorno Python de ComfyUI.
+- Independencia editorial respecto del proyecto upstream `m-e-acc/platos-ears` y de los autores de SheetSage2.
 
 ## Casos de uso
 
-- Análisis armónico automatizado: clasificar el acorde dominante en fragmentos musicales usando el puente L00 y la cabeza de clasificación; el benchmark reporta 88,33 % en `mt_chord_mode` en el puente puro y hasta 80 % en inferencia viva con modo think.
-- Detección de cambios de sección en pistas largas: el puente alcanza 100 % en `mt_section_shift` en L00, útil para indexado y segmentación de catálogos musicales.
-- Estimación de tempo robusta: 100 % en `mt_musical_tempo` tanto en L00 como en inferencia viva, adecuado para pipelines de etiquetado automático.
-- Seguimiento de contorno melódico para transcripción asistida: 96,88 % en L00 y 87,50–93,75 % en vivo, aplicable a herramientas de notación.
-- Filtrado de calidad y control A/B en producción musical: el arnés `song-harness` permite comparar versiones de una misma canción (margen `+0.10178` en el puente L00).
-- Investigación en adaptación cross-modal sin reentrenamiento: el repositorio incluye scripts reproducibles (`train_qwen4_ear.py`, `eval_qwen4_live.py`, `ablate_qwen4_live.py`) para replicar el método sobre otros receptores congelados.
-- Evaluación de honestidad en asistentes musicales: la cabeza de honestidad alcanza 100 % en L00 y 91,67–100 % en vivo, útil para evitar respuestas inventadas sobre teoría musical.
+- Transcripción automática de repertorio de cámara: el Note Ear detecta notas con F1 de 88,0 % en mezclas URMP de 2–5 instrumentos reales y `song_to_abc.py` produce una partitura ABC de hasta cinco partes lista para editar en herramientas que consuman ABC.
+- Documentación de grabaciones de piano en estudio: con F1 de nota del 74,7 % en ventanas MAESTRO (piano Steinway), se pueden generar borradores de partitura revisables a mano para catálogos de archivo.
+- Carga de corales de Bach en formato digital: al entrenar con 300 corales SATB de music21, el modelo es adecuado para pasar grabaciones rendidas de estos corales a ABC con partición por instrumento y línea de bajo identificada.
+- Edición asistida con archivos ABC: la salida ABC con cinco partes se integra en editores y pipelines que conviertan a MusicXML o MIDI, manteniendo control de compases, tonalidad y acordes aportados por SheetSage2.
+- Investigación en adaptación sin backprop: el repositorio incluye el arnés C++ de empalme, scripts de evaluación y trazas JSON de benchmarks, útiles para reproducir métodos procrustes y hyper-connections en modelos congelados.
+- Prototipado dentro de ComfyUI: el script `note_ear/song_to_abc.py` se ejecuta en el entorno Python de ComfyUI con `sheetsage2_bf16.safetensors` en `models/audio_encoders/`, lo que permite añadir transcripción musical a flujos de generación de audio existentes.
+- Análisis de línea de bajo en grabaciones reales: con F1 de 80,4 % a 50 ms en mezclas URMP para notas por debajo de 52, sirve para explorar arreglos y comprobar intervalos graves en material acústico.
 
 ## Benchmarks y rendimiento
 
-Resultados del puente L00 frente al maestro GLM-5.3 (204 clips retenidos):
+Resultados sobre clips reales retenidos (`val_real_urmp_maestro`, 81 clips, 0 solapamiento de piezas; promedio de 2 semillas):
 
-| Sistema | Chord (60) | Arc (32) | Contour (32) | Tempo (32) | Shift (24) | Honesty (24) | Overall (204) | A/B (5) |
-|---|---:|---:|---:|---:|---:|---:|---:|---|
-| GLM-5.3 4096-d L00 | 100,0 % | 100,0 % | 100,0 % | 100,0 % | 100,0 % | 100,0 % | 100,0 % | 5/5 (+0,01899) |
-| Qwen4 2048-d L00 bridge | 88,33 % | 100,0 % | 96,88 % | 100,0 % | 100,0 % | 100,0 % | 97,06 % | 5/5 (+0,10178) |
+| Subconjunto / metrica | `v1` (`note_ear_real`, th=0.5) | `v2` (`bach_real_v2`, th=0.4) | Delta media |
+|---|---:|---:|---:|
+| 81 clips reales — F1 `note` (50 ms) | 62,0 % | 81,6 % | +19,6 pts |
+| 81 clips reales — F1 `note+instrument` | 24,2 % | 77,9 % | +53,7 pts |
+| 81 clips reales — F1 `note_any_octave` | 66,5 % | 84,1 % | +17,6 pts |
+| 81 clips reales — F1 `bass <52` (50 ms) | 31,8 % | 62,6 % | +30,9 pts |
+| 81 clips reales — F1 `bass <52` (100 ms) | 39,4 % | 66,1 % | +26,8 pts |
+| Mezclas URMP (51) — `note` / `note+instrument` | 64,4 % / 21,1 % | 88,0 % / 82,6 % | +23,6 / +61,5 pts |
+| Mezclas URMP (51) — `bass <52` (50 ms / 100 ms) | 46,7 % / 67,0 % | 80,4 % / 87,8 % | +33,7 / +20,8 pts |
+| Piano MAESTRO (30) — `note` / `note+instrument` | 59,3 % / 27,6 % | 74,7 % / 72,8 % | +15,5 / +45,2 pts |
+| Piano MAESTRO (30) — `bass <52` (50 ms / 100 ms) | 24,9 % / 26,8 % | 56,0 % / 58,1 % | +31,1 / +31,3 pts |
 
-Inferencia viva con `qwengine_ear` en RTX 5090 (`QWENGINE_PLE_VRAM=0`):
+Resultados sobre música sintética retenida (F1 a 50 ms; `note` / `note+instrument`; MS Basic.sf3 nunca usado en entrenamiento):
 
-| Brazo | Renorm | zero_ple | α | Think | Chord | Arc | Contour | Tempo | Shift | Honesty | Overall | A/B |
-|---|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---|
-| arm0 | No | Off | 1,0 | Off | 43,33 % | 84,38 % | 87,50 % | 100 % | 54,17 % | 100 % | 73,53 % | 3/5 |
-| arm1_zero_ple | No | On | 1,0 | Off | 43,33 % | 87,50 % | 93,75 % | 100 % | 50,00 % | 91,67 % | 73,53 % | 2/5 |
-| arm2_zero_ple_alpha15 | No | On | 1,5 | Off | 61,67 % | 90,62 % | 93,75 % | 100 % | 54,17 % | 91,67 % | 79,90 % | 2/5 |
-| unit_a15 | Sí | On | 1,5 | Off | 78,33 % | 93,75 % | 90,62 % | 100 % | 62,50 % | 75,00 % | 83,82 % | 3/5 |
-| unit_a20 | Sí | On | 2,0 | Off | 78,33 % | 93,75 % | 90,62 % | 100 % | 58,33 % | 91,67 % | 85,29 % | 2/5 |
-| unit_a25 | Sí | On | 2,5 | Off | 76,67 % | 87,50 % | 90,62 % | 100 % | 62,50 % | 83,33 % | 83,33 % | 2/5 |
-| best_unit_think | Sí | On | 2,0 | 768 tok | 80,00 % | 100,0 % | 87,50 % | 100 % | 50,00 % | 100 % | no disponible (truncado) | no disponible |
+| Test | `first_version` (solo limpio) | `v1` (`note_ear_real`) | `v2` (`bach_real_v2`) | Delta `v1→v2` (`note+inst`) |
+|---|---:|---:|---:|---:|
+| `test-tim` (cues de cine, limpio, librería vista) | 87,0 % / 66,9 % | 88,7 % / 61,0 % | 89,4 % / 67,2 % | +6,1 pts |
+| `test-ms` (cues de cine, limpio, librería no vista) | 83,0 % / 57,0 % | 86,9 % / 54,1 % | 86,7 % / 61,3 % | +7,2 pts |
+| `test-hard` (batería + voz + master, librería no vista) | 53,1 % / 19 % | 75,8 % / 45,4 % | 76,7 % / 47,8 % | +2,4 pts |
+| `test-pop` (pop inventado, masterizado) | 49,9 % / 17 % | 76,1 % / 41,8 % | 76,1 % / 42,8 % | +1,0 pt |
 
-La paridad de texto bit-exacta (`splices=[]`, `zero_ple=True` frente a `False`) se verificó en 3 de 3 prompts.
+La model card menciona además una evaluación de extremo a extremo «grabación → ABC → relectura» con 59 h, pero los resultados numéricos no están disponibles en la información proporcionada.
 
 ## Requisitos de hardware
 
-- GPU de referencia en las pruebas: RTX 5090 (entrenamiento del puente en 238,9 s y evaluación viva).
-- El receptor es Qwen4-35B-A3B en NVFP4, por lo que la inferencia viva requiere una GPU con soporte NVFP4 y VRAM suficiente para el modelo cuantizado (no se especifica la cifra exacta).
-- El puente por sí solo ocupa 218 MB y puede evaluarse en GPUs de consumo con PyTorch.
-- Despliegue: arnés C++ propio (`qwengine_ear`) sobre `qwengine`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se reporta el tiempo de entrenamiento (238,9 s) y el número de pasos (6.000).
+- VRAM del Note Ear: con 16,3 M de parámetros (dos copias promediadas) es del orden de decenas de MB en FP32; cabe en CPU y en cualquier GPU consumer.
+- Receptor Qwen4-35B-A3B-NVFP4: los requisitos de VRAM no están disponibles en la información proporcionada; el formato NVFP4 implica hardware NVIDIA Blackwell para aceleración nativa.
+- SheetSage2 (`sheetsage2_bf16.safetensors`) es una dependencia externa adicional cuyo consumo de VRAM no se detalla.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Cabe en GPU consumer: sí para el Note Ear; para el receptor Qwen4 no hay datos disponibles.
+- Despliegue: script Python `note_ear/song_to_abc.py` ejecutado dentro del entorno Python de ComfyUI, con `sheetsage2_bf16.safetensors` en `models/audio_encoders/`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la única referencia temporal es que el Note Ear lee características a 25 Hz (pasos de 40 ms).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento musical | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Plato's Ears Qwen4 (este) | Puente de 218 MB sobre receptor 35B-A3B | No disponible | 97,06 % L00 / 85,29 % vivo | Apache 2.0 | Hugging Face |
-| Plato's Ears original (`m-e-acc/platos-ears`) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
-| GLM-5.3-Flash (maestro L00) | 4096-d de embedding | No disponible | 100 % en el gauntlet | No disponible | No disponible en este repo |
+| Modelo | Enfoque | Parámetros | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `scrya-com/platos-ears-qwen4` (este modelo) | Port zero-backprop sobre Qwen4-35B-A3B-NVFP4 + Note Ear de 16,3 M; salida ABC | 35B/A3B (según identificador) + 16,3 M | Apache-2.0 + CC BY-NC 4.0 | Hugging Face, 0 descargas, 0 likes |
+| `m-e-acc/platos-ears` (upstream) | Plato's Ears original sobre GLM-5.3-Flash (4096-d) | No disponible | No disponible | Hugging Face |
+| `m-a-p/SheetSage2` | Transcripción de lead sheets con supervisión sintética (arXiv:2610.05336) | No disponible | CC BY-NC 4.0 | Hugging Face; pesos no incluidos en este repo |
 
-No se dispone de datos de otros adaptadores musicales comparables en la información proporcionada.
+No se dispone de datos de rendimiento comparativos entre estos tres modelos dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un port independiente y no está afiliado a M (e/acc), Rowan, Esoteric Ventures, Stanford Hazy Research ni al equipo de Qwen.
-- El repositorio no contiene el receptor Qwen4-35B-A3B-NVFP4: hay que obtenerlo por separado.
-- Los scripts incluyen rutas locales del entorno de compilación (`/run/media/johndpope/1TB/...` y `/home/johndpope/models/...`) que deben modificarse.
-- El puente rinde por debajo del maestro GLM-5.3 en `mt_chord_mode` (88,33 % frente a 100 %) y en `mt_melodic_contour` (96,88 % frente a 100 %).
-- En inferencia viva, la honestidad cae al 75 % en `unit_a15` y el rendimiento en `mt_section_shift` se queda en el 50–62,5 %, muy por debajo del 100 % del L00.
-- `unit_a25` sobreajusta y produce corrupción de tokens (se cita el ejemplo "grock").
-- La tabla de `best_unit_think` aparece truncada en la model card: el Overall no está disponible.
-- El modo think consume hasta 768 tokens adicionales, con el coste de latencia asociado.
-- No se especifican idiomas soportados ni sesgos conocidos; el dominio evaluado se limita a teoría musical.
-- El uso comercial está permitido por Apache 2.0, pero el receptor Qwen4 tiene su propia licencia que debe verificarse.
+- Uso comercial prohibido en la parte musical: todo lo que está en `note_ear/` depende de SheetSage2 (CC BY-NC 4.0) tanto para las características de audio en entrenamiento como en inferencia, y también para beats, compases, tonalidad y acordes del ABC resultante.
+- Los pesos de SheetSage2 no se incluyen en el repositorio; hay que obtenerlos por separado.
+- MS Basic.sf3 nunca se usó en entrenamiento, por lo que los resultados en librerías de sonido no vistas son sensiblemente peores (`test-hard`, `test-pop`).
+- El F1 de notas de bajo por debajo de MIDI 52 sigue siendo el punto más débil: 62,6 % a 50 ms en el global real y 56,0 % en piano MAESTRO.
+- El umbral por defecto del Note Ear es 0,4 y las métricas se reportan como media de dos semillas; no se documentan calibraciones por dominio.
+- El proyecto es independiente y no está respaldado por el autor upstream, por Esoteric Ventures, por los autores de SheetSage2 ni por el equipo de Qwen.
+- La información sobre idiomas, contexto, pipeline, benchmarks del receptor Qwen4 y requisitos de hardware no está disponible.
+- Riesgo de alucinación de notas en pasajes poliédricos o con instrumentación densa: la métrica `note+instrument` en `test-hard` sigue en 47,8 %.
+- Sin descargas ni likes registrados en Hugging Face en el momento de la consulta; la madurez del proyecto en producción es baja.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/scrya-com/platos-ears-qwen4
-- Write-up interactivo: https://scrya.com/platos_ears_qwen4
-- Trabajo original: https://huggingface.co/m-e-acc/platos-ears
-- Paper referenciado (arXiv:2405.07987): https://arxiv.org/abs/2405.07987
+- Modelo en Hugging Face: https://huggingface.co/scrya-com/platos-ears-qwen4
+- Fichero de licencias: https://huggingface.co/scrya-com/platos-ears-qwen4/blob/main/LICENSES.md
+- Write-up interactivo (inglés): https://scrya.com/platos_ears_qwen4
+- Write-up interactivo (japonés): https://scrya.com/ja/platos_ears_qwen4
+- Proyecto upstream: https://huggingface.co/m-e-acc/platos-ears
+- SheetSage2: https://huggingface.co/m-a-p/SheetSage2
+- Paper de SheetSage2: https://arxiv.org/abs/2610.05336
+- Paper citado (arXiv:1810.12247): https://arxiv.org/abs/1810.12247
+- Paper citado (arXiv:2405.07987): https://arxiv.org/abs/2405.07987
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/

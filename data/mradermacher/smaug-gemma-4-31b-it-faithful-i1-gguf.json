@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Smaug-gemma-4-31B-it-faithful-i1-GGUF",
+  "slug": "mradermacher-smaug-gemma-4-31b-it-faithful-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Smaug-gemma-4-31B-it-faithful-i1-GGUF",
+  "created_at": "2026-12-31T19:23:22.000Z",
+  "updated_at": "2026-12-31T19:23:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6850770,
+  "parameters_human": "6.9M",
+  "storage_bytes": 27559584,
+  "storage_human": "28 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

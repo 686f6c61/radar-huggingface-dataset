@@ -21,7 +21,7 @@
     "base_model:adapter:OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 112,
   "trending_score": 0,
   "parameters": 1943552,

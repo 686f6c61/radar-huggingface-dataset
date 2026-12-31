@@ -2,107 +2,116 @@
 
 ## Resumen
 
-EGPT micro es un transformer decoder-only a nivel de carácter, entrenado desde cero (sin base preentrenada ni ajuste fino) por el desarrollador shankout para generar texto en árabe egipcio (masri, código de idioma `arz`), el dialecto hablado en Egipto, en lugar de árabe estándar moderno (MSA). Con 25,8 millones de parámetros y una ventana de contexto de 256 caracteres, su objetivo no es competir en calidad lingüística general, sino servir como referencia didáctica y técnica de un modelo pequeño entrenado de forma íntegra para un dialecto con pocos recursos.
+EGPT micro es un transformer decoder-only de 25,8 millones de parametros entrenado desde cero por el desarrollador shankout para generar texto en arabe egipcio (masri), el dialecto hablado y no el arabe estandar moderno. El modelo opera a nivel de caracter sobre un vocabulario propio de 192 simbolos y una ventana de contexto de solo 256 caracteres, lo que lo convierte mas en una pieza educativa y de referencia que en un asistente conversacional.
 
-El entrenamiento se realizó en 33 minutos sobre una única RTX 4090 con un coste estimado de 1,14 dólares, procesando 983 millones de tokens (3,75 épocas sobre 262,2 millones de caracteres de tuits egipcios limpios) y alcanzando una pérdida final de validación de 1,3792 (1,990 bits por carácter). La relevancia actual reside en su valor como línea base reproducible: código fuente abierto, registro de experimentos y resultados negativos publicados, licencia MIT y documentación explícita de sus fallos (coherencia global débil, memorización de fragmentos del corpus y ausencia de capa de seguridad).
+Su relevancia radica en la combinacion de coste extremo y transparencia: se entreno en 33 minutos sobre una unica RTX 4090 por 1,14 dolares, consumiendo 983 millones de tokens caracter a caracter de tweets egipcios publicos. El repositorio publica la curva de validacion, una evaluacion cuantitativa frente a tweets reales y un registro de resultados negativos, lo que resulta util para quien estudia modelos pequenos en dialectos con pocos recursos.
 
-El modelo no es un asistente conversacional ni sigue instrucciones: continúa texto a partir de unos caracteres iniciales, produciendo publicaciones cortas de estilo tuit en árabe egipcio con guion árabe.
+No es un modelo de chat ni sigue instrucciones: continua texto a partir de unos pocos caracteres, generando publicaciones cortas de estilo tuit. Su licencia MIT y sus pesos en PyTorch lo hacen reutilizable, aunque la propia model card advierte de memorizacion literal de fragmentos del corpus y de la ausencia de cualquier capa de seguridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only a nivel de carácter (RMSNorm pre-norm, RoPE con θ = 10 000, SwiGLU, QKV fusionado, atención con `scaled_dot_product_attention`, embeddings atados entrada/salida) |
-| Parametros totales | 25 895 424 (25,7 M sin contar embeddings) |
-| Parametros activos | No procede (no es MoE) |
+| Arquitectura | Transformer decoder-only a nivel de caracter (RMSNorm con pre-norm, RoPE con theta 10.000, SwiGLU, atencion QKV fusionada con scaled_dot_product_attention, embeddings atados) |
+| Parametros totales | 25.797.120 (25,7 M sin contar embeddings) |
+| Parametros activos | No aplica: no es un modelo MoE |
 | Longitud de contexto | 256 caracteres |
-| Tipos de cuantizacion | No disponible (solo se publican pesos en punto flotante con `model.pt`, 103 MB) |
-| Idiomas soportados | Árabe egipcio (`arz`) y árabe (`ar`), únicamente en guion árabe |
+| Tipos de cuantizacion | No se documentan cuantizaciones GGUF/AWQ/GPTQ; los pesos se publican en bf16/fp32 en formato PyTorch (no disponible el detalle exacto) |
+| Idiomas soportados | Arabe egipcio (arz) en escritura arabe; arabe estandar (ar) como etiqueta secundaria sin capacitacion especifica |
 | Licencia | MIT |
-| Formato de pesos | `model.pt` (checkpoint PyTorch, 103 MB, solo pesos) y `tokenizer.json` (tokenizador de caracteres) |
+| Formato de pesos | PyTorch (`model.pt`, 103 MB, solo pesos; `training_state.pt`, 296 MB, pesos mas estado del optimizador) |
 
-Otros datos de arquitectura: 8 capas, 8 cabezas de atención, `d_model` 512 y vocabulario de 192 caracteres.
+Otros datos de la arquitectura: 8 capas, 8 cabezas de atencion y dimension de modelo de 512. El repositorio ocupa 0,4 GB e incluye ademas `tokenizer.json` (2 KB) y `config.json` (136 B).
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de un transformer decoder-only moderno aplicado a modelado de caracteres, con 8 capas, 8 cabezas de atención y dimensión 512, sobre un vocabulario propio de 192 caracteres. Respecto al paper de 2017 («Attention Is All You Need»), el autor introduce cuatro cambios documentados en el código fuente: RMSNorm en lugar de LayerNorm, RoPE en lugar de codificación posicional sinusoidal, SwiGLU en lugar de la red feed-forward con ReLU y normalización pre-norm en lugar de post-norm. Los embeddings de entrada y salida están atados y la atención se implementa con QKV fusionado y `scaled_dot_product_attention` de PyTorch.
+Se trata de un transformer decoder-only clasico con cuatro desviaciones explicitas respecto al articulo original de 2017: RMSNorm en lugar de LayerNorm, RoPE en lugar de codificacion sinusoidal, SwiGLU en lugar de la red feed-forward con ReLU y normalizacion previa en lugar de posterior. El tokenizador es de caracteres, con 192 simbolos definidos por el autor, y la proyeccion de salida comparte pesos con la de entrada. No se empleo base preentrenada ni ajuste fino: el modelo se entreno integramente desde inicializacion aleatoria.
 
-El entrenamiento partió de 11,0 millones de tuits egipcios en bruto, de los que se conservó un 41,3 % tras el filtrado (solo guion árabe, eliminación de URL y menciones, longitud entre 20 y 400 caracteres, al menos un 80 % de caracteres árabes, deduplicación y eliminación de teléfonos y correos), resultando en ~4,5 millones de tuits y 262 248 569 caracteres. Se realizaron 30 000 pasos de 32 768 tokens (983 millones de tokens, 3,75 épocas) en precisión bf16 con AdamW y un schedule coseno con calentamiento (warmup), a 535 000 tokens por segundo en una RTX 4090. La pérdida de validación evolucionó de 7,841 bpc en el paso 0 a 2,197 (paso 6 000), 2,111 (12 000), 2,057 (18 000), 2,014 (24 000) y 1,990 en el paso 30 000; la curva seguía descendiendo, por lo que el autor indica que el modelo está limitado por cómputo y no por datos. No se aplicó RLHF ni DPO. El corpus no se redistribuye por no haberse establecido los derechos de redistribución del texto de los tuits.
+El corpus consiste en 262.248.569 caracteres de tweets egipcios depurados, con eliminacion previa de numeros de telefono y direcciones de correo. El entrenamiento recorrio 983 millones de tokens, equivalentes a 3,75 epocas, en 30.000 pasos de 32.768 tokens cada uno, con precision bf16, optimizador AdamW y calendario coseno con calentamiento. Sobre una RTX 4090 a unos 535.000 tokens por segundo, el proceso completo duro 33 minutos. La perdida final de validacion fue 1,3792, equivalente a 1,990 bits por caracter, partiendo de 7,841 en la inicializacion; la curva seguia descendiendo al terminar, por lo que el autor concluye que el limite es de computo y no de datos. El propio autor advierte de que esa cifra de bits por caracter no es comparable con resultados publicados de otros modelos, dado que se trata de otra lengua, otro corpus y un vocabulario construido ad hoc.
 
 ## Capacidades
 
-- Generación de texto en árabe egipcio a nivel de carácter: continúa una secuencia inicial de caracteres y produce publicaciones cortas de estilo tuit (saludos, quejas, fútbol, fórmulas religiosas, emojis).
-- Aprendizaje implícito de la finalización de publicaciones: emite la etiqueta de fin de texto con una tasa de 0,9967, igual que los tuits reales de referencia.
-- Preservación del guion árabe: tasa `fully_arabic` de 0,9933 frente a 0,9833 en tuits reales.
-- Uso natural de emojis: tasa de 0,0162 frente a 0,0163 en el corpus real, sin ajuste específico para ello.
-- Sin soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento.
-- No sigue instrucciones ni responde preguntas: únicamente completa texto.
-- No soporta árabe estándar moderno, otros dialectos ni árabe escrito en caracteres latinos (franco-árabe o Arabizi).
+- Generacion de texto en arabe egipcio escrito en alfabeto arabe, a nivel de caracter, a partir de un prefijo corto.
+- Produccion de publicaciones estilo tuit: saludos, quejas, futbol, formulas religiosas y registro coloquial cotidiano.
+- Aprendizaje implicito de la longitud de una publicacion: emite token de fin de texto con una tasa de 0,9967, identica a la de tweets reales.
+- Uso correcto de emojis en frecuencia (0,0162 frente a 0,0163 en tweets reales) sin haber sido ajustado especificamente para ello.
+- No dispone de tool calling ni function calling.
+- No soporta modo agente, razonamiento multi-paso ni planificacion.
+- No sigue instrucciones ni mantiene conversaciones: solo continua texto.
+- No tiene capacidades de vision, audio ni modo de pensamiento; no hay etiquetas think documentadas.
+- Multilingue muy limitado: solo arabe egipcio en escritura arabe; sin arabe estandar funcional ni Franco-Arabe (Arabizi).
 
 ## Casos de uso
 
-- Investigación y educación sobre transformers: el repositorio está pensado para leerse tanto como ejecutarse; el código comenta cada desviación respecto al paper original y permite reproducir el entrenamiento completo en una sola GPU de consumo en unos 33 minutos.
-- Línea base para dialectos con pocos recursos: sirve como referencia de pérdida (1,990 bpc) y de métricas de muestra (longitud, tasa de emoji, terminación) para comparar futuros modelos de árabe egipcio entrenados con el mismo vocabulario de 192 caracteres.
-- Generación de prototipos de texto social en egipcio: con prompts de pocos caracteres («النهارده», «مصر») produce frases cotidianas aprovechables como material de ejemplo, siempre con revisión humana previa.
-- Aumento de datos sintéticos para tareas de clasificación o etiquetado de dialecto: sus salidas, filtradas por longitud y por coincidencia de n-gramas con el corpus, pueden ampliar conjuntos de entrenamiento pequeños de texto egipcio informal.
-- Estudio de memorización y privacidad en modelos pequeños: la métrica `copied_5grams` (0,0584) permite analizar cómo modelos de 25,8 M de parámetros reproducen fragmentos de un corpus social raspado, útil para investigar riesgos de fuga de datos.
-- Banco de pruebas de cuantización y despliegue en CPU: al ser un checkpoint de 103 MB con tokens por carácter, es adecuado para validar pipelines de inferencia en entornos sin GPU (por ejemplo, en Python con PyTorch en CPU) antes de escalar a modelos mayores.
-- Análisis de trampas de coherencia: su ventana de 256 caracteres y el fallo documentado de coherencia global lo convierten en un caso de estudio didáctico sobre los límites de los modelos a nivel de carácter para mantener el discurso.
+- Investigacion sobre modelos de lenguaje en dialectos con pocos recursos: sirve como linea base reproducible con arquitectura, hiperparametros, curva de perdida y evaluacion completos, ideal para comparar tecnicas de entrenamiento a pequena escala.
+- Docencia de arquitecturas transformer: el codigo fuente anota cada desviacion respecto al articulo de 2017 y explica que sustituye y por que, lo que lo convierte en material de lectura y ejecucion en cursos de machine learning.
+- Generacion de datos sinteticos de estilo tuit en egipcio: util para aumentar corpus de entrenamiento de clasificadores de sentimiento o de filtros de contenido en ese dialecto, siempre con revision posterior.
+- Pruebas de demostracion en CPU: con 25,8 M de parametros y 103 MB de pesos puede ejecutarse en contenedores sin GPU, como demuestra la demo publica del autor, adecuado para talleres y entornos de bajo coste.
+- Evaluacion de riesgo de memorizacion: el propio modelo y su metrica de 5-gramas copiados (0,0584 frente a 0,0000 en tweets de reserva) permiten estudiar como modelos pequenos reproducen verbatim fragmentos de datos de entrenamiento.
+- Analisis de formacion de vocabulario a nivel de caracter: el vocabulario de 192 simbolos y la metrica de diversidad (distinct_1 de 0,4647 frente a 0,6165 del corpus) sirven para estudiar la diferencia de entropia entre modelo y datos reales.
+- Referencia para construir modelos regionales similares para otros dialectos arabes: el repositorio documenta tambien resultados negativos, lo que reduce el coste de iteracion de equipos que afronten un proyecto equivalente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica una evaluación de muestras frente a tuits reales (300 muestras con temperatura 0,8 y top-k 40 comparadas con 600 000 tuits reales):
+El autor no publica metricas estandar como MMLU o HumanEval; en su lugar ofrece una evaluacion distribucional comparando 300 muestras generadas (temperatura 0,8, top-k 40) con 600.000 tweets reales.
 
-| Métrica | Modelo | Tuits reales | Nota |
-|---|---|---|---|
-| `terminated` | 0,9967 | 0,9967 | Emite fin de texto; ha aprendido dónde termina una publicación |
-| `fully_arabic` | 0,9933 | 0,9833 | — |
-| `emoji_rate` | 0,0162 | 0,0163 | Coincide sin ajuste específico |
-| `len_mean` | 73,7 | 62,7 | Ligeramente largo |
-| `looping` | 0,0200 | 0,0033 | 6 veces la tasa del corpus |
-| `distinct_1` | 0,4647 | 0,6165 | Vocabulario más estrecho que el de entrenamiento |
-| `copied_5grams` | 0,0584 | 0,0000 | Mezcla de memorización (ver limitaciones) |
-| `invisible_chars` | 0 | — | — |
+| Metrica | Modelo | Tweets reales |
+|---|---|---|
+| `terminated` (emite fin de texto) | 0,9967 | 0,9967 |
+| `fully_arabic` (texto integro en arabe) | 0,9933 | 0,9833 |
+| `emoji_rate` | 0,0162 | 0,0163 |
+| `len_mean` (caracteres) | 73,7 | 62,7 |
+| `looping` | 0,0200 | 0,0033 |
+| `distinct_1` | 0,4647 | 0,6165 |
+| `copied_5grams` | 0,0584 | 0,0000 |
+| `invisible_chars` | 0 | no disponible |
 
-Pérdida de validación final: 1,3792 (1,990 bits por carácter). El propio autor advierte de que el valor bpc no es comparable con resultados publicados de modelos a nivel de carácter, al emplear otro idioma, otro corpus y un vocabulario propio de 192 caracteres.
+Evolucion de la perdida durante el entrenamiento:
+
+| Paso | Bits por caracter |
+|---|---|
+| 0 | 7,841 |
+| 6.000 | 2,197 |
+| 12.000 | 2,111 |
+| 18.000 | 2,057 |
+| 24.000 | 2,014 |
+| 30.000 | 1,990 |
+
+No se ha realizado evaluacion humana: segun la model card, no existe todavia un conjunto de referencia anotado por hablantes nativos, por lo que ninguna afirmacion sobre calidad ha sido verificada por hablantes del dialecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en práctica; los pesos ocupan 103 MB y, con el estado de optimizador no publicado, la huella en memoria es mínima incluso para 256 tokens de contexto.
-- GPU recomendadas: cualquiera con suficiente memoria para el checkpoint; el autor entrenó en una RTX 4090, pero la inferencia es viable en GPU de gama media e incluso en CPU.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo actual (por ejemplo RTX 3060, RTX 4060 o superiores) y también en CPU.
-- Opciones de despliegue: PyTorch con el código del repositorio `egpt` (`EGPT`, `GPTConfig`, `CharTokenizer`); no se publican artefactos GGUF ni integración con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles para inferencia; durante el entrenamiento el throughput medido fue de 535 000 tokens por segundo en una RTX 4090.
+- VRAM estimada para inferencia: inferior a 1 GB en bf16 (103 MB de pesos mas estado de la clave-valor para 256 caracteres) y del orden de 0,5 GB en fp32; la demo oficial funciona en un contenedor de CPU.
+- GPU recomendadas: innecesarias en produccion. Para entrenamiento o reproduccion se uso una unica RTX 4090 a unos 535.000 tokens por segundo.
+- Cabe en cualquier GPU de consumo, incluida RTX 3050 o inferiores, y tambien en Raspberry Pi o contenedores CPU sin GPU.
+- Opciones de despliegue: PyTorch directo mediante el paquete `egpt` del repositorio del autor; no hay soporte documentado en vLLM, TGI, llama.cpp ni Ollama, ni pesos en GGUF.
+- Latencia y throughput estimados: el entrenamiento procesa 535.000 tokens por segundo en una RTX 4090; no se publican cifras de latencia de inferencia, aunque al ser un modelo de 25,8 M de parametros la generacion de 120 caracteres en CPU es practica. La demo del autor opera en CPU y la model card indica que usar GPU en produccion seria gasto innecesario.
 
 ## Comparativa con modelos similares
 
-No se han facilitado datos de modelos comparables de 25 M de parámetros a nivel de carácter en árabe egipcio. Como referencia cualitativa de la categoría, la tabla siguiente recoge solo lo que se conoce de este modelo:
+| Modelo | Parametros | Contexto | Idioma objetivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EGPT micro (shankout) | 25,8 M | 256 caracteres | Arabe egipcio (arz) | MIT | Hugging Face, repo GitHub y demo web |
+| NanoGPT (Karpathy) | 10,6-124 M | 256-1024 tokens | Ingles (Shakespeare, documento) | MIT | GitHub |
+| Pythia-14m | 14 M | 2.048 tokens | Ingles | Apache 2.0 | Hugging Face |
+| AraGPT2-small | no disponible | no disponible | Arabe estandar | no disponible | Hugging Face |
 
-| Criterio | EGPT micro | Alternativas comparables |
-|---|---|---|
-| Parámetros | 25,8 M (25,7 M sin embeddings) | No disponible |
-| Contexto | 256 caracteres | No disponible |
-| Tokenizador | Carácter, 192 entradas | No disponible |
-| Idiomas | Árabe egipcio y árabe, guion árabe | No disponible |
-| Licencia | MIT | No disponible |
-| Formato de pesos | PyTorch (`model.pt`) | No disponible |
-| Rendimiento | 1,990 bpc en su propio corpus y vocabulario | No disponible |
+No se ha publicado una comparativa de benchmarks frente a los modelos anteriores en la informacion disponible, y las metricas de bits por caracter de EGPT micro no son comparables con las de otros modelos por (segun el autor) diferencias de lengua, corpus y vocabulario.
 
 ## Limitaciones y advertencias
 
-- Coherencia global fallida: mantiene relaciones entre cinco y ocho palabras y después divaga; produce sinsentidos fluidos, especialmente en temas abstractos (el autor cita como ejemplo «الديمقراطيه اقوي دوله عربيه في مصر»).
-- Peor rendimiento en temas políticos, cívicos y argumentativos, precisamente los árabes menos representados en un corpus de tuits informales y fuera del alcance de 25,8 M de parámetros con 256 caracteres de contexto.
-- Memorización de datos de entrenamiento: tasa `copied_5grams` de 0,0584 frente a 0,0000 en tuits reales reservados; el autor señala que es un límite inferior porque la evaluación muestrea 600 000 de 4,5 millones de tuits. Se eliminaron teléfonos y correos del corpus, pero otro texto puede aparecer literalmente.
-- Salidas ofensivas: el corpus no está filtrado y el modelo reproduce blasfemias e insultos incluso ante prompts inocuos; no existe capa de seguridad y no debe desplegarse de cara al usuario sin filtrado.
-- No es un modelo de chat: no sigue instrucciones ni responde preguntas, solo continúa texto.
-- Solo árabe egipcio en guion árabe: sin franco-árabe (Arabizi), sin árabe estándar moderno y sin otros dialectos.
-- Tasa de repetición en bucle 6 veces superior a la del corpus real (0,0200 frente a 0,0033) y diversidad léxica menor (`distinct_1` 0,4647 frente a 0,6165).
-- Sin evaluación humana: no existe un conjunto de referencia de hablantes nativos y ninguna afirmación sobre calidad ha sido verificada por un hablante del dialecto.
-- Restricciones de uso: la licencia MIT permite uso comercial del código y los pesos, pero el corpus de tuits no se redistribuye por derechos no aclarados; el autor lo destina a investigación, educación y uso como referencia, no a generación de texto en producción ni a decisiones que afecten a personas.
-- Riesgo de alucinación: alto en contenido factual, ya que el modelo genera texto estadísticamente plausible sin ningún anclaje de conocimiento.
+- Coherencia global insuficiente: mantiene cinco a ocho palabras y despues divaga; es frecuente el texto fluido pero sin sentido en temas abstractos. Ejemplo citado por el autor: «الديمقراطيه اقوي دوله عربيه في مصر» («la democracia es el pais arabe mas fuerte en Egipto»).
+- Rinde peor precisamente en politica, civismo y argumentacion, temas escasos en un corpus de tweets informales y fuera del alcance de 25,8 M de parametros con 256 caracteres de contexto.
+- Memorizacion: copia literal de fragmentos del entrenamiento con una tasa de 5-gramas copiados de 0,0584 frente a 0,0000 en tweets de reserva. El autor indica que es una cota inferior, ya que la medicion muestrea 600.000 de 4,5 millones de tweets. El corpus se raspo de publicaciones publicas; se eliminaron telefonos y correos, pero puede aflorar otro texto identico.
+- Produccion de contenido ofensivo: entrenado con redes sociales sin filtrar y sin capa de seguridad; reproduce insultos y blasfemias incluso ante prompts inocuos. No debe desplegarse de cara al usuario sin filtrado.
+- No es un modelo conversacional: continua texto, no sigue instrucciones ni responde preguntas.
+- Cobertura linguistica restringida: solo arabe egipcio en alfabeto arabe; sin Arabizi, sin arabe estandar y sin otros dialectos.
+- Repeticiones: tasa de bucle de 0,0200 frente a 0,0033 en el corpus, seis veces superior; vocabulario generado mas estrecho (`distinct_1` de 0,4647 frente a 0,6165) y longitud media algo superior (73,7 frente a 62,7 caracteres).
+- Sin evaluacion humana ni conjunto de referencia de hablantes nativos: ninguna afirmacion de calidad esta verificada por un hablante del dialecto.
+- La licencia MIT permite uso comercial, pero el autor desaconseja explicitamente su uso en produccion o en cualquier decision que afecte a una persona.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shankout/egpt-micro
-- Repositorio de código, bitácora de experimentos y resultados negativos: https://github.com/iahmedgamal/egpt
-- Paper de referencia de la arquitectura (citado implícitamente): «Attention Is All You Need» (no se incluye enlace en la información disponible)
+- Demo en vivo: https://egpt.shankout.dev
+- Codigo, registro de experimentos y resultados negativos: https://github.com/iahmedgamal/egpt

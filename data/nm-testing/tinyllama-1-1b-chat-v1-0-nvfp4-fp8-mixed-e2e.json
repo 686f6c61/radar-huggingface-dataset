@@ -14,14 +14,15 @@
   "tags": [
     "safetensors",
     "llama",
+    "8-bit",
     "compressed-tensors",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 23,
+  "downloads_30d": 22,
   "trending_score": 0,
-  "parameters": 742483968,
-  "parameters_human": "742.5M",
+  "parameters": 1100048384,
+  "parameters_human": "1.10B",
   "storage_bytes": 6429534552,
   "storage_human": "6.4 GB",
   "context_length": null,

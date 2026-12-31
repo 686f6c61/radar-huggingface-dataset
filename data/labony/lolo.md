@@ -2,85 +2,102 @@
 
 ## Resumen
 
-Lolo es un modelo publicado en Hugging Face por el usuario Labony bajo licencia Apache 2.0. La ficha del modelo no incluye documentación técnica: la model card se limita a declarar la licencia, y los metadatos no especifican pipeline, idiomas soportados ni arquitectura. El repositorio registra cero descargas y cero interacciones en el momento de la consulta, y se creó y actualizó el 28 de diciembre de 2026.
+Lolo (SillyLM + SillyRAG v1.0) es un asistente conversacional personal de codigo abierto desarrollado desde cero por Labony Sur, estudiante de Ingenieria en Informatica con especializacion en IA en la Universidad Internacional Daffodil. Se compone de dos piezas: SillyLM, un transformer decoder-only de 11.015.040 parametros inicializado aleatoriamente y entrenado sin pesos preentrenados ni APIs externas, y SillyRAG v1.0, un motor de recuperacion hibrido (BM25, TF-IDF, n-gramas de caracteres y fusion RRF con grafos) que no depende de modelos de embeddings preentrenados.
 
-Por la ausencia de información verificable, no es posible determinar qué problema resuelve, su tamaño, su ventana de contexto ni su calidad. Cualquier evaluación de idoneidad para producción requeriría inspeccionar directamente los archivos de pesos del repositorio y ejecutar pruebas propias.
+El modelo resuelve un caso de uso muy acotado: responder preguntas sobre el portfolio profesional de su autora (formacion, investigacion publicada, proyectos y saludos basicos) en ingles, banglish y bengali. Su relevancia no reside en el rendimiento bruto, sino en demostrar que es posible construir un pipeline completo de LLM + RAG desde cero con recursos muy limitados: entrenamiento en una unica GPU Tesla T4 de Kaggle, checkpoint de 44,08 MB y exportacion float16 de 22,03 MB.
 
-Su única relevancia práctica inmediata es la licencia permisiva (Apache 2.0), que permite uso comercial y modificación siempre que se cumplan las condiciones de atribución, aunque sin datos técnicos no hay base para recomendarlo.
+La arquitectura emplea RMSNorm, RoPE, Grouped-Query Attention con cache KV, FFN SwiGLU y weight tying, con una ventana de contexto de 512 tokens y un tokenizador BPE a nivel de byte propio de 4.096 tokens. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer causal decoder-only |
+| Parametros totales | 11.015.040 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (`block_size`) |
+| Tipos de cuantizacion | No disponible (exportacion en float16; sin versiones GGUF ni cuantizadas publicadas) |
+| Idiomas soportados | Ingles y bengali (con soporte de banglish) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | PyTorch checkpoint (`lolo_sft_ckpt.pt`) y binario plano float16 (`lolo_float16.bin`) |
+
+Detalles adicionales de configuracion: `vocab_size` 4.096, `n_layer` 6, `n_head` 6, `n_kv_head` 2 (GQA), `n_embd` 384, `ffn_hidden_dim` 1.024 (SwiGLU), normalizacion RMSNorm con `eps=1e-6`, RoPE con `theta=10000.0` y weight tying activado (`tok_emb.weight` = `lm_head.weight`). La exportacion float16 contiene 56 tensores verificados.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer denso, un modelo MoE, una arquitectura híbrida o un modelo de otro tipo.
+SillyLM es un transformer causal decoder-only de 6 capas con dimension de embedding 384, atencion de consulta agrupada (6 cabezas de consulta y 2 de clave/valor) con cache KV, FFN SwiGLU de dimension oculta 1.024, RMSNorm y codificacion posicional rotatoria RoPE. El tokenizador es un BPE a nivel de byte implementado en Python puro, con 4.096 tokens de vocabulario y 3.832 merges, que cubre ingles, bengali, puntuacion y emojis con decodificacion round-trip exacta.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, la existencia de etapas de ajuste (SFT, RLHF, DPO) ni innovaciones técnicas como decodificación especulativa o atención lineal. No disponible.
+El entrenamiento se realizo en dos fases sobre una GPU Tesla T4 de Kaggle con PyTorch 2.11.0+cu130. La fase 1 de preentrenamiento uso 21.605.353 tokens de entrenamiento y 1.127.299 tokens de validacion estrictamente no vistos, durante 12.000 pasos (aproximadamente 74 minutos, 0,350 s/paso, pico de VRAM de 5,68 GB); la perdida de entrenamiento bajo de 8,3501 a 1,4515 y la de validacion no vista de 2,6136 a 1,5576. La fase 2 de SFT uso 8.146 muestras de entrenamiento y 200 de validacion durante 8 epocas, con perdida enmascarada solo en tokens del asistente (`-100` en tokens de sistema y usuario) y truncado seguro prompt-first; la mejor perdida de validacion general fue 3,0464 en la epoca 5, y el checkpoint guardado corresponde a la epoca 8 con `personal_loss=0.0403`.
+
+Los datos de entrenamiento provienen de corpus de texto publicos (`roneneldan/TinyStories`, un corpus sintetico en ingles generado por GPT y `databricks/databricks-dolly-15k` bajo CC-BY-SA-3.0), usados estrictamente como texto crudo. No se emplearon pesos preentrenados ni APIs externas. SillyRAG v1.0 anade chunking jerarquico, coincidencia de triplets, enrutado de consultas y fusion RRF inspirada en entropia sobre BM25, TF-IDF y n-gramas de caracteres.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la información disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas aparece vacío).
-- Capacidades especiales (modo de razonamiento, visión, audio): no disponible.
-- El campo `pipeline` del repositorio no está definido, por lo que ni siquiera se confirma la tarea principal (generación de texto, clasificación, embeddings, etc.).
+- Generacion de texto conversacional en ingles, banglish y bengali.
+- Recuperacion aumentada (RAG) sobre una base de conocimiento personal en JSONL, con chunking jerarquico y triplets.
+- Enrutado de consultas y abstencion deliberada ante preguntas fuera de dominio.
+- Coincidencia relacional y compuesta mediante triplets y fusion RRF.
+- Tokenizacion multilingue propia con soporte de emojis y round-trip exacto.
+- Guardia frente a consultas sensibles (comprobacion incluida en la evaluacion de recuperacion).
+- No dispone de tool calling, function calling, modo de razonamiento extendido, vision, audio ni capacidades de agente multi-paso.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la arquitectura, el tamaño, las capacidades y el formato de pesos del modelo. A modo de orientación sobre lo que habría que validar antes de plantear cualquier aplicación:
-
-- Evaluación exploratoria en investigación: descargar los pesos e inspeccionar la configuración (`config.json`) para determinar arquitectura, número de parámetros y contexto máximo antes de considerar cualquier uso.
-- Pruebas de integración con frameworks de inferencia: comprobar si los pesos son compatibles con `transformers`, vLLM, llama.cpp u Ollama, dado que no se declara formato.
-- Experimentación académica bajo licencia permisiva: la licencia Apache 2.0 facilita su uso y modificación en entornos de estudio, sujeto a atribución.
-- Cualquier caso de uso en producción (atención al cliente, generación de código, análisis documental, agentes, etc.) queda descartado hasta disponer de benchmarks y documentación técnica.
-- Verificación de seguridad y sesgos: sería necesario ejecutar evaluaciones propias, ya que no hay informes publicados.
-- Comparación interna con modelos de referencia: solo tendría sentido tras obtener métricas reproducibles con un protocolo definido por el equipo evaluador.
+- Asistente de portfolio personal: responde preguntas sobre formacion, investigacion y proyectos de la autora usando SillyRAG sobre la base de conocimiento, con abstencion cuando la consulta queda fuera del corpus.
+- Demostracion educativa de LLM desde cero: sirve como referencia reproducible para ensenar tokenizacion BPE, arquitectura transformer, SFT con perdida enmascarada y evaluacion de retrieval sin dependencias de modelos preentrenados.
+- Chatbot bilingue de bajo coste: atiende saludos y consultas basicas en ingles, banglish y bengali en un espacio de 0,1 GB de repo, desplegable en CPU o en GPU de gama baja.
+- Evaluacion de sistemas de recuperacion: su conjunto de ablacion de SillyRAG (BM25, TF-IDF, RRF, jerarquico, grafo) permite comparar tecnicas de retrieval sobre un corpus pequeno y controlado.
+- Integracion en backend ligero: el paquete `lolo` expone `LoloEngine.ask()` con rutas a checkpoint, tokenizador, knowledge base y triplets, adecuado para un Space de Hugging Face o un servicio personal.
+- Pruebas de regresion multilingue: incluye `lolo_test_results.json` con 12/12 pruebas bilingues superadas, util como base para validar cambios en tokenizador o retrieval.
+- Prototipado de asistentes de dominio acotado: el patron checkpoint + RAG + abstencion es replicable para otros corpus personales o tematicos de tamano reducido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La unica evaluacion cuantitativa es la ablacion de recuperacion de SillyRAG v1.0 sobre un conjunto propio de 40 consultas (39 de retrieval y 1 de guardia sensible), 22 documentos, 73 chunks jerarquicos y 34 triplets:
+
+| Experimento | Recall@3 | Precision@3 | Recall@5 | Precision@5 | MRR@10 | nDCG@10 | Latencia (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BM25 (Fixed/Section) | 0,949 | 0,342 | 0,987 | 0,215 | 0,941 | 0,947 | 0,016 |
+| TF-IDF (Fixed/Section) | 0,949 | 0,342 | 0,987 | 0,215 | 0,928 | 0,937 | 0,032 |
+| RRF Hybrid (Section) | 0,949 | 0,342 | 0,987 | 0,215 | 0,928 | 0,941 | 0,327 |
+| Hierarchical + Entropy RRF | 0,974 | 0,350 | 0,987 | 0,215 | 0,906 | 0,925 | 1,014 |
+| Hier + Graph RRF + Triplets | 0,974 | 0,350 | 0,987 | 0,215 | 0,902 | 0,920 | 1,209 |
+| Full Adaptive SillyRAG | 1,000 | 0,367 | 1,000 | 0,221 | 0,936 | 0,949 | 1,375 |
+
+En generacion, la model card solo reporta perdidas de entrenamiento y validacion (validacion no vista final de 1,5576 en preentrenamiento; mejor perdida general de SFT de 3,0464) y 12/12 pruebas de regresion bilingues superadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable sin conocer el tamaño del modelo.
-- Opciones de despliegue: no disponible; no se declara formato de pesos ni compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: inferior a 1 GB en float16 (22,03 MB de pesos mas cache KV para 512 tokens y overhead de runtime); el pico de entrenamiento reportado fue de 5,68 GB en una Tesla T4.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) o incluso CPU; el entrenamiento se completo en una Tesla T4.
+- Cabe holgadamente en GPU consumer y en CPU; el cuello de botella no es el modelo sino el motor de retrieval en Python.
+- Opciones de despliegue: el paquete `lolo` con `LoloEngine` sobre PyTorch; no se publican integraciones con vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF.
+- Latencia y throughput: no disponibles para generacion; la recuperacion completa de SillyRAG tarda 1,375 ms por consulta en el conjunto de evaluacion.
 
 ## Comparativa con modelos similares
 
-No es posible identificar modelos comparables: se desconocen el tamaño, la tarea y la arquitectura de Lolo. La única dimensión contrastable es la licencia (Apache 2.0, permisiva para uso comercial), pero sin datos técnicos la comparación carece de sentido.
+No hay modelos comparables directos publicados en la informacion disponible: Lolo es un modelo de 11M parametros entrenado desde cero para un dominio personal, sin benchmarks estandar que permitan situarlo frente a alternativas. Como referencia de categoria, los modelos de menos de 50M parametros orientados a texto (por ejemplo, variantes pequenas de GPT-2 o TinyStories) difieren en proposito, datos y licencia, y no se dispone de datos de rendimiento comparables en esta ficha.
 
-| Aspecto | Lolo | Alternativa comparable |
-|---|---|---|
-| Parametros | no disponible | no disponible |
-| Contexto | no disponible | no disponible |
-| Rendimiento | no disponible | no disponible |
-| Licencia | Apache 2.0 | no disponible |
-| Disponibilidad | Repositorio público, 0 descargas | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---:|---:|---|---|
+| Lolo (SillyLM) | 11.015.040 | 512 | Apache 2.0 | Hugging Face (`Labony/Lolo`) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay model card descriptiva, ni arquitectura, ni datos de entrenamiento, ni evaluación.
-- Riesgo de alucinación: no evaluado; no existen mediciones publicadas.
-- Sesgos conocidos: no documentados; la ausencia de información sobre datos de entrenamiento impide anticiparlos.
-- Idiomas: el campo de idiomas no está informado, por lo que no se garantiza cobertura multilingüe.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, lo que reduce la probabilidad de que haya sido validado por terceros.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero exige conservar avisos de copyright y la licencia, e incluir un archivo de cambios si se modifica el modelo. No incluye garantías.
-- Para producción: no se recomienda su despliegue sin una auditoría previa de los archivos del repositorio, pruebas de calidad y evaluación de seguridad.
+- Con 11,02M de parametros y un corpus personal pequeno, Lolo no es un asistente de proposito general y se abstiene deliberadamente ante trivia no relacionada.
+- Riesgo de alucinacion en preguntas fuera del corpus; el diseno mitiga parte del problema mediante RAG y abstencion, pero no lo elimina.
+- La evaluacion de retrieval se realizo sobre un benchmark propio de 40 consultas, no sobre un conjunto externo grande, por lo que las metricas no son directamente comparables con sistemas estandar.
+- Ventana de contexto de solo 512 tokens, insuficiente para conversaciones largas o documentos extensos.
+- Soporte limitado a ingles, banglish y bengali; no hay datos de calidad en otros idiomas.
+- El checkpoint SFT guardado corresponde a la epoca 8 (`personal_loss=0.0403`) y no al mejor checkpoint de validacion general (epoca 5, perdida 3,0464), lo que puede implicar sobreajuste al corpus personal.
+- No se publican pesos cuantizados ni formatos GGUF, y no hay integracion con servidores de inferencia estandar.
+- La licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento incluyen `databricks/databricks-dolly-15k` bajo CC-BY-SA-3.0, cuyas obligaciones de atribucion y comparticibilidad conviene revisar antes de un uso comercial.
+- El modelo no dispone de tool calling, vision ni razonamiento multi-paso, lo que descarta su uso en pipelines de agentes.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Labony/Lolo
+- Modelo en Hugging Face: https://huggingface.co/Labony/Lolo
+- Repositorio GitHub: https://github.com/labonysur-cloud/Lolo
+- Backend en Hugging Face Spaces: https://huggingface.co/spaces/Labony/lolo
+- Portfolio de la autora: https://labony-sur.vercel.app

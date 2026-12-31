@@ -48,11 +48,5 @@
   "renamed_to": "SonoALE/muffin-135m",
   "renamed_at": "2026-12-29T06:21:48.430Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Bibliothèque Sainte-Geneviève — Affluences",
-      "url": "https://affluences.com/en/sites/bsg",
-      "snippet": "Bibliothèque Sainte-Geneviève — Real-time and forecast attendance, timetables and practical information"
-    }
-  ]
+  "sources": []
 }

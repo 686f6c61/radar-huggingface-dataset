@@ -1,85 +1,90 @@
 # sungguk/TickCUA-0.2M
 
 ## Resumen
+TickCUA-0.2M es un modelo de computer use en tiempo real desarrollado por sungguk (sunggukcha), con aproximadamente 0,2 millones de parametros, disenado para resolver tareas de razonamiento temporal y localizacion visual (visual grounding) sobre secuencias de capturas de pantalla RGB. El problema que aborda es concreto: determinar que trabajo fallo primero, ultimo, paso primero o paso ultimo en listas de entre cuatro y siete trabajos cuyos estados cambian en el tiempo; el orden inverso de las alertas produce el mismo pixel final pero exige un clic distinto.
 
-TickCUA-0.2M es un agente de computer-use de muy pequeno tamano (0,2 millones de parametros) desarrollado por el usuario sungguk. Su tarea es concreta y bien delimitada: observar una secuencia de capturas RGB de una interfaz de lista de trabajos (jobs) y determinar, segun el orden temporal de los eventos, que boton pulsar. El problema que resuelve es la razon temporal: dos secuencias que terminan con los mismos pixeles pueden requerir clics distintos si los eventos ocurrieron en orden inverso.
+El modelo procesa un frame RGB cada vez (forma 352x576x3, uint8) y mantiene una clave visual en memoria para el trabajo solicitado, emitiendo un punto (x, y) o `None` mientras espera. Su relevancia radica en que demuestra que tareas de interfaz con dependencia temporal pueden resolverse con una huella de parametros minima, entrenable localmente en CPU, y con un conjunto de datos sintetico auditado de 1.188 listas y 8.316 pantallas RGB etiquetadas.
 
-El modelo procesa un frame RGB cada vez (352x576x3, uint8) mediante un encoder visual y un lector de 4 bits, manteniendo una clave visual en memoria para el trabajo solicitado. Soporta cuatro comandos: `first failed`, `last failed`, `first passed` y `last passed`. Es relevante como ejemplo de diseno extremadamente compacto para tareas de grounding visual con razonamiento temporal, entrenable en CPU.
-
-El repositorio incluye implementacion, generador de pantallas sinteticas, recetas de entrenamiento, codigo de evaluacion y tests, pero no incluye pesos preentrenados, adaptadores ni registros de experimentos.
+La release incluye implementacion del modelo, generador de pantallas, recetas de entrenamiento, evaluacion y tests; las etiquetas think no se mencionan en la model card. La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder visual + lector de 4 bits con memoria de clave visual (detalles internos no disponibles) |
-| Parametros totales | 0,2 M (200.000) |
+| Arquitectura | Encoder visual seguido de un lector de cuatro bits (segun la model card; no se detalla el tipo exacto de capa) |
+| Parametros totales | ~0,2M (0.2M, segun el nombre del modelo) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento en streaming frame a frame) |
-| Tipos de cuantizacion | lector de 4 bits; cuantizacion adicional no disponible |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | no disponible en texto; memoria visual por `reset(command)` sobre un flujo de frames RGB de 352x576 |
+| Tipos de cuantizacion | no disponible (el lector opera en cuatro bits segun la model card) |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | safetensors (generado localmente tras entrenamiento); no hay pesos preentrenados en el repositorio |
+| Formato de pesos | safetensors (`model.safetensors` y `config.json` tras el entrenamiento local); los pesos preentrenados, adaptadores y logs no forman parte de esta release |
 
 ## Arquitectura y entrenamiento
+La arquitectura consta de dos etapas: un encoder visual y un lector cuantizado a cuatro bits. El entrenamiento sigue un procedimiento de dos fases documentado en las recetas: el encoder visual se entrena durante 40 epocas y despues el lector de cuatro bits se ajusta durante 650 actualizaciones sobre las salidas congeladas del encoder. El lector puede entrenarse en CPU y el encoder en GPU con `--device cuda`.
 
-La arquitectura combina un encoder visual que procesa cada frame RGB de forma secuencial (streaming) con un lector de 4 bits que, sobre las salidas congeladas del encoder, produce una propuesta de punto (x, y) o `None` para esperar. El agente mantiene un estado de memoria por comando que se reinicia con `reset(command)`. La innovacion principal es el diseno para razonamiento temporal sobre secuencias de frames con cambios de estado (alertas, movimiento de trabajos, desbloqueo de botones), donde el orden de los eventos determina la accion correcta aunque el frame final sea identico.
-
-El entrenamiento se realiza desde cero con el dataset sintetico TickCUA-Boards: 1.188 listas y 8.316 pantallas RGB etiquetadas. La receta entrena el encoder visual durante 40 epocas y despues el lector de 4 bits durante 650 actualizaciones sobre las salidas congeladas del encoder. El encoder puede entrenarse en GPU (`--device cuda`), mientras que el lector se entrena en CPU. Los splits son: train (256 listas, 1.792 pantallas), validation (36 listas, 252 pantallas), test (384 listas, 2.688 pantallas) y fresh (512 listas, 3.584 pantallas) para comparacion emparejada. No se mencionan RLHF, DPO ni datos de entrenamiento fuera del dataset sintetico.
+Los datos provienen del dataset sintetico TickCUA Boards, con 1.188 listas y 8.316 pantallas RGB etiquetadas mas una particion adicional "Fresh" de 512 listas y 3.584 pantallas para comparacion pareada. Las particiones descritas son: Train (256 listas, 1.792 pantallas), Validation (36 listas, 252), Test (384 listas, 2.688) y Fresh (512 listas, 3.584). El renderizado se valida con un digests unico sobre las 4.732 pantallas de las tres primeras particiones, y el modelo se evalua por parejas de orden (ambos ordenes de cada comando). No se reporta uso de RLHF ni DPO.
 
 ## Capacidades
-
-- Grounding visual: localiza botones en listas de trabajos de 4 a 7 filas en columnas fijas.
-- Razonamiento temporal: distingue el orden de eventos (alertas, movimiento de trabajos) para elegir la accion correcta.
-- Procesamiento en streaming: consume frames RGB uno a uno y devuelve `None` mientras espera o un punto `(x, y)` cuando decide actuar.
-- Soporte de cuatro comandos: `first failed`, `last failed`, `first passed`, `last passed`.
-- Memoria por comando con reinicio explicito (`reset`).
-- No soporta tool calling, function calling, agentes multi-paso generales, vision fuera de pantallas sinteticas, audio ni modo de razonamiento extendido.
-- Capacidad multilingue limitada al ingles.
+- Computer use en tiempo real: procesa frames RGB de forma incremental y propone un unico punto de clic o espera (`None`).
+- Razonamiento temporal: distingue el orden de eventos en listas de 4 a 7 trabajos, respondiendo a comandos `first failed`, `last failed`, `first passed` y `last passed`.
+- Visual grounding: localiza el boton objetivo en una columna fija de la pantalla.
+- Memoria visual dirigida por tarea: mantiene una clave visual entre frames para el trabajo solicitado y la reinicia con `reset(command)`.
+- Streaming: la interfaz `step(rgb)` devuelve un punto por frame o `None` si aun no procede clicar.
+- Evaluacion con plazos: las recetas de evaluacion contabilizan retardos de procesamiento y de cola.
+- Recuperacion de comparaciones interrumpidas (segun los tests incluidos).
+- No dispone de capacidades de generacion de texto libre, tool calling, vision generativa, audio ni agentes multi-paso fuera del bucle propuesto/espera.
 
 ## Casos de uso
-
-- Automatizacion de paneles de monitorizacion: el agente observa capturas sucesivas de una lista de jobs y propone el clic sobre el primer o ultimo trabajo fallido o completado, util para pipelines de alertas donde el orden temporal importa.
-- Pruebas de interfaz con orden de eventos variable: en entornos de QA se pueden generar secuencias sinteticas con el mismo estado final y distinto orden para verificar que el agente elige el boton correcto en cada caso.
-- Investigacion en modelos ultraligeros de computer-use: sirve como banco de pruebas reproducible (entrenamiento en CPU, tests sin red ni fuentes) para estudiar razonamiento temporal con 0,2 M de parametros.
-- Educacion y prototipado: el codigo completo (encoder, paquetes de streaming, reinicio de memoria, scoring de primera accion, recuperacion de comparaciones interrumpidas) permite ensenar diseno de agentes visuales sin infraestructura GPU.
-- Evaluacion de grounding visual en listas: el script de scoring mide aciertos cuando el primer punto propuesto cae dentro del boton correcto sobre un tick fuente habilitado, util para comparar variantes de ancho y configuraciones.
-- Generacion de datos sinteticos: el generador de pantallas produce 4.732 imagenes verificadas contra un digest unico, reutilizable para entrenar otros modelos de grounding en interfaces de lista.
-- Despliegue en entornos con recursos minimos: al ser entrenable y ejecutable en CPU, puede integrarse en entornos sin GPU para tareas acotadas de seleccion de botones en listas fijas.
+- Monitorizacion de paneles de operaciones: el modelo observa capturas periodicas de una tabla de trabajos y, ante el comando `first failed`, devuelve las coordenadas del boton del trabajo que fallo primero, util cuando la columna de estado se actualiza de forma asincrona.
+- Automatizacion de pruebas de interfaz: integrado en un pipeline que reproduce secuencias de estado (alertas, desbloqueos) y comprueba que el agente clica el boton correcto en ambos ordenes de la misma secuencia final.
+- Seleccion de tareas en colas de trabajo: con listas de 4 a 7 elementos y una columna de nombres fija, sirve para elegir la ultima tarea aprobada antes de lanzar un reintento.
+- Agentes locales en CPU: al entrenarse en CPU y ocupar aproximadamente 0,2M parametros, es viable en entornos sin GPU para prototipos de automatizacion de escritorio.
+- Investigacion en razonamiento temporal: el conjunto TickCUA Boards y el codigo de evaluacion por parejas permiten estudiar el efecto del orden de eventos con entrenamiento reproducible desde cero.
+- Validacion de renderizadores de interfaz: las recetas reconstruyen y verifican 4.732 pantallas contra un digest, por lo que el flujo sirve para comprobar la determinismo de un renderer propio con `--allow-renderer-drift` para variantes locales.
+- Filtro preliminar de clics sobre cuadriculas de estado: combinado con una capa posterior que valide la accion, propone candidatos de clic sobre botones habilitados de la cuenta de origen.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La model card indica que la evaluacion reporta aciertos por pareja de orden, listas resueltas en ambos ordenes y listas resueltas bajo las ocho historias, pero no incluye cifras en la informacion proporcionada.
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe metricas de evaluacion (aciertos por historia individual, pares resueltos en ambos ordenes y listas resueltas bajo las ocho historias) y experimentos temporizados que contabilizan retardos de procesamiento y cola, pero no incluye cifras concretas en la informacion proporcionada. Tampoco hay pesos preentrenados en el repositorio, por lo que los resultados dependen del entrenamiento local.
+| Modelo | Metrica | Resultado |
+|---|---|---|
+| TickCUA-0.2M | no disponible | no disponible |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: practicamente nula; el modelo tiene 0,2 M de parametros y la model card indica ejecucion en CPU (`device="cpu"`).
-- GPU recomendadas: no se especifican; el entrenamiento del encoder admite `--device cuda`, pero no se indican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en cualquier GPU consumer y en CPU; los tests no requieren GPU, red, fuentes ni navegador.
-- Opciones de despliegue: uso directo via la clase `TickCUA.from_pretrained(..., device="cpu")`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. La model card menciona experimentos temporizados que contabilizan retardos de procesamiento y cola, pero no publica cifras.
+- VRAM estimada: no disponible numericamente; con ~0,2M parametros el modelo cabe en una GPU de consumo muy modesta y puede ejecutarse solo en CPU.
+- GPU recomendadas: no se requiere GPU para inferencia; la model card recomienda `--device cuda` solo para entrenar el encoder visual. No hay recomendaciones concretas de A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, y ademas en CPU; los ejemplos usan `device="cpu"`.
+- Opciones de despliegue: inferencia nativa PyTorch con `TickCUA.from_pretrained(...)`; el repositorio no menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la evaluacion cuantifica retardos de procesamiento y cola en los experimentos con plazos, pero no se publican cifras en la informacion proporcionada.
+- Almacenamiento: el modelo entrenado se guarda en `runs/reproduction/model/`; los datos completos de pantallas se distribuyen en un archivo NumPy comprimido.
 
 ## Comparativa con modelos similares
+No disponibles en la informacion proporcionada.
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (agentes de computer-use ultraligeros con razonamiento temporal) ni datos de rendimiento para establecer comparacion.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TickCUA-0.2M | ~0,2M | no disponible | MIT | codigo y dataset; pesos preentrenados fuera de la release |
+| Alternativa comparable | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Especializacion estrecha: solo funciona con listas de 4 a 7 trabajos en columnas fijas; mover la columna de nombres o eliminar el objetivo puede provocar un clic incorrecto.
-- No incluye pesos preentrenados, adaptadores ni registros de experimentos; es necesario entrenar localmente desde cero.
-- El entrenamiento depende de la reproducibilidad exacta del renderizado: pixeles distintos por fuentes, Pillow o FreeType pueden invalidar el digest; existe `--allow-renderer-drift` para variantes locales.
-- La interfaz solo propone un punto; no ejecuta clics ni verifica el resultado de la accion.
-- Idioma limitado al ingles.
-- Riesgo de alucinacion no evaluado en la informacion disponible; el scoring se basa en aciertos del primer punto propuesto.
-- La variacion en el entrenamiento puede cambiar las puntuaciones.
-- Licencia MIT: permite uso comercial, pero conviene revisar las dependencias de fuentes (DejaVu Sans, Liberation Sans y Mono) si se redistribuye el renderizador.
+- No hay pesos preentrenados, adaptadores ni logs en esta release: para obtener predicciones hay que entrenar localmente (`runs/reproduction/model`).
+- El agente esta especializado en listas de columnas fijas con 4 a 7 trabajos; mover la columna de nombres o eliminar el objetivo puede provocar clics erroneos.
+- La interfaz solo propone un punto; no ejecuta acciones ni valida el estado posterior.
+- Solo soporta ingles (`en`) y comandos cerrados (`first failed`, `last failed`, `first passed`, `last passed`).
+- Riesgo de alucinacion visual: no se reportan tasas de falsos positivos ni de clics fuera objetivo; la metrica de acierto se limita a que el primer punto caiga dentro del boton correcto de una cuenta de origen habilitada.
+- El renderizado exacto depende de fuentes DejaVu y Liberation, Pillow y FreeType (referencia Pillow 13.0.0 en Linux); diferencias de pixel obligan a regenerar los datos.
+- La variacion del entrenamiento puede alterar los resultados de la evaluacion, segun la propia model card.
+- Sesgos conocidos: no disponibles; el modelo se entrena con datos sinteticos y no hay análisis de sesgo publicado.
+- Licencia MIT: permite uso comercial, pero el uso en produccion recomendaria validacion adicional por las limitaciones anteriores.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/sungguk/TickCUA-0.2M
-- Dataset TickCUA-Boards: https://huggingface.co/datasets/sungguk/TickCUA-Boards
-- Archivo NumPy de pantallas: https://huggingface.co/datasets/sungguk/TickCUA-Boards/resolve/main/tickcua-npz-v1.zip
+- Dataset TickCUA Boards: https://huggingface.co/datasets/sungguk/TickCUA-Boards
+- Archivo de pantallas (NumPy): https://huggingface.co/datasets/sungguk/TickCUA-Boards/resolve/main/tickcua-npz-v1.zip
+- Guia de campo y ejemplo de replay del dataset: https://huggingface.co/datasets/sungguk/TickCUA-Boards
 - Guia de experimentos: https://huggingface.co/sungguk/TickCUA-0.2M/blob/main/EXPERIMENTS.md
+- Articulo en arXiv: https://arxiv.org/abs/2612.44286
+- PDF del articulo: https://arxiv.org/pdf/2612.44286
 - Demo en navegador: https://sunggukcha.github.io/tickcua/#try
-- Figura 2 interactiva: https://sunggukcha.github.io/tickcua/#paperPair
-- Preprint: https://sunggukcha.github.io/tickcua/TickCUA.pdf
+- Recorrido de la figura 2: https://sunggukcha.github.io/tickcua/#paperPair

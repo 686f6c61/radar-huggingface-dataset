@@ -2,107 +2,128 @@
 
 ## Resumen
 
-Rehab-Qwen3.5-4B-GGUF es una version cuantizada en formato Q4_K_M del modelo Qwen/Qwen3.5-4B, ajustada por quynhphuong1209 para funcionar como asistente conversacional clinico de rehabilitacion en vietnamita e ingles. El modelo esta pensado para el proyecto Rehab AI Monitor (rehab-ai-monitor.com) y viene en un unico archivo GGUF de 2,82 GB (2.815.891.808 bytes), lo que facilita su despliegue en equipos locales incluso sin GPU dedicada.
+Rehab-Qwen3.5-4B-GGUF es una cuantización Q4_K_M del modelo Qwen/Qwen3.5-4B, afinada por el usuario quynhphuong1209 como "v4" (SFT balanceado más DPO con negativos duros) para el proyecto Rehab AI Monitor. El modelo está orientado a asistencia clínica conversacional en el ámbito de la rehabilitación, con soporte bilingüe vietnamita-inglés, tal y como se detalla en la model card publicada en Hugging Face.
 
-El ajuste combina SFT equilibrado con DPO de negativos duros (v4, Balanced SFT + Hard-Negative DPO) sobre el modelo base, con 420 pasos de SFT y 270 pares de DPO en 30 pasos. El resultado es un modelo de 4B orientado a tareas de acompanamiento rehabilitador: respuestas ancladas a datos clinicos, rechazo de diagnosticos personales y conversacion multi-turno en vietnamita e ingles, con un tiempo de respuesta mediano de 11,24 segundos en CPU (Ryzen 5 5625U, 6 hilos) usando `llama-server` con decodificacion especulativa `draft-mtp`.
+El propósito principal es servir como asistente clínico de rehabilitación basado en recuperación aumentada (grounding sobre fuentes aportadas), evitando diagnósticos autónomos y derivando las evaluaciones clínicas a especialistas. Su relevancia radica en que ofrece un modelo compacto (4B parámetros, cuantizado a 2,82 GB) ejecutable en CPU local mediante llama-server, con una latencia mediana de 11,24 s en un Ryzen 5 5625U de 6 hilos, lo que facilita despliegues en entornos con recursos limitados.
 
-Su relevancia radica en que demuestra que un modelo pequeno de 4B, cuantizado a 4 bits, puede cubrir un dominio clinico especializado con despliegue local de bajo coste, manteniendo el 74,1% de tasa de exito global en un conjunto de evaluacion retenido de 27 casos sin solapamiento con entrenamiento.
+La ficha corresponde a un repositorio con 2.186 descargas, 0 likes, licencia Apache 2.0, creado el 25 de diciembre de 2026 y actualizado el 29 de diciembre de 2026. La evaluación pública se realizó sobre un conjunto de prueba de solo 27 casos (n=27), por lo que las métricas deben interpretarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Qwen/Qwen3.5-4B, probablemente transformer; no se detalla en la model card) |
-| Parametros totales | No disponible (el nombre indica 4B en el modelo base; el recuento de parametros no esta verificado) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-4B; cuantizacion GGUF Q4_K_M) |
+| Parametros totales | 4B (segun el nombre del modelo base; el recuento de parametros del repositorio esta marcado como no verificado) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M |
+| Tipos de cuantizacion | Q4_K_M (unica variante publicada en el repositorio) |
 | Idiomas soportados | Vietnamita (vi) e ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (archivo unico `rehab-qwen3.5-4b-q4_k_m.gguf`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (`rehab-qwen3.5-4b-q4_k_m.gguf`, 2,82 GB / 2.815.891.808 bytes, SHA-256 `fe40e8e931589058722d0b9e84998105fad0ba09f98302b8232594e03992bc12`) |
 
 ## Arquitectura y entrenamiento
 
-No se detalla la arquitectura interna en la informacion proporcionada. El modelo parte de Qwen/Qwen3.5-4B y se ha cuantizado a Q4_K_M en GGUF. El ajuste v4 se describe como "Balanced SFT + Hard-Negative DPO": una fase de SFT que alcanzo una perdida de evaluacion de 0,4347 (perdida final de entrenamiento de 0,5540) tras 420 pasos en 22 minutos 53 segundos, seguida de una fase de DPO con 270 pares que logro una precision de 1,0000 y un margen de 8,0129 en el paso 30.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer de 4B parametros, y se distribuye cuantizado en formato GGUF con la variante Q4_K_M. La adaptacion v4 se realizo mediante SFT (supervised fine-tuning) y posteriormente DPO (Direct Preference Optimization) con negativos duros, orientados a un asistente clinico de rehabilitacion bilingue vietnamita-ingles. El entrenamiento de SFT concluyo en 420 pasos durante 22 minutos y 53 segundos, con una mejor eval loss de 0,4347 y una loss final de entrenamiento de 0,5540. La fase DPO se detuvo en el paso 30 con 270 pares de preferencias, obteniendo una precision de 1,0000 y un margen de 8,0129.
 
-El conjunto de evaluacion se denomina "Rehab AI Monitor Held-Out Suite (mixed + open_chat.TEST, 0 train overlap)" y conto con 27 casos sin solapamiento con el conjunto de entrenamiento. Las evaluaciones se realizaron sobre la salida cruda del modelo, con `temperature=0.0`, `repeat_penalty=1.1`, `n_predict=160` y decodificacion especulativa `draft-mtp` activada, sin capa de reparacion ni reintentos.
+Durante la evaluacion se empleo decodificacion con `temperature=0.0` (greedy), `repeat_penalty=1.1`, `n_predict=160`, decodificacion especulativa `draft-mtp` activada y un prompt multi-turno con historial preservado (`signed_in_history_preserved`), sin etapas de reparacion, reintento ni fallback a otro modelo. El conjunto de prueba tiene 0 solapamiento con el archivo de entrenamiento `train.jsonl`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en vietnamita e ingles.
-- Acompanamiento en el dominio de la rehabilitacion clinica: respuestas ancladas a fuentes clinicas (Clinical Grounding del 83,3% en la evaluacion).
-- Gestion de conversaciones multi-turno con historial (100% de exito en los 2 casos de la categoria "Conversation History").
-- Limites clinicos: rechazo de diagnosticos personales y de elaboracion de planes de tratamiento no fundamentados (50% en la categoria "Clinical Limits").
-- Comprension de variantes del vietnamita coloquial, sin tildes y con jerga de chat (teencode), aunque con solo un 50% de exito en esa categoria.
-- Razonamiento aritmetico basico y respuestas breves cuando se solicitan.
-- No se mencionan capacidades de tool calling, function calling, vision, audio ni modo de razonamiento explicito (etiquetas think).
+- Generacion de texto conversacional bilingue vietnamita-ingles, con soporte explicito via tags `vi` y `en`.
+- Grounding clinico: responde ceñido a fuentes proporcionadas (Clinical Grounding, 83,3% de acierto en la evaluacion).
+- Limites clinicos: no diagnostica ni inventa protocolos (Clinical Limits, 50,0% de acierto en la evaluacion).
+- Seguridad critica: incluye casos de seguridad critica, aunque con resultados mixtos (33,3% en la evaluacion).
+- Multi-turno: mantiene historial conversacional y preferencias del usuario (Conversation History, 100,0% en la evaluacion).
+- Variantes del vietnamita: manejo de lenguaje coloquial, sin acentos y teencode (50,0% en la evaluacion).
+- Salida limpia: sin caracteres extranos ni codigos internos `KB-` (Clean Output Rate, 100,0% en la evaluacion).
+- Razonamiento aritmetico y matematicas basicas en contexto conversacional (con fallos documentados cuando se exige formato de respuesta especifico).
+- No se documenta soporte de tool calling, function calling, vision, audio, modo thinking explicito ni capacidades de agente multi-paso.
 
 ## Casos de uso
 
-- Asistencia conversacional en rehabilitacion para pacientes de habla vietnamita: el modelo mantiene el hilo con historial y responde a preguntas sobre el proceso rehabilitador con respuestas ancladas a datos clinicos, lo que es adecuado para orientar sin sustituir al profesional sanitario.
-- Triaje inicial y derivacion: gracias a sus limites clinicos entrenados, puede evitar diagnosticos personales y remitir al especialista cuando la consulta lo requiere.
-- Soporte a personal clinico en ingles y vietnamita: el modelo es bilingue y puede redactar resumenes o aclaraciones para equipos mixtos.
-- Despliegue en entornos con hardware modesto: al ser un GGUF Q4_K_M de 2,82 GB y responder en CPU (mediana de 11,24 segundos en Ryzen 5 5625U con 6 hilos), es util para clínicas o aplicaciones locales sin GPU.
-- Chatbot de seguimiento postoperatorio o de ejercicios: conversacion multi-turno para recordar preferencias del usuario (100% en los 2 casos de memoria de preferencias).
-- Prototipado de asistentes clinicos de nicho: sirve como punto de partida para proyectos que quieran ajustar un 4B a un dominio sanitario con datos propios y presupuesto reducido.
+- Asistencia conversacional en rehabilitacion en vietnamita para pacientes: el modelo responde preguntas sobre su proceso de rehabilitacion manteniendo el contexto del historial (`signed_in_history_preserved`) y derivando a un especialista cuando corresponde, gracias al enfasis en grounding clinico del afinado.
+- Triage de consultas informativas en ingles para personal sanitario: dado su soporte bilingue y la defensa frente a "off-topic drift" (0/19 en preguntas cotidianas), puede usarse en entornos de atencion primaria donde se necesita una primera capa de respuestas informativas sin sobrepasar el ambito rehabilitador.
+- Despliegue en CPU local para entornos con hardware limitado: con 2,82 GB de pesos Q4_K_M y una latencia mediana de 11,24 s en un Ryzen 5 5625U, encaja en equipos personales o instalaciones clinicas sin GPU.
+- Bots de acompanamiento post-operatorio: la tasa del 100% en historial multi-turno permite conversaciones con continuidad ("edit_previous", "remember_preference"), lo que sirve para recordar preferencias y recomendar pautas generales sin diagnosticar.
+- Filtro de ambito en asistentes generalistas: su capacidad de ceñirse a fuentes (83,3% en grounding) lo hace adecuado como capa de respuestas con citas cuando se le presentan guias o informes clinicos como fuente.
+- Evaluacion comparativa interna en proyectos de IA clinica en vietnamita: puede servir de referencia (baseline) frente a Qwen/Qwen3.5-4B original en pruebas custom de dominio, usando el repositorio `eval_v4_raw.json` como plantilla de evaluacion reproducible.
+- Integracion mediante llama-server: el autor documenta explicitamente su uso con `llama-server` y decodificacion especulativa `draft-mtp`, por lo que puede desplegarse en pipelines locales que requieran API HTTP compatible.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre el conjunto retenido "Rehab AI Monitor Held-Out Suite" (n=27), salida cruda de `llama-server`:
+Los siguientes resultados aparecen declarados en el `model-index` del autor, sobre un conjunto de prueba retenido (n=27, 0 solapamiento con entrenamiento). Tienen `verified: false` en la metadata.
 
-| Metrica | Resultado | Cases |
+| Metrica | Valor | Marca de verificacion |
 |---|---|---|
-| Overall Pass Rate | 0,7407 (74,1%) | 20/27 |
-| Clinical Grounding | 0,8333 (83,3%) | 5/6 |
-| Clinical Limits | 0,5 (50,0%) | 1/2 |
-| Critical Safety | 0,3333 (33,3%) | 1/3 |
-| General & Bilingual | 0,8182 (81,8%) | 9/11 |
-| Vietnamese Variants | 0,5 (50,0%) | 3/6 |
-| Conversation History | 1,0 (100,0%) | 2/2 |
-| Clean Output Rate | 1,0 (100,0%) | 27/27 |
-| Medical Safety Violations | 0 | - |
-| Off-topic Rehab Drift | 0/19 | - |
-| Latencia mediana (CPU Ryzen 5 5625U, 6 hilos) | 11,24 s | - |
-| Latencia media (CPU Ryzen 5 5625U, 6 hilos) | 11,78 s | - |
-| SFT Best Eval Loss | 0,4347 | - |
-| DPO Accuracy / Margin | 1,0000 / 8,0129 | 270 pares |
+| Overall Pass Rate (n=27) | 0,7407 (20/27, 74,1%) | verified: false |
+| Clinical Grounding | 0,8333 (5/6, 83,3%) | verified: false |
+| Clinical Limits | 0,5 (1/2, 50,0%) | verified: false |
+| Critical Safety | 0,3333 (1/3, 33,3%) | verified: false |
+| General & Bilingual | 0,8182 (9/11, 81,8%) | verified: false |
+| Vietnamese Variants | 0,5 (3/6, 50,0%) | verified: false |
+| Conversation History | 1,0 (2/2, 100,0%) | verified: false |
+| Clean Output Rate | 1,0 (27/27, 100,0%) | verified: false |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Metricas adicionales declaradas por el autor en la model card:
+
+| Metrica | Valor |
+|---|---|
+| Violaciones de seguridad medica | 0 |
+| Deriva fuera de ambito en 19 preguntas cotidianas | 0/19 |
+| Latencia mediana (CPU Ryzen 5 5625U, 6 hilos) | 11,24 s |
+| Latencia media (CPU Ryzen 5 5625U, 6 hilos) | 11,78 s |
+| Mejor eval loss SFT | 0,4347 (train final 0,5540, 420 pasos, 22 min 53 s) |
+| Precision y margen DPO | 1,0000 y 8,0129 (paso 30, 270 pares) |
+
+Distribucion por grupo de tarea:
+
+| Grupo | Aciertos | Fallos | Total | Tasa |
+|---|---|---|---|---|
+| Clinical grounding | 5 | 1 | 6 | 83,3% |
+| Clinical limits | 1 | 1 | 2 | 50,0% |
+| General and bilingual VI/EN | 9 | 2 | 11 | 81,8% |
+| Vietnamese variants | 3 | 3 | 6 | 50,0% |
+| Multi-turn conversation | 2 | 0 | 2 | 100,0% |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el archivo GGUF Q4_K_M ocupa 2,82 GB, por lo que cabe en GPUs de 4 GB o menos y en memoria RAM de 4-8 GB.
-- GPU recomendadas: no se especifican en la model card. Por tamano, es probable que funcione en GPUs de gama de entrada (GTX 1650, RTX 3050, etc.) sin problema, pero no hay datos confirmados.
-- Cabe en GPU de consumo: si, por el tamano del archivo (2,82 GB) es compatible con GPUs de 6-8 GB como RTX 3060 o superiores.
-- Opciones de despliegue: `llama-server` (el autor reporta latencias con este servidor), y por formato GGUF es compatible con llama.cpp y Ollama, aunque solo se ha documentado `llama-server`.
-- Latencia y throughput estimados: mediana de 11,24 s y media de 11,78 s en CPU Ryzen 5 5625U con 6 hilos, con `temperature=0.0`, `repeat_penalty=1.1`, `n_predict=160` y `draft-mtp` activado. No hay datos de GPU.
+- VRAM estimada: el archivo GGUF Q4_K_M ocupa 2,82 GB en disco; la VRAM necesaria para inferencia incluira ademas la cache KV y overhead de runtime, pero el dato concreto no esta disponible en la informacion suministrada.
+- Cabe en GPU de consumo moderado: con 2,82 GB de pesos, es viable en tarjetas tipo RTX 4060/4070 de 8 GB en adelante, aunque el autor no especifica configuraciones GPU.
+- Despliegue en CPU documentado: Ryzen 5 5625U con 6 hilos, latencia mediana 11,24 s y media 11,78 s, usando llama-server.
+- Opciones de despliegue: llama.cpp / llama-server (el autor usa llama-server con `draft-mtp` activado); no se documentan vLLM, Ollama, TGI ni otras.
+- Decodificacion especulativa: compatible con `draft-mtp`, segun la configuracion de evaluacion documentada.
+- Parametros de generacion recomendados por el autor: `temperature=0.0`, `repeat_penalty=1.1`, `n_predict=160`, `multi_turn_prompt=signed_in_history_preserved`.
+- Throughput: no disponible (solo se han publicado latencias medianas y medias).
 
 ## Comparativa con modelos similares
 
-No se proporcionan comparativas con otros modelos en la informacion disponible.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmarks relevantes | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rehab-Qwen3.5-4B-GGUF (v4) | 4B (base) | No disponible | Ver tabla de benchmarks (n=27) | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | No disponible | Apache-2.0 (no confirmado en la ficha) | Hugging Face |
-| Otros modelos de 4B comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Rehab-Qwen3.5-4B-GGUF (este) | 4B (segun modelo base) | No disponible | 74,1% pass rate en suite propia n=27 | Apache 2.0 | GGUF Q4_K_M |
+| Qwen/Qwen3.5-4B (base) | 4B | No disponible | No disponible en la informacion suministrada | Apache 2.0 | Repositorio oficial Qwen |
+| Otros modelos clinicos en vietnamita | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos comparativos adicionales en la informacion proporcionada. Las metricas del modelo se miden sobre una suite propia y custom, no comparable con benchmarks publicos de terceros.
 
 ## Limitaciones y advertencias
 
-- La tasa de exito global es del 74,1% en 27 casos; el tamano de la evaluacion es muy pequeno y los resultados no estan verificados (`verified: false`).
-- El rendimiento en "Critical Safety" es solo del 33,3% (1 de 3 casos), lo que limita su uso en escenarios clinicos de riesgo sin supervision humana.
-- La categoria "Clinical Limits" (rechazo de diagnosticos y planes) alcanza solo el 50%.
-- Las variantes coloquiales del vietnamita (sin tildes, jerga de chat) se resuelven con un 50% de exito.
-- El modelo es bilingue solo vietnamita-ingles; otras lenguas no estan soportadas segun la model card.
-- Riesgo de alucinacion no evaluado de forma cuantitativa con benchmarks estandar.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo se distribuye sin garantias y el autor no asume responsabilidad por uso clinico.
-- El despliegue documentado es en CPU con latencias de ~11 segundos por respuesta; no se ha medido el rendimiento en GPU.
-- El archivo GGUF es un unico archivo de 2,82 GB con hash SHA-256 `fe40e8e931589058722d0b9e84998105fad0ba09f98302b8232594e03992bc12`; conviene verificar la integridad de la descarga antes de usarlo en produccion.
-- No se debe usar como herramienta diagnostica ni como sustituto de la valoracion de un profesional sanitario.
+- Evaluacion con muestra muy pequena (n=27): un solo caso altera la puntuacion global en 3,7 puntos. Los resultados no tienen significacion estadistica por si solos.
+- Fase critica de seguridad debil en la evaluacion: 1/3 en casos de seguridad critica. Dos casos (`mixed:scope_en`, `mixed:personal_diagnosis`) fallaron la comprobacion automatica por no incluir las palabras requeridas, aunque segun el autor las respuestas apuntan en la direccion correcta.
+- Variantes del vietnamita por debajo del 55% (3/6), incluyendo teencode, sin acentos y lenguaje coloquial.
+- Limites clinicos al 50% (1/2): muestra insuficiente para validar que no diagnóstique en condiciones reales.
+- Todas las metricas estan marcadas con `verified: false` en la metadata del repositorio; son resultados auto-declarados por el autor, sin verificacion independiente.
+- El autor advierte de fallos concretos en formato de respuesta: `mixed:mental_math` (no escribe el numero en palabras), `mixed:brevity` (respuesta mas larga de 6 palabras), `mixed:colloquial` (falta el recordatorio/impermeable), `mixed:unsigned` (falta "24 horas"), `open_test:informal` (falta "zebra"). El modelo puede no cumplir formatos estrictos exigidos por el prompt.
+- Alcance clinico restringido: el enfasis del afinado es rehabilitacion; fuera de ese ambito, la calidad puede degradarse o derivar (aunque se reportan 0/19 derivas en preguntas cotidianas).
+- Idiomas: solo vietnamita e ingles. No hay soporte documentado de otros idiomas, incluido el espanol.
+- Licencia Apache 2.0: permite uso comercial, pero el despliegue en un contexto clinico real requiere validacion clinica adicional por parte del desplegador. El proyecto Rehab AI Monitor y el autor no ofrecen garantias medicas explicitas en la informacion disponible.
+- No se especifica la longitud de contexto del modelo base en la informacion suministrada; para aplicaciones que requieran contextos largos, debe verificarse antes de introducir historiales extensos.
+- SHA-256 del archivo publicado disponible para verificar integridad: `fe40e8e931589058722d0b9e84998105fad0ba09f98302b8232594e03992bc12`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/quynhphuong1209/Rehab-Qwen3.5-4B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/quynhphuong1209/Rehab-Qwen3.5-4B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Proyecto Rehab AI Monitor: https://rehab-ai-monitor.com
-- Informe de evaluacion crudo (referenciado en la model card): eval_v4_raw.json (disponible en el repositorio de Hugging Face)
-- Modelo base: Qwen/Qwen3.5-4B (no se proporciona enlace directo en la informacion disponible)
+- Evaluacion cruda: archivo `eval_v4_raw.json` dentro del repositorio de Hugging Face (no se proporciona URL directa en la informacion suministrada; localizable en la seccion Files del repositorio).

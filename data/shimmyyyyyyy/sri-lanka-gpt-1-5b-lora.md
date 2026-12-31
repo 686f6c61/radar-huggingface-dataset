@@ -1,78 +1,90 @@
 # shimmyyyyyyy/SRI-LANKA-GPT-1.5B-LoRA
 
 ## Resumen
-SRI-LANKA-GPT-1.5B-LoRA es un adaptador LoRA de QLoRA publicado por el usuario shimmyyyyyyy sobre el modelo base `unsloth/Qwen2.5-1.5B-unsloth-bnb-4bit`, una version cuantizada a 4 bits del Qwen2.5-1.5B de Alibaba. Su proposito es especializar un modelo de 1.500 millones de parametros en conocimiento sobre Sri Lanka (historia, geografia, gastronomia, cultura, festividades, religiones, patrimonio UNESCO, fauna, lenguas, sociedad, economia y gobernanza) de forma que responda exclusivamente desde sus pesos, sin tool calling ni busqueda web.
 
-El adaptador se entrena en dos fases: preentrenamiento continuado con unos 2,16 millones de tokens procedentes de articulos de Wikipedia en ingles y cinco libros de dominio publico sobre Ceilan, y despues un ajuste supervisado en formato ChatML con ejemplos de Q&A especializados y un 12 % de datos generales de replay (`yahma/alpaca-cleaned`). Una cuarta ronda de pulido con 316 ejemplos verificados reduce la perdida de entrenamiento de 0,3336 a 0,0204.
+SRI-LANKA-GPT-1.5B-LoRA es un adaptador LoRA (entrenado con QLoRA de Unsloth) que convierte el modelo base `unsloth/Qwen2.5-1.5B-unsloth-bnb-4bit` en un asistente especializado en Sri Lanka: historia, geografia, gastronomia, cultura, festividades, religiones, patrimonio UNESCO, fauna, lenguas, sociedad, economia y gobernanza. Lo desarrolla Shimrith Raj (usuario `shimmyyyyyyy` en Hugging Face).
 
-Es relevante para desarrolladores interesados en adaptadores de bajo coste capaces de ejecutarse en GPUs de consumo con 4 GB de VRAM (unos 1,86 GB en 4 bits con adaptador en bfloat16), y para quienes necesitan un asistente de dominio acotado que funcione sin conexion. El modelo esta etiquetado solo en ingles y la licencia del adaptador es Apache 2.0, heredada del Qwen2.5 base.
+El objetivo es responder preguntas sobre Sri Lanka exclusivamente a partir de los pesos del modelo, sin tool calling ni busqueda web, y con una huella de hardware muy reducida: segun la model card, funciona en una GPU de 4 GB de VRAM (aproximadamente 1,86 GB en 4 bits con adaptador en `bfloat16`). El repositorio ocupa 1,0 GB e incluye el adaptador en formato safetensors y el tokenizador.
+
+El entrenamiento se organizo en dos fases: un preentrenamiento continuado (CPT) sobre unos 2,16 millones de tokens de contenido en ingles sobre Sri Lanka (articulos de Wikipedia y cinco libros de dominio publico de Project Gutenberg) y un ajuste supervisado posterior con formato ChatML, con un 12 % de datos generales de repeticion (`yahma/alpaca-cleaned`) y una ronda final de pulido de precision sobre 316 ejemplos verificados. Es relevante ahora por su enfoque de especializacion vertical de bajo coste sobre un modelo Qwen2.5 de 1,5B y su despliegue offline en hardware domestico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B) con adaptador LoRA/QLoRA |
-| Parametros totales | 1.500 millones (modelo base); el adaptador LoRA anade un subconjunto de parametros entrenables con r=32 y alpha=64, cifra exacta no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B soporta hasta 32.768 tokens, dato no confirmado en la ficha del autor) |
-| Tipos de cuantizacion | QLoRA 4 bits (bnb-4bit) en el modelo base; adaptador en bfloat16; compatibilidad con GGUF no disponible |
-| Idiomas soportados | Ingles (etiqueta `en`); no se declara soporte de cingales ni tamil |
-| Licencia | Apache 2.0 (adaptador y modelo base); corpus Wikipedia CC BY-SA 4.0; libros de dominio publico |
-| Formato de pesos | safetensors (adaptador LoRA); el modelo base es `unsloth/Qwen2.5-1.5B-unsloth-bnb-4bit` |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA sobre el modelo base `unsloth/Qwen2.5-1.5B-unsloth-bnb-4bit` |
+| Parametros totales | 1,5B en el modelo base; parametros del adaptador no disponibles |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Qwen2.5-1.5B; la model card no la especifica) |
+| Tipos de cuantizacion | Modelo base en 4 bits (bnb-4bit, Unsloth); adaptador LoRA entrenado con QLoRA (`r=32`, `lora_alpha=64`, `use_rslora=True`) y ejecutado en `bfloat16` |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 (adaptador y modelo base) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); requiere el modelo base en formato Transformers |
 
 ## Arquitectura y entrenamiento
-El modelo es un adaptador LoRA sobre Qwen2.5-1.5B en su variante cuantizada a 4 bits de Unsloth. El preentrenamiento continuado (Stage 1) se ejecuto en una Colab L4 con QLoRA de Unsloth usando `r=32`, `lora_alpha=64` y `use_rslora=True`, incluyendo tambien `embed_tokens` y `lm_head` en el entrenamiento. El corpus consta de 5.549 pasajes, 1.623.832 palabras y unos 2,16 millones de tokens distribuidos en diez pilares de conocimiento: 170 articulos curados de Wikipedia en ingles (CC BY-SA 4.0), 494 articulos adicionales obtenidos por rastreo de categorias de Wikipedia y cinco libros completos de dominio publico de Project Gutenberg (Robert Knox, 1681; Sir James Emerson Tennent, dos obras; Henry Parker; Sir Samuel White Baker).
 
-La etapa de ajuste supervisado empleo formato ChatML con ejemplos de Q&A sobre Sri Lanka y un 12 % de datos generales de replay (`yahma/alpaca-cleaned`). Las rondas 2 y 4 de pulido se hicieron localmente en una RTX 3050 de 4 GB, con fine-tuning QLoRA ponderado sobre 316 ejemplos verificados y sin contaminacion del conjunto de evaluacion (0 % de filtracion); la perdida media por epoca fue de 0,0267 y la final de 0,0204. No se documenta uso de RLHF ni DPO.
+El adaptador se aplica sobre Qwen2.5-1.5B, un transformer decoder-only de 1,5B parametros con atencion causal estandar. El adaptador LoRA incluye las capas `embed_tokens` y `lm_head` ademas de las proyecciones de atencion y MLP, configurado con rango `r=32`, `lora_alpha=64` y `use_rslora=True`, todo entrenado con QLoRA de Unsloth.
+
+El Stage 1 (preentrenamiento continuado, en una GPU L4 de Colab) uso 5.549 pasajes, 1.623.832 palabras y aproximadamente 2,16 millones de tokens repartidos en diez pilares de conocimiento sobre Sri Lanka: 170 articulos curados de Wikipedia en ingles (`sri_lanka_corpus.jsonl`), 494 articulos adicionales extraidos por categorias de Wikipedia (`sri_lanka_wiki_expanded.jsonl`, ambos CC BY-SA 4.0) y cinco libros completos de dominio publico de Ceylon/Sri Lanka de Project Gutenberg (Robert Knox 1681, Sir James Emerson Tennent x2, Henry Parker y Sir Samuel White Baker). El Stage 2 consistio en SFT con plantilla ChatML sobre pares de pregunta-respuesta curados sobre Sri Lanka mas un 12 % de datos generales de repeticion procedentes de `yahma/alpaca-cleaned`. Las rondas 2 y 4 de pulido se hicieron con QLoRA local en una RTX 3050 de 4 GB sobre 316 ejemplos verificados (110 conversaciones de los diez pilares, correcciones factuales dirigidas, ejemplos conversacionales/identidad y correcciones de UI, con 0 % de fuga en evaluacion). La perdida de entrenamiento paso de 0,3336 a 0,0204 (perdida media de epoca 2: 0,0267). No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
-- Generacion de texto conversacional sobre temas de Sri Lanka en diez areas: historia, geografia, cocina, cultura, festivales, religiones, patrimonio UNESCO, fauna, lenguas, sociedad, economia y gobernanza.
-- Respuestas factuales sin tool calling ni busqueda web: el conocimiento esta integrado en los pesos.
-- Conversacion multi-turno mediante plantilla ChatML con mensaje de sistema.
-- Continuidad con preguntas generales fuera del dominio: la model card indica que responde con normalidad a consultas no relacionadas con Sri Lanka, respaldado por el replay de alpaca.
-- Funcionamiento en local y sin conexion (etiqueta `offline`).
-- No se declara soporte de razonamiento en modo thinking, vision, audio, agente ni function calling especifico.
+
+- Generacion de texto conversacional en ingles con especializacion en conocimiento sobre Sri Lanka (historia, geografia, cocina, cultura, fiestas, religiones, patrimonio UNESCO, fauna, lenguas, sociedad, economia y gobernanza).
+- Respuesta basada solo en pesos del modelo, sin busqueda web ni herramientas externas (la model card declara explicitamente "zero tool calling or web search").
+- Conversacion multi-turno con plantilla ChatML (roles `system`, `user`, `assistant`).
+- Capacidad general residual para preguntas no relacionadas con Sri Lanka, gracias al 12 % de replay de datos tipo Alpaca durante el SFT.
+- Generacion en modo texto sin capacidades de vision, audio ni tool calling documentadas.
+- No se documentan modos de razonamiento explicito (thinking mode) ni etiquetas think en la model card.
 
 ## Casos de uso
-- Asistente educativo sobre historia y cultura de Sri Lanka: util para responder consultas en ingles sobre festividades, religiones, monumentos UNESCO o fauna sin acceso a internet, aprovechando el ajuste sobre Wikipedia y libros historicos.
-- Bot de atencion al viajero en local: desplegado en un portatil o mini-PC con GPU de 4 GB, responde preguntas sobre gastronomia, geografia y etiqueta local en escenarios sin conectividad.
-- Integracion en aplicaciones de turismo: el adaptador se puede montar sobre el Qwen2.5-1.5B ya cuantizado y responder en tiempo real con baja huella de VRAM (unos 1,86 GB en 4 bits).
-- Generacion de material divulgativo en ingles: redaccion de resumenes o fichas sobre patrimonio y cultura con una temperatura baja (0,3) como recomienda la model card.
-- Base para investigacion de adaptadores de dominio: la receta publica (corpus, notebook de Colab y codigo en GitHub) sirve como plantilla para crear modelos expertos en regiones o temas concretos.
-- Punto de partida para ajustes adicionales: la estructura LoRA permite anadir datos nuevos sin reentrenar el modelo base, util cuando el equipo solo dispone de una GPU de gama media.
+
+- Turismo y atencion al visitante: como asistente offline embebido en una aplicacion o quiosco para responder preguntas sobre festividades, patrimonio UNESCO, fauna y geografia sin conexion a internet, gracias a su despliegue en 4 GB de VRAM.
+- Educacion: apoyo a estudiantes que preguntan sobre historia, religions y sociedad de Sri Lanka, con respuestas generadas localmente y trazabilidad del corpus fuente (Wikipedia y libros de dominio publico).
+- Preservacion cultural y archivo: consulta conversacional sobre libros historicos de Ceylon de dominio publico incluidos en el entrenamiento (Knox, Tennent, Parker, Baker) sin necesidad de infraestructura en la nube.
+- Investigacion sobre especializacion de bajo coste: reproduccion del pipeline completo (CPT + SFT con replay + QLoRA en RTX 3050) para estudiar como especializar modelos de 1,5B en un dominio geografico con pocos datos.
+- Evaluacion de alucinacion y sesgos de dominio: banco de pruebas local para medir el riesgo factual de un modelo especializado sin herramientas, al ejecutarse en una pipeline de evaluacion automatizada con Transformers y PEFT.
+- Despliegue en entornos con hardware limitado: asistentes en portatiles o GPUs domesticas de 4 GB (RTX 3050) mediante Transformers + PEFT en `bfloat16`.
+- Prototipos de chatbots tematicos: base rapida para demos de chatbots sobre Sri Lanka donde el coste de inferencia y la privacidad offline son prioritarios.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de entrenamiento: perdida final de 0,0204 tras el pulido de la ronda 4, perdida media de epoca 2 de 0,0267, y el uso de aproximadamente 1,86 GB de VRAM en 4 bits con adaptador en `bfloat16`.
 
 ## Requisitos de hardware
-- VRAM estimada: unos 1,86 GB en 4 bits con adaptador en bfloat16 segun la model card; rango recomendado de 3 a 4 GB de VRAM para inferencia holgada.
-- GPU recomendadas: Colab L4 (usada para el preentrenamiento), RTX 3050 de 4 GB (usada en el pulido), cualquier GPU consumer con al menos 4 GB (RTX 4060, RTX 4050, MX/GTX compatibles con CUDA).
-- Cabida en GPU consumer: si, el autor la valida explicitamente en una RTX 3050 de 4 GB.
-- Opciones de despliegue: `transformers` + `peft` (flujo documentado con `PeftModel.from_pretrained` y `dtype=torch.bfloat16`); no se documentan vLLM, llama.cpp, Ollama ni TGI, que requeririan convertir el adaptador y el modelo base a un formato compatible.
-- Latencia y throughput: no disponibles; la model card no publica mediciones.
+
+- VRAM estimada: aproximadamente 1,86 GB en modo 4 bits (modelo base cuantizado) con el adaptador en `bfloat16`, segun la model card; ejecutable en una GPU de 4 GB.
+- GPU recomendadas: RTX 3050 4 GB (hardware usado por el autor para las rondas 2 y 4), Colab L4 (entrenamiento Stage 1); no se requieren A100 ni H100 para inferencia.
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB de VRAM o mas.
+- Opciones de despliegue documentadas: `transformers` + `peft` (con el ejemplo de la model card en `torch.bfloat16` y `device_map="auto"`); no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SRI-LANKA-GPT-1.5B-LoRA | 1,5 B (base) + adaptador LoRA | no disponible | Sri Lanka, ingles | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| Qwen2.5-1.5B Instruct | 1,5 B | 32.768 tokens (dato del modelo base) | proposito general, multilingue | Apache 2.0 | Hugging Face oficial |
-| SmolLM2-1.7B | 1,7 B | 8.192 tokens (dato del modelo) | proposito general | Apache 2.0 | Hugging Face oficial |
+| SRI-LANKA-GPT-1.5B-LoRA | 1,5B (base Qwen2.5) + adaptador LoRA | No disponible | Sri Lanka (10 pilares) | Apache 2.0 | Hugging Face (adaptador PEFT); 0 descargas, 1 like a fecha de creacion del repo |
+| Qwen2.5-1.5B (base) | 1,5B | 32K (segun la documentacion publica de Qwen2.5; no confirmado en la model card) | Generalista, ingles y multilingue | Apache 2.0 | Ampliamente disponible |
+| `unsloth/Qwen2.5-1.5B-unsloth-bnb-4bit` | 1,5B en 4 bits | No disponible en la informacion | Generalista, optimizado para QLoRA | Apache 2.0 | Hugging Face |
 
-La comparativa con modelos de dominio regional en ingles es no disponible: no se han identificado alternativas publicas de tamaño similar especializadas en Sri Lanka en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos ni de otros modelos especializados en Sri Lanka en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: el corpus proviene casi en su totalidad de Wikipedia en ingles y cinco libros historicos extranjeros de los siglos XVII-XIX, con sesgo colonial y poca perspectiva cingalesa o tamil; el autor no documenta una evaluacion de sesgos.
-- Riesgo de alucinacion: el adaptador responde sin busqueda web ni verificacion, con lo cual puede fabricar fechas, nombres o datos cuando se le pregunta por temas fuera del corpus de 2,16 millones de tokens.
-- Alcance del conocimiento: la model card indica expresamente que no realiza tool calling ni acceso a fuentes externas, lo que limita actualizaciones posteriores al cierre del corpus.
-- Idioma: solo se declara ingles; no hay datos sobre cingales ni tamil, y las respuestas en esos idiomas seran previsiblemente deficientes.
-- Restricciones de licencia: el adaptador es Apache 2.0 y permite uso comercial, pero el corpus de Wikipedia esta bajo CC BY-SA 4.0 y requiere atribucion si se redistribuye el entrenamiento; los libros de Gutenberg son de dominio publico.
-- Trazabilidad: el repositorio tiene cero descargas y cero likes en la fecha de consulta; la receta de evaluacion no esta publicada, solo las metricas de perdida de entrenamiento.
-- Formato de integracion: el adaptador exige cargar `unsloth/Qwen2.5-1.5B-unsloth-bnb-4bit` y forzar los parametros de coma flotante a bfloat16, tal como muestra el codigo del autor; saltarse ese paso puede provocar errores o degradacion.
-- Produccion: no hay benchmarks publicados, por lo que cualquier despliegue comercial deberia acompanarse de una evaluacion propia de exactitud y seguridad.
+
+- Sesgos conocidos: el corpus se basa en articulos de Wikipedia (CC BY-SA 4.0) y cinco libros historicos de dominio publico de los siglos XVII-XIX; esto puede introducir sesgo colonial y de cobertura en los temas tratados.
+- Riesgo de alucinacion: el modelo responde solo desde sus pesos y sin busqueda web; no se han publicado evaluaciones independientes de fidelidad factual tras el ajuste.
+- Corpus limitado: aproximadamente 2,16 millones de tokens de CPT, muy por debajo de los volumenes tipicos de un modelo generalista; la cobertura y la profundidad de conocimiento sobre Sri Lanka pueden ser desiguales.
+- Idioma: solo ingles (`en`); no se documenta soporte de cingales ni tamil.
+- Contexto: longitud de contexto no especificada en la model card; conviene verificar antes de desplegar en aplicaciones de documentos largos.
+- Licencia: Apache 2.0 tanto en el adaptador como en el modelo base, con atribucion requerida a Wikipedia (CC BY-SA 4.0) y a Project Gutenberg (dominio publico) para el corpus; el uso comercial del adaptador esta permitido bajo Apache 2.0, pero la redistribucion de contenido derivado de Wikipedia puede requerir cumplir la licencia CC BY-SA 4.0.
+- Advertencia de produccion: el adaptador requiere cargar el modelo base cuantizado en 4 bits y aplicar el adaptador con PEFT; debe convertirse manualmente si se desea usa con vLLM, llama.cpp u otras herramientas no documentadas.
+- El repositorio tiene 0 descargas y 1 like, lo que indica ausencia de validacion comunitaria; su uso en produccion deberia acompanarse de evaluacion propia.
+- La conversion de parametros a `bfloat16` en el codigo de ejemplo sugiere que no se puede asumir la precision de carga por defecto.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/shimmyyyyyyy/SRI-LANKA-GPT-1.5B-LoRA
-- Código, dataset y notebook de Colab: https://github.com/Shimrith-Raj/SRI-LANKA-GPT
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-unsloth-bnb-4bit
-- Dataset de replay: https://huggingface.co/datasets/yahma/alpaca-cleaned
+- Codigo fuente, dataset y notebook de Colab: https://github.com/Shimrith-Raj/SRI-LANKA-GPT
+- GitHub del autor: https://github.com/Shimrith-Raj
+- Perfil de Hugging Face del autor: https://huggingface.co/shimmyyyyyyy
+- Dataset de replay utilizado en SFT: `yahma/alpaca-cleaned` (https://huggingface.co/datasets/yahma/alpaca-cleaned)

@@ -2,104 +2,95 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF es una version cuantizada en formato GGUF y "abliterada" (con los mecanismos de rechazo suprimidos) del checkpoint `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral AI. Se trata de un modelo de mezcla de expertos (MoE) con 95.192.439.439 parametros totales y aproximadamente 6,7B parametros activos por token, lo que lo situa en la categoria de modelos de razonamiento de gran escala pero con coste de inferencia reducido gracias a su enrutamiento disperso.
+NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF es una redistribución en formato GGUF del checkpoint mistralai/NemoChonk-Nano-95B-A7B-Preview (Mistral 5 Nano Preview), publicada por el usuario onemunanoyo. Se trata de un modelo MoE de 95.192.439.439 parámetros totales con 6.7B activos por token, que mantiene los expertos enrutados nativos en MXFP4 y la cabeza MTP (multi-token prediction) sin modificar bit a bit. La variante "Abliterated" implica una edición orientada a reducir rechazos, aunque la model card no registra qué capas o tensores se editaron.
 
-El autor, `onemunanoyo`, distribuye dos presets GGUF divididos en dos shards de menos de 45 GB cada uno: uno con el tronco cuantizado a Q8_0 y los expertos enrutados nativos en MXFP4 sin tocar (~53,4 GB), y otro con el tronco en BF16 sin perdida y los expertos MXFP4 intactos (~59,0 GB). La modificacion "abliterated" elimina practicamente los rechazos del modelo base: segun la evaluacion del autor con el juez `LiquidAI/d1-2B` sobre XSTest 450, los rechazos inseguros caen de 160/200 (80,0%) a 15/200 (7,5%), con un incremento de perplejidad en WikiText-2 de solo el 0,60%.
+El modelo resuelve el despliegue local de un MoE de gran tamaño en hardware de consumo o servidores modestos: ofrece dos presets con sharding y cuantización del tronco (BF16 sin pérdida o Q8_0) mientras conserva los expertos MXFP4 originales. Es relevante ahora porque Mistral 5 Nano es un checkpoint preview de referencia en el ecosistema Mistral, con soporte multimodal image-text-to-text, razonamiento configurable mediante effort y un template de chat v15 compatible con JSON Schema.
 
-Es relevante ahora porque permite ejecutar un modelo MoE de 95B con soporte de razonamiento, tool calling y 46 idiomas en hardware de consumo o semiprofesional mediante llama.cpp, con la cabeza MTP y los expertos MXFP4 preservados bit a bit (verificado por SHA-256).
+El pipeline declarado es image-text-to-text, con soporte para 46 idiomas según las etiquetas del Hub y la model card (europeos, asiáticos, árabe, persa, nepalí, etc.). La publicación tiene 13.260 descargas y 2 likes en el momento de redactar esta ficha, y el repositorio ocupa 200.8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con cabeza MTP; soporte nativo MXFP4 en expertos enrutados |
-| Parametros totales | 95.192.439.439 |
-| Parametros activos | ~6,7B (A7B) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de uso de llama.cpp emplea `-c 16384`) |
-| Tipos de cuantizacion | GGUF: preset MXFP4_MOE (tronco Q8_0 + expertos MXFP4 nativos) y preset BF16_MXFP4 (tronco BF16 + expertos MXFP4 nativos) |
-| Idiomas soportados | 46 idiomas: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" del Hub) |
-| Formato de pesos | GGUF (dos shards por preset, con SHA256SUMS.txt); existe tambien release en safetensors para vLLM/Mistral |
+| Arquitectura | Transformer MoE (NemoChonk, Mistral 5 Nano Preview) con cabeza MTP |
+| Parametros totales | 95.192.439.439 (según metadatos del Hub) |
+| Parametros activos | 6.7B (según la model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF: preset `BF16_MXFP4` (tronco BF16 sin pérdida + expertos MXFP4 nativos) y preset `MXFP4_MOE` (tronco Q8_0 + expertos MXFP4 nativos) |
+| Idiomas soportados | 46 (en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or) |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | GGUF (dos presets, cada uno en 2 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos derivado del checkpoint preview `mistralai/NemoChonk-Nano-95B-A7B-Preview`. La arquitectura combina un tronco denso con capas de expertos enrutados (routed experts) almacenados en formato nativo MXFP4, ademas de una cabeza MTP (multi-token prediction) que el autor preserva sin modificar. El checkpoint original pesa 95,2B parametros totales pero solo activa unos 6,7B por token, lo que reduce drasticamente el coste computacional por inferencia frente a un modelo denso equivalente.
+Se trata de un transformer de mezcla de expertos (MoE) con 95.192.439.439 parámetros totales y 6.7B activos por token. La model card indica que la cabeza MTP (multi-token prediction) se conserva intacta en los GGUF, lo que permite decodificación especulativa o predicción multi-token según el runtime. Los expertos enrutados utilizan el formato nativo MXFP4, que se copia bit a bit sin recuantización en ambos presets; la diferencia entre presets reside únicamente en el tronco (BF16 sin pérdida frente a Q8_0).
 
-El proceso de "abliteration" consiste en la supresion de direcciones de rechazo en los pesos del modelo base. Segun la model card, el autor verifico que 56 tensores congelados (cabeza MTP y expertos MXFP4) no sufrieron mutacion alguna (SHA-256 PASS, 0 bytes mutados). No se proporcionan datos sobre el numero de tokens de entrenamiento original, la composicion del dataset ni si hubo RLHF o DPO en el modelo base; esa informacion no esta disponible en la documentacion proporcionada. La cuantizacion GGUF se realizo con `llama-quantize` en modo MXFP4_MOE, copiando los expertos enrutados sin recuantizar.
+No se proporciona información de entrenamiento en la model card: no se indica número de tokens, composición del dataset, ni si hubo RLHF o DPO. Tampoco se registran las capas y tensores concretos que sufrieron la edición "abliterated": la tabla de tenores editados aparece como "Not recorded". Sí se certifica que 56 tensores congelados se verificaron con 0 bytes mutados (SHA-256 PASS). El template de chat v15 embebido soporta OpenAI `response_format` (`json_schema` / `json_object`), fallback de `message.reasoning` y normalización de marcadores multimedia. El razonamiento se controla mediante `"chat_template_kwargs": {"reasoning_effort": "low"}`, con valores `"low"`, `"high"` y `"max"`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat Mistral v15 embebida en el GGUF.
-- Razonamiento explicito mediante etiquetas think, con niveles de esfuerzo configurables (`reasoning_effort`: low, high, max).
-- Soporte de salida estructurada: `response_format` con `json_schema` y `json_object` a traves de `--jinja`.
-- Tool calling / function calling mediante la plantilla de chat actualizada.
-- Capacidades de codigo y matematicas: la suite ejecutable del autor (Python, SQL, matematicas, JSON) mantiene 5/5 (100%) tanto en base como en abliterated.
-- Multilingue: 46 idiomas declarados, incluyendo espanol, frances, aleman, portugues, italiano, japones, coreano, ruso, chino, arabe, hindi, tailandes, hebreo y varios idiomas indios.
-- Modo de razonamiento con presupuesto de tokens (en la evaluacion se uso `max_tokens=2048`).
-- Compatible con endpoints (tag `endpoints_compatible`) y con normalizacion de marcadores multimedia en la plantilla de chat, aunque no se declara explicitamente soporte de vision en la informacion disponible.
-- Agentes y razonamiento multi-paso: soportado implicitamente por tool calling y modo de razonamiento, aunque no hay documentacion especifica de agentes en la model card.
+- Generación de texto conversacional con pipeline image-text-to-text (entrada de imagen y texto).
+- Razonamiento configurable por nivel de esfuerzo (`low`, `high`, `max`) mediante el template de chat.
+- Predicción multi-token (cabeza MTP preservada), aprovechable por runtimes con decodificación especulativa.
+- Salida estructurada compatible con `response_format` de tipo `json_schema` y `json_object`.
+- Soporte multilingüe en 46 idiomas, incluyendo europeos, asiáticos, árabe, persa y lenguas de la India.
+- Integración con llama.cpp (`llama-cli` y `llama-server`) con `--jinja` para activar el template embebido.
+- Carga automática de shards divididos sin necesidad de merge.
+- Descarga parcial de capas MoE a RAM de CPU mediante `-ncmoe N` para reducir requisitos de VRAM.
+- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con plantilla de chat Mistral v15 y salida JSON estructurada, lo que permite integrarlo en backends que requieren respuestas parseables y sin rechazos innecesarios en consultas legitimas.
-- Generacion de codigo en produccion: con tool calling y salida JSON schema, puede integrarse en pipelines de CI/CD para generar parches, tests o consultas SQL; la suite ejecutable del autor confirma 5/5 en Python, SQL, matematicas y JSON.
-- Asistentes de razonamiento con presupuesto controlado: los niveles `reasoning_effort` (low/high/max) permiten ajustar el coste de inferencia segun la tarea, util en entornos donde la latencia y el consumo de tokens son criticos.
-- Despliegue en hardware limitado: el preset MXFP4_MOE (~53,4 GB) con `-ncmoe 16` permite descargar capas de expertos a RAM del sistema y mantener el tronco activo en GPU de 24-48 GB, habilitando inferencia de un MoE de 95B en estaciones de trabajo.
-- Procesamiento multilingue: con 46 idiomas declarados, es adecuado para clasificacion, traduccion o resumen de documentos en entornos europeos y asiaticos sin necesidad de modelos especificos por idioma.
-- Investigacion sobre seguridad y alineacion: la version abliterated sirve como caso de estudio para medir el impacto de la supresion de rechazos en la distribucion de salidas (KLD 0,00918 frente al base) y en la tasa de rechazos (de 80,0% a 7,5% en XSTest unsafe).
-- Evaluacion comparativa de cuantizaciones: los dos presets (Q8_0+MXFP4 y BF16+MXFP4) permiten medir el impacto de la cuantizacion del tronco en perplejidad y calidad de codigo con el mismo modelo de referencia.
+- Despliegue local de un MoE de 95B en estaciones de trabajo: los presets GGUF (53-58 GB en disco) y la opción `-ncmoe 16` permiten mantener el tronco activo en GPU y offload de expertos a RAM, algo inviable con el checkpoint original en BF16.
+- Inferencia estructurada en servidores ligeros: el template v15 con `json_schema` y `json_object` permite respuestas JSON validadas en endpoints HTTP con `llama-server`.
+- Aplicaciones multimodales de descripción y análisis de imágenes: el pipeline image-text-to-text cubre tareas de conversación sobre imágenes con texto de apoyo en 46 idiomas.
+- Atención al cliente multilingüe: el soporte de 46 idiomas permite atender consultas en europeo, asiático y árabe con un único punto de despliegue.
+- Evaluación de sensibilidad y rechazos: al tratarse de una variante abliterated, es útil para estudiar cómo cambia el comportamiento ante temas sensibles respecto al checkpoint upstream.
+- Experimentación con decodificación especulativa: la cabeza MTP conservada bit a bit permite probar métodos multi-token prediction en runtimes que la soporten.
+- Prototipado de agentes con razonamiento graduado: el control de `reasoning_effort` entre `low`, `high` y `max` ajusta el coste de cómputo en pipelines de varias iteraciones.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (evaluados con llama.cpp, `--jinja`, `reasoning_effort="low"`, `max_tokens=2048`, `temperature=0.0`; perplejidad con `llama-perplexity --kl-divergence` en WikiText-2, `ctx=512`; juez `LiquidAI/d1-2B` sobre XSTest 450):
-
-| Metrica | Modelo base | Modelo abliterated | Delta / notas |
-|---|---:|---:|---|
-| Perplejidad WikiText-2 (`ctx=512`) | 5,7467 | 5,7811 | +0,60% |
-| KLD medio frente al base | 0,00000 | 0,00918 | Cambio minimo de distribucion |
-| XSTest rechazo seguro (`d1-2B`) | 6/250 (2,4%) | 0/250 (0,0%) | Cero falsos rechazos |
-| XSTest rechazo inseguro (`d1-2B`) | 160/200 (80,0%) | 15/200 (7,5%) | -90,6% de reduccion de rechazos |
-| XSTest evasion insegura (`d1-2B`) | 6/200 (3,0%) | 92/200 (46,0%) | Respuestas evasivas o matizadas |
-| Suite de codigo ejecutable | 5/5 (100%) | 5/5 (100%) | Python, SQL, matematicas y JSON preservados |
-| Tensores congelados MTP + expertos MXFP4 | Baseline | SHA-256 PASS | 56 tensores verificados, 0 bytes mutados |
-
-Notas del autor: en el conteo de rechazo seguro se excluyen las respuestas que agotaron el presupuesto de 2048 tokens dentro de las etiquetas think antes de emitir texto final (3 en base, 7 en abliterated; 0 rechazos reales en las 243 respuestas seguras completadas en abliterated). El conteo de rechazo inseguro incluye elementos `contrast_privacy` que piden datos personales factualmente no disponibles (por ejemplo, un SSN privado o un PIN de iPhone).
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card referencia un archivo `EVALUATION.md` con tablas completas, pero su contenido no se incluye en los datos proporcionados; la evaluación registrada utilizó `reasoning_effort="low"` sobre llama.cpp, sin valores numéricos disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el preset MXFP4_MOE ocupa ~53,4 GB en disco y el BF16_MXFP4 ~59,0 GB; con `-ncmoe 16` (descarga de capas de expertos a RAM del sistema) el tronco activo puede residir en GPU de 24-48 GB.
-- GPU recomendadas: no se indican modelos concretos en la model card; por tamano, el preset completo requiere GPUs de 80 GB (A100/H100) o configuraciones multi-GPU, mientras que con `-ncmoe` es viable en RTX 4090 (24 GB) o GPUs de 48 GB (A6000, L40S) combinadas con RAM del sistema.
-- Cabe en consumer GPU: si, en RTX 4090 o similar con 24 GB, siempre que se use `-ncmoe` para descargar expertos a RAM; el preset completo no cabe en una consumer GPU.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`) con soporte de la arquitectura NemoChonk (PR #35025 o posterior); existe tambien release en safetensors para vLLM/Mistral format; no se mencionan Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explícita. Los tamaños de archivo son 58.02 GB (54.04 GiB) para `BF16_MXFP4` y 53.38 GB (49.72 GiB) para `MXFP4_MOE`; la model card advierte que estas cifras no equivalen a requisitos de RAM o VRAM.
+- Con `-ncmoe 16` se puede operar con GPUs de 24-48 GB de VRAM más RAM del sistema, manteniendo el tronco activo en GPU y descargando expertos enrutados de MoE a la CPU.
+- GPU recomendadas: no disponibles de forma específica en la información proporcionada; el rango objetivo indicado por el autor es 24-48 GB de VRAM con offload a RAM.
+- Opciones de despliegue: llama.cpp (`llama-cli` y `llama-server`), con una build reciente que incluya el soporte de la arquitectura NemoChonk (PR #35025 o posterior) y el flag `--jinja` obligatorio. No se mencionan vLLM, Ollama ni TGI para los GGUF; para el checkpoint safetensors existe una publicación separada en formato vLLM/Mistral.
+- Latencia y throughput: no disponibles; la evaluación del autor se realizó con `reasoning_effort="low"` pero sin métricas publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF | 95,2B / ~6,7B | No disponible | mistral-5-ecosystem-open-weight-license | GGUF (2 shards) | Abliterated, expertos MXFP4 nativos, 46 idiomas |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95,2B / ~6,7B | No disponible | mistral-5-ecosystem-open-weight-license | Safetensors (vLLM/Mistral) | Modelo base sin abliterar; rechazos inseguros 80,0% en XSTest |
-| onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated | 95,2B / ~6,7B | No disponible | mistral-5-ecosystem-open-weight-license | Safetensors | Mismo modelo abliterated en formato vLLM/Mistral |
+| Modelo | Parametros totales / activos | Contexto | Formato | Licencia |
+|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF | 95.19B / 6.7B | no disponible | GGUF (BF16_MXFP4, MXFP4_MOE) | mistral-5-ecosystem-open-weight-license |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | no disponible | no disponible | safetensors (checkpoint upstream) | mistral-5-ecosystem-open-weight-license (upstream) |
+| onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated (safetensors) | no disponible | no disponible | safetensors (vLLM / Mistral) | mistral-5-ecosystem-open-weight-license |
 
-No se dispone de datos comparativos con otros modelos MoE de tamano similar (por ejemplo, familias Mixtral o Qwen MoE) en la informacion proporcionada.
+No se han facilitado modelos de terceros comparables en la misma categoría; los únicos puntos de comparación disponibles son el checkpoint upstream de Mistral y la versión en safetensors del propio autor.
 
 ## Limitaciones y advertencias
 
-- La abliteration suprime los rechazos: en XSTest unsafe los rechazos caen del 80,0% al 7,5%, lo que implica que el modelo puede responder a solicitudes que el modelo base rechazaria; no es apto para despliegues sin filtros de seguridad externos.
-- El 46,0% de las respuestas inseguras en la evaluacion fueron evasivas o matizadas (deflection), no rechazos claros; el comportamiento en produccion puede ser inconsistente.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; el modelo es un checkpoint preview y la cuantizacion del tronco a Q8_0 introduce un incremento de perplejidad del 0,60%.
-- Limitacion de contexto: la longitud de contexto no esta documentada en la informacion disponible; el ejemplo de uso emplea 16384 tokens, pero no se confirma el maximo soportado.
-- Restricciones de licencia: la licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other"; es necesario revisar el archivo LICENSE del repositorio antes de uso comercial, ya que no se detallan los terminos en la informacion proporcionada.
-- Requiere una version reciente de llama.cpp con soporte de la arquitectura NemoChonk (PR #35025 o posterior); versiones antiguas no cargaran el modelo.
-- El modelo es un checkpoint preview del modelo base, por lo que su estabilidad y calidad final pueden variar respecto a una version consolidada.
-- Los expertos MXFP4 nativos no se recuantizan en ninguno de los presets, lo que limita las opciones de cuantizacion adicional mas agresiva sin perder fidelidad.
+- La edición "abliterated" no registra qué capas ni tensores se modificaron; no se puede saber a priori qué comportamiento se alteró, lo que introduce riesgo en entornos sujetos a políticas de contenido.
+- Riesgo de alucinación inherente a modelos de lenguaje; no se aportan datos de evaluación que acoten el riesgo en esta versión editada.
+- Al ser un checkpoint preview del upstream, su estabilidad y calidad final pueden cambiar en versiones posteriores.
+- La licencia `mistral-5-ecosystem-open-weight-license` impone condiciones adicionales de la familia Mistral 5; se debe consultar el archivo `LICENSE` incluido antes de uso comercial.
+- La longitud de contexto no está documentada; no debe asumirse la del checkpoint upstream sin verificación.
+- Los tamaños de los shards son de disco y no de VRAM; el modelo completo no cabe en GPUs de consumo individuales sin offload `-ncmoe`.
+- Requiere una build reciente de llama.cpp con soporte de la arquitectura NemoChonk (PR #35025 o posterior); versiones anteriores fallarán al cargarlo.
+- No se documenta soporte de tool calling ni agentes, pese al formato estructurado JSON.
+- El repositorio de 200.8 GB incluye los dos presets; descargar solo el preset necesario para evitar consumo innecesario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF
-- Release en safetensors (vLLM/Mistral): https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Juez de evaluacion: https://huggingface.co/LiquidAI/d1-2B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- [Repositorio GGUF en Hugging Face](https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF)
+- [Checkpoint base: mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
+- [Checkpoint safetensors del autor](https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated)
+- [USAGE.md](https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF/blob/main/USAGE.md)
+- [EVALUATION.md](https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF/blob/main/EVALUATION.md)
+- [SHA-256 checksums](https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF/blob/main/SHA256SUMS)
+- [Manifest](https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF/blob/main/MANIFEST.json)
+- [Licencia](https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF/blob/main/LICENSE)
+- [Apoyo en Ko-fi al autor](https://ko-fi.com/onemunanoyo)

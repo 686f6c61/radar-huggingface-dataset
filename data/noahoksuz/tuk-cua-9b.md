@@ -1,91 +1,104 @@
 # noahoksuz/tuk-cua-9B
 
 ## Resumen
-tuk-cua-9B es un adaptador LoRA para el modelo Hcompany/Holo-3.1-9B, de 9.000 millones de parametros, orientado a computer-use y automatizacion de interfaces graficas. Lo desarrolla el usuario noahoksuz y toma como base el modelo multimodal Holo-3.1-9B, coincidiendo en el mismo recetario de datos y hiperparametros que el hermano tuk-cua-4B. La propuesta del modelo es un agente de interfaz grafica puramente visual: recibe una captura de pantalla y una tarea, y responde con acciones de raton y teclado, sin usar terminal, arbol de accesibilidad ni API.
 
-Su relevancia actual viene del resultado de 59,91 puntos en OSWorld-Verified bajo un protocolo propio (360 tareas, GUI-only, 50 pasos), una banda estrecha de mejora frente a su hermano 4B (57,14) y todavía lejos del modelo profesor Holo4-27B (73,58), pero con un ratio de rechazo de tareas imposibles del 94,9%. Es un modelo pequeno dentro de su categoria, con ventana de contexto configurable hasta 65.536 tokens en la guia de despliegue, y con una licencia Apache-2.0 que facilita la experimentacion.
+tuk-cua-9B es un adaptador LoRA de tipo computer-use agent (agente que controla un escritorio mediante ratón y teclado) desarrollado por noahoksuz sobre el modelo base Hcompany/Holo-3.1-9B. Su proposito es resolver tareas de automatizacion de interfaz grafica en un escritorio Ubuntu (Chrome, LibreOffice, GIMP, VS Code, Thunderbird, entre otras aplicaciones) recibiendo unicamente capturas de pantalla y emitiendo acciones de raton y teclado, sin terminal, sin arbol de accesibilidad y sin APIs.
+
+El modelo se evalua en OSWorld-Verified (360 tareas, GUI-only, 50 pasos), donde obtiene 59,91 ± 1,00 puntos de media en tres ejecuciones, con un 57,2 % en tareas factibles y un 94,9 % de rechazo correcto en tareas infactibles. Es relevante porque demuestra que un adaptador de 9B, entrenado con QLoRA (NF4) sobre un modelo base de vision-lenguaje, puede alcanzar rendimiento competitivo en automatizacion de escritorio sin usar datos de OSWorld durante el entrenamiento.
+
+El adaptador se distribuye como LoRA sobre el base en BF16 y se sirve con vLLM; el repositorio ocupa 0,3 GB y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre base multimodal Holo-3.1-9B (los módulos adaptados incluyen q/k/v/o_proj, in_proj_qkv, in_proj_z, out_proj y gate/up/down_proj; torre de visión congelada) |
-| Parametros totales | 9B (base); el adaptador LoRA no informa su tamaño propio |
+| Arquitectura | LoRA (PEFT) sobre Hcompany/Holo-3.1-9B; el base es un modelo vision-lenguaje (image-text-to-text) |
+| Parametros totales | 9B (modelo base); el adaptador LoRA no se detalla en parametros |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Hasta 65.536 tokens en la configuracion de vLLM indicada por el autor; la model card no fija un maximo nativo |
-| Tipos de cuantizacion | Base cargada en 4-bit NF4 durante el entrenamiento (QLoRA); en inferencia el adaptador se aplica sobre la base BF16. No se listan formatos cuantizados preempaquetados |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | 65.536 tokens (configuracion de servicio con `--max-model-len 65536`) |
+| Tipos de cuantizacion | QLoRA NF4 durante el entrenamiento; inferencia sobre base BF16; no se enumeran cuantizaciones de despliegue |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | peft y safetensors (repositorio de 0,3 GB) |
+| Formato de pesos | safetensors (adaptador LoRA PEFT) |
+| Tamano del repositorio | 0,3 GB |
+| Modelo base | Hcompany/Holo-3.1-9B |
+| Libreria | peft |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
-El modelo no es un modelo completo, sino un adaptador LoRA (r = 64, α = 128) montado sobre Hcompany/Holo-3.1-9B, un modelo multimodal que genera texto a partir de imagen y texto y que se usa como agente de function calling. El adaptador se entrena sobre un mix de 13.000 muestras compuesto por pasos generados por el profesor Holo4-27B, pasos verificados de estudiantes, replay de tareas de grounding y declaraciones de tareas imposibles y gemelas. Se usa una learning rate de 5e-5 con decaimiento cosinus, 1,5 épocas y un peso de 0,4 para los tokens de razonamiento.
 
-El entrenamiento se realiza con QLoRA cargando la base en 4-bit NF4, mientras que en inferencia se aplica el adaptador sobre el peso BF16. La torre de visión queda congelada. El autor no proporciona nada de OSWorld en el entrenamiento: ni tareas, ni estados, ni trayectorias. Esta separacion refuerza la evaluacion pero limita la comparacion con otros modelos en la misma categoria.
+El modelo es un adaptador LoRA (r = 64, alfa = 128) aplicado sobre el modelo base Hcompany/Holo-3.1-9B, que es un modelo de vision-lenguaje. Los modulos adaptados del modelo de lenguaje son `q/k/v/o_proj`, `in_proj_qkv`, `in_proj_z`, `out_proj` y `gate/up/down_proj`; la torre de vision permanece congelada. El entrenamiento se realizo con QLoRA en NF4 (el base se cargo en 4 bits), mientras que en inferencia el adaptador se aplica sobre el base BF16 estandar.
+
+Los hiperparametros reportados son: tasa de aprendizaje 5e-5 con decaimiento coseno, 1,5 epocas, y un peso de 0,4 para los tokens de razonamiento. El conjunto de datos es una mezcla de 13.000 muestras compuesta por pasos del profesor Holo4-27B, pasos verificados del estudiante, replay de grounding y tareas infactibles o gemelas. No se utilizo ningun dato de OSWorld (ni tareas, ni estados, ni trayectorias) durante el entrenamiento. La receta es identica a la de tuk-cua-4B (mismos datos, mismos hiperparametros); el unico cambio es la carga del base en 4 bits forzada por memoria.
 
 ## Capacidades
-- Generacion de acciones de raton y teclado a partir de capturas de pantalla: clicks, escritura, scroll y arrastre en entorno de escritorio Ubuntu.
-- Operacion de aplicaciones reales: Chrome, LibreOffice, GIMP, VS Code y Thunderbird.
-- Funcionamiento GUI-only: sin terminal, sin arbol de accesibilidad y sin API, basado en pixeles.
-- Function calling y agente multiturno con bucles de varios pasos, con coordenadas enteras en una rejilla de 0 a 1000 y tres capturas recientes como contexto.
-- Herramienta de finalizacion (`answer` tool) para cerrar la tarea.
-- Declaracion de tareas imposibles: 94,9% de tasa de rechazo correcto segun la evaluacion del autor.
-- Soporte de razonamiento con etiquetas think (el parser de razonamiento usado en vLLM es `qwen3`).
-- Contexto multimodal con hasta 5 imagenes por prompt en la configuracion de vLLM recomendada.
-- Ingles como idioma de destino.
+
+- Control de escritorio GUI-only: recibe capturas de pantalla y emite acciones de raton y teclado (clic, escritura, desplazamiento, arrastre) sobre un escritorio Ubuntu.
+- Automatizacion de aplicaciones: Chrome, LibreOffice, GIMP, VS Code, Thunderbird y el resto del escritorio Ubuntu.
+- Razonamiento multi-paso: bucle de agente con las ultimas 3 capturas de pantalla, coordenadas enteras en una rejilla [0, 1000] y herramienta `answer` para finalizar.
+- Deteccion de tareas infactibles: 94,9 % de rechazo correcto en 26 tareas infactibles de OSWorld-Verified.
+- Soporte de function calling / tool calling: integrado en el bucle de agente de Holo (parser `qwen3_coder` y parser de razonamiento `qwen3` en vLLM).
+- Capacidad de vision: entrada de imagen (hasta 5 imagenes por prompt, 1920x1080) mediante el pipeline image-text-to-text.
+- Capacidades multilingues: limitado a ingles (idioma declarado: en).
+- Modo de razonamiento: el entrenamiento pondera los tokens de razonamiento (peso 0,4) y el despliegue usa el parser de razonamiento `qwen3`.
 
 ## Casos de uso
-- Automatizacion de tareas de escritorio repetitivas: el agente puede completar flujos en Chrome o LibreOffice a partir de una captura y una instruccion, gracias a la rejilla de coordenadas y la capacidad de multi-paso con 50 iteraciones.
-- Testing de aplicaciones de escritorio: el modelo puede servir como actor de pruebas de regresion en una VM aislada, ejecutando secuencias de clicks y escritura y reportando tras `answer` el resultado.
-- Accesibilidad asistida: un usuario con movilidad reducida puede delegar en el modelo la seleccion de elementos visuales en pantalla, con la precaucion de operar en un entorno controlado.
-- Formacion y demos de agentes de GUI: util como modelo pequeño y barato para drones de evaluacion o generacion de trayectorias sinteticas, al estar construido sobre una base de 9B y con 65.536 tokens de contexto.
-- Automatizacion de escritorio en portatiles con una sola GPU: al usar LoRA sobre Holo-3.1-9B, se puede servir en una sola GPU, ideal para prototipado sin acceso a hardware grande.
-- Tareas con rechazo explicito cuando la instruccion no es ejecutable: gracias a la deteccion de tareas imposibles (94,9%), encaja en pipelines que deben filtrar peticiones antes de enviarlas a un entorno real.
-- Extraccion de datos de aplicaciones sin API: permite leer pantallas de aplicaciones legacy y devolver informacion estructurada mediante llamadas a herramientas, aunque sin acceso al arbol de accesibilidad.
-- Integracion en un bucle de agente con vLLM y function calling: la configuracion de vLLM documentada por el autor permite desplegar el modelo con `--enable-lora --max-lora-rank 64` y parser `qwen3_coder`.
+
+- Automatizacion de tareas repetitivas de escritorio: el agente puede ejecutar flujos como rellenar formularios, renombrar archivos o mover ventanas en un escritorio Ubuntu usando solo capturas de pantalla, lo que permite automatizar aplicaciones sin API ni acceso al arbol de accesibilidad.
+- Pruebas de regresion de interfaz grafica: al operar sobre pixeles, el modelo puede actuar como un usuario sintetico en pipelines de QA que verifican que una aplicacion de escritorio sigue siendo usable tras un cambio, sin necesidad de escribir scripts especificos por aplicacion.
+- Asistencia en ofimatica dentro de LibreOffice: con su contexto de 65.536 tokens y la capacidad de encadenar acciones, puede abrir documentos, editar celdas o aplicar formato en hojas de calculo y procesadores de texto siguiendo instrucciones en lenguaje natural.
+- Automatizacion de correo en Thunderbird: el modelo puede leer la bandeja, redactar respuestas y organizar mensajes mediante clics y teclado, adecuado para tareas de triaje repetitivas en entornos controlados.
+- Edicion de imagenes en GIMP: puede ejecutar secuencias de menus y atajos para operaciones basicas de edicion (recortar, exportar, aplicar filtros) cuando no existe una API programatica disponible.
+- Navegacion web automatizada en Chrome: al no depender de selectores DOM, puede completar flujos en sitios con interfaces cambiantes o con componentes renderizados en canvas, siempre dentro de una maquina virtual aislada.
+- Agente de investigacion con rechazo de tareas imposibles: su 94,9 % de recall en tareas infactibles lo hace util en pipelines donde es preferible que el agente declare que no puede completar una tarea antes que ejecutar acciones erroneas sobre el escritorio.
 
 ## Benchmarks y rendimiento
-| Modelo | OSWorld-Verified (GUI-only) | Feasible | Infeasible |
-|---|---|---|---|
-| Holo-3.1-4B (base de tuk-cua-4B) | 50,10 ± 1,18 | 51,2 | 35,9 |
-| tuk-cua-4B | 57,14 ± 2,06 | 54,6 | 89,8 |
-| tuk-cua-9B | 59,91 ± 1,00 | 57,2 | 94,9 |
-| Holo4-27B (profesor, 1 ejecucion) | 73,58 | 71,8 | 96,2 |
 
-Datos del autor bajo protocolo P (360 tareas, GUI-only, 50 pasos, media ± desviacion estandar de 3 ejecuciones). La comparacion emparejada por tarea frente a tuk-cua-4B da +2,76 puntos con intervalo de confianza al 95% de [-0,40, +5,91] y p = 0,08 en test de signos; el autor afirma que la ventaja no es estadisticamente significativa. No hay resultados publicados de MMLU, HumanEval o GSM8K. Los comparadores del grafico no fueron re-ejecutados en el arnes del autor y las ejecuciones no han sido verificadas por los mantenedores de OSWorld.
+OSWorld-Verified bajo protocolo P (360 tareas, GUI-only, 50 pasos), media ± desviacion estandar sobre 3 ejecuciones:
+
+| Modelo | Puntuacion | Ejecuciones | Factibles | Infactibles |
+|---|---|---|---|---|
+| Holo-3.1-4B (base del 4B) | 50,10 ± 1,18 | 49,97 / 51,34 / 49,00 | 51,2 | 35,9 |
+| tuk-cua-4B (merged, mix 6,5k) | 59,05 ± 1,25 | 59,39 / 60,09 / 57,67 | 57,2 | 83,3 |
+| tuk-cua-9B | 59,91 ± 1,00 | 58,75 / 60,49 / 60,48 | 57,2 | 94,9 |
+| Holo4-27B (profesor, 1 ejecucion) | 73,58 | no disponible | 71,8 | 96,2 |
+
+La comparacion pareada por tarea frente a tuk-cua-4B da +0,85 puntos con IC del 95 % [-2,00, +3,65] y test de signos p = 0,93, por lo que la diferencia no es estadisticamente significativa. Frente a la version 4B M1 con datos completos (57,14), la diferencia es +2,76 puntos con IC [-0,40, +5,91] y p = 0,08. Las ejecuciones no han sido verificadas por los mantenedores de OSWorld.
 
 ## Requisitos de hardware
-- El adaptador se sirve junto a la base Holo-3.1-9B en BF16; el autor indica que entrenamiento se hizo con una sola RTX 5090 en 4-bit, pero en inferencia la base BF16 requiere aproximadamente entre 18 y 20 GB de VRAM solo por los pesos, mas memoria para cache KV.
-- En GPUs de consumo: una RTX 4090 (24 GB) es el minimo practico para correr la base BF16 con adaptador; con cuantizacion adicional bajaria el requisito, pero el autor no publica receta.
-- GPUs recomendadas: RTX 5090 o A100/H100 para despliegue en produccion con contexto largo (65.536 tokens) y varias imagenes por prompt.
-- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 64 --lora-modules tuk-cua-9B=...`, `--enable-prefix-caching`, `--chat-template-content-format openai`, `--enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3` y limite multimodal de 5 imagenes de 1920x1080. No hay recetas publicadas para llama.cpp u Ollama (no parecen soportar la base multimodal completa `image-text-to-text` ni adaptador LoRA en ese formato).
-- Latencia y throughput: no disponibles. La model card no los reporta; los pasos de evaluacion limitan a 50 pasos por episodio.
+
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. El modelo base es de 9B parametros y se sirve en BF16 con el adaptador LoRA, por lo que se requiere memoria suficiente para el base en BF16 mas el adaptador (0,3 GB).
+- GPU recomendadas: no se enumeran modelos concretos. La model card menciona problemas de compatibilidad con drivers NVIDIA R580-R590 y GPUs Blackwell/Hopper al usar vLLM >= 0.35 (error `cudaErrorUnsupportedPtxVersion` en FlashAttention-2).
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 64 --lora-modules tuk-cua-9B=<ruta>`, `--max-model-len 65536`, `--enable-prefix-caching`, `--chat-template-content-format openai`, `--enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3` y limite multimodal de 5 imagenes a 1920x1080. Alternativas sugeridas ante el error de PTX: `--mm-encoder-attn-backend TORCH_SDPA --attention-backend FLASHINFER` (o `TRITON_ATTN`), fijar `vllm==0.34.0` (cu130) o actualizar el driver a >= 595.45.04.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | OSWorld-Verified | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tuk-cua-9B | 9B (base) + LoRA | hasta 65.536 | 59,91 ± 1,00 | Apache-2.0 | Hugging Face (0 descargas, 0 likes en el momento de la ficha) |
-| tuk-cua-4B | 4B (base) + LoRA | no disponible en esta fuente | 57,14 ± 2,06 | Apache-2.0 | Hugging Face |
-| Holo-3.1-4B | 4B | no disponible | 50,10 ± 1,18 | no disponible (base del 4B) | Hugging Face |
-| Holo4-27B (profesor) | 27B | no disponible | 73,58 | CC-BY-NC-4.0 | Hugging Face (autor Hcompany) |
 
-Comparaciones adicionales con otros agentes de computer-use fuera del arnes del autor no estan disponibles en la fuente.
+| Modelo | Parametros | Contexto | OSWorld-Verified (GUI-only) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tuk-cua-9B | 9B (base) + LoRA | 65.536 | 59,91 ± 1,00 | Apache 2.0 | Adaptador LoRA en Hugging Face |
+| tuk-cua-4B | 4B (base) | no disponible | 59,05 ± 1,25 | Apache 2.0 | BF16 fusionado + `adapter/` en Hugging Face |
+| Holo-3.1-4B | 4B | no disponible | 50,10 ± 1,18 | no disponible | Modelo base en Hugging Face |
+| Holo4-27B (profesor) | 27B | no disponible | 73,58 (1 ejecucion) | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: el modelo solo soporta ingles; para entornos en castellano no hay evaluacion.
-- Riesgo de alucinacion: no se mide de forma independiente; el autor reporta que la base sin afinar casi nunca declaraba una tarea imposible (3% de recall interno) y hacia llamadas mal formadas en el 3% de los pasos, lo que el adaptador mitiga pero no elimina.
-- Declaraciones excesivamente cautas de "infeasible" sobre tareas que si son factibles (alrededor de 15 por ejecucion), lo que reduce la tasa de exito real.
-- Escasa recuperacion de errores propios: muchos episodios alcanzan el tope de 50 pasos.
-- Evaluacion restringida a un solo benchmark (OSWorld-Verified) y un solo arnes; no hay resultados publicados en otras tareas.
-- Debe ejecutarse siempre en una VM aislada: es un agente que actua sobre un escritorio real y no puede recibir acceso a recursos no sacrificables.
-- Restricciones de licencia: el adaptador sigue la Apache-2.0 de Holo-3.1-9B, pero las trayectorias de entrenamiento fueron generadas con Holo4-27B, que esta bajo CC-BY-NC-4.0; el uso comercial debe revisarse con esas condiciones.
-- La significacion estadistica de la mejora frente a tuk-cua-4B es marginal (test de signos p = 0,08); el autor recomienda el 4B como opcion por defecto.
-- El numero de descargas y likes es nulo en el momento de la ficha, lo que indica que el modelo no ha sido todavia validado por la comunidad.
+
+- La mejora de tuk-cua-9B sobre tuk-cua-4B no es estadisticamente significativa (+0,85 pp, p = 0,93); en tareas factibles ambos empatan en 57,2 %.
+- El modelo base sin ajustar casi nunca declaraba tareas infactibles (3 % de recall en evaluaciones internas) y generaba llamadas a herramientas mal formadas en el 3 % de los pasos; el adaptador corrige parte de esto, pero el riesgo de acciones erroneas persiste.
+- Riesgo de alucinacion en la interpretacion de capturas de pantalla y en la seleccion de coordenadas; las acciones se ejecutan sobre un escritorio real.
+- Debe ejecutarse en una maquina virtual aislada (sandbox), ya que un agente computer-use actua sobre un escritorio real y podria afectar a datos o sistemas.
+- Soporte de idioma limitado al ingles.
+- Las puntuaciones no han sido verificadas por los mantenedores de OSWorld y los comparadores del grafico no se reejecutaron en el mismo harness.
+- El adaptador requiere cargar el modelo base Hcompany/Holo-3.1-9B en BF16; no se distribuye un checkpoint fusionado para el 9B.
+- No se han publicado datos de sesgos, latencia ni throughput en la informacion disponible.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/noahoksuz/tuk-cua-9B
-- Codigo y configuraciones: https://github.com/NoahOksuz/tuk-cua
+- Modelo base: https://huggingface.co/Hcompany/Holo-3.1-9B
 - Hermano 4B: https://huggingface.co/noahoksuz/tuk-cua-4B
-- Base: https://huggingface.co/Hcompany/Holo-3.1-9B
-- Carpeta del bucle del agente para OSWorld: https://github.com/NoahOksuz/tuk-cua/tree/main/eval/osworld/holo
-- Paper (arXiv ID pendiente de asignacion segun el autor): no disponible
-- Demo: no disponible
+- Codigo: https://github.com/NoahOksuz/tuk-cua
+- Configuracion de entrenamiento 9B: https://github.com/NoahOksuz/tuk-cua/blob/main/configs/m1_9b.sh
+- Bucle de agente y prompts: https://github.com/NoahOksuz/tuk-cua/tree/main/eval/osworld/holo
+- Paper: *Totally Useable Komputer (tuk-cua)*, arXiv ID pendiente (no disponible)

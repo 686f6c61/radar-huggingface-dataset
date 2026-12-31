@@ -2,120 +2,111 @@
 
 ## Resumen
 
-M2v3 (también referenciado como `collider-ml-t1-m2-c3-top-muon-reg-s42`) es un modelo de *jet tagging* para física de altas energías desarrollado por Libor "Burny" Burian (Hypercurious Lab) dentro de su estudio de simulación *Collider Physics ML Hillclimbing*, Track 1. Resuelve la clasificación binaria de jets: distingue jets QCD (etiqueta 0) de jets de top hadrónico (etiqueta 1) a partir de los cuadrimomentos de hasta 128 partículas constituyentes por jet.
+M2v3 (collider-ml-t1-m2-c3-top-muon-reg-s42) es un modelo de clasificación de jets para física de colisionadores, desarrollado por Libor "Burny" Burian (Hypercurious Lab) dentro de un estudio comparativo de arquitecturas Lorentz-equivariantes. Resuelve una tarea binaria de etiquetado de jets sobre el Top Tagging Reference Dataset: distingue jets de QCD (clase 0) de jets de top hadrónico (clase 1) a partir de los cuadrimomentos de las partículas constituyentes, con un máximo de 128 partículas por jet.
 
-Arquitectura de tipo transformer con atención Lorentz-equivariante: 12 bloques, 8 cabezas, 32 canales vectoriales y 96 escalares, 2.327.284 parámetros totales (2.310.900 entrenables), entrenado en FP32 con entropía cruzada y optimizador SplitBlockMuon. El checkpoint seleccionado (paso 100.000) alcanza un AUC de 0.986785 en validación completa y 0.987298 en el conjunto de test Top, superando a la línea base B2 en accuracy, AUC, NLL y Brier.
+El modelo tiene 2.327.284 parámetros (2.310.900 entrenables), se implementa en PyTorch y se distribuye con licencia MIT. Su relevancia es experimental: la model card lo presenta como una variante de "hill climbing" arquitectónico sobre el backbone L-GATr-slim de Petitjean et al. (arXiv:2512.17011), añadiendo acoplamiento escalar-vectorial (GLU conjunto) y un sesgo de pares suave en el sistema de reposo. El autor documenta explícitamente que los resultados son exploratorios y que no se ha confirmado un efecto arquitectónico real.
 
-Su relevancia radica en ser una implementación abierta y reproducible (licencia MIT) que compara variantes arquitectónicas sobre el *Top Tagging Reference Dataset* con análisis estadístico pareado, y en que introduce un acoplamiento GLU vector-escalar y un sesgo de pares en el sistema de reposo, evaluados frente a L-GATr-slim.
+No es un modelo de lenguaje: no genera texto, no soporta tool calling y no tiene ventana de contexto en el sentido habitual de los LLM. El repo de Hugging Face ocupa 0,0 GB, lo que sugiere que los pesos no están publicados en la plataforma y remiten al repositorio de GitHub del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Lorentz-equivariante con GLU acoplado vector-escalar y sesgo de pares suave en reposo; 12 bloques, 8 cabezas |
-| Parametros totales | 2.327.284 (2.310.900 entrenables) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 128 partículas por jet |
-| Tipos de cuantizacion | No disponible (entrenamiento e inferencia en FP32) |
-| Idiomas soportados | No aplica (modelo de clasificación numérica, no de lenguaje) |
+| Arquitectura | Transformer Lorentz-equivariante con acoplamiento escalar-vectorial (GLU conjunto) y sesgo de pares en sistema de reposo; 12 bloques, 8 cabezas, 32 canales vectoriales y 96 canales escalares, dropout 0,05 |
+| Parametros totales | 2.327.284 |
+| Parametros activos | No aplica (no es MoE); 2.310.900 entrenables |
+| Longitud de contexto | No disponible (no es un LLM; entrada limitada a 128 partículas por jet) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (checkpoint nativo); safetensors/GGUF no disponibles |
-| Tarea | Clasificación binaria de jets (QCD = 0, top hadrónico = 1) |
-| Entrada | Cuadrimomentos de constituyentes (hasta 128 partículas por jet) |
-| Framework | PyTorch |
+| Formato de pesos | No disponible (entrenado y guardado en FP32 con PyTorch; el repo de HF ocupa 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer equivariante bajo el grupo de Lorentz con 12 bloques y 8 cabezas de atención. Cada bloque procesa 32 canales vectoriales (representaciones vectoriales bajo Lorentz) y 96 canales escalares, con dropout 0.05. Las dos innovaciones respecto a la línea base L-GATr-slim de Petitjean et al. son un GLU (gated linear unit) que acopla las reps vectoriales y escalares de forma conjunta, y un sesgo de pares en el sistema de reposo del jet, suavizado. La equivarianza se refiere a la acción conjunta pretendida sobre las partículas retenidas y los vectores de referencia; la precisión finita, la selección de partículas y las referencias fijas limitan la simetría efectiva.
+El modelo es una red neuronal Lorentz-equivariante de 12 bloques con 8 cabezas de atención, 32 canales vectoriales y 96 canales escalares, y dropout de 0,05. Sobre el backbone de referencia L-GATr-slim (Petitjean et al., arXiv:2512.17011) añade dos cambios: un GLU (gated linear unit) conjunto que acopla las componentes vectorial y escalar, y un sesgo de pares suave calculado en el sistema de reposo. La equivariancia se refiere a la acción conjunta pretendida sobre las partículas retenidas y los vectores de referencia; la model card advierte que la precisión finita, la selección de partículas y las referencias fijas limitan la simetría real.
 
-Se entrenó con entropía cruzada en FP32, semilla 42, usando SplitBlockMuon con tasa 0.0005 y decaimiento 0.15, más AdamW auxiliar con tasa 0.0003 y decaimiento 0.01. Microbatch de 32 × 4 lotes acumulados, warmup lineal durante 1.000 actualizaciones y decaimiento coseno planificado a 100.000 pasos. Se validó cada 5.000 pasos sobre los primeros 64.000 jets de validación; el mejor AUC registrado correspondió al paso 100.000, que es también el último guardado. Tiempo de entrenamiento: 23.662,05 s (6,573 h); pico máximo de asignación de PyTorch: 2,314 GiB. El dataset de referencia es el *Top Tagging Reference Dataset* (Zenodo, registro 2603256).
+El entrenamiento se hizo en FP32 con entropía cruzada, semilla 42, optimizador SplitBlockMuon con tasa 0,0005 y decaimiento 0,15, más AdamW auxiliar con 0,0003 y decaimiento 0,01. Microbatch de 32 con 4 acumulaciones, warmup lineal de 1.000 actualizaciones y planificación coseno para 100.000 pasos. Se validó cada 5.000 pasos sobre los primeros 64.000 jets de validación y se seleccionó el paso 100.000, que obtuvo AUC de 0,986785 sobre la validación completa. El tiempo de entrenamiento registrado fue de 23.662,05 s (6,573 h) con un pico de asignación de PyTorch de 2,314 GiB. El proceso se reinició a mitad de pasada (mid-pass restart), a diferencia de las líneas base, lo que el autor señala como factor de confusión.
 
 ## Capacidades
 
-- Clasificación binaria de jets: QCD frente a top hadrónico.
-- Procesamiento de hasta 128 constituyentes por jet mediante cuadrimomentos.
-- Sesgo inductivo Lorentz-equivariante sobre partículas retenidas y vectores de referencia.
-- Manejo de salida probabilística calibrada (se reportan ECE y ECE con temperatura, NLL y NLL con temperatura).
-- No dispone de capacidades de lenguaje, generación de texto, visión, audio, tool calling ni razonamiento multi-paso.
-- No es un modelo conversacional ni soporta agentes.
+- Clasificación binaria de jets: QCD (0) frente a top hadrónico (1) a partir de cuadrimomentos de partículas constituyentes.
+- Tratamiento de hasta 128 partículas por jet como entrada.
+- Equivariancia Lorentz pretendida bajo acción conjunta sobre partículas y vectores de referencia.
+- Inferencia en PyTorch con pesos en FP32.
+- Estimación de probabilidad calibrada (la model card reporta ECE de 0,007588 y Brier de 0,042175).
+- No soporta generación de texto, tool calling, agentes, visión, audio ni capacidades multilingües.
 
 ## Casos de uso
 
-- **Clasificación de jets en análisis offline de HEP**: se ejecuta sobre conjuntos de jets simulados (por ejemplo, producción de top a LHC) para puntuar cada jet con una probabilidad de ser top hadrónico; el modelo se adecúa porque está entrenado específicamente sobre el *Top Tagging Reference Dataset* y su formulación Lorentz-equivariante preserva las propiedades cinemáticas de los constituyentes.
-- **Estudio comparativo de arquitecturas equivariantes**: sirve como referencia reproducible en pipelines de evaluación de modelos alternativos (L-GATr-slim, variantes B1/B2) gracias a los registros de entrenamiento y los scripts publicados en el repositorio Track 1.
-- **Simulación de eficiencia de selección (rejection R30/R50)**: la salida probabilística permite fijar umbrales y calcular curvas de rechazo de QCD para estimar tasas de selección de señal en estudios de investigación; el modelo reporta R50 de 573,62 y R30 de 2347,84 en el test Top.
-- **Calibración de clasificadores en física experimental**: las métricas ECE y ECE(T) permiten usar el modelo como bloque de calibración en cadenas de clasificación de jets, siempre que se tenga en cuenta el ECE observado (0,007588) y la disponibilidad de NLL con temperatura.
-- **Investigación metodológica sobre estimaciones pareadas**: los intervalos bootstrap publicados permiten reutilizar el modelo como caso de estudio para comparar estimadores de diferencia (accuracy en pp, AUC, NLL, R50/R30) bajo control de pesos fijos.
-- **Base para experimentos de *hill climbing* reproducibles**: al publicar pesos, logs y configuraciones (semilla 42, SplitBlockMuon), el modelo es un punto de partida para reproducir o extender el estudio en nuevos conjuntos de datos de jets.
-- **Validación de estabilidad de entrenamiento**: su contraste frente a baselines que corrieron sin reinicio intermedio documenta cómo el reinicio a mitad de pase afecta el presupuesto de visitas a filas, útil para diseñar protocolos de entrenamiento comparables.
+- Etiquetado de jets de top en análisis de física de altas energías: el modelo asigna una probabilidad de jet de top hadrónico frente a QCD, útil como clasificador rápido en estudios de selección de señal con hasta 128 constituyentes por jet.
+- Prototipado de arquitecturas equivariantes: sirve como referencia reproducible para comparar el efecto de GLU vectorial-escalar y sesgos de pares en el sistema de reposo frente al backbone L-GATr-slim.
+- Estudio de calibración de clasificadores en HEP: al reportar ECE y Brier junto a métricas de rechazo (R50, R30), permite analizar el compromiso entre discriminación y calibración en modelos pequeños.
+- Docencia e investigación en ML para física de partículas: el proyecto incluye documentación de arquitectura, datasets y revisión independiente, lo que facilita su uso como caso de estudio sobre reproducibilidad y controles de etiquetas permutadas.
+- Replicación de experimentos con presupuesto pequeño de cómputo: con 2,31 M de parámetros y ~2,3 GiB de pico de memoria, es viable reentrenarlo en una GPU de consumo para validar metodologías de entrenamiento (Muon, AdamW auxiliar, planificaciones).
+- Análisis de rechazo de fondo: las métricas R50 (573,62) y R30 (2347,84) permiten evaluar su idoneidad como filtro de fondo en estudios de selección, siempre teniendo en cuenta que las comparativas de rechazo resultan no concluyentes frente a la línea base.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test Top completo (negrita = mejor valor observado; las diferencias restan el modelo derecho al izquierdo; pp = puntos porcentuales):
+Resultados sobre la muestra completa de test de Top Tagging. Las diferencias restan el modelo de la derecha al de la izquierda; las precisiones en puntos porcentuales (pp).
 
-| Metrica | M2v3 (ours) | B2 (prior, ampliado) | Diferencia (izq.−der.) | Rango pareado 95% |
-|---|---:|---:|---:|---:|
-| Accuracy ↑ | **94,295 %** | 94,168 % | +0,127 pp | [+0,087 pp, +0,166 pp] |
-| AUC ↑ | **0,987298** | 0,986720 | +0,000578 | [+0,000506, +0,000648] |
-| NLL ↓ | **0,142859** | 0,145948 | −0,003089 | [−0,003481, −0,002686] |
-| NLL(T) ↓ | **0,141886** | 0,144969 | −0,003083 | [−0,003430, −0,002721] |
-| R50 ↑ | **573,62** | 531,35 | +42,27 | [0,00, +84,35]; 100.000 sorteos [+3,01, +84,67] |
-| R30 ↑ | **2347,84** | 2294,48 | +53,36 | [−335,91, +506,96]; 100.000 sorteos [−336,96, +496,02] |
-| Brier ↓ | **0,042175** | 0,043110 | −0,000934 | [−0,001071, −0,000803] |
-| ECE ↓ | 0,007588 | **0,007426** | +0,000162 | [−0,000229, +0,000551] |
-| ECE(T) ↓ | 0,001435 | **0,001386** | +0,000049 | [−0,000522, +0,000719] |
-| Tiempo de entrenamiento ↓ | 6,573 h | **4,589 h** | +1,984 h | — |
+| Métrica | M2v3 (ours) | B2 (prior, widened here) | Izquierda − derecha | Rango pareado 95% | Favorabilidad |
+|---|---:|---:|---:|---:|---|
+| Accuracy ↑ | 94,295% | 94,168% | +0,127 pp | [+0,087; +0,166] | M2v3 |
+| AUC ↑ | 0,987298 | 0,986720 | +0,000578 | [+0,000506; +0,000648] | M2v3 |
+| NLL ↓ | 0,142859 | 0,145948 | -0,003089 | [-0,003481; -0,002686] | M2v3 |
+| NLL(T) ↓ | 0,141886 | 0,144969 | -0,003083 | [-0,003430; -0,002721] | M2v3 |
+| R50 ↑ | 573,62 | 531,35 | +42,27 | [+0,00; +84,35] / 100.000 sorteos [+3,01; +84,67] | No concluyente / M2v3 |
+| R30 ↑ | 2347,84 | 2294,48 | +53,36 | [-335,91; +506,96] / 100.000 sorteos [-336,96; +496,02] | No concluyente |
+| Brier ↓ | 0,042175 | 0,043110 | -0,000934 | [-0,001071; -0,000803] | M2v3 |
+| ECE ↓ | 0,007588 | 0,007426 | +0,000162 | [-0,000229; +0,000551] | Descriptivo |
+| ECE(T) ↓ | 0,001435 | 0,001386 | +0,000049 | [-0,000522; +0,000719] | Descriptivo |
+| Tiempo ↓ | 6,573 h | 4,589 h | +1,984 h | — | Descriptivo |
 
-Validación completa del checkpoint seleccionado: AUC 0,986785. En el análisis pareado original, los intervalos de muestra completa para ambas medidas de rechazo frente a cualquier control incluían cero; con 100.000 sorteos los límites de R50 frente a B2 son positivos, mientras que R30 y las comparaciones de rechazo frente a B1 siguen sin conclusión.
+Validación: AUC de 0,986785 en el conjunto completo de validación en el paso 100.000. Frente a B1 (prior) las comparativas de rechazo y R30 siguen siendo no concluyentes según la model card. Los intervalos se obtuvieron con 2.000 remuestreos bootstrap pareados por clase y, para rechazo, con 100.000 sorteos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 2,33 M de parámetros en FP32 (≈9,3 MB de pesos); el pico de asignación registrado durante el entrenamiento fue de 2,314 GiB, que incluye buffers de entrenamiento, no solo inferencia. No se publica una cifra específica de VRAM de inferencia.
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU con al menos ~1-2 GB de memoria libre debería poder ejecutar la inferencia en FP32, pero el autor no publica una recomendación.
-- GPU de consumo: presumiblemente cabe en cualquier GPU de consumo modernas (RTX 30xx/40xx, incluso integradas con suficiente memoria), aunque no hay medida publicada.
-- Opciones de despliegue: carga directa en PyTorch (el modelo se distribuye como pesos PyTorch); no hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles. El único dato temporal es el del entrenamiento (23.662,05 s; pico 2,314 GiB).
-- Coste de entrenamiento documentado: 6,573 h con SplitBlockMuon y AdamW auxiliar.
+- VRAM estimada para inferencia: el entrenamiento registró un pico de asignación de PyTorch de 2,314 GiB; la inferencia con 2,31 M de parámetros en FP32 debe situarse muy por debajo de ese valor, aunque el dato exacto de inferencia no está publicado.
+- GPU recomendadas: cualquier GPU con ~3-4 GiB de VRAM libre es suficiente para entrenamiento según el pico medido; no hay recomendación explícita del autor.
+- Cabe en GPU de consumo: sí, con alta probabilidad en tarjetas como RTX 3060, 4060 o superiores, dado el reducido tamaño del modelo y el pico de memoria registrado (el dato concreto de inferencia no está disponible).
+- Opciones de despliegue: PyTorch. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput: no disponibles. Se conoce solo el tiempo de entrenamiento (6,573 h para 100.000 pasos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Test Top AUC | Test Top Accuracy | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| M2v3 (ours) | 2.327.284 | Hasta 128 partículas por jet | 0,987298 | 94,295 % | MIT | Pesos y código en Hugging Face + GitHub |
-| B2 (prior, ampliado aquí) | No disponible | Hasta 128 partículas por jet | 0,986720 | 94,168 % | No disponible | Reproducido localmente en el mismo estudio |
-| B1 (prior) | No disponible | Hasta 128 partículas por jet | No disponible | No disponible | No disponible | Línea base del estudio |
-| L-GATr-slim (Petitjean et al., arXiv:2512.17011) | No disponible | No disponible | No disponible | No disponible | No disponible | Paper arXiv |
-
-La comparación cuantitativa publicada es frente a B2 y B1; L-GATr-slim es la arquitectura de referencia de la que derivan los modelos extendidos. No hay datos públicos de MMLU, HumanEval, GSM8K ni benchmarks de lenguaje porque la tarea es clasificación de jets.
+| Modelo | Parámetros | Tarea | Licencia | Accuracy test | AUC test | Tiempo de entrenamiento |
+|---|---|---|---:|---:|---:|---:|
+| M2v3 (ours) | 2,31 M entrenables | Jet tagging top vs QCD | MIT | 94,295% | 0,987298 | 6,573 h |
+| B2 (prior, widened here) | No disponible | Jet tagging top vs QCD | No disponible | 94,168% | 0,986720 | 4,589 h |
+| L-GATr-slim (Petitjean et al.) | No disponible en la info | Jet tagging top vs QCD | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Los resultados son exploratorios y provienen de un único checkpoint seleccionado a posteriori; no implican un efecto arquitectónico confirmado.
-- El estudio original examinó resultados de test durante el desarrollo, encontró entradas repetidas entre splits de Top y falló un control de etiquetas permutadas.
-- Los cambios combinados (GLU acoplado + sesgo de pares + reorganización a mitad de pase ausente en las líneas base) impiden atribuir la mejora a un componente concreto.
-- Una única semilla (42) limita la generalización; no se garantiza sensibilidad a detectores reales.
-- Las comparaciones de rechazo R30 frente a B2 y de R50/R30 frente a B1 no son concluyentes (intervalos que incluyen cero).
-- La equivarianza Lorentz es solo pretendida: la precisión finita, la selección de partículas y las referencias fijas limitan la simetría.
-- El modelo está entrenado sobre simulación (*Top Tagging Reference Dataset*) y no se ha validado en datos reales de detector.
-- ECE y ECE(T) son ligeramente peores que en B2; la diferencia no es estadísticamente significativa según el rango pareado.
-- El entrenamiento de M2v3 consumió 6,573 h frente a 4,589 h de B2, por lo que el presupuesto de cómputo no es equivalente en distribución de visitas a filas.
-- Licencia MIT: permite uso comercial y modificación, pero no hay garantías de idoneidad para producción; el autor no ha publicado validación en producción.
-- El tamaño del repositorio es de 0,0 GB según la ficha, lo que sugiere que los pesos pueden no estar efectivamente subidos o que el cálculo está redondeado; conviene verificar antes de descargar.
+- Resultados exploratorios: el autor indica que no se deduce ningún efecto arquitectónico confirmado, ni sensibilidad a detectores reales, ni generalización a otras semillas de entrenamiento.
+- Un solo seed (42): impide atribuir las diferencias observadas al cambio de arquitectura.
+- Confusión por cambios combinados: M2v3 introduce simultáneamente GLU escalar-vectorial y sesgo de pares, además de un reinicio a mitad de pasada ausente en las líneas base y selección post hoc del checkpoint.
+- El estudio original examinó resultados de test durante el desarrollo, encontró entradas repetidas entre los splits de Top y falló un control de etiquetas permutadas.
+- Las comparativas de rechazo (R50, R30) son no concluyentes frente a B2 y B1 en varios casos; un punto estimado mejor no implica significancia.
+- La equivariancia Lorentz es solo aproximada: la precisión finita, la selección de partículas y las referencias fijas limitan la simetría.
+- Coste de entrenamiento mayor que la línea base B2 (+1,984 h), lo que puede no compensar la mejora medido en accuracy/AUC.
+- Modelo de dominio muy específico (física de colisionadores, Top Tagging Reference Dataset); no es reutilizable como modelo de lenguaje ni fuera de esta tarea binaria.
+- El repo de Hugging Face no contiene los pesos (0,0 GB); hay que remitirse al repositorio de GitHub y a los identificadores de checkpoint registrados en `_provenance.json`.
+- No hay información sobre cuantización, sesgos demográficos ni uso comercial más allá de la licencia MIT.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/BurnyCoder/collider-ml-t1-m2-c3-top-muon-reg-s42)
-- [Repositorio Track 1 (GitHub)](https://github.com/BurnyCoder/collider-physics-machine-learning)
-- [Paper (PDF)](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/paper.pdf)
-- [Colección Collider Physics ML Hillclimbing](https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb)
-- [Resultados interactivos](https://burnycoder.github.io/collider-physics-machine-learning/)
-- [Top Tagging Reference Dataset (Zenodo)](https://zenodo.org/records/2603256)
-- [Definiciones de entradas y splits](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/datasets.md)
-- [Detalles de arquitectura](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/architecture.md)
-- [Registro de la ejecución](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_m2_c3_top_muon_reg_s42.json)
-- [Logs de entrenamiento e identificadores de checkpoint](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/_provenance.json)
-- [Revisión independiente](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-review.md)
-- [Registros de entrenamiento](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/training-records.md)
-- [Todas las comparaciones pareadas](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/direct-comparisons.md)
-- [Exclusiones estrictas (solapamiento de fuentes Top)](https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/top-source-overlap.md)
-- [L-GATr-slim (Petitjean et al., arXiv:2512.17011)](https://arxiv.org/abs/2512.17011)
+- Hugging Face: https://huggingface.co/BurnyCoder/collider-ml-t1-m2-c3-top-muon-reg-s42
+- Colección del proyecto: https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb
+- Repositorio GitHub: https://github.com/BurnyCoder/collider-physics-machine-learning
+- Paper: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/paper.pdf
+- Resultados interactivos: https://burnycoder.github.io/collider-physics-machine-learning/
+- Documentación de datasets y splits: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/datasets.md
+- Documentación de arquitectura: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/architecture.md
+- Registro del run: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_m2_c3_top_muon_reg_s42.json
+- Logs y checkpoints: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/_provenance.json
+- Revisión independiente: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-review.md
+- Registros de entrenamiento: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/training-records.md
+- Comparativas pareadas: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/direct-comparisons.md
+- Exclusiones estrictas (solapamiento de fuentes): https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/top-source-overlap.md
+- Top Tagging Reference Dataset: https://zenodo.org/records/2603256
+- Paper de referencia L-GATr: https://arxiv.org/abs/2512.17011

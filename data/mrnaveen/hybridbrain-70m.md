@@ -2,111 +2,119 @@
 
 ## Resumen
 
-HybridBrain-70M es un modelo de lenguaje causal de 74,41 millones de parámetros desarrollado por MrNaveen y publicado en Hugging Face bajo licencia Apache 2.0. Su propuesta principal es una arquitectura híbrida de complejidad lineal O(N) que sustituye la atención completa cuadrática por una combinación de atención local deslizante de 128 tokens con memoria asociativa de largo alcance basada en pesos rápidos hebbianos de bajo rango, manteniendo además una caché KV de tamaño constante O(1).
+HybridBrain-70M es un modelo de lenguaje de 74,41 millones de parámetros desarrollado por MrNaveen, entrenado desde cero en PyTorch con una arquitectura híbrida propia denominada HybridBrain-V2. Su rasgo diferencial es que sustituye la atención completa cuadrática por una combinación de atención local con ventana deslizante de 128 tokens y una memoria asociativa de largo alcance basada en fast weights hebbianos de bajo rango, con coste computacional lineal O(N) y estado recurrente acotado.
 
-El modelo se entrenó desde inicialización aleatoria en tres fases (pretraining de 1.000 millones de tokens, cooldown de 300 millones y SFT con 67.631 pares libres de tokens desconocidos) sobre corpus educativos y narrativos en inglés como FineWeb-Edu, Cosmopedia-v2, SimpleStories y varios conjuntos de instrucciones. La ventana de contexto es de 1.024 tokens en pretraining y 512 en SFT.
+El modelo se ha entrenado en tres fases: preentrenamiento base con 1.000 millones de tokens de corpus educativos y narrativos, una fase de refinamiento gramatical de 300 millones de tokens y un ajuste supervisado final con 67.631 pares de instrucciones en inglés. Todo ello se distribuye con licencia Apache-2.0, en safetensors bfloat16, con una ventana de contexto de 1.024 tokens en preentrenamiento y 512 tokens en SFT.
 
-Su relevancia radica en que sirve como experimento reproducible de arquitecturas no cuadráticas en un tamaño pequeño (el repositorio ocupa 0,3 GB), con código propio empaquetado en PyPI (`hybridbrain-llm`), lo que permite validar ideas de eficiencia de memoria y escalado lineal en hardware de consumo. Es un modelo orientado exclusivamente a inglés y con capacidades de razonamiento de nivel bajo, no un sustituto de modelos generales de mayor tamaño.
+Es relevante para desarrolladores e investigadores que quieran evaluar alternativas a la atención cuadrática tradicional en modelos pequeños: su escala de 70M permite experimentar en hardware de consumo, inspeccionar el código y el entrenamiento completos y comparar directamente una arquitectura híbrida perenne contra transformers estándar de tamaño similar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | HybridBrain-V2, híbrida lineal O(N): atención deslizante local (window_size=128, RoPE) + memoria hebbiana de pesos rápidos de bajo rango (rank=192, decay=0,98, alpha=0,1, chunk_size=128) |
-| Parámetros totales | 74.849.420 (74,41 M, embeddings de entrada y salida compartidos) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 1.024 tokens (pretraining) / 512 tokens (SFT) |
-| Tipos de cuantización | No disponible (pesos en bfloat16; no se documentan cuantizaciones GGUF, GPTQ ni AWQ) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bfloat16, aproximadamente 149 MB) |
+| Arquitectura | HybridBrain-V2: hibridación de atención local con ventana deslizante (RoPE) y memoria asociativa hebbiana de bajo rango (chunked low-rank Hebbian fast weights); bloques híbridos con SwiGLU y RMSNorm |
+| Parametros totales | 74.849.420 (74,41M); embeddings de entrada y salida enlazados |
+| Parametros activos | no disponible (arquitectura densa, no MoE) |
+| Longitud de contexto | 1.024 tokens en preentrenamiento; 512 tokens en SFT |
+| Tipos de cuantizacion | no disponible (los pesos se publican en bfloat16; no se documentan formatos cuantizados) |
+| Idiomas soportados | inglés |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (bfloat16, aproximadamente 149 MB); repositorio de 0,3 GB |
 
-Datos adicionales de arquitectura: `embed_dim`=640, 12 bloques híbridos (`res_scale = 1 / sqrt(2 * num_layers)`), 10 cabezas de atención con `head_dim`=64, FFN SwiGLU con `mlp_ratio`=2,8 y `hidden_dim`=1792, RMSNorm, y vocabulario de 16.384 tokens con tokenizador SentencePiece BPE personalizado.
+Datos adicionales de la arquitectura publicados por el autor:
+
+| Componente | Valor |
+|---|---|
+| Vocabulario | 16.384 (tokenizador SentencePiece BPE propio) |
+| Dimensión oculta (embed_dim) | 640 |
+| Capas | 12 bloques híbridos (res_scale = 1 / sqrt(2 * num_layers)) |
+| Atención local | causal con ventana de 128 tokens, 10 cabezas, head_dim=64, RoPE |
+| Memoria hebbiana | rango 192, decay=0,98, alpha=0,1, chunk_size=128, compuerta sigmoidea aprendida |
+| FFN | SwiGLU, mlp_ratio=2,8, hidden_dim=1792, con RMSNorm |
+| Librería | `hybridbrain` (pip install hybridbrain) |
 
 ## Arquitectura y entrenamiento
 
-HybridBrain-70M combina dos mecanismos en cada bloque híbrido: un mezclador de sintaxis local consistente en atención causal deslizante con ventana de 128 tokens y codificación rotacional RoPE, y una memoria asociativa de largo alcance implementada como pesos rápidos hebbianos de bajo rango (rango 192) procesados por trozos (chunk_size=128) con decaimiento 0,98, factor alpha 0,1 y compuerta sigmoidea aprendida. El objetivo declarado es eliminar el crecimiento lineal de la caché KV de los transformers cuadráticos y mantener un coste computacional lineal respecto a la longitud de secuencia.
+HybridBrain-70M es un transformer híbrido causal que combina dos mecanismos. Por un lado, una atención local con ventana deslizante de 128 tokens y 10 cabezas con RoPE, diseñada para capturar sintaxis de corto alcance. Por otro, una memoria asociativa de largo alcance implementada como fast weights hebbianos de bajo rango (rango 192) procesados por chunks de 128 tokens, con factor de decaimiento 0,98 y una compuerta sigmoidea aprendida. Este diseño evita el crecimiento cuadrático de la caché KV y mantiene un estado recurrente acotado, con coste O(N) en secuencia. Cada bloque combina el mezclador local, la memoria y una FFN SwiGLU con normalización RMSNorm.
 
-El entrenamiento partió de inicialización aleatoria (pérdida de entropía cruzada inicial aproximada de 9,86) y constó de tres etapas. La etapa 1 de pretraining fundacional utilizó 1.000 millones de tokens de un corpus mixto educacional y narrativo (FineWeb-Edu, SimpleStories, Wikipedia y PG-19), bajando la pérdida de validación de 9,86 a 3,0167 (test 3,0966). La etapa 2 de cooldown gramatical y de coherencia usó 300 millones de tokens con un 50 % de Cosmopedia-v2, 30 % de FineWeb-Edu y 20 % de SimpleStories, alcanzando pérdida de test de 2,6284 y perplejidad de 13,85. La etapa 3 aplicó SFT supervisado con 67.631 pares de instrucciones y preguntas-respuestas en inglés filtrados para eliminar tokens `<unk>` (Alpaca-clean, databricks-dolly-15k, no_robots y queensland-ai-meetup-sft-v2) con máscara sobre los tokens de prompt. No se documenta el uso de RLHF ni DPO.
+El entrenamiento parte de inicialización aleatoria (pérdida de entropía cruzada inicial de aproximadamente 9,86) y se divide en tres etapas. La etapa 1 de preentrenamiento fundacional usa 1.000 millones de tokens mezclados de FineWeb-Edu, SimpleStories, Wikipedia y PG-19, y reduce la pérdida de validación de 9,86 a 3,0167 (pérdida de test de 3,0966). La etapa 2, de cooldown gramatical y de coherencia, emplea 300 millones de tokens compuestos por un 50 % de Cosmopedia-v2, un 30 % de FineWeb-Edu y un 20 % de SimpleStories, y mejora la pérdida de validación hasta 2,6479 (pérdida de test de 2,6284, perplejidad de 13,85). La etapa 3 aplica SFT sobre 67.631 pares de instrucciones en inglés, filtrados para evitar el token `<unk>`, procedentes de yahma/alpaca-cleaned, databricks-databricks-dolly-15k, HuggingFaceH4/no_robots y mrdbourke/queensland-ai-meetup-sft-v2, con enmascaramiento de los tokens de prompt; la pérdida de validación SFT final es de 2,2643 (perplejidad de 9,62).
+
+No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto en inglés con completado causal y modo instructivo de chat mediante `generate_reply`.
-- Seguimiento básico de instrucciones tras la fase de SFT, con mensajes de sistema y de usuario separados.
-- Razonamiento de sentido común físico elemental (63,5 % de precisión en PIQA en zero-shot) y preguntas de ciencias escolares (39,5 % en ARC-Easy en zero-shot).
-- Generación de texto narrativo y completado de prompts con controles de muestreo (temperatura, top_k, top_p, repetición).
-- Escalado lineal O(N) y caché KV constante O(1), lo que permite procesar secuencias de hasta 1.024 tokens con coste predecible en memoria.
-- No se documenta soporte de tool calling, function calling, uso de agentes, razonamiento multi-paso, visión, audio ni modo de etiquetas think.
+- Generación de texto causal en inglés con completado de prompts y continuación de texto.
+- Ajuste de instrucciones y conversación mediante la variante Instruct (`MrNaveen/hybridbrain-Instruct-70M`), con soporte de mensaje de sistema, temperatura, top-k, top-p y penalización por repetición en la API `generate_reply`.
+- Razonamiento básico de sentido común físico y conocimiento escolar elemental en modo zero-shot, evaluado en PIQA y ARC-Easy.
+- Comprensión y generación de narrativa breve y contenido educativo, gracias a la composición del corpus (SimpleStories, FineWeb-Edu, Cosmopedia-v2).
+- Memoria asociativa de largo alcance dentro de la ventana de contexto mediante los fast weights hebbianos, con coste lineal en la longitud de la secuencia.
+- Capacidad de completar instrucciones de Q&A en inglés derivada del SFT multi-fuente.
+- No se declara soporte de tool calling, function calling, uso de agentes, multimodalidad ni capacidades de visión o audio.
+- No se declara un modo de razonamiento con etiquetas think ni capacidades de razonamiento extendido.
 
 ## Casos de uso
 
-- Prototipado e investigación de arquitecturas lineales: el modelo sirve como banco de pruebas reproducible para comparar atención deslizante más memoria hebbiana frente a transformers cuadráticos en entornos académicos con recursos limitados.
-- Generación de texto narrativo corto: con 1.024 tokens de contexto, puede completar relatos, cuentos y párrafos educativos a partir de un prompt, tarea para la que se entrenó explícitamente con SimpleStories y PG-19.
-- Asistente de chat ligero en inglés: el checkpoint instructivo (`hybridbrain-Instruct-70M`) permite mantener conversaciones de una o varias vueltas cortas con mensajes de sistema, control de temperatura y penalización de repetición, apto para demos locales o interfaces web domésticas.
-- Generación de respuestas a preguntas de cultura escolar y física intuitiva: con un 63,5 % en PIQA y un 39,5 % en ARC-Easy, puede usarse en ejercicios de evaluación de razonamiento de baja exigencia o como línea base en pipelines de investigación.
-- Integración en pipelines de Python propios: la librería `hybridbrain-llm` de PyPI expone `hybridbrainForCausalLM` y `hybridbrainTokenizer`, lo que facilita incrustar el modelo en scripts de procesamiento de texto, clasificación por generación o aumento de datos sintéticos.
-- Despliegue en hardware de consumo para demostraciones de eficiencia: con aproximadamente 149 MB en bfloat16, es viable ejecutarlo en una GPU doméstica o incluso en CPU para ilustrar en charlas o talleres cómo un modelo lineal reduce el coste de memoria de la caché KV.
-- Evaluación comparativa como baseline pequeño: apto para experimentos controlados de fine-tuning sobre dominios ingleses concretos, dado su tamaño reducido y su licencia permisiva Apache 2.0.
+- Investigación sobre arquitecturas lineales: el modelo sirve como banco de pruebas reproducible (entrenamiento de 1,3B tokens más SFT, código y pesos públicos) para medir empíricamente el compromiso entre atención local con ventana de 128 tokens y memoria hebbiana de rango 192 frente a transformers cuadráticos de tamaño comparable.
+- Prototipado de asistentes educativos en inglés: con la variante Instruct y la API `generate_reply`, puede integrarse en aplicaciones de Q&A sobre ciencias de nivel escolar (ARC-Easy es el punto de referencia), útil para validar flujos de conversación en entornos de desarrollo.
+- Generación de narrativa y contenido breve: su etapa de cooldown con SimpleStories y Cosmopedia-v2 lo hace adecuado para completar prompts de cuentos o textos pedagógicos en prototipos de editores y generadores de contenido.
+- Evaluación de despliegue en hardware de consumo: al ser un modelo denso de 74,41M en bfloat16 (unos 149 MB), permite probar tuberías de inferencia en portátiles o GPUs de gama baja sin necesidad de infraestructura de centro de datos.
+- Docencia y formación técnica sobre LLM: al incluir tokenizador propio de 16.384 tokens, arquitectura híbrida documentada y métricas de entrenamiento por etapas (pérdida de validación y perplejidad), sirve para explicar el ciclo completo de preentrenamiento, cooldown y SFT.
+- Experimentos de perplejidad y calibración: los splits de validación y test publicados (perplejidad de 13,85 en base y 9,62 en SFT) permiten reproducir mediciones de perplejidad como línea base en comparaciones de técnicas de cuantización o de técnicas de decodificación.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor y no verificados (`verified: false` en el model-index):
+Resultados declarados por el autor del modelo (métricas no verificadas, `verified: false` en el model-index):
 
-| Prueba | Dataset | Métrica | Valor |
+| Tarea | Dataset | Métrica | Valor |
 |---|---|---|---|
-| Modelado de lenguaje causal (etapa 2 base) | Split de test propio educativo y de historias, BPE 16K | Cross-entropy loss | 2,6284 |
-| Modelado de lenguaje causal (etapa 2 base) | Split de test propio educativo y de historias, BPE 16K | Perplejidad | 13,85 |
-| Razonamiento físico zero-shot | PIQA (validation) | Accuracy | 63,5 |
-| Ciencias escolares zero-shot | ARC-Easy (test) | Accuracy | 39,5 |
-| Seguimiento de instrucciones y chat (SFT) | Split de validación SFT multiorigen filtrado | Loss | 2,2643 |
-| Seguimiento de instrucciones y chat (SFT) | Split de validación SFT multiorigen filtrado | Perplejidad | 9,62 |
+| Causal Language Modeling (Stage 2 Base) | Clean Educational & Story Held-Out Test Split (16K BPE), split test | Test Cross-Entropy Loss | 2,6284 |
+| Causal Language Modeling (Stage 2 Base) | Clean Educational & Story Held-Out Test Split (16K BPE), split test | Test Perplexity | 13,85 |
+| Razonamiento físico zero-shot | PIQA, validation | Accuracy | 63,5 |
+| Ciencias escolares zero-shot | ARC-Easy, test | Accuracy | 39,5 |
+| Instruction Following & Chat (SFT) | Filtered Multi-Source English SFT Validation Split, validation | SFT Validation Loss | 2,2643 |
+| Instruction Following & Chat (SFT) | Filtered Multi-Source English SFT Validation Split, validation | SFT Validation Perplexity | 9,62 |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni comparativas oficiales frente a otros modelos.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de comparativas oficiales con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 150-200 MB en bfloat16 para los pesos más las estructuras de estado de la memoria hebbiana; la caché KV es de tamaño constante O(1) independientemente de la longitud de secuencia.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre, como GTX 1060, RTX 2060, RTX 3060, RTX 4090, A100 o H100; el modelo no aprovecha memoria de gran capacidad pero puede ejecutarse en todas ellas.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU doméstica de los últimos años, y también es viable en CPU para generación lenta.
-- Opciones de despliegue: la librería oficial `hybridbrain-llm` (PyPI) con `hybridbrainForCausalLM` y `hybridbrainTokenizer` en PyTorch; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni servidores estándar de Hugging Face, al tratarse de una arquitectura personalizada.
-- Latencia y throughput: no disponible; no se publican mediciones de tokens por segundo ni latencia por token.
+- VRAM estimada para inferencia: el modelo en bfloat16 ocupa aproximadamente 149 MB de pesos, por lo que cabe con holgura en cualquier GPU con 1 GB de memoria o más; el estado recurrente acotado y la ventana de 1.024 tokens mantienen bajo el pico de activaciones durante la generación. Para cuantización no hay datos publicados.
+- GPU recomendadas: funciona en cualquier GPU NVIDIA con soporte de bfloat16 (Ampere o posterior), como RTX 3090, RTX 4090, A100 o H100; no requiere modelos de gran memoria y también es viable en GPUs de consumo inferiores o en CPU.
+- Cabe en GPU de consumo: sí, sin restricciones prácticas para un modelo de 74,41M; incluso en GPU integrada o en CPU la inferencia es viable para aplicaciones de baja concurrencia.
+- Opciones de despliegue: el paquete oficial `hybridbrain` (pip install hybridbrain) con `HybridBrainForCausalLM` y `HybridBrainTokenizer` en PyTorch. Dado que la arquitectura es un transformer híbrido personalizado, no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible (sin datos publicados de tokens por segundo ni latencia).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Rendimiento declarado |
-|---|---|---|---|---|---|
-| HybridBrain-70M | 74,41 M | 1.024 / 512 tokens | Híbrida lineal O(N) con memoria hebbiana | Apache 2.0 | Perplejidad 13,85; PIQA 63,5; ARC-Easy 39,5 |
-| GPT-2 small | 124 M | 1.024 tokens | Transformer cuadrático | Modificada (OpenAI) | No disponible en la información proporcionada |
-| Pythia-70M | 70 M | 2.048 tokens | Transformer cuadrático | Apache 2.0 | No disponible en la información proporcionada |
-| SmolLM-135M | 135 M | No disponible | Transformer cuadrático | Apache 2.0 | No disponible en la información proporcionada |
+No hay comparativas oficiales publicadas en la información disponible. Como referencia estructural según los datos de la propia ficha, se puede contrastar con modelos pequeños de arquitectura habitual, aunque los datos de terceros no forman parte de la información proporcionada:
 
-La comparativa se limita a parámetros, contexto, arquitectura y licencia, ya que la información proporcionada no incluye datos de benchmarks de los modelos alternativos. La diferencia estructural clave de HybridBrain-70M frente a GPT-2 small, Pythia-70M y SmolLM-135M es su escalado lineal y su caché KV constante, a costa de un contexto máximo menor (1.024 tokens) y de un ecosistema de herramientas mucho más restringido.
+| Aspecto | HybridBrain-70M | Transformers pequeños tipo GPT/LLaMA de 60-100M |
+|---|---|---|
+| Parámetros | 74,41M | Rango habitual equivalente |
+| Contexto | 1.024 tokens (512 en SFT) | Variable según modelo |
+| Mecanismo de atención | Ventana deslizante de 128 tokens + memoria hebbiana | Atención global cuadrática |
+| Licencia | Apache-2.0 | Apacha-2.0 / MIT en la mayoría de familias conocidas |
+| Benchmarks comparativos | No disponibles en la información proporcionada | No disponible |
+
+No se dispone de resultados cruzados con otros modelos en la información proporcionada, por lo que cualquier comparación de rendimiento quedaría sin respaldo numérico.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan análisis de sesgo; el entrenamiento se realizó únicamente con datos en inglés de fuentes web educativas y narrativas, lo que probablemente hereda los sesgos de esos corpus.
-- Riesgo de alucinación: alto en proporción a su tamaño; con 74 millones de parámetros y una precisión de 39,5 % en ARC-Easy, no debe usarse para preguntas factuales sin verificación humana.
-- Limitaciones de idioma: exclusivamente inglés; sin soporte documentado de castellano ni de otros idiomas.
-- Limitaciones de contexto: la ventana efectiva es de 1.024 tokens en pretraining y 512 en SFT; el autor declara además atención local de 128 tokens, por lo que la recuperación de información más allá de esa ventana depende únicamente del estado hebbiano, lo que introduce la Límite de fidelidad en los tramos largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, pero exige conservar avisos de licencia y atribución; el tokenizador y los datos subyacentes pueden tener condiciones propias (FineWeb-Edu, Cosmopedia-v2, etc.) que conviene revisar antes de un uso comercial.
-- Caveats para producción: arquitectura propietaria con una librería PyPI mantenida por un único autor, sin soporte documentado en servidores de inferencia estándar (vLLM, TGI, llama.cpp, Ollama); cargarla exige confiar en el paquete `hybridbrain-llm`; los benchmarks del model-index no están verificados; el número de descargas es bajo (101) y el proyecto no muestra señales de mantenimiento recurrente.
-- El autor no publica resultados de herramientas de evaluación habituales (MMLU, HumanEval, GSM8K), lo que dificulta la comparación directa con modelos estándar.
-- La model card usa las etiquetas think de razonamiento en otros materiales del autor, pero este modelo no documenta un modo de razonamiento explicativo; no asuma capacidades de cadena de pensamiento.
+- Sesgos conocidos: no documentados; el modelo solo habla inglés y su corpus (FineWeb-Edu, SimpleStories, Cosmopedia-v2, Wikipedia, PG-19) sesga el conocimiento hacia dominio educativo y narrativo en inglés.
+- Riesgo de alucinación: relevante en un modelo de 74,41M con licencia de investigación y SFT de ~67K pares; la perplejidad de validación SFT (9,62) indica coherencia lingüística, no fiabilidad factual. Debe evitarse su uso como fuente de verdades sin verificación.
+- Limitaciones de idioma: declarado únicamente en inglés; no hay evidencia de capacidad multilingüe y el tokenizador de 16.384 tokens está optimizado para inglés.
+- Limitación de contexto: la ventana efectiva es de 1.024 tokens en preentrenamiento y 512 en SFT; para tareas largas el modelo no ha sido entrenado y la evidencia de memoria de largo alcance fuera de ese rango no está documentada.
+- Métricas no verificadas: todos los resultados de benchmarks tienen `verified: false` en el model-index; son cifras declaradas por el autor y no auditadas de forma independiente.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la evaluación se ha hecho en su mayoría con datos no comerciales y sin garantías del autor sobre rendimiento en producción.
+- Caveat de ecosistema: la arquitectura es personalizada y depende de la librería `hybridbrain`; no hay soporte documentado en motores de inferencia estándar (vLLM, llama.cpp, TGI), lo que limita su integración en infraestructuras existentes.
+- Capacidades ausentes: no se documenta tool calling, uso de agentes, multimodalidad ni modo de razonamiento explícito; el modelo no es adecuado para pipelines de agentes con uso de herramientas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MrNaveen/HybridBrain-70M
-- Modelo instructivo: https://huggingface.co/MrNaveen/hybridbrain-Instruct-70M
-- Modelo base: https://huggingface.co/MrNaveen/hybridbrain-Base-70M
-- Paquete PyPI: https://pypi.org/project/hybridbrain-llm/ (instalación `pip install hybridbrain-llm`)
-- Dataset del autor: https://huggingface.co/datasets/MrNaveen/HybridBrain
-- FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- SimpleStories: https://huggingface.co/datasets/SimpleStories/SimpleStories
-- Cosmopedia-v2: https://huggingface.co/datasets/HuggingFaceTB/cosmopedia-v2
-- Alpaca-clean: https://huggingface.co/datasets/yahma/alpaca-cleaned
-- Databricks Dolly 15K: https://huggingface.co/datasets/databricks/databricks-dolly-15k
-- No Robots: https://huggingface.co/datasets/HuggingFaceH4/no_robots
-- Queensland AI Meetup SFT v2: https://huggingface.co/datasets/mrdbourke/queensland-ai-meetup-sft-v2
-- PIQA: https://huggingface.co/datasets/baber/piqa
-- ARC-Easy: https://huggingface.co/datasets/allenai/ai2_arc
-- No se han encontrado papers, blogs ni demos adicionales en la información disponible.
+- Variante Instruct: https://huggingface.co/MrNaveen/hybridbrain-Instruct-70M
+- Modelo base: https://huggingface.co/MrNaveen/hybridbrain-70M
+- Repositorio en GitHub: https://github.com/proj24ai-26/HybridBrainLM
+- Paper en Zenodo (v1.0.0): https://doi.org/10.5281/zenodo.25792139
+- Paquete PyPI: pip install hybridbrain
+- Datasets de referencia citados en la model card: HuggingFaceFW/fineweb-edu, SimpleStories/SimpleStories, HuggingFaceTB/cosmopedia-v2, yahma/alpaca-cleaned, databricks/databricks-dolly-15k, HuggingFaceH4/no_robots, mrdbourke/queensland-ai-meetup-sft-v2

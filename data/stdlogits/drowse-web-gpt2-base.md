@@ -2,84 +2,89 @@
 
 ## Resumen
 
-drowse-web-gpt2-base es una conversión a float16 de GPT-2 Base (124,4 millones de parámetros) publicada por stdlogits para alimentar drowse.ai, una aplicación que ejecuta el modelo en el navegador mediante WebGPU e intercepta el flujo residual durante la generación para leer y dirigir la activación. El repositorio contiene únicamente los pesos en float16 (con cómputo en float32), el tokenizador y el paquete de geometría base (estadísticas neutras y variedades de concepto por defecto para cada contexto); no incluye lentes ni paquetes de unidades.
+`drowse-web-gpt2-base` es un checkpoint de GPT-2 base (124,4 millones de parametros) publicado por el usuario `stdlogits` como artefacto de soporte para [drowse.ai](https://drowse.ai), una aplicacion que ejecuta el modelo en el navegador mediante WebGPU y lo lee e interviene a nivel de flujo residual durante la generacion. El modelo deriva directamente de `openai-community/gpt2` y conserva su arquitectura original, su tokenizador y su ventana de contexto de 1024 tokens, pero redistribuye los pesos en `float16` con computo en `float32` para reducir el coste de descarga y ejecucion en cliente.
 
-El modelo mantiene la arquitectura GPT-2 original de openai-community/gpt2 con una longitud de contexto de 1024 tokens y está orientado a generación de texto autocompletada sin instrucciones. Su relevancia radica en ser un caso práctico de interpretabilidad mecánica en el cliente: el motor WebGPU melatonin permite inspeccionar el flujo residual (stream residual) y manipular conceptos en el dispositivo, sin servidor, con verificación de SHA-256 por archivo y revisiones inmutables.
+Su interes no reside en la calidad de generacion —es un GPT-2 base sin ajuste por instrucciones—, sino en el enfoque de interpretabilidad y control asociado: el repositorio incluye un paquete de geometria (`packs/`) con estadisticas neutras, variedades conceptuales por contexto y neuronas de atencion (direcciones de claves, consultas y salidas ajustadas por analisis de componentes independientes sobre 1.200 pasajes de 256 tokens). Ademas, el autor publica el motor de inferencia WebGPU (`melatonin`) y los scripts de conversion y verificacion de digests, lo que convierte al proyecto en una pieza relevante para quien trabaja en IA interpretable ejecutable en dispositivo.
 
-Al ser una conversión directa del checkpoint original, hereda las limitaciones de GPT-2 y la licencia mixta por componente (mixed-artifact-licenses), detallada en LICENSES.md.
+Con 163 descargas y licencia compuesta (`mixed-artifact-licenses`, que aplica por componente), el modelo esta pensado como base de investigacion y como motor de una aplicacion concreta, no como un modelo listo para produccion generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo GPT-2 (según checkpoint base openai-community/gpt2) |
+| Arquitectura | Transformer decoder-only (GPT-2 base de OpenAI) |
 | Parametros totales | 124.439.808 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | Pesos float16; no se documentan formatos cuantizados adicionales (GGUF, INT8, etc.) |
-| Idiomas soportados | no disponibles |
-| Licencia | mixed-artifact-licenses (licencia por componente; ver LICENSES.md) |
-| Formato de pesos | Safetensors (checkpoint float16 de Transformers) |
+| Tipos de cuantizacion | pesos en float16 con computo en float32; no se documentan formatos GGUF ni int8/int4 |
+| Idiomas soportados | no disponible (el modelo base original es principalmente ingles) |
+| Licencia | `mixed-artifact-licenses` (otra; aplica por componente segun `LICENSES.md`) |
+| Formato de pesos | safetensors (checkpoint de Transformers) |
 
 ## Arquitectura y entrenamiento
 
-Es una conversión de pesos, no un entrenamiento nuevo. El modelo base es openai-community/gpt2 (revisión 607a30d783dfa663caf39e06633721c8d4cfcd7e), un transformer decoder-only de 124.439.808 parámetros con atención causal y ventana de 1024 tokens. Los pesos se almacenan en float16 y el cómputo se realiza en float32, según indica la model card.
+Es un GPT-2 base estandar: transformer causal solo decoder con atencion multi-cabeza y capas de feed-forward, 12 capas, 12 cabezas y un ancho de 768, lo que da los 124,4 millones de parametros reportados por los metadatos del Hub. No hay innovaciones arquitectonicas propias: el autor documenta explicitamente que los pesos provienen de la revision `607a30d783dfa663caf39e06633721c8d4cfcd7e` de `openai-community/gpt2`, convertidos a float16 mediante el script `browser-runtime/convert_f16_artifacts.py` del repositorio `stdlogits/drowse.ai`. No se ha realizado entrenamiento adicional, ajuste por instrucciones, RLHF ni DPO.
 
-No se documenta en la información disponible el corpus de entrenamiento original (número de tokens, composición, uso de RLHF o DPO) ni innovaciones técnicas del propio checkpoint; la única particularidad del repositorio es el paquete de geometría base: estadísticas neutras y variedades de concepto (manifolds) por defecto ajustadas con el motor melatonin. La conversión se genera con `browser-runtime/convert_f16_artifacts.py` del repositorio stdlogits/drowse.ai, y los artefactos del paquete se listan en `hosted-pack-artifacts.json` con sus digests.
+La parte diferencial son los artefactos de interpretabilidad que acompanan a los pesos. El repositorio incluye un paquete de geometria central con estadisticas neutras y variedades conceptuales por defecto para cada contexto, ajustadas con el motor `melatonin` mediante el script `webui/scripts/build-hosted-whitener.mjs`, y un paquete `packs/attention` con neuronas de atencion: direcciones ajustadas a claves, consultas y salidas de cada cabeza mediante analisis de componentes independientes (ICA), sumables de forma exacta a lo que la cabeza calcula. Se indica que el modelo se lee en el flujo residual y que no incluye paquetes de lentes ni de unidades. No se documenta el corpus de preentrenamiento original de GPT-2 en esta ficha; los 1.200 pasajes de 256 tokens citados corresponden al ajuste de las neuronas de atencion, con atribucion en `packs/attention/ATTRIBUTION.md`.
 
 ## Capacidades
 
-- Generación de texto por autocompletado (modelo base, no afinado para seguir instrucciones ni chat).
-- Lectura e intervención del flujo residual mediante el paquete de geometría base (estadísticas neutras y variedades de concepto), orientada a interpretabilidad y dirección de la generación.
-- Ejecución íntegra en el dispositivo del usuario mediante WebGPU con el motor melatonin.
-- Integración con Transformers (librería declarada) y compatibilidad con endpoints y text-generation-inference según las etiquetas del Hub.
-- Verificación de integridad de descargas: revisiones inmutables y comprobación de SHA-256 por archivo en la aplicación drowse.ai.
-- Soporte de tool calling, agentes, razonamiento multi-paso, visión, audio o modo thinking: no disponibles.
+- Generacion de texto autorregresiva en modo completado crudo (modelo base, no ajustado a instrucciones).
+- Lectura e intervencion en el flujo residual durante la generacion, con estadisticas neutras y variedades conceptuales por contexto.
+- Analisis de cabezas de atencion mediante neuronas ICA que descomponen claves, consultas y salidas.
+- Ejecucion en cliente via WebGPU a traves del motor `melatonin`, con descargas fijadas a revisiones inmutables y verificacion SHA-256 por fichero.
+- Integracion con el ecosistema Transformers (`library_name: transformers`) y compatibilidad con text-generation-inference y endpoints.
+- No se documentan tool calling, capacidad de agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Interpretabilidad mecánica en el navegador: usar el modelo junto con el paquete de geometría para inspeccionar qué conceptos se activan en el flujo residual durante una generación, sin infraestructura de servidor.
-- Dirección de la generación (steering): ajustar el vector de activación extraído en capas intermedias para aumentar o reducir un concepto concreto en la salida, útil en demostraciones y docencia de interpretabilidad.
-- Prototipado de aplicaciones WebGPU: emplear el checkpoint float16 y el motor melatonin como referencia reproducible para medir rendimiento de inferencia en el cliente con 1024 tokens de contexto.
-- Completado de texto local sin conexión: autocompletar fragmentos en una aplicación web o PWA sin depender de una API externa, apto para entornos con requisitos de privacidad (los datos no salen del dispositivo).
-- Investigación reproducible: cada descarga queda fijada a una revisión inmutable y verificada por SHA-256, lo que facilita comparar experimentos sobre exactamente los mismos pesos float16.
-- Base para experimentos de conceptos por contexto: el paquete incluye variedades de concepto por defecto para cada contexto, de modo que se pueden contrastar intervenciones a distintas longitudes de secuencia dentro de la ventana de 1024 tokens.
+- Investigacion de interpretabilidad mecanistica: usar las neuronas de atencion y las variedades conceptuales incluidas para estudiar que direcciones del flujo residual correlacionan con conceptos concretos, reproduciendo los ajustes con los scripts publicados.
+- Control de generacion en navegador: integrar el checkpoint en una aplicacion WebGPU que lea y modifique la activacion en el flujo residual durante la decodificacion, sin necesidad de servidor.
+- Educacion y demostraciones interactivas: mostrar en una pagina web como un transformer de 124 millones de parametros calcula y distribuye representaciones, aprovechando el contexto de 1024 tokens y el tamano de repo de 0,8 GB.
+- Experimentos de steering conductual: comparar salidas con y sin intervencion sobre las direcciones de atencion para medir el efecto de desplazar representaciones en una tarea de completado.
+- Prototipado rapido de pipelines de texto: servir el modelo con TGI o Transformers como linea base ligera de completado en tareas de generacion corta (menos de 1024 tokens).
+- Reproducibilidad de artefactos: auditar la cadena de custodia (revision del checkpoint fuente, script de conversion a float16, digests de ficheros) para validar un flujo de distribucion de pesos verificable.
+- Analisis comparativo de cabezas: extraer las direcciones ICA por cabeza y correlacionarlas con fenomenos gramaticales o de copia, dado que las neuronas suman exactamente el computo de la cabeza.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de una conversión float16 de GPT-2 Base sin cambios de arquitectura, el rendimiento esperado en tareas de generación sería el del checkpoint original, pero la model card no aporta cifras.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 124,4 millones de parámetros en float16, los pesos ocupan aproximadamente 249 MB; añadiendo activaciones y caché KV para 1024 tokens, la huella se mantiene en el orden de cientos de MB.
-- Cabe holgadamente en GPU de consumo (RTX 3090, RTX 4090, GPUs integradas con suficiente memoria compartida para WebGPU) y también en el navegador cuando hay soporte de WebGPU.
-- Despliegue: Transformers (formato nativo del repositorio), Text Generation Inference y endpoints compatibles, indicados en las etiquetas del Hub; el motor WebGPU melatonin del proyecto es el destinado a la aplicación drowse.ai. No se documenta compatibilidad con llama.cpp, Ollama ni GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: aproximadamente 0,25 GB para los pesos en float16 y del orden de 0,5 GB con activaciones y cache KV para 1024 tokens; el computo en float32 aumenta ligeramente el uso de memoria temporal.
+- GPU recomendadas: cualquier GPU con soporte WebGPU o CUDA de gama media y alta; para servidor, A100 o H100 son sobredimensionadas, y una RTX 4090, L4 o T4 resultan adecuadas.
+- Cabe en GPU de consumo: si, en practicamente cualquier tarjeta dedicada con al menos 1 GB de VRAM, e incluso en iGPU con WebGPU.
+- Opciones de despliegue: motor propio `melatonin` sobre WebGPU, Transformers, text-generation-inference (el repositorio esta marcado como endpoints-compatible) y aplicacion de escritorio drowse.ai, que instala los pesos desde su catalogo con verificacion SHA-256.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Observaciones |
-|---|---|---|---|---|
-| stdlogits/drowse-web-gpt2-base | 124,4 M | 1024 tokens | mixed-artifact-licenses | Conversión float16 de GPT-2 + paquete de geometría para interpretabilidad en WebGPU |
-| openai-community/gpt2 (base) | 124,4 M | 1024 tokens | MIT (según el modelo original; verificar LICENSES.md en esta conversión) | Checkpoint original en Transformers, sin artefactos de interpretabilidad |
-| alternativas de 124 M con contexto 1024 | no disponible | no disponible | no disponible | No se han consultado datos adicionales |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `stdlogits/drowse-web-gpt2-base` | 124,4 M | 1024 | base GPT-2 sin ajuste; no se publican benchmarks | `mixed-artifact-licenses` | Hugging Face y catalogo de drowse.ai |
+| `openai-community/gpt2` | 124,4 M | 1024 | base original; mismo comportamiento de completado | MIT | Hugging Face |
+| `gpt2-medium` | 355 M | 1024 | mayor capacidad, mas coste de inferencia | MIT | Hugging Face |
+| Pythia-160M | 160 M | 2048 | base interpretable con checkpoints intermedios | Apache-2.0 | Hugging Face |
+
+Frente al GPT-2 original, el valor anadido es la conversion a float16, el empaquetado de artefactos de interpretabilidad y la verificacion de integridad; el comportamiento de generacion es el del modelo base de OpenAI.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no sigue instrucciones, no tiene modo chat ni system prompt y produce completados directamente a partir del prefijo.
-- Ventana de contexto limitada a 1024 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Con 124,4 millones de parámetros, presenta las limitaciones típicas de GPT-2: alto riesgo de alucinación, razonamiento aritmético y lógico débil, y calidad de código limitada.
-- Sesgos conocidos del corpus de entrenamiento de GPT-2 (estereotipos de género, raza y profesión, según la documentación pública del modelo original).
-- La licencia es mixta por componente: es imprescindible revisar LICENSES.md antes de un uso comercial, porque las condiciones de los pesos originales y las de los artefactos del paquete pueden diferir.
-- El paquete de geometría base no incluye lentes ni paquetes de unidades; funcionalidades de interpretabilidad más avanzadas requieren artefactos adicionales no presentes en este repositorio.
-- La inferencia en navegador depende de WebGPU y del motor melatonin; en equipos sin WebGPU u con memoria gráfica insuficiente no es viable.
-- No se han publicado resultados de benchmarks ni evaluaciones de idiomas; el soporte multilingüe efectivo no está documentado.
+- Es un modelo base sin ajuste por instrucciones: no seguira ordenes ni mantendra un rol de asistente de forma fiable.
+- Riesgo de alucinacion alto en tareas factuales, agravado por los 124 millones de parametros y por una ventana de contexto de solo 1024 tokens.
+- Idiomas soportados no documentados; con GPT-2 base cabe esperar un dominio mayoritario del ingles y un rendimiento pobre en castellano.
+- Sesgos heredados del corpus de preentrenamiento de GPT-2 (toxicidad, estereotipos de genero y raza) sin mitigaciones documentadas.
+- Licencia compuesta `mixed-artifact-licenses`: las condiciones aplican por componente y deben revisarse en `LICENSES.md` antes de cualquier uso comercial; no se garantiza que todo el repositorio sea apto para produccion.
+- Los paquetes de lentes y de unidades no estan incluidos; las neuronas de atencion se descargan despues de los pesos.
+- Los pesos en float16 pueden introducir pequenas divergencias numericas respecto al checkpoint original en float32.
+- Las descargas deben fijarse a revisiones inmutables y verificarse por SHA-256; usar revisiones no fijadas rompe la reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/stdlogits/drowse-web-gpt2-base
 - Licencias por componente: https://huggingface.co/stdlogits/drowse-web-gpt2-base/blob/main/LICENSES.md
 - Modelo base: https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e
+- Aplicacion drowse.ai: https://drowse.ai
+- Repositorio de drowse.ai: https://github.com/stdlogits/drowse.ai
 - Motor WebGPU melatonin: https://github.com/stdlogits/melatonin
-- Repositorio de la aplicación drowse.ai: https://github.com/stdlogits/drowse.ai
-- Aplicación: https://drowse.ai

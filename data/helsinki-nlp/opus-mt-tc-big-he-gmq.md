@@ -2,102 +2,101 @@
 
 ## Resumen
 
-opus-mt-tc-big-he-gmq es un modelo de traduccion automatica neuronal desarrollado por el grupo de investigacion en tecnologia del lenguaje de la Universidad de Helsinki dentro del proyecto OPUS-MT. Traduce desde hebreo (he) hacia cuatro lenguas nordicas: danes (da), noruego bokmal (nb), sueco (sv) e islandes (isl), aunque el islandes no aparece listado como idioma declarado en el Hub y si como etiqueta de destino valida en la model card. Forma parte del Tatoeba Translation Challenge (opusTCv20210807) y se publico originalmente el 23 de julio de 2022.
+opus-mt-tc-big-he-gmq es un modelo de traduccion automatica neuronal desarrollado por el grupo de investigacion en tecnologia del lenguaje de la Universidad de Helsinki (Helsinki-NLP), dentro del proyecto OPUS-MT. Traduce desde hebreo (`heb`) hacia lenguas nordicas (`gmq`): danes, noruego bokmal, sueco y otras variantes etiquetadas como islandes, feroes, nynorsk, noruego antiguo y bokmal. Forma parte de la Tatoeba Translation Challenge y fue publicado originalmente el 23 de julio de 2022.
 
-El modelo emplea la arquitectura transformer-big de Marian NMT, con 238.096.201 parametros y pesos convertidos a PyTorch para su uso con la libreria transformers. Es un modelo text2text-generation puro de proposito especifico: no es un modelo generativo generalista, sino un sistema de traduccion entrenado sobre corpus paralelos de OPUS con preprocesado SentencePiece de 32.000 unidades por lado.
+Se trata de un transformer de tipo "big" de Marian NMT, la implementacion en C++ de traduccion automatica de la Universidad de Helsinki, convertido posteriormente a PyTorch mediante la libreria `transformers`. El checkpoint contiene 238.096.201 parametros y el repositorio ocupa 2,5 GB. No es un modelo generativo de proposito general: es un sistema encoder-decoder especializado en traduccion que reutiliza el vocabulario compartido y las etiquetas de idioma destino.
 
-Su relevancia practica radica en que cubre un par de idiomas poco frecuente (hebreo a lenguas nordicas) con una licencia permisiva dual (Apache 2.0 o CC-BY 4.0), lo que permite uso comercial y despliegue ligero en produccion sin necesidad de GPU de gran tamano.
+Su relevancia practica radica en cubrir un par linguistico poco atendido (hebreo a lenguas nordicas, incluido el islandes) con un modelo abierto de licencia permisiva (Apache 2.0 o CC-BY 4.0), integrable en `transformers`, y con resultados publicados en FLORES-101 que permiten evaluar si sirve para un caso de uso concreto antes de desplegarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer seq2seq (Marian NMT, variante transformer-big) |
+| Arquitectura | Transformer encoder-decoder (Marian NMT, variante transformer-big) |
 | Parametros totales | 238.096.201 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Hebreo (origen); danes, noruego bokmal, sueco e islandes (destino, segun etiquetas validas) |
-| Licencia | Apache 2.0 o CC-BY 4.0 (dual) |
-| Formato de pesos | Safetensors, PyTorch y TensorFlow |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no se documentan cuantizaciones oficiales) |
+| Idiomas soportados | origen: hebreo (`heb`); destino: danes, noruego bokmal, sueco, islandes, feroes, nynorsk, noruego antiguo, jutlandes y otras etiquetas `gmq` |
+| Licencia | Apache 2.0 o CC-BY 4.0 |
+| Formato de pesos | safetensors, PyTorch, TensorFlow |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura transformer-big de Marian NMT, una implementacion de traduccion automatica neuronal escrita en C++ puro y convertida posteriormente a PyTorch mediante la libreria transformers de Hugging Face. Se trata de un transformer encoder-decoder clasico con atencion completa, sin mecanismos de atencion lineal, decodificacion especulativa ni componentes SSM o hibridos.
+El modelo es un transformer encoder-decoder con configuracion `transformer-big` de Marian NMT, la implementacion eficiente en C++ que da soporte al ecosistema OPUS-MT. El checkpoint lleva 238.096.201 parametros y dispone de pesos en varios formatos: safetensors, PyTorch y TensorFlow. La preprocesacion usa SentencePiece con vocabulario de 32.000 tokenos por lado (`spm32k,spm32k`), y la traduccion se controla con una etiqueta de idioma destino antepuesta a la frase de entrada (`>>dan<<`, `>>swe<<`, `>>nob<<`, `>>isl<<`, etc.).
 
-El entrenamiento parte del conjunto de datos opusTCv20210807, extraido de los corpus paralelos de OPUS mediante los procedimientos de OPUS-MT-train del Tatoeba Translation Challenge. El preprocesado utiliza SentencePiece con vocabularios de 32.000 unidades tanto para el lado fuente como para el destino (spm32k, spm32k). No se documenta en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO, algo esperable por otra parte en un modelo NMT de proposito especifico.
-
-La innovacion principal del sistema es operativa mas que arquitectonica: un unico modelo multilingue recibe una etiqueta de idioma destino al inicio de la frase (por ejemplo `>>dan<<` o `>>swe<<`) que condiciona la generacion hacia el idioma nordico correspondiente. Las etiquetas validas documentadas son `>>dan<<`, `>>fao<<`, `>>isl<<`, `>>jut<<`, `>>nno<<`, `>>nob<<`, `>>non<<`, `>>nrn<<`, `>>ovd<<`, `>>qer<<`, `>>rmg<<` y `>>swe<<`.
+El entrenamiento emplea el corpus `opusTCv20210807` (Tatoeba Translation Challenge) sobre datos extraidos de OPUS, con el pipeline publico de OPUS-MT-train. Es un modelo multilingue en el destino: un unico conjunto de pesos se comparte entre varios idiomas nordicos, lo que reduce coste y hace necesario indicar explicitamente la lengua objetivo. El modelo original de Marian se publica como `opusTCv20210807_transformer-big_2022-07-23.zip` y la conversion a `transformers` corre a cargo de Helsinki-NLP.
 
 ## Capacidades
 
-- Traduccion de texto de hebreo a danes, noruego bokmal y sueco, con soporte adicional de islandes segun las etiquetas validas de la model card.
-- Generacion de texto text2text a traves del pipeline `translation` de transformers.
-- Seleccion explicita de idioma destino mediante token inicial `>>id<<`.
-- Integracion directa con las clases `MarianMTModel` y `MarianTokenizer` de transformers.
-- Uso como modelo multilingue con una sola instancia para varios pares de traduccion.
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
-- No soporta tool calling, function calling, razonamiento multi-paso, agentes, vision, audio ni modo de pensamiento: es un modelo de traduccion de proposito especifico.
+- Traduccion de texto de hebreo a lenguas nordicas: danes, noruego bokmal, sueco, islandes y otras variantes `gmq` (feroes, nynorsk, noruego antiguo, jutlandes, entre otras).
+- Seleccion de idioma destino mediante etiquetas del tipo `>>dan<<` o `>>swe<<` al inicio de la secuencia.
+- Generacion de texto a texto (`text2text-generation`) en el ecosistema `transformers` con `MarianMTModel` y `MarianTokenizer`.
+- Traduccion por lotes con `padding=True` y decodificacion conjunta de multiples frases.
+- Compatibilidad con los endpoints de Hugging Face (`endpoints_compatible`).
+- No soporta tool calling, agentes, vision, audio ni modo de razonamiento: es un traductor puro.
 
 ## Casos de uso
 
-- Localizacion de contenidos hacia lenguas nordicas: el modelo permite traducir documentacion, articulos o material web en hebreo a danes, noruego bokmal o sueco usando la etiqueta `>>dan<<`, `>>nob<<` o `>>swe<<`. Con 238 millones de parametros es viable para lotes de traduccion offline en pipelines de localizacion.
-- Traduccion de correspondencia institucional: organismos publicos o ONG que reciben comunicaciones en hebreo y necesitan versiones en danes o sueco pueden desplegar el modelo como un servicio HTTP de bajo coste en CPU o GPU pequenas.
-- Subtitulado y traduccion de transcripciones: el formato sentence-level permite alimentar segmentos de subtitulos o transcripciones automaticas en hebreo y obtener traduccion a sueco o noruego para post-edicion humana.
-- Investigacion en traduccion automatica de pares de bajos recursos: el modelo sirve como linea base en estudios comparativos sobre hebreo a lenguas germanicas septentrionales, con metricas BLEU y chr-F publicadas sobre FLORES-101.
-- Indexacion y busqueda multilingue: traduccion de consultas o documentos hebreos a danes, sueco o noruego para alimentar indices de busqueda o sistemas de recuperacion de informacion en esas lenguas.
-- Preprocesado de conjuntos de datos paralelos: generacion de pseudo-traducciones en un lado del par para entrenar o evaluar otros sistemas NMT de recursos escasos.
-- Traduccion de correos o tickets de soporte: como primer paso automatico en un flujo de atencion al cliente donde el mensaje original este en hebreo y el equipo trabaje en una lengua nordica, seguido de revision humana.
+- Traduccion de documentacion y articulos de hebreo a danes o sueco: con BLEU de 31,4 y 29,6 en FLORES-101, el modelo es adecuado para contenido informativo con revision humana posterior, alineado con la calidad esperada en un par de bajo recurso con un modelo abierto.
+- Localizacion de interfaces y cadenas cortas a sueco y noruego bokmal: las etiquetas `>>swe<<` y `>>nob<<` permiten enrutar segmentos por idioma dentro de un mismo pipeline, reduciendo el numero de servicios desplegados.
+- Traduccion de contenido sobre el Holocausto y textos historicos hebreos a danes y sueco, como ilustra el propio ejemplo de la model card: util para instituciones de archivo y memoria historica que digitalizan fondos en hebreo y necesitan versiones en lenguas nordicas.
+- Sistemas de atencion al cliente o soporte en noruego bokmal para comunidades hebreoparlantes en Escandinavia: el modelo puede acelerar la primera pasada de traduccion de tickets y correos, dejando la revision a un hablante nativo cuando el BLEU de 23,7 en `heb-nob` no baste para produccion.
+- Investigacion en traduccion automatica de bajo recurso: reproduce el baseline de la Tatoeba Translation Challenge para pares `heb-gmq`, con numeros publicados y scripts de entrenamiento disponibles en OPUS-MT-train.
+- Enriquecimiento de corpus paralelos: generar traducciones preliminares de fuentes hebreas a islandes o sueco para alimentar pipelines de filtrado y minado de datos, aceptando el BLEU de 14,0 en `heb-isl` como senal de que el islandes necesita mas post-edicion.
+- Traduccion de subtitulos o resumenes de noticias de fuentes hebreas a danes y sueco: el modelo es lo bastante ligero (238 M de parametros) para inferencia en CPU o en una GPU de consumo dentro de un flujo por lotes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el conjunto de test FLORES-101 devtest, sin verificacion independiente:
+Resultados declarados por el autor en la model card sobre `flores101-devtest`:
 
 | Tarea | Dataset | BLEU | chr-F |
 |---|---|---|---|
-| Traduccion hebreo-danes (heb-dan) | flores101-devtest | 31.4 | 0.58023 |
-| Traduccion hebreo-islandes (heb-isl) | flores101-devtest | 14.0 | 0.41998 |
-| Traduccion hebreo-noruego bokmal (heb-nob) | flores101-devtest | 23.7 | 0.53086 |
-| Traduccion hebreo-sueco (heb-swe) | flores101-devtest | 29.6 | 0.56881 |
+| Traduccion heb-dan | flores101-devtest | 31,4 | 0,58023 |
+| Traduccion heb-isl | flores101-devtest | 14,0 | 0,41998 |
+| Traduccion heb-nob | flores101-devtest | 23,7 | 0,53086 |
+| Traduccion heb-swe | flores101-devtest | 29,6 | 0,56881 |
 
-No se han publicado otros resultados de benchmarks en la informacion disponible.
+Estos valores aparecen marcados como `verified: false` en el model-index: son los declarados por el autor y no han sido verificados de forma independiente en el Hub.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 238.096.201 parametros en precision fp32 el peso ronda 1 GB, y el repositorio ocupa 2.5 GB porque incluye pesos en varios formatos (safetensors, PyTorch y TensorFlow). En fp16 el peso se situa aproximadamente en 0.5 GB, y en int8 en torno a 0.25 GB, siempre como estimacion a partir del numero de parametros y no de datos publicados.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; el modelo funciona sin problemas en tarjetas consumer de gama media y baja.
-- Cabe en GPU consumer (GTX, RTX, incluso integradas con suficiente memoria) y se ejecuta bien en CPU, dado su tamano de 238 millones de parametros.
-- Opciones de despliegue: transformers en Python (clases `MarianMTModel` y pipeline `translation`), endpoints de Hugging Face; el modelo original Marian NMT puede ejecutarse con el runtime de Marian. No se documenta soporte de vLLM, Ollama, llama.cpp ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles; no se publican cifras.
+- VRAM estimada para inferencia en FP32: ~0,95 GB solo para los pesos (238 M de parametros), con un margen adicional por activaciones y cache de secuencias que depende de la longitud de las frases; en practica se recomienda reservar entre 2 y 3 GB.
+- En FP16 o BF16 los pesos bajan a ~0,48 GB, con lo que el modelo cabe comodamente en GPU de consumo.
+- GPU recomendadas: cualquier RTX 3060, RTX 4060, RTX 4090 o superior; en dataset, A100, H100, L4 o T4 para volumen alto.
+- Cabe en GPU de consumo: si, incluso en tarjetas con 4-6 GB de VRAM, y tambien en CPU para lotes pequenos.
+- Opciones de despliegue: `transformers` con `MarianMTModel`, TorchServe o un servidor Triton; el formato original de MarianNMT permite usar `marian-decoder`; los endpoints de Hugging Face lo marcan como compatible. No hay conversion oficial a GGUF documentada para este checkpoint.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Observaciones |
-|---|---|---|---|---|
-| opus-mt-tc-big-he-gmq | 238.096.201 | he a da, nb, sv, isl | Apache 2.0 o CC-BY 4.0 | Objeto de esta ficha; datos BLEU y chr-F sobre FLORES-101 |
-| Otros modelos de la familia OPUS-MT | No disponible | Pares diversos | Apache 2.0 o CC-BY 4.0 | Misma arquitectura Marian NMT; datos especificos no disponibles |
-| Alternativas generativas multilingues de gran tamano | No disponible | Multiples | Variables | No se dispone de datos comparables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| opus-mt-tc-big-he-gmq | 238.096.201 | no disponible | heb a gmq (dan, nob, swe, isl y otras) | Apache 2.0 / CC-BY 4.0 | Hugging Face, safetensors y PyTorch |
+| Helsinki-NLP opus-mt-he-sv (modelo OPUS-MT especifico de par) | no disponible | no disponible | heb a swe | permisiva OPUS-MT | Hugging Face |
+| Modelos OPUS-MT de pares individuales `heb-dan` / `heb-nob` | no disponible | no disponible | heb a un idioma | permisiva OPUS-MT | Hugging Face |
+| Sistemas de traduccion propietarios (DeepL, Google Cloud Translation) para heb-gmq | no disponible | no disponible | multilingue | propietaria, por API | Servicios en la nube |
 
-No se dispone de una comparativa cuantitativa con modelos de referencia en la informacion proporcionada.
+No se han encontrado en la documentacion del modelo comparativas cuantitativas declaradas frente a esos sistemas; los datos de BLEU y chr-F de la tabla de benchmarks son el unico punto de referencia publicado por el autor.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el modelo se entrena sobre conjuntos de datos publicos que pueden contener contenido perturbador, ofensivo o estereotipos historicos y actuales. La model card incluye una advertencia explicita al respecto.
-- Riesgo de alucinacion y errores de traduccion: como todo sistema NMT, puede producir traducciones fluidas pero incorrectas en frases ambiguas o poco representadas, especialmente en el par hebreo-islandes, donde el BLEU es de 14.0.
-- Cobertura desigual: el islandes no figura como idioma declarado en el repositorio del Hub aunque si como etiqueta valida; el rendimiento es claramente inferior al de danes y sueco.
-- Longitud de contexto: no documentada, lo que obliga a traducir a nivel de frase o segmentos cortos y limita el uso en documentos largos sin segmentacion previa.
-- Licencia dual: Apache 2.0 o CC-BY 4.0. El uso comercial es posible, pero en caso de aplicar CC-BY 4.0 deben respetarse las condiciones de atribucion.
-- Restricciones de produccion: es un modelo de traduccion puro; no acepta instrucciones complejas, no dispone de system prompt ni de controles de estilo, y requiere segmentacion previa y post-edicion humana en aplicaciones sensibles.
-- No se documenta soporte de cuantizacion ni de runtimes optimizados (vLLM, TGI, llama.cpp, Ollama), por lo que el despliegue recomendado es transformers y Marian.
+- Sesgos y contenido: el modelo se entrena con huile publicas de OPUS que pueden contener contenido ofensivo, perturbador o estereotipos historicos y actuales. La propia model card advierte de ello.
+- Riesgo de alucinacion en traduccion: como sistema encoder-decoder puede omitir, inventar o distorsionar segmentos, especialmente en frases largas y en pares de menor calidad como `heb-isl` (BLEU 14,0).
+- Limitacion de idioma: solo traduce desde hebreo; no es un modelo bidireccional ni de proposito general. Exige la etiqueta `>>id<<` inicial y las etiquetas validas son limitadas (dan, fao, isl, jut, nno, nob, non, nrn, ovd, qer, rmg, swe).
+- Limitacion de contexto: la longitud maxima de secuencia no esta documentada; frases muy largas podrian truncarse.
+- Cambios de API: la documentacion indica que el pipeline `translation` fue eliminado en `transformers` 5, por lo que hay que usar directamente `MarianMTModel.generate` o instalar `transformers<5`.
+- Licencia: el modelo se distribuye bajo doble licencia Apache 2.0 o CC-BY 4.0; el uso comercial esta permitido, pero conviene verificar obligaciones de atribucion cuando se elige CC-BY 4.0.
+- Caveat de produccion: el checkpoint tiene muy pocas descargas (63) y un solo "like" en el Hub, y los resultados de benchmark estan marcados como no verificados; conviene hacer una evaluacion propia sobre el dominio antes de desplegarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-he-gmq
-- Proyecto OPUS-MT: https://github.com/Helsinki-NLP/Opus-MT
-- Marian NMT: https://marian-nmt.github.io/
-- OPUS: https://opus.nlpl.eu/
-- OPUS-MT-train: https://github.com/Helsinki-NLP/Opus-MT-train
-- README de pares he-gmq en Tatoeba Challenge: https://github.com/Helsinki-NLP/Tatoeba-Challenge/tree/master/models/heb-gmq/README.md
+- Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-he-gmq
+- Repositorio OPUS-MT: https://github.com/Helsinki-NLP/Opus-MT
+- Framework Marian NMT: https://marian-nmt.github.io/
+- Pipeline de entrenamiento OPUS-MT-train: https://github.com/Helsinki-NLP/OPUS-MT-train
+- Tatoeba Translation Challenge: https://github.com/Helsinki-NLP/Tatoeba-Challenge
+- README del par heb-gmq: https://github.com/Helsinki-NLP/Tatoeba-Challenge/tree/master/models/heb-gmq/README.md
 - Documentacion de Marian en transformers: https://huggingface.co/docs/transformers/model_doc/marian
-- Tatoeba Translation Challenge: https://github.com/Helsinki-NLP/Tatoeba-Challenge/
-- Modelo original Marian NMT: https://object.pouta.csc.fi/Tatoeba-MT-models/heb-gmq/opusTCv20210807_transformer-big_2022-07-23.zip
+- Corpus OPUS: https://opus.nlpl.eu/
+- Modelo original MarianNMT: https://object.pouta.csc.fi/Tatoeba-MT-models/heb-gmq/opusTCv20210807_transformer-big_2022-07-23.zip

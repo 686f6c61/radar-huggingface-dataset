@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Naphula/Membrillo-Piper-TTS",
+  "slug": "naphula-membrillo-piper-tts",
+  "author": "Naphula",
+  "url": "https://huggingface.co/Naphula/Membrillo-Piper-TTS",
+  "created_at": "2026-12-31T14:01:50.000Z",
+  "updated_at": "2026-12-31T14:03:59.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "piper",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "piper",
+    "onnx",
+    "vits",
+    "tts",
+    "voice",
+    "grim fandango",
+    "membrillo",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 146268028,
+  "storage_human": "146 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

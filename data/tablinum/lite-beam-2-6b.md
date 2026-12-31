@@ -1,108 +1,98 @@
 # tablinum/Lite-Beam-2.6B
 
 ## Resumen
+Lite-Beam 2.6B es una cuantización GGUF del modelo LiquidAI LFM2.5-2.6B-Instruct publicada por el usuario tablinum en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una reconstrucción manual del mapa de tensores (tensor map) de los pesos originales para comprimir el modelo hasta 1,19 GiB manteniendo el rendimiento del cuantizado estándar de 4,1 bits por peso.
 
-Lite-Beam 2.6B es una cuantización GGUF de precisión mixta construida manualmente por el autor independiente Tablinum sobre el modelo base LiquidAI/LFM2.5-2.6B-Instruct, un transformer de 2.697.198.592 parámetros desarrollado por Liquid AI. No se trata de un cuantizado estándar generado con una única bandera, sino de un mapa de tensores diseñado a mano en el que las capas de atención (concretamente la proyección V) reciben un suelo mínimo de Q5_K, los embeddings y los bloques primero y último suben un escalón completo y el bloque FFN adopta el escalón más bajo considerado seguro. El objetivo es conservar la calidad de razonamiento de un modelo de 2.6B dentro de un presupuesto de almacenamiento de aproximadamente dos gigabytes.
+La propuesta resuelve un problema concreto en entornos locales y de borde: conservar la calidad de razonamiento de un modelo de 2,6B parámetros dentro de un presupuesto de memoria de un par de gigabytes, apto para inferencia en CPU, GPU con poca VRAM, dispositivos de borde y despliegues sin conexión. Se ofrece en dos niveles (rungs) de cuantización medidos de extremo a extremo: uno de 3,80 bpw (1,19 GiB) y otro de 4,72 bpw (1,48 GiB).
 
-El modelo se distribuye en dos variantes: una de 3.80 bpw que ocupa 1.194 GiB y otra de 4.72 bpw que ocupa 1.48 GiB. Según la model card, la variante de 3.80 bpw obtiene 734/2500 aciertos en un benchmark congelado de 2.500 preguntas de opción múltiple (MMLU-Pro, GPQA y BBH), frente a los 740/2500 del cuantizado estándar Q3_K_M de llama.cpp, una diferencia de −0.0024 de precisión con p = 0.81 en 6.2% menos bytes. La variante de 4.72 bpw alcanza 767/2500 frente a los 779/2500 del modelo F16 original (p = 0.45), lo que el autor describe como indistinguible estadísticamente de la base sin cuantizar.
-
-Su relevancia actual reside en el segmento de inferencia local y en dispositivo: un modelo conversacional de 2.6B que cabe en CPU, en GPUs de consumo con poca VRAM y en entornos sin conexión, con pesos en formato GGUF listos para llama.cpp. La licencia es la LFM Open License v1.0, que condiciona el uso comercial.
+El modelo base son 2.697.198.592 parámetros en formato completo, con licencia LFM Open v1.0 y soporte únicamente del inglés. Las cuantizaciones están en formato GGUF y se ejecutan con llama.cpp. Es relevante ahora por su enfoque metodológico reproducible (mapa de tensores explícito con protección de tensores sensibles) y por su evaluación estadística con intervalos de confianza sobre 2.500 preguntas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base LiquidAI LFM2.5-2.6B-Instruct); pesos cuantizados en GGUF para llama.cpp |
+| Arquitectura | Transformer del modelo base LFM2.5-2.6B-Instruct (mapa de tensores manual sobre pesos originales) |
 | Parametros totales | 2.697.198.592 |
-| Parametros activos | no disponible (no consta que el modelo base sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el protocolo de evaluacion usa 2.048 tokens) |
-| Tipos de cuantizacion | GGUF de precision mixta: atencion V en Q5_K (8 capas), token_embd en Q4_K, primer y ultimo bloque un escalon superior, FFN en el escalon minimo seguro; dos variantes publicadas de 3.80 bpw y 4.72 bpw |
-| Idiomas soportados | ingles (en) |
-| Licencia | LFM Open License v1.0 (license: other) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (en evaluación se usan 2.048 tokens; capacidad máxima del modelo base no especificada) |
+| Tipos de cuantizacion | GGUF; dos niveles publicados: 3,80 bpw (1,19 GiB) y 4,72 bpw (1,48 GiB); tipos de tensor específicos: atención V fijada en Q5_K en las 8 capas de atención, `token_embd` en Q4_K, primer y último bloque una escala superior, FFN en el nivel más bajo seguro |
+| Idiomas soportados | inglés (en) |
+| Licencia | lfm-open-license-v1.0 (licencia de tipo "other") |
+| Formato de pesos | GGUF (librería llama.cpp) |
 
 ## Arquitectura y entrenamiento
+El modelo original LFM2.5-2.6B-Instruct es un transformer de 2,6B parámetros con 30 bloques y 8 capas de atención. Lite-Beam no modifica la arquitectura: es un mapa de tensores (tensor map) construido a mano que asigna un tipo de cuantización distinto a cada tensor en lugar de aplicar una cuantización uniforme con una sola bandera.
 
-El modelo es una cuantizacion del transformer LiquidAI/LFM2.5-2.6B-Instruct, no un modelo entrenado desde cero. La innovacion tecnica de esta ficha no reside en el entrenamiento sino en el mapa de tensores: en lugar de aplicar una cuantizacion uniforme, el autor asigna tipos de cuantizacion distintos por tensor segun su sensibilidad. Las ocho capas de atencion fijan la proyeccion V en Q5_K como suelo duro, los embeddings de tokens se mantienen en Q4_K y los bloques primero y ultimo suben un rung completo, mientras que el grueso de las capas FFN recibe el escalon mas bajo que el autor considera seguro. Los tipos de tensor se verifican en disco y el mapa exacto se distribuye con su hash para permitir una reconstruccion byte a byte.
+El diseño clave es la protección selectiva de tensores sensibles: la proyección de valores (V) de la atención queda como mínimo en Q5_K en las 8 capas de atención, los embeddings (`token_embd`) se mantienen en Q4_K, y el primer y el último bloque suben un nivel completo. El cuerpo de las FFN recibe la cuantización más baja que resultó segura. Esta asignación se verificó en disco y se publica junto con su hash para reproducir el archivo byte a byte.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO; esos datos corresponden a la model card de LiquidAI, no a esta cuantizacion. La evaluacion se realizo con un instrumento congelado de 2.500 items de opcion multiple con respuesta de letra unica, extraidos de MMLU-Pro, GPQA y BBH, usando `llama-server -ngl 99`, contexto de 2.048, 12 hilos, prefijo de respuesta forzado y argmax sobre letras A-J de un solo token, con intervalos de confianza bootstrap.
+No hay datos de entrenamiento propios: el autor no entrenó el modelo, solo cuantizó pesos de LiquidAI. Tampoco se describe en la información disponible el método de alineación del modelo base (RLHF, DPO, etc.). El benchmark empleado usa un instrumento congelado de 2.500 preguntas de opción múltiple con respuesta de una letra extraídas de MMLU-Pro, GPQA y BBH, con protocolo `llama-server -ngl 99`, contexto de 2.048 tokens, 12 hilos, prefijo de respuesta forzado y argmax sobre las letras A–J.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles, heredada del modelo Instruct base.
-- Razonamiento de opcion multiple y respuesta a preguntas de conocimiento, evaluado sobre MMLU-Pro, GPQA y BBH.
-- Inferencia local en CPU y en GPU con llama.cpp, sin dependencia de servicios en la nube.
-- Compatibilidad con endpoints estilo OpenAI a traves del cliente terrabeam (`http://127.0.0.1:8080/v1`).
-- Integracion con el sistema de "library passages" de terrabeam, que inyecta pasajes de conocimiento en cada pregunta para compensar el tamano reducido del modelo.
-- Memoria persistente opcional mediante `--memory long-term`.
-- Compatibilidad con Ollama, LM Studio y vLLM a traves de `terrabeam proxy --upstream`.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Capacidades de agente y razonamiento multi-paso: no documentadas en la informacion proporcionada.
+- Generación de texto conversacional en inglés, en formato chat (pipeline text-generation, tag "conversational").
+- Razonamiento de nivel 2,6B verificado en MMLU-Pro, GPQA y BBH mediante el instrumento de evaluación del autor.
+- Inferencia local y sin conexión en llama.cpp, con soporte de CPU y de GPU.
+- Compatible con endpoints estilo OpenAI a través de la herramienta terrabeam, que expone `http://127.0.0.1:8080/v1`.
+- Memoria a largo plazo opcional mediante la bandera `--memory long-term` de terrabeam.
+- Proxy hacia ejecuciones existentes de Ollama, LM Studio o vLLM con `terrabeam proxy`.
+- Integración documentada con Open WebUI, Claude Code, Cursor y otros clientes.
+- No se mencionan capacidades de visión, audio, tool calling ni modo de pensamiento en la información disponible.
 
 ## Casos de uso
-
-- Asistente conversacional totalmente offline: el modelo se ejecuta con llama.cpp sobre CPU o GPU de consumo y responde en ingles sin conexion, lo que lo hace adecuado para entornos air-gapped o con requisitos de privacidad estrictos.
-- Despliegue en dispositivos de borde con VRAM limitada: la variante de 1.19 GiB permite cargar el modelo completo en GPUs integradas o en equipos con menos de 2 GB de memoria libre, manteniendo un nivel de razonamiento de 2.6B.
-- Sustitucion de cuantizados Q3_K_M en produccion: al igualar la precision del Q3_K_M estandar con 6.2% menos bytes, puede reemplazarlo en pipelines existentes de llama.cpp sin recalibrar el resto del sistema.
-- Evaluacion de calidad de cuantizaciones: el mapa de tensores publicado con hash y los resultados por item permiten reproducir el benchmark y auditar el efecto de cada tipo de cuantizacion sobre la precision.
-- Prototipado rapido de aplicaciones LLM locales: la instalacion en un solo comando con terrabeam y la API compatible con OpenAI facilitan integrar el modelo en Open WebUI, Cursor o Claude Code sin infraestructura adicional.
-- RAG ligero en local: combinado con los pasajes de la libreria de terrabeam, el modelo puede responder consultas de dominio especifico delegando el conocimiento en el contexto inyectado en lugar de en los pesos.
-- Servicio proxy sobre backends existentes: mediante `terrabeam proxy` se puede enrutar una instalacion de Ollama, LM Studio o vLLM ya existente y aplicar el formato Tablinum sin cambiar de motor.
+- Asistentes locales en portátiles sin GPU: el archivo de 1,19 GiB permite ejecutar el modelo en CPU con llama.cpp o en una GPU integrada, manteniendo el razonamiento de un 2,6B con calidad comparable a un Q3_K_M estándar.
+- Aplicaciones de escritorio con presupuesto de memoria ajustado: integrar el modelo en un cliente de chat local que debe caber en menos de 2 GB de VRAM o RAM dedicada al modelo.
+- Despliegue en sistemas de borde o embebidos con GPU pequeñas: el nivel de 4,72 bpw (1,48 GiB) ofrece respuestas estadísticamente indistinguibles del modelo F16 original según la evaluación del autor, con un espacio 5 % menor que Q4_K_M.
+- Alternativa local a APIs en la nube en entornos aislados o sin conexión: el modelo funciona offline y expone una API compatible con OpenAI mediante terrabeam, lo que facilita migrar clientes existentes.
+- Prototipado de agentes y pipelines con clientes de desarrollo: la documentación de terrabeam incluye soporte para Cursor, Claude Code y Open WebUI, lo que permite usarlo como backend local en herramientas de programación asistida.
+- Evaluación y experimentación metodológica en cuantización: el repo publica el mapa de tensores, el hash y los resultados por ítem del benchmark, permitiendo reproducir el archivo byte a byte y analizar el impacto de proteger tensores sensibles.
+- Estudios de consumo energético y latencia en despliegues on-premise: el nivel 3,80 bpw reduce el tamaño un 6,2 % frente a Q3_K_M estándar con un empate estadístico de precisión, útil para comparar eficiencia en hardware fijo.
 
 ## Benchmarks y rendimiento
+Instrumento: 2.500 preguntas de opción múltiple con respuesta de una letra de MMLU-Pro, GPQA y BBH. Métrica: aciertos sobre 2.500. Protocolo: `llama-server -ngl 99`, contexto 2.048, 12 hilos, prefijo de respuesta forzado, argmax sobre A–J.
 
-Los datos proceden de la model card del autor. Instrumento: 2.500 items de opcion multiple (MMLU-Pro, GPQA, BBH), contexto 2.048, 12 hilos, `-ngl 99`.
+| Variante | bpw | Tamaño | Aciertos / 2500 | Comparación | Resultado estadístico |
+|---|---|---|---|---|---|
+| Lite-Beam 3,80 bpw | 3,80 | 1,194 GiB | 734 | vs. Q3_K_M estándar (740; 1,273 GiB) | −0,0024 de precisión, p = 0,81 (empate), 6,2 % menos de bytes |
+| Lite-Beam 4,72 bpw | 4,72 | 1,48 GiB | 767 | vs. F16 base (779; 5,03 GiB) | p = 0,45 (indistinguible), 5,0 % menor que Q4_K_M con igual precisión (p = 0,40) |
+| Q3_K_M estándar | no disponible | 1,273 GiB | 740 | — | — |
+| Q4_K_M estándar | no disponible | no disponible | igual que Lite-Beam 4,72 bpw | — | — |
+| F16 base | 16 | 5,03 GiB | 779 | — | — |
 
-| Variante | bpw | Tamano | Aciertos / 2500 | Retencion vs F16 | IC 95% | Comparacion |
-|---|---|---|---|---|---|---|
-| Lite-Beam 3.80 bpw | 3.80 | 1.194 GiB | 734 | no disponible en el fragmento | p = 0.81 frente a Q3_K_M | Empata con Q3_K_M (740/2500) en 6.2% menos bytes |
-| Lite-Beam 4.72 bpw | 4.72 | 1.48 GiB | 767 | indistinguible del F16 | p = 0.45 frente a F16 | Supera en tamano a Q4_K_M (5.0% menor) con la misma precision (p = 0.40) |
-| Stock Q3_K_M (llama.cpp) | no disponible | 1.273 GiB | 740 | no disponible | — | Referencia de la variante de 3.80 bpw |
-| F16 base | 16 | 5.03 GiB | 779 | 100% (referencia) | — | Referencia de retencion |
-
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval o GSM8K en formato absoluto; los unicos datos son los aciertos agregados sobre el instrumento descrito.
+No se han publicado resultados de benchmarks en la información disponible más allá del instrumento descrito (no hay desglose por MMLU-Pro, GPQA o BBH por separado, ni HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 1.2 GiB para la variante de 3.80 bpw y 1.5 GiB para la de 4.72 bpw, sin contar el contexto KV cache.
-- Contexto de evaluacion: 2.048 tokens; el consumo de KV cache adicional no se detalla en la informacion proporcionada.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM libre; el autor no especifica modelos concretos. La evaluacion se ejecuto con `-ngl 99`, es decir, todas las capas descargadas en GPU.
-- Cabe en GPU de consumo: si, por el tamano de los ficheros (1.19 GiB y 1.48 GiB); el autor no detalla que modelos concretos se han probado.
-- Inferencia en CPU: soportada explicitamente (tags `cpu-inference`, `low-vram`, `on-device`); el benchmark se ejecuto con 12 hilos.
-- Opciones de despliegue: llama.cpp (`llama-server`), cliente terrabeam, Ollama, LM Studio y vLLM (estos ultimos via `terrabeam proxy`).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: ≈1,2 GB para el nivel 3,80 bpw y ≈1,5 GB para el 4,72 bpw, más el overhead de contexto (evaluado con 2.048 tokens).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM para el nivel bajo; el modelo cabe en GPU integradas y en tarjetas de consumo como RTX 3050, RTX 4060 o superiores. No requiere A100/H100.
+- Cabe en GPU de consumo: sí, en todas las tarjetas con ≥2 GB de VRAM; también funciona en CPU.
+- Opciones de despliegue: llama.cpp (`llama-server`, `-ngl 99` en el protocolo de evaluación), herramienta terrabeam del autor (instalación con `install.sh` o `install.ps1` en Windows), y proxy hacia Ollama, LM Studio o vLLM mediante `terrabeam proxy --upstream <URL> --format tablinum`.
+- Latencia y throughput: no disponibles de forma explícita; la evaluación se hizo con 2.048 tokens de contexto y 12 hilos.
+- Medios de instalación: `curl -fsSL https://raw.githubusercontent.com/chadstthomas-svg/terrabeam/master/install.sh | sh` (Windows: `irm .../install.ps1 | iex`), seguido de `terrabeam run tablinum/Lite-Beam-2.6B`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Cuantización / tamaño | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lite-Beam 2.6B (3.80 bpw) | 2.697.198.592 | no disponible | 1.194 GiB | LFM Open v1.0 | GGUF |
-| Lite-Beam 2.6B (4.72 bpw) | 2.697.198.592 | no disponible | 1.48 GiB | LFM Open v1.0 | GGUF |
-| LFM2.5-2.6B-Instruct F16 (base) | 2.697.198.592 | no disponible | 5.03 GiB | LFM Open v1.0 | safetensors / GGUF |
-| Q3_K_M estandar de llama.cpp | 2.697.198.592 | no disponible | 1.273 GiB | LFM Open v1.0 | GGUF |
-| Q4_K_M estandar de llama.cpp | 2.697.198.592 | no disponible | no disponible (5.0% mayor que 1.48 GiB segun el autor) | LFM Open v1.0 | GGUF |
+| Lite-Beam 2.6B (este) | 2,6B | no disponible | 3,80 y 4,72 bpw; 1,19 y 1,48 GiB | LFM Open v1.0 | Hugging Face, 249 descargas |
+| LiquidAI LFM2.5-2.6B-Instruct (base) | 2,6B | no disponible | F16; 5,03 GiB | LFM Open v1.0 | Hugging Face |
+| Q3_K_M estándar de LFM2.5-2.6B | 2,6B | no disponible | 1,273 GiB | LFM Open v1.0 | Paquete de cuantizaciones del modelo base |
+| Q4_K_M estándar de LFM2.5-2.6B | 2,6B | no disponible | > 1,48 GiB (5 % mayor que Lite-Beam 4,72 bpw) | LFM Open v1.0 | Paquete de cuantizaciones del modelo base |
 
-La comparacion con modelos de otros fabricantes del mismo tamano no esta disponible en la informacion proporcionada.
+La comparación se limita a variantes del mismo modelo base, ya que la información disponible no incluye otros modelos de la misma categoría. En términos de calidad, Lite-Beam 3,80 bpw empata con Q3_K_M estándar (p = 0,81) usando un 6,2 % menos de espacio, y Lite-Beam 4,72 bpw es estadísticamente indistinguible del F16 (p = 0,45) ocupando un 70 % menos.
 
 ## Limitaciones y advertencias
-
-- Solo soporta ingles; no se ha validado su comportamiento en castellano ni en otros idiomas.
-- Es una cuantizacion, no un modelo nuevo: hereda los sesgos y las limitaciones del LFM2.5-2.6B-Instruct original, que no se detallan en la informacion disponible.
-- Riesgo de alucinacion inherente a un modelo de 2.6B; el autor mitiga parcialmente este riesgo mediante la inyeccion de pasajes de conocimiento de la libreria de terrabeam, lo que implica que el modelo por si solo no cubre ese conocimiento.
-- La retencion de calidad se ha medido unicamente sobre un instrumento de opcion multiple con respuesta de una letra; no hay datos sobre generacion abierta, codigo o matematicas.
-- La licencia LFM Open License v1.0 impone condiciones al uso comercial; es necesario revisar el fichero LICENSE del repositorio antes de desplegar en produccion.
-- El modelo base es de octubre de 2026 y la cuantizacion de noviembre de 2026; el repositorio tiene 391 descargas y 0 likes, por lo que la validacion por parte de la comunidad es practicamente nula.
-- El autor es independiente y el modelo no cuenta con el respaldo oficial de Liquid AI.
-- El contexto maximo no se documenta en la informacion proporcionada; el benchmark usa 2.048 tokens, por lo que no hay garantias sobre el rendimiento con ventanas mayores.
-- La instalacion recomendada ejecuta un script remoto (`install.sh` / `install.ps1`) desde GitHub, lo que introduce un riesgo de cadena de suministro que conviene auditar.
+- Solo inglés: los idiomas soportados declarados son únicamente en; no se garantiza calidad en castellano.
+- Riesgo de alucinación: es un modelo de 2,6B parámetros; los autores advierten implícitamente de que el modelo "no lleva la mayor parte del conocimiento" y recomiendan añadir pasajes de una biblioteca en cada pregunta (el propio terrabeam lo hace).
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Restricciones de licencia: LFM Open v1.0 es una licencia "other"; no se detallan aquí las cláusulas de uso comercial, por lo que hay que revisar el archivo LICENSE antes de usarlo en producción.
+- La evaluación del benchmark se hizo en un instrumento concreto (opción múltiple de una letra, contexto 2.048, prefijo forzado); el rendimiento en otras tareas (código, matemáticas abiertas, conversación libre) no está medido en la información disponible.
+- Las métricas de empate estadístico se refieren al instrumento del autor y su protocolo de bootstrap; no son directamente comparables con cifras publicadas de otros benchmarks.
+- El modelo es una cuantización, no un modelo nuevo: cualquier cambio en el tokenizador o en la plantilla de chat del autor puede degradar el rendimiento.
+- El repo ocupa 2,9 GB en total (incluye los dos niveles y los artefactos de evaluación); descargar solo el archivo GGUF elegido.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/tablinum/Lite-Beam-2.6B
+- Hugging Face: https://huggingface.co/tablinum/Lite-Beam-2.6B
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-2.6B-Instruct
-- Repositorio del cliente terrabeam: https://github.com/chadstthomas-svg/terrabeam
-- Documentacion de integracion (harnesses): https://github.com/chadstthomas-svg/terrabeam/blob/master/docs/harnesses.md
-- Script de instalacion: https://raw.githubusercontent.com/chadstthomas-svg/terrabeam/master/install.sh
-- Script de instalacion para Windows: https://raw.githubusercontent.com/chadstthomas-svg/terrabeam/master/install.ps1
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.
+- Repositorio terrabeam: https://github.com/chadstthomas-svg/terrabeam
+- Documentación de clientes (harnesses): https://github.com/chadstthomas-svg/terrabeam/blob/master/docs/harnesses.md
+- Instalador Unix: https://raw.githubusercontent.com/chadstthomas-svg/terrabeam/master/install.sh
+- Instalador Windows: https://raw.githubusercontent.com/chadstthomas-svg/terrabeam/master/install.ps1
+- Licencia (archivo en el repo): LICENSE (en https://huggingface.co/tablinum/Lite-Beam-2.6B)

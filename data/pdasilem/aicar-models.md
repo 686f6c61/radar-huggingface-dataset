@@ -2,89 +2,91 @@
 
 ## Resumen
 
-`pdasilem/aicar-models` es un repositorio de pesos ONNX en FP16 destinados a la aplicación AICAR Desktop, cuyo propósito es la separación de voces en pistas de música (eliminación de voz para obtener acompañamiento instrumental o extracción de la pista vocal). No es un modelo de lenguaje, sino un par de modelos de separación de fuentes de audio derivados de dos redes de Ultimate Vocal Remover (UVR): UVR-MDX-NET Voc FT y 6_HP-Karaoke-UVR.
+`pdasilem/aicar-models` es un repositorio de modelos ONNX derivados de dos modelos de separacion de fuentes de Ultimate Vocal Remover (UVR), publicados para su uso en AICAR Desktop como utilidad de eliminacion de voces en musica. No se trata de un modelo de lenguaje ni de un modelo fundacional: son redes de separacion de audio (tipo MDX-NET y HP-Karaoke) reconvertidas a ONNX en precision FP16 y con una ventana de contexto fija mas corta que la original, sin reentrenamiento.
 
-Los pesos originales se han modificado para operar con una ventana fija más corta y se han convertido a FP16 sin reentrenamiento adicional. El repositorio ocupa aproximadamente 0,1 GB e incluye el hash SHA-256 de cada archivo para verificación de integridad. La relevancia de la publicación radica en que empaqueta en un formato portable (ONNX) modelos de separación vocal de alta calidad para su ejecución local en escritorio, evitando dependencias de los entornos Python completos de UVR.
+El repositorio ocupa aproximadamente 0,3 GB e incluye cuatro ficheros: dos variantes de proposito general (`mdx-voc-ft-t64-fp16.onnx` y `hp6-t160-fp16.onnx`) y dos variantes adicionales preparadas para ejecucion en NPU de Snapdragon SM8750 (`mdx-t64-sm8750-ctx.onnx` y `hp6-t160-fp16-ctx.onnx`). Cada fichero se documenta con su modelo de origen y su hash SHA-256.
 
-No se declara licencia para los pesos, ni idiomas, ni pipeline estándar de Hugging Face, lo que limita su uso directo en producción sin aclarar antes los términos de redistribución de los modelos fuente.
+Su relevancia es acotada pero practica: permite ejecutar separacion vocal/instrumental en local dentro de una aplicacion de escritorio, sin depender de servicios en la nube, a cambio de una ventana de procesado mas corta que los modelos UVR originales. La licencia de los pesos no esta declarada en la model card, lo que limita su uso comercial sin verificacion previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de separación de fuentes de audio (derivada de UVR-MDX-NET y 6_HP-Karaoke-UVR); arquitectura interna detallada no disponible |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No aplica (modelo de audio); ventana fija más corta que los originales, valor concreto no disponible |
-| Tipos de cuantizacion | FP16 (conversión desde los pesos originales) |
-| Idiomas soportados | No disponible (modelo de audio, no de texto) |
-| Licencia | No disponible (el autor no declara licencia para los pesos) |
-| Formato de pesos | ONNX (FP16) |
+| Arquitectura | Redes de separacion de audio de UVR (MDX-NET Voc FT y 6_HP-Karaoke-UVR), convertidas a ONNX; no disponible el detalle de capas |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en tokens; ventana de audio fija y reducida respecto al modelo original (t64 / t160 segun fichero) |
+| Tipos de cuantizacion | FP16 (ONNX); no se documentan otras precisiones |
+| Idiomas soportados | no aplica (procesado de audio, no de texto) |
+| Licencia | no disponible (la model card indica explicitamente que no se declara licencia para los pesos) |
+| Formato de pesos | ONNX (`.onnx`) |
 
-Archivos incluidos:
+Ficheros incluidos:
 
-| Archivo | Modelo fuente | SHA-256 |
+| Fichero | Modelo de origen | SHA-256 |
 |---|---|---|
 | `mdx-voc-ft-t64-fp16.onnx` | UVR-MDX-NET Voc FT | `615f8341f34aafab7e70336141a7f2503ee8cc508a99a77eed71d4a5a9ab9e72` |
 | `hp6-t160-fp16.onnx` | 6_HP-Karaoke-UVR | `cb461b044777bb02bc496ef95091781b66c104ccbe73d62855192abc18dab282` |
+| `mdx-t64-sm8750-ctx.onnx` | UVR-MDX-NET Voc FT, NPU, Snapdragon SM8750 only | `df1b743d70dbe91287738ad71949ffa9d6d3042271f488a12e6228db58cc1274` |
+| `hp6-t160-fp16-ctx.onnx` | 6_HP-Karaoke-UVR, NPU, Snapdragon SM8750 only | `695c0ed625f96818790256f0c68bea2d3647c7cc9993ef8297cf998c2632008a` |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta la arquitectura interna de los modelos más allá de su origen: `mdx-voc-ft-t64-fp16.onnx` deriva de UVR-MDX-NET Voc FT y `hp6-t160-fp16.onnx` de 6_HP-Karaoke-UVR, ambos procedentes del proyecto Ultimate Vocal Remover. El autor indica que los pesos se modificaron para usar una ventana fija más corta y se convirtieron a FP16, sin reentrenamiento. No se proporcionan datos sobre el conjunto de entrenamiento, el número de tokens ni procesos de ajuste como RLHF o DPO (no aplicables directa­mente a este tipo de modelo).
+Los modelos de origen son los empleados por Ultimate Vocal Remover: `UVR-MDX-NET Voc FT` (familia MDX-NET, orientada a extraccion vocal) y `6_HP-Karaoke-UVR` (familia HP, orientada a karaoke). Segun la model card, ambos fueron modificados para usar una ventana fija mas corta y convertidos a FP16, sin reentrenamiento. No se aportan datos sobre numero de parametros, capas, funcion de perdida, dataset de entrenamiento ni proceso de ajuste.
 
-El sufijo `t64` y `t160` en los nombres de archivo sugiere configuraciones de tamaño de ventana o número de frames, pero el autor no explicita su significado ni las implicaciones de la ventana reducida frente a los modelos originales.
+La unica innovacion tecnica documentada es la adaptacion de la ventana de contexto y la exportacion a ONNX en FP16, mas dos variantes etiquetadas `ctx` destinadas exclusivamente a la NPU del Snapdragon SM8750. No hay informacion sobre cuantizacion adicional, decodificacion especulativa ni tecnicas de aceleracion mas alla de la ejecucion en ONNX Runtime y NPU.
 
 ## Capacidades
 
-- Separación de voz y acompañamiento en pistas de música (eliminación vocal / karaoke).
-- Inferencia en formato ONNX, ejecutable con runtimes ONNX estándar (ONNX Runtime, etc.).
-- Pesos en FP16, lo que reduce el tamaño y permite ejecución en CPU o GPU con menor huella de memoria.
-- Dos variantes: una orientada a separación vocal general (UVR-MDX-NET Voc FT) y otra orientada a karaoke (6_HP-Karaoke-UVR).
-- No soporta generación de texto, razonamiento, código, tool calling, agentes ni capacidades multilingües de texto.
-- Mirroring en aplicaciones: pensado para uso dentro de AICAR Desktop.
+- Separacion de voz respecto al acompanamiento instrumental en pistas de musica (eliminacion de voces).
+- Extraccion de la pista vocal a partir de una mezcla, segun el modelo de origen (MDX-NET Voc FT / 6_HP-Karaoke-UVR).
+- Procesado por ventanas de audio de longitud fija (t64 / t160), con solapamiento no documentado.
+- Ejecucion local en ONNX Runtime, sin dependencia de red.
+- Ejecucion acelerada en NPU de Snapdragon SM8750 para las variantes `ctx`.
+- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Aplicaciones de karaoke: el modelo `hp6-t160-fp16.onnx` permite eliminar la voz de una canción para obtener la pista instrumental reproducible en un reproductor de karaoke.
-- Extracción de pistas vocales para producción musical: los usuarios pueden aislar la voz para remezclas, edición o corrección, usando `mdx-voc-ft-t64-fp16.onnx` como separador principal.
-- Ejecución local en escritorio: al distribuir pesos ONNX autocontenidos, la aplicación AICAR Desktop puede procesar audio sin depender de un entorno Python completo ni de servicios en la nube.
-- Definición de infraestructura linux/macOS: los modelos ONNX son portables entre sistemas operativos y se ejecutan con ONNX Runtime, lo que simplifica el empaquetado multiplataforma.
-- Documentación/pruebas de integración: los hashes SHA-256 permiten verificar la integridad de los pesos en pipelines de distribución o instaladores.
-- Educación y prototipado: sirve como ejemplo de conversión de modelos UVR a ONNX FP16 con ventana fija para quienes desarrollen aplicaciones de separación de fuentes.
+- Eliminacion de voces en pistas musicales para karaoke: se aplica el modelo `hp6-t160-fp16.onnx` (derivado de 6_HP-Karaoke-UVR) sobre la mezcla estéreo y se conserva la salida instrumental; es adecuado porque el modelo de origen esta orientado especificamente a karaoke.
+- Extraccion de la pista vocal para remezclas o samples: se emplea `mdx-voc-ft-t64-fp16.onnx` (UVR-MDX-NET Voc FT) para obtener la voz separada y reutilizarla en produccion musical.
+- Integracion en una aplicacion de escritorio (AICAR Desktop): los ONNX se cargan con ONNX Runtime en local, sin enviar audio a servidores, lo que reduce latencia y evita problemas de privacidad.
+- Procesado en dispositivos con Snapdragon SM8750: las variantes `*-ctx.onnx` permiten descargar el trabajo a la NPU, reduciendo el consumo de CPU y bateria en movilidad.
+- Limpieza de audio para podcast o video: separar voz de musica de fondo antes de editar, aunque la ventana fija exige trocear el audio en segmentos.
+- Banco de pruebas de separacion de fuentes: los hashes SHA-256 publicados permiten verificar integridad de los ficheros en pipelines reproducibles de evaluacion de SDR/SIR.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de SDR, SIR, SAR ni comparativas con los modelos UVR originales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio pesa 0,1 GB para ambos modelos en FP16, por lo que la huella de memoria será relativamente baja, pero no se especifica).
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del repositorio (~0,1 GB) y la cuantización FP16, pero el fabricante no lo confirma.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU) y cualquier runtime compatible con ONNX.
-- Latencia y throughput estimados: no disponible; depende del tamaño de ventana fija, la longitud del audio y el hardware.
+- VRAM estimada para inferencia: no disponible; el repositorio completo ocupa 0,3 GB, por lo que la huella por fichero es del orden de decenas de MB, pero no se documenta el pico de memoria en ejecucion.
+- GPU recomendadas: no disponible; al ser modelos ONNX, pueden ejecutarse en CPU, GPU con ONNX Runtime (CUDA/DirectML) o NPU.
+- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano reducido del repo, aunque no se aportan requisitos minimos.
+- Opciones de despliegue: ONNX Runtime (CPU, CUDA, DirectML), y ejecucion en NPU para las variantes `ctx` en Snapdragon SM8750. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de audio).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamaño | Contexto / ventana | Licencia | Disponibilidad |
+| Modelo | Tipo | Ventana | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pdasilem/aicar-models | ONNX FP16 | ~0,1 GB total | Ventana fija no especificada | No disponible | Hugging Face |
-| UVR-MDX-NET (original) | Peso nativo UVR | No disponible | Ventana original más larga | No disponible | Repositorio UVR |
-| 6_HP-Karaoke-UVR (original) | Peso nativo UVR | No disponible | Ventana original | No disponible | Repositorio UVR |
+| `pdasilem/aicar-models` | Separacion vocal (derivado UVR, FP16) | Fija y reducida (t64 / t160) | ONNX | No disponible | Hugging Face |
+| UVR-MDX-NET Voc FT (original) | Separacion vocal | Original, mayor | Pesos UVR (no ONNX) | Segun UVR | Repositorio UVR |
+| 6_HP-Karaoke-UVR (original) | Separacion vocal / karaoke | Original, mayor | Pesos UVR (no ONNX) | Segun UVR | Repositorio UVR |
 
-Comparativa en rendimiento: no disponible; no se han publicado métricas que permitan comparar calidad de separación (SDR, SIR, SAR) entre estas variantes.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: el autor indica explícitamente que no se declara licencia para los pesos, lo que impide usar el modelo en producción comercial sin aclarar antes los términos de los modelos fuente (Ultimate Vocal Remover).
-- Derivación de modelos de terceros: se han modificado y reconvertido pesos originales, por lo que los términos de uso deberían verificarse también en el proyecto UVR.
-- Ventana fija reducida: al acortar la ventana respecto a los modelos originales, la calidad en piezas largas o con estructuras musicales complejas puede diferir; no se documentan mediciones.
-- Sin reentrenamiento: los pesos no se han ajustado tras la conversión, por lo que cualquier pérdida de calidad se debería exclusivamente a la ventana fija y a la cuantización FP16.
-- Ausencia de benchmarks y de documentación técnica: no hay métricas de separación publicadas ni detalles de arquitectura, lo que complica la evaluación objetiva.
-- Riesgo de artefactos de separación: como en todo modelo de separación de fuentes, pueden aparecer restos de voz en el instrumental o música residual en la pista vocal, especialmente con mezclas densas.
-- No dispone de pipeline de Hugging Face ni de idiomas declarados; su uso está pensado exclusivamente para la aplicación AICAR Desktop.
+- La licencia de los pesos no esta declarada; no debe asumirse uso comercial sin verificar la licencia de los modelos de origen en Ultimate Vocal Remover.
+- La ventana de audio se ha reducido respecto a los modelos originales, lo que puede degradar la calidad de separacion en pasajes largos o con cambios musicales.
+- No hay reentrenamiento: los pesos son una conversion de los originales, por lo que heredan sus sesgos y artefactos (por ejemplo, residuos vocales en la pista instrumental o instrumentales filtrados en la pista vocal).
+- Las variantes `*-ctx.onnx` estan restringidas explicitamente a la NPU del Snapdragon SM8750; no son portables a otras plataformas.
+- No se documentan requisitos de muestreo, canales ni formato de entrada; deben deducirse del modelo de origen.
+- Riesgo de alucinacion no aplica (no es un modelo generativo de texto), pero si existe riesgo de artefactos de audio.
+- Ausencia de benchmarks publicados impide estimar su calidad frente a los modelos UVR originales.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/pdasilem/aicar-models
-- Ultimate Vocal Remover (proyecto fuente): https://github.com/Anjok07/ultimatevocalremovergui
+- Ultimate Vocal Remover (proyecto de origen): https://github.com/Anjok07/ultimatevocalremovergui

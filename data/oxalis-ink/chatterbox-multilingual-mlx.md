@@ -1,77 +1,85 @@
 # oxalis-ink/chatterbox-multilingual-mlx
 
 ## Resumen
-`oxalis-ink/chatterbox-multilingual-mlx` es una exportación comunitaria para MLX del sistema de síntesis de voz (text-to-speech) Chatterbox Multilingual de Resemble AI, adaptada para inferencia local en Apple Silicon. El paquete combina el módulo T3 multilingüe v2 de `ResembleAI/chatterbox` (cuantizado a 4 bits en sus 30 capas transformer) con el módulo S3Gen de `ResembleAI/chatterbox-turbo`, un generador MeanFlow de 2 pasos en `float16`.
 
-El repositorio ocupa 0,6 GB y está pensado para ejecutar TTS multilingüe (inglés, japonés, coreano y chino) en equipos con chips Apple mediante la librería MLX, sin depender de una GPU dedicada. Es relevante para desarrolladores que quieran integrar síntesis de voz en aplicaciones macOS o iOS con requisitos de privacidad y latencia local.
+`oxalis-ink/chatterbox-multilingual-mlx` es una exportación a MLX del modelo de síntesis de voz Chatterbox Multilingual de Resemble AI, empaquetada para inferencia local en Apple Silicon. Combina dos componentes: el modelo de texto a tokens T3 (23 idiomas, 30 capas transformer cuantizadas a 4 bits) y el S3Gen Turbo de dos pasos con MeanFlow en float16 para la generación de la forma de onda. El resultado es un pipeline de text-to-speech completo que cabe en un repositorio de aproximadamente 1,0 GB.
 
-Se publicó el 28 de diciembre de 2026 con licencia MIT y, en el momento de la consulta, registra 0 descargas y 0 likes en Hugging Face, por lo que debe considerarse un artefacto recién publicado y poco validado por la comunidad.
+La relevancia de esta ficha radica en que permite ejecutar un TTS multilingüe de calidad en portátiles y equipos Mac sin GPU dedicada, aprovechando el backend MLX de Apple. El autor ha realizado ajustes específicos de tamaño: cuantización affine de 4 bits con `group_size=64` en las capas del transformer, fusión de la normalización de pesos en S3Gen y eliminación de cabezas y módulos no utilizados (`text_head`, `lm_head`, `perceiver`, `spkr_enc`, `speaker_encoder`, `tokenizer`). El modelo soporta inglés, japonés, coreano y chino, y se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | T3 transformer multilingüe (30 capas, cuantización MLX affine 4-bit con `group_size=64`) + S3Gen MeanFlow de 2 pasos en `float16` |
+| Arquitectura | T3 (30 capas transformer) + S3Gen Turbo 2-step MeanFlow |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit MLX affine en capas transformer de T3; embeddings, norms y `speech_head` en `bfloat16`; S3Gen en `float16` |
-| Idiomas soportados | en, ja, ko, zh |
+| Tipos de cuantizacion | 4-bit MLX affine (`group_size=64`) en T3; float16 en S3Gen, embeddings, norms y `speech_head` |
+| Idiomas soportados | en, ja, ko, zh (según etiquetas del repo); T3 base entrenado para 23 idiomas |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`t3_q4.safetensors`, `s3gen_fp16.safetensors`) + `tokenizer.json` y `Cangjie5_TC.json` |
+| Formato de pesos | safetensors (MLX), tokenizer.json |
 
 ## Arquitectura y entrenamiento
-La arquitectura se compone de dos módulos encadenados. El primero es T3 multilingual v2, un transformer de 30 capas procedente de `ResembleAI/chatterbox` (commit `5bb1f6ee58e5`), donde las capas transformer se han cuantizado a 4 bits con cuantización affine de MLX (`group_size=64`) mientras que embeddings, normalizaciones y `speech_head` se mantienen en `bfloat16`. Se han eliminado componentes no usados en inferencia (`text_head`, `lm_head`, `perceiver` y `spkr_enc`). El segundo es S3Gen de `ResembleAI/chatterbox-turbo` (commit `749d1c1a46eb`), un generador MeanFlow de 2 pasos convertido a `float16`, con weight-norm plegada y sin `speaker_encoder` ni `tokenizer`.
 
-El tokenizador (`tokenizer.json`) y el fichero `Cangjie5_TC.json` se copian literalmente de `onnx-community/chatterbox-multilingual-ONNX` (commit `452d3f434aa5`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en los modelos base. La innovación destacable de esta exportación es la combinación de un T3 cuantizado a 4 bits con un S3Gen MeanFlow de 2 pasos, lo que reduce el número de pasos de decodificación del vocoder y el peso total del paquete a 0,6 GB.
+El modelo es un pipeline de dos etapas. La primera, T3, es un transformer de 30 capas que convierte texto en tokens de voz; proviene de `t3_23lang.safetensors` de `ResembleAI/chatterbox` (commit `5bb1f6ee58e5`) y mantiene compatibilidad con los embeddings de voz de `onnx-community/chatterbox-multilingual-ONNX`. En esta exportación las capas transformer están cuantizadas a 4 bits con cuantización affine de MLX (`group_size=64`), mientras que embeddings, normalizaciones, `speech_head` y escalas se conservan en float16. Se han eliminado `text_head`, `lm_head`, `perceiver` y `spkr_enc`, no necesarios para la inferencia de TTS.
+
+La segunda etapa, S3Gen, es la variante Turbo con MeanFlow de dos pasos de `ResembleAI/chatterbox-turbo` (commit `749d1c1a46eb`), en float16, con la normalización de pesos fusionada y sin `speaker_encoder` ni `tokenizer`. El tokenizador y el mapa `Cangjie5_TC.json` se copian verbatim de `onnx-community/chatterbox-multilingual-ONNX` (commit `452d3f434aa5`). No se dispone de información sobre el dataset de entrenamiento, número de tokens, ni sobre si hubo RLHF o DPO; esos datos corresponden al modelo original de Resemble AI y no se detallan en la model card.
 
 ## Capacidades
-- Síntesis de voz (text-to-speech) multilingüe en inglés, japonés, coreano y chino.
-- Generación de audio a partir de texto mediante la librería MLX en Apple Silicon.
-- Decodificación eficiente del vocoder gracias al S3Gen MeanFlow de 2 pasos.
-- Inferencia local sin conexión y sin GPU dedicada en equipos Apple.
-- No se documentan capacidades de clonación de voz, tool calling, agentes, visión ni audio de entrada.
+
+- Síntesis de voz (text-to-speech) a partir de texto en inglés, japonés, coreano y chino.
+- Clonación de voz condicionada por embeddings de voz compatibles con el formato de Chatterbox Multilingual (`onnx-community/chatterbox-multilingual-ONNX`).
+- Generación de audio en dos pasos mediante S3Gen Turbo con MeanFlow, lo que reduce el número de pasos de muestreo frente a la versión no Turbo.
+- Inferencia local en Apple Silicon usando el backend MLX.
+- No se documentan capacidades de tool calling, agentes, visión ni audio de entrada.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
-- Narración de artículos y contenidos en inglés, japonés, coreano o chino dentro de aplicaciones macOS: el paquete MLX permite generar audio en local sin enviar el texto a servicios externos, lo que resulta adecuado para productos con requisitos de privacidad.
-- Asistentes de voz embebidos en apps iOS o macOS: al ejecutarse sobre MLX en Apple Silicon, se puede integrar como capa de salida de voz en asistentes locales que ya procesan texto en el dispositivo.
-- Accesibilidad: lectura en voz alta de documentos y notificaciones en cuatro idiomas para usuarios con discapacidad visual, aprovechando el tamaño reducido del paquete (0,6 GB) y la ausencia de dependencias de red.
-- Prototipado rápido de interfaces conversacionales: un desarrollador puede validar la calidad de la voz y la fluidez de los cuatro idiomas antes de escalar a un servicio TTS en producción con GPU.
-- Generación de audio para vídeos y demostraciones internas multilingües: el modelo permite producir pistas de voz en varios idiomas desde un mismo flujo local, útil para equipos que preparan material en inglés, japonés, coreano y chino.
-- Evaluación comparativa de cuantización en MLX: al estar T3 en 4 bits y S3Gen en `float16`, el repositorio sirve como referencia para medir el impacto de la cuantización 4-bit en calidad de voz y latencia dentro del ecosistema MLX.
+
+- Audiolibros y narración en Mac: el pipeline completo cabe en 1,0 GB y se ejecuta sobre MLX en Apple Silicon, lo que permite generar narraciones en inglés, japonés, coreano o chino sin depender de servicios en la nube.
+- Clonación de voz para doblaje de contenido corto: usando los embeddings de voz compatibles con Chatterbox Multilingual, se puede replicar una voz concreta para vídeos o pódcast en los cuatro idiomas soportados.
+- Asistentes de voz locales en aplicaciones macOS: el modelo puede integrarse en apps nativas que necesiten síntesis de voz sin conexión y con baja huella de memoria (aproximadamente 1 GB de pesos).
+- Accesibilidad y lectura de pantalla: generación de voz en tiempo casi real para lectores de pantalla en varios idiomas, aprovechando la versión Turbo de dos pasos para reducir la latencia.
+- Prototipado de interfaces conversacionales: los desarrolladores pueden iterar localmente con un TTS multilingüe antes de escalar a un servicio en producción.
+- Generación de voces para videojuegos indie: producción de voces de personajes en múltiples idiomas sin infraestructura de GPU dedicada, gracias a la licencia MIT y al formato MLX.
+- Investigación en TTS: base cuantizada y reducida para experimentos de ajuste fino o evaluación de metodologías MeanFlow en entornos de desarrollo con Apple Silicon.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- Inferencia orientada a Apple Silicon mediante la librería MLX; no se documentan requisitos de VRAM para GPU CUDA.
-- Tamaño del repositorio: 0,6 GB, lo que sugiere un uso de memoria moderado en chips Apple con memoria unificada de 8 GB o superior, aunque el autor no publica cifras exactas.
-- No se especifican GPU recomendadas (A100, H100, RTX 4090) porque el formato MLX está pensado para chips Apple (series M).
-- Opciones de despliegue: MLX en macOS; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; el uso de S3Gen MeanFlow de 2 pasos apunta a una decodificación reducida, pero no hay mediciones publicadas.
+
+- VRAM/unified memory estimada: aproximadamente 1 GB de pesos en disco; en memoria se espera un consumo algo superior durante la inferencia por los buffers intermedios. No se proporcionan cifras oficiales.
+- GPU recomendadas: no disponible; el modelo está orientado a Apple Silicon mediante MLX.
+- Compatibilidad con GPU de consumo: al estar empaquetado para MLX, está pensado para chips Apple M-series (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con memoria unificada; no se documenta ejecución en GPU NVIDIA o AMD.
+- Opciones de despliegue: MLX (librería `mlx` de Apple); no se documentan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Backend | Disponibilidad |
 |---|---|---|---|---|---|---|
-| oxalis-ink/chatterbox-multilingual-mlx | no disponible | no disponible | en, ja, ko, zh | MIT | safetensors (MLX) | Hugging Face, 0 descargas |
-| ResembleAI/chatterbox | no disponible | no disponible | multilingüe (modelo base) | MIT | no disponible en la información | Hugging Face (upstream) |
-| ResembleAI/chatterbox-turbo | no disponible | no disponible | no disponible | MIT (según upstream) | no disponible en la información | Hugging Face (upstream) |
-| onnx-community/chatterbox-multilingual-ONNX | no disponible | no disponible | multilingüe | no disponible | ONNX | Hugging Face |
+| oxalis-ink/chatterbox-multilingual-mlx | no disponible (repo ~1 GB) | no disponible | en, ja, ko, zh | MIT | MLX (Apple Silicon) | Hugging Face |
+| ResembleAI/chatterbox | no disponible | no disponible | 23 idiomas en T3 | MIT | PyTorch | Hugging Face |
+| ResembleAI/chatterbox-turbo | no disponible | no disponible | no disponible | MIT | PyTorch | Hugging Face |
+| onnx-community/chatterbox-multilingual-ONNX | no disponible | no disponible | multilingüe | MIT | ONNX Runtime | Hugging Face |
 
-Los tres modelos comparables son la fuente directa de la exportación; no se dispone de datos de parámetros, contexto ni benchmarks para establecer comparaciones de rendimiento.
+La diferencia principal de esta exportación es el backend MLX y la cuantización 4-bit de T3, orientada a Apple Silicon, frente a las versiones PyTorch y ONNX de los modelos base.
 
 ## Limitaciones y advertencias
-- Repositorio recién publicado (28 de diciembre de 2026) con 0 descargas y 0 likes: no hay validación comunitaria ni informes de calidad.
-- No se documentan sesgos conocidos, pero al ser un modelo TTS multilingüe hereda los posibles sesgos de los modelos base de Resemble AI.
-- Riesgo de alucinación en el sentido de pronunciación incorrecta, entonación anómala o artefactos de audio, especialmente al estar T3 cuantizado a 4 bits; no hay evaluaciones publicadas.
-- Cobertura lingüística limitada a inglés, japonés, coreano y chino; no se declara soporte para castellano.
-- La licencia MIT permite uso comercial, pero el usuario debe verificar que los modelos base (`ResembleAI/chatterbox` y `ResembleAI/chatterbox-turbo`) mantienen condiciones compatibles.
-- Dependencia exclusiva del ecosistema MLX y de hardware Apple Silicon; no es desplegable directamente en servidores con GPU NVIDIA sin conversión adicional.
-- El paquete elimina componentes como `speaker_encoder`, `perceiver` y `spkr_enc`, por lo que no se debe asumir soporte de clonación de voz ni de características presentes en los modelos base completos.
+
+- El modelo es una exportación cuantizada de un modelo base; la cuantización 4-bit de T3 puede introducir degradación en la calidad de la voz respecto al modelo original en float16 o float32.
+- La lista de idiomas etiquetados en el repo es en, ja, ko y zh, aunque el T3 proviene de una versión de 23 idiomas; no se garantiza el soporte de otros idiomas en esta exportación concreta.
+- No hay datos de benchmarks ni de calidad subjetiva (MOS) en la información disponible.
+- Riesgo de alucinación o artefactos de audio no evaluado en el material proporcionado.
+- La licencia MIT permite uso comercial, pero los modelos base de Resemble AI también son MIT según la model card; conviene verificar siempre la licencia del modelo base.
+- El despliegue está restringido a entornos MLX (Apple Silicon); no se documenta compatibilidad con otros backends.
+- El repo tiene un número muy bajo de descargas (0) y fue creado el 2026-12-28, por lo que la madurez y el soporte comunitario son limitados.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/oxalis-ink/chatterbox-multilingual-mlx
-- Modelo base T3: https://huggingface.co/ResembleAI/chatterbox
-- Modelo base S3Gen turbo: https://huggingface.co/ResembleAI/chatterbox-turbo
-- Tokenizador de referencia: https://huggingface.co/onnx-community/chatterbox-multilingual-ONNX
+- Modelo base ResembleAI/chatterbox: https://huggingface.co/ResembleAI/chatterbox
+- Modelo base ResembleAI/chatterbox-turbo: https://huggingface.co/ResembleAI/chatterbox-turbo
+- Referencia de embeddings de voz: https://huggingface.co/onnx-community/chatterbox-multilingual-ONNX

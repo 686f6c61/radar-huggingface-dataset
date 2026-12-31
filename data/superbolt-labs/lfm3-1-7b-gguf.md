@@ -2,105 +2,103 @@
 
 ## Resumen
 
-LFM3 1.7B SuperBolt Dynamic GGUF es un conjunto de cuantizaciones GGUF del modelo LiquidAI/LFM3-1.7B, publicado por superbolt-labs el 28 de diciembre de 2026. Se trata de una familia de pesos optimizada para llama.cpp que incluye la "escalera" completa de cuantizaciones (desde Q8_0 hasta IQ2_M), una matriz de importancia de cinco dominios y cabezas de borrador especulativo DSpark en formatos Q8_0 y BF16.
+LFM3-1.7B-GGUF es la coleccion de cuantizaciones GGUF publicada por superbolt-labs sobre el modelo base LiquidAI/LFM3-1.7B (Liquid Foundation Model 3), un modelo de 1.728.801.600 parametros con arquitectura hibrida orientada a dispositivos edge. La publicacion incluye siete niveles de cuantizacion (desde SB-Q8_0 de 2,32 GiB hasta SB-IQ3_XXS de 1,50 GiB) junto con cabezas de borrador especulativas DSpark empaquetadas en BF16 y Q8_0.
 
-El modelo base es Liquid Foundation Model 3, una arquitectura híbrida de Liquid AI de 1.7B de parámetros orientada a modelos de frontera ligeros (edge). La propuesta de superbolt-labs añade cuantizaciones guiadas por sensibilidad verificadas con divergencia KL exacta en FP64 frente a la referencia BF16, además de decodificación especulativa que alcanza hasta 1,46× de aceleración (89,6 tok/s en DGX Spark GB10).
+El valor anadido de esta variante es el proceso de cuantizacion: matriz de importancia calibrada sobre cinco dominios disjuntos (imatrix) y verificacion de la divergencia KL en FP64 contra la referencia BF16, con un umbral de calidad de 0,20 nats KLD que excluye explicitamente los niveles de 2 bits. La cuantizacion SB-Q8_0 alcanza un KLD medio de 0,0028 nats y un 98,22 % de coincidencia Top-1 %; la SB-Q4_K_XL obtiene 0,0284 nats y 93,47 %.
 
-Es relevante ahora porque la familia LFM3 ha entrado en el ecosistema llama.cpp con soporte para decodificación especulativa nativa y cuantizaciones verificadas de alta fidelidad, lo que permite desplegar modelos de 1.7B con calidad casi equivalente a BF16 (98,22 % de coincidencia Top-1 en Q8_0) en hardware muy modesto, incluido consumo.
+Es relevante ahora porque demuestra que un modelo de 1,7B puede ejecutarse con decodificacion especulativa integrada en llama.cpp a 86,4 tok/s en Q8_0 (DGX Spark GB10), con hasta 3,32M de tokens de KV cache agregada en Q8_0 con 24 GB de memoria, y porque documenta las cifras de calidad y rendimiento de cada nivel para que el desarrollador elija el compromiso tamano/precision con datos medidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida (transformer con 6 capas de atención completa GQA, 13 capas conv/lineales y 5 capas sliding window de 256) |
-| Parametros totales | 1,7B (metadatos Hub: 899,013) |
-| Parametros activos | No aplicable (no es MoE) |
-| Longitud de contexto | 256K tokens nativos (tope por petición); mayor capacidad total con KV en pool multi-stream |
-| Tipos de cuantizacion | Q8_0, Q6_K_XL, Q5_K_XL, Q4_K_XL, IQ4_XS, Q3_K_XL, IQ3_XXS, Q2_K_XL, IQ2_M; KV cache en Q8_0/BF16/Q4_0 |
-| Idiomas soportados | No disponible |
-| Licencia | other (heredada del modelo base de Liquid AI) |
-| Formato de pesos | GGUF (compatible con llama.cpp); cabezas DSpark en Q8_0 y BF16 |
+| Arquitectura | hibrida Liquid Foundation Model 3: 13 capas conv/linear, 5 capas de atencion deslizante con ventana w=256 y 6 capas de atencion completa GQA; con cabezas especulativas DSpark |
+| Parametros totales | 1.728.801.600 (1,7B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | limite nativo de 256K tokens por peticion; en SB-Q8_0 con Q8_0 KV caben 783K tokens en 8 GB y 3,32M en 24 GB (capacidad agregada en multiples streams) |
+| Tipos de cuantizacion | SB-Q8_0, SB-Q6_K_XL, SB-Q5_K_XL, SB-Q4_K_XL, SB-IQ4_XS, SB-Q3_K_XL, SB-IQ3_XXS; KV cache en Q8_0, BF16 o Q4_0 |
+| Idiomas soportados | no disponible |
+| Licencia | other |
+| Formato de pesos | GGUF (llama.cpp), con imatrix y recibos de verificacion JSON |
+
+Consumo de KV cache por token (Q8_0 KV): 6,38 KiB/tok; en BF16 12,00 KiB/tok; en Q4_0 3,38 KiB/tok.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente, LFM3, es híbrida: combina 6 capas de atención completa con GQA, 13 capas convolucionales/lineales y 5 capas de atención con ventana deslizante de 256 tokens. El coste de KV cache es de 6,38 KiB por token en Q8_0 (12,00 KiB en BF16 y 3,38 KiB en Q4_0). Esta mezcla reduce el coste de atención en secuencias largas y mantiene latencia estable a 256K tokens.
+LFM3-1.7B es un transformer hibrido: de las 24 capas con atencion o estado recurrente, 13 son capas convolucionales/lineales, 5 usan atencion deslizante con ventana de 256 tokens y 6 son capas de atencion completa con Grouped Query Attention. Esta combinacion reduce el coste de atencion a contextos largos frente a un transformer denso equivalente y explica el bajo consumo de KV cache (6,38 KiB por token en Q8_0, frente a 12,00 KiB en BF16).
 
-El repositorio no documenta el entrenamiento del modelo base (tokens, composición de datos, RLHF/DPO), por lo que estos aspectos no están disponibles. La contribución de superbolt-labs se centra en el proceso de cuantización: matriz de importancia calibrada sobre un conjunto disjunto de cinco dominios, verificación KLD en FP64 frente a BF16 y cuantizaciones "SuperBolt Dynamic" con ficheros GGUF etiquetados como "kld-verified". Se incluyen además cabezas de borrador especulativo DSpark en Q8_0 (340 MiB) y BF16 (633 MiB), que habilitan decodificación especulativa con la opción `-md` de llama-server.
+Sobre el modelo de 1,7B el repositorio empaqueta cabezas de borrador DSpark para decodificacion especulativa en llama.cpp (`-md LFM3-1.7B-DSpark-Q8_0.gguf`, 340 MiB, o BF16, 633 MiB), que aceleran la generacion hasta 1,46x. La cuantizacion se ha calibrado con una matriz de importancia obtenida de cinco dominios disjuntos (`model.imatrix.gguf`) y se ha verificado con divergencia KL exacta en FP64 frente a la referencia BF16, con recibos en `gguf_5domain_kld.json` y `SHA256SUMS.txt`. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo de 1.7B con ventana de 256K tokens.
-- Decodificación especulativa nativa mediante cabezas DSpark incluidas (aceleración medida de hasta 1,46×).
-- Soporte de llama.cpp con `--jinja` (plantillas de chat), `-fa` (flash attention), KV cache cuantizado (`-ctk q8_0 -ctv q8_0`) y offload completo a GPU (`-ngl 99`).
-- Capacidades multilingües: no documentadas.
-- Tool calling, function calling, agentes y multimodal: no documentados en la información proporcionada.
-- Thinking mode y otras capacidades especiales: no disponibles.
+- Generacion de texto conversacional (el repositorio esta etiquetado como `conversational` y `text-generation`).
+- Decodificacion especulativa nativa mediante las cabezas DSpark incluidas, con ganancias medidas de hasta 1,46x.
+- Ejecucion en contextos largos: hasta 256K tokens por peticion y capacidad agregada de KV de 3,32M tokens en Q8_0 con 24 GB de memoria.
+- Compatibilidad con endpoints por API (`endpoints_compatible` en los metadatos del Hub).
+- Soporte de plantillas de chat mediante `--jinja` en llama-server.
+- Compatibilidad con llama.cpp (libreria declarada del repositorio).
 
 ## Casos de uso
 
-- Despliegue en portátil o máquina de escritorio: los ficheros de 1,44–2,32 GiB caben en GPU de consumo de 4–8 GB y permiten inferencia local con llama.cpp; IQ4_XS (1,74 GiB) o Q4_K_XL (1,82 GiB) son el punto dulce para 8 GB de VRAM.
-- Servicio en DGX Spark GB10: la propia model card reporta 86,4 tok/s con Q8_0 y draft DSpark, lo que hace viable servir a varios usuarios concurrentes desde un dispositivo edge.
-- Proxy de código o autocompletado en IDE: con 256K de contexto y decodificación especulativa, llama-server con `-md DSpark-Q8_0.gguf` mantiene baja latencia en completados cortos.
-- RAG de documentos largos: el tope de 256K por petición y el bajo coste de KV (6,38 KiB/token en Q8_0) permiten indexar y resumir contratos, actas o memorandos con múltiples pasadas sin recortes agresivos.
-- Investigación comparativa de cuantizaciones: la matriz de importancia y los ficheros de KLD (`gguf_5domain_kld.json`, `SHA256SUMS.txt`) permiten reproducir evaluaciones de fidelidad entre la cadena SB y la referencia BF16.
-- Experimentos de decodificación especulativa: los dos ficheros DSpark (Q8_0 y BF16) son útiles para medir el impacto de cabezas de borrador cuantizadas frente a la versión de precisión completa en el mismo servidor llama.cpp.
-- Pruebas de pipelines de inferencia en CI/edge: al no requerir GPU de gama alta, es un buen target para validar orquestadores de modelos, plantillas Jinja y configuraciones de KV cache antes de pasar a modelos mayores.
+- Generacion de texto conversacional en local: el GGUF de 1,82 GiB (SB-Q4_K_XL) se sirve con llama-server y `--jinja` en un portatil o equipo de escritorio, manteniendo una calidad muy cercana a BF16 (KLD de 0,0284 nats, 93,47 % Top-1 %).
+- Procesamiento de documentos largos: con 256K tokens de contexto nativo y KV en Q8_0 a 6,38 KiB/token, un sumarizador puede cargar articulos extensos, manuales tecnicos o transcripciones sin troceado agresivo.
+- Servicio multi-cliente en un nodo de 24 GB: la capacidad agregada de KV (3,32M tokens en SB-Q8_0 con Q8_0 KV) permite mantener muchas conversaciones concurrentes en un unico proceso llama-server.
+- Despliegue en edge y embebido: los niveles SB-Q3_K_XL (1,60 GiB) e SB-IQ3_XXS (1,50 GiB) caben en equipos con poca memoria y siguen ofreciendo 87,91 % y 81,88 % de coincidencia Top-1 % respectivamente.
+- Generacion acelerada con decodificacion especulativa: en un DGX Spark GB10, SB-Q8_0 con draft DSpark Q8_0 alcanza 86,4 tok/s frente a 59,2 tok/s sin borrador, lo que interesa a aplicaciones interactivas sensibles a la latencia.
+- Enrutado y prototipado rapido de pipelines: al servir cuantizaciones de 1,5-2,3 GiB, se puede iterar sobre prompts, plantillas Jinja y parametros de muestreo en portatil antes de mover cargas a infraestructura mayor.
 
 ## Benchmarks y rendimiento
 
-La model card ofrece métricas de fidelidad y velocidad por cuantización en DGX Spark GB10, no benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.):
+Rendimiento medido en DGX Spark GB10 y fidelidad frente a BF16 (recibos del autor):
 
-| GGUF | Tamaño | KLD medio | Top-1% | Base GB10 (tg128) | Spec GB10 (draft-dspark) | KV avail 8G (Q8_0) |
-|---|---:|---:|---:|---:|---:|---:|
-| SB-Q8_0 | 2,32 GiB | 0,0028 | 98,22 % | 59,2 tok/s | 86,4 tok/s | 4,9G (783K) |
-| SB-Q6_K_XL | 2,06 GiB | 0,0049 | 97,48 % | 65,7 tok/s | no disponible | 5,1G (825K) |
-| SB-Q5_K_XL | 1,94 GiB | 0,0108 | 96,09 % | 69,7 tok/s | no disponible | 5,3G (844K) |
-| SB-Q4_K_XL | 1,82 GiB | 0,0284 | 93,47 % | 73,5 tok/s | 79,3 tok/s | 5,4G (863K) |
-| SB-IQ4_XS | 1,74 GiB | 0,0448 | 91,47 % | 77,5 tok/s | 84,8 tok/s | 5,5G (876K) |
-| SB-Q3_K_XL | 1,60 GiB | 0,0976 | 87,91 % | 75,0 tok/s | 89,6 tok/s | 5,6G (898K) |
-| SB-IQ3_XXS | 1,50 GiB | 0,1997 | 81,88 % | 77,2 tok/s | no disponible | 5,7G (914K) |
-| SB-Q2_K_XL | 1,48 GiB | 0,3300 | 77,24 % | 82,5 tok/s | no disponible | 5,7G (918K) |
-| SB-IQ2_M | 1,44 GiB | 0,3353 | 76,94 % | 75,2 tok/s | no disponible | 5,8G (924K) |
+| Nivel | Tamano | KLD medio (nats) | Top-1 % | Base tg128 (tok/s) | Spec DSpark (tok/s) |
+|---|---:|---:|---:|---:|---:|
+| SB-Q8_0 | 2,32 GiB | 0,0028 | 98,22 % | 59,2 | 86,4 |
+| SB-Q6_K_XL | 2,06 GiB | 0,0049 | 97,48 % | 65,7 | no disponible |
+| SB-Q5_K_XL | 1,94 GiB | 0,0108 | 96,09 % | 69,7 | no disponible |
+| SB-Q4_K_XL | 1,82 GiB | 0,0284 | 93,47 % | 73,5 | 79,3 |
+| SB-IQ4_XS | 1,74 GiB | 0,0448 | 91,47 % | 77,5 | 84,8 |
+| SB-Q3_K_XL | 1,60 GiB | 0,0976 | 87,91 % | 75,0 | 89,6 |
+| SB-IQ3_XXS | 1,50 GiB | 0,1997 | 81,88 % | 77,2 | no disponible |
 
-No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K) en la información disponible. La columna GB10 Prefill (`pp2048`) aparece sin valores.
+Capacidad de KV cache disponible (Q8_0) segun cuantizacion: de 4,9 GiB (783K tokens) en SB-Q8_0 con equipo de 8 GB a 20,2 GiB (3,32M tokens) con 24 GB; SB-IQ3_XXS llega a 5,7 GiB (914K) y 21,0 GiB (3,45M).
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. El throughput de prefill `pp2048` aparece en la tabla de la model card sin valor asignado.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 1,44–2,32 GiB solo para pesos; añadiendo KV en Q8_0 (6,38 KiB/token) y overhead de flash attention.
-- GPU recomendadas: DGX Spark GB10 (datos reales reportados), cualquier GPU con ≥8 GB para Q4_K_XL con contexto medio; ≥4 GB para IQ2_M/IQ3_XXS con contexto corto.
-- Cabe en GPU de consumo: sí; RTX 3060/4060 (8-12 GB) para Q4_K_XL–Q8_0 con contexto hasta ~128K dependiendo de la reserva; RTX 4090 sobrada para toda la escalera.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama, LM Studio (por compatibilidad GGUF); vLLM y TGI no están documentados para este repositorio.
-- Throughput medido en GB10: 59,2 tok/s (Q8_0) a 82,5 tok/s (Q2_K_XL) en generación base; con decodificación especulativa DSpark hasta 89,6 tok/s (Q3_K_XL) y 86,4 tok/s (Q8_0).
-- Latencia de prefill (`pp2048`) no reportada; el KV cache disponible con Q8_0 varía de 4,9 GB (783K tokens) en 8 GB a 20,2 GB (3,32M tokens) en 24 GB.
-- Contexto nativo limitado a 256K por petición; los totales mayores que aparecen en la tabla corresponden a capacidad agregada de KV entre flujos concurrentes.
+- VRAM estimada: entre 1,50 GiB (SB-IQ3_XXS) y 2,32 GiB (SB-Q8_0) para los pesos, mas la KV cache (6,38 KiB/token en Q8_0, 3,38 KiB/token en Q4_0). Con 8 GB totales caben los pesos de SB-Q8_0 y 783K tokens de KV agregada; con 24 GB, 3,32M tokens.
+- GPU recomendadas: el autor publica mediciones en DGX Spark GB10. Cualquier GPU con backend CUDA/ROCm/Metal de llama.cpp puede ejecutarlo dado el bajo peso del modelo.
+- Caben en GPU de consumo: si; con 2-3 GB de VRAM para pesos, cualquier GPU de 8 GB o mas (RTX 3060, 4060, 4070, 4090) aloja incluso SB-Q8_0 y un contexto amplio.
+- Despliegue: llama.cpp (`llama-server`) es la via soportada explicitamente, con `-ngl 99 -fa 1 -c 131072 -ctk q8_0 -ctv q8_0 --jinja`. El repositorio declara compatibilidad con endpoints; no se documentan recetas para vLLM, TGI ni Ollama.
+- Latencia y throughput medidos (GB10): 59,2 tok/s base y 86,4 tok/s con draft DSpark en SB-Q8_0; 77,2 tok/s base en SB-IQ3_XXS; pico de 89,6 tok/s con especulacion en SB-Q3_K_XL. No hay datos de latencia de prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Qualidad / velocidad |
-|---|---|---:|---|---|---|
-| LFM3 1.7B SuperBolt GGUF | 1,7B | 256K | other (hereda la del base) | Hugging Face, llama.cpp | KLD Q8_0 = 0,0028; 86,4 tok/s con DSpark en GB10 |
-| LiquidAI/LFM3-1.7B (BF16 original) | 1,7B | 256K | other | Hugging Face | Referencia; sin cuantizar, mayor peso y menor throughput en llama.cpp |
-| Qwen2.5-1.5B-Instruct GGUF (referencia de categoría) | 1,5B | 32K | Apache 2.0 | Hugging Face, llama.cpp, Ollama | No comparable en esta ficha (sin datos en la fuente) |
-| Llama 3.2 1B Instruct GGUF | 1B | 128K | Llama 3.2 Community | Hugging Face, llama.cpp, Ollama | No comparable en esta ficha |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LFM3-1.7B-GGUF (superbolt-labs) | 1,7B | 256K nativos; hasta 3,32M KV agregada en Q8_0 | KLD 0,0028 (Q8_0) y 0,0284 (Q4_K_XL); 86,4 tok/s con DSpark en GB10 | other | GGUF en Hugging Face |
+| LiquidAI/LFM3-1.7B (base BF16) | 1,7B | no disponible en la informacion recibida | referencia BF16 para la verificacion KLD | no disponible | Hugging Face |
+| Otros GGUF de 1-2B para llama.cpp | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa solo puede apoyarse en el propio repositorio, porque la model card no cita benchmarks frente a modelos competidores.
+No se dispone de datos de terceros comparables en la informacion proporcionada; la unica comparacion documentada es contra el modelo base BF16 del que derivan estas cuantizaciones.
 
 ## Limitaciones y advertencias
 
-- Licencia `other` heredada de Liquid AI: revisar los términos de LiquidAI/LFM3-1.7B antes de uso comercial en producción; no se detallan restricciones en la información proporcionada.
-- No hay idiomas documentados ni evaluación multilingüe publicada.
-- No se han publicado resultados de task benchmarks: MMLU, HumanEval y GSM8K no están disponibles, lo que impide afirmar calidad absoluta del modelo base.
-- Las métricas de fidelidad KLD y Top-1 % miden proximidad respecto a BF16 del mismo modelo, no calidad intrínseca: una cuantización con KLD bajo no garantiza mejor rendimiento que otra familia de modelos.
-- El repositorio aparece con 0 descargas y 0 likes y tamaño 0,0 GB en el momento de la consulta; verificar los `SHA256SUMS.txt` antes de confiar en los binarios.
-- El contexto nativo por petición es de 256K; los totales de la columna "KV avail" indican capacidad agregada entre streams concurrentes, no contexto real por petición, y no deben interpretarse como ventana efectiva de 3M tokens.
-- Las cabezas DSpark se distribuyen como archivos separados; sin ellas no se activa la aceleración especulativa y el rendimiento cae significativamente (59,2 tok/s vs 86,4 tok/s en Q8_0 en GB10).
-- La cuantización IQ2_M e IQ2_K_XL pierden fidelidad notoria (KLD 0,33; Top-1 ~77 %), por lo que no se recomiendan para tareas sensibles a errores.
-- Riesgo de alucinación no evaluado; como cualquier modelo de 1.7B, conviene validar salidas en código o tareas factuales.
+- Licencia "other": las condiciones no aparecen en la informacion disponible. Antes de un uso comercial hay que revisar los terminos de la licencia del modelo base LiquidAI/LFM3-1.7B y los de este repositorio.
+- Los niveles de 2 bits (SB-Q2_K_XL con 0,3300 nats y SB-IQ2_M con 0,3353 nats) fueron retirados deliberadamente al superar el umbral de 0,20 nats KLD; por debajo de SB-IQ3_XXS no hay ninguna variante publicada.
+- A partir de SB-Q3_K_XL (0,0976 nats, 87,91 % Top-1 %) y SB-IQ3_XXS (0,1997 nats, 81,88 %), la divergencia respecto a BF16 es apreciable y puede degradar tareas sensibles a precision, como generacion de codigo o calculo.
+- El limite nativo de contexto por peticion es de 256K tokens; las cifras de millones de tokens de KV corresponden a capacidad agregada entre streams concurrentes, no a un unico contexto.
+- El funcionamiento de la decodificacion especulativa depende de cargar las cabezas DSpark con `-md`; sin ellas el rendimiento cae al de generacion base.
+- No hay informacion disponible sobre sesgos, idiomas soportados, tasas de alucinacion ni datos de entrenamiento del modelo base, por lo que no es posible evaluar su comportamiento multilingue ni su robustez fuera del ingles.
+- Las mediciones de rendimiento proceden de una unica plataforma (DGX Spark GB10); en otras GPU o CPU el throughput y el impacto de la especulacion pueden diferir.
+- El uso de `-ctk q8_0 -ctv q8_0` introduce cuantizacion adicional en la KV cache frente a BF16, con el consiguiente riesgo de perdida de precision en contextos muy largos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/superbolt-labs/LFM3-1.7B-GGUF
+- Repositorio GGUF: https://huggingface.co/superbolt-labs/LFM3-1.7B-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Colección SuperBolt Labs LFM3 1.7B: https://huggingface.co/collections/superbolt-labs/lfm3-17b-6b32c48ca44a25c7f9ff8119
-- Repositorio de recetas y lanzadores: https://github.com/superbolt-labs/recipes
-- Recursos embebidos en la model card: `https://huggingface.co/superbolt-labs/LFM3-1.7B-GGUF/resolve/main/assets/overview_light.png`, `quality_frontier_light.png`, `speed_throughput_light.png` (y versiones `_dark.png`)
+- Coleccion de SuperBolt Labs: https://huggingface.co/collections/superbolt-labs/lfm3-17b-6b32c48ca44a25c7f9ff8119
+- Recetas y lanzadores: https://github.com/superbolt-labs/recipes
+- Assets de la model card (calidad y rendimiento): https://huggingface.co/superbolt-labs/LFM3-1.7B-GGUF/resolve/main/assets/quality_frontier_light.png y https://huggingface.co/superbolt-labs/LFM3-1.7B-GGUF/resolve/main/assets/speed_throughput_light.png
+- Recibos de verificacion: `gguf_5domain_kld.json` y `SHA256SUMS.txt` en la raiz del repositorio

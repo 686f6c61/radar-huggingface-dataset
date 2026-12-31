@@ -2,96 +2,95 @@
 
 ## Resumen
 
-Cosmos3-Edge-Policy-P150 es un paquete de despliegue para hardware Tenstorrent p150 del modelo Cosmos3-Edge-Policy-DROID de NVIDIA, un "world action model" orientado a robotica y ajustado sobre el conjunto de datos DROID para el brazo robotico Franka. El autor del paquete es 1c99 y publica los pesos sin modificar del modelo base de NVIDIA, junto con el codigo de servidor propio del modelo y las herramientas de Tenstorrent (tt-cli y tt-model-manager 0.1.0). Se distribuye con un repositorio de 1.0 GB y etiquetas especificas de hardware p150.
+Cosmos3-Edge-Policy-DROID es un world action model de NVIDIA orientado a la manipulacion robotica con el brazo Franka del dataset DROID. El paquete `1c99/cosmos3-edge-policy-p150` publicado por el usuario 1c99 no modifica los pesos originales: los reempaqueta para ejecutarse en hardware Tenstorrent p150 mediante el servidor HTTP propio del modelo y el gestor `tt-model-manager` 0.1.0 (esquema de manifiesto 5.1).
 
-El modelo resuelve un problema concreto de robotica: dado un prompt de tarea y una observacion multimodal (imagenes de tres camaras, posicion articular y estado del gripper), genera un bloque de 32 pasos de acciones a 15 Hz (posiciones articulares absolutas y comandos de gripper) y, opcionalmente, un video imaginado del rollout de 33 fotogramas. La arquitectura combina dos torres transformer de 28 capas y 1.4B de parametros cada una que comparten cada capa de atencion; una torre de comprension lee el prompt y otra de generacion denoisa conjuntamente video y acciones mediante flow matching.
+El modelo combina dos torres transformer de 28 capas y 1.4B parametros cada una (2.8B totales) que comparten todas las capas de atencion. La torre de comprension procesa el prompt de la tarea y la torre de generacion desruidiza conjuntamente un video de 33 fotogramas (los siguientes 2.2 segundos, con latentes de Wan2.2) y 33 filas de acciones, en 4 pasos de flow matching UniPC con classifier-free guidance de 3.0. La salida es un chunk de 32 pasos de posiciones articulares absolutas y comandos de pinza a 15 Hz.
 
-Es relevante ahora porque permite evaluar y reproducir la politica DROID de NVIDIA sobre aceleradores Tenstorrent p150, con dos perfiles de servicio (fast y accurate) documentados y un servidor HTTP propio explicito para `/predict`, `/rollout`, `/health` e `/info`, no para chat. El paquete esta pensado para investigacion en aprendizaje de robots, no para control real de robots cerca de personas sin un stack de seguridad completo.
+Es relevante porque permite ejecutar una politica robotica de NVIDIA sobre aceleradores Tenstorrent, con perfiles de servicio seleccionables (`fast` y `accurate`) que ajustan precision numerica a latencia, y porque expone tanto las acciones como el video imaginado del rollout para analisis e investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de dos torres (comprension y generacion) de 28 capas cada una, 1.4B parametros por torre, atencion compartida entre torres; denoising conjunto de video y acciones con flow matching UniPC y latentes Wan2.2 |
-| Parametros totales | 1.4B por torre (2.8B en total) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos en bf16 (dtype del checkpoint base); perfiles fast y accurate con matmuls HiFi2/HiFi4 y acumulacion fp32 en Tenstorrent p150 |
-| Idiomas soportados | No disponibles |
-| Licencia | OpenMDW License 1.1 (license_name: openmdw-license-1.1) |
-| Formato de pesos | Pesos de nvidia/Cosmos3-Edge-Policy-DROID (acdc72b2dec7057255a43b9a9c35f8e1d5bd69ab) descargados del cache de Hugging Face; formato concreto no disponible |
+| Arquitectura | Doble torre transformer (28 capas cada una) con capas de atencion compartidas; torre de comprension y torre de generacion; difusion por flow matching UniPC sobre latentes de video Wan2.2 |
+| Parametros totales | 2.8B (dos torres de 1.4B cada una) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | bf16 para pesos; fp32 en el residual stream y en las partes de host; perfil `fast` con matmuls HiFi2 y perfil `accurate` con matmuls HiFi4 y acumulacion fp32 |
+| Idiomas soportados | no disponible (entrada textual limitada al prompt de tarea) |
+| Licencia | OpenMDW License 1.1 (`license: other`, `license_name: openmdw-license-1.1`) |
+| Formato de pesos | safetensors del checkpoint `nvidia/Cosmos3-Edge-Policy-DROID` (commit acdc72b2dec7057255a43b9a9c35f8e1d5bd69ab), descargados aparte de la imagen Docker |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Cosmos3-Edge-Policy-DROID de NVIDIA: dos torres transformer de 28 capas y 1.4B parametros cada una que comparten cada capa de atencion. La torre de comprension procesa el prompt de tarea y la torre de generacion denoisa conjuntamente un video de 33 fotogramas (los 2.2 segundos siguientes, con latentes Wan2.2) y 33 filas de acciones. El proceso usa flow matching con 4 pasos de UniPC y classifier-free guidance de 3.0. La observacion de entrada es una composicion de 640x540 con la camara de muneca arriba y las dos camaras exteriores debajo, a mitad de tamano, junto con las 7 posiciones articulares, la posicion del gripper y la tarea.
+La arquitectura es un world action model con dos torres transformer de 28 capas y 1.4B de parametros cada una que comparten todas las capas de atencion. La torre de comprension lee el prompt de la tarea; la torre de generacion desruidiza a la vez un video de 33 fotogramas que cubre los siguientes 2.2 segundos y 33 filas de acciones. El proceso de generacion usa flow matching UniPC con 4 pasos y classifier-free guidance de 3.0, y trabaja sobre latentes de Wan2.2.
 
-El paquete de 1c99 no modifica los pesos del modelo base; anade el codigo de servidor y los perfiles de despliegue para Tenstorrent p150. Segun la model card, el codigo sigue el cosmos-framework de NVIDIA y su port a diffusers. El perfil `fast` usa pesos bf16, matmuls HiFi2 con acumulacion fp32, SDPA con exponencial aproximada y rope en bf16, con residual stream en fp32. El perfil `accurate` (por defecto) usa matmuls HiFi4 y SDPA con acumulacion fp32, exponencial exacta, y rope y residual stream en fp32. No hay informacion disponible sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO en la documentacion proporcionada.
+La entrada es una observacion unica: una imagen compuesta de 640x540 con la camara de muneca arriba y las dos camaras exteriores abajo, las 7 posiciones articulares, la posicion de la pinza y el texto de la tarea. La salida es un chunk de 32 pasos de posiciones articulares absolutas y comandos de pinza a 15 Hz, y de forma opcional el video imaginado del rollout. No se proporcionan en la informacion disponible datos sobre volumen o composicion del conjunto de entrenamiento, ni sobre uso de RLHF o DPO; la model card remite a la ficha original de NVIDIA para datos de entrenamiento y evaluacion.
 
 ## Capacidades
 
-- Generacion de bloques de accion de 32 pasos a 15 Hz: 7 posiciones articulares absolutas en radianes y posicion del gripper por paso.
-- Generacion condicionada por prompt de tarea, 3 camaras (muneca, exterior_1, exterior_2), posicion articular de 7 grados de libertad y posicion del gripper.
-- Generacion de video imaginado del rollout: 33 fotogramas de 528x640 mediante el endpoint `/rollout`, con decodificacion en host.
-- Control de aleatoriedad mediante `seed`: la misma semilla produce el mismo bloque de acciones.
-- Soporte de dos perfiles de precision en p150: `fast` y `accurate` (por defecto).
-- Servidor HTTP propio con endpoints `/predict`, `/rollout`, `/health` e `/info`; no es una API compatible con OpenAI.
-- No se documentan capacidades de chat, tool calling, agentes, vision general, audio ni multilingueismo; el pipeline es `robotics`.
-- Entrada alternativa de imagen compuesta unica en lugar de las tres camaras separadas, redimensionada a 640x540 si es necesario.
+- Generacion de acciones roboticas: produce chunks de 32 pasos con 7 posiciones articulares (radianes) y posicion de pinza a 15 Hz.
+- Imagined rollout opcional: mediante `POST /rollout` devuelve un video de 33 fotogramas (528x640) que incluye la observacion inicial.
+- Condicionamiento multimodal de entrada: tres camaras DROID (muñeca, exterior_1, exterior_2) o una imagen compuesta, mas estado articular, pinza y prompt de tarea.
+- Control por semilla: el parametro `seed` fija el ruido y hace determinista el chunk generado.
+- Perfiles de servicio: `fast` (matmuls HiFi2, exponencial aproximada, rope en bf16) y `accurate` (por defecto; matmuls HiFi4, exponencial exacta, rope y residual stream en fp32).
+- Servidor HTTP propio con endpoints `POST /predict`, `POST /rollout`, `GET /health` y `GET /info`; no es una API compatible con OpenAI.
+- Codigos de error definidos: 400 para imagenes no decodificables, 413 para imagenes demasiado grandes, 422 para campos ausentes o mal formados, 503 mientras carga el modelo y 500 para chunks no finitos.
+- No dispone de tool calling, function calling, modo de razonamiento ni capacidades multilingues documentadas.
 
 ## Casos de uso
 
-- Evaluacion de la politica DROID sobre observaciones grabadas de DROID: se envia una observacion held-out (el paquete incluye `droid_000016_0058` con JSON y tres PNG) a `/predict` para obtener el bloque de 32 acciones y compararlo con otras politicas o con registros de referencia.
-- Estudio de rollouts imaginados: se usa `/rollout` con la misma observacion y semilla para obtener los 33 fotogramas de video, de modo que un investigador puede analizar si la trayectoria visual imaginada es coherente con las acciones generadas.
-- Benchmark reproducido sobre p150: el paquete fija los pesos en el commit `acdc72b2dec7057255a43b9a9c35f8e1d5bd69ab` de nvidia/Cosmos3-Edge-Policy-DROID y el perfil de precision, lo que permite comparar latencias y salidas entre ejecuciones.
-- Comparacion de perfiles fast frente a accurate: el mismo payload y la misma semilla pueden enviarse a ambos perfiles para medir el efecto de HiFi2 frente a HiFi4 en las acciones y los tiempos (`timing_ms` en la respuesta).
-- Simulacion de tareas de manipulacion con el brazo Franka en DROID: se compone la entrada de camaras (muneca arriba, dos exteriores debajo) y se usa el prompt de tarea para obtener el chunk de acciones, util en estudios de imitacion dentro de entornos simulados.
-- Analisis de sensibilidad al prompt y a la semilla: variando `prompt` y `seed` en `/predict` se puede estudiar la dispersion de las acciones generadas para una misma observacion sin reentrenar el modelo.
-- Integracion en pipelines de evaluacion offline: el cliente `code/tt_cosmos3_policy/server/client.py` puede generar el cuerpo JSON (`--out req.json`) sin enviarlo, lo que facilita construir lotes de pruebas o revisar el payload antes de ejecutar en p150.
+- Investigacion en aprendizaje robotico con observaciones DROID grabadas o simuladas: se envia una observacion al endpoint `/predict` y se compara el chunk de acciones con el de otras politicas sobre las mismas entradas.
+- Analisis de rollouts imaginados: usando `/rollout` se obtiene el video de 2.2 segundos que el modelo anticipa, util para estudiar la coherencia entre accion y prediccion visual antes de ejecutar nada.
+- Evaluacion comparativa de precisiones: los perfiles `fast` y `accurate` permiten medir el impacto de HiFi2 frente a HiFi4 y de la exponencial aproximada en la calidad del chunk y en el tiempo de respuesta.
+- Reproduccion determinista de experimentos: fijando `seed` se obtiene siempre el mismo chunk para la misma observacion, lo que facilita la depuracion y la comparacion entre configuraciones.
+- Docencia y formacion en politicas de accion: el modelo sirve para explicar como un world action model desruidiza video y acciones conjuntamente a partir de latentes Wan2.2 y flow matching UniPC.
+- Integracion en pipelines de investigacion con Tenstorrent: el servidor HTTP en el puerto 20000 permite que scripts de evaluacion consuman el modelo mediante peticiones JSON, con cliente de referencia en `code/tt_cosmos3_policy/server/client.py`.
+- Pruebas de portabilidad de pesos: al no modificar los pesos originales, el paquete sirve para validar el empaquetado de `tt-model-manager` frente al checkpoint de NVIDIA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el benchmark RoboLab en la model card original de nvidia/Cosmos3-Edge-Policy-DROID, pero no incluye cifras de resultados.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona el benchmark RoboLab pero remite a la ficha original de `nvidia/Cosmos3-Edge-Policy-DROID` para las cifras de evaluacion. Los unicos datos de rendimiento aportados son cualitativos: la primera puesta en marcha compila kernels para el dispositivo y tarda varios minutos, y la decodificacion del video de `/rollout` en CPU tarda decenas de segundos. El entorno de pruebas declarado es un PC con AMD Ryzen 7 9700X, ASRock B850M, 64 GB DDR5, Tenstorrent p150a por PCIe Gen5 x16, Ubuntu 24.04.5 y tt-metal 18b718f8.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Tenstorrent p150 (la model card cita un equipo de pruebas con Tenstorrent p150a por PCIe Gen5 x16, AMD Ryzen 7 9700X, ASRock B850M, 64 GB DDR5 y Ubuntu 24.04.5 con tt-metal 18b718f8).
-- Memoria de acelerador estimada: no disponible en la informacion proporcionada.
-- GPU consumer: el paquete esta preparado para Tenstorrent p150 y no se documenta soporte en GPU NVIDIA o AMD.
-- Despliegue: `tt serve 1c99/cosmos3-edge-policy-p150` (con Tenstorrent CLI, `uv tool install tenstorrent`) o `tt-model serve 1c99/cosmos3-edge-policy-p150` sin tt-cli; requiere Docker y descarga la imagen Docker mas los pesos de nvidia/Cosmos3-Edge-Policy-DROID en el cache de Hugging Face.
-- Puertos y arranque: el servidor escucha en el puerto 20000 o en el siguiente libre; la primera ejecucion compila kernels para el dispositivo y tarda varios minutos; el servidor esta listo cuando registra `Application startup complete`.
-- Perfiles: `fast` (bf16, HiFi2, SDPA con exponencial aproximada, rope bf16, residual fp32) y `accurate` por defecto (bf16, HiFi4, SDPA con acumulacion fp32 y exponencial exacta, rope y residual fp32).
-- Latencia y throughput: la respuesta incluye `timing_ms` con `model_call` y `total`, pero no se publican valores numericos; la decodificacion del video imaginado de `/rollout` tarda decenas de segundos en CPU.
+- Acelerador obligatorio: Tenstorrent p150 (malla P150). No se documenta ejecucion en GPU NVIDIA ni AMD.
+- Memoria: no disponible la VRAM equivalente; el paquete ocupa 1.0 GB en el repositorio y descarga los pesos originales de `nvidia/Cosmos3-Edge-Policy-DROID` en el cache de Hugging Face.
+- No cabe en GPU de consumo: el modelo depende de tt-metal y del hardware p150.
+- Despliegue: `tt serve 1c99/cosmos3-edge-policy-p150` con Tenstorrent CLI (`uv tool install tenstorrent`) y Docker, o bien `tt-model serve 1c99/cosmos3-edge-policy-p150` sin tt-cli.
+- Servidor: HTTP propio en el puerto 20000 (o el siguiente libre), listo cuando el log muestra `Application startup complete`.
+- Latencia y throughput: no disponibles de forma numerica; la respuesta incluye un campo `timing_ms` con `model_call` y `total`, y el codigo de estado 503 indica que el modelo sigue cargando.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Pipeline | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 1c99/cosmos3-edge-policy-p150 | 2 x 1.4B (dos torres) | No disponible | robotics | OpenMDW 1.1 | Hugging Face, 0 descargas y 0 likes en la informacion disponible; requiere p150 |
-| nvidia/Cosmos3-Edge-Policy-DROID | 2 x 1.4B (dos torres), segun la model card citada | No disponible | robotics | OpenMDW 1.1, segun el enlace de licencia | Modelo base en Hugging Face; pesos en el commit acdc72b2dec7057255a43b9a9c35f8e1d5bd69ab |
-| Otras politicas de robotica comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| 1c99/cosmos3-edge-policy-p150 | 2.8B (dos torres de 1.4B) | no disponible | sin benchmarks en la informacion; remite a RoboLab del modelo base | OpenMDW License 1.1 | Tenstorrent p150, servidor HTTP propio |
+| nvidia/Cosmos3-Edge-Policy-DROID | 2.8B (dos torres de 1.4B) | no disponible | resultados de RoboLab en su ficha original | OpenMDW License 1.1 | referencia upstream; pesos sin modificar |
+| Otros modelos de politica robotica DROID | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica alternativa identificada en la informacion es el modelo base de NVIDIA, del que este paquete hereda los pesos sin modificar y al que anade el empaquetado para Tenstorrent p150. No hay datos de benchmarks para comparar rendimiento entre ambos.
+No se dispone en la informacion de otros modelos comparables de la misma categoria con datos verificables. La diferencia clave frente al modelo base es solo el entorno de ejecucion: los pesos son identicos y el paquete anade el servidor y los perfiles de servicio para p150.
 
 ## Limitaciones y advertencias
 
-- Uso previsto limitado a investigacion en aprendizaje de robots: la model card indica explicitamente que no debe usarse para controlar un robot cerca de personas sin las salvaguardas de un stack de robot real.
-- Los pesos no estan modificados respecto a nvidia/Cosmos3-Edge-Policy-DROID; el paquete solo aporta el servidor y los perfiles de despliegue para p150.
-- La API no es compatible con OpenAI: los formatos de peticion y respuesta son propios del modelo, lo que impide conectarlo directamente a clientes de chat genericos.
-- Dependencia fuerte de hardware y software: requiere Tenstorrent p150, Docker, tt-cli o tt-model, y tt-metal; no se documenta ejecucion en GPU convencional.
-- Riesgos de alucinacion y sesgos: no se documentan en la informacion disponible, pero al tratarse de un modelo generativo de acciones y video existe el riesgo de acciones o rollouts imaginados no fiables; no hay datos de evaluacion publicados aqui para cuantificarlo.
-- La decodificacion del video de `/rollout` en el host tarda decenas de segundos en CPU, lo que limita su uso en bucles de tiempo real.
-- Codigos de error documentados: 400 para imagenes no decodificables, 413 para imagenes sobresalientes de tamano, 422 para campos ausentes o mal formados, 503 mientras carga el modelo y 500 para un chunk no finito.
-- Licencia OpenMDW License 1.1: las condiciones de uso comercial no se detallan en la informacion proporcionada; conviene revisar el enlace de licencia del modelo base antes de usarlo en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin evidencia de adopcion ni de mantencion a largo plazo.
-- Idiomas soportados y longitud de contexto no disponibles, por lo que no se puede evaluar el comportamiento multilingue ni entradas de prompt largas.
+- Uso previsto restringido: la model card indica explicitamente que es para investigacion en robotica con observaciones DROID grabadas o simuladas, no para un robot real ni para usos peligrosos.
+- Sin soporte de chat ni API compatible con OpenAI: los formatos de peticion y respuesta son propios del modelo y no se puede conectar directamente a clientes estandar.
+- Sin benchmarks publicados en este paquete: no hay numeros propios de calidad de accion ni de tiempo de inferencia comparables con otras implementaciones.
+- Latencia de arranque elevada: la primera ejecucion compila kernels durante varios minutos y el modelo devuelve 503 mientras carga.
+- Coste de `/rollout`: la decodificacion del video de 33 fotogramas se hace en host y tarda decenas de segundos en CPU.
+- Dependencia de hardware propietario: requiere Tenstorrent p150, Docker y las utilidades `tt` o `tt-model`; no hay ruta documentada para GPU convencional.
+- Restricciones de licencia: OpenMDW License 1.1; deben revisarse los terminos del modelo base `nvidia/Cosmos3-Edge-Policy-DROID` antes de cualquier uso comercial.
+- Determinismo limitado por perfil: el perfil `fast` usa exponencial aproximada y rope en bf16, por lo que los resultados pueden diferir del perfil `accurate`.
+- Sesgos y alucinaciones: no hay informacion disponible sobre sesgos del modelo; al ser un modelo de accion y video, el riesgo principal documentado es la generacion de un chunk no finito, que el servidor devuelve como error 500.
+- Idiomas e idioma de prompts: no se documenta soporte multilingue; el prompt de tarea se asume en ingles por procedencia del dataset DROID.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta, actualizado el 2026-12-31: empaquetado reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1c99/cosmos3-edge-policy-p150
+- Repositorio en Hugging Face: https://huggingface.co/1c99/cosmos3-edge-policy-p150
 - Modelo base: https://huggingface.co/nvidia/Cosmos3-Edge-Policy-DROID
-- Licencia (enlace del modelo base): https://huggingface.co/nvidia/Cosmos3-Edge-Policy-DROID
-- Repositorio NVIDIA cosmos-framework: https://github.com/NVIDIA/cosmos-framework
-- Tenstorrent tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Tenstorrent CLI y prerrequisitos: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
-- Cliente de ejemplo del servidor: https://huggingface.co/1c99/cosmos3-edge-policy-p150/resolve/main/code/tt_cosmos3_policy/server/client.py
-- Observacion de ejemplo (JSON): https://huggingface.co/1c99/cosmos3-edge-policy-p150/resolve/main/code/tt_cosmos3_policy/samples/droid_000016_0058.json
+- Licencia (referenciada al modelo base): https://huggingface.co/nvidia/Cosmos3-Edge-Policy-DROID
+- Framework de cosmos: https://github.com/NVIDIA/cosmos-framework
+- Gestor de empaquetado tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Prerequisitos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Cliente de ejemplo y muestras: https://huggingface.co/1c99/cosmos3-edge-policy-p150/tree/main/code/tt_cosmos3_policy

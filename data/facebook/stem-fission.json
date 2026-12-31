@@ -20,9 +20,9 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 333,
+  "likes": 368,
   "downloads_30d": 0,
-  "trending_score": 237,
+  "trending_score": 270,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 9545675060,
@@ -43,27 +43,27 @@
     {
       "title": "Facebook - Connexion ou inscription",
       "url": "https://fr-fr.facebook.com/",
-      "snippet": "Créez un compte ou connectez-vous à Facebook. Connectez-vous avec vos amis, la famille et d’autres connaissances. Partagez …Read more"
+      "snippet": "Créez un compte ou connectez-vous à Facebook. Connectez-vous avec vos amis, la famille et d’autres connaissances. Partagez …"
     },
     {
       "title": "Facebook - log in or sign up",
       "url": "https://www.facebook.com/",
-      "snippet": "Create an account or log into Facebook. Connect with friends, family and other people you know. Share photos and videos, send …Read more"
+      "snippet": "Create an account or log into Facebook. Connect with friends, family and other people you know. Share photos and videos, send …"
+    },
+    {
+      "title": "Log into Facebook",
+      "url": "https://www.facebook.com/login.php/",
+      "snippet": "Log into Facebook to start sharing and connecting with your friends, family, and people you know."
     },
     {
       "title": "Facebook",
       "url": "https://l.facebook.com/facebook/",
-      "snippet": "2 hours ago · Finding our rhythm in the park and our people on Facebook. 💃 Emma Sutton-Williams is back on Facebook, sharing …Read more"
+      "snippet": "1 day ago · Today, we're starting to roll out our most significant protections for teens and parents on Instagram and Facebook to …"
     },
     {
-      "title": "Facebook",
-      "url": "https://www.facebook.com/%F0%9D%91%AA%F0%9D%92%90%F0%9D%92%8E%F0%9D%92%91%F0%9D%92%82%F0%9D%92%8F%F0%9D%92%9A-%F0%9D%92%",
-      "snippet": "Connect with friends, share updates, and discover content on Facebook."
-    },
-    {
-      "title": "Find your account | Facebook",
-      "url": "https://upload.facebook.com/login/identify/",
-      "snippet": "Enter your mobile number or email. Mobile number or email"
+      "title": "Sign Up for Facebook",
+      "url": "https://secure.facebook.com/r.php/?entry_point=login",
+      "snippet": "Sign up for Facebook and find your friends. Create an account to start sharing photos and updates with people you know. It's easy to …"
     }
   ]
 }

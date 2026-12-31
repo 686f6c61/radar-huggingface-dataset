@@ -2,99 +2,104 @@
 
 ## Resumen
 
-DreamDraw es un generador nativo de ilustraciones vectoriales desarrollado por leobk (LBK888). A partir de una instrucción en inglés produce un SVG por capas y editable, compuesto por formas vectoriales de color plano. El modelo genera los trazados (paths) vectoriales directamente mediante rectified flow, sin emplear en ningún momento imágenes raster, trazado automático ni plantillas de dibujo.
+DreamDraw v40 es un generador nativo de ilustraciones vectoriales desarrollado por leobk. A partir de un prompt en ingles produce un SVG por capas y editable, compuesto por formas vectoriales de color plano. El modelo es un transformer de 420,5 M de parametros con equivariancia a permutaciones que genera directamente las trayectorias vectoriales mediante rectified flow (flujo rectificado), sin imagen raster intermedia, sin trazado y sin plantillas de dibujo en tiempo de generacion.
 
-Se trata de un transformer de 420,5 millones de parámetros con simetría de permutación sobre el conjunto de trazados y 24 bloques, condicionado mediante adaLN-single y atención cruzada a los tokens de texto de CLIP ViT-B/32. La versión publicada, v40, es la evaluada en el paper asociado (arXiv:2505.10558) y se obtuvo afinando la versión de desarrollo v37-LE durante 20.000 pasos adicionales sobre datos depurados y parcialmente reetiquetados. El repositorio ocupa 3,4 GB y se distribuye bajo licencia CC-BY-4.0.
+Su relevancia radica en que el resultado no es un mapa de bits sino un conjunto de formas seleccionables y editables con capas de profundidad, algo que los modelos texto-a-imagen convencionales no ofrecen de forma nativa. La release v40 corresponde a la version evaluada en el articulo arXiv:2612.48847 y fue ajustada durante 20k pasos sobre datos limpios con subtitulos largos, lo que mejora los prompts detallados frente a su version padre v37-LE.
 
-Su relevancia actual radica en que propone una alternativa a los pipelines habituales de «texto a SVG» (generar raster y vectorizar offline), que dependen de un modelo de difusión pesado más un trazador. DreamDraw resuelve la generación en un único modelo de 420 M de parámetros que cabe en CPU (unos 40 segundos por dibujo con la configuración por defecto) y que produce SVG estructurado y editable en lugar de trazados fruto de un vectorizador.
+El proyecto incluye codigo abierto, un estudio web local y una demo en Hugging Face Spaces. Se publica bajo licencia CC-BY-4.0 y el modelo se distribuye en safetensors en fp32 con un repo de 3,4 GB.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de 24 bloques con simetría de permutación, anchura 1024, 16 cabezas, condicionamiento adaLN-single y atención cruzada a tokens CLIP; sin embeddings posicionales sobre el conjunto de trazados |
-| Parámetros totales | 420.468.811 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (condicionado por los tokens de prompt de CLIP ViT-B/32; no se especifica ventana numérica) |
-| Tipos de cuantización | No disponible (los pesos se publican en fp32) |
-| Idiomas soportados | No disponible (la model card indica prompts en inglés) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (`model.safetensors`, EMA en fp32, 1,68 GB; `count_prior.safetensors`; `codec.npz`) |
+| Arquitectura | Transformer de 24 bloques, ancho 1024, 16 cabezas, adaLN-single, cross-attention a tokens CLIP, sin embeddings posicionales sobre el conjunto de paths (equivariante a permutaciones) |
+| Parametros totales | 420.468.811 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (condicionado por tokens de prompt CLIP ViT-B/32) |
+| Tipos de cuantizacion | no disponible; pesos publicados en fp32 |
+| Idiomas soportados | no disponibles (prompts en ingles segun la model card) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | safetensors (model.safetensors fp32, 1,68 GB; count_prior.safetensors; codec.npz) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de 24 bloques y anchura 1024 con 16 cabezas que opera sobre un conjunto de tokens de trazado. Cada token tiene 75 dimensiones: existencia, relleno o trazo, abierto o cerrado; centro, logaritmo del tamaño, logaritmo del ancho y color RGB; 64 coeficientes de forma en espacio PCA y una capa de profundidad. Un prior aprendido (`count_prior.safetensors`) decide el número de trazados, hasta un máximo de 256, y un códec PCA de 64 puntos y 64 modos reconstruye la forma de cada trazado. La generación se realiza por rectified flow con 60 pasos Euler y classifier-free guidance 6; por defecto se muestrean 4 candidatos y se elige el de mayor similitud CLIP tras renderizar sus propios vectores.
+DreamDraw es un transformer de 24 bloques y anchura 1024 con 16 cabezas, condicionado mediante adaLN-single y cross-attention sobre los tokens del prompt de OpenAI CLIP ViT-B/32 (`ViT-B-32-quickgelu`, `openai`). No emplea embeddings posicionales sobre el conjunto de paths, lo que le confiere equivariancia a permutaciones: el orden de las formas no afecta al resultado. Cada path se representa como un token de 75 dimensiones que codifica existencia, tipo de relleno o trazo, apertura o cierre, centro, logaritmo de tamano, logaritmo de anchura, color RGB, 64 coeficientes PCA de forma y una capa de profundidad. Un prior aprendido (`count_prior.safetensors`) decide el numero de paths, hasta 256. La generacion se realiza por rectified flow con 60 pasos Euler y classifier-free guidance 6, produciendo 4 candidatos que se ordenan por similitud CLIP de su propio render vectorial.
 
-El entrenamiento se hizo desde cero durante 100.000 pasos sobre un conjunto limpio (v32c-L), seguido de seis ajustes finos con 100.000 pasos en total sobre imágenes añadidas de conceptos dibujados mal o no dibujados (personas, lugares, banderas, festividades y comida; asignaturas escolares; oficios y lugares de trabajo; redibujados de conceptos incorrectos), lo que produjo v37-LE. La versión v40 añade 20.000 pasos sobre una versión depurada y parcialmente reetiquetada de esos datos, con algunas imágenes revisadas de temas taiwaneses. En los últimos ajustes, el 30 % de cada lote se extrajo del último 20 % de la trayectoria de denoising y, desde v37-LE, otro 10 % del primer 10 %. El split de entrenamiento contiene 84.873 imágenes con hasta tres niveles de detalle, 265.580 filas con leyenda corta y 151.427 filas con leyenda larga ampliada («título, con ...») generada offline por Qwen3-VL-8B. El 99,8 % de las filas corresponde a imágenes generadas por Z-Image-Turbo (Apache-2.0) y vectorizadas offline; el resto son 517 dibujos CC0 de Openclipart. Cada fila registra profesor, prompt, semilla y licencia.
+El entrenamiento parte de cero durante 100k pasos sobre el conjunto de datos limpio v32c-L, seguido de seis ajustes finos (100k pasos en total) sobre conceptos problematicos (personas, lugares, banderas, festividades, comida, materias escolares, oficios y redibujados). La v40 anade 20k pasos sobre datos limpios y parcialmente reetiquetados. El split de entrenamiento contiene 84.873 imagenes con hasta tres niveles de detalle: 265.580 filas con subtitulo corto y 151.427 filas con subtitulo largo generado offline por Qwen3-VL-8B. El 99,8 % de las filas proceden de imagenes generadas por Z-Image-Turbo (Apache-2.0) vectorizadas offline; el resto son 517 dibujos CC0 de Openclipart. Los ultimos ajustes muestrean el 30 % de cada lote en el ultimo 20 % de la trayectoria de denoising y, desde v37-LE, otro 10 % en el primer 10 %.
 
 ## Capacidades
 
-- Generación de texto a SVG: produce ilustraciones vectoriales por capas y editables con formas de color plano a partir de prompts en inglés.
-- Generación directa de trazados: no se apoya en imágenes raster, trazado automático ni plantillas en tiempo de generación.
-- Control del número de trazados mediante un prior aprendido (hasta 256).
-- Muestreo con múltiples candidatos y selección por similitud CLIP del render vectorial propio.
-- Encuadre automático: si el dibujo se sale del lienzo se reduce (hasta un mínimo del 80 %) y se desplaza sin evaluación extra del modelo (`"fit_frame": true`); se puede desactivar con `--no-fit-frame`.
-- Eliminación de motas o elementos extraviados.
-- Prompts largos y detallados: la versión v40 obtiene mejores resultados que v37-LE con descripciones largas, con un 29 % de dibujos claros frente al 17 % en 120 frases no vistas.
-- Temáticas cubiertas: animales, objetos y comida, lugares, asuntos escolares, oficios y lugares de trabajo, banderas, festividades y temas taiwaneses revisados.
-- Tool calling, agentes, razonamiento multi-paso, visión, audio y modo de razonamiento: no disponibles (el modelo es exclusivamente generativo de SVG).
+- Generacion de ilustraciones vectoriales SVG por capas y editables a partir de texto en ingles.
+- Salida compuesta por formas de color plano con capa de profundidad y hasta 256 paths.
+- Control por prompt de partes, conteos y posiciones segun la model card (aunque la mejora en el seguimiento de partes no es medible segun la evaluacion).
+- Ranking interno de candidatos mediante similitud CLIP del render vectorial.
+- Ajuste de encuadre (`fit_frame`) para reescalar y recolocar dibujos que sobresalen del lienzo, sin evaluacion extra del modelo.
+- Eliminacion de motas o especks dispersos.
+- Modo estudio web local (`python -m dreamdraw studio`).
+- No dispone de tool calling, agentes, vision de entrada ni capacidades de audio segun la informacion disponible.
 
 ## Casos de uso
 
-- Generación de ilustraciones para documentación técnica y blogs: el modelo entrega SVG por capas y editable, de modo que un equipo de diseño puede recolorear, mover o eliminar trazados sin volver a pasar por un vectorizador.
-- Iconografía y pictogramas bajo demanda: los prompts del tipo icono de MMSVG-Bench alcanzan un 30 % de dibujos claros, suficiente para generar variantes y filtrarlas manualmente en catálogos de iconos internos.
-- Prototipado de logotipos y marcas: el formato vectorial y los colores planos permiten iterar sobre bocetos rápidos antes de llevar la idea a una herramienta de diseño vectorial.
-- Generación de material gráfico en pipelines de contenido: al ejecutarse en CPU en unos 40 segundos por dibujo con la configuración por defecto, se puede integrar en procesos batch nocturnos sin GPU dedicada.
-- Aplicaciones educativas y de material didáctico: los ajustes finos cubren asignaturas escolares, oficios y lugares de trabajo, lo que permite ilustrar fichas y presentaciones con SVG ligeros y escalables.
-- Redibujado y corrección de conceptos: el historial de ajustes finos sobre conceptos mal dibujados permite usar el modelo como base para mejoras dirigidas mediante fine-tuning con datos propios etiquetados.
-- Herramientas de edición vectorial asistida: al exponer trazados, capas de profundidad y coeficientes PCA, se puede integrar en editores que permitan modificar partes concretas del SVG generado.
+- Ilustracionespara documentacion tecnica: generar iconos y diagramas vectoriales editables que despues se ajustan manualmente en Inkscape o Illustrator, algo imposible con salidas raster.
+- Creacion de assets para UI y videojuegos: la salida SVG por capas permite exportar formas individuales y recolorear directamente en pipelines de diseno.
+- Prototipado rapido de infografias: a partir de prompts largos y descriptivos, obtener composiciones de formas planas como punto de partida editable.
+- Generacion de material escolar o divulgativo: ilustraciones de conceptos simples (animales, objetos, comida) con color plano y bordes limpios, faciles de imprimir o escalar sin perdida.
+- Automatizacion editorial en CMS: integracion en un flujo que convierta descripciones de articulos en SVG ligeros que pesan menos que imagenes raster y son responsive.
+- Educacion en graficos vectoriales: usar las salidas por capas como ejemplos de composicion de formas y colores para ensenar diseno vectorial.
+- Aplicaciones con restricciones de almacenamiento: los SVG generados ocupan mucho menos que sus equivalentes raster, adecuados para catalogo o apps moviles.
+- Generacion local sin GPU: segun la model card, el modelo puede ejecutarse en CPU en torno a 40 s por dibujo con la configuracion por defecto (4 candidatos x 60 pasos), lo que facilita uso en entornos sin acelerador.
 
 ## Benchmarks y rendimiento
 
-Porcentaje de dibujos juzgados claros por un juez de visión-lenguaje (Qwen3-VL-8B):
+La model card incluye evaluaciones comparativas pero la tabla de benchmarks aparece truncada en la informacion disponible. Los datos explicitos son los siguientes:
 
-| Conjunto | DreamDraw v40 | v37-LE (parent) | OmniSVG-8B | Teacher + vectorizer (offline) |
+| Evaluacion | DreamDraw v40 | v37-LE (padre) | OmniSVG-8B | Teacher + ... |
 |---|---|---|---|---|
-| Suite propia de 174 imágenes de temas cotidianos | 86 % | 86 % | 18 % | 91 % |
-| Prompts de MMSVG-Bench (300) | 32 % | 27 % | 15 % | 70 % |
-| – 150 prompts de ilustración | 34 % | 27 % | 3 % | 67 % |
-| – 150 prompts de icono | 30 % | 28 % | 27 % | 73 % |
+| Preferencia en test ciego de 180 pares | 29 preferencias | 16 preferencias | no disponible | no disponible |
+| Prompts largos (120 frases no vistas), claridad segun juez Qwen3-VL-8B | 29 % claros | 17 % claros | no disponible | no disponible |
+| Prompts cortos (448), claridad segun juez Qwen3-VL-8B | 40 % claros | 39 % claros | no disponible | no disponible |
+| Prompts largos (40), test ciego | 14 preferencias | 3 preferencias (p = .013) | no disponible | no disponible |
+| Prompts cortos (140), test ciego | 15 preferencias | 13 preferencias | no disponible | no disponible |
 
-Prueba ciega por pares de v40 frente a v37-LE: 180 pares, preferencia por v40 en 29 casos frente a 16 para v37-LE (p = 0,07); 135 pares fueron «igual» o «ninguno». En 40 prompts largos, 14 frente a 3 (p = 0,013); en 140 prompts cortos, 15 frente a 13. Con 448 prompts cortos, el juez consideró claros el 40 % de los dibujos de v40 frente al 39 % de v37-LE.
+Ademas, la model card reporta que el ajuste de encuadre redujo los dibujos que tocan el borde del lienzo de 44 a 13 en un test ciego de 48 pares. El articulo arXiv:2612.48847 contiene los demas sistemas y los intervalos de confianza, no disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; los pesos se publican en fp32 (1,68 GB para `model.safetensors`), por lo que la huella en memoria se sitúa en ese orden más las activaciones y el codificador de texto CLIP ViT-B/32.
-- GPU recomendadas: la model card solo indica que se puede ejecutar con `--device cuda`; no detalla modelos concretos (A100, H100, RTX 4090, etc.).
-- Ejecución en CPU: sí, alrededor de 40 segundos por dibujo con la configuración por defecto (4 candidatos × 60 pasos). No se indica si cabe en GPU de consumo, aunque el tamaño del modelo lo hace plausible.
-- Opciones de despliegue: el repositorio oficial (`python -m dreamdraw studio` para un estudio web local y `python -m dreamdraw generate "prompt" -o salida.svg` para la línea de comandos). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: unos 40 segundos por dibujo en CPU con 4 candidatos y 60 pasos; no se han publicado cifras de latencia en GPU ni de throughput.
+- VRAM estimada: los pesos fp32 ocupan 1,68 GB (model.safetensors); la inferencia completa requiere ademas el text encoder OpenAI CLIP ViT-B/32 descargado por `open_clip`. La cifra de VRAM total no esta publicada en la informacion disponible.
+- GPU recomendadas: no se especifican modelos concretos en la model card; el codigo soporta ejecucion en CUDA con `--device cuda`.
+- Consumer GPU: no hay datos publicados sobre que GPU de consumo exactas lo ejecutan; por el tamano delrepo (3,4 GB) es compatible con GPUs consumer de gama media y alta, pero no se confirma en la documentacion.
+- Opciones de despliegue: el proyecto oficial ofrece el paquete `dreamdraw` con comandos `generate` y `studio` (interfaz web local). No se mencionan vLLM, llama.cpp, Ollama ni TGI; el modelo usa un codec y prior propios (`codec.npz`, `count_prior.safetensors`).
+- Latencia y throughput: en CPU, aproximadamente 40 s por dibujo con 4 candidatos x 60 pasos (configuracion por defecto). En GPU no se indica cifra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (suite propia) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DreamDraw v40 | 420,5 M | No disponible | 86 % claros (suite propia); 32 % en MMSVG-Bench | CC-BY-4.0 | Hugging Face y GitHub |
-| v37-LE (parent de DreamDraw) | Misma familia | No disponible | 86 % claros (suite propia); 27 % en MMSVG-Bench | CC-BY-4.0 | Revisión específica en Hugging Face |
-| OmniSVG-8B | 8.000 M (aproximado, según nomenclatura) | No disponible | 18 % claros (suite propia); 15 % en MMSVG-Bench | No disponible | No disponible en la información proporcionada |
-| Teacher + vectorizer (Z-Image-Turbo, offline) | No disponible | No disponible | 91 % claros (suite propia); 70 % en MMSVG-Bench | Apache-2.0 (Z-Image-Turbo) | No disponible como pipeline publicado |
+| DreamDraw v40 | 420,5 M | no disponible (condicionado por CLIP ViT-B/32) | 29 % prompts largos claros; 40 % cortos | CC-BY-4.0 | Hugging Face + GitHub + demo |
+| DreamDraw v37-LE | no disponible en la informacion (revision `6106621c11a14c1c9fcd66fae58f9d9b985f4358`) | no disponible | 17 % prompts largos; 39 % cortos | CC-BY-4.0 | misma repo, revision fijada |
+| OmniSVG-8B | 8 B | no disponible | no disponible en la informacion (aparece en articulo) | no disponible | no disponible |
+| Z-Image-Turbo (teacher, texto-a-imagen raster) | no disponible | no disponible | no disponible | Apache-2.0 | no disponible |
+
+No hay datos comparativos suficientes en la informacion proporcionada para cuantificar OmniSVG-8B ni otros modelos vectoriales de manera directa; la model card remite al articulo arXiv:2612.48847 para el resto de sistemas.
 
 ## Limitaciones y advertencias
 
-- Con prompts largos, v40 mejora el porcentaje de dibujos claros (29 % frente a 17 %), pero no sigue de forma medible las partes, los recuentos y las posiciones indicadas en el texto.
-- Los prompts cortos apenas mejoran entre versiones (40 % frente a 39 % de dibujos claros en 448 prompts), por lo que un 60 % de los dibujos no se consideran claros con ese criterio.
-- En conjuntos externos como MMSVG-Bench el rendimiento es bajo (32 % claros), muy por debajo del pipeline de profesor más vectorizador (70 %).
-- La model card no especifica los idiomas soportados; las instrucciones se describen en inglés.
-- Sesgos conocidos no documentados de forma explícita, si bien el conjunto de entrenamiento depende en un 99,8 % de imágenes generadas por Z-Image-Turbo y vectorizadas offline, con 517 dibujos de Openclipart y algunos temas taiwaneses revisados, lo que puede sesgar el estilo y la cobertura temática.
-- Licencia CC-BY-4.0: permite uso comercial con atribución obligatoria; conviene verificar el cumplimiento de atribución en productos derivados.
-- Requiere `open_clip` y la descarga separada de OpenAI CLIP ViT-B/32, lo que añade una dependencia de licencia y de red.
-- La configuración de encuadre (`fit_frame`) no se respeta en copias antiguas del código; la model card recomienda usar una versión actualizada del repositorio.
-- No se especifican tipos de cuantización ni soporte para motores de inferencia estándar (vLLM, llama.cpp, TGI, Ollama), lo que limita las opciones de despliegue a código propio.
+- el modelo esta disenado y evaluado con prompts en ingles; los idiomas soportados no estan documentados.
+- la claridad de los dibujos es limitada: incluso con prompts largos solo el 29 % se consideran claros por el juez, y con prompts cortos el 40 %. La mayoria de prompts no producen el resultado deseado a la primera.
+- no sigue mejor de forma medible las partes, conteos y posiciones indicadas en el prompt, segun la propia model card.
+- existen clases de conceptos que el modelo suele fallar (la galeria muestra una fila especifica con tipos de prompt problematicos).
+- el aprendizaje se apoya en el 99,8 % de datos generados por Z-Image-Turbo y vectorizados offline, por lo que los sesgos del modelo profesor pueden heredarse; no se documentan analisis especificos de sesgo.
+- los subtitulos largos fueron generados automaticamente por Qwen3-VL-8B, lo que puede introducir distorsiones en la supervision.
+- la licencia CC-BY-4.0 obliga a atribucion y permite uso comercial con condiciones; el text encoder CLIP ViT-B/32 de OpenAI se descarga aparte y tiene sus propias condiciones de uso, no cubiertas aqui.
+- puede haber riesgos de alucinacion en la composicion de formas, aunque el articulo no cuantifica este punto.
+- es necesario usar una copia actualizada del codigo: segun la model card, copias antiguas ignoran el ajuste de encuadre de `config.json`.
+- la latencia en CPU (~40 s por dibujo) puede ser excesiva para casos de uso interactivos sin GPU.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/leobk/DreamDraw
-- Repositorio de código: https://github.com/LBK888/DreamDraw
-- Galería SVG: https://github.com/LBK888/DreamDraw/tree/main/docs/gallery
-- Paper (referencia arXiv en los tags): https://arxiv.org/abs/2505.10558
-- Revisión v37-LE: `6106621c11a14c1c9fcd66fae58f9d9b985f4358` (en el repositorio de Hugging Face)
+- Modelo en Hugging Face: https://huggingface.co/leobk/DreamDraw
+- Demo en Spaces: https://huggingface.co/spaces/leobk/DreamDraw-demo
+- Codigo y estudio: https://github.com/LBK888/DreamDraw
+- Galeria de SVG de ejemplo: https://github.com/LBK888/DreamDraw/tree/main/docs/gallery
+- Articulo principal: https://arxiv.org/abs/2612.48847
+- Articulo adicional (tag arxiv): https://arxiv.org/abs/2505.10558

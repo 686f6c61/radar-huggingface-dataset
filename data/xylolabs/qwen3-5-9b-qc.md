@@ -2,107 +2,92 @@
 
 ## Resumen
 
-Qwen3.5-9B-QC es una exportación precompilada para Qualcomm Hexagon HTP v68 del modelo base Qwen/Qwen3.5-9B, empaquetada por Xylolabs para su ejecución en el SoC QCS6490 DragonWing mediante ONNX Runtime QNN. El paquete incluye binarios de contexto QNN (con `soc_model=93` y `vtcm_mb=2`) listos para desplegarse en el acelerador NPU Hexagon del chip, sin necesidad de recompilar el grafo.
+Qwen3.5-9B-QC es un paquete de binarios ya compilados para el acelerador NPU Hexagon HTP v68 de Qualcomm (context binaries QNN), derivados de Qwen/Qwen3.5-9B y preparados por Xylolabs para ejecutar el modelo sobre un QCS6490 DragonWing. Incluye un decodificador híbrido de 32 capas —24 capas de Gated DeltaNet y 8 de Gated Attention con Partial-RoPE y GQA— cuantizado a W4A16 con protección selectiva en W8 en las proyecciones down de las 8 shards, más una LM head W8A16 en dos partes sobre 4 FastRPC PD.
 
-El modelo subyacente Qwen3.5-9B es un transformer causal híbrido de 9.000 millones de parámetros con 32 capas que combina 24 capas de Gated DeltaNet (atención lineal) y 8 capas de Gated Attention con Partial-RoPE y GQA. La exportación de Xylolabs cuantiza el decodificador a W4A16 con protección selectiva W8 en las proyecciones down de 8 shards, más una LM head W8A16 en dos partes, distribuida en 4 FastRPC PDs con contexto de 1024.
+El paquete está orientado a despliegues on-device con onnxruntime-qnn y cubre el hueco entre los pesos oficiales de Qwen3.5-9B (formato Transformers, para GPU/servidor) y la ejecución en NPUs de bajo consumo energético. El modelo base es un transformer causal con encoder de visión, 9B de parámetros, contexto nativo de 262.144 tokens y entrenamiento multimodal temprano con RL a escala de millones de agentes.
 
-Su relevancia radica en que demuestra la viabilidad de ejecutar un modelo de 9B con arquitectura híbrida moderna sobre hardware edge de Qualcomm (QCS6490), con un consumo de memoria de 622 MB RSS y un rendimiento medido de 2,88 tok/s en prefill y 2,45 tok/s en decode, manteniendo una calidad de 5/5 prompts exactos.
+Su relevancia actual radica en que demuestra inferencia de un modelo de 9B en un SoC de gama edge con 622 MB de RSS y 50,4 °C de pico, a 2,45 tok/s en decodificación, con licencia Apache 2.0 y trazabilidad completa del proceso de exportación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal híbrido: 24 capas Gated DeltaNet (atención lineal) + 8 capas Gated Attention con Partial-RoPE y GQA |
-| Parametros totales | 9B |
-| Parametros activos | no disponible (no es MoE en esta variante) |
-| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.010.000 tokens |
-| Tipos de cuantizacion | W4A16 con protección selectiva W8 en down-projection; LM head W8A16 en 2 partes |
-| Idiomas soportados | no disponible en la model card de la exportación; el modelo base Qwen3.5 declara 201 idiomas y dialectos |
+| Arquitectura | Híbrida: 24 capas Gated DeltaNet (atención lineal) + 8 capas Gated Attention (Partial-RoPE GQA); LM causal con encoder de visión |
+| Parametros totales | 9B (modelo base); hidden dimension 4096; FFN intermedio 12288; 32 capas |
+| Parametros activos | No disponible (el modelo base no se describe como MoE en la ficha; la model card genérica de Qwen3.5 cita MoE disperso) |
+| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.010.000 tokens; `ctx=1024` en los binarios QNN del paquete |
+| Tipos de cuantizacion | W4A16 con protección selectiva W8 en proyecciones down; LM head W8A16 en dos partes |
+| Idiomas soportados | No disponible en la ficha del paquete; el modelo base Qwen3.5 declara 201 idiomas y dialectos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Binarios de contexto QNN (Hexagon HTP v68) para ONNX Runtime QNN; 8 shards + LM head en 2 partes |
-| Dimension oculta | 4096 |
-| Capas | 32 |
-| Cabezas de atencion | Gated DeltaNet: 32 para V y 16 para QK (dim 128); Gated Attention: 16 para Q y 4 para KV (dim 256) |
-| Dimension intermedia FFN | 12288 |
-| Vocabulario | 248.320 (padded) |
-| Tamano del repo | 6,9 GB |
-| Tamano de binarios | 4.850,8 MB (shards + head) |
+| Formato de pesos | Binarios QNN/Hexagon HTP v68 precompilados (soc_model=93, vtcm_mb=2), 8 shards + head; orquestados con ONNX Runtime QNN |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-9B emplea un layout híbrido de 8 bloques, cada uno compuesto por 3 sub-bloques de Gated DeltaNet seguidos de FFN y 1 sub-bloque de Gated Attention seguido de FFN. La Gated DeltaNet es un mecanismo de atención lineal con 32 cabezas para V y 16 para QK (dimensión de cabeza 128), mientras que la Gated Attention usa 16 cabezas para Q y 4 para KV (dimensión 256) con Rotary Position Embedding parcial de dimensión 64. El FFN tiene dimensión intermedia 12288. El modelo está entrenado con multi-token prediction (MTP) en varios pasos y, según la model card del base, incorpora un encoder de visión con fusión temprana de tokens multimodales.
+El decodificador sigue un layout híbrido repetido 8 veces: 3 × (Gated DeltaNet → FFN) seguido de 1 × (Gated Attention → FFN), lo que da 24 capas de atención lineal y 8 de atención completa. Las capas Gated DeltaNet usan 32 cabezas lineales para V y 16 para QK con dimensión de cabeza 128; las capas Gated Attention usan 16 cabezas Q y 4 KV con dimensión 256 y RoPE parcial de dimensión 64. El modelo base se entrenó con multi-step MTP (multi-token prediction), lo que abre la puerta a decodificación especulativa.
 
-El entrenamiento del base combina pre-training y post-training con RL escalado a entornos de millones de agentes, según declara Qwen. La exportación de Xylolabs no añade entrenamiento: es una conversión de pesos a formato QNN con cuantización W4A16 (activaciones en 16 bits, pesos en 4 bits) y protección selectiva W8 en las proyecciones down de 8 shards para preservar calidad, más una LM head W8A16 dividida en dos partes. La inferencia se ejecuta en 4 FastRPC PDs con `AR=1` tanto en prefill como en decode y contexto de 1024.
+El modelo base Qwen3.5 combina entrenamiento multimodal por fusión temprana (el paquete de Xylolabs solo expone la parte de generación de texto), RL escalado en entornos con millones de agentes y una arquitectura pensada para maximizar throughput con latencia mínima. Los detalles concretos de composición del dataset, número de tokens de entrenamiento y uso de RLHF/DPO no están disponibles en la información proporcionada. El paquete QC no reentrena: exporta y cuantiza los pesos de Qwen/Qwen3.5-9B para el backend QNN de Hexagon.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con ventana de contexto nativa de 262.144 tokens, extensible hasta 1.010.000.
-- Razonamiento y matemáticas heredados del modelo base Qwen3.5-9B (la model card del base menciona paridad con Qwen3 en razonamiento, código, agentes y comprensión visual).
-- Generación de código y soporte de agentes multi-paso según las capacidades declaradas del base.
-- Capacidades multilingües: el base declara 201 idiomas y dialectos; la exportación no restringe el vocabulario (248.320 tokens).
-- Capacidad multimodal (visión) presente en el base Qwen3.5-9B mediante encoder de visión con fusión temprana; no se confirma que la exportación QNN incluya el encoder de visión.
-- Soporte de tool calling / function calling: heredado del base, no verificado en la exportación.
-- Modo thinking: no disponible en la información proporcionada.
-- Ejecución en NPU Hexagon HTP v68 de QCS6490 mediante ONNX Runtime QNN con 4 FastRPC PDs.
+- Generación de texto autorregresiva en el NPU Hexagon HTP v68 mediante ONNX Runtime QNN.
+- Razonamiento y generación de código heredados del modelo base Qwen3.5-9B.
+- Capacidad multimodal de visión en el modelo base (encoder de visión); no disponible en el paquete QNN, que solo incluye el decodificador de texto.
+- Soporte multilingüe amplio en el modelo base (201 idiomas y dialectos según la model card de Qwen3.5).
+- Ventana de contexto de 262.144 tokens en el base, extensible a ~1M; en el paquete QNN el contexto de ejecución es `ctx=1024`.
+- Etiquetas think y modo de razonamiento del modelo base (según la model card de Qwen3.5).
+- Ejecución multi-PD sobre 4 FastRPC PD con prefill y decode en `AR=1` para el caso QCS6490.
 
 ## Casos de uso
 
-- Inferencia edge en dispositivos QCS6490 DragonWing: el paquete está precompilado para `soc_model=93` con `vtcm_mb=2`, por lo que se despliega directamente con `onnxruntime-qnn` sin recompilar, ideal para prototipos en hardware Qualcomm.
-- Asistentes locales con contexto largo: los 262.144 tokens nativos permiten mantener conversaciones multi-turno extensas o procesar documentos largos en el dispositivo sin depender de la nube.
-- Procesamiento de documentos en el borde: resumen y extracción de información sobre textos extensos aprovechando la ventana de contexto y el consumo contenido (622 MB RSS).
-- Generación de código asistida en entornos embebidos: el modelo base soporta código y tool calling, útil para asistentes de desarrollo en equipos con NPU Qualcomm.
-- Evaluación de arquitecturas híbridas: la combinación Gated DeltaNet + Gated Attention sirve como referencia para investigar atención lineal en hardware edge con cuantización agresiva W4A16.
-- Benchmarks de NPU: el repo incluye `BENCHMARKS.md` y el runner `run_qwen3_5_qcs6490.py` con flag `--bench`, útil para medir throughput y latencia en QCS6490.
-- Despliegue de agentes multi-paso en entornos con recursos limitados: el base está entrenado con RL a escala de agentes y MTP, adecuado para tareas de razonamiento encadenado en el dispositivo.
+- Asistentes de texto en dispositivos edge: desplegar un 9B en un QCS6490 DragonWing sin GPU dedicada, con 622 MB de RSS y pico de 50,4 °C, para asistentes locales en kioscos, cámaras o equipamiento industrial.
+- Automatización industrial embebida: generación de informes y resúmenes de registros en el propio SoC, aprovechando que el paquete QNN funciona íntegramente sobre el NPU y libera la CPU.
+- Procesado de documentos con contexto corto: los binarios usan `ctx=1024`, adecuados para clasificación, resumen y extracción de campos en formularios y tickets dentro de un pipeline on-device.
+- Prototipado de inferencia Neuronal Processing Unit: usar `XylolabsInc/npu-benchmarks` como base para comparar latencias entre SoCs Qualcomm y validar el flujo de exportación QNN.
+- Validación de calidad de cuantización en producción: el paquete reporta 5/5 prompts exactos frente al modelo base, lo que permite usarlo como control de regresión al cambiar esquemas de cuantización.
+- Investigación en arquitecturas híbridas DeltaNet/GQA: permite medir el comportamiento real de las 24 capas de atención lineal y las 8 de atención completa en hardware dedicado.
+- Razonamiento de código de tamaño medio en entornos sin conectividad: con 9B parámetros y licencia Apache 2.0 se puede integrar en herramientas de desarrollo licenciadas comercialmente sin restricciones de uso.
 
 ## Benchmarks y rendimiento
 
-Datos medidos en QCS6490 DragonWing (modo `burst`, ONNX Runtime 1.32.0 con `onnxruntime-qnn` 2.9.0 / QNN 2.53.0, 4-PD `AR=1` en prefill y decode, 622 MB RSS, pico 50,4 °C):
+Resultados medidos por el autor sobre QCS6490 DragonWing (ONNX Runtime 1.32.0, onnxruntime-qnn 2.9.0 / QNN 2.53.0, 4-PD `AR=1`):
 
 | Hardware | Precision | Binarios (shards+head) | Prefill (`pp128`, `AR=1`) | Decode (`tg32`) | Quality Check |
 |---|---|---|---|---|---|
 | QCS6490 DragonWing | W4A16 + W8 selectivo + head W8 | 4.850,8 MB | 2,88 tok/s | 2,45 tok/s | 5/5 prompts exactos |
 
-No se han publicado resultados de benchmarks de MMLU, HumanEval, GSM8K u otros en la información disponible para esta exportación. La model card del base Qwen3.5-9B incluye una imagen de resultados de benchmarks, pero los valores numéricos no están disponibles en el texto proporcionado.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible para este paquete ni para el modelo base Qwen3.5-9B.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Qualcomm QCS6490 DragonWing con Hexagon HTP v68 (`soc_model=93`, `vtcm_mb=2`).
-- VRAM/RAM: 622 MB RSS medidos en ejecución; binarios totales de 4.850,8 MB en disco (8 shards + LM head en 2 partes).
-- GPU recomendadas: no aplica; el paquete está compilado para NPU Hexagon, no para GPU.
-- Cabe en consumer GPU: no, los binarios son específicos de QNN Hexagon HTP v68 y no son portables a CUDA/ROCm.
-- Opciones de despliegue: ONNX Runtime con `onnxruntime-qnn` 2.9.0 y QNN 2.53.0; runner incluido `run_qwen3_5_qcs6490.py`; instalación vía `pip install onnxruntime onnxruntime-qnn numpy "tokenizers<1" huggingface-hub`.
-- Latencia y throughput: prefill 2,88 tok/s (`pp128`, `AR=1`), decode 2,45 tok/s (`tg32`); temperatura pico 50,4 °C.
-- Contexto de ejecución: 4 FastRPC PDs con `ctx=1024`.
+- VRAM equivalente: 4.850,8 MB de binarios QNN (shards + head) en almacenamiento; 622 MB de RSS en ejecución.
+- NPU objetivo: Qualcomm Hexagon HTP v68 con `soc_model=93` y `vtcm_mb=2`, probado sobre un QCS6490 DragonWing.
+- No cabe en GPU consumer ni en GPUs de datacenter: es un paquete específico para el backend QNN, no para CUDA/ROCm.
+- Despliegue: `onnxruntime` + `onnxruntime-qnn` + `numpy` + `tokenizers<1` + `huggingface-hub`, y `fastrpc` 1.0.7 con `fastrpc-dev` instalado en la placa. No es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: 2,88 tok/s en prefill (`pp128`) y 2,45 tok/s en decode (`tg32`), 4 FastRPC PD con `AR=1`, pico térmico de 50,4 °C.
+- Runner incluido: `run_qwen3_5_qcs6490.py` con `--bench` y `--max-new 48`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Qwen3.5-9B-QC | 9B | 262.144 (extensible a 1.010.000) | QNN Hexagon HTP v68 | Apache 2.0 | Hugging Face, 135 descargas |
-| Qwen/Qwen3.5-9B (base) | 9B | 262.144 (extensible a 1.010.000) | Safetensors (Transformers) | Apache 2.0 | Hugging Face, oficial |
-| Alternativas de 9B en edge | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparación directa con otras exportaciones QNN de modelos de 9B no está disponible en la información proporcionada. El base Qwen3.5-9B es la referencia natural: misma arquitectura y licencia, pero en formato Transformers para vLLM, SGLang o KTransformers, no para NPU Hexagon.
+No disponible: en la información proporcionada no se describen paquetes QNN comparables de otros autores ni alternativas on-device del mismo tamaño y backend. Como referencia del modelo base cabe citar Qwen/Qwen3.5-9B en formato Transformers (Apache 2.0, compatible con vLLM, SGLang y KTransformers), pero no hay datos de rendimiento del paquete QC frente a él en NPU.
 
 ## Limitaciones y advertencias
 
-- El paquete está acoplado a QCS6490 DragonWing con `soc_model=93` y `vtcm_mb=2`; no es portable a otros SoC Qualcomm sin recompilación.
-- La cuantización W4A16 con protección selectiva W8 puede degradar calidad frente al base en tareas sensibles; solo se reporta un quality check de 5/5 prompts exactos, insuficiente para validar producción.
-- El throughput es bajo (2,45 tok/s en decode), adecuado para prototipos y demos, no para cargas interactivas de alta demanda.
-- No se confirma que la exportación incluya el encoder de visión del base; las capacidades multimodales pueden no estar disponibles.
-- Sesgos conocidos: no disponibles en la información proporcionada; hereda los del base Qwen3.5-9B.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el empaquetado, scripts de exportación y runner son Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.; consultar NOTICE.
-- Proyecto comunitario independiente, no afiliado ni patrocinado por Qualcomm; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm Incorporated.
-- El contexto de ejecución en la exportación es `ctx=1024` en 4 FastRPC PDs, muy inferior a la ventana nativa de 262.144 tokens del base; el contexto largo puede no estar disponible en esta configuración.
-- Idiomas soportados por la exportación no disponibles; el base declara 201 idiomas y dialectos.
+- El paquete está acoplado a un SoC concreto (`soc_model=93`, `vtcm_mb=2`, Hexagon HTP v68) y a versiones específicas de `onnxruntime-qnn` y QNN; no es portable a GPUs ni a otros NPUs sin reexportar.
+- Ventana de contexto limitada al `ctx=1024` configurado en los binarios, muy por debajo de los 262.144 tokens del modelo base.
+- Solo incluye la parte de texto: el encoder de visión de Qwen3.5 queda fuera del paquete.
+- Riesgo de alucinación propio de un LM de 9B con cuantización W4 sobre activaciones; el autor solo valida 5/5 prompts exactos, una muestra mínima.
+- Los tipos de cuantización mixtos (W4A16 con W8 selectivo en down y head W8A16) degradan calidad respecto a los pesos FP16/BF16 originales.
+- Rendimiento muy bajo en términos absolutos: 2,45 tok/s en decode limita su uso a tareas de respuesta breve o por lotes.
+- Licencia Apache 2.0 heredada de Qwen/Qwen3.5-9B, permisiva para uso comercial; los scripts de exportación y el runner son Copyright 2026 Jiyong Youn (hletrd) y Xylolabs Inc. según NOTICE.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Qualcomm Incorporated; Qualcomm, Dragonwing y Hexagon son marcas registradas de Qualcomm.
+- El changelog avisa de que los scripts `run_qwen3_5_qcs6490.py` y `qnn_multipd.py` se sustituyeron el 2026-12-29; si el NPU rechaza un archivo de pesos, ahora termina con error. Los pesos no cambiaron.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-9B-QC
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/qwen3.5-9b-qc/
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/qwen3.5-9b-qc/
 - Repositorio de benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Blog Qwen3.5: https://qwen.ai/blog?id=qwen3.5
+- Repositorio de exportación/cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
 - Qwen Chat: https://chat.qwen.ai

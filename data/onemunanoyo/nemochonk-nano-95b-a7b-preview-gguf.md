@@ -1,92 +1,91 @@
 # onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Preview es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Mistral, publicado por primera vez bajo el nombre Mistral 5 Nano Preview. Con 95.200 millones de parámetros totales y aproximadamente 6.700 millones activos por token, está diseñado para ofrecer un equilibrio entre capacidad de razonamiento y coste computacional en inferencia. Su pipeline declarado es `image-text-to-text`, lo que indica capacidad multimodal de entrada (texto e imagen) y salida textual.
 
-NemoChonk-Nano-95B-A7B-Preview es un modelo multimodal de tipo image-text-to-text desarrollado por Mistral AI, publicado en formato nativo safetensors y distribuido aqui como conversion comunitaria a GGUF por el usuario onemunanoyo. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 98.492.739.727 parametros totales y aproximadamente 7B parametros activos por token, segun indica el sufijo A7B del identificador. La variante GGUF incluida en este repositorio pesa 63,3 GB en total y no aplica cuantizacion adicional: los expertos enrutados ya emplean MXFP4 en el checkpoint original y el resto de pesos de texto permanecen en BF16 o F32.
+Esta ficha corresponde a la conversión GGUF publicada por el usuario onemunanoyo, que no aplica cuantización adicional: los expertos enrutados conservan su formato nativo MXFP4 y el resto de pesos de texto permanecen en BF16 o F32. El resultado son dos shards de 44,51 GB y 15,39 GB, más un `mmproj` opcional de 3,38 GB para el codificador de visión. La conversión está orientada a ejecución local con llama.cpp en versiones recientes que incluyan soporte para NemoChonk.
 
-El modelo incorpora una capa MTP (multi-token prediction) y un proyector de vision separado (mmproj) que habilita la entrada de imagenes. La conversion a GGUF esta pensada para ejecucion con llama.cpp, incluyendo soporte de chat template en formato Tekken v15 de Mistral, herramientas, salida JSON y esquemas JSON. La relevancia de esta ficha radica en que permite ejecutar localmente un modelo MoE multimodal de casi 100B parametros totales con solo ~7B activos, algo viable en hardware de consumo o estaciones de trabajo con suficiente memoria, siempre que se acepte la licencia Mistral 5 Ecosystem Open-Weight License.
+Es relevante ahora porque permite ejecutar offline un MoE de 95B con solo ~6,7B de parámetros activos en hardware de consumo razonable, manteniendo la fidelidad numérica de los expertos gracias a conservar MXFP4 en lugar de cuantizarlos de nuevo. La licencia es la Mistral 5 Ecosystem Open-Weight License, con condiciones específicas que conviene revisar antes de uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal, con capa MTP y proyector de vision |
-| Parametros totales | 98.492.739.727 |
-| Parametros activos | Aproximadamente 7B (segun sufijo A7B; no se detalla el reparto exacto) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de llama-server usa -c 4096) |
-| Tipos de cuantizacion | MXFP4 en expertos enrutados (nativo del checkpoint); BF16 y F32 en el resto de pesos de texto; sin cuantizacion adicional en esta conversion |
+| Arquitectura | Transformer Mixture of Experts (MoE), multimodal (image-text-to-text); incluye capa MTP (multi-token prediction) |
+| Parámetros totales | 98.492.739.727 (según metadatos del Hub; ~95,2B denominados en la model card) |
+| Parámetros activos | ~6,7B (según la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF BF16_MXFP4 (expertos en MXFP4 nativo, resto BF16/F32); sin otras cuantizaciones publicadas en este repo |
 | Idiomas soportados | No disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (license: other) |
-| Formato de pesos | GGUF (dos shards principales BF16_MXFP4 + mmproj BF16) |
-| Tamano del repo | 63,3 GB |
-| Pipeline | image-text-to-text |
-| Libreria | gguf / llama.cpp |
-| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview |
+| Licencia | mistral-5-ecosystem-open-weight-license (`other`) |
+| Formato de pesos | GGUF (2 shards: 44,51 GB y 15,39 GB) + mmproj BF16 (3,38 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo sigue una arquitectura de tipo Mixture of Experts con 95,2B parámetros totales y ~6,7B activos, lo que sitúa su coste por token en el orden de un modelo de ~7B denso. Incorpora una capa MTP (multi-token prediction) incluida en los dos shards principales, un mecanismo habitualmente empleado para decodificación especulativa y mejora del throughput de generación. El pipeline `image-text-to-text` implica que el modelo acepta imágenes mediante un codificador de visión y un proyector separados (`mmproj`), que pueden cargarse junto al modelo principal en llama.cpp.
 
-El modelo emplea una arquitectura Mixture-of-Experts con enrutamiento disperso: de los 98.492.739.727 parametros totales, solo unos 7B se activan por token, lo que reduce drasticamente el coste computacional de inferencia frente a un modelo denso de tamano equivalente. Los expertos enrutados se almacenan en formato MXFP4 (microscaling FP4) en el checkpoint original de Mistral, mientras que el resto de pesos de texto se mantienen en BF16 o F32. La arquitectura incluye una capa MTP (multi-token prediction), que puede habilitar decodificacion especulativa, aunque la model card indica que esta no fue medida en la conversion GGUF. El componente multimodal se materializa en un proyector de vision separado (mmproj) que se carga junto al modelo principal para aceptar entradas de imagen.
-
-La conversion GGUF se realizo con llama.cpp en el commit 80d05b1, en formato Mistral. Segun la model card, los cuatro shards de entrada se verificaron contra sus hashes SHA256 publicados y, tras descomprimir los tensores de expertos GGUF al layout original, los 58 grupos de codigos y escalas MXFP4 (incluida la capa MTP) coincidieron byte a byte con la fuente. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La conversión GGUF del autor preserva el formato numérico original: los expertos enrutados mantienen sus códigos y escalas en MXFP4 reempaquetados para GGUF, mientras que el resto de los pesos de texto quedan en BF16 o F32. No se han documentado en la información disponible los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas de alineamiento) de la versión original de Mistral. Se especifica que la conversión se realizó desde la revisión `8b1fcd46eae2d962c3ccdab0d1dc929990ac2a07` del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno en formato chat.
-- Razonamiento y modo de esfuerzo de razonamiento configurable (la model card menciona tres ajustes de reasoning effort en el chat template).
-- Entrada de imagenes mediante el proyector de vision (mmproj), con pipeline image-text-to-text.
-- Soporte de tool calling / function calling, segun el chat template Tekken v15 y las pruebas de Jinja mencionadas.
-- Salida estructurada en JSON y soporte de JSON schema.
-- Capacidades multilingues: el chat template fue probado con prompts multilingues, aunque no se enumeran los idiomas soportados.
-- Compatibilidad con endpoints (tag endpoints_compatible) y con llama.cpp desde el build b13502.
+- Generación de texto y conversación multi-turno (pipeline `conversational`).
+- Entrada multimodal imagen-texto mediante el `mmproj` opcional (codificador de visión BF16 + proyector).
+- Razonamiento y tareas generativas generales propias de un MoE de 95B con ~6,7B activos.
+- Plantilla de chat en formato Tekken v15, embebida en el primer shard; se incluye además un `chat_template.jinja` independiente.
+- Soporte en llama.cpp con `--jinja` para plantillas de chat y `--no-repack` para evitar recuentización en carga.
+- Capacidad de multi-token prediction (MTP) integrada en los shards principales.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible explícitamente; dependen del prompt y del runtime.
 
 ## Casos de uso
-
-- Asistente conversacional local con imagen: desplegando los dos shards y el mmproj en llama-server, el modelo puede mantener conversaciones multi-turno con contexto de imagenes, util para prototipos de asistencia visual sin depender de la nube.
-- Generacion de codigo asistida: el soporte de tool calling y salida JSON permite integrar el modelo en pipelines de CI/CD o agentes de desarrollo que invocan herramientas externas y devuelven resultados estructurados.
-- Extraccion estructurada de informacion: gracias al soporte de JSON schema, puede usarse para convertir texto o imagenes (por ejemplo, capturas o documentos escaneados) en registros JSON validados.
-- Agentes multi-paso: la combinacion de tool calling, modo de razonamiento configurable y MTP lo hace adecuado para flujos de agente con varios pasos, siempre que se valide el comportamiento en produccion.
-- Analisis de imagenes en local: con el proyector de vision, puede describir o responder preguntas sobre imagenes en entornos con requisitos de privacidad, sin enviar datos a servicios externos.
-- Evaluacion e investigacion de MoE multimodal: al ser una conversion fiel del checkpoint original (verificada byte a byte en los expertos MXFP4), sirve para reproducir experimentos de Mistral en llama.cpp con hardware modesto gracias a los ~7B parametros activos.
-- Chat multilingue con salida estructurada: el chat template probado con prompts multilingues y opciones de JSON permite construir interfaces de chat que devuelvan respuestas en formato controlado.
+- Asistente local multimodal en estación de trabajo: cargando el modelo principal (dos shards) junto con `mmproj` en llama.cpp, se puede construir un chat offline que describa o analice imágenes en local sin llamadas a la nube.
+- Generación de documentación técnica asistida por imagen: capturas de diagramas de arquitectura o de pantallas de error como entrada para producir descripciones, resúmenes o pasos de troubleshooting.
+- Chat de soporte en developer tooling: el diseño MoE con ~6,7B activos permite latencias propias de un modelo de ~7B manteniendo capacidad de un 95B en la conversación multi-turno.
+- Experimentación en investigación sobre cuantización MXFP4: el repo conserva los expertos en MXFP4 sin recuantizar, lo que permite reproducir resultados respecto al modelo BF16 original con menor huella de disco que el lanzamiento BF16 completo.
+- Inferencia en entornos con GPU de gama alta pero VRAM limitada: al residir en disco 44,51 + 15,39 GB, la carga en VRAM puede fraccionarse o hacerse parcialmente en RAM con llama.cpp para ejecutar en una única GPU de 48 GB o incluso 24-48 GB con offload mixto.
+- Evaluación de plantillas Tekken v15: el repo incluye el `chat_template.jinja`, útil para clientes y servidores propios que necesiten integrar la plantilla de Mistral sin extraerla del GGUF.
+- Benchmarking de llama.cpp en versiones con soporte NemoChonk (b13502 o superior): caso de uso experimental para medir throughput y comparar rendimiento entre configuraciones con `--no-repack`.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la inferencia de imagen y la decodificacion especulativa no fueron evaluadas; solo se verifico una completion de texto corta en CPU con llama.cpp b13502 y `--no-repack`.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a un documento `EVALUATION.md` en el repositorio con las tablas completas, condiciones y registros, pero los datos numéricos no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada para inferencia: el repo GGUF ocupa 63,3 GB (44,51 GB + 15,39 GB de shards principales y 3,38 GB de mmproj). Con pesos BF16/MXFP4 sin cuantizacion adicional, se necesita memoria suficiente para cargar los ~60 GB de pesos principales, mas overhead de contexto y KV cache.
-- GPU recomendadas: no se especifican en la informacion disponible. Por el tamano de pesos, un despliegue completo requiere GPUs de clase servidor (A100 80GB, H100 80GB) o configuraciones multi-GPU; no es viable en una unica GPU de consumo de 24 GB sin cuantizacion adicional.
-- Cabe en consumer GPU: no con los pesos incluidos en este repo; seria necesario aplicar cuantizacion adicional (no incluida aqui) o usar offload a RAM/CPU.
-- Opciones de despliegue: llama.cpp (llama-server, build reciente con soporte NemoChonk, probado en b13502 con `--no-repack` y `--jinja`). No se mencionan otras opciones (vLLM, Ollama, TGI) en la informacion disponible.
-- Latencia y throughput: no disponibles. Solo se confirma que una completion de texto corta funciono en CPU.
+- VRAM estimada para inferencia en BF16_MXFP4: el conjunto de pesos ocupa 44,51 + 15,39 GB en disco (≈59,9 GB); cargado en memoria se necesita al menos esa cantidad (idealmente más para KV cache y activaciones). Con `mmproj` se añaden 3,38 GB adicionales.
+- GPU recomendadas: H100 80 GB para ejecución totalmente en GPU sin offload; A100 80 GB igualmente cubre la carga; A100 40 GB y RTX 4090 24 GB requieren offload parcial a RAM o ejecución mixta CPU/GPU con llama.cpp.
+- Consumer GPU: no cabe entero en RTX 4090 (24 GB) ni en RTX 3090 (24 GB); es viable solo con offload a RAM, con penalización de velocidad.
+- Opciones de despliegue: `llama.cpp` (versión reciente con soporte NemoChonk; el autor ha verificado con b13502 y `--no-repack`). Para visión, añadir `--mmproj mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf`. vLLM, TGI, Ollama u otros: no disponible en la información proporcionada.
+- Parámetros recomendados de servidor: `--jinja --no-repack`.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
-
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros totales / activos | Contexto | Multimodal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (GGUF) | 98,49B | ~7B | No disponible | Mistral 5 Ecosystem Open-Weight License | GGUF |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (original) | 98,49B | ~7B | No disponible | Mistral 5 Ecosystem Open-Weight License | Safetensors |
-| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| NemoChonk-Nano-95B-A7B-Preview-GGUF (esta ficha) | 95,2B / ~6,7B | No disponible | Sí (image-text-to-text) | Mistral 5 Ecosystem Open-Weight | GGUF en HF |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (modelo base) | 95,2B / ~6,7B | No disponible | Sí | Mistral 5 Ecosystem Open-Weight | Pesos originales (BF16) en HF |
+| No disponible | — | — | — | — | — |
+
+No se han identificado en la información proporcionada otros modelos comparables de la misma categoría (MoE ~95B con ~7B activos y multimodalidad) para establecer una comparativa numérica fiable.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan en la informacion disponible.
-- Riesgo de alucinacion: no cuantificado; como modelo generativo de gran tamano, debe validarse en aplicaciones sensibles.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el ejemplo de llama-server usa `-c 4096`, lo que sugiere que el contexto practico puede requerir ajuste manual. Los idiomas soportados no se enumeran.
-- Restricciones de licencia: la Mistral 5 Ecosystem Open-Weight License es una licencia "other" con condiciones especificas; es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial.
-- Conversion comunitaria: el repositorio pertenece a un usuario comunitario (onemunanoyo), no a Mistral; aunque la model card afirma verificacion byte a byte de los expertos MXFP4, no es una publicacion oficial.
-- La inferencia de imagen y la decodificacion especulativa no fueron evaluadas; el soporte multimodal esta presente pero no verificado en benchmarks.
-- El soporte de opciones del chat template via `chat_template_kwargs` varia segun el cliente.
-- Requiere un build reciente de llama.cpp con soporte NemoChonk y el flag `--no-repack` para cargar modelo y proyector juntos.
+- Licencia `mistral-5-ecosystem-open-weight-license`: es una licencia "open weight" con términos propios; hay que revisar el archivo `LICENSE` incluido antes de cualquier uso comercial, ya que las condiciones pueden no ser equivalentes a Apache 2.0 o MIT.
+- Este repositorio es una conversión realizada por un tercero (`onemunanoyo`), no por Mistral; el rendimiento y comportamiento numérico pueden diferir del modelo original publicado en BF16.
+- La decodificación de MXFP4 en llama.cpp debe ejecutarse con `--no-repack`; activar repack puede alterar los pesos y afectar a la precisión respecto al original.
+- El conjunto de pesos ocupa ~60 GB en disco, lo cual es elevado para entornos de consumo; el offload parcial a RAM reduce notablemente la velocidad de generación.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; se desconoce el alineamiento aplicado (RLHF/DPO, filtros de seguridad, etc.) al modelo base.
+- Idiomas soportados no documentados en el repo de GGUF; conviene verificar la model card de Mistral para el modelo base.
+- Limitaciones de contexto: la longitud máxima de contexto no está documentada en la información proporcionada; plantear despliegues con ventanas largas requiere verificarla contra la documentación de Mistral.
+- Compatibilidad de runtime restringida: el autor verifica con llama.cpp b13502 y versiones recientes con soporte NemoChonk; versiones antiguas pueden no cargar el modelo o el formato MXFP4 correctamente.
+- La plantilla de chat Tekken v15 se embebe en el primer shard, pero el soporte de opciones vía `chat_template_kwargs` depende del cliente y puede variar.
+- Multi-token prediction (MTP) requiere soporte específico en el runtime; en caso contrario, la capa no aporta aceleración.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF
-- Modelo base original: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Revision del checkpoint original citada: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/8b1fcd46eae2d962c3ccdab0d1dc929990ac2a07
-- Conversion GGUF alternativa de Unsloth (template): https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF/tree/230bd63684ec5070de38c6feecec8ce2767de429
-- Commit de llama.cpp usado en la conversion: https://github.com/ggml-org/llama.cpp/tree/80d05b1e6341d6b2c40833417e9b9ce9ea82d3b7
-- Licencia: archivo LICENSE en el repositorio del modelo
+- Repositorio GGUF en Hugging Face: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Modelo base (Mistral): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Shard 1/2 (BF16_MXFP4): https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF/blob/main/NemoChonk-Nano-95B-A7B-Preview-BF16_MXFP4-00001-of-00002.gguf
+- Shard 2/2 (BF16_MXFP4): https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF/blob/main/NemoChonk-Nano-95B-A7B-Preview-BF16_MXFP4-00002-of-00002.gguf
+- Proyector multimodal (mmproj BF16): https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF/blob/main/mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf
+- Checksums SHA-256: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF/blob/main/SHA256SUMS
+- Manifiesto de artefactos: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF/blob/main/MANIFEST.json
+- Guía de uso (USAGE.md): https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF/blob/main/USAGE.md
+- Tablas de evaluación (EVALUATION.md): https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF/blob/main/EVALUATION.md
+- Plantilla de chat independiente: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF/blob/main/chat_template.jinja
+- Licencia: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF/blob/main/LICENSE

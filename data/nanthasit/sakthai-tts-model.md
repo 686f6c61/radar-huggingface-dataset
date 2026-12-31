@@ -2,101 +2,104 @@
 
 ## Resumen
 
-SakThai TTS (Kokoro-82M) es un empaquetado en formato GGUF del modelo de síntesis de voz Kokoro-82M desarrollado por hexgrad, redistribuido por Nanthasit como parte de su familia de modelos SakThai. El archivo principal, `kokoro-82m-q8_0.gguf`, ocupa 141.322.336 bytes (aproximadamente 141 MB) y está cuantizado en Q8_0 para inferencia en CPU, sin necesidad de GPU ni de API en la nube.
+SakThai TTS es un empaquetado en GGUF (Q8_0, 141 MB) del modelo de síntesis de voz Kokoro-82M de hexgrad, publicado por el usuario Nanthasit dentro de su familia de modelos SakThai. El autor no ha entrenado el modelo: se limita a redistribuir los pesos originales en un formato pensado para inferencia en CPU, sin API en la nube y con ejecución totalmente local.
 
-El modelo resuelve la síntesis de voz local y privada con 81.731.256 parámetros, 54 voces originales de Kokoro y soporte para 8 idiomas (inglés, japonés, chino mandarín, español, francés, hindi, italiano y portugués brasileño). Por su tamaño reducido puede ejecutarse en dispositivos con recursos limitados como una Raspberry Pi, con un consumo mínimo de 180 MB de RAM libre y 150 MB de disco.
+El modelo resuelve la generación de audio a partir de texto en 8 idiomas (inglés, japonés, chino mandarín, español, francés, hindi, italiano y portugués de Brasil) con 54 voces heredadas de Kokoro, en un tamaño (81,7 millones de parámetros) que cabe en un Raspberry Pi con 180 MB de RAM libre. Su relevancia radica en que permite integrar voz en aplicaciones de accesibilidad, asistentes sin pantalla o pipelines offline en hardware muy modesto.
 
-Es relevante ahora porque ofrece una alternativa de TTS completamente offline y de código abierto bajo licencia Apache 2.0, adecuada para aplicaciones de accesibilidad, interfaces sin pantalla y despliegues en el borde (edge computing). Conviene señalar que Nanthasit no entrenó el modelo: se trata de una redistribución de Kokoro-82M, y el autor corrigió en diciembre de 2026 que tailandés y coreano aparecían listados por error, ya que Kokoro no dispone de voces para esos idiomas.
+Es importante señalar que la model card del autor aclara explícitamente que se trata de un reempaquetado: el ejemplo en Python descarga Kokoro original, no este archivo, y el modelo no está servido por la Inference API serverless de Hugging Face. Asimismo, el autor corrigió el 25 de diciembre de 2026 la lista de idiomas, retirando tailandés y coreano porque Kokoro no tiene voces para ellos (aunque los metadatos del Hub aún los listan).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en Kokoro-82M (arquitectura tensor core de Kokoro; detalles internos no disponibles en la informacion proporcionada) |
-| Parametros totales | 81.731.256 (aprox. 82M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | Kokoro-82M (modelo TTS neuronal de hexgrad); detalles internos de la arquitectura no disponibles en la informacion proporcionada |
+| Parametros totales | 81.731.256 (81,7 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | GGUF Q8_0 |
-| Idiomas soportados | Ingles, japones, chino mandarin, espanol, frances, hindi, italiano y portugues brasileno (8 idiomas con voces originales de Kokoro); el campo `language` del Hub lista ademas coreano, aleman, polaco, ruso, arabe, bengali y tailandes, pero el autor aclara que tailandes y coreano se listaron por error |
+| Idiomas soportados | en, es, fr, hi, it, ja, pt (Brasil), zh (8 idiomas segun la model card; los metadatos del Hub listan ademas ko, de, pl, ru, ar, bn y th, pero el autor corrigio que tailandes y coreano no tienen voz) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF Q8_0 (archivo `kokoro-82m-q8_0.gguf`, 141.322.336 bytes); el modelo base Kokoro-82M usa los formatos propios de la libreria `kokoro` |
+| Formato de pesos | GGUF (Q8_0); tamano del repo 0,1 GB, archivo kokoro-82m-q8_0.gguf de 141.322.336 bytes |
+| Libreria / pipeline | kokoro / text-to-speech |
+| Voces | 54 voces (segun la model card) |
+| Frecuencia de muestreo del ejemplo | 24 kHz |
+| Modelo base | hexgrad/Kokoro-82M |
 
 ## Arquitectura y entrenamiento
 
-SakThai TTS es un paquete cuantizado del modelo Kokoro-82M de hexgrad, con 81.731.256 parametros. La informacion disponible no detalla la arquitectura interna ni los datos de entrenamiento de Kokoro-82M: el autor indica explicitamente que SakThai no entreno el modelo, sino que lo reempaqueto como archivo GGUF. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+SakThai TTS no introduce entrenamiento nuevo: es Kokoro-82M de hexgrad, reempaquetado como un archivo GGUF cuantizado en Q8_0. La model card no describe los detalles internos de la arquitectura (tipo de red, mecanismo de sintesis, tokenizador fonetico) ni los datos de entrenamiento, el numero de tokens de audio, la composicion del dataset o si se empleo RLHF o DPO.
 
-La innovacion principal de este empaquetado es practica: cuantizar el modelo a Q8_0 en GGUF reduce el peso a 141 MB y permite inferencia solo en CPU con requisitos minimos de 1 nucleo a 1,5 GHz y 180 MB de RAM libre. Las etiquetas del repositorio mencionan despliegue en Raspberry Pi y escenarios de accesibilidad y pantalla ausente. El repositorio dispone de un Space de demostracion, pero el autor advierte que ese Space usa la voz del propio navegador y no ejecuta el archivo GGUF.
+La innovacion atribuible a este repositorio es el formato de distribucion: la exportacion a GGUF permite inferencia en CPU con un fichero de 141 MB y requisitos minimos de 1 nucleo a 1,5 GHz con 180 MB de RAM libre. La model card menciona una rama hermana (Nanthasit/sakthai-tts) y describe este modelo como la "etapa de voz" del pipeline SakThai, pero no documenta ninguna modificacion de pesos respecto al modelo original.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) con 54 voces en el Kokoro original.
-- Generacion de audio a 24 kHz con la voz `af_bella` en el ejemplo del widget.
-- Soporte multilingue para 8 idiomas: ingles, japones, chino mandarin, espanol, frances, hindi, italiano y portugues brasileno.
-- Inferencia 100% local y offline, sin API en la nube ni envio de datos a terceros.
-- Ejecucion en CPU y en hardware de bajo consumo (Raspberry Pi, portatiles, servidores sin GPU).
-- Integracion mediante la libreria Python `kokoro` (version >= 0.9.2) con `KPipeline`, que ofrece control completo de voces.
-- Redistribucion en GGUF Q8_0 compatible con flujos de inferencia local.
-- Capacidades de generacion de texto, razonamiento, codigo o vision no disponibles: el modelo es exclusivamente de sintesis de voz.
+- Generacion de voz (text-to-speech) a partir de texto en 8 idiomas: ingles, japones, chino mandarin, espanol, frances, hindi, italiano y portugues de Brasil.
+- Seleccion entre 54 voces heredadas de Kokoro, con control de idioma mediante codigo de idioma en la libreria kokoro.
+- Inferencia completamente local en CPU, sin dependencia de API externa ni de conexion a red.
+- Ejecucion en dispositivos de recursos limitados (Raspberry Pi, asistentes sin pantalla, dispositivos de accesibilidad).
+- Empaquetado en GGUF Q8_0 para integracion en runtimes que soporten dicho formato.
+- No dispone de capacidades de texto, razonamiento, codigo, vision, tool calling ni agentes: es exclusivamente un modelo de sintesis de voz.
 
 ## Casos de uso
 
-- Accesibilidad auditiva: el modelo puede narrar contenido de texto a voz en aplicaciones para personas con discapacidad visual, con ejecucion offline en el propio dispositivo mediante 141 MB de pesos y 8 idiomas.
-- Interfaces sin pantalla: asistente doméstico o altavoz local que sintetiza respuestas en ingles, espanol o frances sin depender de conectividad, gracias a que todo el modelo cabe en 180 MB de RAM.
-- Privacidad en lectura de documentos: aplicaciones medicas, legales o personales que leen en voz alta documentos sensibles sin salir de la maquina, ya que no hay llamadas a servicios externos.
-- Prototipos en Raspberry Pi: proyectos de domotica o IoT con Raspberry Pi OS Bookworm que integran la etapa de voz mediante el archivo GGUF Q8_0, con requisitos de un solo nucleo a 1,5 GHz.
-- Generacion de audio para contenidos multilingues: produccion de narraciones en 8 idiomas en pipelines locales mediante `KPipeline` de la libreria `kokoro` y control de voces.
-- Educacion y e-learning offline: lectura de lecciones o ejercicios en dispositivos sin conexion, aprovechando el amplio catalogo de 54 voces y la licencia Apache 2.0 sin restricciones de uso comercial.
-- Pruebas de integracion en CI sin GPU: validacion de flujos de voz en runners de CPU con 300 MB de RAM recomendados y disco de 300 MB.
+- Accesibilidad para personas con discapacidad visual: lectura en voz alta de notificaciones, mensajes o documentos en un dispositivo local (por ejemplo, un Raspberry Pi) sin enviar contenido a la nube, usando cualquiera de las 54 voces y 8 idiomas.
+- Doblaje o narracion multilingue de contenido interno: generacion de pistas de audio en espanol, frances, italiano, portugues, etc. a partir de guiones, con coste cero de API y sin salida de datos de la organizacion.
+- Asistentes sin pantalla (altavoces, electrodomesticos, terminales de kiosco): respuesta hablada a comandos locales con una huella de memoria inferior a 300 MB de RAM.
+- Educacion y lectura de idiomas: sintesis de frases en ingles, japones, chino, hindi o portugues para ejercicios de comprension auditiva o aprendizaje de pronunciacion, ejecutable offline en aulas sin conectividad fiable.
+- Prototipado de aplicaciones de voz: validacion rapida de ideas de interfaz hablada en portatiles o equipos modestos antes de invertir en un modelo TTS mayor o en un servicio en la nube.
+- Sistemas de megafonia o avisos en entornos aislados: anuncios automaticos generados en el propio dispositivo (fabrica, granja, instalacion remota) sin internet ni suscripciones.
+- Pipeline híbrido de SakThai: uso como etapa final de voz junto a otros modelos de la familia SakThai (por ejemplo, para convertir la salida de un modelo de texto en audio), siempre que el usuario implemente la orquestacion local.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los declarados por el autor en el `model-index`, referidos a la calidad del modelo original Kokoro-82M en ingles. No consta que la velocidad ni la calidad del archivo GGUF Q8_0 esten medidas.
+La model card declara un unico resultado, obtenido de forma no verificada y referido al Kokoro-82M original en ingles, no a este archivo GGUF:
 
-| Metrica | Valor | Modelo evaluado | Verificado |
-|---|---|---|---|
-| MOS (ingles, upstream Kokoro-82M) | 3,87 | Kokoro-82M original (no este archivo GGUF) | No |
+| Tarea | Metrica | Valor | Origen | Verificado |
+|---|---|---|---|---|
+| Speech Quality | MOS (ingles, Kokoro-82M original) | 3,87 | Paper de Kokoro-82M (declarado por el autor) | No |
 
-El autor indica que la velocidad y la calidad de este archivo no se han medido y que el valor MOS de 3,87 corresponde al informe del paper de Kokoro-82M.
+No hay mediciones de velocidad, latencia ni calidad para el fichero kokoro-82m-q8_0.gguf en concreto; la model card indica explicitamente "not measured for this file". No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no se requiere GPU; el modelo esta pensado para CPU con un archivo de 141 MB.
-- CPU minima: 1 nucleo a 1,5 GHz; recomendado 2 o mas nucleos a 2,0 GHz o superior.
-- RAM: 180 MB libres como minimo; 300 MB recomendados.
-- Disco: 150 MB minimos; 300 MB recomendados.
-- Sistemas operativos: Linux, macOS y Windows; se recomienda Linux (Raspberry Pi OS Bookworm) para el despliegue en Raspberry Pi.
-- Despliegue: inferencia local mediante la libreria `kokoro` >= 0.9.2 y el archivo GGUF; el autor indica que no hay inferencia serverless y que el Space de demostracion usa la voz del navegador, no este archivo.
-- Latencia y throughput: no disponibles; el autor no ha medido el rendimiento de este archivo.
+- VRAM: no requiere GPU; el modelo esta pensado para inferencia en CPU. Memoria RAM minima: 180 MB libres; recomendado 300 MB libres.
+- CPU: minimo 1 nucleo a 1,5 GHz; recomendado 2 o mas nucleos a 2,0 GHz o superior.
+- Disco: 150 MB minimo; 300 MB recomendado (archivo GGUF de 141.322.336 bytes).
+- GPU recomendadas: no aplica; cualquier GPU con al menos 1 GB de VRAM podria cargar el GGUF si el runtime ofrece soporte, pero no es el escenario previsto ni hay datos de rendimiento.
+- Cabe en GPU consumer: si, aunque no es necesario; tambien cabe en Raspberry Pi (Linux con Raspberry Pi OS Bookworm) y en equipos con Linux, macOS o Windows.
+- Opciones de despliegue: ejecucion local con runtime GGUF (la model card no detalla el runtime concreto para GGUF; si ofrece ejemplo de uso mediante la libreria `kokoro>=0.9.2` con `KPipeline`, que descarga el modelo original). No hay soporte de Inference API serverless de Hugging Face.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Formato | Licencia | Inferencia en CPU | Disponibilidad |
-|---|---|---|---|---|---|---|
-| SakThai TTS (este modelo) | 81,7M | 8 (con voces) | GGUF Q8_0, 141 MB | Apache 2.0 | Si, desde 180 MB de RAM | Hugging Face |
-| Kokoro-82M (hexgrad) | 82M | 8 (con voces) | Formatos de la libreria `kokoro` | Apache 2.0 | Si, con la libreria original | Hugging Face |
-| Otros modelos TTS open source | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Idiomas | Formato | Licencia | Estado en el Hub |
+|---|---|---|---|---|---|
+| SakThai TTS (este modelo) | 81,7 M | 8 | GGUF Q8_0 (141 MB) | Apache 2.0 | Empaquetado por tercero; 3.365 descargas |
+| hexgrad/Kokoro-82M | 81,7 M | 8 (mismo conjunto) | Pesos originales (no GGUF) | Apache 2.0 | Modelo original de referencia; sin cuantizacion GGUF oficial documentada en esta ficha |
+| Nanthasit/sakthai-tts | no disponible | no disponible | no disponible | no disponible (rama hermana del autor) | Citado como sibling en la model card |
 
-En la informacion disponible no constan otros modelos de TTS comparables con datos verificables; los tres modelos de la familia SakThai recomendados por el autor (contexto 3B, 1,5B y 0,5B) son modelos de lenguaje con tool calling, no de sintesis de voz, y no son comparables en esta categoria.
+No se dispone en la informacion proporcionada de datos comparativos de otros modelos TTS (por ejemplo, sistemas de mayor tamano) sobre parametros, contexto, calidad o licencia, por lo que no se incluyen.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no entrena el modelo: es un reempaquetado en GGUF de Kokoro-82M de hexgrad; no hay mejoras de calidad respecto al original.
-- Tailandes y coreano aparecen en el campo `language` del Hub por error; Kokoro no tiene voces para esos idiomas. El aleman, polaco, ruso, arabe y bengali tambien aparecen en las etiquetas, pero el autor solo confirma 8 idiomas con voces: ingles, japones, chino mandarin, espanol, frances, hindi, italiano y portugues brasileno.
-- No hay mediciones de velocidad ni de calidad para el archivo GGUF; el unico dato, MOS 3,87, pertenece al Kokoro-82M original en ingles y esta marcado como no verificado.
-- El Space de demostracion no ejecuta este modelo: usa la voz del navegador.
-- No hay inferencia serverless: cualquier uso requiere ejecucion local.
-- No hay informacion sobre sesgos del modelo ni sobre riesgos de alucinacion o errores de pronunciacion en idiomas concretos; no disponibles en la fuente.
-- El maximo de contexto y la longitud de texto admitida por unidad de sintesis no estan documentados.
-- La licencia Apache 2.0 permite uso comercial y redistribucion, pero conviene conservar la atribucion al modelo base Kokoro-82M de hexgrad y verificar el aviso de licencia en produccion.
+- Es un reempaquetado, no un modelo entrenado por el autor: la model card declara explicitamente "This is Kokoro-82M by hexgrad, repackaged as a GGUF file. SakThai did not train it."
+- El ejemplo de Python de la model card con `KPipeline` descarga Kokoro original, no este archivo GGUF; el usuario debe verificar el runtime GGUF concreto para cargar `kokoro-82m-q8_0.gguf`.
+- No esta disponible en la Inference API serverless de Hugging Face; solo en el Space de demostracion (que usa la voz del navegador segun la propia model card) o en local.
+- Los metadatos del Hub listan 15 idiomas (incluyendo tailandes y coreano), pero el autor aclaro que esos dos no tienen voz y que el conjunto real es de 8 idiomas. Los demas idiomas de los metadatos (de, pl, ru, ar, bn) no aparecen en la lista corregida.
+- La unica metrica reportada (MOS 3,87) corresponde al modelo original en ingles y no esta verificada ni medida sobre este archivo.
+- No hay datos de latencia, throughput ni calidad percibida para el GGUF Q8_0; en produccion con requisitos de tiempo real conviene medir antes.
+- Es un modelo exclusivamente TTS: no admite entrada de texto generativa, razonamiento, tool calling ni control por prompt.
+- Licencia Apache 2.0: permite uso comercial, pero se debe mantener la atribucion y los avisos correspondientes; los derechos sobre las voces concretas no se detallan en la informacion disponible.
+- Riesgo de alucinacion no aplica a este tipo de modelo, pero si puede haber errores de pronunciacion, prosodia o lectura de texto fuera de los idiomas soportados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Nanthasit/sakthai-tts-model
-- Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Space de demostracion (usa la voz del navegador): https://huggingface.co/spaces/Nanthasit/sakthai-tts
+- Descarga directa del GGUF: https://huggingface.co/Nanthasit/sakthai-tts-model/resolve/main/kokoro-82m-q8_0.gguf
+- Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
+- Rama hermana (sibling): https://huggingface.co/Nanthasit/sakthai-tts
+- Demo en Spaces: https://huggingface.co/spaces/Nanthasit/sakthai-tts
+- Leaderboard de la familia SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
 - Coleccion SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
-- Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
 - Perfil del autor en Hugging Face: https://huggingface.co/Nanthasit
 - GitHub del autor: https://github.com/beer-sakthai
-- Descarga directa del archivo GGUF: https://huggingface.co/Nanthasit/sakthai-tts-model/resolve/main/kokoro-82m-q8_0.gguf
-- Paper de Kokoro-82M referenciado por el autor: no disponible como enlace en la informacion proporcionada

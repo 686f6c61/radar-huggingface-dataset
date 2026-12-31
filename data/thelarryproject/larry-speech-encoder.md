@@ -2,113 +2,102 @@
 
 ## Resumen
 
-larry-speech-encoder es el primer modelo publicado por thelarryproject dentro de su fase 1, un proyecto que busca construir una pila completa de voz (codificador de unidades, decodificador y condicionamiento) usando exclusivamente datos de dominio publico, CC0 o CC-BY. El modelo es un codificador de unidades de voz (speech unit ID encoder) con una cabeza CTC auxiliar que se emplea unicamente como tarea proxy durante el entrenamiento. No es un sistema ASR pensado para produccion: su proposito real es generar IDs de unidades discretas que alimenten a un decodificador posterior de sintesis de voz con clonacion de hablante.
+`thelarryproject/larry-speech-encoder` es un modelo de codificacion de unidades de voz (speech unit ID encoder) desarrollado por thelarryproject, un proyecto centrado en construir modelos entrenados exclusivamente con datos de dominio publico, CC0 o CC-BY. El modelo no es un sistema de reconocimiento automatico del habla orientado a produccion: su objetivo real es convertir audio en secuencias de codigos discretos procedentes de una capa FSQ con un libro de codigos de 15.360 entradas, pensadas para alimentar un decodificador posterior de sintesis de voz con clonacion de hablante.
 
-La arquitectura combina un frontend log-mel, un subsampling convolucional que baja de 100 Hz a 25 Hz, seis capas transformer no causales de estilo SAN-M (con atencion FSMN y memoria convolucional), una capa FSQ que cuantiza en un codebook de 15.360 codigos, otras seis capas transformer con atencion multi-cabeza tradicional y una cabeza CTC sobre un tokenizador SentencePiece. En total suma 163.618.694 parametros y el repositorio ocupa 0,7 GB en safetensors.
+La arquitectura combina un frontend log-mel, subsampling convolucional a 25 Hz, un primer bloque de 6 capas transformer con atencion FSMN (estilo SAN-M) que reduce a 12,5 Hz tras la capa 3, la capa de cuantizacion FSQ y un segundo bloque de 6 capas transformer con atencion multi-cabeza tradicional. La cabeza CTC es solo una tarea auxiliar (proxy) de alineamiento durante el entrenamiento, con 163.639.199 parametros totales y 0,7 GB de peso en safetensors.
 
-Su relevancia actual es metodologica: demuestra un pipeline de voz entrenado con 40.252,8 horas de audio y 3.658.563.934 tokens de vocabulario CTC, verificablemente libre de contenido NC, ND o SA. El autor reconoce que no se obtuvo consentimiento explicito de los titulares de derechos y que se asume el consentimiento por la licencia PD/CC0/CC-BY.
+Su relevancia actual no reside en el rendimiento ASR, sino en la trazabilidad de licencias: el autor documenta que todo el pipeline de datos y filtrado evita material ND, NC o SA, lo que convierte al modelo en un candidato interesante para entornos con requisitos estrictos de procedencia de datos. Es un modelo de fase 1 del proyecto, con solo 74 descargas y 1 like en el Hub a fecha de actualizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer no causal hibrido: frontend log-mel + conv subsampling + 6 capas SAN-M (FSQ) + 6 capas MHA + cabeza CTC |
-| Parametros totales | 163.618.694 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizaciones publicadas) |
-| Idiomas soportados | en (ingles) |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer hibrido no causal: frontend log-mel, conv subsampling 4x (100 Hz a 25 Hz), 6 capas encoder SAN-M con FSMN y merge a 12,5 Hz, capa FSQ (codebook 15.360), 6 capas transformer MHA y cabeza CTC |
+| Parametros totales | 163.639.199 (metadatos del Hub); 163.618.694 segun model card |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | safetensors (repositorio de 0,7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se compone de un frontend log-mel seguido de un subsampling convolucional que reduce las caracteristicas de 100 Hz a 25 Hz (factor 4). A continuacion hay un primer bloque de seis capas transformer no causales de tipo SAN-M, que sustituyen la atencion multi-cabeza clasica por atencion FSMN con un camino de memoria convolucional (kernel de 31 antes del merge y 15 despues). Tras la tercera capa se aplica un segundo subsampling que baja a 12,5 Hz. Despues viene una capa FSQ que cuantiza en un codebook fijo de 15.360 codigos, un segundo bloque de seis capas transformer con atencion multi-cabeza tradicional y finalmente una cabeza CTC sobre el vocabulario del tokenizador SentencePiece empaquetado, mas un token blank.
+El modelo procesa audio mediante un frontend log-mel para pasar despues por un subsampling convolucional que reduce la tasa de 100 Hz a 25 Hz. El primer stack contiene 6 capas transformer no causales de estilo SAN-M, que emplean atencion FSMN con memoria convolucional (kernel 31 antes del merge y 15 despues) en lugar de atencion multi-cabeza clasica; tras la tercera capa se aplica un merge adicional que baja la resolucion a 12,5 Hz. A continuacion, una capa FSQ cuantiza la representacion en un espacio fijo de 15.360 codigos, seguida de 6 capas transformer MHA no causales y de una cabeza CTC sobre el vocabulario del tokenizador SentencePiece empaquetado mas un token blank. La model card indica que la implementacion es una aproximacion propia al tokenizador de voz de CosyVoice2, no una copia directa de su codigo.
 
-El entrenamiento uso 40.252,8 horas de audio repartidas entre libriheavy-large (37.000 h), Common Voice 27.0 (1.800 h), thelarryproject/scotus (1.100 h), HiFi-TTS v1 (289,8 h), VCTK (39,3 h) y LJSpeech (23,7 h). La validacion suma 206,7 horas con splits disjuntos por hablante en CV27, scotus, VCTK y LibriSpeech, mientras que Libriheavy y HiFi-TTS comparten hablantes entre train y validacion. Se procesaron 3.658.563.934 tokens CTC en total. El codigo es una aproximacion propia al usado por CosyVoice2 para entrenar un tokenizador de voz similar, sin copia directa.
+El entrenamiento utilizo 40.252,8 horas de audio de 7 conjuntos, destacando 37.000 horas de Libriheavy-large, 1.800 de Common Voice 27.0, 1.100 de thelarryproject/scotus, 289,8 de HiFi-TTS v1, 39,3 de VCTK y 23,7 de LJSpeech; la validacion suma 206,7 horas. CV27, scotus, VCTK y LibriSpeech son disjuntos por hablante respecto de sus splits de entrenamiento, mientras que Libriheavy y HiFi-TTS comparten hablantes entre train y validacion. En total se procesaron 3.658.563.934 tokens CTC de SentencePiece. No se mencionan fases de RLHF ni DPO. El autor advierte que el consentimiento explicito de los titulares originales para entrenamiento con IA no se obtuvo y que la conformidad con PD/CC0/CC-BY se asume.
 
 ## Capacidades
 
-- Extraccion de IDs de unidades discretas de voz mediante la capa FSQ, con un codebook de 15.360 codigos.
-- Tarea proxy CTC para alineamiento de caracteristicas de voz durante el entrenamiento, con normalizacion de transcripciones estilo Whisper.
-- Generacion de representaciones condicionadas por hablante y F0/armonicos para alimentar un decodificador de sintesis posterior.
-- Soporte de audio en ingles unicamente.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento agentico.
-- No dispone de modo thinking, vision ni audio de entrada adicional.
-- Capacidad multilingue limitada al ingles.
+- Tokenizacion de voz en unidades discretas: produce secuencias de codigos FSQ de un codebook de 15.360 entradas, con perplejidad de 5.827 y uso del 99,9% de codigos en una pasada completa de validacion.
+- Extraccion de caracteristicas de habla para reconstruccion por un decodificador posterior (unit IDs mas representacion de hablante y condicionamiento F0/armonicos).
+- Reconocimiento automatico del habla solo como tarea proxy mediante la cabeza CTC (decodificacion greedy), no como uso soportado.
+- Entrada de audio en ingles; no se documentan capacidades multilingues.
+- No se documentan tool calling, function calling, agentes ni modos de razonamiento.
+- No se documentan capacidades de vision, audio generativo propio ni thinking mode.
 
 ## Casos de uso
 
-- Construccion de un tokenizador de voz para TTS: el modelo produce IDs de unidades discretas que un decodificador posterior convierte en audio sintetizado con clonacion de hablante, usando la representacion de hablante y el condicionamiento F0/armonicos.
-- Investigacion en tokenizacion de voz: sirve como referencia reproducible para estudiar el efecto de FSQ con codebook de 15.360 codigos y perplexity de 5827 sobre la calidad de reconstruccion.
-- Pipeline de sintesis con clonacion de voz: combinado con un decodificador entrenado aparte, permite generar habla plausible de un hablante dado a partir de sus IDs de unidad y su embedding de hablante.
-- Estudio de cumplimiento de licencias: al estar entrenado solo con PD, CC0 y CC-BY, es util como base para proyectos que necesitan trazabilidad legal del dato de entrenamiento.
-- Benchmark de tareas proxy CTC: permite comparar el impacto de la cuantizacion FSQ sobre el WER de alineamiento en distintos dominios (Common Voice, LibriSpeech, SCOTUS, VCTK).
-- Prototipado de frontends de voz en investigacion academica: el modelo es pequeno (0,7 GB) y puede ejecutarse en entornos con recursos limitados para experimentos de representacion de habla.
-- Analisis de diversidad de codebook: la metrica de uso del codebook (0,999) y su perplexity permiten evaluar la salud del espacio de codigos en tareas de cuantizacion de voz.
+- Investigacion sobre tokenizadores de voz: usar la salida FSQ como representacion intermedia para comparar con otros speech tokenizers (por ejemplo, enfoques tipo CosyVoice2) y estudiar la difusion del espacio de codigos.
+- Pipeline de sintesis de voz con clonacion de hablante: conectar los unit IDs del encoder con un decodificador que reciba ademas embeddincs de hablante y condicionamiento F0, tal como describe la model card.
+- Estudio de linaje de datos en IA: emplear el modelo como referencia auditable en proyectos que exigen demostrar que ni los datos ni los filtros provienen de licencias NC, ND o SA.
+- Investigacion academica sobre atencion FSMN en encoders de habla: analizar el efecto del kernel 31/15 y del merge a 12,5 Hz frente a atencion multi-cabeza convencional.
+- Extraccion de caracteristicas para analisis prosodico o de contenido en corpus en ingles, aprovechando la resolucion temporal de 12,5 Hz de la salida.
+- Base para experimentos de alineamiento CTC en entornos controlados: la cabeza CTC permite estudiar alineamientos sobre el conjunto de validacion, aceptando la perdida de precision que introduce la cuantizacion.
+- Evaluacion de robustez por dominio: los splits de validacion cubren dominios muy distintos (Common Voice, SCOTUS, VCTK, HiFi-TTS, Libriheavy) y permiten medir el comportamiento de los codigos por tipo de audio.
 
 ## Benchmarks y rendimiento
 
-Resultados de la tarea proxy CTC con decodificacion greedy y normalizacion estilo Whisper sobre etiquetas y salidas:
-
-| Conjunto | WER normalizado |
-|---|---|
-| Media ponderada de todos los datasets | ~5,52 % |
-| cv27 | ~13,4 % |
-| hifi-tts-all | ~0,510 % |
-| libriheavy-test-clean-large | ~3,39 % |
-| libriheavy-test-other-large | ~6,56 % |
-| librispeech-asr | ~5,00 % |
-| scotus | ~4,33 % |
-| vctk | ~1,27 % |
-
-Metricas del codebook FSQ:
+Los unicos datos publicados corresponden a metricas internas del proyecto, no a benchmarks estandar comparables.
 
 | Metrica | Valor |
 |---|---|
-| Perplexity del codebook | 5827 |
-| Uso del codebook | 0,999 (99,9 % de codigos vistos en una pasada completa) |
-| Tamano del codebook | 15.360 codigos |
+| WER normalizado (whisper-style) ponderado en validacion | ~5,52% |
+| WER normalizado / common-voice 27 | ~13,4% |
+| WER normalizado / hifi-tts-all | ~0,510% |
+| WER normalizado / libriheavy-test-clean-large | ~3,39% |
+| WER normalizado / libriheavy-test-other-large | ~6,56% |
+| WER normalizado / librispeech-asr | ~5,00% |
+| WER normalizado / scotus | ~4,33% |
+| WER normalizado / vctk | ~1,27% |
+| Perplejidad del codebook FSQ | 5.827 (maximo teorico 15.360) |
+| Uso del codebook | 0,999 |
 
-No se han publicado resultados de benchmarks en la informacion disponible para tareas distintas de la proxy CTC.
+La model card matiza que estas cifras miden unicamente el rendimiento de la tarea proxy CTC y que la capa de cuantizacion probablemente degrada el rendimiento ASR de forma medible; no se ha realizado ningun estudio especifico al respecto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,7 GB en fp32 segun el tamano del repositorio; no se dispone de cifras oficiales para otras precisiones.
-- GPU recomendadas: cualquier GPU consumer moderna con al menos 2 GB de VRAM deberia poder cargar los pesos; no se especifican modelos concretos en la informacion disponible.
-- Cabe en GPU consumer: si, por el tamano reducido del modelo (163,6 M de parametros).
-- Opciones de despliegue: la libreria oficial es `larry`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 163,6 millones de parametros en fp32 el peso ronda los 0,65 GB y en fp16 los 0,33 GB, a lo que se suman los estados intermedios de audio y las capas de atencion (estimacion propia, no publicada).
+- GPU recomendadas: no disponible en la documentacion.
+- Encaje en GPU de consumo: por tamano de pesos, previsiblemente cabe en cualquier GPU consumer moderna con 4 GB o mas de VRAM; el autor no aporta cifras de consumo.
+- Opciones de despliegue: la libreria indicada es `larry`, con soporte de safetensors; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| larry-speech-encoder | 163,6 M | no disponible | Codificador de unidades de voz + CTC proxy | cc-by-4.0 | Hugging Face |
-| CosyVoice2 tokenizer | no disponible | no disponible | Tokenizador de voz para TTS | apache-2.0 (codigo) | GitHub QwenAudio/CosyVoice |
-| HuBERT / Wav2Vec2 (referencia) | no disponible en la informacion | no disponible | Representaciones de voz auto-supervisadas | varía | Hugging Face |
+| thelarryproject/larry-speech-encoder | 163,6 M | No disponible | Tokenizador de voz con cabeza CTC proxy | CC-BY-4.0 | Hugging Face |
+| CosyVoice2 speech tokenizer (referencia citada) | No disponible | No disponible | Tokenizador de voz | Apache-2.0 (codigo) | GitHub QwenAudio/CosyVoice |
+| Alternativas ASR comparables | No disponible | No disponible | ASR | No disponible | No disponible |
 
-La comparacion con CosyVoice2 se basa en que el autor declara que su codigo es una aproximacion al usado por ese proyecto. No se dispone de datos de rendimiento comparables entre ambos.
+El propio autor senala que su implementacion es una aproximacion al codigo de entrenamiento del tokenizador de voz de CosyVoice2. No se dispone de otros modelos comparables con datos verificables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no esta pensado para ASR ni para alineamiento CTC en produccion; la capa de cuantizacion degrada el rendimiento y no se ha estudiado su impacto concreto.
-- Solo soporta ingles.
-- El WER en Common Voice 27 es notablemente alto (~13,4 %) en comparacion con otros dominios.
-- No se obtuvo consentimiento explicito de los titulares de derechos originales; se asume consentimiento por la licencia PD/CC0/CC-BY, lo que puede ser discutible legalmente.
-- Riesgo de alucinacion en la tarea proxy CTC: no se documenta, pero la decodificacion greedy puede producir transcripciones incorrectas.
-- La licencia cc-by-4.0 permite uso comercial con atribucion, pero el modelo depende de un decodificador posterior no incluido en este repositorio.
-- El uso del codebook es del 99,9 %, pero la perplexity de 5827 frente al maximo de 15.360 indica que la distribucion de codigos no es uniforme.
-- No hay informacion sobre sesgos demograficos o de acento en los datos de entrenamiento.
-- La validacion de Libriheavy y HiFi-TTS comparte hablantes con train, lo que puede inflar las metricas en esos conjuntos.
+- El modelo no esta pensado para ASR ni para alineamiento CTC en produccion; la cabeza CTC es una tarea auxiliar y la cuantizacion FSQ degrada la precision de forma no cuantificada.
+- El WER ponderado de ~5,52% corresponde a decodificacion greedy con normalizacion estilo Whisper; en Common Voice 27 sube a ~13,4%, lo que indica peor comportamiento en audio menos controlado.
+- Solo soporta ingles; no hay datos de otros idiomas.
+- No se documentan sesgos especificos, pero el entrenamiento se concentra en Libriheavy-large (37.000 de 40.252,8 horas), lo que puede infrarrepresentar acentos y condiciones de grabacion distintas a las de lectura de audiolibros.
+- Riesgo de alucinacion no evaluado en el modelo; no obstante, la perplejidad del codebook (5.827 sobre 15.360) indica un espacio de codigos relativamente difuso, lo que puede afectar la fidelidad de la reconstruccion posterior.
+- La licencia es CC-BY-4.0, por lo que el uso comercial es posible con atribucion; sin embargo, el autor reconoce que no obtuvo consentimiento explicito de los titulares y asume conformidad con las licencias PD/CC0/CC-BY, lo que traslada riesgo legal al usuario.
+- Las particiones de validacion de Libriheavy y HiFi-TTS comparten hablantes con train, por lo que sus cifras de WER pueden ser optimistas.
+- No hay informacion sobre cuantizacion, longitud de contexto ni requisitos de despliegue en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/thelarryproject/larry-speech-encoder
+- Modelo en Hugging Face: https://huggingface.co/thelarryproject/larry-speech-encoder
 - Repositorio del proyecto: https://github.com/Mekadrom/larry
-- CosyVoice (referencia de codigo): https://github.com/QwenAudio/CosyVoice
-- Paper arXiv 2407.05407: https://arxiv.org/abs/2407.05407
-- Paper arXiv 2412.10117: https://arxiv.org/abs/2412.10117
-- Paper arXiv 2505.17589: https://arxiv.org/abs/2505.17589
-- Diagrama de linaje: https://huggingface.co/thelarryproject/larry-speech-encoder/resolve/main/docs/provenance.png
+- Diagrama de linaje: https://huggingface.co/thelarryproject/larry-speech-encoder-v1/resolve/main/docs/provenance.png
+- Codigo de referencia CosyVoice: https://github.com/QwenAudio/CosyVoice
+- Papers citados en los tags: arxiv:2407.05407, arxiv:2412.10117, arxiv:2505.17589

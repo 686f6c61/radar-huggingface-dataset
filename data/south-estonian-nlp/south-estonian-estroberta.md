@@ -2,121 +2,122 @@
 
 ## Resumen
 
-South Estonian EstRoBERTa es un modelo de lenguaje encoder-only derivado de EstRoBERTa (TartuNLP) y, en ultima instancia, de XLM-RoBERTa, especializado en el analisis linguistico de las variedades del estonio meridional: voro, seto y mulgi. Lo publica la organizacion south-estonian-nlp y no es un modelo generativo: su funcion es etiquetar texto (tipos de palabra, rasgos morfologicos, lemas, sintaxis y entidades nombradas), desambiguar sentidos y detectar y corregir errores ortograficos.
+South Estonian EstRoBERTa (v2) es un modelo de lenguaje encoder-only basado en la arquitectura RoBERTa, desarrollado por el grupo south-estonian-nlp y derivado del modelo base tartuNLP/EstRoBERTa. Su proposito es cubrir tareas de procesamiento del lenguaje natural para las variedades del estonio meridional: Võro, Seto y Mulgi, idiomas de bajos recursos que no disponen de herramientas NLP robustas en los ecosistemas habituales.
 
-El modelo tiene 120.627.004 parametros almacenados en safetensors a media precision (el repositorio ocupa unos 0,3 GB) y conserva un vocabulario de 35.343 piezas de palabra adaptado al estonio meridional y a las definiciones del diccionario. No se publica una longitud de contexto propia; la model card indica que las frases largas se trocean en segmentos de unos 500 tokens y cada segmento recibe su propio arbol sintactico.
+El modelo combina una unica pasada de codificacion con cabeceras multi-tarea (etiquetado POS universal, rasgos morfologicos, lematizacion condicionada al idioma, analisis de dependencias y reconocimiento de entidades nombradas) y nueve adaptadores LoRA de rango 16 intercambiables que cubren tareas especificas como desambiguacion de sentido, correccion ortografica, analisis de sentimiento, extraccion temporal, enlazado de entidades, question answering, clasificacion de topicos, evaluacion de calidad textual y segmentacion de compuestos.
 
-Su relevancia ahora es practica: cubre una familia de lenguas de bajos recursos con tareas de nivel UD (POS, lematizacion, dependencias, NER) mas dos tareas adicionales poco frecuentes en este tipo de checkpoints, como la desambiguacion de sentido con definiciones en estonio y la clasificacion de grafias erroneas, y lo hace bajo licencia Apache-2.0 sin restricciones de uso comercial.
+Es relevante porque demuestra que un modelo de 272 MB con licencia Apache-2.0 puede ofrecer un conjunto amplio de herramientas linguisticas para lenguas minoritarias sin interferencia entre tareas, gracias al diseno de adaptadores LoRA separados sobre una base compartida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-only (XLM-RoBERTa-base, ajustado a partir de EstRoBERTa) |
-| Parametros totales | 120.627.004 |
+| Arquitectura | Transformer encoder-only tipo RoBERTa (base: tartuNLP/EstRoBERTa) |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | No declarada; la model card indica segmentacion en trozos de unos 500 tokens |
-| Tipos de cuantizacion | Pesos en safetensors a media precision (bf16/fp16); no se publican cuantizaciones GGUF ni ONNX |
-| Idiomas soportados | Voro (`vro`) y estonio (`et`); en la practica cubre tambien seto y mulgi, etiquetados con el parametro `lang` |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32/fp16) |
+| Idiomas soportados | vro (Võro), et (estonio); cubre tambien Seto y Mulgi como variedades del estonio meridional |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `model.safetensors` (unico archivo, no carga con `AutoModel`; usa el loader `encoder.py` del repo) |
+| Formato de pesos | safetensors (model.safetensors, 272 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de EstRoBERTa (TartuNLP), que a su vez deriva de XLM-RoBERTa-base. El entrenamiento se realizo en cuatro fases descritas en la model card: (1) continuacion del entrenamiento con objetivo de rellenar palabras ocultas durante 8 horas en una sola GPU T4 sobre texto en voro, seto, mulgi y algo de tartu; (2) entrenamiento conjunto de cabeceras de tipos de palabra, rasgos, lemas, sintaxis y entidades, aprovechando tambien etiquetas humanas del corpus dialectal; (3) reentrenamiento de la parte de lematizacion introduciendo el idioma como entrada y las dos ortografias del seto; y (4) adicion de adaptadores LoRA para desambiguacion de sentidos y correccion ortografica sobre la misma red.
+El modelo parte de tartuNLP/EstRoBERTa, un encoder Transformer tipo RoBERTa preentrenado para estonio. Sobre esa base se anaden cabeceras multi-tarea que se ejecutan en una unica pasada hacia adelante y nueve adaptadores LoRA de rango 16 que se pueden intercambiar sin interferencia entre tareas. El entrenamiento se realizo exclusivamente sobre las particiones `open` (Apache-2.0 o no-NC) del corpus `silver-patched-v2`, con particiones de documentos canonicas libres de fuga de datos, verificacion morfologica con GiellaLT v3.8.1 y datos humanos de POS y rasgos del Murdekorpus.
 
-Los datos proceden de periodicos, Wikipedia, la Biblia, ficcion, poesia popular, paginas web, redes sociales y colecciones dialectales y de diccionarios, sin que se publique la composicion exacta ni el numero de tokens. No se menciona RLHF ni DPO (no es un modelo de lenguaje generativo). Si se menciona el vocabulario: se conservan 35.343 piezas de palabra necesarias para el estonio meridional y para las definiciones de LE-WordNet.
+Las innovaciones tecnicas destacables incluyen: el diseno de adaptadores LoRA independientes para evitar el olvido catastrofico entre tareas, la verificacion morfologica automatica con GiellaLT para generar etiquetas plateadas de calidad, y la inclusion de un separador de compuestos neuronal basado en CNN de caracteres para palabras fuera de vocabulario (OOV), util en lenguas aglutinantes como el estonio meridional.
 
 ## Capacidades
 
-- Etiquetado morfosintactico universal: tipos de palabra y rasgos en formato Universal Dependencies (`NOUN`, `Case=Par`, etc.).
-- Lematizacion: devuelve la forma base por palabra (`suurõ` → `suur`).
-- Analisis sintactico de dependencias: cabeza (`head`) y relacion (`deprel`) para cada palabra.
-- Reconocimiento de entidades nombradas con cuatro clases: `PER`, `LOC`, `ORG` y `MISC`.
-- Desambiguacion de sentido de palabra (`sense_scores`): puntua, entre definiciones dadas en estonio, la que mejor encaja con la palabra en su frase.
-- Deteccion de grafias erroneas (`misspelt`) y ordenacion de correcciones candidatas (`rank_spellings`).
-- El parametro `lang` (`vro`, `seto`, `mulgi`) debe pasarse siempre al etiquetar: sin el, la exactitud de lema baja de 83,5% a 79,0% en seto y de 87,8% a 85,3% en voro.
-- No traduce ni genera texto: es exclusivamente un modelo de analisis.
+- Etiquetado POS universal (UPOS), rasgos morfologicos y lematizacion condicionada al idioma en una sola pasada.
+- Analisis de dependencias sintacticas (UAS/LAS).
+- Reconocimiento de entidades nombradas (PER, LOC, ORG, MISC).
+- Desambiguacion de sentido de palabra (WSD) mediante ranking de glosas de LE-WordNet estonio.
+- Deteccion contextual de errores ortograficos y ranking de candidatos de GiellaLT.
+- Analisis de sentimiento: polaridad (4 clases), intensidad (0..1) y emociones multi-etiqueta Plutchik-8.
+- Extraccion de expresiones temporales en formato BIO (DATE, TIME, DURATION, SET).
+- Enlazado de entidades a Wikidata (desambiguacion de QIDs candidatos).
+- Question answering extractivo con deteccion de preguntas sin respuesta, y NLI con debiasing.
+- Clasificacion de topicos en 12 clases y extraccion de frases clave (BIO).
+- Evaluacion de calidad textual (puntuacion 1..5, `keep_for_training`, `needs_normalization`).
+- Segmentacion de compuestos neuronales para palabras OOV.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (modelo encoder-only, no generativo).
 
 ## Casos de uso
 
-- **Normalizacion y enriquecimiento de corpus dialectales**: procesar colecciones de textos en voro, seto o mulgi para obtener POS, rasgos, lemas y dependencias al estilo UD, lo que permite construir corpus anotados reutilizables en investigacion linguistica con un solo modelo.
-- **Buscadores y concordancias con lematizacion**: indexar prensa y literatura en estonio meridional permitiendo buscar por lema (`suur`) en lugar de por forma superficial (`suurõ`), algo critico dado el alto grado de flexion de estas variedades.
-- **Extraccion de entidades para archivos y registros**: deteccion de personas, lugares y organizaciones en textos historicos o dialectales (por ejemplo, periodicos regionales o testimonios orales), util para crear grafos de conocimiento o catalogos de archivo.
-- **Analisis sintactico para estudios gramaticales comparativos**: obtener arboles de dependencias y relaciones para comparar estructuras entre voro, seto y mulgi con metricas LAS/UAS consistentes.
-- **Corrector ortografico asistido para editores y voluntarios**: usar `misspelt` para marcar palabras sospechosas y `rank_spellings` para ordenar las propuestas de GiellaLT antes de mostrarlas a un revisor humano; encaja en una interfaz de edicion donde el modelo solo sugiere y nunca sobrescribe texto.
-- **Desambiguacion de sentido para diccionarios y didactica**: dado un lemma y definiciones de LE-WordNet, asignar el sentido mas probable en textos corrientes; util para construir ejemplos etiquetados o ejercicios de lengua con definiciones en estonio.
-- **Preprocesado de pipelines de TTS/ASR o de traduccion dialectal**: generar entradas anotadas (forma, lema, POS, sintaxis) para entrenar o evaluar sistemas posteriores que operan sobre estonio meridional.
+- Anotacion linguistica de corpus para lenguas minoritarias: el modelo etiqueta POS, rasgos morfologicos, lemas y dependencias en una sola pasada, lo que permite procesar grandes volumenes de texto en Võro, Seto y Mulgi con precision superior al 96% en UPOS sobre datos humanos.
+- Correccion ortografica asistida: el adaptador `spelling` detecta errores contextuales y propone candidatos de GiellaLT, util en editores de texto o pipelines de normalizacion de corpus.
+- Analisis de sentimiento en redes sociales o encuestas: el adaptador `sentiment` combina polaridad de 4 clases (90,33% de precision), intensidad continua y emociones Plutchik-8, adecuado para monitorizacion de opinion en comunidades de habla võro.
+- Extraccion de informacion temporal de documentos historicos o noticias: el adaptador `temporal` identifica fechas, duraciones y conjuntos temporales (F1 de span 79,40%), aplicable a archivado y busqueda cronologica.
+- Question answering sobre documentos locales: el adaptador `qa_nli` responde preguntas extractivas con deteccion de preguntas sin respuesta (95,20% de precision en esa deteccion), util en asistentes de consulta sobre normativa o documentacion en estonio meridional.
+- Enlazado de entidades a Wikidata: el adaptador `entity_link` alcanza un 98,10% de Top-1 en QIDs, adecuado para enriquecer bases de conocimiento con menciones en lenguas minoritarias.
+- Filtrado de calidad para entrenamiento: el adaptador `quality` clasifica textos con `keep_for_training` (91,42%) y detecta necesidad de normalizacion, util para curar datasets antes de entrenar otros modelos.
+- Segmentacion de compuestos en busqueda y recuperacion: el adaptador `compound_split` (F1 97,01%) permite indexar y buscar palabras compuestas OOV en motores de busqueda para lenguas aglutinantes.
 
 ## Benchmarks y rendimiento
 
-Porcentajes sobre frases de test retenidas fuera de todo entrenamiento. La model card advierte que solo las dos primeras filas estan comparadas con etiquetas humanas; el resto compara con etiquetas generadas por un modelo de lenguaje y corregidas con GiellaLT y diccionarios.
+Resultados en particiones de test held-out de `silver-patched-v2`:
 
-| Metrica | Voro | Seto | Mulgi | Referencia |
-|---|---:|---:|---:|---|
-| Tipo de palabra | 96,8 | 96,0 | 96,4 | etiquetas humanas |
-| Caso | 93,3 | 94,6 | 93,7 | etiquetas humanas |
-| Todos los rasgos correctos | 84,8 | 83,8 | 86,7 | etiquetas automaticas |
-| Lema | 87,8 | 83,5 | 88,0 | etiquetas automaticas |
-| Cabeza (UAS) | 83,9 | 83,4 | 85,9 | etiquetas automaticas |
-| Cabeza y relacion (LAS) | 75,4 | 73,7 | 78,0 | etiquetas automaticas |
-| Nombres (F1) | 87,2 | 87,2 | 71,0 | etiquetas automaticas |
+| Metrica | Võro | Seto | Mulgi | Tartu (humano) |
+|---|---:|---:|---:|---:|
+| Human Murdekorpus UPOS | 96,96% | 96,15% | 96,56% | 97,55% |
+| Human Murdekorpus Case | 94,23% | 95,38% | 94,11% | 93,51% |
+| Silver v2 UPOS | 93,43% | 92,30% | 92,72% | — |
+| Rasgos morfologicos | 88,15% | 85,88% | 86,96% | — |
+| Lemma (exacto / laxo) | 92,66% / 94,58% | 90,57% / 91,86% | 91,61% / 92,18% | — |
+| Dependency UAS / LAS | 83,04% / 75,79% | 80,14% / 72,11% | 84,81% / 77,38% | — |
+| NER span F1 | 84,43% | 86,99% | 85,06% | — |
 
-Correccion ortografica:
+Adaptadores LoRA:
 
-| Metrica | Voro | Seto | Mulgi |
-|---|---:|---:|---:|
-| Palabras marcadas que son erroneas | 83,7 | 74,6 | 75,2 |
-| Palabras erroneas detectadas | 68,7 | 68,7 | 63,2 |
-| Correccion correcta en primera posicion (palabra sabida erronea) | 68,8 | 60,0 | 65,6 |
-| Primera sugerencia de GiellaLT correcta (linea base) | 48,3 | 45,3 | 37,6 |
-
-Desambiguacion de sentido (se proporciona el lema; definiciones de LE-WordNet en estonio):
-
-| Test | Modelo | Sentido mas comun | Azar |
-|---|---:|---:|---:|
-| Modelo de lenguaje, texto corrido (2.790 casos) | 79,3 | 75,2 | 33,5 |
-| Ejemplos de diccionario, sentidos mas raros (441 casos) | 42,2 | 25,1 | 33,2 |
+| Adaptador | Metricas de test |
+|---|---|
+| `sense` (WSD) | 80,20% global (80,43% texto corrido, 64,29% ejemplos de diccionario) |
+| `spelling` | Võro P 82,0% / R 70,3% / fix 48,6%; Seto fix 49,5%; Mulgi P 71,4% / R 76,9% / fix 42,3% |
+| `sentiment` | Polaridad 90,33%, intensidad MAE 0,0815, emociones F1 66,56% |
+| `temporal` | Span F1 79,40% (P 78,28% / R 80,56%) |
+| `entity_link` | Top-1 Wikidata QID 98,10% |
+| `qa_nli` | QA token F1 71,29%, precision en no respondibles 95,20%, NLI debiased 77,00% |
+| `topic_kw` | Topico 12 clases 66,08%, keyphrase span F1 29,54% |
+| `quality` | `keep_for_training` 91,42%, MAE calidad 0,531, `needs_normalization` 69,00% |
+| `compound_split` | F1 97,01% (P 98,22% / R 95,84%, corte exacto 83,57%) |
 
 ## Requisitos de hardware
 
-- **Inferencia en precision completa (fp16/bf16)**: 120,6 M de parametros, unos 0,25 GB de pesos, mas activaciones; con un lote por inferencia cabe holgadamente en GPUs de 4 GB y tambien en CPU.
-- **GPU recomendadas**: cualquier GPU moderna es sobrada; la model card cita una T4 para el ajuste inicial, y para inferencia son suficientes T4, L4, A10, RTX 3060/4060 o superiores. En A100 o H100 el cuello de botella sera el preprocesado, no el modelo.
-- **Consumer GPU**: si, cabe en practicamente cualquier GPU consumer, incluidas integradas con unos pocos GB de memoria compartida; el modelo completo ocupa del orden de 0,3 GB en disco.
-- **Despliegue**: el propio repo incluye `encoder.py` (no compatible con `AutoModel`); dependencias `torch`, `transformers`, `safetensors` y `huggingface_hub`. Puede servirse detras de FastAPI/uvicorn o dentro de un pipeline de tokenizacion; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y los pesos publicados no estan en formatos pensados para ellos.
-- **Latencia y throughput**: no se han publicado mediciones. Por tamano (encoder de 120 M, secuencias troceadas a ~500 tokens) se espera baja latencia en GPU, pero es una estimacion, no un dato del autor.
+- VRAM estimada: el fichero de pesos ocupa 272 MB en safetensors; la inferencia en fp32 requiere aproximadamente 1-2 GB de VRAM, y en fp16 alrededor de 0,5-1 GB. No se dispone de cifras oficiales.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente; tambien funciona en CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU para inferencia por lotes pequenos.
+- Opciones de despliegue: el modelo se usa mediante la libreria `south_estonian_nltk` (clase `NeuralTagger.from_hub()`). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI; al ser un encoder-only, las herramientas de generacion no aplican directamente.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado datos comparativos propios frente a otros modelos en la informacion disponible. Como referencias del mismo linaje o categoria, solo se puede indicar lo que consta en la model card:
-
 | Modelo | Parametros | Contexto | Tareas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| South Estonian EstRoBERTa | 120,6 M | No declarada (troceo a ~500 tokens) | POS, rasgos, lema, dependencias, NER, sentidos, ortografia | Apache-2.0 | Hugging Face (south-estonian-nlp) |
-| EstRoBERTa | no disponible en la informacion | no disponible | Representaciones y tareas estandar de encoder (pipeline de `token-classification`) | CC BY 4.0 (segun la model card) | Hugging Face (tartuNLP) |
-| XLM-RoBERTa-base | no disponible en la informacion | no disponible | Representaciones multilingues genericas | MIT | Hugging Face (FacebookAI) |
+| South Estonian EstRoBERTa (v2) | no disponible (272 MB pesos) | no disponible | Multi-tarea NLP para Võro, Seto, Mulgi | Apache-2.0 | Hugging Face |
+| tartuNLP/EstRoBERTa (base) | no disponible | no disponible | Representaciones para estonio estandar | no disponible | Hugging Face |
+| Modelos multilingues tipo XLM-R | ~278M (base) | 512 tokens | Generico multilingue, sin cobertura especifica de Võro/Seto/Mulgi | MIT (segun version) | Hugging Face |
 
-No hay datos de rendimiento de estas alternativas sobre voro, seto o mulgi en la informacion proporcionada, por lo que no se puede construir una comparativa numerica.
+La ventaja diferencial del modelo es la cobertura especifica de variedades del estonio meridional con cabeceras y adaptadores entrenados para tareas concretas, algo que los modelos multilingues genericos no ofrecen con la misma precision. No se dispone de comparativas directas publicadas con otros modelos para estas variedades.
 
 ## Limitaciones y advertencias
 
-- Los sentidos raros de palabra se fallan mas a menudo que se aciertan: exactitud de 42,2% sobre ejemplos de diccionario frente a 79,3% en texto corrido.
-- El texto seto escrito con `q` y `y` obtiene peores resultados de lema (80,4%) que la ortografia de periodico (91,7%).
-- Tartu, Lutsi, Leivu, Kraasna y el estonio meridional antiguo no recibieron entrenamiento como variedades propias.
-- Las frases largas se cortan en segmentos de unos 500 tokens y cada segmento recibe su propio arbol sintactico; las dependencias que cruzan el corte son incorrectas o ausentes.
-- Solo las metricas de tipo de palabra y caso estan validadas contra anotacion humana; el resto compara contra etiquetas generadas por un modelo de lenguaje, que tambien tienen errores. El test de NER en mulgi es muy pequeno (F1 71,0), por lo que su valor es poco fiable.
-- Las metricas de correccion ortografica se obtuvieron con errores generados por programa, no con erratas reales; ademas, las correcciones se ordenan solo entre las sugerencias de GiellaLT (que contienen la palabra correcta el 74-79% de las veces). Debe usarse para sugerir, nunca para modificar texto de forma automatica.
-- El modelo no carga con `AutoModel`: requiere el loader `encoder.py` incluido en el repositorio, lo que complica su integracion en orquestadores estandar.
-- Debe pasarse siempre `lang`; sin el, la calidad de lema cae de forma notable.
-- No es un modelo generativo: no traduce, no redacta y no responde instrucciones.
-- Licencia Apache-2.0 con atribuciones encadenadas: EstRoBERTa es CC BY 4.0 y XLM-RoBERTa es MIT; conviene conservar esas menciones al redistribuir.
-- No se documentan sesgos de genero, etnia o registro; al tratarse de un modelo de analisis, el riesgo principal es de exactitud por variedad, no de contenido generado.
+- Modelo encoder-only: no genera texto libre ni soporta razonamiento generativo ni agentes multi-paso.
+- Entrenado sobre datos plateados (`silver-patched-v2`) ademas de datos humanos limitados (Murdekorpus); el rendimiento en dominios fuera de la distribucion de entrenamiento puede degradarse.
+- El adaptador `topic_kw` muestra un rendimiento modesto (66,08% en topicos, 29,54% F1 en frases clave), por lo que no es fiable para extraccion de palabras clave en produccion sin revision.
+- El adaptador `spelling` tiene tasas de correccion (fix) inferiores al 50% en las tres variedades, lo que limita su uso como corrector automatico sin supervision humana.
+- La desambiguacion de sentido en ejemplos de diccionario cae al 64,29%, frente al 80,43% en texto corrido.
+- No se especifica la longitud de contexto soportada; conviene asumir la del modelo base EstRoBERTa (no disponible en la informacion proporcionada).
+- Licencia Apache-2.0 permite uso comercial, pero el modelo se entreno solo con particiones `open`; verificar que los datos de entrada del usuario cumplen con las condiciones de uso previstas.
+- Riesgo de sesgos: no se documentan analisis de sesgo; al tratarse de un modelo para lenguas minoritarias con corpus limitados, la cobertura dialectal puede ser desigual entre Võro, Seto y Mulgi.
+- Riesgo de alucinacion: al ser un modelo extractivo y de clasificacion, el riesgo se manifiesta como etiquetas incorrectas o respuestas QA erroneas, no como texto inventado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/south-estonian-nlp/south-estonian-estroberta
-- Modelo base EstRoBERTa: https://huggingface.co/tartuNLP/EstRoBERTa
-- Modelo original XLM-RoBERTa: https://huggingface.co/FacebookAI/xlm-roberta-base
-- Dataset de WordNet usado para las definiciones: https://huggingface.co/datasets/south-estonian-nlp/south-estonian-wordnet
-- Herramientas GiellaLT (mencionadas para correccion y etiquetas): https://github.com/giellalt
-- No se encontraron otros enlaces relevantes (papers, blogs, demos) en los resultados de busqueda web disponibles; los resultados obtenidos no guardaban relacion con el modelo.
+- Hugging Face: https://huggingface.co/south-estonian-nlp/south-estonian-estroberta
+- Modelo base: https://huggingface.co/tartuNLP/EstRoBERTa
+- Libreria de uso: paquete `south_estonian_nltk` (referenciado en la model card; no se proporciona URL directa)
+- GiellaLT (herramientas morfologicas): no se proporciona URL en la informacion disponible
+- LE-WordNet estonio: no se proporciona URL en la informacion disponible
+- Murdekorpus: no se proporciona URL en la informacion disponible

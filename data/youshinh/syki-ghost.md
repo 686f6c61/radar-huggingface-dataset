@@ -2,99 +2,99 @@
 
 ## Resumen
 
-syki-ghost es un modelo de autocompletado en linea (ghost text) para japones, disenado para ejecutarse en CPU sin GPU dedicada. Lo desarrolla el autor youshinh como parte del proyecto syki y se distribuye en formato GGUF cuantizado. Derivado de sbintuitions/sarashina2.2-0.5b (licencia MIT), el modelo se ha optimizado especificamente para predecir frases cortas o lineas de plantilla en informes empresariales y de ingenieria en japones, aceptandose la sugerencia con la tecla Tab.
+`syki-ghost` es un modelo de autocompletado inline (ghost text) para japones, desarrollado por `youshinh` como pieza del proyecto de editor `syki`. Deriva mediante fine-tuning de `sbintuitions/sarashina2.2-0.5b` (licencia MIT) y se distribuye unicamente en formato GGUF cuantizado en `IQ3_XXS` con matriz de importancia (`imatrix`), pensado para ejecutarse en CPU sin GPU dedicada.
 
-La version recomendada, v4.7, emplea una poda estructurada de capas (de 24 a 16 capas), un recorte de vocabulario japones a 24 576 tokens y cuantizacion IQ3_XXS con imatrix. El resultado es un archivo de 177,98 MiB con una latencia P50 de 61,9 ms en CPU de 6 hilos y una longitud media de salida de 11,4 caracteres (5,6 tokens), pensada para no interrumpir el flujo de escritura. Incluye despliegue mediante llama.cpp o llama-server y no requiere conexion a red.
+Su proposito no es la generacion de texto generalista, sino predecir frases cortas en japones (media de 11,4 caracteres y 5,6 tokens) que el usuario acepta con la tecla Tab mientras escribe. La version v4.7 esta ajustada especificamente para informes empresariales y de ingenieria japoneses: informes de incidentes, actualizaciones de progreso, actas de reunion, especificaciones y registros de calidad o fabricacion.
 
-Es relevante ahora porque cubre un nicho concreto (autocompletado japones offline en portatiles sin GPU) con un modelo extremadamente ligero, entrenado con datos abiertos y sinteticos, y con licencia MIT que permite uso comercial sin restricciones adicionales.
+La relevancia practica reside en su perfil de latencia y tamano: 177,98 MiB en disco y una mediana de 61,9 ms por inferencia con 6 hilos de CPU en un portatil sin GPU, con inferencia 100% local y offline. El modelo reduce la profundidad de la red base de 24 a 16 capas y recorta el vocabulario japones a 24.576 tokens para lograr ese rendimiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de sarashina2.2-0.5b con poda estructurada de capas (16L en v4.7) |
-| Parametros totales | No disponible (modelo base de 0.5B; el recuento tras poda no esta detallado) |
-| Parametros activos | No aplica (arquitectura densa, no MoE) |
-| Longitud de contexto | 2048 tokens (configuracion recomendada en llama-server) |
-| Tipos de cuantizacion | IQ3_XXS con imatrix |
-| Idiomas soportados | Japones |
+| Arquitectura | Transformer decoder-only derivado de `sbintuitions/sarashina2.2-0.5b`, con poda estructurada de capas (24L a 16L en v4.7) y vocabulario japones reducido a 24.576 tokens |
+| Parametros totales | No disponible (la model card no publica el recuento de parametros; el tamano del repo es de 0,5 GB) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible de forma explicita; los ejemplos de uso lanzan `llama-server` con `-c 2048` |
+| Tipos de cuantizacion | `IQ3_XXS` con `imatrix` (unica cuantizacion publicada) |
+| Idiomas soportados | Japones (`ja`) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (para `llama.cpp`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se obtiene por destilacion del modelo base sbintuitions/sarashina2.2-0.5b aplicando poda estructurada de capas (de 24 a 16 capas en la version v4.7) y recortando el vocabulario japones a 24 576 tokens. Sobre esa base se realiza un ajuste fino con destilacion de datos 100 % abiertos y sinteticos, funcion de perdida Unlikelihood Loss y DPO con alineacion temprana de EOS. Esta alineacion de fin de secuencia busca generar completados breves en lugar de parrafos largos, que es el comportamiento deseado en ghost text.
+El modelo parte de `sbintuitions/sarashina2.2-0.5b`, un transformer decoder-only japones de la familia Sarashina 2.2 de SB Intuitions, y aplica un proceso de compresion en dos ejes: poda estructurada de capas (de 24 a 16 capas en la version v4.7) y recorte del vocabulario japones hasta 24.576 tokens. Sobre esa base se realiza un fine-tuning orientado a la tarea de autocompletado, con datos 100% abiertos y sinteticos de destilacion, funcion de perdida Unlikelihood Loss y una etapa de DPO para alinear el final temprano de secuencia (early EOS), lo que evita completados excesivamente largos.
 
-La cuantizacion IQ3_XXS se ha calibrado con imatrix, lo que permite reducir el peso de los parametros menos importantes y mantener una calidad aceptable en un archivo de 177,98 MiB. No se reportan en la informacion disponible datos sobre el numero total de tokens de entrenamiento ni sobre composicion detallada del dataset.
+La cuantizacion se realiza con `IQ3_XXS` y calibracion mediante matriz de importancia (`imatrix`), lo que permite mantener calidad aceptable en un peso de 177,98 MiB. La model card indica que tanto los datos de entrenamiento y destilacion como los de calibracion de la cuantizacion son abiertos o sinteticos. Se publican tres artefactos GGUF: v4.7 (16 capas + DPO, recomendado), v4.1 (12 capas) y v3.1 (16 capas, heredado por compatibilidad con versiones antiguas de `syki`).
 
 ## Capacidades
 
-- Generacion de texto con fines de autocompletado en linea (ghost text) en japones, orientada a completados cortos de unos 11 caracteres de media.
-- Prediccion de la siguiente frase o linea en informes empresariales y de ingenieria: informes de incidentes, actualizaciones de progreso, actas de reuniones, especificaciones y registros de calidad o fabricacion.
-- Completado de listas de vinetas inmediatamente despues de un encabezado, usando plantillas de lineas.
-- Compatible con el endpoint `/v1/completions` de llama-server.
-- Inferencia completamente local y sin conexion a red.
-- Funciona tanto en CPU como en GPU (Vulkan o CUDA) mediante llama.cpp.
-- No ofrece tool calling, capacidad de agentes, vision ni audio.
-- No tiene modo de razonamiento ni soporte multilingue fuera del japones.
+- Autocompletado inline de tipo ghost text: predice la siguiente frase corta en japones mientras el usuario escribe, aceptable con Tab.
+- Generacion de plantillas de lineas estructuradas para informes empresariales y de ingenieria: informes de incidentes, actualizaciones de progreso, actas de reunion, especificaciones y registros de fabricacion o calidad.
+- Completado de listas de vinetas cortas inmediatamente despues de un encabezado, con parada limpia antes de iniciar nuevos parrafos mediante `stop` en doble salto de linea.
+- Control de longitud: media de 11,4 caracteres (5,6 tokens) por completado, con `max_tokens` recomendado de 24.
+- Inferencia 100% local y offline en CPU, sin dependencia de servicios externos.
+- Compatibilidad con endpoints tipo OpenAI a traves de `llama-server` (`/v1/completions`), con la etiqueta `endpoints_compatible`.
+- No dispone de tool calling, function calling, modo de razonamiento, vision, audio ni capacidades de agente multi-paso.
 
 ## Casos de uso
 
-- Autocompletado de informes de incidentes en japones: el modelo predice lineas de plantilla como fecha de incidencia o ambito de impacto a partir de un encabezado, aceptandose con Tab y manteniendo un flujo de escritura continuo gracias a completados cortos y latencia inferior a 100 ms en CPU.
-- Redaccion de actas de reunion en herramientas de escritura: tras escribir el titulo de la reunion, el modelo genera vinetas de puntos de agenda o acciones pendientes sin requerir un servidor GPU, en un portatil de oficina.
-- Registros de calidad y fabricacion: introduciendo un campo del formulario, el autocompletado sugiere el valor o la estructura habitual, reduciendo el tiempo de entrada manual en puestos sin GPU.
-- Integracion en el editor syki: el modelo se descarga con un clic desde la configuracion de la aplicacion y proporciona sugerencias globales sin salir de la aplicacion ni enviar datos a la nube (privacidad 100 % local).
-- Autocompletado en entornos aislados o con requisitos de confidencialidad: despliegue offline en portatiles de ondas de mantenimiento, entornos clasificados o fabricas con red restringida, donde los modelos en la nube no son viables.
-- Completado de listas de comprobacion y plantillas en documentacion tecnica interna: el modelo reutiliza patrones de encabezado y vinetas para acelerar la redaccion repetitiva en japones.
+- Autocompletado en editores de texto y notas: el modelo se invoca en cada pausa de tecleo para sugerir la continuacion de una frase en japones; su mediana de 61,9 ms en CPU con 6 hilos permite mostrarla sin interrumpir el flujo de escritura.
+- Redaccion de informes de incidentes: con un encabezado como el de un informe de fallo, el modelo completa lineas de plantilla concisas (causa, impacto, accion correctiva) gracias al ajuste especifico sobre el conjunto de 300 prompts de informes empresariales y de ingenieria.
+- Actas de reunion y actualizaciones de progreso: al escribir un titulo de seccion, el modelo genera vinetas cortas de estado o acuerdos; la parada en doble salto de linea evita que se extienda a parrafos completos.
+- Registros de calidad y fabricacion: en plantillas de turnos o incidencias de planta, el modelo sugiere la linea siguiente con vocabulario tecnico japones, ejecutandose en el propio portatil del operario sin conexion a red.
+- Integracion en el editor `syki`: descarga en un clic desde Ajustes, con `repeat_penalty` de 1,05 y guardas ligeras de bucle y truncado aplicadas por la aplicacion.
+- Despliegue en entornos con requisitos de privacidad: al ser 100% local y offline con licencia MIT, es apto para documentos internos que no pueden salir de la maquina del usuario.
+- Servicio de autocompletado ligero en portatiles sin GPU: mediante `llama-server -ngl 0 -t 6 -c 2048`, con un consumo de disco de 178 MiB y sin necesidad de acelerador.
 
 ## Benchmarks y rendimiento
 
-La model card reporta las siguientes metricas de rendimiento, no clasicas tipo MMLU o HumanEval, sino especificas de la tarea de autocompletado:
+La model card publica metricas propias de la tarea de autocompletado, no benchmarks academicos estandar:
 
 | Metrica | Resultado (v4.7, 16L+DPO) |
 |---|---|
-| Latencia de inferencia en CPU (6 hilos) | P50 61,9 ms |
-| Tamano del archivo | 177,98 MiB (186 622 784 B) |
+| Velocidad de inferencia en CPU (6 hilos) | P50 61,9 ms |
+| Tamano de fichero | 177,98 MiB (186.622.784 B) |
 | Longitud media de salida | 11,4 caracteres (5,6 tokens) |
-| Suite de informes empresariales y de ingenieria (300 prompts) | Media 1,607 / 2,000; 64,7 % aceptables tal cual; 4,0 % rotos |
-| Evaluacion general (200 prompts japoneses diversos, CPU 6 hilos) | Puntuacion 0-2 por Qwen3-4B-Instruct-2507 (sin valor global publicado en el fragmento de la ficha) |
+| Suite de informes empresariales y de ingenieria (300 prompts) | Media 1,607 / 2,000 (64,7% listos para aceptar, 4,0% rotos) |
 
-No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el modelo IQ3_XXS ocupa 177,98 MiB, por lo que cabe en memoria de cualquier GPU consumer y en RAM de portatiles sin GPU.
-- GPU recomendadas: no se requiere GPU; en caso de usarla, cualquier GPU compatible con llama.cpp (CUDA o Vulkan) es suficiente. No se necesita una A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: si, en cualquier GPU consumer disponible e incluso sin GPU.
-- Opciones de despliegue: llama.cpp via llama-server con el endpoint `/v1/completions`, o integracion directa en la aplicacion syki. No se mencionan soporte de vLLM, TGI ni Ollama en la documentacion disponible.
-- Latencia estimada: P50 de 61,9 ms con 6 hilos de CPU, 2048 tokens de contexto y cuantizacion IQ3_XXS. No se reporta throughput en tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma explicita; el artefacto pesa 177,98 MiB, por lo que la huella en memoria es del orden de unos pocos cientos de MiB segun el contexto configurado (`-c 2048` en los ejemplos).
+- GPU recomendadas: no se especifican modelos concretos; la model card indica que funciona con Vulkan o CUDA mediante `-ngl 99`, pero el caso de uso principal es CPU.
+- Cabe en cualquier GPU de consumo e incluso en equipos sin GPU dedicada: el escenario de referencia es un portatil solo-CPU con 6 hilos.
+- Opciones de despliegue: `llama.cpp` (`llama-server`), la aplicacion `syki` (descarga integrada) y cualquier runtime compatible con GGUF. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: P50 de 61,9 ms por inferencia en CPU con 6 hilos; el throughput no se publica.
 
 ## Comparativa con modelos similares
 
-No se ha proporcionado informacion sobre modelos comparables en la misma categoria; la comparativa se limita a la version anterior del propio modelo.
-
-| Modelo | Cuantizacion | Capas | Tamano | Version | Licencia |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| syki-ghost v4.7 (recomendado) | IQ3_XXS imatrix | 16L + DPO | 177,98 MiB | v4.7 | MIT |
-| syki-ghost v4.1 | IQ3_XXS imatrix | 12L | 142,00 MiB | v4.1 | MIT |
-| syki-ghost v3.1 (legado) | IQ3_XXS imatrix | 16L | 178,21 MiB | v3.1 | MIT |
+| `syki-ghost` (v4.7) | No disponible (base 0,5B, podada a 16 capas) | No disponible (ejemplos con 2048) | Autocompletado ghost text en japones, solo CPU | MIT | GGUF en Hugging Face |
+| `sbintuitions/sarashina2.2-0.5b` | 0,5B (nominal) | No disponible | LLM japones generalista | MIT | Pesos completos en Hugging Face |
+| `syki-ghost` v4.1 | No disponible (12 capas) | No disponible | Autocompletado ghost text, version mas ligera (142 MiB) | MIT | GGUF en Hugging Face |
+
+No se dispone de datos de benchmarks comparativos frente a otros modelos de autocompletado en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: al ser un modelo de autocompletado de frases cortas, puede generar plantillas incorrectas o no pertinentes; se recomienda combinar con `temperature: 0.0`, `repeat_penalty: 1.05` y guardas de corte y truncacion.
-- Limitaciones de idioma y contexto: solo soporta japones; no se ha validado el rendimiento en castellano ni en otros idiomas. La ventana de contexto practica recomendada es de 2048 tokens.
-- Restricciones de licencia: MIT, lo que permite uso comercial sin restricciones adicionales; se recomienda conservar el aviso de copyright y la atribucion del modelo base sbintuitions/sarashina2.2-0.5b.
-- Caveat de produccion: el modelo esta afinado especificamente para autocompletado en informes japoneses y listas; fuera de ese dominio su calidad puede degradarse. Requiere el parametro `stop` con el salto de linea doble para evitar generacion de parrafos largos.
-- La longitud de salida es corta por diseno; no es apto para tareas generativas extensas.
+- El modelo esta especializado en japones y en la tarea de autocompletado corto; no es adecuado para generacion de texto largo, razonamiento, codigo ni conversacion multi-turno.
+- No soporta tool calling, function calling ni modo de razonamiento, por lo que no debe usarse como base para agentes.
+- La cuantizacion `IQ3_XXS` es agresiva (3 bits), lo que puede degradar la calidad linguistica frente a los pesos originales de Sarashina 2.2; la propia model card reporta un 4,0% de completados rotos en su suite de evaluacion.
+- Riesgo de alucinacion en contenidos tecnicos: al ser un modelo de 0,5B podado, las sugerencias deben revisarse antes de aceptarse en informes de incidentes o registros de calidad.
+- El recorte de vocabulario a 24.576 tokens puede limitar el manejo de terminos tecnicos poco frecuentes o prestamos de otros idiomas.
+- La licencia MIT permite uso comercial sin restricciones conocidas, pero el modelo hereda las caracteristicas y sesgos de su modelo base.
+- El recuento de parametros no esta verificado por el autor, por lo que no deben inferirse requisitos de memoria a partir de el.
+- La model card no documenta sesgos especificos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Pagina del modelo en Hugging Face: https://huggingface.co/youshinh/syki-ghost
-- Descarga directa v4.7: https://huggingface.co/youshinh/syki-ghost/resolve/main/syki-ghost-v4.7-IQ3_XXS.gguf
+- Modelo en Hugging Face: https://huggingface.co/youshinh/syki-ghost
+- Fichero recomendado (v4.7, IQ3_XXS): https://huggingface.co/youshinh/syki-ghost/resolve/main/syki-ghost-v4.7-IQ3_XXS.gguf
 - Modelo base: https://huggingface.co/sbintuitions/sarashina2.2-0.5b
-- Repositorio syki: https://github.com/youshinh/syki
-- Product film (EN): https://youtu.be/EKQ3n2gvK8s
+- Repositorio del proyecto syki: https://github.com/youshinh/syki
+- Ultima release de syki: https://github.com/youshinh/syki/releases/latest
+- Video de presentacion (EN): https://youtu.be/EKQ3n2gvK8s
 - Video de presentacion (JA): https://youtu.be/Oflt-sd5Lps
-- Licencia MIT: https://huggingface.co/youshinh/syki-ghost/blob/main/LICENSE
-- README en japones: https://huggingface.co/youshinh/syki-ghost/blob/main/README.ja.md

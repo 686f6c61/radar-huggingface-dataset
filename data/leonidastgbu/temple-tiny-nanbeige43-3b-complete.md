@@ -2,111 +2,100 @@
 
 ## Resumen
 
-Temple-Tiny-Nanbeige43-3B-Complete es un paquete de publicacion autocontenido publicado por el usuario LeonidasTGBU el 25 de diciembre de 2026, que empaqueta un modelo de lenguaje de arquitectura Nanbeige (clase `NanbeigeForCausalLM`) de aproximadamente 4.170 millones de parametros en pesos completos, junto con parches de motor de inferencia, artefactos cuantizados y "engrams" (adaptadores de tipo sidecar) orientados al ecosistema que el autor denomina runa-os / temple-models.
+Temple-Tiny-Nanbeige43-3B-Complete es un ajuste fino (fine-tune) del modelo base Nanbeige/Nanbeige4.3-3B, publicado por el usuario LeonidasTGBU bajo el paraguas de lo que la model card denomina "Temple Models" y "runa-os". El modelo se distribuye en formato BF16 completo (8,340 GB) con un conjunto de innovaciones técnicas propietarias del autor: fusion de pesos por "Riemann Soup" anclada en KL, memoria tipo Engram con Cuckoo Engram-v2, un drafter de decodificación especulativa DFlash-2, cuantización de KV cache (KV-QAT INT4) y variantes cuantizadas NVFP4 y SuperTern-v3.5 (Neutrino).
 
-El modelo es un transformer denso (no MoE) de 22 capas, dimension oculta de 3072, 48 cabezas de atencion con 8 cabezas KV (GQA), `head_dim` de 128, vocabulario de 166.144 tokens y una ventana maxima declarada de 524.288 posiciones con `rope_theta` de 120.000.000. El bundle incluye evaluacion verificada en IFEval y GSM8K, y una bateria de comprobaciones de servicio ("roofline", atencion MLA sub4, prueba needle-in-a-haystack a 200.000 tokens).
+El problema que aborda es el de un modelo conversacional de ~4,17 mil millones de parámetros totales, orientado a instrucciones, con soporte de tool calling, que busca reducir huella de memoria (hasta 2,90x en la variante Neutrino) manteniendo calidad en benchmarks de razonamiento, matemáticas y código. Es relevante ahora por su enfoque agresivo de compresión (NVFP4, cuantización ternaria vectorial) y por publicar una suite de benchmarks propia con un "ship gate" fail-closed, aunque los resultados son autoinformados y no han sido verificados por terceros.
 
-Es relevante para desarrolladores interesados en despliegues de contexto largo en VRAM reducida: el bundle documenta una compresion de KV de aproximadamente 31x (de ~16,8 GiB en bf16 a ~0,54 GiB) y una recuperacion de aguja del 100% a 200.000 tokens, aunque con licencia no declarada y con artefactos propietarios que requieren revisar con cautela antes de uso en produccion.
+La información disponible es escasa en cuanto a arquitectura interna, datos de entrenamiento e idiomas; esta ficha refleja únicamente lo que la model card y los metadatos del Hub proporcionan.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (`NanbeigeForCausalLM`), 22 capas |
+| Arquitectura | Transformer (derivada de Nanbeige4.3-3B; detalles internos no disponibles) |
 | Parametros totales | 4.169.800.704 (~4,17 B) |
-| Parametros activos | No aplica (modelo denso, `is_moe: false`) |
-| Longitud de contexto | 524.288 (`max_position_embeddings`); ejemplo de servicio con 16.384 y prueba NIAH a 200.000 |
-| Tipos de cuantizacion | Artefactos "H-Tern 5-Trit" incluidos en `htern/`; bfloat16 en servido; no se detallan otros formatos (GGUF, GPTQ, AWQ no disponibles) |
-| Idiomas soportados | No disponibles en la documentacion |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (1 shard, ~7,77 GiB; ~8,34 GB) |
-
-Datos adicionales de configuracion: `hidden_size` 3072, 48 cabezas de atencion, 8 cabezas KV, `head_dim` 128, `vocab_size` 166.144, `rope_theta` 120.000.000. Tamano total del repositorio: 10,2 GB.
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (se menciona una "16K Long-Horizon Suite" en benchmarks, pero no se declara la ventana oficial) |
+| Tipos de cuantizacion | BF16 (completo), NVFP4 (NVFP4A16), SuperTern-v3.5 / Neutrino (vq4d_256), KV-QAT INT4 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería transformers, con custom_code) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal decoder-only de tipo Nanbeige, denso y de 22 capas, con atencion de grupo (8 cabezas KV frente a 48 de consulta) y RoPE de base 1,2e8 que habilita ventanas muy largas (524.288 posiciones configuradas). El bundle introduce dos elementos diferenciales: por un lado, una compresion de atencion del tipo MLA (multi-head latent attention) con perfil `k4v2_g128`, latente `d_c` de 256 y componente RoPE `d_r` de 64, que reduce el coste de KV a 2.904 bytes por token frente a 90.112 en bf16 (ratio 31,03; de 16,785 GiB a 0,5409 GiB para la misma longitud); por otro, un sistema de "engrams": adaptadores externos cargados como sidecar (v2 "Cuckoo Cartridge" y quad/tri-donor) que se enchufan al modelo base sin modificar los pesos principales.
+El modelo parte de Nanbeige/Nanbeige4.3-3B y aplica una serie de palancas aditivas documentadas en la model card. La primera es una fusión de pesos denominada "S1 KL-Anchored Riemann Soup" con alpha=0,5, que reduce la NLL en held-out de 1,56845 a 1,52694 (delta de -0,04151, KL=0,01424). Sobre esa base se añade un mecanismo de memoria "Engram + Cuckoo Engram-v2", con NLL on=0,57998 frente a shuf=1,10389 y off=1,10413, con 499 aciertos registrados.
 
-Sobre el entrenamiento, la informacion disponible no detalla volumen de tokens, composicion del corpus ni si hubo fases de RLHF o DPO; lo que si se documenta son metricas de ajuste de los propios engrams: el sidecar quad/tri-donor reporta `base_nll` 4,203332 frente a `true_engram_nll` 3,173664 (y 3,988919 con hashes permutados), y el cartucho engram v2 reporta `base_nll` 3,406569 frente a `plugged_nll` 0,307871, con una ganancia de NLL de 3,098698. La validacion integra se comprueba mediante `SHA256SUMS.txt`, que incluye SHA-256 de cada fichero del bundle.
+La decodificación especulativa se apoya en un drafter "DFlash-2", que reduce el MSE de 8,82168 a 0,17812 con coseno de 0,9808. La cuantización de la KV cache emplea "KV-QAT Fixed-Well INT4", con kv_int4_nll=1,47132 y KL frente a BF16 de 0,14118. Las variantes comprimidas son "Super NVFP4A16" (de 8,340 GB a 3,813 GB, 2,19x menor, n_drift=0) y "Neutrino SuperTern-v3.5 (vq4d_256)" (de 8,340 GB a 2,879 GB, 2,90x menor, 154 capas lineales, mean_cos=0,94746). No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional autoconsistente (etiquetas del Hub: `text-generation`, `conversational`).
-- Razonamiento aritmetico de varios pasos: GSM8K con `exact_match` de 0,8036 en modo estricto (1.319 muestras).
-- Seguimiento de instrucciones en formato IFEval: 0,5102 de exactitud estricta a nivel de prompt y 0,5983 a nivel de instruccion (541 muestras); 0,5434 y 0,6307 en modo laxo.
-- Contexto largo verificado: prueba needle-in-a-haystack con `needle_recall` 1,0 a 200.000 tokens en profundidades 0,1 / 0,4 / 0,7 / 0,95.
-- Eficiencia de memoria de atencion: atencion MLA sub4 con difusion de absorcion maxima de 6e-8 y compresion 31,03x del estado KV.
-- Soporte de cuantizacion empaquetada de 5 trits (`packed_5trit_kernel.py`) incluida en `engine_patches/`.
-- Modulos de adaptacion en tiempo de inferencia: engrams v2 y quad/tri-donor, con orquestacion dual (`dual_engram_coadapt.py`).
-- Compatibilidad con `transformers` (`trust_remote_code=True`) y con vLLM mediante el plugin `temple_vllm_plugin`.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles; el pipeline declarado es solo texto.
-- Agentes y razonamiento multi-paso: no hay documentacion explicita; el soporte de contexto largo y NIAH lo hace tecnicamente viable, pero sin evidencia publicada de evaluaciones de agentes.
+- Generación de texto conversacional (pipeline text-generation, etiqueta "conversational").
+- Razonamiento y conocimiento general: evaluado en ARC-Challenge y GPQA-Diamond.
+- Matemáticas: evaluado en GSM8K y MATH-500.
+- Generación de código: evaluado en HumanEval+ y MBPP+.
+- Tool calling / function calling: evaluado en BFCL con métrica Tool AST Exact.
+- Seguimiento de instrucciones: evaluado en IFEval.
+- Decodificación especulativa mediante drafter DFlash-2 (capacidad de infraestructura, no de tarea).
+- Memoria extendida tipo Engram (Cuckoo Engram-v2) según la model card.
+- Capacidades multilingües: no disponible.
+- Visión, audio o modo thinking: no disponibles.
 
 ## Casos de uso
 
-- Analisis de documentos muy largos (expedientes, manuales, normativa): el modelo admite hasta 524.288 posiciones configuradas y ha demostrado recuperacion de aguja del 100% a 200.000 tokens, por lo que se le puede pasar un contrato completo o un dossier y hacer preguntas sobre pasajes concretos sin trocear.
-- Atencion al cliente con memoria de sesion extensa: combinando la ventana de 200.000+ tokens con la compresion de KV de 31x, se pueden mantener historiales largos o bases de conocimiento inyectadas en el prompt en una sola GPU.
-- Razonamiento aritmetico y resolucion de problemas de texto: con un 80,4% de `exact_match` en GSM8K, es adecuado para calculos encadenados en asistentes internos (facturacion, estimaciones, conversiones de unidades) en lugar de un modelo mayor.
-- Generacion sujeta a instrucciones en pipelines deterministas: IFEval con 0,598 de cumplimiento estricto por instruccion permite usarlo en tareas con restricciones de formato (listas, longitudes, palabras prohibidas) con validacion posterior.
-- Despliegue autoalojado con vLLM: el paquete incluye `temple_vllm_plugin` y un ejemplo de servido via `vllm serve`; es util para equipos que quieran un endpoint OpenAI-compatible en una GPU de 24 GB o superior.
-- Prototipado de adaptadores "engram" sin reentrenamiento: el cartucho v2 reporta una reduccion de perplejidad de 3,4066 a 0,3079, lo que apunta a casos de inyeccion de conocimiento o dominio con adaptadores enchufables sobre los pesos base.
-- Pruebas de investigacion en atencion lineal/MLA: el bundle con verificaciones de compresion (2,194x de ratio en el perfil de sondeo, 31x de KV completo) y de error numerico (1,192e-07 en RoPE) sirve como banco de pruebas reproducible para experimentos de memoria de contexto.
-- Evaluacion comparativa en entorno interno: las recetas de IFEval y GSM8K incluidas (5 few-shot, `openai/gsm8k` split test) permiten replicar la evaluacion para validar versiones propias.
+- Asistente conversacional en local: el modelo, con ~4,17 B de parámetros y variantes NVFP4 (3,813 GB) o Neutrino (2,879 GB), puede desplegarse en GPUs de consumo para chat multi-turno con tool calling, gracias a su BFCL de 97,50% en BF16.
+- Generación de código asistida: con HumanEval+ de 72,56% pass@1 y MBPP+ de 63,49%, es adecuado para autocompletado y generación de funciones en editores o pipelines de revisión, siempre con verificación humana.
+- Resolución de problemas matemáticos de nivel escolar: GSM8K de 78,17% permite usarlo en tutores o generadores de ejercicios con comprobación posterior.
+- Agentes con llamadas a herramientas: el soporte de tool calling (BFCL 97,50% en BF16, 100% en NVFP4 sobre 40 casos) lo hace apto para orquestación de APIs en flujos multi-paso, aunque el conjunto de evaluación es pequeño.
+- Despliegue en entornos con VRAM limitada: la variante Neutrino (2,879 GB) permite inferencia en GPUs de gama media o incluso CPU con cuantización adicional, a costa de una caída notable de calidad (ARC-Challenge 24,06%).
+- Evaluación de técnicas de compresión: investigadores interesados en NVFP4, cuantización ternaria vectorial y KV-QAT pueden usar el modelo como banco de pruebas reproducible con su suite de benchmarks.
+- Investigación sobre decodificación especulativa: el drafter DFlash-2 y su MSE/coseno documentados sirven para estudiar aceleración de inferencia en modelos de ~4 B.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| GSM8K (1.319 muestras, 5-shot) | `exact_match` estricto | 0,8036 (±0,0109) |
-| GSM8K | `exact_match` extraccion flexible | 0,8089 (±0,0108) |
-| IFEval (541 muestras) | precision estricta nivel prompt | 0,5102 (±0,0215) |
-| IFEval | precision estricta nivel instruccion | 0,5983 |
-| IFEval | precision laxa nivel prompt | 0,5434 (±0,0214) |
-| IFEval | precision laxa nivel instruccion | 0,6307 |
-| NIAH a 200.000 tokens | `needle_recall` | 1,0 (4/4 posiciones) |
-| Compresion KV MLA sub4 | ratio | 31,03x (16,785 GiB -> 0,5409 GiB) |
-| Engram v2 | NLL base -> plugged | 3,406569 -> 0,307871 |
-| Engram quad/tri-donor | NLL base -> true engram | 4,203332 -> 3,173664 |
+Resultados autoinformados en la model card (suite "Full Split Expanded Benchmark Suite v2"):
 
-No se han publicado resultados de MMLU, HumanEval ni benchmarks comparativos frente a otros modelos en la informacion disponible.
+| Benchmark | BF16 (-Complete) | NVFP4 | Neutrino |
+|---|---:|---:|---:|
+| ARC-Challenge (1172, acc_norm) | 51,45% | 50,09% | 24,06% |
+| GPQA-Diamond (198, zeroshot) | 46,46% | 45,45% | 23,74% |
+| GSM8K (1319, flexible-extract) | 78,17% | 70,43% | — |
+| MATH-500 (500) | 52,20% | 41,60% | — |
+| IFEval (541, prompt_strict) | 30,50% | 30,31% | — |
+| HumanEval+ (164, pass@1) | 72,56% | 68,90% | — |
+| MBPP+ (378, pass@1) | 63,49% | 63,49% | — |
+| BFCL (40, Tool AST Exact) | 97,50% | 100,00% | 0,00% |
+| Coherency-v2 (64 probes) | 56/64 (0 leaks) | 56/64 (0 leaks) | 1/64 (0 leaks) |
+| 16K Long-Horizon Suite v2 | 0/6 (0,00%) | 0/6 (0,00%) | — |
+
+No hay comparación con modelos de terceros en la información disponible; los resultados no han sido verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM de pesos: el shard safetensors ocupa ~7,77 GiB (~8,34 GB) en bf16; en la practica, con el repo completo (10,2 GB) se necesita un disco de al menos 11 GB libres.
-- VRAM de contexto: ~16,785 GiB de estado KV por 200.000 tokens en bf16 si no se aplica la compresion; con la ruta MLA sub4 del bundle baja a ~0,5409 GiB.
-- GPU consumer: cabe en una RTX 4090 / 5090 (24-32 GB) en bf16 para contextos moderados; para contextos de 200.000 tokens la ruta MLA es obligatoria en consumer.
-- GPU profesional recomendada: A100 40/80 GB, H100 80 GB, o L40S para servido con `gpu-memory-utilization` alto.
-- Opciones de despliegue: `transformers` (con `trust_remote_code=True`), vLLM con el plugin incluido (`temple_vllm_plugin`), y kernels propios (`serving_kernels/`); llama.cpp, Ollama o TGI no estan documentados.
-- Latencia y throughput: el bundle cita una comprobacion "3x tok/s roofline" con streaming empirico, pero el dato numerico de throughput queda truncado en la informacion disponible; no se puede reportar cifra concreta.
-- Nota de plataforma: los receipts mencionan `cuda:0` y una ruta local de autor (`/home/templehorse/...`), lo que sugiere que las verificaciones se hicieron en una unica GPU NVIDIA.
+- VRAM estimada para inferencia: BF16 completo ~8,34 GB de pesos (más overhead de KV cache y activaciones, típicamente >10 GB en práctica); NVFP4 ~3,813 GB; Neutrino ~2,879 GB.
+- GPU recomendadas: para BF16, GPUs con 12-16 GB o más (RTX 4080/4090, A10, L4); para NVFP4 y Neutrino, GPUs de 6-8 GB podrían ser suficientes según el formato soportado.
+- Cabe en GPU de consumo: sí, en RTX 4090 sin problema en BF16; en GPUs de 8 GB con las variantes cuantizadas (si el runtime soporta NVFP4 o el formato ternario).
+- Opciones de despliegue: transformers (librería declarada, con custom_code); vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles; el drafter DFlash-2 sugiere aceleración por decodificación especulativa, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Temple-Tiny-Nanbeige43-3B-Complete | ~4,17 B (denso) | 524.288 | GSM8K 0,8036; IFEval 0,5102 estricto prompt; NIAH 1,0 a 200k | No disponible | Hugging Face (213 descargas, 0 likes) |
-| Alternativa clase Nanbeige 3B (modelo base de origen) | ~3 B segun nomenclatura | No disponible en el bundle | No disponible en la informacion proporcionada | No disponible | No disponible |
-| Modelos densos de ~3-4B con contexto largo estandar (referencia generica) | ~3-4 B | 32k-128k tipico | No disponible en la informacion proporcionada | Variable segun modelo | No disponible |
-
-La comparativa cuantitativa queda limitada: el bundle no incluye evaluaciones contra otros modelos y la documentacion del modelo base Nanbeige no esta recogida en la informacion disponible.
+No se dispone de datos de modelos comparables en la información proporcionada. Como referencia estructural, el modelo base Nanbeige/Nanbeige4.3-3B comparte los ~4,17 B de parámetros y la licencia Apache 2.0; el resto de comparativas (contexto, rendimiento, disponibilidad) no está disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: sin una licencia explicita, el uso comercial queda en zona gris; presumiblemente deben aplicarse las condiciones del modelo base Nanbeige, no documentadas aqui.
-- Artefactos propietarios y kernels personalizados: requiere `trust_remote_code=True` y ejecuta codigo del repositorio (plugins vLLM, kernels, scripts de engram); conviene auditoria de seguridad antes de produccion.
-- Reputacion y adopcion muy bajas: 213 descargas y 0 likes en el Hub; el bundle se publico y actualizo en dos dias (25-26 de diciembre de 2026), sin autoria institucional identificada.
-- Idiomas soportados sin declarar: se desconoce oficialmente el soporte multilingue, aunque el vocabulario es amplio (166.144 tokens).
-- Riesgo de alucinacion: no hay evaluaciones de fidelidad, busqueda web ni TruthfulQA; los unicos datos de calidad son IFEval y GSM8K.
-- IFEval modesto (0,51 de precision estricta a nivel de prompt): no apto para tareas con restricciones de instruccion estrictas sin validacion posterior.
-- Numeros de "engram" autocertificados: las NLL reportadas (0,307871) provienen de los receipts del propio autor y no de un tercero independiente; deben tratarse como valores a reproducir.
-- Sin evidencia de tool calling, agentes, vision o audio.
-- La ruta de contexto extendido (524.288) se demuestra a 200.000 tokens con NIAH; no hay pruebas de calidad de respuesta a 524.000 posiciones.
-- Ejemplos de despliegue truncados en el README (`vllm serve` con `max-model-len 16384`): para contextos mayores hay que ajustar configuracion del plugin y validar.
+- Los benchmarks son autoinformados por el autor y no han sido verificados por terceros; tómense con cautela.
+- La variante Neutrino muestra una degradación severa (ARC-Challenge 24,06%, BFCL 0%), por lo que no es apta para tareas de razonamiento o tool calling.
+- El rendimiento en contexto largo es nulo en la suite propia (0/6 en 16K Long-Horizon Suite v2), lo que sugiere problemas con ventanas extensas.
+- IFEval de 30,50% indica un seguimiento de instrucciones estrictas limitado.
+- El conjunto BFCL de 40 casos es pequeño; el 100% en NVFP4 no es estadísticamente robusto.
+- Riesgo de alucinación no cuantificado; no hay datos de sesgos.
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo depende de Nanbeige4.3-3B y de código personalizado (custom_code) cuya licencia y mantenimiento no están detallados.
+- El repositorio ocupa 21,4 GB, lo que incluye múltiples variantes; verificar qué archivos se descargan.
+- Autor con 0 likes y 305 descargas: ecosistema de soporte y comunidad muy limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Tiny-Nanbeige43-3B-Complete
-- Ficha del paquete y receipts (`SHA256SUMS.txt`, `engine_patches/`, `engrams/`, `htern/`): disponibles dentro del propio repositorio de Hugging Face.
-- Repositorio de codigo, paper o blog del autor: no disponibles en la informacion proporcionada.
-- Demo o espacio asociado: no disponible.
+- Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Tiny-Nanbeige43-3B-Complete
+- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

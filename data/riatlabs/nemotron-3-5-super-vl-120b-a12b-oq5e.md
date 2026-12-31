@@ -2,110 +2,102 @@
 
 ## Resumen
 
-Nemotron-3.5-Super-VL-120B-A12B-oQ5e es una cuantizacion mixta de 5/8 bits del modelo multimodal nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16, publicada por el usuario riatlabs con la herramienta oQ de oMLX. El modelo original es un modelo de tipo `nemotron_h_omni` de NVIDIA, orientado a tareas de image-text-to-text (vision y lenguaje), con arquitectura hibrida que combina capas de atencion con modulos SSM (state space model), segun se deduce de las proyecciones SSM `in_proj`/`out_proj` mencionadas en la model card. El nombre indica 120B de parametros totales y 12B activos (configuracion MoE), aunque la informacion disponible no detalla el numero de expertos ni la composicion exacta del MoE.
+Nemotron-3.5-Super-VL-120B-A12B-oQ5e es una cuantización MLX mixta de 5/8 bits del modelo multimodal nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16, publicada por riatlabs el 20 de diciembre de 2026 en el contexto del proyecto RECOMPUTE-AI. No es una versión oficial de NVIDIA: se trata de un derivado orientado a Apple Silicon (validado en un M5 Ultra con 256 GB de memoria unificada) que reduce el peso en disco hasta 87,7 GB en 16 shards safetensors para hacer viable la inferencia local de un modelo de 120B parámetros.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de gran tamano en Apple Silicon con memoria unificada de 256 GB, gracias a la cuantizacion a 5 bits con 274 matrices preservadas a 8 bits. El repositorio ocupa 87,7 GB en disco en 16 shards de safetensors y se distribuye en formato MLX, no en GGUF ni safetensors standard para vLLM. La model card documenta pruebas de humo y evaluaciones parciales (LiveCodeBench v6, tool calls, respuestas en aleman) realizadas sobre un M5 Ultra con 256 GB.
+El modelo base es un híbrido multimodal `nemotron_h_omni` con torre de visión (pipeline `image-text-to-text`), y la cuantización emplea el cuantizador oQ de oMLX en nivel 5 con modo mejorado («oQ5e»). El resultado se distribuye en formato MLX con 5 bits afines (grupo de 64) y 274 matrices preservadas a 8 bits para mantener la calidad de embeddings, `lm_head`, proyecciones de atención, proyecciones SSM y expertos compartidos. La torre de visión queda sin cuantizar.
 
-Es importante senalar que esta no es una publicacion oficial de NVIDIA: es una cuantizacion de terceros. La licencia declarada es openmdw-1.1 (licencia de pesos abiertos de NVIDIA), y el modelo soporta seis idiomas: ingles, espanol, frances, aleman, italiano y japones.
+Su relevancia práctica reside en que permite ejecutar un modelo de razonamiento multimodal con soporte de tool calling y contexto largo en un ordenador de sobremesa Apple Silicon, con velocidades medidas de en torno a 60 tok/s en decodificación y más de 2.000 tok/s en prefill. La ausencia de la cabeza MTP (multi-token prediction) en esta cuantización descarta la decodificación especulativa, aunque el rendimiento base se mantiene estable.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hibrida transformer + SSM (`model_type`: nemotron_h_omni), multimodal con vision tower |
-| Parametros totales | 120B (segun denominacion del modelo; recuento sin verificar) |
-| Parametros activos | 12B (segun denominacion del modelo; recuento sin verificar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 5-bit afino con group size 64; 274 matrices en 8 bits; vision tower sin cuantizar |
-| Idiomas soportados | en, es, fr, de, it, ja |
-| Licencia | openmdw-1.1 (license_name: openmdw-1.1; license: other) |
-| Formato de pesos | MLX safetensors (16 shards, 87,7 GB) |
+| Arquitectura | Híbrida `nemotron_h_omni` (transformer + capas SSM y torre de visión); `model_type` del repo: `nemotron_h_omni` |
+| Parámetros totales | 120B (según nombre del modelo base; no verificado en la información disponible) |
+| Parámetros activos | 12B (según nombre del modelo base; no verificado en la información disponible) |
+| Longitud de contexto | No disponible explícitamente; se han probado prompts de hasta 9.514 tokens |
+| Tipos de cuantización | MLX oQ nivel 5 (5-bit afín, grupo 64) con 274 matrices a 8 bits; torre de visión sin cuantizar |
+| Idiomas soportados | Inglés, español, francés, alemán, italiano y japonés |
+| Licencia | openmdw-1.1 (https://openmdw.ai/license/1-1/); etiquetada como `other` en Hugging Face |
+| Formato de pesos | Safetensors MLX (16 shards, 87,7 GB / 81,7 GiB); requiere librería `mlx` |
+
+Detalles adicionales: la cuantización se generó con oMLX 0.8.5, calibración `oqe_code_multilingual` con longitud de secuencia 512 (353 de 353 entradas aplicadas), y el modelo base usado corresponde a la revisión `fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe` de `nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es `nemotron_h_omni`, un modelo hibrido que combina atencion con modulos SSM (state space model) y proyecciones de tipo MoE (la cuantizacion menciona proyecciones de expertos compartidos "shared-expert" y proyecciones latentes). El modelo es multimodal: incorpora un vision tower que en esta cuantizacion se mantiene sin cuantizar (sin escalas de cuantizacion), y la pipeline declarada es image-text-to-text. La model card de la cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens, ni si el modelo base uso RLHF o DPO; y remite a la model card original de NVIDIA para esos datos.
+El modelo base `nemotron_h_omni` sigue una arquitectura híbrida que combina atención transformer con capas de espacio de estados (SSM) y un módulo de visión, integrando texto e imagen en una única pila de procesamiento. El tag `nemotron_h_omni` y las referencias en la model card a proyecciones SSM (`in_proj`/`out_proj`) y a expertos compartidos confirman un diseño tipo Mixture-of-Experts con componentes recurrentes. La cuantización mantiene sin cuantizar la torre de visión, por lo que las capacidades visuales se conservan en precisión completa mientras el backbone lingüístico se comprime a 5 bits.
 
-La cuantizacion se realizo con oMLX 0.8.5, nivel oQ 5 en modo enhanced ("oQ5e"), sobre la revision `fb0ee0bc6b3f70342afd8d84cb80dbadbaa8a1fe` del modelo BF16. Se aplico una matriz de importancia calibrada con el conjunto `oqe_code_multilingual`, longitud de secuencia 512, recoleccion adaptativa (de 128 a 352 muestras para cubrir mas expertos), con 353 de 353 entradas aplicadas. Se mantuvieron a 8 bits las embeddings, `lm_head`, las proyecciones de atencion q/k/v/o, las proyecciones SSM `in_proj`/`out_proj`, y las proyecciones de expertos compartidos y latentes. Un detalle tecnico importante: la cuantizacion **no incluye la cabeza MTP** (multi-token prediction) que si trae el modelo BF16 original, por lo que no es posible usar decodificacion especulativa con esa cabeza; la propia model card indica que oMLX 0.8.6 registro el modelo como incompatible con MTP (`mtp_heads=False`).
+El entrenamiento del modelo original (datos, composición del dataset, uso de RLHF/DPO, número de tokens) no está detallado en la información disponible: la model card de riatlabs remite explícitamente a la ficha de NVIDIA para esos datos. En cuanto a innovaciones, el modelo base incluye por diseño capas de multi-token prediction (MTP) para decodificación especulativa, pero esta cuantización **no contiene la cabeza MTP** (0 tensores MTP en el índice de pesos), por lo que esa ruta queda inactiva; una prueba separada con `mtp_enabled` confirmó la incompatibilidad (`mtp_heads=False`). Durante el desarrollo de la cuantización se aplicó una matriz de importancia calibrada con 353 muestras multilingües de código, refinando qué matrices mantener a 8 bits.
 
 ## Capacidades
 
-- Generacion de texto multimodal: procesa imagenes y texto (verificado en prueba de humo con una imagen de dos mitades de color, identificada correctamente).
-- Razonamiento con modo thinking: todas las peticiones de la prueba de humo generaron tokens de razonamiento (entre 57 y 593 tokens por respuesta), activado mediante etiquetas think.
-- Codigo: resolvio 48 de 69 problemas de un subconjunto fijo de LiveCodeBench v6 (26/45 dificiles, 22/24 medios); en la prueba de humo genero una funcion `is_prime` que paso 8 de 8 casos.
-- Matematicas: aritmetica correcta en la prueba de humo (347 × 29 = 10063).
-- Tool calling y function calling: soporta llamadas simples, paralelas y tareas de agente; en la evaluacion de 37 casos × 3 ejecuciones paso 102 de 111.
-- Salida JSON estructurada: 18 de 18 casos superados en la evaluacion de tool calls/JSON.
-- Capacidades de agente multi-turno: 54 de 63 ejecuciones superadas en tareas de agente con uno o mas turnos.
-- Multilingue: respuestas en aleman sin contaminacion por scripts no latinos ni palabras inglesas insertadas (26.795 palabras revisadas automaticamente); soporta en, es, fr, de, it, ja.
-- Nota: no se menciona soporte de audio en la informacion disponible.
+- Generación de texto multimodal: responde a instrucciones que combinan imagen y texto (la prueba de humo con imagen roja/azul mitades se resolvió correctamente).
+- Razonamiento explícito: emite tokens de razonamiento (etiquetas think activadas en las pruebas) en todas las solicitudes, con longitudes entre 57 y 593 tokens en la prueba de humo.
+- Aritmética: cálculo mental verificado (347 × 29 = 10063 correcto).
+- Generación de código: produce funciones Python funcionales (8/8 casos de test en la prueba `is_prime`); en benchmarking más amplio, 136 de 207 respuestas de LiveCodeBench v6 resueltas.
+- Tool calling y function calling: soporte de llamadas simples (24/24), paralelas (3/3) y detección de no-llamada (3/3); tareas de agente multi-turno con 54/63 aciertos.
+- Salida en JSON estructurado: 18/18 casos correctos en evaluación.
+- Multilingüismo: 6 idiomas (inglés, español, francés, alemán, italiano, japonés); prueba en alemán con 26.795 palabras sin caracteres CJK, cirílico ni árabe y sin palabras inglesas insertadas.
+- Capacidad de agente y razonamiento multi-paso: tareas de agente con uno o más turnos evaluadas con 54/63 aciertos (9 fallos concentrados en 4 tareas).
+- Comprensión de imágenes: pipeline `image-text-to-text` con torre de visión sin cuantizar.
 
 ## Casos de uso
 
-- Analisis de documentos con imagenes en escritorio local: el modelo permite procesar capturas, diagramas o paginas escaneadas junto a texto en un flujo image-text-to-text sin salir del Mac. Aprovecha la ventana de contexto y la cuantizacion 5-bit para caber en 256 GB de memoria unificada.
-- Asistente de programacion con tool calling: integrado en un IDE o CLI que invoque herramientas via function calling; la evaluacion muestra 102/111 ejecuciones correctas en llamadas simples, paralelas y agentes, y buen rendimiento en LiveCodeBench (48/69).
-- Generacion de codigo con razonamiento extendido: en tareas complejas (hasta 49.152 tokens de salida incluyendo razonamiento), suficiente para problemas de programacion competitiva o debugging profundo, aunque el throughput (~60 tok/s en M5 Ultra) limita la iteracion interactiva.
-- Automatizacion de respuestas JSON para pipelines: 18/18 casos JSON superados; util para extraer datos estructurados de entradas multimodales en procesos batch.
-- Atencion al cliente multilingue en Europa: soporte de es, fr, de, it, en y ja, con calidad verificada parcialmente en aleman; adecuado para despliegues on-premise en Mac con requisitos de privacidad.
-- Agentes autónomos multi-turno: 54/63 ejecuciones superadas en tareas de agente; util como backend de un orquestador que requiera llamadas encadenadas a herramientas, con la advertencia de que 9 de 111 fallos se concentraron en 4 tareas de agente.
-- Investigacion sobre cuantizacion de MoE en Apple Silicon: el propio repositorio documenta el proceso (oQ level 5, calibracion con `oqe_code_multilingual`) y sirve como referencia reproducible para otros proyectos.
+- Asistente de código local en macOS: el modelo puede ejecutarse en un Mac Studio o MacBook Pro con Apple Silicon y memoria unificada amplia para completar funciones, revisar código y generar tests, aprovechando el soporte de tool calling y la ventana de contexto de nivel 120B. Es adecuado porque evita enviar código propietario a la nube.
+- Automatización de tareas de agente con herramientas: las pruebas de agente multi-turno (54/63) y de llamadas paralelas (3/3) muestran que puede orquestar herramientas como APIs de clima, búsqueda o escritura de ficheros en flujos de varios pasos.
+- Análisis de documentos con imagen y texto: la combinación de torre de visión sin cuantizar y modelo de lenguaje permite extraer información de capturas de pantalla, diagramas o PDF renderizados en un flujo local de investigación.
+- Chatbot multilingüe europeo: los seis idiomas soportados, incluido el alemán con calidad verificada, lo hacen apto para atención al usuario en mercados europeos sin depender de servicios externos.
+- Generación y verificación de JSON para integración de pipelines: los 18/18 aciertos en salida JSON lo sitúan como candidato para extracción estructurada de datos en procesos ETL o integración con sistemas backend.
+- Investigación en IA reproducible: el proyecto RECOMPUTE-AI y el repo permiten investigar cuantización MLX de modelos MoE multimodales grandes en hardware de consumo, con scripts y mediciones de rendimiento documentados.
+- Prototipado de razonamiento lógico-matemático: el modo de razonamiento activado por defecto y los resultados correctos en aritmética y LiveCodeBench permiten usarlo como banco de pruebas para técnicas de prompting o evaluación de cuantización.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados provienen de la model card del cuantizador, ejecutados el 24 de diciembre de 2026 sobre oMLX 0.8.8 (con kernels NAX), Apple M5 Ultra 256 GB, macOS 27.3, thinking activado, temperatura 1.0, top_p 0.95 y sin decodificacion especulativa.
-
-| Prueba | Resultado | Detalles |
+| Test | Resultado | Detalles |
 |---|---|---|
-| LiveCodeBench v6 (subconjunto fijo de 69 problemas, 45 dificiles, 24 medios, 1 ejecucion, semilla 42, limite 49.152 tokens) | 48 de 69 resueltos | 26/45 dificiles, 22/24 medios; 15 de los 21 fallos alcanzaron el limite de salida; media de 25.076 tokens de salida por problema |
-| Tool calls y JSON (37 casos × 3 ejecuciones = 111) | 102 de 111 superados | Llamadas simples 24/24, paralelas 3/3, sin llamada necesaria 3/3, JSON 18/18, tareas de agente 54/63; los 9 fallos se concentran en 4 tareas de agente |
-| Respuestas en aleman (50 prompts, 2 semillas) | Sin caracteres CJK, cirilicos, arabes ni palabras inglesas insertadas en 26.795 palabras | Verificacion automatica de la respuesta final; no se evaluo contenido ni gramatica |
+| LiveCodeBench v6 (subconjunto fijo de 69 problemas: 45 difíciles, 24 medios), 3 semillas (42, 43, 44), límite 49.152 tokens | 136 de 207 respuestas resueltas (48, 52 y 36 de 69 por semilla) | oMLX 0.8.8 con kernels NAX, M5 Ultra, thinking activado sin presupuesto |
+| Tool calls y JSON: 37 casos × 3 ejecuciones = 111 | 102 de 111 ejecuciones aprobadas | Simples 24/24, paralelas 3/3, sin llamada 3/3, JSON 18/18, tareas de agente 54/63; 9 fallos en 4 tareas, uno por error del servidor (`incomplete_tool_call`) |
+| Alemán: 50 prompts × 2 semillas | Sin caracteres CJK, cirílico ni árabe y sin palabras inglesas insertadas en 26.795 palabras | Comprobación automática solo de respuestas finales |
+| Prueba de humo (7 solicitudes) | Decodificación mediana 60,12 tok/s (rango 59,05-60,49) | Prefill 2.196,3 tok/s en prompt de 9.514 tokens; primer token en 4,33 s; proceso 92 GiB pico |
 
-Prueba de humo (26 de diciembre de 2026, oMLX 0.8.8, M5 Ultra 256 GB, 1 peticion por comprobacion, n=1):
-
-| Comprobacion | Resultado | Time to first token | Decode |
-|---|---|---|---|
-| Carga + primera respuesta | ok (carga 8,31 s) | 9,14 s | 59,05 tok/s |
-| Imagen (mitad izquierda roja, derecha azul) | correcto | 1,00 s | 60,12 tok/s |
-| Aritmetica (347 × 29) | correcto (10063) | 0,22 s | 60,16 tok/s |
-| Codigo Python (`is_prime`) | 8/8 casos pasan | 0,23 s | 60,36 tok/s |
-| Respuesta en aleman | aleman, sin CJK | 0,24 s | 60,49 tok/s |
-| Tool call | `get_weather({"city": "Graz"})`, finish reason `tool_calls` | 0,35 s | 59,85 tok/s |
-| Prompt largo (9.514 tokens, cache frio) | prefill 2.196,3 tok/s; salida limitada a 512 tokens, todo razonamiento | 4,33 s | 59,44 tok/s |
-
-Decode mediano en las 7 peticiones: 60,12 tok/s (rango 59,05-60,49). No se han publicado resultados de benchmarks oficiales de NVIDIA en la informacion disponible; los datos de rendimiento anteriores miden cuantizacion y velocidad, no calidad frente a otros modelos. La model card advierte explicitamente que la prueba de humo es de una sola peticion por comprobacion y no es una evaluacion de calidad.
+No se han publicado resultados de benchmarks comparativos del modelo base (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores corresponden a pruebas del cuantizado en hardware local y no equivalen a una evaluación completa de calidad.
 
 ## Requisitos de hardware
 
-- Memoria: la model card indica 81,91 GiB para el modelo cargado (oMLX lo muestra como "GB") y un pico de 92 GiB de huella de proceso con prompts de hasta 9.514 tokens, sin swap. Se requiere, por tanto, un Mac con al menos 128 GB de memoria unificada en la practica; el autor lo probo en un M5 Ultra con 256 GB (96 % de memoria libre al inicio).
-- GPU recomendadas: Apple Silicon con arquitectura M5 y kernels NAX; el autor lo probo en M5 Ultra 256 GB. Con Apple Silicon de generaciones anteriores (oMLX 0.8.6 sin kernels NAX) la prueba de humo tambien paso, con prefill de 864,0 tok/s y 11,01 s hasta el primer token en el prompt largo; el decode fue similar (mediana 60,35 tok/s).
-- No cabe en GPU consumer convencionales (RTX 4090 de 24 GB, etc.): el modelo cargado ocupa ~82 GiB.
-- Opciones de despliegue: unicamente MLX via oMLX, segun la informacion disponible (formato safetensors MLX con `library: mlx`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI con estos pesos.
-- Latencia y throughput: decode ~60 tok/s; prefill 2.196,3 tok/s con kernels NAX (864,0 tok/s sin NAX); time to first token 0,22-4,33 s segun prompt. Carga inicial 8,31 s.
+- VRAM/memoria unificada estimada: 81,91 GiB para el modelo cargado y 92 GiB de pico del proceso con prompts de 9.514 tokens, medidos en Apple M5 Ultra con 256 GB (sin swap). No cabe en GPU de consumo de 24-48 GB.
+- GPU recomendadas: Apple Silicon con al menos 128 GB de memoria unificada (para margen); la configuración validada es M5 Ultra con 256 GB. En GPUs NVIDIA (A100 80 GB, H100 80 GB) no es directamente utilizable en formato MLX, aunque el modelo base BF16 requiere el doble de memoria.
+- ¿Cabe en GPU de consumo?: no en el formato cuantizado de 5/8 bits descrito; el modelo base BF16 es aún mayor.
+- Opciones de despliegue: oMLX 0.8.8 con kernels NAX (validado); oMLX 0.8.6 sin NAX también funciona (prefill 864 tok/s, primer token 11,01 s en prompt largo). No hay soporte anunciado en vLLM, llama.cpp, Ollama ni TGI para este formato MLX.
+- Latencia y throughput: decodificación estable en torno a 60 tok/s (mediana 60,12) tanto con kernels NAX como sin ellos; prefill de 2.196,3 tok/s con NAX frente a 864,0 tok/s sin NAX (diferencia no atribuible solo a NAX). Carga del modelo: 8,31 s. Sin decodificación especulativa MTP disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Super-VL-120B-A12B-oQ5e (este) | 120B totales / 12B activos | no disponible | LiveCodeBench 48/69; tool calls 102/111 | openmdw-1.1 | HF, MLX safetensors, 87,7 GB |
-| nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 | 120B / 12B | no disponible | no disponible | openmdw-1.1 | HF, BF16, incluye cabeza MTP |
-| Otros modelos de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Nemotron-3.5-Super-VL-120B-A12B-oQ5e (riatlabs) | 120B (12B activos) | No disponible | Decode ~60 tok/s local; 136/207 LiveCodeBench v6 | openmdw-1.1 | Hugging Face, formato MLX |
+| nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16 (original) | 120B (12B activos) | No disponible | No disponible | openmdw-1.1 | Hugging Face, BF16 |
+| Modelos VL locales de 70B-120B en MLX (p. ej., Llama 3.2 Vision 90B cuantizado) | ~90B | No disponible | No disponible | Llama 3.2 License | Hugging Face, MLX |
+| Modelos MoE multimodales en cuantización GGUF (p. ej., Qwen2.5-VL 72B) | 72B | No disponible | No disponible | Apache 2.0 en versiones base | Hugging Face, GGUF |
 
-La unica alternativa contrastable en la informacion disponible es el modelo BF16 original, que conserva los parametros de precision completa y la cabeza MTP (decodificacion especulativa), pero no se documentan datos de rendimiento del BF16 en la ficha.
+La comparativa se limita a categorías por tamaño y formato, ya que no se han proporcionado resultados de benchmarks comparativos directos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es una publicacion oficial de NVIDIA: es una cuantizacion de terceros (riatlabs) en el contexto del proyecto RECOMPUTE-AI; cualquier problema de seguridad, sesgo o calidad debe consultarse en la model card original.
-- Perdida de la cabeza MTP: no fue incluida en la cuantizacion, por lo que no hay decodificacion especulativa con MTP; oMLX lo detecta como incompatible.
-- Riesgo de alucinacion: no se documenta en la informacion disponible, pero es un riesgo inherente a modelos de este tamano y no hay evaluacion de calidad global que lo descarte.
-- Fallos en tareas de agente: 9 de 111 ejecuciones fallaron, concentradas en 4 tareas; uno de los fallos corresponde a un error de servidor (`incomplete_tool_call`) al escribir literalmente etiquetas de tool call en el texto.
-- Conocimiento y contexto: la longitud de contexto no esta documentada en la informacion disponible; las pruebas alcanzan 9.514 tokens sin problemas, pero no se puede extrapolar.
-- Idiomas: la evaluacion multilingue se limito al aleman con verificacion automatica (sin gradacion de contenido ni gramatica); no hay evaluacion de es, fr, it o ja.
-- Licencia: openmdw-1.1 (`license: other`); consultar terminos en https://openmdw.ai/license/1-1/ antes de uso comercial. La model card no aclara restricciones adicionales.
-- Requisitos de hardware muy elevados: no apto para GPU consumer; solo Apple Silicon de alta memoria.
-- Advertencia de la propia model card: los resultados son una prueba de humo (n=1 por comprobacion) y una evaluacion parcial con una sola ejecucion, no una evaluacion completa.
+- Es un derivado no oficial: riatlabs no es NVIDIA; los datos de sesgo, seguridad y uso previsto del modelo original deben consultarse en la ficha de NVIDIA.
+- Sin cabeza MTP: no se puede usar decodificación especulativa con MTP; intentarlo produce un aviso de incompatibilidad y la ruta queda inactiva, por lo que el rendimiento es el de decodificación directa.
+- Dependencia de hardware: diseñado para Apple Silicon con memoria unificada muy amplia (256 GB en las pruebas); no es práctico en GPUs de consumo ni en servidores x86 con GPU NVIDIA en este formato.
+- Riesgo de alucinación: inherente a modelos de lenguaje grandes; las pruebas de agente muestran 9 fallos de 111 ejecuciones, incluido un caso de `incomplete_tool_call` al escribir una etiqueta literal de tool call. No se han publicado evaluaciones exhaustivas de fidelidad.
+- Evaluación limitada: los benchmarks publicados son pruebas de humo y subconjuntos reducidos (69 problemas de LiveCodeBench v6, 37 casos de tool calling); no sustituyen una evaluación completa de calidad.
+- Idiomas: solo 6 idiomas soportados (en, es, fr, de, it, ja); no se verifica cobertura en otros.
+- Licencia openmdw-1.1: debe revisarse antes de uso comercial; no se detallan restricciones específicas en la información disponible.
+- Contexto: no se especifica la longitud máxima de contexto del modelo; las pruebas llegan a 9.514 tokens, pero la ventana real no está confirmada.
+- Cuantización personalizada: el cuantizador oQ de oMLX y la matriz de importancia son específicos del procedimiento de riatlabs; la calidad puede variar frente al modelo BF16 original.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/riatlabs/Nemotron-3.5-Super-VL-120B-A12B-oQ5e
-- Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16
+- Cuantizador oMLX: https://github.com/jundot/omlx
 - Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
-- Herramienta oMLX (oQ quantizer): https://github.com/jundot/omlx
+- Proyecto RECOMPUTE-AI: no disponible
+- Paper o documentación técnica del modelo base: no disponible

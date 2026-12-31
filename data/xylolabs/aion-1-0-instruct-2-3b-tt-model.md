@@ -2,96 +2,99 @@
 
 ## Resumen
 
-Aion-1.0-Instruct-2.3B-tt-model es un paquete listo para ejecutar (bundle) publicado por Xylolabs que permite desplegar el modelo de lenguaje microsoft/Aion-1.0-Instruct-2.3B sobre un acelerador Tenstorrent Blackhole P150, un chip de inferencia de la propia Tenstorrent. No se trata de un modelo entrenado desde cero por Xylolabs, sino de una adaptacion de inferencia: los pesos han sido cuantizados a `bfp8` (block floating point de 8 bits) y se sirven mediante `ttnn`, la pila de software de Tenstorrent, exponiendo un servidor HTTP compatible con la API de OpenAI.
+Aion-1.0-Instruct-2.3B-tt-model es un paquete de despliegue creado por Xylolabs que permite ejecutar el modelo instructivo microsoft/Aion-1.0-Instruct-2.3B (2.3B parametros) sobre un chip Tenstorrent Blackhole P150. No es un modelo entrenado desde cero, sino una adaptacion del checkpoint base de Microsoft al stack de Tenstorrent mediante cuantizacion BFP8 y kernels especificos (tensix-runner y tensix-kernels) sobre ttnn 0.83.0.
 
-El bundle integra el modelo base con `tensix-runner`, `tensix-kernels` y `tt-model-manager`, de modo que el usuario puede descargar pesos, compilar kernels TT-NN y levantar un servidor con un par de comandos (`tt-model pull`, `tt-model serve`). Esto lo hace relevante para quienes quieren evaluar el modelo sobre hardware nativo de Tenstorrent sin construir a mano la cadena de compilacion.
+El bundle incluye scripts de instalacion, un manifiesto y un servidor HTTP compatible con la API de OpenAI, gestionado por la herramienta tt-model-manager de Tenstorrent. Su relevancia radica en que demuestra inferencia de un modelo instructivo con soporte de tool calling sobre aceleradores RISC-V propietarios de Tenstorrent, una alternativa en hardware de IA distinta de GPU convencionales.
 
-El modelo base es un instruct de 2.3B parametros, de licencia MIT, orientado a generacion de texto y uso conversacional/agentico. El bundle declara compatibilidad con tool calling a traves de la opcion `--tools` de `tt-model check` y una ventana de servicio limitada a 4224 tokens (`max_model_len = 4224`) con un unico peticion en vuelo (`max_num_seqs = 1`).
+El checkpoint pesa 4.59 GB en formato BFP8, con un max_model_len configurado en 4224 tokens y un rendimiento medido de 108.29 tok/s de generacion (111.48 tok/s en 512 tokens nuevos) y 8,524.6 tok/s de prefill en un chip Blackhole.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de microsoft/Aion-1.0-Instruct-2.3B; no se detalla en la informacion disponible) |
-| Parametros totales | 2.3B (segun el identificador del modelo) |
-| Parametros activos | No aplica (no consta que sea MoE) |
-| Longitud de contexto | 4224 tokens en el servidor (`max_model_len = 4224`) |
-| Tipos de cuantizacion | bfp8 (block floating point 8 bits) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT en los pesos; scripts y manifiesto del bundle bajo Apache-2.0 |
-| Formato de pesos | Pesos bfp8 servidos por ttnn (4.59 GB) desde Xylolabs/Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix |
+| Arquitectura | Transformer (derivada de microsoft/Aion-1.0-Instruct-2.3B); detalles internos no disponibles |
+| Parametros totales | 2.3B (segun identificador del modelo) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4224 tokens (`max_model_len` en el servidor) |
+| Tipos de cuantizacion | BFP8 (block floating point de 8 bits) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (pesos, `LICENSE-MODEL`); scripts y manifiesto Apache-2.0 |
+| Formato de pesos | BFP8 en el repositorio Xylolabs/Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix (4.59 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es microsoft/Aion-1.0-Instruct-2.3B, un transformer de tipo decoder-only afinado para instrucciones. La model card del bundle no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se empleo RLHF, DPO u otra etapa de alineacion; toda esa informacion pertenece al modelo base y no se ha incluido en la ficha.
+El modelo subyacente es microsoft/Aion-1.0-Instruct-2.3B, un transformer de 2.3B parametros afinado para instrucciones. La ficha no proporciona informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas como RLHF o DPO.
 
-La innovacion tecnica principal del bundle es la ruta de ejecucion sobre Tenstorrent: los pesos se almacenan en formato `bfp8` (bloque de flotantes de 8 bits que comparten exponente de bloque, reduciendo el ancho de banda de memoria con respecto a fp16/bf16) y se ejecutan con kernels compilados para el chip Blackhole P150 mediante `ttnn == 0.83.0` y la Swiss Floating-Point ISA (SFPI `7.96.0`). El servidor es compatible con la API HTTP de OpenAI y delega la gestion del ciclo de vida del modelo en `tt-model-manager`.
+La capa de adaptacion de Xylolabs consiste en una cuantizacion a BFP8 (block floating point de 8 bits) y su ejecucion mediante tensix-runner y tensix-kernels sobre la pila ttnn 0.83.0, con SFPI 7.96.0 provisto por el instalador. El resultado es un servidor OpenAI-compatible con `max_num_seqs = 1` (una sola peticion simultanea) y compilacion previa de los kernels TT-NN en el primer arranque; los arranques posteriores tardan unos 24 segundos en 4 nucleos de un Ryzen 9 9950X. El changelog del 30-12-2026 menciona correcciones en la conservacion de tipos de argumentos en tool calls y en el stream de listas y ocultacion de secuencias de parada.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo chat/instruct.
-- Soporte de tool calling / function calling (verificable con `tt-model check --tools`); en la actualizacion del 27 de diciembre de 2026 se conservan las etiquetas de tool en las respuestas.
-- Servicio compatible con la API de OpenAI (endpoints tipo `/v1/chat/completions`).
-- Modo de un unico request en vuelo (`max_num_seqs = 1`), apto para evaluacion, no para alta concurrencia.
-- Capacidades multilingues: no disponibles (no declaradas en la ficha).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion de texto instructiva en un modelo de 2.3B parametros.
+- Soporte de tool calling / function calling, con verificacion mediante `tt-model check --tools` y conservacion de tipos de argumentos en las llamadas.
+- Streaming de respuestas con manejo de listas y ocultacion de cadenas de parada.
+- API HTTP compatible con OpenAI, lo que facilita la integracion con clientes existentes.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento explicito, vision, audio u otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Evaluacion de hardware Tenstorrent: comprobar la pila `ttnn`, `tensix-runner` y `tt-model-manager` sobre un Blackhole P150 con un modelo instruct de 2.3B y medir latencia/throughput en un entorno controlado.
-- Pruebas de integracion de servidores compatibles con OpenAI: el bundle expone una API OpenAI, de modo que clientes existentes (SDKs, frameworks de orquestacion) pueden apuntar al endpoint local `http://localhost:20000` sin cambios.
-- Desarrollo de asistentes conversacionales de baja latencia en el borde: con 2.3B y cuantizacion bfp8, el modelo cabe en un unico chip y sirve conversaciones de un turno a la vez, util para prototipos en local.
-- Validacion de flujos con tool calling: `tt-model check --tools` permite probar la deteccion y emision de llamadas a herramientas antes de montar un agente completo.
-- Demostraciones de inferencia soberana o aislada: al ejecutarse sobre un chip propio (no GPU), encaja en escenarios donde no se quiere usar aceleradores NVIDIA/AMD.
-- Integracion en pipelines de CI/CD de la propia pila Tenstorrent: usar el bundle como smoke test de regresion tras actualizar `ttnn` o los kernels (por ejemplo, para validar los cambios del changelog de diciembre de 2026).
+- Inferencia local sobre hardware Tenstorrent: despliegue de un modelo instructivo en un chip Blackhole P150 sin GPU NVIDIA, util para entornos que ya disponen de QuietBox 2 o aceleradores Tenstorrent y quieren validar carga de trabajo de texto.
+- Asistentes de texto con presupuesto de contexto corto: tareas de resumen, clasificacion y respuesta a preguntas en prompts de hasta 4224 tokens, donde el rendimiento de 108 tok/s de generacion resulta suficiente para uso interactivo de un unico usuario.
+- Agentes simples con tool calling: el soporte de `max_num_seqs = 1` y la API OpenAI permiten prototipar agentes en un paso que invocan herramientas (consulta a APIs, ejecucion de funciones locales) sin batching concurrente.
+- Validacion de pipelines CI para kernels Tenstorrent: el bundle con `tt-model check` y `tt-model serve` sirve como prueba de humo reproducible para verificar instalacion, compilacion de kernels y correccion de tool calls tras cambios de ttnn o TT-KMD.
+- Prototipos de asistentes de atencion al cliente en entornos de un solo usuario: con 4224 tokens de contexto se cubren conversaciones breves multi-turno; el limite de una peticion simultanea lo hace adecuado solo para pruebas o despliegues muy pequenos.
+- Investigacion en cuantizacion BFP8: el repositorio permite evaluar el impacto de block floating point en un modelo instructivo de 2.3B frente a precision completa, usando las metricas de rendimiento publicadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la pagina de `Xylolabs/Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix` para las mediciones de rendimiento y los informes de precision, pero dichos datos no se han incluido aqui.
+La ficha del autor no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.). Si incluye mediciones de inferencia en QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0):
 
-Datos de rendimiento operativos si disponibles: la primera ejecucion compila los kernels TT-NN; la siguiente ejecucion tarda 24 segundos en un procesador de 4 nucleos de un Ryzen 9 9950X.
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | Prefill (tok/s) | Generacion (tok/s) | Potencia (W) | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p150 | 512 | 128 | 1 | 60.1 | 8,524.6 | 108.29 | 57.9 | 0.520 | Un chip BFP8; 111.48 tok/s en 512 tokens nuevos |
+
+Los resultados de accuracy se remiten al repositorio Xylolabs/Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix, pero no se detallan en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Acelerador obligatorio: 1 chip Tenstorrent Blackhole P150.
-- Sistema operativo: Linux x86_64.
-- Version de driver: TT-KMD >= 2.11.
-- Pila software: `ttnn == 0.83.0`, SFPI `7.96.0` (el `install.sh` la instala en el entorno virtual del bundle si hace falta), `tt-model-manager` y `tensix-runner` / `tensix-kernels`.
-- VRAM/VRAM equivalente: pesos bfp8 de 4.59 GB cargados en la memoria del Blackhole P150.
-- No apto para GPU consumer (RTX 4090, etc.) ni para GPUs de datacenter: el bundle esta vinculado a `ttnn` y al backend de Tenstorrent.
-- Opciones de despliegue: `tt-model pull` + `tt-model serve` (servidor HTTP compatible con OpenAI en el puerto 20000); no se documentan rutas alternativas con vLLM, llama.cpp, Ollama o TGI (la etiqueta `vllm` aparece en los tags del repositorio, pero el tutorial solo describe `tt-model`).
-- Latencia y throughput: no disponibles numericamente; el servidor limita a `max_num_seqs = 1`.
-- Nota de compilacion: la primera puesta en marcha compila kernels TT-NN; arranques posteriores tardan ~24 s en 4 nucleos de Ryzen 9 9950X.
+- Acelerador obligatorio: un chip Tenstorrent Blackhole P150 (Linux x86_64, TT-KMD >= 2.11). No se ha disenado para GPU convencionales, por lo que la VRAM de GPU no aplica.
+- Memoria de pesos: 4.59 GB en BFP8, cargados en el dispositivo.
+- Ultima prueba publicada: QuietBox 2 con 4x Blackhole p300c, 180 W TDP; el perfil activo usa 1 chip (p150).
+- Software: tt-model-manager, ttnn 0.83.0, SFPI 7.96.0 (provisto por `install.sh`), tensix-runner y tensix-kernels con commits fijados.
+- Despliegue: `tt-model pull ... --with-weights`, `tt-model serve ... --port 20000` (servidor OpenAI-compatible), `tt-model check` para validacion.
+- Rendimiento: TTFT de 60.1 ms con ISL 512, prefill de 8,524.6 tok/s, generacion de 108.29 tok/s (111.48 tok/s en tramos de 512 tokens) y 57.9 W en el perfil p150.
+- Limitacion de concurrencia: `max_num_seqs = 1`, una unica peticion simultanea.
+- Arranque: primera ejecucion compila kernels TT-NN; arranques posteriores en torno a 24 s en 4 nucleos de Ryzen 9 9950X.
+- No cabe en GPU de consumo convencional: depende de hardware Tenstorrent. No hay informacion sobre ejecucion con llama.cpp, vLLM o Ollama (vLLM aparece solo como tag del repositorio).
 
 ## Comparativa con modelos similares
 
-No disponible: no se han proporcionado datos comparativos frente a otros modelos en la misma categoria o sobre el mismo hardware.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Hardware objetivo |
+|---|---:|---:|---|---|---|
+| Aion-1.0-Instruct-2.3B-tt-model | 2.3B | 4224 | 108.29 tok/s gen, 8,524.6 tok/s prefill en Blackhole P150 | MIT (pesos) / Apache-2.0 (scripts) | Tenstorrent Blackhole |
+| microsoft/Aion-1.0-Instruct-2.3B | 2.3B | no disponible | no disponible | MIT | GPU convencional (segun modelo base) |
+| Xylolabs/Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix | 2.3B | no disponible | remite a metricas de accuracy no detalladas | MIT | Tenstorrent Blackhole |
 
-| Modelo | Parametros | Contexto | Backend | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Aion-1.0-Instruct-2.3B-tt-model | 2.3B | 4224 tokens en servidor | Tenstorrent Blackhole P150 (ttnn) | MIT / Apache-2.0 (bundle) | Hugging Face, 0 descargas al crear ficha |
-| microsoft/Aion-1.0-Instruct-2.3B | 2.3B | No disponible | No disponible | MIT | Hugging Face |
-| Alternativas cuantizadas en bfp8 sobre Tenstorrent | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se han identificado en la informacion disponible otros modelos comparables de la misma categoria (modelos instructivos de 2-3B portados a aceleradores Tenstorrent).
 
 ## Limitaciones y advertencias
 
-- Ventana de servicio muy limitada: `max_model_len = 4224` tokens; no apta para contextos largos ni documentacion extensa.
-- Concurrencia nula practica: `max_num_seqs = 1`; el servidor es de un unico request en vuelo, insuficiente para produccion con trafico concurrente.
-- Hardware exotico: requiere un Blackhole P150 fisico, TT-KMD >= 2.11, Linux x86_64 y la pila `ttnn`; no hay alternativa documentada en GPU.
-- Primera compilacion de kernels TT-NN costosa; prever tiempos de arranque largos en despliegues frios.
-- La informacion sobre entrenamiento (dataset, alineacion, sesgos, capacidad multilingue) no se incluye en la ficha; consultar la model card de microsoft/Aion-1.0-Instruct-2.3B antes de usar en produccion.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados en la informacion disponible.
-- Licencia: pesos bajo MIT (permite uso comercial); scripts y manifiesto del bundle bajo Apache-2.0. Respetar ambos ficheros `LICENSE` y `NOTICE`.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a su titular.
-- El repositorio tiene 0 descargas y 0 likes en el momento de crear la ficha; considerar que es una publicacion reciente (21 de diciembre de 2026) y con escasa validacion externa.
+- El servidor limita a `max_num_seqs = 1`: no admite concurrencia, por lo que no es adecuado para despliegues multiusuario productivos sin cambios adicionales.
+- Contexto maximo de 4224 tokens, notablemente inferior al de modelos contemporaneos; restringe tareas de razonamiento largo o documentos extensos.
+- Dependencia estricta de hardware Tenstorrent Blackhole P150, Linux x86_64, TT-KMD >= 2.11 y ttnn 0.83.0; no es portable a GPU sin emplear el modelo base.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc., segun el propio autor.
+- No hay informacion sobre idiomas soportados, sesgos, tasas de alucinacion ni evaluaciones de calidad publicadas en la ficha; el riesgo de alucinacion de un modelo de 2.3B no cuantificado debe considerarse alto en tareas criticas.
+- La cuantizacion BFP8 puede degradar la precision frente al checkpoint original en tareas sensibles; no se publican comparativas de accuracy en esta ficha.
+- Los scripts y el manifiesto son Apache-2.0, pero los pesos siguen la licencia MIT del modelo base; cualquier redistribucion debe conservar `LICENSE-MODEL`.
+- El changelog muestra correcciones recientes (30-12-2026) en streaming y tool calls; conviene fijar la version del bundle antes de usar en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-tt-model
+- Hugging Face: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-tt-model
 - Modelo base: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B
-- Pesos bfp8 sobre Tenstorrent: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/aion-1.0-instruct-2.3b-tt-model/
-- Repositorio tt-model-manager (Tenstorrent): https://github.com/tenstorrent/tt-model-manager
-- Repositorio tensix-runner (Xylolabs): https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-kernels (Xylolabs): https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tensix-bfp-gptq (Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/Aion-1.0-Instruct-2.3B-Tenstorrent-Tensix
+- Guia de ejecucion (model zoo): https://modelzoo.xylolabs.com/m/aion-1.0-instruct-2.3b-tt-model/
+- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Repositorio tensix-bfp-gptq (assets y scripts): https://github.com/XylolabsInc/tensix-bfp-gptq

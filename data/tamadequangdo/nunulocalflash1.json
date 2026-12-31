@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "tamadequangdo/Nunulocalflash1",
+  "slug": "tamadequangdo-nunulocalflash1",
+  "author": "tamadequangdo",
+  "url": "https://huggingface.co/tamadequangdo/Nunulocalflash1",
+  "created_at": "2026-12-31T14:51:30.000Z",
+  "updated_at": "2026-12-31T14:52:19.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 16357254,
+  "parameters_human": "16.4M",
+  "storage_bytes": 32896448,
+  "storage_human": "33 MB",
+  "context_length": 4096,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

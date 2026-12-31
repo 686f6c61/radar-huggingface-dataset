@@ -2,91 +2,98 @@
 
 ## Resumen
 
-Inkling-2-Mini GSQ-RCO Abliterated (GGUF) es una redistribucion cuantizada del modelo base Inkling-2-Mini de Thinking Machines, un MoE disperso de 26.070.385.152 parametros (26,4B) con 128 expertos, 8 expertos activos por token y 12 capas intermedias repetidas tres veces. Sobre la base ya cuantizada por ISTA-DASLab con su asignacion mixta de precision GSQ-RCO, el autor onemunanoyo transfiere los deltas de abliteracion (eliminacion de rechazos) del modelo Inkling-2-Mini-Abliterated-Aggressive-GGUF, manteniendo intactos los bytes de escala de cuantizacion y los tensores no editados.
+Inkling-2-Mini-GSQ-RCO-Abliterated-GGUF es una versión cuantizada en formato GGUF del modelo Inkling-2-Mini de Thinking Machines, un modelo de mezcla de expertos dispersa (MoE) con 26.070.385.152 parámetros totales y capas recurrentes en bucle (inkling2_loop). La ficha corresponde a la variante publicada por el usuario onemunanoyo, que aplica una edición de pesos tipo "abliterated" sobre la cuantización GSQ-RCO de ISTA-DASLab, sin entrenamiento ni ajuste adicional.
 
-El resultado es una version sin censura, auditables byte a byte, distribuida en dos cuantizaciones (IQ3_S de 11,43 GB y IQ3_XXS de 10,61 GB) que respetan exactamente el layout y el conteo de bytes de los GGUF originales de ISTA. La propuesta resuelve el problema de disponer de un modelo abliterado sin degradar la asignacion de precision que RCO (rate-constrained optimization) habia calculado para los tensores sensibles.
+El modelo resuelve el despliegue local de un MoE de gran tamaño en hardware con recursos limitados: las dos variantes disponibles (`IQ3_S` de 11,43 GB y `IQ3_XXS` de 10,61 GB) comprimen los pesos a 3,50 y 3,25 bits por peso respectivamente, manteniendo el mismo recuento de bytes y diseño de tensores que el modelo cuantizado original. Su relevancia ahora radica en que combina un MoE sparse de 26B con cuantización de baja precisión, soporte multimodal texto-imagen en origen y compatibilidad con llama.cpp mainline para capas en bucle.
 
-Es relevante para investigadores en alineacion, red-teaming y evaluacion de robustez que necesitan reproducir experimentos sobre una base cuantizada de bajo bit sin re-cuantizar ni introducir sesgos adicionales. La licencia Apache 2.0 y el soporte en llama.cpp desde b12611 facilitan su integracion en entornos de investigacion.
+La edición afecta a 55 tensores repartidos entre las capas 6 a 23 y `output.weight`, y deja intactas las escalas de cuantización, las cabeceras GGUF y la plantilla de chat.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE disperso con capas repetidas (looped sparse MoE), transformer; 128 expertos, 8 activos por token, 12 capas intermedias repetidas 3 veces |
-| Parametros totales | 26.070.385.152 (26,4B) |
-| Parametros activos | No disponible (8 expertos activos por token de 128) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de llama-server usa -c 12288, pero no se confirma como contexto nativo) |
-| Tipos de cuantizacion | IQ3_S (3,50 bpw, 11,43 GB) e IQ3_XXS (3,25 bpw, 10,61 GB); tensores editados en IQ4_NL, IQ4_XS, Q4_K, Q5_K, Q6_K, Q8_0 |
-| Idiomas soportados | Ingles (en), japones (ja) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Mezcla de expertos dispersa (MoE) con capas recurrentes en bucle (inkling2_loop) |
+| Parametros totales | 26.070.385.152 (26,4B según el autor) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | `IQ3_S` (3,50 bpw) e `IQ3_XXS` (3,25 bpw); tensores ultrabaja precisión `IQ1_S`/`IQ2_*`/`Q2_0`/`IQ3_*` en `ffn_gate_up_exps`; embedding en BF16 |
+| Idiomas soportados | en, ja |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (safetensors disponible en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini es un MoE disperso de 26,4B parametros con 128 expertos y 8 expertos activos por token. Su rasgo distintivo es el bucle de capas: las 12 capas intermedias se ejecutan tres veces, lo que aumenta la profundidad efectiva sin incrementar el numero de parametros. La cuantizacion GSQ-RCO de ISTA-DASLab aplica una asignacion no uniforme de precision guiada por sensibilidad (paper GSQ, arXiv:2604.18556) y una optimizacion con restriccion de tasa (paper RCO, arXiv:2605.00649), que asigna mas bits a los tensores criticos.
+El modelo base es un MoE sparse con capas en bucle: la arquitectura `inkling2_loop` requiere llama.cpp mainline `b12611+`, lo que indica que reutiliza bloques de atención y FFN de forma iterativa. Los expertos se organizan en `ffn_gate_up_exps` y `ffn_down_exps`, con routers de atención (`attn_gate.weight`) y proyecciones QKV. La cuantización GSQ-RCO (de ISTA-DASLab) emplea imatrix y deja el embedding en BF16 (unos 0,93 GB en RAM del sistema con llama.cpp).
 
-El proceso de abliteracion parte de los deltas calculados como diferencia entre Aggressive UD-Q8_K_XL y Base UD-Q8_K_XL del modelo Inkling-2-Mini-Abliterated-Aggressive-GGUF, resueltos sobre las rejillas de cuantizacion congeladas mediante optimizacion de escala fija. Solo se modifican 55 tensores (blk.6..23 attn_gate.weight, attn_output.weight, ffn_down_exps.weight y output.weight). No hay LoRA, SFT ni re-cuantizacion: los bytes de escala (d, dmin, scales, scales_h, scales_l) permanecen identicos a los del upstream, y los tensores de baja precision extrema (IQ1_S, IQ2_*, Q2_0, IQ3_* en ffn_gate_up_exps) no se tocan. Los indicadores reportados son weighted_realized_ratio 1,00476 (IQ3_S) y 1,00464 (IQ3_XXS), mean_gain 0,90576 y 0,86993, y weighted_orth_over_real 1,1071 y 1,1082 respectivamente.
+La edición "abliterated" de onemunanoyo modifica exclusivamente pesos: 55 tensores (`.attn_gate.weight`, `.attn_output.weight`, `.ffn_down_exps.weight` y `output.weight`) en las capas `blk.6..23`, sin entrenamiento, fine-tuning ni destilación. No se tocaron las escalas de cuantización, cabeceras GGUF, tokenizer, plantilla de chat, `token_embd.weight`, las capas `blk.0..5`, ni los tensores QKV/routers de atención ni los expertos ultrabaja precisión. El autor no registra el peso exacto de los tensores editados y verifica 55/55 tensores editados sin bytes modificados fuera de ellos. Que el objetivo del abliteration sea eliminar rechazos de seguridad se deduce del nombre de la técnica, no de documentación explícita en la ficha.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y japones.
-- Razonamiento multi-paso gracias a la arquitectura MoE con capas repetidas.
-- Soporte de proyector de vision opcional (mmproj-Inkling-2-Mini-BF16.gguf disponible en el repo de ISTA-DASLab).
-- Compatibilidad con endpoints (tag endpoints_compatible) y con llama-server.
-- Modo sin censura (abliterated/uncensored) orientado a investigacion y red-teaming.
-- Soporte de modelos draft para decodificacion especulativa (disponibles en el repo de ISTA-DASLab).
-- Soporte de capas MoE offload a CPU o RAM del sistema mediante -ncmoe o --cpu-moe en llama.cpp.
+- Generación de texto conversacional en inglés y japonés.
+- Razonamiento de varios pasos con un modo de esfuerzo de razonamiento (`reasoning_effort=high`), que en la evaluación del autor produce cadenas de razonamiento mucho más largas (media de 9.977,9 caracteres frente a 1.505,5 del modelo base).
+- Procesamiento multimodal imagen-texto: el modelo base incluye una arquitectura compatible con proyector de visión (no incluido en este repositorio, disponible como `mmproj-Inkling-2-Mini-BF16.gguf` en el repositorio upstream).
+- Despliegue local con llama.cpp; el autor menciona también modelos draft compatibles con decodificación especulativa disponibles en el repositorio upstream.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y despliegue con offload de expertos a RAM (`-ncmoe`, `--cpu-moe`).
+- Razonamiento extenso configurable y muestreo recomendado (`temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`).
 
 ## Casos de uso
 
-- Investigacion en alineacion y red-teaming: el modelo permite estudiar el comportamiento de un MoE de 26,4B sin los rechazos aprendidos, manteniendo la asignacion de precision original para aislar el efecto de la abliteracion.
-- Evaluacion de robustez de salvaguardas: util para medir hasta que punto las defensas de un modelo cuantizado en bajo bit resisten ediciones de pesos dirigidas, comparando IQ3_S frente a IQ3_XXS.
-- Despliegue en hardware de gama alta consumer: con 11,43 GB en IQ3_S y 10,61 GB en IQ3_XXS, cabe en GPUs de 12-16 GB de VRAM usando offload parcial de capas MoE a RAM.
-- Generacion de texto en japones e ingles: el modelo cubre ambas lenguas, adecuado para prototipos bilingues de asistencia conversacional.
-- Reproducibilidad de experimentos: los SHA-256 y el archivo SHA256SUMS.txt permiten verificar la identidad criptografica de los pesos, lo que facilita la replicacion en publicaciones.
-- Integracion en pipelines de investigacion con llama.cpp: el soporte desde b12611 (inkling2_loop) permite ejecutar el modelo en servidores locales con cuantizacion de cache KV (q8_0) para reducir memoria.
-- Analisis de vision (opcional): con el proyector mmproj del repo de ISTA se puede evaluar el comportamiento multimodal del modelo abliterado.
+- Asistentes conversacionales locales en inglés y japonés: el modelo puede mantener conversaciones multi-turno con la plantilla de chat del tokenizer, que se conserva intacta en la edición; su tamaño de fichero de ~11 GB permite ejecutarlo en estaciones de trabajo con una GPU de 12-16 GB o en RAM del sistema con offload de expertos.
+- Pipelines de razonamiento de varios pasos con presupuesto controlado: el modo `reasoning_effort` permite ajustar entre cadenas cortas y cadenas largas (hasta ~10.000 caracteres de media en modo alto según el autor), útil en tareas que requieren explorar alternativas antes de responder.
+- Documentación y resúmenes en japonés técnico: el par en/ja es el más relevante para equipos con documentación mixta; el modelo puede generar y traducir contenido manteniendo los tokens del chat template.
+- Investigación sobre modificaciones de pesos y seguridad en LLM: como el repositorio publica manifiesto, checksums y qué tensores se editaron, sirve como referencia reproducible para estudiar el efecto del abliteration en la distribución de pesos de un MoE cuantizado.
+- Experimentación con cuantización de baja precisión: los dos niveles (`IQ3_S` y `IQ3_XXS`) permiten comparar el impacto de 3,50 frente a 3,25 bpw en el mismo entorno llama.cpp.
+- Prototipado multimodal con proyector externo: combinando el GGUF con `mmproj-Inkling-2-Mini-BF16.gguf` del upstream se puede probar entrada de imagen-texto localmente, sin depender de servicios externos.
+- Despliegue en servidores con GPU limitada: `--cpu-moe` y `-ncmoe` reparten expertos entre VRAM y RAM del sistema, manteniendo la atención y el router en GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas del proceso de abliteracion (weighted_realized_ratio, mean_gain, weighted_orth_over_real) y datos de tamano y bytes modificados, no resultados de MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La ficha del autor incluye un enlace a `EVALUATION.md` con tablas de evaluación, pero no se han trasladado los valores numéricos de MMLU, HumanEval, GSM8K ni otros benchmarks a la información proporcionada. Como único dato cuantitativo de comportamiento se recoge la longitud media de razonamiento en el conjunto de evaluación (9.977,9 caracteres en modo alto frente a 1.505,5 del modelo base).
 
 ## Requisitos de hardware
 
-- VRAM estimada: IQ3_S ocupa 11,43 GB y IQ3_XXS 10,61 GB en disco; en ejecucion hay que sumar la cache KV (el ejemplo usa -ctk q8_0 -ctv q8_0 con -c 12288) y el token_embd.weight en BF16 (~0,93 GB) que llama.cpp mantiene en RAM del sistema.
-- GPU recomendadas: RTX 4090 (24 GB) o A100/H100 para ejecucion completa en GPU; con GPUs de 12-16 GB es necesario offload de capas MoE.
-- Cabe en consumer GPU: si, en RTX 4090 y en GPUs de 16 GB con -ncmoe o --cpu-moe; en GPUs de 12 GB requiere offload agresivo.
-- Opciones de despliegue: llama.cpp b12611 o superior (llama-server); el tag endpoints_compatible sugiere compatibilidad con endpoints tipo OpenAI. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles. El ejemplo de llama-server usa -fa on, -ngl 99, --temp 1.0, --top-p 0.95, --top-k 20 y --min-p 0.0.
+- VRAM estimada: no disponible de forma oficial; los ficheros pesan 11,43 GB (`IQ3_S`) y 10,61 GB (`IQ3_XXS`), cantidades que el autor advierte explícitamente que no equivalen a requisitos de RAM o VRAM.
+- GPU recomendadas: no disponibles en la información proporcionada; el modelo es ejecutable en llama.cpp con offload de expertos.
+- Cabe en GPU de consumo: probablemente en GPUs de 12-16 GB con offload parcial de expertos a RAM (`-ncmoe`) y en GPU de 16-24 GB con todas las capas cargadas; el embedding BF16 añade ~0,93 GB en RAM del sistema.
+- Opciones de despliegue: llama.cpp mainline `b12611+` (evaluado en `b12811`), con descomposición de expertos en CPU vía `--cpu-moe` o `-ncmoe <N>`. No se documentan otras opciones (Ollama, vLLM, TGI) en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini GSQ-RCO Abliterated (este) | 26,4B (MoE, 8/128 activos) | No disponible | IQ3_S, IQ3_XXS | Apache 2.0 | Abliterado, sin re-cuantizar, byte-auditable |
-| ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF | 26,4B (MoE) | No disponible | IQ3_S, IQ3_XXS y otras | Apache 2.0 | Version original con rechazos, base de este trabajo |
-| onemunanoyo/Inkling-2-Mini-Abliterated-Aggressive-GGUF | 26,4B (MoE) | No disponible | UD-Q8_K_XL | Apache 2.0 | Fuente de los deltas de abliteracion, mayor precision |
-| thinkingmachines/Inkling-2-Mini | 26,4B (MoE) | No disponible | safetensors (BF16) | No disponible | Modelo base original |
+| Inkling-2-Mini (thinkingmachines) | 26,4B MoE | no disponible | Apache-2.0 | safetensors | Modelo base original, sin cuantizar |
+| ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF | 26,4B MoE | no disponible | Apache-2.0 | GGUF | Cuantización GSQ-RCO sin edición de pesos |
+| onemunanoyo/Inkling-2-Mini-Abliterated-Aggressive-GGUF | 26,4B MoE | no disponible | Apache-2.0 | GGUF | Variante abliterated sobre la que se basa esta ficha |
+| Esta ficha (Inkling-2-Mini-GSQ-RCO-Abliterated) | 26,4B MoE | no disponible | Apache-2.0 | GGUF `IQ3_S`/`IQ3_XXS` | Abliteration sobre la cuantización GSQ-RCO |
+
+No se dispone de modelos comparables de otros autores en la información proporcionada; la comparativa se limita a las variantes de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Modelo sin censura: elimina los rechazos aprendidos, por lo que puede generar contenido nocivo, ofensivo o ilegal; el autor lo restringe a investigacion, red-teaming y evaluacion de alineacion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; la cuantizacion a 3,25-3,50 bpw puede degradar la calidad respecto al base en BF16.
-- Idiomas limitados: solo ingles y japones; no hay soporte declarado de castellano ni de otras lenguas.
-- Contexto no confirmado: la informacion no especifica la longitud de contexto nativa; el valor -c 12288 del ejemplo es una configuracion de servidor, no una garantia del modelo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el caracter abliterated puede incumplir politicas de plataformas o normativa local; el autor exige revisar las leyes aplicables.
-- Dependencia de llama.cpp b12611+: versiones anteriores no soportan el bucle de capas inkling2_loop y fallaran al cargar el modelo.
-- token_embd en BF16: consume ~0,93 GB adicionales en RAM del sistema, lo que afecta a entornos con memoria limitada.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de la degradacion introducida por la abliteracion ni por la cuantizacion IQ3.
+- La edición "abliterated" modifica pesos para reducir rechazos (según la técnica aplicada), lo que puede aumentar la producción de contenido no deseado y degradar la alineación de seguridad; no hay evaluación de seguridad en la información disponible.
+- No se han publicado benchmarks numéricos en esta ficha, por lo que no se puede verificar el impacto de la edición en calidad frente al base.
+- Riesgo de alucinación: no cuantificado en la información disponible.
+- Idiomas: solo inglés y japonés; el rendimiento en castellano u otros idiomas no está respaldado.
+- Longitud de contexto: no disponible; no se debe asumir el contexto del modelo original sin verificarlo.
+- La longitud de razonamiento en modo alto es elevada (media de 9.977,9 caracteres en la evaluación del autor), por lo que hay que reservear `max_tokens` en producción bajo riesgo de cortes.
+- Licencia Apache-2.0: permite uso comercial, pero debe revisarse por separado la procedencia de la edición y del modelo base.
+- El proyector multimodal y los modelos draft no se incluyen en este repositorio; hay que tomarlos del upstream ISTA-DASLab para usar visión o decodificación especulativa.
+- Compatibilidad de runtime: solo llama.cpp mainline `b12611+` soporta las capas en bucle; versiones anteriores pueden fallar.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/onemunanoyo/Inkling-2-Mini-GSQ-RCO-Abliterated-GGUF
-- Modelo base original: https://huggingface.org/thinkingmachines/Inkling-2-Mini
-- GGUF GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
-- Fuente de los deltas de abliteracion: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Abliterated-Aggressive-GGUF
-- GGUF de referencia para los deltas: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Paper GSQ: https://arxiv.org/abs/2604.18556
-- Codigo GSQ: https://github.com/IST-DASLab/GSQ
-- Paper RCO: https://arxiv.org/abs/2605.00649
-- Codigo RCO: https://github.com/IST-DASLab/RCO
+- Ficha de Hugging Face: https://huggingface.co/onemunanoyo/Inkling-2-Mini-GSQ-RCO-Abliterated-GGUF
+- Variante IQ3_S: https://huggingface.co/onemunanoyo/Inkling-2-Mini-GSQ-RCO-Abliterated-GGUF/blob/main/Inkling-2-Mini-GSQ-RCO-Abliterated-IQ3_S.gguf
+- Variante IQ3_XXS: https://huggingface.co/onemunanoyo/Inkling-2-Mini-GSQ-RCO-Abliterated-GGUF/blob/main/Inkling-2-Mini-GSQ-RCO-Abliterated-IQ3_XXS.gguf
+- Checksums SHA-256: https://huggingface.co/onemunanoyo/Inkling-2-Mini-GSQ-RCO-Abliterated-GGUF/blob/main/SHA256SUMS
+- Manifiesto: https://huggingface.co/onemunanoyo/Inkling-2-Mini-GSQ-RCO-Abliterated-GGUF/blob/main/MANIFEST.json
+- Guía de uso: https://huggingface.co/onemunanoyo/Inkling-2-Mini-GSQ-RCO-Abliterated-GGUF/blob/main/USAGE.md
+- Evaluación: https://huggingface.co/onemunanoyo/Inkling-2-Mini-GSQ-RCO-Abliterated-GGUF/blob/main/EVALUATION.md
+- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Cuantización GSQ-RCO upstream: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
+- Variante abliterated de referencia: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Abliterated-Aggressive-GGUF
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Apoyo al autor: https://ko-fi.com/onemunanoyo

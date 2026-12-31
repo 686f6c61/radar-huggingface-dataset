@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Achilles822/bambu-gale",
+  "slug": "achilles822-bambu-gale",
+  "author": "Achilles822",
+  "url": "https://huggingface.co/Achilles822/bambu-gale",
+  "created_at": "2026-12-31T18:44:02.000Z",
+  "updated_at": "2026-12-31T18:44:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "text-to-speech",
+    "expressive",
+    "hosted",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 5876301,
+  "storage_human": "6 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

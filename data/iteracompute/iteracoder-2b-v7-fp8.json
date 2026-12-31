@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "IteraCompute/IteraCoder-2B-v7-FP8",
+  "slug": "iteracompute-iteracoder-2b-v7-fp8",
+  "author": "IteraCompute",
+  "url": "https://huggingface.co/IteraCompute/IteraCoder-2B-v7-FP8",
+  "created_at": "2026-12-31T12:43:29.000Z",
+  "updated_at": "2026-12-31T12:44:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "IteraCompute",
+    "IteraCoder",
+    "fp8",
+    "vllm",
+    "sglang",
+    "coding",
+    "tool-use",
+    "conversational",
+    "base_model:IteraCompute/IteraCoder-2B-v7",
+    "base_model:quantized:IteraCompute/IteraCoder-2B-v7",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2274069824,
+  "parameters_human": "2.27B",
+  "storage_bytes": 3191035925,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": "IteraCompute/IteraCoder-2B-v7, Qwen/Qwen3.5-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Claude 5.6 & GPT-6.3 API: 2x–3.33x Plans | IteraCompute",
+      "url": "https://iteracompute.com/",
+      "snippet": "IteraCompute: Unified OpenAI, Anthropic & Google-compatible LLM API gateway for 77+ official models (Claude 5.6, GPT-6.3 Astra, …"
+    },
+    {
+      "title": "Free LLM API Trial: 3 Auto Tests (No Card) | IteraCompute",
+      "url": "https://iteracompute.com/free/",
+      "snippet": "Try IteraCompute Free with 3 Live Auto Tests New accounts include 3 free live streaming Auto test calls inside Console before …"
+    },
+    {
+      "title": "IteraCompute (IteraCompute) - Hugging Face",
+      "url": "https://huggingface.co/IteraCompute",
+      "snippet": "Oct 14, 2026 · Open-weight model inference, reproducible NVFP4 quantization, efficient LLM deployment on NVIDIA Blackwell, and …"
+    },
+    {
+      "title": "IteraBot : téléchargement et installation gratuits sous Windows ...",
+      "url": "https://apps.microsoft.com/detail/9mt45w3lqc6n?hl=fr-FR&gl=FR",
+      "snippet": "• Modèles flexibles et applications connectées : Connectez votre compte IteraCompute ou vos propres clés API (OpenAI, Anthropic, …"
+    },
+    {
+      "title": "Subprocessors | IteraCompute",
+      "url": "https://platform.iteracompute.com/subprocessors/",
+      "snippet": "Categories of IteraCompute subprocessors for official third-party model inference APIs, accounts, authentication, billing, monitoring …"
+    }
+  ]
+}

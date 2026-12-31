@@ -5,7 +5,7 @@
   "author": "torch-pointcloud",
   "url": "https://huggingface.co/torch-pointcloud/ptv3-ppt.s3dis-area5.pointcept",
   "created_at": "2026-12-09T05:53:40.000Z",
-  "updated_at": "2026-12-09T05:53:44.000Z",
+  "updated_at": "2026-12-31T10:16:20.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -51,13 +51,13 @@
       "task": null,
       "dataset": "S3DIS (Area 5)",
       "metric": "mIoU",
-      "value": 74.02
+      "value": 74.04
     },
     {
       "task": null,
       "dataset": "S3DIS (Area 5)",
       "metric": "OA",
-      "value": 92.31
+      "value": 92.29
     },
     {
       "task": null,

@@ -2,59 +2,56 @@
 
 ## Resumen
 
-Este repositorio contiene un modelo borrador (draft model) basado en EAGLE-3 diseñado para acelerar la inferencia de `Maxkuo/Qwen3-ASR-1.7B-zh-TW`, un ajuste fino de Qwen3-ASR orientado a mandarín taiwanés. No es un modelo de reconocimiento automático del habla por sí mismo: funciona únicamente emparejado con ese modelo base mediante decodificación especulativa en vLLM. El borrador propone tokens candidatos que el modelo principal verifica en una sola pasada, conservando solo los que acepta.
+`Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3-postnorm` es un modelo borrador (draft model) basado en EAGLE-3 que acelera la decodificación del modelo de reconocimiento automático del habla `Maxkuo/Qwen3-ASR-1.7B-zh-TW`, un fine-tune de Qwen3-ASR especializado en mandarín de Taiwán. Lo desarrolla el usuario de Hugging Face Maxkuo y se publica bajo licencia CC BY-SA 4.0. No es un modelo de ASR por sí mismo: predice los siguientes tokens del modelo base para que vLLM aplique decodificación especulativa, validando cada propuesta en una sola pasada del modelo objetivo.
 
-El modelo incorpora una variante de EAGLE-3 en la que tanto el estado propagado entre predicciones como las tres capas de Qwen que lee están normalizados, según la referencia arXiv 2605.09992. El checkpoint de vLLM ocupa 531.970.856 bytes (unos 0,53 GB) e incluye las filas de salida de los tokens que puntúa.
-
-Es relevante para desarrolladores que desplieguen ASR en producción con vLLM y necesiten reducir la latencia de decodificación sin cambiar el modelo de transcripción ni la calidad del resultado. El entrenamiento se realizó con Qwen congelado y sobre 223 horas de audio de nueve corpus públicos, usando las salidas del propio modelo en lugar de transcripciones humanas.
+El modelo ocupa 71,3 millones de parámetros (checkpoint de 531.970.856 bytes) y su relevancia radica en que reduce la latencia de transcripción sin modificar la calidad del texto final, ya que el modelo base sigue decidiendo cada token aceptado. Frente a EAGLE-3 estándar, normaliza el estado que se pasa entre predicciones y las tres capas del modelo Qwen que lee, según el paper arXiv 2605.09992. Está pensado para despliegues en producción con vLLM 0.35.0rc1, donde puede multiplicar por entre 1,75 y 6,17 los tokens generados por ronda según el conjunto de evaluación y el número de tokens especulados.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Borrador EAGLE-3 (transformer ligero con normalización del estado y de las tres capas leídas del modelo objetivo) |
-| Parámetros totales | 71,3 M en el checkpoint de vLLM (el recuento del Hub no está verificado) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | EAGLE-3 draft model (transformer auxiliar con normalización post-norm del estado y de las capas del modelo objetivo) |
+| Parámetros totales | 71,3 M (checkpoint vLLM de 531.970.856 bytes) |
+| Parámetros activos | No es MoE |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (solo checkpoint safetensors para vLLM) |
-| Idiomas soportados | zh (mandarín, con enfoque en mandarín taiwanés) y en |
-| Licencia | CC BY-SA 4.0 (pesos); Apache 2.0 para el código y el modelo base Qwen3-ASR |
-| Formato de pesos | safetensors (`model.safetensors` + `config.json`); también carpeta `qwen3-asr-draft/` en el formato del código de entrenamiento |
+| Tipos de cuantización | No disponible (checkpoint en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | zh, en |
+| Licencia | CC BY-SA 4.0 (pesos); Apache 2.0 para las filas de salida derivadas de Qwen3-ASR y para el código de echodraft |
+| Formato de pesos | safetensors (`model.safetensors`, `config.json`), más copia en `qwen3-asr-draft/` con el formato del código de entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador EAGLE-3 que predice los siguientes tokens a partir del estado oculto del modelo objetivo. A diferencia del EAGLE-3 estándar, normaliza el estado que se pasa de una predicción a la siguiente y las tres capas de Qwen3-ASR que consume, lo que se describe en arXiv 2605.09992. El checkpoint de vLLM tiene 531.970.856 bytes, SHA-256 `d7dc8437590e4877292efc5f93633659246fc38ec550647b90bf1910265e2855`, e incluye las filas de salida necesarias para puntuar los tokens candidatos.
+Se trata de un modelo borrador EAGLE-3 que acompaña a un modelo objetivo de ASR. EAGLE-3 propone varios tokens futuros por ronda y el modelo Qwen los verifica en una única pasada de atención, conservando solo aquellos con los que coincide. La variante `postnorm` añade normalización al estado que se propaga entre predicciones y a las tres capas del modelo Qwen que el borrador lee, lo que según el autor mejora la tasa de aceptación respecto a EAGLE-3 sin normalizar (arXiv 2605.09992). El checkpoint incluye las filas de salida correspondientes a los tokens que puntúa.
 
-El entrenamiento se hizo con Qwen3-ASR congelado: el borrador aprende a predecir lo que el propio modelo escribe, sin transcripciones humanas. El conjunto de datos son 223 horas de mandarín taiwanés, mandarín continental e inglés procedentes de nueve corpus públicos, publicados junto a las salidas de Qwen y la licencia de cada corpus en `Maxkuo/Qwen3-ASR-zh-TW-draft-train`. Ninguno de los conjuntos de evaluación empleados en la tabla de rendimiento forma parte de los datos de entrenamiento.
+Durante el entrenamiento, el modelo Qwen permaneció congelado y el borrador aprendió a predecir la propia salida de Qwen, sin usar transcripciones humanas. Los datos son 223 horas de mandarín de Taiwán, mandarín continental e inglés procedentes de nueve corpus públicos, publicados junto con las salidas de Qwen y la licencia de cada corpus en `Maxkuo/Qwen3-ASR-zh-TW-draft-train`. Ninguno de los conjuntos de test aparece en los datos de entrenamiento.
 
 ## Capacidades
 
-- Predicción especulativa de tokens para decodificación acelerada en vLLM con el método `eagle3`.
-- Aceleración de la transcripción ASR del modelo `Qwen3-ASR-1.7B-zh-TW` en mandarín taiwanés, mandarín continental e inglés.
-- Integración directa mediante `--speculative-config` en `vllm serve`, con parámetro configurable `num_speculative_tokens`.
-- No realiza reconocimiento del habla de forma autónoma: necesita siempre el modelo objetivo Qwen3-ASR.
-- No dispone de tool calling, razonamiento multi-paso, visión ni modo thinking.
-- Capacidad multilingüe limitada al par zh/en heredado del modelo objetivo.
-- Se recomienda usar la variante EchoDraft si el despliegue es en PyTorch o MLX en lugar de vLLM.
+- Predicción especulativa de tokens para el modelo objetivo `Maxkuo/Qwen3-ASR-1.7B-zh-TW` en vLLM.
+- Integración con decodificación especulativa de vLLM mediante `--speculative-config` con `method: "eagle3"`.
+- Aceleración de transcripción ASR en mandarín de Taiwán, mandarín continental e inglés, medida en tokens aceptados por ronda.
+- Funcionamiento únicamente acoplado al modelo base indicado; no realiza transcripción de audio por sí solo.
+- No dispone de tool calling, capacidades de agente, visión ni modo de razonamiento propios.
+- No es un modelo conversacional ni multilingüe general: sus idiomas de entrenamiento y uso son zh y en.
 
 ## Casos de uso
 
-- Transcripción de audio en producción con requisito de latencia baja: desplegar Qwen3-ASR-1.7B-zh-TW en vLLM con este borrador como `speculative-config` permite multiplicar los tokens generados por ronda (hasta 4,96 en Common Voice 19 zh-TW con 8 tokens especulativos) manteniendo la decisión final de cada token en el modelo principal.
-- Servicio de subtitulado en mandarín taiwanés: el borrador acelera la decodificación autoregresiva sobre audio leído de Common Voice y charlas del NTUML2021 con terminología en inglés sin cambiar la calidad de la transcripción.
-- Procesado por lotes de reuniones y conferencias: con la ventana de contexto del modelo objetivo (no publicada para el borrador), se pueden transcribir audios largos en lotes y reducir el coste computacional al aceptar varias propuestas por pasada del modelo principal.
-- Integración en pipelines de audio en tiempo real: con el modelo objetivo ya servido en vLLM, basta añadir la configuración especulativa para obtener ganancias de throughput sin reentrenar ni cuantizar el ASR.
-- Evaluación de esquemas de decodificación especulativa: el borrador es útil como referencia para medir el impacto de la normalización de estado y de capas descrita en arXiv 2605.09992 frente a EAGLE-3 estándar.
-- Soporte bilingüe mandarín-inglés: adecuado para entornos de Taiwan con mezcla de mandarín taiwanés y términos técnicos en inglés, como charlas universitarias o reuniones AMI.
-- Aceleración de transcripción en centros de datos con GPUs de alta capacidad: con hasta 6,00 tokens por ronda en NTUML2021 y 6,17 en LibriSpeech test-clean con 8 tokens especulativos, se reduce el coste por minuto de audio transcrito.
+- Transcripción en tiempo real de audio en mandarín de Taiwán: el borrador acelera la generación de tokens sobre Common Voice 19 zh-TW (hasta 4,96 tokens por ronda con 8 tokens especulados), reduciendo la latencia en flujos de subtitulado en directo.
+- Actas de reuniones y clases en mandarín con términos en inglés: en NTUML2021 y AISHELL-4 el modelo multiplica por 4,51 y 3,27 los tokens por ronda (5 tokens especulados), lo que resulta útil para pipelines de transcripción por lotes de grabaciones largas.
+- Servicio de ASR desplegado con vLLM: se carga el modelo base con `--speculative-config` apuntando a este checkpoint y se obtienen ganancias de throughput sin cambiar la salida de Qwen.
+- Evaluación de sistemas de decodificación especulativa: el modelo sirve como caso de estudio reproducible para medir el efecto de la normalización post-norm en EAGLE-3 sobre distintos dominios (lectura, reuniones, inglés).
+- Transcripción de audio en inglés en entornos con GPU limitadas: en LibriSpeech test-clean alcanza 4,69 tokens por ronda con 5 tokens especulados, lo que amortiza el coste de servir el modelo base.
+- Investigación en ASR y decodificación acelerada: el dataset de entrenamiento y las métricas por conjunto permiten reproducir experimentos de destilación de borradores sobre modelos ASR de 1,7 B.
+- Integración en pipelines de generación de subtítulos para plataformas de vídeo en mandarín de Taiwán, donde la reducción de latencia mantiene la cuota de GPU en niveles gestionables.
 
 ## Benchmarks y rendimiento
 
-Tokens generados por ronda con decodificación especulativa (medidos offline, con los audio embeddings pasados al borrador; sin borrador el valor es 1):
+Tokens por ronda medidos offline con los embeddings de audio activados (sin modelo borrador la cifra es 1):
 
-| Conjunto de prueba | 1 guess | 2 guesses | 3 guesses | 5 guesses | 8 guesses |
+| Conjunto de test | 1 token | 2 tokens | 3 tokens | 5 tokens | 8 tokens |
 |---|---|---|---|---|---|
-| Common Voice 19 zh-TW test (mandarín taiwanés, lectura) | 1,83 | 2,51 | 3,12 | 3,90 | 4,96 |
-| NTUML2021 test (mandarín taiwanés, clases con términos en inglés) | 1,88 | 2,65 | 3,41 | 4,51 | 6,00 |
+| Common Voice 19 zh-TW test (mandarín de Taiwán, lectura) | 1,83 | 2,51 | 3,12 | 3,90 | 4,96 |
+| NTUML2021 test (clases en mandarín de Taiwán con términos en inglés) | 1,88 | 2,65 | 3,41 | 4,51 | 6,00 |
 | LibriSpeech test-clean (inglés, lectura) | 1,90 | 2,71 | 3,43 | 4,69 | 6,17 |
 | LibriSpeech test-other (inglés, lectura) | 1,87 | 2,62 | 3,27 | 4,35 | 5,50 |
 | AISHELL-1 test (mandarín, lectura) | 1,78 | 2,39 | 2,89 | 3,58 | 4,07 |
@@ -62,45 +59,46 @@ Tokens generados por ronda con decodificación especulativa (medidos offline, co
 | AISHELL-4 test (reunión en mandarín) | 1,75 | 2,32 | 2,73 | 3,27 | 3,64 |
 | AMI (reuniones en inglés) | 1,78 | 2,47 | 2,94 | 3,67 | 4,23 |
 
-No se han publicado resultados de benchmarks de WER en la información disponible, ya que el borrador no es un modelo de transcripción por sí mismo.
+No se han publicado resultados de benchmarks de precisión de transcripción (WER) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el borrador: aproximadamente 0,5 GB en safetensors (531.970.856 bytes) más el estado adicional de la decodificación especulativa; el modelo objetivo Qwen3-ASR-1.7B-zh-TW añade su propio consumo, no detallado en la información disponible.
-- GPU recomendadas: no disponibles en la información proporcionada; el modelo está validado con vLLM 0.35.0rc1 y puede combinarse con GPUs consumer si el modelo objetivo cabe en ellas.
-- Capacidad en GPU consumer: el borrador cabe holgadamente en cualquier GPU con 1-2 GB de VRAM libre, siempre que el modelo objetivo Qwen3-ASR-1.7B-zh-TW también quepa en la misma GPU (no se publica el requisito del modelo objetivo).
-- Opciones de despliegue: vLLM (`vllm serve` con `--speculative-config '{"method": "eagle3", "model": "Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3-postnorm", "num_speculative_tokens": 5}'`). Para PyTorch y MLX el autor recomienda usar la variante EchoDraft.
-- Latencia y throughput estimados: no se publican tiempos absolutos; las ganancias medidas se expresan en tokens por ronda (hasta 4,96-6,17 con 8 tokens especulativos en los conjuntos con mejor aceptación).
-- Advertencia de rendimiento: vLLM actualmente no pasa los audio embeddings al borrador, por lo que el rendimiento real en vLLM es inferior al de la tabla; vLLM PR #76282 añade ese soporte.
+- El borrador es un checkpoint de 0,7 GB en el repositorio (71,3 M de parámetros); el requisito dominante es el del modelo objetivo `Maxkuo/Qwen3-ASR-1.7B-zh-TW` (1,7 B de parámetros), no este archivo.
+- VRAM estimada: no disponible en la información proporcionada para el modelo objetivo en cuantizaciones concretas.
+- GPU recomendadas: no especificadas por el autor; el despliegue se documenta con vLLM, lo que implica GPUs CUDA (A100, H100, RTX 4090 u otras compatibles con vLLM).
+- Consumo en GPU de consumo: el borrador en sí ocupa menos de 1 GB, por lo que la viabilidad depende de si el modelo base de 1,7 B cabe en la GPU elegida; no se ofrecen cifras verificadas.
+- Opciones de despliegue: vLLM 0.35.0rc1 (probado por el autor) con `--speculative-config`; para PyTorch y MLX se remite a `EchoDraft`, otra variante del mismo autor.
+- Nota importante: vLLM no pasa los embeddings de audio al borrador EAGLE-3, por lo que en la práctica predice peor que las cifras de la tabla; el PR #76282 de vLLM añade esa funcionalidad.
+- Latencia y throughput: no se publican valores absolutos, solo ratios de tokens por ronda.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3-postnorm | Borrador EAGLE-3 con normalización | 71,3 M (checkpoint vLLM) | No disponible | Hasta 6,17 tokens/ronda con 8 propuestas (offline) | CC BY-SA 4.0 |
-| Maxkuo/Qwen3-ASR-1.7B-zh-TW-EchoDraft | Borrador EAGLE-3 para PyTorch/MLX | No disponible | No disponible | No disponible en la información | No disponible |
-| EAGLE-3 estándar (arXiv 2503.01840) | Metodología de referencia | Depende del modelo base | No disponible | Referencia sin los cambios de normalización | No disponible |
-| Qwen3-ASR-1.7B-zh-TW (modelo objetivo) | Modelo ASR completo | No disponible en la información | No disponible | Sin decodificación especulativa (1 token/ronda) | Apache 2.0 / CC BY-SA 4.0 según el autor |
+| Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3-postnorm | 71,3 M (borrador) | No disponible | 1,75–6,17 tokens/ronda (tabla anterior) | CC BY-SA 4.0 | Hugging Face, vLLM |
+| EAGLE-3 estándar (arXiv 2503.01840) | No disponible | No disponible | Referencia general de spec decoding; sin datos en la ficha | No disponible | Framework público |
+| Maxkuo/Qwen3-ASR-1.7B-zh-TW-EchoDraft | No disponible | No disponible | No disponible | No disponible | Hugging Face, PyTorch y MLX |
+| Modelo base Maxkuo/Qwen3-ASR-1.7B-zh-TW | 1,7 B | No disponible | 1 token/ronda sin decodificación especulativa | CC BY-SA 4.0 / Apache 2.0 | Hugging Face, vLLM |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de reconocimiento automático del habla: no puede transcribir audio por sí solo y solo funciona con `Qwen3-ASR-1.7B-zh-TW`.
-- En vLLM actual no recibe los audio embeddings, lo que degrada las tasas de aceptación respecto a las cifras de la tabla; el soporte requiere el PR #76282 de vLLM.
-- Validado solo con vLLM 0.35.0rc1; versiones distintas pueden no ser compatibles con la configuración de decodificación especulativa.
-- Licencia CC BY-SA 4.0 en los pesos: impone atribución y compartición bajo la misma licencia, lo que hay que verificar antes de uso comercial en productos derivados. El código es Apache 2.0 y las filas de salida heredan la licencia Apache 2.0 de Qwen3-ASR.
-- Al estar centrado en mandarín taiwanés, el rendimiento del modelo objetivo y la aceptación del borrador pueden variar en dominios de audio no representados (habla espontánea, ruido, acentos poco frecuentes); en AISHELL-4 y AliMeeting la aceptación baja a 3,64-3,99 tokens por ronda frente a 6,00-6,17 en conjuntos de lectura.
-- El entrenamiento usó las salidas del modelo objetivo en lugar de transcripciones humanas, lo que puede reforzar los sesgos propios del modelo objetivo; no se han publicado análisis de sesgo ni de errores específicos.
-- Riesgo de alucinación no evaluado en esta ficha: el borrador no decide los tokens, pero las propuestas aceptadas dependen de la distribución del modelo objetivo y no hay datos de evaluación cualitativa.
-- El alcance del recuento de parámetros del Hub no está verificado; los datos de hardware y contexto del borrador no se publican.
+- No es un modelo de reconocimiento del habla: solo funciona con `Maxkuo/Qwen3-ASR-1.7B-zh-TW` y no puede transcribir audio por sí solo.
+- En vLLM 0.35.0rc1 no se pasan los embeddings de audio al borrador, lo que reduce la tasa de aceptación respecto a las cifras medidas offline; las ganancias reales serán inferiores hasta que se integre el PR #76282.
+- Alcance idiomático limitado a zh y en, coherente con los datos de entrenamiento; no hay cobertura documentada para otras lenguas.
+- Riesgo de alucinación: las propuestas del borrador se validan contra el modelo base, por lo que no introduce texto nuevo que Qwen no acepte; el riesgo recae en el modelo objetivo.
+- Licencia CC BY-SA 4.0: impone atribución y obligación de compartir igual las obras derivadas; revisar compatibilidad en uso comercial o productos cerrados.
+- Las filas de salida derivadas de Qwen3-ASR están bajo Apache 2.0 y el código de echodraft también; hay que respetar ambas licencias.
+- No se han documentado sesgos específicos del borrador; al heredar las salidas de Qwen, los sesgos del modelo base se trasladan.
+- No se documentan longitudes de contexto ni restricciones de ventana; no asumir valores concretos.
 
 ## Enlaces
 
-- Hugging Face (borrador): https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3-postnorm
+- Hugging Face: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3-postnorm
 - Modelo base: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW
-- Variante para PyTorch/MLX: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-EchoDraft
-- Conjunto de datos de entrenamiento: https://huggingface.co/datasets/Maxkuo/Qwen3-ASR-zh-TW-draft-train
+- Variante EchoDraft: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-EchoDraft
+- Dataset de entrenamiento: https://huggingface.co/datasets/Maxkuo/Qwen3-ASR-zh-TW-draft-train
 - Paper EAGLE-3: https://arxiv.org/abs/2503.01840
-- Paper de la variante con normalización: https://arxiv.org/abs/2605.09992
-- Código de entrenamiento (Apache 2.0): https://github.com/maxkuo-gc/qwen3-asr-draft
-- PR de vLLM para soporte de audio embeddings: https://github.com/vllm-project/vllm/pull/76282
+- Paper de normalización post-norm: https://arxiv.org/abs/2605.09992
+- Repositorio de código: https://github.com/maxkuo-gc/echodraft
+- PR de vLLM: https://github.com/vllm-project/vllm/pull/76282
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/

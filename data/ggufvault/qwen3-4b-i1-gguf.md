@@ -2,100 +2,92 @@
 
 ## Resumen
 
-`ggufvault/Qwen3-4B-i1-GGUF` es una cuantizacion GGUF del modelo Qwen3-4B de Alibaba Qwen, publicada por el usuario ggufvault el 21 de diciembre de 2026. Se trata de una conversion a formato GGUF con cuantizacion IQ4_XS generada con llama.cpp y calibrada con la metodologia imatrix, pensada para ejecucion local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
+Qwen3-4B-i1-GGUF es una cuantización en formato GGUF publicada por el usuario ggufvault sobre el modelo Qwen/Qwen3-4B, un modelo de lenguaje causal de 4.022 millones de parámetros desarrollado por el equipo Qwen (Alibaba). El repositorio ofrece únicamente variantes IQ4_XS generadas con llama.cpp mediante el método iMatrix (perfil de cuantización denominado internamente i1-GGUF), pensadas para despliegue local en entornos con recursos limitados.
 
-El modelo base Qwen3-4B es un transformer causal de 4.022.468.096 parametros (4,02B) con arquitectura Qwen3ForCausalLM, ventana de contexto maxima de 40.960 tokens y licencia Apache 2.0. Incluye plantilla de chat ChatML preparada para modo thinking y soporte de tool calling mediante etiquetas XML `<tool_call>`.
+El modelo mantiene la arquitectura original Qwen3ForCausalLM, con una ventana de contexto máxima de 40.960 tokens y una plantilla de chat ChatML compatible con razonamiento explícito (etiquetas think) y con llamadas a funciones. La cuantización protege las capas de embedding y de salida en Q8_0 y utiliza un corpus de calibración estratificado que mezcla conversación multi-turno, tool calling, razonamiento matemático y código.
 
-Su relevancia practica esta en que permite desplegar un modelo conversacional con razonamiento y function calling en hardware de consumo, ya que el repositorio ocupa 2,4 GB en el formato IQ4_XS. La cuantizacion protege los tensores de salida y embedding en Q8_0 y aplica cuantizacion no lineal IQ* al resto, sacrificando algo de precision frente a K-quants estandar a cambio de menor huella de memoria.
+Su relevancia radica en que permite ejecutar un modelo de 4.000 millones de parámetros con contexto de 40K en equipos de consumo, sin necesidad de GPU dedicada de gama alta, con licencia Apache 2.0 y compatibilidad directa con Ollama, llama.cpp, LM Studio, Jan y Open WebUI. El repositorio ocupa 2,4 GB y acumula 882 descargas desde su creación el 21 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer causal denso) |
+| Arquitectura | Qwen3ForCausalLM (transformer decoder-only) |
 | Parametros totales | 4.022.468.096 (4,02B) |
-| Parametros activos | No aplica (modelo denso) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 40.960 tokens |
-| Tipos de cuantizacion | IQ4_XS (cuantizacion no lineal con proteccion Q8_0 en tensores de salida y embedding); K-quants estandar disponibles en ggufvault/Qwen3-4B-GGUF |
-| Idiomas soportados | No disponibles (no especificados en la informacion del repositorio) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp, Ollama, LM Studio, Jan, Open WebUI) |
-| Tamano del repositorio | 2,4 GB |
-| Modelo base | Qwen/Qwen3-4B |
-| Linaje | Qwen/Qwen3-4B-Base |
-| Metodo de cuantizacion | llama.cpp con calibracion imatrix (perfil kaggle_27b_q8, corpus de referencia bartowski_v6) |
-| Plantilla de chat | ChatML con soporte de thinking (copiada de Qwen/Qwen3-4B, lista para `--jinja`) |
-| Tokens de parada | `<|im_end|>`, `<|im_start|>` |
-| Parametros de generacion por defecto | temperature=0.6, top_p=0.95, top_k=20 |
+| Tipos de cuantizacion | IQ4_XS con proteccion Q8_0 en tensores de embedding y salida |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (generado con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-4B, un transformer causal denso de 4,02B de parametros con clase `Qwen3ForCausalLM` y un contexto maximo de 40.960 tokens. La plantilla de chat integrada en el GGUF es la ChatML original de Qwen3, con preparacion explicita para modo razonamiento (la plantilla gestiona el campo `reasoning_content` y las etiquetas think cuando el contenido del asistente las incluye). No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset del modelo original en la informacion proporcionada.
+El modelo base es Qwen/Qwen3-4B, derivado de Qwen/Qwen3-4B-Base. Se trata de un transformer decoder-only de 4,02B parámetros con una ventana de contexto de 40.960 tokens. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original; esa información corresponde a la ficha del modelo base y no se reproduce aquí.
 
-La innovacion tecnica de esta ficha corresponde al proceso de cuantizacion, no al entrenamiento del modelo. ggufvault aplica cuantizacion imatrix con un corpus de calibracion hibrido denominado bartowski_v6 que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El objetivo declarado es un mix estratificado de chat multi-turno, function calling, razonamiento matematico encadenado y codigo. Los tensores de embedding y salida se mantienen en Q8_0 mientras el resto se comprime a IQ4_XS, un esquema no lineal que suele preservar mejor la calidad en bits bajos que K-quants lineales de bit similar.
+Esta publicación es una cuantización, no un modelo entrenado desde cero. Se ha generado con llama.cpp aplicando cuantización no lineal IQ4_XS con método iMatrix, que asigna bits de forma no uniforme según la importancia de cada tensor, y se han protegido en Q8_0 las capas de embedding y de salida. El corpus de calibración es «bartowski_v6», descrito como un híbrido de chat, tool calling, código y cadena de pensamiento, compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El perfil de cuantización se identifica como `kaggle_27b_q8` con corpus de referencia `bartowski_v6`.
+
+El chat template incluido en el GGUF (ChatML con soporte de razonamiento y de tool calling) se copió del modelo original con 4.168 caracteres y es compatible con la opción `--jinja` de llama.cpp. Los tokens de parada son `<|im_end|>` y `<|im_start|>`. Los valores por defecto de muestreo del `generation_config.json` original son temperature 0.6, top_p 0.95 y top_k 20.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla ChatML.
-- Razonamiento con modo thinking (la plantilla gestiona las etiquetas think del razonamiento previo a la respuesta final).
-- Function calling / tool calling mediante etiquetas `<tool_call>` y bloque de herramientas en formato JSON dentro de `<tools>`.
-- Razonamiento multi-paso en escenarios de herramientas encadenadas (la plantilla soporta el patron `multi_step_tool` con respuestas `<tool_response>`).
-- Generacion de codigo, con calibracion cuantizada que incluye un corpus de instrucciones de Python.
-- Razonamiento matematico, con calibracion que incluye GSM8K.
-- Soporte de contexto largo (hasta 40.960 tokens), util para documentos extensos y conversaciones prolongadas.
-- Capacidades multilingues: no especificadas en la informacion disponible del repositorio; dependen del modelo base Qwen3-4B, cuyos datos de idiomas no se detallan aqui.
-- Compatibilidad declarada con endpoints y runtimes locales: llama.cpp, Ollama, LM Studio, Jan, Open WebUI.
+- Generación de texto conversacional multi-turno con plantilla ChatML.
+- Razonamiento explícito mediante etiquetas think (modo thinking nativo de Qwen3), con el campo `reasoning_content` gestionado por la plantilla Jinja.
+- Tool calling y function calling: la plantilla admite un bloque `<tools>` con firmas JSON y respuestas en etiquetas `<tool_call>` con `name` y `arguments`.
+- Razonamiento de varios pasos, con detección de consultas de usuario y respuestas a herramientas (`<tool_response>`) para cadenas de llamadas múltiples.
+- Capacidad matemática y de resolución de problemas, reforzada por la inclusión de GSM8K en el corpus de calibración.
+- Generación de código Python, con instrucciones de código Python en el corpus de calibración.
+- Contexto largo de hasta 40.960 tokens para documentos extensos o conversaciones prolongadas.
+- Idiomas soportados: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente local de desarrollo en portatil o escritorio: el GGUF IQ4_XS ocupa 2,4 GB y puede cargarse con Ollama o llama.cpp en una maquina de 8-16 GB de RAM, ofreciendo un asistente conversacional con razonamiento para consultas de codigo, explicaciones y refactorizaciones sin depender de la nube.
-- Atencion al cliente automatizada: el contexto de 40.960 tokens permite arrastrar historial de conversacion extenso, politicas de la empresa y manuales de producto en una unica sesion, lo que reduce reenvios de contexto en soporte multi-turno.
-- Agente de automatizacion con function calling: la plantilla con `<tools>` y `<tool_call>` permite conectar el modelo a funciones locales (lectura de ficheros, consultas SQL, llamadas HTTP) y encadenar varias invocaciones en un mismo turno.
-- Asistente de programacion integrado en editor o pipeline: con la calibracion que incluye instrucciones de Python y GSM8K, el modelo resulta adecuado para autocompletado, generacion de tests y explicacion de fragmentos en un IDE conectado a llama.cpp o LM Studio.
-- Extraccion y resumen de documentos largos: con 40.960 tokens de contexto, se pueden procesar informes, contratos o actas de decenas de miles de palabras en una sola pasada en hardware local, sin exponer datos a terceros.
-- Prototipado rapido de agentes en entornos de investigacion: la licencia Apache 2.0 y la disponibilidad en GGUF facilitan experimentar con cadenas de razonamiento y tool use en maquinas modestas antes de escalar a modelos mayores.
-- Educacion y tutoria offline: el modelo puede ejecutarse en un aula o entorno sin internet con LM Studio o Ollama, respondiendo dudas con razonamiento visible (etiquetas think) y realizando ejercicios de matematicas y programacion.
+- Asistente de atención al cliente local: el modelo gestiona conversaciones multi-turno con hasta 40.960 tokens de contexto, lo que permite adjuntar historiales largos o manuales de producto sin truncar, y su cuantización IQ4_XS cabe en equipos sin GPU dedicada.
+- Automatización de flujos con herramientas: la plantilla ChatML con soporte de `<tools>` y `<tool_call>` permite integrar el modelo en agentes que invocan APIs externas (consultas a bases de datos, envío de correos, búsqueda) y encadenan varias llamadas mediante `<tool_response>`.
+- Generación de código en local para desarrolladores: con un tamaño de 2,4 GB en disco y 4,02B parámetros, se puede ejecutar en portátiles para autocompletado, refactorización o generación de scripts Python, integrándolo en editores vía Ollama o llama.cpp.
+- Análisis de documentos largos en entornos con privacidad: la ventana de 40K tokens permite resumir, extraer entidades o responder preguntas sobre contratos, informes o expedientes sin enviar datos a la nube.
+- Razonamiento matemático asistido: el modo thinking nativo y el ajuste de calibración con GSM8K lo hacen adecuado para tutoría o resolución paso a paso de problemas, mostrando el razonamiento en el campo `reasoning_content`.
+- Prototipado de agentes multi-paso en investigación: la combinación de razonamiento explícito, tool calling y contexto largo permite experimentar con arquitecturas de agentes (ReAct, planificación y ejecución) en máquinas modestas antes de escalar a modelos mayores.
+- Despliegue en aplicaciones de escritorio con LM Studio o Jan: la disponibilidad en formato GGUF con metadatos completos permite distribuir el modelo como parte de una aplicación local para Windows, macOS o Linux sin dependencias de servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio solo documenta la composicion del corpus de calibracion (bartowski_v6: chat, tool calling, CoT y codigo) y los parametros de muestreo por defecto; no incluye puntuaciones de MMLU, HumanEval, GSM8K ni comparativas frente a otras cuantizaciones.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia con IQ4_XS: aproximadamente 3-3,5 GB solo para los pesos; con overhead de contexto KV y runtime, calcula 4-5 GB para 4K-8K tokens de contexto y 6-8 GB para contextos cercanos a 32K-40K en funcion de la implementacion.
-- GPU recomendadas: cualquier GPU con 6-8 GB o mas de VRAM para contexto corto (RTX 3060, RTX 4060, RTX 4070, RTX 4090); A100, H100 o L40S si se necesita alto throughput o contexto completo de 40.960 tokens con multiples requests.
-- GPU de consumo: cabe comodamente en RTX 4060 8 GB, RTX 3060 12 GB, RTX 4070 y superiores; tambien es viable en Apple Silicon (M1/M2/M3 con 8 GB unificados o mas) y en CPU con 8-16 GB de RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun los tags del repositorio; tambien puede servirse con llama-server para exponer una API compatible con OpenAI.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependen de la GPU, la longitud de contexto y el backend (llama.cpp CUDA, Metal, Vulkan, CPU).
+- VRAM estimada para inferencia: con cuantización IQ4_XS (aproximadamente 4,5 bits por peso), el archivo ocupa unos 2,4 GB en disco; en memoria se necesitan aproximadamente 2,5-3 GB para los pesos más 1-2 GB adicionales para la caché KV, que crece linealmente con la longitud de contexto hasta 40.960 tokens.
+- GPU recomendadas: el modelo es manejable en RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4090; también funciona en GPUs de gama media con 6-8 GB como RTX 3060 de 6 GB o RTX 2060 si se limita el contexto. No requiere A100 ni H100, aunque puede ejecutarse en ellas sin aprovechar su capacidad.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 6 GB o más de VRAM; también en CPU con 8-16 GB de RAM mediante llama.cpp u Ollama.
+- Opciones de despliegue: llama.cpp (binario `llama-cli` o servidor `llama-server`), Ollama, LM Studio, Jan y Open WebUI, según los tags del repositorio. La plantilla Jinja con soporte de tool calling requiere `--jinja` en llama.cpp.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ggufvault/Qwen3-4B-i1-GGUF (este) | 4,02B | 40.960 | GGUF IQ4_XS (2,4 GB) | Apache 2.0 | Hugging Face, Ollama, llama.cpp, LM Studio |
-| ggufvault/Qwen3-4B-GGUF | 4,02B | 40.960 | GGUF K-quants estandar (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-4B (base en safetensors) | 4,02B | 40.960 | Safetensors | Apache 2.0 | Hugging Face, transformers |
-| Alternativas GGUF de 3-4B de otras familias (por ejemplo Llama 3.2 3B o Gemma 3 4B) | No disponible | No disponible | GGUF | No disponible | no disponible en la informacion suministrada |
+| ggufvault/Qwen3-4B-i1-GGUF (este) | 4,02B | 40.960 | apache-2.0 | GGUF IQ4_XS | Cuantización iMatrix de Qwen3-4B |
+| ggufvault/Qwen3-4B-GGUF | 4,02B | 40.960 | apache-2.0 | GGUF Q8_0, Q6_K, Q5_K_M, Q4_K_M | Variante K-quant estática del mismo modelo base, mencionada en la model card |
+| Qwen/Qwen3-4B | 4,02B | 40.960 | apache-2.0 | safetensors | Modelo original en precisión de entrenamiento |
+| Qwen/Qwen3-4B-Base | 4,02B | no disponible | apache-2.0 | safetensors | Modelo base previo al ajuste conversacional |
 
-Comparativa de rendimiento entre estas filas: no disponible; no se han publicado benchmarks en la informacion del repositorio.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de esta cuantización con otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion IQ4_XS introduce perdida de calidad frente a los pesos originales en safetensors y frente a K-quants de mayor bit (Q5_K_M, Q6_K, Q8_0); para tareas sensibles a precision numerica o codigo complejo conviene evaluar la variante K-quant disponible en ggufvault/Qwen3-4B-GGUF.
-- El repositorio no documenta los idiomas soportados; no hay garantia explicita de rendimiento en castellano ni en otros idiomas distintos del ingles o el chino del modelo base. Conviene validar la calidad en castellano antes de llevarlo a produccion.
-- Riesgo de alucinacion inherente a cualquier modelo generativo de 4B: sin los datos de entrenamiento ni evaluaciones publicadas en este repositorio, no hay evidencia cuantitativa de su tasa de alucinacion.
-- El modo thinking consume tokens de contexto adicionales; al operar cerca del limite de 40.960 tokens hay que reservar margen para el razonamiento intermedio y la respuesta final.
-- La plantilla de chat y los tokens de parada estan copiados del modelo base Qwen3-4B; usar una plantilla distinta (por ejemplo, una generica de Ollama) puede degradar la calidad de las respuestas y romper el tool calling.
-- El modelo se distribuye bajo Apache 2.0, que permite uso comercial con atribucion y sin restricciones copyleft relevantes, pero la responsabilidad de cumplir las condiciones de la licencia en despliegues derivados recae en el usuario.
-- El autor de la cuantizacion es un usuario de terceros (ggufvault), no Alibaba Qwen; conviene verificar la integridad de los ficheros GGUF y probar los resultados antes de usarlos en produccion.
-- No hay parametros de rendimiento (latencia, throughput) publicados, por lo que la planificacion de capacidad debe basarse en pruebas propias.
+- Al ser una cuantización IQ4_XS (aproximadamente 4,5 bits por peso), existe una pérdida de precisión frente al modelo original en safetensors; aunque iMatrix mitiga el impacto, la degradación en tareas sensibles (matemáticas de precisión, código complejo) no está medida ni documentada.
+- No se han publicado evaluaciones de sesgo, toxicidad ni alucinación específicas para esta cuantización.
+- Los idiomas soportados no están declarados en la información disponible; aunque Qwen3 es multimlingüe, no se puede confirmar el alcance real en esta ficha.
+- La plantilla de chat depende de la correcta activación de `--jinja` en llama.cpp; sin ella, el formato de tool calling y el bloque de razonamiento pueden no funcionar.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los términos del modelo base Qwen3-4B y su procedencia en la ficha original, así como las condiciones de uso del corpus de calibración bartowski_v6.
+- El archivo ocupa 2,4 GB (tamaño del repo); la caché KV para el contexto máximo de 40.960 tokens puede consumir memoria adicional significativa y debe dimensionarse antes de desplegar en GPUs de 6-8 GB.
+- El repositorio tiene 882 descargas y 0 likes; no existe validación comunitaria ni informes de calidad independientes.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/Qwen3-4B-i1-GGUF
+- Hugging Face (esta cuantización): https://huggingface.co/ggufvault/Qwen3-4B-i1-GGUF
+- Modelo base Qwen/Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Modelo base previo Qwen/Qwen3-4B-Base: https://huggingface.co/Qwen/Qwen3-4B-Base
+- Variante K-quant del mismo autor: https://huggingface.co/ggufvault/Qwen3-4B-GGUF
 - Perfil del autor: https://huggingface.co/ggufvault
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Linaje Qwen3-4B-Base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Repositorio de cuantizaciones K-quant de ggufvault: https://huggingface.co/ggufvault/Qwen3-4B-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Datasets de calibracion citados: teknium/OpenHermes-2.5, openai/gsm8k, iamtarun/python_code_instructions_18k_alpaca (referenciados en la model card del repositorio)

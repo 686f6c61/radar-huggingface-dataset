@@ -2,93 +2,96 @@
 
 ## Resumen
 
-Kiri ASR Small es un modelo de reconocimiento automatico del habla (ASR) en streaming desarrollado por el usuario mrrtmob, disenado especificamente para jemer (khmer) e ingles. Con solo 23,8 millones de parametros, el modelo escribe la transcripcion mientras la persona sigue hablando, lo que lo hace adecuado para aplicaciones de reconocimiento en tiempo real. Su arquitectura es un transductor Zipformer causal con seis stacks de encoder, decoder sin estado y un joiner que puntua el siguiente token en cada paso.
+Kiri ASR Small es un modelo de reconocimiento automático del habla (ASR) en streaming para jemer (khmer) e inglés, desarrollado por el usuario mrrtmob y publicado en Hugging Face bajo licencia Apache 2.0. Con 23,84 millones de parámetros, está diseñado para transcribir audio en tiempo real mientras la persona habla, con una latencia de chunk de 320 ms y un contexto izquierdo de 2,56 s.
 
-El modelo resuelve un problema concreto: el ASR de alta calidad para jemer, un idioma con recursos limitados, en un paquete lo suficientemente pequeno como para ejecutarse en CPU de portatil (unas 20 veces mas rapido que el tiempo real) y en el navegador sin servidor. Esto es relevante porque la mayoria de los modelos ASR multilingues no cubren bien el jemer, y los que lo hacen requieren infraestructura de GPU considerable.
+El modelo emplea una arquitectura Zipformer transducer causal con seis stacks de dos capas cada uno, un decodificador sin estado y un joiner que puntúa el siguiente token. Se distribuye en formato ONNX (con los pesos PyTorch originales en `model.safetensors`) y puede ejecutarse en CPU de portátil aproximadamente 20 veces más rápido que el tiempo real, así como íntegramente en navegador mediante la librería `kiri-asr-js` sin servidor.
 
-La version publicada es la "community version", libre bajo licencia Apache 2.0. Existe una "Pro version" de pago en kiritts.com orientada a produccion. El modelo se distribuye en formato ONNX (libreria principal) y safetensors (pesos PyTorch reconstruidos), con un tamano de repositorio de 0,2 GB.
+Su relevancia radica en cubrir un hueco poco atendido: ASR en streaming para jemer con un modelo pequeño, de código abierto y desplegable en dispositivos de consumo. La versión community es gratuita; existe una versión Pro en kiritts.com para uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transductor Zipformer causal en streaming |
-| Parametros totales | 23.756.374 (23,8 M) |
+| Arquitectura | Zipformer transducer causal (streaming) |
+| Parametros totales | 23.842.558 (~23,8 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Chunk de 320 ms con contexto izquierdo de 2,56 s |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Jemer (km) e ingles (en) |
+| Longitud de contexto | Contexto izquierdo de 2,56 s; chunk de 320 ms |
+| Tipos de cuantizacion | No disponible (se distribuyen pesos ONNX y safetensors; no se detallan variantes cuantizadas) |
+| Idiomas soportados | Jemer (km), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX y safetensors (PyTorch reconstruido) |
+| Formato de pesos | ONNX (inferencia) y safetensors (pesos PyTorch de origen) |
 
 ## Arquitectura y entrenamiento
 
-Kiri ASR Small es un transductor Zipformer en streaming. La entrada es audio mono a 16 kHz convertido en caracteristicas log-mel de 80 bins a 100 frames por segundo. El encoder es un Zipformer causal con seis stacks de dos capas cada uno, con anchos de encoder de 192, 256, 256, 256, 256 y 256, y anchos de feed-forward de 512, 768, 768, 768, 768 y 768. El encoder procesa el audio en chunks de 320 ms manteniendo memoria de lo ya escuchado, con un contexto izquierdo de 2,56 s, y produce un vector por cada 40 ms de audio.
+El modelo es un transducer Zipformer en streaming. La entrada es audio mono a 16 kHz convertido en características log-mel de 80 bins a 100 frames por segundo. El encoder es un Zipformer causal con seis stacks de dos capas cada uno, anchos de encoder de 192, 256, 256, 256, 256 y 256, y anchos feed-forward de 512, 768, 768, 768, 768 y 768. Procesa el audio en chunks de 320 ms con 2,56 s de contexto izquierdo y produce un vector cada 40 ms. El decodificador es sin estado y observa los dos últimos tokens; el joiner combina la salida del encoder con la del decodificador para puntuar el siguiente token (incluido el token de "nada todavía"). Un paso de búsqueda selecciona los tokens y los realimenta al decodificador, lo que permite emitir texto sin esperar al final de la grabación.
 
-El decoder es sin estado y resume los ultimos dos tokens escritos. El joiner combina el vector del encoder con el del decoder y puntua cada posible siguiente token, incluida la opcion de "nada todavia". Un paso de busqueda selecciona los tokens y cada token escrito se realimenta al decoder. Como nada necesita ver el final de la grabacion, el texto aparece mientras se habla. La salida usa 500 piezas SentencePiece compartidas entre jemer e ingles. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+El vocabulario de salida consta de 542 unidades: 500 piezas SentencePiece compartidas entre jemer e inglés, 16 signos de puntuación y 26 letras mayúsculas inglesas. No se dispone en la información proporcionada de datos sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento de voz en streaming con transcripcion incremental (parciales mientras se habla).
-- Transcripcion de ficheros completos en formatos wav, flac, ogg y mp3, con cualquier frecuencia de muestreo.
-- Procesamiento de audio en vivo desde microfono, llamada telefonica o websocket mediante la API `create_stream`.
-- Reconocimiento bilingue jemer-ingles con un vocabulario SentencePiece compartido.
-- Ejecucion en navegador y en Node.js mediante la libreria `kiri-asr-js`, con decodificacion de audio en el dispositivo y sin envio a servidor.
-- Inferencia en CPU de portatil a unas 20 veces el tiempo real.
-- No se documentan capacidades de tool calling, agentes, vision ni audio mas alla del ASR.
+- Reconocimiento automático del habla en streaming para jemer e inglés, con emisión incremental de transcripciones parciales.
+- Modo offline sobre ficheros de audio (WAV, FLAC, OGG, MP3) con cualquier frecuencia de muestreo, remuestreada internamente a 16 kHz.
+- Streaming en tiempo real desde micrófono, llamadas telefónicas o websockets mediante la API `create_stream()` / `feed()` / `finish()`.
+- Ejecución en navegador y en Node mediante `kiri-asr-js`, con decodificación de audio en el dispositivo y sin envío de datos a servidor.
+- Soporte de búsqueda greedy y beam search (el beam search mejora el CER en ambos idiomas).
+- Salida con puntuación y mayúsculas inglesas incluidas en el vocabulario.
+- Inferencia en CPU de portátil a aproximadamente 20 veces más rápido que el tiempo real.
+- No se documentan capacidades de tool calling, agentes, visión, audio bidireccional ni modo de razonamiento.
 
 ## Casos de uso
 
-- Subtitulado en tiempo real de reuniones y videollamadas: el modelo genera parciales mientras se habla gracias a su chunk de 320 ms y contexto izquierdo de 2,56 s, adecuado para mostrar subtitulos con latencia baja.
-- Transcripcion de audio en el navegador sin servidor: con `kiri-asr-js` el audio se decodifica en el dispositivo, lo que permite ofrecer dictado o transcripcion en aplicaciones web sin costes de backend ni problemas de privacidad.
-- Atencion al cliente en jemer: el modelo puede transcribir llamadas o chats de voz en jemer e ingles para su analisis posterior o para alimentar sistemas de respuesta, con un coste computacional minimo en CPU.
-- Accesibilidad para personas con discapacidad auditiva: generacion de subtitulos en directo en eventos o clases impartidas en jemer o ingles, ejecutandose en hardware de consumo.
-- Procesamiento por lotes de archivos de audio: la API `transcribe` acepta multiples formatos y frecuencias, lo que facilita la transcripcion masiva de grabaciones con un throughput alto en CPU.
-- Prototipado e investigacion en ASR de bajos recursos: al ser un modelo pequeno (23,8 M) con pesos PyTorch y ONNX, sirve como base para experimentacion y fine-tuning en jemer.
-- Integracion en dispositivos embebidos o edge: su tamano reducido y velocidad en CPU permiten desplegarlo en entornos sin GPU.
+- Transcripción en directo de reuniones y videollamadas: la API de streaming permite alimentar chunks de audio y mostrar el texto parcial mientras se habla, con 320 ms de latencia de chunk y 2,56 s de contexto izquierdo, suficiente para dictado y subtitulado en vivo.
+- Subtitulado en navegador sin servidor: `kiri-asr-js` decodifica el audio en el dispositivo, lo que permite ofrecer subtítulos en jemer e inglés en aplicaciones web sin costes de infraestructura ni problemas de privacidad de datos.
+- Atención al cliente telefónica en jemer: el modelo puede transcribir llamadas en streaming desde un websocket y alimentar un sistema posterior de análisis o enrutamiento, con un coste de cómputo bajo al ejecutarse en CPU.
+- Dictado y accesibilidad en aplicaciones de escritorio: la inferencia a ~20x tiempo real en CPU de portátil permite integrar dictado en tiempo real en herramientas ofimáticas o de notas sin GPU.
+- Procesamiento por lotes de grabaciones multilingües: la API `transcribe()` acepta WAV, FLAC, OGG y MP3 con cualquier frecuencia de muestreo, adecuada para archivos de entrevistas o podcasts en jemer e inglés.
+- Transcripción en el borde (edge) para dispositivos con recursos limitados: 23,8 M de parámetros y formato ONNX permiten desplegar el modelo en Raspberry Pi o móviles para aplicaciones de campo en zonas con conectividad limitada.
+- Investigación en ASR de bajos recursos para jemer: al ser Apache 2.0 y con pesos PyTorch en safetensors, sirve como base para fine-tuning o como baseline reproducible en estudios sobre lenguas de bajos recursos.
 
 ## Benchmarks y rendimiento
 
-Resultados de CER (tasa de error de caracteres) medidos sobre el split de test de FLEURS en modo streaming, con espacios y puntuacion eliminados antes de puntuar.
+Los únicos datos publicados en la información disponible son de tasa de error de caracteres (CER) sobre el split de test de FLEURS en modo streaming, eliminando espacios y puntuación antes de puntuar.
 
 | Conjunto de test | Clips | Greedy | Beam search |
 |---|---|---|---|
-| FLEURS Khmer (`km_kh`) test | 771 | 11,50 % | 10,74 % |
-| FLEURS English (`en_us`) test | 647 | 14,80 % | 14,69 % |
+| FLEURS jemer (`km_kh`) test | 771 | 9,64 % | 9,22 % |
+| FLEURS inglés (`en_us`) test | 647 | 11,52 % | 10,83 % |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, al no ser un modelo de lenguaje.
+No se han publicado resultados de otros benchmarks (WER, MMLU, etc.) ni comparativas con modelos similares en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se especifica; el modelo esta pensado para CPU y navegador, con 23,8 M de parametros y un repositorio de 0,2 GB.
-- GPU recomendadas: no se indican; el modelo no requiere GPU y funciona en CPU de portatil a unas 20 veces el tiempo real.
-- Cabe en cualquier GPU de consumo e incluso en CPU sin GPU dedicada.
-- Opciones de despliegue: ONNX Runtime (formato principal), la libreria Python `kiri-asr` (instalable desde el repositorio de GitHub) y `kiri-asr-js` para navegador y Node.
-- Latencia y throughput: aproximadamente 20x tiempo real en CPU de portatil; latencia de streaming determinada por el chunk de 320 ms.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 23,8 M de parámetros en FP32 los pesos ocupan aproximadamente 95 MB, y el repositorio completo pesa 0,2 GB. Cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: no se especifican; el modelo está optimizado para CPU y no se detallan requisitos de GPU.
+- Cabe en GPU de consumo: sí, con gran margen, aunque el caso de uso principal declarado es CPU.
+- Opciones de despliegue: ONNX Runtime (formato principal), paquete Python `kiri-asr` (instalable desde git), librería JavaScript `kiri-asr-js` para navegador y Node. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo ASR de este tipo.
+- Latencia y throughput: aproximadamente 20 veces más rápido que el tiempo real en CPU de portátil; latencia de chunk de 320 ms; salida de encoder cada 40 ms. No se detallan valores concretos de throughput por hardware.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa, los modelos ASR multilingues de gran tamano (tipo Whisper) cubren jemer pero requieren GPU y no ofrecen streaming nativo, mientras que Kiri ASR Small prioriza tamano reducido, streaming causal y ejecucion en CPU y navegador.
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue |
+| Modelo | Parametros | Idiomas | Contexto / modo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kiri ASR Small | 23,8 M | Chunk 320 ms / contexto 2,56 s | km, en | Apache 2.0 | ONNX, CPU, navegador |
-| Alternativas de gran tamano (tipo Whisper) | No disponible en la informacion | No disponible | Multiples | No disponible | GPU principalmente |
+| Kiri ASR Small | 23,8 M | jemer, inglés | Streaming, contexto izquierdo 2,56 s, chunk 320 ms | Apache 2.0 | Hugging Face, GitHub, demo web |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la información proporcionada de modelos comparables de la misma categoría (ASR en streaming para jemer con tamaño similar) para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Solo cubre jemer e ingles; no es un modelo multilingue general.
-- El CER en ingles (14,69-14,80 %) es notablemente superior al de jemer, lo que limita su uso en ingles para aplicaciones sensibles a la precision.
-- El decoder es sin estado y solo ve los dos ultimos tokens, lo que puede afectar a la coherencia en transcripciones largas o con vocabulario tecnico.
-- La version publicada es la "community version"; el autor indica que la version de produccion es la "Pro version" de pago, por lo que pueden existir diferencias de calidad y soporte.
-- Los pesos PyTorch (`model.safetensors`) se reconstruyeron a partir de los checkpoints de entrenamiento y son cercanos, pero no identicos, a los pesos ONNX, lo que puede introducir diferencias en los resultados segun el formato usado.
-- Riesgo de alucinacion y errores en audio con ruido, acentos no representados en el entrenamiento o solapamiento de hablantes; no se documentan datos sobre sesgos.
-- No se dispone de informacion sobre el dataset de entrenamiento, lo que dificulta evaluar la cobertura de dominios y acentos.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de la version Pro si se requiere soporte o garantias.
+- Cobertura lingüística limitada a jemer e inglés; no se documenta soporte para otras lenguas.
+- El vocabulario de mayúsculas se limita al alfabeto inglés (26 letras), lo que puede condicionar la normalización de texto.
+- El modo de evaluación reportado es streaming con eliminación de espacios y puntuación; el CER en condiciones reales con ruido, acentos o audio telefónico puede ser peor que los valores publicados sobre FLEURS.
+- Riesgo de alucinación en segmentos de silencio o ruido no cuantificado en la información disponible; los modelos transducer pueden emitir tokens espurios en audio no verbal.
+- La versión publicada es la "community"; el autor indica que la versión Pro (en kiritts.com) está orientada a producción, por lo que no se garantiza soporte ni mantenimiento de esta versión.
+- Licencia Apache 2.0 permite uso comercial y modificación, pero conviene verificar las condiciones de la versión Pro si se requiere soporte.
+- No se documentan datos de entrenamiento, sesgos conocidos ni evaluaciones de robustez; los resultados se limitan a dos splits de FLEURS.
+- La latencia de 320 ms por chunk y el contexto izquierdo de 2,56 s imponen un límite práctico a la dependencia de contexto largo en la transcripción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mrrtmob/kiri-asr-small
-- Demo en vivo: https://kiriasr.blizzer.tech/
-- Codigo fuente: https://github.com/mrrtmob/kiri-asr
-- Version Pro (produccion): https://www.kiritts.com
+- Repositorio de código: https://github.com/mrrtmob/kiri-asr
+- Demo en navegador: https://kiriasr.blizzer.tech/
+- Versión Pro: https://www.kiritts.com
+- Librería JavaScript: `kiri-asr-js` (citada en la model card, sin URL directa en la información disponible)
+- Figura de arquitectura: `architecture.svg` (referenciada en la model card del repositorio)

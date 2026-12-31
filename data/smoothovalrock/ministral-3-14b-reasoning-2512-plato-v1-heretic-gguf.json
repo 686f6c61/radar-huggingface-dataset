@@ -5,7 +5,7 @@
   "author": "smoothovalrock",
   "url": "https://huggingface.co/smoothovalrock/Ministral-3-14B-Reasoning-2512-Plato-v1-Heretic-GGUF",
   "created_at": "2026-12-29T07:42:58.000Z",
-  "updated_at": "2026-12-29T07:48:18.000Z",
+  "updated_at": "2026-12-30T19:35:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -29,7 +29,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 549,
   "trending_score": 0,
   "parameters": 1658880,

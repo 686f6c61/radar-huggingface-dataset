@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Bienenelfe-Mini-GGUF es la version cuantizada en formato GGUF del modelo Aleph-Alpha/Bienenelfe-Mini, publicada por el usuario ggufvault. Se trata de un modelo de generacion de texto de arquitectura `Bienenelfe1ForCausalLM` con 11,92 mil millones de parametros totales y una ventana de contexto maxima de 262.144 tokens, distribuido en cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) listas para su uso en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+Bienenelfe-Mini-GGUF es la version cuantizada en formato GGUF del modelo Aleph-Alpha/Bienenelfe-Mini, publicada por el usuario ggufvault. Se trata de un modelo de generacion de texto conversacional de arquitectura `Bienenelfe1ForCausalLM` con 11,92 mil millones de parametros y una ventana de contexto maxima de 262.144 tokens. Su proposito es ofrecer una distribucion ligera y portable del modelo original para su ejecucion local mediante llama.cpp, Ollama, LM Studio, Jan u Open WebUI, sin necesidad de infraestructura de servidor dedicada.
 
-El modelo esta orientado a conversacion multi-turno, con plantilla ChatML y soporte explicito de llamadas a herramientas (*tool calling*) y razonamiento configurable mediante *reasoning effort* (niveles `none`, `low`, `medium`, `high`, `xhigh` y `max`). Los idiomas declarados son aleman e ingles. El repositorio ocupa 40,9 GB e incluye variantes de pesos para distintos equilibrios entre calidad y consumo de memoria.
+El paquete incluye cuantizaciones estaticas K-Quant en cuatro niveles (Q8_0, Q6_K, Q5_K_M y Q4_K_M), calibradas con un corpus hibrido multidominio que combina conversacion multi-turno, llamadas a herramientas, razonamiento matematico de cadena de pensamiento y codigo. El modelo base soporta etiquetas `think` con esfuerzo de razonamiento configurable (none, low, medium, high), lo que permite desactivar el modo de razonamiento cuando se prioriza la latencia en produccion.
 
-Su relevancia radica en que permite desplegar un modelo conversacional de casi 12.000 millones de parametros en hardware local con llama.cpp u Ollama, manteniendo un contexto de 256K tokens y una licencia Apache 2.0 permisiva para uso comercial. El repo acumula 3.061 descargas en el momento de la consulta.
+Su relevancia actual radica en que permite desplegar un modelo de 11,92B con contexto de 256K en hardware de consumo mediante cuantizacion de 4 bits, manteniendo compatibilidad con los principales runtimes locales y con un template de chat ChatML listo para function calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bienenelfe1ForCausalLM (transformer causal) |
-| Parametros totales | 11.924.513.024 (11,92B) |
+| Arquitectura | Bienenelfe1ForCausalLM (MoE, segun tags del repositorio) |
+| Parametros totales | 11.924.513.024 |
 | Parametros activos | no disponible |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); variantes iQuants en repo separado ggufvault/Bienenelfe-Mini-i1-GGUF |
-| Idiomas soportados | aleman (de), ingles (en) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant via llama.cpp) |
+| Idiomas soportados | de, en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es `Bienenelfe1ForCausalLM`, un transformer causal de 11,92B parametros. La model card del repositorio cuantizado no aporta detalles sobre la composicion del dataset original de Aleph-Alpha, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada.
+El modelo emplea la arquitectura Bienenelfe1ForCausalLM, identificada como Mixture of Experts (MoE) en las etiquetas del repositorio, aunque no se detalla el numero de expertos ni de parametros activos por token. El modelo base fue desarrollado por Aleph-Alpha y esta orientado a generacion de texto conversacional con soporte de function calling y modo de razonamiento por esfuerzo configurable.
 
-Lo que si documenta el repositorio es el proceso de cuantizacion: conversion a GGUF con llama.cpp mediante K-Quants estaticos y un corpus de calibracion denominado `bartowski_v6` (GGUFVault v6 Hybrid, con mezcla de chat, tool calling, codigo y chain-of-thought). La composicion del dataset de calibracion incluye `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, procesado con `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens de calibracion). La plantilla de chat es ChatML con soporte de razonamiento configurable, copiada del modelo base, con tokens de parada `<|im_end|>` y `<|im_start|>`.
+Esta version GGUF es un proceso de cuantizacion estatica mediante llama.cpp. La calibracion se realizo con el corpus `bartowski_v6`, concretamente el mix GGUFVault v6 Hybrid que integra el fichero `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5` (conversacion multi-turno), `openai/gsm8k` (matematicas con cadena de pensamiento) e `iamtarun/python_code_instructions_18k_alpaca` (instrucciones de codigo Python). Los parametros de calibracion empleados son `--chunks 40` y `--chunk 512`, equivalentes a unos 20.480 tokens de calibracion. El modelo incluye un template Jinja2 de chat embebido en `tokenizer.chat_template` (unos 6.236 caracteres) preparado para `--jinja` y con soporte explicito de niveles de esfuerzo de razonamiento (none, low, medium, high, xhigh, max).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla ChatML.
-- Modo de razonamiento configurable mediante el parametro `reasoning_effort` (none, low, medium, high, xhigh, max), que ajusta la profundidad del razonamiento previo a la respuesta.
-- Soporte de tool calling / function calling con formato `<tool_call>{"name": ..., "arguments": {...}}</tool_call>`.
-- Compatibilidad con entornos agente e integracion mediante plantillas Jinja2 (`--jinja` en llama.cpp).
-- Capacidad multilingue limitada a aleman e ingles segun los metadatos del modelo.
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`) y despliegue con vLLM.
-- Configuracion de muestreo por defecto: `temperature=1.0`, `top_p=0.99`, `top_k=128`, `min_p=0.0`.
+- Generacion de texto conversacional multi-turno con formato ChatML.
+- Modo de razonamiento con etiquetas `think` y esfuerzo configurable (`reasoning_effort`), desactivable por peticion.
+- Llamadas a funciones/herramientas mediante `tool_call` en formato JSON dentro del template de chat.
+- Razonamiento matematico de cadena de pensamiento (presente en la calibracion con gsm8k).
+- Generacion y asistencia de codigo Python (presente en la calibracion con python_code_instructions_18k_alpaca).
+- Soporte multilingue limitado a aleman (de) e ingles (en).
+- Compatible con los endpoints y runtimes orientados a GGUF: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM.
 
 ## Casos de uso
 
-- Asistentes de chat locales en aleman e ingles: el modelo mantiene conversaciones multi-turno con hasta 262.144 tokens de contexto, lo que permite cargar documentos extensos en el prompt sin truncamiento.
-- Atencion al cliente automatizada: la ventana de 256K tokens y el soporte de ChatML con system prompt permiten gestionar historiales largos y politicas de empresa completas en unica conversacion.
-- Integracion de agentes con herramientas: el formato de tool calling documentado (`<tool_call>`) permite conectar el modelo a APIs externas, bases de datos o busqueda web desde llama.cpp u Ollama.
-- Generacion y revision de codigo asistida: la calibracion del cuantizado incluyo `python_code_instructions_18k_alpaca`, y el modo de razonamiento configurable facilita tareas de depuracion paso a paso.
-- Razonamiento matematico y problemas de multiples pasos: el modo `reasoning_effort=high` activa un razonamiento previo extenso, adecuado para ejercicios de matematicas y logica.
-- Despliegue en *edge* o estaciones de trabajo sin GPU de datacenter: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo en GPU de consumo con llama.cpp o Ollama, manteniendo un contexto amplio.
-- Resumen y analisis de documentos largos: con 262K tokens de contexto, el modelo puede procesar libros, informes tecnicos o expedientes completos en una sola pasada.
+- Asistencia conversacional local en escritorio: el modelo puede ejecutarse en LM Studio o Jan con cuantizacion Q4_K_M para atencion al usuario en aleman e ingles sin conexion a la nube.
+- Generacion de codigo asistida en IDE local: la cuantizacion Q8_0 conserva mas fidelidad para autocompletado y explicacion de codigo Python, integrable via extensiones que hablen con llama.cpp.
+- Agentes con function calling: el template ChatML con bloque `<tools>` permite construir agentes que invoquen funciones locales o remotas con planificacion multi-paso.
+- Analisis de documentos largos: con 262.144 tokens de contexto se pueden procesar informes, expedientes legales o libros tecnicos completos en una sola pasada.
+- Sumarizacion y clasificacion de soporte al cliente: conversaciones multi-turno con contexto largo permiten mantener historial extenso y personalizacion por usuario.
+- Evaluacion offline de prototipos: ideal para tests de pipelines de razonamiento con esfuerzo controlado (low/medium/high) antes de migrar a despliegues en servidor.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (segun cuantizacion, para ~11,92B parametros): Q8_0 en torno a 12-13 GB de pesos; Q6_K alrededor de 9,5-10 GB; Q5_K_M en torno a 8-9 GB; Q4_K_M alrededor de 7-8 GB. Estas cifras son estimaciones basadas en el tamano de los modelos y no estan confirmadas en la model card.
-- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para cuantizaciones altas con contexto extendido; RTX 3090 y similares para Q4_K_M/Q5_K_M.
-- Consumer GPU: cabe en RTX 4090, RTX 3090 y, con cuantizaciones bajas (Q4_K_M), potencialmente en GPUs de 12-16 GB, condicionado a la longitud de contexto efectiva.
-- Opciones de despliegue documentadas: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM (compatibilidad declarada en los tags).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada (aprox., 11,92B parametros): Q4_K_M ~7-8 GB, Q5_K_M ~8,5-9,5 GB, Q6_K ~10-11 GB, Q8_0 ~13-14 GB.
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB) o superior para Q6_K y Q8_0 con contexto largo; A100 40/80 GB o H100 para despliegues en servidor con 256K de contexto; GPUs con 8-12 GB para Q4_K_M con contexto reducido.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 o GPUs con 12 GB o mas (cuantizaciones bajas y contexto moderado).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; tambien compatible con vLLM segun etiquetas del repositorio.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bienenelfe-Mini-GGUF (esta ficha) | 11,92B | 262.144 | apache-2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Aleman e ingles, tool calling y razonamiento configurable |
-| Aleph-Alpha/Bienenelfe-Mini (base) | 11,92B | 262.144 | apache-2.0 | safetensors (original) | Modelo fuente sin cuantizar; requiere Transformers/vLLM |
-| ggufvault/Bienenelfe-Mini-i1-GGUF | 11,92B | 262.144 | apache-2.0 | GGUF iQuants (IQ4_NL, IQ4_XS, IQ3_M, etc.) | Variantes con iMatrix para mayor compresion |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos de otros modelos comparables en la informacion disponible |
+| Bienenelfe-Mini-GGUF | 11,92B | 262.144 tokens | no disponible | apache-2.0 | GGUF (este repo) |
+| Aleph-Alpha/Bienenelfe-Mini | 11,92B | 262.144 tokens | no disponible | apache-2.0 | Modelo base en transformers |
+| ggufvault/Bienenelfe-Mini-i1-GGUF | 11,92B | 262.144 tokens | no disponible | apache-2.0 | GGUF iQuant (IQ4_NL, IQ4_XS, IQ3_M, ...) |
+
+No se dispone de datos de modelos comparables de terceros en la informacion proporcionada; la comparativa se limita a las variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Idiomas soportados limitados a aleman e ingles; el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
-- No se han publicado benchmarks del modelo base ni del cuantizado en la informacion disponible, por lo que la calidad real en tareas concretas no puede verificarse a partir de los datos aportados.
-- Riesgo de alucinacion inherente a modelos causales de esta escala; no hay documentacion sobre mitigaciones (por ejemplo, datos de alineacion o evaluaciones de factualidad).
-- La cuantizacion introduce perdida de precision respecto al modelo base; las variantes Q4_K_M y Q5_K_M pueden degradar tareas de razonamiento sensibles.
-- El corpus de calibracion de la cuantizacion (`bartowski_v6`) es una mezcla generica; no se ha validado especificamente para dominios como derecho, medicina o finanzas.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Aleph-Alpha/Bienenelfe-Mini antes de desplegar en produccion.
-- El contexto de 262.144 tokens declarado en la model card puede no ser completamente funcional en todas las cuantizaciones y runtimes; en llama.cpp la longitud efectiva depende de la configuracion de `n_ctx` y de la VRAM disponible.
-- La model card citada se interrumpe durante la plantilla Jinja2; los detalles completos del formato de tool calling deben consultarse en el repositorio original.
+- El modelo solo soporta de y en; solicitudes en caste llano u otros idiomas pueden degradar la calidad.
+- Es una cuantizacion: las versiones K-Quant introducen perdida de precision frente al original en safetensors, especialmente en Q4_K_M y Q5_K_M.
+- Riesgo de alucinacion propio de los modelos generativos; no hay informacion publica sobre tasas de alucinacion.
+- No se han publicado resultados de benchmarks para verificar la calidad tras la cuantizacion.
+- El idioma espanol no esta entre los idiomas soportados: no apto para produccion en castellano.
+- Licencia Apache 2.0 permite uso comercial con las obligaciones estandar (incluir aviso de licencia y NOTICE si existe).
+- El tamaño del repositorio (40,9 GB) implica necesidad de descarga completa o descarga selectiva por fichero GGUF.
+- Los parametros activos del MoE no estan detallados, lo que dificulta estimar el coste real por token en produccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Bienenelfe-Mini-GGUF
 - Modelo base: https://huggingface.co/Aleph-Alpha/Bienenelfe-Mini
-- Repositorio de variantes iQuants: https://huggingface.co/ggufvault/Bienenelfe-Mini-i1-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+- Variante iQuant: https://huggingface.co/ggufvault/Bienenelfe-Mini-i1-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset de calibracion OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset Python code instructions: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

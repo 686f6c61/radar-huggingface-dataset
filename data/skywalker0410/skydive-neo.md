@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Skydive-Neo es un agente multimodal nativo de "computer use" con capacidad de voz full-duplex, desarrollado por el autor independiente Skywalker0410 como alternativa open source a OpenAI Skydive. El modelo combina percepcion visual de pantalla, audio en streaming y ejecucion de acciones sobre el sistema operativo dentro de una unica secuencia de 128K tokens, lo que permite interrumpir al agente con voz mientras trabaja sin esperar a una transcripcion intermedia.
+Skydive-Neo es un agente open source de uso de ordenador con voz nativa en full-duplex, desarrollado por Skywalker0410 y publicado en Hugging Face con licencia CC0 1.0. Su objetivo es ser una alternativa independiente a OpenAI Skydive: un agente que escucha mientras trabaja, interpreta correcciones habladas a mitad de tarea y puede cambiar de aplicacion sin perder el estado de lo ya realizado.
 
-La arquitectura parte de un backbone vision-lenguaje congelado (Qwen3-Omni-30B-A3B-Instruct y Qwen4-35B-A3B como modelos base) al que se acopla un adaptador de audio causal mediante el mecanismo CrossLink, junto con cabezas de draft para decodificacion especulativa (MTP). La variante publica Skydive-Neo-OSS obtiene un 48,12 % en 361 tareas habladas de OSWorld-Verified y completa 14 de 20 escenarios en vivo de Skydive-Real-20.
+El sistema combina un backbone vision-lenguaje congelado, un adaptador de audio causal que inyecta el habla directamente mediante CrossLink y una ventana de 128K tokens que comparte habla, capturas de pantalla y acciones. El repo contiene dos variantes: Skydive-Neo-OSS, con backbone Qwen4-35B-A3B y pesos completos de inferencia en `oss/`, y Skydive-Neo-Internal, con backbone Qwen3.8-27B en Q8 y un VLM de 27B mas cabezas de bridge y draft en `internal/`, que no puede ejecutar inferencia de voz por si sola porque el bundle acustico de 15B fue retirado.
 
-Es relevante porque propone un pipeline completo y autocontenido de agente de voz que controla escritorio (clientes de macOS y Windows), con pesos de inferencia publicos bajo licencia CC0 1.0 para las contribuciones propias, aunque los componentes heredados de terceros mantienen sus terminos originales.
+Los resultados publicados por el autor son 48,12% en 361 tareas habladas de OSWorld-Verified y 14 de 20 escenarios en vivo completados en Skydive-Real-20. El repo ocupa 185,3 GB y tiene un uso muy limitado en el momento de la consulta (10 descargas y 5 likes).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone vision-lenguaje congelado (Qwen3-Omni-30B-A3B-Instruct / Qwen4-35B-A3B) + adaptador de audio causal CrossLink + cabezas MTP de decodificacion especulativa |
-| Parametros totales | No disponible de forma explicita; el backbone de referencia es un MoE de 30B-35B con ~3B activos |
-| Parametros activos | No disponible (el backbone base es MoE A3B, ~3B activos) |
-| Longitud de contexto | 128K tokens compartidos entre voz, capturas de pantalla y acciones |
-| Tipos de cuantizacion | No disponible (se menciona Q8 para la variante Internal; OSS no especifica) |
+| Arquitectura | Multimodal any-to-any con backbone vision-lenguaje congelado, adaptador de audio causal (CrossLink), decodificacion especulativa MTP y cabezas de draft |
+| Parametros totales | 35B activos en el backbone OSS (Qwen4-35B-A3B); la variante Internal usa un VLM de 27B en Q8 mas cabezas de bridge y draft; el componente acustico de 15B fue retirado |
+| Parametros activos | No disponible (el backbone base es Qwen4-35B-A3B, pero no se detallan los parametros activos del backbone ni del conjunto) |
+| Longitud de contexto | 128K tokens compartidos entre habla, capturas de pantalla y acciones |
+| Tipos de cuantizacion | No disponible; la variante Internal referencia un backbone en Q8 |
 | Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | CC0 1.0 Universal para contribuciones originales; componentes de terceros y pesos heredados bajo sus propios terminos |
-| Formato de pesos | safetensors, ONNX; repo de 185,3 GB |
+| Licencia | CC0 1.0 Universal para las contribuciones propias; los componentes de terceros, pesos heredados y medios mantienen sus propios terminos |
+| Formato de pesos | safetensors, ONNX y pesos de inferencia completos en `oss/` (repo de 185,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-Skydive-Neo se construye sobre un backbone vision-lenguaje congelado y le anade un adaptador de audio causal que inyecta el habla directamente en el modelo mediante CrossLink, sin pasar por un pipeline separado de ASR. Voz, capturas de pantalla y acciones del agente comparten una unica ventana de 128K tokens, lo que permite al modelo escuchar pausas o correcciones mientras planifica el siguiente clic. El sistema incorpora cabezas de draft nativas (MTP, multi-token prediction) para decodificacion especulativa, orientadas a reducir la latencia en un escenario de control interactivo.
+Skydive-Neo se construye sobre un backbone vision-lenguaje congelado, en la variante OSS Qwen4-35B-A3B y en la variante Internal un VLM de 27B. El audio no se transcribe antes de entrar al modelo: un adaptador de audio causal, el componente denominado CrossLink, inyecta el habla directamente en el modelo vision-lenguaje. Habla, capturas de pantalla y acciones comparten una unica secuencia de 128K tokens, lo que permite al agente oir una pausa o una correccion mientras planifica el siguiente clic.
 
-La variante OSS es autocontenida: incluye los pesos completos de inferencia en el directorio `oss/`, con un modelo de escucha en streaming basado en AuT, el Thinker de Qwen3-Omni y CAM++. La variante Internal (27B VLM con backbone Qwen3.8-27B en Q8) no puede ejecutar inferencia de voz por si sola porque el bundle acustico de 15B fue retirado por el autor. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+La decodificacion usa cabezas MTP (multi-token prediction) nativas en la variante OSS, y nativas o destiladas en la variante Internal, lo que actua como mecanismo de decodificacion especulativa. Para la parte de audicion, la variante OSS integra un AuT en streaming, el modelo Qwen3-Omni Thinker y CAM++; la variante Internal requiere un bundle acustico de 15B autorizado por separado que fue retirado y cuyos archivos se eliminaron. No se han publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Control de escritorio multimodal ("computer use"): interpreta capturas de pantalla y ejecuta acciones sobre aplicaciones de macOS y Windows.
-- Voz full-duplex en streaming: escucha y actua de forma simultanea, aceptando interrupciones y correcciones sin esperar transcripcion.
-- Razonamiento multi-paso con cambio de aplicacion y seguimiento del estado de tareas previas.
-- Pipeline any-to-any: entrada de audio, imagen y texto, salida de texto y acciones.
-- Soporte de agentes de larga duracion gracias a la ventana unificada de 128K tokens.
+- Control de ordenador nativo (computer-use): interpreta capturas de pantalla y ejecuta acciones sobre aplicaciones de escritorio, con clientes de macOS y Windows.
+- Voz full-duplex: escucha mientras trabaja y procesa correcciones o pausas habladas sin esperar a una transcripcion.
+- Entrada y salida any-to-any: habla, texto, imagenes y acciones en una misma secuencia de 128K tokens.
+- Cambio de aplicacion a mitad de tarea manteniendo el estado de lo ya hecho.
+- Agente de multiples pasos: planificacion de acciones encadenadas sobre el escritorio.
 - Capacidades multilingues limitadas a ingles y chino.
-- Decodificacion especulativa nativa (MTP) para reducir latencia.
-- No se documenta soporte explicito de tool calling o function calling en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Vision: si, como parte del backbone vision-lenguaje y del control por capturas de pantalla.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de escritorio por voz: el usuario dicta tareas sobre aplicaciones abiertas ("ordena esta hoja por ingresos y exportala") y el agente ejecuta los clics y atajos necesarios, aprovechando la ventana de 128K tokens para mantener el estado de la tarea.
-- Correccion en tiempo real durante una tarea: gracias al audio full-duplex, el usuario puede interrumpir a mitad de una operacion ("cancela la exportacion, guarda una nota") y el agente reorienta el plan sin reiniciar el flujo.
-- Automatizacion de flujos ofimaticos en macOS y Windows: los clientes de escritorio permiten desplegar el agente sobre hojas de calculo, notas y navegador para tareas repetitivas de oficina.
-- Agente de accesibilidad: personas con movilidad reducida pueden operar el escritorio mediante voz, con el modelo traduciendo instrucciones habladas en acciones concretas sobre la interfaz.
-- Soporte remoto asistido: un tecnico puede dictar pasos y el agente ejecutarlos en la maquina del usuario mientras escucha correcciones, util en entornos de helpdesk.
-- Evaluacion de agentes de computer use: el modelo y sus logs de OSWorld-Verified sirven como referencia reproducible para investigacion en agentes multimodales con voz.
-- Demostraciones interactivas de control por voz: los videos de demo del repositorio muestran 11 flujos de trabajo en macOS (mapas, programacion, juegos), utiles como base para prototipos.
+- Asistente de escritorio para tareas de hoja de calculo: el agente puede ordenar una hoja por ingresos y exportarla mientras el usuario habla; si el usuario cancela la exportacion a mitad del proceso, el agente lo detecta y guarda una nota en cambio, gracias a que habla y acciones comparten la secuencia de 128K tokens.
+- Atencion al cliente asistida por voz: el control full-duplex y el AuT en streaming permiten mantener conversaciones habladas donde el usuario interrumpe, con el modelo procesando las interrupciones sin depender de un transcriptor intermedio; soporta ingles y chino.
+- Automatizacion de flujos de trabajo en macOS y Windows: los clientes de escritorio permiten orquestar aplicaciones reales (mapas, notas, navegador, juegos) mediante acciones generadas por el modelo, util para prototipos de RPA.
+- Agente de accesibilidad: para usuarios que necesitan operar el ordenador por voz, el agente escucha ordenes en lenguaje natural y ejecuta los pasos de interfaz grafica, manteniendo el contexto de la tarea completa en una sola ventana de 128K tokens.
+- Investigacion en agentes multimodal: el codigo, los pesos `oss/` y los logs de evaluacion de OSWorld-Verified permiten reproducir y extender los resultados en un entorno abierto con licencia CC0.
+- Evaluacion de modelos de uso de ordenador: los seis configuraciones y ocho ejecuciones publicados en los logs permiten comparar variantes y ajustes frente a referencias como OSWorld-Verified.
+- Demostraciones de control por voz en tiempo real: los videos publicados incluyen 11 flujos de macOS (mapas, programacion, juegos), utiles para validar latencia y comportamiento en escenarios concretos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| OSWorld-Verified (tareas habladas) | 48,12 % | Sobre 361 tareas; variante Skydive-Neo-OSS |
-| Skydive-Real-20 (escenarios en vivo) | 14 de 20 completados | Variante Skydive-Neo-OSS |
+Datos publicados por el autor en la model card:
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparativas numericas frente a otros agentes de computer use.
+| Benchmark | Skydive-Neo-OSS | Notas |
+|---|---|---|
+| OSWorld-Verified (versión hablada) | 48,12% | 361 tareas habladas |
+| Skydive-Real-20 (en vivo) | 14 de 20 escenarios completados | Escenarios en vivo |
+
+No se han publicado resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Repo de 185,3 GB; la variante OSS se sirve por defecto con 2 GPU (`--arch oss`, puerto 18710).
-- La variante Internal requiere 8 GPU (`--arch internal`, puerto 18086), pero no es autocontenida para voz.
-- VRAM estimada por GPU: no disponible de forma explicita; el backbone de referencia es un MoE de 30B-35B, por lo que se necesita al menos una GPU de datacenter (A100/H100) para el servicio completo.
-- No se documenta que quepa en GPU de consumo (RTX 4090 y similares) con los pesos publicados.
-- Formatos de despliegue: pesos en safetensors y ONNX; el repositorio incluye un worker de streaming y clientes de escritorio, pero no se especifican integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; el modelo incorpora MTP para reducir latencia de decodificacion.
+- VRAM estimada para inferencia: no disponible de forma explicita; el servicio por defecto de la variante OSS usa 2 GPUs y el de la variante Internal usa 8 GPUs.
+- GPUs recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la informacion proporcionada; se requiere un entorno con al menos 2 GPUs para la variante OSS.
+- Cabida en GPU de consumo: no disponible; con un backbone de 35B y un repo de 185,3 GB, no se indica soporte para GPU de consumo.
+- Opciones de despliegue: servidores propios con `--arch oss` (puerto 18710) y `--arch internal` (puerto 18086); cliente de escritorio para macOS y Windows con streaming worker. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible en cifras; la model card menciona latencia del servidor en la imagen de portada sin valores publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros / backbone | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Skydive-Neo-OSS | Backbone MoE 30B-35B (~3B activos) | 128K tokens | Agente de computer use con voz full-duplex | CC0 1.0 (contribuciones propias) | Pesos publicos en HF y ModelScope |
-| OpenAI Skydive | No disponible | No disponible | Agente de computer use con voz | Propietaria | Solo API/servicio |
-| Qwen3-Omni-30B-A3B-Instruct | 30B MoE (~3B activos) | No disponible | Modelo omni multimodal | Terminos Qwen | Pesos publicos en HF |
+| Skydive-Neo-OSS | 35B en backbone Qwen4-35B-A3B, multimodal con audio nativo | 128K tokens compartidos | 48,12% en OSWorld-Verified hablado; 14/20 en Skydive-Real-20 | CC0 1.0 (contribuciones propias) | Pesos publicos en `oss/` |
+| Skydive-Neo-Internal | VLM de 27B en Q8, backbone Qwen3.8-27B | 128K tokens (no confirmado de forma independiente) | No disponible | Subconjunto publico sujeto a terminos de terceros | No ejecutable por si solo: bundle acustico de 15B retirado |
+| Qwen3-Omni-30B-A3B-Instruct | 30B (MoE), model card la cita como base | No disponible | No disponible | No disponible | Publico en Hugging Face |
+| Qwen4-35B-A3B | 35B (MoE), citado como base | No disponible | No disponible | No disponible | Publico en Hugging Face |
 
-No se dispone de datos comparativos de rendimiento entre Skydive-Neo y las alternativas citadas en la informacion proporcionada.
+Los dos modelos Qwen son los backbones citados en la model card; no se dispone de datos de contexto, rendimiento ni licencia en la informacion proporcionada para compararlos de forma cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles y chino; no hay evaluacion para otros idiomas.
-- La variante Internal no puede ejecutar inferencia de voz por si sola: el bundle acustico de 15B fue retirado, por lo que solo OSS es autocontenido.
-- La licencia CC0 1.0 cubre unicamente las contribuciones originales; los pesos heredados de Qwen y otros componentes de terceros mantienen sus propios terminos, que deben revisarse antes de uso comercial.
-- Riesgo de alucinacion y de acciones erroneas sobre el escritorio: al operar directamente sobre aplicaciones del sistema, un fallo del agente puede modificar o borrar datos; se recomienda sandbox y confirmacion en operaciones destructivas.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
-- El contexto de 128K tokens compartido entre audio, vision y acciones puede saturarse en sesiones largas.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
-- El despliegue por defecto requiere 2 GPU para OSS y 8 para Internal, lo que limita su uso fuera de entornos con hardware de datacenter.
+- El repositorio tiene muy poca adopcion (10 descargas, 5 likes) y fue creado el 23 de diciembre de 2026, con actualizaciones el 30 de diciembre; no hay historial amplio de validacion independiente.
+- La variante Internal no puede ejecutar inferencia de voz por si sola: el bundle acustico de 15B fue retirado y sus archivos eliminados. Solo la variante OSS es autocontenida.
+- La licencia CC0 1.0 cubre solo las contribuciones propias; los pesos heredados de Qwen y los componentes de terceros mantienen sus propios terminos, que deben revisarse en el archivo LICENSES.md del repositorio antes de un uso comercial.
+- Idiomas soportados limitados a ingles y chino; no se indica cobertura de castellano.
+- No se publican datos de sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad en la informacion disponible.
+- El control de aplicaciones reales por capturas de pantalla conlleva riesgo de acciones erroneas o no previstas; no se documentan mecanismos de confirmacion ni limitaciones de permisos.
+- El modelo esta etiquetado con `inference: false` en la model card, por lo que no es directamente invocable desde la inferencia gestionada de Hugging Face.
+- El repo ocupa 185,3 GB, lo que supone requisitos de almacenamiento y descarga elevados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Skywalker0410/Skydive-Neo
+- Modelo en Hugging Face: https://huggingface.co/Skywalker0410/Skydive-Neo
 - Logs de evaluacion: https://huggingface.co/Skywalker0410/Skydive-Neo-evallog
 - ModelScope: https://www.modelscope.ai/models/Skywalker0410/Skydive-Neo
 - Pagina del proyecto: https://skywalker-yqz.github.io/Skydive-Neo/
 - Repositorio GitHub: https://github.com/Skywalker-yqz/Skydive-Neo
-- Paper: https://arxiv.org/abs/2612.36607
-- PDF del paper: https://arxiv.org/pdf/2612.36607
 - Avisos de licencias de terceros: https://github.com/Skywalker-yqz/Skydive-Neo/blob/main/LICENSES.md
-- Demo completo: https://huggingface.co/Skywalker0410/Skydive-Neo/resolve/main/assets/demo.mp4
-- Casos en macOS: https://huggingface.co/Skywalker0410/Skydive-Neo/resolve/main/assets/cases.mp4
+- Paper: https://arxiv.org/abs/2612.36607
+- PDF: https://arxiv.org/pdf/2612.36607
+- Demo completa: https://huggingface.co/Skywalker0410/Skydive-Neo/resolve/main/assets/demo.mp4
+- 11 flujos de macOS: https://huggingface.co/Skywalker0410/Skydive-Neo/resolve/main/assets/cases.mp4
+- Licencia CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/

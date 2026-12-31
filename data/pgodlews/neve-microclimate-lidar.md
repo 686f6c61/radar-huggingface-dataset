@@ -1,101 +1,111 @@
 # pgodlews/neve-microclimate-lidar
 
 ## Resumen
-Névé microclimate lidar es un conjunto de modelos ligeros (entre 91.377 y 133.809 parámetros por miembro) desarrollado por el usuario pgodlews para corregir a escala local las predicciones meteorológicas regionales de temperatura mínima. Concretamente, estima el "bolsillo frío" (cold pocket) de un punto concreto de 10 m de resolución a partir de una rejilla de elevación 3D de 1 km × 1 km (101 × 101 celdas, procedente de LiDAR/DTM público) y de 24 horas de variables ERA5 (temperatura, viento, humedad y nubosidad), sin necesidad de termómetro en la parcela.
 
-La motivación es agronómica y vitícola: una previsión regional asigna una única temperatura a una celda de 25 km × 25 km, mientras que en esa misma celda una ladera orientada al sol puede estar a +2 °C y un hundimiento 500 m más abajo a −3 °C por acumulación de aire frío nocturno. El modelo predice la anomalía térmica del punto y la probabilidad de helada (< 0 °C y < −2 °C), con un enfoque de red convolucional 2D equivariante a rotaciones D4 y condicionada por la dirección del viento.
+Névé Multiscale 2D LiDAR + ERA5 Microclimate Downscaler es un modelo de regresión tabular desarrollado por el usuario pgodlews que estima el microclima de una parcela concreta a escala de 10 m a partir de un mapa de elevación LiDAR de 1 km × 1 km y la previsión meteorológica regional ERA5 de 24 horas. Resuelve el problema de la variabilidad térmica subcelda: una celda de 25 km × 25 km de ERA5 puede contener simultáneamente una ladera soleada a +2 °C y un hundimiento a −3 °C, y el modelo predice la desviación térmica local y la probabilidad de helada sin necesidad de termómetro en la parcela.
 
-El repositorio se publica bajo licencia MIT, con pesos en safetensors y código PyTorch independiente. Los resultados verificados fuera de muestra (37.753 noches, 176 estaciones, años 2023-2026) muestran mejoras de entre 0,02 y 0,07 °C de MAE frente a líneas base tabulares en Inglaterra y Tirol del Sur, y una tasa de acierto del 83,3 % al discriminar qué estación es más fría entre dos puntos de elevación casi idéntica dentro de la misma celda de previsión.
+Técnicamente es una red convolucional 2D sobre el DEM (114 033 parámetros por miembro en la variante pura) y variantes híbridas o puramente tabulares (91 377 a 133 809 parámetros) entrenadas con datos abiertos de 2020–2022 de Inglaterra, Francia y Tirol del Sur. El modelo se enmarca en el pipeline `tabular-regression` y se distribuye en formato safetensors con licencia CC-BY-4.0.
+
+Su relevancia actual radica en que combina datos públicos (ERA5, COSMOS-UK, LiDAR nacionales) con un coste computacional mínimo, y demuestra transferencia entre países: la variante entrenada solo con Francia y Tirol del Sur obtiene en Inglaterra un MAE de 0,957 °C, mejor incluso que la línea base tabular entrenada con datos británicos (0,961 °C).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional 2D equivariante a rotaciones D4 sobre rejilla de elevación LiDAR, con codificación temporal de ERA5 (24 h) y vector de metadatos; variantes tabulares (MLP) y híbridas (CNN + escalares de terreno/horizonte) |
-| Parametros totales | 114.033 (`lidar_cnn_en_fr_it`), 133.809 (`lidar_hybrid_en_fr_it` y `lidar_hybrid_fr_it_zeroshot`), 91.377 (`tabular_nn_en_fr_it`), por miembro del conjunto |
+| Arquitectura | CNN 2D multiescala sobre DEM LiDAR (zoom de 330 m y 990 m) y variantes tabulares/híbridas |
+| Parametros totales | 114 033 (lidar_cnn), 133 809 (lidar_hybrid), 91 377 (tabular_nn); por miembro |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; ventana espacial de 101 × 101 celdas a 10 m (1 km × 1 km) y ventana temporal de 24 h |
-| Tipos de cuantizacion | No disponible; pesos en `safetensors` (formato estándar de precisión de entrenamiento) |
-| Idiomas soportados | No disponible (modelo geoespacial; las siglas EN, FR, IT de los checkpoints designan países, no idiomas) |
-| Licencia | MIT |
-| Formato de pesos | safetensors (librería PyTorch) |
+| Longitud de contexto | No aplica; entrada fija de 24 h × 9 variables ERA5 más 101 × 101 celdas de DEM (10 m) |
+| Tipos de cuantizacion | No disponible (repo de 0,0 GB; pesos safetensors en precisión nativa) |
+| Idiomas soportados | No disponible (modelo numérico sin salida textual; entradas con indicadores is_FR e is_IT) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | safetensors (librería pytorch) |
 
 ## Arquitectura y entrenamiento
-Las variantes principales son CNN 2D sobre el mapa de elevación de 1 km × 1 km a 10 m de resolución. La rejilla de entrada se rota respecto a la dirección del viento para aprovechar la equivariancia D4, de modo que la red extrae patrones de hundimiento y ladera a dos escalas (330 m y 990 m). El condicionamiento meteorológico se inyecta como secuencia de 24 horas (09:00–08:00 UTC) con 9 canales ERA5, junto a un vector de metadatos que incluye seno y coseno de la dirección del viento, altitud en kilómetros, `gap_km`, indicadores de país (FR, IT) y una temperatura de anclaje (`era_anchor`). La salida es la media `mu_tn_c`, la desviación `sigma_tn_c` y las probabilidades `p_tn_lt_0c` y (según el uso descrito) `< −2 °C`.
 
-El entrenamiento usa datos abiertos de 2020 a 2022: ERA5 y COSMOS-UK (datasets referenciados en la model card como `pgodlews/neve-era5` y `pgodlews/neve-cosmos-uk`), junto con LiDAR de la Environment Agency de Inglaterra, Météo-France + IGN y Bolzano en Tirol del Sur. Hay cuatro checkpoints: `lidar_cnn_en_fr_it` (solo DEM 101 × 101, sin rasgos de terreno artesanales), `lidar_hybrid_en_fr_it` (DEM más 20 escalares de terreno y horizonte), `tabular_nn_en_fr_it` (sin DEM, solo 24 h ERA5 + 20 escalares) y `lidar_hybrid_fr_it_zeroshot` (entrenado solo con Francia y Tirol del Sur, sin filas del Reino Unido, para demostrar transferencia transfronteriza). No se documentan fases de RLHF, DPO u otras técnicas de alineación; el entrenamiento es supervisado sobre estaciones meteorológicas.
+La variante principal `lidar_cnn_en_fr_it` es una CNN 2D de 114 033 parámetros que procesa un recorte de DEM LiDAR de 101 × 101 celdas a 10 m (1 km × 1 km) en dos escalas espaciales: un zoom local de 330 m que capta hundimientos topográficos y un zoom amplio de 990 m que capta laderas circundantes. La red recibe además el vector de viento y la serie horaria de ERA5, y predice la anomalía térmica del punto y la probabilidad de helada por debajo de 0 °C y de −2 °C. La variante `lidar_hybrid` añade 20 variables escalares de terreno y horizonte (rel, local, broad, escape, shelter, groundshade, groundearly, groundloss, grounddelay, groundlate, stl1, swvl1, light, dayAir, airRise, skinRise, flux, pmFlux, z_center_km, gap_km) y la variante `tabular_nn` prescinde del DEM 2D usando solo esos escalares.
+
+El entrenamiento utiliza exclusivamente datos abiertos de 2020–2022: England (COSMOS-UK y EA LiDAR), Francia (Météo-France e IGN) y Tirol del Sur (Bolzano). Se aplica aumento de datos de 8 pliegues mediante rotación y reflexión D4 de viento y terreno. Las entradas se definen exactamente como `era_24h` (B, 24, 9) con la serie de 09 a 08 UTC `[t2m_c, d2m_c, dew_dep_c, skt_c, air_minus_skin_c, tcc_0_1, wspd_ms, u10_ms, v10_ms]` y `meta_vec` (B, 6) con `[sin_doy, cos_doy, station_elevation_km, grid_minus_station_elev_km, is_FR, is_IT]`. No se menciona RLHF, DPO ni etapas de ajuste por preferencias; el modelo es puramente supervisado sobre observaciones meteorológicas de estaciones.
 
 ## Capacidades
-- Predicción de temperatura mínima local y anomalía térmica respecto a la previsión regional ERA5, con salida de incertidumbre (`mu_tn_c`, `sigma_tn_c`).
-- Estimación probabilística de helada: `P(T < 0 °C)` y, según la model card, también `P(T < −2 °C)`.
-- Inferencia a partir de una rejilla de elevación 101 × 101 a 10 m (LiDAR o DTM público), sin instrumentación en parcela.
-- Variantes sin rejilla 2D (`tabular_nn`) para casos en que solo se dispone de escalares de terreno y horizonte.
-- Equivariancia a rotaciones D4 respecto a la dirección del viento, que permite comparar laderas y hundimientos orientados de forma distinta.
-- Transferencia entre regiones (checkpoint entrenado sin datos del Reino Unido que supera a la línea base entrenada en el país sobre muestras de Reino Unido).
-- No es un modelo generativo de texto: no tiene tool calling, ni modo thinking, ni capacidades multilingües en el sentido habitual. La model card no menciona visión ni audio.
+
+- Predicción de anomalía térmica local (en grados centígrados) en un punto concreto a resolución de 10 m dentro de una celda ERA5 de 25 km.
+- Estimación de probabilidad de helada por debajo de 0 °C y de −2 °C, cuantificada con Brier score.
+- Extracción implícita de efectos topográficos (hundimientos, laderas, abrigo, sombra de suelo, flujo de aire frío) directamente desde el DEM LiDAR sin variables artesanales en la variante CNN pura.
+- Transferencia entre países: la variante `lidar_hybrid_fr_it_zeroshot` funciona en Inglaterra sin haber visto datos británicos.
+- Modo tabular sin DEM 2D para entornos donde no hay LiDAR disponible (variante `tabular_nn`).
+- Entrada de viento vectorial (u10, v10) que modula la predicción según dirección y velocidad.
+- No es un modelo generativo: no produce texto, código, ni razonamiento multi-paso, ni soporta tool calling o agentes.
 
 ## Casos de uso
-- Predicción de helada en viñedos sin sensor en parcela: dada la previsión ERA5 de 24 h y una rejilla DTM de 1 km alrededor de la ladera, el modelo devuelve la temperatura mínima esperada y la probabilidad de bajar de 0 °C y de −2 °C, lo que permite decidir encendido de estufas o riego antihelada por subparcelas.
-- Cartografía de bolsillos fríos a partir de LiDAR ya existente: aplicando el checkpoint `lidar_cnn_en_fr_it` sobre los mosaicos de DTM público se generan mapas de anomalía térmica nocturna por hectárea y noche, con un coste de 114.033 parámetros por inferencia, lo que permite procesar miles de rejillas en CPU.
-- Segmentación de riesgo en planes de seguros agrícolas: combinar `sigma_tn_c` y probabilidades de helada por punto con series históricas para tarificar riesgos a escala de parcela.
-- Validación de ubicaciones para nuevas plantaciones: comparar dos parcelas candidatas con datos de 24 h y su DEM a 10 m; el modelo acierta cuál es más fría en el 83,3 % de los casos con menos de 100 m de diferencia de altitud dentro de la misma celda (test alpino).
-- Transferencia transfronteriza sin reentrenar: desplegar `lidar_hybrid_fr_it_zeroshot` en una nueva región sin datos históricos propios, con MAE de 0,957 °C en Inglaterra (0 filas de entrenamiento británicas) frente a 1,209 °C de ERA5 sin corregir.
-- Integración en un pipeline meteorológico operativo: `MicroclimateEnsemble.from_pretrained("pgodlews/neve-microclimate-lidar", checkpoint=...)` devuelve diccionarios con `mu_tn_c`, `sigma_tn_c` y `p_tn_lt_0c`; el modelo cabe en un servidor modesto y admite ejecución por lotes nocturnos.
-- Investigación y ablación geofísica: la separación en tres checkpoints (CNN puro sobre DEM, híbrido con escalares, solo tabular) permite estudiar cuánto aporta la forma del terreno frente a descriptores agregados de horizonte y valle.
+
+- Predicción de heladas en viñedos y cultivos perennes: el modelo estima la probabilidad de helada por debajo de 0 °C en parcelas concretas (Brier 0,01862 en Inglaterra con la variante híbrida), permitiendo activar riego antiparada de helada o ventiladores solo en las parcelas en riesgo.
+- Seguros agrícolas y evaluación de daños: combine el DEM de la parcela con la previsión ERA5 para estimar exposición de un cultivo a mínimas subceldas y cuantificar el riesgo por parcela con resolución de 10 m.
+- Planificación de nueva plantación de viña: evalúe sumideros de aire frío en laderas y hundimientos antes de plantar sin instalar estaciones meteorológicas, gracias a la CNN pura, que no requiere trazadores de terreno artesanales.
+- Agricultura de precisión a escala regional: la variante `tabular_nn` (91 377 parámetros) genera mapas de anomalía térmica usando solo 20 escalares de terreno y bajo coste de cómputo para decenas de miles de parcelas.
+- Inicialización de modelos de predicción local en zonas sin estaciones: en Inglaterra, la variante zero-shot entrenada solo con Francia y Tirol del Sur obtuvo MAE 0,957 °C, mejorable para desplegar sin red de sensores.
+- Estudios de microclima alpino: con MAE 1,229 °C en Tirol del Sur y mejora sobre la línea base de gradiente de temperatura (1,306 °C), sirve para análisis de inversión térmica nocturna y cuantificación de sumideros fríos.
+- Validación de emplazamientos de estaciones meteorológicas: comprobar la representatividad espacial de una estación existente y detectar si su localización está sesgada hacia un microclima o hacia el promedio de la celda.
 
 ## Benchmarks y rendimiento
-Evaluación fuera de muestra sobre 2023-2026, 37.753 noches y 176 estaciones, con celdas ERA5 separadas espacialmente.
 
-| País (noches) | Modelo | MAE (°C) | Brier helada (< 0 °C) | Aciertos igual presupuesto |
+Evaluación out-of-sample sobre 37 753 noches, años 2023–2026 y 176 estaciones con validación cruzada espacial de 5 pliegues (celdas no vistas y años futuros):
+
+| País (n noches) | Modelo | MAE (°C) | Brier helada (<0 °C) | Aciertos a igual presupuesto |
 |---|---|---:|---:|---:|
-| Inglaterra (6.329) | `ERA5_raw` | 1,209 | no disponible | 83 / 216 |
-| | `F23_F24_base` (ridge + trazador) | 0,961 | no disponible | 109 / 216 |
-| | `FR+IT Zero-Shot → EN` | 0,957 | 0,02132 | 102 / 216 |
-| | `GBDT_tabular` | 0,941 | 0,01942 | 110 / 216 |
-| | `M1A_LiDAR_Hybrid` | 0,910 | 0,01862 | 113 / 216 |
-| | `M1A_LiDAR_CNN` | 0,906 | 0,01903 | 108 / 216 |
-| Tirol del Sur (8.878) | `ERA5_lapse` (+6,5 °C/km) | 1,878 | no disponible | 482 / 679 |
-| | `F23_F24_base` | 1,306 | no disponible | 510 / 679 |
-| | `GBDT_tabular` | 1,272 | 0,02939 | 481 / 679 |
-| | `M1A_LiDAR_Hybrid` | 1,229 | 0,02613 | 499 / 679 |
-| Francia (22.546) | `F23_F24_base` | 1,130 | no disponible | 564 / 679 (según fila de la model card: 564) |
-| | `GBDT_tabular` | 1,125 | 0,01976 | 545 |
-| | `M1A_Tabular_NN` | 1,124 | 0,02112 | 549 |
+| England (6 329) | ERA5_raw | 1,209 | — | 83 / 216 |
+| England | F23_F24_base (ridge + tracer) | 0,961 | — | 109 / 216 |
+| England | FR+IT Zero-Shot (0 filas UK) | 0,957 | 0,02132 | 102 / 216 |
+| England | GBDT_tabular | 0,941 | 0,01942 | 110 / 216 |
+| England | M1A_LiDAR_Hybrid | 0,910 | 0,01862 | 113 / 216 |
+| England | M1A_LiDAR_CNN | 0,906 | 0,01903 | 108 / 216 |
+| Tirol del Sur (8 878) | ERA5_lapse (+6,5 °C/km) | 1,878 | — | 482 / 679 |
+| Tirol del Sur | F23_F24_base | 1,306 | — | 510 / 679 |
+| Tirol del Sur | GBDT_tabular | 1,272 | 0,02939 | 481 / 679 |
+| Tirol del Sur | M1A_LiDAR_Hybrid | 1,229 | 0,02613 | 499 / 679 |
+| Francia (22 546) | F23_F24_base / GBDT / M1A_Tabular_NN | 1,130 / 1,125 / 1,124 | — / 0,01976 / 0,02112 | 564 / 545 / 549 |
+| Conjunto (37 753) | Tabular_NN / LiDAR_Hybrid / LiDAR_CNN | 1,123 / 1,125 / 1,138 | 0,02200 / 0,02226 / 0,02291 | — |
 
-Resultados adicionales citados en la model card: en el test alpino duro (dos estaciones a elevación casi igual, misma celda de previsión), la CNN 2D pura acierta qué bolsillo es más frío el 83,3 % de las veces, frente al 78,3 % de los modelos ridge artesanales y el 64,2 % de los gradientes boosted. En Inglaterra, `M1A_LiDAR_CNN` obtiene el mejor MAE (0,906 °C, con victoria en el 94 % de los bootstraps frente a `F153`) y `M1A_LiDAR_Hybrid` el mejor Brier y número de aciertos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) porque no corresponden a este tipo de modelo.
+Resultado adicional anunciado en la model card: en la prueba alpina más difícil (dos estaciones a elevación casi idéntica dentro de la misma celda de previsión, noches con contraste ≥ 1 °C), la CNN 2D pura acertó qué sumidero era más frío el 83,3 % de las veces, frente a 78,3 % de modelos ridge artesanales y 64,2 % de árboles con boosting. El bootstrap cruzado celda × 7 días (F153) muestra que M1A_LiDAR_CNN y M1A_LiDAR_Hybrid superan significativamente a GBDT_tabular en Inglaterra (99,2 % y 99,4 % de victorias, IC 95 % estrictamente negativos). No se han publicado resultados de MMLU, HumanEval ni GSM8K, que no son aplicables a este dominio.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: mínima; con 91.377 a 133.809 parámetros por miembro y entradas de 101 × 101 × 24 × 9, el consumo dominante es el tensor de entrada, no los pesos. Cabe holgadamente en menos de 1 GB de memoria, tanto en GPU como en CPU.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 4090, A100 o H100 son totalmente sobredimensionadas. El modelo está pensado para ejecutarse en CPU por lotes.
-- Cabe en consumer GPU: sí, en prácticamente cualquier GPU consumer, y también en CPU.
-- Opciones de despliegue: código PyTorch propio (`modeling_microclimate.MicroclimateEnsemble.from_pretrained`), con pesos en safetensors; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de red geoespacial.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Dado el tamaño (menos de 134 k parámetros), se espera que la latencia esté dominada por la preparación del DEM y la inferencia en lote.
+
+- VRAM estimada para inferencia: inferior a 1 GB; con 114 033 parámetros por miembro y entradas de 101 × 101 × 1 más 24 × 9, el uso de memoria es mínimo y el cuello de botella será el almacenamiento del DEM, no la GPU.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; no se requiere A100, H100 ni RTX 4090. Una GPU de consumo como RTX 3060, RTX 4060 o incluso GTX 1660 es sobrada.
+- Cabe en GPU de consumo y también en CPU; la inferencia puede ejecutarse en portátiles o en servidores sin acelerador.
+- Opciones de despliegue: PyTorch con safetensors (no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo); se puede servir en un contenedor Python con TorchServe o una API FastAPI propia.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
-No se identifican modelos públicos comparables en la información disponible; las alternativas evaluadas en la model card son líneas base internas, no modelos publicados.
 
-| Alternativa | Tipo | Parámetros | Contexto / entrada | MAE Inglaterra (°C) | MAE Tirol del Sur (°C) | Licencia | Disponibilidad |
-|---|---|---|---:|---:|---:|---|---|
-| `lidar_cnn_en_fr_it` (este modelo) | CNN 2D D4 sobre DEM | 114.033 | 101 × 101 a 10 m + 24 h ERA5 | 0,906 | no disponible | MIT | Hugging Face |
-| `lidar_hybrid_en_fr_it` | CNN + escalares | 133.809 | DEM + 20 escalares | 0,910 | 1,229 | MIT | Hugging Face |
-| `GBDT_tabular` | Árboles boosted | no disponible | 24 h ERA5 + 20 escalares | 0,941 | 1,272 | no disponible | no disponible |
-| `F23_F24_base` | Ridge + trazador de terreno | no disponible | Estadísticos | 0,961 | 1,306 | no disponible | no disponible |
-| `ERA5_raw` / `ERA5_lapse` | Rejilla regional | no aplica | 25 km | 1,209 | 1,878 | no disponible | ERA5 (público) |
+| Modelo | Parámetros | Entrada | MAE Inglaterra (°C) | MAE Tirol del Sur (°C) | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---|---|
+| Névé LiDAR CNN | 114 033 | DEM 101×101 10 m + ERA5 24 h | 0,906 | no disponible | CC-BY-4.0 | Hugging Face |
+| Névé LiDAR Hybrid | 133 809 | DEM + 20 escalares + ERA5 | 0,910 | 1,229 | CC-BY-4.0 | Hugging Face |
+| Névé Tabular NN | 91 377 | 20 escalares + ERA5 | no disponible | no disponible | CC-BY-4.0 | Hugging Face |
+| GBDT_tabular (línea base del propio autor) | no disponible | 20 escalares + ERA5 | 0,941 | 1,272 | no disponible | referencia interna |
+| F23_F24_base (ridge con trazador) | no disponible | DEM + escalares + ERA5 | 0,961 | 1,306 | no disponible | referencia interna |
+| ERA5_raw (sin downscaling) | no aplica | solo ERA5 25 km | 1,209 | 1,878 (con lapse) | datos Copernicus propios | público |
+
+Fuera del trabajo del autor no se han identificado modelos comparables de downscaling de microclima por LiDAR con la misma configuración de entrada; se indica "no disponible" para alternativas externas.
 
 ## Limitaciones y advertencias
-- Hundimientos fríos de suelo arenoso o turboso: en Chobham (Inglaterra), un bolsillo frío plano sobre arenisca con 55 heladas en 240 noches, todos los modelos de rejilla fallaron sistemáticamente; `M1A_LiDAR_Hybrid` obtuvo 2,56 °C de MAE y un sesgo cálido de +2,1 °C. La forma del terreno no detecta la inercia térmica del suelo; se requiere termómetro en sitio o datos de suelo para esos casos.
-- Drenajes de valle a gran escala: las ventanas de 1 km no capturan la acumulación de aire frío a lo largo de 12-23 km (caso del trío Valles/Terento/Funes en Tirol del Sur), donde los escalares tabulares (`M1A_Tabular_NN` con 0,78 °C de MAE por pares; `GBDT` con 0,75 °C) superan a la CNN.
-- Francia queda prácticamente empatada con modelos más simples: la ventaja del modelo es marginal (1,124 vs. 1,125 °C de MAE) y el GBDT mantiene el mejor Brier (0,01976 frente a 0,02112).
-- La model card está incompleta en su sección final de Francia ("over rolling Fr..."), por lo que no hay descripción completa de ese bloque de resultados.
-- Riesgo de alucinación en el sentido habitual: no aplica (no es generativo); el riesgo es de sobreconfianza en la probabilidad de helada en terrenos con suelos de baja conductividad o drenajes de valle largos.
-- Licencia MIT: permite uso comercial, modificación y redistribución sin restricciones relevantes, manteniendo el aviso de copyright; no hay datos de sesgos demográficos porque el modelo no procesa texto ni personas.
-- Repositorio recién creado (0 descargas, 0 likes, tamaño 0.0 GB): no se ha verificado la integridad de los pesos publicados ni la disponibilidad del módulo `modeling_microclimate` fuera de la referencia de la model card.
-- Idiomas: no disponible; no se esperan capacidades lingüísticas.
+
+- Sesgo geográfico: el entrenamiento cubre Inglaterra, Francia y Tirol del Sur; el comportamiento fuera de esas regiones (zonas áridas, tropicales o con topografía radicalmente distinta) no está validado.
+- El modelo predice anomalías sobre una celda ERA5; si la previsión ERA5 de partida es errónea, la predicción local hereda ese error.
+- Las métricas `config.json` por país corresponden a evaluación temporal 2023–2026 con el mismo conjunto de estaciones de entrenamiento, salvo Inglaterra con `lidar_hybrid_fr_it_zeroshot`, que sí es estrictamente zero-shot entre países; conviene no equiparar todas las cifras de la tabla a validación espacial estricta.
+- Algunos IC 95 % son amplios: la mejora en MAE de la CNN frente a F23_F24 en Inglaterra es de −0,055 °C con IC [−0,133, +0,013] (94,0 % de probabilidad de mejora), por lo que la ventaja no siempre es estadísticamente robusta en muestras pequeñas.
+- Los datos de entrada incluidos en `meta_vec` codifican país como `is_FR` e `is_IT`; aplicaciones fuera de Francia e Italia requieren recalibrar o reinterpretar esas variables, y por ahora el modelo no contempla otros países.
+- Riesgo de alucinación menor en el sentido generativo, pero sí posible sobreajuste a regímenes topográficos y meteorológicos de 2020–2022: la validación futura 2023–2026 muestra degradación moderada en MAE, más acusada en Tirol del Sur (1,229 °C) que en Inglaterra (0,906 °C).
+- Licencia CC-BY-4.0 exige atribución en uso comercial; es permisiva pero requiere citar el trabajo original y conservar la licencia en redistribuciones.
+- Requiere un DEM LiDAR de 10 m del punto de interés; zonas sin cobertura LiDAR (países con datos de menor resolución) limitan la versión CNN y obligan a recurrir a la variante tabular con variables escalares.
+- No se han publicado curvas de latencia ni throughput, por lo que la planificación en producción se basa en el reducidísimo número de parámetros y no en medidas empíricas.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/pgodlews/neve-microclimate-lidar
-- Dataset ERA5 referenciado: https://huggingface.co/datasets/pgodlews/neve-era5
-- Dataset COSMOS-UK referenciado: https://huggingface.co/datasets/pgodlews/neve-cosmos-uk
-- Resultados en el repositorio: `results/m1a_summary_2023_26.csv`, `results/m1a_same_cell_pairs.csv`, `results/m1a_diag_sites.csv`
-- Figura de comparación MAE: `assets/m1a_mae_comparison.svg`
-- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.
+
+- Modelo en Hugging Face: https://huggingface.co/pgodlews/neve-microclimate-lidar
+- Dataset ERA5 asociado: https://huggingface.co/datasets/pgodlews/neve-era5
+- Dataset COSMOS-UK asociado: https://huggingface.co/datasets/pgodlews/neve-cosmos-uk
+- Resultados referenciados en la model card: `results/m1a_summary_2023_26.csv`, `results/m1a_bootstrap_f153.csv`, `results/m1a_same_cell_pairs.csv`, `results/m1a_diag_sites.csv`
+- Figuras referenciadas en la model card: `assets/m1a_mae_comparison.svg`
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la búsqueda web proporcionada.

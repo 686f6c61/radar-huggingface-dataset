@@ -1,104 +1,95 @@
 # netprojects/Hy-MT3-30B-A3B-MLX-4bit
 
 ## Resumen
+Hy-MT3-30B-A3B-MLX-4bit es una conversión cuantizada a 4 bits del modelo de traducción multilingüe tencent/Hy-MT3-30B-A3B (revisión `08ae9ac`), publicada por el usuario netprojects para su ejecución en Apple Silicon mediante la librería MLX. El modelo original, de arquitectura de mezcla de expertos (30B parámetros totales y unos 3B activos por token, con 128 expertos), está especializado en traducción entre aproximadamente 100 idiomas y dialectos, e incluye las 33 lenguas de Hy-MT2, cinco lenguas minoritarias y dialectos chinos y 64 idiomas añadidos como griego, rumano, húngaro, nórdicos y bálticos.
 
-Hy-MT3-30B-A3B es el modelo de traducción multilingüe más grande de la familia Hy-MT3 de Tencent, publicada el 24 de noviembre de 2026 en tres tamaños (1,8B, 7B y 30B-A3B). Se trata de un modelo de arquitectura mixta de expertos (MoE) con 30.064 millones de parámetros totales y aproximadamente 3.000 millones activos por token, distribuidos en 128 expertos. Su propósito es la traducción entre cerca de 100 idiomas y dialectos, incluyendo los 33 idiomas de Hy-MT2, cinco lenguas minoritarias y dialectos chinos, y 64 idiomas añadidos en esta versión (griego, rumano, húngaro, lenguas nórdicas y bálticas, entre otros).
+El problema que resuelve esta build es la ejecución local del modelo en equipos Mac con memoria limitada: la cuantización affine de 4 bits con grupo 64 reduce el peso a 16,9 GB, lo que permite cargarlo en máquinas con 32 GB de memoria unificada o más. En la tabla comparativa del autor, esta build reproduce el mismo siguiente token que la versión bf16 en el 97,1 % de los casos y obtiene 10/10 en una prueba rápida de traducción.
 
-El repositorio que nos ocupa, `netprojects/Hy-MT3-30B-A3B-MLX-4bit`, no es el modelo original de Tencent sino una conversión comunitaria a formato MLX cuantizada a 4 bits (afín, grupo 64) para su ejecución en Apple Silicon. Ocupa 16,9 GB en disco y está pensada para Macs con 32 GB de memoria unificada o más. Incluye una implementación propia de la arquitectura `hy_v3` (no soportada de serie por mlx-lm) que el autor distribuye dentro del repositorio y que se carga mediante `trust_remote_code`.
-
-La relevancia de esta ficha es doble: por un lado, documenta el modelo base de traducción de Tencent y sus cifras de calidad declaradas; por otro, describe una conversión práctica que permite ejecutar un modelo de traducción de 30B en hardware de consumo Apple, algo que hasta hace poco requería GPUs de centro de datos. El autor advierte de que existe una compilación más reciente con cuantización por capas (LayerFit) y que esta se mantiene por compatibilidad con instalaciones existentes.
+El autor advierte de que esta build está superada por Hy-MT3-30B-A3B-LayerFit-MLX-4bit, del mismo tamaño y con un error KL un 38 % menor que el 4 bits simple, por lo que esta versión se mantiene en línea únicamente para configuraciones existentes.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`hy_v3`), 128 expertos, router sigmoide con sesgo por puntuación de experto, un experto compartido, primera capa densa |
-| Parametros totales | 30.064.725.888 (30,06B) |
+| Arquitectura | Mezcla de expertos (`hy_v3`): 128 expertos, un experto compartido, primera capa densa, router sigmoide con sesgo de puntuación por experto y RMSNorm q/k por cabeza |
+| Parametros totales | 30B (según el nombre del modelo y la model card; recuento de parámetros no verificado) |
 | Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | Entrada de hasta ~8K tokens; hasta 4.096 tokens nuevos de salida (ajustes recomendados por Tencent) |
-| Tipos de cuantizacion | 4 bits afín, grupo 64 (esta build); existen builds de 6 y 8 bits del mismo autor; router en float32 sin cuantizar |
-| Idiomas soportados | Cerca de 100 idiomas y dialectos (33 de Hy-MT2, 5 lenguas minoritarias chinas, 64 nuevos) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (librería `mlx`) |
+| Longitud de contexto | No disponible como dato oficial; la model card recomienda entradas de hasta unos 8K tokens y hasta 4.096 tokens nuevos de salida |
+| Tipos de cuantizacion | 4 bits affine con grupo de 64; los pesos del router permanecen en float32 sin cuantizar |
+| Idiomas soportados | Aproximadamente 100 idiomas y dialectos (33 de Hy-MT2, cinco lenguas minoritarias y dialectos chinos, 64 nuevos como griego, rumano, húngaro, nórdicos y bálticos) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | MLX safetensors, con implementación propia en `hy_v3.py` |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de mezcla de expertos con 128 expertos, un experto compartido y la primera capa densa, lo que queda un total de 30B parámetros con unos 3B activos por token. La implementación MLX incluida (`hy_v3.py`) reproduce las particularidades de la arquitectura `hy_v3`: RMSNorm q/k por cabeza, router sigmoide con sesgo de puntuación de experto y el experto compartido. La implementación se validó frente a la referencia `HYV3` de Hugging Face Transformers sobre un modelo pequeño aleatorio, con una diferencia relativa máxima de 3e-7 y decodificación con caché idéntica a una pasada completa.
 
-El modelo base emplea una arquitectura de mezcla de expertos denominada `hy_v3` por el autor de la conversión. Según la implementación MLX incluida en el repositorio, incorpora normalización RMS por cabeza en las proyecciones q/k, un router sigmoide con un sesgo ligado a la puntuación de cada experto, un experto compartido y una primera capa densa. Los pesos del router permanecen en float32 y no se cuantizan, lo que preserva la fidelidad del enrutamiento. La implementación fue validada contra la referencia `HYV3` de Hugging Face Transformers sobre un modelo aleatorio pequeño, con una diferencia relativa máxima de 3e-7 y decodificación con caché idéntica a un forward completo.
-
-No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición exacta del dataset ni del detalle del proceso de alineación (RLHF/DPO). Tencent sí declara mejoras respecto a Hy-MT2 sobre datos reales: un 43% menos de errores de traducción, un 74% menos de omisiones o adiciones y un 40% menos de errores de seguimiento de instrucciones. El informe técnico completo se remite a arXiv 2611.27673. La conversión a MLX se realizó con mlx-lm sobre la revisión `08ae9ac` del modelo original, verificando que cada archivo fuente coincide con los hashes SHA-256 del Hub.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo original. Según Tencent, frente a Hy-MT2 sobre datos del mundo real, Hy-MT3 reduce las mistraducciones un 43 %, las omisiones o adiciones un 74 % y los errores de seguimiento de instrucciones un 40 %. La cuantización de esta build fue realizada con mlx-lm (affine, grupo 64) y no aplica reentrenamiento.
 
 ## Capacidades
-
-- Traducción multilingüe entre cerca de 100 idiomas y dialectos, incluyendo lenguas minoritarias chinas y 64 idiomas añadidos respecto a Hy-MT2.
-- Traducción con instrucciones de estilo, terminología y preferencias personales mediante plantillas de prompt.
-- Traducción preservando delimitadores y datos estructurados (JSON, XML).
-- Gestión de listas de terminología con el formato "`term` translates to `translation`".
-- Modo no-thinking: Tencent declara que Hy-MT3-30B-A3B obtiene los mejores resultados globales de todos los modelos evaluados en modo no-thinking.
-- Salida controlada: el prompt recomendado restringe la respuesta a la traducción sin explicaciones adicionales.
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión o audio.
+- Traducción multilingüe entre aproximadamente 100 idiomas y dialectos, incluidos griego, rumano, húngaro y las lenguas nórdicas y bálticas.
+- Traducción de lenguas minoritarias y dialectos chinos.
+- Seguimiento de instrucciones de traducción: estilo requerido, preferencias personales, listas de terminología («`term` translates to `translation`») y traducción preservando delimitadores.
+- Traducción de datos estructurados (JSON, XML) manteniendo la estructura.
+- Modo no-thinking: Tencent afirma que Hy-MT3-30B-A3B obtiene los mejores resultados globales de todos los modelos evaluados en modo sin razonamiento explícito.
+- Plantillas de prompt de chat (apply_chat_template), sin prompt de sistema por defecto.
+- No se detallan en la información disponible capacidades de tool calling, agentes, visión o audio.
 
 ## Casos de uso
-
-- Traducción de documentación técnica en pipelines de CI/CD: el modelo traduce entre idiomas europeos y asiáticos con instrucciones de estilo y listas de terminología, integrándose vía servidor compatible con OpenAI (`mlx_lm.server`) en flujos automatizados sobre Macs de desarrollo.
-- Localización de productos de software: con soporte para JSON y XML y preservación de delimitadores, permite traducir ficheros de recursos y cadenas de interfaz sin romper la estructura.
-- Traducción jurada o técnica asistida: las plantillas de terminología obligatoria permiten fijar glosarios por dominio (legal, médico, industrial) y reducir variaciones terminológicas.
-- Atención al cliente multilingüe: con entradas de hasta ~8K tokens puede procesar hilos de conversación completos y traducir respuestas manteniendo el contexto del diálogo.
-- Investigación lingüística sobre lenguas de bajos recursos: al cubrir cinco lenguas minoritarias chinas y dialectos, sirve para experimentos de traducción y evaluación en idiomas poco representados.
-- Prototipado en Apple Silicon: desarrolladores que trabajan en MacBook Pro con 32 GB o más pueden desplegar un traductor de 30B en local sin GPU dedicada, usando `mlx_lm.generate`, Python o el servidor HTTP.
-- Traducción de correspondencia y documentos personales con requisitos de privacidad: al ejecutarse íntegramente en local, los textos no salen del dispositivo.
+- Traducción local en Mac: el modelo se ejecuta con mlx-lm en Apple Silicon (por ejemplo, un MacBook Pro M5 Max de 128 GB), ideal para quien necesita traducir documentos sin enviar datos a servicios en la nube.
+- Traducción de documentación técnica: usando las plantillas de terminología del modelo, se puede fijar cómo debe traducirse cada término especializado y mantener la coherencia en manuales y guías.
+- Localización de ficheros JSON y XML: la capacidad de preservar delimitadores permite traducir cadenas de recursos de interfaz sin romper la estructura del fichero.
+- Servicio de traducción con API compatible con OpenAI: `mlx_lm.server` expone un endpoint local en el puerto 8000 que puede integrarse en una aplicación existente sin reescribir el cliente.
+- Traducción de correo y comunicación corporativa: con entradas de hasta unos 8K tokens y salidas de hasta 4.096 tokens, cubre hilos de conversación o informes de longitud media.
+- Traducción a lenguas de baja cobertura: los 64 idiomas añadidos en Hy-MT3 (nórdicos, bálticos, griego, rumano, húngaro) permiten tratar contenidos que los traductores automáticos genéricos suelen cubrir peor.
+- Traducción de textos con estilo controlado: la model card indica que los prompts de estilo requerido y preferencias personales funcionan sin cambios con estas builds, útil para contenidos de marketing o correspondencia formal.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta comprobaciones de fidelidad de la conversión:
 
-No se han publicado resultados de benchmarks en la información disponible. La model card de la conversión aporta únicamente pruebas internas de fidelidad y una prueba de humo de traducción:
-
-| Build | Tamano | Mismo siguiente token que bf16 | Prueba de humo de traduccion | Memoria de Mac sugerida |
+| Build | Tamano | Mismo siguiente token que bf16 | Prueba rápida de traducción | Memoria de Mac sugerida |
 |---|---|---|---|---|
-| MLX-6bit (recomendada) | 24,4 GB | 100,0% | 10/10 | 48 GB+ |
-| MLX-8bit | 32,0 GB | 100,0% | 10/10 | 48 GB+ |
-| MLX-4bit (esta build) | 16,9 GB | 97,1% | 10/10 | 32 GB+ |
+| Hy-MT3-30B-A3B-MLX-6bit (recomendada) | 24,4 GB | 100,0 % | 10/10 | 48 GB o más |
+| Hy-MT3-30B-A3B-MLX-8bit | 32,0 GB | 100,0 % | 10/10 | 48 GB o más |
+| Hy-MT3-30B-A3B-MLX-4bit (esta build) | 16,9 GB | 97,1 % | 10/10 | 32 GB o más |
 
-Las cifras de calidad del modelo base (43% menos errores de traducción, 74% menos omisiones, 40% menos errores de instrucciones frente a Hy-MT2) son declaraciones de Tencent recogidas en la model card, no resultados reproducidos de forma independiente en esta ficha.
+La prueba de acuerdo con bf16 consistió en traducir 10 prompts (decodificación greedy, hasta 128 tokens) hacia griego, chino y otros idiomas sobre un MacBook Pro M5 Max de 128 GB con mlx-lm 0.32.2.
 
 ## Requisitos de hardware
-
-- VRAM/memoria: 16,9 GB de pesos en 4 bits; el autor recomienda 32 GB o más de memoria unificada en Mac, dejando margen para macOS y prompts largos.
-- GPU recomendadas: Apple Silicon exclusivamente (formato MLX). Probado en un MacBook Pro M5 Max de 128 GB con mlx-lm 0.32.2. No es ejecutable en GPUs NVIDIA/AMD con este formato.
-- Cabe en GPU de consumo: sí, en Macs con 32 GB o más (M1 Pro/Max en adelante con esa memoria); para 6 y 8 bits se recomiendan 48 GB o más.
-- Opciones de despliegue: `mlx_lm.generate` (CLI), API de Python de mlx-lm y `mlx_lm.server` con endpoint compatible con OpenAI. Requiere `mlx-lm>=0.32.2` y `trust_remote_code=True`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Memoria: 16,9 GB de pesos; el autor sugiere 32 GB de memoria unificada en Mac o más, y recomienda que la descarga no supere el 60 % de la memoria del equipo para dejar margen a macOS y prompts largos.
+- Equipos Apple Silicon: Mac de 32 GB para esta build 4-bit; 48 GB para la 6-bit recomendada; 64 GB o más para la 8-bit.
+- GPU NVIDIA: no se documenta soporte; el formato MLX está orientado a Apple Silicon.
+- Opciones de despliegue: mlx-lm (>= 0.32.2) con `--trust-remote-code` o `trust_remote_code=True`, y servidor compatible con OpenAI mediante `mlx_lm.server`.
+- Parámetros de muestreo recomendados por Tencent: temperatura 0,7, top_p 1,0, top_k desactivado, penalización de repetición 1,0, hasta 4.096 tokens nuevos e entradas de hasta unos 8K tokens.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Cuantización/Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Hy-MT3-30B-A3B (MLX 4-bit, esta build) | 30,06B totales / ~3B activos | Entrada ~8K, salida 4K | Apache 2.0 | Hugging Face, formato MLX | Conversion comunitaria para Apple Silicon |
-| Hy-MT3-30B-A3B (MLX 6-bit) | 30,06B totales / ~3B activos | Entrada ~8K, salida 4K | Apache 2.0 | Hugging Face, formato MLX | 100% de coincidencia con bf16 en siguiente token; 24,4 GB |
-| Hy-MT3-30B-A3B (MLX 8-bit) | 30,06B totales / ~3B activos | Entrada ~8K, salida 4K | Apache 2.0 | Hugging Face, formato MLX | 32,0 GB; requiere 48 GB+ |
-| Hy-MT3-7B (MLX 4/6/8-bit) | 7B | No disponible | Apache 2.0 | Hugging Face, formato MLX | Alternativa para Macs de 8-16 GB |
-| Hy-MT3-1.8B (MLX 4/8-bit) | 1,8B | No disponible | Apache 2.0 | Hugging Face, formato MLX | Opción más ligera (1,0-1,9 GB) |
-
-No se dispone de datos de benchmarks comparativos con otros modelos de traducción en la información proporcionada.
+| Hy-MT3-30B-A3B-MLX-4bit (este) | 30B totales, ~3B activos | No disponible oficial; uso recomendado ~8K entrada | 4-bit affine, MLX | Apache-2.0 | 97,1 % de acuerdo con bf16; sustituida por la build LayerFit |
+| Hy-MT3-30B-A3B-LayerFit-MLX-4bit | 30B totales, ~3B activos | No disponible | 4-bit, MLX | Apache-2.0 | Mismo tamaño, error KL un 38 % menor según el autor |
+| Hy-MT3-30B-A3B-MLX-6bit | 30B totales, ~3B activos | No disponible | 6-bit, MLX | Apache-2.0 | 24,4 GB, 100 % de acuerdo con bf16, recomendada para 48 GB o más |
+| Hy-MT3-7B | 7B | No disponible | 4/6/8-bit MLX | Apache-2.0 | Alternativa para Mac de 8 a 16 GB (4,2-8,0 GB) |
+| Hy-MT3-1.8B | 1,8B | No disponible | 4/8-bit MLX | Apache-2.0 | Alternativa para Mac de 8 GB (1,0-1,9 GB) |
 
 ## Limitaciones y advertencias
-
-- Build superada: el autor indica que existe una compilación más reciente con cuantización por capas (LayerFit) y que esta se mantiene solo por compatibilidad; para nuevas instalaciones recomienda la nueva o la de 6 bits.
-- Pérdida de fidelidad: la cuantización a 4 bits reproduce el 97,1% de los siguientes tokens del modelo bf16, frente al 100% de las builds de 6 y 8 bits; puede degradar traducciones en casos límite.
-- Exclusiva de Apple Silicon: el formato MLX no es portable a GPUs NVIDIA ni a servidores x86 convencionales; limita el despliegue en producción a hardware Apple.
-- Dependencia de código remoto: requiere `trust-remote-code` para cargar `hy_v3.py`; conviene auditar el código antes de usarlo en entornos sensibles.
-- Contexto limitado: entradas de hasta ~8K tokens y salidas de hasta 4.096 tokens según los ajustes recomendados; textos muy largos deben fragmentarse.
-- Riesgo de alucinación y errores en idiomas de bajos recursos: aunque Tencent declara mejoras, no se han publicado evaluaciones independientes en la información disponible.
-- Idiomas no verificados: la model card no enumera la lista completa de los ~100 idiomas; la cobertura real por par de lenguas no está documentada en esta ficha.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse la atribución y revisarse las condiciones del modelo base de Tencent.
-- Sin datos de sesgos: no se documentan en la información proporcionada evaluaciones de sesgo demográfico o cultural.
+- Build superada: el autor indica que Hy-MT3-30B-A3B-LayerFit-MLX-4bit es mejor con el mismo tamaño y recomienda usar esta build solo por compatibilidad con configuraciones existentes.
+- Fidelidad menor que 6 y 8 bits: el acuerdo de siguiente token con bf16 baja al 97,1 %, frente al 100 % de las builds de 6 y 8 bits.
+- Implementación de arquitectura propia: `hy_v3.py` está escrita por NetProjects y requiere `--trust-remote-code`; conviene revisar el código antes de ejecutarlo en producción.
+- Contexto: no hay longitud de contexto oficial publicada; la recomendación de hasta ~8K tokens de entrada y 4.096 de salida limita documentos muy largos.
+- Riesgo de alucinación: no se aportan datos específicos; como todo modelo de traducción, puede omitir o añadir contenido, aunque Tencent reporta un 74 % menos de omisiones y adiciones frente a Hy-MT2.
+- Sesgos: no disponible.
+- Uso comercial: la licencia Apache-2.0 lo permite; debe verificarse igualmente la licencia y condiciones del modelo base tencent/Hy-MT3-30B-A3B.
+- Hardware: solo Apple Silicon con la librería MLX; no es directamente utilizable en GPU NVIDIA sin conversión adicional.
 
 ## Enlaces
-
-- Repositorio de esta conversión: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-4bit
 - Modelo base: https://huggingface.co/tencent/Hy-MT3-30B-A3B
-- Build de 6 bits (recomendada por el autor): https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-6bit
-- Build de 8 bits: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-8bit
-- Build más reciente con LayerFit: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-LayerFit-MLX-4bit
-- Hy-MT3-7B en MLX 4 bits: https://huggingface.co/netprojects/Hy-MT3-7B-MLX-4bit
-- Hy-MT3-1.8B en MLX 8 bits: https://huggingface.co/netprojects/Hy-MT3-1.8B-MLX-8bit
-- Perfil del autor de las conversiones: https://huggingface.co/netprojects
+- Build sucesora: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-LayerFit-MLX-4bit
+- Build 6-bit: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-6bit
+- Build 8-bit: https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-8bit
+- Hy-MT3-7B (4-bit): https://huggingface.co/netprojects/Hy-MT3-7B-MLX-4bit
+- Hy-MT3-7B (6-bit): https://huggingface.co/netprojects/Hy-MT3-7B-MLX-6bit
+- Hy-MT3-7B (8-bit): https://huggingface.co/netprojects/Hy-MT3-7B-MLX-8bit
+- Hy-MT3-1.8B (4-bit): https://huggingface.co/netprojects/Hy-MT3-1.8B-MLX-4bit
+- Hy-MT3-1.8B (8-bit): https://huggingface.co/netprojects/Hy-MT3-1.8B-MLX-8bit
+- Perfil del autor: https://huggingface.co/netprojects
 - Informe técnico citado: arXiv 2611.27673

@@ -2,88 +2,94 @@
 
 ## Resumen
 
-s2-pro es un modelo de la familia fishaudio/s2-pro, del que este repositorio publica una conversión cuantizada a GGUF creada por ggufvault bajo el identificador `ggufvault/s2-pro-GGUF`. El modelo base está etiquetado con la arquitectura `fish_qwen3_omni` y pertenece a la categoría de modelos conversacionales multimodales orientados a texto y síntesis de voz (text-to-speech), con soporte declarado para ocho idiomas: chino, inglés, japonés, coreano, español, portugués, árabe y ruso.
+s2-pro-GGUF es la distribucion cuantizada en formato GGUF del modelo fishaudio/s2-pro, publicada por el usuario ggufvault el 13 de diciembre de 2026 y actualizada el 29 de diciembre de 2026. El modelo base pertenece a la familia fishaudio/s2-pro, identificada en los metadatos con la arquitectura `fish_qwen3_omni`, y combina capacidades de generacion de texto conversacional con sintesis de voz (text-to-speech) y soporte multilingue en ocho idiomas.
 
-El modelo cuenta con 4.032.298.496 parámetros según los metadatos del Hub (la model card indica 4,56B), lo que lo sitúa en la franja de 4-5B, adecuada para despliegue local en GPU de consumo. La distribución es relevante ahora porque ofrece pesos GGUF listos para usar en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con cuantizaciones estáticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) y una variante separada de cuantización con iMatrix (IQ4_NL, IQ4_XS, IQ3_M) publicada en otro repositorio.
+Con 4.032.298.496 parametros segun los metadatos del Hub (la model card indica 4,56B), el modelo ocupa un espacio intermedio: es lo bastante grande para tareas de instruccion, razonamiento y codigo con calidad aceptable, y lo bastante pequeno para ejecutarse en GPU de consumo con cuantizaciones de 4 a 8 bits. La relevancia de esta publicacion radica en que permite desplegar el modelo de forma local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI sin necesidad de infraestructura de servidor.
 
-El repositorio tiene 1.949 descargas y una actualización reciente en diciembre de 2026, con un tamaño total de 13,3 GB que agrupa los distintos ficheros cuantizados. La licencia es "other", lo que exige revisar los términos del modelo base antes de cualquier uso comercial.
+El repositorio ofrece cuatro cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp y calibradas con un corpus hibrido de chat, tool calling, codigo y cadena de pensamiento. El modelo base se distribuye bajo licencia "other" (no estandar), lo que obliga a revisar los terminos del autor original antes de cualquier uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | fish_qwen3_omni |
-| Parametros totales | 4.032.298.496 (metadatos del Hub); la model card indica 4,56B |
-| Parametros activos | no disponible |
+| Arquitectura | fish_qwen3_omni (familia Qwen3 omni, segun los tags del repositorio) |
+| Parametros totales | 4.032.298.496 segun metadatos del Hub; 4,56B segun la model card |
+| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estáticos); variantes iMatrix IQ4_NL, IQ4_XS, IQ3_M en repositorio separado |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); las versiones iMatrix IQ4_NL, IQ4_XS e IQ3_M estan en el repositorio separado ggufvault/s2-pro-i1-GGUF |
 | Idiomas soportados | zh, en, ja, ko, es, pt, ar, ru |
-| Licencia | other |
-| Formato de pesos | GGUF (conversión desde el modelo base fishaudio/s2-pro) |
+| Licencia | other (no estandar; requiere consultar los terminos del modelo base) |
+| Formato de pesos | GGUF (safetensors en el modelo base fishaudio/s2-pro) |
+
+Otros datos tecnicos relevantes: el repositorio ocupa 13,3 GB, la plantilla de chat es ChatML estilo Qwen con soporte de etiquetas think (4.116 caracteres, compatible con `--jinja` en llama.cpp), y los tokens de parada son `<|im_end|>` y `<|im_start|>`.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada es `fish_qwen3_omni`, una variante multimodal de la familia Qwen3 orientada a conversación y voz, según las etiquetas del repositorio. No se dispone de detalles públicos en la información proporcionada sobre número de capas, dimensión del modelo, mecanismo de atención, ventana de contexto nativa ni si emplea mezcla de expertos; la fila de parámetros activos queda por tanto como "no disponible".
+La arquitectura declarada es `fish_qwen3_omni`, lo que la situa en la familia de modelos omni de Qwen3 adaptada por Fish Audio, con capacidades de generacion de texto y de texto a voz. El modelo cuenta con aproximadamente 4.000 millones de parametros, una escala propia de modelos de instruccion que pueden ejecutarse en una sola GPU de gama alta de consumo. No se especifica en la informacion disponible si emplea atencion densa o algun mecanismo de atencion dispersa o lineal, ni el numero exacto de capas, dimensiones ocultas o cabezas de atencion.
 
-En cuanto al entrenamiento, no se han publicado en esta ficha datos sobre el corpus, el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. Lo que sí documenta el repositorio es el proceso de cuantización: la conversión se realizó con llama.cpp mediante K-Quant estáticos, usando como corpus de calibración `bartowski_v6` en su variante GGUFVault v6 Hybrid, que combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, con los parámetros `--chunks 40` y `--chunk 512` (unos 20.480 tokens de calibración). El chat template es ChatML estilo Qwen con soporte de razonamiento (etiquetas think) copiado del modelo base, con 4.116 caracteres y listo para `--jinja`, usando `<|im_end|>` y `<|im_start|>` como tokens de parada.
+Respecto al entrenamiento, la informacion disponible no detalla el numero de tokens, la composicion del dataset ni si se aplicaron etapas de RLHF, DPO o aprendizaje por refuerzo. Lo que si se documenta es el proceso de cuantizacion posterior: ggufvault utilizo conversion estatica con llama.cpp sobre una muestra de calibracion denominada `bartowski_v6` (GGUFVault v6 Hybrid), compuesta por `calibration_datav5.txt` de Bartowski, `teknium/OpenHermes-2.5`, `openai/gsm8k` y `iamtarun/python_code_instructions_18k_alpaca`. Se procesaron `--chunks 40` con `--chunk 512`, es decir, unos 20.480 tokens de calibracion, para balancear chat multiturno, tool calling, razonamiento matematico con cadena de pensamiento y fragmentos de codigo Python.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato ChatML, con soporte de system prompt y multi-turno.
-- Soporte de modo de razonamiento (etiquetas think) heredado del chat template de Qwen.
-- Tool calling y function calling: el template define el formato `<tools>` y `<tool_call>` con argumentos en JSON.
-- Razonamiento multi-paso con tool responses, gestionado explícitamente por el template Jinja.
-- Multilingüe en ocho idiomas: chino, inglés, japonés, coreano, español, portugués, árabe y ruso.
-- Capacidades de síntesis de voz (text-to-speech) según las etiquetas del repositorio y la arquitectura omni, aunque no se detalla la interfaz de uso.
-- Instrucciones y seguimiento de formato (instruction-following).
-- Compatibilidad con endpoints y runtimes de inferencia local: llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Generacion de texto conversacional e instrucciones en formato multiturno mediante plantilla ChatML compatible con Qwen.
+- Soporte de tool calling y function calling: la plantilla Jinja incrustada implementa el esquema de bloques `<tools>` y `<tool_call>` con argumentos en JSON.
+- Razonamiento en modo "thinking": la plantilla maneja campos `reasoning_content` y etiquetas think, lo que permite separar la cadena de pensamiento de la respuesta final.
+- Soporte declarado de agentes multi-paso: la plantilla gestiona iteraciones sucesivas con respuestas de herramienta delimitadas por `<tool_response>`.
+- Sintesis de voz (text-to-speech): el tag `text-to-speech` del modelo base indica que la arquitectura soporta generacion de audio, aunque la informacion disponible no detalla los controladores de voz concretos.
+- Capacidades multilingues en ocho idiomas: chino, ingles, japones, coreano, espanol, portugues, arabe y ruso.
+- Generacion de codigo y resolucion de problemas matematicos, respaldadas por el uso de gsm8k y Python code instructions en el corpus de calibracion.
 
 ## Casos de uso
 
-- Asistente conversacional multilingüe en local: el modelo cubre ocho idiomas, incluido español, y puede desplegarse vía Ollama o LM Studio para atención al usuario en entornos con requisitos de privacidad.
-- Integración como agente con tool calling: el template incluye `<tool_call>` y `<tool_response>`, lo que permite conectar el modelo a APIs externas y ejecutar flujos multi-paso desde un orquestador local.
-- Generación y revisión de código asistida: el repositorio se calibró incluyendo instrucciones de código Python (`python_code_instructions_18k_alpaca`), lo que sugiere uso en asistentes de programación dentro de IDE o pipelines de revisión.
-- Razonamiento matemático con modo think: el chat template separa `reasoning_content` del contenido final, útil en aplicaciones que muestran el proceso de resolución antes de la respuesta.
-- Aplicaciones de voz conversacional: las etiquetas `text-to-speech` y `fish_qwen3_omni` indican una orientación hacia asistentes hablados, aprovechable como front-end de TTS en sistemas de agentes por voz.
-- Despliegue en estaciones de trabajo sin conexión: gracias a los GGUF Q4_K_M y Q5_K_M, el modelo cabe en GPU de consumo y puede ejecutarse en portátiles con llama.cpp o en un servidor Ollama interno.
-- Evaluación comparativa de cuantizaciones: al ofrecer K-Quant estáticos y variantes iMatrix por separado, es útil para medir el impacto de la cuantización en calidad en tareas de chat, código y matemáticas.
+- **Atencion al cliente automatizada en multiples idiomas**: el modelo cubre ocho idiomas y admite conversaciones multiturno con plantilla ChatML, por lo que puede integrarse en un bot de soporte que gestione el historial completo del cliente en espanol, ingles o chino sin cambiar de modelo.
+- **Asistentes con function calling en aplicaciones empresariales**: la plantilla con bloques `<tools>` permite definir un catalogo de funciones (consultas a bases de datos, envio de correos, busqueda externa) y que el modelo devuelva llamadas estructuradas en JSON, integrables directamente en un orquestador de backend.
+- **Generacion de codigo asistida en entornos locales**: el modelo ha sido calibrado con instrucciones de codigo Python y puede usarse dentro de editores o extensiones que ejecutan llama.cpp u Ollama en la maquina del desarrollador, sin enviar codigo propietario a servicios externos.
+- **Agentes de razonamiento secuencial**: la plantilla gestiona la distincion entre razonamiento interno (etiquetas think) y respuesta visible, lo que facilita implementar agentes que encadenan consultas a herramientas y resumen resultados paso a paso.
+- **Sintesis de voz en aplicaciones de lectura**: el tag `text-to-speech` del modelo base permite generar audio a partir de texto en un flujo completamente local, util para asistentes de lectura de documentos o sistemas de accesibilidad.
+- **Traduccion y chat multilingue en tiempo real**: con cobertura de chino, ingles, japones, coreano, espanol, portugues, arabe y ruso, el modelo sirve como backend de una interfaz de conversacion con traduccion automatica sin salir del entorno local.
+- **Prototipado rapido de aplicaciones de IA generativa**: al ofrecer cuantizaciones Q4_K_M y Q5_K_M de 4 a 6 GB, los equipos pueden integrar el modelo mediante LM Studio o Jan y validar ideas en equipos portatiles antes de escalar a un despliegue en servidor.
+- **Procesamiento de documentos y extraccion estructurada**: la combinacion de instrucciones y tool calling permite pedir al modelo que extraiga campos de un texto y los devuelva en formato JSON apto para automaticamente alimentar una base de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio ggufvault/s2-pro-GGUF no incluye puntuaciones de MMLU, HumanEval, GSM8K ni de otras suites, ni comparaciones directas frente a modelos de tamano similar. El unico dato de proceso cuantitativo es la configuracion de calibracion (40 chunks de 512 tokens, 20.480 tokens en total) sobre un corpus hibrido de chat, codigo y matematicas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de ~4B parámetros): aproximadamente 2,5-3 GB en Q4_K_M, 3,5-4 GB en Q5_K_M, 4-4,5 GB en Q6_K y 5-5,5 GB en Q8_0, con margen adicional para la caché KV según contexto.
-- GPU recomendadas: cualquier GPU con 6 GB de VRAM o más puede ejecutar Q4_K_M o Q5_K_M; una RTX 3060 de 12 GB o RTX 4070 de 12 GB ejecuta Q8_0 con holgura; A100 y H100 no son necesarias para este tamaño, pero se pueden usar en servidores multi-cliente con vLLM u Ollama.
-- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más en cuantizaciones Q4_K_M a Q6_K; en 4 GB solo con cuantizaciones más agresivas (no publicadas en este repositorio, pero disponibles como iQuant en el repositorio separado).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y, para la conversión desde el modelo base, transformers.
-- Latencia y throughput estimados: no disponible (no se publican cifras en la información proporcionada).
+- **VRAM estimada para inferencia**: con pesos de ~4.000 millones de parametros, las cuantizaciones ocuparian aproximadamente 4,3 GB en Q8_0, 3,3-3,5 GB en Q6_K, 2,8-3,0 GB en Q5_K_M y 2,3-2,5 GB en Q4_K_M, mas el espacio para la cache KV, que crece con la longitud de contexto (no se proporciona el contexto maximo, por lo que no puede estimarse el pico exacto).
+- **GPU recomendadas**: cualquier GPU con 8 GB o mas de VRAM ejecuta todas las cuantizaciones; con 16-24 GB (RTX 4090, RTX 3090, A100, H100) el modelo deja margen amplio para contextos largos y batch mayor.
+- **Cabe en GPU de consumo**: si. En tarjetas de 8 GB como la RTX 3060 Ti o la RTX 4060 Ti funcionan las cuantizaciones Q4_K_M y Q5_K_M; las tarjetas de 12 GB en adelante soportan Q8_0 con comodidad. En equipos con 16 GB de RAM puede ejecutarse en CPU mediante llama.cpp con cuantizaciones Q4_K_M.
+- **Opciones de despliegue**: llama.cpp, Ollama, LM Studio, Jan y Open WebUI son los entornos mencionados en la model card. El formato GGUF y la plantilla ChatML con soporte `--jinja` son compatibles con estos runtimes; no se menciona vLLM ni TGI en la informacion disponible.
+- **Latencia y throughput**: no disponible. No se han publicado mediciones de tokens por segundo ni latencias para las distintas cuantizaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Comentario |
-|---|---|---|---|---|---|
-| ggufvault/s2-pro-GGUF | 4,03B (metadatos); 4,56B (model card) | no disponible | other | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Conversión comunitaria de fishaudio/s2-pro, orientada a conversación y voz |
-| fishaudio/s2-pro (modelo base) | 4,56B | no disponible | other | Pesos originales en Hugging Face | Referencia base; el GGUF deriva directamente de él |
-| ggufvault/s2-pro-i1-GGUF | 4,56B | no disponible | other | GGUF con iMatrix (IQ4_NL, IQ4_XS, IQ3_M) | Variante alternativa de cuantización del mismo modelo base |
-| Qwen3-4B | no disponible en esta ficha | no disponible | no disponible | no disponible | Mencionado solo como referencia de la familia; no hay datos contrastados en la información disponible |
+No se han proporcionado datos comparativos con modelos de la misma categoria en la informacion disponible. Los unicos elementos que permiten encuadrar el modelo son su arquitectura base `fish_qwen3_omni`, su numero de parametros (~4B) y el repositorio hermano ggufvault/s2-pro-i1-GGUF con cuantizaciones iMatrix.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad cuantizada |
+|---|---|---|---|---|
+| ggufvault/s2-pro-GGUF (este) | ~4,03B segun Hub; 4,56B segun card | no disponible | other | Q8_0, Q6_K, Q5_K_M, Q4_K_M e iMatrix en repo separado |
+| fishaudio/s2-pro (base) | no disponible | no disponible | other | pesos originales |
+| ggufvault/s2-pro-i1-GGUF | no disponible | no disponible | other | IQ4_NL, IQ4_XS, IQ3_M y otras |
 
 ## Limitaciones y advertencias
 
-- Licencia "other": no se especifican los términos exactos; hay que revisar la licencia de fishaudio/s2-pro antes de cualquier uso comercial o redistribución.
-- No se dispone de información sobre sesgos del modelo base ni de evaluciones de seguridad.
-- Riesgo de alucinación inherente a modelos de 4B; el modo de razonamiento (etiquetas think) puede incrementar la longitud de las respuestas sin garantizar mayor exactitud.
-- La longitud de contexto no está documentada en la ficha; conviene verificarla antes de diseñar aplicaciones con prompts largos.
-- Las cuantizaciones Q4_K_M y Q5_K_M introducen cierta pérdida de calidad frente al modelo base en tareas sensibles como matemáticas o código; los benchmarks no están publicados.
-- La diferencia entre los 4,03B de los metadatos y los 4,56B de la model card no está explicada; conviene verificar el conteo real al cargar el GGUF.
-- Las K-Quant estáticas se calibraron con un corpus mixto (chat, tools, código, CoT); no hay garantía de que la cuantización sea óptima para otros dominios.
-- El modelo está etiquetado como text-to-speech, pero no se detalla en la información proporcionada cómo se invoca la parte de audio ni si los ficheros GGUF conservan esas capacidades íntegras.
+- **Licencia "other"**: no es una licencia open source estandar. Debe revisarse el texto completo de la licencia del modelo base fishaudio/s2-pro antes de cualquier uso comercial o de redistribucion de pesos derivados.
+- **Riesgo de alucinacion**: el modelo tiene ~4.000 millones de parametros; en tareas de razonamiento complejo o con conocimiento factual extenso es esperable un nivel de alucinacion superior al de modelos de mayor tamano. No se han publicado evaluaciones de fidelidad.
+- **Contexto no documentado**: la informacion disponible no especifica la longitud maxima de contexto, lo que dificulta dimensionar memorias cache y estimar el soporte real de conversaciones largas.
+- **Cuantizacion y perdida de calidad**: las cuantizaciones Q4_K_M y Q5_K_M reducen la precision numerica respecto a los pesos originales en safetensors; en tareas sensibles a matematicas o codigo la degradacion puede ser apreciable. No se han publicado evaluaciones comparativas entre cuantizaciones.
+- **Calibracion limitada**: el corpus de calibracion cubre solo unos 20.480 tokens, significativamente menos que las calibraciones tipicas de otros cuantizadores; el impacto en dominios no representados (por ejemplo, arabe o ruso) no esta documentado.
+- **Multilingue no evaluado**: aunque se declaran ocho idiomas, no hay datos de calidad por idioma. El chino y el ingles son probablemente los idiomas dominantes del entrenamiento, y el rendimiento en arabe, coreano o ruso puede ser inferior.
+- **Capacidad TTS no verificada en GGUF**: el tag `text-to-speech` corresponde al modelo base; la informacion disponible no describe como se reproduce la sintesis de voz dentro de las cuantizaciones GGUF ni si llama.cpp soporta el componente de audio.
+- **Sesgos**: no se ha publicado informacion sobre sesgos conocidos en la informacion disponible. Es recomendable auditar resultados en aplicaciones de produccion antes de exponer el modelo a usuarios finales.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/s2-pro-GGUF
 - Modelo base: https://huggingface.co/fishaudio/s2-pro
-- Variante iMatrix: https://huggingface.co/ggufvault/s2-pro-i1-GGUF
-- Organización ggufvault: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Cuantizaciones iMatrix: https://huggingface.co/ggufvault/s2-pro-i1-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Corpus de calibracion (referenciado): https://huggingface.co/teknium/OpenHermes-2.5
+- Corpus de calibracion (referenciado): https://huggingface.co/openai/gsm8k
+- Corpus de calibracion (referenciado): https://huggingface.co/iamtarun/python_code_instructions_18k_alpaca

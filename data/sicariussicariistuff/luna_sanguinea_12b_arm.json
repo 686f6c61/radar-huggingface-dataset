@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "SicariusSicariiStuff/Luna_Sanguinea_12B_ARM",
+  "slug": "sicariussicariistuff-luna_sanguinea_12b_arm",
+  "author": "SicariusSicariiStuff",
+  "url": "https://huggingface.co/SicariusSicariiStuff/Luna_Sanguinea_12B_ARM",
+  "created_at": "2026-12-05T21:59:04.000Z",
+  "updated_at": "2026-12-31T18:12:38.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:SicariusSicariiStuff/Catgirl_Assistant_30B",
+    "base_model:quantized:SicariusSicariiStuff/Catgirl_Assistant_30B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 235,
+  "trending_score": 0,
+  "parameters": 12247802880,
+  "parameters_human": "12.25B",
+  "storage_bytes": 7071713920,
+  "storage_human": "7.1 GB",
+  "context_length": 131072,
+  "base_model": "SicariusSicariiStuff/Catgirl_Assistant_30B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

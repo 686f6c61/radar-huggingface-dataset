@@ -2,118 +2,109 @@
 
 ## Resumen
 
-OmniDecision v1 es un modelo encoder no autorregresivo orientado a la toma de decisiones ("System 1 decision encoder") desarrollado por el usuario kunal0011 y publicado en Hugging Face. Se construye sobre el backbone de ModernBERT-large (426,6 millones de parametros en total) al que se anade una cabeza de decision con cross-attention sobre un estado compartido, calibracion post-hoc mediante temperature scaling por buckets y prediccion conforme con split conformal prediction. El resultado es un modelo que puntua y clasifica opciones o decisiones con intervalos de confianza calibrados, en lugar de generar texto libre.
+OmniDecision v1 es un modelo encoder no autorregresivo de tipo "System 1" desarrollado por el usuario kunal0011. Se construye sobre el backbone `answerdotai/ModernBERT-large` (1024 dimensiones ocultas, contexto de hasta 8192 tokens) y añade una cabeza de decisión con cross-attention de estado compartido, calibración post-hoc por escalado de temperatura en cubos y predicción conformal dividida (LAC). Con aproximadamente 427 millones de parámetros, su propósito no es generar texto, sino evaluar decisiones tipadas y calibradas a partir de un estado de aplicación y una o varias preguntas.
 
-El modelo resuelve el problema de obtener decisiones discretas fiables y cuantificar su incertidumbre en pipelines de evaluacion (clasificacion binaria, decisiones tipadas y puntuacion de utilidad tipo HelpSteer2), con un runtime ONNX que evita duplicar el backbone repartiendolo en tres grafos (encoder, pooler de opciones y cabeza de decision). Su relevancia para desarrolladores e investigadores es que expone metricas de calibracion (ECE, NLL) y de precision selectiva, ademas de cuantizacion INT8 dinamica y FP16.
+El modelo resuelve un problema concreto en sistemas de agentes y enrutamiento: en lugar de encadenar llamadas generativas para clasificar, enrutar o puntuar, codifica el estado de la aplicación una sola vez y evalúa de 1 a N preguntas de decisión simultáneamente en un único forward pass. Devuelve probabilidades calibradas, decisiones discretas, conjuntos de predicción conformal y señales automáticas de abstención para revisión humana. Los primitivos tipados soportados son booleano, elección/routing con entre 2 y más de 150 opciones dinámicas, puntuación ordinal y multi-etiqueta.
 
-Es importante senalar que la propia model card indica que las puertas de liberacion del modelo estan **FAIL** (en staging privado): la latencia en CPU INT8 (519,99 ms frente a un umbral de 60 ms), la perdida de acuerdo top-1 con INT8 (0,7758 frente a 0,985) y el delta de ECE en INT8 (0,0761 frente a 0,015) no alcanzan los umbrales definidos. El modelo esta pensado para evaluacion experimental, no para produccion.
+Es relevante ahora porque incluye un paquete ONNX Runtime con tres grafos sin duplicación del backbone (`fp32`, `fp16` e `int8` experimental), alcanza 13,26 ms de latencia p50 en GPU en FP16 y una paridad numérica de 2,67e-5 frente a PyTorch en FP32. Además, la calibración reduce el ECE micro de 0,0330 sin calibrar a 0,0105 con los 15 bins, lo que lo hace adecuado para procesos donde la probabilidad alimenta reglas de abstención automática.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo Transformer (ModernBERT-large) con cabeza de decision cross-attention sobre estado compartido; inferencia no autorregresiva |
-| Parametros totales | 426.560.646 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (hereda la del backbone ModernBERT-large, sin dato explicito en la ficha) |
-| Tipos de cuantizacion | FP32, FP16 (grafos ONNX opcionales para GPU) y QInt8 dinamico para encoder y cabeza de decision; pooler de opciones en FP32 |
-| Idiomas soportados | No disponibles (la ficha del Hub no declara idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors y ONNX (grafos separados en `onnx/fp32/`, `onnx/fp16/` y `onnx/int8/`); requiere `trust_remote_code=True` |
+| Arquitectura | Encoder no autorregresivo basado en ModernBERT-large con cabeza de decisión de cross-attention (2 bloques Pre-Norm: CrossMHA, SelfMHA, FFN GELU) |
+| Parámetros totales | 426.560.646 (aproximadamente 427 millones); la cabeza de decisión aporta unos 25 millones |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 8192 tokens (backbone ModernBERT-large) |
+| Tipos de cuantización | FP32, FP16 e INT8 dinámico experimental (QInt8 post-entrenamiento) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors, ONNX (grafos separados fp32/fp16/int8) y configuración Transformers con código personalizado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `ModernBERT-large` como backbone encoder y le anade una cabeza de decision con cross-attention que opera sobre un estado compartido, lo que permite puntuar un conjunto de opciones (varios candidatos) de forma conjunta en lugar de puntuarlos de forma independiente. La inferencia es no autorregresiva: se emite una decision o una distribucion de probabilidad tipada en un unico paso hacia delante, en lugar de generar tokens secuencialmente. Sobre la salida se aplican dos capas de post-procesado estadistico: temperature scaling post-hoc por buckets (para reducir el error de calibracion esperado, ECE) y split conformal prediction (para disponer de conjuntos de prediccion con cobertura garantizada).
+El backbone es `answerdotai/ModernBERT-large`, con `hidden_size = 1024` y hasta 8192 tokens de contexto. Sobre él se sitúan tres componentes: un codificador de opciones compartido con plantillas protegidas "option-first" y un `OptionAttentionPooler` de consultas aprendidas; una cabeza de decisión de dos bloques Pre-Norm que combina CrossMHA de opciones hacia estado, SelfMHA entre opciones y una FFN GELU, con embeddings de tipo y de orden; y un módulo de calibración y abstención basado en reglas de puntuación propias (KL, Brier y Ranked Probability Score), escalado de temperatura post-hoc por cubos y conjuntos conformales divididos. La evaluación de varias preguntas comparte el estado codificado, de modo que el coste marginal de añadir una pregunta es bajo.
 
-Los datos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF/DPO o similares) no estan disponibles en la informacion proporcionada. La evaluacion si se documenta sobre 11 conjuntos de etiqueta unica (23.156 registros) y 3.964 registros multietiqueta, ademas de una dimension de puntuacion de utilidad tipo HelpSteer2. Innovacion tecnica destacable: el empaquetado ONNX en tres grafos con backbone compartido (encoder, option pooler y decision head) que evita duplicar el backbone entre variantes, el uso de `decision_head.onnx` con `logits` en float32 incluso en la variante FP16 (para preservar precision numerica) y la coincidencia entre FP32 y ONNX FP32 con una diferencia maxima absoluta de 2,67e-05.
+El modelo soporta cuatro primitivos tipados: `boolean` (alias `noul`), `choice`/`routing` con 2 a más de 150 opciones dinámicas, `score` ordinal en rango 0 a C-1 con devolución de valor esperado, y `multi_label`. La cuantización INT8 está disponible como opción experimental, pero su cuantización dinámica sin QAT introduce una desviación de ECE de 0,076 y una concordancia top-1 de 0,776 frente a FP32 en las capas de atención de ModernBERT, por lo que el autor recomienda FP16 o FP32 cuando las probabilidades calibradas controlan la abstención.
+
+No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset, la existencia de RLHF o DPO ni otros detalles del procedimiento de ajuste aparte de las métricas de calibración y del conjunto de evaluación held-out.
 
 ## Capacidades
 
-- Clasificacion de decisiones con salida calibrada (probabilidades y ECE controlado mediante temperature scaling por buckets).
-- Decisiones binarias con alta capacidad discriminativa (AUROC de 0,9594 en la metrica `boolean_auroc`).
-- Decisiones tipadas (tareas con etiquetas categoricas; precision de 0,7754 en `typed_decisions_accuracy`).
-- Puntuacion de utilidad/calidad tipo HelpSteer2 (MAE de 0,6758).
-- Prediccion selectiva: capacidad de abstenerse o filtrar por confianza, con precision selectiva del 97,79% al cubrir el 50% de los casos y del 90,996% al cubrir el 80%.
-- Conformal prediction: opcion de generar conjuntos de prediccion con garantia de cobertura estadistica.
-- Multietiqueta: soporte de registros con varias etiquetas simultaneas (3.964 registros de evaluacion multietiqueta).
-- Inferencia no autorregresiva en un paso (baja latencia por decision una vez cargado el grafo).
-- Exportacion ONNX con backend de servicio (`omni-decision-serve --model-dir ./omni-decision-v1 --backend onnx --precision int8 --port 8000`).
-- No se documentan capacidades de generacion de texto libre, codigo, matematicas, vision, audio, tool calling ni comportamiento de agente. El modelo no cubre generacion conversacional.
+- Clasificación de texto y decisión tipada sobre estado de aplicación (texto plano o JSON estructurado).
+- Evaluación simultánea de múltiples preguntas de decisión en un único forward pass con embeddings de opciones en caché.
+- Preguntas booleanas con salida de probabilidad calibrada y umbral de abstención.
+- Routing o elección entre 2 y más de 150 opciones dinámicas definidas por criterios en tiempo de inferencia.
+- Puntuación ordinal 0..C-1 con criterios descritos y devolución de valor esperado.
+- Clasificación multi-etiqueta con 3.964 registros de evaluación dedicados.
+- Calibración post-hoc por cubos de temperatura y conjuntos de predicción conformal con parámetro alpha configurable.
+- Señales de abstención y enrutamiento selectivo a revisión humana.
+- Aceleración mediante ONNX Runtime en CPU y GPU, con paridad numérica de 2,67e-5 frente a PyTorch en FP32.
+- No hay capacidad de generación de texto, razonamiento generativo libre, visión, audio ni tool calling; el modelo es exclusivamente un encodificador de decisión.
+- Soporte multilingüe no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Enrutado de peticiones en plataformas de LLM: el modelo clasifica una entrada en categorias tipadas de decision y aporta probabilidad calibrada, lo que permite derivar la peticion a un modelo grande o a una cache cuando la precision selectiva (97,79% al 50% de cobertura) permite filtrar casos de baja confianza.
-- Control de calidad y filtrado en pipelines de anotacion: usando conformal prediction, el modelo emite un conjunto de etiquetas con cobertura garantizada y marca como inciertos los casos fuera del conjunto para revision humana, reduciendo el coste de revision.
-- Moderacion de contenido y politicas binarias: el AUROC de 0,9594 en decisiones booleanas permite aplicar umbrales de moderacion con una tasa de falsos positivos controlable, y el calibrado por buckets mantiene el umbral interpretable entre dominios.
-- Evaluacion de respuestas de modelos (recompensa/priorizacion): la metrica HelpSteer2 con MAE de 0,6758 indica que la cabeza de puntuacion puede clasificar u ordenar respuestas candidatas en pipelines de evaluacion automatica o de seleccion de mejores candidatos.
-- Seleccion entre varias opciones en agentes y sistemas RAG: la arquitectura de option pooler con cross-attention esta pensada para puntuar varias opciones candidatas a la vez, por ejemplo para elegir entre respuestas, herramientas o documentos candidatos.
-- Servicio de decision en tiempo real con latencia acotada: con grafos FP16 en GPU la mediana es de 13,26 ms por decision, lo que permite integrar el modelo en rutas sincronas de aplicaciones web (umbral de puerta: 20 ms, PASS).
-- Auditoria de clasificadores existentes: exponer ECE y NLL calibrados (ECE macro 0,0436; ECE micro 0,0105) permite monitorizar deriva de calibracion en produccion frente a un test de referencia.
+- Enrutamiento de tickets de soporte: el modelo recibe el asunto y el cuerpo del ticket como estado y responde simultáneamente a preguntas booleanas de escalado, a un routing entre equipos (facturación, técnico, seguridad) y a una severidad ordinal; la calibración y la abstención permiten enviar a revisión humana los casos con confianza baja.
+- Gate de verificación y seguridad en agentes: con AUROC booleano de 0,9594 en BoolQ, HaluEval y Aegis Safety, puede actuar como filtro previo que decide si una salida de un LLM generativo debe verificarse o bloquearse antes de ejecutarse.
+- Triage automático de alto volumen: con precisión selectiva de 0,9100 al 80 % de cobertura, encaja en pipelines donde se automatiza una mayoría de casos y se derivan los restantes a un humano sin revisar manualmente todo el flujo.
+- Puntuación de calidad ordinal en datos de anotación: con MAE de 0,6758 en la escala 0-4 de HelpSteer2, sirve para rubricar respuestas o resúmenes con un valor esperado continuo que ordena candidatos antes de un filtro humano.
+- Enrutamiento multi-etiqueta de contenido: el primitivo `multi_label` permite asignar varias categorías a un mismo estado, útil en moderación o etiquetado de documentos donde varias etiquetas pueden coexistir.
+- Servicio de decisión de baja latencia en GPU: con 13,26 ms p50 en ONNX FP16 para un estado de 256 tokens, se puede desplegar tras una API FastAPI para decisiones síncronas en línea en lugar de depender de una llamada generativa.
+- Evaluación por lotes en CPU con paridad exacta: el grafo ONNX FP32 tarda aproximadamente 47 ms para tres preguntas simultáneas en CPU con opciones en caché, adecuado para procesos offline que requieren reproducibilidad numérica frente a PyTorch.
+- Clasificación estructurada a partir de JSON de aplicación: al aceptar estado estructurado, puede evaluar objetos de negocio (facturas, incidencias, perfiles) sin serializar todo el contexto a texto libre.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluacion publicados en la model card (con el estado de la puerta de liberacion):
+| Métrica | Valor | Notas |
+|---|---:|---|
+| AUROC booleano (BoolQ, HaluEval, Aegis Safety) | 0,9594 | Evaluado en 11 datasets de etiqueta única (23.156 registros held-out) |
+| Precisión selectiva con 50 % de cobertura | 0,9779 | Enrutamiento automático por conformal o umbral |
+| Precisión selectiva con 80 % de cobertura | 0,9100 | Triage automatizado de alta cobertura |
+| Precisión macro global (11 datasets) | 0,8356 | Precisión micro 0,8346; F1 macro 0,7991 |
+| Precisión en decisiones tipadas held-out | 0,7754 | Benchmark de decisión estructurada multi-tipo |
+| MAE ordinal en HelpSteer2 (escala 0-4) | 0,6758 | Regresión de rúbrica ordinal por valor esperado |
+| ECE micro calibrado (15 bins) | 0,0105 | Frente a 0,0330 sin calibrar (3,1× menor error) |
+| ECE macro calibrado (15 bins) | 0,0436 | Frente a 0,0554 sin calibrar; NLL macro 0,4296 |
+| Latencia ONNX FP16 en GPU (p50) | 13,26 ms | Estado de 256 tokens con embeddings de opciones en caché |
+| Paridad numérica ONNX FP32 | 2,67e-5 | Diferencia máxima absoluta de logits frente a PyTorch FP32 |
+| Deriva de calibración en INT8 dinámico | 0,076 ECE | Concordancia top-1 de 0,776 frente a FP32; experimental y sin QAT |
 
-| Metrica | Valor | Umbral | Estado |
-|---|---|---|---|
-| `overall_macro_accuracy` | 0,8356 | 0,80 | PASS |
-| `overall_micro_accuracy` | 0,8346 | no disponible | no disponible |
-| `overall_macro_f1` | 0,7991 | no disponible | no disponible |
-| `overall_macro_ece` | 0,0436 | 0,04 | FAIL |
-| `overall_micro_ece` | 0,0105 | no disponible | no disponible |
-| `overall_macro_nll` | 0,4296 | no disponible | no disponible |
-| `overall_micro_nll` | 0,4244 | no disponible | no disponible |
-| `overall.raw_macro_ece` | 0,0554 | no disponible | no disponible |
-| `overall.raw_micro_ece` | 0,0330 | no disponible | no disponible |
-| `typed_decisions_accuracy` | 0,7754 | 0,72 | PASS |
-| `typed_decisions_ece` | 0,1710 | 0,05 | FAIL |
-| `boolean_auroc` | 0,9594 | 0,88 | PASS |
-| `helpsteer2_mae` | 0,6758 | 0,85 | PASS |
-| `selective_acc_50` | 0,9779 | 0,92 | PASS |
-| `selective_acc_80` | 0,9100 | no disponible | no disponible |
-| `onnx fp32 max abs diff` | 2,67e-05 | 0,0001 | PASS |
-| `onnx int8 top1 agreement` | 0,7758 | 0,985 | FAIL |
-| `onnx int8 ece delta` | 0,0761 | 0,015 | FAIL |
-| `gpu fp16 p50 ms` | 13,264 | 20,0 | PASS |
-| `cpu int8 p50 ms` | 519,989 | 60,0 | FAIL |
-
-Tamano de evaluacion: 11 conjuntos de etiqueta unica (23.156 registros) y 3.964 registros multietiqueta. No se han publicado resultados de benchmarks estandar de NLP (MMLU, HumanEval, GSM8K) en la informacion disponible; el modelo no esta disenado para esas tareas.
+Los resultados se han obtenido sobre 11 datasets de etiqueta única con 23.156 registros held-out y 3.964 registros multi-etiqueta. No se han publicado comparativas con modelos de referencia en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa, 426,6 millones de parametros equivalen a aproximadamente 0,85 GB en FP16 (1,7 GB en FP32), sin contar el grafo ONNX y los estados intermedios; el repo completo ocupa 5,4 GB al incluir las tres variantes ONNX.
-- GPU recomendadas: no se documenta un modelo concreto, pero la medicion `gpu fp16 p50_ms` de 13,26 ms es compatible con GPU de gama de centro/datos modernas (A100, H100, L40S) y, presumiblemente, con consumer de gama alta tipo RTX 4090 dado el tamano del modelo; no hay mediciones publicadas por GPU, por lo que la cifra es orientativa.
-- Cabe en GPU de consumo: por tamano (aprox. 0,85 GB en FP16), si cabe en cualquier GPU con al menos 2-3 GB libres, aunque no se han publicado mediciones de latencia en consumer.
-- CPU: la variante ONNX INT8 presenta una latencia mediana de 519,99 ms, muy por encima del umbral de 60 ms, por lo que no es apta para rutas sincronas en CPU.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True`; runtime ONNX propio con servidor `omni-decision-serve --model-dir ./omni-decision-v1 --backend onnx --precision int8 --port 8000`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (el modelo no es autoregresivo, por lo que no encaja en esos servidores de generacion).
-- Latencia y throughput: mediana de 13,26 ms en GPU FP16 y de 519,99 ms en CPU INT8. No se publica throughput (decisiones por segundo).
-- Precision numerica: la variante ONNX FP16 mantiene `logits` en float32 en `decision_head.onnx`; la variante INT8 presenta degradacion relevante (acuerdo top-1 de 0,7758), por lo que para produccion seria preferible FP16/FP32.
+- VRAM estimada para inferencia en FP32: aproximadamente 1,7 GB solo para pesos (426,6 millones de parámetros), más overhead de activaciones y memoria de contexto; en FP16 el peso ronda 0,85 GB.
+- En INT8 experimental, el peso ocuparía del orden de 0,43 GB, pero el autor desaconseja su uso cuando las probabilidades calibradas alimentan la abstención por la deriva de ECE de 0,076.
+- GPU recomendadas: por tamaño, el modelo cabe en tarjetas consumer como RTX 4090, RTX 3090 o incluso RTX 4080; en servidor, A100, H100 o L40S son opciones sobredimensionadas pero válidas para lotes grandes y baja latencia.
+- Cabe en GPU consumer, y en CPU es viable con el grafo ONNX FP32 (unos 47 ms para tres preguntas simultáneas con opciones en caché).
+- Opciones de despliegue: ONNX Runtime mediante el motor `OnnxDecisionEngine` del paquete `omni-decision` (grafos fp32, fp16 e int8), la API FastAPI del repositorio del autor y el cargador estándar de Transformers con `trust_remote_code=True`. No se mencionan vLLM, llama.cpp, Ollama ni TGI; el modelo no es generativo y no encaja en esos runtimes.
+- Latencia: 13,26 ms p50 en ONNX FP16 en GPU para un estado de 256 tokens; el throughput con lotes grandes no está disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Notas |
 |---|---|---|---|---|---|
-| OmniDecision v1 | Encoder de decision con calibracion y conformal | 426,6 M | No disponible | Apache-2.0 | Hugging Face (`kunal0011/omni-decision-v1`), 0 descargas, 0 likes |
-| ModernBERT-large (backbone base) | Encoder de texto generalista | 395 M aprox. | 8.192 tokens (modelo base) | MIT/Apache-2.0 segun la version del autor original | Hugging Face (`answerdotai/ModernBERT-large`) |
-| BERT-large / DeBERTa-v3-large | Encoder de clasificacion | 340-435 M | 512 tokens (BERT); DeBERTa-v3 segun variante | MIT / Apache-2.0 | Hugging Face |
-
-Comparativa en rendimiento frente a clasificadores encoder no es posible con los datos disponibles: la ficha no incluye comparaciones con otros modelos, y las metricas presentadas (AUROC, HelpSteer2 MAE, precision selectiva) proceden de una evaluacion interna sin linea base publicada. Las alternativas `ModernBERT-large` y `DeBERTa-v3-large` son encoders generalistas que requieren anadir y entrenar una cabeza de clasificacion; OmniDecision v1 aporta ademas calibracion por buckets, conformal prediction y un empaquetado ONNX listo para servicio. No hay datos suficientes para afirmar superioridad frente a esas alternativas.
+| kunal0011/omni-decision-v1 | 426,5 M | 8192 tokens | Decisión tipada calibrada (booleano, routing, ordinal, multi-etiqueta) | Apache 2.0 | ONNX fp32/fp16/int8; evaluación con 23.156 registros held-out |
+| answerdotai/ModernBERT-large | 395 M aproximadamente | 8192 tokens | Backbone de encodificado de texto | Apache 2.0 | Backbone sobre el que se construye OmniDecision; no incluye cabeza de decisión ni calibración |
+| No disponible | - | - | - | - | No se han identificado en la información proporcionada otros modelos comparables de decisión calibrada sobre ModernBERT |
 
 ## Limitaciones y advertencias
 
-- Las puertas de liberacion indican **FAIL**: latencia CPU INT8 (519,99 ms frente a 60 ms), acuerdo top-1 en INT8 (0,7758 frente a 0,985) y delta de ECE en INT8 (0,0761 frente a 0,015). El modelo esta declarado como staging privado; no es apto para produccion.
-- Calibracion deficiente en decisiones tipadas: ECE de 0,1710 frente a un umbral de 0,05, y ECE macro de 0,0436 frente a 0,04. Las probabilidades en tareas con etiquetas categoricas no deben usarse directamente como confianza.
-- La cuantizacion INT8 dinamica degrada de forma severa la fidelidad: coincide con FP32 solo en el 77,58% de los top-1, lo que produce cambios de prediccion en casi una de cada cuatro entradas.
-- No es un modelo generativo: no puede usarse para generacion de texto, ratozamiento conversacional, codigo, tool calling ni agentes. Cualquier uso que requiera texto libre queda fuera de su alcance.
-- La model card no declara el conjunto de idiomas soportados ni el tamano de contexto efectivo; estos datos deben verificarse al cargar la configuracion (`AutoConfig`) o inspeccionando el backbone ModernBERT.
-- Requiere `trust_remote_code=True` para cargar via `transformers`, lo que implica ejecutar codigo arbitrario publicado en el repositorio; procede auditar los ficheros de codigo antes de usarlo en produccion.
-- Repositorio con 0 descargas y 0 likes y creado el 27 de diciembre de 2026, revisado el mismo dia: no existe validacion comunitaria ni evidencia externa de calidad.
-- Los datos de entrenamiento y evaluacion no estan publicados; no es posible evaluar sesgos de dominio, composicion del dataset ni riesgo de alucinacion (no aplica al no ser generativo, pero si el riesgo de sobreajuste a las 11 fuentes de evaluacion).
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero no se asumen garantias ni responsabilidad por parte del autor; al tratarse de un modelo fallido en puertas, el uso comercial con las metricas actuales debe evitarse.
-- El servidor `omni-decision-serve` se invoca como CLI documentado en la ficha del modelo, no como un paquete publicado en PyPI en la informacion disponible; su disponibilidad y soporte no estan verificados.
+- Sesgos conocidos: no se documentan análisis de sesgo específicos en la información proporcionada. Al estar entrenado sobre datasets como BoolQ, HaluEval, Aegis Safety y HelpSteer2, hereda los sesgos de esas fuentes, que no se detallan.
+- Riesgo de alucinación: el modelo no genera texto, por lo que el riesgo se manifiesta como falsos positivos o negativos en las decisiones y como exceso de confianza si no se usa la calibración ni la abstención. La precisión en decisiones tipadas held-out es 0,7754, lo que implica un margen de error apreciable en estructuras complejas.
+- Limitaciones de contexto e idioma: el contexto máximo es de 8192 tokens y el soporte de idiomas no está documentado; no hay evidencia de rendimiento fuera del inglés en la información disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación con atribución, pero requiere mantener avisos de licencia. El modelo se carga con `trust_remote_code=True`, lo que implica ejecutar código del autor.
+- Cuantización INT8 experimental: introduce 0,076 de ECE y reduce la concordancia top-1 a 0,776, por lo que no debe usarse en flujos automatizados basados en umbrales calibrados.
+- El repositorio ocupa 5,4 GB, muy por encima del peso del modelo en FP32, por las variantes ONNX; conviene descargar solo los ficheros necesarios con `snapshot_download` filtrado.
+- Advertencia de madurez: 18 descargas, 0 likes y creación el 27 de diciembre de 2026; el modelo es reciente y no tiene validación independiente.
+- La cabeza de decisión depende de plantillas y configuraciones de opciones: cambios en los criterios de las opciones pueden alterar la calibración y requerir recalibración con `calibration.json`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kunal0011/omni-decision-v1
-- Backbone base ModernBERT-large (referencia citada en la model card): https://huggingface.co/answerdotai/ModernBERT-large
-- No se han encontrado en la información disponible paper, blog, repositorio de GitHub, demo ni otros enlaces adicionales del autor `kunal0011`.
+- Repositorio de código y runtime FastAPI: https://github.com/kunal0011/omni-decision
+- Artículo técnico (PDF): https://huggingface.co/kunal0011/omni-decision-v1/blob/main/paper/omni_decision_v1.pdf
+- Artículo técnico (LaTeX): https://huggingface.co/kunal0011/omni-decision-v1/blob/main/paper/omni_decision_v1.tex
+- Fichero de calibración: https://huggingface.co/kunal0011/omni-decision-v1/blob/main/calibration.json
+- Backbone: https://huggingface.co/answerdotai/ModernBERT-large

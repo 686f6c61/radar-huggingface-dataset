@@ -2,104 +2,127 @@
 
 ## Resumen
 
-Kordon-Probe-12M es un modelo de etiquetado de tokens (token classification) especializado en la deteccion de datos personales (PII) y secretos tecnicos en ruso e ingles. Lo desarrolla wolframko (Roman Khomutov y Artem Parshin, en el contexto de Winvestor y DSTU) como parte de la familia Kordon, orientada a guardrails de privacidad en pipelines de produccion.
+Kordon-Probe-12M es una cabeza de etiquetado de secuencias (token classification) de 12,5 MB diseñada para detectar datos personales (PII) y secretos tecnicos en texto en ruso e ingles. La desarrolla Roman Khomutov (Winvestor, DSTU) junto a Artem Parshin (DSTU), y forma parte de la familia Kordon de modelos de guardrails y privacidad. El modelo no es un transformer completo: reutiliza las representaciones de tokens del encoder congelado `perplexity-ai/pplx-embed-v2-late-0.6b` y añade una BiGRU de dos capas con decodificador BIOES-CRF entrenada sobre el dataset `wolframko/Kordon-Corpus-159K`.
 
-Tecnicamente no es un modelo generativo: consiste en una cabeza ligera de 12,5 MB formada por una BiGRU de dos capas y un decodificador BIOES-CRF que opera sobre las representaciones congeladas del encoder pplx-embed-v2-late-0.6b de Perplexity AI. El resultado es un detector de spans con una huella total de 372 MiB en cuantizacion Q4 para CPU, lo que permite inferencia en servidores x86_64 sin GPU mediante un runtime C++ AVX2 propio (KordonCPU).
+Su relevancia radica en la relacion rendimiento/tamano: con una cabeza de solo 12,5 MB (y un paquete CPU autonomo Q4 de 372 MiB que incluye el encoder) alcanza un 97,80 % de Macro AnyF1 en BF16 y un 97,55 % en Q4 sobre cuatro holdouts publicos de 5.130 documentos, superando a baselines de alrededor de 1 GiB como `openai/privacy-filter` y `apararti/opf-ru`. Puede ejecutarse en CPU x86_64 con AVX2 sin VRAM, lo que lo hace adecuado para filtros de privacidad en linea dentro de infraestructura de produccion.
 
-Su relevancia actual radica en que iguala o supera en Macro AnyF1 (97,80 % en BF16, 97,55 % en CPU Q4) a baselines externos de mayor huella como openai/privacy-filter o apararti/opf-ru sobre cuatro conjuntos de evaluacion publicos, con tasas de fuga y falsos positivos sensiblemente menores, y con licencia Apache 2.0.
+Se distribuye bajo licencia Apache 2.0, con pesos en formato PyTorch (`best.pt`) para la cabeza y binarios propios `.pplxbin` para el despliegue autonomo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabeza BiGRU de 2 capas + decodificador BIOES-CRF sobre encoder congelado pplx-embed-v2-late-0.6b |
-| Parametros totales | 12,5 MB de cabeza (parametros exactos no disponibles); encoder de 0,6B congelado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible explicitamente; las pruebas de latencia llegan a 512 tokens |
-| Tipos de cuantizacion | BF16 (GPU), Q4_G128 (372 MiB total), Q8 (487 MiB total) en formato pplxbin para KordonCPU |
-| Idiomas soportados | Ruso (ru) e ingles (en) |
+| Arquitectura | Encoder congelado `pplx-embed-v2-late-0.6b` + BiGRU de 2 capas + decodificador BIOES-CRF |
+| Parametros totales | 12,5 MB de cabeza (parametros del encoder no disponibles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (latencia medida hasta 512 tokens) |
+| Tipos de cuantizacion | BF16 (GPU), Q8 (`kordon_probe12m_q8.pplxbin`, 487 MiB), Q4_G128 (`kordon_probe12m_q4.pplxbin`, 372 MiB con encoder) |
+| Idiomas soportados | ruso (ru) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | best.pt (PyTorch), kordon_probe12m_q4.pplxbin, kordon_probe12m_q8.pplxbin (runtime C++ KordonCPU) |
+| Formato de pesos | `best.pt` (PyTorch) para la cabeza; `.pplxbin` (paquete autonomo con encoder, cabeza y metadatos del decodificador) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un probe de extraccion de spans: el encoder pplx-embed-v2-late-0.6b permanece congelado y solo se entrena la cabeza de 12,5 MB, compuesta por una BiGRU de dos capas y una capa CRF con esquema de etiquetado BIOES. Durante el entrenamiento, los offsets de caracteres alinean las predicciones de tres modelos profesores con los tokens del estudiante (destilacion a nivel de token). El modelo profesor independiente de 9B alcanzo 97,73 % Macro AnyF1 y 94,88 % StrictF1, frente a 97,80 % y 93,90 % del probe BF16.
+El modelo mantiene congelado el encoder `pplx-embed-v2-late-0.6b` y entrena una cabeza ligera compuesta por una BiGRU de dos capas y un decodificador CRF con esquema de etiquetado BIOES. El entrenamiento se realizo mediante destilacion desde tres profesores: como los profesores tokenizan el mismo texto de forma distinta, sus predicciones se alinearon a los tokens del estudiante por desplazamiento de caracteres. El dataset de entrenamiento es `wolframko/Kordon-Corpus-159K`.
 
-El conjunto de datos utilizado es wolframko/Kordon-Corpus-159K, segun los metadatos del repositorio. La calibracion del decodificador se realizo con un conjunto de validacion interno: viterbi_calibration.json registra los seis sesgos de transicion calibrados, y el runtime exige construir la matriz de transicion y los scores de inicio/fin y pasarlos a pplx_set_viterbi antes de invocar pplx_forward_viterbi; sin esa inicializacion el runtime devuelve simplemente la etiqueta de mayor puntuacion por token. No se detalla en la informacion disponible si hubo RLHF, DPO ni el numero exacto de tokens de entrenamiento.
+Para el despliegue en CPU se compila `engine/pplx_engine.cpp` con OpenMP, AVX2, FMA y F16C, y se carga una matriz de transiciones BIOES con puntuaciones de inicio y fin mediante `pplx_set_viterbi` antes de llamar a `pplx_forward_viterbi`; si se omite ese paso, el runtime elige la etiqueta de mayor puntuacion de forma independiente por token (decodificacion greedy). La calibracion del decodificador se realizo sobre la particion de validacion interna, con los seis sesgos de transicion documentados en `viterbi_calibration.json`.
 
 ## Capacidades
 
-- Deteccion de spans de datos personales (PII) y secretos tecnicos en ruso e ingles, con etiquetado a nivel de token en esquema BIOES.
-- Inferencia en CPU x86_64 mediante runtime C++ AVX2 (KordonCPU), con latencias de 27,2 ms a 32 tokens, 98,8 ms a 128 tokens y 458,7 ms a 512 tokens (medianas batch uno en Xeon E5-2696 v4 con 20 hilos).
-- Modo batch con rendimiento amortizado de 26,8 ms/documento en Hivetrace y 59,7 ms/documento en RedMadRobot (batch de ocho).
-- Dos formatos de despliegue: BF16 en GPU (cabeza de 12,5 MB compartiendo encoder) y binarios Q4/Q8 autocontenidos para CPU.
-- Integrable como filtro de guardrails previo a otros modelos o como componente de pipelines de anonimizacion.
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso: es exclusivamente un clasificador de secuencias.
+- Deteccion de spans de datos personales (PII) en ruso e ingles: nombres, identificadores y entidades sensibles segun el esquema BIOES del corpus.
+- Deteccion de secretos tecnicos (claves, tokens y credenciales) en texto.
+- Reconocimiento de entidades nombradas (NER) mediante etiquetado por token con fronteras exactas.
+- Funcion como filtro de privacidad y guardrail en pipelines de entrada y salida.
+- Inferencia en CPU x86_64 con AVX2 sin uso de VRAM (0 VRAM en el paquete autonomo).
+- Reutilizacion de las representaciones de tokens del encoder `pplx-0.6b` ya desplegado, cargando solo la cabeza de 12,5 MB.
+- Decodificacion CRF con matriz BIOES configurable y sesgos de transicion calibrados.
+- No dispone de generacion de texto, tool calling ni capacidades multimodales: es un modelo discriminativo de etiquetado de secuencias.
 
 ## Casos de uso
 
-- Redaccion y anonimizacion en atencion al cliente: el detector marca spans de PII en transcripciones de chat ruso/ingles antes de almacenarlas o enviarlas a un LLM externo, con latencias de decenas de milisegundos por peticion de 32-128 tokens en CPU.
-- Guardrail de entrada en pipelines LLM: se ejecuta como filtro previo que bloquea o enmascara secretos (claves, tokens, credenciales) antes de que el prompt llegue al modelo generativo; la huella de 372 MiB permite colocalizarlo con el encoder en un unico servidor.
-- Cumplimiento normativo y auditoria de documentos: en el holdout RedMadRobot la proporcion de documentos sensibles con algun span no detectado es del 4,0 % en BF16 y 8,6 % en Q4, lo que lo hace util como primera pasada de revision sobre volumenes grandes con coste de CPU.
-- Procesamiento de documentacion tecnica y logs: los holdouts eGemma Secrets (F1 97,7-98,3, fuga 0,7-1,4 %) y Hivetrace (F1 97,6-98,1 %) muestran buen rendimiento sobre secretos tecnicos, adecuado para escanear configuraciones y registros antes de compartirlos.
-- Enmascarado en flujos de analitica: aplicar el modelo en batch sobre lotes de documentos (26,8-59,7 ms/documento amortizado) para seudonimizar identificadores antes de cargarlos en un almacen de datos.
-- Evaluacion comparativa de sistemas de privacidad: sirve como modelo de referencia ligero frente a configuraciones de 1,0 GiB (openai/privacy-filter, apararti/opf-ru) cuando la restriccion es CPU y memoria.
-- Despliegue en entornos sin GPU: el runtime AVX2 con libreria compartida libpplx_cpu.so compilable con g++ -O3 -mavx2 cubre infraestructura x86_64 convencional de servidores.
+- Anonimizacion previa al envio a LLM: se ejecuta Kordon-Probe-12M sobre los prompts de usuario para localizar y enmascarar PII antes de reenviarlos a un modelo generativo, con coste de 0 VRAM si se usa el paquete Q4 en CPU.
+- DLP en correo y mensajeria corporativa: el modelo marca documentos sensibles y alerta cuando detecta secretos tecnicos; en RedMadRobot Q4 la proporcion de documentos sensibles con algun span perdido es del 8,6 % frente al 4,0 % en BF16, dato relevante para dimensionar el umbral de revision humana.
+- Guardrail en lineas de atencion al cliente: procesamiento de conversaciones multi-turno con latencia mediana de 27,2 ms para 32 tokens y 98,8 ms para 128 tokens en un Xeon E5-2696 v4 con 20 hilos, suficiente para filtrado en linea.
+- Escaneo por lotes de repositorios y logs en busca de credenciales: el paquete autonomo de 372 MiB se integra en un contenedor CPU sin GPU y procesa documentos en lotes de ocho a 26,8–59,7 ms/documento.
+- Redaccion de documentos antes de almacenarlos: los 12,5 MB de cabeza permiten compartir el encoder `pplx-0.6b` entre distintas tareas de embedding y solo añadir el detector de PII cuando se necesita.
+- Cumplimiento normativo de datos en entornos rusos y angloparlantes: el modelo cubre ambos idiomas y se distribuye con licencia Apache 2.0, sin restricciones de uso comercial.
+- Auditoria de conjuntos de datos de entrenamiento: clasificacion por token de corpus de 159K documentos para separar columnas textuales con PII en un paso de preprocesado.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre cuatro holdouts publicos (5.130 documentos). AnyF1 da credito a solapamiento de spans; StrictF1 exige limites exactos y etiqueta correcta; Leak cuenta documentos sensibles con algun span anotado no detectado; FPR cuenta documentos limpios con falso positivo.
+Evaluacion sobre cuatro holdouts publicos (5.130 documentos). Cada columna muestra AnyF1 / Leak / CleanFPR en porcentaje; AnyF1 concede credito a spans solapados, Leak es la proporcion de documentos sensibles con al menos una anotacion perdida y CleanFPR la proporcion de documentos limpios con al menos una falsa alarma.
 
 | Variante | Huella | CastelStudio RU (F1 / Leak / FPR) | eGemma Secrets (F1 / Leak / FPR) | Hivetrace (F1 / Leak / FPR) | RedMadRobot (F1 / Leak / FPR) | Macro AnyF1 |
 |---|---:|---|---|---|---|---:|
-| openai/privacy-filter (Q4) | 1,0 GiB | 96,0 / 5,5 / 52,5 | — | 94,5 / 8,4 / 5,3 | 78,7 / 34,4 / 22,1 | — |
-| apararti/opf-ru (Q4) | 1,0 GiB | 95,8 / 4,1 / 85,0 | — | 95,9 / 5,9 / 4,0 | 79,5 / 30,8 / 31,3 | — |
-| Kordon-Probe-12M (BF16 GPU) | 12,5 MB cabeza | 99,4 / 1,8 / 12,5 | 97,7 / 1,4 / 0,0 | 98,1 / 2,7 / 2,6 | 96,0 / 4,0 / 10,7 | 97,80 % |
-| Kordon-Probe-12M (Q4_G128 CPU) | 372 MiB total | 99,7 / 1,8 / 2,5 | 98,3 / 0,7 / 0,0 | 97,6 / 4,0 / 2,1 | 94,6 / 8,6 / 13,4 | 97,55 % |
+| `openai/privacy-filter` (Q4) | 1,0 GiB | 96,0 / 5,5 / 52,5 | – | 94,5 / 8,4 / 5,3 | 78,7 / 34,4 / 22,1 | – |
+| `apararti/opf-ru` (Q4) | 1,0 GiB | 95,8 / 4,1 / 85,0 | – | 95,9 / 5,9 / 4,0 | 79,5 / 30,8 / 31,3 | – |
+| Kordon-Probe-12M (BF16 GPU) | Cabeza de 12,5 MB | 99,4 / 1,8 / 12,5 | 97,7 / 1,4 / 0,0 | 98,1 / 2,7 / 2,6 | 96,0 / 4,0 / 10,7 | 97,80 % |
+| Kordon-Probe-12M (`Q4_G128` CPU) | 372 MiB total | 99,7 / 1,8 / 2,5 | 98,3 / 0,7 / 0,0 | 97,6 / 4,0 / 2,1 | 94,6 / 8,6 / 13,4 | 97,55 % |
 
-Media de AnyF1 en los tres holdouts compartidos con los baselines externos: 97,30 % para Probe Q4, 89,73 % para OpenAI+regex y 90,40 % para OPF-RU+regex. Ambos baselines externos incluyen regex en su configuracion.
+Datos adicionales reportados:
+
+| Metrica | Valor |
+|---|---|
+| StrictF1 BF16 Probe (4 holdouts) | 93,90 % |
+| StrictF1 profesor 9B independiente | 94,88 % (Macro AnyF1 97,73 %) |
+| Media AnyF1 en los tres holdouts comunes (Probe Q4) | 97,30 % |
+| Media AnyF1 en los tres holdouts comunes (OpenAI+regex) | 89,73 % |
+| Media AnyF1 en los tres holdouts comunes (OPF-RU+regex) | 90,40 % |
+| Latencia CPU, documento de 32 tokens | 27,2 ms (mediana, Xeon E5-2696 v4, 20 hilos) |
+| Latencia CPU, documento de 128 tokens | 98,8 ms |
+| Latencia CPU, documento de 512 tokens | 458,7 ms |
+| Rendimiento amortizado en lotes de 8 | 26,8 ms/doc (Hivetrace), 59,7 ms/doc (RedMadRobot) |
 
 ## Requisitos de hardware
 
-- GPU (BF16): solo la cabeza de 12,5 MB en VRAM mas el encoder pplx-0.6b compartido; encaja en cualquier GPU consumer con suficiente memoria para el encoder.
-- CPU: binario Q4 autocontenido de 372 MiB o Q8 de 487 MiB; ejecutable en CPU x86_64 con AVX2 y FMA (runtime KordonCPU), sin necesidad de GPU.
-- Rendimiento CPU medido: 27,2 ms (32 tokens), 98,8 ms (128 tokens) y 458,7 ms (512 tokens) por peticion batch uno en un Intel Xeon E5-2696 v4 con 20 hilos.
-- Rendimiento batch: 26,8 ms/documento en Hivetrace y 59,7 ms/documento en RedMadRobot con batch de ocho.
-- Opciones de despliegue: runtime C++ KordonCPU (compilacion via g++ con -mavx2 -mfma -mf16c -fopenmp); no se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Requisito de inicializacion: hay que cargar las etiquetas y los seis sesgos de viterbi_calibration.json y configurar la matriz de transicion y los scores de inicio/fin en el runtime antes de inferir con CRF.
+- Reutilizando el encoder `pplx-0.6b` ya desplegado: basta con cargar 12,5 MB de cabeza, en GPU (BF16) o CPU.
+- Paquete autonomo CPU: 372 MiB en `Q4_G128` y 487 MiB en Q8, con 0 VRAM.
+- CPU requerida: x86_64 con AVX2, FMA y F16C (compilacion con `-mavx2 -mfma -mf16c -fopenmp`); no se documenta soporte para ARM ni para aceleradores sin AVX2.
+- GPU: no se especifican modelos concretos; la variante BF16 se describe como "GPU de comparticion" y no se dan cifras de VRAM minimas.
+- Latencia medida en un Intel Xeon E5-2696 v4 con 20 hilos: 27,2 ms (32 tokens), 98,8 ms (128 tokens) y 458,7 ms (512 tokens) en mediana por documento; 26,8–59,7 ms/documento en lotes de 8.
+- Despliegue: runtime propio KordonCPU (`engine/pplx_engine.cpp` y `libpplx_cpu.so`) con llamadas `pplx_set_viterbi` y `pplx_forward_viterbi`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- No cabe en el flujo estandar de transformers sin el encoder `pplx-embed-v2-late-0.6b`; `best.pt` requiere cargar dicho encoder por separado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Huella | Macro AnyF1 | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Kordon-Probe-12M | Encoder congelado 0,6B + BiGRU+CRF | 12,5 MB cabeza / 372 MiB Q4 | 97,80 % (BF16) / 97,55 % (Q4) | Apache 2.0 | Hugging Face |
-| Kordon-0.6B-Full | Qwen3.5 Hybrid 12 capas + CRF, FT completo | 480 MiB Q8 / 366 MiB Q4 | 97,70 % (BF16) / 97,28 % (Q8) | No disponible en la informacion | Hugging Face |
-| Kordon-Shared128 | Cabeza BiGRU+CRF de 128 d sobre embedding L2 | 3,9 MB cabeza | 96,83 % (0.6B) / 95,58-95,80 % (9B) | No disponible en la informacion | Hugging Face |
-| openai/privacy-filter (Q4) | No disponible | 1,0 GiB | 89,73 % (media en tres holdouts) | No disponible | Baseline externo |
-| apararti/opf-ru (Q4) | No disponible | 1,0 GiB | 90,40 % (media en tres holdouts) | No disponible | Baseline externo |
+| Modelo | Arquitectura | Tamano | Macro AnyF1 (4 holdouts) | Despliegue |
+|---|---|---|---|---|
+| Kordon-Probe-12M | `pplx-0.6b` congelado, BiGRU de 2 capas + CRF | Cabeza de 12,5 MB; CPU Q4 de 372 MiB | 97,80 % BF16, 97,55 % CPU Q4 | GPU compartida o CPU AVX2 (0 VRAM) |
+| Kordon-0.6B-Full | Qwen3.5 Hybrid de 12 capas afinado + CRF | 239M parametros activos; 480 MiB Q8, 366 MiB Q4 | 97,70 % BF16, 97,28 % CPU Q8 | GPU o CPU (Q4 en CPU: 22,3 ms a 32 tokens, 2.023 tok/s a 128 tokens) |
+| Kordon-Shared128 | BiGRU y CRF sobre vectores de interaccion tardia L2-normalizados de 128 d | Cabeza de 3,9 MB | 96,83 % sobre 0.6B; 95,58 % sobre 9B con sesgos de origen; 95,80 % sobre 9B tras calibracion | Mismos pesos de cabeza para 0.6B y 9B |
+| Kordon-MoE-GRPO | MoE disperso, 50M parametros activos, GRPO a nivel de documento | 1.016 MiB CPU `Q4_0` | 97,03 % solo; 97,10 % con regex | CPU (0 VRAM) |
+| `openai/privacy-filter` | no disponible | 1,0 GiB en Q4 | 89,73 % medio en 3 holdouts comunes (con regex) | no disponible |
+| `apararti/opf-ru` | no disponible | 1,0 GiB en Q4 | 90,40 % medio en 3 holdouts comunes (con regex) | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ruso e ingles; no hay evidencia de rendimiento en otros idiomas.
-- La cuantizacion Q4 degrada la deteccion en documentos sensibles: la tasa de fuga en RedMadRobot pasa de 4,0 % en BF16 a 8,6 % en Q4, y el FPR sube de 10,7 a 13,4 en ese holdout.
-- El modelo es un clasificador de spans, no un generador; no corrige, resume ni razona sobre el texto.
-- Sin inicializacion de viterbi_set_viterbi con los sesgos calibrados, el runtime devuelve la etiqueta mas probable por token y pierde la coherencia de secuencia del CRF.
-- Las etiquetas y su politica de anotacion dependen del corpus Kordon-Corpus-159K; los falsos positivos en documentos limpios varian entre holdouts (0,0 % en eGemma Secrets hasta 13,4 % en RedMadRobot Q4).
-- La cabeza "probe" requiere cargar siempre el encoder pplx-0.6b; best.pt por si solo no es autosuficiente.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base pplx-embed-v2-late-0.6b impone sus propias condiciones que deben verificarse antes de produccion.
-- No se especifica la longitud maxima de contexto soportada; las pruebas llegan a 512 tokens, pero no se documenta el limite del encoder.
-- El runtime CPU esta orientado a x86_64 con AVX2; no se documenta soporte para ARM u otras arquitecturas.
+- Solo cubre ruso e ingles; no hay evaluacion ni declaracion de soporte para otros idiomas.
+- La cuantizacion Q4 degrada el rendimiento a nivel de documento: en RedMadRobot la proporcion de documentos sensibles con algun span perdido sube del 4,0 % (BF16) al 8,6 % (Q4), y CleanFPR pasa de 10,7 % a 13,4 %.
+- CleanFPR en BF16 sobre CastelStudio RU es del 12,5 %, lo que implica falsas alarmas en documentos limpios segun la politica de etiquetado del dataset.
+- El modelo depende de un encoder externo congelado (`perplexity-ai/pplx-embed-v2-late-0.6b`) con su propia licencia y condiciones de uso, que deben verificarse antes de produccion.
+- El runtime propio requiere compilar con AVX2/FMA/F16C y llamar a `pplx_set_viterbi` antes de la inferencia; omitir ese paso desactiva el CRF y reduce la coherencia de las etiquetas BIOES.
+- El checkpoint y la calibracion del decodificador se seleccionaron sobre validacion interna, con solo cuatro holdouts publicos y 5.130 documentos; no se reportan resultados por dominio fuera de esos conjuntos.
+- No se proporcionan datos sobre sesgos por genero, etnia u origen ni evaluaciones de robustez frente a texto ofuscado o adversarial.
+- No se documenta la longitud maxima de entrada del encoder; las mediciones de latencia solo llegan a 512 tokens.
+- El modelo no genera texto ni ejecuta acciones: sirve solo como clasificador auxiliar y no sustituye revision humana en decisiones sensibles.
+- El repositorio es de 0,9 GB y tiene 0 descargas y 0 likes en el momento de la consulta; el ecosistema de runtime propio no cuenta con integracion documentada en frameworks estandar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wolframko/Kordon-Probe-12M
-- Encoder base: https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b
-- Familia Kordon: Kordon-0.6B-Full, Kordon-Shared128, Kordon-MoE-GRPO, Kordon-Teacher-9B (referenciados en la model card)
-- Organizacion del autor: https://huggingface.co/apararti
-- Winvestor: https://winvestor.ru/
-- Paper EN (PDF): ./paper/kordon_paper.pdf
-- Articulo RU (PDF): ./paper/kordon_paper_ru.pdf
-- Articulo HF: ./paper/kordon_hf_article.md
-- Fuente LaTeX: ./paper/kordon_paper.tex
-- Version corta: ./paper/kordon_paper.md
-- Bundle arXiv: ./paper/kordon_arxiv_bundle.tar.gz
+- Modelo base: https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b
+- Dataset: wolframko/Kordon-Corpus-159K (no se proporciona URL directa en la informacion disponible)
+- Paper completo en ingles: `./paper/kordon_paper.pdf`
+- Articulo completo en ruso: `./paper/kordon_paper_ru.pdf`
+- Articulo en Hugging Face: `./paper/kordon_hf_article.md`
+- Fuente LaTeX: `./paper/kordon_paper.tex`
+- Version corta del paper: `./paper/kordon_paper.md`
+- Paquete fuente arXiv: `./paper/kordon_arxiv_bundle.tar.gz`
+- Script de empaquetado: `./engine/pack_pplx.py`
+- Decodificador y API en C++: `./engine/pplx_engine.cpp`
+- Calibracion del decodificador: `./viterbi_calibration.json`
+- Resumen de evaluacion: `./eval_summary.json`
+- Modelo relacionado Kordon-0.6B-Full: https://huggingface.co/wolframko/Kordon-0.6B-Full
+- Modelo relacionado Kordon-Shared128: https://huggingface.co/wolframko/Kordon-Shared128
+- Modelo relacionado Kordon-MoE-GRPO: https://huggingface.co/wolframko/Kordon-MoE-GRPO
+- Organizacion: https://winvestor.ru/

@@ -5,7 +5,7 @@
   "author": "trymirai",
   "url": "https://huggingface.co/trymirai/Qwen3.8-27B-S-6GiB",
   "created_at": "2026-09-25T20:15:37.000Z",
-  "updated_at": "2026-12-24T16:08:45.000Z",
+  "updated_at": "2026-12-30T22:51:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -5,7 +5,7 @@
   "author": "slifeisenjoy",
   "url": "https://huggingface.co/slifeisenjoy/vaninet-ala-v2-moe-bilingual",
   "created_at": "2026-12-30T19:11:23.000Z",
-  "updated_at": "2026-12-30T19:12:41.000Z",
+  "updated_at": "2026-12-31T05:48:15.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -36,7 +36,6 @@
     "dataset:google/fleurs",
     "dataset:openslr/librispeech_asr",
     "dataset:SPRINGLab/IndicVoices-R_Hindi",
-    "dataset:VoiceArena/Monsoon_hi_test",
     "license:cc-by-4.0",
     "region:us"
   ],

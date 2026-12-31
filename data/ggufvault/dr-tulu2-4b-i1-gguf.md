@@ -1,54 +1,55 @@
 # ggufvault/DR-Tulu2-4B-i1-GGUF
 
 ## Resumen
-DR-Tulu2-4B es un modelo de investigación profunda (deep research) desarrollado por Allen Institute for AI (Ai2), optimizado para tareas de búsqueda, navegación web y razonamiento agéntico multi-paso. La ficha presente corresponde a una cuantización GGUF de tipo IQ4_XS producida por ggufvault, pensada para ejecución local con llama.cpp, Ollama, LM Studio y otros runtimes compatibles.
+DR-Tulu2-4B-i1-GGUF es la version cuantizada en formato GGUF del modelo allenai/DR-Tulu2-4B, publicada por ggufvault el 21 de diciembre de 2026. El modelo base lo desarrolla el Allen Institute for AI (AI2) y esta especializado en investigacion profunda (deep research) y uso como agente de busqueda: gestiona consultas iterativas, llamadas a herramientas y razonamiento de multiples pasos para sintetizar respuestas a partir de informacion recuperada. Su proposito es ofrecer capacidades de investigacion autonoma en un modelo de 4.205.751.296 parametros, apto para despliegue local.
 
-El modelo base deriva de Qwen/Qwen3.5-4B y se ajusta sobre conjuntos de datos específicos de búsqueda web, ciencia y finanzas (allenai/dr-tulu2-web, dr-tulu2-science, dr-tulu2-finance). Su relevancia actual radica en que alcanza una media de 49,3 en un conjunto de diez benchmarks de deep research, superando a modelos mucho más grandes como Qwen3.5-397B (50,2) o Nemotron 3 Super (40,8) en tareas especializadas, y quedando cerca de GPT-5 (52,0).
+La ficha tecnicamuestra una arquitectura Qwen3_5ForConditionalGeneration (linaje Qwen/Qwen3.5-4B) con plantilla de chat ChatML preparada para modo thinking y tool calling. Esta variante i1-GGUF emplea cuantizacion IQ4_XS con imatrix y proteccion de tensores de salida y embeddings en Q8_0, calibrada con el corpus hibrido bartowski_v6. Su relevancia actual radica en que reproduce el rendimiento de un modelo de RI de gama alta con una huella de aproximadamente 2,7 GB, ejecutable en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-La arquitectura es Qwen3_5ForConditionalGeneration con 4,54 mil millones de parámetros (el Hub reporta 4.205.751.296 pesos completos). El repositorio contiene únicamente la variante cuantizada en IQ4_XS, con un tamaño total de 2,7 GB.
+El modelo base declara una media de 49,3 puntos en diez benchmarks de investigacion (GAIA 78,7, FinSearchComp 57,8, BrowseComp 44,6), por encima de modelos mucho mayores como Qwen3.5-397B (50,2) o Nemotron 3 Super (40,8), y muy cerca de GPT-5 (52,0). La licencia Apache 2.0 facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal texto-imagen) |
-| Parametros totales | 4,54 B (metadatos Hub: 4.205.751.296) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer, linaje Qwen/Qwen3.5-4B) |
+| Parametros totales | 4.205.751.296 (4,54 B segun la model card) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_XS (imatrix); variantes Q8_0, Q6_K, Q5_K_M, Q4_K_M en repositorio separado |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | IQ4_XS (imatrix, proteccion Q8_0 de salida/embeddings); Q8_0, Q6_K, Q5_K_M, Q4_K_M en el repo hermano |
+| Idiomas soportados | en (solo ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (tokenizer.chat_template Jinja2 embebido, --jinja ready) |
 
 ## Arquitectura y entrenamiento
-DR-Tulu2-4B parte de Qwen/Qwen3.5-4B, un transformer denso con capacidad multimodal texto-imagen (pipeline image-text-to-text), y se especializa mediante ajuste fino sobre tres conjuntos de datos propios de Ai2 orientados a investigación web, científica y financiera. La plantilla de chat es ChatML de Qwen con soporte de modo thinking, con tokens de parada `<|im_end|>` y `<|im_start|>`.
+El modelo hereda la arquitectura Qwen3_5ForConditionalGeneration de Qwen3.5-4B y ha sido ajustado por AI2 sobre tres datasets propios de investigacion: allenai/dr-tulu2-web, allenai/dr-tulu2-science y allenai/dr-tulu2-finance. La plantilla de chat es ChatML (Qwen / Thinking-Ready) copiada de Qwen/Qwen3.5-4B, con 7.756 caracteres, y define tokens de parada `<|im_end|>` y `<|im_start|>`; soporta modo thinking sin exponer las etiquetas literalmente.
 
-La cuantización IQ4_XS ha sido generada por ggufvault con protección de tensores de salida y embeddings en Q8_0, usando la rutina `kaggle_27b_q8` y el corpus de calibración `bartowski_v6` (mezcla híbrida de chat multi-turno, tool calling, código y cadena de pensamiento; compuesta a partir de `calibration_datav5.txt` de Bartowski, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`). No se han publicado detalles sobre número de tokens de entrenamiento ni sobre el uso de RLHF o DPO en la información disponible.
+Esta cuantizacion GGUF ha sido generada con llama.cpp aplicando imatrix calibrada sobre el corpus bartowski_v6 (mezcla hibrida de chat multi-turno, tool calling, CoT matematica y codigo, compuesta por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca). El perfil aplicado es kaggle_27b_q8 con proteccion Q8_0 de los tensores de salida y embeddings. No se dispone de informacion sobre el numero de tokens de entrenamiento, el proceso de RLHF/DPO ni sobre innovaciones del modelo base.
 
 ## Capacidades
-- Investigación profunda y búsqueda web multi-paso (BrowseComp, DeepSearchQA, DeepResearch Bench II).
-- Razonamiento científico y financiero especializado.
-- Tool calling / function calling con plantilla `<tool_call>` embebida en el chat template.
-- Comportamiento agéntico con llamadas iterativas a herramientas externas.
-- Capacidad multimodal texto-imagen (heredada de Qwen3.5-4B, con marcadores `<|vision_start|>` y `<|image_pad|>` en la plantilla Jinja).
-- Modo thinking y plantilla ChatML compatible con `--jinja` de llama.cpp.
-- Generación de texto conversacional en inglés.
+- Generacion de texto conversacional multi-turno en ingles con plantilla ChatML.
+- Investigacion profunda (deep research) y busqueda iterativa como agente.
+- Tool calling y function calling con formato `<tool_call>` JSON, y plantilla de chat compatible con herramientas.
+- Razonamiento de multiples pasos y agentes de investigacion sobre dominio web, cientifico y financiero.
+- Posible modo thinking (plantilla thinking-ready de Qwen3.5).
+- Capacidad image-text-to-text segun los tags del repositorio (la model card incluye macros de vision para imagenes y video en la plantilla).
+- Ejecucion local via GGUF en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Solo idioma ingles declarado.
 
 ## Casos de uso
-- Agentes de investigación web autónomos: el modelo puede descomponer una pregunta compleja en subconsultas, llamar a una API de búsqueda y sintetizar resultados en varias iteraciones, gracias a su ajuste específico sobre allenai/dr-tulu2-web.
-- Asistente de análisis financiero: con datos de allenai/dr-tulu2-finance, es adecuado para resumir informes, comparar métricas entre empresas y responder preguntas de dominio financiero con citas de fuentes.
-- Búsqueda científica asistida: orientado a tareas de FrontierScience-Research y SEAL-0, puede apoyar la revisión de literatura y la extracción de resultados de artículos.
-- Integración en pipelines de RAG con tool calling: el soporte nativo de `<tool_call>` permite conectarlo a buscadores propios, bases de datos vectoriales o APIs internas en flujos de CI/CD o servicios backend.
-- Despliegue local en estaciones de trabajo: la cuantización IQ4_XS de 2,7 GB cabe en GPU de consumo con 8 GB de VRAM o incluso en CPU, permitiendo prototipado offline de agentes de investigación sin depender de la nube.
-- Chat multimodal texto-imagen en escritorio: al conservar los marcadores de visión de Qwen3.5-4B, puede usarse en LM Studio o Jan para consultas sobre capturas o diagramas acompañadas de texto (verificar que el runtime soporte el proyector de visión).
-- Evaluación comparativa de modelos de deep research: útil como referencia ligera (4,5B) frente a modelos de 70B+ en entornos de investigación académica.
+- Investigacion web autonoma: el modelo puede orquestar busquedas iterativas y sintetizar respuestas con citas, adecuado por su entrenamiento en dr-tulu2-web y sus 44,6 en BrowseComp.
+- Revision de literatura cientifica: entrenado con dr-tulu2-science, resulta apto para resumir hallazgos y comparar estudios (39,0 en FrontierScience-Research).
+- Analisis financiero: entrenado con dr-tulu2-finance y 57,8 en FinSearchComp, util para consolidar informes y comparar datos de empresas.
+- Asistente de investigacion en IDE o CLI: integrable via llama.cpp u Ollama para consultas con tool calling dentro de flujos de desarrollo.
+- Despliegue local en entornos con privacidad: al caber en 2,7 GB de GGUF, se ejecuta en estacion de trabajo sin servicios en la nube, util para datos sensibles.
+- Chat con modo thinking y herramientas: integrar la plantilla ChatML con --jinja en servidores propios para agentes de investigacion multi-paso.
+- Automatizacion de QA documental con recuperacion externa: el tool calling permite conectar un recuperador (BM25 o vectorial) y delegar las respuestas al modelo.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks corresponden al modelo base allenai/DR-Tulu2-4B antes de cuantizar, según la model card del repositorio.
+Datos del modelo base allenai/DR-Tulu2-4B (referencia previa a la cuantizacion):
 
 | Benchmark | DR-Tulu2-4B |
-|---|---|
+|---|---:|
 | BrowseComp | 44,6 |
 | BrowseComp-Plus (BM25) | 53,1 |
 | FinSearchComp | 57,8 |
@@ -61,54 +62,52 @@ Los benchmarks corresponden al modelo base allenai/DR-Tulu2-4B antes de cuantiza
 | DeepResearch Bench II (rubric score) | 41,3 |
 | **Media** | **49,3** |
 
-Comparativa de medias del modelo base frente a otros sistemas:
+Comparativa publicada en la model card (media en 10 benchmarks):
 
-| Modelo | Media en 10 benchmarks |
-|---|---|
-| GPT-6.1-sol | 67,9 |
-| GPT-5 | 52,0 |
-| Qwen3.5-397B | 50,2 |
-| **DR-Tulu2-4B** | **49,3** |
-| Nemotron 3 Super | 40,8 |
+| Modelo | Media |
+|---|---:|
+| DR-Tulu2-4B | 49,3 |
 | Tongyi-DR (con summarizer) | 39,6 |
 | Qwen3.5-4B (modelo de partida) | 30,8 |
+| Qwen3.5-397B | 50,2 |
+| Nemotron 3 Super | 40,8 |
+| GPT-5 | 52,0 |
+| GPT-6.1-sol | 67,9 |
 
-No se han publicado resultados de benchmarks específicos de la versión cuantizada IQ4_XS.
+No se han publicado resultados de benchmarks del modelo cuantizado IQ4_XS en la informacion disponible; las cifras anteriores son del modelo base.
 
 ## Requisitos de hardware
-- VRAM estimada para IQ4_XS: aproximadamente 2,5-3 GB para pesos; con KV cache para contexto moderado, entre 3,5 y 5 GB en total.
-- GPU recomendadas: cualquier GPU con 6 GB o más (RTX 3060, RTX 4060, RTX 3070, RTX 4090, A10, L4, A100). Funciona también en CPU con llama.cpp.
-- Cabe en GPU de consumo con holgura: sí, en RTX 3060 6 GB, RTX 4060 8 GB, RTX 4070, RTX 4090 y Apple Silicon con 8 GB unificados.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (mediante servidor compatible con OpenAI de llama.cpp). Las variantes K-quants están en ggufvault/DR-Tulu2-4B-GGUF.
-- Latencia y throughput: no disponibles cifras publicadas; en una RTX 4090 con IQ4_XS se espera decenas de tokens por segundo, pero no hay medición oficial en la información proporcionada.
+- VRAM estimada: el repositorio ocupa 2,7 GB y la variante es IQ4_XS; con contexto amplio y cache KV se estima un uso de pico de aproximadamente 3-5 GB segun la longitud de contexto (no confirmado por el autor).
+- GPU recomendadas: una RTX 4090 (24 GB), A100 (40/80 GB) o H100 para cargas concurrentes; para una sola instancia, una GPU con 6-8 GB es suficiente para el peso IQ4_XS.
+- Consumer GPU: cabe en RTX 3060 12 GB, RTX 3070, RTX 4060 8 GB y superiores; tambien en CPU con llama.cpp si se reduce el contexto.
+- Opciones de despliegue: Ollama, llama.cpp, LM Studio, Jan, Open WebUI (segun la model card); el repositorio es compatible con endpoints y usa flags --jinja.
+- Latencia y throughput: no disponibles en la informacion proporcionada (dependen del hardware y de la cuantizacion IQ4_XS).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Media 10 benchmarks | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (media 10 benchmarks) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DR-Tulu2-4B (este) | 4,54 B | no disponible | 49,3 | Apache 2.0 | Hugging Face (GGUF IQ4_XS) |
-| Qwen3.5-4B (base) | ~4 B | no disponible | 30,8 | Apache 2.0 (heredada) | Hugging Face |
-| Tongyi-DR (con summarizer) | no disponible | no disponible | 39,6 | no disponible | no disponible |
-| Nemotron 3 Super | no disponible | no disponible | 40,8 | no disponible | Hugging Face |
-| Qwen3.5-397B | 397 B | no disponible | 50,2 | Apache 2.0 | Hugging Face |
+| DR-Tulu2-4B (IQ4_XS) | 4,54 B | no disponible | 49,3 (modelo base) | apache-2.0 | GGUF en HF (Ollama/llama.cpp/LM Studio) |
+| Qwen3.5-4B (modelo de partida) | ~4 B | no disponible | 30,8 | no disponible en esta ficha | base en HF |
+| Tongyi-DR | no disponible | no disponible | 39,6 (con summarizer) | no disponible | no disponible |
+| Qwen3.5-397B | 397 B | no disponible | 50,2 | no disponible | no disponible |
+
+Nota: la comparativa usa datos publicados en la model card del modelo base; para el modelo cuantizado no hay cifras propias.
 
 ## Limitaciones y advertencias
-- Sesgos: no hay análisis publicado de sesgos en la información disponible; al derivar de Qwen3.5 y entrenarse sobre corpus web, es esperable sesgo hacia fuentes en inglés y hacia dominios angloparlantes.
-- Alucinación: en tareas de investigación abierta existe riesgo de citar fuentes inexistentes o inventar datos; conviene validar con herramientas externas y citar URLs verificables.
-- Contexto e idioma: solo se declara inglés; la longitud de contexto no está publicada, lo que dificulta planificar tareas agénticas largas.
-- Licencia: Apache 2.0 permite uso comercial, pero es responsabilidad del usuario verificar también las condiciones de los datasets de entrenamiento originales de Ai2.
-- Cuantización: IQ4_XS introduce pérdida de precisión frente al modelo en BF16/FP16; para tareas sensibles se recomienda Q8_0 o volver al modelo base.
-- Multimodalidad: aunque la arquitectura soporta imagen, esta cuantización GGUF no incluye necesariamente el proyector de visión; comprobar compatibilidad antes de asumir capacidades visuales en llama.cpp.
-- Modo thinking: la plantilla de chat incluye etiquetas think de Qwen; los runtimes deben respetar la plantilla Jinja (`--jinja`), o el comportamiento puede degradarse.
-- Producción: el autor del repo es ggufvault (cuantizador tercero), no Ai2; auditar la cuantización antes de desplegarla en entornos críticos.
+- Solo ingles declarado; el rendimiento fuera del ingles no esta garantizado.
+- Sesgos y alucinaciones: no se documentan evaluaciones de sesgo ni de tasa de alucinacion; el uso en investigacion requiere verificacion de fuentes.
+- La cuantizacion IQ4_XS puede degradar ligeramente la precision respecto al modelo en BF16; no hay evaluacion publicada del efecto.
+- No se conoce la longitud de contexto soportada ni su comportamiento en contextos largos.
+- La capacidades image-text-to-text figuran en los tags, pero no hay informacion de rendimiento multimodal ni de soporte en cuantizaciones GGUF; en la practica el pipeline declarado es text-generation.
+- Modo thinking: la model card y la plantilla lo mencionan, pero no se detallan efectos sobre latencia ni calidad.
+- Licencia Apache 2.0: permite uso comercial, pero debe mantenerse la atribucion y el aviso de licencia.
+- Al ser una cuantizacion de terceros (ggufvault), conviene validar la fidelidad frente al modelo original allenai/DR-Tulu2-4B antes de produccion.
 
 ## Enlaces
 - Repositorio Hugging Face: https://huggingface.co/ggufvault/DR-Tulu2-4B-i1-GGUF
+- Repositorio hermano (K-Quants): https://huggingface.co/ggufvault/DR-Tulu2-4B-GGUF
 - Modelo base: https://huggingface.co/allenai/DR-Tulu2-4B
-- Variante K-quants del mismo cuantizador: https://huggingface.co/ggufvault/DR-Tulu2-4B-GGUF
-- Repositorio del cuantizador: https://huggingface.co/ggufvault
-- Modelo original de partida: https://huggingface.co/Qwen/Qwen3.5-4B
+- Linaje upstream: https://huggingface.co/Qwen/Qwen3.5-4B
+- Datasets: https://huggingface.co/datasets/allenai/dr-tulu2-web, https://huggingface.co/datasets/allenai/dr-tulu2-science, https://huggingface.co/datasets/allenai/dr-tulu2-finance
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset de investigación web: allenai/dr-tulu2-web (Hugging Face)
-- Dataset científico: allenai/dr-tulu2-science (Hugging Face)
-- Dataset financiero: allenai/dr-tulu2-finance (Hugging Face)

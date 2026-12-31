@@ -2,103 +2,98 @@
 
 ## Resumen
 
-ashLM-sft es un modelo de conversación en inglés entrenado desde cero por Anurag (@oganuragmaurya). Se trata de la versión intermedia del proyecto ashLM: ha pasado por preentrenamiento y ajuste supervisado (SFT), pero todavía no por la fase de refuerzo (RL) sobre matemáticas de primaria, que sí incorpora el modelo final ashLM. El modelo base es justanurag/ashLM-base y la arquitectura es un transformer pre-norm de diseño propio con 26 capas, anchura 1664 (13 cabezas de 128) y vocabulario de 32.768 tokens BPE propio.
+ashLM-sft es un modelo de lenguaje conversacional de aproximadamente 1.680 millones de parametros (918 millones en matrices de pesos) entrenado desde cero por Anurag (@oganuragmaurya). Se trata de la version intermedia del proyecto ashLM: el checkpoint posterior al ajuste supervisado (SFT) pero anterior al refinamiento por refuerzo (RL) sobre matematicas de primaria. El modelo resuelve generacion de texto en ingles con soporte para uso de herramientas (tool calling), en concreto una calculadora para aritmetica y conteo de letras.
 
-El repo pesa 5,2 GB y el modelo declara 1.681.786.938 parámetros totales (unos 918 millones en matrices de pesos y 1,68 mil millones incluyendo las tablas de embedding). El contexto máximo es de 2.048 tokens. Es relevante como ejemplo reproducible de un pipeline completo (preentrenamiento + SFT con hasta 925.000 conversaciones) ejecutado con unos 160 dólares de tiempo de GPU en un único nodo de 8 GPUs H200, y como caso práctico de uso de Muon + AdamW junto a técnicas de atención por ventana deslizante.
+Su relevancia radica en que es un ejercicio de entrenamiento completo y reproducible con un presupuesto de unos 160 dolares de GPU en un nodo de 8 GPU, con codigo propio disponible en GitHub que no depende de `transformers`. La arquitectura es un transformer pre-norm con RoPE, QK-norm, MLP con activacion ReLU², atencion de ventana deslizante y embeddings de valor, con un tokenizador BPE propio de 32.768 tokens y una longitud de contexto de 2.048 tokens.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer pre-norm con RoPE, QK-norm, MLP ReLU², sliding-window attention (3 capas cortas de 512 tokens, luego 1 capa full), value embeddings, residual lambdas, embeddings sin atar y logit soft-cap |
-| Parámetros totales | 1.681.786.938 (aproximadamente 918M en matrices de pesos; 1,68B incluyendo embeddings) |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer pre-norm con RoPE, QK-norm, MLP ReLU², atencion de ventana deslizante (3 capas cortas de 512 tokens y 1 completa), embeddings de valor, residual lambdas, embeddings no atados y logit soft-cap |
+| Parametros totales | 1.681.786.938 (918 millones en matrices de pesos, resto en tablas de embedding) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantización | no disponible (los pesos se publican en fp32/bf16; no se documentan cuantizaciones) |
-| Idiomas soportados | inglés |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, matrices en fp32 y embeddings en bf16), `config.json`, `tokenizer.tiktoken` |
+| Formato de pesos | safetensors (`model.safetensors` con matrices en fp32 y embeddings en bf16), `config.json`, `tokenizer.tiktoken` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un transformer pre-norm con normalización por query/key (QK-norm), atención por ventana deslizante en 3 de cada 4 capas (512 tokens en las capas cortas y ventana completa en la cuarta), value embeddings, lambdas residuales, embeddings de entrada y salida sin atar, logit soft-cap y tokenizador BPE propio de 32.768 tokens. No es MoE ni híbrido SSM: es un transformer denso de 26 capas.
+El modelo tiene 26 capas de 1.664 de ancho con 13 cabezas de 128 dimensiones. La atencion combina ventana deslizante con capas completas: tres capas cortas de 512 tokens seguidas de una capa de atencion completa. Incorpora QK-norm, activacion ReLU² en el MLP, embeddings de valor en lugar de los estandar, residual lambdas y logit soft-cap. Los embeddings de entrada y salida no estan atados. El tokenizador es un BPE propio de 32.768 tokens.
 
-El entrenamiento consta de dos fases documentadas: (1) preentrenamiento con 7,35B tokens de ClimbMix, aproximadamente 8 tokens por parámetro, durante 7.007 pasos en 181 minutos sobre 8 GPU H200, usando Muon y AdamW, con una pérdida de validación final de 0,699 bits por byte; y (2) SFT sobre unas 925.000 conversaciones que combinan SmolTalk (chat general), MMLU auxiliary train y ARC (opción múltiple), GSM8K (matemáticas con herramienta calculadora), tareas sintéticas de ortografía y aritmética, y conversaciones sobre la identidad del modelo. Se realizó una segunda pasada breve para recuperar la identidad, que se había degradado. El diseño sigue la línea de nanochat de Andrej Karpathy, aunque el código se escribió desde cero.
+El entrenamiento consta de dos fases documentadas en este checkpoint. El preentrenamiento uso 7.35 mil millones de tokens de ClimbMix (unos 8 tokens por parametro), en 7.007 pasos durante 181 minutos en 8 GPU H200 con el optimizador Muon combinado con AdamW, alcanzando una perdida de validacion final de 0.699 bits por byte. Despues se aplico SFT con unas 925.000 conversaciones procedentes de SmolTalk (chat general), MMLU auxiliar y ARC (opcion multiple), GSM8K (matematicas con herramienta de calculadora), tareas sinteticas de ortografia y aritmetica, y conversaciones sobre la identidad del modelo. Una segunda pasada corta restauro la identidad de ashLM, que se habia diluido. El diseno sigue el proyecto nanochat de Andrej Karpathy, con codigo escrito desde cero.
 
 ## Capacidades
 
-- Generación de texto en inglés con formato de chat (roles usuario/asistente).
-- Razonamiento básico de matemáticas de primaria cuando se le da acceso a la herramienta calculadora.
-- Uso de herramientas (tool calling) limitado a una calculadora que hace aritmética y conteo de letras.
-- Tareas de opción múltiple (MMLU, ARC) con acierto superior al azar (25 %).
-- Conteo de letras en palabras ("cuántas r tiene strawberry") y aritmética directa.
-- Identidad estable: en 26 de 28 muestras se identifica como ashLM, hecho por Anurag.
-- No dispone de visión, audio, modo de razonamiento extendido ni capacidades multilingües.
+- Generacion de texto conversacional en ingles con seguimiento de turnos.
+- Razonamiento basico y respuesta a preguntas de opcion multiple (ARC, MMLU).
+- Aritmetica y conteo de letras mediante una herramienta de calculadora invocada por el propio modelo.
+- Soporte de tool calling: el motor del proyecto ejecuta la calculadora cuando el modelo la llama.
+- Ortografia y tareas sinteticas de conteo de caracteres con alta precision (98,4% en spelling bee).
+- Identidad propia: se identifica como ashLM, hecho por Anurag, en 26 de 28 respuestas muestreadas.
+- Multi-step reasoning limitado: soporta cadenas cortas de razonamiento, sin modo thinking explicito documentado.
+- No dispone de vision, audio ni capacidades multimodales.
 
 ## Casos de uso
 
-- Prototipado de chatbots de laboratorio: el modelo funciona como base educativa para probar pipelines de chat, tokenización y SFT sin depender de transformers.
-- Evaluación de técnicas de entrenamiento: sirve para reproducir el efecto de Muon frente a AdamW, ventanas deslizantes y QK-norm en modelos pequeños.
-- Generación de preguntas de opción múltiple: acierta 65,6 % en ARC-Easy y 53,2 % en ARC-Challenge, útil como generador de ejercicios en entornos controlados.
-- Tareas de aritmética asistida: con la calculadora integrada resuelve el 99,8 % de operaciones directas y problemas de palabras como "14 bolígrafos a 3 dólares", aunque GSM8K cae al 13,9 %.
-- Investigación sobre tool calling en modelos pequeños: permite estudiar cómo un modelo de menos de 1.000M de pesos activa una herramienta y formatea la llamada.
-- Educación sobre seguridad y alineación: al no tener entrenamiento de rechazo, sirve como caso de estudio de comportamiento no alineado en un entorno aislado y controlado.
+- Asistente de calculo en aplicaciones educativas: el modelo invoca la herramienta de calculadora para resolver operaciones aritmeticas y problemas de matematicas de primaria, lo que evita errores de calculo propios de un modelo de este tamano.
+- Chatbot de proposito general en ingles: puede gestionar conversaciones multi-turno dentro de su ventana de 2.048 tokens para tareas de chat cotidiano, aprovechando el entrenamiento con SmolTalk.
+- Prototipado de agentes con tool calling: sirve como banco de pruebas para pipelines de function calling en un modelo pequeno y de bajo coste, ejecutable en una sola GPU.
+- Educacion y evaluacion de modelos: util como referencia reproducible de entrenamiento desde cero con Muon y SFT, para estudiar el efecto del RL en la mejora de GSM8K (13,9% a 17,4%).
+- Generacion de respuestas a preguntas de opcion multiple: util en tareas de evaluacion academica o generacion de cuestionarios en ingles, con un rendimiento por encima del azar en ARC y MMLU.
+- Despliegue en entornos con recursos limitados: al pesar unos 5,2 GB en el repositorio y tener 1,68B de parametros, puede ejecutarse en GPU de consumo o CPU mediante el codigo del proyecto, para demos locales de chat.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre conjuntos completos de test con decodificación greedy:
+Resultados sobre conjuntos de test completos con decodificacion greedy, comparados con la version final tras RL:
 
 | Test | ashLM-sft (este modelo) | ashLM (tras RL) |
 |---|---|---|
-| GSM8K (1.319 problemas, con calculadora) | 13,9 % | 17,4 % |
-| ARC-Easy | 65,6 % | 65,9 % |
-| ARC-Challenge | 53,2 % | 53,2 % |
-| MMLU | 37,6 % | 37,8 % |
-| Spelling bee ("cuántas r en strawberry") | 98,4 % | 98,6 % |
-| Aritmética ("17 * 23") | 99,8 % | 99,9 % |
+| GSM8K (1.319 problemas, con calculadora) | 13,9% | 17,4% |
+| ARC-Easy | 65,6% | 65,9% |
+| ARC-Challenge | 53,2% | 53,2% |
+| MMLU | 37,6% | 37,8% |
+| Spelling bee ("cuantas r tiene strawberry") | 98,4% | 98,6% |
+| Aritmetica ("cuanto es 17 * 23") | 99,8% | 99,9% |
 
-Como referencia, el azar rinde 25 % en ARC y MMLU. No se han publicado resultados de benchmarks comparativos con modelos de terceros en la información disponible.
+El azar en ARC y MMLU es del 25%. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 5,2 GB con pesos en fp32/bf16; la inferencia en bf16 requiere aproximadamente 3,5-4 GB de VRAM (1,68B parámetros a 2 bytes más overhead), y en fp32 en torno a 7 GB.
-- GPU recomendadas: cualquier GPU con 8 GB o más (RTX 3070, RTX 4060 Ti, RTX 4090, A10, L4). El proyecto se entrenó sobre 8×H200, pero la inferencia cabe en tarjetas consumer.
-- En CPU funciona mediante el backend de PyTorch attention; con Linux y GPU utiliza FlashAttention-3.
-- Opciones de despliegue: exclusivamente mediante el código del proyecto (`ashlm`, `scripts.chat_cli`, `ashlm.engine.Engine`). No es compatible con `transformers`, vLLM, llama.cpp, Ollama ni TGI porque la arquitectura es propia.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 1,68B de parametros en bf16/fp32 el peso ronda los 3,4-6,7 GB segun precision, mas overhead de atencion para 2.048 tokens.
+- GPU recomendadas: el entrenamiento se realizo en 8 GPU H200; para inferencia no se especifican modelos concretos.
+- Cabe en GPU de consumo: si, por tamano (1,68B), aunque no hay datos publicados de rendimiento en tarjetas concretas como RTX 4090.
+- Opciones de despliegue: el proyecto proporciona su propio motor (`ashlm.engine.Engine`) y CLI de chat (`scripts.chat_cli`); usa FlashAttention-3 en GPU Linux y cae a atencion PyTorch en Mac o CPU. No es compatible con `transformers`, vLLM, llama.cpp, Ollama ni TGI segun la model card.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Compatibilidad |
-|---|---|---|---|---|---|
-| ashLM-sft | 1,68B (918M en pesos) | 2.048 | inglés | Apache 2.0 | Código propio (no transformers) |
-| ashLM (final) | 1,68B | 2.048 | inglés | Apache 2.0 | Código propio |
-| ashLM-base | 1,68B | 2.048 | inglés | Apache 2.0 | Código propio |
-| Modelos tipo SmolLM2-1.7B | 1,7B | 8.192-16.384 (hasta 30K con RoPE) | inglés y multilingüe | Apache 2.0 | transformers, llama.cpp, vLLM |
+| Modelo | Parametros | Contexto | Licencia | Despliegue |
+|---|---|---|---|---|
+| ashLM-sft | 1,68B (918M en pesos) | 2.048 | Apache 2.0 | Codigo propio ashLM |
+| ashLM (tras RL) | 1,68B | 2.048 | Apache 2.0 | Codigo propio ashLM |
+| ashLM-base | 1,68B | 2.048 | Apache 2.0 | Codigo propio ashLM |
 
-La comparativa con terceros es meramente informativa: no hay benchmarks públicos cruzados en la información proporcionada. La principal diferencia con modelos equivalentes de tamaño similar es la ausencia de soporte en el ecosistema estándar de transformers.
+No se dispone de datos comparativos con modelos de terceros de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo pequeño: comete errores de hechos y de razonamiento con frecuencia y se inventa contenidos con seguridad.
-- Solo inglés y contexto de 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- No tiene entrenamiento de seguridad ni de rechazo; no debe usarse donde una respuesta dañina pueda causar perjuicio.
-- La herramienta calculadora solo hace aritmética y conteo de letras; no cubre otras operaciones.
-- No compatible con `transformers`, vLLM, llama.cpp ni herramientas estándar de cuantización; el despliegue requiere el repositorio del proyecto.
-- Licencia Apache 2.0 permisiva para uso comercial, pero los datasets de entrenamiento tienen licencias propias (ClimbMix MIT, SmolTalk Apache 2.0, MMLU MIT, GSM8K MIT, ARC CC BY-SA 4.0) y conviene verificar compatibilidad si se redistribuye.
-- Precisión baja en matemáticas de palabras (13,9 % en GSM8K), aunque con operaciones directas ronda el 99,8 %.
-- Solo 0 descargas y 0 likes en Hugging Face en el momento de la ficha, lo que indica ausencia de validación comunitaria.
+- Modelo pequeno: comete errores factuales y de razonamiento con frecuencia y alucina con seguridad.
+- Solo ingles y contexto de 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Sin entrenamiento de seguridad ni de rechazo: no debe usarse en escenarios donde una respuesta danina pueda causar perjuicio.
+- La herramienta de calculadora solo realiza aritmetica y conteo de letras.
+- No es compatible con `transformers`: requiere el codigo del proyecto ashLM para ejecutarse.
+- Licencia Apache 2.0 permite uso comercial, pero los datos de entrenamiento incluyen ARC (CC BY-SA 4.0), lo que conviene revisar en despliegues comerciales.
+- Riesgo de alucinacion alto en MMLU (37,6%) y GSM8K (13,9%), muy por debajo de modelos de mayor escala.
 
 ## Enlaces
 
-- Modelo: https://huggingface.co/justanurag/ashLM-sft
-- Modelo final con RL: https://huggingface.co/justanurag/ashLM
-- Modelo base: https://huggingface.co/justanurag/ashLM-base
-- Código: https://github.com/justanuragmaurya/ashLM
-- Autor en X: https://x.com/oganuragmaurya
-- Inspiración: https://github.com/karpathy/nanochat
+- Hugging Face: https://huggingface.co/justanurag/ashLM-sft
+- Modelo final tras RL: https://huggingface.co/justanurag/ashLM
+- Modelo base preentrenado: https://huggingface.co/justanurag/ashLM-base
+- Codigo: https://github.com/justanuragmaurya/ashLM
+- Perfil del autor: https://x.com/oganuragmaurya
 - Dataset ClimbMix: https://huggingface.co/datasets/karpathy/climbmix-400b-shuffle
-- Dataset SmolTalk: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
-- Dataset MMLU: https://huggingface.co/datasets/cais/mmlu
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset ARC: https://huggingface.co/datasets/allenai/ai2_arc
+- Proyecto nanochat: https://github.com/karpathy/nanochat

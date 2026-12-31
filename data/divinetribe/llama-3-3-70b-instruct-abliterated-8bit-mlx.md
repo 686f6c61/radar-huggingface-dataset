@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Llama-3.3-70B-Instruct-abliterated-8bit-mlx es una cuantizacion en 8 bits, en formato MLX, del modelo huihui-ai/Llama-3.3-70B-Instruct-abliterated, que a su vez deriva del Llama-3.3-70B-Instruct de Meta. El autor de esta publicacion es divinetribe, y el objetivo es ofrecer una version "abliterated" (sin los mecanismos de rechazo habituales) del modelo de 70.000 millones de parametros, optimizada para ejecutarse en Apple Silicon mediante la libreria MLX y mlx-lm.
+Llama-3.3-70B-Instruct-abliterated-8bit-mlx es una cuantización en 8 bits del modelo huihui-ai/Llama-3.3-70B-Instruct-abliterated, publicada por el usuario divinetribe y empaquetada en el formato MLX para ejecución local en hardware Apple Silicon. El modelo original deriva de Llama 3.3 70B Instruct de Meta, al que se le ha aplicado la técnica de "abliteración" (eliminación de direcciones de rechazo en los pesos), lo que elimina buena parte de las barreras de rechazo del modelo Instruct original. Esta versión añade una cuantización a 8 bits y el formato MLX, orientado a MacBooks y equipos con chip Apple serie M.
 
-La variante abliterated elimina, mediante tecnicas de edicion de pesos, la direccion de representacion asociada al rechazo, lo que reduce las negativas del modelo ante peticiones sensibles. Esta cuantizacion a 8 bits busca hacer viable la inferencia local en equipos Mac con memoria unificada, manteniendo un compromiso entre calidad y consumo de memoria.
+Resuelve un caso de uso muy concreto: ejecutar un modelo de 70B parámetros sin censura editorial en una máquina Apple Silicon, sin necesidad de GPUs NVIDIA ni de infraestructura en la nube. El repo ocupa 75 GB, coherente con un 70B en 8 bits más ficheros auxiliares, y está disponible bajo licencia Llama 3.3 Community License. Es relevante ahora porque demuestra que modelos de 70B cuantizados en 8 bits son viables en equipos de escritorio de gama alta con memoria unificada de 96 GB o más, y porque el ecosistema MLX (mlx-lm) ha madurado lo suficiente como para soportar modelos de este tamaño de forma nativa.
 
-Es relevante para desarrolladores e investigadores que trabajan con modelos locales en macOS, que necesitan un modelo grande con capacidad conversacional multilingue (ocho idiomas declarados) y que requieren control sobre el comportamiento de rechazo para tareas de investigacion, redaccion o analisis sin filtros restrictivos. La licencia es la Llama 3.3 Community License.
+La ficha describe la versión cuantizada y su linaje; los datos de arquitectura y entrenamiento corresponden al modelo base Llama 3.3 70B de Meta, ya que el repo no aporta detalles adicionales sobre el proceso de abliteración ni de cuantización más allá de lo indicado en los tags.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Llama 3.3), decodificador autoregresivo; derivado del Llama-3.3-70B-Instruct |
-| Parametros totales | 70B (segun la nomenclatura del modelo base; el recuento de parametros del repo no esta verificado) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (Llama 3.3, segun el modelo base) |
+| Parametros totales | 70B (segun el nombre y el modelo base; recuento no verificado en el repo) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | 8 bits en formato MLX |
+| Tipos de cuantizacion | 8-bit (MLX), segun el nombre del repo |
 | Idiomas soportados | en, fr, it, pt, hi, es, th, de |
-| Licencia | llama3.3 (Llama 3.3 Community License Agreement) |
-| Formato de pesos | safetensors (formato MLX, libreria mlx-lm) |
+| Licencia | llama3.3 (Llama 3.3 Community License) |
+| Formato de pesos | safetensors para MLX (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion a 8 bits del checkpoint huihui-ai/Llama-3.3-70B-Instruct-abliterated, que a su vez parte de Llama-3.3-70B-Instruct de Meta. La arquitectura base es un transformer de tipo decodificador con 70.000 millones de parametros, orientado a generacion de texto y conversacion. La cuantizacion a 8 bits se realiza en formato MLX, pensado para ejecucion nativa en Apple Silicon (chips M1/M2/M3/M4) con memoria unificada, y se consume mediante la libreria mlx-lm.
+El modelo base es Llama 3.3 70B Instruct de Meta, un transformer decoder-only denso de 70.000 millones de parámetros con atención por grupos (GQA) y una ventana de contexto que la documentación de Meta sitúa en 128.000 tokens (dato no incluido en la información proporcionada en este repo, por lo que no se afirma como verificado aquí). Sobre ese modelo, huihui-ai aplicó abliteración, una técnica que identifica la dirección de activación asociada al comportamiento de rechazo y la proyecta fuera de los pesos, reduciendo la tendencia del modelo a negarse a responder. Posteriormente, divinetribe cuantizó los pesos a 8 bits y los convirtió al formato MLX para su uso con mlx-lm en Apple Silicon.
 
-El proceso de "abliteration" consiste en identificar y suprimir la direccion de activacion asociada al comportamiento de rechazo en los pesos del modelo, de modo que este deja de negarse sistematicamente ante determinadas peticiones. No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento original de Llama 3.3 (numero de tokens, composicion), ni sobre si el proceso de abliteration incluyo ajuste posterior con RLHF, DPO o fine-tuning supervisado. Tampoco se documentan innovaciones tecnicas adicionales mas alla de la cuantizacion y la edicion de pesos mencionada.
+El repositorio no documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos pertenecen al modelo Instruct original de Meta y no se reproducen en la model card de esta cuantización. Tampoco se detalla el método exacto de cuantización (por ejemplo, si es group-wise, con qué tamaño de grupo o si se calibró con un dataset concreto). Lo que sí queda claro por los tags es que se trata de una cuantización de 8 bits pensada para ejecución on-device en MacBooks con Apple Silicon, con el objetivo de reducir el espacio en memoria y hacer viable un 70B en un equipo de escritorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento general y comprension de instrucciones complejas.
-- Generacion y analisis de codigo (heredado de Llama 3.3 Instruct).
-- Matematicas y resoluciedad de problemas de varios pasos.
-- Capacidades multilingues en ocho idiomas declarados: ingles, frances, italiano, portugues, hindi, espanol, tailandes y aleman.
-- Comportamiento sin filtros de rechazo ("uncensored"/"abliterated") para peticiones que el modelo original rechazaria.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, uso de agentes, vision, audio ni modo de pensamiento ("thinking").
+- Generación de texto y conversación multi-turno en modo instruct.
+- Razonamiento, matemáticas y generación de código heredados del modelo base Llama 3.3 70B Instruct.
+- Multilingüe: inglés, francés, italiano, portugués, hindi, español, tailandés y alemán (según los idiomas declarados en la card).
+- Comportamiento "uncensored": la abliteración reduce los rechazos del modelo Instruct original, lo que permite respuestas más directas ante temáticas que el modelo base suele declinar.
+- Ejecución local en Apple Silicon mediante mlx-lm, sin dependencia de CUDA ni de servicios en la nube.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada (se heredaría del modelo base, pero el repo no lo documenta).
+- Capacidades de visión, audio o modo "thinking": no disponibles; el pipeline es text-generation.
 
 ## Casos de uso
 
-- Investigacion academica sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo, comparando respuestas frente a la version original oficial y analizando sesgos y riesgos.
-- Evaluacion de cuantizaciones en Apple Silicon: sirve como caso de prueba para medir perdida de calidad de la cuantizacion a 8 bits en MLX frente al modelo en precision completa, mediante benchmarks propios.
-- Redaccion y creacion de contenido sin restricciones editoriales: para autores que necesitan borradores sobre temas sensibles (ficcion, narrativa de conflicto, temas legales) sin negativas del modelo, en un entorno local.
-- Procesamiento y resumen de documentos largos multilingues: con soporte para ocho idiomas y ventana de contexto (longitud no disponible), util para equipos que trabajan con documentacion tecnica o legal en varios idiomas.
-- Desarrollo de asistentes locales en macOS: integrable via mlx-lm en aplicaciones de escritorio que requieren privacidad de datos, sin depender de APIs externas.
-- Generacion de codigo en entornos de desarrollo local: puede usarse como asistente de programacion en editores que soportan modelos locales, aprovechando la memoria unificada de los Mac.
-- Analisis de conversaciones y extraccion de informacion: con capacidad conversacional multi-turno, adecuado para pipelines de analisis de texto donde se necesita un modelo grande sin filtros excesivos.
+- Investigación de seguridad y red-teaming de modelos: el modelo permite estudiar comportamientos que el Instruct original bloquea, útil para analizar sesgos, jailbreaks y dinámicas de rechazo en un entorno local y controlado.
+- Evaluación de cuantización en Apple Silicon: sirve para medir la degradación de calidad de un 70B al pasar a 8 bits MLX frente al modelo original, con benchmarks propios en tareas de generación y razonamiento.
+- Generación de texto creativo sin filtros editoriales: escritura de ficción, guiones o contenido que el modelo base rechazaría por sus políticas de seguridad, ejecutado íntegramente en local.
+- Desarrollo y prueba de pipelines de agentes en Mac: con 70B de capacidad y ejecución on-device, se pueden prototipar flujos multi-paso y de tool calling sin coste de API ni envío de datos a terceros.
+- Procesamiento de documentos confidenciales: al ejecutarse en local, el modelo puede resumir, extraer y transformar texto sensible sin que los datos salgan del equipo.
+- Asistencia de código en local: generación y revisión de código en un entorno de desarrollo con memoria unificada amplia, útil para equipos que no pueden usar GPUs dedicadas.
+- Traducción y generación multilingüe: cubre los ocho idiomas declarados, con especial utilidad para español, francés, italiano y portugués en contextos europeos.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada en la informacion proporcionada; el tamano del repositorio es de 75,0 GB, lo que orienta sobre el espacio en disco necesario para los pesos en 8 bits.
-- GPU recomendadas: no disponible; el modelo esta orientado a Apple Silicon (macOS) con memoria unificada mediante MLX, segun las etiquetas del repositorio (apple-silicon, macbook, on-device).
-- Cabe en consumer GPU: no se documenta soporte para GPU consumer NVIDIA en esta publicacion; el formato es MLX, especifico de Apple. Se requiere un Mac con memoria unificada suficiente, aunque no se proporcionan cifras exactas.
-- Opciones de despliegue: mlx-lm (libreria declarada del modelo); otras opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este checkpoint concreto.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: el repo ocupa 75 GB en disco; un 70B en 8 bits requiere aproximadamente 70-75 GB de memoria para cargar los pesos, más overhead de contexto y KV cache. No hay estimaciones oficiales en la información proporcionada.
+- GPU recomendadas: hardware Apple Silicon con memoria unificada amplia (Mac Studio o MacBook Pro con 96 GB o más) para cargar el modelo completo. No es compatible de forma nativa con GPUs NVIDIA al estar en formato MLX.
+- ¿Cabe en consumer GPU? En GPUs NVIDIA de consumo, no en formato MLX; en Apple Silicon de gama alta (memoria unificada de 96 GB o superior), sí es viable.
+- Opciones de despliegue: mlx-lm (librería declarada en el repo). Otras opciones como vLLM, llama.cpp, Ollama o TGI no están documentadas para este formato en la información proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| divinetribe/Llama-3.3-70B-Instruct-abliterated-8bit-mlx | 70B | no disponible | 8 bits MLX | llama3.3 | Apple Silicon (MLX) |
-| huihui-ai/Llama-3.3-70B-Instruct-abliterated | 70B | no disponible | no disponible | llama3.3 | no disponible |
-| Llama-3.3-70B-Instruct (Meta) | 70B | no disponible en esta ficha | no disponible | llama3.3 | multiplataforma |
+| divinetribe/Llama-3.3-70B-Instruct-abliterated-8bit-mlx (este) | 70B | no disponible | MLX 8-bit | llama3.3 | Hugging Face, 3686 descargas |
+| huihui-ai/Llama-3.3-70B-Instruct-abliterated (base) | 70B | no disponible | safetensors (sin cuantizar) | llama3.3 | Hugging Face |
+| Llama 3.3 70B Instruct (Meta) | 70B | 128K (según documentación de Meta) | safetensors, GGUF (comunidad) | llama3.3 | Hugging Face, llama.com |
+| Otras cuantizaciones MLX de 70B (comunidad) | 70B | no disponible | MLX 4/6/8-bit | llama3.3 | Hugging Face |
+
+La comparativa se limita a lo verificable: el modelo base sin cuantizar y el Instruct original. No se dispone de datos de benchmarks para comparar rendimiento numérico entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido danino, ilegal o eticamente problemático sin advertir; debe usarse con supervision y en entornos controlados.
-- Riesgo de alucinacion: como cualquier LLM, puede inventar datos; la ausencia de filtros no reduce este riesgo.
-- La informacion disponible no detalla el contexto maximo soportado ni el impacto exacto de la cuantizacion a 8 bits sobre la calidad.
-- Restricciones de licencia: la Llama 3.3 Community License exige mostrar "Built with Llama" y mantener la atribucion; si el producto supera 700 millones de usuarios activos mensuales, se requiere licencia adicional de Meta.
-- El modelo base es un derivado de terceros (huihui-ai), por lo que la trazabilidad del proceso de abliteration no esta documentada en la informacion proporcionada.
-- Compatibilidad limitada a entornos Apple Silicon con MLX; no se documenta despliegue en otras plataformas.
-- No se documentan capacidades de tool calling, agentes o vision, por lo que no deben asumirse en produccion.
+- La abliteración elimina direcciones de rechazo, lo que puede degradar la calidad general del modelo y aumentar la probabilidad de respuestas problemáticas o inseguras. No se han publicado evaluaciones que cuantifiquen esa degradación.
+- Riesgo de alucinación: como cualquier Llama 3.3 70B, el modelo puede inventar datos; la cuantización a 8 bits puede acentuar ligeramente este efecto.
+- Restricciones de licencia: Llama 3.3 Community License exige mostrar "Built with Llama" en productos y documentación, incluir "Llama" al inicio del nombre de modelos derivados, y solicitar licencia a Meta si el producto supera 700 millones de usuarios mensuales activos. El uso debe cumplir la Acceptable Use Policy de Meta.
+- El modelo está en formato MLX, por lo que no se ejecuta directamente en GPUs NVIDIA sin reconversión.
+- El repositorio tiene 75 GB; la descarga y el almacenamiento requieren espacio considerable.
+- No se documentan parámetros de cuantización (tamaño de grupo, calibración), lo que dificulta reproducir o auditar la pérdida de calidad.
+- El alcance del recuento de parámetros no está verificado en el repo; los 70B provienen del nombre y del modelo base.
+- Idiomas: aunque se declaran ocho, el rendimiento en tailandés o hindi puede ser inferior al de inglés; no hay datos de evaluación por idioma en la información proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/divinetribe/Llama-3.3-70B-Instruct-abliterated-8bit-mlx
-- Modelo base en Hugging Face: https://huggingface.co/huihui-ai/Llama-3.3-70B-Instruct-abliterated
-- Documentacion de Llama: https://www.llama.com/docs/overview
-- Politica de uso aceptable de Llama 3.3: https://www.llama.com/llama3_3/use-policy
+- Repositorio en Hugging Face: https://huggingface.co/divinetribe/Llama-3.3-70B-Instruct-abliterated-8bit-mlx
+- Modelo base abliterado: https://huggingface.co/huihui-ai/Llama-3.3-70B-Instruct-abliterated
+- Documentación de Llama: https://www.llama.com/docs/overview
 - Descarga de Llama: https://www.llama.com/llama-downloads
+- Política de uso aceptable de Llama 3.3: https://www.llama.com/llama3_3/use-policy

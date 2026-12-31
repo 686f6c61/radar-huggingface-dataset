@@ -2,111 +2,102 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Plato-v3-Duplex es un adaptador LoRA (PEFT) sobre el modelo base `smoothovalrock/Qwen4-35B-A3B-Plato-v3` (variante Heretic del Qwen4-35B-A3B), desarrollado por Clifford Swartz (usuario `smoothovalrock`). Convierte el modelo de texto en un "Thinker" de voz full-duplex con resolución temporal de 80 ms (12,5 Hz), capaz de gestionar barge-in a mitad de frase y ejecución de herramientas en modo "Gear-2" a 500+ tokens por segundo mediante decodificación especulativa con un borrador `DFlash2`.
+Qwen4-35B-A3B-Plato-v3-Duplex es un adaptador de audio a audio (pipeline `audio-to-audio`) derivado del modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario smoothovalrock (Clifford Swartz). Convierte el tronco Qwen4-35B-A3B en un "Thinker" de interaccion de voz full-duplex con pasos de 80 ms (12,5 Hz), deteccion de barge-in en menos de 40 ms y ejecucion silenciosa de herramientas a mas de 500 tok/s mediante el cabezal especulativo DFlash2 en modo "Gear-2" dentro del runtime JAC (jac-rs).
 
-El problema que resuelve es la latencia y la gestión de turnos en agentes de voz: integra un codificador de ASR streaming preextraído (`nvidia/nemotron-3.5-asr-streaming-0.6b`, 16 kHz a 80 ms), un proyector de audio, una fusión de canal de usuario causal de 38 frames, una cabeza de cesión de audio (`CausalAudioYieldHead`) y un TTS streaming (`kokoro-v1.0.onnx` a 24 kHz). Todo ello se ejecuta dentro del runtime nativo `jac-rs` (JAC) sobre Windows 11 (CUDA/HIP) y Linux (ROCm/CUDA).
+El artefacto principal es un adaptador LoRA de rango 64 en formato GGUF v3 (`lora-Plato-Duplex-ASR-Rank64-Qwen4-35B-A3B.gguf`, 203 MiB) cargable con `--lora` en llama.cpp sobre cualquier GGUF de Qwen4-35B-A3B, acompanado de un checkpoint PEFT canonico, un delta de tronco sin recuantizacion y un bundle de runtime que incluye el tronco MoE empaquetado, el cabezal de borrador DFlash2, el tokenizador Qwen4, un encoder ASR Nemotron extraido, un sintetizador TTS Kokoro y cabezales de proyeccion de audio.
 
-Es relevante por su enfoque de distilación eficiente y perfil bajo de VRAM: el tronco MoE cuantizado (`plato_v3_duplex_iq3xxs.q4iq`, 15,2 GB) cabe en unos 14,2 GiB de VRAM, y el shard de Per-Layer Embedding de 20B se mantiene en RAM del sistema sin consumir VRAM. La arquitectura subyacente es Qwen4-35B-A3B, un MoE con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token.
+Su relevancia radica en que propone un pipeline completo de agente de voz de baja latencia (ASR en streaming, fusion de canal de usuario causal, deteccion de barge-in y TTS) sobre un modelo MoE de 35B con 3B activos, pensado para ejecutarse en GPUs de consumo de 24 GB como RTX 3090, 4090 o 5090, o AMD RX 7900 XTX. El repositorio ocupa 20,5 GB y la licencia es `mitnc-1.0` (MIT + No Claude) para los deltas propios, mientras que los pesos base de Qwen siguen bajo Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen4-35B-A3B) + adaptador LoRA PEFT + modulos de audio (AudioProjector, UserChannelFusion causal, CausalAudioYieldHead, ASR FastConformer, TTS Kokoro ONNX) |
-| Parametros totales | 35B (modelo base) + delta LoRA de 1,3 GB; AudioProjector 6,3M; LoRA de ASR rank-64 con 53,2M en 250 matrices del tronco |
-| Parametros activos | ~3B (A3B, modelo base) |
+| Arquitectura | MoE derivada de Qwen4-35B-A3B (tag `qwen4_moe`), con tronco hibrido que incluye tensores `ssm_beta_alpha`; adaptador LoRA de rango 64 sobre el tronco |
+| Parametros totales | 35B (segun nomenclatura del modelo base); el adaptador LoRA tiene 53,2M parametros en 250 matrices del tronco (rango 64) y el AudioProjector 6,3M |
+| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ3_XXS (`iq3xxs.q4iq`), IQ4_XS (Heretic UD), Q4_K_M (UD), Q8 (cabeza borrador `dflash2_plato_v4_q8.q4iq`), delta en safetensors sin cuantizar |
-| Idiomas soportados | no disponible (el entrenamiento y validacion documentados son en ingles: LibriSpeech y EmiliaDuplex-Compact) |
-| Licencia | MITNC-1.0 ("MIT + No Claude") para deltas, cuantizacion, RL, abliteration, evaluaciones y model card; los pesos base upstream (`Qwen/Qwen4-35B-A3B`) permanecen Apache-2.0 |
-| Formato de pesos | PEFT (adapter), safetensors (`plato_v3_duplex_delta.safetensors`), ONNX (`kokoro-v1.0.onnx`), GGUF parcheable, formato propietario `.q4iq` para el runtime JAC |
-| Tamano del repo | 20,3 GB |
-| Pipeline | audio-to-audio |
-| Libreria | peft |
+| Tipos de cuantizacion | GGUF (adaptador v3 rango 64), PEFT safetensors, delta safetensors, ONNX (Kokoro TTS), formato propietario `q4iq` para el runtime JAC; shard de embeddings IQ4_NL (4,37 GiB) |
+| Idiomas soportados | no disponible (el entrenamiento full-duplex se realizo con 112.000 sesiones en ingles; validacion en ingles) |
+| Licencia | `mitnc-1.0` (MIT + No Claude) para deltas, adaptadores, pesos de runtime y evaluaciones; pesos base `Qwen/Qwen4-35B-A3B` bajo Apache-2.0 |
+| Formato de pesos | GGUF, safetensors, ONNX y `q4iq` (runtime JAC) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B (MoE con 35B totales y ~3B activos) en su variante Plato-v3 Heretic, un fine-tune del autor. Sobre esa base se aplica un adaptador LoRA (PEFT) que inyecta las capacidades de voz full-duplex. El runtime completo combina: un proyector de audio de 6,3M parámetros (`audio_proj.pt`, 13 MB), una fusión causal de canal de usuario de 38 frames (`UserChannelFusion`), una cabeza causal de cesión de audio (`CausalAudioYieldHead`, 65 MB) con barge-in por debajo de 40 ms, un codificador FastConformer de `nemotron-3.5-asr-streaming-0.6b` preextraído (16 kHz a 80 ms, 2,4 GB) y un TTS streaming Kokoro v1.0 en ONNX a 24 kHz (338 MB).
+El modelo parte del tronco MoE Qwen4-35B-A3B (35B totales, 3B activos) en la variante Plato-v3 / Plato-v5.5 Heretic. Sobre el se anade un adaptador LoRA de rango 64 con 220 objetivos fusionados en el tronco (440 tensores, incluida la fusion exacta de `ssm_beta_alpha`), un AudioProjector de 13 MB, una fusion causal de canal de usuario de 38 fotogramas (`UserChannelFusion`) y un cabezal de deteccion de barge-in (`CausalAudioYieldHead`). El pipeline de audio combina un encoder FastConformer de Nemotron 3.5 ASR (0,6B, 16 kHz a 80 ms) y un sintetizador TTS Kokoro v1.0 en ONNX a 24 kHz.
 
-El entrenamiento se documenta en tres fases hasta el paso 3.500 (`step_03500`):
-- **Fase 1 (alineamiento del AudioProjector, 6,3M params):** 1.500 pasos sobre `EmiliaDuplex-Compact`; pérdida de 5,08 a 0,71; precisión de 37,8% a 83,4%.
-- **Fase 2 (LoRA de ASR rank-64 en el tronco, 53,2M params, 250 matrices):** 2.000 pasos con 64.000 enunciados, 50/50 entre LibriSpeech y EmiliaDuplex-Compact; alcanza 4,40% WER en LibriSpeech test.clean.
-- **Fase 3 (gestión de turnos full-duplex, barge-in y `<tool_call>` en Gear-2):** 3.500 pasos con 112.000 sesiones full-duplex en inglés.
+El entrenamiento consta de tres etapas hasta el paso 3500. La etapa 1 alinea el AudioProjector (6,3M parametros) durante 1.500 pasos sobre EmiliaDuplex-Compact, reduciendo la perdida de 5,08 a 0,71 y elevando la precision de token por fotograma del 37,8% al 83,4%. La etapa 2 entrena el LoRA ASR de rango 64 (53,2M parametros en 250 matrices) durante 2.000 pasos con 64.000 enunciados (50/50 LibriSpeech y EmiliaDuplex-Compact), alcanzando un 4,40% de WER en LibriSpeech test.clean. La etapa 3 entrena el turn-taking full-duplex, barge-in y `<tool_call>` Gear-2 durante 3.500 pasos con 112.000 sesiones full-duplex en ingles.
 
-Se destaca la decodificación especulativa con la cabeza borrador `DFlash2` cuantizada a Q8 (525 MB), que permite ejecución silenciosa de herramientas (`op == 3`) a más de 500 tok/s. La cuantización propietaria `.q4iq` y el perfil de expertos MoE (`expert_profile_q4ep.bin`, 41 KB) forman parte del bundle listo para ejecutar.
+Como innovacion destacable, el runtime JAC incorpora decodificacion especulativa con el cabezal DFlash2 (`dflash2_plato_v4_q8.q4iq`, 512 MiB) para ejecucion silenciosa de herramientas a mas de 500 tok/s, y un perfil de enrutamiento de expertos MoE (`expert_profile_q4ep.bin`, 41 KB). El shard de embeddings por capa (engram) de 4,37 GiB se transmite desde RAM de host sin coste de VRAM.
 
 ## Capacidades
 
-- Interacción de voz full-duplex con resolución de 80 ms (12,5 Hz) y barge-in a mitad de frase (latencia de cesión inferior a 40 ms).
-- Reconocimiento de voz en streaming (FastConformer, 16 kHz a 80 ms), con 4,40% WER en LibriSpeech test.clean.
-- Síntesis de voz en streaming a 24 kHz mediante Kokoro v1.0 (ONNX).
-- Gestión de turnos: detección de inicio de turno y escucha pasiva (PAD listening).
-- Ejecución de herramientas mediante `<tool_call>` en modo Gear-2 con borrador especulativo `DFlash2` a 500+ tok/s.
-- Razonamiento y generación de texto heredados del modelo base Qwen4-35B-A3B (no detallados en la model card del adaptador).
-- Capacidad de agentes multi-paso a través de JAC (`jac-rs`), la aplicación nativa de escritorio.
-- Soporte del runtime en Windows 11 (CUDA de NVIDIA, HIP de AMD) y Linux (ROCm de AMD, CUDA de NVIDIA).
+- Interaccion de voz full-duplex con pasos de 80 ms (12,5 Hz) y deteccion de barge-in en menos de 40 ms.
+- Reconocimiento automatico del habla en streaming (encoder Nemotron FastConformer a 16 kHz), con 4,40% de WER en LibriSpeech test.clean.
+- Sintesis de voz en streaming a 24 kHz mediante Kokoro v1.0 (ONNX).
+- Ejecucion silenciosa de herramientas (`<tool_call>`) en modo Gear-2 con mas de 500 tok/s mediante decodificacion especulativa DFlash2; 100% de precision en `<tool_call>` en el split de delegacion.
+- Gestion de turnos de conversacion con precision de inicio de turno de 96,75% en `validation/qa` y 90,56% en `validation/delegation` (ventana de ±240 ms).
+- Deteccion de escucha (PAD) con 98,82% de precision en `validation/qa` y 95,98% en `validation/delegation`.
+- Capacidades de razonamiento, codigo y agentes heredadas del tronco Qwen4-35B-A3B (no evaluadas en la model card).
+- Capacidades multilingues: no disponible (entrenamiento y validacion en ingles).
 
 ## Casos de uso
 
-- Agentes de voz en tiempo real con barge-in: el modelo detecta el inicio de turno con una latencia de detección de ±240 ms (precisión de 96,75% en validación QA) y cede el audio en menos de 40 ms; adecuado para asistentes donde el usuario interrumpe.
-- Atención al cliente automatizada por voz: combinación de ASR, gestión de turnos y TTS streaming en un solo runtime (`jac-rs`), con 98,82% de precisión de escucha pasiva (PAD) en validación QA.
-- Ejecución de herramientas en un bucle de agente de voz: el modo Gear-2 con `<tool_call>` alcanza 100% de precisión (36/36) en validación de delegación y 500+ tok/s, útil para consultar APIs o bases de datos durante una conversación de voz.
-- Transcripción en streaming en inglés: el codificador FastConformer a 16 kHz con 80 ms permite transcripción en tiempo real con 4,40% WER en LibriSpeech test.clean, sin regresión tras la fase 3 (4,54% WER).
-- Escucha pasiva de sesiones full-duplex: la cabeza PAD listening (98,82% en QA, 95,98% en delegación) permite que el modelo permanezca en silencio mientras el usuario habla y actúe solo cuando corresponde.
-- Despliegue en estación de trabajo con GPU de 24 GB: el tronco MoE en `iq3xxs.q4iq` (15,2 GB, ~14,2 GiB de VRAM) más el shard Per-Layer Embedding de 20B en RAM del sistema permiten ejecutar el pipeline de voz completo en una RTX 3090, 4090 o 5090 con 32 GB de RAM.
-- Integración en aplicaciones nativas de escritorio: `JAC-Windows-x64.exe` empaqueta el runtime como aplicación nativa, útil para prototipos de agentes de voz en Windows sin Python.
+- Agentes de voz en tiempo real: el modelo permite conversaciones full-duplex con pasos de 80 ms y barge-in en menos de 40 ms, adecuado para asistentes telefonicos o de escritorio donde el usuario debe poder interrumpir a mitad de frase.
+- Atencion al cliente automatizada: la combinacion de ASR en streaming, gestion de turnos (96,75% de precision de inicio de turno) y TTS Kokoro permite mantener conversaciones multi-turno con latencia baja en GPUs de 24 GB.
+- Ejecucion de herramientas durante llamadas de voz: el modo Gear-2 con `<tool_call>` al 100% de precision en el split de delegacion permite lanzar acciones (reservas, consultas a bases de datos, control de dispositivos) sin bloquear el flujo de audio.
+- Integracion en pipelines llama.cpp existentes: el adaptador GGUF v3 de 203 MiB se carga con `--lora` sobre cualquier GGUF de Qwen4-35B-A3B, lo que facilita anadir la capa duplex a despliegues ya existentes sin recuantizar.
+- Aplicaciones de escritorio nativas: el runtime JAC (jac-rs) ofrece una app nativa para Windows 11 (CUDA/HIP) y Linux (ROCm/CUDA) con instalador de una linea, orientada a estaciones de trabajo con RTX 3090/4090/5090 o RX 7900 XTX y 32 GB de RAM.
+- Transcripcion y diarizacion en directo: el encoder Nemotron extraido y la fusion causal de canal de usuario permiten separar la voz del usuario del flujo del asistente en sesiones de audio continuas.
+- Prototipado de investigacion en interaccion full-duplex: el delta de tronco sin recuantizacion (`plato_v3_duplex_delta.safetensors`, 1,22 GiB) y el script `patch_qwen4_gguf.py` permiten reproducir el adaptador sobre otros GGUF de Qwen4 en unos 18 segundos en CPU.
 
 ## Benchmarks y rendimiento
 
-| Split | Precision Non-PAD | Precision PAD (escucha) | Inicio de turno (±240 ms) | Precision `<tool_call>` | Barge-in (thr=0,30) | WER |
-|---|---:|---:|---:|---:|---:|---:|
-| Validacion QA (30 EN) | 73,76% | 98,82% | 96,75% (119/123) | — | Real: 91,2% recall @ 0,29% FPR | — |
-| Validacion delegacion (30 EN) | 90,10% | 95,98% | 90,56% (163/180) | 100,00% (36/36) | Real: 100,0% recall @ 0,14% FPR | — |
-| LibriSpeech test.clean | — | — | — | — | — | 4,54% WER |
+| Split | Non-PAD Acc | PAD Listening Acc | Turn-Start (±240 ms) | `<tool_call>` Acc | Barge-In Yield (thr=0.30) |
+|---|---:|---:|---:|---:|---:|
+| `validation/qa` (30 EN) | 73,76% | 98,82% | 96,75% (119/123) | — | 91,2% recall @ 0,29% FPR |
+| `validation/delegation` (30 EN) | 90,10% | 95,98% | 90,56% (163/180) | 100,00% (36/36) | 100,0% recall @ 0,14% FPR |
+| `LibriSpeech test.clean` | — | — | — | — | 4,54% WER |
 
-Resultados de las fases de entrenamiento:
-- Fase 1 (AudioProjector): pérdida 5,08 a 0,71; precisión 37,8% a 83,4%.
-- Fase 2 (LoRA de ASR): 4,40% WER en LibriSpeech test.clean.
-- Fase 3 (full-duplex + Gear-2): métricas de la tabla superior, sin regresión en WER (4,54% frente a 4,40%).
+Resultados adicionales de entrenamiento: etapa 1 con perdida 5,08 -> 0,71 y precision de token por fotograma 37,8% -> 83,4%; etapa 2 con 4,40% WER en LibriSpeech test.clean. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~14,2 GiB para el tronco duplicado en `iq3xxs.q4iq` (15,2 GB en disco), mas aproximadamente 2,4 GB del codificador ASR, 338 MB de TTS Kokoro, 525 MB del borrador `DFlash2` y 78 MB de cabezas/proyector. El shard de Per-Layer Embedding de 20B se mantiene en RAM del sistema sin consumir VRAM.
-- GPU recomendadas: RTX 3090, RTX 4090 o RTX 5090 con 24 GB o mas de VRAM y 32 GB de RAM del sistema (segun la guia de instalacion del autor). Entorno Linux con ROCm de AMD o CUDA de NVIDIA.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB o mas (RTX 3090/4090/5090) con la cuantizacion `iq3xxs.q4iq`.
-- Opciones de despliegue: runtime nativo `jac-rs` (JAC, Windows 64 y Linux), aplicacion `JAC-Windows-x64.exe`, motor CUDA/ROCm `qwen4_fast_iq` (`qwen4-radeon-500-tok-sec`), bundle de voz con `scripts/download_voice_bundle.py`; parcheo manual de GGUF con `patch_qwen4_gguf.py` para shards `UD-IQ4_XS` o `UD-Q4_K_M` en `llama.cpp`.
-- Latencia y rendimiento: 80 ms (12,5 Hz) de resolución de interacción; barge-in por debajo de 40 ms; inicio de turno con ventana de ±240 ms; 500+ tok/s en Gear-2 con `DFlash2`; parcheo de GGUF en ~18 s en CPU sin recuantizar.
+- VRAM estimada: 14,2 GiB para el tronco MoE duplex empaquetado (`plato_v3_duplex_iq3xxs.q4iq`, 14,19 GiB), mas 512 MiB del cabezal DFlash2, 329 MiB del TTS Kokoro, 2,38 GiB del encoder Nemotron extraido y 78 MB de cabezales de audio; el shard de embeddings de 4,37 GiB se transmite desde RAM de host sin coste de VRAM.
+- GPU recomendadas: NVIDIA RTX 3090, 4090 o 5090 (24 GB, CUDA) y AMD RX 7900 XTX (24 GB, ROCm/HIP), con 32 GB de RAM de sistema segun el instalador oficial.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB como las indicadas; no se documenta soporte para GPUs de menos VRAM.
+- Opciones de despliegue: runtime JAC (jac-rs) con motor CUDA/ROCm (`qwen4_fast_iq`), llama.cpp con `--lora` sobre GGUF de Qwen4-35B-A3B, y el patcher `patch_qwen4_gguf.py` para aplicar el delta de tronco.
+- Latencia y throughput: 80 ms por paso (12,5 Hz) en el Thinker full-duplex, barge-in en menos de 40 ms y mas de 500 tok/s en ejecucion silenciosa de herramientas Gear-2 con DFlash2; el parcheo del delta tarda unos 18 segundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Plato-v3-Duplex | 35B MoE (~3B activos) + LoRA | no disponible | 98,82% PAD, 96,75% turn start, 4,54% WER, 500+ tok/s | MITNC-1.0 (deltas) / Apache-2.0 (base) | Hugging Face, bundle JAC |
-| Qwen4-35B-A3B-Plato-v3 (Heretic) | 35B MoE (~3B activos) | no disponible | Modelo base de texto sin pipeline de voz | MITNC-1.0 (no confirmado en la informacion) | Hugging Face |
-| Qwen4-35B-A3B-Plato-v5 | 35B MoE (~3B activos) | no disponible | Distilado de texto/codigo/agente, GGUF disponibles | no disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B (upstream) | 35B MoE (~3B activos) | no disponible | Base sin adaptacion de voz | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Plato-v3-Duplex | 35B totales / 3B activos + LoRA rango 64 | no disponible | 4,40% WER LibriSpeech; 100% `<tool_call>` en delegacion; >500 tok/s Gear-2 | mitnc-1.0 (deltas) + Apache-2.0 (base) | Hugging Face, 19 descargas, 0 likes |
+| Qwen4-35B-A3B-Plato-v5 | 35B / 3B | no disponible | no disponible | no disponible | Hugging Face (misma coleccion Plato) |
+| Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF | 35B / 3B | no disponible | no disponible | no disponible | Hugging Face (misma coleccion Plato) |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B | no disponible | no disponible | Apache-2.0 | Hugging Face |
+
+No se dispone de datos de benchmarks comparativos con modelos de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El entrenamiento y la validacion documentados son exclusivamente en ingles (LibriSpeech, EmiliaDuplex-Compact) y con conjuntos muy pequenos (30 muestras EN en validacion QA y delegacion); los idiomas soportados no estan declarados en la model card.
-- No se ha publicado informacion sobre longitud de contexto ni sobre sesgos del modelo.
-- Riesgo de alhlineacion/asr en entornos ruidosos no evaluado; la validacion de barge-in depende de un umbral concreto (thr=0,30) y la tasa de falsos positivos reportada (0,14%-0,29%) procede de un unico conjunto.
-- La licencia MITNC-1.0 ("MIT + No Claude") puede restringir usos concretos; conviene revisar `LICENSE` antes de uso comercial o en productos derivados. Los pesos base Qwen4-35B-A3B son Apache-2.0.
-- El runtime principal es propietario (`jac-rs`, ficheros `.q4iq` y perfil de expertos `expert_profile_q4ep.bin`), lo que limita la portabilidad fuera de las herramientas del autor. El parcheo GGUF manual con `patch_qwen4_gguf.py` y `llama.cpp` solo cubre shards `UD-IQ4_XS` o `UD-Q4_K_M`.
-- Requiere el shard Per-Layer Embedding de 20B de `smoothovalrock/Qwen4-35B-A3B-Plato-v3` (no incluido en el repositorio del adaptador) para completar el runtime.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de terceros.
+- Sesgos conocidos: no disponibles en la model card; el entrenamiento full-duplex se realizo exclusivamente en ingles (112.000 sesiones), por lo que el comportamiento en otros idiomas no esta validado.
+- Riesgo de alucinacion: no evaluado; la ejecucion de herramientas (`<tool_call>`) alcanza el 100% de precision en el split de delegacion, pero la precision global de tokens no-PAD en `validation/qa` es del 73,76%.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada y los idiomas soportados figuran como no disponibles; la validacion se limita a 30 muestras en ingles por split.
+- Restricciones de licencia: los deltas, adaptadores, pesos de runtime y evaluaciones usan `mitnc-1.0` (MIT + No Claude), que prohibe el uso con Claude; los pesos base de Qwen siguen bajo Apache-2.0 y deben cumplirse ambas condiciones.
+- Caveat de produccion: el modelo depende de un runtime especifico (JAC / jac-rs) y de artefactos adicionales (shard de embeddings engram de 4,37 GiB, encoder Nemotron, TTS Kokoro) descargados mediante scripts; el recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- El repositorio tiene un uso muy bajo (19 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que la madurez y el soporte comunitario son limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v3-Duplex
-- Modelo base: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v3
+- Modelo en Hugging Face: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v3-Duplex
 - Coleccion Plato Distills: https://huggingface.co/collections/smoothovalrock/plato-token-efficient-qwen4-and-coding-distills-6b23bd1498a184edcbe58389
-- Modelo Qwen4-35B-A3B-Plato-v5: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5
-- Coding-GGUF: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Coding-GGUF
-- Heretic-Uncensored-GGUF: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF
-- Repositorio runtime y puente de voz: https://github.com/Clifford-Swartz/plato-duplex
-- Guia de configuracion con agentes de IA: https://github.com/Clifford-Swartz/plato-duplex/blob/main/AI_SETUP_GUIDE.md
-- Motor CUDA/ROCm HIP: https://github.com/Clifford-Swartz/qwen4-radeon-500-tok-sec
-- Aplicacion nativa JAC: https://github.com/Clifford-Swartz/jac-rs/releases/latest
-- Instalador Windows: https://raw.githubusercontent.com/Clifford-Swartz/plato-duplex/main/install_windows.ps1
-- Licencia: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v3-Duplex/blob/main/LICENSE
+- Qwen4-35B-A3B-Plato-v5: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5
+- Qwen4-35B-A3B-Plato-v5-Coding-GGUF: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Coding-GGUF
+- Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF
+- Qwen4-35B-A3B-Plato-v5.5-16GB-UD3.5-IQ2_XXS-GGUF: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5.5-16GB-UD3.5-IQ2_XXS-GGUF
+- Repositorio de runtime y puente de voz: https://github.com/Clifford-Swartz/plato-duplex
+- Guia de configuracion para agentes de codigo: https://github.com/Clifford-Swartz/plato-duplex/blob/main/AI_SETUP_GUIDE.md
+- Motor CUDA/ROCm HIP (qwen4_fast_iq): https://github.com/Clifford-Swartz/qwen4-radeon-500-tok-sec
+- App nativa JAC (jac-rs): https://github.com/Clifford-Swartz/jac-rs/releases/latest
+- Modelo base Qwen/Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B

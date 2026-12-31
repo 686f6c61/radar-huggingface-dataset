@@ -2,80 +2,92 @@
 
 ## Resumen
 
-Skydive-Neo-evallog es un repositorio de registros de evaluación (evaluation logs) publicado por el usuario Skywalker0410 en Hugging Face, no un modelo de lenguaje en sí. Contiene los resultados obtenidos por el modelo Skydive-Neo y sus baselines en la evaluación OSWorld-Verified, una prueba centrada en tareas de interfaz gráfica (GUI only), con seis configuraciones y ocho ejecuciones por configuración. El paquete incluye un índice de ejecuciones (`index.json`), puntuaciones por tarea (`scores.csv`), resultados desglosados por dominio (`RESULTS.md`) y la documentación del formato de los logs (`DATA.md`).
+Skydive-Neo-evallog no es un modelo de lenguaje, sino un repositorio de registros de evaluacion (evaluation logs) publicado por el usuario Skywalker0410 en Hugging Face el 28 de diciembre de 2026. Su contenido documenta los resultados obtenidos por el modelo Skydive-Neo y sus lineas base sobre el benchmark OSWorld-Verified, en su variante GUI only, con un total de 6 configuraciones y 8 ejecuciones por configuracion.
 
-El interés de este repositorio es de tipo metodológico y de reproducibilidad: permite auditar cómo se comporta Skydive-Neo frente a sus modelos de referencia en un benchmark de agentes que operan interfaces gráficas, un área donde la evaluación rigurosa es escasa. Al estar publicado bajo CC0 1.0, los logs pueden reutilizarse y citarse sin restricciones, aunque el propio benchmark OSWorld-Verified y los modelos evaluados mantienen sus condiciones originales.
+El repositorio se distribuye con el tag `evaluation-logs` y la marca `inference: false`, lo que confirma que no contiene pesos ni codigo de inferencia: solo artefactos de evaluacion, como un indice de ejecuciones (`index.json`), puntuaciones por tarea (`scores.csv`), resultados agregados por dominio (`RESULTS.md`), documentacion del formato de logs (`DATA.md`) y un indice de ficheros (`meta.yaml`).
 
-No se dispone de información sobre arquitectura, tamaño, contexto ni parámetros del modelo Skydive-Neo en los datos proporcionados; el repositorio analizado es únicamente el conjunto de logs de evaluación.
+Su relevancia radica en que permite reproducir y auditar las cifras reportadas para Skydive-Neo en tareas de automatizacion de escritorio, un ambito donde la trazabilidad de los logs es tan importante como las puntuaciones finales. Al no aportar datos tecnicos del modelo subyacente (arquitectura, parametros, contexto), esta ficha debe entenderse como una descripcion del artefacto de evaluacion y no como una ficha de modelo generativo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene logs de evaluación, no pesos) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | CC0 1.0 para las contribuciones originales de los autores; el benchmark, los modelos evaluados y materiales de terceros mantienen sus propios términos |
-| Formato de pesos | no disponible (el repositorio contiene JSON, CSV y Markdown; no hay safetensors ni GGUF) |
+| Arquitectura | No disponible (repositorio de logs de evaluacion, no de pesos) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | Obras originales de los autores bajo CC0 1.0; benchmark, modelos evaluados y materiales de terceros mantienen sus propios terminos |
+| Formato de pesos | No disponible (sin pesos; contiene JSON, CSV, Markdown y YAML) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe la arquitectura ni el proceso de entrenamiento de Skydive-Neo. Su contenido son artefactos de evaluación: un índice de ejecuciones en JSON, un CSV con puntuaciones por tarea, un Markdown con resultados agregados por dominio y un documento que especifica el formato de los logs. La evaluación se realizó sobre OSWorld-Verified en modalidad GUI only, con seis configuraciones y ocho ejecuciones por configuración, lo que sugiere un diseño experimental orientado a medir variabilidad entre ejecuciones además del rendimiento medio.
+No aplica en sentido estricto: el repositorio no contiene un modelo entrenado, sino los logs de evaluacion de otro modelo (Skydive-Neo, enlazado en la model card) y de sus lineas base. La evaluacion se realizo sobre OSWorld-Verified en modalidad GUI only, con 6 configuraciones distintas y 8 ejecuciones por configuracion, lo que suma 48 ejecuciones en total.
 
-No se indica en la información disponible qué tipo de modelo es Skydive-Neo (transformer, MoE, híbrido u otro), ni el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas como decodificación especulativa o atención lineal.
+La organizacion interna del artefacto es: `index.json` como indice de ejecuciones, `scores.csv` con puntuaciones por tarea, `RESULTS.md` con resultados agregados por dominio, `DATA.md` con la especificacion del formato de log y `meta.yaml` con el indice de ficheros para descargar el archivo completo. No se documenta en la informacion disponible el modelo base, los datos de entrenamiento, ni tecnicas como RLHF, DPO o decodificacion especulativa.
 
 ## Capacidades
 
-- El repositorio no documenta capacidades del modelo; solo publica resultados de evaluación en tareas GUI.
-- Los logs permiten analizar el comportamiento de Skydive-Neo y sus baselines en OSWorld-Verified, un benchmark de agentes que interactúan con interfaces gráficas.
-- El desglose por dominio (`RESULTS.md`) facilita comparar el rendimiento en distintas categorías de tareas.
-- El índice de ejecuciones (`index.json`) y el formato documentado (`DATA.md`) permiten reproducir y auditar cada ejecución individual.
-- No hay información sobre soporte de tool calling, agentes multi-paso, capacidades multilingües, visión, audio o modo de razonamiento.
+- Almacenamiento y trazabilidad de evaluaciones de modelos sobre OSWorld-Verified (GUI only).
+- Organizacion de resultados por tarea (`scores.csv`) y por dominio (`RESULTS.md`).
+- Indexacion de ejecuciones y configuraciones mediante `index.json`.
+- Documentacion del formato de los logs en `DATA.md` para su reutilizacion.
+- Descarga reproducible mediante el comando `hf download Skywalker0410/Skydive-Neo-evallog --local-dir Skydive-Neo-evallog`.
+- No ofrece inferencia, generacion de texto ni cualquier otra capacidad generativa: el propio repositorio declara `inference: false`.
+- No se documentan capacidades multilingues, tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Auditoría de resultados de agentes GUI: un investigador puede descargar `scores.csv` y `RESULTS.md` para verificar las puntuaciones de Skydive-Neo frente a sus baselines en OSWorld-Verified y comprobar la consistencia entre las ocho ejecuciones de cada configuración.
-- Reproducción de experimentos: el formato documentado en `DATA.md` y el índice `index.json` permiten reconstruir qué configuración produjo cada log y replicar el análisis con las mismas condiciones.
-- Comparación de configuraciones: las seis configuraciones evaluadas permiten estudiar cómo varía el rendimiento de un agente GUI según los parámetros de ejecución, útil para elegir ajustes en un pipeline de agentes.
-- Análisis de variabilidad: al disponer de ocho ejecuciones por configuración, es posible calcular desviaciones y detectar tareas con comportamiento inestable, información relevante antes de desplegar un agente en producción.
-- Publicación de resultados en artículos o informes: la licencia CC0 1.0 de las contribuciones originales facilita reutilizar tablas y cifras en publicaciones académicas o técnicas, respetando los términos del benchmark y de los modelos evaluados.
-- Referencia para el desarrollo de benchmarks propios: el formato de logs y la estructura de resultados por dominio sirven como plantilla para diseñar evaluaciones de agentes GUI con trazabilidad completa.
+- Auditoria de resultados de benchmarking: descargar el archivo completo e inspeccionar `scores.csv` junto con `index.json` para reconstruir las puntuaciones de las 6 configuraciones y las 8 ejecuciones de OSWorld-Verified (GUI only).
+- Reproduccion de evaluaciones en agentes de escritorio: usar `DATA.md` como referencia de esquema para generar logs compatibles en evaluaciones propias con el mismo benchmark.
+- Analisis comparativo entre configuraciones: agrupar `scores.csv` por configuracion para identificar discrepancias entre las 8 ejecuciones y detectar varianza experimental.
+- Estudio de rendimiento por dominio: consultar `RESULTS.md` para localizar dominios donde Skydive-Neo y sus lineas base divergen.
+- Integracion en pipelines de evaluacion continua: cargar `index.json` y `scores.csv` en un script de CI para comparar nuevas ejecuciones frente a la linea base almacenada.
+- Verificacion editorial y revisiones tecnicas: citar las puntuaciones agregadas del repositorio como fuente primaria en informes o articulos sobre Skydive-Neo, sin depender de resumenes intermedios.
+- Gestion de datos y archivado: empaquetar los logs con `meta.yaml` como manifiesto para archivos en un repositorio interno o en un data lake.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio contiene los logs de la evaluación en OSWorld-Verified (GUI only, seis configuraciones, ocho ejecuciones), pero las puntuaciones concretas no se han incluido en los datos proporcionados; deben consultarse en `scores.csv` y `RESULTS.md` dentro del propio repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el repositorio contiene resultados de OSWorld-Verified (GUI only) para Skydive-Neo y sus lineas base, pero las puntuaciones concretas residen en los ficheros `scores.csv` y `RESULTS.md`, cuyos valores no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio no contiene pesos del modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no aplicable al repositorio de logs; dependerá del modelo Skydive-Neo, cuyos requisitos no se documentan aquí.
-- Opciones de despliegue: no aplicable; el contenido son ficheros JSON, CSV y Markdown que se consultan directamente o se procesan con herramientas de análisis de datos.
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: no aplica; el repositorio no contiene pesos ni ejecuta inferencia (`inference: false`).
+- GPU recomendadas: no aplica.
+- Compatibilidad con GPU de consumo: no aplica.
+- Opciones de despliegue: no hay despliegue de modelo; el acceso se realiza mediante el cliente de Hugging Face CLI (`hf download Skywalker0410/Skydive-Neo-evallog --local-dir Skydive-Neo-evallog`).
+- Almacenamiento: espacio en disco suficiente para el archivo de evaluacion completo, cuyo tamano no se especifica en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El objeto analizado es un repositorio de logs de evaluación, no un modelo con parámetros, contexto o licencia comparables a los de otros modelos de lenguaje o agentes GUI. La única referencia comparativa interna son los baselines incluidos en la propia evaluación de OSWorld-Verified, cuyos nombres y resultados no se detallan en la información proporcionada.
+No disponible: no se conocen repositorios comparables de logs de evaluacion de Skydive-Neo o de sus lineas base en la informacion suministrada. La comparacion tecnica pertinente corresponde al modelo evaluado (Skydive-Neo), no a este artefacto de logs.
+
+| Artefacto | Tipo | Modelo evaluado | Benchmark | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Skydive-Neo-evallog | Logs de evaluacion | Skydive-Neo y lineas base | OSWorld-Verified (GUI only) | CC0 1.0 (obras originales) | Hugging Face (11 descargas, 1 like) |
+| Skydive-Neo | Modelo | Skydive-Neo | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene el modelo Skydive-Neo, sino únicamente sus logs de evaluación; no puede usarse para inferencia.
-- No se documentan sesgos conocidos del modelo evaluado.
-- No hay información sobre riesgo de alucinación ni sobre el comportamiento del modelo fuera de las tareas GUI de OSWorld-Verified.
-- La evaluación se restringe a la modalidad GUI only de OSWorld-Verified; los resultados no son extrapolables a otras tareas o dominios.
-- La licencia CC0 1.0 cubre solo las contribuciones originales de los autores; el benchmark OSWorld-Verified, los modelos evaluados y materiales de terceros conservan sus propios términos, que deben respetarse al reutilizar los datos.
-- No se especifican los idiomas ni la longitud de contexto del modelo evaluado, por lo que no puede evaluarse su idoneidad multilingüe a partir de este repositorio.
-- La fecha de creación registrada (2026-12-28) y la ausencia de descargas o likes indican un repositorio reciente y sin validación comunitaria; conviene verificar la integridad de los ficheros antes de citarlos.
+- El repositorio no contiene un modelo ejecutable: cualquier evaluacion de utilidad debe remitirse al modelo Skydive-Neo enlazado en la model card.
+- Las cifras concretas de OSWorld-Verified no se muestran en la informacion disponible; hay que descargar `scores.csv` y `RESULTS.md` para consultarlas.
+- Cobertura limitada al benchmark OSWorld-Verified en modalidad GUI only, con 6 configuraciones y 8 ejecuciones; no hay datos de otros benchmarks ni de tareas no GUI.
+- La licencia CC0 1.0 cubre solo las contribuciones originales de los autores; el benchmark, los modelos evaluados y los materiales de terceros mantienen sus propios terminos, que deben verificarse antes de un uso comercial o de redistribucion.
+- El campo de licencia a nivel de repositorio no aparece informado en los metadatos de Hugging Face ("no disponible"); la referencia legal esta en el fichero `LICENSE`.
+- No se aporta informacion sobre sesgos, riesgo de alucinacion, limitaciones idiomaticas ni requisitos de produccion, dado que el artefacto no es un modelo generativo.
+- La fecha de actualizacion (30 de diciembre de 2026) es reciente y el numero de descargas (11) es bajo, por lo que el repositorio puede sufrir cambios sin aviso.
+- No se indica tamano del archivo de evaluacion ni requisitos de almacenamiento, por lo que conviene revisar `meta.yaml` antes de descargarlo en entornos con cuota.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Skywalker0410/Skydive-Neo-evallog
 - Modelo evaluado (Skydive-Neo): https://huggingface.co/Skywalker0410/Skydive-Neo
-- Índice de ejecuciones: https://huggingface.co/Skywalker0410/Skydive-Neo-evallog/blob/main/index.json
+- Indice de ejecuciones: https://huggingface.co/Skywalker0410/Skydive-Neo-evallog/blob/main/index.json
 - Puntuaciones por tarea: https://huggingface.co/Skywalker0410/Skydive-Neo-evallog/blob/main/scores.csv
 - Resultados por dominio: https://huggingface.co/Skywalker0410/Skydive-Neo-evallog/blob/main/RESULTS.md
 - Formato de los logs: https://huggingface.co/Skywalker0410/Skydive-Neo-evallog/blob/main/DATA.md
-- Licencia CC0 1.0: https://huggingface.co/Skywalker0410/Skydive-Neo-evallog/blob/main/LICENSE
+- Indice de ficheros: https://huggingface.co/Skywalker0410/Skydive-Neo-evallog/blob/main/meta.yaml
+- Licencia: https://huggingface.co/Skywalker0410/Skydive-Neo-evallog/blob/main/LICENSE

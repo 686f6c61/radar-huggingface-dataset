@@ -2,103 +2,101 @@
 
 ## Resumen
 
-EX-AI-ANPR-IranPlate es un sistema de reconocimiento automatico de matrículas iraníes (ANPR) en dos etapas, publicado por EXAiStudio. No es un modelo de lenguaje, sino un pipeline de visión por computador compuesto por dos modelos YOLO26s: un detector que localiza la matrícula dentro de una imagen completa de vehículo o calle, y un OCR que lee los caracteres del recorte de la matrícula detectada.
+EX-AI-ANPR-IranPlate es un sistema de reconocimiento automatico de matriculas (ANPR) iranies en dos etapas, desarrollado por EXAiStudio y publicado en Hugging Face. El sistema combina un detector de matricula y un OCR de caracteres, ambos basados en la arquitectura YOLO26s de Ultralytics, y se distribuye con pesos PyTorch (.pt) y exportaciones ONNX (.onnx) para su despliegue en produccion. El repositorio, de aproximadamente 0,1 GB, incluye ademas codigo de inferencia extremo a extremo (`plate_pipeline.py`) y un ejemplo minimo de uso (`example.py`).
 
-Ambas etapas emplean la arquitectura YOLO26s de Ultralytics con entrada de 640 píxeles y se distribuyen en pesos PyTorch (`.pt`) y exportaciones ONNX (`.onnx`). El repositorio incluye el código de inferencia de extremo a extremo (`plate_pipeline.py`), un ejemplo mínimo y las dependencias necesarias, con un tamaño total de 0,1 GB.
+El modelo resuelve un problema de vision por computador especifico: localizar la matricula en una imagen de coche o calle completa y leer su contenido alfanumerico, incluyendo los caracteres persas propios de las matriculas iranies. La arquitectura es ligera (variante `s` de YOLO26), lo que permite inferencia en CPU o GPU consumer, y soporta 10 digitos, 22 letras persas y tres clases especiales (`D`, `S`, `wheelchair`).
 
-Su relevancia radica en que cubre un caso de nicho poco atendido (matrículas iraníes con alfabeto persa y formato numérico específico) con métricas publicadas y licencia AGPL-3.0. El proyecto es muy reciente (creado el 22 de diciembre de 2026) y su validación en imágenes reales es todavía limitada.
+Su relevancia actual radica en la combinacion de un pipeline listo para usar con exportaciones ONNX y metricas publicadas sobre conjuntos de validacion. La licencia AGPL-3.0, heredada de Ultralytics YOLO26, condiciona el uso comercial cerrado y exige cumplimiento o licencia enterprise.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26s (dos modelos: detector de matrícula y OCR de caracteres) |
+| Arquitectura | YOLO26s (dos etapas: detector de matricula + OCR de caracteres) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de 640 px en ambas etapas) |
-| Tipos de cuantizacion | no disponible (solo pesos PyTorch y exportaciones ONNX) |
-| Idiomas soportados | persa (fa) y inglés (en) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen de 640 px) |
+| Tipos de cuantizacion | no disponible (se ofrecen pesos PyTorch y exportaciones ONNX) |
+| Idiomas soportados | Persa (fa, caracteres de matricula irani) e ingles (en, metadatos/documentacion) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (`.pt`) y ONNX (`.onnx`) |
+| Formato de pesos | PyTorch (.pt) y ONNX (.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El sistema es un pipeline de dos etapas basado en YOLO26s. La primera etapa (`detector.pt`) detecta la matrícula en la imagen completa; la segunda (`ocr.pt`) detecta y clasifica los caracteres dentro del recorte. La configuración publicada por el autor es: entrada de 640 px en ambos modelos, umbral de confianza del detector de 0,25, margen de recorte del 4 % del ancho y 8 % del alto de la caja, umbral de confianza del OCR de 0,05, y decodificación que conserva caracteres con confianza ≥ 0,10 (máximo 8) ordenados de izquierda a derecha.
+El sistema consta de dos detectores YOLO26s entrenados de forma independiente. El detector localiza la matricula en la imagen completa de entrada con un tamano de entrada de 640 px y un umbral de confianza de 0,25. El OCR recibe un recorte de la matricula (con un margen del 4 % del ancho y el 8 % de la altura del recuadro) y detecta los caracteres con tamano de entrada tambien de 640 px y umbral de confianza de 0,05. La decodificacion conserva los caracteres con confianza igual o superior a 0,10, mantiene como maximo 8 caracteres y los ordena de izquierda a derecha.
 
-El detector se entrenó con el dataset *Iranian License Plates* de ML Datasets en Roboflow Universe (versión 4, licencia CC BY 4.0). El OCR se entrenó con el dataset *Iranian License Plate Character Detection* de Majid (b3rl1n) en Kaggle (licencia CC BY 4.0), con 8.929 imágenes de entrenamiento y 1.554 de validación. Las clases del OCR son los dígitos `0`–`9`, las letras persas `الف`, `ب`, `پ`, `ت`, `ث`, `ج`, `د`, `ز`, `س`, `ش`, `ص`, `ط`, `ع`, `ف`, `ق`, `ک`, `ل`, `م`, `ن`, `و`, `ه`, `ی`, y las clases especiales `D`, `S` y `wheelchair`. No se especifica el número de épocas, la función de pérdida ni si hubo aumentación de datos.
+Los datos de entrenamiento del detector provienen del conjunto **Iranian License Plates** de ML Datasets en Roboflow Universe (version 4, licencia CC BY 4.0). El OCR se entreno con el conjunto **Iranian License Plate Character Detection** de Majid (b3rl1n) en Kaggle (CC BY 4.0), con 8.929 imagenes de entrenamiento y 1.554 de validacion. El espacio de clases del OCR abarca los digitos del 0 al 9, 22 letras persas (الف, ب, پ, ت, ث, ج, د, ز, س, ش, ص, ط, ع, ف, ق, ک, ل, م, ن, و, ه, ی) y tres clases especiales: `D`, `S` y `wheelchair`.
 
 ## Capacidades
 
-- Detección de matrículas iraníes en imágenes completas de vehículos o escenas de calle.
-- OCR de caracteres persa y dígitos árabes/persas con salida estructurada (texto de matrícula, lista de caracteres, confianza y caja delimitadora).
-- Validación de formato: el pipeline marca `valid_format` cuando la salida sigue el patrón esperado (8 caracteres con letra en tercera posición).
-- Clasificación de caracteres especiales (`D`, `S` y `wheelchair`).
-- Ejecución en CPU o GPU mediante selección explícita de dispositivo (`--device cpu`).
-- Exportación a ONNX para despliegue sin dependencia de PyTorch.
-- No implementa tool calling, agentes, razonamiento multi-paso ni capacidades de audio.
+- Deteccion de matriculas iranies en imagenes de coche o calle completas.
+- Reconocimiento OCR de digitos y letras persas en el recorte de la matricula.
+- Decodificacion estructurada con validacion de formato (`valid_format`) y extraccion de caracteres ordenados.
+- Deteccion de clases especiales de matricula (`D`, `S`, `wheelchair`).
+- Exportacion ONNX para despliegue sin dependencia de PyTorch (soporte CPU/GPU).
+- Ejecucion en dos etapas con umbrales configurables y margen de recorte ajustable.
+- Inferencia en CPU (`--device cpu`) o GPU.
 
 ## Casos de uso
 
-- Control de acceso en aparcamientos: el pipeline lee la matrícula de la imagen de una cámara fija y contrasta el texto contra una lista blanca para abrir la barrera, usando la etapa de validación de formato para descartar lecturas corruptas.
-- Gestión de flotas y logística: integrado en un servicio que procesa las fotos de entrada y salida de vehículos en naves industriales para registrar tiempos de permanencia y detectar vehículos no autorizados.
-- Analítica de tráfico urbano: conteo y clasificación de vehículos por matrícula en secuencias de vídeo, aprovechando la detección sobre imagen completa sin necesidad de recortes previos.
-- Auditoría de cobro en peajes: verificación automática de la matrícula registrada frente a la detectada en la imagen del paso para detectar discrepancias en el sistema de facturación.
-- Digitalización de inventarios de vehículos: lectura por lotes de matrículas en fotos de concesionarios o depósitos para poblar bases de datos de stock sin transcripción manual.
-- Sistemas de ayuda pericial y peritación: extracción de la matrícula de fotografías aportadas en expedientes de seguros o partes de accidente para su cotejo documental.
-- Verificación en dispositivos embebidos: el despliegue con ONNX y umbrales bajos de confianza permite ejecutar el pipeline en equipos con CPU, adecuado para instalaciones de campo sin GPU.
+- Control de acceso a aparcamientos privados: el detector localiza la matricula y el OCR extrae el texto para compararlo con una lista de vehiculos autorizados, con inferencia en CPU suficiente para un flujo por camara.
+- Gestion de flotas y logistica: registro automatico de entradas y salidas de vehiculos en naves o muelles, aprovechando las exportaciones ONNX para integrar el modelo en servicios ya existentes sin dependencias de entrenamiento.
+- Auditoria de imagenes de trafico: procesado por lotes de fotografias de calle para extraer matriculas y generar inventarios de vehiculos, dado que el detector esta entrenado sobre imagenes completas y no requiere recortes previos.
+- Verificacion de formato de matricula: el campo `valid_format` permite filtrar lecturas inconsistentes (longitud distinta de 8 caracteres o letra fuera de la tercera posicion) en pipelines de control de calidad.
+- Prototipado de sistemas de vigilancia urbana: el pipeline extremo a extremo (`plate_pipeline.py`) y el ejemplo minimo permiten validar rapidamente la precision sobre imagenes locales antes de escalar a produccion.
+- Investigacion academica sobre OCR persa: el modelo y los conjuntos de datos atribuidos (Roboflow y Kaggle, CC BY 4.0) sirven como linea base para comparar tecnicas de reconocimiento de caracteres persas.
+- Demostraciones y pruebas de concepto en dispositivos modestos: el tamano de 0,1 GB y la variante `s` permiten ejecutar la inferencia en equipos sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-### Detector de matrículas
+Datos publicados en la model card:
 
-Evaluado sobre la partición de test del dataset del detector (267 imágenes).
+### Detector de matricula (test de 267 imagenes)
 
 | Precision | Recall | mAP50 | mAP50-95 |
 |---:|---:|---:|---:|
-| 0.973 | 0.982 | 0.984 | 0.569 |
+| 0,973 | 0,982 | 0,984 | 0,569 |
 
-El detector exportado a ONNX obtuvo mAP50 de 0,974 en la misma partición.
+La exportacion ONNX del detector alcanzo mAP50 0,974 en el mismo test.
 
 ### OCR de caracteres
 
 | Precision | Recall | mAP50 | mAP50-95 |
 |---:|---:|---:|---:|
-| 0.993 | 0.989 | 0.993 | 0.795 |
+| 0,993 | 0,989 | 0,993 | 0,795 |
 
-La coincidencia exacta de matrícula completa sobre recortes de validación fue de 0,9421 global, 0,9845 en matrículas limpias u otras, 0,9657 con desenfoque de movimiento y 0,919 con ruido gaussiano intenso. La confusión más frecuente fue 3 frente a 2.
+Coincidencia exacta de matricula completa en recortes de validacion: 0,9421 global; 0,9845 en matriculas limpias u otras; 0,9657 con desenfoque de movimiento; 0,919 con ruido gaussiano intenso. La confusion mas frecuente fue 3 frente a 2.
 
 ### Extremo a extremo
 
-Sobre 267 imágenes de coche retenidas, el detector encontró 267 matrículas, 265 salidas tuvieron 8 caracteres y 262 presentaron la letra en tercera posición. No había texto de referencia para esas 267 imágenes, por lo que se comprueba la estructura de salida y no la exactitud textual. En una comprobación preliminar con 2 fotos reales, ambas matrículas se leyeron correctamente; la muestra es demasiado pequeña para estimar precisión en el mundo real.
+Sobre 267 imagenes de coche reservadas, el detector encontro 267 matriculas, 265 salidas tuvieron 8 caracteres y 262 presentaron la letra en la tercera posicion. No habia texto de referencia para estas 267 imagenes, por lo que la prueba verifica la estructura de salida, no la exactitud exacta del texto. En una comprobacion preliminar con 2 fotos reales de coche, ambas matriculas se leyeron exactamente; la muestra es demasiado pequena para estimar la precision real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; al tratarse de dos modelos YOLO26s con entrada de 640 px, el consumo esperable es bajo (del orden de unos pocos GB como máximo) pero el dato no está publicado.
-- GPU recomendadas: no disponible; el pipeline admite selección explícita de dispositivo (`--device cpu`), lo que sugiere ejecución viable en CPU.
-- Ejecución en GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: PyTorch vía Ultralytics (`.pt`) y ONNX Runtime (`.onnx`); el repositorio incluye `plate_pipeline.py`, `example.py` y `requirements.txt`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en la informacion proporcionada. Con arquitectura YOLO26s e entrada de 640 px, el modelo es de escala pequena y cabe con holgura en GPU consumer; no se publican cifras de VRAM.
+- GPU recomendadas: no se indican modelos concretos en la documentacion; el pipeline admite seleccion de dispositivo (`--device cpu` o GPU).
+- Compatibilidad con GPU consumer: si, el tamano reducido del modelo y las exportaciones ONNX lo permiten; no se especifican modelos concretos.
+- Opciones de despliegue: PyTorch via Ultralytics y ONNX Runtime (exportaciones `.onnx` incluidas). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI, logicos para un modelo de vision.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. No es posible construir una tabla comparativa con cifras verificadas de alternativas como otros detectores de matrículas iraníes o sistemas ANPR genéricos.
+No se han publicado comparativas con modelos alternativos en la informacion disponible. El modelo se posiciona como solucion especifica para matriculas iranies basada en YOLO26s; no se dispone de datos de otros sistemas ANPR comparables (como modelos genericos de deteccion de matriculas o OCR persa) para establecer una tabla de comparacion.
 
 ## Limitaciones y advertencias
 
-- La entrada debe ser una imagen completa de vehículo o calle, no un recorte ajustado de la matrícula: el detector se entrenó con imágenes completas.
-- Algunas letras tienen muy pocas muestras de entrenamiento en OCR; la letra `ث` no tiene ninguna muestra, por lo que la precisión en letras raras es incierta.
-- Ruido intenso, ángulos extremos, reflejos y matrículas de colores especiales requieren más validación en condiciones reales.
-- La validación extremo a extremo en imágenes reales se limita a 2 fotos, insuficiente para estimar el rendimiento en producción.
-- El modelo está orientado exclusivamente a matrículas iraníes; no se documenta soporte para matrículas de otros países.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no aplica como tal al ser un modelo de visión, pero existe riesgo de lectura errónea de caracteres (la confusión 3/2 es la más frecuente).
-- Licencia AGPL-3.0: el uso comercial en código cerrado sin cumplir la AGPL puede requerir una Enterprise License de Ultralytics. Los datasets de entrenamiento tienen licencia CC BY 4.0 y deben atribuirse.
-- Uso responsable: el autor advierte de cumplir las leyes locales de privacidad y vigilancia al desplegar sistemas ANPR.
+- La entrada debe ser una imagen completa de coche o calle, no un recorte ajustado de la matricula; el detector se entreno con imagenes completas.
+- Algunas letras tienen muy pocas muestras de entrenamiento OCR; la letra ث no tuvo ninguna muestra, por lo que la precision en letras raras es incierta.
+- Ruido intenso, angulos extremos, reflejos y matriculas de colores especiales requieren mas validacion en el mundo real.
+- La confusion mas frecuente en OCR fue 3 frente a 2, relevante en lectura de matriculas.
+- La evaluacion extremo a extremo sobre 267 imagenes no dispone de texto de referencia, por lo que no mide exactitud real de lectura completa.
+- Licencia AGPL-3.0 heredada de Ultralytics YOLO26: el uso comercial cerrado o no conforme a AGPL puede requerir una licencia Ultralytics Enterprise.
+- Los conjuntos de datos de entrenamiento tienen licencia CC BY 4.0 y atribucion separada; cualquier redistribucion debe mantener la atribucion.
+- Uso responsable: respetar las leyes locales de privacidad y vigilancia al aplicar reconocimiento de matriculas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EXAiStudio/EX-AI-ANPR-IranPlate
+- Hugging Face: https://huggingface.co/EXAiStudio/EX-AI-ANPR-IranPlate
 - Perfil del autor: https://huggingface.co/EXAiStudio
-- Dataset del detector (Roboflow Universe, v4): https://universe.roboflow.com/ml-datasets/iranian-license-plates
+- Dataset del detector (Roboflow Universe): https://universe.roboflow.com/ml-datasets/iranian-license-plates
 - Dataset del OCR (Kaggle): https://www.kaggle.com/datasets/b3rl1n/license-plate-characters
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

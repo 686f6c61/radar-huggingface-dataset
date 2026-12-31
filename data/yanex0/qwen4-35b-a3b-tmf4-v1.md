@@ -1,80 +1,86 @@
 # yanex0/Qwen4-35B-A3B-TMF4-v1
 
 ## Resumen
-Qwen4-35B-A3B-TMF4-v1 es un modelo publicado en Hugging Face por el usuario yanex0 bajo licencia Apache 2.0. Su nombre y la etiqueta `qwen4_moe` indican que se trata de una variante de tipo Mixture of Experts (MoE) de la familia Qwen4, con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones de parámetros activos por token, según la convención de nomenclatura "A3B". El repositorio contiene pesos en formato safetensors con un tamaño total de 14,8 GB, lo que sugiere una cuantización o conversión respecto al modelo base (los pesos en precisión completa de un modelo de 35B ocuparían del orden de 70 GB en BF16).
 
-El modelo no incluye información en su model card más allá de la licencia, por lo que no hay datos públicos sobre arquitectura detallada, contexto, idiomas soportados, datos de entrenamiento ni benchmarks. Su relevancia actual es limitada y debe tratarse con cautela: es un repositorio recién creado (28 de diciembre de 2026) sin descargas ni interacciones, y sin documentación que verifique qué modificaciones introduce el sufijo "TMF4-v1" ni si los pesos son funcionales o proceden de un proceso experimental.
+Qwen4-35B-A3B-TMF4-v1 es una derivada experimental del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario yanex0 en Hugging Face el 30 de diciembre de 2026. Se trata de una cuantizacion personalizada en 4 bits en el formato TMF4, un formato de cuantizacion no estandar del que la model card no ofrece especificacion tecnica. El modelo conserva la licencia Apache 2.0 del modelo base.
 
-Para desarrolladores e investigadores, este tipo de publicaciones sin model card completa deben considerarse material no verificado hasta que el autor documente el origen de los pesos, el proceso de conversión aplicado y los resultados de evaluación.
+El modelo base, Qwen4-35B-A3B, es un modelo de arquitectura MoE (mixture of experts) con 35.000 millones de parametros totales y 3.000 millones de parametros activos por token, segun la nomenclatura del identificador. La derivada mantiene esa arquitectura y reduce el peso del repositorio a 33,3 GB, lo que sugiere pesos en precision de 4 bits.
+
+Su relevancia es limitada: se trata de una publicacion experimental con 15 descargas y 1 like en el momento de la consulta, sin model card tecnica detallada, sin resultados de benchmarks y con un formato de cuantizacion propietario o no documentado. Es util unicamente para quienes quieran evaluar el formato TMF4 o experimentar con una version reducida del modelo base en entornos con VRAM limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (según etiqueta `qwen4_moe`; detalles internos no disponibles) |
-| Parametros totales | ~35.000 millones (según nombre del modelo; dato no confirmado en card) |
-| Parametros activos | ~3.000 millones (según nombre del modelo; dato no confirmado en card) |
+| Arquitectura | MoE (mixture of experts), segun el identificador del modelo base (qwen4_moe) |
+| Parametros totales | 35.000 millones (segun nomenclatura 35B del modelo base) |
+| Parametros activos | 3.000 millones (segun nomenclatura A3B del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (repositorio en safetensors, 14,8 GB) |
+| Tipos de cuantizacion | 4 bits en formato TMF4 (cuantizacion personalizada); no se documentan otros formatos |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tag del repositorio); cuantizacion TMF4 |
 
 ## Arquitectura y entrenamiento
-La única señal arquitectónica disponible es la etiqueta `qwen4_moe`, que apunta a un transformer con capas de mezcla de expertos y enrutamiento disperso, donde cada token activa un subconjunto reducido de parámetros. El patrón de nombre "35B-A3B" sugiere 35.000 millones de parámetros totales con 3.000 millones activos. No se ha publicado información sobre el número de expertos, el mecanismo de enrutamiento, la atención utilizada (estándar, GQA o lineal), ni la profundidad de la red.
 
-Tampoco hay información sobre el entrenamiento: número de tokens, composición del corpus, uso de RLHF, DPO o post-entrenamiento, ni sobre el proceso de conversión o cuantización que da lugar al sufijo "TMF4-v1". El tamaño del repositorio (14,8 GB para 35B parámetros) implicaría aproximadamente una precisión media de 3 a 4 bits por parámetro, lo cual es coherente con una cuantización agresiva, pero el autor no lo documenta.
+La arquitectura heredada del modelo base es de tipo mixture of experts, con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano. La model card de esta derivada no aporta detalles adicionales sobre numero de expertos, capas, dimensiones ni mecanismos de atencion.
+
+No hay informacion sobre el proceso de entrenamiento del modelo base ni sobre el procedimiento de cuantizacion empleado para generar la version TMF4. No se mencionan datos de entrenamiento, tokens procesados, tecnicas de RLHF o DPO, ni innovaciones tecnicas especificas. El unico dato tecnico concreto es que se trata de una cuantizacion en 4 bits de tipo experimental, con un repositorio de 33,3 GB que corresponde aproximadamente a 4 bits por parametro para los 35.000 millones de parametros totales.
 
 ## Capacidades
-- Generación de texto y razonamiento: esperable por herencia de la familia Qwen, pero no documentada ni verificada en este repositorio.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (campo de idiomas vacío en la ficha de Hugging Face).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
-- Capacidades de código y matemáticas: no disponibles.
 
-Dado que el autor no aporta ninguna descripción funcional, no es posible confirmar qué tareas resuelve el modelo ni si las capacidades del modelo base se conservan tras la supuesta conversión.
+- Generacion de texto: capacidad heredada del modelo base, no verificada en la model card de esta derivada.
+- Razonamiento y matematicas: no documentado en la informacion disponible.
+- Generacion de codigo: no documentado en la informacion disponible.
+- Tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
+- Capacidades multilingues: no documentado; el campo de idiomas aparece vacio en los metadatos.
+- Capacidades especiales (modo pensamiento, vision, audio): no documentado en la informacion disponible.
 
 ## Casos de uso
-Los casos de uso que se enumeran a continuación son hipotéticos y se basan únicamente en la naturaleza MoE de ~35B con ~3B activos; no están respaldados por evaluación publicada:
 
-- Inferencia local con presupuesto de VRAM moderado: un MoE de 35B totales y 3B activos permitiría, en principio, ejecutarse en GPUs de consumo de 24 GB con cuantización de 3-4 bits, aprovechando que solo una fracción de pesos se activa por token. Adecuado para prototipado offline, aunque sin benchmarks no se puede garantizar calidad.
-- Evaluación comparativa en investigación: útil como punto de partida para pruebas de cuantización y de impacto del sufijo "TMF4" frente al modelo Qwen4 original, si el autor publica la metodología.
-- Experimentos de destilación o fine-tuning: el formato safetensors y la licencia Apache 2.0 permiten adaptar los pesos sin restricciones comerciales, siempre que se validen antes.
-- Despliegue en servidores de inferencia con vLLM o TGI: la arquitectura MoE es compatible con backends que soportan expertos dispersos, lo que permitiría servir el modelo en entornos con memoria limitada por token.
-- Desarrollo de pipelines con tool calling: solo si se confirma que el modelo base conserva el tokenizador y la plantilla de chat de Qwen4; actualmente no verificable.
-- Investigación sobre riesgos de repositorios no verificados: el propio repositorio sirve como caso de estudio de publicaciones sin documentación, sin evaluación y con trazas mínimas de uso.
+- Evaluacion de formatos de cuantizacion: el caso de uso principal es comparar la calidad de la cuantizacion TMF4 frente a otros esquemas de 4 bits (GPTQ, AWQ, GGUF Q4) sobre el mismo modelo base para decidir que formato usar en produccion.
+- Experimentacion en VRAM limitada: con 33,3 GB de pesos y solo 3.000 millones de parametros activos, el modelo puede ejecutarse en GPU de 24 GB o 48 GB para probar el comportamiento de un MoE de 35B en hardware consumer de gama alta.
+- Investigacion academica sobre cuantizacion personalizada: el repositorio sirve como objeto de estudio para analizar el impacto de formatos no estandar en la perplejidad y en tareas de generacion de codigo.
+- Prototipado rapido de aplicaciones de chat: al derivar de un modelo instructivo o base de Qwen, puede usarse para pruebas de concepto de asistentes conversacionales antes de desplegar el modelo completo en produccion.
+- Fine-tuning sobre la version cuantizada: util para experimentos de ajuste eficiente en entornos con presupuesto reducido de memoria, siempre que el formato TMF4 sea soportado por el framework de entrenamiento.
+- Benchmarking interno de infraestructura: sirve para medir throughput y latencia de un MoE de 35B con activacion de 3B en distintos servidores de inferencia (vLLM, SGLang) y validar configuraciones de despliegue.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: si el modelo tiene 35B parámetros, en BF16 requeriría ~70 GB; en el formato actual del repositorio (14,8 GB) requeriría al menos ~15-16 GB para cargar pesos, más overhead de contexto KV y activaciones (estimación orientativa, no verificada).
-- GPU recomendadas: A100 80 GB o H100 80 GB para precisión completa con contexto largo; L40S 48 GB o RTX 6000 Ada 48 GB para cuantizaciones; RTX 4090 24 GB podría ser viable con cuantización de ~3-4 bits si la arquitectura MoE se implementa con enrutamiento eficiente, dato no confirmado.
-- Cabe en GPU de consumo: probablemente en RTX 4090 24 GB con cuantización agresiva; no garantizado sin documentación del autor.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI si existe soporte para la arquitectura `qwen4_moe`; el autor no indica ninguno.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: aproximadamente 33,3 GB solo para los pesos en cuantizacion de 4 bits; con overhead de KV cache y activaciones, entre 36 y 44 GB para contextos moderados.
+- GPU recomendadas: A100 80 GB, H100 80 GB, L40S 48 GB o A6000 48 GB para ejecucion holgada con contexto extendido; dos RTX 4090 de 24 GB en paralelo como alternativa consumer.
+- Cabe en consumer GPU: si, en configuraciones multi-GPU; en una unica RTX 4090 de 24 GB no caben los 33,3 GB de pesos, salvo con offloading parcial a RAM del sistema.
+- Opciones de despliegue: no disponible de forma verificada; al tratarse de un formato TMF4 no estandar, el soporte en vLLM, llama.cpp, Ollama o TGI depende de que exista un kernel o plugin especifico, dato no documentado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Estado |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Formato de pesos | Disponibilidad |
 |---|---|---|---|---|---|
-| yanex0/Qwen4-35B-A3B-TMF4-v1 | ~35B totales / ~3B activos (según nombre) | no disponible | Apache 2.0 | Hugging Face | Sin descargas ni documentación |
-| Qwen4 base (no publicado en la info disponible) | no disponible | no disponible | no disponible | no disponible | Referencia hipotética |
-| Otros MoE de rango 30-40B (p. ej., Qwen3-30B-A3B) | 30,5B totales / ~3,3B activos | no disponible en la info | Apache 2.0 | Hugging Face | No comparable por falta de datos de este repositorio |
+| Qwen4-35B-A3B-TMF4-v1 | 35B / 3B | no disponible | Apache 2.0 | safetensors (TMF4 4 bits) | Repositorio experimental, 15 descargas |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B | no disponible | Apache 2.0 | safetensors en precision original | Repositorio oficial de Qwen |
+| Otras cuantizaciones de 4 bits del mismo base (GPTQ, AWQ, GGUF) | 35B / 3B | no disponible | Apache 2.0 | GPTQ, AWQ, GGUF | Comunidad, ampliamente soportadas por herramientas |
 
-No se dispone de resultados comparativos porque el autor no publica benchmarks ni documentación de arquitectura.
+El modelo base y sus cuantizaciones estandar son la referencia directa; esta derivada se diferencia unicamente por el formato TMF4, no documentado, y por su caracter experimental.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles, al no haber evaluación ni información de datos de entrenamiento.
-- Riesgo de alucinación: no evaluado; sin benchmarks ni pruebas de robustez.
-- Limitaciones de contexto o idioma: no documentadas; el campo de idiomas está vacío.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación, pero la ausencia de información sobre el modelo base y sobre el proceso de conversión (TMF4) impide verificar la procedencia de los pesos.
-- Repositorio recién creado (28 de diciembre de 2026) con 0 descargas y 0 likes: sin comunidad que haya validado los pesos.
-- Origen no verificado: el autor yanex0 no es el propietario de la familia Qwen; el sufijo "TMF4-v1" no está explicado. Existe riesgo de pesos corruptos, incompletos o de una conversión fallida.
-- No hay model card funcional más allá de la licencia: no se puede confirmar tokenizador, plantilla de chat, contexto máximo ni si soporta tool calling o modo thinking.
-- Para producción, no utilizar sin validación previa en cargas de trabajo reales y sin comprobar la integridad de los pesos frente al modelo base de Qwen4.
+
+- La model card no documenta el formato TMF4: no se especifica el algoritmo de cuantizacion, los kernels de inferencia necesarios ni la perdida de calidad esperada frente al modelo base.
+- Al no haber benchmarks publicados, no es posible cuantificar la degradacion de calidad que introduce la cuantizacion de 4 bits.
+- Los idiomas soportados no estan declarados en los metadatos; no se puede asumir un rendimiento multilingue equivalente al del modelo base.
+- El modelo es experimental y tiene un uso muy bajo (15 descargas, 1 like); no hay evidencia de estabilidad en produccion ni soporte del autor a largo plazo.
+- Riesgo de alucinacion y sesgos: no documentado; estos riesgos se heredan del modelo base y pueden amplificarse por la cuantizacion.
+- La licencia Apache 2.0 permite uso comercial, pero cualquier dependencia de kernels TMF4 de terceros puede incorporar licencias distintas; conviene verificar el cumplimiento en produccion.
+- La ausencia de datos de contexto, herramientas y pipeline impide determinar si el modelo es suitable para tareas de agentes o tool calling sin evaluacion previa.
+- El repositorio ocupa 33,3 GB; la descarga y el despliegue requieren infraestructura de al menos 48 GB de memoria combinada.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/yanex0/Qwen4-35B-A3B-TMF4-v1
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información disponible.
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- No se encontraron otros enlaces (papers, blogs, repos o demos) en la informacion proporcionada.

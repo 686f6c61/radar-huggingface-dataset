@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/HiroLight-0.6B-GGUF",
+  "slug": "mradermacher-hirolight-0-6b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/HiroLight-0.6B-GGUF",
+  "created_at": "2026-12-31T15:00:34.000Z",
+  "updated_at": "2026-12-31T15:05:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "context-compression",
+    "prompt-compression",
+    "extractive-compression",
+    "knowledge-distillation",
+    "en",
+    "base_model:Zupiter/HiroLight-0.6B",
+    "base_model:quantized:Zupiter/HiroLight-0.6B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 5698030464,
+  "storage_human": "5.7 GB",
+  "context_length": 40960,
+  "base_model": "Zupiter/HiroLight-0.6B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

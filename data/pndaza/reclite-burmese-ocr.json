@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "pndaza/reclite-burmese-ocr",
+  "slug": "pndaza-reclite-burmese-ocr",
+  "author": "pndaza",
+  "url": "https://huggingface.co/pndaza/reclite-burmese-ocr",
+  "created_at": "2026-12-31T16:37:15.000Z",
+  "updated_at": "2026-12-31T16:41:22.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": null,
+  "languages": [
+    "my"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "burmese",
+    "myanmar",
+    "pali",
+    "ctc",
+    "image-to-text",
+    "my",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8734453,
+  "storage_human": "9 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

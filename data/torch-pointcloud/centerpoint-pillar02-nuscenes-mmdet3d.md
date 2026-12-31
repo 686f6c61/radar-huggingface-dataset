@@ -2,101 +2,97 @@
 
 ## Resumen
 
-CenterPoint-Pillar02 es un modelo de detección de objetos 3D sobre nubes de puntos LiDAR, entrenado específicamente sobre el dataset nuScenes. Lo desarrolla el proyecto torch-pointcloud (Arthur Dujardin) como conversión del checkpoint original de MMDetection3D, y se publica bajo licencia Apache-2.0. Resuelve el problema de localizar y clasificar objetos tridimensionales (coches, peatones, ciclistas, etc.) en escenas de conducción autónoma, entregando cajas 3D orientadas directamente a partir de vóxeles de LiDAR.
+centerpoint-pillar02.nuscenes.mmdet3d es un checkpoint de deteccion 3D de objetos basado en CenterPoint, un detector center-based que opera sobre un mapa de calor en vista aerea (BEV). Lo publica el proyecto torch-pointcloud (Arthur Dujardin) y esta entrenado sobre el dataset nuScenes para predecir cajas 3D de 10 clases propias de la conduccion autonoma a partir de nubes de puntos LiDAR.
 
-La arquitectura es un detector basado en centros (center-based) que proyecta la nube de puntos a una representación BEV (bird's-eye view) mediante un codificador de pilares (PillarFeatureNet), y sobre ese mapa de calor predice centros de objetos, dimensiones, orientación y velocidad. El modelo es muy compacto: 5.993.606 parámetros totales (6,0 M), 384 canales de features, 10 clases y 5 canales de entrada. No es un modelo de lenguaje: no tiene contexto de tokens ni capacidades generativas.
+El modelo procede de una conversion de los pesos originales de open-mmlab/mmdetection3d, por lo que mantiene la arquitectura y los resultados del CenterPoint original de Yin, Zhou y Krähenbühl (CVPR 2021), pero empaquetado para la libreria `torch-pointcloud`. Es un modelo pequeno (alrededor de 6,0 millones de parametros), lo que facilita su despliegue en GPUs de gama media y su uso como componente de percepcion en pipelines de conduccion autonoma o robotica.
 
-Su relevancia actual radica en que ofrece un checkpoint ligero, listo para producción en pipelines de percepción 3D, con pesos en safetensors y una API de alto nivel en la librería torch-pointcloud. En nuScenes reporta mAP 48,4 y NDS 58,85 según la model card del autor.
+Su relevancia radica en dos aspectos: por un lado, ofrece resultados reproducibles sobre el benchmark nuScenes (mAP 48,8 y NDS 59,82 segun el autor) con licencia Apache-2.0; por otro, la integracion en una libreria de PyTorch con API de alto nivel reduce la friccion para investigadores que quieren experimentar con deteccion 3D sin configurar el entorno de MMDetection3D.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CenterPoint (detector center-based sobre BEV, backbone de pilares) |
-| Parametros totales | 5.993.606 (6,0 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión 3D, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de detección 3D, sin capacidades lingüísticas) |
+| Arquitectura | CenterPoint (CenterNet sobre mapa de calor BEV), backbone tipo PointPillars con PillarFeatureNet y tronco convolucional 2D |
+| Parametros totales | 5.993.606 (aproximadamente 6,0 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (entrada de nube de puntos, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (el peso se distribuye en safetensors en precision de entrenamiento) |
+| Idiomas soportados | no disponible (modelo de vision 3D, sin componente de lenguaje) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
-| Canales de entrada | 5 |
-| Clases | 10 |
-| Canales de features | 384 |
-| Dataset de entrenamiento | nuScenes |
-| Tarea | Detección de objetos 3D (3d-object-detection) |
+
+Datos adicionales de la model card: canales de entrada 5, 10 clases, 384 canales de caracteristicas.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura CenterPoint propuesta por Yin, Zhou y Krähenbühl (CVPR 2021). La nube de puntos LiDAR se voxeliza en pilares verticales y se procesa con un codificador de pilares (PillarFeatureNet) que produce una representación BEV. Sobre ese mapa de características 2D se aplican cabezas de detección que predicen, para cada clase, un mapa de calor de centros, el offset de centro, la altura, las dimensiones de la caja 3D, la orientación (yaw) y la velocidad. La decodificación es agnóstica a la orientación y se resuelve con supresión no máxima (NMS) circular en BEV.
+CenterPoint es un detector center-based que transforma la nube de puntos LiDAR en pilares (voxelizacion en columnas), extrae caracteristicas por pilar con PillarFeatureNet y las dispersa en una rejilla BEV. Sobre esa rejilla aplica un tronco convolucional 2D y una cabeza que predice un mapa de calor de centros de objeto, dimensiones, orientacion y velocidad, sin necesidad de anclas (anchor-free). En esta variante "pillar02" el backbone es ligero, lo que explica el reducido numero de parametros.
 
-El checkpoint se ha convertido desde MMDetection3D (open-mmlab, Apache-2.0) al formato de torch-pointcloud. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset más allá de nuScenes ni si hubo etapas de refinamiento adicionales; esos datos figuran como no disponibles. El modelo opera con kernels GPU-only (spconv), lo que condiciona su despliegue.
+El checkpoint entrenado en nuScenes fue convertido desde open-mmlab/mmdetection3d (licencia Apache-2.0) por el proyecto torch-pointcloud. La model card no detalla el numero de tokens/vistas de entrenamiento, la composicion exacta del dataset ni si se empleo alguna fase de ajuste adicional; esos datos no estan disponibles. Se recomienda consultar el paper de CenterPoint para la configuracion de entrenamiento. La inferencia requiere `spconv` compilado para la version de PyTorch y CUDA correspondiente.
 
 ## Capacidades
 
-- Detección de objetos 3D en nubes de puntos LiDAR: cajas 3D con centro, dimensiones, orientación y velocidad.
-- Clasificación en 10 clases de nuScenes (coche, camión, autobús, peatón, motocicleta, bicicleta, remolque, construcción, tráfico y otros).
-- Extracción de features BEV de 384 canales mediante `forward_features`, útil como backbone para tareas posteriores.
-- Procesamiento de muestras con posición, intensidad y timestamp por punto.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No tiene capacidades multilingües, de visión 2D, audio ni modo "thinking".
+- Deteccion 3D de objetos sobre nubes de puntos LiDAR: prediccion de cajas 3D con clase, centro, dimensiones, orientacion y velocidad para 10 clases de nuScenes.
+- Deteccion center-based sin anclas, con asignacion por mapa de calor.
+- Extraccion de caracteristicas BEV de 384 canales mediante `forward_features`, util para tareas aguas abajo (segmentacion, tracking, clasificacion de escenas).
+- Entrada por pilares (voxelizacion en columnas), lo que reduce coste frente a voxelizacion 3D completa.
+- Requiere GPU (kernels GPU-only de spconv); no esta pensado para ejecucion en CPU.
+- No incluye capacidades de lenguaje, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Percepción en vehículos autónomos: detección de obstáculos 3D en tiempo real a partir del LiDAR, con cajas orientadas que alimentan planificadores de trayectoria y módulos de evitación de colisiones.
-- Anotación automática de datasets: pre-etiquetado de nubes de puntos para acelerar el etiquetado humano en proyectos de percepción, usando las detecciones como propuestas iniciales.
-- Análisis de tráfico urbano: conteo y clasificación de vehículos y peatones en grabaciones LiDAR para estudios de movilidad o seguridad vial.
-- Robótica móvil en exteriores: navegación de robots o AGV con detección de personas y vehículos en entornos dinámicos.
-- Backbone de features BEV: extracción de representaciones de 384 canales para entrenar cabezas auxiliares (segmentación BEV, predicción de ocupación) sobre el mismo encoder.
-- Sistemas de vigilancia y seguridad en infraestructuras: detección de intrusiones o presencia de personas en zonas monitorizadas con LiDAR.
-- Validación y benchmarking: punto de referencia ligero (6 M de parámetros) para comparar pipelines de percepción 3D y reproducir resultados de CenterPoint en nuScenes.
+- Percepcion en vehiculo autonomo: deteccion de coches, peatones, ciclistas y vehiculos pesados a partir de LiDAR en tiempo real, con las 10 clases de nuScenes; el modelo es lo bastante pequeno (6 M de parametros) para integrarse en un stack de percepcion embarcado.
+- Prototipado de investigacion en deteccion 3D: como baseline reproducible sobre nuScenes con mAP 48,8 y NDS 59,82 para comparar nuevas arquitecturas o tecnicas de aumento de datos con la API de `torch-pointcloud`.
+- Extraccion de caracteristicas BEV: usar `forward_features` para obtener representaciones de 384 canales que alimentan tareas aguas abajo como prediccion de mapa de ocupacion, segmentacion semantica BEV o estimacion de trayectorias.
+- Robotica movil y logistica autonoma: deteccion de obstaculos y objetos en almacenes o entornos exteriores con LiDAR 3D, aprovechando el bajo coste computacional del backbone de pilares.
+- Generacion de datos sinteticos y pruebas de pipeline: el ejemplo de la model card crea muestras sinteticas para validar la integracion del checkpoint en un pipeline de procesamiento antes de conectarlo a datos reales.
+- Analisis offline de grabaciones: procesamiento por lotes de secuencias de nuScenes para generar anotaciones, estadisticas de objetos por escena o validacion de datasets propios frente a nuScenes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index de la model card (no verificados):
 
-| Metrica | Valor | Dataset | Verificado |
+| Dataset | Tarea | Metrica | Valor |
 |---|---|---|---|
-| mAP | 48,4 | nuScenes | No |
-| NDS | 58,85 | nuScenes | No |
+| nuScenes | 3D object detection | mAP | 48,8 |
+| nuScenes | 3D object detection | NDS | 59,82 |
 
-No se han publicado otros resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks adicionales (por ejemplo por clase o desglose de metricas de nuScenes) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 6 M de parámetros el peso del modelo es de unos pocos MB, pero el consumo real depende del tamaño del batch y de la resolución de la rejilla BEV y de los vóxeles.
-- GPU recomendadas: no disponibles en la model card; requiere GPU con soporte CUDA por el uso de kernels spconv.
-- Compatibilidad con GPU de consumo: previsiblemente sí en tarjetas NVIDIA con CUDA (p. ej. RTX 30xx/40xx), aunque no se confirma en la documentación.
-- Despliegue: la librería oficial es torch-pointcloud (`pip install torch-pointcloud`), que requiere compilar `spconv` contra la versión de torch y CUDA instaladas. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- GPU NVIDIA con CUDA compatible con `spconv`; los kernels de spconv son GPU-only, por lo que se descarta inferencia en CPU.
+- VRAM estimada: no disponible en la model card; por el tamano del modelo (aproximadamente 6 M de parametros) y el coste de las operaciones sparse de spconv, cabe holgadamente en GPUs consumer de 8-16 GB con lotes pequenos, pero la cifra exacta no esta publicada.
+- GPU recomendadas: no disponibles; el autor no especifica GPU de referencia. Para produccion se espera que cualquier GPU Ampere o superior (RTX 30/40, A100, H100) sea suficiente; el modelo cabe presumiblemente en RTX 3060/4060 y superiores.
+- Despliegue: libreria `torch-pointcloud` con PyTorch y `spconv`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que es un modelo de vision 3D y no de lenguaje.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | mAP (nuScenes) | NDS | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/entrada | mAP nuScenes | NDS nuScenes | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| centerpoint-pillar02.nuscenes.mmdet3d | 6,0 M | no aplica | 48,4 | 58,85 | Apache-2.0 | Hugging Face |
-| CenterPoint original (MMDetection3D) | no disponible | no aplica | no disponible | no disponible | Apache-2.0 | GitHub |
-| Alternativas de detección 3D (p. ej. PointPillars, VoxelNet) | no disponible | no aplica | no disponible | no disponible | varía | varía |
+| centerpoint-pillar02.nuscenes.mmdet3d | 6,0 M | nube de puntos LiDAR | 48,8 | 59,82 | Apache-2.0 | Hugging Face (torch-pointcloud) |
+| CenterPoint original (mmdetection3d, checkpoint 01) | no disponible en la informacion | nube de puntos LiDAR | no disponible en la informacion | no disponible en la informacion | Apache-2.0 | Repositorio mmdetection3d |
+| PointPillars | no disponible en la informacion | nube de puntos LiDAR | no disponible en la informacion | no disponible en la informacion | Apache-2.0 | mmdetection3d y otros |
+| PointRCNN | no disponible en la informacion | nube de puntos LiDAR | no disponible en la informacion | no disponible en la informacion | Apache-2.0 | mmdetection3d |
 
-No se dispone de datos de benchmarks de los modelos alternativos en la información proporcionada; los valores de la comparativa deben contrastarse con las publicaciones originales antes de usarse en producción.
+No se dispone de cifras de los modelos alternativos en la informacion proporcionada para establecer una comparacion cuantitativa; las filas se indican como referencia de categoria y sus datos deberian verificarse en las fuentes originales.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente en nuScenes: su generalización a otros sensores, geografías o condiciones meteorológicas no está garantizada.
-- Solo procesa LiDAR; no fusiona cámara ni radar, por lo que pierde información semántica y de textura.
-- Los kernels son GPU-only (spconv), lo que impide inferencia en CPU y complica el despliegue en entornos sin CUDA.
-- Requiere compilar spconv con una versión concreta de torch y CUDA; los desajustes de versión son una fuente habitual de errores.
-- Los resultados de mAP y NDS están declarados por el autor y no verificados de forma independiente.
-- Riesgo de falsos negativos en objetos pequeños, ocluidos o a gran distancia, inherente a la representación por pilares.
-- No se documentan sesgos específicos del dataset ni limitaciones idiomáticas (no aplica).
-- La licencia Apache-2.0 permite uso comercial, pero debe revisarse la licencia de nuScenes y de los pesos originales de MMDetection3D para cumplir con sus términos.
+- Los resultados de mAP y NDS estan declarados por el autor y marcados como no verificados en el model-index.
+- Modelo especifico de nuScenes: las 10 clases y la distribucion de sensores corresponden a ese dataset; su rendimiento en otros dominios (LiDAR con otra geometria o densidad) no esta documentado.
+- No se han publicado analisis de sesgos por clase ni de robustez ante condiciones meteorologicas o de iluminacion; nuScenes incluye diversas condiciones, pero la model card no reporta desgloses.
+- Riesgo de falsos positivos y negativos inherente a la deteccion center-based en escenas densas; no hay datos de calibracion.
+- Dependencia critica de `spconv` con compilacion especifica por version de PyTorch y CUDA; la instalacion puede fallar si el entorno no esta alineado.
+- Requiere GPU: no es viable en CPU, lo que limita despliegue en entornos sin aceleracion.
+- Licencia Apache-2.0 del checkpoint; el codigo de mmdetection3d y de torch-pointcloud tambien es Apache-2.0 segun la informacion disponible. Verificar los terminos del dataset nuScenes para uso comercial de los datos de entrenamiento.
+- No se especifica la precision numerica de los pesos (FP32/FP16/FP16 acumulada); conviene validar el comportamiento antes de desplegarlo en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/torch-pointcloud/centerpoint-pillar02.nuscenes.mmdet3d
 - Paper CenterPoint: https://arxiv.org/abs/2006.11275
-- Repositorio torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
-- Documentación de instalación: https://pytorch-pointcloud.org/latest/installation/
-- MMDetection3D: https://github.com/open-mmlab/mmdetection3d
-- Dataset nuScenes: https://www.nuscenes.org/
-- DOI de PyTorch PointCloud: https://doi.org/10.5281/zenodo.22159632
+- Repositorio mmdetection3d: https://github.com/open-mmlab/mmdetection3d
+- Libreria torch-pointcloud: https://github.com/arthurdjn/pytorch-pointcloud
+- Documentacion e instalacion de torch-pointcloud: https://pytorch-pointcloud.org/latest/installation/
+- Paper nuScenes: https://arxiv.org/abs/2006.11275 (referenciado en la cita como Caesar et al., CVPR 2020; el enlace del paper de nuScenes no esta disponible en la informacion)

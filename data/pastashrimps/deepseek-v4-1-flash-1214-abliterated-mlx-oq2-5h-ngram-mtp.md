@@ -2,108 +2,112 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Abliterated-MLX-oQ2.5h-NGRAM-mtp es una conversión cuantizada en formato MLX oQh (oQ2.5h, con tablas trellis mixtas) del checkpoint DeepSeek V4.1 Flash 1214, publicada por el usuario pastashrimps. Parte del modelo base Jundot/DeepSeek-V4.1-Flash-1214-oQ2.5h-ngram-mtp y le aplica una edición de reducción de rechazos ("abliterated") procedente de OpenUncensored, con el objetivo de operar un modelo MoE de 253.431.104.546 parámetros en memoria unificada de Apple Silicon.
+DeepSeek-V4.1-Flash-1214-Abliterated-MLX-oQ2.5h-NGRAM-mtp es una cuantizacion comunitaria en formato oMLX del modelo DeepSeek-V4.1-Flash-1214, preparada por el usuario pastashrimps para ejecutarse en Apple Silicon. Parte del checkpoint oQ2.5h de Jundot, al que se le aplica una edicion de reduccion de rechazos ("abliterated") procedente de OpenUncensored, todo empaquetado con pesos en safetensors y disenado para el runtime oMLX de Jundot.
 
-La relevancia de esta ficha radica en su empaquetado para Apple Silicon: los pesos fuera de las tablas Engram ocupan 204,07 GiB (28,92 GiB menos que la variante abliterated oQ4e), mientras que las tablas FP8 de N-gram permanecen en SSD mediante el offload de Engram de oMLX. El repositorio pesa 421,9 GB en 26 shards e incluye el modelo drafter MTP embebido (DSpark), por lo que no se necesita un adaptador ni un draft separado.
+El modelo es un transformer de mezcla de expertos (MoE) con vision (pipeline image-text-to-text), 253.431.104.546 parametros totales y un tamano de repositorio de 421,9 GB. Incorpora tablas N-gram en FP8 (Engram) con offload a SSD, un modelo borrador MTP embebido (DSpark) para decodificacion especulativa y cuantizacion mixta oQh v2 con kernels trellis. Su relevancia actual reside en que permite ejecutar un modelo de 253.000 millones de parametros en un Mac de 256 GB de memoria unificada, con tasas medidas de 102,5 a 150,0 tok/s en generacion.
 
-El checkpoint está orientado a generación de texto y a tareas image-text-to-text (pipeline configurado como image-text-to-text) con vía de decodificación especulativa integrada. La ejecución de referencia reportada por el autor fue en un Mac con 256 GB de memoria unificada (M5 Ultra) y hasta 200.000 tokens de entrada con un pico de 209,36 GiB en MLX.
+La ficha describe unicamente los datos publicados en la informacion disponible; los apartados sin datos se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (deepseek_v41) con tablas Engram de N-gram, stack de visión y tres etapas de predicción DSpark MTP; formato MLX oQh/T6 trellis |
-| Parametros totales | 253.431.104.546 (metadatos del Hub) |
+| Arquitectura | Transformer de mezcla de expertos (MoE) con vision (deepseek_v41) |
+| Parametros totales | 253.431.104.546 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible como límite formal; se midió una petición de 200.000 tokens de entrada |
-| Tipos de cuantizacion | oQ2.5h (preset mixto de oMLX); 3,094 bits por peso excluyendo Engram, 4,422 bits sobre el total de tensores; codificación T6 trellis y mxfp8 en ciertas capas |
+| Longitud de contexto | no disponible (se han medido pruebas con prompts de hasta 200.000 tokens) |
+| Tipos de cuantizacion | oQ2.5h (preset de precision mixta oQh v2, kernels trellis); 3,094 bits por peso excluyendo Engram; 4,422 bits por peso en el total de tensores; tablas Engram en FP8 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | MLX safetensors (26 shards), librería `mlx` |
+| Formato de pesos | safetensors (26 shards, libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos (MoE) basado en DeepSeek V4.1 Flash 1214. Sobre los pesos originales FP8 se reconstruyeron 62 proyecciones, se aplicó una edición de rango dos en alta precisión y el resultado se codificó directamente en oMLX T6. La edición abliterated es estrecha: solo cambian 62 pesos empaquetados y sus 62 tensores de escala de fila; los 2.410 tensores restantes de 2.534 coinciden byte a byte con el checkpoint de Jundot, incluidos los expertos enrutados, los signos de rotación, el stack de visión y las tres etapas de predicción DSpark.
+La arquitectura es un transformer de mezcla de expertos (MoE) con capacidad de vision, identificado en los metadatos como deepseek_v41. El checkpoint incorpora tablas N-gram (Engram) almacenadas en FP8 y un modelo borrador MTP (multi-token prediction) embebido de 112 tensores, con tres etapas de prediccion DSpark, que habilita decodificacion especulativa con profundidad adaptativa de hasta cinco posiciones de borrador. La cuantizacion es oQ2.5h, un preset de precision mixta oQh v2 con kernels trellis (oqh-trellis) y mxfp8, que reduce los pesos fuera de Engram a 204,07 GiB frente a los 287,92 GiB de la variante oQ4e, manteniendo 188,83 GiB de tablas FP8.
 
-La cuantización es mixta (oQ2.5h, con soporte oQh v2): fuera de Engram se alcanzan 3,094 bits por peso, y con las tablas FP8 de N-gram incluidas, 4,422 bits por peso. Las cuatro tablas FP8 y sus escalas coinciden con la variante oQ4e, igual que los 112 tensores MTP. El modelo incluye un drafter MTP embebido (DSpark) que permite decodificación especulativa con hasta cinco posiciones de borrador y selección adaptativa de profundidad.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset o si hubo etapas de RLHF o DPO; esos datos corresponden al modelo original de DeepSeek y no se detallan en esta ficha.
+La edicion "abliterated" se reconstruyo desde los pesos FP8 originales del checkpoint de DeepSeek: se reconstruyeron 62 proyecciones, se aplico una edicion de rango dos en alta precision y el resultado se codifico directamente en oMLX T6. Solo cambiaron 62 pesos empaquetados y sus 62 tensores de escala por fila; los 2.410 tensores restantes de 2.534 coinciden byte a byte con el checkpoint de Jundot, incluidos los expertos enrutados, los signos de rotacion, la pila de vision y las tres etapas de prediccion DSpark. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en un MoE de 253.431 M de parámetros con cuantización mixta de bajos bits.
-- Entrada y salida multimodal de imagen y texto: el pipeline del Hub está declarado como `image-text-to-text` y los pesos de visión se conservan byte a byte respecto al modelo base.
-- Decodificación especulativa mediante DSpark MTP embebido: en la ejecución medida a 200.000 tokens se aceptaron 102 de 105 propuestas DSpark.
-- Razonamiento multi-paso y soporte de agentes: las etiquetas del repo incluyen `text-generation` y el modelo está pensado para ejecutarse dentro de una aplicación oMLX, aunque no se publican evaluaciones específicas de agentes.
-- Capacidad multilingüe: no disponible (el Hub no declara idiomas).
-- Reducción de rechazos ("abliterated"): el autor advierte que es un edit intencional y que pueden persistir negativas y que las salvaguardas pueden ser más débiles.
-- Memoria extendida vía offload: el offload de Engram mantiene las tablas de N-gram en SSD, lo que permite ventanas de contexto muy largas en Mac de 256 GB.
+- Generacion de texto en modo conversacional y de instrucciones.
+- Procesamiento de imagen y texto (pipeline image-text-to-text).
+- Razonamiento de multiples pasos y contexto largo: se han medido pruebas con prompts de 65.536 y 200.000 tokens.
+- Generacion de codigo: los benchmarks publicados se ejecutaron en tarea Code (Python).
+- Decodificacion especulativa mediante Lightning MTP con modelo borrador DSpark embebido.
+- Reduccion de rechazos mediante edicion abliterated en los pesos.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Análisis de repositorios completos en local: con 200.000 tokens de entrada medidos y un pico de 209,36 GiB, se pueden alimentar bases de código extensas en un Mac con 256 GB de memoria unificada y hacer preguntas sobre arquitectura o dependencias.
-- Asistente de revisión de código en Apple Silicon: el modelo se carga con oMLX y el drafter MTP integrado acelera el decode (105,8 tok/s a 200.000 tokens; 43,0 tok/s a 32.768; 17,2 tok/s a 1.024), útil para sesiones interactivas de larga duración.
-- Investigación sobre ediciones de reductores de rechazo: es un punto de partida para comparar el efecto de la edición de rango dos aplicada sobre pesos FP8 frente a los checkpoints originales, manteniendo el resto de tensores idénticos.
-- Procesado documental multimodal: al conservar el stack de visión, sirve para flujos de pregunta-respuesta sobre imágenes y documentos escaneados sincronizados con texto largo.
-- Prototipado de inferencia especulativa: los contadores DSpark (102/105 propuestas aceptadas en el caso de 200k) lo convierten en un banco de pruebas para evaluar políticas de profundidad de borrador y aceptación.
-- Experimentación en formato oQh v2 y trellis sobre MLX: permite medir el equilibrio entre bits por peso (3,094 sin Engram) y calidad en hardware Apple, sin requerir GPUs de datacenter.
+- Generacion de codigo en local sobre Apple Silicon: el modelo se ejecuta en oMLX con Lightning MTP y CED Prefill, alcanzando 150,0 tok/s con 65.536 tokens de entrada en una tarea de Python, lo que lo hace adecuado para asistencia de programacion interactiva sin salida a la nube.
+- Analisis de documentos extensos: con prompts de hasta 200.000 tokens y un prefill de 3.746,2 tok/s, permite resumir o consultar repositorios y documentacion muy largos en una sola pasada.
+- Asistentes de investigacion con vision: el pipeline image-text-to-text permite incorporar imagenes junto a texto en flujos de analisis de articulos, capturas o figuras.
+- Prototipado de agentes con contexto largo: la combinacion de ventana amplia y decodificacion especulativa reduce el tiempo de respuesta en cadenas de razonamiento multi-paso, aunque el soporte de tool calling no esta documentado.
+- Evaluacion de modelos sin censura en entornos controlados: la edicion abliterated esta pensada para casos donde las politicas de rechazo del modelo base interfieren con la tarea, siempre bajo la responsabilidad del operador.
+- Investigacion sobre cuantizacion mixta y offload: las tablas Engram en FP8 con lectura bajo demanda desde SSD permiten estudiar el equilibrio entre memoria unificada y almacenamiento en modelos MoE de gran tamano.
+- Despliegue en estaciones de trabajo Mac de 256 GB: permite servir el modelo en local sin GPUs dedicadas, con un pico de asignacion MLX de 207,80 GiB medido en la prueba de 200.000 tokens.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en oMLX Code (Python), dos sesiones, M5 Ultra de 256 GB:
+Los datos disponibles son mediciones de inferencia en un M5 Ultra con 64 nucleos de GPU y 256 GB de memoria unificada, con oMLX y Lightning MTP mas CED Prefill activados, generando 128 tokens por peticion y sin tokens de prompt en cache.
 
-| Prueba | Prompt | TTFT | Decode | Observaciones |
-|---|---|---|---|---|
-| Prompt largo | 200.000 tokens | 72,09 s | 105,8 tok/s | respuesta de 128 tokens en 73,30 s totales; 102/105 propuestas DSpark aceptadas; pico 209,36 GiB |
-| Prompt medio | 32.768 tokens | no disponible | 43,0 tok/s | — |
-| Prompt corto | 1.024 tokens | no disponible | 17,2 tok/s | — |
+| Metrica | 65.536 tokens de entrada | 200.000 tokens de entrada |
+|---|---|---|
+| Decode (31 dic 2026) | 150,0 tok/s | 140,4 tok/s |
+| Decode (28 dic 2026) | 96,4 tok/s | 105,8 tok/s |
+| Prefill (31 dic 2026) | 3.875,7 tok/s | 3.746,2 tok/s |
+| Time to first token | 16,91 s | 53,39 s (antes 72,09 s) |
+| Tiempo total de peticion | no disponible | 54,30 s |
+| Pico de asignacion MLX | no disponible | 207,80 GiB |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otras tareas estándar en la información disponible. El propio autor indica que precisión de código, razonamiento, recuperación, visión y tasas de rechazo todavía no se han evaluado en este checkpoint.
+En el rango de ocho longitudes de prompt probadas, la generacion se mantuvo entre 102,5 y 150,0 tok/s en peticiones individuales. El autor advierte que cada fecha tiene una sola observacion por longitud, que ambas builds de oMLX estaban modificadas localmente y que las condiciones de warmup y la aceptacion de borradores difirieron, por lo que los resultados muestran el cambio entre ejecuciones y no aislar el efecto de la actualizacion de oMLX. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 204,07 GiB de pesos fuera de Engram antes de KV cache, búferes de trabajo, macOS y otras aplicaciones; pico medido de 209,36 GiB en MLX con 200.000 tokens de entrada.
-- Almacenamiento: 421,88 GB de shards en un SSD rápido, más espacio libre para la descarga y la caché.
-- GPU recomendadas: Apple Silicon de gran memoria (Mac con 256 GB, M5 Ultra en la medición del autor). No es viable en GPUs de consumo con menos de 200 GB de memoria; no cabe en RTX 4090 (24 GB) ni en A100 de 80 GB en configuración estándar.
-- Opciones de despliegue: oMLX 0.8.9 con soporte oQh v2 (Jundot indica 0.8.6rc2 o superior para este formato); las herramientas genéricas de MLX pueden no disponer de los kernels trellis necesarios. No se reporta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Configuración obligatoria: activar SSD N-gram Offload, dejar MoE Expert Offload desactivado, activar Lightning MTP con profundidad adaptativa (hasta cinco posiciones), CED Prefill activado y TurboQuant KV desactivado.
-- Latencia y throughput estimados: 17,2 tok/s a 1.024 tokens, 43,0 tok/s a 32.768 y 105,8 tok/s a 200.000 en decodificación; TTFT de 72,09 s para 200.000 tokens de entrada. Son observaciones individuales y dependen del contenido del prompt, del warmup y de la aceptación del borrador.
+- VRAM o memoria unificada: 204,07 GiB para los pesos fuera de Engram antes de KV cache, buffers de trabajo, macOS y otras aplicaciones; 188,83 GiB adicionales de tablas FP8 Engram que se mantienen en SSD con SSD N-gram Offload. Pico de asignacion MLX medido: 207,80 GiB.
+- Almacenamiento: 421,88 GB para los shards de pesos en un SSD rapido, mas espacio libre para la descarga y la cache.
+- GPU recomendadas: Apple M5 Ultra con 64 nucleos de GPU y 256 GB de memoria unificada (unico hardware con mediciones publicadas).
+- Cabe en GPU consumer: no; requiere un Mac de 256 GB de memoria unificada y no hay datos de ejecucion en GPUs NVIDIA o AMD.
+- Opciones de despliegue: oMLX 0.8.6rc2 o posterior con soporte de oQh v2 (las mediciones usaron una build local modificada 0.8.10.dev2 y una 0.8.9 parcheada); los ejemplos genericos de carga con MLX pueden carecer de los kernels trellis necesarios.
+- Configuracion: activar SSD N-gram Offload y dejar MoE Expert Offload desactivado; activar Lightning MTP con profundidad adaptativa y hasta cinco posiciones de borrador; para el setup de benchmark, CED Prefill activado y TurboQuant KV desactivado.
+- Latencia y throughput: 150,0 tok/s de decode y 16,91 s hasta el primer token con 65.536 tokens de entrada; 140,4 tok/s y 53,39 s hasta el primer token con 200.000 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Formato / cuantización | Almacenamiento fuera de Engram | Licencia | Implementación |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pastashrimps/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-oQ2.5h-NGRAM-mtp (este) | 253.431 M | MLX oQ2.5h, 3,094 bits/peso | 204,07 GiB | MIT | oMLX, Apple Silicon |
-| pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp | no disponible en la información | MLX oQ4e | 287,92 GiB (acumulado antes, -29,1% frente a este) | no disponible en la información | oMLX |
-| Jundot/DeepSeek-V4.1-Flash-1214-oQ2.5h-ngram-mtp | no disponible en la información | MLX oQh v2, oQ2.5h | no disponible | no disponible en la información | oMLX 0.8.6rc2+ |
-| DeepSeek-V4.1-Flash-1214 (original) | no disponible en la información | FP8 nativo | no disponible | no disponible en la información | no disponible |
+| pastashrimps/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-oQ2.5h-NGRAM-mtp | 253.431.104.546 | no disponible (probado hasta 200.000) | 102,5-150,0 tok/s en M5 Ultra 256 GB | MIT | Hugging Face, 120 descargas |
+| pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Jundot/DeepSeek-V4.1-Flash-1214-oQ2.5h-ngram-mtp | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | Hugging Face (checkpoint original FP8) |
 
-Las comparaciones disponibles son de almacenamiento e identidad de tensores, no de calidad. El autor indica explícitamente que la comparación con oQ4e cubre únicamente el almacenamiento y la identidad de los tensores.
+La variante oQ4e conserva las mismas tablas FP8 y los mismos 112 tensores MTP, pero ocupa un 29,1% mas de almacenamiento fuera de Engram (287,92 GiB frente a 204,07 GiB). No hay datos publicados de benchmarks para las otras variantes en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La edición abliterated es intencional pero estrecha: puede quedar un comportamiento de rechazo y las salvaguardas pueden ser más débiles. Deben revisarse las salidas antes de ejecutar código o conceder acceso a herramientas.
-- Riesgo de alucinación: no se han publicado evaluaciones de precisión en este checkpoint; la cuantización mixta de ~3 bits/peso fuera de Engram no está validada frente al modelo original con benchmarks estándar.
-- Sesgos conocidos: no disponible; no se describe auditoría de sesgos.
-- Idiomas soportados y límite formal de contexto: no disponibles; el contexto máximo observado es de 200.000 tokens de entrada, sin especificar el máximo de generación.
-- Restricciones de licencia: MIT, permite uso comercial sin restricciones adicionales según la licencia del repositorio; conviene revisar la licencia del modelo base de DeepSeek para usos derivados.
-- Requisitos de producción: solo está verificada la ejecución con oMLX con soporte oQh v2 y kernels trellis. Sin esa capa, las herramientas MLX genéricas pueden fallar al cargar los pesos.
-- Dependencia de SSD: el offload de Engram exige un SSD rápido con 421,88 GB libres; el rendimiento depende de la latencia del almacenamiento.
-- Las métricas de desplicación son observaciones individuales en dos sesiones de oMLX Code (Python), no curvas reproducibles con semilla.
+- La edicion abliterated reduce los rechazos del modelo; puede producir contenido que el modelo original bloquearia, lo que exige controles adicionales en produccion.
+- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad o tasas de alucinacion.
+- Idiomas soportados no documentados; no se puede garantizar cobertura multilingue.
+- La licencia MIT cubre este checkpoint, pero el modelo base de DeepSeek y el checkpoint intermedio de Jundot tienen condiciones propias que deben verificarse antes de uso comercial.
+- Requiere hardware muy especifico (Mac de 256 GB con Apple Silicon) y una build de oMLX con soporte oQh v2; el cargador generico de MLX puede fallar por falta de kernels trellis.
+- Los benchmarks son de una unica observacion por longitud, con builds modificadas localmente y condiciones de warmup distintas; no permiten aislar el efecto de la actualizacion de oMLX.
+- El offload de las tablas Engram a SSD depende de la velocidad del almacenamiento y anade latencia de lectura.
+- No hay informacion sobre tool calling, modo de razonamiento explicito ni parametros activos del MoE.
+- El repositorio tiene solo 120 descargas y 1 like, por lo que la validacion comunitaria es muy limitada.
 
 ## Enlaces
 
-- [Hugging Face: pastashrimps/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-oQ2.5h-NGRAM-mtp](https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-oQ2.5h-NGRAM-mtp)
-- [Modelo base en el Hub: Jundot/DeepSeek-V4.1-Flash-1214-oQ2.5h-ngram-mtp](https://huggingface.co/Jundot/DeepSeek-V4.1-Flash-1214-oQ2.5h-ngram-mtp/tree/2eefb47a1ce78053ea61bf96b482b80ee31381bc)
-- [Checkpoint original FP8: deepseek-ai/DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/8108c1f477ea07125394e8be834696f6f9b13cfe)
-- [Edición de reducción de rechazos: OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored](https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored/tree/fd9ada7b1790658c30f1b930e5bcff3ca2d0a409)
-- [Variante abliterated oQ4e del mismo autor](https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp/tree/56fa4433b1ba1b837ec9163ece77051c9b1188cc)
-- [Runtime oMLX](https://github.com/jundot/omlx)
-- [Release oMLX v0.8.9](https://github.com/jundot/omlx/releases/tag/v0.8.9)
-- [Benchmark de 200.000 tokens](https://omlx.ai/benchmarks/performance/ni403ci3)
-- [Benchmark de 1.024 tokens](https://omlx.ai/benchmarks/performance/af6995xk)
-- [Benchmark de 32.768 tokens](https://omlx.ai/benchmarks/performance/7cxfb08k)
-- [BENCHMARKS.md](https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-oQ2.5h-NGRAM-mtp/blob/main/BENCHMARKS.md)
-- [CONVERSION.md](https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-oQ2.5h-NGRAM-mtp/blob/main/CONVERSION.md)
-- [SHA256SUMS](https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-oQ2.5h-NGRAM-mtp/blob/main/SHA256SUMS)
-- [Licencia MIT](https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-oQ2.5h-NGRAM-mtp/blob/main/LICENSE)
+- Hugging Face: https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-oQ2.5h-NGRAM-mtp
+- Modelo base: https://huggingface.co/Jundot/DeepSeek-V4.1-Flash-1214-oQ2.5h-ngram-mtp
+- Checkpoint original DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Edicion OpenUncensored: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
+- Variante abliterated oQ4e: https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-abliterated-MLX-oQ4e-ngram-mtp
+- Repositorio oMLX: https://github.com/jundot/omlx
+- Release oMLX 0.8.10.dev2: https://github.com/jundot/omlx/releases/tag/v0.8.10.dev2
+- Benchmark 65.536 tokens: https://omlx.ai/benchmarks/performance/8umm0aqy
+- Benchmark 200.000 tokens: https://omlx.ai/benchmarks/performance/6whqno52
+- Benchmark 65.536 tokens (28 dic): https://omlx.ai/benchmarks/performance/wp1ipu7l
+- Benchmark 200.000 tokens (28 dic): https://omlx.ai/benchmarks/performance/ni403ci3
+- Checksums SHA-256: https://huggingface.co/pastashrimps/DeepSeek-V4.1-Flash-1214-Abliterated-MLX-oQ2.5h-NGRAM-mtp/blob/main/SHA256SUMS

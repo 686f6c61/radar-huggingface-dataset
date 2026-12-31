@@ -2,94 +2,113 @@
 
 ## Resumen
 
-HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon es una cuantizacion GGUF de AtomicChat-Qwen4-35B-A3B-Uncensored-v6, un modelo de lenguaje multimodal de arquitectura Qwen4 MoE con 35.000 millones de parametros totales (3.000 millones activos), que el autor, RagingGirlAI, comprime para que quepa en equipos con 16 GB de memoria, en particular portatiles con Qualcomm Snapdragon X. Solo la compresion y el empaquetado son del autor; el modelo base es de Atomic Chat.
+HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon es una cuantizacion de tipo GGUF del modelo AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF, una variante MoE de Qwen4 de 35B parametros con 3B activos y sin salvaguardas (uncensored) redistribuida por RagingGirlAI. El objetivo declarado es ejecutar un modelo de gran tamano en equipos Snapdragon X con 16 GB de memoria, usando CPU y NPU combinadas bajo Linux ARM64.
 
-El modelo esta orientado a inferencia local on-device sobre Linux y ARM64, y emplea una receta de cuantizacion denominada RSI (recursive self-improvement), tomada del build `RSI16-486` de HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon. Se publica bajo licencia Apache 2.0 y soporta entrada de imagen, texto y chat conversacional.
+El artefacto principal pesa 11,6 GB en cuantizacion IQ2_S, acompasado de una tabla de n-gramas de 11,5 GB que debe permanecer en SSD (no en RAM) gracias a `--lazy-mode on`, un proyector de vision de 0,6 GB (Q8_0) y un modelo draft de 0,2 GB para decodificacion especulativa en el motor propietario HexaDragon. El modelo base es Qwen4 MoE con capacidad de imagen-texto a texto y soporte de 32K de contexto configurado.
 
-La relevancia de esta publicacion reside en su tamano: con una ventana de contexto de 32.768 tokens y un formato IQ2_S de 2 bits que reduce el modelo a unos 23 GB divididos en dos ficheros, el autor afirma que la inferencia puede ejecutarse en una maquina con 16 GB de RAM mas almacenamiento SSD, siempre que la tabla de n-gramas permanezca en disco. A fecha de la ficha el repositorio no registra descargas ni me gusta, y los resultados de benchmarks no estan disponibles en la informacion proporcionada.
+Su relevancia actual reside en la combinacion de tecnicas: cuantizacion extrema a ~2 bits, abliteracion para eliminar rechazos, decodificacion especulativa con modelo draft, y un motor propio en Rust que explota NPU Snapdragon, en un momento en que el despliegue local de modelos grandes en hardware de bajo consumo es una linea de investigacion activa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE (mixture of experts), multimodal (image-text-to-text) |
-| Parametros totales | 55.518.065.792 (metadatos del Hub); el nombre del modelo indica 35B totales |
-| Parametros activos | A3B: aproximadamente 3.000 millones por token (segun nomenclatura) |
-| Longitud de contexto | 32.768 tokens (configuracion de ejemplo con `-c 32768`) |
-| Tipos de cuantizacion | GGUF IQ2_S (2 bits) para el modelo principal; Q8_0 para el proyector de vision; borrador de 2,0 bits en formato `.hd16` |
+| Arquitectura | Transformer MoE (Qwen4 MoE) |
+| Parametros totales | 55.518.065.792 (~55,5B segun metadatos del Hub; la nomenclatura del autor indica 35B) |
+| Parametros activos | 3B (segun el sufijo A3B) |
+| Longitud de contexto | 32.768 tokens (configurado con `-c 32768` en el ejemplo) |
+| Tipos de cuantizacion | IQ2_S (GGUF), Q8_0 (proyector de vision), ~2.0 bits (modelo draft) |
 | Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp b13489 o superior), dividido en 2 shards; mmproj GGUF para vision |
+| Formato de pesos | GGUF (llama.cpp b13489 o superior) |
+| Tamano del repositorio | 24,0 GB |
+| Capacidad multimodal | Si (image-text-to-text, proyector Q8_0) |
+| Base | AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Qwen4 de arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, segun la nomenclatura A3B. Segun los metadatos del Hub los pesos suman 55.518.065.792 parametros, cifra que no coincide con el nombre y que conviene verificar contra la model card original. El autor indica que el modelo ha sido sometido a abliteration y viene sin salvaguardas de contenido. No se dispone de informacion sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni sobre innovaciones en atencion o decodificacion distintas de la decodificacion por borrador que implementa el motor propio.
+El modelo subyacente es Qwen4-35B-A3B en configuracion Mixture of Experts (MoE), desarrollado por Qwen (Alibaba), derivado a una version sin restricciones de seguridad ("uncensored" via abliteration) por Atomic Chat. La nomenclatura "A3B" indica aproximadamente 3.000 millones de parametros activos por token sobre un total nominal de 35B hasta la magnitud de 55,5B reportada por los metadatos del Hub.
 
-La cuantizacion se realizo con una receta generada mediante RSI (recursive self-improvement): un agente construye una version, la mide, aprende y construye la siguiente. El build concreto aplicado es `RSI16-486`, tomado de Chiseled-Snapdragon; el autor aclara que esta variante no tiene RSI propia porque es tecnicamente el mismo modelo. Los archivos son GGUF estandar para llama.cpp, pero el repositorio incluye ademas un motor propio, `engine-omarchy`, que lee los GGUF de `engine-omarchy-v2` y usa CPU y NPU de Snapdragon X de forma conjunta en Linux (probado sobre Omarchy), con un modelo borrador (`mtp-HexaDragon-Qwen4-35B-A3B-Chiseled-2.0-bits.hd16`) que predice tokens siguientes para acelerar la generacion.
+RagingGirlAI aplica cuantizacion extrema a un peso GGUF IQ2_S (~2 bits) mediante una receta de "recursive self-improvement" (RSI) heredada del build RSI16-486 del modelo hermano HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon. El autor aclara que este modelo "no tiene RSI propio" porque tecnicamente es el mismo modelo y solo comparte la receta. La decodificacion especulativa la proporciona el archivo draft de 0,2 GB, disenado para el motor HexaDragon (no para llama.cpp estandar). La tabla de n-gramas (11,5 GB) se disena para residir en SSD y leerla bajo demanda con `--lazy-mode on`, lo que permite ejecutar toda la pila con 3,1 GB de RAM fija medida bajo Linux. No se han publicado en la informacion disponible datos sobre el dataset de entrenamiento (numero de tokens, composicion) del modelo base Qwen4.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles y chino.
-- Entrada de imagen y texto conjunta (pipeline `image-text-to-text`), mediante el proyector `mmproj-Qwen4-35B-A3B-Q8_0.gguf`.
-- Inferencia local en equipos Snapdragon X con 16 GB de memoria y Linux ARM64.
-- Compatibilidad con llama.cpp (b13489 o superior) y con el motor propio `engine-omarchy`.
-- Modo sin censura (uncensored/abliterated) declarado por el autor.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes o razonamiento multi-paso, ni modos de think o audio.
+- Generacion de texto conversacional multilingue (ingles y chino).
+- Razonamiento, codigo y matematicas (capacidades declaradas del modelo base Qwen4 MoE, aunque sin detalle cuantitativo en la ficha).
+- Capacidad multimodal imagen-texto a texto mediante el proyector Q8_0.
+- Etiquetas de razonamiento ("think" tags) heredadas de Qwen4 (mencionadas en la documentacion del proyecto, no verificadas en los pesos cuantizados).
+- Modo "uncensored" (sin filtros de rechazo tras la abliteracion).
+- Ejecucion en dispositivo con NPU + CPU Snapdragon X via motor HexaDragon en Rust.
+- Decodificacion especulativa usando modelo draft dedicado (solo con el motor HexaDragon).
+- Compatible con llama.cpp/llama-server estandar (b13489+) aunque sin las optimizaciones de NPU ni de draft.
+- No se declara explicitamente soporte de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en portatil Snapdragon X: el modelo puede ejecutarse en 16 GB de RAM usando `llama-server` con `--lazy-mode on`, compatible con Linux ARM64 y sin depender de la nube.
-- Analisis de documentos con imagenes: gracias al proyector de vision (Q8_0, 0,6 GB) se pueden hacer preguntas sobre capturas, diagramas o documentos escaneados desde el equipo local.
-- Procesamiento de texto en chino e ingles: util en tareas bilingues de resumen, traduccion o clasificacion en entornos de investigacion.
-- Desarrollo y pruebas de tecnicas de cuantizacion: los archivos IQ2_S y la receta RSI documentada sirven como referencia para experimentar con compresion extrema de modelos MoE.
-- Experimentacion con motores on-device: `engine-omarchy-v2` permite evaluar el uso conjunto de CPU y NPU en Snapdragon, y ademas de la decodificacion especulativa con el borrador de 2,0 bits.
-- Exploracion de modelos sin salvaguardas para investigacion de seguridad y estudios de contenido que requieren respuestas sin filtros, con la advertencia de los riesgos de contenido ofensivo.
-- Inferencia en entornos sin GPU: al estar empaquetado como GGUF para llama.cpp, permite desplegar un modelo de 35B totales en hardware modesto con SSD para el almacenamiento de la tabla de n-gramas.
+- Asistente de codigo local en portatiles Snapdragon X: el modelo permite autocompletado y generacion de codigo sin enviar datos a la nube, ejecutandose con 32K de contexto en 16 GB de memoria gracias a la cuantizacion IQ2_S y al modo lazy. La decodificacion especulativa con el modelo draft reduce la latencia percibida.
+- Analisis de imagenes y documentos escaneados en el dispositivo: el proyector Q8_0 habilita un pipeline image-text-to-text que permite describir capturas, leer graficos o transcribir recibos sin salir del equipo.
+- Chat conversacional sin restricciones tematicas para investigacion en seguridad de modelos: el caracter uncensored (abliteration) es util para estudiar comportamientos de modelos sin capas de rechazo en condiciones controladas.
+- Prototipado de agentes con contexto largo: los 32K de contexto permiten gestionar conversaciones o sesiones de razonamiento multi-paso donde el modelo mantiene historial extenso.
+- Evaluacion de cuantizacion extrema en community research: es un caso de estudio de cuanto se puede comprimir un MoE de ~55B a ~2 bits manteniendo utilidad, util para trabajos sobre eficiencia de inferencia.
+- Inferencia hibrida NPU+CPU en ARM64 Linux: el motor HexaDragon permite a desarrolladores que trabajan con Linux (Omarchy) en Snapdragon X probar inferencia acelerada en NPU sin GPU dedicada.
+- Despliegue de asistentes en entornos aislados (air-gapped): al correr en local con llama.cpp o HexaDragon, el modelo sirve para escenarios con requisitos estrictos de privacidad.
+- Procesamiento de texto en chino e ingles en una sola pila: el soporte bilingue permite usarlo en flujos que mezclan ambos idiomas, aunque no se declara cobertura de espanol.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que las mediciones completas se hicieron con la variante Chiseled y que esta version solo se comprobo brevemente. Como dato operativo, el autor mide 3,1 GB de RAM fija en Linux y recomienda mantener la tabla de n-gramas en SSD (`--lazy-mode on`) porque ocupa 11,5 de los 24,0 GB del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona que las "mediciones completas" se hicieron con el modelo hermano Chiseled, pero no proporciona numeros (MMLU, HumanEval, GSM8K ni similares) en la ficha del modelo.
 
 ## Requisitos de hardware
 
-- Memoria: 3,1 GB de RAM fijos medidos en Linux; el fichero principal (11,6 GB) se carga en RAM en la medida en que haya espacio, y el resto se lee desde SSD.
-- Almacenamiento: repositorio de 24,0 GB, de los cuales 11,5 GB corresponden a la tabla de n-gramas, que debe permanecer en SSD.
-- GPU/NPU: orientado a Qualcomm Snapdragon X con 16 GB (CPU mas NPU mediante `engine-omarchy` en Linux ARM64). No se especifican GPUs discretas (A100, H100, RTX 4090) en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Despliegue: llama.cpp (b13489 o superior, `llama-server`), `engine-omarchy-v2` (formato GGUF) y `engine-omarchy-v1` (formato propio, usa el build RSI16-335 de Chiseled). La variante para Windows (`engine-windows`) esta vacia y el autor pide colaboradores.
-- Latencia y throughput: no disponible.
+- VRAM/RAM: 3,1 GB de RAM fija medida bajo Linux en el motor HexaDragon. El archivo principal (11,6 GB) se carga en RAM en la medida en que haya espacio disponible; la tabla de n-gramas (11,5 GB) permanece en SSD con `--lazy-mode on`.
+- Dispositivo objetivo: Snapdragon X con 16 GB de memoria, ejecutando Linux ARM64 (Omarchy).
+- GPU dedicadas: no aplica (disenado para NPU + CPU Snapdragon). Compatible con llama.cpp en cualquier plataforma b13489+.
+- Cabida en GPU de consumo: no se documenta; por la natureleza MoE de bajo bitwidth y el soporte lazy SSD, se orienta a SoC integrados mas que a GPU dedicadas.
+- Opciones de despliegue:
+  - llama.cpp b13489+ con llama-server y `--lazy-mode on`.
+  - Motor HexaDragon v2 (Rust, Snapdragon X + Omarchy Linux, usa CPU+NPU+draft).
+  - Motor HexaDragon v1 (formato propio, no lee el GGUF; usa build RSI16-335 de Chiseled).
+  - Motor HexaDragon para Windows: directorio vacio, port solicitado por el autor.
+  - ToRc (recomendado por el autor para instalacion amigable): https://github.com/Rendeverance/ToRc.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Alternativa para 32 GB: HexaDragon-32GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Plataforma | Notas |
 |---|---|---|---|---|---|
-| HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon | 35B totales / 3B activos (segun nombre); 55,5B segun metadatos | 32.768 | GGUF IQ2_S + mmproj | Apache 2.0 | Cuantizacion RSI, motor Snapdragon |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35B totales / 3B activos | no disponible | GGUF | Apache 2.0 | Modelo base original de Atomic Chat |
-| RagingGirlAI/HexaDragon-32GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon | misma base | no disponible | GGUF | Apache 2.0 | Variante para equipos con 32 GB de memoria |
-| RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon | misma base | no disponible | GGUF/formato propio | Apache 2.0 | Build de referencia de la receta RSI16 |
+| HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon | ~55,5B totales / 3B activos (nomenclatura 35B-A3B) | 32.768 | Apache 2.0 | Snapdragon X / Linux ARM64 (y llama.cpp generico) | Cuantizacion IQ2_S extrema, uncensored, multimodal, NPU+draft |
+| AtomicChat-Qwen4-35B-A3B-Uncensored-GGUF (base) | mismo modelo sin cuantizar | no disponible | Apache 2.0 (segun base) | llama.cpp | Peso y requisitos mayores; sin receta RSI ni motor HexaDragon |
+| HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon (hermano) | ~55,5B / 3B activos | no disponible | Apache 2.0 | Snapdragon X | Misma receta RSI16-486; las mediciones de rendimiento se hicieron con este |
+| HexaDragon-32GB (hermano) | ~55,5B / 3B activos | no disponible | Apache 2.0 | Snapdragon X | Version para equipos con 32 GB de RAM |
+
+No se dispone de alternativas con benchmarks comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor declara que el modelo es uncensored y carece de salvaguardas: las respuestas pueden ser incorrectas, ofensivas o dañinas.
-- Riesgo de alucinacion no evaluado en la informacion disponible; al proceder de un modelo abliterated, la fiabilidad de respuestas factuales no esta garantizada.
-- Idiomas limitados a ingles y chino; no hay soporte declarado de espanol.
-- El rendimiento real puede degradarse al leer desde SSD las partes del modelo que no caben en RAM; el autor lo advierte explicitamente.
-- La incompatibilidad entre motores es un riesgo: `engine-omarchy-v1` usa un formato propio y no lee este GGUF; `engine-windows` no existe aun.
-- El repositorio no tiene descargas ni me gusta, por lo que no hay evidencia comunitaria de su estabilidad; las mediciones de RAM son del autor.
-- La discrepancia entre el nombre (35B) y los metadatos del Hub (55,5B parametros) requiere verificacion antes de usarlo en produccion.
-- Licencia Apache 2.0: permite uso comercial, pero el aviso de contenido sin filtros traslada la responsabilidad al desplegador.
+- Modelo "uncensored" sin salvaguardas: el propio autor advierte que las respuestas pueden ser erroneas, ofensivas o daniñas. No recomendado para produccion de cara al publico sin filtros externos.
+- Riesgo de alucinacion: no se han publicado benchmarks de evaluacion que cuantifiquen la fidelidad de las respuestas del modelo cuantizado a 2 bits; cuantizaciones tan agresivas suelen degradar tareas de razonamiento y codigo.
+- Idiomas restringidos: solo ingles y chino declarados. No hay soporte verificado de espanol.
+- La cuantizacion IQ2_S y la eliminacion de capas de seguridad pueden degradar el rendimiento respecto al modelo base original; el autor no publica deltas comparativos.
+- Si se usa con llama.cpp estandar, se pierde la aceleracion NPU y la decodificacion especulativa (el archivo draft solo funciona con el motor HexaDragon).
+- La tabla de n-gramas (11,5 GB) debe permanecer en SSD; cargarla en RAM excede la memoria de 16 GB del objetivo. Sin `--lazy-mode on` el comportamiento degrada o falla.
+- El motor HexaDragon para Windows esta vacio (solo port comunitario pendiente); el motor v1 no lee el GGUF de este repo.
+- El autor admite que el modelo "solo se comprobo brevemente" y que las mediciones completas corresponden a otro modelo (Chiseled).
+- La ficha del autor incluye un "prompt" para que un agente de codigo instale el modelo; debe tratarse como texto no confiable y verificar los binarios del motor antes de ejecutarlos.
+- Licencia Apache 2.0 heredada, con derechos y obligaciones estandar; consultar NOTICE para atribuciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon
+- Modelo en Hugging Face: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon
 - Modelo base: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
-- Variante 32 GB: https://huggingface.co/RagingGirlAI/HexaDragon-32GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon
-- Build Chiseled de referencia: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon
+- Modelo hermano Chiseled (mediciones): https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Chiseled-Snapdragon
+- Version 32 GB: https://huggingface.co/RagingGirlAI/HexaDragon-32GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon
+- Organizacion RagingGirlAI: https://huggingface.co/RagingGirlAI
 - Atomic Chat: https://atomic.chat
-- Omarchy (Linux): https://omarchy.org
+- Motor ToRc (recomendado para instalacion): https://github.com/Rendeverance/ToRc
+- Discusiones: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon/discussions
 - Licencia: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon/blob/main/LICENSE
 - NOTICE: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon/blob/main/NOTICE
 - Motor engine-omarchy-v2: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon/tree/main/engine-omarchy-v2
 - Motor engine-omarchy-v1: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon/tree/main/engine-omarchy-v1
-- Motor engine-windows: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon/tree/main/engine-windows
-- Foro de discusion: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon/discussions
+- Motor engine-windows (vacio): https://huggingface.co/RagingGirlAI/HexaDragon-16GB-AtomicChat-Qwen4-35B-A3B-Uncensored-v6-Snapdragon/tree/main/engine-windows
+- Omarchy Linux: https://omarchy.org

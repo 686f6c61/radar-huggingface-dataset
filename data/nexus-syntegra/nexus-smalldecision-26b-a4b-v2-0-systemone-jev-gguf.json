@@ -5,7 +5,7 @@
   "author": "nexus-syntegra",
   "url": "https://huggingface.co/nexus-syntegra/Nexus-SmallDecision-26B-A4B-v2.0-SystemOne-Jev-GGUF",
   "created_at": "2026-11-21T04:17:17.000Z",
-  "updated_at": "2026-12-07T15:48:41.000Z",
+  "updated_at": "2026-12-31T04:46:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -74,7 +74,7 @@
     {
       "title": "Mods - Nexus Mods",
       "url": "https://www.nexusmods.com/mods",
-      "snippet": "Accessible Healing for Wounds changes a few crafting recipes for wounds to work with Campfire's crafting menu, as well as …"
+      "snippet": "The Golden Claw - Quest Expansion（Nexus 205819）v1.0.1 简体中文汉化：单 ESL ESP 简单直装，211 可见行 / 207 条唯一串全 …"
     },
     {
       "title": "Nexus — Wikipédia",
@@ -82,9 +82,9 @@
       "snippet": "Nexus, une revue publiée par l'Institut Nexus aux Pays-Bas, paraissant trois fois par an sous forme de livre (200 pages). Articles …"
     },
     {
-      "title": "Magazine Nexus - YouTube",
-      "url": "https://www.youtube.com/channel/UCJRVmR4NWAKIx-e-c40qKxQ",
-      "snippet": "Nexus publie des sujets inédits en science, santé, spiritualité, société, environnement... 112 pages sans censure, sans pub, sans …"
+      "title": "Toutes l'actualité consacrée aux sciences et alternatives – Nexus",
+      "url": "https://www.nexus.fr/actualite/",
+      "snippet": "Dec 21, 2014 · Articles offerts, exclusivités Web, vidéos : retrouvez toute l’actualité du Magazine Nexus en ligne !"
     }
   ]
 }

@@ -1,94 +1,92 @@
 # zenlm/zen6-nano-2b
 
 ## Resumen
+Zen 6 Nano 2B es un modelo multimodal de tipo imagen-texto-a-texto de aproximadamente 1.880 millones de parametros, publicado por zenlm (Hanzo AI, Inc.) bajo licencia Apache-2.0. Se distribuye en formato GGUF con cuantizacion ternaria PTQ1_0 (1,75 bits por peso) para el modelo de lenguaje, acompanado de dos proyectores de vision alternativos (BF16 y Q8_0) en archivos `mmproj`.
 
-Zen 6 Mini 2B (`zenlm/zen6-nano-2b`) es un modelo de lenguaje multimodal y orientado a agentes, publicado con licencia Apache-2.0 por Hanzo AI y Zen LM en colaboracion con Zoo Labs Foundation. Se distribuye principalmente como GGUF cuantizado en "tríada verdadera" (`PTQ1_0`, 1,75 bits por peso), lo que reduce el fichero a unos 429 MB frente a los 3,7 GB del repositorio completo con proyectores de vision.
+El paquete esta disenado para despliegue en entornos con recursos muy limitados: el archivo del modelo de lenguaje ocupa solo 429 MB, y el conjunto completo de los tres archivos suma 1.465.221.184 bytes. La model card menciona soporte para MCP, tool calling y cargas de trabajo agenticas, ademas de un informe de evaluacion incluido en el repositorio.
 
-El modelo parte de una arquitectura hibrida de atencion: bloques Gated-DeltaNet (atencion lineal) intercalados en proporcion 3:1 con bloques de atencion completa Grouped-Query, mas MLPs SwiGLU y un proyector multimodal (`mmproj`). Con 1.881.825.088 parametros (~1,88B), el objetivo es inferencia en dispositivo y en CPU, con soporte nativo de tool calling y de operaciones MCP para flujos agenticos de varios pasos.
-
-Su relevancia actual radica en la combinacion de peso reducido, licencia permisiva y capacidades agenticas: permite levantar un servidor compatible con la API de OpenAI en runners de CI/CD sin coste por token ni claves de API, y ejecutar tareas de lectura de ficheros, ejecucion de comandos, git o tests mediante herramientas declaradas.
+Su relevancia actual radica en la combinacion de multimodalidad, licencia permisiva y huella de memoria minima, lo que permite ejecutar un modelo con vision y capacidades de agente en hardware de consumo o en el borde de la red, aunque la informacion publicada sobre entrenamiento, idiomas y benchmarks es muy escasa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: Gated-DeltaNet (atencion lineal) + Grouped-Query Attention completa en proporcion 3:1, MLPs SwiGLU y proyector de vision (`mmproj`) |
-| Parametros totales | 1.881.825.088 (~1,88B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | `PTQ1_0` (tríada verdadera, 1,75 bpw, tipo GGML 143), `Q4_K_M`, `Q8_0`; proyector de vision en `Q8_0` y `BF16`; exportaciones MLX 4-bit mencionadas |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (se infiere transformer multimodal con proyector de vision; no confirmado en la informacion) |
+| Parametros totales | 1.881.825.088 (metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | PTQ1_0 ternario (1,75 bpw) para el LLM; proyectores de vision en BF16 y Q8_0; 151 de 320 tensores en PTQ1_0 y 169 en FP32 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (repo de libreria `gguf`); maestros canonicos en BF16 |
+| Formato de pesos | GGUF (libreria `gguf`) |
+
+Detalles adicionales de los archivos:
+
+| Archivo | Rol | Bytes |
+|---|---|---|
+| `zen6-nano-2b-PTQ1_0.gguf` | Modelo de lenguaje | 429.183.680 |
+| `zen6-nano-2b-mmproj-BF16.gguf` | Proyector de vision | 671.372.992 |
+| `zen6-nano-2b-mmproj-Q8_0.gguf` | Proyector de vision | 364.664.512 |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un modelo multimodal con pipeline `image-text-to-text`, compuesto por un modelo de lenguaje en GGUF y un proyector de vision separado (`mmproj`). El modelo de lenguaje almacena 151 de sus 320 tensores en formato ternario PTQ1_0 (1,75 bits por peso) y los 169 restantes en FP32, una mezcla que reduce drasticamente el tamano del archivo a 429 MB a costa de exigir un runtime que soporte PTQ1_0.
 
-El backbone intercala tres bloques Gated-DeltaNet de atencion lineal por cada bloque de atencion completa Grouped-Query. Esta mezcla busca reducir el coste de atencion en contextos largos manteniendo la capacidad de recuperacion de la atencion completa puntual. Los MLPs son SwiGLU y el modelo incorpora un proyector multimodal que permite entrada de imagen y texto.
-
-La cuantizacion `PTQ1_0` aplica una rotacion ortonormal de Hadamard (base Sylvester-Walsh-Hadamard) sobre los pesos lineales para eliminar valores atipicos en las activaciones, de modo que pesos ternarios agrupados de 128 en 128 con valores {-d, 0, +d} conserven capacidad. El empaquetado es en base 3 (5 trits por byte), lo que da 28 bytes por cada 128 pesos, es decir, 1,75 bpw. Segun la model card, el proceso parte de maestros BF16 alineados y aplica recuperacion QAT con profesor BF16 tras la cuantizacion. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
-
-Existe un modo de razonamiento opcional (etiquetas think) activable por el usuario.
+No se publican datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se describen innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. Existe un paquete hermano, `zenlm/zen6-nano-2b-mlx`, con pesos MLX de 4 bits, y la model card advierte de que la certificacion de formatos emparejados (paired-format certification) permanece sin verificar.
 
 ## Capacidades
-
-- Generacion de texto conversacional con multiples turnos.
-- Razonamiento de multiples pasos y modo de pensamiento opcional mediante etiquetas think.
-- Entrada multimodal de imagen y texto (`image-text-to-text`) a traves del proyector `mmproj`.
-- Tool calling y function calling con ejecucion multi-paso: la model card cita `<tool_call>` y `<tool_response>`, recuperacion de errores y abstencion calibrada de herramientas.
-- Integracion con herramientas MCP de Hanzo sobre los ambitos `fs`, `exec`, `code`, `git`, `test` y `hanzo`.
-- Perfil agentico: lectura y listado de ficheros, ejecucion de comandos y sintesis de resultados de pruebas.
-- Compatibilidad con la API de OpenAI (`/v1/chat/completions`) mediante `hanzo-engine`.
-- Ejecucion nativa en CUDA, Metal, ROCm, Vulkan y CPU.
+- Generacion de texto conversacional (tag `conversational`).
+- Comprension de imagenes y texto combinados (pipeline `image-text-to-text`), con dos proyectores de vision seleccionables segun precision y memoria.
+- Soporte de tool calling / function calling (tags `tool-calling` y `mcp`).
+- Capacidades orientadas a agentes y razonamiento multi-paso (tag `agentic`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento explicito (thinking): no disponible en la informacion.
+- Audio: no disponible.
 
 ## Casos de uso
-
-- CI/CD sin coste por token: levantar `zen6-nano-2b-PTQ1_0.gguf` (429 MB) en runners de CPU con `hanzo-engine serve` y ejecutar pruebas de integracion de LLM y de tool calling sin claves de API ni facturacion por token.
-- Agente local de desarrollo: exponer las herramientas `fs`, `git`, `exec` y `test` a traves de la API compatible con OpenAI para que el modelo inspeccione un repositorio, ejecute la bateria de tests y sintetice los fallos.
-- Automatizacion de tareas de mantenimiento: una aplicacion local que invoque al modelo para listar ficheros, leer configuracion y proponer cambios, aprovechando la abstencion calibrada de herramientas para evitar acciones no deseadas.
-- Asistente de escritorio con entrada de imagen: servir el modelo con el proyector `mmproj-Q8_0.gguf` (365 MB) para describir capturas o diagramas junto a una pregunta textual.
-- Prototipado agentico en portatil: desarrollo y depuracion de flujos MCP en un portatil sin GPU dedicada, usando el soporte de CPU y Vulkan de `hanzo-engine`.
-- Evaluacion comparativa de cuantizaciones: ejecutar el mismo prompt contra `PTQ1_0`, `Q4_K_M` y `Q8_0` para medir la perdida de capacidad en tool calling con 1,75 bpw frente a cuantizaciones mas convencionales.
-- Despliegue en entornos sin red externa: al ser un fichero unico de 429 MB y licencia Apache-2.0, puede empaquetarse en una imagen de contenedor para entornos aislados con herramientas locales.
+- Agentes locales con tool calling: el modelo puede integrarse como cerebro de un agente que invoque funciones via MCP en un equipo de escritorio, gracias a su huella de 429 MB en PTQ1_0 y al soporte explicito de tool calling.
+- Procesamiento de documentos con imagenes en el borde: usar el proyector Q8_0 (364 MB) para tareas de extraccion de informacion de capturas o formularios en dispositivos con poca VRAM.
+- Asistente conversacional multimodal en movil o embebido: el paquete completo cabe en menos de 1,5 GB, lo que permite desplegarlo en telefonos o SBC con runtime GGUF compatible con PTQ1_0.
+- Clasificacion y etiquetado de imagenes con instrucciones en lenguaje natural: el pipeline image-text-to-text permite generar descripciones o etiquetas para catalogos y moderacion de contenido.
+- Automatizacion de flujos multi-paso: combinar el modo agentico con llamadas a herramientas para orquestar tareas de recuperacion y accion en pipelines internos.
+- Prototipado rapido de aplicaciones multimodales: al estar bajo Apache-2.0 y en GGUF, sirve para validar ideas de producto sin coste de licencia ni infraestructura GPU dedicada.
+- Evaluacion comparativa de cuantizacion ternaria: util como banco de pruebas para medir la perdida de calidad de PTQ1_0 frente a FP32 en tareas concretas.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que el modelo se encuentra en estado de pre-lanzamiento a la espera de la certificacion completa 12/12 de `hanzo-gate`, y que los `eval_receipts/*.json` y las sumas SHA256 se publicaran al certificarse.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un `eval_report.json` incluido en el repositorio, pero no se reproducen cifras en el material proporcionado.
 
 ## Requisitos de hardware
-
-- VRAM/tamano en disco de los artefactos: `zen6-nano-2b-PTQ1_0.gguf` 429 MB; proyector de vision `Q8_0` 365 MB; proyector `BF16` 671 MB. Con los tres ficheros se queda por debajo de 1,5 GB.
-- Cabe en cualquier GPU consumer con 2 GB o mas de VRAM en la variante `PTQ1_0`, y corre en CPU sin acelerador dedicado segun la model card.
-- Sintetizador oficial: `hanzo-engine`, con soporte para CUDA, Metal, ROCm, Vulkan y CPU. Tambien se distribuyen `Q4_K_M` y `Q8_0` para runtimes GGUF genericos (llama.cpp, Ollama y similares).
-- Servidor: `hanzo model serve -m zenlm/zen6-nano-2b --port 36900` expone un endpoint compatible con OpenAI en `http://127.0.0.1:36900/v1`.
-- Latencia y throughput: no disponible. La model card solo indica que la variante `PTQ1_0` esta pensada para ejecucion en CPU en CI.
+- VRAM estimada para inferencia: aproximadamente 430 MB para el LLM en PTQ1_0; anadir 365 MB con el proyector Q8_0 o 671 MB con el BF16, mas la cache KV (no disponible su tamano).
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer con 2-4 GB de VRAM libre deberia ser suficiente.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, etc.), aunque no hay confirmacion oficial.
+- Opciones de despliegue: runtime GGUF con soporte PTQ1_0 (llama.cpp y derivados como Ollama, si su version lo soporta); el paquete MLX para Apple Silicon. vLLM y TGI no estan confirmados para PTQ1_0.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Zen 6 Mini 2B (`zenlm/zen6-nano-2b`) | 1,88B | No disponible | Apache-2.0 | GGUF (`PTQ1_0`, `Q4_K_M`, `Q8_0`) en Hugging Face |
-| Alternativas de ~2B de la misma categoria | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato |
+|---|---|---|---|---|---|
+| Zen 6 Nano 2B | 1,88 B | no disponible | imagen-texto | Apache-2.0 | GGUF (PTQ1_0), MLX |
+| Qwen2-VL-2B | ~2 B | no disponible en esta ficha | imagen-texto | Apache-2.0 (segun publicacion del autor) | safetensors, GGUF |
+| SmolVLM-256M/500M | 0,26-0,5 B | no disponible en esta ficha | imagen-texto | Apache-2.0 | safetensors |
 
-No se dispone de datos de modelos comparables en la informacion proporcionada (ni especificaciones, ni benchmarks, ni nombres de alternativas verificadas), por lo que no es posible establecer una comparativa numerica.
+La comparativa se ofrece solo a nivel de categoria y tamano; no se dispone de datos de rendimiento de Zen 6 Nano 2B para establecer diferencias cuantitativas.
 
 ## Limitaciones y advertencias
-
-- Estado de pre-lanzamiento: la model card indica explicitamente "Pre-release staging — pending full 12/12 `hanzo-gate` certification"; no hay `eval_receipts` ni sumas SHA256 publicados todavia, por lo que la calidad y la integridad de los artefactos no estan certificadas.
-- No hay benchmarks publicados, de modo que no existe evidencia cuantitativa de rendimiento en razonamiento, codigo o tool calling.
-- Al tratarse de un modelo cuantizado a 1,75 bpw se espera perdida de capacidad frente a los maestros BF16; la model card no publica la magnitud de esa perdida.
-- La longitud de contexto no esta documentada: no es posible dimensionar tareas que dependan de ventanas amplias.
-- Los idiomas soportados no se detallan, por lo que no hay garantia de calidad en castellano.
-- Riesgo de alucinacion y sesgos: no hay informacion en la model card. En tareas agenticas con acceso a `fs`, `exec` o `git`, el riesgo de acciones erroneas es relevante; conviene aislar el entorno de ejecucion y usar las herramientas en modo de solo lectura para tareas de diagnostico.
-- El soporte de tool calling y de MCP se documenta sobre `hanzo-engine` y la nomenclatura de herramientas de Hanzo; el comportamiento fuera de ese stack no esta verificado.
-- Licencia Apache-2.0: permite uso comercial y modificacion sin restricciones relevantes, siempre que se conserven los avisos de licencia y atribuciones recogidas en `NOTICE`.
+- La cuantizacion ternaria PTQ1_0 (1,75 bpw) implica una perdida de precision potencialmente significativa; la propia model card indica que la certificacion de formatos emparejados no esta verificada.
+- El runtime debe soportar PTQ1_0 de forma explicita; herramientas que solo aceptan cuantizaciones GGUF estandar no podran cargar el archivo.
+- No hay informacion publicada sobre sesgos, idiomas soportados ni calidad multilingue.
+- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de fidelidad.
+- Longitud de contexto no disponible, lo que dificulta planificar cargas con conversaciones largas.
+- Aunque la licencia Apache-2.0 permite uso comercial, conviene revisar el archivo NOTICE de atribuciones incluido en el repositorio.
+- El modelo se publica con 0 likes y 3.574 descargas en el momento de la consulta; el ecosistema y la documentacion son limitados.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/zenlm/zen6-nano-2b
+- Hugging Face: https://huggingface.co/zenlm/zen6-nano-2b
+- Paquete MLX: https://huggingface.co/zenlm/zen6-nano-2b-mlx
+- Checksums: https://huggingface.co/zenlm/zen6-nano-2b/raw/main/SHA256SUMS
+- Licencia: https://huggingface.co/zenlm/zen6-nano-2b/raw/main/LICENSE
+- Atribuciones: https://huggingface.co/zenlm/zen6-nano-2b/raw/main/NOTICE
 - Zen LM: https://zenlm.io
-- Documentacion: https://docs.zenlm.io
-- Articulos tecnicos (papers): https://papers.zenlm.io
-- Coleccion Zen 6 Nano: https://huggingface.co/collections/zenlm/zen-6-nano-on-device-inference
 - Hanzo AI: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo
-- Motor de inferencia `hanzo-engine`: https://github.com/hanzoai/engine

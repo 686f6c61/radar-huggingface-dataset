@@ -2,98 +2,102 @@
 
 ## Resumen
 
-XeWay/Qwen4-35B-A3B-W4A16-AutoRound es un espejo fijado por XeWay del checkpoint cuantizado de Intel `intel-ai/Qwen4-35B-A3B-W4A16-BF16PLE-AutoRound`, derivado del modelo base `Qwen/Qwen4-35B-A3B`. Se trata de un modelo MoE multimodal (image-text-to-text) de Qwen4 con 40 capas, 256 expertos enrutados por capa y 8 expertos activos por token, cuantizado en W4A16 con AutoRound para su despliegue sobre GPU Intel Arc mediante el sidecar vLLM-XPU de XeWay.
+Qwen4-35B-A3B-W4A16-AutoRound es un checkpoint cuantizado en W4A16 del modelo base Qwen/Qwen4-35B-A3B, un transformer MoE multimodal (image-text-to-text) desarrollado por Qwen. La cuantizacion la genero Intel con la libreria auto-round (algoritmo SignRound, 200 iteraciones de ajuste) y solo afecta a las 40 capas de expertos enrutados, dejando el resto de componentes en BF16. Este repositorio concreto es un espejo fijado por XeWay a una revision especifica del checkpoint de Intel, preparado para su runtime vLLM-XPU sobre GPU Intel Arc.
 
-El checkpoint mantiene en BF16 todos los componentes sensibles a la precision (tabla de embeddings PLE n-gram de 40,96 GB, capa MTP, atencion lineal Gated DeltaNet, atencion dispersa Qwen con indexador, experto compartido, routers, hyper-connections, proyecciones PLE, token embedding, LM head y torre de vision) y solo cuantiza a 4 bits las 40 capas de expertos enrutados. El resultado ocupa 65,83 GB frente a los ~113,65 GB del BF16, lo que permite ejecutarlo en configuraciones de una o dos tarjetas Intel Arc Pro B70 de 32 GB con descarga de la tabla PLE a disco.
+La relevancia del modelo radica en que reduce el peso de ~113,65 GB (BF16) a 65,83 GB sin degradar las capas criticas (embeddings PLE, torre de vision, atencion lineal Gated DeltaNet, atencion dispersa Qwen, cabezas MTP), lo que permite ejecutar un modelo MoE de 35.000 millones de parametros totales con solo 3.000 millones activos por token en hardware Intel Arc, incluso con un unico Arc Pro B70 de 32 GB.
 
-Es relevante ahora porque demuestra un flujo de inferencia de un MoE multimodal de gran tamano sobre hardware Intel Arc en Linux con vLLM-XPU estandar, sin imagenes personalizadas ni parches, usando decodificacion especulativa MTP y parsers nativos de razonamiento y tool calling de Qwen4. La licencia es Apache-2.0.
+La ficha se completa con los datos publicados en la model card de XeWay; los campos no presentes en esa informacion se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE multimodal: 40 capas, 256 expertos enrutados por capa, 8 expertos activos por token, hidden size 2048, atencion lineal Gated DeltaNet, atencion dispersa Qwen con indexador, hyper-connections, capa MTP y torre de vision |
-| Parametros totales | No disponible de forma verificada (el recuento de parametros del repo no esta verificado; el nombre indica 35B-A3B) |
-| Parametros activos | No disponible de forma verificada (el nombre indica A3B, aproximadamente 3B activos) |
-| Longitud de contexto | No disponible en la model card; en los comandos de ejemplo se usa `--max-model-len 32768` |
-| Tipos de cuantizacion | AutoRound W4A16, grupo 128, simetrico, exportado como compressed-tensors (`pack-quantized`); solo `mlp.experts.{i}.{gate,up,down}_proj` en 4 bits, resto en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE multimodal con atencion hibrida (Gated DeltaNet lineal + atencion dispersa Qwen con indexer), 40 capas, 256 expertos enrutados por capa, 8 activos por token, cabeza MTP y torre de vision |
+| Parametros totales | 35B en el nombre del modelo (35.000 millones); 3.000 millones activos (A3B) |
+| Parametros activos | 3B (8 expertos activos de 256 por token) |
+| Longitud de contexto | No especificada en la model card; las pruebas usan `--max-model-len 32768` |
+| Tipos de cuantizacion | W4A16 (4 bits en pesos, 16 bits en activaciones), grupo 128, simetrico; solo en capas de expertos enrutados, resto en BF16; exportado en formato compressed-tensors (`pack-quantized`) |
+| Idiomas soportados | no disponible (la model card no lista idiomas; el vocabulario es de 248.320 tokens) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (14 archivos: 13 shards de modelo + `model_extra_tensors.safetensors`; 94.312 tensores) |
+| Formato de pesos | safetensors (14 ficheros: 13 shards de modelo + `model_extra_tensors.safetensors`; 94.312 tensores; 39 ficheros, 65.917.522.354 B) |
+
+Datos adicionales de arquitectura: hidden size 2048, vocabulario 248.320, tabla de embeddings PLE en n-gramas de 128 shards (~40,96 GB en BF16). El repo pesa 65,9 GB frente a los ~113,65 GB del BF16 equivalente.
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Qwen/Qwen4-35B-A3B` es un transformer MoE multimodal con 40 capas, 256 expertos enrutados por capa y 8 expertos activos por token, hidden size de 2048 y vocabulario de 248.320 tokens. Incorpora mecanismos híbridos: atencion lineal Gated DeltaNet, atencion dispersa Qwen con indexador, hyper-connections, un experto compartido, proyecciones PLE, una capa MTP para prediccion del siguiente token y una torre de vision que habilita la modalidad image-text-to-text. Tambien incluye una tabla de embeddings PLE n-gram partida en 128 shards que ocupa aproximadamente 40,96 GB en BF16.
+El modelo base Qwen4-35B-A3B es un transformer MoE de 40 capas con 256 expertos enrutados por capa y 8 expertos activos por token, hidden size 2048 y vocabulario de 248.320 tokens. Combina atencion lineal tipo Gated DeltaNet con atencion dispersa Qwen mas un indexer, e incorpora un experto compartido, routers, hyper-connections, proyecciones PLE, una cabeza de prediccion de siguiente token MTP (multi-token prediction) y una torre de vision, por lo que soporta entrada imagen-texto.
 
-La cuantizacion fue generada con `intel/auto-round` mediante 200 iteraciones de ajuste SignRound en modo W4A16 con grupo de tamano 128 y simetria, y exportada en formato compressed-tensors (`pack-quantized`). Solo las 40 capas de expertos enrutados se empaquetan en 4 bits con `weight_packed`, `weight_scale` y `weight_zero_point`; el resto de componentes permanece en BF16. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni etapas de RLHF o DPO.
-
-El repositorio de XeWay es un espejo con la revision `98de0d6ff9b8407189f1f2c6d505c1c3243fdb3d` fijada, sin cambios en pesos ni cuantizacion, y anade la model card, la licencia y las notas del tokenizer. El despliegue recomendado emplea el sidecar vLLM-XPU con la imagen `vllm/vllm-openai-xpu` (vLLM 0.35.0rc1.dev376+g899943466), decodificacion especulativa MTP con 2 tokens especulativos, parsers `qwen4` de razonamiento y tool calling, y `--engram-config '{"disk_offload": true}'` para leer de disco las filas necesarias de la tabla PLE.
+La cuantizacion se realizo con `intel/auto-round` mediante el algoritmo SignRound con 200 iteraciones de ajuste, en configuracion W4A16 con grupo de 128 y simetrica. El resultado se exporto en formato compressed-tensors (`pack-quantized`). Solo se cuantizaron las 40 capas de expertos enrutados (`mlp.experts.{i}.{gate,up,down}_proj`), representadas como `weight_packed` / `weight_scale` / `weight_zero_point`. El resto de componentes permanecen en BF16: tabla PLE, capa MTP, atencion lineal Gated DeltaNet, atencion dispersa Qwen mas indexer, experto compartido, routers, hyper-connections, proyecciones PLE, embedding de tokens, LM head y torre de vision. No se detalla en la informacion proporcionada el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO sobre el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el modelo soporta un modo de razonamiento con etiquetas think, gestionado por `--reasoning-parser qwen4`.
-- Comprension de imagen y texto: pipeline `image-text-to-text` con torre de vision, aunque en los comandos de ejemplo se usa `--language-model-only`, lo que desactiva la torre de vision durante la inferencia de texto.
-- Tool calling y function calling: soporte nativo mediante `--enable-auto-tool-choice --tool-call-parser qwen4`.
-- Decodificacion especulativa: capa MTP con 2 tokens especulativos e `index_share_for_mtp_iteration`.
-- Capacidades multilingues: no detalladas en la informacion disponible.
-- Ejecucion de agentes: la combinacion de reasoning parser y tool call parser habilita flujos multi-paso, aunque no se documentan resultados especificos.
-- Indexacion de contexto: atencion dispersa Qwen con indexador, orientada a contextos largos.
-- Capacidad de ahorro de memoria: descarga a disco de la tabla PLE n-gram mediante `--engram-config '{"disk_offload": true}'`.
+- Generacion de texto y razonamiento en modo multimodal (image-text-to-text), con torre de vision integrada.
+- Soporte de razonamiento extendido mediante `--reasoning-parser qwen4` en vLLM.
+- Tool calling y function calling: `--enable-auto-tool-choice --tool-call-parser qwen4`.
+- Decodificacion especulativa con cabeza MTP (`num_speculative_tokens: 2`, `index_share_for_mtp_iteration: true`).
+- Arquitectura MoE eficiente: 3.000 millones de parametros activos por token sobre 35.000 millones totales.
+- Capacidad de contexto largo: las configuraciones de ejemplo arrancan con `--max-model-len 32768` y `--max-num-seqs 4`.
+- Atencion hibrida (lineal + dispersa) para manejar secuencias largas con menor coste que atencion densa completa.
+- Capacidades multilingues: no disponible en la informacion proporcionada (vocabulario de 248.320 tokens sugiere amplio soporte, pero no se confirma).
 
 ## Casos de uso
 
-- Atencion al cliente multi-turno: el modelo puede gestionar conversaciones largas con hasta 32.768 tokens de contexto en la configuracion de ejemplo, manteniendo razonamiento con etiquetas think y llamadas a funciones para consultar sistemas internos via tool calling.
-- Asistentes de codigo con herramientas: integrado en pipelines de CI/CD o IDEs, el modelo puede invocar herramientas (ejecucion de tests, lectura de ficheros, busqueda) mediante el parser de tool calls de Qwen4 y el parser de razonamiento.
-- Analisis de documentos extensos con indexacion de contexto: las capas de atencion dispersa con indexador y la ventana de 32.768 tokens permiten resumir y responder preguntas sobre documentos tecnicos.
-- Despliegue en entornos con GPU Intel Arc: es el escenario principal del checkpoint; el sidecar vLLM-XPU permite servir el modelo en Arc Pro B70 sin imagenes personalizadas ni parches.
-- Investigacion de cuantizacion W4A16 en MoE: el checkpoint permite comparar la precision de Intel AutoRound frente a BF16 en tareas de razonamiento y generacion, con los expertos enrutados en 4 bits y el resto en BF16.
-- Servicio multimodal en texto por omision: con `--language-model-only` se puede servir como endpoint compatible con OpenAI para texto y tool calling en una o dos tarjetas Arc.
-- Evaluacion de rendimiento en XPU: el repositorio documenta mediciones comparativas de una frente a dos tarjetas con tensor parallel 2, util para dimensionar infraestructura Arc.
+- Atencion al cliente multimodal: el modelo acepta imagenes y texto con una ventana de 32768 tokens en la configuracion de referencia, suficiente para conversaciones multi-turno y adjuntos visuales en un mismo hilo.
+- Asistentes de razonamiento con herramientas: el soporte de `--enable-auto-tool-choice` y el parser `qwen4` permiten encadenar llamadas a funciones en flujos de varios pasos, con modo de razonamiento integrado.
+- Procesamiento documental con imagenes: al incluir torre de vision, puede extraer informacion de capturas, formularios o diagramas y resumirla o estructurarla.
+- Despliegue en hardware Intel Arc: el checkpoint esta pensado para vLLM-XPU sobre Arc Alchemist o Battlemage, permitiendo inferencia local sin GPU CUDA; se mide con tensor parallel 2 en varias tarjetas.
+- Prototipado con decodificacion especulativa: la cabeza MTP integrada permite reducir la latencia por token mediante decodificacion especulativa especificada en `--speculative-config`.
+- Investigacion de cuantizacion: el repositorio sirve como referencia reproducible de AutoRound W4A16 sobre un MoE multimodal, con revision fijada (`98de0d6ff...`) y pesos sin modificar.
+- Escenarios con memoria de host limitada: el modo `--engram-config '{"disk_offload": true}'` evita copiar la tabla PLE de 40,96 GB en RAM del host, util en contenedores limitados a 44 GB de RAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta mediciones de throughput de despliegue: con `--enforce-eager` el rendimiento cae a aproximadamente 18-19 tok/s en Intel Arc, por lo que se desactiva; no se proporcionan cifras de tokens por segundo ni latencias para configuraciones sin `--enforce-eager`.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Solo se dispone de datos de rendimiento de inferencia reportados en la model card: con `--enforce-eager` activado el rendimiento cae a ~18-19 tok/s en la configuracion de una tarjeta Arc Pro B70 32 GB, por lo que XeWay recomienda no usar esa bandera y dejar activas las XPU graphs. No se ofrecen cifras de throughput ni de latencia con la configuracion optimizada.
 
 ## Requisitos de hardware
 
-- GPU objetivo: Intel Arc en Linux (Alchemist o Battlemage); XeWay solo soporta Intel Arc.
-- VRAM y memoria: el checkpoint pesa 65,83 GB en disco; el sidecar reserva 44 GB de RAM de host para Docker, pero la tabla PLE de 40,96 GB se lee de disco y no se copia a RAM de host.
-- Configuracion de una tarjeta: Arc Pro B70 de 32 GB con `--tensor-parallel-size 1` y `--gpu-memory-utilization 0.92`; con 0.85 no queda memoria para KV cache en una tarjeta.
-- Configuracion de dos tarjetas: tensor parallel 2 con `--gpu-memory-utilization 0.85`, `--max-model-len 32768` y `--max-num-seqs 4`.
-- Almacenamiento: unos 66 GB libres en NVMe o SSD local; la model card prohibe CIFS/SMB/NFS para ejecuciones de cualificacion.
-- Software: Docker, XeWay 1.3.0 con sidecar vLLM-XPU, imagen `vllm/vllm-openai-xpu@sha256:2bc19772cd5db314baa35f49767cba2feb484bda3ce8920614e99ea0f4f93e03` (vLLM 0.35.0rc1.dev376+g899943466).
-- Flags criticos: `--trust-remote-code`, `--language-model-only`, `--dtype bfloat16`, `--engram-config '{"disk_offload": true}'`, `--speculative-config '{"method":"mtp","num_speculative_tokens":2,"index_share_for_mtp_iteration":true}'`, `--reasoning-parser qwen4`, `--enable-auto-tool-choice`, `--tool-call-parser qwen4`.
-- Flags prohibidos: `--moe-backend marlin` (solo CUDA) y `--enforce-eager` (desactiva las XPU graphs y reduce el rendimiento a 18-19 tok/s).
-- Latencia y throughput: no se proporcionan cifras detalladas salvo la caida con `--enforce-eager`.
+- VRAM estimada: el repositorio ocupa 65,9 GB en disco; en una tarjeta de 32 GB (Arc Pro B70) se ejecuta con `--gpu-memory-utilization 0.92` y tensor parallel 1, pero solo manteniendo la tabla PLE en disco (`disk_offload: true`).
+- GPU soportadas: Intel Arc Alchemist (Arc Pro B70 32 GB) y Battlemage, bajo Linux. No se menciona soporte para GPUs NVIDIA o AMD en esta variante.
+- Configuracion multi-GPU: la ejecucion standalone usa `--tensor-parallel-size 2` con dos tarjetas Intel Arc no ocupadas.
+- Memoria de host: el contenedor Docker reserva 44 GB de RAM; la tabla PLE de 40,96 GB no se copia a RAM si se activa `disk_offload`.
+- Almacenamiento: ~66 GB libres para el checkpoint.
+- Despliegue: vLLM-XPU mediante el sidecar de XeWay 1.3.0 (`xeway_sidecar.py`) o directamente con la imagen `vllm/vllm-openai-xpu@sha256:2bc19772cd5db314baa35f49767cba2feb484bda3ce8920614e99ea0f4f93e03` (vLLM 0.35.0rc1.dev376+g899943466). No requiere imagen personalizada ni parches.
+- Restricciones de flags: no usar `--enforce-eager` (desactiva XPU graphs) ni `--moe-backend marlin` (solo CUDA); XeWay rechaza ambos con error explicito.
+- Otras vias: el autor publica variantes nativas INT4 (`XeWay/Qwen4-35B-A3B-AutoRound-Native-INT4`), INT3 e INT2 para su runtime nativo sin GGUF.
+- Latencia y throughput: no disponibles mas alla de la cifra de ~18-19 tok/s en modo degenerado con `--enforce-eager`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Cuantizacion | Tamano de pesos | Contexto | Licencia | Hardware |
-|---|---|---|---|---|---|---|
-| XeWay/Qwen4-35B-A3B-W4A16-AutoRound | MoE multimodal Qwen4 | AutoRound W4A16 (expertos) + BF16 | 65,83 GB | 32.768 en config de ejemplo | Apache-2.0 | Intel Arc (vLLM-XPU) |
-| Qwen/Qwen4-35B-A3B | MoE multimodal Qwen4 | BF16 | ~113,65 GB | No disponible | Apache-2.0 | No restringido |
-| intel-ai/Qwen4-35B-A3B-W4A16-BF16PLE-AutoRound | MoE multimodal Qwen4 | AutoRound W4A16 (expertos) + BF16 | No disponible | No disponible | Apache-2.0 | No especificado en esta ficha |
-| XeWay/Model-INTx-Autoround | Pack de runtime nativo del mismo checkpoint | AutoRound4 expertos, MTP y vision nativos | No disponible | No disponible | No disponible | Intel Arc |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (BF16, base) | 35B totales / 3B activos | no disponible | referencia BF16, ~113,65 GB de pesos | Apache-2.0 | Hugging Face |
+| Intel AutoRound W4A16 BF16PLE (upstream) | 35B / 3B activos | no disponible | peso 65,83 GB | Apache-2.0 | Hugging Face |
+| Este repo (espejo XeWay, revision fijada) | 35B / 3B activos | no disponible (config. 32768) | peso 65,83 GB, ~18-19 tok/s en modo degenerado | Apache-2.0 | Hugging Face |
+| XeWay AutoRound Native INT4 / INT3 / INT2 | 35B / 3B activos | no disponible | no disponible | Apache-2.0 (heredada) | Hugging Face |
 
-La ventaja principal frente al BF16 es la reduccion de peso de ~113,65 GB a 65,83 GB, lo que permite caber en una o dos tarjetas de 32 GB con descarga de PLE a disco. El coste es una ligera posible perdida de precision en las capas de expertos enrutados, cuyo impacto numerico no esta documentado.
+Las diferencias entre el checkpoint de Intel y este espejo son documentales: pesos y cuantizacion son identicos; este anade la model card de XeWay, fija la revision `98de0d6ff9b8407189f1f2c6d505c1c3243fdb3d` y conserva la licencia y el README original upstream. No se dispone de comparativas con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros del repositorio no esta verificado oficialmente; las cifras 35B y A3B provienen del nombre del modelo, no de metadata validada.
-- Solo se cuantizan los expertos enrutados; la tabla PLE de 40,96 GB permanece en BF16 y su descarga a disco depende de almacenamiento local rapido. Las ejecuciones sobre red (CIFS, SMB, NFS) fueron mas lentas en decodificacion de un solo flujo.
-- La model card no documenta sesgos, tasas de alucinacion ni evaluaciones de seguridad.
-- No se dispone de informacion lingueistica detallada; el soporte multilingue real no esta documentado.
-- La inferencia con vision requiere no usar `--language-model-only`; la configuracion recomendada por XeWay lo activa, por lo que la torre de vision queda desactivada por omision.
-- El despliegue esta restringido a Intel Arc en Linux; no hay soporte documentado para CUDA ni ROCm en este mirror.
-- No se debe usar `--moe-backend marlin` (solo CUDA); el supervisor de XeWay lo rechaza.
-- El checkpoint esta fijado a una revision especifica; cambios aguas arriba en el modelo base o en Intel AutoRound no se propagan automaticamente.
-- La licencia Apache-2.0 permite uso comercial, pero conviene revisar el `LICENSE` y el `UPSTREAM_README.md` incluidos en el repositorio.
+- Hardware restringido: solo soportado en Linux con GPU Intel Arc (Alchemist o Battlemage). No funciona en CUDA ni ROCm segun la informacion proporcionada.
+- Requiere Docker y 44 GB de RAM de host reservados en el sidecar; con `disk_offload` la tabla PLE se lee desde disco, lo que puede afectar la latencia en sistemas con almacenamiento lento.
+- Ambiguedad de parametros: la model card advierte de que el recuento de parametros (35B/3B) no esta verificado y que no debe usarse para inferir tamano de pesos ni VRAM; el peso real del repo es 65,9 GB.
+- Riesgo de alucinacion: no se han publicado evaluaciones de calidad tras la cuantizacion, por lo que no hay datos sobre degradacion frente al BF16.
+- Idiomas: la model card no enumera idiomas soportados.
+- Contexto: la ventana maxima oficial del modelo no se indica; las pruebas arrancan con 32768 tokens, que puede no ser el maximo real.
+- Licencia Apache-2.0: permite uso comercial, pero deben conservarse avisos de copyright y el fichero LICENSE; el README original de Intel se mantiene como `UPSTREAM_README.md`.
+- Flags incompatibles: `--enforce-eager` colapsa el rendimiento y `--moe-backend marlin` no aplica en XPU; usar ambos conduce a errores o degradacion severa.
+- Cuantizacion parcial: solo los expertos enrutados estan en 4 bits; el resto en BF16 implica que la memoria total sigue siendo alta (65,9 GB) y no cabe en tarjetas consumer pequenas sin offload.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/XeWay/Qwen4-35B-A3B-W4A16-AutoRound
+- Modelo en Hugging Face: https://huggingface.co/XeWay/Qwen4-35B-A3B-W4A16-AutoRound
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint original de Intel: https://huggingface.co/intel-ai/Qwen4-35B-A3B-W4A16-BF16PLE-AutoRound
-- Repositorio AutoRound: https://github.com/intel/auto-round
-- Repositorio de runtime nativo de XeWay: `XeWay/Model-INTx-Autoround` (referencia en la model card; no se proporciona URL)
-- Imagen de vLLM-XPU: `vllm/vllm-openai-xpu@sha256:2bc19772cd5db314baa35f49767cba2feb484bda3ce8920614e99ea0f4f93e03` (referencia en la model card; no se proporciona URL)
+- Checkpoint upstream de Intel: https://huggingface.co/intel-ai/Qwen4-35B-A3B-W4A16-BF16PLE-AutoRound
+- Variante nativa INT4 de XeWay: https://huggingface.co/XeWay/Qwen4-35B-A3B-AutoRound-Native-INT4
+- Variante nativa INT3 de XeWay: https://huggingface.co/XeWay/Qwen4-35B-A3B-AutoRound-Native-INT3
+- Variante nativa INT2 de XeWay: https://huggingface.co/XeWay/Qwen4-35B-A3B-AutoRound-Native-INT2
+- Libreria de cuantizacion auto-round: https://github.com/intel/auto-round
+- Imagen Docker vLLM-XPU usada: vllm/vllm-openai-xpu@sha256:2bc19772cd5db314baa35f49767cba2feb484bda3ce8920614e99ea0f4f93e03

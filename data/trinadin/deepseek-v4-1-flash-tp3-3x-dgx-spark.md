@@ -2,106 +2,103 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo nuevo, sino una receta de despliegue (`serving-recipe`) publicada por el usuario trinadin para ejecutar el checkpoint MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored en tres nodos NVIDIA DGX Spark (GB10) con paralelismo tensorial TP=3. El objetivo es servir el modelo completo con una ventana de contexto de 1.048.576 tokens y 64 secuencias concurrentes sobre hardware de serie, sin modificaciones de kernel, paginas de 4 KiB, ni swap, THP o MOK.
+Este repositorio no contiene pesos de un modelo, sino una receta de despliegue (`serving-recipe`) para servir el checkpoint MoonMath 1214 (derivado de DeepSeek-V4.1-Flash-1214-uncensored) sobre tres nodos NVIDIA DGX Spark GB10 con paralelismo tensorial de grado 3 (TP=3). La publica el usuario `trinadin` bajo licencia MIT y su objetivo es habilitar una ventana de contexto de 1.048.576 tokens con 64 secuencias concurrentes sobre hardware de serie, sin modificaciones de kernel, driver, swap, THP ni MOK.
 
-La receta se apoya en el proyecto `spark-ds41f` de christopherowen, que aporta la compilacion de vLLM 0.35 con 24 parches ligeros y kernels TileLang; este repositorio solo anade la configuracion de sitio, una capa de gestion de memoria dentro del contenedor, una valvula de page-cache y el registro de validacion. La version actual es la v2.14.0, que eleva el suelo de admision de 1200 a 1500 MiB tras dos muertes por guardia de memoria en trafico real.
+La capa de configuración se apoya en una revisión fijada de un fork denominado spark-ds41f (release 1221 más cinco backports al motor), que incluye un build propio de vLLM 0.35 con 44 parches ligeros, kernels en TileLang y una pila de serving. El repositorio aporta la configuración de sitio, una pequeña capa de gestión de memoria dentro del contenedor, una "válvula" de página-caché y el registro de validación empírica de cada versión.
 
-Es relevante para quienes necesitan servir modelos de contexto extremo en clústeres pequenos de hardware de consumo profesional, con cifras medidas de prefill, decodificacion y concurrencia en lugar de valores por defecto del fabricante. El repositorio ocupa 0.0 GB, no tiene descargas ni likes y se publico el 22 de noviembre de 2026, con ultima actualizacion el 26 de diciembre de 2026.
+La relevancia actual radica en que documenta con medidas reales cómo llevar un modelo de contexto extremo a tres equipos de escritorio con memoria unificada, incluyendo políticas de admisión de peticiones (backfill y *aged-head relief*), contabilidad de reservas retenidas y umbrales de memoria libre (`MemAvailable`) calibrados frente a la línea de guarda de 1 GiB del host. El tamaño del repositorio es de 0.0 GB, por lo que no aloja artefactos de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere transformer de atencion completa por el uso de vLLM y pool KV, sin confirmacion en la informacion) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible en la informacion del repositorio (checkpoint base MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored; receta vLLM con TP=3 sobre 3x DGX Spark GB10) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | 1.048.576 tokens (1M), con 64 secuencias concurrentes |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (implicito en vLLM; no confirmado explicitamente en la informacion) |
-
-Especificaciones adicionales de la receta:
-
-| Parametro | Valor |
-|---|---|
-| Paralelismo | TP=3 sobre tres nodos DGX Spark GB10 (NVIDIA GB10) |
-| Secuencias concurrentes | 64 |
-| Pool KV | 5.49M tokens (en la pila v2.11 sin full-head) |
-| Reserva de memoria por cuerpo de peticion | 80 MiB por MiB de cuerpo (desde v2.11) |
-| Cap de reserva | 1024 MiB |
-| Suelo de admision | 1500 MiB (v2.14.0) |
-| Tamano de pagina | 4 KiB, sin cambios |
-| Runtime | vLLM 0.35 con 24 parches y kernels TileLang |
+| Formato de pesos | No aplica: el repositorio no contiene pesos (receta de serving; libreria vLLM) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion sobre la arquitectura interna ni sobre el entrenamiento del modelo base MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored. La receta indica que el stack referencia vLLM 0.35 con 24 parches ligeros y kernels TileLang, lo que es coherente con una arquitectura transformer con atencion kernelizada, pero no especifica si existe mezcla de expertos, atencion lineal o decodificacion especulativa.
+El repositorio no describe la arquitectura interna del modelo base ni su proceso de entrenamiento: no hay datos sobre número de capas, tipo de atención, composición del dataset, tokens de entrenamiento ni si hubo RLHF o DPO. Lo que sí documenta es la arquitectura del sistema de serving: un motor vLLM 0.35 con 44 parches, kernels TileLang, paralelismo tensorial de grado 3 repartido entre tres GB10, y una capa en contenedor que contabiliza y libera reservas de memoria.
 
-En el plano del despliegue, la innovacion tecnica documentada es la gestion de memoria: reserva en vuelo proporcional al cuerpo de la peticion (ajustada de 200 a 80 MiB/MiB en varias versiones), cap de 1024 MiB, suelo de admision configurable, graph96, batch4096, threshold3072 y un mecanismo `waiter-triggered trim` que ejecuta `malloc_trim(0)` cuando una peticion espera admision, limitado a una vez cada 5 s mediante `DS41_TRIM_WAIT_S`. La version v2.12.0, que intentaba full-head prefill, se retiro por consumir 4.03 GB de KV y dejar solo ~1.9 GiB de memoria libre en reposo, con dos muertes por guardia de memoria en trafico real.
+Las innovaciones técnicas descritas son de gestión de admisión y memoria, no de modelado. En la versión 2.19.0 se introduce un libro de retención FIFO que conserva el 10 % de la reserva de una petición finalizada (tope de 32 MiB) hasta que un *trim* libera al menos 32 MiB atribuidos o pasan 60 s de recuperación en reposo; la condición de admisión pasa a ser `MemAvailable >= 1400 + reservas activas + reserva retenida + reserva entrante`. En la 2.20.0 se añade admisión *work-conserving* con backfill: la cola ya no exige que la cabeza encaje para admitir peticiones posteriores, sino que admite la espera más antigua cuya reserva encaje; un cabeza que no encaja más de 300 s y con nada activo recibe prioridad con un suelo 100 MiB más bajo (1300 MiB, unos 276 MiB por encima de la línea de guarda de 1 GiB del host). El backfill viene desactivado por defecto; esta receta lo habilita junto con un alivio de 100 MiB/300 s.
 
 ## Capacidades
 
-- Generacion de texto con ventana de contexto muy larga (1.048.576 tokens).
-- Servicio concurrente de hasta 64 secuencias.
-- Protocolo de validacion propio de la receta: comprobaciones de calidad, protocolo, NaN, fingerprint, memoria, identidad y capas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Servicio de inferencia de texto con contexto de 1.048.576 tokens: la validación reporta decodificación de aproximadamente 75–80 tok/s a 1M de contexto tras unos 157–159 s, y prefill de 8,5K–8,0K tok/s entre 64K y 940K tokens.
+- Concurrencia alta: 64 secuencias simultáneas con rendimiento de unos 975–979 tok/s (mediana en nueve repeticiones de 999–1008 tok/s en c64), frente a 65 tok/s en c1.
+- Paralelismo tensorial de grado 3 (TP=3) repartido en tres nodos DGX Spark GB10 sobre hardware de serie (páginas de 4 KiB, kernel y driver estándar, sin swap ni THP).
+- Gestión de admisión con contabilidad de reservas por petición, libro de retención acotado a 32 MiB, política de backfill y alivio de cabeza envejecida.
+- Capacidad de sostener chats muy largos en condiciones de memoria baja: tras una prueba de 410K tokens por chat con base de 2,43 GiB se devolvieron 9 de 9 conversaciones sin tiempos de espera agotados.
+- El repositorio no declara capacidades del modelo base sobre razonamiento, código, matemáticas, visión, audio, tool calling ni agentes; no disponible.
 
 ## Casos de uso
 
-- Analisis de repositorios y corpus documentales de cientos de miles de tokens: el pool KV de 5.49M tokens y la ventana de 1M permiten cargar un codebase completo o una coleccion de informes en una sola sesion; la receta gestiona la admision para no agotar la memoria del nodo.
-- Atencion al cliente con historial largo: hasta 64 secuencias concurrentes con contexto compartido de 1M tokens permiten mantener conversaciones multi-turno con trazas extensas sin truncar.
-- Procesado de contratos y expedientes legales: el gate de la receta valida 5×1M needle y una bateria de 16×335K, util para verificar que el modelo recupera informacion en posiciones profundas del contexto.
-- Evaluacion de recuperacion en contexto (needle-in-a-haystack) a escala: el registro de validacion incluye pruebas especificas de recuperacion a 1M, lo que permite usar la receta como banco de pruebas de modelos de contexto largo.
-- Servicio por lotes de chats de 410K tokens: la validacion mide la admision simultanea de nueve chats de 410K (trough MemAvailable 2118,8 MiB en el soak de seis oleadas), adecuado para pipelines de analisis masivo.
-- Investigacion sobre decodificacion en contexto extremo: la receta registra latencia de prefill (8,5K tok/s a 64K y 8,0K tok/s a 940K) y decodificacion a 1M (80,3 tok/s tras 158,1 s de prefill), datos utiles para planificar cargas de trabajo en contextos de un millon de tokens.
-- Despliegue en clústeres pequenos de DGX Spark: sirve como configuracion reproducible para equipos que ya disponen de tres nodos GB10 y no quieren modificar el sistema operativo.
+- Despliegue de contexto de un millón de tokens sobre hardware de escritorio: la receta permite servir el checkpoint 1214 completo en tres DGX Spark GB10 sin modificar el host, útil para equipos que quieren evaluar contexto largo sin clústeres de GPU de centro de datos.
+- Procesado de documentos extensos en una sola pasada: los resultados medidos (prefill de 8,0K tok/s a 940K y decodificación de unos 80 tok/s a 1M tras 159 s) indican que es viable ingerir contratos, expedientes o libros completos sin troceado, aunque con latencias de primer token elevadas.
+- Atención al cliente o asistentes multi-turno con 64 sesiones concurrentes: el perfil c64 (unos 979 tok/s agregados y 64 secuencias simultáneas) cuadra con cargas de chat en las que el coste por petición debe repartirse entre usuarios activos.
+- Entorno de laboratorio para reproducir políticas de admisión: el repositorio expone contadores de backfill y alivio, el libro de retención (charged = retained + retired + evicted) y el umbral `MemAvailable`, lo que permite experiments controlados con peticiones de tamaños mixtos.
+- Investigación sobre modelos sin censura derivados: el checkpoint base es `MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored`, por lo que la receta sirve para evaluar comportamiento de modelos sin filtros en contexto largo, siempre que se apliquen las políticas legales y de contenido pertinentes.
+- Pruebas de resistencia de larga duración: la model card documenta un *soak* de seis oleadas con 24 de 24 peticiones completadas, memoria mínima de 1,89 GiB y cero tiempos de espera agotados, modelo de pruebas válido para validar sistemas antes de producción.
+- Planificación de capacidad: los datos de la versión 2.19.0 y 2.20.0 (suelo de 1400 MiB, 376 MiB sobre la línea de muerte de 1 GiB; retención máxima de 32 MiB) sirven para dimensionar solicitudes máximas y concurrencia en despliegues similares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los datos publicados son de rendimiento del stack de servicio, procedentes de las tarjetas de validacion:
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K) en la informacion disponible. Las únicas cifras son medidas de rendimiento del sistema de serving:
 
-| Metrica | Valor |
-|---|---|
-| Prefill a 64K | 8,5K tok/s |
-| Prefill a 940K | 8,0K tok/s |
-| Decodificacion a 1M (v2.14.0) | 80,3 tok/s tras 158,1 s de prefill |
-| Concurrencia c1..c64 (v2.14.0) | 64,9 / 224,7 / 411,9 / 527,1 / 648,3 / 772,6 / 969,0 tok/s |
-| Tarjeta de validacion v2.14.0 | 56/0 |
-| Soak sostenido de seis oleadas | 24/24, trough MemAvailable 2118,8 MiB, cero timeouts |
-| Chats de 410K admitidos simultaneamente | nueve |
-| Memoria libre en reposo (pila v2.11) | ~3,2 GiB |
-| Suelo de MemAvailable | >= 2 GiB (medido 2146 MiB en v2.14.0) |
+| Metrica | v2.19.0 | v2.20.0 |
+|---|---|---|
+| Rondas concurrentes c1/c8/c16/c32/c48/c64 (tok/s) | 65 / 225 / 411 / 529 / 649 / 791 | 65 / 224 / 412 / 529 / 642 / 820 |
+| c64 media de nueve repeticiones | 975 tok/s (mediana ~1008) | ~979 tok/s (mediana ~999) |
+| Prefill | ~8,5K tok/s a 64K; ~8,0K a 940K | ~7,7K–8,3K tok/s |
+| Decodificacion a 1M de contexto | ~75 tok/s tras ~157 s | ~80 tok/s tras ~159 s |
+| Suelo de `MemAvailable` en tarjeta | ~1,66 GiB | ~1,79 GiB |
+| Soak de seis oleadas | 24/24, minimo ~1,94 GiB, cero timeouts | 24/24, minimo ~1,89 GiB, cero timeouts |
+| Retencion maxima | <=32 MiB | <=32 MiB |
+| Prueba posterior a bajo uso base (410K/chats) | no disponible | 9/9, retencion maxima ~197 s, minimo de sampler ~1,54 GiB |
 
 ## Requisitos de hardware
 
-- Tres nodos NVIDIA DGX Spark con GPU GB10 y paralelismo tensorial TP=3.
-- Memoria del sistema: el registro de validacion exige un suelo de MemAvailable de 2 GiB; la receta fija un suelo de admision de 1500 MiB y reserva 80 MiB por MiB de cuerpo de peticion (hasta 1024 MiB).
-- No caben en GPU de consumo convencional (RTX 4090 y similares): la configuracion esta disenada para DGX Spark con TP=3 y un pool KV de 5.49M tokens.
-- Despliegue: vLLM 0.35 con 24 parches y kernels TileLang del proyecto `spark-ds41f`. No se mencionan llama.cpp, Ollama ni TGI.
-- Ninguna modificacion de kernel o driver es necesaria: paginas de 4 KiB de serie, sin swap, sin THP ni MOK.
-- Latencia y throughput medidos: 8,0K tok/s de prefill a 940K; 80,3 tok/s de decodificacion a 1M tras 158,1 s; escalado concurrente de 64,9 a 969,0 tok/s entre c1 y c64.
+- VRAM: no disponible; el sistema utiliza memoria unificada de tres GB10 con un suelo operativo de `MemAvailable` de 1400 MiB y una línea de guarda del host de 1 GiB.
+- GPU: exactamente tres nodos NVIDIA DGX Spark GB10 con paralelismo tensorial de grado 3 (TP=3). No es un despliegue pensado para una sola tarjeta.
+- GPU de consumo: el hardware DGX Spark no es una GPU de escritorio convencional, aunque sí es equipamiento compacto de sobremesa; no se documenta compatibilidad con A100, H100, RTX 4090 ni similares.
+- Modificaciones del host: ninguna. Funciona con páginas de 4 KiB de serie, kernel y driver estándar, sin swap, THP ni cambios de MOK.
+- Despliegue: vLLM 0.35 con 44 parches, kernels TileLang, una capa de memoria dentro del contenedor y la válvula de página-caché provista por la receta. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 65 tok/s por secuencia en c1, ~979 tok/s agregados en c64, prefill de 7,7K–8,5K tok/s, y entre 75 y 80 tok/s de decodificación a 1M de contexto tras ~159 s.
+- Memoria: la retención de reservas está limitada a 32 MiB; en el soak de seis oleadas el mínimo observado fue de ~1,89 GiB y en la prueba posterior a bajo uso base se llegó a un mínimo de sampler de ~1,54 GiB.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio es una receta de despliegue, no un modelo, y la informacion proporcionada no incluye modelos comparables ni datos de rendimiento del modelo base MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored frente a alternativas.
+No se han identificado alternativas comparables en la informacion proporcionada. El repositorio no declara modelos de referencia de su misma categoría (recetas de serving de contexto extremo sobre tres nodos GB10) ni de su mismo checkpoint base.
+
+| Criterio | DeepSeek-V4.1-Flash-TP3-3x-DGX-Spark | Alternativas |
+|---|---|---|
+| Categoria | Receta de serving vLLM (TP=3, 3x GB10) | no disponible |
+| Contexto | 1.048.576 tokens | no disponible |
+| Parametros | no disponible | no disponible |
+| Licencia | MIT | no disponible |
+| Disponibilidad | Publico en Hugging Face; 0 descargas; 1 like | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio es una configuracion y no un modelo: no aporta pesos (tamano 0.0 GB) y depende del checkpoint base MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored y del proyecto `spark-ds41f`.
-- La v2.12.0 con full-head prefill fue retirada tras dos muertes por guardia de memoria en trafico real; la tarjeta individual de validacion no detecto la falta de margen.
-- La v2.14.0 eleva el suelo de admision a 1500 MiB para evitar muertes por memoria bajo carga sostenida; los valores anteriores de validacion corresponden a configuraciones distintas.
-- No hay informacion sobre sesgos, alucinacion, idiomas soportados ni capacidades funcionales del modelo base.
-- El nombre del checkpoint base incluye "uncensored", pero no se documentan restricciones ni comportamiento de contenido.
-- La licencia MIT figura en los metadatos del repositorio; no se especifica la licencia del modelo base ni restricciones para uso comercial del mismo.
-- El proyecto depende de vLLM 0.35 con 24 parches y kernels TileLang, lo que ancla la receta a una version concreta y complica su mantenimiento.
-- No se publican datos de calidad del modelo ni de latencia p95/per-peticion; las cifras son medias de ejecucion del stack.
+- El repositorio no contiene pesos ni código propio: es una capa de configuración sobre una revisión fijada (1221) más cinco backports al motor. Cualquier cambio aguas arriba en vLLM o en el fork spark-ds41f puede invalidar la receta.
+- La ruta de backfill y alivio de cabeza envejecida de la 2.20.0 solo está cubierta por la suite unitaria. No se ejecutó una sonda controlada de peticiones de tamaños mixtos ni una prueba completa de nueve chats tras recuperación.
+- La observación de larga duración de 24 horas y las pruebas A/B quedan abiertas según la propia model card.
+- En los tests de 2.20.0, todos de tamaño uniforme, los contadores de backfill y alivio permanecieron a cero porque la admisión ordinaria resolvió cada encaje; el beneficio de esas rutas en producción está sin medir.
+- Las latencias de primer token a 1M de contexto son altas: aproximadamente 159 s antes de comenzar la decodificación.
+- Se observó un coste de concurrencia acotado: con solo seis reservas grandes simultáneas, `wait_count` subió en 3 en lugar de en 2.
+- La línea de guarda del host (1 GiB) ya mató una configuración previa con suelo en 1100 MiB tras unas 16 h de carga viva; operar cerca de los umbrales descritos conlleva riesgo de terminación del proceso.
+- El checkpoint base es un modelo "uncensored" derivado de DeepSeek-V4.1-Flash; no se documenta el proceso de fine-tuning ni la retirada o atenuación de salvaguardas, lo que exige controles propios de contenido en producción.
+- No se declaran idiomas soportados, cuantizaciones ni arquitectura del modelo base; cualquier cifra sobre calidad, sesgos o alucinación no está respaldada en la información disponible.
+- La licencia MIT se aplica al repositorio de la receta; no se especifica cómo interactúa con las licencias del modelo base ni del fine-tuning intermedio.
+- Repositorio con 0 descargas: la validación es autorreportada y no consta replicación independiente.
 
 ## Enlaces
 
-- [Repositorio en Hugging Face](https://huggingface.co/trinadin/DeepSeek-V4.1-Flash-TP3-3x-DGX-Spark)
-- [Modelo base MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored](https://huggingface.co/MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored)
-- [Proyecto spark-ds41f](https://github.com/christopherowen/spark-ds41f)
+- Hugging Face: https://huggingface.co/trinadin/DeepSeek-V4.1-Flash-TP3-3x-DGX-Spark
+- Modelo base: https://huggingface.co/MoonMath-ai/DeepSeek-V4.1-Flash-1214-uncensored
+- Otros enlaces (papers, blogs, repositorios, demos): no disponibles en la informacion proporcionada.

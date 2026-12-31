@@ -2,49 +2,59 @@
 
 ## Resumen
 
-`ggufvault/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-i1-GGUF` es un repositorio de cuantizaciones GGUF publicadas por el usuario ggufvault a partir del modelo base `xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic`, que a su vez deriva de la linea `Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B`. El modelo tiene 9,41B parametros (pesos completos en el Hub: 9.197.093.888) y declara la arquitectura `Qwen3_5ForConditionalGeneration`, por lo que se trata de un modelo de la familia Qwen 3.5 afinado con datos y tecnicas de destilacion asociadas a DeepSeek. Su proposito es ofrecer una variante orientada a razonamiento y conversacion multilingue, con enfasis en la eliminacion de mecanismos de rechazo ("uncensored"), distribuida con licencia Apache 2.0.
+`DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-i1-GGUF` es una cuantizacion GGUF en formato i1 (con matrices de importancia, imatrix) del modelo `xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic`, publicada por ggufvault. El modelo base pertenece a la linea derivada de `Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B`, un destilado de 9,41B parametros sobre arquitectura Qwen3.5 (`Qwen3_5ForConditionalGeneration`) orientado a razonamiento y conversacion multilingue. Esta edicion emplea cuantizacion no lineal `IQ4_NL` e `IQ4_XS` con proteccion de tensores de embedding y salida en `Q8_0`, pensada para ejecucion local en llama.cpp, Ollama, LM Studio y Jan.
 
-La relevancia de este repo concreto es que permite ejecutar el modelo en local con llama.cpp, Ollama, LM Studio, Jan o Open WebUI, sin GPU de gran formato. La edicion i1-GGUF emplea cuantizacion no lineal con iMatrix y proteccion de tensores de salida/embeddings en Q8_0, calibrada con el corpus `bartowski_v6`. El modelo cubre seis idiomas (ingles, chino, coreano, japones, castellano y ruso) y dispone de plantilla de chat ChatML compatible con etiquetas think y con llamadas a herramientas.
+Su relevancia practica radica en que comprime un modelo de ~9,4B a ficheros cuantizados de 4 bits que caben en GPU de consumo y en equipos con 8-12 GB de VRAM o memoria unificada, manteniendo un perfil de calidad calibrado con un corpus mixto (chat, tool calling, codigo y cadena de pensamiento). Es un modelo de texto con seis idiomas declarados (ingles, chino, coreano, japones, espanol y ruso) y plantilla ChatML compatible con razonamiento y function calling. La model card no aporta resultados de benchmarks propios; toda la informacion disponible es de metadatos, linaje y detalles de cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformer, familia Qwen 3.5) |
-| Parametros totales | 9,41B (9.197.093.888 en metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer Qwen3.5 (`Qwen3_5ForConditionalGeneration`) |
+| Parametros totales | 9,41B (metadatos del Hub: 9.197.093.888) |
+| Parametros activos | no disponible (no se declara arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS (edicion i1 con iMatrix); Q8_0, Q6_K, Q5_K_M y Q4_K_M disponibles en el repo estandar `-GGUF` del mismo autor |
-| Idiomas soportados | ingles (en), chino (zh), coreano (ko), japones (ja), castellano (es), ruso (ru) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado) |
+| Tipos de cuantizacion | `IQ4_NL`, `IQ4_XS` (i1/imatrix, con tensores de embedding y salida en `Q8_0`) |
+| Idiomas soportados | en, zh, ko, ja, es, ru |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (para llama.cpp, Ollama, LM Studio); el modelo base en transformers/safetensors |
+
+Otros datos tecnicos relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Metodo de cuantizacion | i1-GGUF con imatrix (`bartowski_v6`) y perfil `sota_protect` |
+| Corpus de calibracion | Mezcla hibrida chat + tool + codigo + CoT (~20.480 tokens, 40 chunks de 512) |
+| Plantilla de chat | ChatML (Qwen / thinking-ready), 8.735 caracteres, compatible con `--jinja` |
+| Tokens de parada | `<|im_start|>`, `<|im_end|>` (etiquetas de plantilla ChatML) |
+| Tamano del repo | 12,6 GB (todos los ficheros de cuantizacion) |
+| Libreria declarada | transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen 3.5 bajo la clase `Qwen3_5ForConditionalGeneration`, con 9,41B parametros en un unico conjunto denso. Los metadatos y las etiquetas del repo apuntan a una cadena de entrenamiento con destilacion desde DeepSeek, ajuste supervisado (SFT), aprendizaje por refuerzo con GSPO, y rasgos multimodales heredados de Qwen (perdida de prediccion multi-token, vision y video). Sin embargo, la model card de esta edicion no documenta de forma exhaustiva los datos de preentrenamiento: no hay detalle de numero de tokens, composicion del dataset original ni receta de alineacion.
+La arquitectura del modelo base es `Qwen3_5ForConditionalGeneration`, un transformer denso de 9,41B parametros. La model card de esta cuantizacion no detalla el numero de capas, dimensiones ocultas ni cabezas de atencion, ni la longitud de contexto nativa, ni el numero de tokens de preentrenamiento. Tampoco documenta si los componentes de vision que aparecen en la plantilla Jinja (`image_pad`, `video_pad`) estan realmente activos en los pesos cuantizados o son residuales de la plantilla heredada.
 
-La parte especifica de este repositorio es la cuantizacion. Se emplea un perfil de cuantizacion compacto no lineal `IQ*` con iMatrix construido sobre un corpus de calibracion `bartowski_v6`, que mezcla `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El proceso usó `--chunks 40` y `--chunk 512`, es decir, aproximadamente 20.480 tokens de calibracion. Los tensores de salida y los embeddings quedan protegidos en Q8_0 para mitigar la degradacion en cuantizaciones bajas. La plantilla Jinja2 embebida en el GGUF (8.735 caracteres, lista para `--jinja`) incluye marcadores de vision, lógica de conteo de imagenes y videos.
+En la linea de entrenamiento declarada por las etiquetas del repositorio se mencionan destilacion, SFT, RL, GSPO y MTP. El nombre del modelo indica un destilado del linaje DeepSeek-V4-Pro sobre una base Qwen3.5 de 9B, con un afinado posterior "UNCENSORED-heretic" que, por el nombre, apunta a la reduccion de rechazos y filtros de alineamiento; no obstante, la model card no describe el dataset de ese afinado, ni la metodologia de RL/GSPO, ni el numero de pasos. Tampoco hay informacion sobre el contexto maximo soportado ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno con plantilla ChatML y etiquetas think para razonamiento previo a la respuesta.
-- Razonamiento matematico y de cadena de pensamiento, con calibracion especifica sobre GSM8K.
-- Generacion de codigo e instrucciones tecnicas, calibratoria sobre `python_code_instructions_18k_alpaca`.
-- Soporte de tool calling / function calling mediante el formato `<tool_call>{"name": ..., "arguments": ...}</tool_call>` y un bloque `<tools>` en el prompt de sistema.
-- Uso orientado a agentes y razonamiento de varios pasos.
-- Capacidades multimodales heredadas de Qwen 3.5 segun la plantilla Jinja (marcadores `<|vision_start|>` y `<|vision_end|>` para imagenes y videos), aunque la edicion GGUF no garantiza que todos los tensores necesarios para vision esten presentes.
-- Multilingue en seis idiomas: ingles, chino, coreano, japones, castellano y ruso.
-- Variante "uncensored": elimina o reduce los mecanismos de rechazo producidos por alineacion de seguridad.
+- Generacion de texto conversacional multi-turno con plantilla ChatML.
+- Modo de razonamiento: la plantilla se declara "thinking-ready", lo que sugiere soporte de etiquetas think, aunque la model card no detalla su comportamiento.
+- Soporte de function calling / tool calling, con formato `<tool_call>` documentado en la plantilla.
+- Capacidad multilingue en seis idiomas: ingles, chino, coreano, japones, espanol y ruso.
+- Capacidad de generacion de codigo como dominio incluido en la calibracion de cuantizacion.
+- Razonamiento matematico de tipo cadena de pensamiento como dominio presente en el corpus de calibracion.
+- No se documentan capacidades de vision, audio ni agentes multi-paso explicitos en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente local de programacion: con la edicion IQ4_XS o IQ4_NL puede ejecutarse en una GPU de consumo y servir como copiloto de codigo en entornos sin acceso a modelos en la nube, por ejemplo a traves de LM Studio o Open WebUI.
-- Atencion al cliente multilingue: la plantilla ChatML permite mantener conversaciones con historial de varios turnos y generar respuestas en seis idiomas, incluido castellano, lo que lo hace viable para soporte en entornos con clientela internacional.
-- Automatizacion de flujos con tool calling: el formato `<tool_call>` y el bloque `<tools>` permiten conectar el modelo a APIs externas y a agentes con razonamiento de varios pasos, util en pipelines de automatizacion.
-- Generacion de codigo en CI/CD: puede usarse como generador de patches o revisores en pipelines self-hosted, gracias a la calibracion con instrucciones de codigo Python y a la ejecucion local sin dependencia de una API externa.
-- Razonamiento matematico asistido: las etiquetas think y la calibracion con GSM8K facilitan usos de resolucion de problemas paso a paso en contextos educativos o de validacion interna.
-- Investigacion y auditoria de alineacion: al ser una variante "uncensored" bajo Apache 2.0, resulta util como objeto de estudio en trabajos sobre sesgos, rechazo o filtros de seguridad, aunque debe manejarse con cautela.
-- Despliegue en entornos aislados: al estar en GGUF y Apache 2.0, se puede integrar en instalaciones sin conexion a traves de llama.cpp u Ollama.
+- Asistente conversacional local multilingue: el modelo puede atender conversaciones en espanol, ingles, chino, coreano, japones y ruso con plantilla ChatML, lo que facilita desplegar un asistente en un portatil o una estacion de trabajo con GPU de consumo mediante Ollama o LM Studio.
+- Automatizacion de tool calling en flujos internos: la plantilla incluye formato `<tool_call>` con JSON, de modo que se puede conectar a APIs internas (consultas a bases de datos, envio de correos, operaciones CRUD) desde llama.cpp o vLLM con servidor compatible con OpenAI.
+- Generacion de codigo en entornos sin conexion: al ejecutarse en local y estar calibrado con codigo Python (`iamtarun/python_code_instructions_18k_alpaca`), es adecuado para autocompletado y explicacion de fragmentos en entornos con requisitos de confidencialidad.
+- Prototipado de asistentes con razonamiento: la plantilla "thinking-ready" y la presencia de CoT en la calibracion lo hacen util para experimentos de razonamiento paso a paso en investigacion, con Groq/llama.cpp como runtime ligero.
+- Evaluacion y comparacion de tecnicas de cuantizacion: al existir una variante estandar de K-quants (`Q4_K_M`, `Q5_K_M`, `Q6_K`, `Q8_0`) en otro repositorio del mismo autor, este modelo sirve para comparar el impacto de i1/imatrix frente a cuantizacion estatica sobre un mismo modelo base.
+- Filtrado de contenido y jailbreak research: el sufijo "UNCENSORED-heretic" indica un ajuste con menor rechazo, adecuado para estudios de seguridad y robustez, siempre que su uso respete la licencia y las politicas aplicables.
+- Base para destilacion o fine-tuning adicional: al ser un GGUF de un modelo de 9,41B con licencia Apache 2.0, puede servir como referencia de calidad para pipelines de destilacion sobre modelos mas pequenos.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +62,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia con IQ4_XS o IQ4_NL: en torno a 5,5-6 GB solo de pesos, mas la cache KV; en practica, alrededor de 7-9 GB para contextos moderados.
-- VRAM estimada con cuantizaciones superiores (Q6_K, Q8_0): 8-11 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 para despliegues con mucho paralelismo; esta cuantizacion esta pensada para GPUs de consumo.
-- Cabe sin problema en GPU de consumo como RTX 3060 12 GB, RTX 4070 o RTX 4080; con IQ4_XS puede encajar en una RTX 4070 8 GB si se vigila la cache KV.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repo es compatible con endpoints y con librerias tipo `transformers` para el modelo base original.
-- Latencia y throughput estimados: no disponible (no hay cifras publicadas en la model card).
+- VRAM estimada para `IQ4_XS` e `IQ4_NL` en 9,41B parametros: aproximadamente 5,5-6,5 GB para pesos, mas 1-2 GB para contexto y overhead, lo que situa el total practico en 7-9 GB.
+- GPU recomendadas para latencia baja: NVIDIA RTX 4090 (24 GB), RTX 3090 (24 GB), A10G (24 GB) o A100 40/80 GB si se requiere concurrencia elevada.
+- Cabe en GPU de consumo: RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 3060 12 GB; tambien en Apple Silicon con 16 GB o mas de memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; tambien es compatible con endpoints compatibles con OpenAI (etiqueta `endpoints_compatible`).
+- No se declara throughput ni latencia concretos en la informacion disponible.
+- Si se usan las variantes K-quants `Q5_K_M`/`Q6_K` del repositorio complementario, la VRAM sube a aproximadamente 7-8 GB (Q5) y 8-9 GB (Q6) para los pesos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic i1-GGUF | 9,41B | no disponible | Apache 2.0 | GGUF, llama.cpp, Ollama, LM Studio |
-| DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic GGUF (mismo autor, quantizacion estandar) | 9,41B | no disponible | Apache 2.0 | Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic | 9,41B | no disponible | Apache 2.0 | pesos completos, transformers |
-| Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B | 9,41B | no disponible | no disponible | pesos completos |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `ggufvault/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-i1-GGUF` | 9,41B | no disponible | no disponible | apache-2.0 | GGUF en Hugging Face (imatrix) |
+| `ggufvault/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF` | 9,41B | no disponible | no disponible | apache-2.0 | GGUF estandar (`Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`) |
+| `xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic` (modelo base) | 9,41B | no disponible | no disponible | apache-2.0 | transformers/safetensors |
+| `Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B` (linea upstream) | 9B (declarado) | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
+No hay datos publicados de rendimiento ni contexto para ninguna de las alternativas en la informacion disponible, por lo que la comparativa se limita a trazabilidad de linaje, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo es una variante "uncensored": reduce las protecciones de alineacion y puede generar contenido ofensivo, inseguro o factualmente incorrecto; no debe exponerse a usuarios finales sin una capa de moderacion.
-- Riesgo de alucinacion: la model card no documenta evaluaciones de verdad factual ni una tasa de alucinacion.
-- La longitud de contexto no esta publicada en la informacion disponible; no se debe asumir un valor concreto sin verificarlo en los archivos GGUF.
-- La cuantizacion IQ4 reduce la precision; los benchmarks publicados, si existieran, serian del modelo en BF16 o FP16, no de estos GGUF.
-- Aunque la plantilla Jinja incluye marcadores de vision, la edicion GGUF no garantiza que la parte multimodal este soportada en llama.cpp; conviene verificar antes de usarla con imagenes.
-- El aviso "heretic" y "UNCENSORED" sugiere un proceso de edicion orientado a eliminar rechazos, lo que puede degradar la calidad en tareas sensibles o de razonamiento etico.
-- Licencia Apache 2.0 permite uso comercial, pero la cadena de modelos base (`Jackrong`, `xtools-at`) deberia verificarse por si hubiera terminos adicionales no documentados.
+- La model card no documenta sesgos, dominios de entrenamiento detallados ni evaluaciones de seguridad; no hay evidencia publicada de su comportamiento sobre temas sensibles.
+- El sufijo "UNCENSORED-heretic" y la ausencia de filtros implican un mayor riesgo de respuestas no deseadas o inapropiadas en produccion; es necesario un filtro externo si se despliega a usuarios finales.
+- No se documenta la longitud de contexto nativa; usar ventanas largas puede degradar la calidad y no esta cuantificado.
+- La cuantizacion a 4 bits introduce perdida de precision frente al modelo base en safetensors; para tareas que exijan maxima fidelidad conviene comparar frente a las variantes `Q6_K` o `Q8_0`.
+- La licencia es Apache 2.0, que permite uso comercial, pero el modelo base de terceros podria tener condiciones adicionales no visibles en esta ficha; conviene revisar la model card upstream antes de produccion.
+- La plantilla ChatML contiene bloques de vision y video que no estan confirmados en los pesos cuantizados; no asumir capacidades multimodales.
+- El modelo esta declarado con la libreria `transformers`, pero los pesos son GGUF: no se cargan con `AutoModelForCausalLM` sin un runtime compatible como llama.cpp o vLLM con soporte GGUF.
+- No hay benchmarks publicados que confirmen calidad frente a otros destilados de 9B de la misma categoria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-i1-GGUF
-- Perfil del autor de la cuantizacion: https://huggingface.co/ggufvault
+- Repositorio de cuantizacion: https://huggingface.co/ggufvault/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-i1-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
+- Variante K-quants estandar: https://huggingface.co/ggufvault/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF
 - Modelo base: https://huggingface.co/xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic
 - Linea upstream: https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-9B
-- Repo de cuantizaciones estandar: https://huggingface.co/ggufvault/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp

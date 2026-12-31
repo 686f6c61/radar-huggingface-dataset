@@ -2,50 +2,51 @@
 
 ## Resumen
 
-LensVLM-9B es un modelo vision-language (VLM) desarrollado por Apple, con 9.410 millones de parámetros según la model card y 8.953.803.264 parámetros en los metadatos del Hub, construido sobre la arquitectura Qwen3_5ForConditionalGeneration. Este repositorio, ggufvault/LensVLM-9B-GGUF, no contiene los pesos originales sino versiones cuantizadas en formato GGUF generadas con llama.cpp, con el objetivo de facilitar el despliegue local del modelo en entornos sin GPU de gran capacidad.
+LensVLM-9B-GGUF es la version cuantizada en formato GGUF del modelo multimodal apple/LensVLM-9B, publicada por el usuario ggufvault. Se trata de un modelo de vision-lenguaje (pipeline image-text-to-text) de aproximadamente 9.000 millones de parametros, derivado de la linea Qwen3.5 y adaptado por Apple para tareas de comprension de imagenes y texto con contexto largo. La cuantizacion la realiza llama.cpp con el metodo estatico de K-quants, generando ficheros Q8_0, Q6_K, Q5_K_M y Q4_K_M, mas un fichero mmproj para el proyector de vision.
 
-La cuantización incluye los niveles Q8_0, Q6_K, Q5_K_M y Q4_K_M, más un módulo mmproj para el procesamiento visual, lo que permite ejecutar el modelo en Ollama, llama.cpp, LM Studio, Jan y Open WebUI. El modelo base destaca por capacidades de contexto largo, compresión visual-texto y soporte de conversación multimodal image-text-to-text.
+El modelo resulta relevante porque permite ejecutar en local, mediante llama.cpp, Ollama, LM Studio, Jan u Open WebUI, un VLM de 9B con soporte de tool calling y modo de razonamiento, algo que hasta ahora solia requerir GPU con memoria significativa. El repositorio incluye la plantilla de chat ChatML heredada de Qwen con etiquetas think listas para usar con `--jinja`, y su corpus de calibracion cubre chat multi-turno, llamadas a herramientas, razonamiento matematico y codigo.
 
-Su relevancia actual reside en que las cuantizaciones publicadas y mantenidas son un paso práctico hacia la adopción real de VLMs de 9B en entornos de desarrollo. La licencia apple-amlr es restrictiva y condiciona el uso comercial, un aspecto crítico para cualquier equipo que evalúe el modelo. A fecha de diciembre de 2026 el repositorio registra 2.761 descargas.
+La licencia apple-amlr condiciona el uso comercial y de redistribucion, por lo que conviene revisarla antes de integrarlo en productos. El modelo acumula 2841 descargas desde su publicacion el 15 de diciembre de 2026, y su ultima actualizacion data del 29 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (vision-language, basada en Qwen3.5 con torre visual) |
-| Parametros totales | 9,41B segun model card; 8.953.803.264 en metadatos del Hub |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (el tag indica "long-context") |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas); IQ4_NL, IQ4_XS, IQ3_M en el repo ggufvault/LensVLM-9B-i1-GGUF |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal con proyector de vision, sin confirmar si es MoE) |
+| Parametros totales | 8.953.803.264 segun metadatos del Hub (9.41B segun la model card); discrepancia de ~450M no aclarada |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (la model card menciona la etiqueta long-context sin cifra) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (edicion estatica K-quants); IQ4_NL, IQ4_XS, IQ3_M disponibles en el repo i1-GGUF separado |
+| Idiomas soportados | no disponible |
 | Licencia | apple-amlr |
-| Formato de pesos | GGUF (llama.cpp) + mmproj para vision |
+| Formato de pesos | GGUF (llama.cpp), con fichero mmproj para el codificador de vision y template Jinja embebido (7756 caracteres) |
 
 ## Arquitectura y entrenamiento
 
-LensVLM-9B sigue la arquitectura Qwen3_5ForConditionalGeneration, es decir, un transformer autorregresivo multimodal con torre de vision que acepta entradas de imagen, video y texto a traves de tokens especiales (`vision_start`, `image_pad`, `video_pad`, `vision_end`). El chat template en formato ChatML (Qwen / Thinking-Ready) de 7.756 caracteres, copiado del modelo base apple/LensVLM-9B, admite multiples imagenes y videos por mensaje, con la restriccion de que los mensajes de sistema no pueden contener elementos visuales.
+El modelo base apple/LensVLM-9B se construye sobre Qwen/Qwen3.5-9B y emplea la clase Qwen3_5ForConditionalGeneration, un transformer multimodal con proyector de vision que procesa imagenes y video (la plantilla Jinja admita tokens `<|image_pad|>` y `<|video_pad|>`). La plantilla de chat es ChatML de Qwen, con soporte de bloque de herramientas `<tools>` y de etiquetas think para razonamiento encadenado. Los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada.
 
-El repositorio GGUF ha sido generado por ggufvault con calibracion en el corpus bartowski_v6 ("GGUFVault v6 Hybrid": chat + tool + code + CoT). La composicion de este conjunto de calibracion combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, con un total de aproximadamente 20.480 tokens de calibracion (`--chunks 40 --chunk 512`). No se dispone informacion publicada sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la informacion proporcionada.
+La cuantizacion corresponde a llama.cpp con K-quants estaticos. El corpus de calibracion fue `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` y `iamtarun/python_code_instructions_18k_alpaca`, procesado con `--chunks 40` y `--chunk 512` (unos 20.480 tokens de calibracion). Esta mezcla esta disenada para cubrir chat multi-turno, llamadas a funciones, razonamiento matematico y fragmentos de codigo, lo que influye en el comportamiento de las cuantizaciones de menor precision.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multimodal image-text-to-text, con soporte de multiples imagenes y videos en un mismo contexto.
-- Razonamiento y cadena de pensamiento: el chat template es "Thinking-Ready" y el pensamiento sigue el esquema ChatML esperado por Qwen3.5.
-- Generacion de codigo y matematicas: la calibracion de la cuantizacion cubre explicitamente tool calling, Chain-of-Thought y codigo (OpenHermes-2.5, gsm8k, python_code_instructions_18k_alpaca).
-- Tool calling / function calling: el template incluye herramientas JSON con la etiqueta `<tool_call>` y `tools_json`.
-- Soporte de contexto largo, segun el tag "long-context".
-- Capacidad de compresion visual-texto, segun el tag "visual-text-compression".
-- Conversacion multi-turno con roles de sistema, usuario y asistente.
+- Generacion de texto y comprension de imagenes (image-text-to-text) con pipeline multimodal.
+- Soporte de entrada de video en la plantilla de chat (tokens `<|video_pad|>`), aunque no se especifica si el modelo base lo procesa realmente.
+- Tool calling y function calling mediante el formato `<tool_call>` con argumentos JSON.
+- Modo de razonamiento tipo thinking, con etiquetas think en la plantilla (requiere `--jinja` en llama.cpp).
+- Conversacion multi-turno con plantilla ChatML.
+- Contexto largo segun la etiqueta `long-context`; sin cifra concreta disponible.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de codigo, aunque no hay datos que lo confirmen en el propio modelo.
 
 ## Casos de uso
 
-- Analisis de documentos escaneados y capturas: el modelo recibe imagenes con tokens `image_pad` y responde en texto, por lo que puede extraer tablas, formularios y texto de facturas o contratos mediante prompts de sistema.
-- Asistentes de accesibilidad visual: transcripcion y descripcion de imagenes o videos cortos en conversaciones multi-turno, con el modelo sirviendo como backend de un chat.
-- Automatizacion de tareas con herramientas: la plantilla de ChatML con bloque `tools` permite que el modelo decida invocar funciones concretas (consulta a APIs, busqueda, calculadoras) a partir de una imagen de entrada.
-- Generacion asistida de codigo en produccion: con prompt en codigo y tool calling, el modelo puede resolver peticiones de programacion y devolver bloques de codigo, integrable en pipelines de CI/CD como evaluador o generador.
-- Soporte tecnico con material visual: atas de error, logs fotografiados o diagramas de arquitectura como entrada, con respuestas multi-turno y contexto largo para mantener la sesion.
-- Resolucion de problemas matemáticos con contexto visual: el modelo combina el entrenamiento en gsm8k del calibrado con entradas de imagen para plantear y resolver pasos numericos.
-- Despliegue local en escritorio con Ollama/LM Studio: cuantizaciones Q4_K_M y Q5_K_M reducen los requisitos de VRAM para que equipos de consumo puedan ejecutar el modelo sin conexion a la nube.
+- Atencion al cliente multimodal: el modelo puede recibir capturas de pantalla o fotos de productos y responder en conversaciones multi-turno usando la plantilla ChatML y el modo de razonamiento.
+- Automatizacion de soporte tecnico: a partir de una captura de error, el modelo puede invocar herramientas (`<tool_call>`) para consultar logs o ticketing e integrarse en un pipeline de agentes.
+- Extraccion estructurada de documentos escaneados: procesar imagenes de facturas o formularios y devolver JSON usable, ejecutandose en local con Q4_K_M sobre una GPU consumer.
+- Asistente de escritorio offline: despliegue con Ollama o LM Studio y Open WebUI para consultas sobre imagenes sin enviar datos a la nube.
+- Analisis de capturas de interfaz en pruebas de QA: describir diferencias visuales y sugerir correcciones, encajando en flujos CI que no pueden enviar imagenes a APIs externas.
+- Educacion y tutorizacion visual: explicar diagramas o figuras paso a paso aprovechando el modo de razonamiento y la ventana de contexto larga.
+- Razonamiento matematico con imagenes: resolucion de problemas escritos en pizarra o capturas, gracias al entrenamiento de calibracion con gsm8k y etiquetas think.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +54,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según tamaño 9,41B y cuantización, sin contar KV cache): Q8_0 en torno a 10-11 GB, Q6_K en torno a 8 GB, Q5_K_M en torno a 6,5-7 GB, Q4_K_M en torno a 5,5-6 GB. Estas cifras son estimaciones razonables a partir del tamaño de los pesos; no se confirman en la model card.
-- GPU recomendadas: A100, H100 o RTX 4090 para cuantizaciones altas (Q8_0) con contexto largo; L4, RTX 3090 o RTX 4090 para Q5_K_M y Q6_K.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más para Q4_K_M y Q5_K_M; en tarjetas de 12 GB o más para Q6_K. Para contexto largo puede requerirse memoria adicional para el KV cache.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (los indicados en la model card); transformers como librería declarada en los metadatos.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (9B, sin contar proyector de vision):
+  - Q8_0: aproximadamente 10-11 GB.
+  - Q6_K: aproximadamente 8-9 GB.
+  - Q5_K_M: aproximadamente 7-8 GB.
+  - Q4_K_M: aproximadamente 6-7 GB.
+  - Sumar 1-3 GB adicionales por el fichero mmproj y el KV cache segun la longitud de contexto.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100/H100 (40-80 GB) para contexto largo o lotes grandes; RTX 4080/4070 Ti Super en Q4_K_M.
+- Cabe en consumer GPU: si, en tarjetas de 8 GB o mas con Q4_K_M/Q5_K_M (con margen limitado) y en 12-16 GB con mayor comodidad.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI (mencionados en la model card); vLLM y TGI no estan confirmados para esta cuantizacion GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LensVLM-9B (apple/LensVLM-9B) | 9,41B | no disponible (tag long-context) | apple-amlr | Hugging Face |
-| ggufvault/LensVLM-9B-GGUF (este repo) | 9,41B | no disponible | apple-amlr (heredada) | Hugging Face, GGUF para llama.cpp/Ollama/LM Studio |
-| ggufvault/LensVLM-9B-i1-GGUF | 9,41B | no disponible | apple-amlr | Hugging Face (iQuants IQ4_NL, IQ4_XS, IQ3_M) |
-| Qwen/Qwen3.5-9B (linea ascendente) | no disponible en esta ficha | no disponible | no disponible en esta ficha | Hugging Face |
+| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LensVLM-9B-GGUF (este) | 9.41B (card) / 8.95B (metadatos) | no disponible | no disponible | apple-amlr | GGUF en HF |
+| apple/LensVLM-9B (base) | 9.41B | no disponible | no disponible | apple-amlr | HF |
+| Qwen/Qwen3.5-9B (linea upstream) | no disponible | no disponible | no disponible | no disponible | HF |
+| ggufvault/LensVLM-9B-i1-GGUF (variante iQuant) | mismo modelo | no disponible | no disponible | apple-amlr | HF |
 
-No se dispone de datos comparativos de rendimiento con otros VLMs de 9B en la informacion proporcionada.
+No se dispone de datos suficientes para comparativas de rendimiento con otros VLM de tamano similar.
 
 ## Limitaciones y advertencias
 
-- La licencia apple-amlr es restrictiva; es necesario revisar sus terminos antes de cualquier uso comercial o de redistribucion en producto.
-- Los idiomas soportados no estan documentados: no se puede asumir cobertura concreta del castellano u otras lenguas.
-- Los mensajes de sistema no admiten imagenes ni videos, segun el chat template.
-- La cuantizacion a Q4_K_M y niveles inferiores introduce perdida de precision, con efectos no cuantificados en tareas visuales y de razonamiento; la model card no publica evaluaciones por cuantizacion.
-- No se publican benchmarks del modelo base ni de las cuantizaciones, por lo que no hay evidencia cuantitativa de rendimiento.
-- El modelo es una cuantizacion de terceros (ggufvault) y no de Apple; posibles diferencias respecto al modelo original no estan documentadas.
-- En despliegues con imagenes y videos, el coste de tokens visuales puede consumir el contexto disponible rapidamente; no se especifica la longitud maxima exacta.
-- Se desconoce el regimen de seguridad y las mitigaciones aplicadas al modelo base (filtros, sesgos, alucinaciones), al no estar en la informacion proporcionada.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion en descripciones de imagenes y videos, inherente a modelos multimodales; conviene validar salidas en produccion.
+- Cifra de parametros contradictoria entre metadatos (8.95B) y model card (9.41B); verificar antes de estimar memoria.
+- Contexto maximo no documentado pese a la etiqueta long-context; no asumir ventanas superiores a las del modelo base sin comprobacion.
+- La cuantizacion Q4_K_M puede degradar la precision del analisis visual fino frente a Q8_0.
+- La licencia apple-amlr puede restringir uso comercial y redistribucion; hay que leer sus terminos antes de integrar.
+- El proyecto es una cuantizacion de terceros (ggufvault) y no cuenta con validacion oficial de Apple; el repo tiene 0 likes.
+- El modo de razonamiento (etiquetas think) requiere `--jinja` en llama.cpp; sin esa opcion la plantilla de chat puede no renderizarse correctamente.
+- No se especifican idiomas soportados; asumir buen rendimiento en castellano no esta respaldado por datos.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/ggufvault/LensVLM-9B-GGUF
+- Repo GGUF: https://huggingface.co/ggufvault/LensVLM-9B-GGUF
 - Modelo base: https://huggingface.co/apple/LensVLM-9B
+- Linea upstream: https://huggingface.co/Qwen/Qwen3.5-9B
 - Variante iQuant: https://huggingface.co/ggufvault/LensVLM-9B-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- Linea ascendente Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Autor: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp

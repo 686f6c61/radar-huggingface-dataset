@@ -58,26 +58,38 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "English to Kikuyu Translation",
-      "dataset": "Full Held-Out Kikuyu Test Split (4,299 rows)",
-      "metric": "SacreBLEU",
-      "value": 20.18
+      "task": "Stratified Internal ANV-KE -> Kikuyu Translation (N=4,299)",
+      "dataset": "ANV-KE Held-Out Split (1,038 EN + 3,261 SW, FLORES-200 LID)",
+      "metric": "SacreBLEU (Overall 4,299)",
+      "value": 20.22
     },
     {
-      "task": "English to Kikuyu Translation",
-      "dataset": "Full Held-Out Kikuyu Test Split (4,299 rows)",
-      "metric": "chrF++ (word_order=2)",
-      "value": 47.38
+      "task": "Stratified Internal ANV-KE -> Kikuyu Translation (N=4,299)",
+      "dataset": "ANV-KE Held-Out Split (1,038 EN + 3,261 SW, FLORES-200 LID)",
+      "metric": "SacreBLEU (EN-Classified 1,038)",
+      "value": 18.21
+    },
+    {
+      "task": "Stratified Internal ANV-KE -> Kikuyu Translation (N=4,299)",
+      "dataset": "ANV-KE Held-Out Split (1,038 EN + 3,261 SW, FLORES-200 LID)",
+      "metric": "SacreBLEU (SW-Classified 3,261)",
+      "value": 21.22
+    },
+    {
+      "task": "Stratified Internal ANV-KE -> Kikuyu Translation (N=4,299)",
+      "dataset": "ANV-KE Held-Out Split (1,038 EN + 3,261 SW, FLORES-200 LID)",
+      "metric": "chrF++ (Overall 4,299, word_order=2)",
+      "value": 47.3
     },
     {
       "task": "AfroBench FLORES-200 (eng_Latn -> kik_Latn, devtest, N=1,012)",
-      "dataset": "FLORES-200 devtest (eng_Latn-kik_Latn, 0% fine-tuning overlap)",
+      "dataset": "FLORES-200 devtest (eng_Latn-kik_Latn, 0 fine-tuning overlap)",
       "metric": "AfroBench chrF (official prompt_3)",
       "value": 38.67
     },
     {
       "task": "AfroBench FLORES-200 (eng_Latn -> kik_Latn, devtest, N=1,012)",
-      "dataset": "FLORES-200 devtest (eng_Latn-kik_Latn, 0% fine-tuning overlap)",
+      "dataset": "FLORES-200 devtest (eng_Latn-kik_Latn, 0 fine-tuning overlap)",
       "metric": "SacreBLEU (official prompt_3)",
       "value": 10.7
     }

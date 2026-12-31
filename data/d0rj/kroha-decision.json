@@ -194,6 +194,307 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Answer selection",
+      "dataset": "Kroha decision suite (49,094 examples)",
+      "metric": "Top-1 accuracy",
+      "value": 0.7213305088
+    },
+    {
+      "task": "Answer selection",
+      "dataset": "Kroha decision suite (49,094 examples)",
+      "metric": "Macro (equal weight per language)",
+      "value": 0.6458298649
+    },
+    {
+      "task": "Answer selection",
+      "dataset": "Kroha decision suite (49,094 examples)",
+      "metric": "RU (38 tasks)",
+      "value": 0.6717501964
+    },
+    {
+      "task": "Answer selection",
+      "dataset": "Kroha decision suite (49,094 examples)",
+      "metric": "EN (36 tasks)",
+      "value": 0.6199095334
+    },
+    {
+      "task": "Answer selection",
+      "dataset": "Kroha decision suite (49,094 examples)",
+      "metric": "MRR (19,148 ranking examples)",
+      "value": 0.8457410696
+    },
+    {
+      "task": "Answer selection",
+      "dataset": "Kroha decision suite (49,094 examples)",
+      "metric": "ECE (10 bins)",
+      "value": 0.0239461817
+    },
+    {
+      "task": "Answer selection",
+      "dataset": "Razvilka (735 examples)",
+      "metric": "Top-1 accuracy",
+      "value": 0.6272108844
+    },
+    {
+      "task": "Answer selection",
+      "dataset": "JevBench (local sample, 2,000 examples)",
+      "metric": "Top-1 accuracy",
+      "value": 0.471
+    },
+    {
+      "task": "Held-out topic classification",
+      "dataset": "Zero (8,995 examples)",
+      "metric": "Top-1 accuracy",
+      "value": 0.3388549194
+    },
+    {
+      "task": "IT topic",
+      "dataset": "RU · Russian IT (local, n=4909)",
+      "metric": "Top-1 accuracy",
+      "value": 0.5648808311
+    },
+    {
+      "task": "Financial news topic",
+      "dataset": "EN · Financial News (local, n=4086)",
+      "metric": "Top-1 accuracy",
+      "value": 0.0673029858
+    },
+    {
+      "task": "Yes/no reading comprehension",
+      "dataset": "RU · DaNetQA (local, n=742)",
+      "metric": "Top-1 accuracy",
+      "value": 0.718328841
+    },
+    {
+      "task": "Order two summary lines",
+      "dataset": "RU · Extractive summary (local, n=156)",
+      "metric": "Top-1 accuracy",
+      "value": 0.5705128205
+    },
+    {
+      "task": "Match a summary to the article",
+      "dataset": "RU · Gazeta (local, n=2269)",
+      "metric": "Top-1 accuracy",
+      "value": 0.9206698986
+    },
+    {
+      "task": "Place rating from review",
+      "dataset": "RU · Geo Reviews (local, n=1000)",
+      "metric": "Top-1 accuracy",
+      "value": 0.68
+    },
+    {
+      "task": "Emotion, six options",
+      "dataset": "RU · GoEmotions (local, n=1300)",
+      "metric": "Top-1 accuracy",
+      "value": 0.7876923077
+    },
+    {
+      "task": "Verify a numeric answer",
+      "dataset": "RU · GSM8K RU (local, n=1309)",
+      "metric": "Top-1 accuracy",
+      "value": 0.5737203972
+    },
+    {
+      "task": "News category",
+      "dataset": "RU · Headlines (local, n=1600)",
+      "metric": "Top-1 accuracy",
+      "value": 0.8825
+    },
+    {
+      "task": "Type of the quantity field",
+      "dataset": "RU · JSON (local, n=60)",
+      "metric": "Top-1 accuracy",
+      "value": 0.2666666667
+    },
+    {
+      "task": "Route a request to a service",
+      "dataset": "RU · MASSIVE (local, n=1850)",
+      "metric": "Top-1 accuracy",
+      "value": 0.7572972973
+    },
+    {
+      "task": "Verify an integer answer",
+      "dataset": "RU · Mathematics (local, n=803)",
+      "metric": "Top-1 accuracy",
+      "value": 0.6089663761
+    },
+    {
+      "task": "Pick the relevant passage",
+      "dataset": "RU · MIRACL (local, n=966)",
+      "metric": "Top-1 accuracy",
+      "value": 0.5962732919
+    },
+    {
+      "task": "Choose the better response",
+      "dataset": "RU · Multilingual RewardBench (local, n=1485)",
+      "metric": "Top-1 accuracy",
+      "value": 0.4080808081
+    },
+    {
+      "task": "Choose the better response",
+      "dataset": "RU · OASST1 RU (local, n=877)",
+      "metric": "Top-1 accuracy",
+      "value": 0.7377423033
+    },
+    {
+      "task": "Cause or effect",
+      "dataset": "RU · PARus (local, n=93)",
+      "metric": "Top-1 accuracy",
+      "value": 0.6451612903
+    },
+    {
+      "task": "Find the passage with the answer",
+      "dataset": "RU · RuBQ (local, n=1476)",
+      "metric": "Top-1 accuracy",
+      "value": 0.6978319783
+    },
+    {
+      "task": "Grammatical acceptability",
+      "dataset": "RU · RuCoLA (local, n=952)",
+      "metric": "Top-1 accuracy",
+      "value": 0.7037815126
+    },
+    {
+      "task": "Verify a verbatim answer",
+      "dataset": "RU · SberQuAD (local, n=2050)",
+      "metric": "Top-1 accuracy",
+      "value": 0.9897560976
+    },
+    {
+      "task": "Text topic",
+      "dataset": "RU · SIB-200 (local, n=99)",
+      "metric": "Top-1 accuracy",
+      "value": 0.6666666667
+    },
+    {
+      "task": "Does the text need correction?",
+      "dataset": "RU · Spelling (local, n=414)",
+      "metric": "Top-1 accuracy",
+      "value": 0.6207729469
+    },
+    {
+      "task": "Choose a tool or skip the call",
+      "dataset": "RU · Tool routing (local, n=1540)",
+      "metric": "Top-1 accuracy",
+      "value": 0.8785714286
+    },
+    {
+      "task": "Check an entity type",
+      "dataset": "RU · WikiNEuRal (local, n=862)",
+      "metric": "Top-1 accuracy",
+      "value": 0.9292343387
+    },
+    {
+      "task": "Entailment, contradiction or neutral",
+      "dataset": "RU · XNLI (local, n=394)",
+      "metric": "Top-1 accuracy",
+      "value": 0.6878172589
+    },
+    {
+      "task": "Pick the entailed statement",
+      "dataset": "RU · XNLI (local, n=1264)",
+      "metric": "Top-1 accuracy",
+      "value": 0.8346518987
+    },
+    {
+      "task": "Adverse drug reaction",
+      "dataset": "RU · Razvilka · adverse_reaction (local, n=50)",
+      "metric": "Top-1 accuracy",
+      "value": 0.52
+    },
+    {
+      "task": "Assistant request domain",
+      "dataset": "RU · Razvilka · domain18 (local, n=49)",
+      "metric": "Top-1 accuracy",
+      "value": 0.5714285714
+    },
+    {
+      "task": "Emotion classification",
+      "dataset": "RU · Razvilka · emotion_choice (local, n=48)",
+      "metric": "Top-1 accuracy",
+      "value": 0.4583333333
+    },
+    {
+      "task": "Sentiment toward an entity",
+      "dataset": "RU · Razvilka · entity_sentiment (local, n=50)",
+      "metric": "Top-1 accuracy",
+      "value": 0.34
+    },
+    {
+      "task": "Research field (GRNTI)",
+      "dataset": "RU · Razvilka · grnti28 (local, n=50)",
+      "metric": "Top-1 accuracy",
+      "value": 0.72
+    },
+    {
+      "task": "Inappropriate chatbot reply",
+      "dataset": "RU · Razvilka · inappropriate (local, n=41)",
+      "metric": "Top-1 accuracy",
+      "value": 0.5365853659
+    },
+    {
+      "task": "Emotion intensity",
+      "dataset": "RU · Razvilka · intensity4 (local, n=46)",
+      "metric": "Top-1 accuracy",
+      "value": 0.2391304348
+    },
+    {
+      "task": "User intent",
+      "dataset": "RU · Razvilka · intents60 (local, n=48)",
+      "metric": "Top-1 accuracy",
+      "value": 0.8541666667
+    },
+    {
+      "task": "Research field (OECD)",
+      "dataset": "RU · Razvilka · oecd29 (local, n=50)",
+      "metric": "Top-1 accuracy",
+      "value": 0.8
+    },
+    {
+      "task": "Relevant passage",
+      "dataset": "RU · Razvilka · relevance_list (local, n=50)",
+      "metric": "Top-1 accuracy",
+      "value": 0.52
+    },
+    {
+      "task": "Review sentiment",
+      "dataset": "RU · Razvilka · sentiment3 (local, n=48)",
+      "metric": "Top-1 accuracy",
+      "value": 0.7291666667
+    },
+    {
+      "task": "Film review sentiment",
+      "dataset": "RU · Razvilka · sentiment_film3 (local, n=50)",
+      "metric": "Top-1 accuracy",
+      "value": 0.72
+    },
+    {
+      "task": "Instruction category",
+      "dataset": "RU · Razvilka · task_type35 (local, n=50)",
+      "metric": "Top-1 accuracy",
+      "value": 0.58
+    },
+    {
+      "task": "News topic",
+      "dataset": "RU · Razvilka · topics6 (local, n=50)",
+      "metric": "Top-1 accuracy",
+      "value": 0.9
+    },
+    {
+      "task": "Text toxicity",
+      "dataset": "RU · Razvilka · toxicity (local, n=48)",
+      "metric": "Top-1 accuracy",
+      "value": 0.875
+    },
+    {
+      "task": "News category",
+      "dataset": "EN · AG News (local, n=1250)",
+      "metric": "Top-1 accuracy",
+      "value": 0.8912
+    }
+  ],
   "sources": []
 }

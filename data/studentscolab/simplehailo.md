@@ -1,78 +1,91 @@
 # studentscolab/simplehailo
 
 ## Resumen
-`studentscolab/simplehailo` es un repositorio de Hugging Face publicado por el usuario studentscolab que, más que un modelo de lenguaje en el sentido habitual, documenta un flujo de trabajo para crear modelos con Keras y convertirlos al formato HEF (Hailo Executable Format) destinado al acelerador Hailo-10H integrado en el Raspberry Pi AI HAT+. El repositorio ocupa aproximadamente 1,0 GB y se distribuye bajo licencia MIT.
 
-La model card está redactada en polaco y describe tres pasos: preparación del modelo en Keras, conversión a HEF mediante `hailo_dataflow_compiler` en Ubuntu y ejecución del fichero HEF en una Raspberry Pi 5. No se documentan arquitectura, datos de entrenamiento, número de parámetros ni resultados de evaluación.
+Simplehailo es un repositorio de Hugging Face publicado por el usuario studentscolab cuyo contenido principal no es un modelo de lenguaje preentrenado, sino un paquete de trabajo y documentación (en polaco) para crear modelos con Keras y convertirlos al formato HEF (Hailo Executable Format) destinado al acelerador Hailo-10H integrado en el Raspberry Pi AI HAT+. El repositorio ocupa 1,6 GB y se distribuye bajo licencia MIT, con etiquetas que no aportan información sobre arquitectura, idioma o tarea.
 
-Su relevancia es acotada: sirve como guía práctica de despliegue de inferencia en hardware especializado (NPU Hailo-10H) para desarrolladores que quieran llevar redes creadas en Keras a un entorno embebido de bajo consumo. No debe confundirse con un LLM ni con un modelo listo para uso conversacional.
+El problema que aborda es el flujo de despliegue de redes neuronales en hardware de borde: se parte de un modelo definido en Keras, se compila con el Hailo Dataflow Compiler (versión 5.5.0 en el README) para obtener un fichero HEF y se ejecuta en un Raspberry Pi 5 equipado con la placa AI HAT+ mediante los paquetes `hailo-h10-all`, `h10-hailort-pcie-driver` y `hailo-h10-hailort`. La verificación de la instalación se realiza con `hailortcli fw-control identify`.
+
+Su relevancia es limitada fuera de ese nicho: no se trata de un modelo generativo con pesos publicados en safetensors o GGUF, ni se documentan parámetros, contexto o capacidades lingüísticas. No hay descargas ni likes registrados, y la model card no incluye arquitectura, benchmarks ni especificaciones del modelo. Por tanto, esta ficha describe el artefacto tal como aparece publicado, marcando como "no disponible" todos los datos técnicos que el autor no ha proporcionado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (el repositorio aloja artefactos HEF generados desde Keras, sin detallar la topología) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la conversion a HEF la gestiona el compilador Hailo, pero no se indica el esquema) |
+| Tipos de cuantizacion | no disponible (el formato HEF incorpora cuantización propia del compilador de Hailo, sin datos concretos en la model card) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio describe la generacion de ficheros HEF) |
+| Formato de pesos | HEF (Hailo Executable Format); otros formatos no disponibles |
+| Tamano del repositorio | 1,6 GB |
+| Plataforma objetivo | Raspberry Pi 5 con Raspberry Pi AI HAT+ (Hailo-10H) |
+| Version del compilador | hailo_dataflow_compiler 5.5.0 |
+| Descargas | 0 |
+| Likes | 0 |
 
 ## Arquitectura y entrenamiento
-No se proporciona informacion sobre la arquitectura del modelo: no se indica si es un transformer, una CNN u otra familia, ni el numero de capas, cabezas o dimensiones. La model card se limita a indicar que el modelo se construye con Keras y se compila a HEF con `hailo_dataflow_compiler` version 5.3.0 en un entorno Ubuntu x86_64 (`hailo_dataflow_compiler-5.3.0-py3-none-linux_x86_64.whl`).
 
-Tampoco se detallan datos de entrenamiento: ni volumen de tokens, ni composicion del dataset, ni tecnicas de ajuste como RLHF o DPO. No consta ningun tipo de innovacion tecnica documentada.
+No hay información sobre arquitectura de red, número de parámetros, composición del dataset ni proceso de entrenamiento. La model card se limita a describir el flujo de trabajo: preparación de un modelo con Keras, conversión a HEF mediante el Hailo Dataflow Compiler en Ubuntu y ejecución del artefacto resultante en Raspberry Pi 5 con el AI HAT+ basado en el chip Hailo-10H.
+
+El README documenta tres pasos concretos de instalación: la instalación del wheel `hailo_dataflow_compiler-5.5.0-py3-none-linux_x86_64.whl` para la conversión, la instalación del stack en la Raspberry Pi mediante `sudo apt install hailo-h10-all h10-hailort-pcie-driver h10-hailort -y`, y una comprobación de funcionamiento con `hailortcli fw-control identify`. También advierte de que, si `hailo_platform` está instalado a nivel de sistema, el entorno virtual debe crearse con `python3 -m venv .venv --system-site-packages`. No se detalla ninguna innovación técnica adicional.
 
 ## Capacidades
-- Creacion de modelos en Keras (la model card indica "Tworzenie modeli w keras").
-- Conversion de modelos Keras al formato HEF mediante el compilador de Hailo.
-- Ejecucion de ficheros HEF en Raspberry Pi 5 con el acelerador Hailo-10H.
-- Proporciona instrucciones de instalacion de los paquetes de sistema necesarios: `hailo-h10-all`, `h10-hailort-pcie-driver` y `h10-hailort`, ademas de la interfaz de Python `hailo_platform`.
-- Verificacion del estado del dispositivo mediante `hailortcli fw-control identify`.
-- Nota sobre el entorno virtual: si `hailo_platform` esta instalado a nivel de sistema, la documentacion indica crear el `venv` con `python3 -m venv .venv --system-site-packages`.
-- Capacidades de generacion de texto, razonamiento, codigo, vision o tool calling: no disponibles.
+
+- Conversión de modelos Keras a formato HEF para el acelerador Hailo-10H.
+- Ejecución de artefactos HEF sobre Raspberry Pi 5 con AI HAT+.
+- Verificación del firmware y del dispositivo mediante `hailortcli`.
+- Gestión de entornos virtuales de Python con acceso a paquetes del sistema.
+- Generación de texto, razonamiento, código, matemáticas o visión: no disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales (modo pensamiento, audio, etc.): no disponible.
 
 ## Casos de uso
-- Inferencia en el borde en Raspberry Pi 5: ejecutar redes compiladas a HEF sobre el acelerador Hailo-10H para aplicaciones de baja latencia y consumo reducido. La documentacion recoge los comandos de instalacion y verificacion necesarios (`hailortcli fw-control identify`) para validar el entorno antes del despliegue.
-- Flujo de compilacion reproducible: usar el repositorio como receta para convertir modelos Keras a HEF en Ubuntu, fijando como dependencia `hailo_dataflow_compiler` 5.3.0. Adecuado para equipos que quieran automatizar builds de artefactos para el dispositivo.
-- Integracion en prototipos academicos: por el nombre de autor (studentscolab) y la naturaleza del repositorio, encaja en entornos de aprendizaje donde se ensena a empaquetar modelos para hardware acelerado.
-- Configuracion de entorno en Python con `venv` y soporte de `system-site-packages`: util para entornos de desarrollo que deben consumir bibliotecas del sistema como `hailo_platform` sin romper el aislamiento del proyecto.
-- Documentacion interna de operaciones: la secuencia de instalacion de paquetes (`apt install`) y la comprobacion de firmware sirve como procedimiento estandar para provisioning de nuevas Raspberry Pi 5 con AI HAT+.
-- Base para comparar rendimiento entre versiones del compilador: al fijar la version 5.3.0 como requisito, permite mantener trazabilidad de compilaciones previas y posteriores.
+
+- Despliegue de clasificadores o detectores en Raspberry Pi 5: un desarrollador entrena o define un modelo en Keras, lo convierte con el Dataflow Compiler y lo ejecuta en el AI HAT+ usando el stack Hailo-10H, aprovechando la aceleración PCIe del chip.
+- Prototipado de inferencia en el borde con poco consumo: el formato HEF y el chip Hailo-10H están orientados a ejecutar redes en placas de bajo perfil térmico y energético, adecuado para sensórica local.
+- Reproducción de un entorno de compilación en Ubuntu: el README sirve como receta para instalar el wheel del compilador 5.5.0 y reproducir la conversión en una máquina x86_64 Linux.
+- Verificación de firmware y de integración del acelerador: el comando `hailortcli fw-control identify` permite confirmar que el driver PCIe y el firmware Hailo están correctamente cargados antes de ejecutar modelos.
+- Entornos virtuales aislados con dependencias del sistema: la indicación de `--system-site-packages` es aplicable para proyectos que necesitan combinar el stack Hailo instalado por apt con librerías adicionales de Python.
+- Integración en flujos de CI que validen conversiones a HEF: el procedimiento documentado se puede automatizar para comprobar que un modelo Keras compila sin errores antes de desplegarlo en el dispositivo final.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- Acelerador objetivo: Raspberry Pi AI HAT+ con chip Hailo-10H, sobre Raspberry Pi 5.
-- Huesped previsto: Raspberry Pi 5 con acceso PCIe al HAT.
-- Equipo de compilacion: Ubuntu x86_64, necesaria la rueda `hailo_dataflow_compiler-5.3.0-py3-none-linux_x86_64.whl`.
-- Paquetes de sistema requeridos: `hailo-h10-all`, `h10-hailort-pcie-driver` y `h10-hailort`.
-- VRAM estimada: no disponible (no se indica el tamano del modelo compilado ni su huella de memoria).
-- GPU recomendadas para compilacion: no disponibles; la documentacion solo menciona Ubuntu y el wheel x86_64.
-- Opciones de despliegue: memoria del runtime Hailo (HailoRT) y la CLI `hailortcli`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+
+- Hardware objetivo de ejecución: Raspberry Pi 5 con Raspberry Pi AI HAT+ (chip Hailo-10H).
+- Hardware de conversión: máquina x86_64 con Linux (Ubuntu), según el paquete `hailo_dataflow_compiler-5.5.0-py3-none-linux_x86_64.whl` referenciado en la model card.
+- Dependencias de ejecución en el dispositivo: `hailo-h10-all`, `h10-hailort-pcie-driver` y `hailo-h10-hailort` instalados vía apt.
+- VRAM estimada: no disponible.
+- GPUs recomendadas: no disponible.
+- Compatibilidad con GPU de consumo (RTX 4090, etc.): no disponible; el repositorio no documenta ejecución en GPU comercial.
+- Opciones de despliegue: stack Hailo (HailoRT) sobre Raspberry Pi; vLLM, llama.cpp, Ollama o TGI no están documentados.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-No disponible: la informacion proporcionada no identifica un modelo concreto ni modelos comparables en la misma categoria.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| studentscolab/simplehailo | no disponible | no disponible | no disponible | MIT | Hugging Face (repo 1,0 GB, 0 descargas, 0 likes) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. El repositorio no publica un modelo de lenguaje ni artefactos comparables con ponderaciones, contexto o métricas que permitan una comparación con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
-- El repositorio no identifica un modelo concreto con arquitectura, parametros ni datos de entrenamiento, por lo que no es evaluable como modelo de lenguaje o de vision.
-- Solo se proporciona el flujo de compilacion y despliegue; no hay checklist exhaustiva de errores ni solucion de problemas.
-- La documentacion esta en polaco, lo que puede dificultar su uso en equipos hispanohablantes.
-- Requiere versiones especificas del compilador (5.3.0) y de los paquetes Hailo; cambios de version pueden alterar la compatibilidad con el firmware del dispositivo.
-- El HAT se limita al chip Hailo-10H; el rendimiento y las capacidades dependen del hardware y no se detallan valores medidos.
-- Aunque la licencia es MIT, el autor del repositorio no especifica anclaje de versiones mas alla de los nombres de paquetes.
-- Riesgo de confusion: no dispone de pipeline declarado, ni capacidades generativas, ni etiquetas de idioma o cuantizacion.
-- Riesgo de alucinacion: no aplica al repositorio en si, pero cualquier modelo entrenado por quien use la guia debe evaluarse previamente.
+
+- El repositorio no contiene un modelo de lenguaje identificable: no hay parámetros, contexto, idiomas ni pesos en safetensors o GGUF documentados.
+- No se han publicado benchmarks, por lo que no es posible evaluar rendimiento, precisión ni calidad de las redes que compila.
+- El formato HEF es específico del ecosistema Hailo y del compilador 5.5.0; versiones distintas del compilador o del firmware pueden presentar incompatibilidades no documentadas.
+- La documentación está parcialmente en polaco, lo que puede dificultar el seguimiento para lectores que no dominen el idioma.
+- La licencia MIT ampara el contenido del repositorio, pero no se detallan las condiciones de los artefactos derivados ni de los modelos Keras de origen.
+- El uso de `--system-site-packages` en el entorno virtual expone el proyecto a dependencias globales del sistema y puede provocar conflictos de versiones.
+- Con 0 descargas y 0 likes, no hay evidencia de validación de la comunidad ni de mantenimiento continuado más allá de la última actualización del repositorio.
+- Riesgo de sesgos y de alucinación: no evaluable, al no haber un modelo generativo documentado.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/studentscolab/simplehailo
-- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.
+
+- Repositorio de Hugging Face: https://huggingface.co/studentscolab/simplehailo
+- Debian/Hailo: paquetes `hailo-h10-all`, `h10-hailort-pcie-driver` y `hailo-h10-hailort` (referenciados en la model card; sin URL directa incluida en la información disponible)
+- Hailo Dataflow Compiler 5.5.0: paquete `hailo_dataflow_compiler-5.5.0-py3-none-linux_x86_64.whl` (referenciado en la model card; sin URL directa incluida en la información disponible)
+- Paper, blog, demo o repositorio adicionales: no disponible

@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "thanhdath/router-checkpoints",
+  "slug": "thanhdath-router-checkpoints",
+  "author": "thanhdath",
+  "url": "https://huggingface.co/thanhdath/router-checkpoints",
+  "created_at": "2026-12-21T15:37:06.000Z",
+  "updated_at": "2026-12-31T19:21:38.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1105787344905,
+  "storage_human": "1105.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

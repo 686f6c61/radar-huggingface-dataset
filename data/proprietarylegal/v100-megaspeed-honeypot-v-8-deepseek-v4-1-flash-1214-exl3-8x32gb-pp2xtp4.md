@@ -2,101 +2,103 @@
 
 ## Resumen
 
-V100 Mega Speed Honeypot V-8 es una cuantizacion especializada del modelo DeepSeek-V4.1-Flash-1214, un transformer de tipo Mixture of Experts (MoE) desarrollado por DeepSeek. La cuantizacion ha sido creada por Nick Mermiges de PLI Labs (ProprietaryLegal) con el objetivo de hacer caber los 15.360 expertos enrutados del modelo en la memoria de ocho tarjetas Tesla V100-SXM2 de 32 GB, un hardware con arquitectura Volta (SM70) que no recibe soporte en la mayoria de stacks modernos de inferencia.
+V100-MegaSpeed-Honeypot-V-8 es una cuantización mixta del modelo MoE DeepSeek-V4.1-Flash-1214, desarrollada por Nick Mermiges (PLI Labs / ProprietaryLegal) y publicada en Hugging Face. Su objetivo es meter los 15.360 expertos enrutados del modelo en la memoria de ocho tarjetas Tesla V100-SXM2 de 32 GB (arquitectura Volta, SM70), algo imposible con el checkpoint original en MXFP4, que ocupa 279 GiB solo en expertos. Para ello combina expertos conservados en el formato 4-bit original de DeepSeek con otros cuantizados en EXL3 a una media de 2,4 bits por peso.
 
-La ficha destaca por un enfoque hibrido de precision mixta: 7.449 expertos mantienen el formato 4-bit original de DeepSeek (MXFP4), mientras que 7.911 se han cuantizado en EXL3 con una media de 2,4 bits por peso. Ademas, las tablas de busqueda del modelo (Engram, 110,6 GB) se leen desde un disco NVMe rapido. El paquete esta disenado exclusivamente para su propio motor de inferencia, con dos etapas de pipeline y cuatro tarjetas por etapa (PP2xTP4).
+El paquete está diseñado específicamente para un motor propio (fork de vLLM con kernels para Volta, decodificación especulativa y paginado de expertos) distribuido en un repositorio de GitHub, con configuración fija de dos etapas de pipeline y cuatro tarjetas por etapa (PP2xTP4). El repositorio pesa 211,4 GB y las tablas de búsqueda Engram (110,6 GB) se leen desde disco NVMe durante la inferencia. El autor reporta 327 tokens/s escribiendo código en un chat y capacidad para cuatro conversaciones simultáneas de hasta 524.288 tokens.
 
-La relevancia de esta release radica en que demuestra que es viable servir un modelo MoE masivo en hardware Volta, con velocidades reportadas de 239-340 tokens por segundo en generacion y hasta 11.457 tokens por segundo en procesamiento de prompts de 128.000 tokens, aunque a costa de un ecosistema muy restringido y un despliegue no portable.
+Es relevante porque demuestra una vía práctica de servir un modelo MoE de frontera en hardware Volta descatalogado —ampliamente disponible en clústeres y segunda mano— en lugar de requerir H100 o Blackwell, con una fidelidad declarada del 95,2 % en coincidencia del siguiente token frente al modelo completo (que consigo mismo coincide en el 98,5 %).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base: DeepSeek-V4.1-Flash-1214) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer MoE (DeepSeek-V4.1-Flash-1214), con tablas de búsqueda Engram |
+| Parametros totales | no disponible (15.360 expertos enrutados; peso del repo cuantizado: 211,4 GB) |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 524.288 tokens por chat (hasta cuatro chats simultaneos) |
-| Tipos de cuantizacion | MXFP4 (4,25 bits/peso) + EXL3 (media de 2,4 bits/peso) en precision mixta |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | hasta 524.288 tokens (cuatro chats simultáneos) |
+| Tipos de cuantizacion | Mixta: MXFP4 original de DeepSeek (4,25 bits/peso) + EXL3 a 2,4 bits/peso de media |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | safetensors y GGUF (disposicion propia para el motor del autor) |
+| Formato de pesos | safetensors y GGUF (repo etiquetado con ambos), pero con layout propietario del motor del autor |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1214, un transformer MoE del que se conoce que contiene 15.360 expertos enrutados. En su forma original de 4 bits (MXFP4), esos expertos ocuparian 279 GiB, cantidad que excede la memoria agregada de ocho V100 de 32 GB (256 GB). Para resolverlo, esta cuantizacion reparte los expertos: 7.449 se conservan sin redondeo en su forma original (y se descargan de la pagina del build de doce tarjetas del mismo autor), mientras que 7.911 se cuantizan en EXL3, con una media de 2,4 bits por peso, codificados por el autor sobre texto publico, mayoritariamente legal. Las tablas de busqueda Engram (110,6 GB) se leen desde un disco rapido en tiempo de respuesta.
+El modelo base es el MoE DeepSeek-V4.1-Flash-1214, del que se han conservado sin redondear 7.449 de los 15.360 expertos enrutados en su formato MXFP4 nativo (4,25 bits por peso); el resto se ha cuantizado a EXL3 con distintos anchos, en promedio 2,4 bits por peso. El autor indica que buena parte de esos expertos EXL3 se codificaron sobre texto público, con abundante contenido legal (dataset `pile-of-law/pile-of-law`). El checkpoint está troceado para dos etapas de pipeline de cuatro tarjetas cada una (PP2xTP4) y presenta una capa Engram de tablas de búsqueda de 110,6 GB que se consulta desde disco durante el decodificado.
 
-El despliegue usa dos etapas de pipeline sobre ocho tarjetas (cuatro por etapa) con tensor parallel de 4, disenado para NVLink. Los scripts de instalacion descargan automaticamente los expertos originales desde el otro repositorio del autor y verifican cada fichero. Se menciona soporte de decodificacion especulativa y un modo de contexto largo. No se dispone de datos publicos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El motor de inferencia (en el repo de GitHub) soporta decodificación especulativa y ofrece generación greedy en las cifras reportadas. El autor también cita el dataset `brandonmusic/DeepSeek-V4.1-Flash-1214-OnPolicy-T1-Rollouts`, aunque no detalla si se empleó para calibrar la cuantización, para ajuste de los expertos EXL3 o para ambos. No se describe el esquema completo de entrenamiento del modelo base ni procesos RLHF/DPO en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto en ingles, con modo de generacion greedy y soporte de decodificacion especulativa.
-- Contexto largo: hasta 524.288 tokens por chat, con hasta cuatro chats simultaneos.
-- Procesamiento de prompts de gran tamano: 11.457 tokens por segundo en prompts de 128.000 tokens.
-- Aplicaciones de razonamiento, codigo, prosa y legal (se midieron velocidades sobre esos cuatro dominios).
-- Solo texto: la torre de vision no esta incluida.
-- Soporte de tool calling y agentes: no disponible.
+- Generación de texto en inglés, con los once idiomas adicionales del modelo base no verificados dentro de este paquete.
+- Razonamiento y escritura de código, con velocidades medidas de 327 tokens/s en una conversación tras 1.024 tokens y 319 tokens/s en chats de 128.000 tokens.
+- Contexto largo: maneja prompts nuevos de 128.000 tokens en 11,2 s (11.457 tokens/s de prefill) y follow-ups de 900 y 4.200 tokens dentro de contextos de 128.000 con latencia hasta primer token de 0,33 s y 0,73 s respectivamente.
+- Múltiples conversaciones concurrentes: cuatro chats abiertos a la vez, de hasta 524.288 tokens cada uno.
+- Decodificación especulativa integrada en el motor.
+- Atención y emisión greedy en las cifras publicadas; decodificación con muestreo probabilística disponible pero sin métricas propias.
+- No incluye visión: la torre visual del modelo base está excluida, es un modelo solo texto.
+- Tool calling y capacidades de agente: no confirmadas en la información disponible.
 
 ## Casos de uso
 
-- Analisis de documentacion legal extensa: la ventana de hasta 524.288 tokens permite procesar contratos y expedientes completos en una sola solicitud, y su cuantizacion sobre `pile-of-law` sugiere afinidad con dominio legal.
-- Generacion de codigo en entornos con hardware legado: permtite servir un MoE grande en V100 ya existentes en centros de datos en lugar de requerir H100 o A100.
-- Atencion al cliente con historial largo: hasta cuatro conversaciones simultaneas de 128.000 tokens con 340 tokens por segundo agregados.
-- Procesamiento por lotes de corpus: con 11.457 tokens por segundo en lectura de prompts y 239-245 tokens por segundo en generacion, es adecuado para tareas batch de resumen y extraccion.
-- Razonamiento multi-turno con follow-ups frecuentes: el primer token de follow-ups de 900 tokens tarda 0,33 s, util en conversaciones interactivas.
-- Evaluacion y prototipado de tecnicas de cuantizacion de MoE: la release documenta una referencia concreta de precision mixta MXFP4/EXL3 que sirve para comparar estrategias.
+- Servicio de asistente jurídico o análisis documental: los expertos EXL3 se calibraron sobre el dataset `pile-of-law/pile-of-law`, lo que los orienta hacia texto legal; el contexto de hasta 524.288 tokens permitiría cargar contratos o expedientes extensos completos. La licencia MIT del paquete no acredita la licencia del modelo base, que debe comprobarse antes de uso comercial.
+- Atención al cliente con ventanas largas: cuatro chats simultáneos de 128.000 tokens a 319-327 tokens/s en generación permiten flujos multi-turno con mucho historial y refinamiento por seguimiento de bajo coste (hasta primer token de 0,33 s en follow-ups cortos).
+- Generación de código en producción cuando no hay H100 disponibles: 327 tokens/s de código en un chat tras 1.024 tokens; suficiente para autocompletado y refactorización en pipelines en lote, aunque para CI/CD interactivo conviene comprobar tool calling, que aquí no está confirmado.
+- Monitorización y análisis de logs y trazas: el prefill de 11.457 tokens/s permite ingerir prompts nuevos de 128.000 tokens en 11,2 s, útil para análisis de incidencias con contexto masivo.
+- Despliegue en infraestructura Volta existente: clústeres con nodos de ocho V100-SXM2 32 GB con NVLink pueden servir un modelo de frontera sin renovar hardware; el repo incluye `scripts/install.sh` con verificación y smoke test.
+- Evaluación y ajuste sobre expertos específicos: el autor mantiene versión de doce tarjetas con más expertos en MXFP4 original, útil para contrastar el efecto de sustituir expertos por EXL3 a 2,4 bits en términos de perplejidad y coincidencia de siguiente token.
+- Investigación sobre cuantización selectiva de MoE: las distribuciones de anchos EXL3 por experto documentadas en las figuras del repo son un caso de estudio replicable sobre el equilibrio memoria-calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento disponibles son las metricas de inferencia reportadas por el autor, medidas el 2026-12-26 sobre sus propias V100-SXM2 32 GB (230 W en las cuatro primeras, 185 W en las cuatro restantes, reloj de memoria 1.053 MHz):
+No se han publicado resultados de benchmarks en la información disponible. Las cifras de rendimiento siguientes son de sistema (sus propios V100-SXM2 32 GB, 2026-12-26, 230 W en las primeras cuatro tarjetas y 185 W en las otras cuatro, reloj de memoria 1.053 MHz), medidas sobre texto público y media de ejecuciones:
 
-| Metrica | Valor |
+| Escenario | Resultado |
 |---|---|
-| Generacion, un chat, tras 1.024 tokens | 239 tokens/s |
-| Generacion en chat de 128.000 tokens | 245 tokens/s |
-| Lectura de prompt nuevo de 128.000 tokens | 11,2 s (11.457 tokens/s) |
+| Generación de código, un chat, tras 1.024 tokens | 327 tokens/s |
+| Generación de código, chat de 128.000 tokens | 319 tokens/s |
+| Prefill de prompt nuevo de 128.000 tokens | 11,2 s (11.457 tokens/s) |
 | Primer token de follow-up de 900 tokens en chat de 128.000 | 0,33 s |
 | Primer token de follow-up de 4.200 tokens en chat de 128.000 | 0,73 s |
-| Cuatro chats de 128.000 tokens simultaneos | 340 tokens/s en suma |
-| Concordancias de siguiente token con el modelo completo | 95,2 % (media de seis tipos de texto publico; el modelo completo concuerda consigo mismo en 98,5 %) |
+| Tres chats de 128.000 tokens generando código a la vez | 598 tokens/s en suma |
+| Chats simultáneos | 4, de hasta 524.288 tokens cada uno |
+| Coincidencia del siguiente token con el modelo completo (media de seis tipos de texto) | 95,2 % (el modelo completo consigo mismo: 98,5 %) |
 
 ## Requisitos de hardware
 
-- **Caso de tarjetas:** ocho Tesla V100-SXM2 32 GB obligatorias, configuradas en dos placas NVLink de cuatro tarjetas.
-- **VRAM:** los expertos enrutados se distribuyen en la memoria de las ocho tarjetas; las tablas Engram (110,6 GB) residen en un disco NVMe rapido que el servidor lee durante la generacion.
-- **GPU consumer:** no es viable en GPU consumer. Ni las RTX 4090 ni otras tarjetas de <24 GB podrian alojar los expertos, y la arquitectura SM70 no esta soportada por dicho hardware.
-- **Sistema operativo:** Ubuntu 24.04 para ejecutar los scripts de instalacion.
-- **Despliegue:** unicamente mediante el motor propietario del autor, disponible en el repositorio de GitHub vinculado. ExLlamaV3, Transformers, llama.cpp, Ollama, LM Studio y una instalacion estandar de vLLM no pueden cargar estos ficheros debido a su disposicion PP2xTP4 y su formato propietario.
-- **Latencia y throughput:** ver la tabla de benchmarks; el primer token de follow-ups largos en contexto de 128.000 tokens se situa entre 0,33 y 0,73 s.
+- Ocho Tesla V100-SXM2 de 32 GB en dos placas NVLink de cuatro; el modelo no cabe en menos sin el esquema PP2xTP4.
+- Ubicación de los pesos en NVMe rápido: la capa Engram de tablas de búsqueda (110,6 GB) se lee desde disco durante la inferencia y se recomienda una unidad NVMe.
+- Sistema operativo: Ubuntu 24.04, con paquetes listados en `config/apt-packages.txt`.
+- No cabe en GPU de consumo (ni en RTX 4090 ni similares): la configuración mínima son 8 × 32 GB de VRAM.
+- Motor: exclusivamente el propio del autor en el repo de GitHub (vLLM afinado con kernels Volta); no cargan los pesos ni llama.cpp, Ollama, LM Studio, Transformers, ExLlamaV3 ni vLLM estándar.
+- Rendimiento: 327 tokens/s de generación de código en un chat a tras 1.024 tokens, y 11,2 s para un prefill de 128.000 tokens en las condiciones descritas arriba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| V100 Mega Speed Honeypot V-8 | no disponible (15.360 expertos) | 524.288 tokens | MIT | Hugging Face + GitHub (motor propio) | Solo 8 V100, formato propietario PP2xTP4 |
-| DeepSeek-V4.1-Flash-1214 (original) | no disponible | no disponible | MIT | Hugging Face (`deepseek-ai/DeepSeek-V4.1-Flash-1214`) | Checkpoint completo recomendado para otras maquinas |
-| DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw (Avifenesh) | no disponible | no disponible | no disponible | Hugging Face (`Avifenesh/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw`) | Pack EXL3 alternativo; portabilidad limitada |
-| V100 Mega Speed Honeypot V-12 (mismo autor) | no disponible | no disponible | MIT | Hugging Face (`ProprietaryLegal/V100-MegaSpeed-Honeypot-V-12-DeepSeek-V4.1-Flash-1214-NVFP4-12x32GB-PP3xTP4`) | Build de doce tarjetas; fuente de los 7.449 expertos MXFP4 |
+| Modelo | Parámetros / contexto | Licencia | Hardware objetivo | Notas |
+|---|---|---|---|---|
+| Este paquete (ProprietaryLegal, V-8) | MoE 15.360 expertos enrutados; contexto hasta 524.288 tokens | MIT | 8 × V100-SXM2 32 GB con NVLink | 95,2 % de coincidencia con el modelo completo; motor propio |
+| DeepSeek-V4.1-Flash-1214 (checkpoint original) | Modelo base, expertos en MXFP4 (279 GiB solo expertos) | consultar model card base | Requiere memoria muy superior a 256 GB | Referencia de calidad; incluye torre visual |
+| DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw (Avifenesh) | EXL3 a 2,8 bits por peso | consultar | GPUs con soporte EXL3 estándar | Alternativa más general, no optimizada para V100 |
+| V100-MegaSpeed-Honeypot-V-12 (mismo autor) | Doce tarjetas; más expertos en MXFP4 original | MIT | 12 × V100-SXM2 32 GB | Fuente de los 7.449 expertos originales que este paquete descarga |
 
 ## Limitaciones y advertencias
 
-- **No es un checkpoint general:** los ficheros estan cortados para dos etapas de pipeline de cuatro tarjetas y solo cargan con el motor del autor. ExLlamaV3, Transformers, llama.cpp, Ollama, LM Studio y un vLLM estandar no pueden usarlos.
-- **Solo texto:** la torre de vision del modelo base no se incluye.
-- **Unico idioma soportado:** ingles.
-- **Calidad degradada respecto al original:** el siguiente token coincide con el modelo completo en un 95,2 % de las posiciones, frente al 98,5 % de autoconsistencia del modelo original; en un 4,8 % de posiciones la salida difiere.
-- **Dependencia de un disco NVMe rapido:** las tablas Engram (110,6 GB) se leen durante la generacion, por lo que un almacenamiento lento penalizaria la latencia.
-- **Hardware muy especifico:** requiere exactamente ocho V100-SXM2 32 GB en dos placas NVLink de cuatro tarjetas; no es portable.
-- **Dependencia de la pagina del build de doce tarjetas:** 7.449 expertos se descargan desde el repositorio de doce tarjetas del mismo autor; si ese repositorio se retira, la instalacion se rompe.
-- **Riesgo de alucinacion:** no se han publicado evaluaciones de fiabilidad o alucinacion para esta cuantizacion especifica.
-- **Licencia MIT:** permite uso comercial, pero la disponibilidad depende del mantenimiento de los repositorios y del motor propietario del autor.
+- El checkpoint no es portable: transforma, vLLM estándar, llama.cpp, Ollama, LM Studio y ExLlamaV3 no pueden cargarlo. El layout es específico de dos etapas de pipeline y cuatro tarjetas por etapa.
+- Excluye la torre de visión del modelo base; es un modelo estrictamente de texto.
+- Idioma documentado únicamente inglés; el multilingüismo del modelo base no está verificado en esta cuantización.
+- El paquete cuantiza un número considerable de expertos a 2,4 bits de media, lo que puede degradar la calidad en dominios poco representados en el texto de calibración (sobre todo fuera de lo legal). No se ofrece evaluación por tarea (HumanEval, MMLU, GSM8K) en la información disponible.
+- Los 7.449 expertos originales no están en el repo: los scripts los descargan del repo de la versión de doce tarjetas, con 140 GB adicionales.
+- El uso comercial requiere revisar la licencia del modelo base DeepSeek-V4.1-Flash-1214; la licencia MIT aplica al paquete de cuantización, no automáticamente al modelo subyacente.
+- Los benchmarks reportados son de sistema y fidelidad de siguiente token, no de capacidades; el autor no aporta arneses comparables con otros modelos.
+- La fidelidad declarada (95,2 % de siguiente token) es una media sobre seis tipos de texto y no garantiza comportamiento equivalente en tareas de código o razonamiento largo.
+- Las tablas Engram dependen de una lectura desde disco NVMe; una unidad más lenta o problemas de paginación pueden aumentar la latencia.
 
 ## Enlaces
 
-- [Hugging Face: V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4](https://huggingface.co/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4)
-- [GitHub del proyecto](https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4)
-- [Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214)
-- [Build de doce tarjetas del mismo autor](https://huggingface.co/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-12-DeepSeek-V4.1-Flash-1214-NVFP4-12x32GB-PP3xTP4)
-- [Pack EXL3 alternativo (Avifenesh)](https://huggingface.co/Avifenesh/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw)
-- [PLI Labs](https://proprietarylegal.ai/labs.html)
-- [proprietarylegal.ai](https://proprietarylegal.ai)
-- Dataset referenciado: pile-of-law/pile-of-law
-- Dataset referenciado: brandonmusic/DeepSeek-V4.1-Flash-1214-OnPolicy-T1-Rollouts
+- Hugging Face: https://huggingface.co/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4
+- Repositorio de GitHub del motor: https://github.com/ProprietaryLegal/V100-MegaSpeed-Honeypot-V-8-DeepSeek-V4.1-Flash-1214-EXL3-8x32GB-PP2xTP4
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Paquete EXL3 alternativo (Avifenesh): https://huggingface.co/Avifenesh/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw
+- Página del autor: https://proprietarylegal.ai/labs.html / https://proprietarylegal.ai
+- Dataset Pile of Law: dataset:pile-of-law/pile-of-law
+- Dataset de rollouts On-Policy T1: dataset:brandonmusic/DeepSeek-V4.1-Flash-1214-OnPolicy-T1-Rollouts

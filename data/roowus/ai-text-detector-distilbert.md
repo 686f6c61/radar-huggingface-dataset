@@ -2,103 +2,105 @@
 
 ## Resumen
 
-`roowus/ai-text-detector-distilbert` es un clasificador binario de texto en ingles que distingue entre texto escrito por humanos y texto generado por maquinas. Lo desarrolla el usuario roowus como parte del proyecto de deteccion y humanizacion de texto alojado en GitHub (fullwizard/ai-humanizer-and-detection-test), y se publica en Hugging Face bajo licencia Apache 2.0.
+El detector de texto generado por IA de roowus es un clasificador binario basado en `distilbert-base-uncased` que distingue texto escrito por humanos de texto generado por modelos de lenguaje. El modelo resuelve un problema muy concreto: filtrar o marcar contenido generado automaticamente en entornos donde la autoria importa, como revistas academicas, plataformas educativas o foros. La propuesta es interesante por su enfoque de evaluacion: en lugar de reportar una unica cifra de precision, prioriza el recall a tasas fijas de falsos positivos, precisamente el parametro que determina si un detector es usable en produccion.
 
-El modelo parte de `distilbert-base-uncased` (66,9 millones de parametros) y se afina para clasificacion de secuencias con dos etiquetas, con una longitud maxima de entrada de 320 tokens. Su interes practico reside en que la evaluacion no se limita a una precision agregada: el autor reporta metricas a tasas fijas de falsos positivos (1 % y 5 %), desglose por genero textual y por familia de generador, y pruebas de generalizacion a un proveedor no visto durante el entrenamiento (Gemini 3.5, AUC 0,989).
+Con solo 66,9 millones de parametros y un peso de 0,3 GB en formato safetensors, el modelo es muy ligero y puede ejecutarse en CPU. Fue entrenado sobre 27.197 pasajes de unas 300 palabras extraidos de fuentes humanas (RAID, HC3, M4, WebText, ELLIPSE, Gutenberg, arXiv, Stack Exchange, Reddit, C4) y de generaciones de seis modelos de chat y varios modelos base. La ventana de entrada esta limitada a 320 tokens y el modelo solo esta entrenado para ingles.
 
-Es relevante ahora porque la deteccion de texto generado por IA se ha convertido en un problema operativo para editores, plataformas educativas y equipos de moderacion, y este modelo aporta un punto de referencia reproducible con codigo y datasets publicos, aunque con un conjunto de entrenamiento pequeno (27.197 pasajes) y limitado al ingles.
+Su relevancia actual es limitada: se trata de una publicacion reciente (diciembre de 2026) con 49 descargas y 2 likes, orientada a investigacion y benchmarking, no a uso productivo sin validacion previa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (DistilBERT, `distilbert-base-uncased`), fine-tuning para clasificacion de secuencias con 2 etiquetas |
+| Arquitectura | Transformer encoder (DistilBERT, `distilbert-base-uncased`) |
 | Parametros totales | 66.955.010 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 320 tokens de entrada maxima |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el repo ocupa 0,3 GB) |
-| Idiomas soportados | Ingles unicamente (segun la model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion generica de DistilBERT aplicable, no documentada) |
+| Idiomas soportados | ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder DistilBERT de 6 capas afinado para clasificacion binaria. El entrenamiento se realizo con longitud maxima de 320 tokens, tamano de lote 16, tasa de aprendizaje 2e-5 y 2 epocas, ejecutado en CPU. No se menciona uso de RLHF, DPO ni tecnicas de alineacion; es un fine-tuning supervisado clasico sobre etiquetas humanas/maquina.
+El modelo es un ajuste fino de `distilbert-base-uncased` para clasificacion de secuencias con dos etiquetas (humano / maquina). El ajuste se realizo con lote de 16, tasa de aprendizaje 2e-5, dos epochs y entrenamiento en CPU. La entrada maxima es de 320 tokens, lo que implica que el clasificador solo ve el comienzo de los documentos mas largos.
 
-El conjunto de entrenamiento contiene 27.197 pasajes de unas 300 palabras. La clase "IA" combina dos fuentes: pares espejo generados por seis modelos (Claude Sonnet 5, GPT-4o, GLM 4.6, Qwen 3.8 Max, Kimi K3 y DeepSeek 4.1 Flash) sobre los mismos temas que sus textos humanos emparejados, y texto de modelos base (no chat) procedente de RAID, el dataset de salidas de GPT-2 de OpenAI y generaciones locales de GPT-2 y Pythia. La clase "humano" proviene de RAID, HC3, M4, WebText, ensayos de estudiantes de ELLIPSE y 7.906 pasajes de fuentes anteriores a 2022: Project Gutenberg, una instantanea de Wikipedia del 1 de marzo de 2022, arXiv, Stack Exchange, Reddit y C4. Todo el texto de entrenamiento se deduplico frente a los conjuntos de evaluacion mediante shingles normalizados de 8 palabras, lo que reduce el riesgo de fuga de datos.
+El conjunto de entrenamiento tiene 27.197 pasajes de unas 300 palabras. La parte de texto generado combina pares espejo generados por seis modelos de chat (Claude Sonnet 5, GPT-4o, GLM 4.6, Qwen 3.8 Max, Kimi K3 y DeepSeek 4.1 Flash) sobre los mismos temas que su texto humano emparejado, junto con texto de modelos base procedente de RAID, del dataset de salidas de OpenAI GPT-2 y de generaciones locales de GPT-2 y Pythia. La parte humana proviene de RAID, HC3, M4, WebText, ensayos estudiantiles de ELLIPSE y 7.906 pasajes de repositorios anteriores a 2022 (Project Gutenberg, una instantanea de Wikipedia del 1 de marzo de 2022, arXiv, Stack Exchange, Reddit y C4). Todo el texto se deduplico frente a los conjuntos de evaluacion mediante shingles normalizados de 8 palabras.
 
-Como control de memorizacion, el autor reentreno eliminando una familia de generadores (GLM, Kimi o DeepSeek) y la AUC cambio como maximo 0,02, lo que sugiere que las puntuaciones no dependen de reconocer la lista concreta de generadores.
+Como control de memorizacion, los autores reentrenaron eliminando una familia de modelos (GLM, Kimi o DeepSeek) y la AUC cambio como maximo 0,02, lo que sugiere que la puntuacion no depende de reconocer la lista concreta de generadores.
 
 ## Capacidades
 
 - Clasificacion binaria de texto en ingles: humano frente a generado por maquina.
-- Salida de logits y probabilidad por clase, con umbrales recomendados en espacio de logits (aproximadamente 7,13 para un 1 % de falsos positivos y 6,16 para un 5 %).
-- Evaluacion desglosada por genero textual (14 generos en el benchmark) y por familia de generador (11 o mas generadores).
+- Evaluacion calibrada por tasas fijas de falsos positivos (1% y 5%), con umbrales publicados en espacio logit (7,13 para 1% de FPR y 6,16 para 5%).
+- Deteccion de texto de modelos de chat (AUC 0,956) y de modelos base (AUC 0,87 a 0,96).
 - Generalizacion a proveedores no vistos en entrenamiento: Gemini 3.5 obtiene AUC 0,989.
-- Baja tasa de falsos positivos sobre ensayos de estudiantes de ingles como segunda lengua (0 % a 0,6 % marcados).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento: es exclusivamente un clasificador de secuencias.
-- Compatible con `text-embeddings-inference` y con endpoints de Hugging Face segun las etiquetas del repositorio.
+- Evaluada sobre 14 generos textuales y 11 o mas generadores.
+- Compatible con Text Embeddings Inference y con `endpoints_compatible` del Hub.
+- No soporta generacion de texto, tool calling, agentes, vision ni audio: es exclusivamente un clasificador.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas editoriales: el modelo permite puntuar articulos o comentarios y aplicar un umbral en espacio de logits para mantener la tasa de falsos positivos en el 1 % o el 5 %, con la advertencia de que un unico score no constituye prueba de autoria.
-- Triaje en flujos academicos: con una tasa de falsos positivos del 0 % al 0,6 % sobre ensayos de estudiantes no nativos, sirve como primera senal para revisar entregas sospechosas, siempre acompanada de revision humana.
-- Deteccion de resenas y opiniones generadas: el modelo rinde mejor en generos informativos (61 % de recall a 5 % de FPR en noticias) que en textos de tipo how-to (16 %), por lo que es mas adecuado para contenidos estructurados que para posts casuales en primera persona.
-- Investigacion y benchmarking de detectores: el repositorio incluye scripts de entrenamiento, arnes de evaluacion y datasets, lo que permite reproducir la comparativa y servir de linea base frente a detectores comerciales.
-- Filtrado previo en pipelines de curaccion de datos: para descartar texto sintetico antes de construir corpus de entrenamiento, usando el umbral de logits como criterio configurable.
-- Auditoria de contenidos generados por modelos concretos: el desglose por familia de generador (AUC 0,956 en modelos chat, 0,87-0,96 en modelos base) permite estimar la exposicion de una plataforma a cada proveedor.
-- Clasificacion por lotes en CPU: al ser un DistilBERT de 67 millones de parametros y 320 tokens de entrada, se puede ejecutar en infraestructura sin GPU para volumenes moderados de documentos.
+- Revision editorial de articulos y ensayos: aplicar el clasificador como filtro previo para marcar envios sospechosos a un comite editorial, usando el umbral de 5% de FPR (recall 64%, precision 92,7%) y derivando a revision humana todo lo que supere el umbral.
+- Deteccion en plataformas academicas de trabajos de estudiantes: el modelo fue evaluado con ensayos de ELLIPSE y reporta entre 0% y 0,6% de ensayos de estudiantes no nativos marcados, lo que lo hace adecuado como primera criba en contextos donde el sesgo contra escritores ESL es un riesgo documentado.
+- Filtrado de contenido en foros y secciones de comentarios: por su peso de 0,3 GB y ejecucion en CPU, puede desplegarse como servicio ligero que puntua cada publicacion antes de la moderacion humana.
+- Investigacion sobre detectores: el repositorio incluye harness de evaluacion y scripts de entrenamiento, lo que permite reproducir metricas, probar umbrales en espacio logit y comparar con otros detectores bajo las mismas condiciones.
+- Auditoria de corpus de entrenamiento: clasificar grandes volumenes de texto raspado en ingles para estimar que proporcion es generada por LLM y depurar conjuntos antes de usarlos para entrenar otros modelos.
+- Monitorizacion de contenidos en medios: evaluar textos de noticias o informes con un umbral conservador para detectar contenido sintetico no declarado, teniendo en cuenta que el recall a 5% de FPR baja hasta el 61% en noticias y el 16% en textos de tipo "how-to".
+- Clasificacion por lotes en pipelines de datos: al ser un DistilBERT de 66,9 millones de parametros, encaja en procesos de etiquetado masivo en CPU sin necesidad de GPUs.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| ROC-AUC agrupada (pooled) | 0,936 |
-| Recall a 1 % de falsos positivos | 8,0 % (precision 88,8 %) |
-| Recall a 5 % de falsos positivos | 64,0 % (precision 92,7 %) |
-| AUC en generadores de tipo chat | 0,956 |
-| AUC en generadores de tipo base | 0,87 a 0,96 |
-| AUC frente a Gemini 3.5 (proveedor no visto) | 0,989 |
-| Ensayos de estudiantes de ESL marcados como IA | 0 % a 0,6 % |
+| ROC-AUC agregada | 0,936 |
+| Recall a 1% de FPR | 8,0% (precision 88,8%) |
+| Recall a 5% de FPR | 64,0% (precision 92,7%) |
+| AUC en generadores de chat | 0,956 |
+| AUC en generadores base | 0,87 - 0,96 |
+| AUC en Gemini 3.5 (proveedor no visto) | 0,989 |
+| Ensayos de estudiantes ESL marcados | 0% - 0,6% |
 | Texto de IA "humanizado", puntuacion media (referencia humana 0,35) | 0,83 |
-| Cambio de AUC al eliminar una familia de generadores | Como maximo 0,02 |
+| Cambio de AUC al eliminar una familia del entrenamiento | maximo 0,02 |
 
-El benchmark de evaluacion cubre 14 generos y 11 o mas generadores, sin texto de entrenamiento presente. No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un clasificador.
+Los resultados provienen del conjunto de evaluacion publicado por el autor (14 generos, 11 o mas generadores, sin solapamiento con el entrenamiento). No se ofrecen comparaciones con otros detectores en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: menos de 1 GB en fp32 para los 67 millones de parametros; en la practica cabe en cualquier GPU consumer y tambien en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier tarjeta con 1-2 GB de memoria libre es suficiente (GTX 1650, RTX 3060, RTX 4090, A100, H100).
-- Cabe en GPU consumer: si, en todas las gamas actuales.
-- Opciones de despliegue: `transformers` (libreria declarada), `text-embeddings-inference` y endpoints compatibles segun las etiquetas del Hub; tambien es viable exportarlo a ONNX o ejecutarlo con servidores de inferencia estandar de Hugging Face.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El entrenamiento se ejecuto en CPU, lo que indica que la inferencia en CPU es practica.
-- Tamano del repositorio: 0,3 GB.
+- Inferencia en CPU: viable, dado que el modelo pesa 0,3 GB y admite lotes de 16 durante el entrenamiento; no se han publicado cifras de latencia ni throughput.
+- VRAM estimada: aproximadamente 0,3 GB en FP32 para los pesos; la activacion es minima al procesar como maximo 320 tokens.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de memoria. No hay necesidad de A100, H100 ni de tarjetas de consumo como la RTX 4090; el propio autor lo entreno en CPU.
+- Cabe en cualquier GPU de consumo y en la mayoria de equipos solo con CPU.
+- Opciones de despliegue: transformers (libreria de origen), Text Embeddings Inference y endpoints compatibles del Hub.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| roowus/ai-text-detector-distilbert | 66,9 M | 320 tokens | Clasificador binario humano/IA en ingles | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Detectores comerciales (GPTZero, Originality.ai) | No disponible | No disponible | Deteccion de IA con API | Propietaria | Servicio de pago |
-| Detectores academicos tipo RoBERTa fine-tuned | No disponible en la informacion | No disponible | Clasificacion humano/IA | Variable | Repositorios de investigacion |
+| Aspecto | roowus/ai-text-detector-distilbert | Detectores comerciales cerrados (tipo GPTZero, Originality.ai) |
+|---|---|---|
+| Tamano | 66,9 M parametros | no disponible |
+| Contexto de entrada | 320 tokens | no disponible |
+| Licencia | Apache 2.0 | propietaria |
+| Pesos abiertos | si | no |
+| Idiomas | ingles | multilingue en algunos productos |
+| Evaluacion publicada | ROC-AUC 0,936, recall 64% a 5% FPR | no disponible |
+| Coste | gratuito (autoalojado) | por suscripcion o API |
 
-No se dispone de datos comparativos publicados frente a alternativas concretas en la informacion proporcionada. La principal diferencia estructural frente a los detectores comerciales es la publicacion de codigo, datasets y metricas a tasas fijas de falsos positivos, lo que permite auditar el comportamiento; la principal desventaja es el tamano reducido del conjunto de entrenamiento (27.197 pasajes) y el soporte exclusivo de ingles.
+No se dispone en la informacion proporcionada de datos comparativos contra otros detectores open source como los basados en RoBERTa de OpenAI o clasificadores de la familia de DetectGPT, por lo que la comparativa se limita a senalar que el modelo es abierto, gratuito y replicable frente a los servicios cerrados.
 
 ## Limitaciones y advertencias
 
-- Las puntuaciones se saturan cerca de 1,0; hay que seleccionar umbrales en espacio de logits (aproximadamente 7,13 para 1 % de FPR y 6,16 para 5 %) en lugar de usar probabilidades.
-- La deteccion es mas debil sobre IA que imita estilo humano desordenado, como publicaciones casuales en primera persona, donde la AUC baja a 0,86-0,90.
-- Los resumenes cientificos "humanizados" con citas superan el filtro aproximadamente el 31 % de las veces.
-- El recall a 5 % de FPR varia mucho por genero: del 16 % en textos how-to al 61 % en noticias.
-- Modelo solo en ingles; no se declaran otros idiomas.
-- Entrenado con unos 27.000 pasajes, un volumen pequeno frente a sistemas de produccion.
-- Uso previsto declarado: investigacion y benchmarking. Un unico score no es prueba de autoria; la literatura y los propios resultados muestran que los detectores fallan tanto con texto de IA como con escritores humanos.
-- Riesgo de alucinacion no aplica como tal (no genera texto), pero si el riesgo de falsos positivos sobre escritores humanos, especialmente en generos conversacionales.
-- La licencia Apache 2.0 permite uso comercial, pero el autor restringe explicitamente el uso previsto a investigacion y benchmarking; conviene evaluar el encaje con el caso de uso antes de desplegarlo en produccion.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que implica ausencia de validacion independiente por la comunidad.
+- Las puntuaciones se saturan cerca de 1,0; los umbrales deben fijarse en espacio logit (aproximadamente 7,13 para 1% de FPR y 6,16 para 5%) en lugar de en probabilidad.
+- El recall a 5% de FPR varia mucho por genero: 16% en textos tipo "how-to" y 61% en noticias. El detector falla especialmente en AI que imita estilo humano informal, donde la AUC baja a 0,86-0,90.
+- Los abstracts cientificos "humanizados" con citas pasan el filtro aproximadamente el 31% de las veces.
+- El modelo es solo en ingles; el entrenamiento se realizo sobre unos 27.000 pasajes, un volumen pequeno frente a sistemas de produccion.
+- Un unico score no prueba la autoria: los autores advierten explicitamente de que los detectores se equivocan tanto marcando texto humano como dejando pasar texto de IA.
+- Uso previsto declarado: investigacion y benchmarking. No se recomienda como evidencia automatica de fraude o plagio.
+- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre falsos positivos en contextos como evaluacion academica recae en quien despliega el modelo.
+- La ventana de 320 tokens limita el analisis a un fragmento inicial, por lo que documentos largos pueden quedar mal clasificados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/roowus/ai-text-detector-distilbert
-- Repositorio del proyecto (scripts de entrenamiento, arnes de evaluacion, datasets y reportes): https://github.com/fullwizard/ai-humanizer-and-detection-test
+- Repositorio del proyecto (scripts de entrenamiento, evaluacion, datasets y reportes): https://github.com/fullwizard/ai-humanizer-and-detection-test
 - Modelo base: https://huggingface.co/distilbert/distilbert-base-uncased

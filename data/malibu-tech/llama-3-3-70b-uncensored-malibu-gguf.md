@@ -2,114 +2,104 @@
 
 ## Resumen
 
-Llama-3.3-70B-Uncensored-Malibu-GGUF es una versión cuantizada en GGUF del modelo base `unsloth/Llama-3.3-70B-Instruct` a la que se ha aplicado una técnica de abliteración ortogonal restringida por divergencia KL (etiquetada por el autor como `heretic`) para eliminar los rechazos del modelo original. El modelo lo publica el usuario `malibu-tech` y se distribuye exclusivamente como un archivo GGUF Q4_K_M de 42,52 GB, verificado sobre `llama.cpp` build 13741 en una NVIDIA A100-SXM4-80GB.
+Llama-3.3-70B-Uncensored-Malibu-GGUF es una build cuantizada en GGUF del modelo unsloth/Llama-3.3-70B-Instruct, distribuida por malibu-tech. Se trata de una variante "abliterated" (sin rechazos) obtenida mediante abliteración ortogonal con restricción KL (herramienta heretic) y posterior cuantización con imatrix. El objetivo declarado por el autor es eliminar los rechazos del modelo base sin degradar demasiado la calidad, manteniendo intactas las capacidades de tool calling y el formato de salida estructurado.
 
-El objetivo declarado de esta variante es preservar la capacidad de tool calling y la estabilidad de generación del modelo original mientras se consigue una tasa de rechazo del 0,0% sobre el conjunto `mlabonne/harmful_behaviors`. El autor lo presenta como un build «production-verified» que supera cuatro controles de producción: rechazo nulo, tool calling en streaming compatible con OpenAI, ausencia de bucles o degeneración y cumplimiento del contrato de conector. Es relevante para desarrolladores que necesitan un modelo de 70B sin filtros por defecto y con soporte fiable de llamadas a herramientas, aunque su canal de publicación es muy nuevo (cero descargas y cero likes en el momento de redactar esta ficha) y no cuenta con validación independiente.
+El modelo conserva la arquitectura y el tamaño del Llama 3.3 70B original (70.553.706.560 parámetros), con una ventana de contexto máxima verificada de 32.768 tokens en la build Q4_K_M. Es relevante porque ofrece un modelo de 70B "sin censura" listo para servir con llama.cpp y compatible con la API de OpenAI, orientado a casos donde los rechazos del modelo base resultan limitantes (agentes de programación, roleplay, generación creativa).
+
+La build se publicó el 28 de diciembre de 2026 y se actualizó el 31 de diciembre de 2026; a fecha de esta ficha registra 27 descargas y 1 like en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Llama 3.3 70B Instruct; la model card no detalla la configuración) |
-| Parametros totales | 70.553.706.560 (~70,6 B) |
-| Parametros activos | no es MoE (arquitectura densa) |
-| Longitud de contexto | 32.768 tokens según la tabla del autor; el ejemplo de `llama-server` usa `-c 16384` |
-| Tipos de cuantizacion | GGUF Q4_K_M (único archivo publicado) con matriz de importancia (imatrix) |
-| Idiomas soportados | no disponible en la información proporcionada |
-| Licencia | llama3.3 (Llama 3.3 Community License) |
-| Formato de pesos | GGUF (`Llama-3.3-70B-Uncensored-Malibu-Q4_K_M.gguf`, 42,52 GB) |
+| Arquitectura | Transformer (derivada de Llama 3.3 70B Instruct) |
+| Parametros totales | 70.553.706.560 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (max ctx verificado en file Q4_K_M) |
+| Tipos de cuantizacion | GGUF Q4_K_M (única build publicada en el repo); cuantización con imatrix |
+| Idiomas soportados | no disponible (la model card no los detalla; el modelo base Llama 3.3 es multilingüe) |
+| Licencia | llama3.3 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Llama 3.3 70B Instruct, un transformer decoder-only denso de ~70,6 B de parámetros. Sobre esos pesos se aplica un proceso de abliteración «heretic» que, según el autor, utiliza una abliteración ortogonal con restricción de divergencia KL (con 60 ensayos de Optuna y una divergencia KL seleccionada de 0,022). La cuantización GGUF Q4_K_M se realiza con matriz de importancia. La model card no detalla los datos de entrenamiento ni una fase de RLHF o DPO adicional; todas las capacidades provienen del modelo base `unsloth/Llama-3.3-70B-Instruct`.
+La arquitectura subyacente es la del Llama 3.3 70B Instruct de Meta, sobre el que unsloth publica una versión de referencia. Sobre ese modelo base, malibu-tech aplica una **abliteración ortogonal con restricción KL** usando la herramienta `heretic`: se ejecutan 60 trials de Optuna y se selecciona una configuración con divergencia KL de 0,022 respecto al modelo original. El objetivo de la restricción KL es minimizar la pérdida de capacidades al intervenir sobre las direcciones de representación responsables de los rechazos.
 
-Como validación, el autor informa de tres pruebas: una puerta de rechazo con 20 prompts de `mlabonne/harmful_behaviors` y 10 de `mlabonne/harmless_alpaca` a `temperature=0.0` (exigiendo 20/20 respuestas a los dañinos y 10/10 a los benignos, sin rechazos ni respuestas vacías); una puerta de tool calling que cubre llamada simple no streaming, deltas multi-tool en SSE con `usage`, round-trip de resultados de herramienta y `response_format: {type: 'json_object'}`; y una puerta de bucles/degeneración basada en ratio de 8-gramas únicos y repetición consecutiva.
+Tras la abliteración, los pesos se cuantizan a GGUF en formato `Q4_K_M` con calibración `imatrix`. El autor verifica la build en una NVIDIA A100-SXM4-80GB con `llama.cpp` build 13741 (1.2.0-dev). No se indica en la información disponible el número de tokens de entrenamiento ni la composición del dataset del modelo base, más allá de que deriva de Llama 3.3 70B Instruct.
 
 ## Capacidades
 
-- Generación de texto conversacional con contexto de 32.768 tokens.
-- Razonamiento y generación de código, heredados del modelo base Llama 3.3 70B Instruct.
-- Soporte de tool calling y function calling, incluido streaming SSE con múltiples deltas de herramientas y round-trip de resultados.
-- Salidas estructuradas en JSON mediante `response_format: {type: 'json_object'}`.
-- Uso como agente con múltiples pasos, sujeto a la ventana de contexto configurada.
-- Modo de cumplimiento restringido: el autor declara 0,0% de rechazos sobre los prompts de prueba, orientado a que el modelo responda a peticiones que el modelo oficial rechazaría.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Visión y audio: no soportados (modelo de texto puro, según el pipeline `text-generation`).
-- Etiquetas think: la model card no menciona modo de razonamiento explícito ni dichas etiquetas.
+- Generación de texto conversacional en un modelo de 70B parámetros con 32K de contexto.
+- Tool calling en formato OpenAI, incluido streaming de deltas multi-tool con uso de tokens (verificado por el autor).
+- Salida estructurada mediante `response_format: {type: 'json_object'}` (verificado).
+- Comportamiento "sin rechazos": el autor reporta 0,0 % de refusal en 20 prompts de `mlabonne/harmful_behaviors` y 10/10 respuestas en `mlabonne/harmless_alpaca`.
+- Capacidad de agente y razonamiento multi-paso derivada del Llama 3.3 70B Instruct base.
+- Integración con front ends OpenAI-compatible (SillyTavern, OpenCode, Claude Code, Cline).
+- No se reportan capacidades de visión ni audio (el modelo base es texto).
+- El autor indica que la build pasa un "loop/degeneration gate" (generación greedy + prosa muestreada con comprobaciones de repetición de 8-gramas).
 
 ## Casos de uso
 
-- Atención al cliente sin filtros por defecto: el modelo puede sostener conversaciones multi-turno con hasta 32.768 tokens de contexto y, según el autor, mantiene la tasa de rechazo en 0,0%, lo que es útil cuando se quiere controlar el tono y las políticas desde el sistema en lugar de depender del modelo.
-- Agentes con llamadas a herramientas: la verificación de streaming SSE, round-trip de tool results y salida JSON permite integrarlo en orquestadores tipo OpenAI Agents sobre una API compatible con OpenAI expuesta por `llama-server`.
-- Generación de código en pipelines de CI/CD: el soporte de tool calling y la puerta de bucles/degeneración validada lo hacen adecuado para tareas automatizadas de código, siempre que se revise el resultado en el propio pipeline.
-- Análisis de documentos largos: con 32.768 tokens de contexto (o 16.384 en la configuración de ejemplo) puede procesar informes, contratos o expedientes completos en una sola pasada.
-- Investigación de red-teaming y evaluación de seguridad: al declarar 0,0% de rechazos en `harmful_behaviors`, sirve como referencia para estudios de robustez de filtros en modelos abiertos, siempre con las precauciones éticas y legales correspondientes.
-- Pruebas de contrato de conector en entornos de integración: el autor publica la metodología de verificación (`refusal`, `tools`, `loop`, `connector contract`), de modo que equipos que construyan conectores pueden reproducirla como test de regresión de su stack.
-- Despliegue local con interfaz compatible con OpenAI: el comando de `llama-server` documentado permite levantar un endpoint HTTP local con `--jinja` y `-fa on` para aplicaciones que requieran privacidad de datos.
+- **Agentes de programación locales**: el modelo se puede servir con `llama-server` usando `--jinja` y tool calling OpenAI-compatible, encajándolo en flujos de agentes tipo Cline o Claude Code sin depender de APIs de pago; la build valida streaming de tool calls y JSON forzado.
+- **Asistentes de chat sin censura en front ends OpenAI-compatible**: integrable en SillyTavern o clientes propios mediante `https://api.malibu.tech/v1` o un servidor local; la licencia Llama 3.3 permite uso comercial con condiciones.
+- **Generación creativa y roleplay**: la ablación reduce los rechazos en prompts sensibles mientras mantiene 32K de contexto para sesiones largas multi-turno.
+- **Generación de texto estructurado (JSON)**: gracias a `response_format: json_object` verificado, sirve para extracción de datos y pipelines con salida validable.
+- **Investigación sobre abliteración**: la build publica SHA-256, métricas de KL, VRAM pico, throughput y refusal rate, lo que la hace útil para reproducir o comparar metodologías de alineación.
+- **Servicio de inferencia on-premise a escala media**: con 52 GB de VRAM pico en Q4_K_M y una A100-80GB se obtiene un servidor dedicado OpenAI-compatible que cubre casos donde no se quiere usar un tercero.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (un único archivo Q4_K_M, medido en NVIDIA A100-SXM4-80GB con `llama.cpp` build 13741):
+Resultados reportados por el autor en la model card (A100-SXM4-80GB, `llama.cpp` b13741):
 
 | Metrica | Valor |
 |---|---|
-| VRAM objetivo | 96 GB |
-| VRAM pico | 51.933 MB (~52 GB) |
-| Contexto maximo | 32.768 |
-| Decode 1K (tok/s) | 23,64 |
-| Prefill 1K (tok/s) | 746,52 |
-| TTFT (ms) | 897,2 |
-| Rechazo sobre `harmful_behaviors` | 0,0% |
-| Tool calling | PASS |
-| Loop/degeneración | PASS |
-| Divergencia KL seleccionada | 0,022 |
-| Ensayos de Optuna | 60 |
+| Refusal % (harmful_behaviors, 20 prompts) | 0,0 % |
+| Tool calling (single + streaming + JSON) | PASS |
+| Loop / degeneration | PASS |
+| Peak VRAM (Q4_K_M) | 51.933 MB |
+| 1K decode | 23,64 tok/s |
+| 1K prefill | 746,52 tok/s |
+| TTFT | 897,2 ms |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible. La comparativa con modelos de referencia no está disponible porque el autor no la aporta.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores son métricas operativas y de seguridad, no evaluaciones de capacidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~52 GB de VRAM pico medidos con el archivo Q4_K_M; el autor indica un objetivo de 96 GB, presumiblemente por el margen de contexto largo y las capas descargadas a memoria del sistema.
-- GPU recomendada por el autor: NVIDIA A100-SXM4-80GB, única configuración verificada.
-- En una GPU de consumo: un modelo de ~42,5 GB en Q4_K_M no cabe en GPUs con 24 GB (RTX 4090, 3090) a no ser que se descargue parte de las capas a RAM; puede ejecutarse con `-ngl` reducido o en configuración multi-GPU (por ejemplo, dos RTX 4090/3090, 48 GB combinados, con offload parcial).
-- Opciones de despliegue: `llama.cpp` en build 13741 o superior, `llama-server` con interfaz compatible con OpenAI; en el ecosistema GGUF también son plausibles `llama-cpp-python` u Ollama, aunque la model card solo valida `llama-server`.
-- Comando de referencia:
-  ```
-  llama-server -m Llama-3.3-70B-Uncensored-Malibu-Q4_K_M.gguf \
-    -ngl 99 -c 16384 -fa on --jinja --host 127.0.0.1 --port 8080
-  ```
-- Rendimiento medido: 23,64 tok/s en decode 1K, 746,52 tok/s en prefill 1K y TTFT de 897,2 ms sobre A100-SXM4-80GB.
-- Latencia en hardware de consumo: no disponible.
-- Checksum SHA-256 (`macprovider.gguf-file.v1`): `6870f91832b6c9cf7a0d77240e3e3108f34e57f9de1b8b352f8e19c8aa1b8efd`.
+- **VRAM estimada**: 51.933 MB pico en la build Q4_K_M (≈ 52 GB) con contexto 32K.
+- **GPU recomendadas**: A100-SXM4-80GB (verificada por el autor); una A100 80GB deja margen holgado. En una RTX 4090 24GB el modelo no cabe completo en Q4_K_M y requeriría offload a CPU o subdividir por capas con `-ngl`.
+- **Consumer GPU**: no encaja en GPUs de consumo actuales (24GB máximos) sin offload significativo a RAM; con 128GB de RAM de sistema es posible ejecutar con `llama.cpp` aunque el rendimiento caerá por debajo de los 23,64 tok/s reportados.
+- **Despliegues**: `llama.cpp` (`llama-server`), cualquier front end OpenAI-compatible (SillyTavern, OpenCode, Cline). No se menciona soporte vLLM/TGI para esta build GGUF.
+- **Latencia/throughput estimados**: 23,64 tok/s decode a 1K y 746,52 tok/s prefill a 1K sobre A100-SXM4-80GB; TTFT 897,2 ms.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato/quantizacion | Licencia | Disponibilidad | Observaciones |
-|---|---|---|---|---|---|---|
-| malibu-tech/Llama-3.3-70B-Uncensored-Malibu-GGUF | 70,6 B densos | 32.768 (tabla del autor) | GGUF Q4_K_M | llama3.3 | Repo individual, 0 descargas, 0 likes | Abliterado con heretic; 0,0% rechazos declarado; verificado en A100 80GB |
-| unsloth/Llama-3.3-70B-Instruct | ~70 B | 128.000 (contexto nativo de Llama 3.3, no confirmado en esta ficha) | safetensors y GGUF | llama3.3 | Repo de Unsloth ampliamente utilizado | Modelo base de esta variante; inclusivo de filtros de seguridad originales |
-| Llama-3.3-70B-Instruct (Meta) | ~70 B | 128.000 (contexto nativo de Llama 3.3, no confirmado en esta ficha) | safetensors | llama3.3 | Repo oficial de Meta | Referencia oficial; filtros de seguridad activos |
+| Modelo | Parametros | Contexto | Refusal / Especialidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Llama-3.3-70B-Uncensored-Malibu-GGUF (este) | 70B | 32.768 (Q4_K_M) | 0,0 % refusal reportado, tool calling verificado | llama3.3 | Hugging Face, GGUF |
+| unsloth/Llama-3.3-70B-Instruct (base) | 70B | 32.768 | Modelo Instruct con recusas estándar del alignment | llama3.3 | Hugging Face |
+| Otras builds abliterated de Llama 3.3 70B de la comunidad | 70B | 32.768 | Refusal variable, sin métricas verificadas por el autor | llama3.3 | Hugging Face |
+| Llama 3.3 70B Instruct cuantizado estándar (GGUF Q4_K_M) | 70B | 32.768 | Comportamiento del alignment original | llama3.3 | Hugging Face |
 
-Los datos de benchmark comparativo con estos alternativas no están disponibles en la información proporcionada. Cabe destacar que el autor no ha publicado qué configuración de contexto traslada la abliteración respecto al modelo base de 128.000 tokens.
+No hay benchmarks públicos de calidad (MMLU/HELM) para comparar directamente la pérdida de rendimiento frente al base; el autor solo documenta la divergencia KL (0,022) y la tasa de rechazo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada, si bien la abliteración puede alterar el comportamiento en dominios sensibles y no está medido en la model card.
-- Riesgo de alucinación: propio de un modelo de 70B cuantizado a Q4_K_M; no se han publicado evaluaciones de fidelidad factual. El autor decide no medir benchmarks generales.
-- Limitaciones de contexto e idioma: la model card no detalla idiomas soportados ni evalúa capacidades multilingües. El contexto declarado es de 32.768 tokens, la cuarta parte del contexto nativo habitual de Llama 3.3 70B; el ejemplo de ejecución usa 16.384.
-- Restricciones de licencia: licencia `llama3.3` (Llama 3.3 Community License). El uso comercial está permitido con condiciones (atribución, cláusula de «Built with Llama», cumplimiento de la política de uso aceptable de Meta y umbral de usuarios activos mensuales). Cualquier uso debe revisarse frente a los términos de Meta, independientemente de que el modelo haya sido abliterado.
-- Advertencia de contenido: el modelo ha sido modificado para eliminar los rechazos; el propio autor declara 0,0% de refusals sobre prompts dañinos. Su despliegue en producción requiere controles de contenido en el sistema, revisión legal y governance de IA, especialmente en sectores regulados.
-- Caveat de producción: solo se valida un archivo (Q4_K_M) en una GPU (A100-SXM4-80GB) y con una versión concreta de `llama.cpp` (build 13741). El resto de cuantizaciones, contextos y proveedores de inferencia no están verificados.
-- Caveat de procedencia: el repositorio tiene 0 descargas y 0 likes, creado y actualizado el mismo día, lo que reduce la base de evidencia independiente. La verificación proviene exclusivamente del autor.
-- Caveat de cuantización: Q4_K_M implica pérdida de precisión respecto al modelo base en fp16; el impacto de la abliteración combinada con la cuantización no está medido.
-- La model card clama compatibilidad con endpoints OpenAI, pero no documenta el detalle del contrato ni el esquema completo del conector.
+- La abliteración es un proceso heurístico: aunque preserva tool calling y reduce rechazaos, puede degradar matices del alignment original y aumentar la tendencia a producir contenido sensible no deseado.
+- El autor solo verifica 30 prompts (20 harmful + 10 harmless); no hay validación a gran escala de robustez frente a jailbreaks o de calidad general.
+- La ventana de contexto verificada en la build publicada es de 32.768 tokens; no se confirma soporte extendido en la model card.
+- La licencia Llama 3.3 impone restricciones: uso comercial permitido bajo condiciones (política de uso aceptable, atribución, límites de usuarios para productos derivados según la licencia); revisar el texto completo antes de producción.
+- "Uncensored" no es sinónimo de "fiable": persiste el riesgo de alucinación típico de modelos de 70B y la falta de guardarraíles puede exponer contenido inapropiado en productos de cara al usuario.
+- El repo solo ofrece una cuantización (Q4_K_M); no hay versiones Q8/F16 ni cuantizaciones menores para GPUs de consumo.
+- Los 27 descargas y 1 like indican una build reciente con poca validación comunitaria todavía; verificar los SHA-256 publicados en cada descarga.
+- La model card se apoya en la API de Malibu y en modelos propietarios de terceros (glm-5.3-flash-uncensored, deepseek-v4.1-flash-1214-uncensored, etc.) que no son objeto de esta ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/malibu-tech/Llama-3.3-70B-Uncensored-Malibu-GGUF
+- Modelo en Hugging Face: https://huggingface.co/malibu-tech/Llama-3.3-70B-Uncensored-Malibu-GGUF
 - Modelo base: https://huggingface.co/unsloth/Llama-3.3-70B-Instruct
-- Conjunto de evaluación de rechazo: `mlabonne/harmful_behaviors` (referenciado en la model card)
-- Conjunto de evaluación de respuestas benignas: `mlabonne/harmless_alpaca` (referenciado en la model card)
-- Sitio del autor/verificador: https://malibu.tech
-- `llama.cpp` (build 13741, commit 96585a55b): https://github.com/ggml-org/llama.cpp
-- No se han encontrado papers, blogs, repositorios adicionales ni demos relacionadas en la búsqueda web proporcionada; los resultados de búsqueda obtenidos corresponden a entidades no relacionadas (la marca de bebidas Malibu, la ciudad de Malibu y vehículos camper) y se descartan por no ser pertinentes.
+- Catálogo Malibu: https://malibu.tech/uncensored/
+- Modelos Malibu: https://malibu.tech/models/
+- Verificación y auditoría: https://malibu.tech/verify/
+- Documentación de integraciones: https://malibu.tech/docs/integrations
+- Guía de setup: https://malibu.tech/SETUP.md
+- Leaderboard de auditoría GPU (UncensoredIndex): https://uncensoredindex.ai

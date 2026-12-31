@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Qwen2.5-Coder-1.5B-Instruct-AWQ-GPTQ es una copia cuantizada a 4 bits del modelo Qwen/Qwen2.5-Coder-1.5B-Instruct, publicado por Saraswati Systems LLP. El modelo original es de Alibaba Cloud; Saraswati Systems se limita a convertir las capas lineales de los 28 bloques transformer a enteros de 4 bits mediante un cuantizador propio que combina escalado sensible a activaciones al estilo AWQ con redondeo GPTQ. No se ha reentrenado ni ajustado nada: arquitectura, tokenizador y entrenamiento son los del modelo base.
+Qwen2.5-Coder-1.5B-Instruct-AWQ-GPTQ es una copia cuantizada a 4 bits del modelo Qwen2.5-Coder-1.5B-Instruct de Alibaba Cloud, publicada por Saraswati Systems LLP. La arquitectura, el entrenamiento y el tokenizador son propiedad de Alibaba; el trabajo de Saraswati Systems consiste exclusivamente en la cuantizacion de las capas lineales de los 28 bloques transformer a enteros de 4 bits mediante un cuantizador propio que combina escalado activation-aware al estilo AWQ con redondeo GPTQ.
 
-El resultado es un checkpoint de 1,61 GB en formato AWQ estándar (quant_method: awq, versión gemm, 4 bits, group size 128, con zero point), con nombres, tipos y formas de tensor idénticos a los de Qwen/Qwen2.5-Coder-1.5B-Instruct-AWQ, por lo que cualquier cargador compatible con ese repositorio debería leer este. Es una release de investigación con pruebas limitadas y un conjunto de benchmarks propio, no directamente comparable con los harness oficiales.
+El modelo resuelve el problema de desplegar un modelo de generacion de codigo de 1.500 millones de parametros en entornos con memoria muy limitada: el fichero de pesos ocupa 1,61 GB, lo que permite ejecutarlo en CPU o en GPU de gama baja. Es relevante porque demuestra que una cuantizacion casera puede acercarse e incluso superar ligeramente en algunas tareas al build AWQ oficial de Qwen, manteniendo la compatibilidad de formato con los loaders estandar.
 
-Su relevancia práctica es que permite ejecutar un modelo de código de 1.5B en hardware muy modesto (incluso CPU) con una huella de memoria reducida, manteniendo una distribución de salida cercana a la del modelo sin cuantizar (KL media de 0,0226 nats frente a 0,0388 del AWQ oficial, según las mediciones del autor).
+Se trata de un lanzamiento de investigacion tipo hobby, con pruebas limitadas, orientado a desarrolladores que necesitan un asistente de codigo ligero y desplegable en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen2 (28 bloques transformer), cuantizado a 4 bits en capas lineales |
-| Parametros totales | 1,5B (heredados del modelo base Qwen2.5-Coder-1.5B-Instruct; el recuento de parámetros del repo no está verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | 4 bits AWQ/GPTQ (quant_method: awq, version: gemm, group size 128, con zero point) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (1,61 GB), compatible con transformers y text-generation-inference |
+| Arquitectura | Transformer Qwen2 con 28 bloques (heredada de Qwen2.5-Coder-1.5B-Instruct) |
+| Parametros totales | 1.5B (modelo base); cuantizado a 4 bits |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | 4-bit, formato AWQ (`quant_method: awq`, `version: gemm`, group size 128, con zero point) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (1,61 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen2.5-Coder-1.5B-Instruct: un transformer denso de 28 bloques con tokenizador propio de Qwen. Saraswati Systems no ha modificado la arquitectura ni el entrenamiento; su aportación es exclusivamente la cuantización. Las capas lineales se convierten a enteros de 4 bits con un cuantizador propio que combina escalado sensible a activaciones (estilo AWQ) con redondeo GPTQ, usando group size 128 y zero point. El formato resultante es el AWQ estándar (versión gemm).
+El modelo es una cuantizacion del checkpoint Qwen2.5-Coder-1.5B-Instruct, que emplea una arquitectura transformer Qwen2 de 28 bloques. Saraswati Systems LLP no ha reentrenado ni hecho fine-tuning: ha convertido las capas lineales de esos 28 bloques a enteros de 4 bits con un cuantizador propio que combina escalado activation-aware (estilo AWQ) con redondeo GPTQ. El resultado mantiene los mismos nombres, tipos y formas de tensor que el repositorio oficial Qwen/Qwen2.5-Coder-1.5B-Instruct-AWQ, de modo que cualquier loader compatible con aquel deberia leer este.
 
-No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) en la información proporcionada. El autor indica que el proceso de cuantización se calibró con textos de validación de los mismos datasets usados para evaluar, sin solapamiento entre conjuntos, y que no se dispone de los datos de calibración del AWQ oficial.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base, ya que esos datos pertenecen a Alibaba Cloud y no aparecen en la informacion proporcionada. La innovacion tecnica destacable de esta publicacion es precisamente el metodo de cuantizacion: segun las mediciones del autor, la divergencia KL media respecto al modelo base es de 0,0226 nats frente a 0,0388 del build AWQ oficial, con un 96,0 % de coincidencia en el token top-1 frente al 94,9 % del oficial.
 
 ## Capacidades
 
-- Generación de texto y conversación en formato chat (pipeline text-generation, tag conversational).
-- Generación de código en múltiples lenguajes: los benchmarks del autor cubren Python, C++ y Java.
-- Razonamiento y resolución de problemas de programación (evaluado con MBPP y HumanEval-X).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma del repo.
-- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
-- Compatible con text-generation-inference y endpoints_compatible según los tags del repositorio.
+- Generacion de texto y codigo en ingles, con formato conversacional (chat).
+- Generacion de codigo en Python, C++ y Java, segun los benchmarks reportados (MBPP, MultiPL-E, HumanEval-X).
+- Razonamiento de codigo y resolucion de problemas de programacion en un solo turno.
+- Capacidad conversacional multi-turno (etiqueta `conversational` en los metadatos).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Autocompletado de código en entornos de desarrollo: el modelo puede integrarse en extensiones de editor para sugerir funciones y corregir código en Python, C++ y Java, aprovechando su tamaño reducido para ejecutarse en local con baja latencia.
-- Generación de código en pipelines de integración: puede usarse para producir borradores de tests o parches en flujos automatizados donde no se requiere un modelo grande y se prioriza el coste de inferencia.
-- Asistente de programación en CPU: al ser un checkpoint de 4 bits de 1,61 GB, es viable ejecutarlo en máquinas sin GPU para tareas de generación de código de complejidad media.
-- Educación y aprendizaje de programación: puede explicar fragmentos de código y generar ejemplos en formato chat, útil en entornos docentes con recursos de hardware limitados.
-- Prototipado rápido de aplicaciones de código: permite validar ideas de producto con un modelo ligero antes de escalar a modelos mayores, manteniendo una distribución de salida cercana al modelo base sin cuantizar.
-- Evaluación de técnicas de cuantización: el repositorio incluye métricas de divergencia KL y comparativas frente al AWQ oficial, lo que lo convierte en un caso de estudio para investigadores que analizan el impacto de la cuantización en modelos de código.
-- Despliegue en entornos con memoria restringida: su formato AWQ estándar permite servirlo con text-generation-inference o cargadores compatibles con AWQ en contenedores de poca memoria.
+- Autocompletado de codigo en IDE: el modelo cabe en 1,61 GB de pesos y puede ejecutarse en CPU o GPU de gama baja, lo que lo hace adecuado para asistentes locales de autocompletado en Python, C++ y Java sin depender de la nube.
+- Generacion de funciones y tests unitarios: con prompts en formato chat y temperatura 0, el modelo resuelve problemas de MBPP y HumanEval-X con tasas de acierto comparables al build AWQ oficial (168/257 en MBPP Python), por lo que sirve para generar borradores de funciones y casos de prueba.
+- Prototipado rapido en entornos sin GPU: al cargarse con `transformers` y `gptqmodel` en CPU, permite experimentar con generacion de codigo en portatiles o contenedores sin acelerador.
+- Educacion y aprendizaje de programacion: el modelo puede explicar y generar fragmentos de codigo en ingles en un entorno local, sin coste de API y con licencia Apache 2.0.
+- Integracion en pipelines de generacion de codigo por lotes: su tamano reducido permite procesar muchos prompts en paralelo en una sola GPU consumer, aunque el throughput no esta documentado.
+- Evaluacion de tecnicas de cuantizacion: el repositorio publica metricas de divergencia KL y comparativas frente al build AWQ oficial, por lo que es util como caso de estudio para investigadores que comparan metodos de cuantizacion 4-bit.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por el autor el 2026-12-18 con su propio motor de inferencia en una GPU, con prompt de chat, temperatura 0, máximo 768 tokens nuevos y una muestra por problema (pass@1, problemas resueltos / problemas planteados):
+Resultados de tareas de programacion (pass@1, problemas resueltos / problemas planteados), medidos por el autor con su propio motor de inferencia, prompts en formato chat, temperatura 0 y un maximo de 768 tokens nuevos:
 
-| Benchmark | Lenguaje | Este modelo | AWQ oficial | Base sin cuantizar |
+| Benchmark | Lenguaje | Este modelo | AWQ oficial | Base (sin cuantizar) |
 |---|---|---|---|---|
 | MBPP, split de test sanitizado | Python | 168 / 257 | 162 / 257 | 164 / 257 |
-| MultiPL-E mbpp-cpp | C++ | 207 / 397 | 176 / 397 | 216 / 397 |
-| MultiPL-E mbpp-java | Java | 192 / 331 | 198 / 331 | 193 / 331 |
+| MultiPL-E `mbpp-cpp` | C++ | 207 / 397 | 176 / 397 | 216 / 397 |
+| MultiPL-E `mbpp-java` | Java | 192 / 331 | 198 / 331 | 193 / 331 |
 | HumanEval-X | Python | 116 / 164 | 108 / 164 | 117 / 164 |
 | HumanEval-X | C++ | 71 / 164 | 76 / 164 | 74 / 164 |
 | HumanEval-X | Java | 96 / 164 | 101 / 164 | 105 / 164 |
 
-| Métrica de divergencia respecto al base | Este modelo | AWQ oficial |
-|---|---|---|
-| KL media (nats) | 0,0226 | 0,0388 |
-| KL mediana | 0,0026 | 0,0052 |
-| Mayor divergencia en una posición | 8,83 | 4,29 |
-| Mismo token top-1 que el base | 96,0% | 94,9% |
+Metricas de cercania a la distribucion del modelo base (2.048 posiciones en 64 conversaciones de codigo, 28.067 tokens):
 
-Advertencias del propio autor sobre estas cifras: la mayoría de diferencias están dentro del ruido (en HumanEval-X dos builds del mismo modelo discrepan típicamente en 11 a 23 problemas por lenguaje en ambos sentidos); la ventaja en C++ de MBPP (207 frente a 176) se debe en gran parte a que 60 de las 397 respuestas del AWQ oficial alcanzaron el límite de 768 tokens con bucles de líneas `#include`; y los resultados no son comparables con puntuaciones publicadas porque usan prompts de chat y un ejecutor de tests propio, más estricto en algunos casos (no añade cabeceras C++ omitidas, faltaba Boost en dos problemas y se excluyeron 55 problemas de Java que requieren `javatuples`).
+| Metrica | Este modelo | AWQ oficial |
+|---|---|---|
+| Divergencia KL media (nats) | 0,0226 | 0,0388 |
+| Mediana | 0,0026 | 0,0052 |
+| Mayor divergencia en una posicion | 8,83 | 4,29 |
+| Mismo token top-1 que el base | 96,0 % | 94,9 % |
+
+Advertencias del propio autor sobre estas cifras: una sola ejecucion greedy por celda, sin pass@k ni dispersion entre semillas; la mayoria de diferencias estan dentro del ruido estadistico (en HumanEval-X dos builds del mismo modelo discrepan tipicamente en 11 a 23 problemas por lenguaje, por lo que una brecha neta inferior a 7-9 problemas no es distinguible del azar); la ventaja en MBPP C++ (207 frente a 176) se explica porque 60 de las 397 respuestas del build oficial alcanzaron el limite de 768 tokens con bucles que repiten lineas `#include`; los resultados no son comparables con puntuaciones publicadas porque el harness y los prompts son propios; las celdas del modelo base en HumanEval-X provienen de una sola ejecucion no verificada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo de pesos ocupa 1,61 GB en 4 bits; la VRAM total dependerá del contexto y del runtime, pero el modelo está diseñado para caber en GPUs de gama baja. El autor probó la carga en CPU con torch 2.16.0, transformers 5.27.1, accelerate 1.16.0 y gptqmodel 7.15.0.
-- GPU recomendadas: no disponible en la información proporcionada. Por el tamaño del checkpoint, es razonable esperar que quepa en GPUs consumer de 4 GB o más, aunque el autor no lo confirma.
-- Cabe en consumer GPU: sí, por tamaño de pesos (1,61 GB), aunque no hay confirmación explícita del autor sobre modelos concretos.
-- Opciones de despliegue: transformers (con gptqmodel importado antes de from_pretrained en transformers 5.x), text-generation-inference (tag text-generation-inference) y cualquier cargador compatible con el formato AWQ de Qwen/Qwen2.5-Coder-1.5B-Instruct-AWQ.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia: el fichero de pesos ocupa 1,61 GB en 4 bits; con overhead de activaciones y KV cache, el modelo es desplegable en GPUs con 4 GB o menos de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien funciona en CPU, segun las pruebas del autor con `torch` 2.16.0, `transformers` 5.27.1, `accelerate` 1.16.0 y `gptqmodel` 7.15.0.
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer actuales.
+- Opciones de despliegue: `transformers` con `gptqmodel` (probado por el autor, en CPU); el tag `text-generation-inference` y `endpoints_compatible` sugiere compatibilidad con TGI; vLLM, llama.cpp y Ollama no estan confirmados en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (MBPP Python, pass@1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Saraswati Systems) | 1,5B | No disponible | 4 bits AWQ/GPTQ propio | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| Qwen/Qwen2.5-Coder-1.5B-Instruct-AWQ | 1,5B | No disponible | 4 bits AWQ oficial | Apache 2.0 | Hugging Face (organización Qwen) |
-| Qwen/Qwen2.5-Coder-1.5B-Instruct | 1,5B | No disponible | BF16 sin cuantizar | Apache 2.0 | Hugging Face (organización Qwen) |
+| Este modelo (Saraswati Systems) | 1.5B, 4-bit AWQ/GPTQ | no disponible | 168 / 257 | Apache 2.0 | Hugging Face, 45 descargas |
+| Qwen2.5-Coder-1.5B-Instruct-AWQ (oficial) | 1.5B, 4-bit AWQ | no disponible | 162 / 257 | Apache 2.0 | Hugging Face, organizacion Qwen |
+| Qwen2.5-Coder-1.5B-Instruct (base BF16) | 1.5B, BF16 | no disponible | 164 / 257 | Apache 2.0 | Hugging Face, organizacion Qwen |
 
-En los benchmarks del autor, este modelo y el AWQ oficial obtienen resultados estadísticamente indistinguibles en HumanEval-X y MBPP (Python y Java); la única diferencia notable es la de C++ en MBPP, atribuida a un modo de fallo concreto del AWQ oficial en ese formato de prompt. Frente al base sin cuantizar, este modelo resuelve 9 problemas menos en C++ de MBPP y 9 menos en Java de HumanEval-X, con el resto de celdas dentro de 4 problemas. En divergencia KL respecto al base, este modelo obtiene una media menor que el AWQ oficial (0,0226 frente a 0,0388), aunque con una mayor divergencia máxima en una sola posición (8,83 frente a 4,29).
+El modelo base sin cuantizar ocupa aproximadamente cuatro veces mas memoria que las versiones 4-bit; el build AWQ oficial tiene el respaldo de la organizacion Qwen, mientras que esta version es un lanzamiento de investigacion con pruebas limitadas. En las metricas publicadas por el autor, este modelo supera ligeramente al AWQ oficial en MBPP Python y HumanEval-X Python, y esta por debajo en HumanEval-X C++ y Java, con diferencias mayoritariamente dentro del ruido estadistico.
 
 ## Limitaciones y advertencias
 
-- Release de investigación con poca validación: el propio autor lo describe como una release de hobby con un conjunto pequeño de pruebas y recomienda leer las advertencias antes de confiar en él.
-- Riesgo de alucinación: no se han publicado evaluaciones de alucinación en la información proporcionada; como modelo de código de 1,5B, es esperable que genere APIs o funciones inexistentes.
-- Idiomas: solo inglés según la etiqueta del repositorio; no hay soporte declarado de castellano.
-- Longitud de contexto: no disponible en la información proporcionada; conviene verificarla en el modelo base antes de usarlo en conversaciones largas.
-- Restricciones de licencia: Apache 2.0, permite uso comercial, pero el modelo base es de Alibaba Cloud y la cuantización es de Saraswati Systems; conviene revisar el archivo LICENSE del repositorio.
-- Los benchmarks no son comparables con puntuaciones publicadas: prompts de chat, ejecutor de tests propio y exclusiones de problemas (Boost no instalado, 55 problemas de Java excluidos).
-- La ventaja en C++ de MBPP frente al AWQ oficial está ligada a un modo de fallo específico (límite de 768 tokens con bucles de `#include`) y no debe interpretarse como una ventaja general.
-- La divergencia máxima en una posición frente al base es mayor que la del AWQ oficial (8,83 frente a 4,29), lo que indica que en algunos puntos la cuantización propia se aleja más del modelo original.
-- En transformers 5.x, la ruta de carga AWQ usa gptqmodel, que debe importarse antes de from_pretrained.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
+- Es un lanzamiento de investigacion tipo hobby con pruebas limitadas; el propio autor recomienda leer las advertencias antes de confiar en el modelo.
+- Los benchmarks se midieron con un harness propio y prompts en formato chat, por lo que no son comparables con puntuaciones publicadas de HumanEval-X o MultiPL-E.
+- Una sola ejecucion greedy por celda: no hay pass@k ni dispersion entre semillas, y la mayoria de diferencias frente al AWQ oficial no son estadisticamente significativas.
+- La mayor divergencia en una sola posicion respecto al modelo base es de 8,83 nats, superior a la del build oficial (4,29), lo que indica que la menor KL media no se traduce en una mejora uniforme.
+- Idioma limitado al ingles segun los metadatos; no hay informacion sobre rendimiento en castellano.
+- Riesgo de alucinacion en generacion de codigo: el modelo puede producir bucles repetitivos (el autor documenta respuestas del build oficial atrapadas repitiendo lineas `#include` hasta el limite de tokens).
+- No se dispone de informacion sobre sesgos conocidos, soporte de tool calling ni longitud de contexto maxima.
+- Licencia Apache 2.0: permite uso comercial, pero al tratarse de una cuantizacion no verificada por el autor original, conviene validar el comportamiento en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/saraswatisystems/Qwen2.5-Coder-1.5B-Instruct-AWQ-GPTQ
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
-- AWQ oficial de referencia: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-AWQ
+- Build AWQ oficial de Qwen: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-AWQ
 - Licencia: https://huggingface.co/saraswatisystems/Qwen2.5-Coder-1.5B-Instruct-AWQ-GPTQ/blob/main/LICENSE
 - Paper referenciado (arXiv:2409.12186): https://arxiv.org/abs/2409.12186

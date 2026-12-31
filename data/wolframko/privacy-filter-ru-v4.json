@@ -5,7 +5,7 @@
   "author": "wolframko",
   "url": "https://huggingface.co/wolframko/privacy-filter-ru-v4",
   "created_at": "2026-12-08T20:51:23.000Z",
-  "updated_at": "2026-12-19T21:03:35.000Z",
+  "updated_at": "2026-12-31T09:12:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

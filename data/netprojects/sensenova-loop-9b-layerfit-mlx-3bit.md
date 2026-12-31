@@ -2,103 +2,102 @@
 
 ## Resumen
 
-SenseNova-Loop-9B-LayerFit-MLX-3bit es una cuantizacion de 3 bits del modelo SenseNova-Loop-9B de SenseNova, empaquetada en formato MLX para su ejecucion en Apple Silicon. La publica el usuario netprojects (NetProjects, Paris Michalas) como build derivado del modelo base, no como modelo original. El modelo base es un transformer con bucles (looped transformer) de aproximadamente 8.960 millones de parametros, orientado a generacion de texto y razonamiento, con soporte de modo thinking, entrada de imagen y una cabeza de decodificacion especulativa MTP.
+SenseNova-Loop-9B-LayerFit-MLX-3bit es una cuantización de 3 bits del modelo de razonamiento SenseNova-Loop-9B de SenseNova, empaquetada para Apple Silicon con el formato MLX. La conversión la firma NetProjects (Paris Michalas) y emplea LayerFit, una receta de búsqueda por capa que reparte el presupuesto de bits donde más impacto tiene, en lugar de aplicar la misma precisión a todas las capas. El resultado ocupa 5,3 GB en disco y mantiene en coma flotante las normas, los routers de bucle, la torre de visión y la cabeza MTP de borrador.
 
-La innovacion de esta build es LayerFit, una busqueda de precision mixta por capa que reparte el presupuesto de bits donde mas impacta (attention, bloques de linear-attention, MLP de cada capa, embeddings y cabeza de salida), en lugar de aplicar 3 bits uniformes. Segun el autor, con el mismo tamano en disco mejora la fidelidad respecto a una cuantizacion estandar de 3 bits: 80,3 % de acuerdo top-1 con bf16 frente a 72,5 %, y una divergencia KL de 0,2791 frente a 0,5978.
+El modelo base es un transformer con bucles («looped transformer») de 9.000 millones de parámetros, orientado a razonamiento y conversación, con entrada de imagen y decodificación especulativa mediante cabeza MTP. La versión cuantizada conserva esas capacidades y añade un modo de razonamiento opcional mediante etiquetas think, que se activa con `enable_thinking=True` en la plantilla de chat.
 
-Es relevante porque permite ejecutar un modelo de razonamiento de ~9B con capacidades multimodales en un Mac con 8-16 GB de memoria unificada, ocupando 5,3 GB en disco. La licencia es Apache-2.0, heredada del modelo base.
+Su relevancia práctica está en que permite ejecutar un modelo de 9B con visión en Mac con 8-16 GB de memoria unificada, cuando las builds bf16 o de 8 bits no caben en esos equipos. El autor publica además que, a igual tamaño, LayerFit 3-bit mejora la concordancia Top-1 con bf16 del 72,5 % al 80,3 % y reduce el error KL un 53 % frente a una cuantización 3-bit estándar de su propio banco de pruebas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer (sensenova_loop) con atencion y bloques de linear-attention; base Qwen3.5 segun tags; incluye torre de vision y cabeza MTP |
-| Parametros totales | 8.956.949.376 (~8,96B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3 bits con precision mixta por capa (LayerFit); builds alternativas del mismo autor en 4, 6, 8 bits y bf16 |
-| Idiomas soportados | no disponible (la model card menciona pasajes multilingues en el harness de evaluacion, sin listado) |
+| Arquitectura | Transformer con bucles (looped transformer), atención lineal y lineal completa, con torre de visión y cabeza MTP (según etiquetas y model card) |
+| Parametros totales | 9B (según el nombre del modelo base; recuento no verificado) |
+| Parametros activos | No disponible (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 3 bits mixta por capa (LayerFit); existen builds 4-bit, 6-bit, 8-bit y bf16 del mismo autor |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), repo de 5,4 GB; vision.safetensors en bfloat16; normas y routers de bucle en float32 |
+| Formato de pesos | safetensors en formato MLX (librería `mlx`), más `vision.safetensors` en bfloat16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con bucles: un conjunto de capas se reutiliza en varias pasadas, lo que aumenta la profundidad efectiva de computo sin multiplicar los parametros. Combina atencion estandar con bloques de linear-attention, e incorpora una torre de vision para entrada de imagenes y una cabeza MTP (multi-token prediction) que actua como borrador para decodificacion especulativa. Los tags indican linaje Qwen3.5 y el identificador interno sensenova_loop.
+El modelo base, `sensenova/SenseNova-Loop-9B`, es un transformer con bucles: un bloque de capas se aplica repetidamente bajo el control de routers, lo que aumenta la profundidad efectiva de cómputo sin incrementar el número de parámetros. Las etiquetas del repositorio citan «mhc» y «qwen3_5», y la model card menciona atención clásica y bloques de atención lineal en distintas capas, además de una torre de visión y una cabeza MTP para decodificación especulativa.
 
-Esta build concreta no entrena pesos nuevos: convierte el modelo base a MLX aplicando LayerFit. El autor mide la sensibilidad de cada componente (attention, linear-attention, MLP por capa, embeddings y cabeza de salida) a baja precision y asigna bits de forma no uniforme bajo un presupuesto de tamano fijo. Normas, routers de bucle, torre de vision y cabeza MTP se mantienen sin cuantizar (float32 o bfloat16). La receta exacta esta en `layerfit-recipe.json`. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni etapas de RLHF/DPO del modelo base en la informacion proporcionada.
+Sobre el entrenamiento no hay datos en la información disponible: no se indica número de tokens, composición del dataset ni si se usó RLHF o DPO. La capa de cuantización sí está documentada: LayerFit mide la degradación de cada componente (atención, bloques de atención lineal, MLP de cada capa, embeddings y cabeza de salida) a baja precisión y redistribuye el presupuesto de bits con un tamaño total fijo. La receta exacta se publica en `layerfit-recipe.json`, y las normas en float32, los routers de bucle, la torre de visión y la cabeza MTP se mantienen sin cuantizar.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo thinking activable (`enable_thinking=True`) o desactivable.
-- Entrada de imagen (vision): descripcion y analisis de imagenes, con multiples imagenes por peticion mediante `--image` repetido; limite por defecto de ~1 megapixel por imagen (hasta 16,7 MP con `--max-pixels 0`, a costa de mucha mas memoria).
-- Decodificacion especulativa mediante cabeza MTP (requiere el runtime sensenova-loop-mlx).
-- Conversacion multi-turno con plantilla de chat (`apply_chat_template`).
-- Capacidades multilingues: no disponibles de forma detallada; el autor menciona evaluacion con pasajes en varios idiomas.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el modo thinking sugiere razonamiento extendido, sin confirmacion de integracion con frameworks de agentes.
+- Generación de texto y conversación multi-turno con plantilla de chat.
+- Modo de razonamiento opcional mediante etiquetas think, activable con `enable_thinking=True`; desactivado por defecto en el ejemplo de la model card.
+- Entrada de imagen: la torre de visión acepta una o varias imágenes por petición mediante `scripts/generate_vision.py` del runtime `sensenova-loop-mlx` v0.3.0, con límite por defecto de unos 1 megapíxel por imagen y hasta 16,7 MP configurable.
+- Decodificación especulativa con la cabeza MTP incluida en los pesos, aunque solo accesible a través del runtime citado y no de `mlx_lm.server`.
+- Capacidades multilingües: no documentadas; el banco de pruebas menciona pasajes retenidos en varios idiomas, pero no se enumeran idiomas soportados.
+- Código, matemáticas y tool calling: no documentados explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Asistente local en Mac: ejecutar un modelo de razonamiento de ~9B en un portatil con 16 GB de memoria unificada usando `mlx_lm.server`, sin GPU dedicada ni conexion a la nube.
-- Analisis de imagenes en local: descripcion o extraccion de informacion de fotografias y capturas mediante la torre de vision, util para prototipos de vision-lenguaje con privacidad de datos.
-- Razonamiento con modo thinking para tareas de matematicas y logica: activar `enable_thinking=True` en problemas que requieren cadena de razonamiento, con la opcion de desactivarlo para respuestas rapidas.
-- Generacion de texto conversacional en prototipos: usar la plantilla de chat para construir chatbots de demostracion con contexto multi-turno.
-- Evaluacion e investigacion de cuantizacion: comparar esta build LayerFit de 3 bits con las de 4, 6 y 8 bits del mismo autor para estudiar el compromiso entre tamano y calidad en Apple Silicon.
-- Desarrollo offline en entornos con recursos limitados: desplegar el modelo con llama.cpp/Ollama no aplica (formato MLX), pero `mlx_lm.server` permite montar un endpoint local compatible con clientes HTTP para pruebas de integracion.
-- Experimentacion con decodificacion especulativa: usar la cabeza MTP a traves del runtime sensenova-loop-mlx para medir aceleracion de generacion en hardware Apple.
+- Asistente local en MacBook con 16 GB de memoria unificada: la build de 5,3 GB deja margen para sistema, contexto y caché KV, y se sirve con `mlx_lm.server` exponiendo una API compatible con OpenAI para clientes locales.
+- Chat con análisis de imagen: el runtime v0.3.0 permite pasar una o varias fotos a `scripts/generate_vision.py` para describir escenas, leer documentos fotografiados o resumir capturas, manteniendo la torre de visión en bf16.
+- Procesamiento por lotes sin GPU: un script sobre `mlx_lm.generate` puede clasificar, resumir o reescribir documentos por lotes en Apple Silicon sin depender de CUDA ni de servicios en la nube.
+- Razonamiento con presupuesto de cómputo controlado: activando el modo de pensamiento para tareas de matemáticas o lógica y desactivándolo para respuestas cortas, usando el mismo modelo y el mismo archivo de pesos.
+- Prototipado de agentes con decodificación especulativa: la cabeza MTP incluida permite experimentar con generación acelerada en el runtime `sensenova-loop-mlx`, útil para evaluar el coste de razonamiento antes de pasar a producción.
+- Entorno con memoria muy ajustada (8 GB): el autor indica que la build 3-bit entra en 8 GB «tight», lo que permite demos y pruebas de concepto en Mac con 8 GB, aceptando pérdida de precisión en capas críticas.
+- Evaluación comparativa de cuantizaciones: para equipos que quieran medir el impacto de LayerFit frente a una cuantización uniforme, el repositorio publica la receta y los números de referencia de su propio banco de pruebas.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (harness propio: pesos del modelo de lenguaje frente a su build bf16, pasajes reservados en varios idiomas, GSM8K con thinking desactivado, medido en un MacBook Pro M5 Max el 27 de noviembre de 2026):
+Datos publicados por el autor de la cuantización, medidos el 27 de noviembre de 2026 en un MacBook Pro M5 Max, comparando pesos de lenguaje frente a su build bf16, pasajes retenidos en varios idiomas y GSM8K con el modo de pensamiento desactivado (30 preguntas):
 
-| Metrica | 3 bits estandar | LayerFit 3 bits |
+| Prueba | 3-bit estándar | LayerFit 3-bit |
 |---|---|---|
-| Acuerdo top-1 con bf16 | 72,5 % | 80,3 % |
-| Divergencia KL | 0,5978 | 0,2791 (53 % menor) |
-| GSM8K (30 problemas) | 27/30 | 29/30 |
+| Concordancia Top-1 con bf16 | 72,5 % | 80,3 % |
+| Error KL | 0,5978 | 0,2791 (53 % menor) |
+| GSM8K (30 preguntas) | 27/30 | 29/30 |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, etc.) del modelo base ni de esta build.
+La comparación es frente a una cuantización 3-bit estándar creada por el propio autor para la prueba; no se publica una build 3-bit estándar. No hay datos de benchmarks del modelo base ni comparaciones con modelos de terceros en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria: 5,3 GB en disco; el autor sugiere 8 GB de memoria unificada (ajustado) o 16 GB en Mac.
-- Hardware: exclusivamente Apple Silicon (MLX). Probado en un MacBook Pro M5 Max.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicables; el formato MLX no esta pensado para CUDA.
-- Cabe en Mac consumer con 8 GB (ajustado) y con holgura en 16 GB.
-- Despliegue: `mlx-lm >= 0.32` con Python 3.11 o superior; `mlx_lm.load` y `mlx_lm.server` para el modelo de texto; runtime sensenova-loop-mlx v0.3.0 para vision y decodificacion MTP. No compatible con vLLM, TGI, llama.cpp ni Ollama.
+- Memoria en disco: 5,3 GB (el repositorio ocupa 5,4 GB).
+- Memoria unificada sugerida por el autor: 8 GB (justo) o 16 GB; la build 4-bit indica 16 GB.
+- Plataforma: Apple Silicon exclusivamente; requiere Python 3.11 o superior y `mlx-lm` 0.32 o superior.
+- Inferencia de texto: `mlx_lm.load` y `mlx_lm.server` con `trust_remote_code=True`.
+- Inferencia con imagen y decodificación MTP: runtime `sensenova-loop-mlx` v0.3.0, más `pillow`; se descarga con `hf download` o clonando el repositorio.
+- VRAM para GPU CUDA (A100, H100, RTX 4090): aplicable; el formato MLX no está pensado para CUDA.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Notas |
-|---|---|---|---|---|---|
-| SenseNova-Loop-9B-LayerFit-MLX-3bit (esta build) | ~8,96B | no disponible | MLX, Apple Silicon | Apache-2.0 | 5,3 GB, vision + MTP |
-| SenseNova-Loop-9B-LayerFit-MLX-4bit | ~8,96B | no disponible | MLX, Apple Silicon | Apache-2.0 | 6,4 GB, 16 GB de memoria sugerida |
-| SenseNova-Loop-9B-MLX-8bit | ~8,96B | no disponible | MLX, Apple Silicon | Apache-2.0 | Mayor tamano, mayor fidelidad |
-| sensenova/SenseNova-Loop-9B (base) | ~8,96B | no disponible | safetensors (bf16) | Apache-2.0 | Modelo original sin cuantizar |
+| Build | Tamano | Memoria de Mac sugerida | Precisión |
+|---|---|---|---|
+| SenseNova-Loop-9B LayerFit MLX 3-bit (esta) | 5,3 GB | 8 GB (justo) o 16 GB | 3 bits mixta |
+| SenseNova-Loop-9B LayerFit MLX 4-bit | 6,4 GB | 16 GB | 4 bits mixta |
+| SenseNova-Loop-9B MLX 6-bit / 8-bit / bf16 | Mayor | No disponible | 6, 8 bits y bf16 |
+| 3-bit estándar del autor (solo banco de pruebas) | Mismo presupuesto | No disponible | 3 bits uniforme |
 
-No se dispone de datos de rendimiento de modelos de otros fabricantes para una comparativa cruzada fiable; no disponible.
+No hay en la información disponible comparaciones con modelos de otras familias o con versiones GGUF del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion agresiva de 3 bits: aunque LayerFit reduce la perdida, sigue habiendo divergencia respecto a bf16 (80,3 % de acuerdo top-1), con riesgo de degradacion en tareas sensibles.
-- La build la publica un tercero (NetProjects), no SenseNova; no hay afiliacion ni garantia del autor original.
-- Solo funciona en Apple Silicon con MLX; no es portable a CUDA ni a stacks habituales de produccion (vLLM, TGI).
-- Vision y decodificacion MTP requieren un runtime externo (sensenova-loop-mlx v0.3.0), lo que anade dependencia y complejidad.
-- El limite por defecto de ~1 megapixel por imagen puede ser insuficiente para documentos densos; subirlo dispara el consumo de memoria.
-- Riesgo de alucinacion inherente a los modelos generativos; no se documentan mitigaciones especificas.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados y longitud de contexto no documentados; verificar antes de usar en produccion multilingue o con contexto largo.
-- Uso comercial permitido por Apache-2.0, pero conviene revisar el NOTICE de conversion y las condiciones del modelo base.
+- La cuantización a 3 bits introduce pérdida de precisión: 80,3 % de concordancia Top-1 con bf16 y 29/30 en GSM8K en el banco del autor, frente a un techo de 30/30 en esa prueba concreta.
+- Solo funciona en Apple Silicon y con `mlx-lm` 0.32 o superior; no es directamente utilizable en CUDA ni en servidores x86 convencionales.
+- La entrada de imagen y la decodificación MTP no están disponibles en `mlx_lm.server`, solo en el runtime `sensenova-loop-mlx` v0.3.0.
+- Cada imagen consume memoria adicional; el límite por defecto es de unos 1 megapíxel y subirlo a 16,7 MP exige mucha más memoria.
+- El idioma y el multilingüismo no están documentados; no se puede asumir un rendimiento concreto en castellano.
+- La model card no detalla sesgos, riesgo de alucinación, longitud de contexto máxima ni datos de entrenamiento.
+- Licencia Apache-2.0, igual que el modelo base; la model card incluye el aviso de que NetProjects no está afiliada a SenseNova, y LayerFit es una marca de NetProjects.
+- Los números de LayerFit proceden de un banco de pruebas propio con 30 preguntas de GSM8K y pasajes retenidos, sin terceros independientes.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/netprojects/SenseNova-Loop-9B-LayerFit-MLX-3bit
+- Repositorio Hugging Face: https://huggingface.co/netprojects/SenseNova-Loop-9B-LayerFit-MLX-3bit
 - Modelo base: https://huggingface.co/sensenova/SenseNova-Loop-9B
-- Build 4 bits: https://huggingface.co/netprojects/SenseNova-Loop-9B-LayerFit-MLX-4bit
-- Build 6 bits: https://huggingface.co/netprojects/SenseNova-Loop-9B-MLX-6bit
-- Build 8 bits: https://huggingface.co/netprojects/SenseNova-Loop-9B-MLX-8bit
+- Build 4-bit: https://huggingface.co/netprojects/SenseNova-Loop-9B-LayerFit-MLX-4bit
+- Build 6-bit: https://huggingface.co/netprojects/SenseNova-Loop-9B-MLX-6bit
+- Build 8-bit: https://huggingface.co/netprojects/SenseNova-Loop-9B-MLX-8bit
 - Build bf16: https://huggingface.co/netprojects/SenseNova-Loop-9B-MLX-bf16
-- Coleccion LayerFit MLX builds: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
-- Runtime sensenova-loop-mlx v0.3.0: https://github.com/internet-projects/sensenova-loop-mlx/releases/tag/v0.3.0
+- Colección de builds LayerFit MLX: https://huggingface.co/collections/netprojects/layerfit-mlx-builds-6b0ad24ace6f450872d036e5
+- Runtime para visión y MTP (v0.3.0): https://github.com/internet-projects/sensenova-loop-mlx/releases/tag/v0.3.0
 - NetProjects: https://netprojects.com

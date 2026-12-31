@@ -2,89 +2,97 @@
 
 ## Resumen
 
-`stdlogits/drowse-web-qwen3-1.7b-instruments` es un paquete de artefactos auxiliares para la aplicación web de interpretabilidad mecánica drowse.ai, construido sobre el modelo Qwen3 de 1,7 mil millones de parámetros. No contiene pesos de un modelo de lenguaje, sino matrices y estadísticas ajustadas sobre las activaciones internas de `stdlogits/drowse-web-qwen3-1.7b` para permitir el análisis de interpretabilidad directamente en el navegador mediante WebGPU.
+`stdlogits/drowse-web-qwen3-1.7b-instruments` es un paquete de artefactos auxiliares (no un checkpoint de Transformers) publicado por el usuario stdlogits para la aplicacion web [drowse.ai](https://drowse.ai), una herramienta de interpretabilidad de modelos que se ejecuta en el navegador mediante WebGPU. Los paquetes se cargan junto al modelo base `stdlogits/drowse-web-qwen3-1.7b` y contienen "lentes" (R lens y S lens) ajustadas sobre las activaciones del modelo Qwen3 de 1.7B, asi como lecturas de neuronas y cabezas de atencion por capa.
 
-El paquete incluye dos "lentes" (R lens y S lens) y un conjunto de "unidades" que describen neuronas y cabezas de atención. Las lentes se ajustaron sobre el corpus FineWeb-Edu (`sample-10BT`, revisión `87f09149`). La R lens interpreta qué tiende a decir el modelo ante un vector concreto; la S lens estima qué tokens de entrada parece haber leído el modelo. El conjunto de unidades asocia lecturas y contrastes por capa a esas lentes y a las estadísticas neutrales del paquete principal.
+El problema que resuelve es el analisis interpretativo en cliente: permitir inspeccionar que dice el modelo, que tokens parece haber "leido" y que neuronas o cabezas contribuyen a una representacion, sin salir del navegador. Las lentes se ajustaron sobre el corpus FineWeb-Edu (`sample-10BT`, revision `87f09149`), y los paquetes almacenan matrices y estadisticas ajustadas, no texto del corpus.
 
-Su relevancia radica en que traslada técnicas de interpretabilidad (lens fitting, análisis de neuronas y cabezas de atención) a un entorno de ejecución en el navegador con WebGPU, sin requerir acceso a un checkpoint tradicional de Transformers. El repositorio ocupa 2,3 GB y su licencia es mixta por componente (`mixed-artifact-licenses`), distinta según el artefacto.
+Es relevante porque ilustra una tendencia de artefactos de interpretabilidad empaquetados como complementos descargables de una aplicacion, con verificacion de integridad por SHA-256 y revisiones inmutables. El repositorio ocupa 4,4 GB, no registra descargas ni "likes", y su licencia es mixta por componente (`mixed-artifact-licenses`), no una licencia unica sobre todo el contenido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (artefactos de interpretabilidad ajustados sobre Qwen3 1.7B; matrices y estadísticas, no pesos de modelo) |
-| Parametros totales | No disponible (el modelo base Qwen3 tiene 1,7B; este repo no contiene pesos) |
-| Parametros activos | No aplica |
+| Arquitectura | No disponible (paquete de artefactos de interpretabilidad para el modelo Qwen3 1.7B; no es un checkpoint con arquitectura propia) |
+| Parametros totales | No disponible para el paquete; modelo base asociado de 1,7B parametros |
+| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | Mixta por componente (`mixed-artifact-licenses`), detallada en LICENSES.md |
-| Formato de pesos | `safetensors` (matrices ajustadas y estadísticas; no es un checkpoint de Transformers) |
+| Licencia | Mixta por componente (`license: other`, nombre `mixed-artifact-licenses`; ver LICENSES.md) |
+| Formato de pesos | Safetensors (matrices ajustadas y estadisticas); artefactos de navegador, no checkpoint de Transformers |
+| Tamano del repositorio | 4,4 GB |
+| Revision inmutable | Los catalogos de drowse.ai fijan cada descarga a una revision inmutable y verifican el SHA-256 de cada fichero |
 
 ## Arquitectura y entrenamiento
 
-El paquete no define una arquitectura de red neuronal propia: es un conjunto de artefactos derivados del modelo base `stdlogits/drowse-web-qwen3-1.7b`. Se compone de dos lentes (R lens y S lens), ajustadas por drowse sobre las activaciones del modelo, y de un paquete de unidades con lecturas y contrastes por capa para neuronas y cabezas de atención. Las unidades están vinculadas a las lentes y a las estadísticas neutrales del paquete principal de drowse.
+El repositorio no contiene un modelo entrenado de extremo a extremo, sino un conjunto de artefactos derivados de las activaciones internas del modelo Qwen3 1.7B. Concretamente incluye dos lentes:
 
-Las lentes y el paquete de unidades se ajustaron sobre FineWeb-Edu (`sample-10BT`, revisión `87f09149`); cada paquete incluye un `ATTRIBUTION.md` con la atribución del corpus y un manifiesto que registra el corpus exacto y su hash. Los paquetes almacenan matrices y estadísticas ajustadas, no texto del corpus. No hay información sobre el proceso de entrenamiento del modelo base ni sobre uso de RLHF o DPO en la documentación proporcionada.
+- **R lens**: lee a que dispone un vector al modelo a decir (proyeccion sobre la direccion de salida esperada).
+- **S lens**: identifica que tokens de entrada parece haber "leido" el modelo en una representacion dada.
+
+Adicionalmente, el paquete **Units** contiene lecturas y contrastes por capa para neuronas individuales y cabezas de atencion, ligados a las lentes anteriores y a las estadisticas neutrales del paquete base.
+
+Las lentes se ajustaron sobre el corpus FineWeb-Edu, muestra `sample-10BT` en la revision `87f09149`. Cada manifiesto registra el corpus exacto y su hash, y cada `ATTRIBUTION.md` acredita la fuente. Los paquetes almacenan matrices y estadisticas ajustadas, no texto del corpus. La distribucion se realiza como artefactos para el navegador (WebGPU) a traves de la aplicacion drowse.ai, no mediante la libreria `transformers`. El autor de drowse es a9lim, y el cliente web esta en `stdlogits/drowse.ai`.
 
 ## Capacidades
 
-- Interpretabilidad mecánica de modelo base: la R lens indica qué tiende a decir el modelo ante un vector de activación; la S lens estima qué tokens de entrada parece haber leído.
-- Análisis de neuronas y cabezas de atención: el paquete de unidades proporciona lecturas y contrastes por capa.
-- Ejecución en navegador: los artefactos están diseñados para cargarse mediante WebGPU a través de drowse.ai.
-- Integridad verificable: la instalación se realiza mediante el catálogo de drowse.ai, que fija cada descarga a una revisión inmutable y verifica el SHA-256 de cada archivo.
-- No es un modelo de generación de texto: no soporta tool calling, agentes, visión, audio ni otras capacidades generativas por sí mismo; estas provienen del modelo base Qwen3 que acompaña al paquete principal.
-- Capacidades multilingües: no disponibles (dependen del modelo base, no descritas para estos artefactos).
+- Lectura de direcciones de salida mediante la R lens: permite inferir que token o atributo inclina una activacion a producir.
+- Identificacion de tokens "leidos" mediante la S lens: aproxima la atribucion de contexto en una representacion interna.
+- Analisis de neuronas y cabezas de atencion por capa mediante el paquete Units, con lecturas y contrastes ligados a las lentes.
+- Ejecucion en navegador con WebGPU a traves de drowse.ai, sin requisito de servidor GPU.
+- Verificacion de integridad: el catalogo fija una revision inmutable del repositorio y comprueba el SHA-256 de cada fichero descargado.
+- No soporta generacion de texto, tool calling, vision ni audio por si mismo; esas capacidades dependen del modelo base `stdlogits/drowse-web-qwen3-1.7b` con el que se usa.
+- No se indica soporte multilingue ni agentes; no disponible.
 
 ## Casos de uso
 
-- Análisis en navegador de decisiones del modelo: un investigador puede inspeccionar, sin salir del navegador con WebGPU, qué tokens de entrada parecen influir en una activación concreta mediante la S lens, útil para depurar comportamientos del modelo Qwen3 1.7B que acompaña al paquete principal.
-- Estudio de neuronas y cabezas de atención: explorar las lecturas y contrastes por capa del paquete de unidades para localizar componentes que responden a patrones concretos, sin necesidad de instrumentar manualmente un entorno Python.
-- Educación en interpretabilidad: visualizar cómo se relacionan vectores de activación con texto esperado mediante la R lens, útil en talleres o material didáctico sobre IA explicable.
-- Auditoría de seguridad en prototipos: combinar la S lens y las unidades para identificar si una activación concreta está asociada a tokens sensibles en entradas de ejemplo, como primer filtro en un análisis de riesgos.
-- Reproducción de análisis con hashes fijados: no depender de dependencias móviles gracias a que el catálogo de drowse.ai fija revisión inmutable y verifica SHA-256 de cada archivo, lo que facilita repetir experimentos.
-- Distribución de artefactos de interpretabilidad en herramientas web: integrar los paquetes en una interfaz web propia mediante drowse.ai para que usuarios finales inspeccionen activaciones sin instalar un stack de Python ni GPU dedicada.
-- Comparación cualitativa entre modelos pequeños: si se dispone de paquetes equivalentes para otros modelos, contrastar cómo se comportan sus neuronas y cabezas en tareas supervisadas, siempre cargando los paquetes correspondientes.
+- Depuracion de atribucion de contexto en el navegador: cargar el paquete base y los "instruments" en drowse.ai para inspeccionar con la S lens que tokens de un prompt parecen haber sido leidos por capas concretas, sin enviar datos a un servidor.
+- Analisis de "intencion de salida" con la R lens: para un vector dado, comprobar a que token dispone a emitir el modelo, util en diagnostico de prompts y estudio de mecanismos.
+- Auditoria de neuronas y cabezas: usar el paquete Units para contrastar activaciones por capa y localizar componentes correlacionados con un comportamiento (por ejemplo, repeticion o alucinacion), con estadisticas neutrales de referencia.
+- Educacion e investigacion reproducible: los manifiestos registran corpus y hash de FineWeb-Edu (`sample-10BT`, `87f09149`), lo que permite reproducir los experimentos de ajuste de lentes y documentar la procedencia.
+- Despliegue interpretativo sin infraestructura: WebGPU en navegador permite ejecutar las lecturas en equipos cliente sin A100/H100, adecuado para demos o talleres.
+- Verificacion de cadena de custodia de artefactos: integrar el catalogo con revisiones inmutables y SHA-256 en un flujo de distribucion para asegurar que los ficheros analizados no han cambiado.
+- Compatibilidad con instalaciones antiguas de drowse.ai: este repositorio se conserva para copias del cliente abiertas antes de mover los paquetes a `packs/` en el repo base, por lo que sirve para mantener reproducibilidad de despliegues existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible como modelo independiente; al ser artefactos de interpretabilidad para drowse en navegador, el requisito real es el del modelo base Qwen3 1.7B junto con el paquete principal de drowse.
-- GPU recomendadas: no disponible; la ejecución es vía WebGPU en navegador, por lo que se requiere un navegador compatible con WebGPU y una GPU que lo soporte.
-- Compatibilidad con GPU de consumo: previsiblemente sí en GPUs con soporte WebGPU razonable, aunque no se proporcionan medidas concretas.
-- Opciones de despliegue: instalación mediante drowse.ai; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, dado que no es un checkpoint de Transformers.
+- No es un modelo para inferencia generativa; requiere ejecutar el modelo base `stdlogits/drowse-web-qwen3-1.7b` (1,7B parametros) con drowse.ai via WebGPU.
+- VRAM estimada: no disponible en la informacion proporcionada; depende del formato y cuantizacion del modelo base, no de este paquete (que ocupa 4,4 GB en disco).
+- GPU recomendadas: no disponible; drowse.ai usa WebGPU, por lo que el requisito practico es un navegador compatible con WebGPU y una GPU integrada o discreta con esa capacidad.
+- Cabe en GPU de consumo: si se ejecuta el modelo base en formato para WebGPU, no se documenta un requisito minimo; no disponible.
+- Opciones de despliegue: exclusivamente via drowse.ai (catalogo integrado con verificacion SHA-256). No se documenta vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Naturaleza | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| stdlogits/drowse-web-qwen3-1.7b-instruments | Artefactos de interpretabilidad (lentes y unidades) para Qwen3 1.7B | No aplica (base 1,7B) | No disponible | Mixta por componente | Hugging Face + drowse.ai |
-| stdlogits/drowse-web-qwen3-1.7b | Modelo base y paquete principal de drowse | 1,7B | No disponible | No disponible | Hugging Face + drowse.ai |
-| Qwen3 1.7B (modelo base genérico) | LLM | 1,7B | No disponible en la información proporcionada | No disponible | Hugging Face |
+| Modelo / paquete | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `stdlogits/drowse-web-qwen3-1.7b-instruments` | Paquete de lentes (R/S) y units para interpretabilidad en navegador | No aplica (modelo base 1,7B) | No disponible | Sin benchmarks | Mixta por componente | Solo via drowse.ai; 0 descargas |
+| `stdlogits/drowse-web-qwen3-1.7b` | Modelo base web (Qwen3 1,7B adaptado para WebGPU) | 1,7B | No disponible | Sin benchmarks | No disponible | Hugging Face / drowse.ai |
+| Modelos Qwen3 1.7B estandar | Modelo generativo de texto | 1,7B | No disponible | No disponible | No disponible | Hugging Face / librerias de inferencia |
 
-No se dispone de otros paquetes de interpretabilidad equivalentes comparables en la información suministrada.
+No se dispone de mas datos sobre alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no debe usarse como checkpoint de Transformers ni cargarse con AutoModel o autoModelForCausalLM; es un paquete de artefactos para drowse.
-- Requiere el ecosistema drowse: la instalación debe hacerse mediante drowse.ai, que fija revisión inmutable y verifica SHA-256; fuera de ese flujo no hay garantía de uso correcto.
-- Dependencia del navegador y WebGPU: la ejecución requiere un navegador con soporte WebGPU y una GPU compatible; no hay soporte documentado para servidores sin navegador.
-- Licencia mixta: los derechos varían según el componente del repositorio; es imprescindible revisar LICENSES.md antes de uso en producción o redistribución.
-- Sesgos y alucinación: no hay evaluación publicada de sesgos ni de fiabilidad de las interpretaciones; las lentes y unidades son aproximaciones estadísticas ajustadas sobre FineWeb-Edu y pueden no reflejar todos los dominios.
-- Corpus de ajuste limitado: las lentes se ajustaron sobre un subconjunto de FineWeb-Edu (`sample-10BT`), por lo que su comportamiento fuera de dominios cercanos al corpus educativo web no está caracterizado.
-- Idiomas y contexto: no se documentan idiomas soportados ni longitud de contexto; dependen del modelo base y no están verificados para estos artefactos.
-- Ausencia de benchmarks: no hay resultados publicados que permitan estimar calidad, latencia o throughput.
+- No es un checkpoint: no debe cargarse con `transformers`, `vLLM`, `llama.cpp` ni herramientas similares; solo es utilizable a traves de drowse.ai.
+- Las lentes estan ajustadas sobre FineWeb-Edu (`sample-10BT`, revision `87f09149`); su fiabilidad fuera de ese dominio no esta documentada.
+- La rama `Units` depende de las lentes y de las estadisticas neutrales del paquete base, por lo que su validez esta condicionada a usar las versiones correspondientes.
+- Licencia mixta por componente (`mixed-artifact-licenses`): revisar `LICENSES.md` antes de cualquier uso comercial o redistribucion; condiciones aplicables por componente, no una licencia unica.
+- Repositorio legado: el propio autor indica que los paquetes se han movido a `packs/` dentro de `stdlogits/drowse-web-qwen3-1.7b` y que este repositorio permanece para copias antiguas de drowse.ai, por lo que puede quedar sin actualizaciones.
+- Riesgo de interpretacion erronea: las lecturas de lentes y neuronas son aproximaciones; no documentan tasas de error ni validacion empirica en la informacion disponible.
+- No se documentan idiomas, sesgos, ni evaluaciones de alucinacion para este paquete; no disponible.
+- 0 descargas y 0 "likes": no hay evidencia de adopcion ni de verificacion independiente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/stdlogits/drowse-web-qwen3-1.7b-instruments
-- Licencias del repositorio: https://huggingface.co/stdlogits/drowse-web-qwen3-1.7b-instruments/blob/main/LICENSES.md
-- Paquete principal de drowse para Qwen3 1.7B: https://huggingface.co/stdlogits/drowse-web-qwen3-1.7b
-- Aplicación web: https://drowse.ai
-- Repositorio de drowse: https://github.com/stdlogits/drowse
-- Repositorio de drowse.ai: https://github.com/stdlogits/drowse.ai
-- Corpus FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Hugging Face: https://huggingface.co/stdlogits/drowse-web-qwen3-1.7b-instruments
+- Modelo base: https://huggingface.co/stdlogits/drowse-web-qwen3-1.7b
+- Licencias: https://huggingface.co/stdlogits/drowse-web-qwen3-1.7b-instruments/blob/main/LICENSES.md
+- Aplicacion drowse.ai: https://drowse.ai
+- Repositorio del cliente: https://github.com/stdlogits/drowse.ai
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu (muestra `sample-10BT`, revision `87f09149`)

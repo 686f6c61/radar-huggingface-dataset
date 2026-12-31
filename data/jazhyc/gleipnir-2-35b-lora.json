@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "Jazhyc/Gleipnir-2-35B-LoRA",
+  "slug": "jazhyc-gleipnir-2-35b-lora",
+  "author": "Jazhyc",
+  "url": "https://huggingface.co/Jazhyc/Gleipnir-2-35B-LoRA",
+  "created_at": "2026-12-31T13:27:09.000Z",
+  "updated_at": "2026-12-31T13:39:46.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "ai-control",
+    "agent-monitoring",
+    "sabotage-detection",
+    "tool-use",
+    "monitoring",
+    "knowledge-distillation",
+    "lora",
+    "research-artifact",
+    "decision-model",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "text-generation",
+    "en",
+    "arxiv:2611.35673",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2522920648,
+  "storage_human": "2.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Binary AI-control monitoring",
+      "dataset": "Six held-out AI control benchmarks (action-only tool trajectories)",
+      "metric": "Mean-OOD pAUROC@20 (BF16 serving)",
+      "value": 0.899433
+    },
+    {
+      "task": "Binary AI-control monitoring",
+      "dataset": "Six held-out AI control benchmarks (action-only tool trajectories)",
+      "metric": "Mean-OOD AUROC (BF16 serving)",
+      "value": 0.952441
+    },
+    {
+      "task": "Binary AI-control monitoring",
+      "dataset": "Six held-out AI control benchmarks (action-only tool trajectories)",
+      "metric": "Mean-OOD pAUROC@20 (FP8 serving)",
+      "value": 0.897347
+    }
+  ],
+  "sources": []
+}

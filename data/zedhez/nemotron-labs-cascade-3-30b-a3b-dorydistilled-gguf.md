@@ -2,113 +2,95 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B-DoryDistilled-GGUF es una cuantización en formato GGUF (`Q4_K_M`) del modelo Cascade-3-30B-A3B destilado por ZedHez a partir del checkpoint original de NVIDIA. El modelo base es un MoE híbrido de arquitectura `NemotronH` (Mamba-2, GQA sin RoPE y capas MoE) con 31,58 mil millones de parámetros totales y aproximadamente 3 mil millones activos. La versión destilada emplea como profesor a Dory2.0-4B en configuración de 4 bucles recurrentes y se afina sobre problemas verificados de matemáticas de olimpiada y nivel universitario.
+Nemotron-Labs-Cascade-3-30B-A3B-DoryDistilled es una version destilada y cuantizada en GGUF (`Q4_K_M`) del modelo `nvidia/Nemotron-Labs-Cascade-3-30B-A3B`, publicada por el usuario ZedHez. Se trata de un modelo de lenguaje de arquitectura hibrida Mamba-2/MoE con 31,58 mil millones de parametros totales y unos 3.000 millones activos por token, disenado para generacion de texto, razonamiento matematico y programacion agentica. La version DoryDistilled ajusta el modelo base mediante destilacion supervisada a partir del profesor `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16` en modo de 4 bucles (`k=4`), usando 164 soluciones olimpicas verificadas y 841.856 tokens.
 
-La relevancia de esta ficha radica en que ofrece un paquete listo para `llama.cpp` (22,83 GiB en disco para el `Q4_K_M`) que preserva precisión alta en los tensores Mamba-2 y de expertos mediante fallbacks `Q5_0`/`Q8_0`, lo que se traduce en resultados medidos de HumanEval del 81,71 % y MBPP del 75,61 % ejecutados en sandbox. Además, los pesos destilados muestran una mejora de 15,70 puntos en `pass@1` sobre problemas duros de olimpiada respecto al modelo original en la misma cuantización Basalt, y eliminan por completo los cortes por truncamiento por sobrepensamiento (del 26,9 % al 0 %).
+El objetivo concreto de esta variante es reducir el "sobrepensamiento" (overthinking) en problemas matematicos de nivel olimpiada, un comportamiento en el que el Cascade-3 original tiende a superar los 10.000 tokens antes de emitir la respuesta. Segun la model card, la destilacion solo actualiza los pesos densos de las capas 14-37 (699,4 millones de parametros) y no introduce ninguna sobrecarga computacional adicional en tiempo de ejecucion respecto al grafo estandar de `NemotronH`.
 
-El modelo está publicado bajo licencia OpenMDW 1.1 y su uso está orientado a generación de texto con razonamiento matemático y programación agéntica, aunque no se dispone de datos declarados sobre idiomas soportados ni de benchmarks adicionales más allá de los reportados por el autor.
+Es relevante ahora por su empaquetado practico: un unico archivo GGUF de 22,83 GiB ejecutable en `llama.cpp`, compatible con tarjetas de 32 GB para inferencia completa y con tarjetas de 24 GB mediante offload parcial o reparto en dos GPU. El repositorio acumula 418 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NemotronH híbrida: 52 capas (23 Mamba-2, 6 GQA NoPE, 23 MoE) |
-| Parametros totales | 31,58 B (31.577.940.288 según metadatos del Hub) |
-| Parametros activos | Aproximadamente 3 B (MoE con 128 expertos enrutados, top-6, ReLU², más 1 compartido) |
-| Longitud de contexto | Hasta 131.072 tokens (configuración medida con `-c 131072`) |
-| Tipos de cuantizacion | GGUF `Q4_K_M` con fallbacks `Q5_0` y `Q8_0` (6,21 BPW); `ssm_out` en `Q4_K`, `ffn_up_exps` en `Q5_0`, `ffn_down_exps` en `Q8_0`, normas y router en `F32` |
+| Arquitectura | Hibrida `NemotronH` (`nemotron_h_moe`): 52 capas compuestas por 23 Mamba-2, 6 NoPE GQA y 23 MoE |
+| Parametros totales | 31.577.940.288 (~31,58B) |
+| Parametros activos | ~3B por token (MoE con 128 expertos enrutados, top-6, mas 1 compartido) |
+| Longitud de contexto | Hasta 131.072 tokens (configuracion documentada en `llama-server`) |
+| Tipos de cuantizacion | `Q4_K_M` (6,21 BPW, mezcla por tensor: `Q4_K`, `Q5_0`, `Q8_0`, normas y sesgos de router en `F32`) |
 | Idiomas soportados | No disponible |
-| Licencia | OpenMDW 1.1 (campo `license: other`) |
-| Formato de pesos | GGUF (safetensors y NVFP4/MXFP8 disponibles en el paquete Basalt del mismo autor) |
+| Licencia | OpenMDW-1.1 (heredada de NVIDIA Nemotron-Labs-Cascade-3 y Dory2.0) |
+| Formato de pesos | GGUF (tambien existe una variante en formato Basalt de ~18 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `NemotronHForCausalLM`, un transformer híbrido con 52 capas compuestas por 23 capas Mamba-2, 6 capas de atención GQA sin RoPE (NoPE) y 23 capas MoE con 128 expertos enrutados, selección top-6 con activación ReLU² y un experto compartido adicional. Los parámetros totales son 31,58 B y los activos rondan los 3 B, lo que reduce el coste computacional por token en inferencia. El archivo GGUF resultante ocupa 22,83 GiB y utiliza una política de cuantización mixta porque las dimensiones de Mamba-2 y MoE no son múltiplos de 256, lo que obliga a `llama-quantize` a aplicar fallbacks de mayor precisión en `ssm_out`, `ffn_up_exps` y `ffn_down_exps`.
+La arquitectura es un modelo hibrido de estado espacial y atencion: `NemotronHForCausalLM` con 52 capas distribuidas en 23 bloques Mamba-2, 6 capas de atencion GQA sin codificacion posicional (NoPE) y 23 bloques MoE. Cada capa MoE contiene 128 expertos enrutados con seleccion top-6 y un experto compartido. Solo existen 6 capas de atencion con 2 cabezas KV, lo que explica que la cache KV cuantizada a `q8_0` ocupe apenas ~0,4 GB en 131K tokens; el modelo no fue entrenado por el autor de este repositorio, sino que parte del checkpoint de NVIDIA y la destilacion solo toca los pesos densos de las capas 14-37.
 
-El proceso de destilación utilizó como profesor a `NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16` en modo de 4 bucles recurrentes (`k=4`), servido a través del paquete Basalt NVFP4. El entrenamiento se realizó sobre 240 problemas duros de Olimpiada, nivel universitario y competición procedentes de `nvidia/OpenMathReasoning`. No se especifican en la información disponible el número total de tokens de entrenamiento, la composición completa del dataset más allá de esa muestra ni si se aplicó RLHF o DPO. La comparación con el modelo original (sin destilar) se hizo en cuantización Basalt equivalente para aislar el efecto puro de la destilación: `pass@1` sube del 44,72 % al 60,42 %, el techo `pass@N` pasa del 71,67 % (`pass@6`) al 83,33 % (`pass@4`) y la tasa de truncamiento cae del 26,9 % al 0 %, con una reducción del 8,2 % en tokens de salida medios (de 6.949 a 6.380).
+El proceso de destilacion descrito consiste en ajuste supervisado sobre 164 soluciones de problemas olimpicos verificadas (respuesta correcta exacta y sin truncar) generadas por el profesor Dory2.0-4B en modo `k=4`, extraidas de los shards de entrenamiento de `nvidia/OpenMathReasoning`. Se usan 841.856 tokens, 2 epocas, tasa de aprendizaje `1,5e-5` con decaimiento coseno y un anclaje KL de 0,05 contra Cascade-3 base. El entrenamiento requirio 25,4 minutos sobre 2x RTX 5090 + 2x RTX 3090. La model card indica que no hay overhead adicional en runtime por usar exactamente el mismo grafo `NemotronH`, y que los expertos enrutados, embeddings, el bloque de entrada 0-13, el bloque de salida 38-51 y `lm_head` permanecen intactos.
 
 ## Capacidades
 
-- Generación de texto con razonamiento extendido y modo de pensamiento (con etiquetas think) sin restricción de presupuesto en las pruebas reportadas.
-- Resolución de problemas matemáticos de nivel olimpiada y universitario: 60,42 % `pass@1` en 60 problemas duros; 98,00 % en 100 problemas estándar (greedy).
-- Programación con ejecución en sandbox: HumanEval 81,71 % y MBPP 75,61 % en modo greedy.
-- Soporte de codificación agéntica (tag `agentic-coding`), orientado a pipelines multi-paso.
-- Tool calling y razonamiento multi-paso: no se documenta explícitamente en la información disponible.
-- Capacidades multilingües: no disponibles.
-- No se reportan capacidades de visión ni audio.
+- Razonamiento matematico y resolucion de problemas de nivel olimpiada y universitario, con mejora declarada de exactitud en matematica dura.
+- Modo de razonamiento ("thinking") con etiquetas think, configurable mediante `--reasoning-format deepseek` en `llama.cpp` y desactivable con `--reasoning-budget 0` o `enable_thinking: false`.
+- Programacion agentica y generacion de codigo, orientada a flujos con tool calling segun los tags de la model card (`agentic-coding`, `reasoning`).
+- Destilado especificamente para reducir el sobrepensamiento: el modelo base tiende a pasar de 10K tokens en problemas olimpicos, mientras que esta variante finaliza de forma limpia segun su autor.
+- Generacion de texto conversacional para interfaces de chat (`conversational`).
+- Compatibilidad con endpoints: el repositorio esta marcado como `endpoints_compatible`.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Resolución automática de problemas matemáticos de competición: el modelo está afinado con 240 problemas de Olimpiada/College y elimina el truncamiento por sobrepensamiento (0 % de corte en pruebas), por lo que es adecuado para pipelines de evaluación o tutoría matemática con ejecución desatendida.
-- Generación y verificación de código en producción: HumanEval 81,71 % y MBPP 75,61 % en sandbox lo hacen viable para integrar en CI/CD como generador de funciones o corrección de bugs con tests ejecutados automáticamente.
-- Asistente de razonamiento de contexto largo: con ventana de hasta 131.072 tokens y 25,6 GiB de VRAM en RTX 5090, puede gestionar casos de análisis de documentos largos o historiales extensos de conversación.
-- Servicio de inferencia de bajo coste por token: al tener ~3 B de parámetros activos en un MoE y decodificación de 230–240 tok/s por slot en una sola RTX 5090, es apto para despliegues autogestionados con concurrencia (`-np 2`, ~465–470 tok/s agregados).
-- Prototipado local en `llama.cpp`/`llama-server`: el paquete GGUF listo para `llama.cpp` permite levantar una API compatible con OpenAI sin necesidad de reconvertir pesos.
-- Evaluación comparativa de técnicas de destilación: al existir la versión original y la destilada, sirve como banco de pruebas para medir el impacto de la destilación sobre modelos MoE híbridos.
-- Investigación sobre eficiencia de modelos híbridos Mamba-2 + MoE: los fallbacks de cuantización en tensores de estado y expertos permiten estudiar su efecto en la calidad final.
+- Asistencia en problemas de olimpiada matematica: el modelo puede resolver enunciados que requieren razonamiento paso a paso extenso, y la destilacion sobre soluciones verificadas de `OpenMathReasoning` lo hace especialmente adecuado para este dominio.
+- Generacion de codigo en pipelines de CI/CD: al soportar formato de razonamiento y desactivarse el modo think con presupuesto cero, se puede usar como generador rapido de parches y tests en integracion continua.
+- Agentes de programacion multi-paso: los tags `agentic-coding` y la ventana de 131K tokens permiten mantener el estado de una tarea larga con varios archivos y llamadas a herramientas en el contexto.
+- Despliegue en estacion de trabajo local: el archivo GGUF de 22,83 GiB cabe completo en una RTX 5090 o V100 de 32 GB, lo que permite ejecutar el modelo sin conexion en entornos aislados o con datos sensibles.
+- Servicio de chat autohospedado: con `llama-server` y contexto de 131K tokens a cache KV de ~0,4 GB, se puede atender conversaciones multi-turno de documentacion o soporte tecnico en una sola GPU.
+- Tutorizacion academica de matematicas: el ajuste sobre soluciones exactas olimpicas lo hace apropiado para explicar derivaciones largas con correccion verificable del resultado final.
+- Evaluacion comparativa de cuantizaciones: al mantener la misma politica de tipos por tensor que el GGUF oficial de NVIDIA, sirve como referencia para medir el impacto de la cuantizacion `Q4_K_M` frente a BF16 en modelos hibridos Mamba/MoE.
 
 ## Benchmarks y rendimiento
 
-Los datos corresponden a los reportados por el autor en la model card, ejecutados en `llama-server` con una única RTX 5090, `-fa on -ctk q8_0 -ctv q8_0`, `temperature=0.0`, `max_tokens=4096` y presupuesto de razonamiento ilimitado (`--reasoning-budget -1`).
+La model card menciona resultados de benchmarks medidos en 2x RTX 5090, pero la seccion correspondiente aparece truncada en la informacion proporcionada, sin cifras completas de MMLU, HumanEval, GSM8K u otros tests. No se han publicado resultados de benchmarks completos en la informacion disponible.
 
-| Benchmark | Modelo | Resultado |
-|---|---|---|
-| HumanEval `pass@1` (greedy, sandbox) | DoryDistilled GGUF `Q4_K_M` | 81,71 % (134/164) |
-| MBPP clean `pass@1` (greedy, sandbox) | DoryDistilled GGUF `Q4_K_M` | 75,61 % (124/164) |
-| Matemáticas estándar `pass@1` (100 problemas) | DoryDistilled GGUF `Q4_K_M` | 98,00 % (98,98 % sin truncamiento) |
-| Olimpiada `pass@1` (60 problemas, en Basalt) | Original Cascade-3 | 44,72 % |
-| Olimpiada `pass@1` (60 problemas, en Basalt) | DoryDistilled | 60,42 % |
-| Techo `pass@N` (60 problemas, en Basalt) | Original Cascade-3 | 71,67 % (`pass@6`) |
-| Techo `pass@N` (60 problemas, en Basalt) | DoryDistilled | 83,33 % (`pass@4`) |
-| Tasa de truncamiento (60 problemas) | Original Cascade-3 | 26,9 % |
-| Tasa de truncamiento (60 problemas) | DoryDistilled | 0,0 % |
-| Tokens de salida medios | Original Cascade-3 / DoryDistilled | 6.949 / 6.380 (−8,2 %) |
-
-Rendimiento medido en `llama-server` sobre una RTX 5090 con KV `q8_0` y flash attention activo:
-
-| Métrica | Valor |
-|---|---|
-| Velocidad de decodificación por slot (`-np 2`) | ~230–240 tok/s |
-| Rendimiento agregado (2 solicitudes concurrentes) | ~465–470 tok/s |
-| VRAM total con contexto de 131.072 tokens | ~25,6 GiB |
-
-El autor advierte de que hay reejecuciones baseline y pruebas de contexto largo (multi-needle) en curso que ampliarán la matriz de comparación.
+Ademas, la model card cita una mejora cualitativa en "exactitud en matematica dura" y "0% de cortes por sobrepensamiento" sobre el Cascade-3 original, sin percentiles ni metricas numericas verificables en el texto disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en `Q4_K_M`: 22,83 GiB en disco; en la medición del autor con contexto de 131.072 tokens y KV en `q8_0` consume ~25,6 GiB, dejando ~7 GB libres en una RTX 5090 de 32 GB.
-- GPU recomendadas: RTX 5090 (32 GB) es la tarjeta validada por el autor. No hay mediciones publicadas para A100, H100, RTX 4090 u otras.
-- Cabe en GPU de consumo de 32 GB con `-c 131072`; para GPUs de 24 GB (como RTX 4090) no se ha verificado, el archivo de 22,83 GiB deja margen muy ajustado y se desconoce si el contexto completo cabe.
-- Opciones de despliegue: `llama-server`/`llama.cpp` (formato nativo del paquete); el paquete Basalt del mismo autor está orientado a Blackwell con NVFP4/MXFP8 y decodificación especulativa DFlash 2.
-- Latencia y throughput: 230–240 tok/s por slot en decodificación y 465–470 tok/s agregados con dos slots en una RTX 5090, KV `q8_0` y flash attention activado.
+- VRAM estimada: 22,83 GiB de pesos en `Q4_K_M`; cache KV `q8_0` de ~0,4 GB a 131K tokens gracias a las 6 capas de atencion con 2 cabezas KV.
+- GPU de 32 GB (RTX 5090, RTX 5090 Laptop, V100 32 GB): inferencia completa en una sola tarjeta, con `-c 131072` o `--fit off`.
+- GPU de 24 GB (RTX 3090, RTX 4090): es necesario `--fit on --fit-target 1024` para descargar capas o cache a RAM del sistema, o repartir en dos GPU de 24 GB con `-ngl 99 --split-mode layer`.
+- Opciones de despliegue: `llama.cpp` (builds que soporten `nemotron_h_moe`), `llama-server`, `llama-cli`, `llama-quantize`, `convert_hf_to_gguf.py` y Ollama mediante `Modelfile`.
+- Throughput declarado: el pack Basalt equivalente (DFlash 2 con decodificacion especulativa sin perdida) alcanza ~700-1.300 tok/s de decodificacion en RTX 5090; para este GGUF `Q4_K_M` no se proporcionan cifras propias.
+- Latencia: no disponible.
+- Configuracion de muestreo recomendada: `temperature=1.0`, `top_p=0.95`, con `top_k=40` y `min_p=0.05` como alternativas; `temperature=0.0` para evaluacion determinista.
+- Para problemas olimpicos se recomienda `max_tokens` >= 10.240 o ilimitado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Estado | Licencia |
-|---|---|---|---|---|
-| Cascade-3-30B-A3B-DoryDistilled-GGUF (`Q4_K_M`) | 31,58 B totales / ~3 B activos | Hasta 131.072 medido | Disponible en este repo | OpenMDW 1.1 |
-| NVIDIA Cascade-3-30B-A3B (original) | 31,58 B totales / ~3 B activos | No especificado en la información | Disponible en `nvidia/Nemotron-Labs-Cascade-3-30B-A3B` | No especificada en la información |
-| Dory2.0-4B (profesor) | 4 B | No especificado | Disponible en `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16` | No especificada en la información |
-| Cascade-3-30B-A3B-DoryDistilled-Basalt (mismo autor) | 31,58 B totales / ~3 B activos | Igual que GGUF | Disponible | OpenMDW 1.1 |
-
-No se dispone en la información de modelos comparables adicionales en esta categoría de MoE híbrido Mamba-2 de ~30 B.
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Cascade-3-30B-A3B-DoryDistilled (Q4_K_M) | 31,58B totales / ~3B activos | Hasta 131K | GGUF Q4_K_M (22,83 GiB) | OpenMDW-1.1 | Destilado para reducir sobrepensamiento matematico |
+| `nvidia/Nemotron-Labs-Cascade-3-30B-A3B` | 31,58B totales / ~3B activos | No disponible | Pesos originales y GGUF oficial | OpenMDW-1.1 | Modelo base; segun la card, tiende a sobrepensar >10K tokens en olimpiadas |
+| `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16` | 4B | No disponible | BF16 | OpenMDW-1.1 | Profesor usado en la destilacion a `k=4`; mucho menor tamano |
+| Cascade-3-30B-A3B-DoryDistilled-Basalt | 31,58B totales / ~3B activos | No disponible | Basalt (~18 GiB) | OpenMDW-1.1 | Variante con DFlash 2 y decodificacion especulativa (~700-1.300 tok/s en RTX 5090) |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documenta análisis de sesgos en la información.
-- Riesgo de alucinación: inherente a modelos generativos; las métricas presentadas son sobre pruebas aisladas de matemáticas y código, no sobre generación libre.
-- Limitaciones de idioma: los idiomas soportados no están declarados; el entrenamiento descrito se centra en problemas matemáticos y de programación, predominantemente en inglés.
-- Restricciones de licencia: OpenMDW 1.1 (`license: other`); deben revisarse los términos del enlace de licencia antes de uso comercial.
-- Cuantización: el `Q4_K_M` de 22,83 GiB es una cuantización mixta no estándar (fallbacks `Q5_0`/`Q8_0`); el rendimiento comparativo frente a BF16 no está medido en la información disponible.
-- Longitud de contexto real: los 131.072 tokens se han medido como configuración de servidor, pero no se han publicado resultados completos de estrés multi-needle (el autor indica que están en curso).
-- Edad y tracción del repo: creado y actualizado el 28 de diciembre de 2026, con 0 descargas y 0 likes; no es un modelo ampliamente validado por la comunidad.
-- Los datos de benchmark proceden del propio autor; no hay verificación independiente.
+- La destilacion se apoya en solo 164 soluciones olimpicas verificadas y 841.856 tokens, un conjunto muy pequeno; el riesgo de sobreajuste a ese dominio y de degradacion en otras tareas no se documenta.
+- El modelo base `Cascade-3` segun el autor tiene una tendencia documentada al sobrepensamiento en matematica dura; la correccion no se ha verificado con benchmarks publicados en la informacion disponible.
+- Sesgos: al no estar disponibles los idiomas soportados ni datos de composicion del corpus base, no se pueden evaluar sesgos linguisticos o culturales.
+- Riesgo de alucinacion: no hay datos de evaluacion de veracidad o calibracion en la informacion proporcionada.
+- Licencia OpenMDW-1.1: es una licencia de tipo "other" heredada; es necesario revisar sus terminos antes de uso comercial en produccion.
+- La cuantizacion `Q4_K_M` mezcla tipos por tensor (`Q4_K`, `Q5_0`, `Q8_0`), lo que el autor justifica como de mejor precision en Mamba-2 y MoE, pero implica un archivo mas grande que el Q4 denso tipico (~22,8 GiB frente a ~17 GB).
+- Requiere builds de `llama.cpp` con soporte para `nemotron_h_moe`, `--jinja` y formato de razonamiento `deepseek`; versiones antiguas pueden no cargar el modelo correctamente.
+- En tarjetas de 24 GB es necesario usar offload o repartir en dos GPU; un despliegue en una sola GPU de 24 GB sin `--fit` fallara por falta de memoria.
+- No hay informacion de contexto efectivo real ni de rendimiento en idiomas distintos del ingles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ZedHez/Nemotron-Labs-Cascade-3-30B-A3B-DoryDistilled-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/ZedHez/Nemotron-Labs-Cascade-3-30B-A3B-DoryDistilled-GGUF
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Modelo profesor: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Versión Basalt del mismo autor: https://huggingface.co/ZedHez/Nemotron-Labs-Cascade-3-30B-A3B-DoryDistilled-Basalt
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Gráficos de benchmarks del repo: https://huggingface.co/ZedHez/Nemotron-Labs-Cascade-3-30B-A3B-DoryDistilled-GGUF/resolve/main/charts/01_overview_hero.png
+- Profesor Dory2.0: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+- Variante Basalt con decodificacion especulativa: https://huggingface.co/ZedHez/Nemotron-Labs-Cascade-3-30B-A3B-DoryDistilled-Basalt
+- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Dataset de entrenamiento citado: `nvidia/OpenMathReasoning` (sin URL directa en la informacion proporcionada)
+- Imagen de comparativa de benchmarks: https://huggingface.co/ZedHez/Nemotron-Labs-Cascade-3-30B-A3B-DoryDistilled-GGUF/resolve/main/charts/01_overview_hero.png

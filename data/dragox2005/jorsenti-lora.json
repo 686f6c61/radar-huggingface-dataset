@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Dragox2005/JorSenti-LoRA",
+  "slug": "dragox2005-jorsenti-lora",
+  "author": "Dragox2005",
+  "url": "https://huggingface.co/Dragox2005/JorSenti-LoRA",
+  "created_at": "2026-12-31T19:57:42.000Z",
+  "updated_at": "2026-12-31T19:59:17.000Z",
+  "license": "mit-adapter-marbert-terms",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "peft",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "sentiment-analysis",
+    "arabic",
+    "jordanian-arabic",
+    "levantine-arabic",
+    "text-classification",
+    "ar",
+    "base_model:UBC-NLP/MARBERTv2",
+    "base_model:adapter:UBC-NLP/MARBERTv2",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1195748,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": "UBC-NLP/MARBERTv2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

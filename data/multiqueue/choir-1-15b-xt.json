@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Multiqueue/Choir-1.15b-XT",
+  "slug": "multiqueue-choir-1-15b-xt",
+  "author": "Multiqueue",
+  "url": "https://huggingface.co/Multiqueue/Choir-1.15b-XT",
+  "created_at": "2026-12-31T14:55:22.000Z",
+  "updated_at": "2026-12-31T14:55:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "choir",
+    "toroid-transformer",
+    "multi-strand",
+    "xeno-trained",
+    "sae-distillation",
+    "autobrane",
+    "mechinterp",
+    "en",
+    "base_model:Multiqueue/choir-1.15b",
+    "base_model:finetune:Multiqueue/choir-1.15b",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 520212992,
+  "parameters_human": "520.2M",
+  "storage_bytes": 2290716064,
+  "storage_human": "2.3 GB",
+  "context_length": null,
+  "base_model": "Multiqueue/choir-1.15b",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

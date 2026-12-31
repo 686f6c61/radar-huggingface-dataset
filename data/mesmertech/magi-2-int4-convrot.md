@@ -2,92 +2,106 @@
 
 ## Resumen
 
-MAGI-2-INT4-ConvRot es una version cuantizada a INT4 del transformer de difusion audio-video MAGI-2 de Sand AI (482B parametros, 36 capas con bloques de expertos de tipo mixture-of-experts), publicada por el usuario mesmertech. El checkpoint reduce el modelo completo a pesos de 4 bits mediante la tecnica ConvRot (rotacion Hadamard normalizada por grupos de 256 columnas de entrada y escalas FP32 por fila de salida), lo que permite cargar un modelo de esta escala en infraestructura mucho mas modesta que el checkpoint original en BF16.
+MAGI-2-INT4-ConvRot es una cuantizacion no oficial en INT4 con rotacion de canales (ConvRot) del modelo de generacion de video sand-ai/MAGI-2, publicada por el usuario mesmertech el 28 de diciembre de 2026. Se trata de un modelo de difusion de tipo mixture-of-experts (MoE) para generacion de video a partir de texto e imagen, con generacion de audio estereo, que en su version original cuenta con aproximadamente 241.954 millones de parametros segun los metadatos del Hub.
 
-El modelo base es un todo-en-uno de generacion de video (text-to-video e image-to-video) y audio sincronizado, con un pipeline de difusion apoyado en codificadores de texto, VAE de video y audio, y decodificador de video que se distribuyen por separado. La cuantizacion es una modificacion no oficial de Sand AI y conserva la licencia MAGI Model Community License v1.0, que restringe el uso a fines no comerciales salvo licencia escrita aparte.
+La relevancia de esta variante radica en que reduce el peso del transformer a 244,85 GB en disco (228,04 GiB), lo que permite ejecutar un modelo de esa escala en GPU de gama profesional con 96 GB de VRAM, como la RTX PRO 6000 Blackwell, mediante el cargador de streaming de ComfyUI desarrollado por el mismo autor. El modelo incluye ejemplos de video generado con audio estereo y benchmarks de tiempo de ejecucion en escritorio.
 
-Es relevante ahora porque reduce drasticamente la huella de almacenamiento (repo de 197,8 GB frente a reconstruccion BF16 de ~965 GB adicionales) y habilita despliegue en estaciones de trabajo con SSD local mediante el cargador experimental ComfyUI-MAGI2Wrapper. No obstante, la subida esta marcada como en progreso (WIP) y la validacion end-to-end esta pendiente.
+La distribucion se realiza bajo la MAGI Model Community License Agreement v1.0, de uso exclusivamente no comercial, e incorpora restricciones adicionales sobre el uso de las salidas para entrenar o mejorar otros modelos de IA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion audio-video con 36 capas mixture-of-experts |
-| Parametros totales | 482B (modelo completo cuantizado a INT4) |
+| Arquitectura | Transformer de difusion con mixture-of-experts (MoE), segun etiquetas del Hub; detalles de capas no disponibles |
+| Parametros totales | 241.954.287.616 (metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 ConvRot (`convrot_w4a4`): 4 bits por peso con escalas FP32 por fila de salida; tensores FP32 conservados sin cuantizar |
+| Tipos de cuantizacion | INT4 con ConvRot (rotacion de canales); el repositorio referencia NVFP4, W4A8 ConvRot e INT8 ConvRot como variantes separadas |
 | Idiomas soportados | no disponible |
-| Licencia | MAGI Model Community License v1.0 (uso no comercial; comercial con licencia escrita de Sand AI) |
-| Formato de pesos | safetensors cuantizado con tensores `.comfy_quant` (JSON UTF-8) y sufijo `.weight`; reconstruccion BF16/FP32 opcional con `restore_bf16.py` |
+| Licencia | MAGI Model Community License Agreement v1.0 (uso no comercial) |
+| Formato de pesos | safetensors (shards cuantizados con sus escalas), 244,85 GB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el transformer de difusion de MAGI-2 en su configuracion completa de 482B parametros, con 36 capas que incluyen bancos de expertos tridimensionales (mixture-of-experts) con claves `W_gate_up` y `W_down` y eje logico `[expert, output, input]`. Todas las matrices BF16 se cuantizan a INT4 mediante ConvRot, mientras que los tensores FP32 mantienen sus valores originales.
+El modelo base MAGI-2 emplea una arquitectura de difusion con bloques de mezcla de expertos (MoE), orientada a la generacion conjunta de video y audio estereo a partir de texto o imagen. Esta variante sustituye los pesos del transformer por versiones cuantizadas a 4 bits con la tecnica ConvRot (rotacion de canales previa a la cuantizacion), que busca mitigar los valores atipicos en los canales de activacion y reducir la perdida de calidad respecto a la cuantizacion directa. Los shards contienen pesos cuantizados y sus escalas, y los indices de pesos describen los tensores convertidos.
 
-El esquema de cuantizacion empaqueta dos enteros con signo de 4 bits en complemento a dos por byte (columnas de entrada pares en el nibble bajo) y aplica ConvRot, una transformada de Hadamard normalizada sobre grupos de 256 columnas de entrada que es su propia inversa. El wrapper de ComfyUI desempaqueta los pesos y realiza la multiplicacion de matrices en BF16. Los detalles de datos de entrenamiento, composicion del dataset y si hubo RLHF/DPO no estan disponibles en la informacion proporcionada; el autor indica que la cuantizacion es lossy y puede afectar a la calidad.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni innovaciones tecnicas especificas del entrenamiento. La model card indica que la conversion es una modificacion no oficial basada en una revision concreta del repositorio de Sand AI y que no implica respaldo del autor original.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video).
+- Generacion de video a partir de texto (text-to-video) con audio estereo.
 - Generacion de video a partir de imagen (image-to-video).
-- Generacion de audio sincronizado junto con el video.
-- Arquitectura mixture-of-experts en las 36 capas del transformer.
-- Ejecucion en ComfyUI mediante un nodo de carga especifico (ComfyUI-MAGI2Wrapper) con streaming desde SSD local.
-- Soporte de tool calling, agentes, capacidades multilingues o modo de razonamiento: no disponibles en la informacion proporcionada.
+- Generacion de audio estereo integrada en el pipeline de video.
+- Ejecucion de 16 pasos de denoising a 848 x 480 y 12,5 fps en los ejemplos publicados.
+- Integracion con ComfyUI mediante el nodo ComfyUI-MAGI2Wrapper, con flujos de trabajo de ejemplo para T2V e I2V.
+- Soporte de codificador de texto externo: Qwen3.5-27B en BF16 o en GGUF Q4_K_M (16,74 GB).
+- Soporte de carga en streaming para modelos que exceden la VRAM disponible.
+- Capacidades de tool calling, agentes, razonamiento o multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de clips de video con audio sincronizado a partir de prompts de texto, orientada a experimentacion en investigacion y prototipado creativo.
-- Animacion de imagenes estaticas (image-to-video) para pruebas de concepto en estudios de diseno y arte digital.
-- Prototipado de pipelines de difusion audio-video para investigacion academica sobre modelos generativos multimodales.
-- Evaluacion comparativa de tecnicas de cuantizacion (ConvRot a INT4) frente al checkpoint BF16 original de Sand AI mediante `restore_bf16.py`.
-- Demostraciones internas no comerciales en entornos con GPU y SSD local, usando el workflow t2v del wrapper de ComfyUI.
-- Flujos de postproduccion asistida en laboratorios de investigacion con restricciones de licencia no comercial y recursos de almacenamiento limitados (197,8 GB frente a ~965 GB de reconstruccion BF16).
-- Analisis de tolerancia a la degradacion de calidad por cuantizacion en tareas generativas de video y audio dentro de un entorno de validacion controlado.
+- Generacion de clips publicitarios cortos: el modelo produce videos de 5 a 10 segundos con audio estereo a 848 x 480 y 12,5 fps, adecuado para piezas de redes sociales o prototipos de anuncios, siempre que el uso sea no comercial o se obtenga licencia comercial de Sand AI.
+- Prototipado de storyboards animados: a partir de una imagen de referencia (image-to-video), el modelo anima fotogramas clave para previsualizar secuencias antes de una produccion mayor, usando los flujos de trabajo I2V del wrapper de ComfyUI.
+- Generacion de video con audio sincronizado para investigacion en multimodal: el modelo genera video y audio estereo conjuntamente, lo que permite estudiar coherencia audiovisual en pipelines de difusion.
+- Experimentacion academica con modelos MoE cuantizados: al reducir el transformer a 244,85 GB en INT4, universidades y grupos de investigacion con una RTX PRO 6000 Blackwell 96 GB pueden ejecutar un modelo de 241.954 millones de parametros que en BF16 requeriria varias GPU.
+- Evaluacion comparativa de esquemas de cuantizacion: el repositorio publica clips generados con INT4 ConvRot, NVFP4, W4A8 ConvRot e INT8 ConvRot bajo las mismas condiciones (848 x 480, 12,5 fps, 16 pasos), lo que permite comparar calidad y tiempos de denoising en un marco controlado.
+- Integracion en pipelines de ComfyUI para artistas tecnicos: el wrapper ofrece nodos y flujos JSON de ejemplo (t2v.json, i2v.json) que se pueden importar directamente en ComfyUI, con benchmarking documentado en RTX 4090 y RTX 5090 para configuraciones de cache menores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Si se publican tiempos de ejecucion medidos en los ejemplos:
+
+| Clip | Cuantizacion | GPU | Resolucion y fps | Pasos | Tiempo total | Denoising |
+|---|---|---|---|---|---|---|
+| Leviathan (5,2 s) | INT4 ConvRot | RTX PRO 6000 Blackwell 96 GB | 848 x 480, 12,5 fps | 16 | 11 m 57 s | 10 m 12 s |
+| Inside the barrel (5,2 s) | INT4 ConvRot | RTX PRO 6000 Blackwell 96 GB | 848 x 480, 12,5 fps | 16 | 11 m 01 s | 10 m 06 s |
+| Museum escape (10,0 s) | NVFP4 | RTX PRO 6000 Blackwell 96 GB | 848 x 480, 12,5 fps | 16 | 13 m 29 s | 12 m 49 s |
+| Rain courtyard duel (5,2 s) | W4A8 ConvRot | RTX PRO 6000 Blackwell 96 GB | 848 x 480, 12,5 fps | 16 | 8 m 53 s | 8 m 24 s |
+
+Los tiempos incluyen la ejecucion en ComfyUI y excluyen la cola. Los clips de Leviathan e Inside the barrel usan los pesos INT4 ConvRot de este repositorio; el resto son comparativas con otras cuantizaciones. Rain courtyard duel y Tango usaron el codificador Qwen3.5-27B Q4_K_M; los demas, Qwen3.5-27B en BF16.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el checkpoint completo ocupa 197,8 GB en disco (INT4) y el wrapper desempaca y ejecuta en BF16, por lo que el pico de memoria excede ampliamente lo que cabe en una unica GPU de consumo.
-- GPU recomendadas: no disponibles. Por el tamano del modelo (482B), son necesarios aceleradores de clase数据中心 tipo A100/H100 en configuracion multi-GPU para ejecucion completa, aunque no se proporcionan cifras concretas.
-- Cabe en GPU de consumo: no en un unico dispositivo; el diseno del wrapper permite streaming desde SSD local con desempacado progresivo, lo que amortigua el requisito de almacenamiento pero no garantiza ejecucion en GPU de consumo.
-- Opciones de despliegue: ComfyUI con el nodo experimental ComfyUI-MAGI2Wrapper (`--format int4` en el downloader); el ComfyUI estandar y el cargador original de MAGI-2 no soportan este checkpoint empaquetado. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El wrapper realiza la multiplicacion de matrices en BF16 tras desempacar los pesos, lo cual previsiblemente reduce el throughput respecto al checkpoint BF16 original.
-- Almacenamiento: ~197,8 GB para el repo cuantizado; ~965 GB adicionales para una reconstruccion BF16 completa.
+- VRAM estimada: el transformer pesa 244,85 GB en disco en INT4. Con carga en streaming cabe en una GPU de 96 GB (RTX PRO 6000 Blackwell), que es la configuracion usada en todos los ejemplos publicados.
+- GPU recomendadas: RTX PRO 6000 Blackwell 96 GB para ejecucion completa con el wrapper; existen benchmarks de escritorio con RTX 4090 y RTX 5090 usando configuraciones de cache menores, documentados en BENCHMARKS.md del repositorio del wrapper.
+- Cabe en GPU de consumo: solo mediante streaming con cache reducida; no cabe completo en ninguna GPU de consumo actual.
+- Opciones de despliegue: ComfyUI con ComfyUI-MAGI2Wrapper (carga en streaming), flujos de trabajo T2V e I2V incluidos. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de difusion de este tipo.
+- Latencia y throughput: 11 m 01 s a 11 m 57 s por clip de 5,2 segundos a 848 x 480 y 12,5 fps con 16 pasos en RTX PRO 6000 Blackwell 96 GB, incluyendo ejecucion de ComfyUI.
+- Codificador de texto: Qwen3.5-27B en BF16 o GGUF Q4_K_M (16,74 GB), descargable mediante el comando `--text-encoder q4_k_m` del wrapper.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MAGI-2-INT4-ConvRot (mesmertech) | 482B (INT4) | no disponible | Benchmarks no disponibles; validacion end-to-end pendiente | MAGI Model Community License v1.0 (no comercial) | Hugging Face, en progreso (WIP) |
-| MAGI-2 (sand-ai) | 482B | no disponible | Benchmarks no disponibles en esta ficha | MAGI Model Community License v1.0 | Hugging Face, repo oficial |
-| Modelos comparables de video-audio | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MAGI-2-INT4-ConvRot | 241.954 M (metadatos) | INT4 ConvRot | no disponible | MAGI Model Community License (no comercial) | Hugging Face, repo 244,9 GB |
+| MAGI-2-INT4-ConvRot (NVFP4) | no disponible | NVFP4 | no disponible | MAGI Model Community License | Hugging Face (mesmertech), referencia en la model card |
+| MAGI-2-INT4-ConvRot (W4A8 ConvRot) | no disponible | W4A8 ConvRot | no disponible | MAGI Model Community License | Hugging Face (mesmertech), referencia en la model card |
+| MAGI-2-INT4-ConvRot (INT8 ConvRot) | no disponible | INT8 ConvRot | no disponible | MAGI Model Community License | Hugging Face (mesmertech), referencia en la model card |
+| sand-ai/MAGI-2 | no disponible | BF16 (original) | no disponible | MAGI Model Community License | Hugging Face (sand-ai) |
 
-No se dispone de datos de benchmarks ni de modelos equivalentes adicionales en la informacion proporcionada.
+Las variantes cuantizadas del mismo autor permiten comparar calidad y velocidad bajo condiciones identicas. No se dispone de datos de modelos comparables de otros desarrolladores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a INT4 es lossy y puede degradar la calidad del video y del audio generados.
-- La subida esta en progreso (WIP): pueden faltar shards o el indice del checkpoint; no descargar hasta que finalice.
-- Probado solo mediante un wrapper experimental (ComfyUI-MAGI2Wrapper); la validacion end-to-end completa esta pendiente.
-- El ComfyUI estandar y el cargador original de MAGI-2 no soportan este checkpoint empaquetado.
-- Licencia: uso no comercial unicamente sin licencia escrita de Sand AI; cualquier uso comercial, incluida inferencia alojada gratuita, requiere autorizacion.
-- La seccion V.2 de la licencia prohibe usar el modelo o sus salidas para desarrollar o mejorar otros modelos de IA sin autorizacion previa escrita (salvo derivados no comerciales basados en los pesos de MAGI-2).
-- La redistribucion solo puede hacerse bajo la seccion IV, conservando licencia, aviso y atribucion, identificando modificaciones e informando de las restricciones.
-- Es una modificacion no oficial de Sand AI; las referencias a Sand AI no implican respaldo.
-- Sesgos conocidos, riesgos de alucinacion y limitaciones de idioma: no disponibles en la informacion proporcionada.
-- Requiere aproximadamente 965 GB de disco adicionales para la reconstruccion BF16.
+- Licencia no comercial: el uso comercial del modelo o de sus salidas, incluido el uso por o para organizaciones con animo de lucro y la oferta de inferencia alojada a terceros, incluso gratuita, requiere una licencia escrita separada de Sand AI (opensource@sand.ai).
+- La seccion V.2 de la licencia prohibe usar el modelo o sus salidas para desarrollar o mejorar otros modelos de IA sin autorizacion previa por escrito; la excepcion cubre derivados no comerciales basados en los pesos de MAGI-2.
+- La redistribucion solo se permite bajo la seccion IV: conservar la licencia, el aviso y la atribucion, identificar modificaciones e informar a los destinatarios de las mismas restricciones.
+- Se trata de una modificacion no oficial: la cuantizacion INT4 ConvRot puede introducir degradaciones de calidad frente al modelo en BF16, no cuantificadas en la informacion disponible.
+- Riesgo de alucinacion visual y de audio no evaluado en la informacion proporcionada; no hay benchmarks de fidelidad publicados.
+- El modelo no cabe en GPU de consumo sin streaming con cache reducida, y los tiempos de generacion por clip rondan los 9 a 13 minutos incluso en una RTX PRO 6000 Blackwell.
+- Los idiomas soportados no estan documentados.
+- Los ejemplos publicados corresponden a clips de 5,2 y 10,0 segundos; el comportamiento fuera de esas duraciones no esta documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mesmertech/MAGI-2-INT4-ConvRot
+- Repositorio en Hugging Face: https://huggingface.co/mesmertech/MAGI-2-INT4-ConvRot
 - Modelo base: https://huggingface.co/sand-ai/MAGI-2
-- Wrapper ComfyUI: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper
-- Workflow text-to-video: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper/blob/main/examples/t2v.json
-- Workflow image-to-video: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper/blob/main/examples/i2v.json
-- Guia upstream de MAGI-2: https://github.com/SandAI-org/MAGI-2
-- Contacto de licencias: opensource@sand.ai
+- Licencia: https://huggingface.co/mesmertech/MAGI-2-INT4-ConvRot/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/mesmertech/MAGI-2-INT4-ConvRot/blob/main/NOTICE
+- Galeria de ejemplos: https://mesmer.tools/blog/magi-2
+- Wrapper de ComfyUI: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper
+- Flujo T2V: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper/blob/main/examples/t2v.json
+- Flujo I2V: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper/blob/main/examples/i2v.json
+- Benchmarks en escritorio: https://github.com/mesmerlord/ComfyUI-MAGI2Wrapper/blob/main/BENCHMARKS.md
+- Codificador de texto Qwen3.5-27B Q4_K_M: https://huggingface.co/unsloth/Qwen3.5-27B-GGUF/blob/main/Qwen3.5-27B-Q4_K_M.gguf
+- Ejemplo de video Leviathan: https://huggingface.co/mesmertech/MAGI-2-INT4-ConvRot/resolve/main/examples/leviathan.mp4

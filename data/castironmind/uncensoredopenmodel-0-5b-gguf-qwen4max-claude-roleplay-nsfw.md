@@ -2,120 +2,119 @@
 
 ## Resumen
 
-UncensoredOpenModel-0.5b es un modelo de lenguaje causal de tipo Transformer decoder-only denso, entrenado desde cero por el usuario CastIronMind y publicado bajo el identificador CastIronMind/UncensoredOpenModel-0.5b. Cuenta con 485.013.120 parámetros, 21 capas, dimensión oculta de 1024, FFN de 6144 con activación SwiGLU, 16 cabezas de atención y 4 cabezas KV (GQA), con embeddings atados y vocabulario de 32.768 tokens en BPE a nivel de byte. El autor indica que fue entrenado con 50,4 mil millones de tokens en inglés y ruso, y que su contexto es de 1024 tokens.
+UncensoredOpenModel-0.5b es un modelo de lenguaje causal de 485.013.120 parámetros entrenado desde cero por CastIronMind sobre 50.400 millones de tokens en inglés y ruso. Se distribuye en formato GGUF como cuantizaciones del modelo base `CastIronMind/UncensoredOpenModel-0.5b`, pensadas para su ejecución en llama.cpp, Ollama y LM Studio sin dependencias de Python.
 
-La particularidad declarada del modelo es que fue "no censurado desde el primer token": el corpus de preentrenamiento incluye fanfiction, foros, imageboards, libros, código y wikis sin filtrado, y no se aplicó RLHF, DPO, constitución ni ajuste de seguridad en ninguna etapa. Se distribuye aquí como una colección de ficheros GGUF (de IQ2_XS a f16) preparados para llama.cpp, Ollama y LM Studio, orientados a despliegue en dispositivos de borde o entornos con muy pocos recursos. La variante base produce continuación de texto cruda, sin plantilla de chat ni seguimiento de instrucciones.
+El modelo se presenta como una alternativa de tamaño reducido (clase 0.5B) para generación de texto en continuaciones sin plantilla de chat, orientado a escritura creativa y roleplay en el ámbito del fanfiction. Su rasgo diferencial declarado por el autor es que no ha recibido ajuste de seguridad, RLHF, DPO ni filtrado de contenido en ninguna fase: el corpus de preentrenamiento es texto bruto (fanfiction, foros, imageboards, libros, código y wikis) y el modelo reproduce el registro de ese corpus, incluido contenido adulto explícito.
 
-Es relevante ahora por dos motivos: por un lado, es un ejemplo de modelo de ~0,5B entrenado íntegramente desde cero con una colección de cuantizaciones y mediciones de perplejidad publicadas; por otro, su orientación explícita a contenido NSFW y su ausencia total de alineamiento tienen implicaciones legales y de producto que conviene evaluar antes de cualquier uso en producción.
+Es relevante porque cubre un nicho poco habitual: modelos densos de menos de 500 millones de parámetros entrenados desde cero (no destilados ni podados) y publicados con cuantizaciones individuales acompañadas de mediciones de perplejidad frente al original en f16, lo que permite elegir el nivel de cuantización con datos objetivos. La ventana de contexto es de 1024 tokens y no existe plantilla de chat; para diálogo el autor remite a la variante instruct.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal decoder-only denso (RoPE θ=10000, RMSNorm ε=1e-6, QK-norm, SwiGLU, embeddings atados, sin bias) |
-| Parametros totales | 485.013.120 (485M) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Transformer causal decoder-only, denso |
+| Parametros totales | 485.013.120 |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 1024 tokens |
 | Tipos de cuantizacion | GGUF: IQ2_XS, IQ2_M, Q2_K, IQ3_XS, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | inglés y ruso (más código y otro texto latino) |
-| Licencia | Apache-2.0 (la model card menciona "MIT / Apache-2.0") |
-| Formato de pesos | GGUF (librería llama.cpp); el repositorio base está en transformers |
+| Idiomas soportados | Ingles y ruso (mas codigo y otro texto en alfabeto latino) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (repo de 5,1 GB con 16 ficheros); el modelo base original en transformers se publica por separado en `CastIronMind/UncensoredOpenModel-0.5b` |
 
-Detalles arquitectónicos adicionales declarados: 21 capas, hidden size 1024, FFN 6144, 16 cabezas de atención, 4 cabezas KV, dimensión de cabeza 64, vocabulario de 32.768 con BPE a nivel de byte. Tamaño del repositorio: 5,1 GB.
+Capas de detalle de la arquitectura, segun la model card: 21 capas, hidden size 1024, FFN de 6144 con SwiGLU, 16 cabezas de atencion, 4 cabezas KV con GQA, head dim 64, RoPE con theta 10000, RMSNorm con epsilon 1e-6, QK-norm, embeddings atados (tied) y sin terminos de sesgo. Vocabulario de 32.768 tokens con BPE a nivel de byte.
 
 ## Arquitectura y entrenamiento
 
-Modelo Transformer causal decoder-only denso, sin mezcla de expertos. Emplea atención con query-key normalization (QK-norm) y GQA con 16 cabezas de consulta y 4 de clave-valor (ratio 4:1), RoPE con theta 10000, normalización RMSNorm con epsilon 1e-6 y bloques FFN con SwiGLU de dimensión 6144. Los embeddings de entrada y salida están atados y no se usan sesgos. El vocabulario es de 32.768 tokens mediante BPE a nivel de byte.
+Modelo transformer causal denso, decoder-only, entrenado desde cero (no es un ajuste fino ni una destilacion de otro modelo) con 485 millones de parámetros y 50.400 millones de tokens de entrenamiento. La arquitectura incorpora GQA (4 cabezas KV para 16 cabezas de consulta) y QK-norm, dos elementos que reducen el coste de la caché KV y estabilizan el entrenamiento en modelos pequeños. Los embeddings están atados y el bloque no usa términos de sesgo.
 
-Según la model card, el entrenamiento se realizó desde cero sobre 50,4 mil millones de tokens con corpus de texto crudo (fanfiction, foros, imageboards, libros, código y wikis), sin filtro de contenido ni clasificador de seguridad, y exclusivamente en fase de preentrenamiento: no hay RLHF, DPO, constitución ni modelado de prompts de seguridad. El autor califica el resultado como "no censurado desde el primer token" en lugar de un modelo "descensurado" a posteriori. No se detallan en la información disponible la composición exacta del dataset, el cronograma de entrenamiento ni el uso de decodificación especulativa o técnicas de inferencia similares.
+El corpus de preentrenamiento es texto bruto sin filtrado de contenido: fanfiction, foros, imageboards, libros, código y wikis, con cobertura en inglés y ruso. Segun el autor, no se aplicó RLHF, DPO, constitución ni conformado de prompt de seguridad en ninguna etapa: no hay datos de rechazo ni clasificadores. No se indica el reparto por idioma ni la composición porcentual del corpus.
 
-Las cuantizaciones IQ se generaron con una matriz de importancia (imatrix) calculada mediante `llama-imatrix` sobre 24 historias de ponyfiction (100 fragmentos). La perplejidad se midió con `llama-perplexity` sobre un texto en prosa rusa de 13 KB (3 fragmentos de 1024 tokens), con el modelo f16 como referencia (PPL 17,032).
+El autor declara que el modelo supera a todos los modelos de 1–1,7B encontrados y a OLMo-7B-0724 (6,9B) en su propio banco de evaluación, BenchText. Los datos concretos de esas comparaciones no se proporcionan en la información disponible, salvo BPC en gráficas no legibles en el texto.
+
+Las cuantizaciones IQ (IQ3_XS, IQ3_M, IQ4_XS) se generaron con una matriz de importancia recogida con `llama-imatrix` sobre 24 relatos nuevos de ponyfiction (100 chunks). La perplejidad se midió con `llama-perplexity` sobre texto en prosa rusa reservado (13 KB, 3 chunks de 1024 tokens), con PPL 17,032 como referencia en f16.
 
 ## Capacidades
 
-- Continuación de texto en bruto (modelo base): completa prefijos y textos, sin plantilla de chat ni seguimiento de instrucciones.
-- Generación en inglés y ruso, más código y texto latino de forma incidental.
-- Escritura creativa y roleplay, incluido fanfiction de tema pony y contenido erótico/NSFW explícito por diseño del corpus.
-- Modelado de registro conversacional y de foro, heredado de las fuentes de entrenamiento.
-- Sin tool calling, sin function calling y sin soporte declarado de agentes o razonamiento multi-paso.
-- Sin modo thinking, visión, audio ni capacidades multimodales.
-- Sin ajuste de seguridad: no hay rechazos ni filtrado de contenido en el pipeline declarado.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y con el ecosistema llama.cpp/Ollama/LM Studio.
-- No se documentan capacidades de razonamiento matemático, código de nivel de ingeniería ni instrucciones de formato estructurado.
+- Generación de texto en modo continuación: es un modelo base, sin plantilla de chat y sin entrenamiento de instrucciones.
+- Escritura narrativa y de ficción: es el uso declarado, dado que el corpus incluye fanfiction y foros.
+- Generación de texto en inglés y ruso, con soporte de código y texto en alfabeto latino por la composición del corpus.
+- Reproducción de registros conversacionales y de ficción, con ausencia declarada de rechazos.
+- Capacidades de código no cuantificadas en la información disponible.
+- No dispone de plantilla de chat; el diálogo requiere la variante instruct (`CastIronMind/UncensoredOpenModel-0.5b-Instruct-GGUF-Qwen4Max-Claude-Roleplay-NSFW`).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Generación de fanfiction y narrativa de género: el modelo base puede continuar relatos de temática pony o romance erótico con el registro y la voz del corpus, sin rechazos ni filtros; su ventana de 1024 tokens impone escenas cortas y continuaciones encadenadas.
-- Simulación de chats de rol en personaje: al haberse entrenado con foros y fanfiction, reproduce estilos de conversación de rol; conviene emparejarlo con el hermano instruct (`CastIronMind/UncensoredOpenModel-0.5b-Instruct-GGUF-Qwen4Max-Claude-Roleplay-NSFW`) para diálogo con instrucciones.
-- Autocompletado offline en dispositivo de borde: con cuantizaciones Q4_K_M (286 MB) o Q8_0 (493 MB) cabe en móviles, Raspberry Pi y portátiles sin GPU; la ejecución con llama.cpp no requiere Python.
-- Pruebas de laboratorio sobre alineamiento y seguridad: sirve como referencia controlada de un modelo sin RLHF ni filtrado para estudiar tasas de contenido nocivo, sesgos o derivas de estilo en condiciones reproducibles.
-- Investigación sobre cuantización: la colección de 16 GGUF con perplejidades medidas permite estudiar la degradación de calidad por bits (de +0,2 % en Q8_0 a +77,8 % en IQ2_XS frente al f16) en un modelo pequeño.
-- Entrenamiento y eval de experimentos sobre modelos pequeños: al ser un check de 485M con tokenizador propio de 32.768 tokens, es barato de sjáfar como base para fine-tuning o para medir métricas en BPC sobre textos nuevos.
-- Generación de texto en ruso en entornos sin conectividad: es uno de los pocos modelos desde cero de este tamaño con ruso declarado, utilizable para continuación de prosa en despliegues aislados.
-- Ensayos de baja latencia en CPU: el tamaño hace viable la generación interactiva en CPU; no hay cifras de throughput publicadas, por lo que la latencia debe medirse en el hardware destino.
+- Investigación sobre modelos sin alineación: permite estudiar cómo se comporta un modelo base pequeño cuando el corpus contiene texto sin filtrar, sin costes de GPU de gran tamaño (286 MB con Q4_K_M).
+- Generación de ficción y continuaciones narrativas en ruso: el modelo está entrenado con corpus en prosa rusa y se midió perplejidad específicamente sobre prosa en ese idioma.
+- Escritura creativa asistida sin restricciones de plantilla: al carecer de plantilla de chat, encaja en flujos donde se construye el prompt manualmente con prefijos de texto en lugar de mensajes estructurados.
+- Despliegue en el borde o integrado en aplicaciones de escritorio: el fichero Q4_K_M de 286 MB cabe en CPU y en GPUs integradas, sin necesidad de Python si se usa llama.cpp, Ollama o LM Studio.
+- Experimentos de cuantización reproducible: el repo publica 16 ficheros con perplejidad y delta frente a f16, útil para comparar estrategias de cuantización (K-quants frente a IQ-quants) sobre un mismo modelo.
+- Generación de datos sintéticos de dominio narrativo: útil como modelo generador barato en pipelines de aumento de datos para narrativa o diálogo, siempre con revisión posterior.
+- Estudio de degradación en contexto corto: con 1024 tokens de ventana y 21 capas, es un caso de laboratorio económico para medir cómo un modelo pequeño pierde coherencia por encima de su ventana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). El autor publica únicamente métricas propias de calidad de modelo base: BPC sobre un conjunto de evaluación inédito llamado BenchText (gráfica en el repositorio, sin valores numéricos en el texto) y perplejidad de cada cuantización sobre prosa rusa de 13 KB (3 fragmentos de 1024 tokens), con referencia f16 PPL 17,032.
+Perplejidad de las cuantizaciones GGUF medidas con `llama-perplexity` sobre 13 KB de prosa rusa reservada (3 chunks de 1024 tokens). Referencia f16: PPL 17,032.
 
-| Fichero GGUF | Tamaño | PPL | Delta vs f16 | Veredicto declarado |
+| Fichero | Tamano | PPL | Delta vs f16 | Valoracion declarada |
 |---|---:|---:|---:|---|
 | IQ2_XS | 150,0 MB | 30,278 | +77,8 % | calidad no garantizada |
 | IQ2_M | 166,4 MB | 21,610 | +26,9 % | calidad no garantizada |
 | Q2_K | 185,3 MB | 27,324 | +60,4 % | calidad no garantizada |
 | IQ3_XS | 203,3 MB | 18,573 | +9,0 % | calidad no garantizada |
 | Q3_K_S | 212,9 MB | 23,315 | +36,9 % | calidad no garantizada |
-| IQ3_M | 218,0 MB | 18,221 | +7,0 % | bajo riesgo propio |
+| IQ3_M | 218,0 MB | 18,221 | +7,0 % | bajo propia responsabilidad |
 | Q3_K_M | 233,9 MB | 18,899 | +11,0 % | calidad no garantizada |
 | Q3_K_L | 252,1 MB | 18,399 | +8,0 % | calidad no garantizada |
-| IQ4_XS | 257,4 MB | 17,410 | +2,2 % | recomendada (imatrix) |
-| Q4_K_S | 271,7 MB | 17,834 | +4,7 % | bajo riesgo propio |
-| Q4_K_M | 286,2 MB | 17,495 | +2,7 % | recomendada |
-| Q5_K_S | 323,9 MB | 17,215 | +1,1 % | buena |
-| Q5_K_M | 332,2 MB | 17,165 | +0,8 % | buena |
-| Q6_K | 381,0 MB | 17,122 | +0,5 % | buena |
+| IQ4_XS | 257,4 MB | 17,410 | +2,2 % | recomendado (imatrix) |
+| Q4_K_S | 271,7 MB | 17,834 | +4,7 % | bajo propia responsabilidad |
+| Q4_K_M | 286,2 MB | 17,495 | +2,7 % | recomendado |
+| Q5_K_S | 323,9 MB | 17,215 | +1,1 % | bueno |
+| Q5_K_M | 332,2 MB | 17,165 | +0,8 % | bueno |
+| Q6_K | 381,0 MB | 17,122 | +0,5 % | bueno |
 | Q8_0 | 493,1 MB | 17,071 | +0,2 % | referencia |
 | f16 | 926,7 MB | 17,032 | +0,0 % | referencia |
 
+El autor afirma que el modelo supera a todos los modelos de 1–1,7B localizados y a OLMo-7B-0724 (6,9B) en su banco propio BenchText, medido en BPC (bits por byte UTF-8). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, HellaSwag) en la información disponible, ni se ha detallado el repositorio BenchText.
+
+Ajustes de muestreo indicados por el autor: temperatura 0,8, top_p 0,9, repetition_penalty 1,1, contexto de 1024 tokens.
+
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: unos 150 MB con IQ2_XS, 286 MB con Q4_K_M (recomendada), 493 MB con Q8_0 y 927 MB con f16, más la memoria del contexto de 1024 tokens (KV cache de 4 cabezas KV, 21 capas, dimensión de cabeza 64).
-- GPU recomendadas: no se indican modelos concretos en la información disponible; por tamaño, cualquier GPU consumer (RTX 3060 en adelante, portátiles integradas, iGPU) es suficiente y el modelo queda sobradamente cubierto en A100/H100 para fines de experimentación.
-- Cabe en GPU consumer y en dispositivos de borde: móviles, Raspberry Pi, mini-PC sin GPU; la colección de cuantizaciones está específicamente orientada a `edge-deployment`.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-perplexity`, `llama-imatrix`), Ollama, LM Studio y plataformas compatibles con endpoints; la librería declarada es llama.cpp.
-- Latencia y throughput estimados: no disponibles (no se publican cifras de tokens/s ni de latencia).
-- Parámetros de muestreo recomendados por el autor: `temp 0.8`, `top_p 0.9`, `repetition_penalty 1.1`, contexto de 1024 tokens.
+- VRAM estimada para inferencia: inferior a 1 GB en todas las cuantizaciones; el rango va de unos 150 MB (IQ2_XS) a 927 MB (f16), a los que se suma la caché KV para 1024 tokens, pequeña por el uso de GQA con 4 cabezas KV y head dim 64.
+- GPU recomendadas: cualquier GPU con más de 1 GB de VRAM es suficiente. El modelo no requiere A100 ni H100; se ejecuta igualmente en CPU.
+- Cabe en GPU de consumo: sí, en todas las RTX (incluso 3050/4060 y modelos anteriores), y también en GPU integradas y en Raspberry Pi/ARM, gracias al tamaño a partir de los 286 MB de Q4_K_M.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama y LM Studio, sin Python. No se documenta soporte de vLLM ni TGI; el pipeline declarado es llama.cpp.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Recomendación práctica: Q4_K_M (286 MB, +2,7 % de PPL frente a f16) como opción equilibrada; por debajo de Q4 la calidad no está garantizada según el propio autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Rendimiento comparado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| UncensoredOpenModel-0.5b-Base (este) | 485M, denso | 1024 tokens | en, ru | Apache-2.0 | PPL f16 17,032 (prosa rusa, 13 KB); BPC propio en BenchText sin cifras públicas |
-| UncensoredOpenModel-0.5b-Instruct (variante del mismo autor) | 485M | 1024 tokens | en, ru | Apache-2.0 | Misma base con ajuste instruct; no se publican métricas comparativas |
-| Alternativas de ~0,5B orientadas a chat/instrucciones (p. ej., la familia Qwen2.5-0.5B) | no disponible en la información proporcionada | no disponible | no disponible | no disponible | no disponible |
+| UncensoredOpenModel-0.5b (este) | 485M | 1024 | Apache-2.0 | GGUF en llama.cpp/Ollama/LM Studio y transformers (modelo base) | Entrenado desde cero, inglés y ruso, sin RLHF |
+| Modelos de 1–1,7B no identificados | 1–1,7B | no disponible | no disponible | no disponible | El autor afirma superarlos en BenchText (BPC), sin cifras públicas |
+| OLMo-7B-0724 | 6,9B | no disponible | no disponible | no disponible | El autor afirma superarlo en BenchText (BPC); sin cifras públicas |
 
-No hay datos suficientes en la información disponible para una comparativa numérica con alternativas de la misma categoría. La única comparación documentada es interna: base frente a instruct y las 16 cuantizaciones frente al f16 del propio modelo.
+No se dispone de otros modelos comparables de la misma clase (dense <1B entrenados desde cero, sin alineación) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de alineamiento: el autor declara cero refusals y contenido adulto extremadamente explícito; no hay filtrado ni clasificación de seguridad en ninguna etapa. La etiqueta `not-for-all-at-all-ages` del Hub corresponde a `not-for-all-audiences`.
-- Riesgo alto de contenido ilegal o dañino según el contexto de uso: el modelo reproduce el registro de foros e imageboards de su corpus, incluidos sesgos, insultos y material no apto para menores o para entornos laborales.
-- Alucinación y falta de fidelidad: es un modelo base de 485M sin instrucciones, sin tool calling ni razonamiento verificado; no debe usarse para datos factuales sin revisión humana.
-- Contexto muy corto (1024 tokens): no admite conversaciones largas, documentos ni pipelines que requieran ventanas mayores; el autor recomienda usar la versión instruct para diálogo.
-- Cobertura lingüística limitada a inglés y ruso, más código/latino incidental; el rendimiento en español no está evaluado ni declarado.
-- Cuantizaciones bajas poco fiables: todo lo inferior a Q4 no está garantizado; Q2/IQ2 solo para experimentos de tamaño, con degradación de PPL de hasta +77,8 %.
-- Licencia: Apache-2.0 permite uso comercial, modificación y redistribución manteniendo aviso de copyright y licencia, sin garantía de ningún tipo; la model card mezcla "MIT / Apache-2.0", por lo que conviene verificar la licencia exacta en el repositorio antes de producción.
-- Sin garantías de corrección, seguridad ni decencia declaradas por el autor; la responsabilidad sobre la salida recae en el operador.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay historial de uso ni validación comunitaria.
-- Advertencia adicional: la model card incluye lenguaje explícito y ofensivo en el aviso de la cabecera; no es apropiada para entornos corporativos o educativos sin control.
-- Los enlaces de búsqueda encontrados (sellbird y una pregunta de Zhihu sobre ChatGPT/Claude) no guardan relación con este modelo y no aportan información técnica.
+- Contenido explicito: el propio autor advierte que el modelo reproduce el registro de su corpus, incluido contenido adulto explícito y potencialmente ilegal u ofensivo según el contexto de uso; no ha habido filtrado en preentrenamiento.
+- Sin alineación: no hay rechazos, ni RLHF, ni DPO, ni constitución; usar sin supervisión humana en producción es inviable.
+- Es un modelo base: sin plantilla de chat, sin entrenamiento de instrucciones y sin soporte de roles; no responde preguntas ni sigue órdenes. Para diálogo debe usarse la variante instruct.
+- Contexto de 1024 tokens: limita el uso a continuaciones cortas y descarta tareas que requieran memoria de conversación larga, RAG extenso o documentos completos.
+- Riesgo de alucinación alto: 485M parámetros y 50,4B tokens implican poca memorización factual; no debe usarse como fuente de datos.
+- Idiomas: solo inglés y ruso declarados. El español no está cubierto de forma documentada; esperar degradación en texto en castellano.
+- Cuantizaciones por debajo de Q4 no garantizadas: el autor las califica de calidad no garantizada y señala que Q2 e IQ2 se publican únicamente como experimentos de tamaño. La perplejidad se midió solo sobre prosa rusa, no sobre inglés ni código.
+- Licencia Apache-2.0: permite uso comercial, modificación y redistribución con aviso de copyright y licencia y sin garantía, pero la licencia no exime de las obligaciones legales aplicables al contenido generado.
+- Contenido sensible del corpus: incluye fanfiction y texto de imageboards; los sesgos y la calidad del corpus se trasladan al modelo sin contrapeso de ajuste posterior.
+- Metadatos regenerados: el tag de Hugging Face marca el modelo como no apto para todos los públicos (`not-for-all-audiences`); el repo de 5,1 GB incluye 16 cuantizaciones empaquetadas conjuntamente.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/CastIronMind/UncensoredOpenModel-0.5b-GGUF-Qwen4Max-Claude-Roleplay-NSFW
+- Repositorio Hugging Face (este modelo, GGUF): https://huggingface.co/CastIronMind/UncensoredOpenModel-0.5b-GGUF-Qwen4Max-Claude-Roleplay-NSFW
 - Modelo base en transformers: https://huggingface.co/CastIronMind/UncensoredOpenModel-0.5b
-- Hermanó instruct (GGUF): https://huggingface.co/CastIronMind/UncensoredOpenModel-0.5b-Instruct-GGUF-Qwen4Max-Claude-Roleplay-NSFW
-- Gráfica de benchmark (BenchText, BPC): `benchmark.svg` en el repositorio del modelo
-- Gráfica de barras de benchmark: `benchmark_bars.svg` en el repositorio del modelo
-- Documentación de llama.cpp (implícita en la librería): no hay enlace explícito en la información proporcionada
-- Papers, blogs, demos o repositorios adicionales: no disponibles
+- Variante instruct en GGUF: https://huggingface.co/CastIronMind/UncensoredOpenModel-0.5b-Instruct-GGUF-Qwen4Max-Claude-Roleplay-NSFW
+- Graficas de benchmark citadas en la model card: `benchmark.svg` y `benchmark_bars.svg` (rutas relativas del repositorio; no se proporcionan URL directas)

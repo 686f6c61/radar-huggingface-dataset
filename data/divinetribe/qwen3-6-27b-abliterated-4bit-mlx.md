@@ -1,90 +1,83 @@
 # divinetribe/Qwen3.6-27B-abliterated-4bit-mlx
 
 ## Resumen
+Qwen3.6-27B-abliterated-4bit-mlx es una conversión a 4 bits en formato MLX del modelo abliterado Huihui-Qwen3.6-27B-abliterated, publicado por el usuario divinetribe. Se trata de una versión sin dirección de rechazo (abliteration) del Qwen3.6 de 27.000 millones de parámetros, empaquetada específicamente para ejecutarse en Apple Silicon mediante mlx-lm. El repositorio ocupa 15,2 GB, un tamaño pensado para correr con holgura en un Mac de 32 GB de memoria unificada.
 
-Qwen3.6-27B-abliterated-4bit-mlx es una conversion a 4 bits en formato MLX de un modelo Qwen3.6 de 27.000 millones de parametros que ha sido sometido a "abliteration" (eliminacion de la direccion de rechazo en los pesos) por huihui-ai. El autor de esta ficha, divinetribe, se encarga unicamente de la conversion y cuantizacion para Apple Silicon, de modo que pueda ejecutarse en macOS mediante MLX sin depender de la nube ni de claves de API.
+El modelo resuelve el problema de ejecutar un LLM de 27B en local en equipos Apple sin dependencia de la nube ni de claves de API, eliminando además los rechazos integrados del modelo original. Es relevante para desarrolladores que trabajan con agentes locales (por ejemplo, el stack claude-code-local del mismo autor) y necesitan un modelo de razonamiento en el dispositivo con una huella de memoria controlada.
 
-El modelo resuelve un problema muy concreto: disponer de un LLM de ~27B con respuestas sin rechazos sistematicos ejecutable en local en un Mac con 32 GB de memoria unificada. El repositorio ocupa 15,2 GB, lo que lo convierte en una opcion viable para MacBook con 32 GB o superiores mediante mlx-lm. Es relevante ahora porque la inferencia local en Apple Silicon ha madurado lo suficiente como para mover modelos de esta escala con cuantizacion agresiva, y porque el ecosistema de herramientas (claude-code-local) permite usar estos modelos como agentes locales de programacion.
-
-La arquitectura declarada en los metadatos es Qwen3.6 (`qwen3_5`), de tipo transformer, con pipeline de text-generation y comportamiento conversacional. Los metadatos solo declaran soporte de ingles (`en`), aunque al derivar de una familia Qwen es probable que el modelo base tenga capacidades multilingues; la ficha se limita a lo declarado.
+La arquitectura base es Qwen3.6 (etiquetada como `qwen3_5` en los tags), cuantizada a 4 bits con group size 64. La información pública no detalla parámetros activos, longitud de contexto ni datos de entrenamiento propios de esta conversión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3.6 (tag interno `qwen3_5`) |
-| Parametros totales | 27B (segun nombre del modelo; no verificado de forma independiente por el autor) |
-| Parametros activos | No aplica (no se declara MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit MLX, group size 64 |
-| Idiomas soportados | Ingles (`en`, segun metadatos) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX / safetensors (repo de 15,2 GB) |
+| Arquitectura | Qwen3.6 (`qwen3_5`), transformer, conversión MLX |
+| Parametros totales | 27B (según la denominación del modelo base; no verificado en la ficha) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit, group size 64 (MLX) |
+| Idiomas soportados | inglés (según el campo `language`) |
+| Licencia | apache-2.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
+El modelo base es Qwen3.6 en su variante de 27B, transformada por huihui-ai mediante una técnica de abliteration que suprime la dirección de rechazo en el espacio de activaciones. Esta conversión concreta, realizada por divinetribe con mlx-lm, aplica cuantización a 4 bits con grupo de 64, lo que reduce la huella a aproximadamente 15 GB de pesos en formato safetensors compatible con MLX.
 
-El modelo derivado por huihui-ai parte de Qwen3.6 27B. Sobre esa base se aplica abliteration: una tecnica que identifica y suprime la direccion de activacion asociada al rechazo en el espacio de representaciones, con el objetivo de reducir las negativas del modelo ante peticiones benignas pero sensibles. Segun la model card, la abliteracion no es una mejora de capacidad: no aumenta el conocimiento ni el razonamiento, solo modifica la tendencia a rechazar.
-
-La conversion de este repositorio concreto se realiza con `mlx-lm` y una cuantizacion a 4 bits con group size 64, que reduce el peso total hasta los 15,2 GB del repo. No se dispone de informacion sobre el dataset de preentrenamiento, el numero de tokens, la composicion de los datos o si hubo etapas de RLHF/DPO en el modelo base, ya que esta ficha solo cubre la conversion MLX.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, procesos de RLHF o DPO, ni innovaciones técnicas específicas del modelo base más allá de la abliteration. Tampoco se indica si el modelo emplea mezcla de expertos (MoE) o es denso.
 
 ## Capacidades
-
-- Generacion de texto y conversacion multi-turno en ingles, en pipeline `text-generation`.
-- Comportamiento "uncensored" orientado a la reduccion de rechazos, segun la descripcion del autor.
-- Uso local en Apple Silicon mediante `mlx-lm`, sin API externa.
-- Integracion como modelo en el stack claude-code-local, donde actua como agente local.
-- No hay informacion declarada sobre tool calling, function calling, comportamiento de razonamiento multi-paso, capacidades de vision o audio, ni sobre longitudes de contexto especificas.
+- Generación de texto conversacional en inglés.
+- Razonamiento de múltiples pasos y seguimiento de instrucciones propias de la familia Qwen3.
+- Ejecución local en Apple Silicon mediante MLX, sin acceso a red ni claves de API.
+- Comportamiento sin rechazos ante peticiones límite gracias a la abliteration.
+- Integración como backend en el servidor MLX con API de Anthropic del proyecto claude-code-local.
+- No se documenta en la ficha soporte explícito de visión, audio, tool calling ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
-
-- Ejecucion local en MacBook: el modelo cabe en un Mac de 32 GB con margen de trabajo gracias a su tamano de 15,2 GB, lo que permite utilizarlo sin conexion a internet y sin claves de API.
-- Asistente de programacion local con claude-code-local: el autor indica que basta con apuntar `MLX_MODEL` a este repo para que el modelo actue como agente de codigo en la maquina.
-- Procesamiento de texto sensible sin terceros: al ejecutarse en local, el contenido no sale del equipo, lo que lo hace adecuado para tareas con datos confidenciales.
-- Prototipado rapido sin coste de API: permite iterar prompts y aplicaciones de generacion de texto sin consumir creditos de servicios en la nube.
-- Investigacion sobre alineacion y rechazo: el modelo permite observar el comportamiento de un 27B abliterated en entornos controlados, comparando respuestas frente a la version base.
-- Aplicaciones en lote con scripts MLX: la CLI de `mlx_lm.generate` sirve para generar texto en procesos por lotes en macOS.
-- Evaluacion de modelos como agentes: la model card referencia el leaderboard Agent-12 con tareas de agente juzgadas por el sistema de archivos, donde este modelo se compara con otros locales.
+- Agentes de código locales en Mac: el modelo actúa como cerebro detrás de claude-code-local, gestionando tareas de edición y ejecución de ficheros sin salir del equipo gracias a sus ~15 GB de huella.
+- Asistente personal sin conexión: se ejecuta mediante mlx-lm en un MacBook de 32 GB como chatbot local para trabajo con datos sensibles que no deben salir del dispositivo.
+- Investigación en seguridad de LLMs: el comportamiento abliterado permite estudiar cómo se manifiestan y suprimen los mecanismos de rechazo en modelos de 27B.
+- Generación de texto creativo sin filtros: útil para escritura de ficción o guiones donde los modelos alineados suelen rechazar contenido delicado.
+- Prototipado de pipelines de texto en entornos sin GPU NVIDIA: MLX aprovecha la GPU integrada de Apple y permite probar prompts e ideas de agente localmente.
+- Evaluación comparativa en el leaderboard Agent-12: el modelo compite frente a otros modelos locales en tareas reales de agente juzgadas por el sistema de ficheros.
+- Despliegue en flujos internos con contrato de datos estricto: al no requerir API externa, es adecuado para entornos donde el tráfico no puede abandonar la máquina.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- Memoria unificada: repo de 15,2 GB; la model card indica que encaja comodamente en un Mac con 32 GB, dejando margen para el sistema y el contexto.
-- Hardware objetivo declarado: Apple Silicon (Mac con al menos 32 GB; el autor menciona MacBook).
-- GPUs NVIDIA/AMD: no aplicable al formato MLX nativo; no se declara conversion a GGUF.
-- Despliegue: `mlx-lm` (`python -m mlx_lm.generate --model divinetribe/Qwen3.6-27B-abliterated-4bit-mlx`); integrable como backend en claude-code-local mediante la variable `MLX_MODEL`.
-- Latencia y throughput: no disponibles.
+- Huella de pesos de ~15,2 GB en 4 bits; reservar al menos 20-24 GB de memoria unificada para KV cache y contexto.
+- Encaja con comodidad en Mac de 32 GB de memoria unificada; posible en 24 GB con contexto moderado.
+- Requiere Apple Silicon con soporte MLX (serie M); no está diseñado para GPU NVIDIA ni x86.
+- Despliegue: biblioteca mlx y mlx-lm (`python -m mlx_lm.generate`); no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Enfoque |
-|---|---|---|---|---|
-| divinetribe/Qwen3.6-27B-abliterated-4bit-mlx | 27B | MLX 4-bit | Apache 2.0 | Conversion MLX para Apple Silicon del modelo abliterated |
-| huihui-ai/Huihui-Qwen3.6-27B-abliterated | 27B | Safetensors (precisión original) | Apache 2.0 (segun fuente) | Abliteration sobre Qwen3.6 27B |
-| Otros modelos locales de ~27B en MLX | no disponible | MLX | Variable | Comparativa no disponible en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
+|---|---|---|---|---|---|
+| divinetribe/Qwen3.6-27B-abliterated-4bit-mlx | 27B | no disponible | no disponible | apache-2.0 | MLX safetensors 4-bit |
+| huihui-ai/Huihui-Qwen3.6-27B-abliterated | 27B | no disponible | no disponible | apache-2.0 | safetensors sin cuantizar |
+| Qwen3.6-27B original | 27B | no disponible | no disponible | apache-2.0 | safetensors |
 
 ## Limitaciones y advertencias
-
-- La abliteration reduce las negativas del modelo en peticiones sensibles, pero tambien puede degradar la calidad en tareas que se benefician de ser cauteloso; la model card advierte explicitamente de que no es una mejora de capacidad.
-- Riesgo de alucinacion y errores de hecho no cuantificado en la informacion disponible.
-- Idiomas: los metadatos solo declaran ingles; no se garantiza buen rendimiento en castellano.
-- Longitud de contexto no declarada, por lo que no se recomienda usarlo en tareas dependientes de ventanas largas sin verificacion previa.
-- Uso comercial: la licencia es Apache 2.0, pero la model card recuerda que el usuario sigue sujeto a la licencia upstream de Qwen; conviene verificar los terminos exactos del modelo base.
-- El modelo esta cuantizado a 4 bits, por lo que la calidad puede resentirse especialmente en razonamiento y generacion de codigo frente a la version en precision completa.
-- La cuantizacion solo es compatible con MLX en Apple Silicon; en otras plataformas habria que recurrir al modelo base o a conversiones a GGUF no cubiertas por esta ficha.
-- Contenido: al reducir los rechazos, el modelo puede producir respuestas que no incumplen politicas pero que requieren supervision en produccion; se recomienda filtrado adicional en casos sensibles.
+- La abliteration no mejora la capacidad del modelo y puede degradar la calidad en tareas normales.
+- Al suprimir la dirección de rechazo, el modelo puede generar contenido que los modelos alineados bloquearían; el uso responsable recae en el usuario.
+- Riesgo de alucinación estándar en modelos de 27B; no hay evaluaciones publicadas para esta conversión.
+- Idioma soportado: inglés únicamente según el campo `language`; no se garantiza rendimiento en castellano.
+- Licencia apache-2.0 heredada del modelo base; conviene revisar los términos del Qwen3.6 original antes de uso comercial.
+- Uso limitado a Apple Silicon; no hay pesos GGUF ni versiones para otras plataformas en este repositorio.
+- Longitud de contexto no documentada en la ficha, lo que dificulta planificar cargas con conversaciones extensas.
+- El recuento de parámetros no está verificado por la plataforma.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/divinetribe/Qwen3.6-27B-abliterated-4bit-mlx
-- Modelo base (huihui-ai): https://huggingface.co/huihui-ai/Huihui-Qwen3.6-27B-abliterated
-- Coleccion "Abliterated MLX for Apple Silicon": https://huggingface.co/collections/divinetribe/text-abliterated-mlx-apple-silicon-6a7ecb045065b03333496ccd
+- Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.6-27B-abliterated
+- Autor huihui-ai: https://huggingface.co/huihui-ai
+- Perfil divinetribe: https://huggingface.co/divinetribe
+- Colección MLX abliterated: https://huggingface.co/collections/divinetribe/text-abliterated-mlx-apple-silicon-6a7ecb045065b03333496ccd
 - Proyecto claude-code-local: https://github.com/nicedreamzapp/claude-code-local
 - Leaderboard Agent-12: https://nicedreamzapp.github.io/agent12/
-- GitHub del autor: https://github.com/nicedreamzapp
-- Perfil Hugging Face del autor: https://huggingface.co/divinetribe
-- Libreria MLX: https://github.com/ml-explore/mlx
-- Perfil huihui-ai: https://huggingface.co/huihui-ai
-- Patrocinio GitHub Sponsors: https://github.com/sponsors/nicedreamzapp
+- MLX: https://github.com/ml-explore/mlx
+- Patrocinio GitHub: https://github.com/sponsors/nicedreamzapp
+- Software del autor: https://nicedreamzwholesale.com/software/

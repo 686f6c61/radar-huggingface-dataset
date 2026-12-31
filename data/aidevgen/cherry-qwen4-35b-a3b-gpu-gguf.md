@@ -1,84 +1,92 @@
 # aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
 
 ## Resumen
-Cherry-Qwen4-35B-A3B-GPU-GGUF es una cuantizacion GGUF orientada a la maxima velocidad en GPU del modelo base Qwen/Qwen4-35B-A3B, publicada por aidevgen. El modelo base sigue una arquitectura MoE (mixture of experts) y se distribuye en un repositorio de 32,8 GB con pesos en formato GGUF para ser ejecutado principalmente mediante llama.cpp y el motor propio de aidevgen. El paquete incluye un cabezal drafter MTP (multi-token prediction) opcional de 1,69 GB para decodificacion especulativa.
 
-El autor la posiciona como "finalista de velocidad maxima en GPU" y la califica con una puerta de calidad laxa: acepta una perdida de 1-2 puntos de precision frente al modelo base, dentro de un presupuesto de cuantizacion con perdida aprobado explicitamente por aidevgen, en lugar de la puerta estricta de exactitud. La cuantizacion emplea cuantizacion con perdida de memoria de chat a 4 bits en la mayoria de perfiles (salvo el perfil `exact`), lo que afecta al texto de las respuestas y no solo al rendimiento.
+Cherry-Qwen4-35B-A3B-GPU-GGUF es una cuantización GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por aidevgen y orientada a inferencia local de máxima velocidad en GPU. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según la nomenclatura A3B del identificador. La cuantización se distribuye en formato GGUF con un tamaño de repositorio de 32,8 GB y está pensada para ejecutarse con llama.cpp y con el motor propietario aidevgen engine (versión recomendada v1.2.7).
 
-Su relevancia practica es la ejecucion de un modelo MoE de gran tamano en tarjetas NVIDIA de consumo con configuraciones afinadas: cache de expertos en memoria (`--moe-cache-mib 7056`), offload selectivo de embeddings y expertos, flash attention y decodificacion especulativa con drafter MTP combinado con ngram-mod. Licencia propia, aidevgen-community-license-1.0, que limita su uso en produccion comercial hasta revisar el texto de la licencia.
+El interés de esta ficha radica en que aidevgen publica una cuantización con pérdida (lossy) que declara explícitamente un presupuesto de degradación de "1-2 puntos de precisión" respecto al modelo original, lo que la sitúa fuera de un gate de exactitud estricta. El autor la marca como "PROVEN / RECOMMENDED" únicamente para el perfil de máxima velocidad en GPU. La model card está redactada en inglés, el único idioma declarado en los metadatos es inglés, y la licencia es la aidevgen-community-license-1.0, una licencia propia distinta de las habituales Apache 2.0 o MIT.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun el modelo base Qwen/Qwen4-35B-A3B; detalles de capas y atencion no disponibles |
-| Parametros totales | 35B segun la nomenclatura del modelo base (Qwen4-35B-A3B); conteo sin verificar |
-| Parametros activos | 3B segun la nomenclatura del modelo base (sufijo A3B); conteo sin verificar |
-| Longitud de contexto | 8192 tokens en la configuracion de ejemplo de la model card; ventana nativa del modelo base no disponible |
-| Tipos de cuantizacion | GGUF con cuantizacion con perdida; el drafter se publica en Q5_K; el perfil de cuantizacion exacto de los pesos principales no se detalla (nombre interno `lowbit0`); memoria de chat a 4 bits por defecto en perfiles distintos de `exact` |
-| Idiomas soportados | Ingles (en) |
-| Licencia | aidevgen-community-license-1.0 (license: other) |
-| Formato de pesos | GGUF para llama.cpp y motores compatibles; sidecar drafter `mtphead-Qwen4-35B-A3B-Q5_K.gguf` |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), segun la nomenclatura del modelo base Qwen4-35B-A3B |
+| Parametros totales | 35.000 millones (35B), segun el identificador del modelo base; recuento no verificado |
+| Parametros activos | Aproximadamente 3.000 millones (A3B), segun el identificador del modelo base |
+| Longitud de contexto | Hasta 1M tokens configurable en el lanzador de aidevgen (opciones 8k, 16k, 32k, 64k, 128k hasta 1m); el valor nativo del modelo base no se detalla en la informacion disponible |
+| Tipos de cuantizacion | GGUF cuantizado con perdida (lossy-quantization); memoria de chat en 4 bits por defecto en todos los perfiles salvo `exact`, con opcion de 16 bits (`--chat-bits 16` o `-ctk f16 -ctv f16`) |
+| Idiomas soportados | Ingles (unico idioma declarado en los metadatos) |
+| Licencia | aidevgen-community-license-1.0 (licencia propia, etiquetada como "other") |
+| Formato de pesos | GGUF (libreria gguf, compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
-El modelo deriva de Qwen/Qwen4-35B-A3B, un modelo de arquitectura MoE con 35B parametros totales y 3B activos segun su denominacion. La ficha no documenta datos propios de entrenamiento: no se indican numero de tokens, composicion del dataset, ni fases de RLHF o DPO del modelo base. aidevgen no realiza un reentrenamiento, sino una cuantizacion y un empaquetado de pesos GGUF optimizados para inferencia en GPU.
 
-Las innovaciones que aporta la version Cherry son de despliegue. Incluye un cabezal drafter MTP (publicado antes como `mtp-Qwen4-35B-A3B-Q5_K.gguf`, renombrado a `mtphead-Qwen4-35B-A3B-Q5_K.gguf` por una colision con el auto-descubrimiento de sidecars de llama.cpp) que habilita decodificacion especulativa junto con `ngram-mod`, con `--spec-draft-n-max 2` y un ubatch de borrador de 32. La configuracion recomendada combina `-ot` para dejar `per_layer_token_embd.weight` en CPU y encajar los expertos de la capa 40 en CUDA0, cache de expertos en GPU (`--moe-cache-mib 7056 --moe-cache-cpu-share 0`), `-fa on`, `-ub 1024` y `-t 1` para delegar el computo a la tarjeta. Las cifras publicadas en la model card se midieron antes de la version v1.2.5 del motor; desde v1.2.5 la memoria de chat pasa a 4 bits en todos los perfiles salvo `exact`, lo que puede alterar el texto de las respuestas (`--chat-bits 16` o `-ctk f16 -ctv f16` lo revierten a 16 bits).
+El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que permite un coste computacional por token cercano al de un modelo denso de 3B pese a almacenar 35B de pesos. Esta ficha no documenta detalles del entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO), ya que la información proporcionada corresponde únicamente a la cuantización publicada por aidevgen.
+
+La innovación técnica de esta publicación no está en la arquitectura sino en el proceso de cuantización y en el runtime. aidevgen aplica una cuantización con pérdida controlada por un presupuesto de precisión declarado de 1-2 puntos, y acompaña los pesos con un motor propio (aidevgen engine v1.2.7) que gestiona perfiles de calidad/velocidad (`exact`, `exact_fast`, `high`, `balanced`, `fast`, `faster`, `turbo`, `turbo_plus`), selección de backend por tarjeta gráfica (CUDA, Vulkan, ROCm, SYCL, Metal, OpenCL, OpenVINO) y tamaño de contexto configurable. Desde la versión v1.2.5, la memoria de chat se almacena en 4 bits en todos los perfiles excepto `exact`, lo que reduce el consumo de memoria a costa de variaciones en la formulación de las respuestas. El autor advierte que las cifras de rendimiento de la model card se midieron antes de v1.2.5.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles, con pipeline `text-generation` y uso apto para chats multi-turno.
-- Razonamiento y conocimiento general heredados del modelo base Qwen4-35B-A3B; no se detallan capacidades concretas en la ficha.
-- Decodificacion especulativa asistida por drafter MTP y ngram-mod para reducir la latencia por token.
-- Inferencia en llama.cpp y motores derivados a traves de la API de `llama-server` (`--jinja` para plantillas de chat).
-- Soporte de perfiles CPU, GPU e hibrido en el motor aidevgen, con offload parcial cuando el modelo no cabe completo en VRAM.
-- Capacidad de agente, tool calling, vision, audio o modo de razonamiento explicito: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; solo ingles declarado.
+
+- Generación de texto conversacional en inglés, con pipeline `text-generation` y etiqueta `conversational`.
+- Razonamiento y generación de código heredados del modelo base Qwen4-35B-A3B (no se detallan capacidades específicas en la información disponible).
+- Ejecución local en CPU, GPU o modo híbrido (GPU con memoria en RAM) mediante el lanzador de aidevgen.
+- Contexto configurable desde 8k hasta 1M tokens, con ajuste automático (`auto`) al máximo que quepa a plena velocidad en el equipo.
+- Perfiles de inferencia ajustables que intercambian calidad por velocidad, incluidos perfiles experimentales (`turbo`, `turbo_plus`).
+- Compatibilidad con endpoints (`endpoints_compatible`) y con llama.cpp / llama-server.
+- No se documentan en la información disponible capacidades de visión, audio, tool calling, function calling ni modo de razonamiento explícito (etiquetas think).
 
 ## Casos de uso
-- Ejecucion local en GPU de consumo de un MoE de 35B: la configuracion de la model card permite servir el modelo en una tarjeta NVIDIA con cache de expertos en VRAM y embeddings en CPU, aprovechando los 3B parametros activos por token.
-- Asistentes de chat en local: la memoria de chat a 4 bits permite conversaciones mas largas en la misma VRAM; con `-c 8192` se cubre una ventana de 8K tokens, adecuada para sesiones de codigo o analisis de documentos cortos en ingles.
-- Inferencia de baja latencia en estaciones de trabajo: el drafter MTP con decodificacion especulativa (`--spec-type draft-mtp,ngram-mod`) reduce el tiempo por token en entornos donde la velocidad de respuesta es critica.
-- Servidor OpenAI-compatible en loopback: `llama-server` expone HTTP en `127.0.0.1:8080` con CORS restringido a localhost, util para prototipos de aplicaciones o evaluaciones internas sin exponer el modelo.
-- Evaluacion de modelos base Qwen4-35B-A3B: comparar la calidad de la version cuantizada Cherry frente al modelo original para decidir si la perdida asumida de 1-2 puntos de precision es aceptable.
-- Despliegue hibrido en equipos con poca VRAM: el motor reparte capas entre CPU y GPU (`--where hybrid`) y acepta que el modelo no quepa completo, priorizando velocidad en funcion de la memoria disponible.
-- Benchmarking de cuantizaciones con perdida: el paquete sirve como referencia publica para medir el impacto de la cuantizacion de pesos y de la memoria de chat a 4 bits sobre la calidad de respuesta.
+
+- Chat local en estación de trabajo con GPU de consumo: el modelo se ejecuta con `aidevgen --model cherry --where gpu --profile balanced` y sirve un chat web en `http://127.0.0.1:8080`; es adecuado porque el perfil `balanced` es el recomendado por el autor para uso diario con un coste de calidad medido y pequeño.
+- Borradores y brainstorming de baja latencia: los perfiles `fast` y `faster` están pensados explícitamente para chat, borradores e ideación, donde la variación en la formulación de las respuestas es aceptable.
+- Procesamiento de documentos largos en inglés: con `--context 128k` o superior (hasta 1m) el modelo mantiene conversaciones extensas, a cambio de mayor consumo de memoria; útil para resumen y preguntas sobre contratos o informes en inglés.
+- Evaluación comparativa de cuantizaciones: el comando `aidevgen --model cherry --benchmark` mide la velocidad real en el equipo del usuario y genera `aidevgen-benchmark.txt`, lo que permite comparar perfiles y decidir el equilibrio calidad/velocidad antes de desplegar.
+- Inferencia en equipos sin GPU dedicada: con `--where cpu` el modelo funciona en cualquier PC, y con `--where hybrid` aprovecha la VRAM disponible aunque los pesos no quepan completos; el autor indica que el tamaño de memoria decide la velocidad, no si el modelo arranca.
+- Integración en pipelines con llama.cpp: al ser un GGUF estándar, puede servirse con `llama-server` y fijar precisión de caché con `-ctk f16 -ctv f16` cuando se necesita reproducibilidad de redacción.
+- Prototipado de asistentes conversacionales en inglés con requisitos de privacidad: la inferencia es totalmente local, sin llamadas a API externas, lo que encaja en entornos con datos sensibles que no pueden salir de la máquina.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
-La model card si incluye resultados internos de rendimiento medidos con el motor aidevgen: supera la puerta de calidad "sin perdida" y queda dentro del margen aprobado de perdida de 1-2 puntos de precision; la decodificacion especulativa con drafter MTP aporta una ganancia confirmada del 9,1% de velocidad, y activar `AIDEV_SPEC_PMIN_NEXT` empeora el rendimiento (+9,1% no mejora; sube la tasa de aceptacion pero baja el throughput). Las cifras se midieron antes de la version v1.2.5 del motor.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente declara que la cuantización supera un gate de calidad con un presupuesto de pérdida de "1-2 puntos de precisión" respecto al modelo original, sin especificar qué benchmark ni qué valores absolutos. Tampoco se publican cifras de throughput o latencia; el autor remite a la medición local con `aidevgen --model cherry --benchmark`.
 
 ## Requisitos de hardware
-- VRAM estimada: la model card no publica una cifra de VRAM minima ni maxima; el repositorio ocupa 32,8 GB y la configuracion de referencia reserva una cache de expertos de 7056 MiB (aproximadamente 7 GiB) exclusiva en GPU, ademas de los pesos asignados a CUDA0. Cualquier estimacion adicional a partir del conteo de parametros probablemente no seria fiable, ya que el recuento de parametros no esta verificado.
-- GPU recomendadas: tarjetas NVIDIA compatibles con CUDA, segun los comandos de ejemplo (`-dev CUDA0`); no se indican modelos concretos como A100, H100 o RTX 4090.
-- GPU de consumo: el perfil se denomina "GPU max-speed" y esta pensado para NVIDIA; no se confirma que quepa en tarjetas de consumo concretas. Para AMD o Intel se remite a la guia de uso con Vulkan.
-- Despliegue: llama.cpp (`llama-server`) y el motor aidevgen v1.2.1 o posterior; se exige v1.2.6 recomendada. Ollama, vLLM y TGI no se mencionan.
-- Latencia y throughput: no se publican valores absolutos; solo la mejora relativa del 9,1% por decodificacion especulativa.
-- Memoria híbrida: el motor permite ejecutar el modelo aunque no quepa completo en memoria, reduciendo la velocidad en lugar de impedir la ejecucion.
+
+- Tamaño de descarga: aproximadamente 31 GB según la model card (32,8 GB de repositorio en Hugging Face); el disco debe tener espacio libre para esa descarga.
+- VRAM estimada: no disponible de forma explícita; el autor indica que el modelo no necesita caber completo en memoria y que la memoria disponible determina la velocidad, no la viabilidad. Con 35B de parámetros en cuantización con pérdida y memoria de chat en 4 bits, el rango práctico se sitúa en torno a los 20-32 GB de VRAM para ejecución completa en GPU, aunque esta cifra es una estimación y no un dato publicado.
+- GPU recomendadas: el motor usa NVIDIA vía CUDA y otras tarjetas con memoria propia vía Vulkan de forma automática. Desde v1.2.7 admite ROCm (AMD), SYCL (Intel), OpenVINO (Intel), OpenCL y Metal (Apple), pero el autor advierte que ninguna de estas rutas se ha probado en un dispositivo real y se listan como "untested card type".
+- GPU de consumo: no se confirma compatibilidad con tarjetas concretas como RTX 4090; el modo `hybrid` permite usar la VRAM disponible con respaldo en RAM del sistema.
+- Opciones de despliegue: aidevgen engine v1.2.7 (Windows x64 y Linux x64, paquetes `PREVIEW` para Windows ARM, Linux ARM, macOS y Android), llama.cpp y llama-server.
+- Latencia y throughput: no disponibles. El autor afirma que las versiones posteriores a v1.2.3 son más rápidas en tarjetas NVIDIA que v1.2.2 en sus pruebas, y que v1.2.4 añadió una aceleración para uso solo con procesador, sin cifras concretas.
 
 ## Comparativa con modelos similares
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cherry-Qwen4-35B-A3B-GPU-GGUF (este) | 35B totales, 3B activos (sin verificar) | 8K en la configuracion de ejemplo; nativo no disponible | +9,1% con decodificacion especulativa; perdida aceptada de 1-2 puntos frente al base | aidevgen-community-license-1.0 | Hugging Face, 5556 descargas, 1 like |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales, 3B activos (sin verificar) | No disponible | Referencia de calidad; sin cuantizacion con perdida | No disponible en la informacion | Hugging Face |
-| Otras cuantizaciones GGUF de Qwen4-35B-A3B | Iguales al base | Depende del perfil | No disponible | Depende del publicador | No disponible |
-| Alternativas de otra familia MoE de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Cherry-Qwen4-35B-A3B-GPU-GGUF | 35B totales / ~3B activos (MoE) | Configurable hasta 1M en el lanzador | Sin benchmarks publicados; pérdida declarada de 1-2 puntos | aidevgen-community-license-1.0 | Hugging Face, GGUF, 6.918 descargas |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / ~3B activos (MoE) | No disponible en la información proporcionada | No disponible | No disponible | Hugging Face |
+| Otras cuantizaciones GGUF del mismo modelo base | 35B totales / ~3B activos | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que la comparativa se limita a la relación con el modelo base y a la existencia de otras cuantizaciones del mismo.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados en la informacion disponible; al derivar de un modelo base en ingles, es probable que el rendimiento fuera del ingles sea peor.
-- Riesgo de alucinacion: no evaluado en la ficha; debe asumirse el riesgo tipico de modelos generativos de 35B sin modo de razonamiento documentado.
-- Idioma: solo se declara ingles; no hay datos de calidad en Castellano.
-- Contexto: la configuracion recomendada fija `-c 8192`; no se documenta la ventana nativa del modelo base.
-- Cuantizacion con perdida: el autor reconoce una perdida de 1-2 puntos de precision frente al modelo base; no es apto para aplicaciones que exijan exactitud estricta.
-- Memoria de chat a 4 bits: desde el motor v1.2.5, en perfiles distintos de `exact` las respuestas pueden cambiar de redaccion; requiere `--chat-bits 16` o `-ctk f16 -ctv f16` para volver a 16 bits.
-- Licencia: la licencia comunitaria propria aidevgen-community-license-1.0 puede imponer condiciones que no se detallan en la ficha; hay que revisar el archivo LICENSE antes de un uso comercial.
-- Dependencia de versiones: los comandos requieren aidevgen v1.2.1 o posterior para `--mtp-override`; versiones antiguas fallan con "unknown argument".
-- Bug corregido: el nombre antiguo del drafter (`mtp-*.gguf`) provocaba cierres de llama.cpp en el arranque; si persiste, hay que borrar la copia en cache o actualizar.
-- Flujo de trabajo especifico: las instrucciones de la model card estan ajustadas a NVIDIA; en AMD o Intel hay que seguir la guia de Vulkan.
-- Rendimiento dependiente de la memoria: la velocidad de ejecucion depende de la memoria disponible; con menos VRAM, el rendimiento cae aunque el modelo siga funcionando.
+
+- Cuantización con pérdida: el propio autor admite una degradación de 1-2 puntos de precisión respecto al modelo base; no es adecuada para tareas que exijan exactitud estricta.
+- Memoria de chat en 4 bits por defecto en todos los perfiles salvo `exact`, lo que puede alterar la redacción de las respuestas; para evitarlo hay que usar `--chat-bits 16` o `-ctk f16 -ctv f16`.
+- Las cifras de rendimiento de la model card se midieron antes de la versión v1.2.5 del motor y pueden no reflejar el comportamiento actual.
+- Los backends ROCm, SYCL, Metal, OpenVINO y OpenCL no se han probado en dispositivos reales; con OpenCL el modelo se ejecuta en el procesador porque esa librería no puede calcular uno de sus formatos de pesos en la tarjeta.
+- Idioma: solo inglés declarado; no se garantiza calidad en castellano ni en otros idiomas.
+- Licencia propia aidevgen-community-license-1.0: hay que revisar el archivo LICENSE antes de cualquier uso comercial, ya que no es una licencia estándar permisiva.
+- Riesgo de alucinación: no se documenta en la información disponible, pero es inherente a los modelos de lenguaje y no hay benchmarks que lo acoten.
+- Sesgos conocidos: no documentados en la información disponible.
+- Dependencia del runtime: la experiencia "recomendada" está ligada a aidevgen engine; fuera de ese motor el comportamiento y el rendimiento pueden diferir.
+- El recuento de parámetros no está verificado, según el propio aviso de la ficha de Hugging Face.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motores y descargas de aidevgen: https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
-- Guia de uso (incluye configuracion Vulkan para AMD/Intel): https://github.com/aiddevgen-dev/aidevgen-engine/blob/main/docs/usage.md
-- Web del autor: https://aidevgen.org
+- Motor aidevgen engine (releases): https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
+- Guía de uso del motor: https://github.com/aiddevgen-dev/aidevgen-engine/blob/main/docs/usage.md
+- Selección de perfiles: https://github.com/aiddevgen-dev/aidevgen-engine/blob/main/docs/usage.md#pick-a-profile
+- Tipos de tarjeta en v1.2.7: https://github.com/aiddevgen-dev/aidevgen-engine/blob/main/docs/usage.md#other-card-types-v127
+- Sitio del autor: https://aidevgen.org

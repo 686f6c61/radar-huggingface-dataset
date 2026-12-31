@@ -55,11 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ZKsync (@zksync) / X",
-      "url": "https://x.com/zksync",
-      "snippet": "ZKsync Era and @the_matter_labs own Prividium now verify a post-quantum proof on every batch they settle. Every other ZKsync …Read more"
-    }
-  ]
+  "sources": []
 }

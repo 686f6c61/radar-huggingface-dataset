@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "PollikLabs/PollikAI-1.3-Flash",
+  "slug": "polliklabs-pollikai-1-3-flash",
+  "author": "PollikLabs",
+  "url": "https://huggingface.co/PollikLabs/PollikAI-1.3-Flash",
+  "created_at": "2026-12-31T15:54:41.000Z",
+  "updated_at": "2026-12-31T15:55:23.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "pollik",
+    "text-generation",
+    "conversational",
+    "custom_code",
+    "en",
+    "base_model:PollikLabs/PollikAI-1.2",
+    "base_model:finetune:PollikLabs/PollikAI-1.2",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 97536768,
+  "parameters_human": "97.5M",
+  "storage_bytes": 390157952,
+  "storage_human": "390 MB",
+  "context_length": null,
+  "base_model": "PollikLabs/PollikAI-1.2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,108 +2,114 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-qb2 es un paquete de despliegue publicado por el usuario yunsooJ que empaqueta el modelo base `meta-models/Muse-Glimmer-1.5-30B` junto con su borrador especulativo `meta-models/Muse-Glimmer-1.5-30B-assistant` (DFlash-2) para ejecutarse íntegramente en hardware Tenstorrent QuietBox 2 (dos P300c, cuatro ASIC Blackhole, 480 tiles Tensix y anillo Ethernet de 8 enlaces). No es un modelo nuevo ni un reentrenamiento, sino un contenedor `tt-model` con un servidor HTTP/SSE nativo en C++20 y firmware RISC-V/Tensix/ERISC1 que sirve el modelo por completo en chip, sin PCIe.
+Muse-Glimmer-1.5-30B-qb2 es un paquete de despliegue `tt-model` (esquema 5.1, `kind: http-server`) publicado por el usuario `yunsooJ` que sirve el modelo de texto `meta-models/Muse-Glimmer-1.5-30B` (30.000 millones de parámetros, BF16) junto al borrador especulativo `meta-models/Muse-Glimmer-1.5-30B-assistant` (DFlash-2). No es un modelo nuevo: es una receta de ejecución optimizada para el acelerador Tenstorrent QuietBox 2, formado por dos tarjetas p300x2 que agrupan 4 ASIC Blackhole P300c (480 tiles Tensix, 2.400 núcleos RISC-V y un anillo Ethernet de 8 enlaces).
 
-El modelo subyacente es un transformer de 30.000 millones de parámetros con 52 capas y un vocabulario compartido de 202.000 tokens, orientado a generación de texto y razonamiento estructurado. Su relevancia radica en que demuestra una ruta de inferencia alternativa a GPU: cuantización directa BF16 a `orig_bfp4` nativo del hardware (4,197 GB por chip, `avg_cos = 0.9947`), decodificación especulativa con DFlash-2 y un modo de razonamiento nativo con niveles configurables (`direct`, `low`, `medium`, `high`, `xhigh`).
+El paquete sustituye al stack convencional (no depende de vLLM ni de TTNN) por firmware bare-metal RISC-V/Tensix/ERISC1 sin PCIe y un servidor HTTP/SSE en C++20 compatible con la API de OpenAI. Su relevancia está en la eficiencia: ejecuta las 52 capas del modelo objetivo íntegramente en chip, empaqueta los pesos BF16 directamente a `orig_bfp4` (BFP4_B nativo) sin doble cuantización y usa decodificación especulativa DFlash-2 con árbol adaptativo para elevar la longitud de aceptación (`tau`) de 5,0 a 8,0-10,5.
 
-El repositorio tiene 0,1 GB porque los pesos no se incluyen en la imagen: el contenedor resuelve los checkpoints BF16 desde la caché `HF_HOME` en el primer arranque y los empaqueta en un volumen persistente `/weight-cache` (unos 16,8 GiB en los cuatro chips) en aproximadamente 45 segundos.
+El repositorio ocupa 0,4 GB porque **no contiene los pesos**: solo el manifiesto, la configuración del contenedor y el servidor. En el primer arranque se descargan los checkpoints BF16 desde `HF_HOME` y se empaquetan en un volumen persistente (`/weight-cache`) de aproximadamente 16,8 GiB repartidos en 4 chips (4,197 GB/chip).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso de 52 capas con GQA 8:1 y FlashAttention (modelo base); no se especifica si el modelo base es MoE o denso |
-| Parámetros totales | 30.000 millones (según el nombre del modelo) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible (el perfil de servicio se denomina `bh-muse-1k`, pero no se confirma como longitud de contexto) |
-| Tipos de cuantización | BF16 original y `orig_bfp4` (BFP4_B nativo de Blackhole); sin cuantización doble; también `Bfp8_b` para operaciones de all-reduce |
+| Arquitectura | Transformer denso de 52 capas con GQA 8:1 y FlashAttention (modelo base); borrador especulativo DFlash-2 de 5 capas bidireccional con SWA |
+| Parametros totales | 30.000 millones (modelo base Muse-Glimmer-1.5-30B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (checkpoint original) y `orig_bfp4` (BFP4_B nativo de Blackhole, empaquetado directo desde BF16; `avg_cos` = 0,994711, `min_cos` = 0,988768, sin BFP2) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors BF16 (empaquetado a `orig_bfp4` en `/weight-cache`); contenedor OCI con esquema `tt-model` 5.1 |
+| Formato de pesos | Safetensors BF16 (checkpoints externos) convertidos a cache `orig_bfp4` por chip |
+| Hardware objetivo | Tenstorrent p300x2 (QuietBox 2): 4 ASIC Blackhole P300c, 480 tiles Tensix, 2.400 nucleos RISC-V, anillo Ethernet de 8 enlaces |
+| Vocabulario | 202.000 tokens (tokenizador BPE nativo `o200k`) |
+| Tamano del repo | 0,4 GB (sin pesos) |
+| Servidor | HTTP/SSE compatible con OpenAI en C++20, puerto 20000 |
+| Perfiles de servicio | `zero-pcie-fast` (por defecto), `zero-pcie-reason`, `zero-pcie-linear16` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 52 capas con atención de grupos de consulta 8:1 y FlashAttention implementada en las unidades FPU HiFi2 de Tensix. La cabeza de salida comparte un vocabulario de 202.000 tokens y el autor menciona un mecanismo de "AttnGate" con SFPU de 32 anchos y una agregación all-gather con doble NoC (`NOC0 || NOC1`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo objetivo, Muse-Glimmer-1.5-30B, es un transformer denso de 52 capas con atención de consultas agrupadas en proporción 8:1 (`d=6656` en las operaciones de reducción colectiva), atención Flash sobre la FPU HiFi2 de Tensix, una puerta de atención implementada con SFPU de 32 anchos y un LMHead compartido de 202.000 entradas. Sobre él se acopla un borrador DFlash-2 de 5 capas bidireccional con ventana deslizante que actúa como modelo de decodificación especulativa. No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del corpus, uso de RLHF o DPO), ya que la ficha solo describe el paquete de despliegue.
 
-El paquete incorpora innovaciones de despliegue más que de entrenamiento: empaquetado directo de BF16 a `BFP4_B` sin cuantización doble (`min_cos = 0.988768`), un all-reduce sobre anillo Ethernet de 8 enlaces que ejecuta 104 operaciones consecutivas (`B=32, d=6656`) en 2,572 ms (`24,73 us` por operación, `cos = 0.9999884` frente a FP32), y una decodificación especulativa con un borrador DFlash-2 de 5 capas bidireccional que eleva la longitud de aceptación `tau` de 5,0 a 8,0-10,5+. El pipeline completo del objetivo (52 capas más la cabeza LM) tarda 22,17 ms de pared con `B=32`.
+Las innovaciones documentadas son de inferencia. El empaquetado directo de BF16 a `orig_bfp4` evita la doble cuantización y permite usar la instrucción hardware `UNPACR` con coste cero de ciclos; el anillo Ethernet de 8 enlaces ejecuta All-Reduce en `Bfp8_b` mediante ERISC1 `L1_QUAD` con doble canal virtual sin interbloqueos, logrando 104 All-Reduces consecutivos (`B=32, d=6656`) en 2,572 ms (24,73 µs por operación) con `cos` = 0,9999884 frente a FP32 y cero reentrenamientos de enlace. La operación `BH_MUSE_OP_STEP52` ejecuta las 52 capas más el Top-1 del LMHead con una sola llamada de host, con 22,17 ms de tiempo real a `B=32`, reparto de extremos GDDR6 en tres puertos que alcanza 417 GB/s (97 % del techo hardware) en `ffn_down`, Dual-NoC `NOC0 || NOC1` para All-Gather y reducción RMSNorm con dos líderes sobre 5 núcleos. El borrador se ejecuta con `BH_MUSE_OP_DF_INGEST` (ingesta directa de 5 tomas desde GDDR6 en 0,47 ms) y `BH_MUSE_OP_DF_DRAFT5` (5 capas en 4,19 ms), más Top-16 en el LMHead compartido y proyección en chip de `selector_hidden` (0,01 ms).
+
+En el lado del servidor, el modo de decodificación es árbol Adaptive-K Tree-DFlash con cadena de 2 pasos, sufijo/PLD y razonamiento nativo, con lote dinámico de 1 o 2, prefill paralelo fusionado de 2 ranuras a `B=48`, lotes de All-Reduce en `B ∈ {16, 32, 48}` siempre en hardware `Bfp8_b`, y salida estructurada con `reasoning_content` y `content` controlada por `reasoning_effort` (`direct`, `low`, `medium`, `high`, `xhigh`). Incluye vigilancia térmica mediante ARC `hwmon`.
 
 ## Capacidades
 
-- Generación de texto en inglés y otros idiomas: no disponible la lista concreta.
-- Razonamiento estructurado nativo con niveles de esfuerzo configurables (`direct`, `low`, `medium`, `high`, `xhigh`) y salida separada en `reasoning_content` y `content`.
-- Decodificación especulativa con árbol adaptativo (Adaptive-K Tree) y decodificación paralela de sufijos/predicción de tokens múltiples (PLD).
-- Servidor HTTP con API compatible con OpenAI y streaming SSE en el puerto 20000.
-- Prefill paralelo de dos ranuras con `B=48` y lotes dinámicos de 1 o 2.
-- Tokenizador BPE nativo `o200k`.
-- No se documentan capacidades de visión, audio, tool calling ni uso de agentes en la información disponible.
+- Generación de texto autoregresiva con hasta 202.000 tokens de vocabulario mediante tokenizador BPE nativo `o200k`.
+- Modo de razonamiento nativo con esfuerzo configurable por petición (`direct`, `low`, `medium`, `high`, `xhigh`) y salida separada en `reasoning_content` y `content`.
+- Decodificación especulativa Tree-DFlash adaptativa con cadena de 2 pasos, sufijo y búsqueda PLD, que eleva la longitud de aceptación a 8,0-10,5 tokens.
+- Prefill paralelo fusionado de 2 ranuras a lote 48 y lotes de servicio dinámicos de 1 o 2 en generación.
+- Servidor HTTP/SSE con API compatible con OpenAI, consumible por clientes estándar.
+- No se documentan en la información disponible capacidades de tool calling, function calling, uso de agentes, visión, audio ni multilingüismo explícito.
 
 ## Casos de uso
 
-- Servicio de razonamiento con nivel de esfuerzo controlable: las peticiones pueden solicitar `reasoning_effort` bajo o alto para equilibrar latencia y profundidad, devolviendo la cadena de razonamiento en un campo separado del texto final.
-- Evaluación de hardware alternativo a GPU: útil para equipos que quieran medir el rendimiento real de un modelo de 30B sobre aceleradores Tenstorrent sin depender de CUDA ni de vLLM.
-- Despliegue en infraestructura de borde o laboratorio sin PCIe: el diseño 100% en chip permite servir el modelo en un QuietBox 2 con un único doorbell del host, lo que reduce la dependencia de un bus PCIe de alta velocidad.
-- Investigación en decodificación especulativa: el par objetivo y borrador DFlash-2 permite estudiar la longitud de aceptación `tau` y el impacto de la cuantización BFP4 en la calidad de generación.
-- Prototipado de aplicaciones con API OpenAI: el servidor expone endpoints compatibles, por lo que un cliente existente puede apuntar al puerto 20000 sin cambios mayores.
-- Pruebas comparativas de cuantización: el empaquetado `orig_bfp4` con métricas de similitud coseno publicadas (`avg_cos = 0.9947`) sirve para validar metodologías de cuantización sin doble paso.
-- Servicios de generación de texto en entornos con restricciones de memoria: los 4,197 GB por chip y el arranque en caliente de unos 3 segundos facilitan reinicios rápidos tras mantenimiento.
+- Despliegue de inferencia de texto en clústeres Tenstorrent: el paquete permite servir un modelo de 30.000 millones de parámetros con BF16 equivalente (BFP4_B, `avg_cos` = 0,9947) en una única QuietBox 2 mediante `tt serve yunsooJ/muse-glimmer-1.5-30b-qb2`, sin instalar vLLM ni TTNN.
+- Sustitución de endpoints compatibles con OpenAI: el servidor C++20 expone HTTP/SSE en el puerto 20000, de modo que aplicaciones existentes que apuntan a la API de OpenAI pueden redirigirse cambiando la URL base.
+- Razonamiento de alta exigencia con modo explícito: el perfil `zero-pcie-reason` activa por defecto `reasoning_effort=low`, adecuado para tareas de razonamiento paso a paso donde se necesita la cadena de pensamiento separada del texto final.
+- Cargas de baja latencia en generación: el modo lineal determinista `zero-pcie-linear16` (`B=32`) ofrece un comportamiento predecible y reproducible para evaluaciones comparativas o pruebas de regresión.
+- Servicio con arranque en caliente: tras el empaquetado inicial (aproximadamente 45 s), los reinicios recargan la cache en unos 3 segundos, lo que facilita entornos de desarrollo con reinicios frecuentes.
+- Evaluación de la decodificación especulativa en hardware no convencional: los perfiles permiten medir el impacto de Tree-DFlash frente a la decodificación lineal determinista con el mismo modelo y hardware.
+- Verificación rápida del servicio: `tt-model check` envía una consulta de aritmética y valida que el endpoint responde, útil en pipelines de comprobación posterior al despliegue.
 
 ## Benchmarks y rendimiento
 
-El autor informa de resultados de evaluación para el perfil `zero-pcie-reason` con `reasoning_effort=low`:
+Los datos disponibles son de rendimiento del paquete de inferencia, no de calidad del modelo base:
 
-| Benchmark | Resultado |
+| Metrica | Valor |
 |---|---|
-| KMMLU | 73,11 % |
-| KMMLU-HARD | 64,00 % |
+| All-Reduce en anillo Ethernet (104 operaciones, `B=32, d=6656`) | 2,572 ms en total, 24,73 µs por operación, `cos` = 0,9999884 frente a FP32, 0 reentrenamientos |
+| Metodo `BH_MUSE_OP_STEP52` (52 capas + Top-1 LMHead, `B=32`) | 22,17 ms |
+| Ancho de banda en `ffn_down` | 417 GB/s (97 % del techo hardware) |
+| Borrador DFlash-2: ingesta | 0,47 ms |
+| Borrador DFlash-2: 5 capas | 4,19 ms |
+| Proyeccion `selector_hidden` en chip | 0,01 ms |
+| Longitud de aceptacion `tau` | De 5,0 a 8,0-10,5 |
+| Calidad del empaquetado `orig_bfp4` | `avg_cos` = 0,994711, `min_cos` = 0,988768 |
+| Tiempo de empaquetado inicial / arranque en caliente | ~45 s / ~3 s |
+| Perfil `zero-pcie-reason` (dato citado en la ficha) | KMMLU 73,11 %, KMMLU-HARD 64,00 % |
 
-| Métrica de sistema | Valor |
-|---|---|
-| All-reduce Bfp8_b (`B=32, d=6656`) | 24,73 us por operación (`cos = 0.9999884` frente a FP32) |
-| Paso completo de 52 capas + cabeza LM (`B=32`) | 22,17 ms de pared |
-| Ancho de banda en `ffn_down` | 417 GB/s (97 % del techo de hardware) |
-| Ingesta GDDR6 de 5 puntos (DFlash-2) | 0,47 ms |
-| Borrador DFlash-2 de 5 capas | 4,19 ms |
-| Proyección `selector_hidden` | 0,01 ms |
-| Empaquetado inicial `orig_bfp4` | Aproximadamente 45 s |
-| Arranque en caliente | Aproximadamente 3 s |
-| Longitud de aceptación `tau` | 8,0-10,5+ |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible más allá de los valores de KMMLU mencionados para el perfil de razonamiento.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Tenstorrent QuietBox 2 con dos P300c (cuatro ASIC Blackhole, 480 tiles Tensix, 2.400 núcleos RISC-V, anillo Ethernet de 8 enlaces, 8 ASIC lógicos en dos P300c).
-- Memoria por chip tras empaquetado: 4,197 GB en `orig_bfp4`; total aproximado de 16,8 GiB en los cuatro chips.
-- No cabe en GPU de consumo: el paquete no está diseñado para CUDA ni para GPUs convencionales.
-- Opciones de despliegue: `tt serve yunsooJ/muse-glimmer-1.5-30b-qb2` mediante el CLI `tt` de Tenstorrent, o `tt-model serve` con `pip install tt-model-manager`. Requiere Docker y el hardware p300x2.
-- Perfiles de servicio: `zero-pcie-fast` (por defecto, Adaptive-K Tree-2x24 + Suffix/PLD), `zero-pcie-reason` (razonamiento nativo por defecto con `reasoning_effort=low`), `zero-pcie-linear16` (modo lineal determinista 2x16, `B=32`).
-- Latencia y throughput: el paso de 52 capas con `B=32` tarda 22,17 ms por paso; no se publican cifras de tokens por segundo en el material disponible.
-- La primera ejecución compila los kernels para el dispositivo, lo que tarda varios minutos; el servidor está listo cuando registra `"event": "ready"`.
+- Hardware obligatorio: Tenstorrent QuietBox 2 / p300x2, compuesto por 2 tarjetas P300 con 4 ASIC Blackhole P300c en total, 480 tiles Tensix, 2.400 núcleos RISC-V y anillo Ethernet de 8 enlaces. No hay soporte documentado para GPU comercial.
+- Memoria: la cache empaquetada ocupa aproximadamente 16,8 GiB distribuidos en 4 chips (4,197 GB por chip).
+- Software previo: Docker, CLI de Tenstorrent (`uv tool install tenstorrent`) o `tt-model-manager` (`pip install tt-model-manager`); no se requiere vLLM ni TTNN.
+- Despliegue: `tt serve yunsooJ/muse-glimmer-1.5-30b-qb2` (vía CLI Tenstorrent) o `tt-model serve yunsooJ/muse-glimmer-1.5-30b-qb2` (vía gestor), con selección de perfil mediante `--profile`.
+- Puertos: el servidor escucha en 20000 o en el siguiente puerto libre.
+- Latencia y throughput: documentados a nivel de operación (22,17 ms para las 52 capas con `B=32`; 24,73 µs por All-Reduce). No se dispone de cifras de tokens por segundo extremo a extremo.
+- Tiempos de arranque: compilación de kernels en el primer arranque (varios minutos), empaquetado de pesos (~45 s) y recarga en caliente (~3 s).
+- No cabe en GPU de consumo: la ejecución depende de la ISA Tensix/ERISC1 de Blackhole.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos en la información proporcionada.
-
-| Modelo | Parámetros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B (este paquete) | 30B | No disponible | Apache-2.0 | Tenstorrent p300x2 | Repositorio Hugging Face |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| yunsooJ/muse-glimmer-1.5-30b-qb2 | 30.000 M (BFP4_B empaquetado) | No disponible | 22,17 ms/52 capas a B=32; KMMLU 73,11 % en perfil de razonamiento | Apache-2.0 | Solo hardware Tenstorrent p300x2 |
+| meta-models/Muse-Glimmer-1.5-30B | 30.000 M (BF16) | No disponible | No disponible | No disponible | Checkpoint Hugging Face |
+| meta-models/Muse-Glimmer-1.5-30B-assistant | No disponible (borrador de 5 capas DFlash-2) | No disponible | Longitud de aceptacion 8,0-10,5 en combinacion | No disponible | Checkpoint Hugging Face |
+
+No se dispone de información sobre modelos comparables de otros fabricantes ejecutados en el mismo hardware, ni de resultados de calidad del modelo base que permitan compararlo con alternativas de su tamaño.
 
 ## Limitaciones y advertencias
 
-- El paquete es específico de hardware Tenstorrent p300x2 y no puede ejecutarse en GPU convencional ni mediante vLLM, llama.cpp, Ollama o TGI.
-- Los pesos no están incluidos en la imagen del contenedor: el primer arranque requiere acceso a la caché `HF_HOME` con los checkpoints `meta-models/Muse-Glimmer-1.5-30B` y `meta-models/Muse-Glimmer-1.5-30B-assistant` en las revisiones fijadas `4bc2b405` y `f8417c12`.
-- El autor no especifica la lista de idiomas soportados ni la longitud de contexto real; no debe asumirse correcto el nombre del perfil (`bh-muse-1k`) como contexto nativo.
-- La cuantización a `BFP4_B` introduce pérdida de precisión residual (`min_cos = 0.988768`), aunque el autor reporta calidad de generación preservada; conviene validar en la tarea concreta.
-- No hay datos publicados sobre sesgos, riesgo de alucinación ni evaluación de seguridad.
-- La licencia Apache-2.0 permite uso comercial, pero debe respetarse la atribución y el aviso de cambios; el modelo base y el borrador tienen sus propias condiciones que el autor no detalla en este repositorio.
-- El repositorio no tiene descargas ni valoraciones, por lo que no existe evidencia pública de uso en producción.
-- El servidor expone la API en el puerto 20000 sin mención de autenticación en la documentación revisada; en producción sería necesario añadir un proxy con control de acceso.
+- El paquete requiere hardware Tenstorrent Blackhole p300x2; no es ejecutable en GPU NVIDIA, AMD ni en CPU.
+- El repositorio de 0,4 GB no contiene pesos: el primer arranque necesita acceso a Hugging Face para descargar `meta-models/Muse-Glimmer-1.5-30B` (revisión `4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa`) y `meta-models/Muse-Glimmer-1.5-30B-assistant` (revisión `f8417c127ef82fd30337acd210ea2a89c9f9f65c`).
+- El primer arranque implica compilación de kernels durante varios minutos y consumo de disco para la cache de pesos (~16,8 GiB).
+- No se especifica la longitud de contexto soportada, lo que impide planificar cargas con ventanas largas sin verificación empírica.
+- No se documentan idiomas soportados; la única evaluación de calidad citada es en coreano (KMMLU/KMMLU-HARD).
+- No se documentan capacidades de tool calling ni de agentes; no deben asumirse en producción.
+- La licencia declarada es Apache-2.0, pero las licencias de los checkpoints base no aparecen en la información disponible, por lo que conviene verificarlas antes de un uso comercial.
+- La documentación menciona las etiquetas think como parte del formato de salida del modo de razonamiento, lo que exige filtrarlas en el cliente si no se quiere exponer la cadena de pensamiento.
+- LosASIC están sujetos a limitaciones térmicas; el servidor añade un vigilante ARC `hwmon`, pero no se detallan umbrales ni estrategias de degradación.
+- Riesgo de alucinación y sesgos: no hay evaluación publicada en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/yunsooJ/muse-glimmer-1.5-30b-qb2
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 - Borrador especulativo: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Herramienta tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Prerrequisitos del CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Requisitos previos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

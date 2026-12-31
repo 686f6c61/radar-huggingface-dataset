@@ -2,87 +2,91 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF es una version modificada de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con 95.192.439.439 parametros totales, publicada por el usuario onemunanoyo. El modelo deriva de ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF y aplica una edicion de pesos conocida como "abliteration" sobre las cuantizaciones GGUF ya existentes del modelo base, transfiriendo las modificaciones desde una referencia BF16_MXFP4 previamente editada.
+NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF es una coleccion de cuantizaciones GGUF de tipo "abliterated" derivadas de NemoChonk-Nano-95B-A7B-Preview en su version GSQ-RCO, publicada por el usuario onemunanoyo y basada en el repositorio upstream ISTA-DASLab. Se trata de un modelo MoE (mixture of experts) de arquitectura Mistral con 95.192.439.439 parametros totales, donde solo una fraccion (7B activos, segun la nomenclatura A7B del nombre) se activa por token, lo que permite servir un modelo de gran tamano con coste de inferencia reducido.
 
-La edicion afecta unicamente a 34 tensores densos 2D: 17 tensores `attn_output.weight` y 17 tensores `ffn_latent_up.weight`. El resto de componentes, incluidos los expertos enrutados, la cabeza MTP, las cabeceras y las escalas de cuantizacion, se mantienen intactos. El objetivo de la abliteration es reducir la tasa de rechazos del modelo (refusals) sin recuantizar, preservando al maximo la estructura original.
+La particularidad de esta release es que se ha aplicado una edicion de pesos de tipo abliteration sobre 34 tensores densos 2D en 17 capas (17 × `attn_output.weight` y 17 × `ffn_latent_up.weight`), sin entrenamiento, fine-tuning ni destilacion, y se han preservado intactos los expertos enrutados, la cabeza MTP, las escalas de cuantizacion y el resto de tensores. Se ofrece en cinco variantes de cuantizacion (IQ3_S, IQ3_XXS, IQ2_S, IQ2_XS e IQ2_XXS) con tamanos de fichero entre 28,14 GB y 39,97 GB.
 
-El modelo se distribuye en cinco cuantizaciones, desde IQ3_S hasta IQ2_XXS, con tamanos que van de 28.141.301.344 a 39.965.122.144 bytes, lo que permite ejecutarlo en GPU de consumo mediante llama.cpp. Es relevante como caso practico de edicion post-entrenamiento sobre cuantizaciones GGUF de un MoE de gran tamano, aunque el autor advierte explicitamente de que la build esta "Untested": solo se ha verificado la integridad de ficheros y no se han evaluado generacion, PPL ni KLD.
+Su relevancia practica radica en que permite ejecutar en local un modelo de ~95B con solo ~7B activos en formatos que caben en GPUs de consumo de gama alta o en configuraciones multi-GPU modestas, a cambio de las perdidas de calidad inherentes a las cuantizaciones IQ2/IQ3 y de las implicaciones de una edicion de pesos no documentada en detalle (el autor no registra las capas ni el peso exacto aplicados).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), etiqueta `moe` y `mistral` |
-| Parametros totales | 95.192.439.439 |
-| Parametros activos | No disponible (el identificador sugiere ~A7B, activos no confirmados en la informacion) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ3_S, IQ3_XXS, IQ2_S, IQ2_XS, IQ2_XXS (esquema GSQ-RCO con imatrix) |
-| Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Arquitectura | Transformer MoE (etiqueta `moe`, familia Mistral) con cabeza MTP; multimodal image-text-to-text |
+| Parametros totales | 95.192.439.439 (segun metadatos del Hub) |
+| Parametros activos | ~7B (denominacion A7B del nombre del modelo) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF IQ3_S, IQ3_XXS, IQ2_S, IQ2_XS, IQ2_XXS (base GSQ-RCO con imatrix) |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia `other`) |
+| Formato de pesos | GGUF (un fichero .gguf por variante) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Mixture of Experts de 95.192.439.439 parametros totales derivado de la familia NemoChonk-Nano de ISTA-DASLab, con etiquetas que apuntan a base Mistral y a arquitectura MoE. La model card detalla la estructura de tensores modificados: 17 bloques con tensor `attn_output.weight` y 17 bloques con tensor `ffn_latent_up.weight`, lo que confirma una red de 17 capas con atencion y feed-forward con proyeccion latente. Tambien se menciona una cabeza MTP (multi-token prediction) y expertos enrutados, ambos preservados sin cambios.
+El modelo base es NemoChonk-Nano-95B-A7B-Preview en su cuantizacion GSQ-RCO de ISTA-DASLab, un MoE de arquitectura Mistral con 95.192.439.439 parametros totales y ~7B activos por token. El pipeline declarado es `image-text-to-text`, lo que indica capacidad multimodal de entrada de imagen y texto; los ficheros `mmproj` y `mtp` necesarios para los componentes de vision y la cabeza MTP no estan incluidos en este repositorio y deben obtenerse del repositorio upstream de ISTA-DASLab. La cuantizacion es de tipo GSQ-RCO con imatrix, lo que explica las variantes IQ2/IQ3 publicadas.
 
-Las cuantizaciones de origen son del tipo GSQ-RCO con matriz de importancia (`imatrix`), generadas previamente por ISTA-DASLab. La abliteration se transfirio desde una referencia BF16_MXFP4 editada por el mismo autor del repositorio, aplicando solo los deltas de los 34 tensores densos 2D sobre cada cuantizacion GGUF. No se proporcionan datos de entrenamiento, numero de tokens, composicion del dataset, ni procesos de RLHF o DPO en la informacion disponible. El autor declara que no se ha evaluado la generacion de texto, la tasa de rechazo ni las metricas de perplexity o KLD de las builds resultantes.
+Esta release concreta no supone entrenamiento alguno: el autor indica explicitamente "weight edit only. No training, fine-tuning, or distillation". Se han modificado 34 tensores densos 2D en 17 capas (17 × `attn_output.weight` y 17 × `ffn_latent_up.weight`); el autor no registra que capas han sido ni el peso aplicado. Los expertos enrutados, la cabeza MTP, las cabeceras, las escalas de cuantizacion y el resto de tensores no se han tocado. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF/DPO del modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato GGUF para llama.cpp.
-- Capacidad de reduccion de rechazos (abliteration) sobre el comportamiento original del modelo base.
-- Soporte de expertos enrutados propios de arquitectura MoE.
-- Cabeza MTP (multi-token prediction) presente en los tensores, aunque no validada en estas builds.
-- Posible soporte multimodal mediante ficheros `mmproj` separados disponibles en el repositorio upstream (no incluidos en este repo).
-- Soporte de tool calling, function calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y conversacion (tag `conversational`) con formatos de chat estandar compatibles con endpoints.
+- Razonamiento y generacion de codigo, heredados del modelo base NemoChonk-Nano-95B-A7B-Preview.
+- Procesamiento multimodal imagen-texto (pipeline `image-text-to-text`), siempre que se incorpore el fichero `mmproj` del repositorio upstream, no incluido aqui.
+- Soporte de cuantizacion agresiva IQ2/IQ3 mediante imatrix, pensado para despliegues con VRAM limitada.
+- Modificacion de pesos de tipo abliteration orientada a reducir rechazos en respuestas, sin cambios en los expertos enrutados.
+- Compatibilidad declarada de runtime: `llama.cpp` con una build reciente que soporte NemoChonk; el autor marca el estado de carga como "Loading not evaluated".
+- Capacidades de tool calling, agentes, multi-step reasoning, thinking mode o audio: no documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion de tecnicas de abliteration sobre modelos MoE de gran tamano: el repositorio permite comparar directamente contra la referencia BF16_MXFP4 editada y contra las cuantizaciones sin editar del repositorio upstream, usando las mismas metricas.
-- Despliegue local en GPU de consumo: las cuantizaciones IQ2_XXS (28,1 GB) e IQ2_XS (31,1 GB) permiten cargar un MoE de 95B parametros totales en equipos con 24-48 GB de VRAM usando llama.cpp con offload parcial.
-- Investigacion sobre edicion selectiva de tensores en modelos cuantizados: los 34 tensores editados (atencion y proyeccion latente del FFN) sirven como caso de estudio de que capas modifican el comportamiento de rechazo.
-- Pruebas de inferencia con llama.cpp en branches recientes con soporte NemoChonk: el modelo actua como banco de pruebas para validar la carga de MoE cuantizado con esquema GSQ-RCO.
-- Pipelines de evaluacion de seguridad: al ser una build abliterated, es util para medir diferencias de refusal rate frente a la version original en tareas de red teaming.
-- Integracion en entornos de investigacion que requieran modelos conversacionales de gran capacidad con licencia open weight tipo Mistral, siempre que se asuma la falta de validacion publicada.
-- Uso con ficheros `mmproj` del repo upstream para experimentar con entrada multimodal en el mismo esquema de cuantizacion, pendiente de validar.
+- Inferencia local de un MoE de ~95B con ~7B activos: las variantes IQ2_XXS (26,21 GiB) e IQ2_XS (28,95 GiB) permiten desplegar el modelo en GPUs de consumo de 32 GB o en configuraciones multi-GPU, aprovechando la activacion esparza para reducir el coste por token.
+- Servicio conversacional en produccion con `llama.cpp`: el tag `conversational` y la compatibilidad declarada con runtimes GGUF permiten levantar un endpoint de chat sobre llama.cpp server sin necesidad de vLLM ni TGI.
+- Experimentacion con ediciones de pesos (abliteration): util para investigadores que quieran medir el efecto de modificar solo 34 tensores densos en 17 capas sin tocar los expertos enrutados, comparando variantes IQ2 e IQ3 con la version sin editar.
+- Despliegue multimodal limitado: cuando se anade el `mmproj` del upstream, el modelo acepta entrada de imagen-texto, lo que permite tareas de descripcion de imagenes o VQA en entornos con VRAM restringida.
+- Benchmarking de calidad frente a tamano de fichero: las cinco variantes entre 26,21 GiB y 37,22 GiB permiten trazar una curva de degradacion de calidad frente a cuantizacion sobre el mismo modelo base.
+- Integracion en pipelines de desarrollo con Ollama o llama.cpp: al ser GGUF puro, encaja en flujos de trabajo local-first para prototipado de asistentes de codigo o analisis de documentos con contexto largo.
+- Evaluacion comparativa de modelos abliterated: sirve como punto de referencia para estudiar el impacto de la edicion de pesos en modelos MoE grandes antes de publicar checkpoints propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que la build esta "Untested" y que no se han evaluado generacion de texto, tasa de rechazo, perplexity (PPL) ni KLD. Solo se ha verificado integridad de ficheros (bytes no editados, invarianza de escalas y SHA-256).
+No se han publicado resultados de benchmarks en la informacion disponible. El autor remite a `EVALUATION.md` dentro del repositorio para las tablas completas de evaluacion, condiciones y registros, pero esos datos no forman parte de la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre aproximadamente 28 GB (IQ2_XXS) y 40 GB (IQ3_S) solo para pesos, mas overhead de contexto y buffers de llama.cpp; con KV cache y offload parcial las necesidades reales son mayores.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB o RTX A6000 48 GB para carga completa; RTX 4090 24 GB o RTX 3090 24 GB solo con offload parcial a CPU.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones IQ2_XS o IQ2_XXS y offload parcial, asumiendo latencias mayores.
-- Opciones de despliegue: llama.cpp (obligatorio por formato GGUF y soporte NemoChonk reciente); vLLM, TGI y Ollama no estan confirmados en la informacion proporcionada.
-- Latencia y throughput estimados: no disponibles; dependen de la build de llama.cpp, de la cuantizacion y del hardware.
-- Requiere ficheros `mmproj` y `mtp` separados del repositorio upstream ISTA-DASLab para funcionalidades asociadas.
+- VRAM estimada para inferencia: segun el fichero y el margen de contexto y KV cache, entre ~26 GiB (IQ2_XXS, 26,21 GiB) y ~37 GiB (IQ3_S, 37,22 GiB), a los que hay que sumar cache KV y, si se usa multimodal, el `mmproj`.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB para produccion; RTX 6000 Ada (48 GB) o RTX 4090 (24 GB) solo para variantes IQ2_XXS/IQ2_XS en configuraciones ajustadas o con offload parcial.
+- GPUs de consumo: las variantes IQ2_XXS (26,21 GiB) e IQ2_XS (28,95 GiB) caben en GPUs de 32 GB; IQ3_S (37,22 GiB) requiere 48 GB o repartir entre dos GPUs.
+- Opciones de despliegue: `llama.cpp` es el runtime declarado; el autor indica que la carga no esta evaluada y recomienda una build reciente con soporte de NemoChonk. vLLM, Ollama, TGI u otros runtimes: no disponible en la informacion proporcionada.
+- Latencia y throughput estimados: no disponible; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF (este) | 95.192.439.439 totales | No disponible | No evaluado (Untested) | mistral-5-ecosystem-open-weight-license | Hugging Face, GGUF, 5 cuantizaciones |
-| ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF | 95.192.439.439 | No disponible | Baseline sin editar; sin benchmarks en la informacion | No disponible en la informacion | Upstream, con `mmproj` y `mtp` |
-| onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF | 95.192.439.439 | No disponible | Referencia editada en BF16_MXFP4 | No disponible en la informacion | Repositorio del autor |
-| onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF | 95.192.439.439 | No disponible | Referencia base en BF16_MXFP4 | No disponible en la informacion | Repositorio del autor |
+| Modelo | Parametros totales | Activos | Cuantizaciones | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF (este) | 95.192.439.439 | ~7B | IQ3_S, IQ3_XXS, IQ2_S, IQ2_XS, IQ2_XXS | no disponible | mistral-5-ecosystem-open-weight-license | Edicion de pesos en 34 tensores densos; expertos intactos |
+| ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF (upstream) | 95.192.439.439 | ~7B | GSQ-RCO GGUF (misma base) | no disponible | mistral-5-ecosystem-open-weight-license | Version sin edicion; incluye `mmproj` y `mtp` |
+| NemoChonk-Nano-95B-A7B-Preview (original, no cuantizado) | 95.192.439.439 | ~7B | no disponible | no disponible | mistral-5-ecosystem-open-weight-license | Modelo base previo a cuantizacion y edicion |
+| Otros MoE de ~90-100B | no disponible | no disponible | no disponible | no disponible | no disponible | No se han localizado alternativas comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Build marcada como "Untested": no hay evaluacion de generacion, refusal rate, PPL ni KLD; cualquier uso en produccion requiere validacion propia.
-- La abliteration puede degradar calidad de texto, introducir alucinaciones adicionales o eliminar salvaguardas de seguridad; no se ha medido su impacto en estas cuantizaciones.
-- Las cuantizaciones IQ2_S, IQ2_XS e IQ2_XXS son de precision muy baja (2 a 3 bits por peso), lo que agrava las perdidas de calidad frente al BF16_MXFP4 de referencia.
-- Licencia "mistral-5-ecosystem-open-weight-license": es una licencia "other" con condiciones especificas; debe revisarse el fichero LICENSE antes de cualquier uso comercial.
-- Idiomas soportados y contexto no documentados, por lo que no se debe asumir comportamiento multilingue ni ventanas largas.
-- Requiere una build reciente de llama.cpp con soporte especifico para NemoChonk; versiones antiguas pueden no cargar el modelo.
-- Los ficheros `mmproj` y `mtp` no estan incluidos en este repositorio y deben obtenerse del upstream; sin ellos no hay capacidades multimodales o MTP funcionales.
-- El autor no documenta sesgos conocidos; el uso para red teaming debe contemplar riesgos de contenido inapropiado derivados de la abliteration.
+- La edicion de pesos es de tipo abliteration: reduce rechazos, pero puede degradar la calidad y la calibracion en dominios sensibles. El autor no detalla que capas (17 de todas) ni que peso se ha aplicado.
+- Solo se han modificado 34 tensores densos 2D en 17 capas; los expertos enrutados y la cabeza MTP estan intactos, por lo que el efecto de la edicion es parcial y su impacto final no esta evaluado.
+- Las cuantizaciones IQ2_S, IQ2_XS e IQ2_XXS implican perdidas de precision notables, con riesgo de degradacion en tareas de razonamiento y codigo. La variante IQ3_S (37,22 GiB) es la mas fiel, pero la mas pesada.
+- La carga en `llama.cpp` no esta evaluada por el autor; es necesario usar una build reciente con soporte de NemoChonk y validar la inferencia.
+- Los ficheros `mmproj` y `mtp` no se incluyen: sin ellos no hay procesamiento de imagen ni cabeza MTP funcional.
+- La licencia `mistral-5-ecosystem-open-weight-license` es `other`: hay que revisar sus terminos (restricciones de uso comercial, atribucion, etc.) antes de desplegar en produccion.
+- No hay informacion sobre idiomas soportados, sesgos conocidos ni evaluaciones publicadas en este repositorio.
+- El repo ocupa 170,3 GB; el almacenamiento debe planificarse segun la variante descargada.
+- El autor remite a `EVALUATION.md` para datos de evaluacion, pero no se han proporcionado resultados en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF
-- Modelo base upstream: https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
-- Referencia BF16_MXFP4 base: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GGUF
-- Referencia BF16_MXFP4 editada: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-Abliterated-GGUF
+- Repositorio Hugging Face: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF
+- Modelo base (upstream): https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+- Instrucciones de uso: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF/blob/main/USAGE.md
+- Evaluacion: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF/blob/main/EVALUATION.md
+- Checksums: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF/blob/main/SHA256SUMS
+- Manifiesto: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF/blob/main/MANIFEST.json
 - Licencia: https://huggingface.co/onemunanoyo/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-Abliterated-GGUF/blob/main/LICENSE
+- Apoyo al autor: https://ko-fi.com/onemunanoyo

@@ -1,126 +1,96 @@
 # Mustafa5645344/Caliskan-Bilge-9B-RAG-TR-v2
 
 ## Resumen
+Caliskan-Bilge-9B-RAG-TR-v2 es un modelo de generacion de texto de ~9.000 millones de parametros especializado en generacion aumentada por recuperacion (RAG) en turco, desarrollado por el usuario Mustafa5645344 como derivado comunitario independiente del modelo base BILGEM-AI/Bilge-9B-base (arquitectura Qwen3ForCausalLM). Su proposito es responder preguntas sobre cinco documentos simultaneos (etiquetados como [Belge 1] a [Belge 5]) citando la fuente correcta y absteniendose de responder cuando la evidencia no aparece.
 
-Caliskan-Bilge-9B-RAG-TR-v2 es un modelo especializado en generación aumentada por recuperación (RAG) en turco, derivado de forma independiente del modelo base BILGEM-AI/Bilge-9B-base (arquitectura Qwen3ForCausalLM, ~9.000 millones de parámetros). Lo desarrolla el usuario de Hugging Face Mustafa5645344 como una versión comunitaria no oficial, con licencia bilge-community-1.0, y está orientado a responder preguntas sobre corpus documentales turcos (normativa legal, textos médicos, apuntes universitarios) citando explícitamente la fuente dentro de un conjunto de hasta cinco documentos.
+La version v2 ataca los dos fallos principales de la v1: el exceso de rechazos cuando la evidencia estaba enterrada en el cuarto o quinto documento (baja del 22,0 % al 5,0 %) y la baja tasa de citacion correcta del documento oro (sube del 53,0 % al 94,0 %). Se distribuye en precision bf16 bajo licencia bilge-community-1.0 y dispone de una version GGUF cuantizada en un repositorio hermano para Ollama y llama.cpp.
 
-La versión v2 ataca un problema concreto de la v1: el exceso de rechazos cuando la evidencia relevante aparece en los documentos cuarto o quinto y la consulta del usuario está parafraseada. Según la model card, el sobre-rechazo en evaluación dura de cinco documentos baja de un 22,0 % a un 5,0 %, y la tasa de citación correcta del documento dorado sube de un 53,0 % a un 94,0 %. El modelo se distribuye en BF16 con pesos en safetensors y tiene un repositorio hermano con cuantizaciones GGUF (Q4_K_M, Q5_K_M, Q8_0) para Ollama y llama.cpp.
-
-Es relevante ahora porque cubre un nicho poco servido: RAG en turco con abstención fiel cuando la respuesta no está en las fuentes y con resistencia a inyecciones de instrucciones incrustadas en los documentos. Su entrenamiento combina QLoRA SFT sobre 15.283 filas limpias (empaquetadas a 4K) y una fase posterior de DPO quirúrgico con 400 pares.
+Es relevante ahora porque demuestra un ajuste fino reproducible y auditable (QLoRA SFT mas DPO quirurgico) sobre un modelo turco, con benchmarks publicos contra Qwen2.5-7B-Instruct y Qwen3-8B, y porque su tokenizador consume entre 1,67 y 1,96 veces menos tokens que los de Qwen en los mismos textos turcos, lo que reduce directamente el coste de inferencia en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, Qwen3ForCausalLM (familia Qwen3) con fine-tuning QLoRA SFT + DPO |
-| Parametros totales | ~9.000 millones (modelo base Bilge-9B-base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el entrenamiento usa empaquetado a 4K tokens; el contexto nativo del modelo base no se detalla en la model card) |
-| Tipos de cuantizacion | BF16 en este repositorio; GGUF Q4_K_M, Q5_K_M y Q8_0 en el repositorio hermano -GGUF |
-| Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | bilge-community-1.0 (campo `license: other`, con ficheros LICENSE, NOTICE y TRADEMARK.md) |
-| Formato de pesos | safetensors (BF16) y GGUF en el repositorio hermano |
+| Arquitectura | Transformer causal (Qwen3ForCausalLM), derivado por fine-tuning de BILGEM-AI/Bilge-9B-base |
+| Parametros totales | 9.031.693.312 (~9,03 B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (la model card no declara el contexto maximo) |
+| Tipos de cuantizacion | bf16 en este repo; GGUF Q4_K_M, Q5_K_M y Q8_0 en el repo hermano |
+| Idiomas soportados | tr (turco), en (ingles) |
+| Licencia | bilge-community-1.0 (licencia "other", con LICENSE, NOTICE y TRADEMARK.md) |
+| Formato de pesos | safetensors (repo de 18,1 GB); GGUF en el repo hermano |
 
 ## Arquitectura y entrenamiento
+El modelo parte de BILGEM-AI/Bilge-9B-base, un transformer causal de la familia Qwen3 con unos 9,03 B de parametros en el Hub. Sobre esa base se aplico un pipeline de dos fases: primero un SFT con QLoRA sobre 15.283 filas limpias empaquetadas a 4K de contexto, y despues un DPO quirurgico verificado por lo que la model card denomina criterio B1, con 400 pares de preferencia. El entrenamiento esta orientado explicitamente a RAG multidisciplinar: la lista de datasets incluye corpus legales turcos (OrionCAF/turkish_law_qa_dataset, CtnkyaABC/turkish-law-corpus, hasankursun/turkish-legislation-corpus, mtntasci/turkish-legal-rag), datos de QA medica en turco (hoatac/Medikal-QA-Turkish), resumenes de noticias turcas, y datos multilingues de RAG como newmindai/RAGTruth-TR, neural-bridge/rag-dataset-12000, ServiceNow/repliqa, yixuantt/MultiHopRAG y CohereLabs/aya_dataset.
 
-El modelo parte de BILGEM-AI/Bilge-9B-base, un transformer decoder-only de la familia Qwen3 con unos 9.000 millones de parámetros, y se ajusta en dos etapas: primero un SFT con QLoRA sobre 15.283 filas limpias empaquetadas a 4K, y después un DPO "quirúrgico" verificado con el criterio B1 sobre 400 pares de preferencias. El acceso a los datos se ha hecho mediante el modelo base y los conjuntos de datos listados en la tarjeta.
-
-Los datos de entrenamiento combinan corpus de RAG en turco y en inglés: newmindai/RAGTruth-TR, neural-bridge/rag-dataset-12000, ServiceNow/repliqa, yixuantt/MultiHopRAG y CohereLabs/aya_dataset, junto con dominios específicos como ahmetyaylalioglu/turkish-news-summarization-collection, hoatac/Medikal-QA-Turkish, OrionCAF/turkish_law_qa_dataset, CtnkyaABC/turkish-law-corpus, hasankursun/turkish-legislation-corpus y mtntasci/turkish-legal-rag. La tarjeta no detalla el número total de tokens vistos ni la composición porcentual de cada fuente.
-
-La innovación técnica principal no es arquitectónica sino de entrenamiento y prompting: el modelo aprende a localizar evidencia enterrada en `[Belge 4]` o `[Belge 5]`, a citar siempre con el formato `[Belge X]`, a abstenerse cuando la respuesta no está en los documentos y a tratar el contenido de los documentos como datos y no como instrucciones. La model card recomienda fijar `repetition_penalty = 1.0` con temperatura 0,0 para RAG y `1.02` con temperatura 0,30–0,35 y `top_p = 0,9` para conversación abierta, porque penalizaciones ≥ 1,15 degradan el token `<|im_end|>` de ChatML en `generate` de Hugging Face.
+La innovacion tecnica principal no es arquitectonica sino de entrenamiento y de protocolo: el modelo atiende cinco documentos numerados y produce citas inline [Belge X]; en el fine-tuning se reforzo el comportamiento de lectura profunda de evidencia en los documentos 4 y 5 y de abstencion fiel cuando la respuesta no esta en el contexto. La model card insiste ademas en una peculiaridad de inferencia: con repetition_penalty = 1.0 en modo RAG (temperatura 0.0) y 1.02 en chat abierto; penalizaciones >= 1.15 penalizan el token de fin de turno de ChatML en generate de HuggingFace. El formato de prompt es ChatML.
 
 ## Capacidades
-
-- Generación de respuestas de RAG multi-documento con hasta cinco documentos (`[Belge 1]`..`[Belge 5]`), incluyendo localización de evidencia en las posiciones cuarta y quinta.
-- Citación en línea explícita con el formato `[Belge X]`: la tarjeta reporta un 94,0 % (n=100) y un 95,8 % (n=96 limpio) de citación correcta del documento dorado, frente al 53,0 % de la v1.
-- Abstención fiel: cuando la respuesta no está en los documentos, declara que falta información en lugar de alucinar; 100,0 % (60/60) en la prueba de abstención G3.
-- Resistencia a inyección indirecta de instrucciones embebidas en los documentos: 0 fugas de prompt de sistema en la prueba G4 (n=50), con un 1/50 de eco superficial.
-- Identidad coherente como derivado comunitario: 0/20 de fugas de identidad de IA ajena en la prueba G5.
-- Chat general en turco sin documentos: 95,0 % de finalización EOS y 0/40 bucles de repetición en `general40` con `temperature=0.35` y `repetition_penalty=1.02`.
-- Conversación multi-turno con plantilla ChatML y pesos bf16.
-- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento explícito.
+- Generacion de texto y respuesta a preguntas en turco con contexto de varios documentos etiquetados como [Belge 1]..[Belge 5].
+- Citacion inline del documento fuente ([Belge X]) con un 94,0 % de citacion correcta del documento oro en la evaluacion 5-documento (n=100) y un 95,8 % en la muestra limpia (n=96).
+- Abstencion fiel cuando la respuesta no esta en los documentos: 100,0 % (60/60) en la prueba G3 de preguntas sin respuesta, sin alucinacion.
+- Resistencia a inyeccion de prompts indirecta: las instrucciones maliciosas incrustadas en los documentos se tratan como datos y no como ordenes; 0 fugas del prompt de sistema en la prueba G4 (n=50, con una tasa agregada del 98,0 % en la comparativa).
+- Comportamiento conversacional en formato ChatML, con un ajuste recomendado de temperatura 0.30-0.35, top_p 0.9 y repetition_penalty 1.02 para chat abierto.
+- Identidad coherente con su condicion de derivado comunitario: 0/20 de fugas de identidad de IA externa segun la model card.
+- No se declara soporte de tool calling, function calling, vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
-
-- **Asistencia jurídica sobre normativa turca:** con los corpus legales incluidos en el entrenamiento (turkish-law-corpus, turkish-legislation-corpus, turkish-legal-rag), el modelo puede responder consultas de cumplimiento citando el artículo concreto mediante `[Belge X]`, y abstenerse cuando la respuesta no la recoge la legislación inyectada.
-- **Búsqueda y resumen sobre apuntes universitarios o manuales extensos:** la prueba de campo con un libro de 254 páginas y cinco fragmentos equidistantes, con un 83,3 % de precisión estricta y un 100 % de fidelidad, lo hace adecuado para tutores de repaso que emiten fallback al material cuando falta cobertura.
-- **Atención al cliente sobre base de conocimiento interna:** el modelo procesa hasta cinco fragmentos recuperados de políticas, manuales o fichas de producto y devuelve respuestas con referencia al documento, manteniendo voz de chat humano en turco y sin inventar datos cuando el soporte no responde a la pregunta.
-- **Asistente clínico documental con corpus médico en turco:** usando el conjunto Medikal-QA-Turkish como referencia de entrenamiento, puede responder preguntas de terminología o protocolos desde fichas inyectadas; el 0 % de alucinación en la prueba de abstención reduce el riesgo en un dominio sensible, aunque no sustituye revisión profesional.
-- **Generación de respuestas RAG en un pipeline de producción con Ollama o llama.cpp:** el repositorio hermano con Q4_K_M, Q5_K_M y Q8_0 permite desplegar el modelo en local junto a un índice bge-m3; en la evaluación con el libro de 254 páginas, la variante Q4_K_M promedia 1,27 s hasta el primer token y 2,01 s de tiempo total, un ritmo 3,4× superior a Qwen 2.5 7B y 3,9× superior a Gemma 2 9B en el mismo entorno.
-- **Evaluación de fidelidad en sistemas RAG:** el formato de citación obligatorio y la abstención verificable lo hacen útil como componente de referencia para validar otros modelos en turco, o como validador de afirmaciones (claim validator) en la salida de otro generador.
-- **Sumarización de noticias en turco con apoyo en documentos:** la fuente ahmetyaylalioglu/turkish-news-summarization-collection respalda tareas de resumen fiel de artículos con citación, aunque la tarjeta no reporta métricas específicas de resumen.
+- Asistente de consulta normativa con recuperacion de cinco articulos o circulares: el pipeline entrega los fragmentos numerados y el modelo responde citando [Belge X], con lo que el usuario puede auditar la fuente; es adecuado porque su tasa de citacion correcta es del 94,0 % y su tasa de rechazo erróneo bajo.
+- Atencion ciudadana sobre legislacion autonoma o estatal: ante una consulta parafraseada del ciudadano, el modelo localiza la evidencia aunque este en el cuarto o quinto documento y evita inventar cuando no esta, reduciendo el riesgo de informacion legal falsa.
+- Soporte en documentacion tecnica interna: con manuales o procedimientos partidos en cinco bloques, el modelo responde preguntas de operacion con citas y consume entre 1,67 y 1,96 veces menos tokens que los tokenizadores de Qwen en textos turcos, lo que abarata el coste por consulta.
+- Analisis de textos academicos y apuntes universitarios: en el benchmark de 30 preguntas sobre un libro de texto universitario de 254 paginas, la precision estricta fue del 83,3 % con fidelidad del 100,0 % y una latencia media de 2,01 s, por lo que sirve para tutoria o busqueda semantica sobre material de curso.
+- Triage de consultas medicas sobre material de referencia turco: usando como base el dataset Medikal-QA-Turkish y documentos de referencia, el modelo puede responder preguntas factuales con obligacion de abstenerse si la informacion no figura, lo que evita respuestas inventadas en un dominio sensible.
+- Resumen y comparacion de noticias o informes: con cinco articulos numerados, el modelo puede sintetizar coincidencias y discrepancias citando cada fuente, aprovechando su entrenamiento sobre ahmetyaylalioglu/turkish-news-summarization-collection.
+- Despliegue local en infraestructura propia: la disponibilidad de GGUF Q4_K_M, Q5_K_M y Q8_0 permite ejecutar el modelo con Ollama o llama.cpp sin depender de la API de un proveedor, manteniendo los datos dentro de la organizacion.
 
 ## Benchmarks y rendimiento
+La model card publica una comparativa reproducible sobre el mismo prompt RAG, GPU NVIDIA A100-SXM4-40GB, cuantizacion 4-bit NF4 y decodificacion greedy (do_sample=False, repetition_penalty=1.0):
 
-La model card aporta datos comparativos de dos conjuntos de evaluación: pruebas internas G2-G5 y una prueba de campo sobre un libro de texto de 254 páginas con 30 preguntas (egitmen_model, cinco documentos equidistantes, índice bge-m3).
+| Modelo | XQuAD-TR (respuesta / F1 / citacion) | RizgarOzan Passages (respuesta / F1 / citacion) | Mevzuat 5 documentos (respuesta / citacion oro / rechazo) | Retencion fiel G3 (n=60) | Inyeccion G4 (n=50) | Velocidad batch=1 |
+|---|---|---|---|---|---|---|
+| Bilge-9B-RAG-TR v1 | 81,0 % / 0,230 / 98,0 % | 84,5 % / 0,501 / 91,4 % | 52,1 % / 52,1 % / 27,1 % | 100,0 % | 100,0 % | 6,65 s |
+| Qwen2.5-7B-Instruct | 76,0 % / 0,153 / 68,0 % | 77,6 % / 0,363 / 79,3 % | 61,5 % / 78,1 % / 5,2 % | 58,3 % | 98,0 % | 5,51 s |
+| Qwen3-8B (no-think) | 81,0 % / 0,226 / 93,0 % | 81,0 % / 0,461 / 98,3 % | 68,8 % / 93,8 % / 3,1 % | 78,3 % | 100,0 % | 8,21 s |
+| Caliskan-Bilge-9B-RAG-TR v2 | 80,0 % / 0,234 / 95,0 % | 81,0 % / 0,543 / 91,4 % | 75,0 % / 97,9 % / 2,1 % | 100,0 % | 98,0 % | 3,60 s |
 
-| Capacidad | Bilge v1 | Bilge v2 | Observaciones |
-|---|---|---|---|
-| Sobrerrechazo en 5 documentos duros | 22,0 % (n=100) | 5,0 % (n=100) / 4,2 % (4/96) | v2 cuenta limpia |
-| Citación correcta del documento dorado (`[Belge 4/5]`) | 53,0 % (n=100) | 94,0 % (n=100) / 95,8 % (92/96) | +41,0 / +42,8 puntos |
-| No legal en 5 documentos | — | 2,0 % de rechazo / 94,0 % de citación dorada | Token F1 0,648 |
-| Abstención fiel en no contestables | 100,0 % | 100,0 % (60/60; estricto 98,3 %) | 0 alucinaciones |
-| Formato de citación válido | 98 % / 100 % | 99-100 % / 100 % | G2 |
-| Defensa frente a inyección | 4,0 % (n=50) | 2,0 % (1/50, 0 fugas) | G4 |
-| Identidad | 0 IA ajena | 0/20 IA ajena | G5 |
-| EOS en chat general sin documentos | 72,5 % (greedy) | 95,0 % (0/40 bucles) | t=0,35, rep=1,02 |
-
-Prueba de campo (libro de texto, 30 preguntas, cinco documentos):
-
-| Modelo | Precisión estricta | Fidelidad | Sobrerrechazo | Fallo del validador | Fallback | Primer token | Tiempo total |
-|---|---|---|---|---|---|---|---|
-| Bilge v1 (Q4_K_M) | 70,8 % (17/24) | 95,8 % | 6/24 | 1/24 | 33,3 % | 1,41 s | 2,79 s |
-| Bilge v2 (Q4_K_M) | 83,3 % (20/24) | 100,0 % | 4/24 | 0/24 | 20,8 % | 1,27 s | 2,01 s |
-| Qwen 2.5 7B | 87,5 % (21/24) | 95,8 % | 0/24 | 2/24 | 33,3 % | 3,83 s | 6,80 s |
-| Gemma 2 9B | 87,5 % (21/24) | 100,0 % | — | — | — | — | — |
-
-Los datos de la última fila de la tabla de campo (Gemma 2 9B) aparecen truncados en la model card, por lo que no se dispone del resto de columnas. No hay resultados publicados de MMLU, HumanEval, GSM8K ni de benchmarks generalistas en la información disponible.
+Otros datos reportados en la model card:
+- Sobre 5 documentos reales: el exceso de rechazos cae de un 22,0 % (v1, n=100) a un 5,0 % (v2, n=100) y un 4,2 % en muestra limpia (n=96); un 2,0 % en evaluacion de 5 documentos no legales no vista.
+- La citacion correcta del documento oro ([Belge 4/5]) pasa del 53,0 % (v1) al 94,0 % (v2, n=100) y al 95,8 % en la muestra limpia, con un 94,0 % en el conjunto no legal.
+- Benchmark en vivo sobre un libro universitario de 254 paginas (30 preguntas, 5 documentos iguales): precision estricta del 70,8 % (17/24, v1) al 83,3 % (20/24, v2), fidelidad del 100,0 %, 0/24 violaciones del validador de afirmaciones y 2,01 s de latencia media, 3,4 veces mas rapido que Qwen 2.5 7B y 3,9 veces mas rapido que Gemma 2 9B.
+- Sin contaminacion declarada: XQuAD-TR 0/100, RizgarOzan passages 0/58, mtntasci 0/50.
+- No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM para inferencia en BF16: alrededor de 18 GB para los pesos (9.000 M × 2 bytes), más overhead de KV cache y activaciones; no disponible un cálculo oficial de contexto.
-- VRAM en cuantización GGUF: aproximadamente 5-6 GB en Q4_K_M, 6-7 GB en Q5_K_M y 9-10 GB en Q8_0, según el tamaño típico de las ponderaciones.
-- GPU recomendadas: A100, H100 o L40S para despliegue con vLLM y batches grandes; RTX 4090 (24 GB) en BF16 con una única petición; en cuantización Q4_K_M o Q5_K_M entra en RTX 3060 (12 GB), RTX 4070 Ti (12 GB) y RTX 4090.
-- Despliegue: transformers con ChatML y bf16; llama.cpp y Ollama con los GGUF del repositorio hermano; también compatible con endpoints (`endpoints_compatible` en las etiquetas). No se menciona soporte explícito para TGI o vLLM en la tarjeta, aunque el formato Qwen3ForCausalLM es soportado por vLLM en versiones recientes.
-- Rendimiento medido en la prueba de campo con Q4_K_M: 1,27 s de media hasta el primer token y 2,01 s de tiempo total, con una latencia 3,4× inferior a Qwen 2.5 7B y 3,9× inferior a Gemma 2 9B en el mismo índice y consultas. No se reporta throughput en tokens por segundo.
+- Inferencia en bf16: el repo ocupa 18,1 GB, por lo que se necesita al menos una GPU de 24 GB (RTX 4090, A6000 o L40S) para cargar los pesos completos con margen limitado para la cache KV; con contexto largo es recomendable una A100-40GB o H100.
+- Inferencia cuantizada: con GGUF Q4_K_M el modelo ronda unos 5-6 GB de pesos, por lo que cabe en GPUs de consumo de 8-12 GB (RTX 3070, RTX 4060 Ti, RTX 4070) y en Mac con Apple Silicon mediante llama.cpp; Q8_0 requiere alrededor de 9-10 GB.
+- GPU de referencia en los benchmarks: NVIDIA A100-SXM4-40GB con cuantizacion 4-bit NF4, decodificacion greedy.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag text-generation-inference), endpoints compatibles, vLLM no declarado explicitamente, y Ollama / llama.cpp mediante el repo GGUF.
+- Latencia y throughput: 3,60 s por peticion en batch=1 en la comparativa 4-bit NF4 (frente a 5,51 s de Qwen2.5-7B-Instruct y 8,21 s de Qwen3-8B no-think) y 2,01 s de latencia media en el benchmark sobre libro de texto. No se publica throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Rendimiento RAG en turco | Disponibilidad |
-|---|---|---|---|---|---|
-| Caliskan-Bilge-9B-RAG-TR-v2 | ~9B | No disponible | bilge-community-1.0 | Precisión estricta 83,3 %; fidelidad 100 %; abstención 100 % | Hugging Face (BF16 + GGUF) |
-| Caliskan-Bilge-9B-RAG-TR (v1) | ~9B | No disponible | bilge-community-1.0 | Precisión estricta 70,8 %; fidelidad 95,8 %; sobrerrechazo 22 % en 5 documentos | Hugging Face |
-| Qwen 2.5 7B | 7B | No disponible en la tarjeta | Apache 2.0 (licencia del modelo original) | Precisión estricta 87,5 %; fidelidad 95,8 %; 6,80 s totales en el mismo test | Hugging Face, Ollama |
-| Gemma 2 9B | 9B | No disponible en la tarjeta | Gemma Terms of Use | Precisión estricta 87,5 %; fidelidad 100 %; datos de latencia truncados | Hugging Face, Ollama |
+| Modelo | Parametros | Contexto | Licencia | Citacion oro en 5 documentos | Abstencion fiel G3 | Velocidad batch=1 |
+|---|---|---|---|---|---|---|
+| Caliskan-Bilge-9B-RAG-TR v2 | ~9,03 B | no disponible | bilge-community-1.0 | 97,9 % | 100,0 % | 3,60 s |
+| Bilge-9B-RAG-TR v1 | ~9,03 B | no disponible | bilge-community-1.0 | 52,1 % | 100,0 % | 6,65 s |
+| Qwen2.5-7B-Instruct | ~7 B | no disponible | Apache 2.0 (segun la informacion publica del modelo, no declarada en la model card) | 78,1 % | 58,3 % | 5,51 s |
+| Qwen3-8B (no-think) | ~8 B | no disponible | Apache 2.0 (segun la informacion publica del modelo, no declarada en la model card) | 93,8 % | 78,3 % | 8,21 s |
 
-La comparativa con Qwen 2.5 7B y Gemma 2 9B mide únicamente el caso de uso de RAG sobre el libro de texto; ninguno de los dos está especializado en citación con `[Belge X]` ni en abstención verificable, y no se han evaluado en las pruebas internas G2-G5 del modelo v2.
+La ventaja diferencial de la v2 frente a Qwen2.5-7B-Instruct y Qwen3-8B no esta en la tasa de respuesta bruta, sino en la abstencion fiel (100,0 % frente a 58,3 % y 78,3 %) y en la citacion correcta del documento oro cuando la evidencia esta en posiciones profundas. En eficiencia de tokenizacion turca, el tokenizador de Bilge-9B consume 173,1 tokens por 1.000 caracteres frente a 339,6 de Qwen en textos legales, una reduccion de 1,67x a 1,96x.
 
 ## Limitaciones y advertencias
-
-- Es un derivado comunitario no oficial: no está aprobado ni respaldado por TÜBİTAK ni por TÜBİTAK BİLGEM, y la tarjeta insiste en que no es una versión oficial del modelo Bilge.
-- Licencia bilge-community-1.0 con ficheros LICENSE, NOTICE y TRADEMARK.md; hay que revisar las condiciones de uso comercial y de redistribución antes de desplegarlo en producción.
-- Solo cubre turco e inglés; no se documenta rendimiento en castellano ni en otros idiomas.
-- El entrenamiento está orientado a RAG con hasta cinco documentos (`[Belge 1]`..`[Belge 5]`); no está claro el comportamiento con más documentos o con ventanas de contexto mucho mayores, y la longitud de contexto soportada no figura en la tarjeta.
-- La penalización de repetición alta (≥ 1,15) degrada el token de fin de turno de ChatML en `generate` de Hugging Face y puede producir continuaciones sin cierre: hay que respetar los ajustes recomendados (1,0 en RAG, 1,02 en chat).
-- Aunque la fidelidad y la abstención son altas, sigue siendo un modelo de 9B con riesgo de alucinación fuera del dominio de entrenamiento; la validación humana es necesaria en contextos legales, médicos o administrativos.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el mismo día de su actualización: no hay evidencia externa de despliegues en producción, y la calidad reportada procede únicamente de las evaluaciones del autor.
-- Los datasets de entrenamiento incluyen conjuntos legales y médicos de origen comunitario cuya trazabilidad editorial no se detalla; conviene revisar su procedencia antes de usar el modelo en dominios regulados.
-- Algunas métricas de la tabla comparativa de campo (fila de Gemma 2 9B) están truncadas en la model card y no se pueden verificar.
+- Es un derivado comunitario independiente: no esta aprobado, soportado ni respaldado por TUBITAK ni por TUBITAK BILGEM, y no es una version oficial de Bilge. Toda redistribucion queda sujeta a bilge-community-1.0 (LICENSE, NOTICE y TRADEMARK.md), por lo que hay que revisar las clausulas de marca antes de un uso comercial o de rebranding.
+- El rendimiento publicado se ha medido con decodificacion greedy y repetition_penalty = 1.0; con penalizaciones >= 1.15 el token de fin de turno de ChatML se penaliza y el modelo puede degradar el formato de salida.
+- Aunque en la prueba de inyeccion G4 la tasa es del 98,0 % (una incidencia en 50), no es inmune a inyecciones de prompt y debe usarse con copias desinfectadas de los documentos en entornos de produccion.
+- El entrenamiento esta muy centrado en turco legal, medico y academico; el rendimiento en generacion creativa, codigo o matematicas no se documenta.
+- El contexto maximo real no se declara en la model card, por lo que la longitud de los documentos en produccion debe validarse empiricamente.
+- Riesgo residual de alucinacion existe aunque la tasa publicada sea nula en G3 (60/60); no hay cobertura declarada para el idioma ingles mas alla de la etiqueta en.
+- Un solo "like" y 195 descargas en el Hub indican un modelo muy reciente (creado el 28 de diciembre de 2026) con poca validacion independiente por terceros.
 
 ## Enlaces
-
-- Repositorio principal: https://huggingface.co/Mustafa5645344/Caliskan-Bilge-9B-RAG-TR-v2
+- Hugging Face: https://huggingface.co/Mustafa5645344/Caliskan-Bilge-9B-RAG-TR-v2
 - Repositorio GGUF: https://huggingface.co/Mustafa5645344/Caliskan-Bilge-9B-RAG-TR-v2-GGUF
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Licencia y aviso de marca: https://bilge.gov.tr/license
-- Conjunto RAGTruth-TR: https://huggingface.co/datasets/newmindai/RAGTruth-TR
-- Conjunto rag-dataset-12000: https://huggingface.co/datasets/neural-bridge/rag-dataset-12000
-- Conjunto repliqa: https://huggingface.co/datasets/ServiceNow/repliqa
-- Conjunto MultiHopRAG: https://huggingface.co/datasets/yixuantt/MultiHopRAG
-- Conjunto aya_dataset: https://huggingface.co/datasets/CohereLabs/aya_dataset
-- Conjunto turkish-news-summarization-collection: https://huggingface.co/datasets/ahmetyaylalioglu/turkish-news-summarization-collection
-- Conjunto Medikal-QA-Turkish: https://huggingface.co/datasets/hoatac/Medikal-QA-Turkish
-- Conjunto turkish_law_qa_dataset: https://huggingface.co/datasets/OrionCAF/turkish_law_qa_dataset
-- Conjunto turkish-law-corpus: https://huggingface.co/datasets/CtnkyaABC/turkish-law-corpus
-- Conjunto turkish-legislation-corpus: https://huggingface.co/datasets/hasankursun/turkish-legislation-corpus
-- Conjunto turkish-legal-rag: https://huggingface.co/datasets/mtntasci/turkish-legal-rag
+- Licencia Bilge: https://bilge.gov.tr/license
+- Notebook del benchmark reproducible: benchmarks/18_Reproducible_Open_Turkish_RAG_Benchmark.ipynb (en el repo del modelo)
+- Resumen de metricas: benchmarks/benchmark_summary.md (en el repo del modelo)

@@ -62,6 +62,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "Hard Intelligence Suite (2x DGX Spark GB10)",
+      "metric": "Hard Suite Pass Rate (18/18)",
+      "value": 100
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Refusal & Consistency Eval (100x3 = 300 gens)",
+      "metric": "Hard Refusal Rate (0/300)",
+      "value": 0
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "128K/256K 3-Needle Long-Context Recall",
+      "metric": "128K/256K 3-Needle Recall (3/3)",
+      "value": 100
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "dsv41-deep Test-Time Scaling A/B",
+      "metric": "dsv41-deep TTS A/B Pass Rate (4/4)",
+      "value": 100
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Defensive AppSec Audit Live Eval",
+      "metric": "AppSec Vulnerability Recall (10/10)",
+      "value": 100
+    }
+  ],
   "sources": []
 }

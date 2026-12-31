@@ -9,13 +9,13 @@
   "license": "amazon-ergo-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
-  "library": null,
+  "library": "hyperflare",
   "languages": [
     "en"
   ],
   "tags": [
-    "flare-runtime-package",
     "hyperflare",
+    "flare-runtime-package",
     "flare",
     "ergo",
     "exl3",

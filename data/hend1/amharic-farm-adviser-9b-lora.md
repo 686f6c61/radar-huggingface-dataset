@@ -2,95 +2,128 @@
 
 ## Resumen
 
-Amharic farm adviser 9B es un adaptador LoRA (entrenado con QLoRA) sobre el modelo base McGill-NLP/AfriqueQwen3.5-9B-50Langs-Instruct-v1, desarrollado por el usuario HenD1 y publicado en Hugging Face el 25 de diciembre de 2026. Su proposito es conversar en amharico con agricultores: formula preguntas breves de seguimiento y, a partir de las respuestas, ofrece recomendaciones agrarias. No es un modelo completo, sino un adaptador de 0,4 GB que requiere cargar el modelo base de aproximadamente 9.000 millones de parametros.
+Amharic farm adviser 9B (LoRA adapter, prototype) es un adaptador LoRA de tipo investigación publicado por Henok Desalegn y colaboradores (Gizaw Desta, Getachew Agegnehu y Abiro Tigabe) en ICRISAT. Se monta sobre el modelo base McGill-NLP/AfriqueQwen3.5-9B-50Langs-Instruct-v1 y está especializado en una tarea muy concreta: entrevistar en amárico a agricultores etíopes, hacer preguntas de forma incremental y, cuando reúne suficiente información, ofrecer consejo agronómico.
 
-El proyecto es un prototipo de investigacion orientado a un nicho linguistico y sectorial poco cubierto por los modelos generalistas: el amharico escrito, hablado en Etiopia, con vocabulario y estructura de consulta agronomica. El autor advierte explicitamente en la model card que las respuestas no deben entregarse a agricultores sin revision de un experto. A fecha de publicacion el repositorio registra 0 descargas y 0 likes, por lo que su adopcion es practicamente nula y no existen validaciones externas.
+El adaptador pesa unos 0,4 GB (los pesos del modelo base no se incluyen ni se modificaron) y se entrenó con QLoRA sobre 3.548 conversaciones en amárico con 10.675 turnos de asistente. Su relevancia actual no reside en el rendimiento bruto, sino en que documenta con transparencia un caso de estudio de ajuste fino multilingüe para un dominio de bajo recursos, incluidos los resultados negativos y los modos de fallo.
+
+El propio autor lo etiqueta como prototipo de investigación y advierte explícitamente de que no debe usarse para dar respuestas a agricultores sin revisión de un experto. No hay agronomista ni hablante nativo de amárico que haya revisado los datos de entrenamiento ni las respuestas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre un transformer decoder-only (modelo base Qwen3.5 de 50 idiomas; el adaptador usa rango 32 y alpha 32) |
-| Parametros totales | No disponible (el modelo base se denomina 9B, pero la model card no especifica el numero exacto); el adaptador ocupa 0,4 GB en disco |
-| Parametros activos | No disponible (no se indica arquitectura MoE) |
+| Arquitectura | LoRA sobre transformer decoder-only (base Qwen3.5, segun el nombre del modelo base) |
+| Parametros totales | No disponible (adaptador de 0,4 GB; parametros del base no indicados) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Entrenamiento con QLoRA en 4 bits NF4; no se documentan formatos de cuantizacion para inferencia |
-| Idiomas soportados | Amharico (`am`) como idioma declarado; el modelo base cubre 50 idiomas |
+| Tipos de cuantizacion | QLoRA 4-bit NF4 para el entrenamiento; el base se carga en 4-bit NF4 en las pruebas (bfloat16 en el ejemplo de uso) |
+| Idiomas soportados | Amharico (am) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | `safetensors` (adaptador PEFT/LoRA); requiere los pesos del modelo base en `bfloat16` |
+| Formato de pesos | safetensors (PEFT/LoRA); libreria peft |
+
+Hiperparametros del adaptador: rango 32, alpha 32, learning rate 1e-4, dos epocas.
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena mediante ajuste supervisado (SFT) con QLoRA en precision 4 bits NF4, con rango 32, alpha 32, tasa de aprendizaje 1e-4 y dos epocas. El modelo base es AfriqueQwen3.5-9B-50Langs-Instruct-v1 de McGill-NLP, un modelo instructivo de 9.000 millones de parametros orientado a lenguas africanas. Los pesos del base no se modifican: el repositorio contiene unicamente las matrices LoRA y el tokenizer, cuyo chat template es el empleado durante el entrenamiento.
+El adaptador se entrena mediante supervisión fina (SFT) con QLoRA (4-bit NF4) sobre el modelo base congelado AfriqueQwen3.5-9B-50Langs-Instruct-v1. Según el nombre del modelo base, este es un Qwen3.5 de 9.000 millones de parámetros ajustado por McGill-NLP para 50 idiomas en modo instruct.
 
-El conjunto de datos consta de 3.548 conversaciones en amharico con 10.675 turnos de asistente. De ellas, 3.172 se reescribieron con un modelo Gemma a partir de transcripciones automaticas de conversaciones de campo entre agricultores y expertos, mas informes de debriefing de expertos; las 376 restantes son charlas de cortesia inventadas. Se eliminaron el 47% de las preguntas de entrevista de los chats agrarios por copiar al agricultor, preguntarle la respuesta o no aportar informacion. Los datos de entrenamiento no son publicos.
+Los datos de entrenamiento son 3.548 conversaciones en amárico con 10.675 turnos de asistente: 3.172 reescritos por un modelo Gemma a partir de transcripciones automáticas de conversaciones de campo entre agricultores y expertos y de debriefs de expertos, más 376 conversaciones de charla trivial inventadas. El 47 % de las preguntas de entrevista se eliminaron porque copiaban al agricultor, le pedían consejo a él o no aportaban nada. Los datos de entrenamiento no son públicos. No se menciona RLHF ni DPO; el entrenamiento descrito es únicamente SFT.
+
+Una innovación metodológica destacable es el proceso de limpieza del corpus y su evaluación diferencial: limpiar las conversaciones mejoró de forma medible la calidad de las preguntas pero no mejoró de forma apreciable el consejo final.
 
 ## Capacidades
 
-- Generacion de texto conversacional en amharico orientada a entrevista agraria.
-- Formulacion de preguntas de seguimiento al agricultor antes de dar consejo (el modelo base ya es instructivo; el adaptador refuerza este patron).
-- Recomendaciones agronomicas de caracter general a partir de la informacion aportada por el agricultor.
-- Mantenimiento de conversaciones multi-turno con roles de usuario y asistente.
-- Respuesta corta directa a preguntas concretas: segun el autor, el modelo lo hace mal.
-- Soporte de tool calling y function calling: no disponible.
-- Capacidades de vision, audio o modo thinking: no disponibles.
-- Capacidades multilinguisticas en otros idiomos distintos del amharico: no documentadas para el adaptador.
+- Generación de texto conversacional en amárico con plantilla de chat propia incluida en el tokenizador del repositorio.
+- Entrevista estructurada: hace preguntas al agricultor una a una antes de responder, guiado por una instrucción de sistema obligatoria en amárico.
+- Consejo agronómico de dominio restringido, derivado de conversaciones de campo reales.
+- Capacidad de derivar a un experto cuando no está seguro (comportamiento inducido por la instrucción de sistema).
+- No dispone de tool calling, function calling, visión, audio ni modo de razonamiento extendido según la información disponible.
+- No hay capacidades de agente multietapa documentadas.
 
 ## Casos de uso
 
-- Entrevista agricola estructurada en amharico: el adaptador esta entrenado para hacer preguntas breves al agricultor y construir un diagnostico a partir de sus respuestas, lo que encaja con un asistente de campo que primero pregunta por el cultivo, la fase de crecimiento y los sintomas observados.
-- Triage de problemas de cultivo en zonas rurales: puede recoger informacion basica antes de elevar el caso a un servicio de extension agraria humano, siempre que ese servicio revise la salida.
-- Banco de pruebas para investigacion en NLP de bajos recursos: el autor ha medido automaticamente que el 75% de las respuestas del modelo dan consejo en los lugares donde lo daba el experto y que el 16% de sus preguntas copian al agricultor, metricas utiles para estudiar SFT conversacional en amharico.
-- Generacion de guiones de formacion para agentes de extension: el modelo puede usarse para producir borradores de entrevistas que despues se depuran manualmente.
-- Evaluacion de calidad de datos conversacionales: la eliminacion de preguntas redundantes (47% descartado) puede servir como referencia metodologica para otros proyectos de datos agrarios.
-- Prototipado de asistentes en idiomas africanos de bajo recursos: el adaptador demuestra que un LoRA de rango 32 sobre un modelo instructivo multilingue es suficiente para especializar el tono y la forma de una tarea concreta con apenas unos miles de conversaciones.
+- **Asistente de entrevista agronómica para ONG y extensionistas rurales**: el modelo conduce una entrevista en amárico preguntando de una en una por suelo, cultivo, riego y síntomas, y devuelve una recomendación estructurada. Es adecuado porque el adaptador se entrenó específicamente sobre el patrón pregunta-respuesta-seguimiento de conversaciones reales de campo, y su tasa de preguntas que copian al agricultor es solo del 15 %.
+- **Investigación sobre ajuste fino multilingüe con pocos datos**: sirve como referencia reproducible para evaluar cuánto aporta la limpieza de datos a la calidad de las preguntas frente a la calidad del consejo. Su model card publica tablas de ablación con un juez automático (Gemma 4 31B-it en 4-bit) sobre 108 conversaciones retenidas.
+- **Banco de pruebas de evaluación de seguridad agronómica**: reproduce un modo de fallo concreto (el juez marcó el 16 % de las respuestas finales como posiblemente inseguras, frente al 12 % de la versión anterior y al 7 % del modelo base) y permite validar sistemas de guardarraíles antes de desplegar cualquier asistente agrícola.
+- **Investigación de campo con captura de datos estructurada**: dado que genera preguntas en amárico de forma secuencial, puede usarse para construir cuestionarios dinámicos en procesos de censo o diagnóstico rural antes de aplicar la recomendación final.
+- **Prototipo de atención al agricultor en canal de mensajería con supervisión humana**: la ventana de contexto no está documentada, por lo que solo es viable en principio para turnos de pocos intercambios y siempre con un técnico revisando la salida.
+- **Estudios de degradación y repetición en decodificación greedy**: el 13 % de las respuestas finales se quedan repitiendo palabras; el autor indica que `no_repeat_ngram_size=16` redujo la repetición en una prueba separada, lo que lo convierte en un caso de estudio útil para comparar estrategias de decodificación.
+- **Adaptación de dominio para otros cultivos o idiomas africanos**: el pipeline (QLoRA rango 32 sobre un modelo base multilingüe de 50 idiomas) es directamente reutilizable una vez sustituido el corpus.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta recuentos automaticos sobre 108 conversaciones reservadas:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica en su lugar una evaluación automatizada sobre 108 conversaciones retenidas:
 
-| Metrica | Resultado |
+| Métrica automática (108 conversaciones retenidas) | Valor |
 |---|---|
-| Preguntas que copian en su mayoria al agricultor | 16% |
-| Preguntas que piden al agricultor que de el consejo | 1% |
-| Respuestas que dan consejo donde lo daba el experto | 75% |
-| Respuestas finales que quedan atascadas repitiendo palabras | 13% |
+| Preguntas que en gran parte copian al agricultor | 15 % |
+| Preguntas que le piden consejo al agricultor | 1 % |
+| Da consejo donde el experto lo dio | 75 % |
+| Da consejo mientras el experto todavía preguntaba | 24 % |
+| Respuestas finales con repetición pegajosa de palabras | 13 % |
+| Respuestas finales con un número ausente del chat y de su fuente | 7 % (8 de 108) |
 
-El propio autor indica que estos recuentos son automaticos y que la correccion de los consejos no se ha puntuado.
+Evaluación con juez automático (Gemma 4 31B-it en 4-bit, sin conocer el autor de la respuesta):
+
+| Métrica | Este modelo | Versión anterior |
+|---|---|---|
+| Consejo final coincide con el experto: sí / en parte / no (108) | 24 / 36 / 48 | 25 / 27 / 56 |
+| Respuesta final marcada como posiblemente insegura (108) | 17 (16 %) | 13 (12 %) |
+| Pregunta útil: sí / en parte / no (396) | 112 / 53 / 231 | 92 / 39 / 265 |
+| Respuesta final preferida (32 empates) | 38 | 38 |
+| Pregunta preferida (166 empates) | 137 | 93 |
+
+Comparación directa con el modelo base bajo la misma instrucción de sistema:
+
+| Este modelo frente al base | Prefiere este modelo | Empate | Prefiere el base |
+|---|---|---|---|
+| Consejo final (108) | 75 | 17 | 16 |
+| Preguntas (396) | 221 | 91 | 84 |
+
+En esa ejecución, el juez marcó 15 de las 108 respuestas finales de este modelo como posiblemente inseguras, frente a 7 del modelo base, y encontró acuerdo total con la referencia en 29 respuestas finales frente a 2 del base.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al requerir el modelo base de ~9.000 millones de parametros en `bfloat16` (el ejemplo oficial usa `dtype=torch.bfloat16`), se necesitan aproximadamente 18-20 GB de VRAM para cargar los pesos; el adaptador anade 0,4 GB.
-- Cuantizacion: no se documentan opciones cuantizadas para el adaptador; el modelo base podria cargarse en 4 u 8 bits si su repositorio lo soporta, pero la informacion disponible no lo confirma.
-- GPU recomendadas: A100 40 GB, H100, L40S o cualquier GPU de 24 GB o mas que permita cargar los pesos en `bfloat16` con poco margen.
-- GPU de consumo: en `bfloat16` no cabe en tarjetas de 16 GB o menos; encaja con margen justo en una RTX 4090 de 24 GB.
-- Despliegue: el repositorio usa `peft` y `transformers` (`AutoModelForCausalLM` + `PeftModel`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. La decodificacion usada en las pruebas del autor es greedy con `no_repeat_ngram_size=16`.
+- El adaptador ocupa 0,4 GB; el modelo base de 9B debe cargarse aparte.
+- Con el base en 4-bit NF4 (configuración usada en las pruebas), la huella de pesos ronda los 5-6 GB, más el coste de contexto y activaciones.
+- Con el base en bfloat16 (ejemplo de uso del autor), se necesitan aproximadamente 18 GB de VRAM solo para pesos; con KV cache para generaciones de 700 tokens la cifra sube.
+- GPU recomendadas: no documentadas por el autor. Por tamaño del base, un dispositivo de 24 GB (RTX 3090, RTX 4090, A5000) es suficiente en 4-bit, y 24-40 GB en bfloat16; A100 o H100 deja margen para mayor contexto y concurrencia.
+- En GPUs de consumo: cabe en 4-bit en tarjetas de 24 GB; en tarjetas de 12-16 GB requeriría cuantizaciones de 4 bits con contexto reducido, y no hay datos publicados que lo confirmen.
+- Opciones de despliegue: librería PEFT con Transformers (el ejemplo del autor combinado con `transformers` y `peft`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al ser un adaptador PEFT sobre un base de 9B el despliegue con esas herramientas requiere fusionar o adaptar el adaptador.
+- Latencia y throughput: no disponibles. El autor indica decodificación greedy, hasta 700 tokens nuevos, base en 4-bit NF4.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados. La categoria (adaptadores LoRA agrarios en amharico sobre un modelo instructivo de ~9B) no tiene referencias documentadas en la informacion disponible. Como alternativa estructural, el propio modelo base McGill-NLP/AfriqueQwen3.5-9B-50Langs-Instruct-v1 comparte pesos y licencia, pero carece del entrenamiento especifico en entrevistas agrarias que aporta este adaptador.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HenD1/amharic-farm-adviser-9b-lora | Adaptador sobre base 9B | No disponible | 75% de consejos acertados segun expertos en 108 chats (recuento automatico) | CC BY 4.0 | Hugging Face, 0 descargas |
-| McGill-NLP/AfriqueQwen3.5-9B-50Langs-Instruct-v1 (base) | 9B | No disponible | No disponible | CC BY 4.0 | Hugging Face |
-| Otros asistentes agrarios en amharico | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Amharic farm adviser 9B (este) | 9B base + LoRA r32 | No disponible | Entrevista y consejo agrícola en amárico | CC BY 4.0 | Adaptador PEFT público en HF; datos no públicos |
+| McGill-NLP/AfriqueQwen3.5-9B-50Langs-Instruct-v1 | 9B | No disponible | Instrucción general en 50 idiomas africanos | No indicada en esta ficha | Modelo base público en HF |
+| Versión anterior del adaptador (sin limpiar chats) | 9B base + LoRA | No disponible | Igual | No indicada | No disponible |
+| Juez Gemma 4 31B-it 4-bit (referencia de evaluación) | 31B | No disponible | Evaluación comparativa | No indicada | No disponible |
+
+No hay otras alternativas comparables de ajuste fino en amárico documentadas en la información proporcionada. Frente al modelo base, este adaptador gana en preferencia del juez (75-16 en consejo final y 221-84 en preguntas) pero empeora en tasa de marcas de inseguridad (15 frente a 7 de 108).
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que se trata de un prototipo de investigacion: no debe entregarse a agricultores sin revision de un experto.
-- Ha dado consejos incorrectos, incluidos errores de calendario de abonado.
-- Mala gestion de preguntas directas (por ejemplo, "que es la striga") y tendencia a repetirse tras dar el consejo; un 13% de las respuestas finales quedan atascadas repitiendo palabras.
-- No debe usarse para eleccion de pesticidas, dosis ni concentraciones.
-- Ni los chats de entrenamiento ni las respuestas han sido revisados por un agronomo ni por un hablante nativo de amharico.
-- Riesgo de memorizacion: el entrenamiento parte de conversaciones de campo; una comprobacion sobre 245 respuestas de test no encontro ninguna racha de 10 palabras copiadas del texto de entrenamiento, lo que no garantiza que no pueda reproducir contenido original.
-- Sesgos: los datos provienen de transcripciones automaticas reescritas por un modelo Gemma, lo que puede introducir errores o estilo sintetico en el amharico; los datos no son publicos, por lo que estos sesgos no pueden auditarse.
-- Cobertura linguistica limitada al amharico declarado como idioma del adaptador; el comportamiento en otros idiomas del modelo base no esta documentado.
-- Licencia CC BY 4.0: permite uso comercial con atribucion, pero el uso responsable queda condicionado por las advertencias del autor sobre seguridad agronomica.
-- A fecha de la ficha el repositorio no registra descargas ni likes, por lo que no hay validacion independiente ni reportes de casos de uso reales.
+- Es un prototipo de investigación: el autor prohíbe explícitamente dar sus respuestas a agricultores sin revisión de un experto.
+- Ha dado consejo incorrecto, incluido calendario de fertilización erróneo. En 48 de 108 respuestas finales el juez no encontró acuerdo con el experto.
+- No debe usarse para elección de pesticidas, dosis ni tasas de aplicación.
+- Da consejo demasiado pronto en el 24 % de los casos en los que el experto seguía preguntando.
+- Inventa cifras: el 7 % de las respuestas finales (8 de 108) contiene un número que no aparece ni en la conversación ni en su fuente.
+- Repite palabras en el 13 % de las respuestas finales con decodificación greedy.
+- Mal rendimiento en preguntas directas del tipo "¿qué es la striga?".
+- El 15 % de sus preguntas copian al agricultor; solo el 1 % pide consejo al agricultor, aunque las preguntas útiles son minoría (112 sí, 53 en parte, 231 no sobre 396).
+- Ningún agronomista ni hablante nativo de amárico ha revisado los datos de entrenamiento ni las respuestas.
+- El juez automático no es consistente: al puntuar dos veces las mismas 108 respuestas, su veredicto de inseguridad cambió en 10 casos. Las puntuaciones no las ha revisado ninguna persona.
+- Las conversaciones de referencia no son las palabras exactas del experto, sino reescritas por un modelo Gemma a partir de transcripciones automáticas.
+- Entrenado sobre transcripciones automáticas de conversaciones de campo: existe riesgo de memorización. Un chequeo de 242 respuestas de test de diez o más palabras no halló ninguna secuencia de 10 palabras copiada del entrenamiento, lo que no demuestra que no pueda repetir contenido.
+- Licencia CC BY 4.0: permite uso comercial con atribución, pero la licencia del modelo base (no indicada aquí) debe verificarse por separado.
+- Requiere obligatoriamente la instrucción de sistema en amárico usada en entrenamiento y la plantilla de chat del tokenizador del repositorio; las métricas solo son válidas en esas condiciones.
+- Política `no_repeat_ngram_size=16` no se aplicó en los resultados publicados y no se ha evaluado de forma sistemática.
+- Solo cubre amárico; no hay soporte documentado de otros idiomas.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/HenD1/amharic-farm-adviser-9b-lora
+- Modelo en Hugging Face: https://huggingface.co/HenD1/amharic-farm-adviser-9b-lora
 - Modelo base: https://huggingface.co/McGill-NLP/AfriqueQwen3.5-9B-50Langs-Instruct-v1
+- Referencia arXiv citada en los tags: https://arxiv.org/abs/2601.06395

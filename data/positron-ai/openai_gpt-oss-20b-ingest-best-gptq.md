@@ -2,94 +2,92 @@
 
 ## Resumen
 
-`positron-ai/openai_gpt-oss-20b-ingest-best-gptq` es una cuantizacion GPTQ de 4 bits del modelo `openai/gpt-oss-20b` de OpenAI, publicada por Positron AI. No se trata de un modelo nuevo, sino de un artefacto derivado pensado especificamente para el runtime propietario `tron` de Positron y para su infraestructura de serving sobre FPGA. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 20.914.757.184 parametros totales, segun los safetensors del repositorio.
+`positron-ai/openai_gpt-oss-20b-ingest-best-gptq` es una cuantización GPTQ de 4 bits del modelo `openai/gpt-oss-20b` de OpenAI, publicada por Positron AI. El artefacto está orientado a la ruta de servicio "ingest" del runtime propietario `tron` sobre infraestructura FPGA de Positron, priorizando la fidelidad de ejecución y el despliegue en FPGA frente a la portabilidad general en GPU.
 
-La relevancia de esta publicacion es acotada y muy concreta: sirve para desplegar el modelo de OpenAI en hardware FPGA mediante el stack de Positron, priorizando la fidelidad del runtime y la portabilidad al hardware objetivo por encima de la compatibilidad general con GPU. Para inferencia convencional en GPU, el propio autor recomienda comparar con el modelo original y con otros formatos cuantizados antes de adoptar este artefacto.
+La cuantización emplea GPTQ con pesos de 4 bits, tamaño de grupo 64, cuantización simétrica y 128 muestras de calibración de un conjunto mixto multirronda con longitud de secuencia 1024. El repositorio ocupa 13,0 GB en formato safetensors y se distribuye bajo licencia Apache 2.0, heredada del modelo base.
 
-El repositorio ocupa 13,0 GB y se distribuye bajo licencia Apache 2.0, heredada del modelo base. La model card no publica metricas de calidad ni de rendimiento, y no declara idiomas soportados; ambos datos se marcan como no disponibles en esta ficha.
+Su relevancia es acotada pero específica: sirve como referencia de cuantización reproducible (con métricas de divergencia KL frente al original en bf16) para quien despliegue el modelo base sobre el runtime `tron` o quiera evaluar el impacto de una cuantización 4-bit agresiva en un modelo MoE con 16 expertos activos por token.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base `openai/gpt-oss-20b`); detalles completos de capas y atencion no disponibles en la informacion proporcionada |
-| Parametros totales | 20.914.757.184 (20,91 mil millones) |
-| Parametros activos | no disponible (la model card indica 16 expertos MoE por token, sin especificar el total de expertos ni los parametros activos) |
+| Arquitectura | Transformer MoE (modelo base `openai/gpt-oss-20b`; detalles finos no disponibles en la ficha) |
+| Parametros totales | 20B (según el identificador del modelo base; recuento no verificado) |
+| Parametros activos | no disponible (la ficha indica 16 expertos por token, sin cifra de parámetros activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ 4 bits, group size 64, simetrica, `desc_act` desactivado, damp percent 0,05; calibracion con 128 muestras de 1024 tokens |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato GPTQ), compatible con `transformers` |
-| Precision de origen | bf16 |
-| Precision de pesos / activaciones | 4 bits / activaciones sin cuantizar |
-| Runtime objetivo | `tron` (Positron) |
-| Hardware objetivo | FPGA |
-| Herramientas de cuantizacion | GPTQModel 5.8.0, transformers 4.57.6, torch 2.9.1, CUDA 12.8 |
-| Tamano del repositorio | 13,0 GB |
-| Fecha de publicacion | 2026-06-30 |
+| Tipos de cuantizacion | GPTQ 4-bit (pesos 4 bits, activaciones sin cuantizar, grupo 64, simétrica, `desc_act` desactivado) |
+| Idiomas soportados | no disponible oficialmente; la evaluación cubre inglés técnico y científico, chat multirronda, uso de herramientas, árabe, chino, japonés y español |
+| Licencia | Apache 2.0 (se mantienen las restricciones del modelo original) |
+| Formato de pesos | safetensors (formato de cuantización GPTQ) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no incluye entrenamiento propio: es una cuantizacion post-entrenamiento del modelo `openai/gpt-oss-20b`. La arquitectura subyacente es un transformer con capas de mezcla de expertos (MoE), tal como refleja el parametro de 16 expertos por token declarado en la configuracion de cuantizacion. Los detalles finos del modelo base (numero de capas, dimensiones ocultas, mecanismo de atencion, composicion del dataset de preentrenamiento y si hubo RLHF o DPO) no se detallan en la informacion proporcionada y deben consultarse en la model card de `openai/gpt-oss-20b`.
+El artefacto no introduce entrenamiento nuevo: es una cuantización post-entrenamiento del modelo base `openai/gpt-oss-20b`, que según la ficha es un modelo MoE con 16 expertos por token. La cuantización se realizó con GPTQModel 5.8.0 sobre transformers 4.57.6, torch 2.9.1 y CUDA 12.8, partiendo de precisión bf16.
 
-La innovacion tecnica de esta publicacion es el proceso de cuantizacion: GPTQ de 4 bits con grupo de 64, cuantizacion simetrica y sin `desc_act`, calibrado sobre una mezcla multidisciplinar de 128 muestras de 1024 tokens en conversaciones multi-turno. El resultado se empaqueta para el runtime `tron` sobre FPGA, un camino de despliegue distinto al habitual en GPU. No se documentan tecnicas como decodificacion especulativa ni atencion lineal en esta model card.
+Los hiperparámetros de calibración son: 128 muestras, longitud de secuencia 1024, `damp_percent` 0,05, cuantización simétrica con grupo de 64 y sin `desc_act`. El conjunto de calibración es una mezcla multidominio multirronda, lo que explica la cobertura multilingüe de la evaluación posterior.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline declarado es `text-generation` y las etiquetas incluyen `conversational`.
-- Razonamiento y codigo: capacidades heredadas del modelo base `openai/gpt-oss-20b`; no se detallan de forma especifica en esta model card.
-- Tool calling y function calling: no disponible en la informacion proporcionada para este artefacto.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el autor no declara lista de idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere integracion con servicios de inferencia gestionados, aunque no se detalla el alcance.
+- Generación de texto y conversación multirronda (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento y respuesta técnica en inglés científico y de código, según los 13 prompts fijos usados en la evaluación.
+- Uso de herramientas (tool use), incluido en el conjunto de evaluación.
+- Cobertura multilingüe verificada en la evaluación: árabe, chino, japonés y español, además de inglés.
+- Compatibilidad con endpoints (`endpoints_compatible`) y con la librería `transformers`.
+- Capacidades adicionales del modelo base (modo de razonamiento con etiquetas think, función de agente, etc.): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en infraestructura FPGA de Positron: el caso principal y documentado. Se usaria el artefacto dentro del runtime `tron` para servir `gpt-oss-20b` en hardware FPGA, aprovechando que la cuantizacion esta calibrada y empaquetada especificamente para esa ruta de serving.
-- Serving de ingest en pipelines de datos: el nombre del artefacto (`ingest-best`) y la ruta de ingest-serving indican un uso previsto en la fase de ingesta, donde el modelo procesa y normaliza contenido antes de almacenarlo o indexarlo.
-- Evaluacion comparativa de cuantizaciones: util como referencia para medir la perdida de calidad de un GPTQ 4 bits frente al modelo en bf16, siempre que se disponga de un conjunto de evaluacion propio, ya que el autor no publica metricas.
-- Prototipado en entornos con restricciones de memoria: con 13 GB de repositorio y pesos de 4 bits, el artefacto reduce el espacio de almacenamiento frente a los pesos bf16, lo que facilita su distribucion en nodos con disco limitado.
-- Conversacion multi-turno: la calibracion se hizo sobre mezclas multi-turno, por lo que el artefacto esta ajustado a ese tipo de entrada, lo que lo hace adecuado para asistentes conversacionales en el stack de Positron.
-- Investigacion sobre cuantizacion MoE: permite estudiar el comportamiento de GPTQ con 16 expertos por token y group size 64 en un modelo MoE de 20,9 mil millones de parametros.
-- Integracion en `transformers`: al ser compatible con la libreria `transformers`, puede cargarse en scripts de evaluacion o comparacion, aunque el rendimiento optimo se alcanza en el runtime `tron`.
+- Despliegue en infraestructura FPGA de Positron: es el caso de uso explícito del artefacto, pensado para la ruta ingest-serving del runtime `tron`, donde la fidelidad de ejecución y la desplegabilidad en FPGA priman sobre la portabilidad en GPU.
+- Evaluación de fidelidad de cuantización: el repositorio publica KL media de 0,0384 nats/token y acuerdo top-1 del 93,1 % frente al bf16, lo que permite usarlo como referencia para estudiar el impacto de GPTQ 4-bit en un MoE de 20B.
+- Servicio conversacional multirronda en producción: el modelo base está etiquetado como `conversational` y la calibración usó datos multirronda, por lo que es adecuado para chat de asistencia técnica con turnos encadenados.
+- Asistencia de código y documentación técnica: la evaluación cubre prompts de código e inglés técnico, y el acuerdo top-1 del 93,1 % sugiere que la cuantización preserva la generación de código en la mayoría de posiciones.
+- Atención multilingüe: la evaluación incluye árabe, chino, japonés y español, lo que respalda su uso en flujos de atención al cliente con usuarios no anglófonos, siempre que se valide la calidad por idioma.
+- Pipelines con uso de herramientas: al incluirse tool use en la evaluación, el artefacto es apto para integraciones donde el modelo invoca funciones externas dentro de un flujo de agentes.
+- Prototipado en entornos con restricciones de memoria: al ser un build de 4 bits, permite cargar el modelo en GPUs con menos VRAM que la versión bf16, aunque la ficha advierte que para inferencia general en GPU conviene comparar con otros formatos cuantizados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no reporta metricas de rendimiento ni de calidad (ni divergencia KL, ni exactitud, ni perplejidad) y que los resultados de validacion se gestionan internamente en Positron AI.
+La ficha no publica benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.). Publica métricas de fidelidad frente al modelo original en bf16, medidas sobre 12.050 posiciones de 13 prompts fijos:
+
+| Metrica | Valor |
+|---|---|
+| Divergencia KL media (nats/token, menor es mejor) | 0,0384 |
+| Divergencia KL percentil 95 | 0,153 |
+| Acuerdo top-1 con el original | 93,1 % |
+
+Estas cifras miden acuerdo con el original, no precisión en tareas, y no son comparables con mediciones de KL sobre otros textos (por ejemplo, WikiText en llama.cpp).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia de orden de magnitud, un modelo de 20,9 mil millones de parametros en 4 bits requiere aproximadamente 10-12 GB solo para pesos, mas memoria para cache KV y activaciones, que dependen de la longitud de contexto (no declarada).
-- GPU recomendadas: el artefacto esta orientado a FPGA con el runtime `tron`; para GPU no se documentan configuraciones recomendadas.
-- Compatibilidad con GPU de consumo: no confirmada. El autor advierte que este build prioriza la portabilidad a FPGA sobre la portabilidad general a GPU, por lo que conviene validar antes de asumir que funciona en tarjetas consumer.
-- Opciones de despliegue: runtime `tron` de Positron (objetivo principal); carga via `transformers` para evaluacion. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible en la ficha; el repositorio ocupa 13,0 GB en disco, lo que da una cota inferior orientativa para pesos en memoria, sin contar activaciones ni caché KV.
+- GPU recomendadas: no disponibles; la ficha indica que el destino principal es FPGA con runtime `tron`, no GPU.
+- Compatibilidad con GPU de consumo: no confirmada; la ficha recomienda comparar con el modelo original y otros formatos cuantizados antes de desplegar en GPU de propósito general.
+- Opciones de despliegue: runtime `tron` sobre FPGA (destino declarado) y `transformers` (librería declarada). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `positron-ai/openai_gpt-oss-20b-ingest-best-gptq` | 20,91 mil millones | no disponible | GPTQ 4 bits | Apache 2.0 | Hugging Face, runtime `tron` (FPGA) |
-| `openai/gpt-oss-20b` (modelo base) | 20,91 mil millones | no disponible | bf16 original | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones de `gpt-oss-20b` (GGUF, AWQ, etc.) | 20,91 mil millones | no disponible | 4-8 bits segun variante | Apache 2.0 | Hugging Face |
+| `positron-ai/openai_gpt-oss-20b-ingest-best-gptq` | 20B (base, no verificado) | no disponible | GPTQ 4-bit | Apache 2.0 | Hugging Face, 1183 descargas |
+| `openai/gpt-oss-20b` (original bf16) | 20B (base, no verificado) | no disponible | bf16 | Apache 2.0 | Hugging Face (modelo base) |
+| Otros builds cuantizados de `gpt-oss-20b` | no disponible | no disponible | GGUF/AWQ/etc. (no confirmado) | Apache 2.0 (heredada) | no disponible |
 
-La comparativa se limita al modelo base y a otras cuantizaciones del mismo modelo, ya que no se dispone de datos de rendimiento para situarlo frente a alternativas de distinto origen. No se dispone de metricas comparativas de calidad.
+La comparativa se limita al modelo base y a builds alternativos mencionados de forma genérica en la ficha; no hay datos de rendimiento de tarea para comparar.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de metricas: el autor no publica perplejidad, divergencia KL ni exactitud, por lo que no es posible cuantificar la perdida de calidad frente al modelo en bf16 sin evaluacion propia.
-- Especificidad de hardware: el artefacto esta optimizado para el runtime `tron` y FPGA; el propio autor recomienda comparar con el modelo original y otros formatos antes de usarlo en GPU.
-- Idiomas no declarados: no hay lista oficial de idiomas soportados, lo que impide garantizar cobertura multilingue.
-- Contexto no declarado: se desconoce la longitud de contexto efectiva de este build.
-- Riesgo de alucinacion: inherente al modelo base; no se documenta mitigacion especifica en esta model card.
-- Sesgos: no documentados en la informacion proporcionada; deben evaluarse en el modelo base.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor indica que la licencia y las restricciones de uso del modelo original siguen aplicandose y deben verificarse en la model card de `openai/gpt-oss-20b`.
-- Madurez: 158 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion por parte de la comunidad.
-- Dependencia de proveedor: el uso optimo queda ligado al stack propietario de Positron, lo que reduce la portabilidad y aumenta el riesgo de dependencia.
+- Las métricas publicadas miden acuerdo con el original, no calidad de tarea; no deben interpretarse como rendimiento absoluto.
+- La cuantización 4-bit introduce divergencia (KL media 0,0384; percentil 95 de 0,153) y un 6,9 % de desacuerdo top-1 frente al bf16.
+- El artefacto está optimizado para el runtime `tron` en FPGA; su portabilidad a GPU de propósito general no está garantizada y la propia ficha recomienda comparar antes de desplegar.
+- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
+- No se especifican sesgos conocidos, riesgo de alucinación ni límites de contexto o idioma más allá de los cubiertos en la evaluación.
+- La licencia Apache 2.0 del modelo base continúa aplicando; deben respetarse las restricciones de uso del original.
+- La fecha de actualización del repositorio (2026-12-30) es posterior a la de creación (2026-06-30), lo que sugiere revisiones del artefacto; conviene fijar una revisión concreta en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/positron-ai/openai_gpt-oss-20b-ingest-best-gptq
+- Repositorio en Hugging Face: https://huggingface.co/positron-ai/openai_gpt-oss-20b-ingest-best-gptq
 - Modelo base: https://huggingface.co/openai/gpt-oss-20b
-- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

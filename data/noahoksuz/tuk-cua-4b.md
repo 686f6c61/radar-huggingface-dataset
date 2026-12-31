@@ -1,90 +1,99 @@
 # noahoksuz/tuk-cua-4B
 
 ## Resumen
-tuk-cua-4B es un adaptador LoRA sobre el modelo base Hcompany/Holo-3.1-4B, desarrollado por el usuario noahoksuz, orientado a la automatización de interfaces gráficas (computer-use / GUI agent). El modelo recibe capturas de pantalla y una instrucción en lenguaje natural y emite llamadas a herramientas que controlan ratón y teclado sobre un escritorio Ubuntu: Chrome, LibreOffice, GIMP, VS Code, Thunderbird, etc. No utiliza terminal, árbol de accesibilidad ni APIs, sino únicamente píxeles como entrada y eventos de ratón y teclado como salida.
 
-Con 4B parámetros totales y una ventana de contexto de 65.536 tokens declarada en la configuración de despliegue, el adaptador está pensado para ejecutarse en una máquina propia con vLLM. Su relevancia radica en que, según la model card, alcanza 57,1 de éxito en OSWorld-Verified en modo solo-GUI con 50 pasos, lo que supone 7,0 puntos por encima del modelo base (50,1) y se presenta como el mejor resultado conocido en esa categoría para modelos de 5B parámetros o menos. Además, el autor publica la receta completa de generación de tareas, entrenamiento y evaluación, y afirma que no se emplearon datos de OSWorld durante el entrenamiento.
+tuk-cua-4B es un modelo de computer-use (agente GUI) de 4B parámetros desarrollado por el usuario de Hugging Face noahoksuz, obtenido mediante un fine-tuning LoRA (r64) sobre el modelo base Hcompany/Holo-3.1-4B y publicado como pesos fusionados en BF16. Su pipeline es image-text-to-text: recibe capturas de pantalla y una tarea en lenguaje natural, y devuelve acciones de ratón y teclado para operar un escritorio Ubuntu (Chrome, LibreOffice, GIMP, VS Code, Thunderbird, entre otras aplicaciones) sin terminal, sin árbol de accesibilidad y sin APIs.
+
+El modelo destaca por su tamaño reducido (4B parámetros, pesos fusionados de ~9,1 GB) y por su rendimiento declarado en OSWorld-Verified: 59,1 ± 1,25 de media en tres ejecuciones completas (pico de 60,09), frente a los 50,1 del modelo base, y un 57,2% en las 334 tareas factibles del benchmark, igualando a su hermano de 9B. Además, aprende a rechazar tareas imposibles (83,3% de acierto, frente al 35,9% del base).
+
+Su relevancia actual radica en que demuestra que un agente GUI competitivo puede ejecutarse en hardware modesto, con pesos abiertos bajo licencia Apache 2.0 y una receta de entrenamiento y evaluación completamente reproducible (generador de tareas, pipeline de datos, harness de OSWorld y scorer publicados en un repositorio de código).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre modelo multimodal transformer vision-language Hcompany/Holo-3.1-4B; el adaptador no es una arquitectura propia |
-| Parametros totales | 4B (modelo base); tamano del adaptador: no disponible (repositorio de 0,2 GB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens (configurado con `--max-model-len 65536` en el ejemplo de despliegue) |
-| Tipos de cuantizacion | no disponible en la model card (depende del modelo base y del servidor de inferencia) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer multimodal (clase `Qwen3_5ForConditionalGeneration`, tag `qwen3_5`), derivada de Holo-3.1-4B; pesos fusionados en capa a capa desde un adaptador LoRA r64 en FP32 |
+| Parametros totales | 4B (según el autor; recuento de parámetros sin verificar en el Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 32768 tokens en la configuración de servicio recomendada (`--max-model-len 32768`) |
+| Tipos de cuantizacion | No disponible (se publican pesos BF16 fusionados; el adaptador LoRA ocupa ~244 MB) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (LoRA: `adapter_model.safetensors`, `adapter_config.json`), con chat template y configuración de procesador |
+| Formato de pesos | safetensors (checkpoint fusionado BF16, ~9,1 GB; repo de 9,6 GB); adaptador LoRA en `adapter/` |
 
 ## Arquitectura y entrenamiento
-tuk-cua-4B no es un modelo entrenado desde cero, sino un adaptador LoRA de rango máximo 64 añadido sobre Hcompany/Holo-3.1-4B, un modelo multimodal de tipo vision-language con pipeline `image-text-to-text`. El adaptador se sirve con vLLM mediante `--enable-lora` y utiliza el mismo formato de tool calling de Holo que el modelo base, con parser `qwen3_coder` para llamadas a herramientas y `qwen3` para el modo de razonamiento. El bucle de agente espera una observación (captura de pantalla) por paso, conserva únicamente las últimas tres capturas en el historial y sustituye las anteriores por marcadores de texto; emplea `tool_choice="required"`, temperatura 0,8, top_p 0,95, top_k 20 y pensamiento habilitado.
 
-Las herramientas GUI (`click_desktop`, `write_desktop`, `scroll_desktop`, `hotkey_desktop`, `drag_to_desktop`, `zoom_desktop`, `update_plan` y una herramienta `answer` que cierra el episodio) trabajan con coordenadas enteras en una rejilla [0, 1000] sobre la captura, convertidas a píxeles mediante `int(x / 1000 * width)`. Una respuesta que contiene la marca `[TASK=INFEASIBLE]` declara la tarea imposible. Según la model card, el entrenamiento no utilizó ninguna tarea, estado ni trayectoria de OSWorld, y el autor publica en el repositorio de código el generador de tareas, el pipeline de datos, el entrenamiento, el arnés de evaluación y el scorer. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo parte de Hcompany/Holo-3.1-4B, un modelo multimodal de la familia Qwen3.5 orientado a agentes GUI, y se obtiene mediante un adaptador LoRA de rango 64 que posteriormente se fusiona en FP32 capa a capa para producir un checkpoint BF16 autónomo. La entrada es una captura de pantalla más una instrucción; la salida son llamadas a herramientas GUI (`click_desktop`, `write_desktop`, `scroll_desktop`, `hotkey_desktop`, `drag_to_desktop`, `zoom_desktop`, `update_plan` y una herramienta `answer` que cierra el episodio) con coordenadas enteras sobre una rejilla [0, 1000] relativa a la captura.
+
+El entrenamiento no utilizó ningún dato de OSWorld (ni tareas, ni estados, ni trayectorias): el autor publica el generador de tareas y el pipeline de datos en el repositorio de código. Según la model card, el ajuste mejora el porcentaje de tareas factibles resueltas (+6,0 puntos sobre el base), reduce las llamadas a herramienta inválidas al 0,11% en tres ejecuciones de OSWorld (frente al 3,44% del base en dev) y multiplica la capacidad de rechazar tareas imposibles (83,3% frente a 35,9%). El bucle de agente esperado es el de Holo: prompt de sistema y tarea, una observación (captura) por paso, conservando solo las últimas tres capturas en el historial (con expulsión por histéresis opcional `--max_images 3 --max_images_high 5`), `tool_choice="required"`, temperatura 0,8, top_p 0,95, top_k 20 y modo de razonamiento activado.
 
 ## Capacidades
-- Automatización de escritorio GUI: ejecuta clics, escritura, desplazamiento, arrastres y atajos de teclado sobre aplicaciones de Ubuntu (Chrome, LibreOffice, GIMP, VS Code, Thunderbird y otras).
-- Entrada multimodal: recibe capturas de pantalla más una instrucción textual y genera llamadas a herramientas estructuradas.
-- Llamada a funciones obligatoria (`tool_choice="required"`) con esquemas de herramientas Holo.
-- Planificación multi-paso: mantiene un plan mediante la herramienta `update_plan` a lo largo de episodios de hasta 50 pasos en la configuración evaluada.
-- Detección de tareas imposibles: puede rechazar explícitamente una tarea mediante la marca `[TASK=INFEASIBLE]`; según la model card, el 90 % de las tareas imposibles se rechazan correctamente (36 % en el modelo base).
-- Robustez en formato de salida: la model card declara un 0,09 % de llamadas a herramientas malformadas frente al 3,44 % de pasos en el modelo base sobre tareas reservadas.
-- Modo de razonamiento activable mediante `enable_thinking` en la plantilla de chat.
-- Zoom sobre regiones de la pantalla mediante la herramienta `zoom_desktop`.
-- Idiomas: únicamente inglés en las instrucciones y observaciones textuales.
-- No dispone de acceso a terminal, árbol de accesibilidad ni APIs del sistema.
+
+- Automatización de escritorio GUI pura: clic, escritura, desplazamiento, arrastre y atajos de teclado sobre aplicaciones de Ubuntu (Chrome, LibreOffice, GIMP, VS Code, Thunderbird, etc.).
+- Percepción visual de capturas de pantalla a resolución 1920x1080 (hasta 5 imágenes por prompt en la configuración de vLLM indicada).
+- Tool calling / function calling en el formato de Holo, con herramientas específicas de GUI y coordenadas normalizadas en [0, 1000].
+- Razonamiento multi-paso con modo de pensamiento (etiquetas think) y herramienta `update_plan` para planificación explícita.
+- Detección de tareas imposibles: la herramienta `answer` con el texto `[TASK=INFEASIBLE]` declara la tarea irresoluble.
+- Capacidad de zoom sobre la captura (`zoom_desktop`) para inspeccionar regiones pequeñas de la pantalla.
+- Multilingüe: solo inglés declarado.
+- Sin soporte de vídeo en la configuración recomendada (`"video": 0`).
 
 ## Casos de uso
-- Pruebas de regresión de interfaces web: el agente puede abrir Chrome, navegar por flujos definidos y comprobar resultados visuales paso a paso, usando la rejilla de coordenadas normalizada para adaptarse a resoluciones de 1920x1080 sin recalibrar las herramientas.
-- Automatización de ofimática: tareas como abrir un documento en LibreOffice, aplicar formato al título o exportar a PDF se resuelven con las herramientas `click_desktop`, `write_desktop` y `hotkey_desktop` dentro del bucle Holo.
-- Asistencia en edición de imagen con GIMP: el modelo puede encadenar selecciones, zoom sobre regiones y acciones de menú; la herramienta `zoom_desktop` permite inspeccionar detalles antes de un clic.
-- Gestión de correo en Thunderbird: lectura de bandejas, búsqueda y redacción de respuestas mediante secuencias de teclado y clic, con la ventana de 65.536 tokens para mantener el contexto de la tarea.
-- Evaluación reproducible de agentes GUI: el repositorio incluye el arnés `eval/osworld/install.sh` y `eval/run_protocol_p.sh`, de modo que un investigador puede reproducir el protocolo P (360 tareas, solo GUI, 50 pasos) sobre su propia infraestructura.
-- Orquestación de tareas con detección de imposibilidad: en entornos donde algunas solicitudes no son ejecutables, la capacidad de emitir `[TASK=INFEASIBLE]` evita bucles de clics hasta agotar el límite de pasos.
-- Despliegue en máquina local para desarrollo: al ser un adaptador LoRA de 0,2 GB sobre un modelo de 4B, puede servirse en vLLM con una API compatible con OpenAI y conectarse a un bucle de agente propio usando `model="tuk-cua-4B"`.
+
+- Automatización de tareas de ofimática en escritorio: el modelo puede abrir un documento en LibreOffice, aplicar formato (por ejemplo, poner en negrita un título) y guardarlo, operando únicamente con capturas y eventos de ratón/teclado, lo que permite automatizar flujos sin APIs de las aplicaciones.
+- Agentes de QA end-to-end sobre aplicaciones de escritorio: integrado en un bucle de agente Holo, puede ejecutar guiones de prueba sobre Chrome, VS Code o GIMP y detectar regresiones visuales, con la ventaja de que solo requiere un entorno Ubuntu virtualizado y GPU de gama media.
+- Asistente de accesibilidad y soporte remoto: dado que el modelo rechaza el 83,3% de tareas imposibles en lugar de agotar los 50 pasos, es adecuado para asistentes que deben reconocer cuándo una petición no es realizable en el escritorio actual.
+- Automatización de flujos administrativos en máquinas sin terminal: al no depender de árbol de accesibilidad ni de APIs, encaja en entornos donde solo se dispone de píxeles (aplicaciones legacy, clientes de correo como Thunderbird, herramientas de escritorio sin integración programática).
+- Investigación en agentes GUI con presupuesto reducido: sus 4B parámetros y pesos BF16 de ~9,1 GB permiten reproducir experimentos de OSWorld-Verified en una sola GPU, y el repositorio de código publica harness y scorer para comparaciones controladas.
+- Servicio de agente vía API compatible con OpenAI: desplegado con vLLM (`--enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3`), puede exponerse a aplicaciones cliente que envíen capturas y reciban acciones, con caché de prefijo habilitada para reducir latencia entre pasos.
+- Generación de datos de trayectorias GUI: el modelo puede utilizarse para producir demostraciones sintéticas de interacción sobre aplicaciones, aprovechando su formato de herramientas y su capacidad de planificación con `update_plan`.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | tuk-cua-4B | Holo-3.1-4B (base) | GUI-Owl-1.5-4B | Notas |
+| Benchmark | tuk-cua-4B | Holo-3.1-4B (base) | tuk-cua-9B | GUI-Owl-1.5-4B |
 |---|---|---|---|---|
-| OSWorld-Verified (protocolo P, solo GUI, 50 pasos) | 57,1 | 50,1 | 48,2 | Media de 3 ejecuciones completas; no verificado todavía por los mantenedores |
-| Rechazo correcto de tareas imposibles | 90 % | 36 % | no disponible | Según la model card |
-| Llamadas a herramientas malformadas | 0,09 % de pasos | 3,44 % de pasos | no disponible | Sobre tareas reservadas del autor |
+| OSWorld-Verified (media de 3 ejecuciones) | 59,05 ± 1,25 (pico 60,09) | 50,1 | no disponible | no disponible |
+| OSWorld-Verified, tareas factibles (334) | 57,2% | 51,2% | 57,2% | no disponible |
+| Rechazo de tareas imposibles | 83,3% | 35,9% | no disponible | no disponible |
+| Llamadas a herramienta inválidas | 0,11% (3 ejecuciones OSWorld) | 3,44% (dev) | no disponible | no disponible |
+| OSWorld-Verified (GUI-only, ≤5B) | 59,1 | no disponible | no aplica | 48,2 |
 
-No se han publicado en la información disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K. Las cifras de comparadores proceden de sus propios autores y no se reejecutaron en el arnés del autor del adaptador.
+Notas del autor: los comparadores no se re-ejecutaron en su harness y las ejecuciones aún no están verificadas por los mantenedores. Los resultados propios se midieron bajo el protocolo P con barras de error de desviación estándar sobre 3 ejecuciones; los de terceros son cifras reportadas por sus autores y no directamente comparables.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explícita; al tratarse de un adaptador LoRA sobre un modelo de 4B, el requisito dominante es el del modelo base Holo-3.1-4B más el adaptador (0,2 GB) y el coste de las imágenes en contexto.
-- GPU recomendadas: no disponible en la model card. El ejemplo de despliegue usa vLLM, lo que en la práctica requiere una GPU con capacidad suficiente para el modelo base en el tipo de precisión elegido.
-- GPU de consumo: no se indica compatibilidad ni modelo concreto; el autor afirma que es «lo bastante pequeño para ejecutarlo uno mismo», sin especificar hardware.
-- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 64`, `--max-model-len 65536`, `--enable-prefix-caching`, `--chat-template-content-format openai`, `--enable-auto-tool-choice`, parser de herramientas `qwen3_coder` y parser de razonamiento `qwen3`, con límite multimodal `{"image": {"count": 5, "width": 1920, "height": 1080}, "video": 0}`. No se mencionan llama.cpp, Ollama ni TGI.
+
+- VRAM estimada para inferencia: los pesos BF16 fusionados ocupan ~9,1 GB, por lo que la inferencia en BF16 requiere aproximadamente 10-12 GB de VRAM considerando caché KV y el codificador multimodal; no se han publicado cifras oficiales de VRAM para cuantizaciones de este checkpoint.
+- GPU recomendadas: el autor menciona explícitamente drivers R580-R590 y GPUs Blackwell/Hopper (por la nota sobre CUDA 13.2 y FlashAttention-2), lo que sugiere uso en A100, H100 o GPUs Blackwell; no se especifican modelos concretos de consumo.
+- GPU de consumo: no hay datos publicados; por tamaño de pesos (~9,1 GB en BF16) encajaría en GPUs con 12-16 GB o más, pero no se confirma en la información disponible.
+- Opciones de despliegue: vLLM (servidor compatible con OpenAI, con `--max-model-len 32768`, `--enable-prefix-caching`, `--enable-auto-tool-choice`, `--tool-call-parser qwen3_coder`, `--reasoning-parser qwen3` y límite multimodal `{"image": {"count": 5, "width": 1920, "height": 1080}, "video": 0}`). También se distribuye el adaptador LoRA (`adapter/`, ~244 MB) para cargarlo sobre el modelo base. No se mencionan llama.cpp, Ollama ni TGI.
+- Nota de compatibilidad: con `vllm >= 0.35` y drivers NVIDIA `< 595.45.04` puede fallar el arranque con `cudaErrorUnsupportedPtxVersion`; el autor propone `--mm-encoder-attn-backend TORCH_SDPA --attention-backend FLASHINFER` (o `TRITON_ATTN`), fijar `vllm==0.34.0` (`cu130`) o actualizar el driver a `>= 595.45.04`.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | OSWorld-Verified (solo GUI) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | OSWorld-Verified (GUI-only) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tuk-cua-4B | 4B (LoRA sobre Holo-3.1-4B) | 65.536 tokens | 57,1 (protocolo P, 3 ejecuciones) | Apache 2.0 | Hugging Face (adaptador) |
-| Holo-3.1-4B | 4B | no disponible | 50,1 | Apache 2.0 (según el adaptador) | Hugging Face, modelo base |
-| GUI-Owl-1.5-4B | 4B | no disponible | 48,2 (reportado por sus autores) | no disponible | no disponible |
-| tuk-cua-9B | 9B (variante hermana) | no disponible | no disponible | no disponible | Hugging Face (enlace en la model card) |
+| tuk-cua-4B | 4B | hasta 32768 tokens | 59,1 (media de 3 ejecuciones, protocolo P) | Apache 2.0 | Hugging Face (noahoksuz/tuk-cua-4B) |
+| Holo-3.1-4B | 4B | no disponible | 50,1 | no disponible | Hugging Face (Hcompany/Holo-3.1-4B) |
+| tuk-cua-9B | 9B | no disponible | 57,2% en tareas factibles | no disponible | Hugging Face (noahoksuz/tuk-cua-9B) |
+| GUI-Owl-1.5-4B | 4B | no disponible | 48,2 (cifra reportada por sus autores) | no disponible | no disponible |
+
+La comparación debe tomarse con cautela: según la model card, los comparadores no se re-ejecutaron en el harness del autor y los resultados propios no están verificados por los mantenedores.
 
 ## Limitaciones y advertencias
-- Sesgo de sobrecautela: la model card advierte explícitamente de que el modelo es en ocasiones demasiado prudente al declarar tareas imposibles; más de la mitad de su ganancia frente al base proviene de esa capacidad de rechazo.
-- Riesgo de acciones destructivas: un agente de computer-use actúa sobre un escritorio real; el autor recomienda ejecutarlo en una máquina virtual aislada y no concederle acceso a nada que no se pueda perder.
-- Alucinación de coordenadas y acciones: no se aportan métricas específicas de errores de localización más allá del 0,09 % de llamadas malformadas.
-- Idioma: solo inglés; las instrucciones y textos en otros idiomas no están cubiertos.
-- Dependencia del modelo base: el adaptador no es autónomo; requiere Holo-3.1-4B y su formato de tool calling y bucle de agente concretos.
-- Resultados no verificados: las cifras de OSWorld-Verified no han sido verificadas por los mantenedores del benchmark y las de los comparadores no se reejecutaron en el mismo arnés.
-- Licencia: Apache 2.0 en el adaptador; no se detallan en la información disponible restricciones adicionales del modelo base.
-- Uso en producción: el repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el 27 de diciembre de 2026; se trata de un artefacto reciente sin validación comunitaria.
-- La evaluación se realizó con un límite de 50 pasos y solo las tres últimas capturas en el historial; comportamientos fuera de ese protocolo no están documentados.
+
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas; el modelo opera sobre capturas, por lo que errores de percepción visual pueden traducirse en clics en coordenadas incorrectas.
+- Limitaciones de idioma: solo inglés declarado; las instrucciones y el prompt de sistema están en inglés.
+- Limitaciones de contexto: el bucle de agente conserva solo las últimas tres capturas en el historial (las anteriores se sustituyen por un marcador de texto), por lo que la memoria visual de pasos lejanos es limitada; la ventana de 32768 tokens es la configuración de servicio recomendada, no un límite verificado del modelo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Holo-3.1-4B tiene su propia licencia no especificada en la información disponible; conviene verificarla antes de uso comercial.
+- Caveats de producción: los resultados de OSWorld no están verificados por los mantenedores; el recuento de parámetros no está verificado; el rendimiento se midió con un harness y protocolo propios del autor; la compatibilidad de vLLM depende de la versión y del driver NVIDIA; no se publican datos de latencia, throughput ni requisitos de VRAM por cuantización.
+- Entrenamiento sin datos de OSWorld: el autor lo presenta como ventaja, pero implica que el modelo no ha visto trayectorias reales del benchmark y su generalización a otros entornos de escritorio no está evaluada.
 
 ## Enlaces
-- Hugging Face del adaptador: https://huggingface.co/noahoksuz/tuk-cua-4B
+
+- Modelo en Hugging Face: https://huggingface.co/noahoksuz/tuk-cua-4B
+- Repositorio de código (generador de tareas, pipeline, entrenamiento, harness y scorer): https://github.com/NoahOksuz/tuk-cua
+- Bucle de agente Holo para OSWorld: https://github.com/NoahOksuz/tuk-cua/tree/main/eval/osworld/holo
 - Modelo base: https://huggingface.co/Hcompany/Holo-3.1-4B
-- Variante de 9B: https://huggingface.co/noahoksuz/tuk-cua-9B
-- Repositorio de código: https://github.com/NoahOksuz/tuk-cua
-- Arnés de evaluación Holo: https://github.com/NoahOksuz/tuk-cua/tree/main/eval/osworld/holo
-- Scripts de evaluación OSWorld: `eval/osworld/install.sh` y `eval/run_protocol_p.sh` en el repositorio anterior
+- Hermano de 9B: https://huggingface.co/noahoksuz/tuk-cua-9B

@@ -2,127 +2,121 @@
 
 ## Resumen
 
-`steampunque/Qwen3.8-27B-MP-GGUF` es una cuantizacion GGUF de precision mixta del modelo base `Qwen/Qwen3.8-27B`, publicada por el usuario steampunque. El modelo original es un transformer denso de 27.320.697.856 parametros (unos 27,3 B) con capacidad de vision, segun la model card, y el autor lo describe como un "vision capable dense RL model" que puede procesarse junto con sus capas de proyector multimedia para entradas de imagen y texto.
+Qwen3.8-27B-MP-GGUF es una cuantización GGUF de precisión mixta (mixed precision, MP) del modelo Qwen3.8-27B, publicada por el usuario steampunque a partir del modelo base Qwen/Qwen3.8-27B. Se trata de una conversión comunitaria orientada a ejecución local: emplea diferentes niveles de cuantización por capa (cuantizaciones K, mayoritariamente Q4_K) para reducir el peso a unos 16,8 GB manteniendo una perplejidad cercana a la del quant Q4_K_M estándar, pero con un esquema de capas afinado para inferencia rápida en CPU y GPUs de gama media.
 
-El aporte de esta ficha es la cuantizacion: un esquema híbrido por capas (denominado Q4_E_H) que combina niveles Q5_K, Q4_K y Q6_K segun la capa, con embeddings en Q4_K y tensor de salida en Q6_K, buscando un tamaño cercano a Q4_K_M (16,8e9 bytes de pesos) sin degradar el rendimiento. El autor reporta una perplejidad (PPL) de 7,3 frente a 7,2 del Q4_K_M estandar, y afirma una tasa de acierto del 100 % en un conjunto curado de prompts de razonamiento con muestreo greedy determinista.
+El modelo base es un Qwen3.8 de 27,32 mil millones de parámetros de arquitectura densa, con capacidad de visión (incluye capa de proyección multimedia, mmproj) y un bloque MTP (multi-token prediction) incrustado en la capa 64 que puede usarse como draft model para decodificación especulativa. La cuantización está pensada para aproximadamente Q4_K_M de bits por peso, con embeddings en Q4_K y tensor de salida en Q6_K, y optimizada probando greedy decoding sobre un conjunto curado de prompts de razonamiento.
 
-Es relevante ahora porque permite ejecutar un modelo de 27 B en configuraciones multi-GPU de consumo (el autor publica mediciones en 2x y 3x RTX 4070) con decodificacion especulativa mediante la capa MTP integrada, alcanzando entre 25 y 61 tokens por segundo segun la configuracion. La licencia es Apache 2.0, lo que facilita el uso comercial.
+La relevancia práctica está en que permite ejecutar un modelo de ~27B con capacidades de razonamiento, código y visión en configuraciones multi-GPU de consumo (por ejemplo, 2 o 3 RTX 4070 con RPC) a velocidades de generación de 25-61 tokens por segundo según el tamaño del draft, según las mediciones del propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atencion hibrida (incluye capas SSM segun la definicion de capas del cuant) y capa MTP (multi-token prediction) |
-| Parametros totales | 27.320.697.856 (metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada; las pruebas del autor manejan ventanas de 71k a 200k+ tokens en KV cache |
-| Tipos de cuantizacion | GGUF de precision mixta Q4_E_H: Q5_K, Q4_K y Q6_K por capa; embeddings Q4_K; tensor de salida Q6_K; KV cache F16 o Q8_0 en las pruebas |
-| Idiomas soportados | No disponibles (el autor sugiere que el modelo podria estar entrenado con mas peso en ingles, sin confirmarlo) |
+| Arquitectura | Transformer denso con módulos SSM/atención por capa y capa MTP (multi-token prediction) incrustada en capa 64 |
+| Parametros totales | 27.320.697.856 (~27,3B) |
+| Parametros activos | no disponible (modelo denso) |
+| Longitud de contexto | no disponible en la ficha; en pruebas del autor se cargan contextos de 71k a 200k tokens según KV cache y número de GPUs |
+| Tipos de cuantizacion | GGUF K-quants por capa: Q4_K (mayoría), Q5_K (capas 0-1, 59-62), Q6_K (capa 63), embedding Q4_K, output Q6_K; ~Q4_K_M bpw, repo de 34,3 GB |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 34,3 GB, incluye archivo mmproj para vision) |
+| Formato de pesos | GGUF (+ archivo mmproj para visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de unos 27,3 B de parametros. La definicion de capas del cuant incluye tipos `attn` (Q, K, V, O) y `ssm`, lo que indica un esquema de atencion hibrida con componentes de espacio de estados, ademas de los bloques FFN (gate, up, down). El autor menciona un esquema de atencion que requiere que el contexto se cargue con capacidad de rollback para una especulacion eficiente, lo que incrementa los requisitos de VRAM pero permite restaurar el estado a un punto anterior cuando los tokens especulados no coinciden.
+La model card describe el modelo base como un modelo denso con capacidad visual y RL, utilizable junto con sus capas de proyección multimedia para procesar entradas de imagen y texto y generar texto. El esquema de cuantización emplea definiciones por capa (layer-types) que asignan distintos niveles Q4_K, Q5_K y Q6_K a cada capa: las primeras capas y las capas finales (0-1, 59-63) reciben cuantizaciones más altas (Q5_K/Q6_K), mientras que la mayoría de capas intermedias usan Q4_K_4444 o variantes Q4_K_5554. El embeddings usa Q4_K y el tensor de salida Q6_K (flag `--output-tensor-type Q6_K --token-embedding-type Q4_K`).
 
-La cuantizacion Q4_E_H asigna niveles distintos por capa: las capas 0 y 1 en Q5_K (6668 y 6665), las capas 2 y 3 en Q4_K (6555), y a partir de la capa 4 se alternan Q4_K con configuraciones 4444, 5554, 5444, 5454 y 5555, con las capas 59 a 63 subiendo a Q5_K y Q6_K (la capa 63 en Q6_K 8666) y la capa 64 en Q4_K 6554. La capa 64 corresponde a la capa `nextn` MTP, que permite decodificacion especulativa con bloques de borrador fijos (ND) sin necesidad de un modelo draft separado. El autor indica que la version actualizada el 22/08/2026 fija un minimo de Q4_K por capa para reducir la perdida de entropia.
-
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio RLHF o DPO, mas alla de la referencia del autor a que es un "dense RL model". El autor observa una disminucion significativa de la PPL respecto a las series Qwen 3.5/3.6, lo que sugiere un entrenamiento mas intensivo en ingles o un preentrenamiento mas fuerte sobre wikitext.
+La cuantización se actualizó el 22/08/2026 para fijar un mínimo Q4_K por capa, con el objetivo declarado de reducir pérdida de entropía y mejorar el rendimiento frente a la primera versión Q4_E_H. La model card informa de una perplejidad (PPL) de 7,2 para Q4_K_M y 7,3 para Q4_E_H, ambos con ~16,8e9 parámetros efectivos y la capa MTP (~0,3B). Incluye la capa 64 MTP (nextn); si no se usa MTP, el cargador emite avisos de tensores no utilizados, pero el modelo funciona. En cuanto al entrenamiento del modelo base (tokens, dataset, RLHF/DPO) no se proporcionan datos en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta `conversational` en el Hub).
-- Razonamiento y resolucion de problemas, con pruebas del autor sobre prompts de razonamiento y HumanEval.
-- Generacion de codigo, evaluada con el conjunto HumanEval del autor.
-- Capacidad de vision: el modelo base procesa imagenes y texto mediante capas de proyector multimedia; el archivo mmproj esta disponible en el repositorio.
-- Decodificacion especulativa mediante capa MTP embebida, con precision de borrador reportada entre 0,48 y 0,81 segun el tamano de bloque ND.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Soporte multilingue: no disponible en la informacion proporcionada.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento: la model card indica que el modelo base es un modelo denso con RL, orientado a tareas de razonamiento; el autor lo evaluó con prompts de razonamiento (goldcoin, humaneval).
+- Generación de código: incluido en el conjunto de pruebas del autor (humaneval) y citado como caso de uso de los cuantizados.
+- Capacidad multimodal: el modelo base es "vision capable" y el repositorio incluye el archivo mmproj para procesar imágenes junto con texto.
+- Decodificación especulativa mediante la capa MTP incrustada: el autor recomienda usarla en lugar de un draft convencional por eficiencia de memoria; la model card reporta precisiones de draft de 0,48 a 0,81 según ND.
+- Conversacional: el tag `conversational` está presente en el repo; los benchmarks del autor son de generación de texto.
+- Tool calling / function calling: no mencionado en la información disponible.
+- Agentes y razonamiento multi-paso: no mencionado explícitamente; el modelo es de razonamiento según la model card.
+- Idiomas: no disponibles en la ficha ni en la model card; el autor observa una posible mayor dependencia del inglés por la bajada de PPL frente a las series Qwen 3.5/3.6.
 
 ## Casos de uso
 
-- Inferencia local en estaciones multi-GPU de consumo: con 2x o 3x RTX 4070 el modelo Q4_E_H alcanza entre 25 y 61 tokens/s de generacion y 500-650 tokens/s de prefill, lo que permite usarlo como asistente local interactivo sin depender de la nube.
-- Analisis de imagenes y documentos con texto: cargando el archivo mmproj junto con los pesos, el modelo acepta entradas multimodales y genera descripciones, respuestas sobre capturas o extraccion de informacion de imagenes.
-- Generacion de codigo asistida: el modelo se ha evaluado sobre HumanEval y puede integrarse en editores o pipelines de revision de codigo, con la ventaja de ejecutarse en hardware propio y licencia Apache 2.0.
-- Razonamiento de contexto largo: las pruebas del autor manejan ventanas de 71k a 200k+ tokens con KV cache en F16 o Q8_0, adecuado para resumen de documentos extensos o analisis de repositorios completos.
-- Despliegue en servidores con vLLM o llama.cpp: al ser un GGUF con soporte de MTP y etiqueta de compatibilidad con endpoints, puede servirse como API compatible con OpenAI en infraestructura propia.
-- Prototipado de agentes con decodificacion especulativa: la capa MTP integrada permite acelerar la generacion sin desplegar un modelo borrador adicional, util en bucles de agente con muchas llamadas cortas.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye prompts de prueba publicos (goldcoin, humaneval) y tablas de rendimiento, lo que facilita reproducir y comparar el efecto de la cuantizacion en un entorno propio.
+- Ejecución local de un modelo de ~27B en GPU de consumo: la cuantización Q4_E_H de ~16,8 GB permite cargar el modelo en configuraciones de 2x RTX 4070 con RPC, con 25 tokens/s sin MTP y hasta 61 tokens/s con decodificación especulativa, adecuado para asistentes personales sin API externa.
+- Razonamiento y análisis en local: con prompts de razonamiento tipo "goldcoin" la cuantización se comporta de forma determinista con greedy sampling y sin bucles infinitos según el autor; útil para resolución de problemas con privacidad de datos.
+- Generación y revisión de código en el editor: el repo incluye pruebas sobre humaneval y soporta MTP con ~61 tokens/s en 2x 4070, lo que lo hace viable como autocompletado y explicación de código en local.
+- Análisis de documentos técnicos con contexto largo: el autor mide contextos de 71k a 200k tokens según el KV cache y número de GPUs; permite ingestión de manuales, código o expedientes extensos en una sola pasada.
+- Procesamiento de imágenes con texto (visión): el modelo base admite entradas multimodales mediante mmproj; aplicaciones de descripción de capturas, extracción de texto o clasificación visual en local.
+- Servidores de inferencia autoalojados: el repo está marcado como `endpoints_compatible` y en GGUF, por lo que puede servirse con motores compatibles (por ejemplo llama.cpp/LM Studio) para múltiples usuarios internos con límite de contexto configurable.
+- Decodificación especulativa con MTP: el autor documenta cómo usar la capa MTP como draft (ND=1 a 4) mejorando de 25 a 47-61 tokens/s, reduciendo latencia en aplicaciones interactivas.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparacion de perplejidad entre cuantizaciones:
+La model card no incluye resultados de benchmarks estándar (MMLU, GSM8K, HumanEval numéricos), pero sí datos de perplejidad y de throughput del propio autor:
 
-| Cuantizacion | Tamano | PPL | Comentario |
+| Cuantización | Tamano efectivo | PPL | Comentario |
 |---|---|---|---|
-| Q4_K_M | 16,8e9 | 7,2 | Q4_K_M con embedding y salida por defecto mas capa MTP (~0,3 B) |
-| Q4_E_H | 16,8e9 | 7,3 | Cuantizacion hibrida con embedding Q4_K, salida Q6_K y capa MTP (~0,3 B) |
+| Q4_K_M | 16,8e9 | 7,2 | Q4_K_M con embedding y output por defecto + capa MTP (~0,3B) |
+| Q4_E_H | 16,8e9 | 7,3 | Híbrido con embedding Q4_K y output Q6_K + capa MTP (~0,3B) |
 
-Rendimiento medido en 2x RTX 4070 (1 RPC), sin mmproj cargado:
+Rendimiento medido en 2x RTX 4070 (1 RPC), sin mmproj:
 
-| Cuantizacion | QKV | NKV | ND | gen tps | Precision de borrador | pp tps | Comentario |
+| Q | QKV | NKV | ND | Precision draft | gen tps | pp tps | Prueba |
 |---|---|---|---|---|---|---|---|
-| Q4_E_H | F16 | 92k+ | 0 | 25 | - | 650 | Sin capa MTP ni contexto, goldcoin |
-| Q4_E_H | F16 | 71k+ | 1 | 38 | 0,81 | - | - |
-| Q4_E_H | F16 | - | 2 | 47 | 0,75 | - | - |
-| Q4_E_H | F16 | - | 3 | 47 | 0,52 | - | - |
-| Q4_E_H | F16 | - | 4 | 47 | 0,48 | - | - |
-| Q4_E_H | F16 | - | 4 | 61 | 0,72 | - | humaneval |
-| Q4_E_H | Q8_0 | 150k+ | 0 | 25 | - | - | Sin capa MTP ni contexto, goldcoin |
-| Q4_E_H | Q8_0 | 101k | 2 | 49 | - | - | - |
+| Q4_E_H | F16 | 92k+ | 0 | - | 25 | 650 | goldcoin |
+| Q4_E_H | F16 | 71k+ | 1 | 0,81 | 38 | - | goldcoin |
+| Q4_E_H | F16 | - | 2 | 0,75 | 47 | - | goldcoin |
+| Q4_E_H | F16 | - | 3 | 0,52 | 47 | - | goldcoin |
+| Q4_E_H | F16 | - | 4 | 0,48 | 47 | - | goldcoin |
+| Q4_E_H | F16 | - | 4 | 0,72 | 61 | - | humaneval |
+| Q4_E_H | Q8_0 | 150k+ | 0 | - | 25 | - | goldcoin |
+| Q4_E_H | Q8_0 | 101k | 2 | - | 49 | - | goldcoin |
 
-Rendimiento medido en 3x RTX 4070 (2 RPC), sin mmproj cargado:
+Rendimiento medido en 3x RTX 4070 (2 RPC), sin mmproj:
 
-| Cuantizacion | QKV | NKV | ND | gen tps | Precision de borrador | pp tps | Comentario |
+| Q | QKV | NKV | ND | Precision draft | gen tps | pp tps | Prueba |
 |---|---|---|---|---|---|---|---|
-| Q4_E_H | F16 | 200k+ | 0 | 24 | - | 500 | goldcoin |
-| Q4_E_H | F16 | - | 1 | 36 | - | - | - |
-| Q4_E_H | F16 | - | 2 | 44 | 0,75 | - | - |
-| Q4_E_H | F16 | - | 0 | 24 | - | - | humaneval |
-| Q4_E_H | F16 | - | 1 | 38 | - | - | - |
-| Q4_E_H | F16 | - | 2 | 46 | - | - | - |
-| Q4_E_H | F16 | 190k+ | 3 | 50 | - | - | Rollback del objetivo ND=4 max |
-| Q4_E_H | F16 | - | 4 | 56 | - | - | - |
+| Q4_E_H | F16 | 200k+ | 0 | - | 24 | 500 | goldcoin |
+| Q4_E_H | F16 | - | 1 | - | 36 | - | goldcoin |
+| Q4_E_H | F16 | - | 2 | 0,75 | 44 | - | goldcoin |
+| Q4_E_H | F16 | - | 0 | - | 24 | - | humaneval |
+| Q4_E_H | F16 | - | 1 | - | 38 | - | humaneval |
+| Q4_E_H | F16 | - | 2 | - | 46 | - | humaneval |
+| Q4_E_H | F16 | 190k+ | 3 | - | 50 | - | rollback objetivo ND=4 máx. |
+| Q4_E_H | F16 | - | 4 | - | 56 | - | - |
 
-El autor reporta tambien una tasa de acierto del 100 % en un conjunto curado de prompts de razonamiento con muestreo greedy determinista, sin bucles de repeticion. No se publican resultados de MMLU, GSM8K ni otros benchmarks estandar en la informacion disponible.
+El autor declara que la cuantización obtuvo un 100 % en su conjunto curado de prompts de razonamiento con greedy sampling. No hay resultados de benchmarks comparativos con otros modelos publicados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 34,3 GB, de los cuales los pesos cuantizados Q4_E_H son aproximadamente 16,8e9 bytes (~16,8 GB). A eso hay que sumar la KV cache (las pruebas usan 71k a 200k+ tokens, con QKV en F16 o Q8_0) y, si se usa vision, el proyector multimedia. El rollback de contexto para especulacion incrementa la VRAM necesaria.
-- GPU recomendadas: el autor ha probado con 2x y 3x RTX 4070 (16 GB cada una) mediante RPC, lo que suma 32 GB y 48 GB respectivamente. No se reportan pruebas en A100, H100 ni otras GPU de datacenter.
-- Cabe en GPU de consumo: si, en configuraciones multi-GPU de gama消费 como 2x o 3x RTX 4070. En una sola GPU de 24 GB el margen para KV cache y contexto largo seria reducido.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) para GGUF; el Hub marca `endpoints_compatible`, lo que sugiere compatibilidad con servidores de inferencia tipo TGI o vLLM, aunque no se detallan en la model card.
-- Latencia y throughput: 25-61 tokens/s de generacion y 500-650 tokens/s de prefill en 2x-3x RTX 4070 segun el bloque de especulacion ND y el tamano de contexto. La precision de borrador con MTP oscila entre 0,48 y 0,81.
-- Nota: si no se usa la capa MTP, el cargador emite avisos sobre tensores no utilizados en la capa 64, pero el modelo funciona correctamente.
+- VRAM estimada: el repo pesa 34,3 GB (incluye archivos heredados); el cuantizado Q4_E_H ocupa ~16,8 GB en pesos, a los que se suma la KV cache. Con KV cache en F16 se han cargado contextos de 71k-92k en 2 GPUs y 190k-200k en 3 GPUs; con KV cache Q8_0 se han cargado 101k-150k en 2 GPUs. El autor advierte de que la capacidad de rollback necesaria para la decodificación especulativa aumenta la VRAM.
+- GPU recomendadas: el autor probó con RTX 4070 (2 y 3 unidades con RPC); para contextos largos y mayor throughput serían necesarias GPUs con más memoria (por ejemplo A100/H100) aunque no hay medidas publicadas en la información disponible.
+- GPU de consumo: sí cabe en 2x RTX 4070 (~24 GB combinados) a 71k-92k de contexto; con una sola RTX 4090 de 24 GB el modelo de 16,8 GB más KV cache deja margen limitado para contextos medios, aunque no hay datos publicados.
+- Despliegue: formato GGUF compatible con llama.cpp y derivados (LM Studio, Ollama no verificado), uso multi-nodo/multi-GPU mediante RPC. El autor no recomienda draft convencional sino la capa MTP incrustada. El repositorio está marcado como `endpoints_compatible`.
+- Latencia y throughput: 25 tokens/s de generación sin MTP, 38-61 tokens/s con MTP (ND=1 a 4); prefill de 500-650 tokens/s en 2x/3x 4070; ver tablas de benchmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| steampunque/Qwen3.8-27B-MP-GGUF (Q4_E_H) | 27,3 B | No disponible (pruebas hasta 200k+ en KV cache) | PPL 7,3; 25-61 tps en 2x-3x RTX 4070 | Apache 2.0 | GGUF en Hugging Face, 2275 descargas |
-| Qwen/Qwen3.8-27B (base) | 27,3 B | No disponible | Referencia del cuant | Apache 2.0 | Pesos originales en Hugging Face |
-| Q4_K_M estandar de Qwen3.8-27B | 27,3 B | No disponible | PPL 7,2; tamano 16,8e9 | Apache 2.0 | Cuantizacion generica |
-| Series Qwen 3.5/3.6 | No disponible | No disponible | PPL significativamente mayor segun el autor | No disponible | No disponible |
+No hay postpublicación de benchmarks frente a otros modelos en la información disponible; la única comparativa interna es con el quant Q4_K_M del mismo modelo base:
 
-La comparativa se limita a variantes del mismo modelo base, ya que la informacion proporcionada no incluye datos de modelos de otros fabricantes con los que contrastar.
+| Modelo | Parametros | Contexto | PPL | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-MP-GGUF (Q4_E_H) | ~27,3B | probado hasta 200k+ | 7,3 | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B Q4_K_M (GGUF estándar) | ~27,3B | no disponible | 7,2 | Apache 2.0 (del base) | Hugging Face |
+| Alternativas (Qwen3.5/3.6 27B) | no disponible | no disponible | el autor señala PPL significativamente mayor | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion Q4_E_H tiene una PPL ligeramente superior (7,3) a la del Q4_K_M estandar (7,2), por lo que no hay ganancia medible en perplejidad; la ventaja declarada es el equilibrio entre tamano y rendimiento en pruebas de razonamiento.
-- El esquema de atencion del modelo requiere cargar el contexto con capacidad de rollback para especulacion eficiente, lo que aumenta la VRAM necesaria; sin ese mecanismo la especulacion no rinde igual.
-- La decodificacion especulativa convencional (modelo borrador separado) no se recomienda por ineficiencia de memoria y posibles desajustes de vocabulario; se recomienda usar la capa MTP integrada.
-- Si no se utiliza la capa MTP, aparecen avisos de tensores no usados en la capa 64; no es un error, pero puede confundir en logs de produccion.
-- El autor sugiere que el modelo podria tener un entrenamiento mas intensivo en ingles, lo que podria afectar el rendimiento en otros idiomas; no hay datos confirmados de soporte multilingue.
-- No se han publicado datos sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus pesos originales deben cumplir tambien la licencia de Qwen/Qwen3.8-27B.
-- Las mediciones de rendimiento son del autor en configuraciones multi-GPU de consumo con RPC; el rendimiento en otros entornos puede variar.
-- El repositorio se actualizo el 22/08/2026 para fijar un minimo de Q4_K por capa; versiones anteriores del cuant pueden tener peor rendimiento.
+- La model card no documenta sesgos, toxicidad ni alucinación del modelo base; se debe asumir el comportamiento de un LLM denso de 27B sin garantías.
+- Idiomas no declarados; el autor sugiere que el modelo base podría estar entrenado con más peso del inglés, lo que puede penalizar el rendimiento en castellano.
+- El repo incluye la capa MTP (capa 64) que provoca avisos de tensores no usados si no se utiliza; no es un error de carga.
+- La decodificación especulativa eficiente requiere contexto con capacidad de rollback, lo que incrementa el consumo de VRAM; sin MTP el throughput baja a ~24-25 tokens/s.
+- Las mediciones de rendimiento son del autor con 2x o 3x RTX 4070 por RPC y para un conjunto privado de prompts (goldcoin, humaneval); no son comparables directamente con benchmarks públicos estandarizados.
+- El repo ocupa 34,3 GB frente a los ~16,8 GB del cuantizado, por artefactos adicionales; hay que seleccionar el archivo GGUF concreto para el despliegue.
+- Licencia Apache 2.0 declarada en el repo cuantizado y en el modelo base; verificar términos de Qwen para el modelo base antes de uso comercial en producción.
+- El autor no recomienda draft convencional por ineficiencia de memoria y posibles desajustes de vocabulario; la compatibilidad del MTP depende del motor de inferencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/steampunque/Qwen3.8-27B-MP-GGUF
+- Hugging Face (cuantización): https://huggingface.co/steampunque/Qwen3.8-27B-MP-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Prompt de prueba goldcoin: https://huggingface.co/datasets/steampunque/benchlm/blob/main/goldcoin.txt
-- Prompt de prueba HumanEval: https://huggingface.co/datasets/steampunque/benchlm/blob/main/humaneval.txt
+- Prompt de prueba humaneval: https://huggingface.co/datasets/steampunque/benchlm/blob/main/humaneval.txt

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/RefineAny3D-Qwen3-VL-8B-GGUF",
+  "slug": "mradermacher-refineany3d-qwen3-vl-8b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/RefineAny3D-Qwen3-VL-8B-GGUF",
+  "created_at": "2026-12-31T16:34:24.000Z",
+  "updated_at": "2026-12-31T17:00:08.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "3d-object-detection",
+    "monocular-3d",
+    "depth-refinement",
+    "en",
+    "base_model:zhihao406/RefineAny3D-Qwen3-VL-8B",
+    "base_model:quantized:zhihao406/RefineAny3D-Qwen3-VL-8B",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 75336764736,
+  "storage_human": "75.3 GB",
+  "context_length": 262144,
+  "base_model": "zhihao406/RefineAny3D-Qwen3-VL-8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

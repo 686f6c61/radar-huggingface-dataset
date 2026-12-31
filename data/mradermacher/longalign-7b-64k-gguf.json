@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/LongAlign-7B-64k-GGUF",
+  "slug": "mradermacher-longalign-7b-64k-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/LongAlign-7B-64k-GGUF",
+  "created_at": "2024-10-31T04:55:44.000Z",
+  "updated_at": "2026-12-31T18:18:12.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "Long Context",
+    "llama",
+    "en",
+    "zh",
+    "dataset:THUDM/LongAlign-10k",
+    "base_model:zai-org/LongAlign-7B-64k",
+    "base_model:quantized:zai-org/LongAlign-7B-64k",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 1326,
+  "trending_score": 0,
+  "parameters": 6740512768,
+  "parameters_human": "6.74B",
+  "storage_bytes": 59585634048,
+  "storage_human": "59.6 GB",
+  "context_length": 65536,
+  "base_model": "zai-org/LongAlign-7B-64k",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

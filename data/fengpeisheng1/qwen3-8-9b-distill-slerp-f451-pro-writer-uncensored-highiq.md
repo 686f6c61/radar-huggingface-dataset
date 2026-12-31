@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored-HighIQ es un modelo de lenguaje multimodal de aproximadamente 9.400 millones de parametros obtenido mediante la fusion de dos modelos derivados de la familia Qwen: DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-INSTRUCT-HERETIC-UNCENSORED y nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored. Lo publica el usuario fengpeisheng1 en el Hub de Hugging Face el 28 de diciembre de 2026, con un historial de descargas y favoritos practicamente nulo en el momento de la publicacion.
+Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored-HighIQ es un modelo de 9,41 mil millones de parámetros obtenido mediante fusión SLERP con mergekit de dos finetunes de Qwen3.5-9B: un especialista en escritura creativa y novelas en chino sin censura (`nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored`) y un modelo instruct destilado de Claude 4.6 con baja tasa de rechazos (`DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-INSTRUCT-HERETIC-UNCENSORED`). Lo publica el usuario `fengpeisheng1` con licencia Apache-2.0.
 
-El modelo resuelve un problema muy concreto: combinar el sesgo conversacional y de razonamiento "HighIQ" del primer componente con el estilo de escritura creativa y el caracter "uncensored" del segundo, manteniendo intacta la torre de vision heredada del modelo base. La fusion se realiza con mergekit y el metodo SLERP (interpolacion esferica), con un coeficiente t que varia por capa y por tipo de modulo (self_attn y mlp) en 32 capas de lenguaje y 27 bloques visuales.
+El objetivo declarado es combinar el "cerebro" instructivo del segundo con la "pluma" narrativa del primero, manteniendo una ventana de contexto nativa de 262.144 tokens. Está orientado a ficción de formato largo, roleplay multi-turno y contenido para adultos, en chino como idioma principal y en inglés como secundario. Su relevancia práctica es que un modelo denso de 9B con atención híbrida (24 capas de atención lineal y 8 de atención completa) puede ejecutarse en una única GPU de consumo cuantizado a 4 bits en torno a 5,6 GB.
 
-Su relevancia es limitada pero legitima dentro del ecosistema de modelos ajustados por la comunidad: sirve como ejemplo de fusion selectiva con preservacion de capacidades multimodales (pipeline image-text-to-text) y como alternativa de 9B ejecutable en GPU de consumo para tareas de redaccion sin filtros editoriales. No dispone de model card descriptiva, benchmarks ni ficha de licencia.
+La ficha se basa únicamente en los metadatos del Hub y en la model card del autor; no hay documentación adicional ni resultados de evaluación publicados por el autor de esta fusión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (torre de lenguaje con 32 capas y torre visual con 27 bloques), fusion tipo SLERP |
-| Parametros totales | 9.409.813.744 (segun metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la informacion publicada; el repo contiene pesos en bfloat16 |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (biblioteca transformers) |
+| Arquitectura | Transformer denso híbrido (Qwen3.5-9B): 32 capas, 24 de atención lineal y 8 de atención completa; incluye torre visual (`model.visual.blocks`, 27 bloques) |
+| Parametros totales | 9.409.813.744 (9,41 B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens (según la configuración de Qwen3.5-9B citada en la model card) |
+| Tipos de cuantizacion | GGUF Q4_K_M (5,63 GB) publicado por el autor; la model card menciona además ejecución en 4 bits (~5,6 GB) y BF16 (~18,8 GB) |
+| Idiomas soportados | Chino (principal) e inglés; los metadatos del Hub no declaran lista de idiomas |
+| Licencia | Apache-2.0 (heredada de Qwen3.5-9B y de los modelos padre) |
+| Formato de pesos | safetensors (transformers); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una fusion (merge) generada con mergekit y el algoritmo SLERP sobre dos pesos Qwen de la misma familia. El componente base declarado para la interpolacion es nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored, y el segundo componente es DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-INSTRUCT-HERETIC-UNCENSORED. La fusion se aplico en tres ambitos: las 32 capas del modulo `model.language_model.layers`, los 27 bloques de `model.visual.blocks` y un bloque `default` para el resto de tensores.
+El modelo es el resultado de una fusión SLERP (interpolación esférica) por capas mediante mergekit, no de un entrenamiento adicional. Los dos progenitores son finetunes de Qwen3.5-9B: el primero aporta una línea de escritura en chino con contenido NSFW y roleplay; el segundo es un finetune de Unsloth sobre un conjunto de destilación de Claude 4.6, con decensurado de tipo Heretic/abliterated. La model card del segundo progenitor reporta KL 0.0793 y 6/100 rechazos, datos que corresponden al padre y no a esta fusión.
 
-El coeficiente de interpolacion t no es constante: para los filtros `self_attn` sigue la secuencia [0.0, 0.2, 0.3, 0.35, 0.4] y para `mlp` la secuencia inversa [0.4, 0.35, 0.3, 0.2, 0.0], con un valor por defecto de 0.3. Esto implica que las capas mas superficiales de atencion reciben mayor peso del segundo modelo (DavidAU) y los MLP superficiales mayor peso del primero, invirtiendose el patron en profundidad. El tipo de dato de la fusion es bfloat16.
+La receta aplica un factor `t` variable con la profundidad: en `self_attn` va de 0,0 en la capa 0 a 0,4 en la capa 31 (más peso del progenitor HighIQ en capas superficiales), mientras que en `mlp` va de 0,4 a 0,0 (más peso del escritor en capas profundas). El resto de módulos usa `t = 0,3`. La misma programación se aplica a los 27 bloques de la torre visual. El resultado se guarda en BF16.
 
-No hay informacion sobre datos de entrenamiento, tokens consumidos, composicion del dataset ni procesos de RLHF o DPO: el autor no publica model card ni documenta el origen de los ajustes de los modelos fusionados. No se declara ninguna innovacion tecnica adicional mas alla de la propia estrategia de fusion selectiva y la preservacion de la torre visual.
+La arquitectura subyacente de Qwen3.5-9B combina atención lineal y atención completa en un mismo stack de 32 capas, lo que reduce el coste de memoria y cómputo a 256K de contexto frente a un transformer de atención completa equivalente. No se documentan en la información disponible detalles sobre datos de entrenamiento, número de tokens, RLHF o DPO de los progenitores.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional, heredada de los componentes base (etiqueta `conversational`).
-- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`), gracias a la torre visual fusionada con 27 bloques.
-- Redaccion creativa y estilo “Pro-Writer” procedente de nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored.
-- Modo instructivo y razonamiento de mayor profundidad procedente de DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-INSTRUCT-HERETIC-UNCENSORED.
-- Generacion con censura editorial reducida (“uncensored”), limitada por los propios modelos fusionados.
-- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
-- No se documenta soporte explicito de tool calling, function calling, agentes ni modo thinking en la informacion disponible.
+- Generación de texto en chino e inglés, con orientación a ficción de formato largo y capítulos de novela web.
+- Escritura creativa: escenas, diálogo, descripción y continuidad narrativa en ventanas de contexto muy largas.
+- Roleplay multi-turno con fichas de personaje y sesiones extensas sin trocear el contexto.
+- Contenido para adultos (NSFW) y tramas oscuras o violentas: ambos progenitores están decensurados, por lo que la tasa de rechazo esperada es baja.
+- Razonamiento e instrucciones generales, heredados del progenitor HighIQ destilado de Claude 4.6.
+- Capacidad de imagen a texto: los metadatos y la receta de fusión incluyen la torre visual (`model.visual.blocks`), aunque la model card no detalla el uso práctico de visión.
+- No se documenta soporte explícito de tool calling, function calling ni de modo de razonamiento con etiquetas think en la información disponible.
 
 ## Casos de uso
 
-- Redaccion creativa sin filtros editoriales: el coeficiente t reduce el peso del modelo “uncensored” en las primeras capas de atencion, lo que permite generar texto narrativo sin rechazos automaticos mantenidos en la profundidad de la red; util para guiones, ficcion y copy publicitario de tono libre.
-- Asistencia conversacional multimodal: con pipeline image-text-to-text y torre visual de 27 bloques, se puede emplear para describir imagenes, extraer informacion de capturas o responder preguntas sobre diagramas en un chat multi-turno.
-- Analisis de documentos con imagenes adjuntas: el modelo combina texto e imagen sin necesitar un pipeline OCR separado, adecuado para revisiones de contratos escaneados o informes graficos.
-- Prototipado de asistentes con sesgo instructivo “HighIQ”: apropiado para pruebas internas de razonamiento paso a paso donde se prioriza el estilo instructivo del modelo DavidAU.
-- Generacion de descripciones de producto a partir de fotos: el modelo puede recibir una imagen de catalogo y producir descripciones con el tono “Pro-Writer”, integrable en un CMS mediante la API de transformers.
-- Evaluacion de fusiones de modelos en investigacion: sirve como caso de estudio reproducible del uso de SLERP con t variable por modulo y capa para analizar el impacto en la calidad generativa y multimodal.
-- Fine-tuning posterior sobre corpus propio: al ser un modelo denso de 9.400 millones de parametros en bfloat16, se puede reentrenar con LoRA sobre dominios especificos (legal, marketing, editorial) manteniendo la torre visual congelada.
+- Escritura de novelas web en chino por capítulos: la ventana de 262.144 tokens permite mantener arcos argumentales completos, fichas de personajes y capítulos previos en el mismo prompt, evitando resúmenes que degradan la coherencia.
+- Roleplay multi-turno con personajes: el modelo está ajustado para mantener voz y estilo de personaje durante sesiones largas, y su decensurado evita rechazos en tramas románticas o explícitas.
+- Ficción para adultos: generación de narrativa NSFW sin las negativas de modelos instruct convencionales, con licencia Apache-2.0 que no restringe el uso comercial del peso.
+- Asistente de guion y diálogo: generación de escenas y diálogos para guiones o videojuegos narrativos, aprovechando la mezcla de estilo del progenitor escritor y la adherencia a instrucciones del progenitor HighIQ.
+- Continuación y reescritura de textos largos: reescritura de capítulos manteniendo el estilo del autor original, con contexto suficiente para incluir varios capítulos de referencia.
+- Despliegue en hardware de consumo: la versión Q4_K_M de 5,63 GB permite servir el modelo en una RTX 4090, una RTX 3090 o un Mac con Apple Silicon, con llama.cpp u Ollama, para prototipos de escritura asistida.
+- Generación bilingüe chino-inglés: traducción creativa o adaptación de ficción entre ambos idiomas, aunque el chino es el idioma principal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni evaluaciones de escritura o de tasa de rechazo para esta fusión concreta; los únicos datos numéricos citados (KL 0.0793 y 6/100 rechazos) pertenecen al progenitor `DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-INSTRUCT-HERETIC-UNCENSORED`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 19 GB en bfloat16 (los metadatos indican 18,8 GB de tamano de repo y 9.409.813.744 parametros). En cuantizacion de 8 bits se estima un rango aproximado de 10-11 GB y en 4 bits de 5-6 GB, aunque no se han publicado cuantizaciones GGUF oficiales.
-- GPU recomendadas para precision completa: A100 40/80 GB, H100 80 GB o una configuracion de dos GPU de 24 GB con sharding.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) en bfloat16 con margen de contexto amplio; si cabe en cuantizaciones de 8 bits y 4 bits, ambas no publicadas. En GPUs de 16 GB como la RTX 4080 se requiere cuantizacion de 4 bits.
-- Opciones de despliegue: transformers (biblioteca declarada), vLLM y TGI para servidores; llama.cpp y Ollama solo si se generan conversiones GGUF (no disponibles oficialmente). Docker/endpoints de Hugging Face compatibles.
-- Latencia y throughput: no disponibles.
+- VRAM en BF16: aproximadamente 18,8 GB de pesos, más overhead de contexto; requiere GPU de 24 GB o más (RTX 4090, A6000, L40S, A100 40 GB, H100).
+- VRAM en Q4_K_M: 5,63 GB de pesos; con overhead de contexto y KV cache cabe en GPU de 8-12 GB para ventanas moderadas.
+- GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 y similares con cuantización 4 bits; en Apple Silicon con memoria unificada de 16 GB o más.
+- Despliegue: transformers (formato safetensors), llama.cpp y Ollama con el GGUF Q4_K_M; vLLM y TGI no están confirmados para esta arquitectura híbrida en la información disponible.
+- Latencia y throughput: no disponibles. La atención lineal en 24 de las 32 capas debería reducir el coste a contextos largos frente a atención completa, pero no hay mediciones publicadas.
+- Contexto largo: 262.144 tokens nativos, aunque la KV cache a esa longitud exige memoria adicional considerable y probablemente cuantización de caché o hardware de gama alta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| fengpeisheng1/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored-HighIQ | ~9,4 B | No disponible | Imagen y texto | No disponible | Hugging Face (0 descargas) |
-| nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored | ~9 B (9,4 B segun base) | No disponible | Texto (base del merge) | No disponible | Hugging Face |
-| DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-INSTRUCT-HERETIC-UNCENSORED | ~9 B | No disponible | Texto (segundo componente) | No disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Este modelo (SLERP de dos finetunes de Qwen3.5-9B) | 9,41 B | 262.144 | Apache-2.0 | Fusión decensurada orientada a escritura en chino e inglés; GGUF Q4_K_M disponible |
+| nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored | ~9 B | 262.144 (heredado de Qwen3.5-9B) | Apache-2.0 | Progenitor A; especialista en escritura y NSFW en chino; GGUF con IQ4_XS a Q8_0 y mmproj |
+| DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-INSTRUCT-HERETIC-UNCENSORED | ~9 B | 262.144 (heredado de Qwen3.5-9B) | Apache-2.0 | Progenitor B; instruct destilado de Claude 4.6, decensurado, con plantilla Jinja instruct |
+| petruhonk/Qwen3.8-9B-Distill-uncensored-heretic | ~9 B | 262.144 (heredado de Qwen3.5-9B) | Apache-2.0 | Abuelo del progenitor A; destilación general de razonamiento, código y function calling |
 
-No se dispone de datos publicados de contexto, rendimiento comparado ni licencia para ninguno de los tres modelos, por lo que la comparativa se limita a parametros y modalidad.
+No se dispone de comparativas con modelos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre datos de entrenamiento, sesgos, idiomas ni proposito previsto; cualquier uso en produccion exige evaluacion propia.
-- Licencia no declarada: la falta de licencia explicita impide asumir permisos de uso comercial y puede generar riesgo legal al desplegar el modelo en entornos de negocio.
-- Riesgo de alucinacion no cuantificado: al ser una fusion de modelos ajustados sin evaluacion publica, se desconocen las tasas de error en tareas factuales.
-- La etiqueta “uncensored” implica que el modelo puede generar contenido sensible; no se ha publicado ninguna evaluacion de seguridad ni filtros integrados.
-- Trazabilidad limitada de los componentes base: los modelos fusionados a su vez son derivados ajustados por la comunidad sin informacion completa sobre su origen, lo que complica auditar el comportamiento.
-- Fusion SLERP con t variable por capa: el efecto de la interpolacion sobre la torre visual no esta validado en benchmarks, por lo que la calidad multimodal podria degradarse respecto a los modelos base.
-- Cero adopcion observada (0 descargas, 0 favoritos en la fecha de consulta): no existe evidencia de uso ni de retroalimentacion de la comunidad.
-- Cualquier cuantizacion o despliegue en llama.cpp/Ollama requiere ser generada por el usuario; no hay artefactos oficiales.
+- Contenido NSFW y decensurado: el modelo está diseñado para no rechazar prompts explícitos o violentos; no es apto para entornos infantiles ni para productos sin moderación de salida.
+- Riesgo de alucinación: es un modelo de 9B sin datos de evaluación publicados; no hay evidencia de rendimiento en tareas factuales o de razonamiento verificable.
+- Idiomas: el chino es el idioma principal; el inglés está soportado, pero no hay garantías de calidad en otros idiomas.
+- Contexto largo: los 262.144 tokens son el máximo de la configuración de Qwen3.5-9B; la calidad efectiva a esa longitud no está medida y la memoria de la KV cache puede ser limitante.
+- Licencia: Apache-2.0 permite uso comercial, pero el contenido generado puede estar sujeto a normativa local sobre material para adultos; la responsabilidad recae en quien despliega.
+- Fusión no validada: no hay benchmarks ni evaluación de tasa de rechazo de esta fusión concreta; los datos de los progenitores no garantizan el comportamiento del híbrido.
+- Capacidad visual: la torre visual está presente en los pesos, pero la model card no documenta su uso ni su calidad; no debe asumirse soporte de visión fiable.
+- Repositorio con pocas descargas (80) y un único like en el momento de la consulta: no hay validación comunitaria significativa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fengpeisheng1/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored-HighIQ
-- Componente base 1: https://huggingface.co/DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-INSTRUCT-HERETIC-UNCENSORED
-- Componente base 2: https://huggingface.co/nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored
-- Herramienta de fusion: https://github.com/cg123/mergekit
-- Referencia metodologica SLERP: https://en.wikipedia.org/wiki/Slerp
+- Modelo en Hugging Face: https://huggingface.co/fengpeisheng1/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored-HighIQ
+- GGUF Q4_K_M: https://huggingface.co/fengpeisheng1/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored-HighIQ-Q4_K_M-GGUF
+- Progenitor A: https://huggingface.co/nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored
+- Progenitor A (GGUF): https://huggingface.co/nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored-GGUF
+- Progenitor B: https://huggingface.co/DavidAU/Qwen3.5-9B-Claude-4.6-HighIQ-INSTRUCT-HERETIC-UNCENSORED
+- Abuelo del progenitor A: https://huggingface.co/petruhonk/Qwen3.8-9B-Distill-uncensored-heretic
+- mergekit: https://github.com/arcee-ai/mergekit

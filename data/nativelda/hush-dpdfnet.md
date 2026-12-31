@@ -2,107 +2,103 @@
 
 ## Resumen
 
-Hush (DPDFNet) es un paquete de modelos binarios de mejora de voz y eliminación de ruido derivados de [`Ceva-IP/DPDFNet`](https://huggingface.co/Ceva-IP/DPDFNet), convertidos por el usuario `nativelda` al formato propietario HUSH v1, con alineación de 64 bytes, para el denoiser en Go con SIMD y cero dependencias de Soren. El repositorio no contiene pesos estándar de Hugging Face ni un pipeline de transformers, sino cuatro artefactos binarios `.hush` (dos variantes de frecuencia de muestreo y dos niveles de cuantización: fp32 y q8).
+`hush-dpdfnet` es una cuantizacion en enteros de 8 bits (int8/q8) del modelo DPDFNet de Ceva-IP, orientada a supresion de ruido y mejora de voz. Lo publica el usuario nativelda dentro del repositorio de Hugging Face `nativelda/hush-dpdfnet`, con licencia Apache 2.0 y un tamano de repositorio de 0,1 GB. El modelo resuelve un problema clasico en procesado de voz: eliminar ruido de fondo de una senal de audio manteniendo la inteligibilidad de la voz con un coste computacional bajo.
 
-Los modelos incluidos son `16k-dpdfnet4` (voz a 16 kHz, 286 tensores) y `48k-dpdfnet8` (audio a 48 kHz, 424 tensores), en versiones fp32 y q8 (cuantización entera de 8 bits aplicada parcialmente: 87/286 y 145/424 tensores Q8, respectivamente). Su relevancia radica en el despliegue de reducción de ruido en tiempo real en CPU sin frameworks de deep learning, con un RTF de 0,564 para la variante 16 kHz a un hilo, y tamaños de binario entre 3,04 MB y 14,58 MB.
+La relevancia practica del artefacto esta en su formato: los pesos se han convertido al formato propietario `HUSH` v1, con tensor names semanticos, BatchNorm fusionada en las capas y alineacion de 64 bytes, pensados para inferencia SIMD en streaming sobre CPU sin dependencias externas. Se acompaña de variantes fp32 y q8 para tasas de muestreo de 8 kHz, 16 kHz y 48 kHz, con tamanos de 3,07 MB a 14,52 MB, lo que permite incrustarlos en dispositivos con memoria limitada.
 
-La model card no publica información sobre la arquitectura interna más allá del nombre DPDFNet, ni sobre el conjunto de entrenamiento, licencias de los binarios convertidos más allá de la declaración `apache-2.0`, o métricas de calidad de la señal (PESQ, STOI, SDR). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0.0 GB, lo que sugiere que los binarios pueden no estar cargados o que el repositorio está vacío.
+No se dispone de informacion sobre arquitectura interna, numero de parametros ni datos de entrenamiento del modelo base en la informacion proporcionada mas alla de la propia naturaleza DPDFNet y de los conteos de tensores del archivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DPDFNet (familia de modelos de mejora de voz; estructura interna no detallada en la model card) |
-| Parametros totales | No disponible (se indica el numero de tensores: 286 en `16k-dpdfnet4`, 424 en `48k-dpdfnet8`) |
-| Parametros activos | No aplica (no se describe como MoE) |
-| Longitud de contexto | No disponible (modelo de procesamiento de audio, no de texto) |
-| Tipos de cuantizacion | fp32 y q8 (int8 parcial: 87/286 y 145/424 tensores Q8) |
-| Idiomas soportados | No disponibles (modelo agnostico al idioma; procesa señal de voz) |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.hush` (formato binario HUSH v1, alineado a 64 bytes; no se distribuyen safetensors ni GGUF) |
+| Arquitectura | DPDFNet (detalles de capas no disponibles) |
+| Parametros totales | no disponible (405 tensores en `dpdfnet8`; 242 en `dpdfnet4`) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de mejora de voz en streaming) |
+| Tipos de cuantizacion | fp32 y q8 (int8); 156 tensores q8 en `dpdfnet8`, 91 en `dpdfnet4` |
+| Idiomas soportados | no disponible (procesa voz independientemente del idioma) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `HUSH` v1 (ficheros `.hush`, alineacion 64 bytes, BatchNorm fusionada) |
+| Modelo base | Ceva-IP/DPDFNet |
+| Repositorio | 0,1 GB |
+| Tasas de muestreo | 8 kHz, 16 kHz y 48 kHz (segun variante) |
 
-Detalles específicos de los artefactos:
+Variantes disponibles:
 
-| Archivo | Modelo base | Cuantizacion | Tamano (MB) | Tensores Q8 |
-|---|---|---:|---:|---:|
-| `dpdfnet4_16k_fp32.hush` | `16k-dpdfnet4` | fp32 | 11,46 | 0/286 |
-| `dpdfnet4_16k_q8.hush` | `16k-dpdfnet4` | q8 | 3,04 | 87/286 |
-| `dpdfnet8_48k_fp32.hush` | `48k-dpdfnet8` | fp32 | 14,58 | 0/424 |
-| `dpdfnet8_48k_q8.hush` | `48k-dpdfnet8` | q8 | 3,85 | 145/424 |
+| Variante | Precision | Fichero | Tamano | Tensores | Tensores q8 |
+|---|---|---|---:|---:|---:|
+| `8k-dpdfnet8` | fp32 | `dpdfnet8_8k_fp32.hush` | 14,25 MB | 405 | 0 |
+| `8k-dpdfnet8` | q8 | `dpdfnet8_8k_q8.hush` | 3,85 MB | 405 | 156 |
+| `16k-dpdfnet4` | fp32 | `dpdfnet4_16k_fp32.hush` | 11,45 MB | 242 | 0 |
+| `16k-dpdfnet4` | q8 | `dpdfnet4_16k_q8.hush` | 3,07 MB | 242 | 91 |
+| `48k-dpdfnet8` | fp32 | `dpdfnet8_48k_fp32.hush` | 14,52 MB | 406 | 0 |
+| `48k-dpdfnet8` | q8 | `dpdfnet8_48k_q8.hush` | 3,99 MB | 406 | 156 |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica los modelos como DPDFNet, un nombre que sugiere una arquitectura híbrida que combina estimación espectral o filtrado en el dominio de la frecuencia con redes neuronales (los detalles concretos no están descritos en la información disponible). El origen declarado es el repositorio `Ceva-IP/DPDFNet`; el proceso llevado a cabo en este repositorio es de conversión a binarios HUSH v1 con alineación de 64 bytes para su uso por el denoiser de Soren implementado en Go con instrucciones SIMD.
+La ficha no describe la arquitectura interna de DPDFNet mas alla de su nombre y de sus caracteristicas de despliegue. Los pesos han sido cuantizados a int8 en un subconjunto de tensores (156 de 405 en `dpdfnet8`, 91 de 242 en `dpdfnet4`) y se les ha fusionado las capas BatchNorm y renombrado los tensores con nombres semanticos, con el objetivo de eliminar dependencias en la carga del modelo y facilitar rutas SIMD de streaming. No se ha publicado informacion sobre el dataset de entrenamiento, el numero de tokens de audio, ni sobre el uso de tecnicas de cuantizacion con calibracion.
 
-No se proporcionan datos sobre el número de tokens o horas de audio de entrenamiento, la composición del dataset, la función de pérdida, ni si hubo etapas de ajuste fino o post-entrenamiento. Tampoco se detalla qué tensores se cuantizan a int8 en las variantes q8 ni la estrategia de cuantización (por ejemplo, cuantización per-channel o per-tensor). Los benchmarks publicados son únicamente de rendimiento en CPU, no de calidad de la señal.
+No se dispone de datos sobre innovaciones tecnicas adicionales, mecanismos de atencion, ni sobre si el reducido tamano se debe a arquitectura ligera o a reduccion del modelo base. La ordenacion de los tensores y la alineacion de 64 bytes indican un diseno orientado a acceso a memoria cache-friendly en CPU.
 
 ## Capacidades
 
-- Mejora de voz y eliminación de ruido (denoising) en señal de audio.
-- Procesamiento de audio a 16 kHz (`16k-dpdfnet4`) y a 48 kHz (`48k-dpdfnet8`).
-- Ejecución en CPU con implementación SIMD, sin dependencias externas más allá del runtime Go de Soren.
-- Cuantización parcial a int8 que reduce el tamaño de los binarios un 73 % (16 kHz) y un 74 % (48 kHz) respecto a fp32.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades de thinking.
-- No hay soporte declarado de audio bidireccional ni de transcripción; la capacidad es exclusivamente de mejora de señal.
+- Supresion de ruido de fondo y mejora de voz en senales de audio.
+- Procesado en streaming con inferencia auto-contenida sin dependencias externas.
+- Soporte de tres tasas de muestreo: 8 kHz (voz telefonica), 16 kHz (voz comun) y 48 kHz (audio de mayor calidad).
+- Ejecucion en CPU con rutas SIMD y pesos alineados a 64 bytes.
+- Variantes cuantizadas a int8 para entornos con memoria reducida.
+- No aplica: generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Reducción de ruido en clientes VoIP y videollamadas en el cliente: el modelo `16k-dpdfnet4` puede integrarse en aplicaciones Go para limpiar la señal de micrófono antes de codificar con Opus, manteniendo un RTF de 0,564 a un hilo y un tamaño de binario de 3,04 MB en q8, adecuado para dispositivos de borde.
-- Preprocesado de entrada para reconocedores de voz (ASR): aplicar la variante 16 kHz sobre la señal entrante antes de pasarla a un motor de transcripción reduce el ruido de fondo y puede mejorar la tasa de acierto en entornos ruidosos, sin añadir latencias significativas (5,6 ms de media por fragmento en un hilo).
-- Limpieza de grabaciones de podcasts y audio a 48 kHz: la variante `48k-dpdfnet8` cubre la frecuencia completa de 48 kHz, por lo que puede aplicarse a locuciones pregrabadas antes de la masterización, con un RTF de 1,586 a un hilo.
-- Atención telefónica y centros de contacto: ejecutar el denoiser en el servidor de media dentro de un gateway en Go para limpiar las grabaciones de las conversaciones antes de almacenarlas o de analizarlas con modelos de calidad.
-- Procesado por lotes de archivos de audio: con el modo q8 (3,04 MB y 3,85 MB) se pueden desplegar múltiples instancias en el mismo nodo CPU para procesar lotes de grabaciones sin GPU, manteniendo el pico de memoria residente en torno a 313 MB por proceso.
-- Integración en dispositivos de audio con recursos limitados: los binarios alineados a 64 bytes y el uso de SIMD permiten cargar el modelo directamente en memoria para su ejecución en sistemas embebidos o gateways de borde sin Python ni frameworks de aprendizaje profundo.
-- Como etapa de preprocesado en pipelines de captura de datos: filtrar ruido estacionario (ventiladores, tráfico) antes de construir datasets de voz para entrenamiento posterior.
+- Telefonia VoIP y centros de contacto: la variante `8k-dpdfnet8` opera a 8 kHz y reduce ruido antes de enviar el audio a sistemas ASR, mejorando la precision del reconocimiento en llamadas con ruido ambiente.
+- Asistentes de voz en dispositivos empotrados: el tamano q8 de 3,07 MB de `16k-dpdfnet4` permite incrustar la supresion en hardware con poca memoria, ejecutando streaming local sin la nube.
+- Preprocesado para pipelines de ASR y diarizacion: al aplicar supresion sobre audio de 16 kHz antes de Whisper o modelos de transcripcion, se reduce la tasa de errores en entornos ruidosos.
+- Grabacion y transcripcion de reuniones: la variante de 48 kHz reduce ruido de fondo en material grabado en salas con ventilacion o trafico, preservando la voz.
+- Audio para videollamadas y comunicaciones en tiempo real: uso de la variante q8 en el cliente para reducir bandas de ruido con una latencia dependiente del frame (27,7 ms de media en `16k-dpdfnet4`).
+- Telemetria acustica industrial: limpieza de senales de microfono en entornos de maquinaria, donde el modelo `48k-dpdfnet8` ofrece 25,76 dB de caida de ruido segun los benchmarks del autor.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la model card son de rendimiento en CPU. Se midió el tiempo medio, P95, P99, el factor de tiempo real (RTF, donde menor que 1 indica procesamiento más rápido que tiempo real) y el pico de RSS de memoria por proceso.
+Resultados de CPU publicados en la model card (RTF, tiempo de frame medio y p95, SNR tras cuantizacion y caida de ruido):
 
-| Modelo | Hilos | Media (ms) | P95 (ms) | P99 (ms) | RTF | RSS pico (MB) |
-|---|---:|---:|---:|---:|---:|---:|
-| `16k-dpdfnet4` | 1 | 5,637 | 7,042 | 7,502 | 0,564 | 312,8 |
-| `16k-dpdfnet4` | 4 | 7,732 | 12,091 | 14,378 | 0,773 | 313,3 |
-| `48k-dpdfnet8` | 1 | 15,864 | 20,003 | 21,538 | 1,586 | 313,4 |
-| `48k-dpdfnet8` | 4 | 17,406 | 25,551 | 30,467 | 1,741 | 313,6 |
+| Modelo | RTF | Frame medio | Frame p95 | SNR q8 | Caida de ruido |
+|---|---:|---:|---:|---:|---:|
+| `8k-dpdfnet8` | 4,485 | 44,848 ms | 46,126 ms | 36,78 dB | 19,18 dB |
+| `16k-dpdfnet4` | 2,769 | 27,689 ms | 28,796 ms | 33,24 dB | 25,25 dB |
+| `48k-dpdfnet8` | 6,834 | 68,339 ms | 70,151 ms | 42,18 dB | 25,76 dB |
 
-Observaciones: en ambos modelos, el rendimiento con 4 hilos es peor que con 1 hilo (RTF 0,773 frente a 0,564 en 16 kHz; 1,741 frente a 1,586 en 48 kHz), lo que indica que la paralelización con hilos no aporta beneficio con estas cargas o que existe contención. La variante 48 kHz no alcanza tiempo real con un hilo (RTF 1,586), por lo que en streaming en vivo sería necesaria una ventana mayor de procesamiento o reducir la tasa.
-
-No hay benchmarks de calidad (PESQ, STOI, DNSMOS o WER tras reconocimiento).
+No se han publicado resultados de benchmarks frente a otros modelos de supresion de ruido en la informacion disponible. El valor de RTF superior a 1 indica que el procesado tarda mas que el tiempo real del audio en el entorno del autor, por lo que conviene validar si la arquitectura DPDFNet esta pensada para procesado por bloques o para otro modo de ejecucion.
 
 ## Requisitos de hardware
 
-- No requiere GPU: el despliegue está diseñado para CPU con instrucciones SIMD (conjunto concreto no disponible; los tags indican `simd`).
-- Memoria residente medida: aproximadamente 313 MB de pico por proceso para cualquiera de los cuatro modelos; gran parte de ese pico probablemente corresponde al runtime y no al propio modelo.
-- Almacenamiento: 3,04 MB (`16k` q8), 11,46 MB (`16k` fp32), 3,85 MB (`48k` q8) y 14,58 MB (`48k` fp32).
-- Despliegue: no se indica soporte de vLLM, llama.cpp, Ollama ni TGI (el formato `.hush` es propio y requiere el runtime de Soren en Go). No hay pesos en safetensors ni GGUF.
-- Latencia/throughput: con 1 hilo, 5,637 ms de media para 16 kHz y 15,864 ms para 48 kHz; con 4 hilos, 7,732 ms y 17,406 ms respectivamente.
-- No cabe en GPU porque no se ha diseñado para ella; en hardware tipo Raspberry Pi o equipos de gama baja, la viabilidad dependerá de la disponibilidad de SIMD (no confirmada en la información disponible).
+- VRAM: el modelo opera sobre CPU; fp32 de 11,45 a 14,52 MB y q8 de 3,07 a 3,99 MB, lo que permite ejecucion en memoria muy limitada incluso en GPU de cualquier generacion.
+- GPU recomendadas: no disponible; no se requiere GPU para el formato de despliegue previsto.
+- Cabe en GPU de consumo y en sistemas empotrados sin GPU; el pico de memoria del proceso sera del orden de pocos MB a decenas de MB segun buffers de audio.
+- Opciones de despliegue: runtime propio de formato `HUSH` con rutas SIMD (la model card menciona inferencia streaming SIMD sin dependencias); no se indican integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: segun los datos del autor, frame medio de 27,7 ms en `16k-dpdfnet4` y de 68,3 ms en `48k-dpdfnet8`, con RTF de 2,77 a 6,83. El p95 queda en torno al 2-3 % por encima de la media (28,796 ms frente a 27,689 ms en 16 kHz).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Licencia | Disponibilidad | Notas |
-|---|---|---:|---|---|---|
-| `nativelda/hush-dpdfnet` (16 kHz fp32) | DPDFNet convertido a formato HUSH v1 | 11,46 MB | apache-2.0 | Repositorio Hugging Face | RTF 0,564 con 1 hilo |
-| `Ceva-IP/DPDFNet` (origen) | DPDFNet nativo | No disponible | No disponible | Repositorio Hugging Face | Modelo original; formato no indicado |
-| `nativelda/hush-dpdfnet` (48 kHz fp32) | DPDFNet convertido a formato HUSH v1 | 14,58 MB | apache-2.0 | Repositorio Hugging Face | RTF 1,586 con 1 hilo |
+No se dispone de datos de modelos comparables en la informacion proporcionada. Otras alternativas del ecosistema de mejora de voz (por ejemplo, modelos de supresion de ruido en formato ONNX o de modelos como DeepFilterNet) no tienen datos verificables en esta ficha, por lo que no se incluye comparativa numerica.
 
-No se dispone de información sobre otros modelos comparables en la información proporcionada; no se han publicado métricas de calidad que permitan comparar con alternativas convencionales de reducción de ruido (por ejemplo, RNNoise o similares).
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `nativelda/hush-dpdfnet` | no disponible (242-406 tensores) | no aplica | SNR q8 33,24-42,18 dB; caida de ruido 19,18-25,76 dB | Apache 2.0 | Hugging Face |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta las métricas de calidad de la señal (PESQ, STOI, SDR), por lo que no es posible evaluar su eficacia frente a otros denoisers con los datos disponibles.
-- No se especifica qué fracción de los tensores está cuantizada en las variantes q8 (87/286 y 145/424) ni el impacto de la cuantización en la calidad de salida.
-- El rendimiento empeora al pasar de 1 a 4 hilos, por lo que la configuración multiproceso debe validarse antes de usarla en producción.
-- La variante de 48 kHz supera el tiempo real con un hilo (RTF 1,586), lo que limita su uso en streaming sin ajustes.
-- El formato `.hush` es específico del runtime de Soren en Go; no es compatible con el ecosistema estándar de inferencia (PyTorch, ONNX, llama.cpp) y su uso queda atado a esa implementación.
-- El repositorio no declara idiomas soportados ni restricciones de uso comercial más allá de la licencia apache-2.0, aunque los binarios derivan de `Ceva-IP/DPDFNet` y se desconoce el tratamiento de la licencia del modelo original.
-- No hay soporte de pipeline de Hugging Face ni scripts de inferencia de referencia documentados.
-- El repositorio presenta 0 descargas y 0 likes y un tamaño reportado de 0.0 GB; la disponibilidad efectiva de los binarios no está garantizada.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay evidencia de uso en produccion ni de validacion independiente.
+- No se documentan la arquitectura interna, el dataset de entrenamiento ni los parametros totales mas alla del conteo de tensores.
+- El benchmark de CPU muestra RTF > 1 en las tres variantes, lo que puede implicar que el modelo no cumple tiempo real en el hardware del autor sin procesado por bloques o sin optimizacion adicional.
+- El formato `HUSH` v1 es propietario del ecosistema del autor: no hay integraciones estandarizadas conocidas con frameworks de inferencia, lo que incrementa el coste de mantenimiento y de cambio de proveedor.
+- La cuantizacion int8 puede degradar la calidad en senales con relacion senal-ruido muy baja; no se proporcionan metricas objetivas de calidad de voz (PESQ, STOI) para confirmar el impacto.
+- No se indican sesgos conocidos ni limitaciones por idioma; el modelo no procesa texto y no tiene restricciones de idioma declaradas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base `Ceva-IP/DPDFNet` antes de redistribuir el modelo derivado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nativelda/hush-dpdfnet
-- Modelo original: https://huggingface.co/Ceva-IP/DPDFNet
-
-No se dispone de enlaces adicionales (papers, blogs, demos o repositorios de código) en la información proporcionada.
+- [Modelo en Hugging Face](https://huggingface.co/nativelda/hush-dpdfnet)
+- [Modelo base Ceva-IP/DPDFNet](https://huggingface.co/Ceva-IP/DPDFNet)

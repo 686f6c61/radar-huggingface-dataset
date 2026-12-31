@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "simulacra-inc/chibi-asr-v2-GGUF",
+  "slug": "simulacra-inc-chibi-asr-v2-gguf",
+  "author": "simulacra-inc",
+  "url": "https://huggingface.co/simulacra-inc/chibi-asr-v2-GGUF",
+  "created_at": "2026-12-31T18:02:10.000Z",
+  "updated_at": "2026-12-31T19:06:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "ggml",
+    "speech.cpp",
+    "chibi-asr-v2",
+    "automatic-speech-recognition",
+    "ja",
+    "base_model:simulacra-inc/chibi-asr-v2",
+    "base_model:quantized:simulacra-inc/chibi-asr-v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 25015514,
+  "parameters_human": "25.0M",
+  "storage_bytes": 149082688,
+  "storage_human": "149 MB",
+  "context_length": null,
+  "base_model": "simulacra-inc/chibi-asr-v2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

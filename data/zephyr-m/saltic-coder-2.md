@@ -1,124 +1,105 @@
 # zephyr-m/saltic-coder
 
 ## Resumen
+Saltic Coder es un ajuste fino (finetune) del modelo Gemma 4 E2B de Google, desarrollado por el usuario zephyr-m, especializado en generar código en Saltic, un lenguaje de programación compilado a código nativo del procesador. El modelo parte de la base `unsloth/gemma-4-E2B-it`, con alrededor de 2.000 millones de parámetros activos, y se ha entrenado mediante QLoRA con Unsloth y, en versiones posteriores, con aprendizaje por refuerzo GRPO para mejorar la tasa de compilación y corrección sintáctica.
 
-Saltic Coder es un ajuste fino (v0.7) del modelo Gemma 4 E2B de Google, desarrollado por el usuario zephyr-m y publicado en Hugging Face bajo licencia Apache 2.0. Su propósito es generar código en Saltic, un lenguaje de programación compilado a código nativo que el propio autor mantiene en un repositorio de GitHub. El modelo está pensado para escribir programas en un lenguaje de muy baja difusión, donde el conocimiento no puede adquirirse por prompting: la sintaxis vive en los pesos del modelo.
+La propuesta es singular: el conocimiento del lenguaje Saltic reside íntegramente en los pesos del modelo, de modo que no es necesario incluir documentación o ejemplos en el contexto para generar programas válidos. Esto lo convierte en una herramienta interesante para entornos de investigación y experimentación con lenguajes compilados de nicho, donde modelos generalistas como Gemma 4 E2B fallan sistemáticamente (0 % de acierto en la etapa 1 del benchmark antes del ajuste).
 
-Técnicamente es un modelo de unos 2 000 millones de parámetros (según la model card, «unos 2 000 millones de parámetros de trabajo») obtenido mediante QLoRA con Unsloth (rango 64) sobre la base instruida `unsloth/gemma-4-E2B-it`. El entrenamiento se realizó en una GPU T4 gratuita de Kaggle y combinó aprendizaje supervisado con autoaprendizaje GRPO, usando el compilador real de Saltic como señal de recompensa. Solo se distribuyen pesos en BF16 (GGUF) y un adaptador LoRA; el autor advierte explícitamente de que las cuantizaciones agresivas degradan la sintaxis del lenguaje.
+La relevancia actual radica en que demuestra que un modelo de aproximadamente 2.000 millones de parámetros puede alcanzar un 85,7 % de pass@1 en la primera etapa de un benchmark propio (14 tareas) tras un proceso de QLoRA + GRPO ejecutado en hardware modesto (una GPU T4 gratuita en Kaggle). La licencia Apache 2.0 y el formato GGUF facilitan la experimentación.
 
-El modelo es relevante como caso práctico de ajuste fino de bajo coste para lenguajes de programación de nicho, con un marco de evaluación verificado por el propio compilador (pass@1 y tasa de compilación) en lugar de evaluaciones humanas.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Gemma 4 E2B); ajuste fino mediante QLoRA y GRPO |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Solo BF16 (GGUF nativo); el autor desaconseja cuantizaciones agresivas. `llama-quantize` puede generar otros formatos a partir del BF16 |
-| Idiomas soportados | Ruso (ru) e ingles (en) |
+| Arquitectura | no disponible (modelo base Gemma 4 E2B) |
+| Parametros totales | no disponible (la model card indica ~2.000 millones de parámetros activos) |
+| Parametros activos | ~2.000 millones (base Gemma 4 E2B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 GGUF en el repositorio (el autor advierte que la cuantización a 4 bits provoca confusión sintáctica) |
+| Idiomas soportados | ru, en (salida estructurada en Saltic) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (BF16) y adaptador LoRA |
-| Modelo base | unsloth/gemma-4-E2B-it |
-| Ajuste | QLoRA con Unsloth, rango r = 64; GRPO con TRL; autoaprendizaje en 2,5 h |
-| Tamano del repositorio | 104,0 GB |
-| Descargas | 2 396 |
-| Fecha de creacion | 21 de diciembre de 2026 |
-| Ultima actualizacion | 23 de diciembre de 2026 |
+| Formato de pesos | GGUF y adaptador LoRA (r = 64) |
 
 ## Arquitectura y entrenamiento
+El modelo se construye sobre Gemma 4 E2B instruit (`unsloth/gemma-4-E2B-it`), una base de alrededor de 2.000 millones de parámetros activos. El ajuste se realizó mediante QLoRA con la librería Unsloth, con rango de adaptador r = 64 en la última versión (full-v0.2), frente a r = 16 en versiones anteriores. El entrenamiento inicial (v0.1) utilizó aproximadamente 200.000 líneas de código Saltic, organizadas en 4.466 ejemplos de tipos «fichero» y «habilidad». Posteriormente, se añadieron 205 programas canónicos cortos con salida mediante `io.show` y 400 ejemplos antiguos (v0.2).
 
-El modelo parte de Gemma 4 E2B en su variante instruida (aproximadamente 2 000 millones de parámetros según la model card) y añade un adaptador LoRA de rango 64. El rango se subió de 16 (versiones v0.1 a v0.4) a 64 en v0.4-r64-sft y posteriormente a v0.7, ya que un rango mayor capturaba mejor la sintaxis del lenguaje destino. El adaptador LoRA se distribuye por separado en la carpeta `saltic-coder-gemma4-e2b-v0.7-lora/` para poder aplicarlo sobre la base o continuar el entrenamiento.
+Un aspecto técnico destacable es el uso de aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization) durante 150 minutos adicionales en la versión full-v0.2, combinado con la técnica de repetición de ejemplos antiguos para mitigar el olvido catastrófico. El propio autor señala que el conocimiento del lenguaje reside principalmente en el adaptador LoRA, por lo que la cuantización agresiva lo degrada antes que otras capacidades del modelo base.
 
-El proceso de entrenamiento pasó por fases bien documentadas. La v0.1 se entrenó con unos 200 000 líneas de código Saltic (4 466 ejemplos de «archivo» y «habilidad»). La v0.2 añadió 205 programas canónicos con salida vía `io.show` repetidos tres veces. La v0.3 incorporó autoaprendizaje GRPO con el compilador real como señal: 205 tareas y 408 correcciones basadas en errores de compilación, con la recompensa media subiendo de 0,44 a 0,62. Las versiones posteriores v0.4 a v0.7 refinaron el proceso con rondas de GRPO sobre versiones previas de Kaggle, y la v0.5 usó una adaptación r = 64 combinada con repetición de ejemplos antiguos para mitigar el olvido catastrófico. Todos los entrenamientos se realizaron en una única GPU T4 gratuita de Kaggle.
+El proceso de entrenamiento mostró una evolución clara: desde el 0 % de acierto del modelo base sin ajuste hasta el 86 % de pass@1 en la etapa 1 (14 tareas) y el 42 % en el conjunto completo de 50 tareas para full-v0.2. La versión v0.5, con GRPO de 2,5 horas y repetición de ejemplos, alcanzó 95 % de compilación (77 % en el conjunto completo).
 
 ## Capacidades
-
-- Generación de código en Saltic, un lenguaje compilado a código nativo del procesador.
-- Conocimiento del lenguaje embebido en los pesos: no necesita documentación ni ejemplos en el contexto.
-- Generación de programas con funciones, bucles, estructuras tipo Box, enums, manejo de errores y `rescue`.
-- Cumplimiento de la convención de salida por impresión (`io.show`) que exige el banco de pruebas.
-- Comprensión de instrucciones conversacionales en ruso e inglés.
-- Generación de código a nivel de archivo completo y de «habilidad» puntual, según los ejemplos de entrenamiento.
-- No se dispone de información sobre soporte de *tool calling*, agentes, visión o modo de razonamiento explícito.
+- Generación de código en Saltic, lenguaje compilado a código nativo, con conocimiento integrado en los pesos sin necesidad de documentación en contexto.
+- Aprendizaje por refuerzo con compilador como verificador: la sintaxis generada se corrige con errores reales de compilación.
+- Soporte de conversación multi-turno (etiqueta `conversational` en el repositorio).
+- Procesamiento de instrucciones en ruso e inglés.
+- Adaptador LoRA reutilizable para entrenamiento posterior (r = 64).
+- Formato GGUF compatible con llama.cpp y librerías de inferencia estándar.
 
 ## Casos de uso
-
-- Educación y evaluación de lenguajes de programación: el modelo permite generar ejercicios y soluciones de referencia en Saltic, un lenguaje con escaso material didáctico público, sin necesidad de alimentar el contexto con manuales.
-- Auditoría de código generado: al estar entrenado con el compilador real, sus salidas tienden a compilar (hasta un 89,3 % en la escala 1 del banco), lo que reduce el tiempo de revisión manual en un entorno con recursos limitados.
-- Prototipado de herramientas internas en Saltic: un equipo que mantenga código en este lenguaje puede pedir utilidades pequeñas (funciones de cadena, aritmética, gestión de errores) y validarlas con el compilador, aprovechando que el modelo es local y no depende de API externa.
-- Investigación en ajuste fino de bajo coste: el modelo, su adaptador LoRA y la serie completa de versiones con experimentos documentados sirven como referencia reproducible para estudiar el efecto del rango LoRA (16 frente a 64) y delautoaprendizaje GRPO con recompensa del compilador.
-- Generación de código asistida en pipelines de CI/CD: el modelo puede integrarse como generador de parches o fragmentos de código, validando cada salida con el compilador antes de aceptarla, de modo que únicamente los fragmentos compilados pasan al repositorio.
-- Aplicaciones bilingües ruso-inglés: la combinación ru/en permite atender a usuarios que trabajan con documentación en ruso y código fuente en inglés, con un solo modelo.
-- Experimentación en demos locales: el archivo GGUF BF16 (8,7 GB) se puede cargar con `llama.cpp` en una máquina de escritorio, facilitando talleres y pruebas sin infraestructura externa.
+- Generación de programas en Saltic desde descripciones en lenguaje natural: el modelo puede producir código válido sin ejemplos en el contexto, útil para entornos de investigación con lenguajes de nicho.
+- Integración en pipelines de CI/CD para verificación de compilación automática: la métrica de compilación del 95-96 % permite usar el modelo como generador de candidatos que un compilador filtra.
+- Asistencia a desarrolladores que experimentan con Saltic: el modelo actúa como autocompletado y corrector de sintaxis sin necesidad de consultar la documentación.
+- Prototipado rápido de ejercicios algorítmicos (búsqueda de primos, inversión de cadenas, validación de entradas): el benchmark incluye tareas como `primes`, `gcd` o `median` que el modelo resuelve con éxito en varias versiones.
+- Entrenamiento continuo del adaptador LoRA: el repositorio incluye el adaptador para reentrenar sobre datos propios o continuar el ajuste en entornos educativos con GPU modestas.
+- Evaluación de modelos pequeños en lenguajes de programación compilados: como caso de estudio para investigar cómo el ajuste fino y el RL con verificadores externos pueden dotar de conocimiento lingüístico a modelos de ~2B parámetros.
 
 ## Benchmarks y rendimiento
+Datos declarados por el autor en el model-index (no verificados):
 
-Resultados declarados por el autor en el *model-index* de la model card (no verificados por un tercero), sobre el banco «Saltic bench, escala 1» con 14 tareas:
-
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| pass@1, % | 73,2 |
-| pass@4, % | 78,6 |
-| Tasa de compilacion (собирается), % | 89,3 |
+| pass@1, % (etapa 1, 14 tareas) | 85,7 |
+| pass@4, % (etapa 1, 14 tareas) | 92,9 |
+| Tasa de compilación, % | 96,4 |
 
-El banco completo consta de 50 tareas (escala 1: 14; escala 2: 36). La model card informa de los siguientes resultados históricos del autor:
+Evolución reportada en la model card (etapa 1 · conjunto de 50 tareas):
 
-| Version | Resueltas: escala 1 · 50 | pass@1: escala 1 · 50 | Compila: escala 1 · 50 |
+| Versión | pass@1 | Compilación | Resueltas |
 |---|---|---|---|
-| v0.7 | 11 / 14 · 26 / 50 | 73 % · 42 % | 85 % (escala 1) |
-| v0.6 | 12 / 14 · 25 / 50 | 79 % · 40 % | 88 % (escala 1) |
-| v0.5 | 12 / 14 · 28 / 50 | 79 % · 44 % | 95 % · 77 % |
-| v0.4 | 11 / 14 · 29 / 50 | 64 % · 41 % | 82 % · 78 % |
-| v0.3 | 11 / 14 | 57 % | 86 % |
-| v0.2 | 11 / 14 | 50 % | 73 % |
-| v0.1 | 0 / 14 | 0 % | 39 % |
-| Gemma 4 E2B base | 0 / 14 | 0 % | 0 % |
+| full-v0.2 | 86 % · 42 % | 86 % | 13/14 · 27/50 |
+| full-v0.1 | 61 % · 31 % | 76 % | 10/14 · 24/50 |
+| v0.5 | 79 % · 44 % | 95 % · 77 % | 12/14 · 28/50 |
+| v0.6 | 79 % · 40 % | 88 % | 12/14 · 25/50 |
+| v0.7 | 73 % · 42 % | 85 % | 11/14 · 26/50 |
+| v0.4 | 64 % · 41 % | 82 % · 78 % | 11/14 · 29/50 |
+| v0.3 | 57 % | 86 % | 11/14 |
+| v0.2 | 50 % | 73 % | 11/14 |
+| v0.1 | 0 % | 39 % | 0/14 |
+| Base | 0 % | 0 % | 0/14 |
+
+No se han publicado resultados de benchmarks en la información disponible más allá de los anteriores (el benchmark es propio: `saltic-bench-r1`).
 
 ## Requisitos de hardware
-
-- El archivo BF16 GGUF ocupa 8,7 GB; en BF16 una GPU con 16 GB de VRAM (por ejemplo, RTX 4060 Ti 16 GB, RTX 4080, RTX 4090) permite cargarlo completo.
-- En una GPU de 12 GB o menos, cargar el BF16 completo requeriría descarga parcial; el autor recomienda no bajar por debajo de BF16 porque las cuantizaciones agresivas degradan la sintaxis de Saltic.
-- En una T4 (16 GB) de Kaggle, el entrenamiento base funcionó en modo QLoRA, aunque para inferencia de BF16 en 16 GB conviene supervisar el consumo total con el contexto.
-- Despliegue con `llama.cpp` (el archivo GGUF es compatible), con Ollama o mediante la carpeta LoRA cargada sobre la base en frameworks como Transformers. El autor apunta que el repo declara compatibilidad con *endpoints*.
-- No se dispone de mediciones de latencia ni de caudal publicadas.
+- Tamaño del fichero BF16 GGUF: 8,7 GB; la VRAM necesaria para inferencia en BF16 será ligeramente superior a esta cifra.
+- GPU recomendadas para inferencia: cualquier GPU con 12-16 GB de VRAM en BF16 (RTX 4080/4090, A10, L4). El autor entrenó sobre una T4 gratuita en Kaggle.
+- Cabe en GPU de consumo en BF16 si dispone de al menos 12 GB; el autor advierte que la cuantización a 4 bits degrada la sintaxis generada, por lo que no se recomienda para este modelo.
+- Opciones de despliegue: llama.cpp y derivados compatibles con GGUF (Ollama, LM Studio). Al ser un GGUF compatible con `endpoints_compatible`, puede servirse vía llama.cpp server.
+- Latencia y throughput estimados: no disponible.
+- El adaptador LoRA (r = 64) requiere el modelo base y una GPU para carga, pero el tamaño del adaptador es reducido.
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Contexto | Rendimiento en Saltic | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| saltic-coder (este) | ~2B | no disponible | 85,7 % pass@1 (etapa 1) | Apache 2.0 | HF, GGUF + LoRA |
+| Gemma 4 E2B base | ~2B | no disponible | 0 % pass@1 (etapa 1) | no disponible en la información | HF |
+| Alternativa generalista para código (p. ej. CodeGemma) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Base | Tamano | Contexto | Licencia | Enfoque | Resultado en el banco Saltic |
-|---|---|---|---|---|---|---|
-| Saltic Coder v0.7 | unsloth/gemma-4-E2B-it | ~2 000 M (segun model card) | No disponible | Apache 2.0 | Ajuste fino para Saltic | pass@1 73,2 % (escala 1) |
-| Gemma 4 E2B-it (base) | Google | ~2 000 M | No disponible | No disponible | Instrucciones generales | 0 % en el banco Saltic |
-| Saltic Coder v0.5 | igual | igual | igual | Apache 2.0 | Igual | pass@1 79 % (escala 1), 44 % (50 tareas) |
-| Saltic Coder v0.3 | igual | igual | igual | Apache 2.0 | Igual, r = 16 | pass@1 57 % (escala 1) |
-
-No se dispone de información sobre modelos comparables de otras familias especializados en Saltic, dado que el lenguaje tiene una comunidad muy reducida y no existen otros modelos publicados para él en la información disponible. Las comparaciones entre versiones del propio modelo deben tomarse con cautela porque, como advierte la model card, las versiones v0.5, v0.6 y v0.7 se evaluaron sobre conjuntos distintos de tareas en el banco.
+No hay modelos comparables en la información proporcionada para lenguajes de nicho como Saltic; el único punto de referencia es el propio modelo base sin ajuste.
 
 ## Limitaciones y advertencias
-
-- El modelo solo genera código en Saltic, un lenguaje muy poco extendido; no sirve como asistente general de programación.
-- El autor advierte de que las cuantizaciones agresivas (por ejemplo, 4 bits) hacen que el modelo confunda la sintaxis: la versión oficial es BF16 y cualquier compresión debería validarse con el compilador.
-- Riesgo de olvido catastrófico entre versiones: la model card documenta tareas que se pierden al subir de versión (`reverse`, `primes`, `tribonacci`, `battery`, entre otras).
-- Los resultados del banco son autoinformados y no han sido verificados de forma independiente (`verified: false`); el banco consta de 14 a 50 tareas y puede no ser representativo de programas más complejos.
-- El tamaño real de los pesos no está verificado y no debe inferirse del recuento de parámetros; el repositorio ocupa 104 GB e incluye múltiples versiones y gráficos.
-- El entrenamiento se realizó en una T4 de Kaggle con ajustes manuales e incidentes documentados (por ejemplo, la v0.4 se entrenó sin querer sobre r = 16), lo que complica la reproducción exacta de las versiones intermedias.
-- No hay datos sobre contexto máximo, idiomas de razonamiento fuera de ruso e inglés ni evaluación de sesgos; conviene limitar su uso a dominios acotados.
-- Licencia Apache 2.0: el uso comercial está permitido siempre que se respeten las condiciones de la licencia; no obstante, no consta una revisión legal de la base Gemma 4.
-- El modelo se publicó en diciembre de 2026 y no tiene «likes» ni evaluaciones de terceros, por lo que su madurez para producción no está contrastada.
+- El conocimiento del lenguaje reside principalmente en el adaptador LoRA; la cuantización a 4 bits provoca confusión sintáctica según el autor.
+- El benchmark es propio (`saltic-bench-r1`) y los resultados están marcados como no verificados (`verified: false`).
+- El conjunto de 50 tareas muestra un pass@1 del 42 % en full-v0.2, indicando un rendimiento mucho menor fuera de las 14 tareas iniciales.
+- Riesgo de degradación por olvido catastrófico durante el ajuste: el autor tuvo que introducir repetición de ejemplos antiguos para mitigarlo.
+- El modelo está orientado exclusivamente a Saltic; su utilidad fuera de ese lenguaje no está documentada en la información disponible.
+- No se documentan sesgos socials específicos ni restricciones adicionales más allá de la licencia Apache 2.0, que permite uso comercial.
+- No se especifica la longitud de contexto máxima, lo que limita la planificación de conversaciones largas.
+- La model card menciona una corrección del 23.12.2026 sobre la versión v0.4 (entrenada con r = 16, no r = 64 como se indicó inicialmente), lo que sugiere que las versiones previas pueden contener informes imprecisos.
+- El tamaño del repositorio es de 123,4 GB, lo que puede dificultar la descarga y alojamiento en disco local.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/zephyr-m/saltic-coder
-- Repositorio de Saltic: https://github.com/zephyr-m/saltic
-- Versión v0.6: https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.6
-- Versión v0.5: https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.5
-- Versión v0.4: https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.4
-- Versión v0.4-r64-sft: https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.4-r64-sft
-- Versión v0.3: https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.3
-- Versión v0.2: https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.2
-- Grafico v0.7: https://huggingface.co/Zephyr-M/saltic-coder/resolve/main/charts/saltic-coder-gemma4-e2b-v0.7.png
-- Grafico v0.4: https://huggingface.co/Zephyr-M/saltic-coder/resolve/main/charts/saltic-coder-gemma4-e2b-v0.4.png
-- Grafico v0.3: https://huggingface.co/Zephyr-M/saltic-coder/resolve/main/charts/saltic-coder-gemma4-e2b-v0.3.png
-- Grafico v0.2: https://huggingface.co/Zephyr-M/saltic-coder/resolve/main/charts/saltic-coder-gemma4-e2b-v0.2.png
+- Repositorio Hugging Face: https://huggingface.co/zephyr-m/saltic-coder
+- Repositorio GitHub de Saltic: https://github.com/zephyr-m/saltic
+- Versiones anteriores en etiquetas: https://huggingface.co/Zephyr-M/saltic-coder/tree/full-v0.1 , https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.7 , https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.6 , https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.5 , https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.4 , https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.4-r64-sft , https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.3 , https://huggingface.co/Zephyr-M/saltic-coder/tree/v0.2
+- Gráficos de entrenamiento: https://huggingface.co/Zephyr-M/saltic-coder/resolve/main/charts/saltic-coder-gemma4-e2b-full-v0.2.png , https://huggingface.co/Zephyr-M/saltic-coder/resolve/main/charts/saltic-coder-gemma4-e2b-v0.4.png , https://huggingface.co/Zephyr-M/saltic-coder/resolve/main/charts/saltic-coder-gemma4-e2b-v0.3.png
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it

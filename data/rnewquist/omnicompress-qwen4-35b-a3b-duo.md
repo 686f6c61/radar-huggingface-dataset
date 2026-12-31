@@ -2,91 +2,105 @@
 
 ## Resumen
 
-OmniCompress-Qwen4-35B-A3B-Duo es una distribucion comprimida para inferencia en dispositivo (on-device) del modelo Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de la familia Qwen4. La publica el usuario rnewquist en Hugging Face y emplea la libreria MLX de Apple junto con la tecnica de compresion LittleBit-MLX (pipeline OmniCompress-T4-4G-Loop5) para reducir el peso a unos 4,14 GiB en disco.
+OmniCompress-Qwen4-35B-A3B-Duo es una cuantización extrema del modelo MoE Qwen4-35B-A3B en su variante sin censura (OpenUncensored/Qwen4-35B-A3B-Uncensored), publicada por el usuario rnewquist bajo licencia Apache 2.0. El objetivo es comprimir un modelo de 35.000 millones de parámetros (3.000 millones activos por token) hasta un tamaño que quepa en la memoria unificada de un Mac con Apple Silicon o en un iPhone de 12 GB, sin streaming desde disco durante la generación.
 
-El objetivo declarado es ejecutar un modelo MoE de gran tamano en hardware movil: concretamente en el iPhone Duo (Apple A20 Pro con 12 GB de RAM) dentro de la aplicacion Omni Chat Mini, asi como en Macs con Apple Silicon. El repositorio ocupa 4,5 GB y los metadatos del Hub indican 3.302.943.360 parametros en los pesos completos.
+La técnica combina precisión mixta (atención en 4 bits y los 128 expertos en torno a 1,5-2 bits por peso), una tabla hash en RAM de 76 MB que sustituye la tabla de embeddings original de 38 GB y adaptadores de bajo rango en las 40 capas para corregir el error de cuantización. El resultado declarado es un footprint de 4,53 GB con divergencia KL de 0,798 frente al BF16 original, lo que permite ejecución completamente offline y privada en dispositivos de consumo.
 
-La relevancia de esta ficha reside en que demuestra una via practica de compresion extrema (1,5–2,0 bits por peso, trellis QTIP de 1024 estados, cuantizacion Hadamard de 3/4 bits y SVD espectral) para llevar modelos MoE al movil sin depender de la nube. No obstante, el modelo tiene 0 descargas y 0 likes en el momento de la consulta y no incluye informacion detallada sobre entrenamiento, benchmarks ni idiomas, por lo que debe tratarse como una publicacion experimental.
+Es relevante porque demuestra que un MoE de 35B puede ejecutarse en un móvil con calidad equivalente a una cuantización 2-bit estándar a la mitad de memoria, usando el stack MLX de Apple. La ficha se centra en la variante "Duo" del repositorio, que aloja dos tracks de descarga (v5 y legacy) para compatibilidad con distintas builds de la app Omni Chat Mini.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia Qwen4, tag `qwen4_moe`), comprimida con QTIP trellis + Hadamard + SVD espectral |
-| Parametros totales | 3.302.943.360 en los metadatos del Hub (el nombre del modelo hace referencia a 35B-A3B; discrepancia no aclarada en la model card) |
-| Parametros activos | No disponible (el sufijo A3B sugiere ~3B activos, dato no confirmado en la model card) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos en 1,5–2,0 bpw con QTIP trellis de 1024 estados; capas Hadamard de 3/4 bits; embeddings en 4 bits afines intercalados (`W|S|B`, 1.152 B/fila); tag `8-bit` sin detalle |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX) + `embed_tokens_q4.bin` + `tiktoken.model` (BPE nativo con `special_tokens.json`) |
+| Arquitectura | Transformer MoE (qwen4_moe), 40 capas, 128 expertos |
+| Parametros totales | 35B (3.405.360.512 en metadatos del Hub para el track publicado) |
+| Parametros activos | 3B por token |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8-bit / littlebit / QTIP (atención 4-bit, expertos ~1,5-2 bits), OmniCompress |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un Qwen4-35B-A3B de arquitectura MoE, segun los tags `qwen4_moe` y `moe`. Sobre ese modelo, el autor aplica una compresion agresiva con LittleBit-MLX (pipeline OmniCompress-T4-4G-Loop5) que combina varias tecnicas en el fichero `model.safetensors` de 3,87 GiB: cuantizacion trellis QTIP de 1024 estados entre 1,5 y 2,0 bits por peso para los expertos, transformadas de Hadamard de 3/4 bits y una descomposicion SVD espectral.
+El modelo base es un transformer de mezcla de expertos (MoE) con 40 capas y 128 redes de expertos, del que se activan aproximadamente 3.000 millones de parámetros por token sobre un total de 35.000 millones. La cuantización OmniCompress aplica precisión diferenciada: mantiene las capas de atención en 4 bits mientras comprime los expertos a ~1,5-2 bits por peso, sustituye la tabla de embeddings de 38 GB por una tabla hash en RAM de 76 MB y añade adaptadores de bajo rango en las 40 capas para recuperar precisión perdida.
 
-Un detalle destacable es el sustituto PLE (probablemente embeddings posicionales o de token, segun la nomenclatura del autor) de rango 256 y 8,0 MiB que reemplaza tablas n-gram de 38,15 GiB en SSD. Ademas, los embeddings se almacenan en un fichero separado `mmap_embed_q4/embed_tokens_q4.bin` de 272,8 MiB con cuantizacion afine de 4 bits intercalada. El tokenizador es un `tiktoken.model` de 4,60 MiB con vocabulario BPE y `special_tokens.json`. El repositorio incluye `mobile_manifest.json` con checksums SHA-256 para descargas reanudables en segundo plano dentro de Omni Chat Mini.
-
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, el proceso de ajuste (RLHF, DPO) ni innovaciones del modelo original Qwen4-35B-A3B; la model card se centra exclusivamente en los detalles de compresion y empaquetado para iOS.
+No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni si se aplicaron técnicas de RLHF o DPO en el modelo base. Tampoco se documenta en la información disponible ninguna innovación de decodificación especulativa o atención lineal más allá del esquema de compresión descrito.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva propia de un modelo de la familia Qwen4 (capacidades concretas del modelo base no documentadas en la model card).
-- Ejecucion local en dispositivo con MLX/Metal sobre Apple Silicon y Apple A20 Pro.
-- Carga perezosa de embeddings mediante mmap en un fichero cuantizado a 4 bits.
-- Descarga reanudable en segundo plano verificada con SHA-256 via `mobile_manifest.json`.
-- Tokenizacion BPE nativa con `tiktoken.model` y tokens especiales definidos en `special_tokens.json`.
-- Soporte de tool calling, agentes, razonamiento multi-paso, vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto en modo offline y privado en dispositivos Apple Silicon e iPhone.
+- Razonamiento y conversación multi-turno con historial extenso (el autor indica que quedan más de 7 GB libres en un iPhone de 12 GB para el historial).
+- Ejecución de un MoE de 35B con 3B activos por token en menos de 5 GB de RAM.
+- Compatibilidad con el runtime MLX de Apple (librería mlx, integración con la app Omni Chat Mini).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional offline en iPhone Duo: la compresion a 4,14 GiB permite cargar un MoE de gran tamano en 12 GB de RAM sin conexion, gestionando conversaciones locales con privacidad total al no requerir servidor.
-- Prototipado en Mac con Apple Silicon: el formato MLX y safetensors se integra directamente en scripts Python con `mlx_lm`, util para evaluar calidad tras cuantizacion extrema antes de desplegar en movil.
-- Investigacion en compresion de modelos: el pipeline LittleBit-MLX (QTIP trellis, Hadamard, SVD espectral, sustituto PLE) sirve como caso de estudio reproducible para tecnicas sub-2 bit por peso en MoE.
-- Aplicaciones iOS con requisitos de privacidad estricta: al ejecutarse integramente en el dispositivo dentro de Omni Chat Mini, encaja en escenarios sanitarios o empresariales donde los datos no pueden salir del telefono.
-- Distribucion controlada de pesos en redes lentas: el manifiesto SHA-256 y la descarga reanudable permiten entregar el paquete de 4,5 GB en entornos con conectividad intermitente.
-- Banco de pruebas de tokenizacion BPE en movil: el `tiktoken.model` ligero (4,60 MiB) es util para validar pipelines de tokenizacion en iOS antes de integrar modelos mayores.
+- Asistente conversacional privado en iPhone: el modelo cabe en 4,53 GB de RAM y deja ~7 GB libres para el historial, permitiendo conversaciones offline sin enviar datos a la nube.
+- Chat local en Mac con Apple Silicon: ejecución en memoria unificada con ~26 tok/s de decodificación y ~106 tok/s de prefill en un M4, adecuado para uso interactivo.
+- Prototipado de aplicaciones iOS on-device: la app Omni Chat Mini expone manifiestos (`v5/mobile_manifest.json` y `mobile_manifest.json` legacy) que simplifican la integración en builds concretas.
+- Evaluación de técnicas de cuantización extrema: el repositorio publica métricas de KL divergence (0,798), top-1 match (69,9%) y top-5 recall (88,6%) útiles para comparar esquemas de compresión.
+- Escenarios con requisitos de privacidad estrictos: al no requerir streaming desde disco ni conexión, resulta apto para entornos donde los datos no pueden salir del dispositivo.
+- Inferencia en dispositivos con menos de 8 GB de RAM disponibles: al ocupar 4,53 GB residentes (4,77 GB pico), es una de las pocas opciones para ejecutar un 35B en hardware de consumo limitado.
+- Aplicaciones de chat sin filtros: el modelo base es la variante Uncensored, por lo que puede emplearse en casos donde se necesite baja restricción de contenido, siempre dentro de la licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| KL divergence vs. BF16 original | 0,798 |
+| Top-1 token match | 69,9% |
+| Top-5 recall | 88,6% |
+| Benchmark MC-60 (60 preguntas) | 75,0% (original: 91,7%; retención 81,8%) |
+| Throughput decodificación (M4 Mac) | ~26 tok/s |
+| Throughput prefill (M4 Mac) | ~106 tok/s |
+
+| Metodo | Tamano tipico (clase 35B) | KL divergence | Cabe en iPhone 12 GB |
+|---|---|---|---|
+| BF16 original | ~70-106 GB | 0,000 | No |
+| Q4_K_M | ~18-22 GB | ~0,05-0,15 | No |
+| Q3_K_M | ~14-16 GB | ~0,20-0,35 | No |
+| Q2_K / IQ2_XXS | ~8-12 GB | ~0,40-0,90+ | No |
+| IQ1_S / IQ1_M | ~4,3-6,5 GB | ~1,00-2,50+ | Ajustado |
+| 2-bit uniforme ingenuo | ~5,5-8 GB | >3,0-8,0+ | Colapsa |
+| OmniCompress Mini (esta release) | 4,53 GB | 0,798 | Si (~7 GB libres) |
 
 ## Requisitos de hardware
 
-- Almacenamiento: 4,5 GB de repositorio, con `model.safetensors` de 3,87 GiB y `embed_tokens_q4.bin` de 272,8 MiB.
-- Memoria: disenado para 12 GB de RAM del iPhone Duo (Apple A20 Pro); en Mac con Apple Silicon el requisito de memoria unificada estimada ronda los 6–8 GB contando overhead de runtime MLX.
-- GPU recomendadas: Apple A20 Pro (objetivo movil), cualquier chip de la serie M de Apple para Mac; no se menciona soporte en CUDA.
-- Cabe en GPU de consumo: si, en Apple Silicon con al menos 8 GB de memoria unificada; no aplica a GPUs NVIDIA por estar el formato en MLX.
-- Opciones de despliegue: libreria MLX (tag `mlx`), con `mlx_lm` para pruebas en Mac; no se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que el formato esta orientado a MLX/Metal.
-- Latencia y throughput: no disponible.
+- VRAM/RAM: 4,53 GB residentes, 4,77 GB pico durante la generación.
+- GPU/dispositivos recomendados: Mac con Apple Silicon M1 o superior; iPhone de 12 GB con la app Omni Chat Mini (Build 5+ para el track v5).
+- Cabe en hardware de consumo: sí, en iPhone de 12 GB y en cualquier Mac Apple Silicon; no está pensado para GPU NVIDIA (el formato es MLX, no GGUF).
+- Opciones de despliegue: runtime MLX (librería `mlx`), app Omni Chat Mini. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: ~26 tok/s de decodificación y ~106 tok/s de prefill en un Apple M4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros (total/activo) | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OmniCompress-Qwen4-35B-A3B-Duo | 3,30B en metadatos (nominal 35B-A3B MoE) | No disponible | Sin benchmarks publicados | Apache-2.0 | HF, 0 descargas, formato MLX |
-| Qwen4-35B-A3B original | ~35B totales, ~3B activos (segun nombre) | No disponible | No disponible en esta ficha | No disponible | Referencia base del modelo comprimido |
-| Otros modelos MLX cuantizados 4-bit | Depende del modelo base | Depende del modelo base | No comparable (sin datos) | Variable | Comunidad MLX |
+| OmniCompress-Qwen4-35B-A3B-Mini (esta release) | 35B / 3B | no disponible | KL 0,798; MC-60 75,0% | Apache 2.0 | Hugging Face, MLX |
+| Qwen4-35B-A3B-Uncensored BF16 (base) | 35B / 3B | no disponible | Referencia (MC-60 91,7%) | Apache 2.0 (modelo base) | Hugging Face, BF16 |
+| Cuantización Q2_K / IQ2_XXS 35B | 35B / 3B | no disponible | KL ~0,40-0,90+; ~8-12 GB | Apache 2.0 (heredada) | Hugging Face, GGUF |
+| Cuantización 2-bit uniforme 35B | 35B / 3B | no disponible | KL >3,0-8,0+; colapsa | Apache 2.0 (heredada) | Hugging Face |
 
-Los datos sobre alternativas concretas y sus metricas no estan disponibles en la informacion proporcionada; la comparativa solo puede hacerse por categoria (MoE comprimido para Apple Silicon y dispositivos iOS).
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La compresion a 1,5–2,0 bits por peso con QTIP y Hadamard puede degradar la calidad respecto al modelo Qwen4-35B-A3B original; no hay evaluaciones publicadas que cuantifiquen la perdida.
-- Existe una discrepancia entre el nombre "35B-A3B" y los metadatos del Hub (3.302.943.360 parametros), sin aclaracion en la model card; conviene verificar el modelo base de referencia.
-- El repositorio tiene 0 descargas y 0 likes y fue creado el mismo dia de su actualizacion; es una publicacion reciente y sin validacion comunitaria.
-- No se documentan idiomas soportados; el multilingue se hereda presumiblemente del Qwen4 base, pero no esta verificado.
-- Dependencia exclusiva de MLX/Metal: no hay pesos GGUF ni safetensors estandar para CUDA, lo que excluye su uso en GPUs NVIDIA sin reconversion.
-- El sustituto PLE y el empaquetado propio (formatos `.bin` intercalados, manifiesto SHA-256) implican que la carga requiere el runtime de Omni Chat Mini o scripts MLX especificos; no es un modelo plug-and-play.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo subyacente Qwen4 podria tener condiciones adicionales no reflejadas en la model card.
-- Riesgo de alucinacion similar al de cualquier modelo de lenguaje; al no haber benchmarks, no puede estimarse su fiabilidad.
-- La ejecucion en iPhone depende de hardware muy especifico (Apple A20 Pro, 12 GB); el rendimiento en dispositivos con menos memoria no esta documentado.
+- La compresión no es sin pérdida: el propio autor reconoce debilidad en hechos raros, detalles oscuros y sesiones largas de programación frente al BF16 o a un 4-bit de escritorio de 20 GB.
+- Divergencia KL de 0,798 implica degradación notable frente al original (retención de 81,8% en MC-60).
+- El modelo base es uncensored, lo que aumenta el riesgo de generar contenido inapropiado o sesgado en producción; no se documentan análisis de sesgo en la información disponible.
+- Riesgo de alucinación acrecentado por la cuantización extrema: se recomienda validar hechos críticos externamente.
+- Restricciones de idioma y contexto: no disponibles; no se indica la longitud de contexto soportada ni el conjunto de idiomas.
+- Formato ligado a MLX: no es directamente usable en GPUs NVIDIA ni en runners GGUF estándar (vLLM, llama.cpp, Ollama).
+- Dos tracks de manifiesto (v5 y legacy) con tamaños distintos (4,53 GB vs 4,33 GB): usar una build incompatible de la app puede fallar al cargar.
+- La licencia Apache 2.0 del repositorio no necesariamente cubre las restricciones del modelo base sin censura; conviene revisar los términos del repositorio `OpenUncensored/Qwen4-35B-A3B-Uncensored` antes de uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/rnewquist/OmniCompress-Qwen4-35B-A3B-Duo
-- Manifiesto movil: https://huggingface.co/rnewquist/OmniCompress-Qwen4-35B-A3B-Duo/resolve/main/mobile_manifest.json
-- Peso principal: https://huggingface.co/rnewquist/OmniCompress-Qwen4-35B-A3B-Duo/blob/main/model.safetensors
-- Embeddings cuantizados: https://huggingface.co/rnewquist/OmniCompress-Qwen4-35B-A3B-Duo/blob/main/mmap_embed_q4/embed_tokens_q4.bin
-- Tokenizador: https://huggingface.co/rnewquist/OmniCompress-Qwen4-35B-A3B-Duo/blob/main/tiktoken.model
-- Repositorio MLX: https://github.com/ml-explore/mlx
+- Manifiesto v5: https://huggingface.co/rnewquist/OmniCompress-Qwen4-35B-A3B-Mini/resolve/main/v5/mobile_manifest.json
+- Manifiesto legacy: https://huggingface.co/rnewquist/OmniCompress-Qwen4-35B-A3B-Mini/resolve/main/mobile_manifest.json
+- Modelo base: OpenUncensored/Qwen4-35B-A3B-Uncensored (no se ha proporcionado URL directa)

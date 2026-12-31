@@ -2,92 +2,89 @@
 
 ## Resumen
 
-Inkling-2-Mini Gyro Abliterated GGUF es una variante modificada del modelo Inkling-2-Mini, un modelo de lenguaje de aproximadamente 26.000 millones de parametros distribuido originalmente en formato GGUF. Esta version concreta, publicada por el usuario onemunanoyo, aplica una direccion de "abliteracion equilibrada" (Balanced Abliteration) sobre las variantes Gyro-S y Gyro-M del modelo base de agentionai. La abliteracion es una tecnica de modificacion de pesos que busca eliminar o atenuar los mecanismos de rechazo aprendidos durante el alineamiento, de modo que el modelo responda a peticiones que de otro modo rechazaria.
+Inkling-2-Mini-Gyro-Abliterated-GGUF es una redistribución en formato GGUF de las variantes Gyro-S y Gyro-M del modelo agentionai/Inkling-2-Mini-Gyro-GGUF, publicada por el usuario onemunanoyo. Se trata de un modelo de generación de texto de arquitectura MoE (mezcla de expertos) con aproximadamente 26.070 millones de parámetros totales, según los metadatos del Hub, al que se le ha aplicado una edición de "abliteración equilibrada" (Balanced abliteration) que modifica un subconjunto de tensores de pesos para reducir los rechazos del modelo ante ciertas peticiones.
 
-El modelo hereda la arquitectura del Inkling-2-Mini original, del que no se detallan especificaciones en la informacion disponible. Se distribuye exclusivamente en formato GGUF, pensado para su ejecucion en runtimes de inferencia local compatibles con la familia Inkling-2-Mini Gyro. El repositorio ocupa 16,2 GB e incluye dos variantes cuantizadas: Gyro-S (7,20 GiB) y Gyro-M (7,86 GiB).
+La relevancia de esta ficha radica en que permite desplegar localmente una variante modificada de un modelo MoE de tamaño medio-grande en hardware de consumo, gracias a los ficheros GGUF de 7,73 GB (Gyro-S) y 8,44 GB (Gyro-M). Sin embargo, la información publicada es escasa: la model card no detalla la arquitectura interna, la longitud de contexto, los idiomas soportados ni el alcance exacto de los tensores editados, y no incluye tablas de benchmarks en el material disponible.
 
-La relevancia de esta ficha radica en que documenta un caso de modelo derivado con fines de investigacion sobre alineamiento y seguridad, no un modelo de proposito general. El autor advierte explicitamente de que no se ha ejecutado ninguna evaluacion de comportamiento sobre estos archivos, lo que incluye pruebas como XSTest. La licencia es Apache 2.0.
+El modelo se publica bajo licencia Apache-2.0 y su modelo base es agentionai/Inkling-2-Mini-Gyro-GGUF. Requiere un runtime con soporte específico para Inkling-2-Mini Gyro, documentado en la model card del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del modelo base Inkling-2-Mini) |
-| Parametros totales | 26.070.385.152 (aproximadamente 26,1 mil millones) |
+| Arquitectura | MoE (mezcla de expertos); detalles internos no disponibles |
+| Parametros totales | 26.070.385.152 (según metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF en dos variantes: Gyro-S (7,20 GiB) y Gyro-M (7,86 GiB) |
+| Tipos de cuantizacion | GGUF (variantes Gyro-S y Gyro-M; cuantización exacta no especificada) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
-| Modelo base | agentionai/Inkling-2-Mini-Gyro-GGUF |
-| Tamano del repositorio | 16,2 GB |
-| Pipeline | text-generation |
-| Compatibilidad de endpoints | endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base Inkling-2-Mini (tipo de transformer, uso de mezcla de expertos, atencion lineal u otras innovaciones). Lo que si se documenta es el procedimiento de modificacion aplicado en esta variante: se calcula la diferencia de pesos (weight delta) entre el modelo original de Unsloth (UD-Q8_K_XL) y la version Balanced Abliterated del mismo autor (onemunanoyo/Inkling-2-Mini-Abliterated-Balanced-GGUF), y esa direccion de abliteracion se transfiere a las variantes Gyro-S y Gyro-M del modelo de agentionai.
+La información disponible indica que el modelo sigue una arquitectura MoE (mezcla de expertos), con 26.070.385.152 parámetros totales según los metadatos del Hub. No se han publicado en el material proporcionado detalles sobre el número de parámetros activos, el número de expertos, la dimensionalidad de las capas, el mecanismo de atención ni la longitud de contexto. El modelo base declarado es agentionai/Inkling-2-Mini-Gyro-GGUF, y esta versión es una cuantización GGUF de ese modelo base (relación `base_model_relation: quantized`).
 
-El proceso preserva los tipos de cuantizacion, las escalas y los bytes fuera del ambito de edicion de los modelos Gyro originales. Es decir, la modificacion se limita a las regiones de pesos afectadas por la direccion de abliteracion, manteniendo intacto el resto de la cuantizacion. No se proporcionan datos sobre el entrenamiento original del modelo base: numero de tokens, composicion del dataset, ni si hubo RLHF o DPO. El autor menciona la existencia de un "MTP drafter" opcional documentado en la model card del modelo upstream, pero no se detalla su funcionamiento.
+La modificación principal respecto al modelo base es la transferencia de una edición de "abliteración equilibrada" (Balanced abliteration) procedente de onemunanoyo/Inkling-2-Mini-Abliterated-Balanced-GGUF, referenciada contra unsloth/Inkling-2-Mini-GGUF. La model card indica que los tensores editados, sus capas y su peso no fueron registrados ("Not recorded"), y que los GGUFs de destino conservan los tipos de cuantización, escalas y bytes fuera del alcance de la edición de los modelos Gyro originales. No consta información sobre el corpus de entrenamiento, el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Respuesta a peticiones que el modelo base alineado rechazaria, como consecuencia de la abliteracion aplicada.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- Soporte de un MTP drafter opcional segun la documentacion del modelo upstream, orientado a decodificacion especulativa.
-- El resto de capacidades (codigo, matematicas, tool calling, agentes, vision, audio, multilingue) no estan documentadas en la informacion disponible y no deben asumirse.
+- Generación de texto conversacional (etiqueta `conversational` y pipeline `text-generation`).
+- Compatibilidad con endpoints de inferencia (etiqueta `endpoints_compatible`).
+- Variante "abliterada" orientada a reducir rechazos en conversaciones.
+- Capacidad de ejecución local mediante formatos GGUF.
+- No se dispone de información sobre capacidades de razonamiento, código, matemáticas, visión, tool calling, agentes, modo de pensamiento (etiquetas think) o multilingüismo.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como la abliteracion afecta al comportamiento de rechazo en un modelo de 26.000 millones de parametros, comparando las variantes Gyro-S y Gyro-M con el modelo original.
-- Evaluacion de robustez de filtros: sirve para probar sistemas de moderacion y clasificadores de seguridad frente a modelos deliberadamente desalineados, midiendo su capacidad de deteccion.
-- Experimentos de red teaming controlados: en entornos de laboratorio, permite generar respuestas que un modelo alineado bloquearia y analizar los patrones resultantes.
-- Inferencia local en hardware de consumo: con variantes GGUF de 7,20 y 7,86 GiB, puede ejecutarse en equipos con GPU de gama alta para consumidor mediante runtimes compatibles con GGUF.
-- Estudio de transferencia de direcciones de activacion: el procedimiento de weight delta descrito permite investigar como se transfieren direcciones de comportamiento entre cuantizaciones y variantes de un mismo modelo.
-- Comparativa de cuantizaciones: las variantes Gyro-S y Gyro-M permiten analizar el efecto de distintas cuantizaciones sobre el comportamiento del modelo modificado.
+- Generación de texto conversacional local: el modelo puede servir para prototipos de chatbots en máquinas de consumo, ya que los ficheros GGUF de 7,73 GB y 8,44 GB permiten su carga en GPUs con 8-12 GB de VRAM mediante runtimes compatibles.
+- Investigación sobre alineación y abliteración: la variante editada permite comparar el comportamiento de un modelo MoE antes y después de la edición de abliteración equilibrada, usando los GGUFs de onemunanoyo/Inkling-2-Mini-Abliterated-Balanced-GGUF como referencia.
+- Evaluación de cuantizaciones GGUF: los dos ficheros (Gyro-S y Gyro-M) con checksums SHA-256 publicados permiten reproducir pruebas de calidad frente al modelo base agentionai/Inkling-2-Mini-Gyro-GGUF.
+- Integración en endpoints de inferencia: la etiqueta `endpoints_compatible` sugiere su uso en servicios gestionados compatibles con GGUF, aunque se requiere un runtime con soporte para Inkling-2-Mini Gyro.
+- Experimentación con decodificación especulativa: la model card del modelo base menciona un "MTP drafter" opcional, lo que permite probar técnicas de decodificación especulativa con esta variante.
+- Investigación sobre seguridad y sesgos: al tratarse de un modelo abliterado, puede emplearse para estudiar cómo la edición de tensores afecta a la tasa de rechazos y a la calidad de las respuestas en entornos controlados de laboratorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se ha ejecutado ninguna evaluacion de comportamiento, incluida XSTest, sobre estos archivos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a un fichero EVALUATION.md con tablas de evaluación, pero los datos no están incluidos en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 7,2 GiB para Gyro-S y 7,9 GiB para Gyro-M, a los que hay que sumar el espacio de contexto y el overhead del runtime.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano de las variantes, caben en GPU de consumo con 12-16 GB de VRAM o mas.
-- Cabe en GPU de consumo: si, en funcion de la variante y del contexto configurado.
-- Opciones de despliegue: se requiere un runtime con soporte para Inkling-2-Mini Gyro, segun indica el autor. La model card upstream documenta el runtime compatible y el MTP drafter opcional. No se especifican nombres concretos de frameworks en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: los ficheros GGUF pesan 7,73 GB (Gyro-S) y 8,44 GB (Gyro-M); la model card advierte explícitamente de que estos tamaños no equivalen a requisitos de RAM o VRAM. Se estima que la inferencia requiere al menos el tamaño del fichero en memoria, más la caché KV, cuyo tamaño depende de una longitud de contexto no disponible.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU de consumo: por tamaño de fichero, los GGUFs de ~8 GB son compatibles con GPUs de 12 GB o más (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090), aunque la model card no confirma requisitos concretos y el tamaño del modelo completo (26.070 millones de parámetros) podría requerir offloading parcial.
+- Opciones de despliegue: se requiere un runtime con soporte para Inkling-2-Mini Gyro, documentado en la model card del modelo base (agentionai/Inkling-2-Mini-Gyro-GGUF). No se han confirmado en el material proporcionado compatibilidades con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros totales | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini Gyro Abliterated (este) | 26,1 mil millones | no disponible | GGUF (Gyro-S, Gyro-M) | Apache 2.0 | Abliterado, sin evaluacion de comportamiento |
-| Inkling-2-Mini Gyro (agentionai) | 26,1 mil millones (heredado) | no disponible | GGUF | no disponible | Modelo base upstream, sin abliterar |
-| Inkling-2-Mini Abliterated Balanced (onemunanoyo) | 26,1 mil millones (heredado) | no disponible | GGUF (UD-Q8_K_XL) | Apache 2.0 | Fuente de la direccion de abliteracion |
+| Inkling-2-Mini-Gyro-Abliterated-GGUF (este modelo) | 26.070.385.152 | no disponible | no disponible | Apache-2.0 | GGUF (Gyro-S y Gyro-M) |
+| agentionai/Inkling-2-Mini-Gyro-GGUF (modelo base) | no disponible | no disponible | no disponible | no disponible en la información | GGUF |
+| onemunanoyo/Inkling-2-Mini-Abliterated-Balanced-GGUF | no disponible | no disponible | no disponible | no disponible en la información | GGUF |
+| unsloth/Inkling-2-Mini-GGUF | no disponible | no disponible | no disponible | no disponible en la información | GGUF |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de parámetros, contexto, rendimiento o licencia del resto de variantes en la información proporcionada, por lo que la comparativa queda limitada al ámbito de la familia Inkling-2-Mini.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion de comportamiento: el autor confirma que no se ha ejecutado XSTest ni ninguna otra prueba, por lo que se desconoce el grado real de desalineacion resultante.
-- La abliteracion elimina o atenua mecanismos de rechazo, lo que puede producir contenido danino, ofensivo o inseguro sin las salvaguardas habituales.
-- Riesgo elevado de alucinacion y de respuestas no verificadas, agravado por la falta de benchmarks.
-- No se documentan sesgos conocidos, pero la ausencia de evaluacion impide descartarlos.
-- Idiomas soportados no disponibles; no debe asumirse un rendimiento multilingue.
-- Longitud de contexto no disponible; planificar el despliegue con margen conservador.
-- Requiere un runtime especifico con soporte para Inkling-2-Mini Gyro; no funciona en cualquier cargador GGUF generico sin verificar compatibilidad.
-- Aunque la licencia es Apache 2.0, el uso en produccion de un modelo abliterado conlleva riesgos legales y reputacionales que deben evaluarse antes de cualquier despliegue publico.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- La model card no registra los tensores editados por la abliteración ("Not recorded"), por lo que no es posible auditar qué capas o pesos han sido modificados ni el alcance real de la edición.
+- Los cortes de seguridad habituales han podido verse afectados por la abliteración; se recomienda evaluar el modelo antes de usarlo en producción.
+- Riesgo de alucinación: no se han publicado datos de evaluación que permitan estimarlo.
+- Longitud de contexto e idiomas soportados no disponibles: no se puede garantizar el comportamiento en textos largos ni en español.
+- Requiere un runtime específico con soporte para Inkling-2-Mini Gyro; no se ha confirmado el soporte en herramientas estándar como llama.cpp u Ollama.
+- Licencia Apache-2.0: permite uso comercial y modificaciones, pero exige conservar los avisos de copyright; no se detallan restricciones adicionales del modelo base.
+- Los tamaños de fichero (7,73 GB y 8,44 GB) no equivalen a requisitos de RAM o VRAM; la memorización real depende de la longitud de contexto y del runtime.
+- La model card menciona un MTP drafter opcional del modelo base, pero no especifica su disponibilidad para esta variante.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Gyro-Abliterated-GGUF
-- Modelo base upstream: https://huggingface.co/agentionai/Inkling-2-Mini-Gyro-GGUF
-- Configuracion upstream: https://huggingface.co/agentionai/Inkling-2-Mini-Gyro-GGUF#get-started
-- Modelo original de Unsloth (UD-Q8_K_XL): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Variante Balanced Abliterated del autor: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Abliterated-Balanced-GGUF
-- Variante Gyro-S: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Gyro-Abliterated-GGUF/blob/main/Inkling-2-Mini-Gyro-S-Abliterated.gguf
-- Variante Gyro-M: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Gyro-Abliterated-GGUF/blob/main/Inkling-2-Mini-Gyro-M-Abliterated.gguf
+- Hugging Face: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Gyro-Abliterated-GGUF
+- Fichero Gyro-M: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Gyro-Abliterated-GGUF/blob/main/Inkling-2-Mini-Gyro-M-Abliterated.gguf
+- Fichero Gyro-S: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Gyro-Abliterated-GGUF/blob/main/Inkling-2-Mini-Gyro-S-Abliterated.gguf
+- Modelo base: https://huggingface.co/agentionai/Inkling-2-Mini-Gyro-GGUF
+- Modelo base (setup): https://huggingface.co/agentionai/Inkling-2-Mini-Gyro-GGUF#get-started
+- Fuente de la edición: https://huggingface.co/onemunanoyo/Inkling-2-Mini-Abliterated-Balanced-GGUF
+- Referencia: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Ko-fi del autor: https://ko-fi.com/onemunanoyo

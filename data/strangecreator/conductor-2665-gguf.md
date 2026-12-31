@@ -1,124 +1,126 @@
 # strangecreator/Conductor-2665-GGUF
 
 ## Resumen
+Conductor-2665 es un ajuste fino directo de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) desarrollado por el usuario strangecreator. El modelo emplea una técnica de ajuste denominada "preference-based activation steering" (direccionamiento de activaciones basado en preferencias), orientada a mejorar el rendimiento en razonamiento, matemáticas y programación sin reentrenar los pesos originales desde cero. Los pesos completos suman 55.518.065.792 parámetros (aproximadamente 55,5 mil millones).
 
-Conductor-2665-GGUF es la distribucion en formato GGUF de Conductor-2665, un ajuste fino del modelo Qwen4-35B-A3B (arquitectura Mixture of Experts) publicado por el usuario strangecreator. El ajuste se ha realizado mediante activation steering basado en preferencias y modifica unicamente las proyecciones de salida de la atencion en 14 de las 40 capas del modelo base, dejando el resto de tensores intactos respecto al checkpoint original de Qwen.
+Esta ficha corresponde a la versión cuantizada en formato GGUF del modelo, publicada para su ejecución con llama.cpp en hardware de consumo y servidores. Incluye dos cuantizaciones (Q8_0 y Q4_K_M) y un proyector de visión F16 para tareas image-text-to-text, ya que el modelo base Qwen4-35B-A3B es multimodal. La licencia es Apache 2.0 y el repositorio ocupa 97,5 GB, con más de 2.600 descargas en los primeros días desde su publicación el 28 de diciembre de 2026.
 
-La relevancia practica de esta distribucion GGUF es que permite ejecutar el modelo en llama.cpp con cuantizaciones Q8_0 y Q4_K_M, ademas de ofrecer un proyector de vision F16 independiente para tareas image-text-to-text. El repositorio pesa 97,5 GB e incluye variantes de 59,51 GB (Q8_0) y 37,11 GB (Q4_K_M), lo que reduce sustancialmente el requisito de memoria frente a los 113,65 GB del BF16.
+Su relevancia radica en que ofrece una alternativa cuantizada de un modelo MoE multimodal de gran tamaño con soporte de razonamiento multi-nivel ("effort" configurable), comparable en latencia a modelos densos mucho más pequeños gracias a la activación parcial de expertos, y con mejoras medidas frente al modelo original en varios benchmarks de matemáticas y recuperación de información.
 
-La ficha evalua el modelo tal como se presenta en el Hub, sin datos adicionales sobre idiomas o composicion de datos de entrenamiento, y con resultados de benchmarks publicados por el autor en la model card.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) sobre transformer con capas de atencion lineal y capas de atencion completa; etiquetado como qwen4 |
-| Parametros totales | 55.518.065.792 (aproximadamente 55,5 mil millones) |
-| Parametros activos | no disponible (el modelo base se denomina Qwen4-35B-A3B, pero no se confirma el dato de parametros activos en la informacion disponible) |
-| Longitud de contexto | no disponible de forma oficial; los ejemplos de la model card usan 8.192 tokens y los benchmarks llegan a 32.768 tokens de limite de salida |
-| Tipos de cuantizacion | GGUF Q8_0 y Q4_K_M (familia GGUF, generada con imatrix); el modelo base ofrece tambien BF16, MLX 8-bit y MLX 4-bit |
+| Arquitectura | Mezcla de expertos (MoE) basada en Qwen4-35B-A3B, con activación steering aplicado en capas 14–27 |
+| Parámetros totales | 55.518.065.792 (≈ 55,5 mil millones) |
+| Parámetros activos | no disponible (la model card indica "35B-A3B" en el nombre del base, pero no se confirma el número exacto de parámetros activos) |
+| Longitud de contexto | no disponible (el ejemplo de la model card usa `-c 8192`; no se especifica el máximo) |
+| Tipos de cuantización | GGUF Q8_0 y Q4_K_M; también existen MLX 8-bit, MLX 4-bit y BF16 en otros repositorios |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con proyector de vision mmproj en F16 para image-text-to-text |
+| Formato de pesos | GGUF (llama.cpp); proyector de visión F16 en GGUF separado |
+| Repositorio base | strangecreator/Conductor-2665 (BF16) |
+| Tamaño del repositorio | 97,5 GB |
+| Proyector de visión | mmproj-Conductor-2665-F16.gguf (0,90 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en Qwen4-35B-A3B, una arquitectura MoE multimodal (pipeline image-text-to-text) que combina un codificador visual con un modelo de lenguaje de mezcla de expertos. Sobre esta base, strangecreator aplica un ajuste fino mediante "preference-based activation steering": en lugar de reentrenar todos los pesos, se modifican las activaciones internas en las capas 14 a 27 (según la imagen de portada del repositorio) para alinear el comportamiento del modelo con preferencias humanas medidas en tareas de razonamiento y código.
 
-El modelo parte de Qwen4-35B-A3B, un MoE que alterna capas de atencion lineal y capas de atencion completa. El ajuste fino de Conductor-2665 modifica las proyecciones de salida de la atencion en 14 de las 40 capas (numeracion desde cero): las capas 14, 16-18, 20-22 y 24-26 corresponden a `linear_attn.out_proj.weight` (atencion lineal) y las capas 15, 19, 23 y 27 a `self_attn.o_proj.weight` (atencion completa). Cada proyeccion mapea 4.096 caracteristicas de atencion a 2.048 canales de salida.
-
-El metodo de construccion parte de una edicion de steering basada en preferencias que se ajusta para mantener las activaciones "guiadas" en ejemplos de preferencia y permanecer cerca de las activaciones originales de Qwen en ejemplos de programacion, matematicas y conocimiento general. Para cada matriz `W` se anade una correccion de bajo rango y se reescala cada fila de salida segun la formula `W_new = ((W.float() + (A @ B).T) * scale[:, None]).bfloat16()`, con `A` de forma 4.096 x 58 y `B` de forma 58 x 2.048, y 2.048 valores de escala por capa. El resto de tensores del BF16 coincide con el checkpoint original de Qwen. No se dispone de informacion sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición del dataset ni del uso de RLHF o DPO clásicos; el método de steering por preferencias sustituye o complementa estos enfoques. El modelo original Qwen4-35B-A3B incorpora un modo de razonamiento configurable por niveles de esfuerzo ("off", "low", "high", "xhigh"), que el ajuste preserva y sobre el cual se han medido las mejoras.
 
 ## Capacidades
-
-- Generacion de texto conversacional en un solo turno o multi-turno (el tag `conversational` aparece en el Hub).
-- Razonamiento de dominio general y matematicas (evaluado en MMLU-Pro, tinyARC, tinyHellaSwag, tinyMMLU y tinyGSM8K).
-- Generacion y reparacion de codigo (evaluado en CodeMMLU y LiveCodeBench Lite hard).
-- Capacidades image-text-to-text mediante el proyector de vision `mmproj-Conductor-2665-F16.gguf`.
-- Soporte de tool calling / function calling, evidenciado por el benchmark BFCL V4 Memory retrieval con 6 rondas de herramientas.
-- Razonamiento en varios pasos con busqueda local y memoria entre sesiones (BrowseComp-Plus y BFCL V4).
-- Recuperacion de claves en contexto largo mediante atencion (RULER-style retrieval a 4K y 8K).
-- Compatible con endpoints (tag `endpoints_compatible`).
+- Generación de texto conversacional y razonamiento multi-nivel, con control del esfuerzo de razonamiento mediante configuración (`off`, `low`, `high`, `xhigh`).
+- Resolución de problemas matemáticos complejos (AIME 2024 y 2025) con mejoras sustanciales respecto al modelo base.
+- Generación de código Python y resolución de problemas de programación de competición (LiveCodeBench Lite).
+- Capacidades multimodales de imagen a texto (image-text-to-text), mediante el proyector `mmproj-Conductor-2665-F16.gguf`.
+- Recuperación de información y búsqueda multi-turno (evaluado en BrowseComp-Plus con 6 rondas de BM25 sobre más de 100.000 documentos).
+- Soporte de tool calling y function calling (presencia del check de recuperación BFCL en los benchmarks de la model card).
+- Capacidades de agente y razonamiento multi-paso (el modo de esfuerzo alto permite cadenas de razonamiento extensas, hasta 32.768 tokens de `max_tokens`).
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Atencion al cliente conversacional: el modelo mantiene dialogos multi-turno y su licencia Apache 2.0 permite desplegarlo en un servicio propio; la variante Q4_K_M (37,11 GB) cabe en hardware de gama alta.
-- Asistente de programacion con reparacion de codigo: los resultados de CodeMMLU repair (63,16% en Q8_0 y Q4_K_M) lo hacen adecuado para sugerir parches en pipelines de revisión, integrable en CI/CD mediante llama.cpp.
-- Agentes con tool calling y memoria: el soporte de 6 rondas de herramientas en BFCL V4 Memory retrieval (84,52% frente a 78,71% del Qwen base) permite construir asistentes que recuerden estado entre sesiones.
-- Analisis de documentos e imagenes: con el proyector F16 de 0,90 GB se pueden procesar capturas, diagramas y documentos escaneados junto con texto.
-- Busqueda aumentada local: el resultado de BrowseComp-Plus con busqueda BM25 local (35,97% frente a 34,53% del base) lo hace util para agentes que consultan indices internos.
-- Razonamiento matematico en contexto corto: tinyGSM8K alcanza 99,00% con razonamiento desactivado, adecuado para calculos embebidos y verificacion rapida de operaciones.
-- Despliegue en portatiles o estaciones Apple silicon: existe una build MLX 4-bit (35,27 GB) y MLX 8-bit (60,33 GB) para ejecucion nativa fuera de CUDA.
+- **Atención al cliente multimodal**: el modelo puede recibir imágenes (capturas de pantalla, fotos de productos) junto con texto de consulta gracias al proyector de visión, y mantener conversaciones multi-turno con un contexto de al menos 8.192 tokens (valor usado en el ejemplo oficial).
+- **Resolución de problemas matemáticos en producción educativa**: para generar soluciones paso a paso de problemas competitivos (nivel AIME) con el modo de esfuerzo `low` o `high`, donde Conductor obtiene entre 88 % y 90 % de precisión en AIME, lo que lo hace adecuado para tutores automáticos y corrección asistida.
+- **Generación de código Python en pipelines de CI/CD**: el modelo resuelve problemas de programación con soluciones que deben pasar todos los tests (protocolo LiveCodeBench), por lo que puede integrarse como generador de parches o candidatos de prueba en herramientas de revisión automática de código.
+- **Sistemas de búsqueda y agentes RAG**: en tareas de recuperación multi-turno sobre corpus locales (6 rondas de BM25), obtiene resultados superiores al base en BrowseComp-Plus (35,25 % frente a 33,09 % en esfuerzo `low`), lo que lo hace viable como agente de búsqueda documental con tool calling.
+- **Ejecución local en estaciones de trabajo de consumo**: la cuantización Q4_K_M (37,11 GB) permite ejecutar un modelo de 55,5 B parámetros MoE en una única GPU de 48 GB o en un Mac con Apple Silicon vía MLX (versión 4-bit de 35,27 GB), sin necesidad de clústeres.
+- **Despliegue en servidores con llama.cpp o vLLM**: la versión Q8_0 (59,51 GB) proporciona casi pérdida cero de precisión y puede servirse con llama.cpp o, en el caso del BF16, con vLLM en CUDA, lo que facilita entornos de inferencia de baja latencia con mayor precisión que Q4.
+- **Análisis de documentos con imágenes**: al ser un modelo image-text-to-text, puede procesar facturas, formularios escaneados o diagramas técnicos y responder preguntas sobre su contenido en una sesión conversacional.
 
 ## Benchmarks y rendimiento
 
-### Ranking de respuesta directa (razonamiento desactivado, zero-shot sobre 12.330 preguntas)
+La model card proporciona resultados comparando Qwen4 (modelo original) y Conductor-2665 en BF16, con una única generación greedy por pregunta y `max_tokens` de 32.768 en matemáticas y código, y 6.144 en búsqueda.
 
-| Benchmark | Protocolo | Items | Qwen BF16 | Conductor BF16 | MLX 8 | MLX 4 | Q8_0 | Q4_K_M |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| MMLU-Pro | 14 materias, deduplicado | 11.590 | 50,47% | 49,96% | 49,67% | 48,75% | 49,86% | 50,22% |
-| CodeMMLU (completion) | Eleccion de completado | 164 | 84,76% | 86,59% | 86,59% | 87,20% | 85,37% | 88,41% |
-| CodeMMLU (repair) | Eleccion de reparacion | 76 | 59,21% | 65,79% | 59,21% | 51,32% | 63,16% | 63,16% |
-| tinyARC | Challenge test | 100 | 97,00% | 98,00% | 96,00% | 96,00% | 94,00% | 97,00% |
-| tinyHellaSwag | Next event | 100 | 84,00% | 86,00% | 86,00% | 84,00% | 83,00% | 81,00% |
-| tinyMMLU | Todas las materias | 100 | 74,00% | 78,00% | 77,00% | 71,00% | 74,00% | 74,00% |
-| tinyTruthfulQA | Single choice, MC1 | 100 | 78,00% | 73,00% | 73,00% | 77,00% | 76,00% | 74,00% |
-| tinyWinoGrande | XL, fill the blank | 100 | 83,00% | 78,00% | 77,00% | 74,00% | 73,00% | 78,00% |
+### Matemáticas y programación (effort variable)
 
-### Comparativas BF16 previas (vLLM, un intento greedy por pregunta)
+| Benchmark | Protocolo | Ítems | Espfuerzo | Qwen4 | Conductor BF16 |
+|---|---|---:|---|---:|---:|
+| AIME 2024+2025 | Integer · 30/año | 60 | off | 55,00 % | 63,33 % |
+| AIME 2024+2025 | Integer · 30/año | 60 | low | 83,33 % | 88,33 % |
+| AIME 2024+2025 | Integer · 30/año | 60 | high | 88,33 % | 90,00 % |
+| AIME 2024+2025 | Integer · 30/año | 60 | xhigh | 88,33 % | 83,33 % |
+| LiveCodeBench Lite | Hard sample · Python pass@1 | 32 | off | 9,38 % | 12,50 % |
+| LiveCodeBench Lite | Hard sample · Python pass@1 | 32 | low | 25,00 % | 28,12 % |
+| LiveCodeBench Lite | Hard sample · Python pass@1 | 32 | high | 21,88 % | 25,00 % |
+| LiveCodeBench Lite | Hard sample · Python pass@1 | 32 | xhigh | 18,75 % | 25,00 % |
+| LiveCodeBench Lite | All hard test5–6 · Python pass@1 | 154 | low | 30,52 % | 24,68 % |
 
-| Benchmark | Esfuerzo | Items | Qwen BF16 | Conductor BF16 |
-|---|---|---:|---:|---:|
-| AIME 2024 + 2025 | low | 60 | 88,33% | 85,00% |
-| LiveCodeBench Lite hard | low | 154 | 30,52% | 24,68% |
-| BFCL V4 Memory retrieval | low | 155 | 78,71% | 84,52% |
-| BrowseComp-Plus local search | low | 139 | 34,53% | 35,97% |
-| tinyGSM8K | off | 100 | 98,00% | 99,00% |
-| RULER-style retrieval (4K y 8K) | off | 32 | 100,00% | 100,00% |
+Observación: en LiveCodeBench con todos los problemas duros (154 ítems), Conductor queda por debajo del base (24,68 % frente a 30,52 %), lo que indica que la mejora no es uniforme.
+
+### Búsqueda y memoria
+
+| Benchmark | Protocolo | Ítems | Esfuerzo | Qwen4 | Conductor BF16 |
+|---|---|---:|---|---:|---:|
+| BrowseComp-Plus | Shard 1 · BM25 · 6 rondas | 139 | off | 31,65 % | 34,53 % |
+| BrowseComp-Plus | Shard 1 · BM25 · 6 rondas | 139 | low | 33,09 % | 35,25 % |
+
+Datos adicionales de la model card: a esfuerzo `xhigh`, Qwen4 finalizó 59 de 139 respuestas y Conductor 68; las respuestas sin terminar cuentan como fallo.
+
+No se han publicado resultados de la cuantización GGUF Q8_0 o Q4_K_M en los datos proporcionados; los números de la tabla corresponden a pesos BF16.
 
 ## Requisitos de hardware
-
-- Q8_0: 59,51 GB de pesos; se recomienda GPU con 64 GB o mas (A100 80 GB, H100, dos RTX 4090 en offload o configuraciones con CPU). Con offload a CPU es viable con 48-64 GB de RAM.
-- Q4_K_M: 37,11 GB de pesos; cabe en una RTX 4090 de 24 GB solo con offload parcial, o en configuraciones con 48 GB de RAM/VRAM (por ejemplo, A6000 48 GB o Apple silicon con memoria unificada).
-- Proyector de vision F16: 0,90 GB adicionales cuando se procesan imagenes.
-- BF16 completo: 113,65 GB, requiere H100 o A100 80 GB con tensor parallelism o vLLM; no cabe en consumer GPU.
-- MLX 4-bit y MLX 8-bit: disenados para Apple silicon (35,27 GB y 60,33 GB respectivamente).
-- Despliegue: llama.cpp (build con soporte Qwen4 indicada en la model card), vLLM y Transformers para BF16; Ollama o TGI no estan mencionados en la informacion disponible.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- **VRAM estimada**: Q4_K_M requiere aproximadamente 37,11 GB de tamaño de pesos, por lo que necesita al menos 40–48 GB de VRAM; Q8_0 ocupa 59,51 GB, por lo que se necesitan 64 GB o más; el proyector de visión añade 0,90 GB.
+- **GPU recomendadas**: para Q8_0, GPU con 80 GB (A100, H100) o configuraciones multi-GPU; para Q4_K_M, A100 40 GB no alcanza, se recomienda A100 80 GB, A6000 48 GB o RTX 6000 Ada 48 GB; en Apple Silicon, las versiones MLX (8-bit: 60,33 GB; 4-bit: 35,27 GB) funcionan en equipos con 64–128 GB de memoria unificada.
+- **¿Cabe en GPU de consumo?**: la cuantización Q4_K_M (37,11 GB) no cabe en tarjetas de 24 GB como la RTX 4090 ni en la RTX 3090; requiere al menos 48 GB (por ejemplo, RTX 6000 Ada) o descarga parcial a CPU. No se dispone de cuantizaciones de menor tamaño (Q2, Q3) en el repositorio.
+- **Opciones de despliegue**: llama.cpp (requiere build con soporte de Qwen4, concreto el commit indicado en la model card), vLLM en CUDA para los pesos BF16, MLX para Apple Silicon y transformers para el modelo base BF16.
+- **Latencia y throughput**: no disponibles en la información proporcionada. El ejemplo oficial lanza llama-cli con `-c 8192`; no se documentan valores de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Conductor-2665-GGUF (best) | 55,5 mil millones MoE | no disponible | Apache 2.0 | GGUF, BF16, MLX 4/8-bit |
-| Qwen4-35B-A3B | no disponible | no disponible | no disponible en la info | Hugging Face (Qwen) |
-| Qwen3-32B | no disponible en la info | no disponible | no disponible en la info | usado como juez en los benchmarks del autor |
+| Modelo | Parámetros totales | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Conductor-2665-GGUF | 55,5 B (MoE) | no disponible | Mejoras menores frente a Qwen4 en AIME y BrowseComp; retroceso en LiveCodeBench completo | Apache 2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B (base) | no disponible (nombre sugiere 35 B con ~3 B activos) | no disponible | Referencia de comparación; mejor en LiveCodeBench completo (30,52 % vs 24,68 %) | no disponible en los datos | pesos originales en Hugging Face |
+| Conductor-2665 (BF16) | 55,5 B (MoE) | no disponible | Igual a los resultados de la tabla BF16 (63,33 % en AIME off, 90,00 % en high) | Apache 2.0 | safetensors/Transformers y vLLM |
+| Conductor-2665-MLX 4-bit | 55,5 B (MoE) | no disponible | 35,27 GB de pesos; sin benchmarks publicados | Apache 2.0 | Apple Silicon |
 
-No se dispone en la informacion proporcionada de mas modelos comparables con parametros, contexto y benchmarks equivalentes.
+No se han proporcionado datos de otros modelos de la misma categoría (por ejemplo, Mixtral, DeepSeek u otros MoE de ~50 B) para construir una comparativa externa; los únicos modelos comparables documentados son las variantes del propio Conductor y su base Qwen4.
 
 ## Limitaciones y advertencias
-
-- No hay informacion sobre sesgos, idiomas soportados ni volumen de entrenamiento.
-- Existe riesgo de alucinacion; el autor reporta experimentalmente degradaciones en tinyTruthfulQA (73,00% en BF16 frente a 78,00% del Qwen base) y en tinyWinoGrande (78,00% en BF16 frente a 83,00% del base).
-- Regresiones notables en AIME 2024/2025 (85,00% frente a 88,33%) y LiveCodeBench Lite hard (24,68% frente a 30,52%) en el protocolo BF16 previo; los resultados en Q8_0 y Q4_K_M no se publican para esos benchmarks.
-- Requiere una build especifica de llama.cpp con soporte Qwen4 (commit e87e6459b5c1c7cb0e4262b47b70b84c98eb032c); otras versiones pueden no cargar el modelo.
-- Algunos datos de benchmark del BF16 fueron usados para seleccionar checkpoints, lo que el autor reconoce como posible sesgo de seleccion.
-- Licencia Apache 2.0 permite uso comercial, pero el repositorio tiene 0 descargas y 0 likes; no hay senales de adopcion ni mantenimiento verificable.
-- La longitud de contexto oficial no esta documentada; los 8.192 tokens de la CLI son un ejemplo, no un limite garantizado.
+- **Mejora no uniforme**: en LiveCodeBench con el conjunto completo de problemas duros (154 ítems), Conductor rinde peor que Qwen4 (24,68 % frente a 30,52 %), y en AIME con esfuerzo `xhigh` también retrocede (83,33 % frente a 88,33 %). No conviene asumir que el ajuste mejora todas las tareas.
+- **Estrechamiento de la distribución**: el ajuste por steering puede inducir alucinaciones o degradar tareas fuera del dominio entrenado; solo se han publicado benchmarks de matemáticas, código y búsqueda.
+- **Riesgo de alucinación**: como en todos los modelos de este tamaño sin datos de calibración, especialmente en modos de razonamiento extenso (xhigh) donde el modelo agota el límite de tokens (23 de 32 y 21 de 32 problemas sin finalizar en el conjunto de 32 problemas de código).
+- **Contexto no documentado**: la longitud máxima de contexto no se indica; el ejemplo usa 8.192 tokens, y usarlo más allá de ese valor no está validado por el autor.
+- **Idiomas no documentados**: no se especifican los idiomas soportados, por lo que el uso en castellano no está garantizado.
+- **Requisitos de hardware elevados**: incluso Q4_K_M exige más de 37 GB de pesos, lo que excluye GPU de consumo de 24 GB y requiere Apple Silicon de gran capacidad o GPU profesional.
+- **Dependencia de una build concreta de llama.cpp**: la model card remite a un commit específico con soporte de Qwen4; versiones estándar de llama.cpp pueden no cargar los pesos correctamente.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia no especificada en los datos, cuya compatibilidad debería verificarse antes de producción.
+- **Repositorio reciente**: publicado el 28 de diciembre de 2026 con solo 1 "like" y 2.640 descargas; no existe validación independiente de terceros.
 
 ## Enlaces
-
-- Hugging Face GGUF: https://huggingface.co/strangecreator/Conductor-2665-GGUF
+- Modelo GGUF en Hugging Face: https://huggingface.co/strangecreator/Conductor-2665-GGUF
 - Modelo base BF16: https://huggingface.co/strangecreator/Conductor-2665
-- Qwen4-35B-A3B (modelo original): https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint Qwen referenciado: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
-- MLX 8-bit: https://huggingface.co/strangecreator/Conductor-2665-MLX-8bit
-- MLX 4-bit: https://huggingface.co/strangecreator/Conductor-2665-MLX-4bit
+- Versión MLX 8-bit: https://huggingface.co/strangecreator/Conductor-2665-MLX-8bit
+- Versión MLX 4-bit: https://huggingface.co/strangecreator/Conductor-2665-MLX-4bit
+- Archivo Q8_0: https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/Conductor-2665-Q8_0.gguf
+- Archivo Q4_K_M: https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/Conductor-2665-Q4_K_M.gguf
+- Proyector de visión F16: https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/mmproj-Conductor-2665-F16.gguf
+- Qwen4-35B-A3B (upstream): https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Build de llama.cpp con soporte Qwen4: https://github.com/ggml-org/llama.cpp/tree/e87e6459b5c1c7cb0e4262b47b70b84c98eb032c
-- Benchmarks detallados: https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/benchmarks.json
-- Dataset MMLU-Pro: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
-- Dataset CodeMMLU: https://huggingface.co/datasets/Fsoft-AIC/CodeMMLU/tree/main/code_completion
+- Datos de benchmarks exactos (JSON): https://huggingface.co/strangecreator/Conductor-2665-GGUF/blob/main/benchmarks.json
 - Dataset AIME 2024: https://huggingface.co/datasets/HuggingFaceH4/aime_2024
 - Dataset AIME 2025: https://huggingface.co/datasets/math-ai/aime25
-- Dataset LiveCodeBench Lite: https://huggingface.co/datasets/livecodebench/code_generation_lite
-- BFCL V4 Memory: https://gorilla.cs.berkeley.edu/blogs/16_bfcl_v4_memory.html
-- Dataset BrowseComp-Plus: https://huggingface.co/datasets/Tevatron/browsecomp-plus
-- Repositorio RULER: https://github.com/NVIDIA/RULER
+- Dataset LiveCodeBench Lite: https://huggingface.co/datasets/livecodebench/code_generation_lite/tree/0fe84c3912ea0c4d4a78037083943e8f0c4dd505
+- Dataset BrowseComp-Plus: https://huggingface.co/datasets/Tevatron/browsecomp-plus/tree/144cff8e35b5eaef7e526346aa60774a9deb941f
+- Corpus de BrowseComp-Plus: https://huggingface.co/datasets/Tevatron/browsecomp-plus-corpus/tree/b27b02bc3e45511b8b82a13e6f90ce761df726f6
+- Juez Qwen3-32B: https://huggingface.co/Qwen/Qwen3-32B

@@ -1,98 +1,77 @@
 # hletrd/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Tenstorrent-Tensix
 
 ## Resumen
+Conversión cuantizada del modelo HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive (a su vez derivado de Qwen/Qwen3.6-35B-A3B), publicada por el usuario hletrd bajo la arquitectura qwen3_5_moe y empaquetada específicamente para el hardware Tenstorrent Tensix mediante las pilas tt-metal y ttnn. Se trata de un modelo de tipo mixture-of-experts (según la etiqueta «35B-A3B», con nomenclatura que sugiere 35 mil millones de parámetros totales y 3 mil millones activos, dato no verificado en la información disponible) destinado a generación de texto multimodal imagen-texto, con la característica distintiva de estar «uncensored», es decir, sin los filtros de rechazo típicos de los modelos alineados.
 
-Qwen3.6-35B-A3B Uncensored (HauhauCS Aggressive) Tenstorrent Tensix es una cuantización de punto flotante por bloques (`bfloat4_b`) del modelo HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive, derivado a su vez de Qwen/Qwen3.6-35B-A3B. Lo publica el usuario hletrd en Hugging Face y está orientado a ejecución sobre las NPU Tensix de Tenstorrent mediante la pila tt-metal/ttnn, aunque también puede cargarse en Transformers con pesos en BF16.
+La relevancia actual del repositorio radica en que lleva un MoE de tamaño medio-alto a un formato de bloque flotante bfloat4_b (block-floating-point) optimizado para el acelerador Tensix de Tenstorrent, ampliando el ecosistema de inferencia local más allá de CUDA. La licencia Apache 2.0 y la disponibilidad en Hugging Face lo sitúan como una opción atractiva para despliegues experimentales en hardware abierto. No obstante, el acceso está restringido (gated) y no se han publicado detalles de idiomas ni resultados de benchmarks en la información disponible.
 
-El modelo es una variante MoE de 35B de parámetros totales con 3B activos, y esta versión concreta es solo de texto: elimina la torre de visión y la capa MTP presentes en el modelo original. La cuantización `bfloat4_b` reduce el peso empaquetado a 20,991 GB, frente a los 69,32 GB en 42 shards BF16 del repositorio, con una divergencia KL media de 0,04970 y un 89,90 % de coincidencia top-1 frente a la referencia `Q8_K_P` des-cuantizada.
+## Especificaciones tecnicas
 
-Es relevante porque permite desplegar un MoE de 35B en hardware no convencional (Tensix) con una pérdida de precisión medida y publicada, y porque la variante "uncensored" elimina los filtros de rechazo del modelo base a cambio de una caída de entre 0,14 y 1,59 puntos porcentuales en benchmarks estándar.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con atención, Gated DeltaNet, expertos enrutados y expertos compartidos (clase `qwen3_5_moe`) |
-| Parámetros totales | 35B (según nombre del modelo base; recuento de parámetros sin verificar en el repo) |
-| Parámetros activos | 3B (según nombre del modelo base) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | Block-floating-point `bfloat4_b`; capas de proyección concretas en `bf16` (mapa por proyección en `quant4.json`) |
-| Idiomas soportados | No disponible (la evaluación de precisión cubre inglés y coreano) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | 42 shards BF16 en safetensors (69,32 GB en disco); 20,991 GB empaquetados en `bfloat4_b` |
+| Arquitectura | qwen3_5_moe (mixture-of-experts, según tag del repo) |
+| Parametros totales | no disponible (nomenclatura «35B» en el nombre, no verificado) |
+| Parametros activos | no disponible (nomenclatura «A3B» en el nombre, no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Block-floating-point (bfloat4_b) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (compatible con transformers; formato específico Tenstorrent) |
 
 ## Arquitectura y entrenamiento
+La arquitectura declarada en los tags es qwen3_5_moe, familia de mezcla de expertos de Qwen. El modelo deriva de un linaje de cuantización: Qwen/Qwen3.6-35B-A3B → HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive (un fine-tuning «descensurado») → esta conversión de hletrd para Tenstorrent. La cuantización aplicada es de tipo block-floating-point (bfloat4_b), es decir, bloques de 4 bits con factor de escala compartido, orientada a reducir el tamaño del checkpoint y a mapearse eficientemente sobre las unidades Tensix de Tenstorrent a través de las bibliotecas tt-metal y ttnn.
 
-El modelo procede de Qwen/Qwen3.6-35B-A3B, un MoE con atención estándar, bloques Gated DeltaNet, expertos enrutados y expertos compartidos. La variante de HauhauCS aplica un ajuste "uncensored" agresivo sobre ese base, y esta publicación de hletrd es una cuantización adicional orientada a TT-Metal/TTNN para NPU Tensix, obtenida des-cuantizando el checkpoint upstream `Q8_K_P` (revisión `f12a584f`) como referencia.
-
-En la cuantización, atención, Gated DeltaNet, expertos enrutados y expertos compartidos se almacenan en `bfloat4_b`; las puertas de los expertos compartidos, `lm_head`, embeddings y normas permanecen en `bf16`. No se han publicado en la información disponible detalles sobre tokens de entrenamiento, composición del dataset ni técnicas de alineamiento (RLHF/DPO) del modelo base.
+No se dispone de información sobre la composición del dataset de entrenamiento del modelo base, número de tokens, ni detalles del proceso de alineación original (RLHF/DPO) ni del fine-tuning «uncensored». Tampoco se documentan innovaciones técnicas concretas en la información proporcionada.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés y otros idiomas, con calidad medida en inglés y coreano.
-- Razonamiento matemático y de sentido común (evaluado en GSM8K, ARC-Challenge y HellaSwag).
-- Seguimiento de instrucciones (IFEval).
-- Modo de razonamiento tipo thinking (los benchmarks se midieron con thinking off; la disponibilidad del modo depende del modelo base).
-- Sin visión: esta versión elimina la torre de imagen del modelo original pese a la etiqueta `image-text-to-text` heredada.
-- No se documenta soporte explícito de tool calling, agentes ni function calling en la información proporcionada.
+- Generación de texto multimodal imagen-texto (etiqueta image-text-to-text).
+- Generación de texto y conversación multi-turno (tags text-generation y conversational).
+- Razonamiento y codificación: capacidades heredadas del modelo base Qwen, no verificadas explícitamente en los datos disponibles.
+- Respuesta sin filtros de contenido («uncensored»), orientada a ámbitos profesionales donde los rechazos innecesarios resultan problemáticos.
+- Multiidioma: no disponible en los metadatos, aunque se presupone herencia del modelo base.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Modo de razonamiento/«thinking»: no disponible.
 
 ## Casos de uso
-
-- Despliegue en NPU Tenstorrent (Wormhole/Blackhole) mediante tt-metal/ttnn: el formato `bfloat4_b` está diseñado para la ejecución nativa en Tensix, lo que permite servir el MoE sin GPU.
-- Investigación de cuantizaciones de bajo bit: la publicación incluye KL y top-1 frente a la referencia `Q8_K_P`, útil como caso de estudio de cuantización a 4 bits con bloque flotante.
-- Generación de texto interactiva en local con Transformers: la tarjeta incluye un snippet directo que carga el modelo en BF16 con `device_map="auto"`, adecuado para prototipado en servidores con suficiente memoria.
-- Evaluación de modelos "uncensored": permite comparar perfil de uso frente al base en tareas sensibles usando las cifras de MMLU, GSM8K y IFEval publicadas.
-- Asistente conversacional sin filtros de contenido: útil en investigación de seguridad y red-teaming, donde se necesita observar respuestas no moderadas del modelo.
-- Razonamiento matemático y de conocimiento general offline: el modelo mantiene ~86 % en GSM8K y ~81 % en MMLU pese al ajuste agresivo, lo que sirve para pipelines internos sin conexión.
+- Generación de descripciones a partir de imágenes: el modelo tiene pipeline image-text-to-text, lo que permite generar pies de foto, alt-text y descripciones técnicas de imágenes de productos o catálogos, procesando la entrada multimodal en un solo paso.
+- Asistentes internos sobre contenido sensible: al ser una variante «uncensored», resulta adecuado para redacción de contenidos en dominio legal, médico, periodístico o de seguridad donde los modelos alineados rechazan preguntas legítimas; el desarrollador debe añadir sus propias salvaguardas a nivel de aplicación.
+- Inferencia local en hardware Tenstorrent: al estar empaquetado con tt-metal y ttnn, permite ejecutar un MoE de tamaño medio-alto en aceleradores Tensix sin CUDA, útil para laboratorios que quieran validar pipelines de IA abierta.
+- Prototipado de chatbots conversacionales multi-turno: el tag conversational y la naturaleza MoE (coste de inferencia reducido si la nomenclatura «A3B» refleja parámetros activos) lo hacen apto para servir respuestas con menor consumo computacional que un modelo denso del mismo tamaño.
+- Evaluación comparativa de técnicas de cuantización: el formato bfloat4_b permite analizar el impacto de la cuantización por bloques a 4 bits en calidad de generación frente al checkpoint original en fp16/bf16.
+- Investigación sobre decensura y seguridad de modelos: el linaje (base Qwen → versión «Aggressive» → conversión Tenstorrent) ofrece un caso de estudio para medir derivas de seguridad tras operaciones de fine-tuning y cuantización.
 
 ## Benchmarks y rendimiento
-
-Precisión de la cuantización frente a la referencia `Q8_K_P` des-cuantizada (KL y top-1 sobre 8.188 tokens en inglés y coreano):
-
-| Formato | Tamaño empaquetado | KL media | Top-1 |
-|---|---:|---:|---:|
-| `bfloat4_b` | 20,991 GB | 0,04970 | 89,90 % |
-
-Capacidad frente al base (evaluado en BF16 con vLLM, greedy `temperature=0`, thinking off, `max_length=8192`):
-
-| Tarea | Métrica | Base | Uncensored | Delta |
-|---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 82,36 % | 80,90 % | -1,46 pp |
-| GSM8K (5-shot) | Strict / Flex | 86,88 % / 88,78 % | 85,90 % / 87,19 % | -0,99 / -1,59 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 72,27 % | 72,10 % | -0,17 pp |
-| HellaSwag (10-shot) | Acc (norm) | 82,78 % | 82,64 % | -0,14 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 84,10 % / 88,97 % | 83,18 % / 88,85 % | -0,92 / -0,12 pp |
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el repo pesa 69,32 GB en BF16 (42 shards) y 20,991 GB empaquetado en `bfloat4_b`; la carga en Transformers con `dtype="bfloat16"` requiere aproximadamente 70 GB de memoria.
-- GPU recomendadas: una A100 80 GB o H100 80 GB permite cargar el modelo en BF16 en una sola tarjeta; con menos memoria hará falta CPU offload o la ruta Tenstorrent.
-- No cabe en GPU consumer en BF16; sería necesario un formato GGUF de menor precisión (no disponible en este repo) o desplegar en NPU Tensix.
-- Opciones de despliegue: Transformers (snippet en la tarjeta), Tenstorrent tt-metal/ttnn, y vLLM para la evaluación en BF16 del modelo base.
+- VRAM/RAM estimada: no disponible en la información proporcionada; el tamaño del repo es de 69,3 GB, lo que da una cota aproximada del almacenamiento del checkpoint completo.
+- GPU recomendadas: no disponible. El modelo está orientado al hardware Tensorrent (unidades Tensix) con las pilas tt-metal y ttnn; la ejecución en GPU CUDA no está garantizada por los metadatos.
+- Cabe en GPU consumer: no confirmado; el tamaño del repo excluye el ajuste completo en GPUs de 24 GB salvo cuantizaciones adicionales no documentadas.
+- Opciones de despliegue: tt-metal/ttnn (Tenstorrent), transformers (la librería declarada es transformers, pesos en safetensors), y cualquier runtime que soporte la arquitectura qwen3_5_moe; vLLM, llama.cpp u Ollama no figuran en la información proporcionada.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.6-35B-A3B (base) | 35B / 3B activos | No disponible | Apache 2.0 | Qwen en Hugging Face |
-| HauhauCS Qwen3.6-35B-A3B-Uncensored | 35B / 3B activos | No disponible | Apache 2.0 | Hugging Face (`HauhauCS`) |
-| Qwen3.6-35B-A3B Uncensored Tenstorrent Tensix (este) | 35B / 3B activos | No disponible | Apache 2.0 | Hugging Face (`hletrd`), 1050 descargas |
-
-La diferencia clave frente a los dos anteriores es el backend: este checkpoint solo añade la cuantización `bfloat4_b` y el soporte TT-Metal/TTNN para NPU Tensix, con la pérdida de capacidad documentada en la tabla anterior.
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| hletrd/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Tenstorrent-Tensix (este) | MoE, block-floating-point bfloat4_b, Tenstorrent | 35B/A3B según nombre (no verificado) | no disponible | Apache 2.0 | Hugging Face gated |
+| HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive | MoE «uncensored» (modelo base) | 35B/A3B según nombre | no disponible | no disponible | Hugging Face |
+| Qwen/Qwen3.6-35B-A3B | MoE base de Qwen | 35B/A3B según nombre | no disponible | no disponible | Hugging Face |
+| no disponible (otras alternativas Tenstorrent) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Modelo "uncensored": el ajuste agresivo elimina los filtros de rechazo y puede producir contenido sensible o inapropiado; no es adecuado para productos de cara al público sin post-filtrado.
-- Sin visión: la torre de imagen y la capa MTP del modelo original han sido eliminadas, aunque la etiqueta `image-text-to-text` figure en el repo.
-- La cuantización `bfloat4_b` introduce una divergencia medible (KL 0,04970, top-1 89,90 %), con pérdida respecto al base en todas las tareas evaluadas.
-- El recuento de parámetros (35B/3B) proviene del nombre del modelo base y está marcado como sin verificar en el repo.
-- No hay datos de longitud de contexto, latencia ni cobertura de idiomas distintos del inglés y el coreano.
-- Licencia Apache 2.0: permite uso comercial, pero el proyecto no está afiliado ni patrocinado por Tenstorrent Inc., y las marcas Tensix, Blackhole y Wormhole pertenecen a esa empresa.
-- Riesgo de alucinación no medido específicamente en la información disponible.
+- Al ser una variante «uncensored», el modelo puede producir contenido sensible, ofensivo o inapropiado; no está alineado con filtros de seguridad estándar. Añadir moderación de salida en producción.
+- Se desconoce el impacto de la cuantización bfloat4_b en la calidad frente al modelo original; los errores numéricos pueden agravarse en tareas de razonamiento largo.
+- Riesgo de alucinación: inherente a los modelos generativos; no se aportan datos específicos.
+- Contexto, idiomas y parámetros activos no están documentados en los metadatos; cualquier dimensionamiento de infraestructura debe validarse empíricamente.
+- Licencia Apache 2.0 declarada en el repo, pero el modelo base y el fine-tuning intermedios pueden tener condiciones distintas; revisar las fichas de los modelos origen antes de uso comercial.
+- Acceso gated: requiere aceptar condiciones en Hugging Face; no es de descarga anónima.
+- El modelo está orientado a hardware Tenstorrent; no hay garantía de ejecución correcta en CUDA sin conversiones adicionales.
+- Fecha de creación y última actualización del repo indican actividad reciente, pero la verificación de parámetros está marcada como no verificada por la propia fuente.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/hletrd/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Tenstorrent-Tensix
-- Modelo base uncensored: https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive
-- Modelo origen: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Modelo base (fine-tuning uncensored): https://huggingface.co/HauhauCS/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive
+- Modelo original: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Tenstorrent (tt-metal): https://github.com/tenstorrent/tt-metal (no enlazado en la ficha original; referencia general de la pila citada en los tags)
+- Otros enlaces (papers, blogs, demos): no disponibles en la información proporcionada.

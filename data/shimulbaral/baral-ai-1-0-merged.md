@@ -2,85 +2,89 @@
 
 ## Resumen
 
-Baral AI (বড়াল AI) es un ajuste fino de Qwen2.5-3B-Instruct, publicado por Shimul Baral bajo el identificador `shimulbaral/baral-ai-1.0-merged`. El modelo se presenta como un asistente orientado en primer lugar al bengalí, con capacidades declaradas para dialectos regionales, "banglish" (bengalí escrito con caracteres latinos), gramática y poesía bengalí. Deriva del checkpoint cuantizado en 4 bits de Unsloth (`unsloth/Qwen2.5-3B-Instruct-bnb-4bit`) y se distribuye en formato `safetensors` con 3.085.938.688 parámetros de pesos completos.
+Baral AI 1.0 (baral-ai-1.0-merged) es un ajuste fino del modelo Qwen2.5-3B-Instruct realizado por Shimul Baral, orientado a funcionar como asistente conversacional en bengalí. Parte de la version cuantizada a 4 bits de Unsloth (unsloth/Qwen2.5-3B-Instruct-bnb-4bit) y publica los pesos fusionados (merged) en formato safetensors para su uso directo con transformers.
 
-El modelo es relevante por su enfoque en un idioma de bajos recursos como el bengalí, un caso poco cubierto por los asistentes generalistas. Su licencia Apache 2.0 y su tamaño de 3B parámetros lo hacen desplegable en hardware de consumo. No obstante, la información publicada es escasa: no hay datos de entrenamiento, benchmarks ni detalles de hiperparámetros, y el repositorio ocupa 24,7 GB, lo que sugiere la presencia de múltiples checkpoints o artefactos intermedios además de los pesos finales. Las descargas registradas son 269 y los likes 1, con creación el 25 de diciembre de 2026 y última actualización el 27 de diciembre de 2026.
+El modelo resuelve un nicho concreto: la atencion en bengalí, incluyendo dialectos regionales, texto "banglish" (bengalí escrito con alfabeto latino), correccion gramatical y creacion o discusion de poesía bengalí. Su relevancia radica en que los modelos generalistas de 3B parametros tienen un rendimiento desigual en bengalí, y este ajuste busca cubrir ese hueco con un modelo pequeno, desplegable en hardware de consumo y con licencia Apache 2.0.
+
+Al estar construido sobre Qwen2.5-3B-Instruct, hereda la arquitectura Qwen2 (transformer decoder-only decoder con RoPE y GQA) y su ventana de contexto nativa, aunque la model card no detalla estos parametros. El repositorio ocupa 37,0 GB, un tamano desproporcionado frente a los 3.085.938.688 parametros del modelo, lo que sugiere la inclusion de checkpoints intermedios o artefactos de entrenamiento adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2) |
-| Parametros totales | 3.085.938.688 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-3B-Instruct declara 32.768 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | Modelo base cuantizado en 4 bits (bnb-4bit); pesos publicados en safetensors, sin GGUF ni otras cuantizaciones declaradas |
-| Idiomas soportados | Bengalí (bn) e ingles (en) segun la model card; los metadatos del Hub solo listan "en" |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer decoder-only (Qwen2) |
+| Parametros totales | 3.085.938.688 (~3,09 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-3B-Instruct, no confirmada) |
+| Tipos de cuantizacion | El modelo publicado esta fusionado en safetensors sin cuantizar; el base de entrenamiento era bnb-4bit. Cuantizaciones GGUF/AWQ no disponibles |
+| Idiomas soportados | Bengalí (bn) y inglés (en); la metadata del Hub lista solo en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino (fine-tune) de `unsloth/Qwen2.5-3B-Instruct-bnb-4bit`, es decir, de la variante instruct de Qwen2.5 con 3B parámetros, cuantizada previamente en 4 bits. La arquitectura subyacente es un transformer decoder-only de la familia Qwen2, con 3.085.938.688 parámetros. La model card indica que el entrenamiento se realizo con Unsloth y la libreria TRL de Hugging Face, con el reclamo de ser "2x faster", pero no documenta el numero de tokens, la composicion del dataset, los hiperparametros (learning rate, epochs, LoRA/QLoRA, rango) ni si se aplico RLHF o DPO despues del ajuste supervisado.
+El modelo es un ajuste fino supervisado llevado a cabo con Unsloth y la libreria TRL de Hugging Face sobre unsloth/Qwen2.5-3B-Instruct-bnb-4bit. La model card menciona que el entrenamiento fue "2x faster with Unsloth", lo que confirma el uso de optimizaciones de memoria y velocidad de Unsloth (kernel fusionado, offloading) durante el fine-tuning. No se especifican tecnicas de alineacion adicional como RLHF o DPO, ni el numero de tokens de entrenamiento ni la composicion del dataset.
 
-No se declara ninguna innovacion tecnica adicional (atencion lineal, decodificacion especulativa, mezcla de expertos ni modo de razonamiento). El nombre del repositorio incluye el sufijo "merged", lo que indica que el adaptador entrenado se fusiono con los pesos base, pero el procedimiento exacto de fusion no se detalla.
+Tras el ajuste se fusionaron los adaptadores con los pesos base (de ahi el sufijo "merged"), de modo que el repositorio contiene un modelo denso estandar de Qwen2 listo para inferencia con transformers y text-generation-inference. No se documentan innovaciones tecnicas propias del autor; las capacidades conversacionales y de razonamiento provienen del modelo base Qwen2.5-3B-Instruct.
 
 ## Capacidades
 
-- Generacion de texto conversacional en bengalí e ingles, con enfasis declarado en bengalí.
-- Comprension y respuesta ante dialectos regionales del bengalí, segun la model card.
-- Manejo de "banglish", es decir, bengalí transcrito con caracteres latinos.
-- Asistencia en gramatica y aprendizaje del bengalí.
-- Escritura, lectura y discusion de poesia bengalí.
-- Capacidad de instrucciones conversacionales heredada de Qwen2.5-3B-Instruct.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Capacidades especiales (modo de razonamiento explicito, etiquetas think): no disponibles en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno en bengalí e inglés.
+- Comprension de dialectos regionales del bengalí y de "banglish" (transliteracion al alfabeto latino).
+- Apoyo a la gramatica bengalí: uso correcto, estructura de frases y aprendizaje del idioma.
+- Escritura, lectura y discusion de poesía bengalí.
+- Hereda del base tareas de razonamiento, matematicas basicas y generacion de codigo, sin que la model card las valide expresamente para el ajuste.
+- Compatible con endpoints y text-generation-inference segun los tags del Hub.
+- No se declaran capacidades de vision, audio, tool calling ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistente conversacional en bengalí para usuarios finales: el modelo responde en bengalí natural y maneja variantes escritas en caracteres latinos, adecuado para aplicaciones de chat dirigidas a hablantes de bengalí.
-- Atencion al cliente en bengalí: puede gestionar conversaciones multi-turno en un idioma poco cubierto por asistentes generalistas, siempre que la ventana de contexto se confirme a partir del modelo base (no verificada en esta ficha).
-- Correccion y ensenanza de gramatica bengalí: util como asistente educativo que explique estructuras de frase y uso correcto de formas verbales.
-- Composicion y analisis de poesia bengalí: generacion de versos y comentario literario, aprovechando el ajuste especifico declarado en la model card.
-- Normalizacion de banglish a bengalí estandar: transcripcion de mensajes escritos en alfabeto latino a escritura bengalí para pipelines de moderacion o indexacion.
-- Prototipado rapido de aplicaciones en el ecosistema Hugging Face: al ser un modelo transformers con safetensors y licencia Apache 2.0, se puede integrar en endpoints de text-generation-inference y en demos con la API de inferencia.
-- Investigacion sobre ajuste fino en idiomas de bajos recursos: sirve como referencia de un fine-tune (con Unsloth y TRL) de un modelo de 3B en 4 bits para un idioma de bajos recursos.
+- Asistente conversacional en bengalí: el modelo esta disenado para responder de forma natural a hablantes nativos, gestionando turnos conversacionales en bengalí estandar y en banglish, lo que resulta adecuado para aplicaciones de chat dirigidas al publico de Bangladesh o Bengala Occidental.
+- Correccion y aprendizaje de gramatica: estudiantes y hablantes no nativos pueden consultar dudas sobre construcciones gramaticales bengalíes y recibir explicaciones en el idioma; el ajuste especifico en gramatica bengalí reduce las respuestas erroneas tipicas de modelos generalistas.
+- Normalizacion de texto informal: convertir mensajes escritos en banglish a bengalí estandar o viceversa, util en plataformas de mensajeria donde los usuarios alternan ambos registros.
+- Creacion y comentario de poesía bengalí: generacion de versos, analisis de poemas y discusion literaria, aprovechando el ajuste especifico en este genero.
+- Atencion al cliente en pequenas empresas bengalíes: un desplegable de 3B parametros con licencia Apache 2.0 puede autoalojarse para responder FAQs en bengalí sin coste de API ni debertura de datos.
+- Procesamiento de dialectos en moderacion o analisis de contenido: clasificar o resumir mensajes en variantes regionales y banglish para equipos que gestionan comunidades en linea.
+- Uso como modelo base para nuevos experimentos de fine-tuning en bengalí: al estar fusionado en safetensors y con licencia permisiva, sirve como punto de partida barato para investigadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni evaluaciones especificas en bengali.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye mediciones de MMLU, HumanEval, GSM8K ni evaluaciones especificas en bengalí. Tampoco se detallan metricas comparativas frente a Qwen2.5-3B-Instruct u otros modelos. No deben asumirse mejoras medibles sin evaluacion propia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano de 3B parametros, la inferencia en fp16 requiere en torno a 6-8 GB de VRAM, y en cuantizacion de 4 bits aproximadamente 2-3 GB, pero son estimaciones no confirmadas por el autor.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cabria en RTX 3090/4090 y en GPUs de datacenter (A100, H100), pero no hay datos del autor.
-- GPU de consumo: previsiblemente si en GPUs de 8 GB o mas en cuantizacion, aunque no se declara.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y potencialmente vLLM o llama.cpp si se generan cuantizaciones GGUF, no publicadas en este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en FP16/BF16 (safetensors fusionado) aproximadamente 6,2 GB para pesos, por lo que se recomienda 8-12 GB considerando cache KV. En cuantizacion 8 bits, unos 3,5-4 GB; en 4 bits, unos 2-2,5 GB.
+- GPU recomendadas: A100 (40/80 GB) o H100 para servidores con concurrencia; RTX 3090/4090 (24 GB) sobran para inferencia en precision nativa; RTX 3060/4060 (8-12 GB) son adecuadas en 8 o 4 bits.
+- Cabe en GPU de consumo: si, en GPUs con 8 GB o mas en cuantizacion, y en 12-16 GB incluso en half precision.
+- Opciones de despliegue: transformers, text-generation-inference (tags del Hub), vLLM, llama.cpp u Ollama previa conversion a GGUF, y llama-cpp-python. El modelo es compatible con endpoints.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por tamano (3B denso) se esperan decenas de tokens por segundo en GPUs de consumo, pero no hay datos publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
 |---|---|---|---|---|---|
-| baral-ai-1.0-merged | 3,09B | no disponible | Apache 2.0 | Hugging Face (shimulbaral) | Fine-tune de Qwen2.5-3B-Instruct-bnb-4bit, enfocado a bengali |
-| Qwen2.5-3B-Instruct (modelo base) | 3,1B | 32.768 tokens (segun la ficha del modelo base) | Apache 2.0 (a confirmar en la ficha oficial) | Hugging Face | Multilingue generalista, sin enfoque especifico en bengali |
-| Modelos bengali especificos (p. ej., BERT-based o mT5 ajustados) | no disponible | no disponible | no disponible | no disponible | No se dispone de comparacion cuantitativa en la informacion proporcionada |
+| Baral AI 1.0 (este) | 3,09 B | No disponible | Bengalí-first, fine-tune de Qwen2.5-3B-Instruct | Apache 2.0 | Disponible en el Hub (336 descargas, 1 like) |
+| Qwen2.5-3B-Instruct (base) | ~3,09 B | 32 768 tokens (referencia del base; no confirmado en la model card) | Asistente multilingüe generalista | Apache 2.0 | Disponible |
+| Otros modelos bengalíes de ~3B | No disponible | No disponible | Asistentes bengalíes (existen alternativas tipo TigerLLM, no verificadas en la informacion) | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo publicados para establecer una comparativa cuantitativa.
+La comparativa directa se limita al base Qwen2.5-3B-Instruct: comparten arquitectura, tamano y licencia, por lo que la diferencia reside en el ajuste hacia bengalí y en la ausencia de datos de evaluacion publicados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al tratarse de un ajuste fino sobre un modelo generalista, pueden persistir sesgos del modelo base.
-- Riesgo de alucinacion: no evaluado; un modelo de 3B en 4 bits con fine-tuning frecuentemente incrementa el riesgo de respuestas inventadas, especialmente en contenidos culturales o gramaticales.
-- Limitaciones de contexto e idioma: la model card solo reclama bengali e ingles; los metadatos del Hub solo listan "en", lo que sugiere inconsistencia en la declaracion de idiomas. La longitud de contexto no se confirma en la ficha.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor no detalla condiciones adicionales ni datos de entrenamiento que puedan afectar a la reutilizacion.
-- Caveats para produccion: no se han publicado evaluaciones, datos de entrenamiento ni hiperparametros, por lo que no se recomienda su uso en produccion sin evaluacion propia. El tamano del repositorio (24,7 GB) sugiere artefactos intermedios que conviene revisar antes de la descarga. Las descargas (269) y likes (1) son bajos, indicativo de un modelo poco validado por la comunidad.
+- Sesgos: al tratarse de un fine-tune sobre Qwen2.5 sin documentar dataset, pueden persistir sesgos del modelo base, especialmente en temas culturales y politicos.
+- Alucinacion: un modelo de 3B parametros tiene riesgo relevante de alucinacion, y la model card no reporta evaluacion de fidelidad en bengalí; conviene acotar su uso a tareas conversacionales y de ayuda linguistica.
+- Cobertura de idiomas: aunque la model card describe un modelo bengalí-first, la metadata del Hub lista solo "en" en el campo "idiomas", lo que puede provocar que sistemas de enrutamiento automatico no lo detecten como bengalí.
+- Contexto: no se confirma la longitud de contexto efectiva del ajuste; las aplicaciones que necesiten ventanas grandes deberian validarla experimentalmente.
+- Licencia: Apache 2.0 permite uso comercial, pero el base Qwen2.5 tiene su propio aviso de licencia y politicas de uso aceptable que conviene revisar al desplegar en produccion.
+- Repositorio sobredimensionado: el tamano del repo (37,0 GB frente a ~6 GB de pesos en FP16) indica artefactos adicionales; verificar que los archivos descargados no incluyan checkpoints innecesarios.
+- Madurez: 336 descargas y 1 like; el modelo no cuenta con evaluacion independiente conocida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shimulbaral/baral-ai-1.0-merged
-- Sitio web en directo: https://baral-ai-pink.vercel.app
-- Modelo base: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-bnb-4bit
-- Informacion adicional (papers, blog, repositorio): no disponible en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/shimulbaral/baral-ai-1.0-merged
+- Web de demostracion: https://baral-ai-pink.vercel.app/
+- Modelo base de partida: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-bnb-4bit
+- Modelo base original: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Libreria Unsloth: https://github.com/unslothai/unsloth
+- Libreria TRL: https://github.com/huggingface/trl
+- No se han encontrado papers, blogs ni repos adicionales en la informacion proporcionada.

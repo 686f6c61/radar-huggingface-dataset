@@ -92,11 +92,5 @@
       "value": 9.49
     }
   ],
-  "sources": [
-    {
-      "title": "Gmail",
-      "url": "https://mail.google.com/",
-      "snippet": "Gmail is email that’s intuitive, efficient, and useful. 15 GB of storage, less spam, and mobile access."
-    }
-  ]
+  "sources": []
 }

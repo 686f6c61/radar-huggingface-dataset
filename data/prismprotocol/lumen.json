@@ -5,7 +5,7 @@
   "author": "prismprotocol",
   "url": "https://huggingface.co/prismprotocol/lumen",
   "created_at": "2026-12-30T23:24:45.000Z",
-  "updated_at": "2026-12-30T23:27:03.000Z",
+  "updated_at": "2026-12-31T00:03:42.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,13 +29,13 @@
     "license:mit",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 293744,
   "parameters_human": "293744",
-  "storage_bytes": 1492724,
-  "storage_human": "1 MB",
+  "storage_bytes": 1801113,
+  "storage_human": "2 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "prism-protocol/lumen",
+  "renamed_at": "2026-12-31T14:55:57.353Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,50 +2,51 @@
 
 ## Resumen
 
-DualMind-TKD-Agentic-1.7B-GGUF es la distribucion en formato GGUF de un modelo de lenguaje conversacional de 1.720.574.976 parametros (aproximadamente 1,7 mil millones), publicado por el usuario reaperdoesntknow en Hugging Face. El identificador interno del repositorio apunta a una base Qwen3, y la model card indica que el ajuste fino y la conversion a GGUF se realizaron con Unsloth. El objetivo declarado en el nombre es un modelo orientado a tareas agenticas ("Agentic") derivado de una linea bautizada como "DualMind-TKD".
+DualMind-TKD-Agentic-1.7B-GGUF es un modelo de lenguaje de 1.720.574.976 parametros (aproximadamente 1,7B) distribuido en formato GGUF por el usuario reaperdoesntknow. Segun la model card, se ha afinado y convertido a GGUF con Unsloth, y las etiquetas del repositorio lo vinculan a la familia Qwen3, a llama.cpp y a un uso orientado a agentes ("Agentic").
 
-Su relevancia practica radica en el formato y el tamano: al tratarse de un GGUF de 1,7B de parametros, es desplegable en hardware de consumo mediante llama.cpp y Ollama, con un repositorio de 8,7 GB que aloja las cuantizaciones Q4_K_M, Q6_K y Q8_0. El modelo se publica bajo la etiqueta de compatibilidad con endpoints y como modelo conversacional, con 4.195 descargas registradas en el momento de la consulta.
+El modelo se plantea como una opcion compacta para inferencia local con llama.cpp, con ficheros cuantizados Q4_K_M, Q6_K y Q8_0, lo que permite ejecutarlo en equipos de consumo. El repositorio acumula 4.427 descargas y el identificador incluye la referencia TKD, sin que la model card detalle el procedimiento de entrenamiento ni los datos utilizados.
 
-La informacion publicada por el autor es muy reducida: no se documentan licencia, idiomas, longitud de contexto, datos de entrenamiento ni resultados de benchmarks, por lo que buena parte de las especificaciones tecnicas de esta ficha figura como no disponible.
+Es relevante ahora porque los modelos de ~1,7B cuantizados en GGUF habilitan despliegues ligeros en portatiles y edge devices, y la etiqueta "endpoints_compatible" indica que puede servirse desde una API compatible. La informacion disponible es escasa: no consta informacion sobre licencia, idiomas, contexto ni benchmarks, que se indican como "no disponible" a lo largo de la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3 (según el tag `qwen3`; detalles de la arquitectura base no disponibles) |
-| Parametros totales | 1.720.574.976 (aproximadamente 1,7B) |
-| Parametros activos | No disponible (no se indica que sea un modelo MoE) |
+| Arquitectura | Transformer tipo Qwen3 (segun tag "qwen3"); detalles internos no disponibles |
+| Parametros totales | 1.720.574.976 (~1,7B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (ficheros GGUF publicados) |
-| Idiomas soportados | No disponibles |
+| Tipos de cuantizacion | GGUF Q4_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | GGUF (generado con llama.cpp mediante el flujo de Unsloth) |
+| Formato de pesos | GGUF (ficheros: DualMind-TKD-Agentic-1.7B.Q4_K_M.gguf, .Q6_K.gguf, .Q8_0.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no incluye una descripcion arquitectonica propia. Los metadatos y la model card permiten inferir que se trata de un transformer de la familia Qwen3 con 1.720.574.976 parametros totales, convertido a GGUF tras un ajuste fino realizado con Unsloth. La nomenclatura "DualMind-TKD-Agentic" sugiere un ajuste orientado a comportamiento agentico y conversacional, pero el autor no detalla que significa "DualMind", "TKD" ni el procedimiento concreto de entrenamiento.
+La model card no describe la arquitectura. El tag "qwen3" sugiere una base de la familia Qwen3, y el nombre "DualMind" apunta a un posible enfoque de dos modos de razonamiento, aunque no hay documentacion que lo confirme ni que detalle como se implementa. No se indican numero de capas, dimensiones de atencion, tipo de atencion ni si emplea mecanismos adicionales como decodificacion especulativa.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de tecnicas de alineacion como RLHF o DPO, ni posibles innovaciones tecnicas (atencion lineal, decodificacion especulativa, modos de razonamiento). La unica referencia tecnica explicita es el uso de Unsloth para el ajuste fino y la conversion a GGUF, y la recomendacion de emplear la flag `--jinja` en `llama-cli` o `llama-mtmd-cli`, lo que indica que la plantilla de chat del modelo depende del soporte de plantillas Jinja de llama.cpp.
+El entrenamiento solo se describe de forma generica: el modelo fue afinado y convertido a GGUF con Unsloth. No consta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF, DPO u otra tecnica de alineamiento. El sufijo "TKD" del nombre no se explica en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional de tipo chat, segun el pipeline y los tags del repositorio.
-- Comportamiento orientado a agentes y flujos multi-paso, segun el sufijo "Agentic" del nombre del modelo; no se documenta formalmente.
-- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`).
-- Ejecucion local via llama.cpp y ecosistema GGUF (Ollama, LM Studio y similares).
-- Posible soporte multimodal por la referencia a `llama-mtmd-cli` en la model card, pero el repositorio solo publica ficheros GGUF de texto y no lo confirma.
-- Soporte de tool calling / function calling: no documentado.
-- Capacidades multilingues: no documentadas.
-- Modos especiales (thinking, vision, audio): no documentados.
+- Generacion de texto conversacional: el tag "conversational" indica uso orientado a dialogo.
+- Uso como agente: el nombre incluye "Agentic", aunque no se detalla el soporte de tool calling ni de razonamiento multi-paso.
+- Ejecucion con plantilla de chat Jinja mediante el flag `--jinja` de llama.cpp.
+- Inferencia local con llama.cpp: los tres ficheros GGUF permiten diferentes compromisos de tamano y calidad.
+- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere despliegue via API.
+- Capacidades multilingues: no disponibles.
+- Modo de razonamiento o "thinking": no disponible.
+- Vision y audio: no disponibles (la model card menciona llama-mtmd-cli como ejemplo generico para modelos multimodales, pero no afirma que este modelo lo sea).
 
 ## Casos de uso
 
-- Chat local en portatil o equipo de escritorio: con 1,7B de parametros y cuantizacion Q4_K_M, el modelo cabe en GPU de consumo o incluso en CPU con RAM suficiente, lo que permite prototipar asistentes conversacionales sin conexion a la nube.
-- Agentes ligeros embebidos en aplicaciones de escritorio: el sufijo "Agentic" y la compatibilidad con endpoints de inferencia permiten integrarlo como motor de decision en asistentes de escritorio o herramientas CLI que necesitan ejecucion local y barata.
-- Prototipado de pipelines con llama.cpp: la disponibilidad de tres cuantizaciones (Q4_K_M, Q6_K, Q8_0) permite comparar calidad frente a consumo de memoria antes de fijar un despliegue definitivo.
-- Integracion en dispositivos con recursos limitados: al ser un GGUF de 1,7B, es candidato para entornos de Raspberry Pi 5 con RAM suficiente o mini-PC con CPU y sin GPU dedicada, siempre que el usuario valide el rendimiento real.
-- Evaluacion comparativa de cuantizaciones: util como bancada para medir degradacion de calidad entre Q4_K_M, Q6_K y Q8_0 en tareas conversacionales y agenticas.
-- Filtrado o clasificacion conversacional previa: modelo de bajo coste para tareas auxiliares (reformulacion, extraccion de intenciones, generacion de prompts breves) dentro de un sistema mayor que delegue el razonamiento en modelos mas grandes.
+- Inferencia local en portatil: con el fichero Q4_K_M el modelo se ejecuta con llama.cpp en CPU o en GPU integrada, adecuado para pruebas y prototipos sin infraestructura en la nube.
+- Asistente conversacional ligero: el tag "conversational" permite integrarlo en un chat de consola o en una interfaz web local usando `llama-cli` con plantilla Jinja.
+- Prototipado de agentes: la denominacion "Agentic" lo hace candidato para experimentar con bucles de razonamiento y llamadas a herramientas, aunque el soporte real de tool calling debe verificarse.
+- Despliegue en edge devices: al ser un modelo de ~1,7B cuantizado puede ejecutarse en dispositivos con poca VRAM o solo CPU, escenario donde modelos de 7B o mayores no caben.
+- Servidor de endpoints compatibles: usando el tag "endpoints_compatible" puede exponerse a traves de un servidor tipo llama-server para integrarlo en aplicaciones existentes.
+- Evaluacion comparativa de cuantizaciones: los ficheros Q4_K_M, Q6_K y Q8_0 permiten medir el impacto de la cuantizacion en calidad y velocidad en un mismo modelo.
+- Filtrado o generacion de texto de bajo coste: util en pipelines donde la latencia y el coste por token son criticos y no se requiere razonamiento complejo.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, segun cuantizacion y tamano de contexto:
-  - Q4_K_M: aproximadamente 1,0-1,3 GB de pesos mas la KV cache.
-  - Q6_K: aproximadamente 1,4-1,6 GB de pesos mas la KV cache.
-  - Q8_0: aproximadamente 1,8-2,0 GB de pesos mas la KV cache.
-  - Las cifras son estimaciones a partir del tamano de parametros; la KV cache depende de la longitud de contexto, que no esta documentada.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM (RTX 3050, RTX 4060, RTX 4090 con margen amplio), aunque por su tamano tambien es viable en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de 4 GB o mas; con Q4_K_M tambien puede ejecutarse en CPU con 4-8 GB de RAM disponible.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf reaperdoesntknow/DualMind-TKD-Agentic-1.7B-GGUF --jinja`), llama-mtmd-cli, Ollama, LM Studio y cualquier runtime compatible con GGUF; vLLM y TGI requeririan pesos safetensors no publicados en este repositorio.
-- Latencia y throughput: no disponibles en la informacion publicada.
+- VRAM estimada: el repositorio de 8,7 GB contiene los tres ficheros GGUF. El Q4_K_M ocupa previsiblemente alrededor de 1 GB, el Q6_K aproximadamente 1,4 GB y el Q8_0 alrededor de 1,8 GB; estas cifras son estimaciones por el numero de parametros y no un dato publicado.
+- GPU recomendadas: cualquier GPU consumer reciente con al menos 4 GB de VRAM (por ejemplo RTX 3060, RTX 4060, RTX 4090) permite cargar el modelo completo en Q8_0. En GPUs de datacenter como A100 o H100 cabe holgadamente, aunque no es su caso de uso tipico.
+- Cabe en consumer GPU: si, con ficheros Q4_K_M o Q6_K incluso en GPUs de gama de entrada; en Q8_0 requiere entorno a 2-4 GB de VRAM.
+- CPU: ejecutable en CPU con llama.cpp, con velocidad de generacion reducida.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf reaperdoesntknow/DualMind-TKD-Agentic-1.7B-GGUF --jinja`), servidor llama-server, Ollama (importando el GGUF), y cualquier runtime compatible con GGUF; el tag "endpoints_compatible" indica soporte de API.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DualMind-TKD-Agentic-1.7B-GGUF | 1,72B | No disponible | GGUF | No disponible | No disponible |
-| Qwen3-1.7B (modelo base probable) | 1,7B | No disponible en esta ficha | Safetensors y GGUF | Segun el proyecto Qwen | No disponible |
-| Llama 3.2 1B Instruct | 1,2B | 128K tokens | Safetensors y GGUF | Llama 3.2 Community License | Publicado por el autor |
-| Gemma 2 2B Instruct | 2,6B | 8K tokens | Safetensors y GGUF | Gemma Terms of Use | Publicado por el autor |
+| DualMind-TKD-Agentic-1.7B-GGUF | ~1,7B | No disponible | No disponible | No disponible | GGUF en Hugging Face |
+| Qwen3 sin especificar version base (familia) | Segun version | No disponible | No disponible | No disponible | Publica en Hugging Face |
+| Llama-3.2-1B / 3B | 1.240M / 3.210M | Hasta 128K segun version, no verificado aqui | No disponible | Licencia Llama | Publica en Hugging Face |
+| Gemma 2 2B | ~2,6B | No disponible | No disponible | Gemma Terms of Use | Publica en Hugging Face |
 
-La comparativa se ofrece solo como referencia estructural: en la informacion disponible no hay datos verificables sobre la licencia, el contexto ni el rendimiento de este modelo mas alla del tamano de pesos y de la base Qwen3 inferida.
+La comparacion se limita a parametros y disponibilidad porque el repositorio no publica datos de rendimiento ni licencia. Cualquier conclusion sobre calidad frente a los modelos citados queda pendiente de evaluacion independiente.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: al no estar declarada, no es seguro asumir un uso comercial; hay que contactar con el autor o consultar la legislacion aplicable sobre modelos derivados de Qwen3.
-- Sin datos de sesgos ni de alineacion publicados: el riesgo de sesgos y de alucinacion no ha sido evaluado por el autor.
-- Riesgo de alucinacion propio de un modelo de 1,7B: para tareas de razonamiento complejo o generacion de codigo en produccion conviene combinarlo con validacion externa.
-- Contexto no documentado: cualquier caso de uso que exija ventanas largas requiere verificar experimentalmente la longitud soportada y el comportamiento del modelo fuera de la misma.
-- Idiomas no documentados: aunque la base Qwen3 tiene buen soporte de ingles y chino, no hay garantia de calidad en castellano ni en otros idiomas.
-- Comportamiento "agentico" no verificado: el sufijo del nombre no viene acompanado de evaluaciones de tool calling ni de tareas multi-paso.
-- Repositorio con muy pocos datos de soporte: 4.195 descargas y 1 like sugieren una adopcion limitada y poco feedback comunitario.
-- Compatibilidad con `--jinja`: usar llama.cpp sin esa flag puede producir resultados incorrectos al no aplicarse correctamente la plantilla de chat.
+- Sesgos conocidos: no disponibles; no hay documentacion sobre el dataset ni sobre evaluaciones de sesgo.
+- Riesgo de alucinacion: no cuantificado, pero en un modelo de 1,7B es esperable un riesgo elevado en tareas de razonamiento complejo o conocimiento factual.
+- Contexto: no se indica la longitud de ventana, lo que impide planificar casos de uso con entradas largas.
+- Idiomas: no se indica el soporte multilingue; no debe asumirse espanol como idioma de calidad.
+- Licencia: no disponible. Antes de uso comercial es imprescindible confirmar con el autor, ya que no se define terminos y la base Qwen3 habitualmente tiene su propia licencia que debe respetarse.
+- Madurez del repositorio: creado en julio de 2026 y con un solo like frente a 4.427 descargas; el autor no documenta el metodo de entrenamiento ni publica benchmarks.
+- Nombre "DualMind" y sufijo "TKD": indican una posible combinacion de modos o tecnicas, pero sin documentacion no puede resolverse que comportamiento activarlas ni si es fiable.
+- Produccion: no hay informes de throughput, pruebas de estres, ni verificado soporte real de tool calling; para agentes en produccion se deberia validar con pruebas propias.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/reaperdoesntknow/DualMind-TKD-Agentic-1.7B-GGUF
-- Unsloth: https://github.com/unslothai/unsloth
+- Hugging Face: https://huggingface.co/reaperdoesntknow/DualMind-TKD-Agentic-1.7B-GGUF
+- Unsloth (mencionado en la model card): https://github.com/unslothai/unsloth
+- llama.cpp (runtime recomendado por la model card): no se incluye enlace explicito en la informacion proporcionada
+- Paper, blog o demo: no disponibles

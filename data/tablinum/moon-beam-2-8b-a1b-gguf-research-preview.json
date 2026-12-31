@@ -5,7 +5,7 @@
   "author": "tablinum",
   "url": "https://huggingface.co/tablinum/Moon-Beam-2-8B-A1B-GGUF-Research-Preview",
   "created_at": "2026-11-29T06:58:32.000Z",
-  "updated_at": "2026-12-26T06:39:46.000Z",
+  "updated_at": "2026-12-31T15:27:07.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 4,
+  "likes": 5,
   "downloads_30d": 40540,
   "trending_score": 0,
   "parameters": 7893392800,
@@ -54,5 +54,21 @@
   "renamed_to": "tablinum/Moon-Beam-2-8B-A1B-GGUF-Research",
   "renamed_at": "2026-12-03T22:21:13.996Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "From Comic-Con to Amazon: Fan conventions and digital platforms",
+      "url": "https://oadoi.org/10.1177/14614448231165289",
+      "snippet": "Informed by research on fan conventions, media industries, and the platformization of cultural production, this analysis of the online …"
+    },
+    {
+      "title": "From Comic-Con to Amazon: Fan conventions and digital platforms",
+      "url": "https://www.researchgate.net/publication/370587179_From_Comic-Con_to_Amazon_Fan_conventions_and_digital_platforms",
+      "snippet": "Dec 1, 2024 · Informed by research on fan conventions, media industries, and the platformization of cultural production, this analysis …"
+    },
+    {
+      "title": "The Tribes of Comic-Con: Continuity and Change in the Twenty-First ...",
+      "url": "https://academic.oup.com/mississippi-scholarship-online/book/42693/chapter/360662158",
+      "snippet": "Jul 29, 2021 · It draws on interviews, economic research, convention demographics, and social media analysis to show how various …"
+    }
+  ]
 }

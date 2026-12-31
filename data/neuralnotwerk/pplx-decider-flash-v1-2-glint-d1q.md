@@ -2,105 +2,99 @@
 
 ## Resumen
 
-`pplx-decider-flash-v1.2-Glint-d1q` es una version cuantizada a 8 bits del modelo de decision `perplexity-ai/pplx-decider-flash-v1.2` de Perplexity AI, publicada por el usuario NeuralNotwerk. No es un modelo de proposito general: es un modelo de clasificacion y decision disenado para responder preguntas tipadas (`noul`, `choice`, `score`) sobre un estado, y esta empaquetado en el formato propietario `d1q` del Glint Decision Server (`gds`), un servidor escrito en Rust que ejecuta el modelo sobre matrices enteras en GPUs Intel, AMD, NVIDIA o en CPU.
+`pplx-decider-flash-v1.2-Glint-d1q` es una conversión cuantizada del modelo base `perplexity-ai/pplx-decider-flash-v1.2` de Perplexity AI, publicada por el usuario NeuralNotwerk. No es un modelo nuevo ni un ajuste fino: es un paquete de pesos re-codificados en los formatos propietarios `d1q` (enteros y coma flotante de baja precisión) que consume el Glint Decision Server (`gds`), un servidor ligero orientado a responder preguntas tipadas (`noul`, `choice`, `score`) sobre un estado dado.
 
-La relevancia practica de esta ficha radica en que documenta un caso de cuantizacion post-entrenamiento agresiva (W8A8) con GPTQ sobre un modelo de decision, con una evaluacion de deriva numerica frente al original en float32 medida en varias tarjetas y backends. El repo ocupa 6,8 GB e incluye el fichero de pesos cuantizado (6,1 GB), el tower de vision sin cuantizar y los ficheros de release del modelo original.
+El interés practico de esta publicacion esta en el empaquetado: incluye 200 matrices del modelo de lenguaje (almacenadas como 208 capas lineales) re-codificadas en formatos de 8 y 4 bits, calibradas con GPTQ sobre estadisticas de activacion de peticiones reales, y deja el torre de vision sin cuantizar. El repositorio ofrece una matriz comparativa de precision, tamano, portabilidad por backend (CPU, SYCL, HIP, CUDA, Vulkan, Metal, NPU Rockchip) y fidelidad frente al modelo en float32.
 
-Conviene subrayar que el modelo solo funciona dentro de Glint: no es un checkpoint de `transformers` ni se carga con vLLM, llama.cpp u Ollama.
+Es relevante ahora porque permite ejecutar un modelo de decision de gran tamano en hardware de matriz entera de Intel, AMD y NVIDIA, o en CPU, con ficheros de 4,35 a 6,13 GB, aunque el propio autor marca varias de las variantes de 4 bits como fuera de sus limites de tolerancia. El modelo solo funciona dentro de Glint.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; la model card menciona proyecciones de atencion, gated-delta-net y feed-forward, lo que apunta a una arquitectura hibrida con capas de atencion y capas de estado (gated delta net) |
-| Parametros totales | No disponible (el repo pesa 6,8 GB; el fichero cuantizado 6,1 GB) |
+| Arquitectura | No disponible en la informacion proporcionada (el modelo base incluye torre de vision, proyector, capas de atencion y bloques `gdn_in`/`gdn_out`; no se detalla el tipo de transformer) |
+| Parametros totales | No disponible |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W8A8 (pesos de 8 bits y activaciones de 8 bits) en formato `d1q`; GPTQ por codigo de peso; el tower de vision no se cuantiza |
+| Tipos de cuantizacion | w8a8 (int8 x int8), w4a8 (int4 x int8), int4 mixto (secciones criticas en int8), int4-all (todo int4), FP8 E4M3 con una escala por fila, MXFP8 (E4M3 con escala potencia de dos cada 32 elementos) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `d1q.safetensors` (formato propietario de Glint Decision Server) y `vision.safetensors` en precision original |
+| Formato de pesos | safetensors en formatos `d1q` (enteros y float de baja precision); vision en safetensors sin cuantizar; carpeta `release/` con los ficheros originales que lee `gds` |
+
+Tamano del repositorio completo: 55,5 GB. Tamano por fichero: 4,35 GB (w4a8 e int4-all), 5,80 GB (int4 mixto), 6,13 GB (w8a8 y fp8).
 
 ## Arquitectura y entrenamiento
 
-La model card describe que se cuantizan a enteros las proyecciones de atencion, gated-delta-net y feed-forward de todas las capas, mientras que permanecen en coma flotante el embedding, la matriz de codigos de respuesta, las normalizaciones, la convolucion, las puertas de decaimiento y escritura del gated delta net, los productos de atencion y toda la parte de vision. En total, 200 matrices del modelo de lenguaje, almacenadas como 208 lineales enteras, se recodifican a codigos enteros de 8 bits.
+La informacion disponible describe unicamente el proceso de cuantizacion, no la arquitectura interna del modelo base. Todos los ficheros estan calibrados: GPTQ resolvio cada codigo de peso contra estadisticas de activacion procedentes de peticiones reales, y las escalas de peso se obtuvieron mediante busqueda sobre esas mismas estadisticas, sin redondeo directo. En los ficheros enteros se aplica un factor de paso calibrado por matriz para las entradas; en los ficheros de coma flotante el paso de cada fila se toma en tiempo de ejecucion de su valor maximo, y los pesos se resolvieron contando con el ruido que esto introduce.
 
-Cada codigo se resolvio con GPTQ usando estadisticas de activacion de 245 peticiones de decision reales (705 preguntas, 321.170 tokens). La card afirma explicitamente que ningun peso se redondeo. El modelo base se tomo de la revision `perplexity-ai/pplx-decider-flash-v1.2@281b36bf3a1107754a1c9ad5ae30851ac83579c3`, ejecutada bajo `transformers` 5.17.0 y `torch` 2.11.0 (no la 2.14.0 que fija el original). No se indica en la informacion disponible el numero de tokens de preentrenamiento del modelo base, su composicion de dataset ni si hubo RLHF o DPO.
+La cuantizacion afecta a 200 matrices del modelo de lenguaje (208 lineas lineales). El torre de vision y su proyector se copian byte a byte del original, sin cuantizar. La variante `int4` reserva el 81 % del trabajo de multiplicacion y el 50 % del fichero a int8 x int8, dejando int4 x int4 solo en el 19 % del computo (salidas feed-forward de L21 a L30 y entradas feed-forward de L22 a L30); el resto de capas (`gdn_in`, `gdn_out`, atencion de entrada y salida) permanece en 8 bits. No se indican datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion y decision tipada mediante tres tipos de pregunta: `noul` (respuesta si/no con probabilidad), `choice` (seleccion entre opciones) y `score` (puntuacion de niveles).
-- Respuesta sobre un estado o contexto aportado en la peticion, no generacion libre de texto.
-- Soporte de imagenes: el tower de vision y su proyector se incluyen sin cuantizar; requiere arrancar `gds` con `--vision`, y sin esa bandera las peticiones con imagenes se rechazan.
-- Inferencia sobre matrices enteras en GPU Intel (SYCL), AMD (HIP), NVIDIA (CUDA) y Vulkan, ademas de backend CPU.
-- API HTTP: `POST /v1/systemone`.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, modo thinking ni audio.
+- Clasificacion de texto: el pipeline declarado es `text-classification`.
+- Resolucion de preguntas tipadas sobre un estado: `noul`, `choice` y `score`, segun la descripcion del Glint Decision Server.
+- Uso como modelo de decision dentro de la arquitectura cliente-servidor de Glint; no esta pensado para generar texto libre.
+- Procesamiento de imagenes: disponible solo si se carga `pplx-decider-flash-v1.2.vision.safetensors`, que contiene la torre de vision y el proyector originales sin cuantizar.
+- Ejecucion en backends de matriz entera: CPU, SYCL (Intel), HIP (AMD), CUDA (NVIDIA hasta Ada, y Blackwell con formatos nativos), Vulkan (Intel, AMD, NVIDIA), Metal (Apple) y NPU Rockchip RK3588.
+- Soporte de tool calling, agentes, razonamiento multi-paso, modo thinking, audio y capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Enrutado y moderacion con umbral calibrado: el tipo `noul` devuelve una probabilidad que permite aplicar un umbral 0,5; la evaluacion del autor mide precisamente cuantas decisiones cruzan ese umbral respecto al modelo en float32 (entre 0 y 2 de 236 respuestas en las tarjetas), lo que lo hace apto para gates de decision con control de deriva.
-- Seleccion entre opciones en pipelines de clasificacion: el tipo `choice` sirve para escoger entre 11 y 23 opciones; la card advierte de que en ese rango se observo la mayor deriva (hasta 0,177 en el peor caso), por lo que conviene usarlo con opciones menos numerosas o validando el margen.
-- Puntuacion de estados con imagenes: con `--vision` activo se pueden enviar peticiones con fotografias; en las 23 peticiones con imagenes evaluadas (117 respuestas) no se cambio ninguna decision en 6 ejecuciones, con diferencia media de 0,0046 a 0,0055.
-- Despliegue en hardware heterogeneo sin GPU NVIDIA: los backends SYCL, HIP y Vulkan permiten ejecutar el mismo fichero en Arc Pro B70 y Radeon R9700 con 2.516 a 6.602 tokens por segundo, util en entornos donde CUDA no esta disponible.
-- Servicio de baja latencia en CPU: con 12 hilos de un EPYC 7532 se midieron 59 tokens por segundo, suficiente para decisiones por lotes o entornos de desarrollo sin acelerador.
-- Auditoria de cuantizacion en produccion: el propio `RECIPE.md` y las tablas de deriva permiten reproducir la conversion GPTQ y comparar el comportamiento del build entero frente al original en float32 antes de sustituirlo.
+- Enrutado de decisiones con preguntas tipadas: el modelo responde a consultas `choice`, `score` y `noul` sobre un estado, lo que permite construir clasificadores de intencion o selectores de accion dentro del Glint Decision Server sin generar texto libre.
+- Despliegue en servidores sin GPU dedicada: la variante w8a8 corre en CPU a 59 tokens/s en la medicion del autor, suficiente para tareas de clasificacion de baja concurrencia en entornos donde no hay acelerador.
+- Inferencia de alto rendimiento en GPU de matriz entera: con w8a8 nativo se miden 8.266 tokens/s en CUDA hasta Ada, 6.602 en HIP y 3.804 en SYCL, cifras adecuadas para servir decisiones en linea con latencia baja.
+- Integracion en equipos con GPU Intel o AMD: las variantes w8a8 y fp8 son nativas en SYCL y HIP respectivamente (2.516 y 2.636 tokens/s en Vulkan Intel/AMD), lo que evita depender del ecosistema CUDA.
+- Clasificacion de documentos con componente visual: cargando la torre de vision sin cuantizar se pueden incorporar imagenes al estado evaluado, manteniendo la precision original en la parte visual.
+- Despliegue en borde con NPU Rockchip RK3588: el repositorio documenta ejecucion nativa en esa NPU, aunque marcada como no probada; es una via para clasificacion local en dispositivos embebidos.
+- Evaluacion de compromiso precision/tamano: los ficheros de 4,35 GB (w4a8, int4-all) permiten reducir el espacio en disco un 29 % respecto a w8a8, a costa de una degradacion documentada, util para entornos con memoria limitada que acepten ese intercambio.
+- Portabilidad multiplataforma con Vulkan: las variantes w8a8 y fp8 se ejecutan mediante shader aritmetico en Vulkan sobre Intel, AMD y NVIDIA (2.516 a 2.790 tokens/s), lo que simplifica un despliegue unico en flotas heterogeneas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval, GSM8K ni similares). La model card solo publica medidas de deriva frente al modelo original en float32 y de velocidad.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card si aporta una metrica de fidelidad propia: el numero de respuestas cambiadas de 236 y la distancia media, percentil 99 y maxima frente al modelo en float32, por fichero y por backend.
 
-Deriva frente al original (236 respuestas reales retenidas, 79 peticiones, 219.863 tokens):
+| Fichero | Tamano | Peor ejecucion: media / p99 / max | Respuestas cambiadas de 236 | Estado |
+|---|---|---|---|---|
+| w8a8 (int8 x int8) | 6,13 GB | 0,0085 / 0,067 / 0,074 | 2 (0,8 %) | Aceptado |
+| w4a8 (int4 x int8) | 4,35 GB | 0,0205 / 0,121 / 0,163 | 7 (3,0 %) | Fuera de limites |
+| int4 (mixto int4/int8) | 5,80 GB | 0,0120 / 0,079 / 0,102 | 2 (0,8 %) | Fuera de limites |
+| int4-all (todo int4) | 4,35 GB | 0,1237 / 0,544 / 0,548 | 32 (13,6 %) | Fuera de limites; no recomendado |
+| fp8 (E4M3) | 6,13 GB | 0,0104 / 0,058 / 0,062 | 0 (0,0 %) | Aceptado |
 
-| Ejecucion | Respuestas | Diferencia media | Percentil 99 | Maxima | Decisiones cambiadas |
-|---|---|---|---|---|---|
-| Glint, CPU (muestra) | 60 | 0,0073 | 0,054 | 0,054 | 0 (0,0 %) |
-| Arc Pro B70, SYCL | 236 | 0,0085 | 0,067 | 0,074 | 2 (0,8 %) |
-| Arc Pro B70, Vulkan | 236 | 0,0079 | 0,044 | 0,061 | 2 (0,8 %) |
-| Radeon R9700, HIP | 236 | 0,0070 | 0,037 | 0,051 | 0 (0,0 %) |
-| Radeon R9700, Vulkan | 236 | 0,0077 | 0,046 | 0,059 | 1 (0,4 %) |
-| RTX 4090, CUDA | 236 | 0,0080 | 0,051 | 0,074 | 1 (0,4 %) |
-| RTX 4090, Vulkan | 236 | 0,0079 | 0,045 | 0,072 | 0 (0,0 %) |
-| Simulacion entera exacta (muestra) | 60 | 0,0090 | 0,062 | 0,062 | 3 (5,0 %) |
-
-Velocidad en tarjetas, una peticion a la vez (tokens por segundo):
-
-| Plataforma | Backend | Tokens/s |
-|---|---|---|
-| RTX 4090 | CUDA | 8.266 |
-| Radeon R9700 | HIP | 6.602 |
-| Arc Pro B70 | SYCL | 3.804 |
-| RTX 4090 | Vulkan | 2.790 |
-| Radeon R9700 | Vulkan | 2.636 |
-| Arc Pro B70 | Vulkan | 2.516 |
-| CPU, 12 hilos EPYC 7532 | CPU | 59 |
+Rendimiento medido en w8a8 por backend: CPU 59 tokens/s (no juzgado), SYCL 3.804 tokens/s (2 cambiadas), HIP 6.602 tokens/s (0 cambiadas), CUDA hasta Ada 8.266 tokens/s (1 cambiada), Vulkan Intel 2.516 tokens/s (2 cambiadas), Vulkan AMD 2.636 tokens/s (1 cambiada), Vulkan NVIDIA 2.790 tokens/s (0 cambiadas). En int4 nativo por SYCL: 2 cambiadas. El resto de combinaciones de backend y fichero aparecen como no probadas en la tabla.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero de pesos W8A8 ocupa 6,1 GB y el de vision se suma aparte; el repo completo son 6,8 GB. No se publica el pico de memoria durante la inferencia.
-- GPU probadas por el autor: RTX 4090 (CUDA y Vulkan), Radeon R9700 (HIP y Vulkan) y Arc Pro B70 (SYCL y Vulkan). No hay datos para A100 ni H100.
-- Cabe en GPU de consumo: si, la RTX 4090 es una de las tarjetas validadas y la mas rapida del conjunto con 8.266 tokens/s.
-- Despliegue: exclusivamente mediante Glint Decision Server (`gds`), compilado con `cargo build --release` y `make -C kernels/cpu`; los backends de dispositivo se construyen desde `kernels/<nombre>/`. No hay soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 59 tokens/s en CPU de 12 hilos y entre 2.516 y 8.266 tokens/s en GPU, siempre con una peticion a la vez.
+- VRAM estimada: no se publica un desglose por VRAM; el tamano en disco de los pesos va de 4,35 GB (w4a8 e int4-all) a 6,13 GB (w8a8 y fp8), cifra que sirve como cota inferior de memoria para los pesos.
+- GPU recomendadas: NVIDIA con CUDA hasta Ada para w8a8/int4 nativos; NVIDIA Blackwell para formatos nativos (incluido NVFP4, nunca probado por el autor); AMD con HIP (w8a8 nativo, FP8 nativo); Intel con SYCL (w8a8 nativo); Apple con Metal; NPU Rockchip RK3588.
+- Cabe en GPU de consumo: no se especifica que modelos concretos. Los tamanos de 4,35 a 6,13 GB de pesos son compatibles con tarjetas de 8 a 12 GB si se anaden activaciones y el resto del runtime, dato no confirmado por el autor.
+- Opciones de despliegue: exclusivamente el Glint Decision Server (`gds`), disponible en https://github.com/NeuralNotwerk/Glint-Decision-Server. La model card indica que el modelo "solo funciona en Glint". No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: en w8a8, 8.266 tokens/s en CUDA hasta Ada, 6.602 en HIP, 3.804 en SYCL, 2.790 en Vulkan NVIDIA, 2.636 en Vulkan AMD, 2.516 en Vulkan Intel y 59 en CPU. Latencia en milisegundos no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia interna, la unica alternativa documentada es el modelo sin cuantizar `perplexity-ai/pplx-decider-flash-v1.2` en float32, frente al cual este build presenta una diferencia media de 0,0070 a 0,0085 y entre 0 y 2 decisiones cambiadas de 236 en las tarjetas.
+| Modelo | Tipo | Tamano | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `perplexity-ai/pplx-decider-flash-v1.2` (original) | Modelo de decision de Perplexity AI | No disponible | No disponible | No disponible en la informacion | Hugging Face |
+| `pplx-decider-flash-v1.2-Glint-d1q` (este) | Conversion cuantizada en formatos `d1q` | 4,35-6,13 GB por fichero (repo 55,5 GB) | No disponible | Apache 2.0 | Hugging Face; requiere Glint Decision Server |
+
+No se han identificado en la informacion proporcionada otros modelos comparables de la misma categoria (modelos de decision cuantizados para servidor dedicado).
 
 ## Limitaciones y advertencias
 
-- Solo se ejecuta en Glint Decision Server; no es un checkpoint portable a otros runtimes.
-- La calibracion GPTQ se hizo solo con peticiones de texto; las filas de imagen son una comprobacion posterior con imagenes sinteticas y una fotografia real, no parte del conjunto de calibracion.
-- El autor declara que no midio la calidad de las respuestas del modelo original, solo la distancia de este fichero respecto a el.
-- Se incumplen los limites propios del autor en 2 de 6 ejecuciones con 40 peticiones `score` inventadas: 3 de 120 decisiones cambiadas (2,5 % frente al limite del 2 %) en Vulkan sobre Arc B70 y en HIP sobre R9700.
-- La mayor deriva aparece en `choice` con 11 a 23 opciones: hasta 0,177 de diferencia maxima y 2 de 60 respuestas cambiadas (3,3 %) en el peor caso, con HIP sobre R9700.
-- Diferencias de ultimo bit en coma flotante alteran los codigos de activacion: dos ejecuciones correctas del mismo fichero (CPU y simulacion) difieren en media 0,0079 y hasta 0,058 en 60 respuestas.
-- Muestras insuficientes para juzgar contra los limites: la muestra de CPU de las peticiones retenidas (60 respuestas) y las 30 peticiones `choice` inventadas (60 respuestas).
-- Sin `--vision` en el arranque, cualquier peticion con imagenes se rechaza.
-- No hay informacion sobre sesgos, idiomas soportados, riesgo de alucinacion ni contexto maximo; al tratarse de un modelo de decision tipada, el riesgo de generacion libre es bajo, pero la deriva de umbrales debe validarse en el dominio propio.
-- Licencia Apache 2.0, permisiva para uso comercial, con las obligaciones habituales de atribucion.
+- Restriccion de runtime: los pesos solo se cargan en el Glint Decision Server; no son intercambiables con pilas habituales de inferencia.
+- Fidelidad documentada: w4a8, int4 mixto e int4-all estan marcados explicitamente como "fuera de nuestros limites" por el autor; int4-all cambia 32 de 236 respuestas (13,6 %) y aparece como "no recomendado".
+- Cobertura de pruebas desigual: muchas combinaciones de backend y formato estan sin probar (Blackwell, Metal, NPU RK3588, varios casos de Vulkan e HIP). NVFP4 es nativo solo en Blackwell y el autor declara no haberlo ejecutado nunca alli.
+- El torre de vision no esta cuantizada: los ficheros de vision mantienen los bytes originales, por lo que el ahorro de memoria no se aplica a esa parte.
+- Idiomas no declarados: los campos de idioma figuran como no disponibles, por lo que no hay garantia de cobertura multilingue.
+- Uso en produccion: los datos de fidelidad proceden de 236 respuestas en la peor ejecucion, una muestra pequena; conviene validar en el dominio concreto antes de desplegar.
+- Sesgos y riesgo de alucinacion: no se documentan sesgos en la informacion disponible; al ser un modelo de clasificacion y decision, el riesgo principal es la clasificacion erronea, no la generacion de texto.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta; es una publicacion de terceros sobre un modelo de Perplexity AI, no oficial del autor original.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/NeuralNotwerk/pplx-decider-flash-v1.2-Glint-d1q
+- Repositorio en Hugging Face: https://huggingface.co/NeuralNotwerk/pplx-decider-flash-v1.2-Glint-d1q
 - Modelo base: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.2
-- Repositorio del servidor: https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Glint Decision Server (`gds`): https://github.com/NeuralNotwerk/Glint-Decision-Server
+- Receta de conversion: `RECIPE.md` dentro del repositorio
+- Paper, blog y demo: no disponibles en la informacion proporcionada

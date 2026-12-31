@@ -2,98 +2,97 @@
 
 ## Resumen
 
-BoltzGen inversefolding (BoltzIF) es el modulo de inverso de plegamiento (*inverse folding*) del sistema BoltzGen para diseno de binders biomoleculares, publicado como implementacion no oficial por el equipo OFoldX bajo el identificador `oteam/boltzgen-inversefolding`. Su funcion es asignar una secuencia de aminoacidos sobre un esqueleto proteico ya generado, es decir, rediseñar la secuencia de una estructura tridimensional condicionada por la geometria molecular. Con 3.069 millones de parametros de representacion y un total de 3.074.900 pesos en el Hub, es un componente especializado y ligero dentro de la familia BoltzGen, cuyo generador de estructuras ronda los 136 y 482 millones de parametros.
+BoltzGen inversefolding (BoltzIF) es el modelo de plegamiento inverso (*inverse folding*) asociado a BoltzGen, un sistema de diseño de binders biomoleculares (proteinas y peptidos) que genera de forma conjunta secuencia y estructura. Este repositorio concreto, publicado por el equipo OFoldX bajo el identificador `oteam/boltzgen-inversefolding`, contiene únicamente el módulo de inverse folding: un modelo estructura-condicionado que rediseña la secuencia sobre un esqueleto proteico ya generado.
 
-El modelo resuelve un paso concreto del flujo de diseno de proteinas: tras generar un backbone con el denoiser de difusion, es necesario decidir que secuencia adopta esa geometria para que sea plegable y funcional. BoltzIF actua como decodificador grafico sobre la estructura, y en el pipeline completo se usa por defecto en el protocolo `protein-small_molecule` (mientras que el resto de protocolos emplean SolubleMPNN). Es relevante ahora porque forma parte del ecosistema BoltzGen, presentado en el preprint "BoltzGen: Toward Universal Binder Design" (bioRxiv, noviembre de 2025), una linea de trabajo que unifica diseno de binders de proteinas y peptidos mediante generacion conjunta de secuencia y estructura.
+El modelo procede de una implementación no oficial de BoltzGen, descrito en el preprint "BoltzGen: Toward Universal Binder Design" (bioRxiv, noviembre de 2025) por Hannes Stark y colaboradores (MIT, entre otras instituciones), y no ha sido publicado por los autores originales. Se integra en la librería `ofoldx` y se usa como paso opcional dentro del pipeline de diseño `design`, bien como rediseñador por defecto junto a SolubleMPNN, bien seleccionable mediante `inverse_fold_model="boltzif"`.
 
-La arquitectura no es un transformer de lenguaje: es un modelo de grafos sobre atomos y residuos, con un codificador de 6 bloques y 30 vecinos por nodo y un decodificador de 3 bloques, con representacion de 128 dimensiones tanto en entrada como en salida. No dispone de ventana de contexto textual ni de soporte multilingue; su "entrada" es una estructura molecular en formato mmCIF/PDB.
+Es relevante ahora porque el diseño computacional de binders requiere trabajar a nivel de átomo completo y coordinar generación de esqueleto y secuencia; disponer de un módulo de inverse folding ligero (3,069 millones de parámetros) y ejecutable localmente permite iterar sobre candidatos sin depender de servicios externos, a costa de una licencia AGPL-3.0 con implicaciones para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de grafos para inverse folding: 6 bloques de codificador grafico (30 vecinos) + 3 bloques de decodificador grafico |
-| Parametros totales | 3.069 M (3.074.900 pesos completos en metadatos del Hub) |
+| Arquitectura | Grafo de residuos: 6 bloques de encoder de grafo, 30 vecinos, 3 bloques de decoder de grafo (representación 128/128) |
+| Parametros totales | 3.069 millones (≈3,07 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: entrada estructural, no textual) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el modelo card no detalla cuantizaciones) |
+| Idiomas soportados | no disponible (modelo biologico; no procesa lenguaje natural) |
 | Licencia | AGPL-3.0 |
 | Formato de pesos | safetensors |
-| Tamano de representacion | 128 / 128 |
-| Libreria | ofoldx |
-| Pipeline | other (diseno de proteinas / inverse folding) |
+
+Datos adicionales del repositorio: pipeline `other`, librería `ofoldx`, 33 descargas, 0 likes, tamaño del repo 0,0 GB en metadatos y actualización el 2026-12-28.
 
 ## Arquitectura y entrenamiento
 
-BoltzIF es un modelo de grafos condicionado por estructura. La model card especifica 6 bloques de codificador grafico con 30 vecinos por nodo y 3 bloques de decodificador grafico, con dimension de representacion de 128 en entrada y salida. Este modulo se integra en BoltzGen junto a un trunk Pairformer reciclado que combina caracteristicas de atomos, tokens, MSA, plantillas, contactos, sitio de union y estructura secundaria, y a un denoiser EDM que genera simultaneamente secuencia y coordenadas atomicas.
+El modelo de inverse folding de BoltzGen es un codificador-decodificador basado en grafo sobre la estructura proteica: 6 bloques de encoder de grafo con un vecindario de 30 vecinos por residuo y 3 bloques de decoder de grafo, con tamaño de representación 128/128. Es el componente más pequeño de la familia BoltzGen: frente a los 482,213 M del generador de estructura completo (64 bloques Pairformer, 4 bloques MSA y 24 bloques de token) y los 136,886 M del Miniformer, el inverse folder tiene 3,069 M de parámetros.
 
-El entrenamiento del sistema completo combina dos objetivos: denoising EDM para la generacion de coordenadas y un objetivo separado de secuencia condicionada por estructura para el modulo de inverse folding. Los datos proceden de estructuras experimentales del Protein Data Bank y de estructuras predichas de AlphaFold DB y Boltz-1, incluyendo sistemas proteina-ligando, ARN y proteina-ADN. El disenador de estructuras aprende a eliminar ruido de recortes estructurales con regiones de diseno muestreadas e informacion de condicionamiento; el modelo de inverse folding aprende a asignar secuencias condicionadas por estructuras moleculares. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se empleo RLHF o DPO.
+Forma parte de un sistema mayor: BoltzGen usa un Pairformer reciclado que combina características de átomo, token, MSA, plantilla, contacto, sitio de unión y estructura secundaria, y un denoiser EDM que genera secuencia y coordenadas atómicas simultáneamente. El modelo de inverse folding se entrena de forma independiente con un objetivo condicionado por estructura para rediseñar la secuencia sobre el backbone generado, opcionalmente antes de una evaluación por refolding. El modelo card menciona una mezcla de entrenamiento construida a partir de datos de Boltz, pero la descripción queda truncada en la información disponible, por lo que no se detallan el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF/DPO.
 
 ## Capacidades
 
-- Rediseno de secuencia sobre un esqueleto proteico generado (inverse folding condicionado por estructura).
-- Generacion conjunta de secuencia y coordenadas atomicas cuando se usa dentro del pipeline completo de BoltzGen (via `design_backbones()`).
-- Evaluacion por refolding de los candidatos generados y ranking con seleccion por diversidad en la llamada completa `design()`.
-- Protocolos de diseno: `protein-anything`, `peptide-anything`, `protein-small_molecule`, `nanobody-anything`, `antibody-anything` y `protein-redesign`.
-- Soporte de ARN y ADN como contexto fijo, aunque no como segmentos generables.
-- Integracion con el inverse folder por defecto SolubleMPNN, con opcion de seleccionar BoltzIF (`inverse_fold_model="boltzif"`) o de desactivar el inverse folding (`inverse_fold_model=None`).
-- Llamada independiente a `inverse_fold()` para rediseno de secuencia sin evaluacion.
-- No dispone de tool calling, function calling, modo de razonamiento, vision ni capacidades multilingues.
+- Rediseño de secuencia sobre esqueletos proteicos generados (inverse folding estructura-condicionado).
+- Generación conjunta de secuencia y estructura cuando se combina con los modelos de estructura de la familia (BoltzGen diverse y adherence).
+- Protocolos de diseño predefinidos: `protein-anything`, `peptide-anything`, `protein-small_molecule`, `nanobody-anything`, `antibody-anything` y `protein-redesign`.
+- Evaluación de candidatos mediante refolding y ranking, disponible en la llamada completa `design()`.
+- Selección de candidatos con diversidad y puntuaciones de interfaz.
+- Control del rediseño: selección de BoltzIF (`inverse_fold_model="boltzif"`) o renuncia al inverse folding (`inverse_fold_model=None`) para conservar la secuencia generada originalmente.
+- Ácidos nucleicos (ARN y ADN) como contexto fijo, aunque no como segmentos generables.
+- Funciones de bajo nivel `design_backbones()` e `inverse_fold()` para flujos parciales sin evaluación.
+- No dispone de capacidades de texto, visión, audio, tool calling ni razonamiento multi-paso: es un modelo específicamente biológico.
 
 ## Casos de uso
 
-- Diseno de binders proteina-pequena molecula: el protocolo `protein-small_molecule` emplea BoltzIF como inverse folder por defecto, de modo que el modelo rediseña la secuencia del binder sobre el backbone generado para adaptarlo al bolsillo del ligando.
-- Rediseno de secuencia de candidatos generados: tras ejecutar `design_backbones()`, se invoca `inverse_fold()` para obtener secuencias alternativas sobre el mismo esqueleto sin repetir la generacion estructural, lo que permite explorar el espacio de secuencias a bajo coste.
-- Generacion de candidatos para cribado experimental: el pipeline devuelve candidatos ordenados con puntuaciones de evaluacion y vistas seleccionadas por diversidad, utilizables como lista priorizada para sintesis y ensayos de union.
-- Diseno de peptidos y nanobodies: los protocolos `peptide-anything`, `nanobody-anything` y `antibody-anything` reutilizan el mismo modulo de inverse folding para asignar secuencias a esqueletos con topologias de peptido o de dominio de anticuerpo.
-- Rediseno de interfaces de union: en `protein-redesign`, el modelo reasigna secuencias sobre una estructura existente para optimizar la interfaz, teniendo en cuenta que las puntuaciones de interfaz no describen una interfaz real en el caso de rediseno de cadena unica.
-- Integracion en flujos de diseno computacional de proteinas: al ser invocable de forma independiente mediante la libreria `ofoldx`, puede insertarse como etapa de un pipeline propio que genere backbones con otro metodo y necesite asignar secuencias, siempre que las estructuras de entrada esten en mmCIF o PDB.
+- **Diseño de binders proteicos contra una diana**: a partir de un archivo CIF de la proteína diana, el pipeline `design` con protocolo `protein-anything` genera candidatos (por ejemplo `total_len=120`, `num_candidates=20`) y devuelve vistas ordenadas y con diversidad seleccionada, lista para filtrar antes de pasar a validación experimental.
+- **Rediseño de interfaz en candidatos existentes**: el protocolo `protein-redesign` permite fijar el esqueleto y rediseñar la secuencia con BoltzIF, útil para mejorar solubilidad o reducir inmunogenicidad sin alterar la geometría del binder.
+- **Diseño de peptidos terapéuticos**: el protocolo `peptide-anything` orienta la generación hacia cadenas cortas, un caso frecuente en programas de discovery de peptidos contra receptores de superficie.
+- **Diseño de nanobodies y anticuerpos**: los protocolos `nanobody-anything` y `antibody-anything` adaptan el generador a dominios VHH y a arquitecturas de anticuerpo, aprovechando la compatibilidad con la etapa de refolding.
+- **Diseño de binders para moléculas pequeñas**: el protocolo `protein-small_molecule` usa BoltzIF como inverse folder por defecto (frente a SolubleMPNN en el resto), lo que permite generar candidatos capaces de reconocer ligandos no proteicos.
+- **Iteración rápida en entornos sin servicio en la nube**: con solo 3,069 M de parámetros, el módulo de inverse folding se puede ejecutar localmente para probar decenas de secuencias sobre un backbone antes de decidir si merece la pena lanzar el generador de estructura completo o el refolding.
+- **Análisis de flujos parciales en scripts de optimización**: `design_backbones()` e `inverse_fold()` devuelven candidatos en orden de generación sin evaluación, lo que encaja en bucles propios donde el ranking lo aplica el desarrollador con sus propios criterios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El model card recoge únicamente métricas estructurales del modelo (482,213 M de parámetros para el generador completo y 3,069 M para el inverse folder, con 3,481 GFLOPs y 1,736 GMACs de un forward en la arquitectura por defecto sobre la entrada sintética del ejemplo de la API), pero no incluye resultados de evaluación biológica como tasas de éxito de diseño, RMSD o scores de interfaz.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Con 3.069 M de parametros, el modulo de inverse folding es ligero en terminos de pesos, pero el pipeline completo de BoltzGen incluye el trunk Pairformer y el denoiser, de modo que el consumo real depende del protocolo y del tamano de la estructura de entrada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la unica via documentada es la libreria `ofoldx` (`pip install ofoldx`), con las funciones `design()`, `design_backbones()` e `inverse_fold()`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponible.
+- **VRAM estimada**: no disponible en el model card. Con 3,069 M de parámetros en precisión FP16/BF16 el peso ocuparía aproximadamente 6 GB, aunque este cálculo es una estimación y no aparece en la información proporcionada; el tamaño real del repo se lista como 0,0 GB en los metadatos, dato que conviene verificar.
+- **GPU recomendadas**: no disponibles. No se especifican modelos de GPU en la documentación.
+- **Consumer GPU**: no disponible; no se indica compatibilidad con tarjetas de gama consumer.
+- **Opciones de despliegue**: la única vía documentada es la librería Python `ofoldx` (`pip install ofoldx`), con las funciones `ofoldx.pipeline("design", model="oteam/boltzgen")`, `design_backbones()` e `inverse_fold()`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son aplicables a un modelo de proteínas.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BoltzGen inversefolding (BoltzIF) | 3.069 M | Inverse folding por grafos | no aplica | AGPL-3.0 | Hugging Face (`oteam/boltzgen-inversefolding`) |
-| BoltzGen Diverse / Adherence | 482.213 M | Generador de estructuras (difusion EDM + Pairformer) | no aplica | AGPL-3.0 | Hugging Face (`oteam/boltzgen-diverse`, `oteam/boltzgen-adherence`) |
-| BoltzGen structure-trained small | 136.886 M | Generador de estructuras (Miniformer) | no aplica | AGPL-3.0 | Hugging Face (`oteam/boltzgen-structure-small`) |
-| SolubleMPNN | no disponible | Inverse folding (inverse folder por defecto del pipeline) | no aplica | no disponible | referenciado en la model card, sin enlace |
+| Modelo | Parametros | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| oteam/boltzgen-inversefolding (BoltzIF) | 3,069 M | Inverse folding sobre grafo de residuos (6+3 bloques, 30 vecinos) | AGPL-3.0 | Hugging Face, librería `ofoldx` |
+| SolubleMPNN | no disponible | Inverse folding (rediseñador por defecto del pipeline) | no disponible | se cita como opción por defecto en `ofoldx` |
+| oteam/boltzgen-diverse | 482,213 M (variante full) | Generador de estructura all-atom por difusión | AGPL-3.0 | Hugging Face |
+| oteam/boltzgen-adherence | 482,213 M (variante full) | Generador de estructura all-atom por difusión | AGPL-3.0 | Hugging Face |
 
-Los tres primeros son variantes de la misma familia BoltzGen y no alternativas externas; la model card no proporciona comparativas de rendimiento frente a otros metodos de inverse folding como ProteinMPNN o LigandMPNN, por lo que no es posible establecer una comparacion cuantitativa con ellos a partir de la informacion disponible.
+La familia BoltzGen incluye además la variante `oteam/boltzgen-structure-small` ("Structure-trained small") con 136,886 M de parámetros (12 Miniformer, 3 bloques MSA, 8 bloques de token). No se han encontrado en la información disponible datos de rendimiento comparado entre estas variantes ni con modelos de inverse folding ajenos a la familia.
 
 ## Limitaciones y advertencias
 
-- Implementacion no oficial: la model card indica explicitamente que el equipo de BoltzGen no escribio esta ficha y que se trata de una implementacion no oficial mantenida por OFoldX; el repositorio oficial es `HannesStark/boltzgen`.
-- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte, incluida la distribucion del codigo fuente de obras derivadas y, en interpretaciones habituales, de servicios en red que la utilicen; conviene revisar el impacto antes de un uso comercial o en producto propietario.
-- Coordenadas de cadena lateral incompletas: cuando el inverse folding cambia la identidad de un residuo, las nuevas coordenadas de cadena lateral no estan disponibles hasta una prediccion estructural posterior, lo que afecta a la evaluacion directa de los candidatos rediseñados.
-- ARN y ADN solo como contexto fijo: no pueden generarse segmentos de acidos nucleicos.
-- Puntuaciones de interfaz no validas en rediseno de cadena unica: en ese caso las puntuaciones de interfaz no describen una interfaz real.
-- Sin datos publicados de benchmarks, sesgos, tasas de exito experimental ni evaluaciones de alucinacion estructural en la informacion disponible.
-- Dependencia estricta de la libreria `ofoldx` y del formato de entrada estructural; no es un modelo de proposito general.
-- El cribado utiliza los atomos presentes en cada estructura, por lo que la calidad del resultado depende de la integridad de la estructura de entrada.
-- Riesgo de sobreajuste a las distribuciones del PDB y de AlphaFold DB/Boltz-1 no cuantificado en la documentacion disponible.
+- **Implementación no oficial**: el repositorio lo mantiene el equipo OFoldX y no los autores originales de BoltzGen; el model card lo advierte explícitamente. El comportamiento puede diferir del repositorio oficial `HannesStark/boltzgen`.
+- **Licencia AGPL-3.0**: es una licencia copyleft de red. Integrar el modelo en un servicio accesible por red puede obligar a liberar el código fuente derivado; conviene revisar el impacto antes de cualquier despliegue comercial.
+- **Coordenadas de cadenas laterales**: cuando el inverse folding cambia la identidad de un residuo, las nuevas coordenadas de cadena lateral no están disponibles hasta una predicción de estructura posterior. Hay que encadenar un refolding o una predicción independiente antes de usar los candidatos estructuralmente.
+- **Puntuaciones de interfaz engañosas en rediseño de una sola cadena**: el propio model card advierte de que, en rediseño de cadena única, los scores de interfaz no describen una interfaz real.
+- **ARN y ADN limitados**: solo pueden fijarse como contexto; no se pueden generar segmentos de ácido nucleico.
+- **Sin rankings en flujos parciales**: `design_backbones()` e `inverse_fold()` devuelven candidatos en orden de generación; solo la llamada completa `design()` aplica análisis y ranking.
+- **Riesgo de alucinación y sesgos**: no hay datos publicados sobre sesgos ni sobre tasas de falsos positivos biológicos; los candidatos generados requieren validación experimental, como es habitual en diseño de proteínas.
+- **Documentación incompleta**: los detalles de datos de entrenamiento aparecen truncados en la información disponible y no se especifican longitudes máximas de secuencia, cuantizaciones soportadas ni requisitos de infraestructura.
+- **Metadatos de tamaño inconsistentes**: el repositorio figura con 0,0 GB pese a contener pesos safetensors de 3,069 M de parámetros; verificar el tamaño real al descargar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oteam/boltzgen-inversefolding
-- Variante diverse: https://huggingface.co/oteam/boltzgen-diverse
-- Variante adherence: https://huggingface.co/oteam/boltzgen-adherence
-- Variante structure small: https://huggingface.co/oteam/boltzgen-structure-small
-- Codigo en OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/boltzgen
+- Variante generadora diversa: https://huggingface.co/oteam/boltzgen-diverse
+- Variante generadora de adherencia: https://huggingface.co/oteam/boltzgen-adherence
+- Variante de estructura pequeña (Miniformer): https://huggingface.co/oteam/boltzgen-structure-small
 - Repositorio oficial de BoltzGen: https://github.com/HannesStark/boltzgen
+- Código del modelo dentro de OFoldX: https://github.com/OTeam-AI4S/OFoldX/tree/main/ofoldx/models/boltzgen
+- Librería / sitio de OFoldX: https://ofoldx.valtech.ai/
 - Paper (bioRxiv): https://doi.org/10.1101/2025.11.20.689494
-- Libreria ofoldx: https://ofoldx.valtech.ai/
-- Protein Data Bank: https://www.rcsb.org/
-- AlphaFold DB: https://alphafold.ebi.ac.uk/

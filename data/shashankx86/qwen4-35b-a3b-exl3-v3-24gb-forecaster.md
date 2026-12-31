@@ -2,91 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-EXL3-v3-24GB-FORECASTER es un artefacto auxiliar publicado por el usuario shashankx86 para el motor de inferencia xxq. No es un modelo de lenguaje generativo, sino un predictor de enrutamiento de expertos (forecaster) que estima qué expertos de cada capa MoE va a activar un modelo concreto, Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-24GB, durante las siguientes 64 etapas de decodificación.
+Qwen4-35B-A3B-EXL3-v3-24GB-FORECASTER es un predictor auxiliar de enrutamiento de expertos, no un modelo de lenguaje en si mismo. Lo publica el usuario shashankx86 para el motor de inferencia xxq y sirve especificamente al modelo Qwen4-35B-A3B, un MoE de 35.000 millones de parametros totales y 3.000 millones activos con arquitectura de 40 capas y 256 expertos por capa (top-8). El artefacto predice que expertos se usaran en las siguientes 64 pasos de decodificacion.
 
-Su función es alimentar únicamente la política de admisión de caché de expertos y el intercambio entre VRAM y RAM del motor xxq. Según la model card, los pesos del modelo objetivo, el enrutamiento y las salidas generadas no se modifican. El archivo pesa 5,25 MiB (5.504.983 bytes) y contiene 16 tensores en formato XXQF1 v2, con FP32 plano y checksum SHA-256 embebido.
+La pieza pesa 7,75 MiB en formato XXQF1 v3 (FP32 plano con checksum SHA-256 embebido) y su funcion es alimentar las politicas de admision, expulsion y colocacion de cache en VRAM y RAM de xxq. Es relevante porque permite planificar el movimiento de expertos antes de que se necesiten sin alterar el comportamiento del modelo: los pesos, el enrutamiento y las salidas generadas son identicos bit a bit con o sin el predictor.
 
-Es relevante porque permite desplegar un MoE de 40 capas y 256 expertos en GPUs de 24 GB aplicando cuantización EXL3 y una gestión predictiva de la memoria de expertos. La pubicación es reciente (28 de diciembre de 2026), con 0 descargas y 0 likes, y está licenciada bajo MIT.
+La versión recomendada y validada es EXL3-v3-24GB, el checkpoint cuyas trazas se usaron para el entrenamiento. Con otras cuantizaciones soportadas por xxq (GGUF o EXL3 v3) la carga es compatible, pero el autor no garantiza la precision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Predictor de enrutamiento de expertos para un MoE (modelo objetivo Qwen4-35B-A3B: 40 capas, 256 expertos, top-8) |
-| Parametros totales | No disponible (artefacto de 5,25 MiB con 16 tensores; el modelo objetivo es de 35B nominales) |
+| Arquitectura | Predictor de uso de expertos sobre MoE; red sin detalhar en formato XXQF1 v3 |
+| Parametros totales | No disponible (artefacto de 7,75 MiB en FP32, 8.126.553 bytes) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (ventana de predicción de 64 pasos de decodificación) |
-| Tipos de cuantizacion | FP32 plano en formato XXQF1 v2 |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No aplica; ventana de prediccion de hasta 64 pasos de decodificacion |
+| Tipos de cuantizacion | FP32 plano; compatible en carga con GGUF y EXL3 v3 de Qwen4-35B-A3B, validado solo en EXL3-v3-24GB |
+| Idiomas soportados | No disponible (no genera texto; independiente del idioma) |
 | Licencia | MIT |
-| Formato de pesos | XXQF1 v2 (archivo .xxqf1 con checksum SHA-256 embebido) |
+| Formato de pesos | XXQF1 v3 (.xxqf1), checksum SHA-256 embebido |
 
 ## Arquitectura y entrenamiento
 
-El artefacto implementa un predictor de series temporales sobre las decisiones de enrutamiento de un MoE. Según la model card, contiene 16 tensores con un contexto embebido de 64, un ancho de MLP de 64 y tres EMAs de topic. Produce puntuaciones para cuatro horizontes de predicción: +1 token, +2–4 tokens, +5–16 tokens y +17–64 tokens, con pesos por defecto de 1,0 / 0,25 / 0,05 / 0,0 para el score agregado.
+El artefacto opera sobre la traza de enrutamiento de Qwen4-35B-A3B: 40 capas, 256 expertos por capa, tamano oculto 2048 y seleccion top-8. Predice el uso por capa y experto en cuatro horizontes independientes (1, 2-4, 5-16 y 17-64 tokens) y combina los scores con pesos por defecto de 1,0 / 0,25 / 0,05 / 0,0. Solo acepta formas de tensor coherentes con el modelo objetivo y rechaza cualquier otra configuracion.
 
-El entrenamiento se realizó con la herramienta xxq-forecast, mediante preentrenamiento con prefill y cuatro rondas de ajuste fino en decodificación sobre trazas de enrutamiento y estados ocultos extraídas del checkpoint objetivo. La validación se hizo sobre un conjunto apartado de 16 prompts de 8 dominios, con BCE ponderada: 0,08222 (+1), 0,09869 (+2–4), 0,10872 (+5–16), 0,11710 (+17–64) y 0,09948 ponderada global. El modelo rechaza checkpoints con arquitectura distinta a la de Qwen4-35B-A3B.
+Se entrena con `xxq-forecast` sobre trazas de enrutamiento y estados ocultos de la variante EXL3-v3, tomadas del subconjunto EXL3-v3 del dataset publico de trazas de Qwen4-35B-A3B-GSQ-RCO-FORECASTER-DATASET. Los scores de salida no intervienen en el calculo del modelo principal: unicamente guian admision, expulsion y colocacion de cache en VRAM/RAM de xxq, con una politica por defecto de margen de admision 0,05, presupuesto de intercambio 24 y umbral de intercambio 0,015. En CPU el coste es de unos 3,5 ms por ventana con una implementacion AVX2 en segundo plano.
 
 ## Capacidades
 
-- Predicción de los expertos que activará cada capa MoE en los próximos 64 pasos de decodificación.
-- Suministro de puntuaciones para la admisión de caché de expertos y el intercambio VRAM/RAM en el motor xxq.
-- Soporte de cuatro horizontes de predicción con pesos configurables.
-- Integración directa con xxq mediante el flag `--forecaster` o la variable de entorno `XXQ_FORECASTER`.
-- Valores por defecto de margen de admisión: 0,15 con `--dflash2` y 0,06 en el resto de casos.
-- No genera texto, no hace tool calling, no ejecuta agentes ni procesa modalidades adicionales.
+- Prediccion de uso de expertos por capa para los siguientes 64 pasos de decodificacion.
+- Soporte de cuatro horizontes temporales configurables mediante pesos de score.
+- Integracion como modulo de planificacion de cache en xxq: admision, expulsion y colocacion en VRAM y RAM.
+- Garantia de salida bit-identica: no modifica pesos, enrutamiento ni texto generado.
+- Compatibilidad de carga con cuantizaciones GGUF y EXL3 v3 de Qwen4-35B-A3B; validacion completa solo en EXL3-v3-24GB.
+- Coste de computo reducido en CPU (aprox. 3,5 ms por ventana con AVX2 en segundo plano).
+- No dispone de generacion de texto, tool calling, capacidades de agente ni multimodalidad propias.
 
 ## Casos de uso
 
-- Despliegue de Qwen4-35B-A3B en GPU de 24 GB: el forecaster identifica con antelación los expertos que se van a usar, de modo que xxq precarga los expertos en VRAM y reduce los fallos de caché durante la generación.
-- Inferencia interactiva con `--dflash2`: el margen de admisión de 0,15 permite anticipar la carga de expertos antes de cada paso y suavizar la latencia en conversaciones multi-turno.
-- Servidores de inferencia con memoria dividida entre VRAM y RAM: las puntuaciones guían las políticas de swapping, lo que es útil cuando el modelo no cabe íntegro en la GPU.
-- Evaluación de políticas de caché: los cuatro horizontes permiten comparar estrategias de admisión y medir el efecto sobre el throughput sin modificar los pesos del modelo.
-- Reproducción de benchmarks del motor: el artefacto se usa junto al `BENCHMARK.md` de xxq para validar el rendimiento en distintos entornos de hardware.
-- Experimentación con enrutamiento MoE: las trazas y predicciones pueden analizarse para estudiar la localidad temporal de los expertos en un MoE de 40 capas y 256 expertos.
+- Servicio de inferencia MoE con memoria de 24 GB: el predictor identifica los expertos que se usaran en los proximos 64 tokens y permite precargar en VRAM los mas probables antes de que el router los pida, reduciendo fallos de cache en GPUs de 24 GB.
+- Despliegue en configuracion offload CPU/RAM con xxq: con el presupuesto de intercambio por defecto de 24 y el umbral de 0,015, el planificador mueve expertos de RAM a VRAM antes de que la capa los solicite en lugar de hacerlo tras el fallo.
+- Ajuste de capacidad de servidor: los scores por horizonte permiten dimensionar cuanta VRAM dedicar a cache de expertos frente a memoria de trabajo, ya que se conoce la captura futura estimada (FC@512 y FC@1024).
+- Evaluacion de la politica de colocacion: el predictor se puede activar o desactivar y comparar latencia y tasa de fallos de cache sin riesgo de cambiar las salidas, gracias a la equivalencia bit a bit.
+- Integracion en pipelines propios con xxq: usando `xxq serve --model ... --forecaster ...` se añade la planificacion predictiva a un despliegue existente sin modificar el resto de la pila.
+- Validacion de precision por cuantizacion: si se sirve Qwen4-35B-A3B con GGUF, el predictor carga igualmente y sirve como base para validar o reentrenar el artefacto sobre las trazas de esa cuantizacion concreta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible, porque el artefacto no es un modelo generativo. La model card sí incluye validación del propio predictor:
+Validacion en 16 prompts retenidos de EXL3-v3-24GB:
 
-| Horizonte | BCE de validación (menor es mejor) |
+| Horizonte | BCE | AUC |
+|---|---:|---:|
+| +1 token | 0,08303 | 0,94809 |
+| +2-4 tokens | 0,10054 | 0,91577 |
+| +5-16 tokens | 0,11086 | 0,89204 |
+| +17-64 tokens | 0,11860 | 0,88030 |
+
+Metricas agregadas de la validacion retenida:
+
+| Metrica | Valor |
 |---|---:|
-| +1 token | 0,08222 |
-| +2–4 tokens | 0,09869 |
-| +5–16 tokens | 0,10872 |
-| +17–64 tokens | 0,11710 |
-| Ponderada global | 0,09948 |
+| BCE ponderado | 0,101067 |
+| R1 Top-8 | 0,499812 |
+| Top-16 | 0,688801 |
+| Future-capture@512 | 0,523584 |
+| Future-capture@1024 | 0,697349 |
+| Pearson | 0,76347 |
 
-La model card remite al `BENCHMARK.md` del repositorio xxq para los benchmarks del motor.
+Test a ciegas triple (8 prompts): BCE ponderado 0,100805; Top-8 0,504226; Top-16 0,687610; FC@512 0,526562; FC@1024 0,692995.
+
+No hay comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el forecaster: despreciable; el archivo ocupa 5,25 MiB en FP32.
-- VRAM estimada para el modelo objetivo: el nombre del checkpoint indica una variante EXL3 de 24 GB, por lo que el despliegue previsto es una GPU de 24 GB.
-- GPUs recomendadas para el modelo objetivo: no disponible en la información proporcionada.
-- El forecaster cabe en cualquier GPU consumer; el modelo objetivo requiere una GPU con al menos 24 GB o memoria dividida con RAM.
-- Opciones de despliegue: motor xxq, con `xxq serve --model ... --forecaster ...` o la variable `XXQ_FORECASTER`. Requiere una build con soporte XXQF1 v2 (commit `b253d0d` o posterior; no incluido en la release `v0.1.1`). Los valores por defecto recomendados de DFlash2 están en `abc934b` o posterior.
-- Latencia y throughput estimados: no disponibles; la model card remite a `BENCHMARK.md` del repositorio xxq.
+- El artefacto pesa 7,75 MiB en FP32 y su inferencia se ejecuta en CPU con AVX2 a unos 3,5 ms por ventana, por lo que no exige VRAM propia.
+- Requiere, ademas, el modelo Qwen4-35B-A3B servido por xxq: la cuantizacion de referencia es EXL3-v3-24GB, pensada para GPUs de 24 GB de VRAM. No se proporcionan estimaciones de VRAM para otras cuantizaciones.
+- GPUs concretas recomendadas no disponibles en la documentacion; el constraint implicito es la cuantizacion EXL3-v3-24GB, compatible con tarjetas de 24 GB.
+- Despliegue mediante xxq: `xxq serve --model <ruta> --forecaster <ruta al .xxqf1>`. Requiere soporte de XXQF1 v3 en xxq. Opciones para otros motores (vLLM, llama.cpp, Ollama, TGI) no disponibles; el artefacto depende de xxq.
+- Latencia y throughput del modelo principal no disponibles; el coste del predictor es de aprox. 3,5 ms por ventana en CPU.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye artefactos comparables de predicción de enrutamiento MoE para el motor xxq ni resultados de rendimiento comparado con otras políticas de caché.
+No hay artefactos directamente comparables en la informacion disponible. El autor menciona un modelo separado entrenado con datos ampliados:
+
+| Artefacto | Formato | Datos de entrenamiento | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-EXL3-v3-24GB-FORECASTER | XXQF1 v3 | Subconjunto EXL3-v3 del dataset de trazas | MIT | 7,75 MiB; validado en EXL3-v3-24GB |
+| Qwen4-35B-A3B-GSQ-RCO-FORECASTER | No disponible | Dataset ampliado (GSQ-RCO) | No disponible | Modelo separado, no detallado |
 
 ## Limitaciones y advertencias
 
-- Está acoplado exclusivamente a Qwen4-35B-A3B; xxq rechaza checkpoints con arquitectura distinta.
-- Requiere una versión de xxq con soporte XXQF1 v2; no funciona con la release `v0.1.1`.
-- No modifica el enrutamiento ni las salidas del modelo, por lo que su beneficio depende por completo de la política de caché del motor.
-- El horizonte +17–64 tiene mayor error (BCE 0,11710) y peso por defecto 0,0 en el score agregado; su utilidad práctica es menor.
-- La validación se hizo sobre solo 16 prompts de 8 dominios; el poder estadístico es limitado.
-- Licencia MIT que cubre el artefacto, pero el modelo objetivo es Apache-2.0 y pertenece al equipo Qwen; el autor declara no estar afiliado al equipo Qwen.
-- No hay datos de idiomas, sesgos ni uso comercial más allá de la licencia MIT.
-- Repositorio con 0 descargas y 0 likes y tamaño reportado de 0,0 GB: el artefacto es muy reciente y no cuenta con validación de la comunidad.
+- La precision solo esta garantizada en la cuantizacion EXL3-v3-24GB. Con GGUF u otras variantes EXL3 v3 la carga funciona, pero el autor desaconseja asumir el mismo rendimiento sin validar o reentrenar.
+- Rechaza cualquier forma de tensor que no coincida con Qwen4-35B-A3B (40 capas, 256 expertos, hidden 2048, top-8); no es portable a otros MoE.
+- Solo funciona dentro de xxq y con soporte de XXQF1 v3; no hay integracion documentada con otros motores.
+- Los horizontes largos (17-64 tokens) tienen la precision mas baja del conjunto (AUC 0,88030) y ademas reciben peso 0,0 en la configuracion por defecto.
+- El valor Top-8 de aprox. 0,50 implica que, de media, solo la mitad de los expertos mas probables coinciden con el top-8 real del router; la planificacion debe tolerar predicciones parciales.
+- La validacion se hizo con conjuntos pequeños (16 prompts retenidos, 8 en el test a ciegas), por lo que la variabilidad estadistica de las metricas es alta.
+- La licencia MIT del artefacto es independiente de la licencia del modelo objetivo Qwen4-35B-A3B (Apache-2.0 segun la model card); el proyecto no esta afiliado al equipo Qwen.
+- El repositorio no indica idiomas ni descripcion de arquitectura interna de la red predictora.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shashankx86/Qwen4-35B-A3B-EXL3-v3-24GB-FORECASTER
-- Modelo objetivo: https://huggingface.co/Mia-AiLab/Qwen4-35B-A3B-EXL3-v3-24GB
-- Motor xxq: https://github.com/xxq-dev/xxq
+- Repositorio xxq: https://github.com/xxq-dev/xxq
 - Herramienta de entrenamiento xxq-forecast: https://github.com/xxq-dev/xxq-forecast
-- Benchmarks del motor: https://github.com/xxq-dev/xxq/blob/main/BENCHMARK.md
+- Dataset de trazas: https://huggingface.co/datasets/shashankx86/Qwen4-35B-A3B-GSQ-RCO-FORECASTER-DATASET
+- Modelo GSQ-RCO separado: https://huggingface.co/shashankx86/Qwen4-35B-A3B-Qwen4-35B-A3B-GSQ-RCO-FORECASTER

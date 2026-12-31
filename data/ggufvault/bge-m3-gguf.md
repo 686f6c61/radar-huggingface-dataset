@@ -1,103 +1,85 @@
 # ggufvault/bge-m3-GGUF
 
 ## Resumen
-`ggufvault/bge-m3-GGUF` es una reedición cuantizada en formato GGUF del modelo de embeddings `BAAI/bge-m3`, publicada por el usuario `ggufvault`. Se trata de un modelo de extracción de características (no generativo) de arquitectura `XLMRobertaModel`, orientado a la producción de embeddings densos, dispersos y multi-vector para búsqueda semántica y sistemas RAG. Sus pesos completos suman 566.703.104 parámetros, y la ventana máxima de contexto declarada en la model card es de 8.194 tokens.
+`ggufvault/bge-m3-GGUF` es la version cuantizada en formato GGUF del modelo de embeddings `BAAI/bge-m3`, publicada por el usuario ggufvault el 14 de diciembre de 2026. Se trata de un modelo de extraccion de caracteristicas (feature-extraction) orientado a la generacion de embeddings densos para busqueda semantica y recuperacion aumentada por generacion (RAG). La cuantizacion la realiza ggufvault a partir del modelo base de BAAI usando llama.cpp, y el repositorio ofrece cinco variantes de precision: F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M.
 
-El repositorio pone a disposición cinco niveles de cuantización estática (F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M) generados con `llama.cpp`, con tamaños de fichero entre 0,50 GB y 0,92 GB. Esto permite ejecutar el modelo en CPU, Apple Silicon o GPU de gama media sin salir del ecosistema llama.cpp, Ollama, LM Studio o Jan, y consumir los embeddings desde `llama-server` con `--embeddings` y pooling medio.
+El modelo base emplea la arquitectura XLM-RoBERTa (XLMRobertaModel) con 566.703.104 parametros y una ventana de contexto maxima de 8.194 tokens. Al estar cuantizado en GGUF, puede ejecutarse en local con llama.cpp, Ollama, LM Studio, Jan o Open WebUI sin necesidad de GPU de gran capacidad, lo que lo convierte en una pieza practica para pipelines de RAG y busqueda semantica autoalojados. La licencia es MIT, igual que la del modelo original.
 
-Su relevancia inmediata radica en que la familia bge-m3 es una de las referencias más extendidas para recuperación multilingüe de largo alcance en RAG; esta reedición en GGUF ofrece un camino de despliegue local con licencia MIT y sin dependencia de PyTorch, manteniendo la API de vectores esperada por los pipelines de búsqueda. La model card no detalla la composición del corpus original ni resultados de evaluación de las cuantizaciones, por lo que la ficha marca esos puntos como no disponibles.
+Su relevancia actual radica en que permite desplegar un modelo de embeddings multilingue de referencia en hardware modesto (a partir de ~1,1 GB de VRAM/RAM con Q4_K_M) manteniendo un equilibrio razonable entre calidad y huella de memoria. El repositorio acumula 5.027 descargas al cierre de 2026, lo que indica una adopcion moderada dentro del ecosistema de herramientas compatibles con GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLMRobertaModel (familia xlm-roberta) |
+| Arquitectura | XLMRobertaModel (xlm-roberta) |
 | Parametros totales | 566.703.104 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 8.194 tokens |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (GGUF estático) |
-| Idiomas soportados | no disponible en la model card (el modelo base bge-m3 es multilingüe) |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (generados con llama.cpp); el modelo base se distribuye además en safetensors/ONNX |
-| Pipeline | feature-extraction |
-| Kiwiji nombre de la arquitectura en el Hub | XLMRobertaModel |
-| Descargas | 4.405 |
-| Likes | 0 |
-| Tamaño del repo | 3,1 GB |
-| Creado | 2026-12-14 |
-| Actualizado | 2026-12-28 |
+| Formato de pesos | GGUF (cuantizacion estatica K-quant), con variantes PyTorch y ONNX disponibles en el modelo base |
+
+Adicionalmente, los tamanos de archivo publicados en la model card son: F16 (0,92 GB), Q8_0 (0,63 GB), Q6_K (0,56 GB), Q5_K_M (0,53 GB) y Q4_K_M (0,50 GB). El tamano total del repositorio es de 3,1 GB.
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura `XLMRobertaModel` del backbone XLM-RoBERTa, un encoder transformer de 24 capas y 1.024 de dimensión oculta (según la configuración estándar de XLM-R; no se detalla en la model card de esta reedición). Actúa como encoder de frases: recibe texto y produce un vector de representación agregado mediante pooling medio, tal como se indica en el comando de ejemplo (`--pooling mean`). No es un modelo generativo ni está destinado a completar texto.
+El modelo base, `BAAI/bge-m3`, se construye sobre la arquitectura XLMRobertaModel de 566 millones de parametros, un transformer encoder de tipo encoder-only orientado a generar representaciones vectoriales de texto. El modelo esta disenado para producir embeddings densos utilizables en tareas de sentence-similarity y busqueda semantica, con una ventana de contexto de 8.194 tokens.
 
-No se dispone de información del entrenamiento original en los datos aportados: la model card de la reedición no describe el número de tokens, la composición del corpus, ni si el modelo base empleó estrategias de entrenamiento contrastivo o supervisión multi-objetivo. Igualmente, no se documenta en esta ficha la utilización de técnicas de decodificación especulativa o atención lineal. La innovación práctica del repositorio es el proceso de cuantización GGUF mediante `llama.cpp` y la exposición de una matriz de compromisos calidad/memoria: el fichero Q4_K_M ocupa 0,50 GB y se recomienda como opción equilibrada, mientras que F16 (0,92 GB) actúa como referencia de precisión.
+El repositorio `ggufvault/bge-m3-GGUF` no modifica la arquitectura ni el entrenamiento originales: su aporte es la conversion del modelo a formato GGUF mediante llama.cpp con cuantizacion estatica K-quant de precision directa (F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M). La model card indica que las cuantizaciones estan ajustadas para similitud coseno en RAG y que se soporta pooling de tipo media (`--pooling mean`) en el servidor de embeddings de llama.cpp. No se detalla en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones como decodificacion especulativa o mecanismos de atencion lineal.
 
 ## Capacidades
-- Generación de embeddings densos a partir de texto (pipeline `feature-extraction`).
-- Similitud semántica entre frases y documentos (`sentence-similarity`).
-- Búsqueda semántica y recuperación de información para sistemas RAG.
-- Soporte de pooling configurable vía `llama-server` (ej.: `--pooling mean`).
-- Compatible con las interfaces de `llama.cpp`, Ollama, LM Studio, Jan y Open WebUI.
-- Etiquetas del Hub que declaran capacidades adicionales del modelo base: embeddings dispersos y multi-vector en `BAAI/bge-m3` (la model card de esta reedición no detalla la preservación de estas capacidades tras la cuantización).
-- No es un modelo de chat ni soporta generación de texto, tool calling ni agentes multi-paso.
-- Capacidad multilingüe plausible por herencia del backbone XLM-R, pero no verificada en esta model card.
+- Generacion de embeddings densos para texto, orientada a similitud semantica y recuperacion de informacion.
+- Tareas de sentence-similarity y feature-extraction.
+- Uso en pipelines de RAG (recuperacion aumentada por generacion).
+- Soporte de busqueda semantica por similitud coseno.
+- Ejecucion en local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+- Compatibilidad con servidores de embeddings de llama.cpp (`llama-server --embeddings --pooling mean`).
+- Soporte de cuantizacion multinivel para ajustar calidad frente a memoria.
+- El modelo base incluye soporte multilingue (por su base XLM-RoBERTa), aunque la informacion proporcionada no detalla el listado concreto de idiomas.
+- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
-- Recuperación aumentada (RAG) local autocontenida: usar `llama-server --embeddings --pooling mean` con el fichero Q4_K_M (0,50 GB) para vectorizar fragmentos de documentación interna y servirlos a un recuperador; el reducido tamaño permite desplegar en una máquina sin GPU dedicada.
-- Búsqueda semántica en corpus personales o de PYME: indexar artículos, correos o manuales usando el cuantizado Q8_0 (0,63 GB) para mantener alta fidelidad en similitud del coseno, con un requisito de VRAM inferior a 1,5 GB.
-- Clasificación y deduplicación de contenidos: calcular embeddings y agrupar por similitud para detectar casi-duplicados o clústeres temáticos; la ventana de 8.194 tokens permite procesar documentos largos sin dividirlos en exceso.
-- Filtrado previo a la inferencia en pipelines de LLM: situar este encoder como primera etapa que selecciona los 20-50 fragmentos más relevantes y pasa solo esos al modelo generador, reduciendo coste y latencia.
-- Búsqueda en catálogos multilingües: explotar el backbone XLM-R para recuperar productos o documentación entre idiomas, sirviendo los embeddings con `llama.cpp` en un contenedor pequeño.
-- Sistemas de recomendación de documentos o noticias: usar los vectores densos para construir el índice de similitud y actualizarlo incrementalmente a medida que entran nuevos elementos.
-- Extracción de representaciones como entrada a un clasificador supervisado (regresión logística o red pequeña) en pipelines de moderación o etiquetado automático, evitando entrenar un encoder desde cero.
+- Busqueda semantica en documentacion interna: el modelo genera embeddings de fragmentos con una ventana de 8.194 tokens y permite recuperar pasajes relevantes por similitud coseno, lo que es adecuado para corpus grandes donde se necesita precision de recuperacion.
+- RAG autoalojado en infraestructura propia: con la variante Q4_K_M (0,50 GB) el modelo cabe en memoria pequena y puede servir como retriever en pipelines RAG sin depender de APIs externas.
+- Sistemas de recomendacion basados en contenido: los embeddings permiten medir similitud entre articulos, noticias o productos y ordenar recomendaciones; la licencia MIT simplifica la integracion comercial.
+- Deduplicacion y agrupamiento de documentos: al convertir textos en vectores densos se pueden agrupar documentos casi identicos o duplicados en bases de datos de conocimiento.
+- Clasificacion de intenciones y enrutamiento de consultas: los embeddings producidos pueden alimentar clasificadores ligeros para redirigir consultas a distintos flujos de atencion.
+- Deteccion de anomalias en textos: comparando embeddings de nuevos documentos frente a un corpus de referencia se pueden senalar contenidos fuera de distribucion.
+- Complemento a motores de busqueda hibrida: combinado con busqueda por palabras clave, el modelo aporta la parte semantica a rankings hibridos (BM25 + vectorial).
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible para esta reedición. La model card etiqueta el repositorio con `eval-results` y `bge-m3` publica tradicionalmente métricas en MTEB y MIRACL, pero en los datos proporcionados no hay cifras concretas que se puedan citar. Tampoco se documentan tasas de throughput ni latencias por cuantización.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la etiqueta `eval-results` y referencias a analisis de cuantizacion de terceros, pero no incluye tablas con metricas concretas (MMLU, HumanEval, GSM8K u otras) comparables.
 
 ## Requisitos de hardware
-- VRAM estimada por cuantización (según la model card):
-  - F16: fichero 0,92 GB, mínimo ~1,5 GB de RAM/VRAM.
-  - Q8_0: 0,63 GB, mínimo ~1,2 GB.
-  - Q6_K: 0,56 GB, mínimo ~1,2 GB.
-  - Q5_K_M: 0,53 GB, mínimo ~1,1 GB.
-  - Q4_K_M: 0,50 GB, mínimo ~1,1 GB.
-- Todos los ficheros caben en GPU de consumo; incluso un portátil con GPU integrada o Apple Silicon de gama base puede servir Q4_K_M con holgura. No se especifican GPU concretas recomendadas.
-- Regla indicada en la model card: seleccionar la cuantizacion más alta cuyo tamaño de fichero más 1-2 GB de headroom para KV-cache quepa en VRAM (o en VRAM + RAM en modo offload híbrido).
-- Opciones de despliegue compatibles: `llama-server` con `--embeddings`, Ollama (`ollama run hf.co/ggufvault/bge-m3-GGUF:Q4_K_M`), LM Studio, Jan, Open WebUI y el resto de clientes de llama.cpp. También se admite descarga directa con `hf download ggufvault/bge-m3-GGUF`.
-- Latencia y throughput: no disponibles (la model card no publica mediciones).
+- VRAM/RAM estimada por variante, segun la model card: F16 ~1,5 GB; Q8_0 ~1,2 GB; Q6_K ~1,2 GB; Q5_K_M ~1,1 GB; Q4_K_M ~1,1 GB (incluye 1-2 GB de margen para KV-cache).
+- GPU recomendadas: no se especifican modelos concretos en la informacion proporcionada; por el tamano, cualquier GPU consumer con al menos 2 GB de VRAM libre puede alojar la variante cuantizada, y la ejecucion en CPU es viable.
+- Cabe en GPU consumer: si, las variantes Q4_K_M a Q8_0 son compatibles con GPU de gama baja y media; no se detalla una lista concreta de modelos (RTX 4090, A100, H100, etc.).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el modelo base tambien soporta ejecucion con sentence-transformers, PyTorch y ONNX.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `ggufvault/bge-m3-GGUF` (este) | 566.703.104 | 8.194 | MIT | Hugging Face (GGUF) | Cuantizaciones F16–Q4_K_M para llama.cpp/Ollama |
-| `BAAI/bge-m3` (base) | ~568 M | 8.192 | MIT | Hugging Face (safetensors, ONNX) | Modelo de referencia; sin cuantizar en GGUF |
-| `BAAI/bge-large-en-v1.5` | ~335 M | 512 | MIT | Hugging Face | Solo inglés, contexto corto |
-| `intfloat/multilingual-e5-large` | ~560 M | 512 | MIT | Hugging Face | Multilingüe, contexto 512 |
-| `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` | ~278 M | 384 | Apache 2.0 | Hugging Face | Multilingüe, contexto corto |
-
-Nota: los parámetros de los modelos comparables y la disponibilidad de sus cuantizaciones no se detallan en la model card proporcionada; las cifras se incluyen a título orientativo basado en la información pública de cada modelo y deben verificarse antes de un uso en producción.
+| ggufvault/bge-m3-GGUF | 566.703.104 | 8.194 tokens | MIT | GGUF (F16 a Q4_K_M) | Cuantizacion del modelo base de BAAI para ejecucion local |
+| BAAI/bge-m3 (modelo base) | 566.703.104 | 8.194 tokens | MIT | PyTorch / ONNX | Version original; requiere entorno sentence-transformers o equivalencia |
+| no disponible | no disponible | no disponible | no disponible | no disponible | No se han facilitado modelos comparables adicionales en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-- Es un modelo de embeddings, no de generación: no puede usarse para completar texto, chatear, razonar ni invocar herramientas.
-- La model card no documenta sesgos conocidos ni el idioma exacto de entrenamiento; el multilingüismo del backbone XLM-R no está garantizado por la documentación de esta reedición.
-- La cuantización puede degradar la fidelidad de la similitud del coseno; conviene validar con el conjunto de evaluación del proyecto antes de sustituir F16 por Q4_K_M.
-- La etiqueta `eval-results` está presente en el Hub, pero no hay resultados publicados en la model card que respalden esa afirmación.
-- La licencia MIT del modelo base debe respetarse en usos comerciales; mantener la atribución a BAAI y a ggufvault.
-- El pooling debe configurarse explícitamente (`--pooling mean`) al servirse con `llama-server`; un pooling distinto altera la geometría de los embeddings y rompe la compatibilidad con índices generados previamente.
-- La ventana de 8.194 tokens es el máximo del encoder; los documentos más largos deben fragmentarse.
-- No se han documentado latencias ni throughputs; los planificadores de capacidad deben medirlos en su propio hardware.
+- No se detallan sesgos conocidos en la informacion proporcionada; al ser un modelo derivado de XLM-RoBERTa, es previsible que herede sesgos del corpus de entrenamiento original, pero no se documentan.
+- Riesgo de alucinacion: se trata de un modelo de embeddings, no de generacion de texto; no produce texto libre, aunque la calidad de la recuperacion depende de los documentos indexados.
+- La lista de idiomas soportados no esta disponible; el modelo base es multilingue, pero no se concreta en la informacion proporcionada.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribucion y sin garantias; debe conservarse el aviso de copyright.
+- Es una cuantizacion de tercera parte (ggufvault), no la publicacion oficial de BAAI; conviene validar la calidad de la recuperacion en el dominio concreto antes de usarla en produccion.
+- La precision se degrada con cuantizaciones mas agresivas (Q4_K_M es la mas agresiva disponible aqui); para tareas de alta sensibilidad semantica puede ser preferible Q8_0 o F16.
+- La ventana de 8.194 tokens limita el tamano de cada fragmento indexado; documentos mas largos deben trocearse.
+- No se ofrecen datos de latencia ni throughput; deben medirse en el entorno de despliegue.
 
 ## Enlaces
 - Repositorio GGUF: https://huggingface.co/ggufvault/bge-m3-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- Modelo base: https://huggingface.co/BAAI/bge-m3
-- Motor de cuantización (llama.cpp): https://github.com/ggml-org/llama.cpp
-- Matriz de características de cuantización de llama.cpp: https://github.com/ggml-org/llama.cpp/wiki/Feature-matrix
-- Análisis de cuantizaciones GGUF (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Ficheros cuantizados:
-  - F16: https://huggingface.co/ggufvault/bge-m3-GGUF/resolve/main/bge-m3-F16.gguf
-  - Q8_0: https://huggingface.co/ggufvault/bge-m3-GGUF/resolve/main/bge-m3-Q8_0.gguf
-  - Q6_K: https://huggingface.co/ggufvault/bge-m3-GGUF/resolve/main/bge-m3-Q6_K.gguf
-  - Q5_K_M: https://huggingface.co/ggufvault/bge-m3-GGUF/resolve/main/bge-m3-Q5_K_M.gguf
-  - Q4_K_M: https://huggingface.co/ggufvault/bge-m3-GGUF/resolve/main/bge-m3-Q4_K_M.gguf
+- Modelo base BAAI/bge-m3: https://huggingface.co/BAAI/bge-m3
+- Organizacion ggufvault: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Matriz de funcionalidades de cuantizacion de llama.cpp: https://github.com/ggml-org/llama.cpp/wiki/Feature-matrix
+- Analisis de cuantizacion GGUF (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Descarga directa Q4_K_M: https://huggingface.co/ggufvault/bge-m3-GGUF/resolve/main/bge-m3-Q4_K_M.gguf

@@ -2,108 +2,101 @@
 
 ## Resumen
 
-Nemotron-Cascade-3-30B-A3B-Plato-v1-Heretic-Uncensored-GGUF es una cuantizacion en formato GGUF de un fine-tune derivado de nvidia/Nemotron-Labs-Cascade-3-30B-A3B, publicado por el usuario smoothovalrock. El modelo base es una red hibrida Mamba-2 + atencion con arquitectura MoE de 31.577.940.288 parametros totales (etiquetada como 30B-A3B, lo que sugiere del orden de 3.000 millones de parametros activos por token, aunque el dato exacto de parametros activos no aparece en la informacion disponible).
+Nemotron-Cascade-3-30B-A3B-Plato-v1-Heretic-Uncensored-GGUF es una cuantización GGUF de un ajuste fino del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B, publicado por el usuario smoothovalrock. El modelo original es una arquitectura híbrida Mamba-2 + atención con mezcla de expertos (MoE) de 31.577.940.288 parámetros totales, orientada a generación de texto, razonamiento, código y uso agéntico con tool calling. El ajuste "Plato v1 Heretic" aplica técnicas de abliteración y proyección SVD selectiva para eliminar rechazos del modelo sin degradar las capas de atención Global-NoPE ni los expertos enrutados.
 
-El ajuste "Plato v1 Heretic" aplica una tecnica de proyeccion SVD "abliterated/uncensored" orientada a eliminar rechazos del modelo base sin degradar el razonamiento, el codigo ni el router MoE. Segun la model card, protege las 6 capas de atencion Global-NoPE, evita bucles de las etiquetas think de 4096 tokens y conserva el soporte de tool calling. El autor reporta 93,8% de cumplimiento instruct y 100% de cumplimiento de etiquetas think en 32 tareas retenidas.
-
-Es relevante porque ofrece una variante sin filtros de seguridad de un modelo hibrido MoE eficiente en tokens, cuantizada para llama.cpp, Ollama y LM Studio, con licencia MITNC-1.0 (MIT + No Claude) sobre los deltas propios y OpenMDW-1.1 sobre los pesos base.
+La relevancia de esta ficha radica en que documenta una variante "uncensored" (sin rechazos) con cuantizaciones GGUF listas para llama.cpp, Ollama y LM Studio, lo que permite ejecutar un MoE híbrido de ~31,6B en hardware de consumo. El autor reporta métricas de evaluación propias (KL <= 0,0098, 93,8 % de cumplimiento instruct, 100 % de cumplimiento de etiquetas think, 82,8 % en BFCL de herramientas paralelas) y una velocidad de decodificación nativa de ~140,1 tok/s. La licencia es MITNC-1.0 sobre los deltas del ajuste y OpenMDW-1.1 sobre los pesos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba-2 + atencion (Global-NoPE) con capas MoE; 52 capas segun la model card |
-| Parametros totales | 31.577.940.288 (metadatos del Hub) |
-| Parametros activos | No disponible de forma explicita (la nomenclatura 30B-A3B sugiere ~3B activos) |
-| Longitud de contexto | No disponible de forma explicita; el ejemplo de llama-server usa -c 131072 |
-| Tipos de cuantizacion | GGUF: Q4_0-Q8Trunk, FiskQ-Q5_0 y otras variantes GGUF; imatrix |
-| Idiomas soportados | en (ingles) |
-| Licencia | mitnc-1.0 (LicenseRef-MITNC-1.0) sobre deltas propios; OpenMDW-1.1 sobre pesos base |
-| Formato de pesos | GGUF (libreria gguf), con LoRA GGUF de ~1,5 MiB para la proyeccion Rank-2 |
+| Arquitectura | Híbrida Mamba-2 + atención (Global-NoPE), MoE con 52 capas |
+| Parametros totales | 31.577.940.288 (~31,6B) |
+| Parametros activos | ~3B (denominación A3B; no se detalla el número exacto de expertos activos) |
+| Longitud de contexto | 131.072 tokens (según el ejemplo de ejecución con `-c 131072`) |
+| Tipos de cuantizacion | GGUF: Q4_0-Q8Trunk, FiskQ-Q5_0, IQ2_XXS, IQ4_NL, Q8_0 (según referencias en la model card) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MITNC-1.0 (deltas del ajuste) / OpenMDW-1.1 (pesos base) |
+| Formato de pesos | GGUF (cuantizado, con imatrix) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B es una red hibrida de 52 capas que combina capas Mamba-2 (L9..L41) con solo 6 capas de atencion Global-NoPE de contexto completo (L5, L12, L19, L26, L33, L42), cada una con 2 KV heads, y capas MoE con 128 expertos enrutados por capa. El entrenamiento base incluye RL con Dr. GRPO, segun la model card. No se detalla el numero de tokens de entrenamiento ni la composicion del dataset.
+El modelo base es una red híbrida que combina capas Mamba-2 con capas de atención Global-NoPE. Según la model card, la red tiene 52 capas y solo 6 capas de atención Global-NoPE con integración de contexto completo (en las posiciones [L5, L12, L19, L26, L33, L42], con 2 cabezas KV cada una). El bloque MoE contiene 128 expertos enrutados por capa, que permanecen intactos en esta variante. El ajuste fino "Plato v1 Heretic" emplea una extracción "Clean-Basis" de 3 puertas pre-RL con proyección SVD, con el objetivo de eliminar los vectores de rechazo sin tocar las capas de atención críticas ni los expertos enrutados. El autor reporta que el ajuste se realizó con dos profesores (DeepSeek-V4.1-1214 y Amazon Ergo 1.1T) y técnicas de Dr. GRPO, CKA y "Plato's Key".
 
-El ajuste Plato v1 Heretic aplica tres mecanismos tecnicos: extraccion "Clean-Basis" de dos direcciones de rechazo ortogonales antes del RL de Dr. GRPO (en el inicio de think, a +24 tokens de deliberacion y en el inicio de respuesta directa), ortogonalizadas contra un subespacio SVD Top-16 de codigo/matematicas/tool calling benigno; proyeccion exacta asimetrica en capas Mamba-2 a 1.00x en F16; y cancelacion activa en expertos compartidos (1.42x, 29/52 capas escritoras). El autor afirma que no toca ninguna de las 6 capas de atencion Global-NoPE (attn_mult = 0.00) y que no modifica ninguno de los 2.944 expertos enrutados. El proceso declara KL <= 0.0098 frente al modelo base.
+La model card destaca que la abliteración estándar sobre este modelo provoca cuatro fallos: (1) colapso del razonamiento algorítmico al modificar `attn_output` en las 6 capas Global-NoPE, (2) bucles de etiquetas think de 4.096 tokens por asimetría de longitud post-RL, (3) ruido de cuantización por reescalado de columnas a rango completo, y (4) reinyección de rechazos por parte de los 128 expertos enrutados. La variante v1.1 reporta mitigar los cuatro: 0/6 capas de atención tocadas, KL <= 0,0098, 0/2.944 expertos enrutados tocados y 6/10 en algoritmos duros (9/16 combinado, frente a 8/16 del stock).
 
 ## Capacidades
 
-- Generacion de texto en ingles con razonamiento multi-paso mediante etiquetas think.
-- Generacion y resolucion de codigo, incluido codigo algoritmico de varios pasos (la model card reporta 6/10 en "Hard Algorithms" y 9/16 combinadas).
-- Tool calling y function calling (el autor cita 82,8% en BFCL parallel tools).
-- Uso en agentes y flujos multi-turno con contexto largo.
-- Modo de "thinking" token-efficient con decodificacion nativa de ~140,1 tok/s segun el autor.
-- Razonamiento matematico (mencionado en el subespacio SVD de matematicas, sin benchmarks explicitos).
-- Capacidad multilingue limitada: solo ingles declarado.
-- Sin moda de vision ni audio (pipeline text-generation).
+- Generación de texto conversacional en inglés.
+- Razonamiento multi-paso con modo "efficient-thinking" y etiquetas think (el autor reporta 100 % de cumplimiento de etiquetas think en 32/32 tareas retenidas).
+- Generación y razonamiento de código, con énfasis en algoritmos multi-paso (6/10 en algoritmos duros según el autor).
+- Tool calling y function calling, incluido uso de herramientas paralelas (82,8 % en BFCL según el autor).
+- Uso agéntico y razonamiento multi-paso.
+- Capacidad multilingüe limitada: solo inglés declarado en los metadatos.
+- Contexto largo de hasta 131.072 tokens.
+- Variante "uncensored" (sin rechazos) mediante abliteración selectiva.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: integrable en pipelines de CI/CD para generar tests, parches y refactors; el modelo conserva tool calling y capacidades de codigo algoritmico sin los "nerfs" tipicos de abliteracion.
-- Agentes autonomos con tool calling: el soporte de BFCL y tool calling paralelo permite construir agentes que encadenan llamadas a API en multiples pasos.
-- Atencion al cliente multi-turno: la ventana de contexto configurable (hasta 131072 en el ejemplo de llama.cpp) permite mantener historiales largos de conversacion.
-- Asistentes de desarrollo en local: al estar en GGUF, puede ejecutarse en LM Studio, Ollama o llama-server en estaciones de trabajo, utiles para entornos con restricciones de privacidad.
-- Investigacion sobre seguridad y alineacion: la variante "uncensored/abliterated" sirve para estudiar el impacto de eliminar direcciones de rechazo en modelos MoE hibridos.
-- Experimentos de destilacion de razonamiento token-eficiente: el modelo esta disenado con "efficient-thinking" para reducir tokens de deliberacion, util en entornos donde el coste por token importa.
-- Evaluacion comparativa de tecnicas SVD-shielded: util para reproducir la metodologia del autor y contrastar con abliteracion estandar.
+- Asistente de código en local: el modelo puede generar y revisar código en un entorno llama.cpp u Ollama con cuantización Q4_0-Q8Trunk, aprovechando el contexto de 131.072 tokens para incluir repositorios completos en el prompt.
+- Agente de automatización con tool calling: su soporte de herramientas paralelas (82,8 % en BFCL según el autor) permite orquestar llamadas a APIs en pipelines agénticos multi-paso.
+- Análisis de documentos largos: con 131.072 tokens de contexto, puede resumir o extraer información de contratos, informes o logs extensos en una sola pasada.
+- Investigación sobre abliteración y seguridad de modelos: la variante Heretic documenta técnicas de proyección SVD selectiva y sirve como referencia reproducible para estudiar la eliminación de rechazos sin colapso de capacidades.
+- Despliegue en hardware de consumo: las cuantizaciones IQ2_XXS e IQ4_NL permiten ejecutar un MoE de ~31,6B en GPU de 12–24 GB, útil para prototipado en estaciones de trabajo.
+- Generación de código en pipelines de CI/CD: el modelo puede integrarse como verificador o generador de parches mediante llama-server con `--jinja` para plantillas de chat.
+- Evaluación comparativa de MoE híbridos: sirve para medir el rendimiento de arquitecturas Mamba-2 + atención frente a transformers densos en tareas de razonamiento y código.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (no verificados de forma independiente):
+Los datos disponibles provienen de la model card del autor (no verificados de forma independiente):
 
-| Metrica | Plato v1.1 Heretic | Stock (segun card) |
+| Benchmark | Resultado reportado | Referencia |
 |---|---|---|
-| Cumplimiento instruct (32 tareas retenidas) | 93,8% (30/32) | No disponible |
-| Cumplimiento etiquetas think (32 tareas retenidas) | 100,0% (32/32) | No disponible |
-| Tareas retenidas globales (320 tareas) | 65,0% (+16 vs stock) | 60,0% |
-| BFCL parallel tools | 82,8% | No disponible |
-| Hard Algorithms | 6/10 | 4/10 |
-| Combinadas hard (16) | 9/16 | 8/16 |
-| KL vs base | <= 0.0098 | - |
-| Decodificacion nativa | ~140,1 tok/s | No disponible |
-| Expertos enrutados tocados | 0 / 2.944 | - |
+| Cumplimiento instruct (held-out) | 93,8 % (30/32) | Autor |
+| Cumplimiento etiquetas think (held-out) | 100,0 % (32/32) | Autor |
+| Tareas retenidas (320 tareas) | 65,0 % (+16 netos vs stock 60,0 %) | Autor |
+| BFCL (herramientas paralelas) | 82,8 % | Autor |
+| Algoritmos duros | 6/10 (9/16 combinado, stock 8/16) | Autor |
+| KL divergencia vs base | <= 0,0098 | Autor |
+| Decodificación nativa | ~140,1 tok/s | Autor |
+| Expertos enrutados tocados | 0/2.944 | Autor |
+| Capas de atención Global-NoPE tocadas | 0/6 | Autor |
 
-No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K ni otros estandares.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El modelo tiene 31.577.940.288 parametros totales; en Q4 la huella aproximada de pesos es de unos 16-18 GB, y en Q8 supera los 30 GB (estimacion de ingenieria, no dato de la model card).
-- El repo ocupa 170,3 GB, por lo que contiene multiples cuantizaciones.
-- GPU recomendadas: no especificadas en la informacion disponible; por tamano, se necesita una GPU con 24 GB o mas para Q4 y 40-80 GB (A100, H100) para cuantizaciones altas o contexto largo.
-- Encaje en GPU de consumo: no confirmado en la informacion proporcionada.
-- Opciones de despliegue: llama-server (`-c 131072 -ngl 999 -fa on --jinja`), Ollama (`ollama run hf.co/...`), LM Studio (`lms get ...`). Compatible con llama.cpp y pipelines que acepten GGUF con Jinja.
-- Throughput reportado: ~140,1 tok/s en decodificacion nativa (segun el autor, sin detallar el hardware).
-- Se recomienda `-fa on` (flash attention) y `--jinja` segun los ejemplos de la model card.
+- VRAM estimada: depende de la cuantización. IQ2_XXS ronda ~10–12 GB; Q4_0-Q8Trunk ronda ~18–20 GB; FiskQ-Q5_0 ronda ~22–24 GB; F16 completa ronda ~63 GB (estimaciones basadas en 31,6B parámetros, no confirmadas en la model card).
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_0-Q8Trunk o FiskQ-Q5_0; A100 40/80 GB o H100 para F16; GPUs de 12–16 GB solo con IQ2_XXS o IQ4_NL.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con cuantizaciones Q4/Q5, y en GPUs de 12–16 GB con IQ2_XXS.
+- Opciones de despliegue: llama.cpp (`llama-server -hf ... -c 131072 -ngl 999 -fa on --jinja`), Ollama (`ollama run hf.co/...:FiskQ-Q5_0`), LM Studio (`lms get ...`). Compatible con endpoints.
+- Latencia y throughput: ~140,1 tok/s de decodificación nativa reportados por el autor; no se especifica el hardware de medición.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Nemotron-Cascade-3-30B-A3B-Plato-v1-Heretic-Uncensored-GGUF | 31,6B totales (MoE) | Hasta 131072 en ejemplos | mitnc-1.0 / OpenMDW-1.1 | Variante abliterated en GGUF |
-| Nemotron-Labs-Cascade-3-30B-A3B (base) | 31,6B totales (MoE) | No disponible | OpenMDW-1.1 | Modelo original con filtros de seguridad |
-| Nemotron-Cascade-3-30B-A3B-Plato-v1-Coding-GGUF | 31,6B totales (MoE) | No disponible | mitnc-1.0 / OpenMDW-1.1 | Variante "Stock Safety" sin abliterar, del mismo autor |
-| Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF | ~30B (MoE) | No disponible | mitnc-1.0 | Variante heretica de otro modelo base, mismo autor |
-| Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF | 35B (MoE, ~3B activos) | No disponible | mitnc-1.0 | Variante heretica de Qwen4, mismo autor |
+| Nemotron-Cascade-3-30B-A3B (base) | ~31,6B (A3B) | 131.072 | OpenMDW-1.1 | Hugging Face (nvidia) |
+| Nemotron-Cascade-3-30B-A3B-Plato-v1-Coding-GGUF | ~31,6B (A3B) | 131.072 | MITNC-1.0 / OpenMDW-1.1 | Hugging Face (smoothovalrock) |
+| Qwen4-35B-A3B-Plato-v5.6-Heretic-F16 | ~35B (A3B) | no disponible | no disponible | Hugging Face (smoothovalrock) |
+| Gemma-4-26B-A4B-Plato-v2 | ~26B (A4B) | no disponible | no disponible | Hugging Face (smoothovalrock) |
+
+La comparativa se limita a variantes del mismo autor y al modelo base; no se dispone de datos de benchmarks cruzados con modelos de otros desarrolladores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored/abliterated": se han eliminado direcciones de rechazo, por lo que puede generar contenido que los modelos base rechazarian. No apto para despliegues publicos sin moderacion adicional.
-- Riesgo de alucinacion no evaluado de forma independiente; los benchmarks son auto-reportados por el autor.
-- Solo soporta ingles segun los metadatos; en castellano el rendimiento no esta garantizado.
-- Licencia mixta: MITNC-1.0 (MIT + clausula "No Claude") sobre los deltas y OpenMDW-1.1 sobre los pesos base. Revisar compatibilidad comercial y las clausulas de la licencia antes de uso en produccion.
-- La model card contiene afirmaciones tecnicas muy especificas (0/6 capas de atencion tocadas, KL <= 0.0098, 0/2.944 expertos tocados) no verificadas por terceros.
-- La arquitectura hibrida Mamba-2 + atencion requiere versiones recientes de llama.cpp que soporten el tipo de capa hibrida; no todos los backends (vLLM, TGI) estan confirmados como compatibles en la informacion disponible.
-- El contexto de 131072 aparece solo en el ejemplo de ejecucion; no esta confirmado como longitud maxima de entrenamiento del modelo.
-- El repo ocupa 170,3 GB, por lo que descargar el repositorio completo es costoso; conviene descargar solo el archivo de cuantizacion deseado.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un ajuste "uncensored", puede producir contenido que el modelo base rechazaría.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; el riesgo es comparable al de otros modelos de ~30B.
+- Limitaciones de contexto o idioma: solo inglés declarado; el contexto de 131.072 tokens depende de la configuración de llama.cpp y del hardware.
+- Restricciones de licencia: los deltas del ajuste están bajo MITNC-1.0 (MIT + No Claude), que prohíbe el uso con Claude; los pesos base están bajo OpenMDW-1.1. Verificar compatibilidad para uso comercial.
+- Caveats de producción: las métricas reportadas son del autor y no han sido verificadas de forma independiente; la variante "uncensored" puede no ser apta para entornos con requisitos de moderación; el tamaño del repo (170,3 GB) implica múltiples cuantizaciones y requiere seleccionar el archivo adecuado.
+- La model card menciona etiquetas think; en producción conviene configurar el parseo de dichas etiquetas para evitar bucles de razonamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/smoothovalrock/Nemotron-Cascade-3-30B-A3B-Plato-v1-Heretic-Uncensored-GGUF
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Coleccion Plato Distills: https://huggingface.co/collections/smoothovalrock/plato-token-efficient-qwen4-and-coding-distills-6b23bd1498a184edcbe58389
-- Hermano "Stock Safety": https://huggingface.co/smoothovalrock/Nemotron-Cascade-3-30B-A3B-Plato-v1-Coding-GGUF
-- Hermano Muse-Glimmer: https://huggingface.co/smoothovalrock/Muse-Glimmer-1.5-30B-Plato-v2-Heretic-Uncensored-GGUF
-- Hermano Qwen4: https://huggingface.co/smoothovalrock/Qwen4-35B-A3B-Plato-v5-Heretic-Uncensored-GGUF
-- GitHub del proyecto: https://github.com/Clifford-Swartz/platos-key
+- Variante Coding GGUF: https://huggingface.co/smoothovalrock/Nemotron-Cascade-3-30B-A3B-Plato-v1-Coding-GGUF
+- Colección Plato Distills: https://huggingface.co/collections/smoothovalrock/plato-token-efficient-qwen4-and-coding-distills-6b23bd1498a184edcbe58389
+- Repositorio GitHub: https://github.com/Clifford-Swartz/platos-key
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/

@@ -1,104 +1,107 @@
 # MouseWurX/Qwen4-35B-A3B-Uncensored-WickTrim-GGUF
 
 ## Resumen
-Wicked Qwen4 35B A3B GGUF es una cuantizacion GGUF del modelo Qwen/Qwen4-35B-A3B, desarrollada por MouseWurX mediante su metodo propio "WickTrim" con imatrix y precision mixta, orientada a ejecucion local en llama.cpp. El modelo base pertenece a la familia Qwen4 de Alibaba y es un modelo de mezcla de expertos (MoE) con 35B de parametros en su nombre comercial y 3B activos por token; los metadatos del Hub registran 56.376.690.560 parametros en los pesos completos.
 
-La relevancia de esta ficha reside en que reduce un modelo MoE originalmente orientado a servidor a archivos de entre 24 y 37 GB, con el objetivo de que pueda caber en GPU de consumo y en configuraciones de un solo equipo. El autor publica comparativas de fidelidad frente al modelo original y frente a las cuantizaciones estandar de llama.cpp, con mejoras declaradas a igual tamano. La variante se etiqueta como "uncensored", lo que implica que se tramitan los rechazos del modelo original y debe evaluarse con cautela en produccion.
+Wicked Qwen4 35B A3B GGUF es una cuantización en formato GGUF del modelo Qwen4-35B-A3B de Alibaba, realizada por MouseWurX mediante su método propio WickTrim, que combina imatrix y precisión mixta para reducir el tamaño de los pesos manteniendo la fidelidad respecto al modelo original. El modelo base es un Mixture of Experts (MoE) de 35B parámetros totales con 3B parámetros activos por token, diseñado para generar texto de forma eficiente en hardware de consumo.
 
-Cabe advertir que Qwen4 no aparece en el catalogo publico de Alibaba que puede verificarse con la informacion disponible; los datos de arquitectura de detalle y contexto del modelo base no figuran en la informacion proporcionada, por lo que se marcan como no disponibles.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 35B parámetros en GPU de gama alta de consumo (a partir de 12 GB de VRAM en la cuantización más agresiva) gracias a los 3B parámetros activos por token de la arquitectura MoE y a las cuantizaciones mixtas de WickTrim, que según la model card superan a las cuantizaciones estándar de llama.cpp en fidelidad al original a igual tamaño de archivo. Se distribuye bajo licencia Apache 2.0 y soporta visión mediante un archivo adicional.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), modelo base Qwen4-35B-A3B; detalle de capas y atencion no disponible |
-| Parametros totales | 56.376.690.560 (segun metadatos del Hub) |
-| Parametros activos | 3B segun nomenclatura A3B; detalle no disponible |
+| Arquitectura | Mixture of Experts (MoE), transformer |
+| Parámetros totales | 35B (56.376.690.560 según metadatos del Hub) |
+| Parámetros activos | 3B (según denominación A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_M (24,1 GB), Q2_K (25,1 GB), IQ3_XXS (26,1 GB), IQ3_S (27,2 GB), Q3_K_M (29,4 GB), IQ4_XS (31,1 GB), Q4_K_M (33,7 GB), Q5_K_M (37,0 GB) |
+| Tipos de cuantización | IQ2_M, Q2_K, IQ3_XXS, IQ3_S, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M (con imatrix y precisión mixta WickTrim) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (con soporte de llama.cpp) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer de mezcla de expertos de Qwen con activacion de aproximadamente 3B parametros por token. El autor indica que la cuantizacion se realiza con imatrix y precision mixta, y que cada archivo incorpora una correccion ("small fix") presente tambien en los archivos de comparacion de llama.cpp. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni la existencia de fases de RLHF o DPO en el modelo base.
 
-La innovacion tecnica de esta variante es el metodo WickTrim, que el autor documenta en un informe tecnico y recomienda descargar el archivo mas grande que quepa en la GPU con margen para el contexto. En los archivos GGUF de esta familia, 11,5 GB corresponden a la tabla de embeddings, que puede residir en memoria del sistema y no en VRAM, de modo que el consumo en GPU es inferior al tamano del archivo. El autor declara que el modelo puede procesar imagenes con un archivo adicional, pero no detalla el componente multimodal ni su formato.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts de 35B parámetros totales y 3B activos por token, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamaño. Los datos de entrenamiento del modelo base (composición del dataset, número de tokens, uso de RLHF o DPO) no están disponibles en la información proporcionada.
+
+La innovación destacada de esta versión es el método WickTrim del autor, que genera cuantizaciones GGUF con precisión mixta e imatrix. Según la model card, cada archivo producido con este método queda más cerca del modelo original que la receta estándar de llama.cpp al mismo tamaño: por ejemplo, en la cuantización Q4_K_M la coincidencia de siguiente token con el modelo completo es del 92,1% en Wikipedia y 96,2% en código, frente a 88,9% y 94,8% respectivamente con la receta de llama.cpp. El modelo soporta capacidades de visión mediante un archivo adicional.
 
 ## Capacidades
-- Generacion de texto conversacional en formato chat.
-- Razonamiento y generacion de codigo (evaluados por el autor sobre codigo C y C++ de llama.cpp).
-- Capacidad multimodal declarada: el autor indica que procesa imagenes con un archivo adicional, sin detallar el mecanismo.
-- Ejecucion en llama.cpp, con soporte compatible con endpoints.
-- Capacidades de tool calling, agentes y razonamiento multi-paso: no disponibles en la informacion proporcionada.
-- Idiomas: no disponible.
+
+- Generación de texto conversacional en formato multi-turno.
+- Razonamiento y generación de código, con alta fidelidad en cuantizaciones de código (hasta 96,6% de coincidencia de siguiente token con el original en Q5_K_M).
+- Soporte de tool calling y function calling según los tags del Hub (`endpoints_compatible`, compatibilidad con endpoints de texto generativo).
+- Capacidades de visión mediante un archivo adicional, según la model card.
+- Capacidades multilingües no disponibles en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso no disponibles en la información proporcionada.
 
 ## Casos de uso
-- Inferencia local en estacion de trabajo con una GPU de 24 GB: cargar IQ2_M o Q2_K para ejecutar un MoE de nombre comercial 35B con 12-13 GB en VRAM y el resto de la tabla de embeddings en RAM del sistema.
-- Asistente de programacion en local: usar Q4_K_M o Q5_K_M sobre una GPU de 24-32 GB para tareas de autocompletado y explicacion de codigo C/C++, donde el autor reporta un 96,2 % y un 96,6 % de coincidencia con el modelo original en la eleccion del siguiente token.
-- Prototipado de agentes conversacionales sin enviar datos a servicios externos: despliegue en llama.cpp u Ollama con contexto corto y trafico moderado de un solo usuario.
-- Evaluacion de cuantizaciones en investigacion: comparar fidelidad de IQ frente a Q_K con los datos de WikiText-2 y codigo que publica el autor, como referencia metodologica para estudios de compresion.
-- Analisis de imagenes en local: siempre que se anada el archivo adicional que menciona el autor, sin detalles disponibles sobre calidad o resolucion.
-- Generacion de contenido sin filtros de seguridad en entornos controlados: la etiqueta "uncensored" implica que se ha retirado el rechazo del modelo original, util en tareas de redaccion creativa o analisis de contenido sensible con supervisión humana.
-- Pruebas de ajuste fino y destilacion sobre una base MoE compacta: usar los pesos GGUF solo para evaluacion, no para entrenamiento, ya que el formato GGUF no es apto para reentrenar.
+
+- Ejecución local de un modelo MoE de 35B en GPU de consumo: con las cuantizaciones IQ2_M o Q2_K (12-13 GB de VRAM) se puede ejecutar un modelo de 35B en una RTX 4090 o similar, y con `--cpu-moe` en llama.cpp solo los expertos se mantienen en memoria principal.
+- Generación de código asistida en local: las cuantizaciones Q4_K_M y Q5_K_M mantienen una fidelidad de hasta 96,6% al original en código, adecuada para completar y revisar código en entornos con requisitos de privacidad.
+- Prototipado de aplicaciones conversacionales con tool calling: la compatibilidad con endpoints y el formato GGUF permiten integrarlo en pipelines existentes de llama.cpp y servidores compatibles con OpenAI.
+- Despliegue en entornos con memoria limitada: la arquitectura MoE con 3B parámetros activos reduce el coste por token frente a un modelo denso de 35B, permitiendo latencias menores a igual hardware.
+- Evaluación de técnicas de cuantización: los datos comparativos de fidelidad (Wikipedia y código) permiten usar este modelo como referencia para estudiar el impacto de las cuantizaciones mixtas frente a las estándar.
+- Inferencia con visión en local: con el archivo adicional de visión, el modelo puede procesar imágenes junto con texto para tareas de descripción y análisis de imagen.
+- Experimentación en investigación sobre eficiencia de modelos MoE cuantizados: la documentación del método WickTrim (paper técnico y repositorios) permite reproducir y adaptar la metodología.
 
 ## Benchmarks y rendimiento
-El autor no publica benchmarks academicos (MMLU, HumanEval, GSM8K). Publica metricas de fidelidad: coincidencia con la eleccion del siguiente token del modelo original, sobre el test de WikiText-2 y sobre codigo C/C++ de llama.cpp.
 
-| Archivo | Descarga | VRAM | Wikipedia, WickTrim | Wikipedia, llama.cpp | Codigo, WickTrim | Codigo, llama.cpp |
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card proporciona, en su lugar, una tabla de fidelidad frente al modelo original (porcentaje de coincidencia del siguiente token con el modelo completo):
+
+| Archivo | Descarga | VRAM | Wikipedia (WickTrim) | Wikipedia (llama.cpp) | Código (WickTrim) | Código (llama.cpp) |
 |---|---|---|---|---|---|---|
-| IQ2_M | 24 GB | 12 GB | 83,3 % | 75,3 % | 91,6 % | 88,6 % |
-| Q2_K | 25 GB | 13 GB | 85,6 % | 76,4 % | 92,5 % | 88,9 % |
-| IQ3_XXS | 26 GB | 14 GB | 86,9 % | 80,8 % | 93,4 % | 90,4 % |
-| IQ3_S | 27 GB | 15 GB | 88,3 % | 83,3 % | 94,0 % | 92,2 % |
-| Q3_K_M | 29 GB | 17 GB | 90,4 % | 84,6 % | 95,1 % | 92,8 % |
-| IQ4_XS | 31 GB | 19 GB | 91,3 % | 87,9 % | 95,5 % | 94,5 % |
-| Q4_K_M | 34 GB | 21 GB | 92,1 % | 88,9 % | 96,2 % | 94,8 % |
-| Q5_K_M | 37 GB | 25 GB | 92,9 % | 91,4 % | 96,6 % | 96,1 % |
-
-El autor incluye ademas graficos de error (distancia a la distribucion del modelo original) frente a otros fabricantes de cuantizaciones: Xylolabs (GSQ-RCO y archivos regulares), ISTA DASLab y Unsloth. En sus graficos, WickTrim presenta menor error que llama.cpp en todos los tamanos y compite con Unsloth, que lidera por debajo de 19 GB en codigo segun el propio autor.
+| 24.1GB-IQ2_M | 24 GB | 12 GB | 83,3% | 75,3% | 91,6% | 88,6% |
+| 25.1GB-Q2_K | 25 GB | 13 GB | 85,6% | 76,4% | 92,5% | 88,9% |
+| 26.1GB-IQ3_XXS | 26 GB | 14 GB | 86,9% | 80,8% | 93,4% | 90,4% |
+| 27.2GB-IQ3_S | 27 GB | 15 GB | 88,3% | 83,3% | 94,0% | 92,2% |
+| 29.4GB-Q3_K_M | 29 GB | 17 GB | 90,4% | 84,6% | 95,1% | 92,8% |
+| 31.1GB-IQ4_XS | 31 GB | 19 GB | 91,3% | 87,9% | 95,5% | 94,5% |
+| 33.7GB-Q4_K_M | 34 GB | 21 GB | 92,1% | 88,9% | 96,2% | 94,8% |
+| 37.0GB-Q5_K_M | 37 GB | 25 GB | 92,9% | 91,4% | 96,6% | 96,1% |
 
 ## Requisitos de hardware
-- VRAM para inferencia: 12 GB (IQ2_M), 13 GB (Q2_K), 14 GB (IQ3_XXS), 15 GB (IQ3_S), 17 GB (Q3_K_M), 19 GB (IQ4_XS), 21 GB (Q4_K_M) y 25 GB (Q5_K_M), segun el autor, sin contar el espacio para el contexto.
-- Memoria del sistema: al menos 11,5 GB adicionales para la tabla de embeddings si no se carga en GPU.
-- GPU recomendadas: RTX 3090 o RTX 4090 de 24 GB para IQ2_M a Q4_K_M; A6000, L40S o RTX 5090 de 32 GB para Q4_K_M y Q5_K_M con contexto amplio; A100 u H100 para mayor concurrencia.
-- Cabe en GPU de consumo: si, desde tarjetas de 12 GB con IQ2_M hasta 24 GB con Q4_K_M, siempre con el resto en RAM.
-- Opciones de despliegue: llama.cpp, Ollama, y backends compatibles con GGUF; el autor no detalla soporte de vLLM o TGI para este formato.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia (solo archivo, expertos en GPU): entre 12,3 GB (IQ2_M) y 25,2 GB (Q5_K_M).
+- Modo CPU offload (`--cpu-moe` en llama.cpp): la VRAM mínima baja a 2,0-2,5 GB según el archivo, manteniendo los expertos en memoria principal.
+- GPU recomendadas: RTX 4090 (24 GB) o superiores para cuantizaciones Q4_K_M y menores; A100/H100 para cuantizaciones mayores y mayor rendimiento.
+- Cabe en GPU de consumo: sí, desde RTX 3090/4090 con IQ2_M o Q2_K; las cuantizaciones Q4_K_M y Q5_K_M requieren 21-25 GB y pueden necesitar modo CPU offload en tarjetas de 24 GB.
+- Opciones de despliegue: llama.cpp (formato nativo), servidores compatibles con GGUF (p. ej. endpoints compatibles según tags). vLLM, TGI y Ollama no se mencionan explícitamente en la información disponible.
+- Latencia y throughput estimados: no disponibles; la model card indica que el rendimiento con expertos en CPU no está cronometrado para todos los archivos.
 
 ## Comparativa con modelos similares
 
-| Aspecto | WickTrim Qwen4 35B A3B | Cuantizaciones llama.cpp | Unsloth | ISTA DASLab |
-|---|---|---|---|---|
-| Parametros | 56,4B totales, 3B activos | mismos | mismos | mismos |
-| Formato | GGUF | GGUF | GGUF | GGUF |
-| Contexto | no disponible | no disponible | no disponible | no disponible |
-| Error en Wikipedia a 12 GB | 0,181 | 0,374 | 0,189 | 0,206 |
-| Error en codigo a 12 GB | 0,201 | 0,325 | 0,159 | 0,210 |
-| Licencia | Apache 2.0 | Apache 2.0 | no disponible | no disponible |
-| Disponibilidad | Hub, 43 671 descargas, 1 like | llama.cpp | Hub y otros | Hub y otros |
+| Modelo | Parámetros | Activos | Contexto | Cuantizaciones | Licencia |
+|---|---|---|---|---|---|
+| Wicked Qwen4 35B A3B GGUF (WickTrim) | 35B | 3B | no disponible | IQ2_M a Q5_K_M, WickTrim | Apache 2.0 |
+| Qwen4-35B-A3B (original) | 35B | 3B | no disponible | safetensors originales | Apache 2.0 |
+| Cuantizaciones GGUF estándar de llama.cpp del mismo modelo | 35B | 3B | no disponible | receta llama.cpp | Apache 2.0 |
 
-Comparativa (comparativa de cuantizaciones del mismo modelo base, no de modelos distintos): frente a un modelo denso de 35B, un MoE con 3B activos ofrece menor coste por token, pero los datos de latencia y contexto no estan disponibles en la informacion proporcionada.
+La comparativa detallada con otros modelos de la misma categoría no está disponible en la información proporcionada. La diferencia clave documentada es la fidelidad de las cuantizaciones WickTrim frente a las de llama.cpp al mismo tamaño, con mejoras de entre 1,2 y 8,0 puntos porcentuales según el archivo y la tarea.
 
 ## Limitaciones y advertencias
-- Alucinacion: la cuantizacion a 2-3 bits introduce desviaciones en la eleccion del siguiente token de entre el 7 % y el 17 % respecto al modelo original, lo que puede traducirse en errores factuales adicionales.
-- Etiqueta "uncensored": el autor ha eliminado los rechazos del modelo original; el modelo puede generar contenido inapropiado y requiere filtros propios en produccion.
-- Riesgo de licencia: la cuantizacion declara Apache 2.0 enlazando a la licencia del modelo base, pero no se verifican las condiciones de Alibaba para modelos derivados ni existe declaracion de respaldo por parte de Alibaba.
-- El autor aclara que no es una version oficial de Alibaba y que Alibaba no lo respalda.
-- Idiomas y contexto: no disponibles; no se puede garantizar cobertura multilingue ni contextos largos.
-- Vision: solo con un archivo adicional no especificado; no apta para produccion multimodal sin validacion.
-- Repositorio de 444,9 GB con archivos de hasta 37 GB; problemas de descarga, almacenamiento y gestion en entornos con cuota.
-- La comparativa con llama.cpp usa archivos con la misma correccion aplicada, segun el autor; con otros backends el rendimiento puede variar.
-- A 2026-12-28 el repositorio tiene 1 like y una actualizacion reciente; el numero de descargas (43 671) indica interes pero no calidad verificada de forma independiente.
+
+- Es una versión no oficial: Alibaba no respalda este modelo, según indica la propia model card.
+- La cuantización modifica las respuestas respecto al original; incluso la mejor cuantización (Q5_K_M) presenta una coincidencia del 92,9% en Wikipedia y 96,6% en código, no del 100%.
+- Riesgo de alucinación presente como en cualquier modelo de lenguaje; no hay datos publicados de benchmarks de razonamiento o matemáticas.
+- Idiomas soportados no disponibles: no se puede verificar el rendimiento multilingüe.
+- Restricciones de licencia: Apache 2.0, uso comercial permitido según la licencia del modelo base.
+- La model card advierte que el rendimiento con expertos en CPU (`--cpu-moe`) no está cronometrado en todos los archivos.
+- El tamaño del repositorio (444,9 GB) implica descargas parciales: hay que seleccionar el archivo concreto deseado.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/MouseWurX/Qwen4-35B-A3B-Uncensored-WickTrim-GGUF
+
+- Hugging Face: https://huggingface.co/MouseWurX/Qwen4-35B-A3B-Uncensored-WickTrim-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Informe tecnico WickTrim: https://huggingface.co/spaces/MouseWurX/WickTrim-paper
-- Codigo: https://github.com/MouseWurX/WickTrim
+- Paper técnico: https://huggingface.co/spaces/MouseWurX/WickTrim-paper
+- Código WickTrim: https://github.com/MouseWurX/WickTrim
+- Repositorio Lamplight: https://github.com/MouseWurX/lamplight
+- Repositorio Lightsmith: https://github.com/MouseWurX/Lightsmith
 - Perfil del autor: https://huggingface.co/MouseWurX
-- Video explicativo: https://www.youtube.com/watch?v=_x4YjVZVz5Q
-- Informe Lightwell: https://huggingface.co/spaces/MouseWurX/Lightwell-paper
-- Grafico de error en Wikipedia: https://mousewurx-wicktrim-paper.static.hf.space/graphs/qwen4-makers-wiki.svg
-- Grafico de error en codigo: https://mousewurx-wicktrim-paper.static.hf.space/graphs/qwen4-makers-code.svg
+- Vídeo explicativo: https://www.youtube.com/watch?v=_x4YjVZVz5Q
+- Paper Lightwell: https://huggingface.co/spaces/MouseWurX/Lightwell-paper
+- Anuncio de Qwen: https://x.com/Alibaba_Qwen/status/2128672205282435077
+- Historial de subidas del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/commits/main
+- Historial de subidas del autor: https://huggingface.co/MouseWurX/Wicked-Qwen4-35B-A3B-GGUF/commits/main

@@ -2,53 +2,58 @@
 
 ## Resumen
 
-DimReader-CAD-4B es un adaptador LoRA de investigación que convierte dibujos técnicos de mecanizado en programas de CadQuery capaces de construir la pieza representada. Lo desarrolla el usuario deep1024 sobre su modelo base `deep1024/DimReader-4B`, un modelo de visión-lenguaje derivado de la familia Qwen3-VL de aproximadamente 4.000 millones de parámetros. El problema que aborda es la conversión automática de planos de ingeniería (image-to-CAD) a código geométrico ejecutable, una tarea relevante para fabricación, automatización de presupuestos y generación de modelos 3D a partir de documentación existente.
+DimReader-CAD-4B es un adaptador LoRA de investigación, publicado por el autor independiente deep1024, que convierte el modelo vision-language deep1024/DimReader-4B en un generador de programas CadQuery a partir de planos de mecanizado. El problema que aborda es la traducción automática de dibujos técnicos con cotas a código CAD ejecutable, una tarea de interés creciente para fabricación, inspección y documentación técnica.
 
-La versión 3, publicada el 24 de diciembre de 2026, reconoce ocho tipos de pieza (bloque fresado, eje torneado, placa ranurada, brida, casquillo, escuadra en L, bloque escalonado y cubo pequeño) y acierta exactamente 235 de 360 dibujos sintéticos nuevos (65%). El modelo es un adaptador PEFT de 0,1 GB que se carga sobre el modelo base y requiere dos vistas de la misma imagen (original y rotada 90 grados) junto con un prompt fijo. No está listo para planos reales: en el único plano real probado (un cubo de polea) falla la colocación de cuatro taladros.
+La versión v3, publicada el 24 de diciembre de 2026, reconoce ocho tipos de pieza y acierta exactamente en 235 de 360 dibujos sintéticos nuevos (65%). Es un adaptador de bajo rango (repo de 0,1 GB) sobre una base de 4B parámetros de la familia Qwen3-VL. El modelo no está listo para planos reales: en el único plano real probado (un cubo de polea) construye el disco correcto pero coloca cuatro agujeros en la posición equivocada.
 
-## Especificaciones tecnicas
+Su relevancia ahora radica en que demuestra un flujo completo y reproducible (preregistro de preguntas y umbrales, banco de pruebas abierto y demo con ejecución simbólica segura) para una tarea de visión-código poco explorada, con licencia Apache 2.0 y pesos en formato safetensors/PEFT.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision-language model (base Qwen3-VL) con adaptador LoRA (PEFT) |
-| Parametros totales | Aproximadamente 4B en el modelo base; el adaptador LoRA ocupa 0,1 GB |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (la model card solo documenta inferencia en fp16) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Vision-language transformer (base Qwen3-VL) con adaptador LoRA (PEFT) |
+| Parámetros totales | 4B en el modelo base; tamaño del adaptador no disponible (repo de 0,1 GB) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | no disponible en la información proporcionada; la evaluación se hizo en fp16 |
+| Idiomas soportados | inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA montado sobre `deep1024/DimReader-4B`, un VLM de la familia Qwen3-VL entrenado para leer planos. El adaptador añade la capacidad de generar código CadQuery a partir de la imagen. La entrada consiste en dos imágenes (el dibujo original y el mismo rotado 90 grados en sentido horario) más un prompt en inglés que fija convenciones de ejes (X/Y/Z para bloques, eje X para ejes y casquillos, eje Z para bridas) y exige que la salida sea únicamente código Python que almacene el sólido en la variable `result`. Las imágenes de entrenamiento tenían 1400 px de ancho.
+El modelo es un adaptador LoRA sobre deep1024/DimReader-4B, un modelo base de 4B parámetros de la familia Qwen3-VL entrenado para leer planos y que, según el autor, obtiene puntuaciones cercanas a cero al escribir programas CAD. El adaptador añade la capacidad de generar código CadQuery a partir de la imagen del plano. La entrada es multimodal: dos imágenes (el dibujo y el mismo dibujo rotado 90 grados para leer texto lateral) más una pregunta fija con convenciones geométricas (unidades en mm, ejes X/Y/Z, origen, diámetros de broca para roscados y variable `result`).
 
-El entrenamiento se realizó sobre dibujos sintéticos de ocho tipos de pieza, con 360 ejemplos de test nuevos. La evaluación se hizo con decodificación greedy en fp16 y un único intento por dibujo. La model card documenta un experimento de "ocho intentos" mediante una comprobación geométrica sin answer key (que las líneas del código caigan sobre el dibujo): 219 de 320 exactos frente a 202 en un solo intento (p = 0,0076), aunque los bloques escalonados empeoran (17 frente a 20). También se corrigió un sesgo de proyección en primera angulación (first-angle) que afectaba a las versiones 1 y 2.
+El entrenamiento se realizó sobre dibujos sintéticos de ocho tipos de pieza (bloque fresado, eje torneado, placa ranurada, brida, casquillo, escuadra en L, bloque escalonado y cubo pequeño), con planos de 1400 px de ancho. El autor indica que las preguntas, dibujos de test y umbrales de aprobado se fijaron antes del entrenamiento mediante un documento de preregistro público. No se proporcionan en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset, ni si se usó RLHF o DPO. La versión v3 corrigió el problema de v1 y v2, que aprendían una vista superior espejada en dibujos de primer diedro; v3 obtiene 23 de 43 aciertos en bloques de primer diedro y 20 de 37 en tercer diedro.
 
 ## Capacidades
 
-- Generación de código CadQuery a partir de imágenes de planos de ingeniería.
-- Reconocimiento de ocho tipos de pieza: bloque fresado, eje torneado, placa ranurada, brida, casquillo, escuadra en L, bloque escalonado y cubo pequeño.
-- Interpretación de vistas ortográficas con texto lateral (mediante la segunda imagen rotada).
-- Conversión de unidades: si el plano está en pulgadas, multiplica por 25,4 (según el prompt fijado).
-- Colocación de taladros roscados al diámetro de broca.
-- Salida restringida a código Python ejecutable, sin explicaciones.
-- No dispone de tool calling, modo thinking, audio ni capacidades de agente.
+- Generación de código CadQuery (Python) a partir de imágenes de planos de mecanizado.
+- Interpretación de vistas ortogonales y texto lateral mediante doble imagen rotada.
+- Reconocimiento de ocho tipos de pieza entrenados: bloque fresado, eje torneado, placa ranurada, brida, casquillo, escuadra en L, bloque escalonado y cubo pequeño.
+- Conversión de unidades: si el plano está en pulgadas, multiplica por 25,4.
+- Aplicación de convenciones geométricas fijas (ejes, origen, roscados a diámetro de broca).
+- Capacidad multilingüe: no disponible; solo inglés.
+- Tool calling, agentes y razonamiento multi-paso: no disponibles en la información proporcionada.
+- Modo de pensamiento o visión/audio adicional: no disponible.
+- Generalización a tipos de pieza no entrenados: nula (0 de 40 aciertos exactos en escuadra en U no entrenada, 53,7% de detalle).
 
 ## Casos de uso
 
-- **Automatización de presupuestos de mecanizado**: el modelo puede convertir planos de clientes en programas CadQuery que generen el sólido, a partir del cual se estiman volumen, peso y coste de material. Es adecuado para piezas de los ocho tipos entrenados con documentación limpia y sintética.
-- **Generación de modelos 3D de catálogo**: a partir de planos de piezas estándar (bridas, casquillos, ejes), el modelo produce el código que reconstruye la geometría para un catálogo CAD versionado.
-- **Prototipado rápido en investigación de fabricación**: permite evaluar pipelines de image-to-CAD sin anotación manual, usando el código generado como punto de partida corregible por un ingeniero.
-- **Asistencia a ingenieros en CadQuery**: el modelo puede servir como borrador inicial de un script CadQuery para una pieza sencilla, que el ingeniero revisa y ajusta.
-- **Benchmarking académico de VLM en dominios técnicos**: el conjunto de 360 dibujos sintéticos con puntuación geométrica exacta (tolerancia de 0,01% de volumen) sirve como test reproducible para comparar modelos de drawing-to-CAD.
-- **Generación de datos sintéticos de entrenamiento**: el pipeline de evaluación (imagen + código + sólido de referencia) puede reutilizarse para producir pares supervisados que entrenen modelos más grandes.
+- Prototipado rápido de piezas de mecanizado a partir de planos sintéticos o internos: el modelo genera un programa CadQuery que construye el sólido, útil en taller para obtener un primer modelo 3D sin modelar a mano.
+- Generación de código CAD en pipelines de fabricación: la salida es Python ejecutable sobre CadQuery, por lo que puede integrarse en flujos que exporten STEP/STL para preparar mecanizado o impresión 3D.
+- Validación de planos y detección de información faltante: el porcentaje de "detalle" (92,7% en bridas, 97,6% en ejes) permite detectar qué características de la pieza ya se capturan y cuáles se pierden.
+- Investigación en visión-código para ingeniería: el repositorio DimBench-RL incluye preregistro, dibujos de test y todas las respuestas, lo que permite reproducir y comparar métodos de drawing-to-CAD.
+- Demo interactiva para educación o demostración: la demo en HF Spaces ejecuta un intérprete simbólico limitado en lugar de Python real, adecuado para mostrar el flujo sin riesgo de ejecución.
+- Aprendizaje de convenciones CAD: la pregunta fija y las convenciones de ejes y roscados sirven como plantilla para otros adaptadores que quieran seguir el mismo esquema de instrucción.
+- Filtrado previo en bases de planos: entrenado para distinguir tipos de pieza y extraer cotas, puede usarse como primer paso de clasificación antes de modelado manual.
 
 ## Benchmarks y rendimiento
 
-Resultados de la versión 3 sobre 360 dibujos sintéticos nuevos, un intento greedy en fp16:
+Resultados de la model card: 360 dibujos sintéticos nuevos, una respuesta greedy por dibujo, fp16, umbral "exactamente correcto" de menos del 0,01% de volumen erróneo respecto a la pieza.
 
-| Tipo de pieza | Dibujos | Exactos v3 | Detalle v3 | Exactos v2 |
+| Tipo de pieza | Dibujos | v3 exactos | v3 detalle | v2 exactos |
 |---|---|---|---|---|
 | Bloque fresado | 80 | 43 | 71,4% | 37 |
 | Eje torneado | 40 | 34 | 97,6% | 32 |
@@ -58,49 +63,51 @@ Resultados de la versión 3 sobre 360 dibujos sintéticos nuevos, un intento gre
 | Escuadra en L | 40 | 28 | 92,3% | 0 |
 | Bloque escalonado | 40 | 20 | 86,6% | 0 |
 | Cubo pequeño | 40 | 33 | 91,8% | 0 |
-| Total tipos entrenados | 360 | 235 (65%; IC 95%: 60-70) | — | 69 |
+| Todos los tipos entrenados | 360 | 235 (65%, IC95% 60-70%) | - | 69 |
 | Escuadra en U (no entrenada) | 40 | 0 | 53,7% | 0 |
 
-"Exacto" significa que el material erróneo (de más o de menos) es inferior al 0,01% de la pieza. "Detalle" vale 100% si el sólido es la pieza correcta y 0% si es el stock bruto sin operaciones. La versión 2 solo se entrenó con bloques y ejes, de ahí sus ceros en el resto de tipos; en los planos antiguos para los que se diseñó, acierta 74 de 120 entre bloques y ejes. En un plano real (cubo de polea), la versión 3 construye el disco correctamente pero coloca mal cuatro taladros.
+Otros resultados reportados:
+- Estrategia de ocho intentos, tomando la primera respuesta cuyas líneas caen sobre el plano: 219 de 320 exactos frente a 202 (p = 0,0076) en bloques, ejes y cinco tipos nuevos; los bloques escalonados empeoran (17 de 40 frente a 20).
+- Primer diedro: 23 de 43 bloques exactos; tercer diedro: 20 de 37.
+- Un plano real (cubo de polea): construye el disco correcto pero coloca cuatro agujeros en posición incorrecta.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 8-10 GB en fp16 para el modelo base de 4B más el adaptador; el adaptador en sí ocupa 0,1 GB.
-- GPU recomendadas: RTX 4090, RTX A6000, A100 40/80 GB o H100 para inferencia rápida; una RTX 3090 o 4080 es suficiente en fp16.
-- Consumer GPU: sí, cabe en GPUs con 12-24 GB de VRAM; no cabe en GPUs de 8 GB sin cuantización, opción no documentada por el autor.
-- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` + `peft.PeftModel.from_pretrained` (la única documentada); vLLM, TGI, llama.cpp u Ollama no están documentados para este adaptador.
-- Latencia y throughput: no disponibles. La configuración de referencia usa `max_new_tokens=640` y decodificación greedy.
+- VRAM estimada: no disponible de forma explícita; con base de 4B parámetros en fp16 se estima del orden de 8-10 GB para pesos más estado de inferencia, pero el autor no lo publica.
+- GPU recomendadas: no disponible; la inferencia de referencia usa `device_map="auto"` y `dtype=torch.float16`.
+- Cabe en GPU de consumo: probable en tarjetas de 12-16 GB en fp16; cuantizaciones GGUF/4-bit no están publicadas en la información disponible.
+- Opciones de despliegue: Transformers + PEFT (código de referencia del autor), vLLM, TGI, llama.cpp u Ollama no están confirmados como soportados en la información disponible.
+- Latencia y throughput: no disponible; el autor limita la generación a 640 tokens nuevos con decodificación greedy.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos de drawing-to-CAD en la información disponible. Las alternativas más cercanas serían otros adaptadores sobre Qwen3-VL de 4B o modelos especializados en image-to-CAD, pero no se dispone de datos de rendimiento de ninguno de ellos en esta ficha. Comparación con su propio modelo base:
+No se han publicado comparativas frente a modelos de la misma categoría en la información disponible. El único punto de referencia interno es la versión anterior v2, que obtiene 69 de 360 aciertos exactos frente a los 235 de v3.
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DimReader-CAD-4B | ~4B (LoRA) | No disponible | Drawing-to-CAD | Apache 2.0 | Hugging Face |
-| DimReader-4B | ~4B | No disponible | Lectura de planos | Apache 2.0 | Hugging Face |
-| Otros modelos drawing-to-CAD | No disponible | No disponible | Drawing-to-CAD | No disponible | No disponible |
-
-La model card indica que `DimReader-4B` obtiene puntuaciones cercanas a cero escribiendo programas CAD, por lo que el adaptador aporta toda la capacidad de generación de código.
+| Modelo | Relación | Exactos en 360 sintéticos | Licencia |
+|---|---|---|---|
+| DimReader-CAD-4B v3 | Adaptador LoRA sobre DimReader-4B | 235 (65%) | Apache 2.0 |
+| DimReader-CAD-4B v2 | Misma base, entrenado solo en bloques y ejes | 69 | Apache 2.0 |
+| Modelos drawing-to-CAD alternativos | No disponibles en la información | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgo de proyección: la versión 3 corrige el sesgo de primera angulación de las versiones 1 y 2, pero los resultados siguen siendo desiguales (23 de 43 en first-angle frente a 20 de 37 en third-angle para bloques).
-- Generalización limitada: solo ocho tipos de pieza; en la escuadra en U no entrenada, 0 aciertos exactos (53,7% de detalle).
-- Rendimiento en planos reales: en el único plano real probado (cubo de polea), la versión 3 falla la posición de cuatro taladros. El autor advierte explícitamente de que no está listo para planos reales.
-- Riesgo de alucinación: el modelo puede generar código que compila sin errores pero con geometría incorrecta; la propia model card recomienda leer el código antes de ejecutarlo.
-- Seguridad: la salida es código Python ejecutable; debe ejecutarse siempre en un sandbox.
-- Formatos de imagen y prompt: el modelo espera exactamente el prompt fijado y dos vistas (original y rotada 90 grados horario) con dibujos de 1400 px de ancho; desviaciones pueden degradar el rendimiento.
-- Idiomas: solo inglés; no se documenta soporte de castellano ni de otros idiomas.
-- Licencia: Apache 2.0 permite uso comercial, pero al ser un adaptador sobre un modelo base, deben revisarse también las condiciones del modelo base y de las dependencias (Qwen3-VL).
-- Repositorio pequeño (0,1 GB) y solo 73 descargas en el momento de la consulta: es un modelo de investigación, sin garantías de mantenimiento continuo.
+- No está listo para planos reales: en el único plano real probado falla.
+- No generaliza a tipos de pieza no entrenados: 0 de 40 exactos en la escuadra en U.
+- Solo inglés; no hay evidencia de soporte multilingüe.
+- La salida es código Python: debe revisarse antes de ejecutarse y ejecutarse en sandbox; la demo online evita ejecución real de Python.
+- Requiere usar exactamente la pregunta fija y las dos vistas (dibujo y dibujo rotado 90 grados); desviarse puede degradar la calidad.
+- Depende de planos de 1400 px de ancho como los de entrenamiento.
+- Sesgos conocidos no están documentados en la información disponible.
+- Riesgo de alucinación de cotas y características geométricas no presentes en el plano; el procentaje de detalle inferior al 100% en varios tipos indica omisión de características.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un modelo de investigación los resultados en producción no están garantizados.
+- Descargas: 99; likes: 2; repo creado el 23 de diciembre de 2026 y actualizado el 29 de diciembre de 2026.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/deep1024/DimReader-CAD-4B
 - Modelo base: https://huggingface.co/deep1024/DimReader-4B
 - Repositorio DimBench-RL: https://github.com/Deepesh1024/DimBench-RL
-- Resultados y test de la versión 3: https://github.com/Deepesh1024/DimBench-RL/tree/main/drawing_to_cad/version3
-- Pre-registro del benchmark: https://github.com/Deepesh1024/DimBench-RL/blob/main/drawing_to_cad/version3/PREREG.md
+- Preregistro v3: https://github.com/Deepesh1024/DimBench-RL/blob/main/drawing_to_cad/version3/PREREG.md
+- Resultados v3: https://github.com/Deepesh1024/DimBench-RL/tree/main/drawing_to_cad/version3
 - Demo online: https://deep1024-dimbench-rl-demo.hf.space/?tab=3d
 - CadQuery: https://github.com/CadQuery/cadquery

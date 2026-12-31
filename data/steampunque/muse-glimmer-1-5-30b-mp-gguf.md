@@ -1,93 +1,92 @@
 # steampunque/Muse-Glimmer-1.5-30B-MP-GGUF
 
 ## Resumen
+Muse-Glimmer-1.5-30B-MP-GGUF es una cuantización GGUF de precisión mixta del modelo base Muse-Glimmer-1.5-30B, publicado por el usuario steampunque sobre el modelo original de meta-models. Se trata de un modelo denso de 30B con capacidades de visión, presentado como modelo RL conversacional, y esta release concreta implementa una cuantización por capas con distintos niveles (desde Q4_K hasta Q6_K, con embeddings y salida en Q6_K) diseñada para caber completamente en una GPU de 24 GB de VRAM dejando margen para la torre de visión y el contexto.
 
-Muse-Glimmer-1.5-30B-MP-GGUF es una cuantización mixta en formato GGUF del modelo base meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario steampunque en Hugging Face el 21 de diciembre de 2026. El modelo original es un modelo denso con capacidad de visión que combina capas de atención con bloques SSM (parece una arquitectura híbrida transformer/SSM según los tipos de capa del esquema de cuantización) y que ha sido sometido a entrenamiento con refuerzo (RL).
+La aportación principal de esta ficha no es el modelo en sí, sino el esquema de cuantización mixta (`Q4_E_H`): el autor asigna niveles de cuantización distintos a cada capa y a cada tensor (Q, K, V, O, SSM, FFN) con el objetivo de maximizar la tasa de acierto en un conjunto curado de prompts de razonamiento con muestreo greedy determinista. El repositorio incluye además asistentes para decodificación especulativa (DFLASH2) y una cuantización específica para la torre de visión (`mmproj`).
 
-La aportación principal de este repositorio no es el modelo en sí, sino el esquema de cuantización por capas de precisión mixta (MP) que aplica niveles diferentes de cuantización a cada capa, con un mínimo de Q4_K y embebidos y capa de salida en Q6_K. El objetivo declarado es que el modelo pueda ejecutarse completamente descargado en una GPU de 24 GB de VRAM con margen para la torre de visión y el contexto.
-
-El repositorio incluye además cuantizaciones mixtas específicas para el asistente especulativo DFLASH2 (Q4_E_H de 1,5 GB y Q3_E_H de 1,2 GB) y para la torre de visión (tamaño equivalente a Q8_0 soportado en Q6_K/Q8_0/F16). Con 7.040 descargas y una licencia Apache 2.0, es relevante para quienes quieren desplegar un modelo de 30B con visión en hardware de consumo o semiprofesional.
+El resultado es un paquete de 47,7 GB de repo con un artefacto principal de aproximadamente 17,6 GB (Q4_E_H) frente a los 19,2 GB de un Q4_K_M estándar, con una perplejidad reportada de 6,9. Es relevante ahora porque permite ejecutar localmente un modelo de 30B con visión y razonamiento en hardware de consumo de gama alta, con aceleración especulativa opcional.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida transformer/SSM densa (tipos de capa: attn, ssm, ffn, ffn_g, ffn_u, ffn_d) con torre de visión |
-| Parámetros totales | 30B (según el nombre del modelo); los metadatos del Hub informan de 2.772.159.744 parámetros de pesos completos |
-| Parámetros activos | No es MoE (modelo denso) |
-| Longitud de contexto | No disponible (el DFLASH2 consume aproximadamente 84.000 tokens de KV en F16) |
-| Tipos de cuantización | GGUF de precisión mixta: Q4_K, Q5_K y Q6_K por capa (mínimo Q4_K); embebidos y salida en Q6_K; cuantizaciones adicionales Q3_K para el asistente y Q6_K/Q8_0/F16 para la torre de visión |
+| Arquitectura | No disponible en detalle; el modelo base se describe como denso con capacidades de visión y componentes SSM (según los tipos de capa del esquema de cuantización) |
+| Parámetros totales | El nombre del modelo indica 30B; los metadatos del Hub reportan 2.772.159.744 parámetros en los pesos completos |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF mixta por capas: Q4_K, Q5_K, Q6_K, Q8_0 y F16; esquema principal `Q4_E_H` (mínimo Q4_K, embeddings y salida Q6_K); asistentes en Q4_E_H y Q3_E_H; torre de visión en `MP E` (F16/Q8_0/Q6_K) |
 | Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (el repo ocupa 47,7 GB e incluye cuantizaciones del modelo principal, del asistente DFLASH2, de la torre de visión y el archivo mmproj) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (incluye fichero `mmproj` para visión) |
 
 ## Arquitectura y entrenamiento
+El modelo base Muse-Glimmer-1.5-30B, de meta-models, se describe en la model card como un modelo denso con entrenamiento por refuerzo (RL) y capacidad de visión: puede procesarse junto con sus capas de proyector multimedia para aceptar entradas de imagen y texto y generar texto. El esquema de cuantización revela la presencia de tipos de tensor de atención (`attn_q`, `attn_k`, `attn_v`, `attn_o`), bloques SSM y capas FFN con proyecciones `ffn_g`, `ffn_u` y `ffn_d`, lo que apunta a una arquitectura híbrida con atención y componentes de espacio de estados. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni detalle de las etapas de RL (RLHF/DPO).
 
-El modelo base Muse-Glimmer-1.5-30B es un modelo denso entrenado con RL (según la model card: "dense RL model") con capacidad de visión. El esquema de cuantización del repositorio revela una arquitectura híbrida: además de capas de atención estándar (attn_q, attn_k, attn_v, attn_o) y bloques FFN con proyecciones de puerta y up/down (ffn_g, ffn_u, ffn_d), incluye capas SSM, lo que apunta a mecanismos de estado recurrente combinados con atención. El esquema aplica 52 bloques indexados con asignaciones individuales de cuantización (por ejemplo, las capas 0 y 1 en Q5_K_666, las capas 2 a 27 en Q4_K_665 o Q4_K_554, y la capa 51 en Q6_K_866), usando además fusión QKV controlada por la entrada V del mapa de tipos.
-
-La cuantización fue calibrada por el autor para mantener una tasa de éxito cercana al 100 % en un conjunto seleccionado de prompts de razonamiento con muestreo voraz determinista. La versión del 21 de diciembre de 2026 cambió los embebidos de Q5_K a Q6_K: sacrifica dithering de ruido en los vectores de embedding y falla un prompt ambiguo del conjunto de pruebas (que de todos modos se acertaba por razonamiento incorrecto), a cambio de un rendimiento sólido en generación de código en un conjunto de evaluación pequeño. El cuantizador admitió que el cambio se inspiró en las necesidades de Qwen4 35B A3B.
+La innovación de esta release reside en la cuantización: el autor define un mapa de tipos de tensor por capa (52 capas indexadas de 0 a 51) que asigna Q5_K a las capas iniciales, Q4_K con distintos grados de bits por tensor en el cuerpo del modelo y Q5_K/Q6_K en las capas finales, con fusión de QKV controlada por el mapa `V`. La actualización del 21/12/2026 cambió los embeddings de Q5_K a Q6_K, sacrificando una promp ambigua del set de evaluación pero estabilizando la generación de código. Para la torre de visión se usa una cuantización de aproximadamente Q8_0 bits por peso (Q6_K mayoritario, con capas iniciales en F16 y finales en Q6_K/F16) sin pérdida de rendimiento apreciable frente a F16 según las pruebas del autor.
 
 ## Capacidades
-
-- Generación de texto conversacional (el tag "conversational" está presente en el repositorio).
-- Procesamiento de entradas de imagen y texto con salida de texto mediante la torre de visión y el archivo mmproj incluido.
-- Razonamiento: la cuantización se optimizó sobre un conjunto de prompts de razonamiento con muestreo determinista.
-- Generación de código: el autor declara rendimiento sólido en generación de código sobre su conjunto de evaluación.
-- Aceleración por decodificación especulativa con el asistente DFLASH2, que según el autor aproximadamente duplica la tasa de generación.
-- Compatibilidad con endpoints (tag "endpoints_compatible").
-- Soporte de tool calling, agentes y capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto conversacional en formato multimodal (texto e imagen de entrada).
+- Procesamiento de imágenes mediante la torre de visión y el fichero `mmproj` incluido en el repositorio.
+- Razonamiento y resolución de problemas, evaluado por el autor sobre un conjunto curado de prompts de razonamiento con muestreo greedy.
+- Generación de código estable según las pruebas del autor tras el cambio a embeddings Q6_K.
+- Decodificación especulativa mediante el asistente DFLASH2, que según el autor aproximadamente duplica la tasa de generación.
+- Soporte de asistentes alternativos cuantizados (Q4_E_H de 1,6 GB y Q3_E_H de 1,2 GB) con rendimiento similar.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el Hub).
+- Tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso: no disponible en la información proporcionada.
+- Multilingüismo: no disponible.
 
 ## Casos de uso
-
-- Despliegue local en GPU de 24 GB con visión: la cuantización Q4_E_H ocupa 17,6 GB y está dimensionada por el autor para ejecutarse completamente descargada en 24 GB de VRAM dejando espacio para la torre de visión y el KV de contexto.
-- Asistente de codificación local: el autor reporta rendimiento estable en generación de código dentro de su conjunto de evaluación; con el asistente Q3_E_H de 1,2 GB se obtiene aceleración especulativa con menos sobrecarga de memoria que el Q4_E_H de 1,6 GB.
-- Análisis de imágenes con descripción textual: el archivo mmproj y la cuantización dedicada de la torre de visión (≈Q8_0 de tamaño, sin pérdida apreciable frente a F16 según el autor) permiten procesar imágenes junto con texto.
-- Evaluación de inferencia especulativa: el repositorio ofrece tres variantes (modelo principal, asistente DFLASH2 y torre de visión) para medir el compromiso entre tamaño, KV extra del asistente (aproximadamente 84.000 tokens F16) y velocidad de generación.
-- Experimentos de cuantización por capas: los esquemas LAYER_TYPES documentados sirven como plantilla reproducible para calibrar cuantizaciones mixtas de modelos híbridos attn/SSM.
-- Servir el modelo a través de endpoints compatibles: la etiqueta endpoints_compatible indica que puede combinarse con plataformas de despliegue de GGUF, con la salvedad de que la cuantización fue validada por el autor solo con un conjunto pequeño de prompts.
+- Inferencia local en GPU de consumo: el esquema Q4_E_H ocupa unos 17,6 GB, permitiendo cargar el modelo completo en una GPU de 24 GB junto con la torre de visión y una ventana de contexto razonable, sin descarga parcial a CPU.
+- Asistente de razonamiento con contexto de imagen: el `mmproj` permite consultas sobre capturas, diagramas o documentos escaneados sin depender de API externas, útil en entornos con requisitos de privacidad.
+- Generación de código en estación de trabajo: el autor reporta rendimiento sólido en generación de código tras el ajuste de embeddings; encaja en flujos de autocompletado o revisión local con llama.cpp.
+- Aceleración de throughput con especulación: combinando el modelo con el asistente DFLASH2 se puede aproximadamente duplicar la tasa de generación en servidores con VRAM holgada (el asistente añade 1,5 GB y unos 84k tokens de KV en F16, por lo que conviene reservar memoria).
+- Evaluación comparativa de cuantizaciones: el repositorio documenta el mapa de capas y la tabla de tamaño/PPL, lo que permite reproducir el esquema y estudiar el impacto de Q4_K frente a Q5_K en tareas de razonamiento.
+- Despliegue en entornos con licencia permisiva: la licencia Apache-2.0 del modelo base facilita su uso en productos comerciales, siempre que se respeten las condiciones de dicha licencia.
+- Investigación sobre cuantización mixta por tensor: los mapas `Q4_E_H`, `Q3_E_H` y el de visión son artefactos publicados que pueden reutilizarse como referencia metodológica.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card únicamente reporta perplejidad y tamaño comparados con el cuantizado estándar de ggml:
 
-| Cuantización | Tamaño | Perplejidad | Comentario |
+| Cuantización | Tamaño | PPL | Comentario |
 |---|---|---|---|
-| Q4_K_M | 19,2e9 | No disponible | Cuantización estándar de ggml.org |
-| Q4_E_H | 17,6e9 | 6,9 | Esquema de capas extendido con precisión mixta, embebidos Q6_K y salida Q6_K |
+| Q4_K_M | 19,2e9 | no disponible | Cuantización estándar de ggml.org |
+| Q4_E_H | 17,6e9 | 6,9 | Definición de capas extendida, precisión mixta, embeddings Q6_K y salida Q6_K |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). La model card solo menciona una "tasa de éxito cercana al 100 %" sobre un conjunto curado de prompts de razonamiento con muestreo voraz, si bien el autor matiza que un prompt ambiguo falla en la versión con embebidos Q6_K.
+El autor también señala que la cuantización de la torre de visión se sitúa en torno a Q8_0 bits por peso sin pérdida de rendimiento frente a F16 en un pequeño conjunto de prompts.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 17,6 GB para el cuantizado principal Q4_E_H; el repositorio completo ocupa 47,7 GB.
-- El autor indica que el modelo, con su torre de visión, entra completamente descargado en 24 GB de VRAM, lo que apunta a tarjetas tipo RTX 3090, RTX 4090, RTX A5000 o similares.
-- El asistente especulativo DFLASH2 añade 1,5 GB de pesos cuantizados y consume unos 84.000 tokens de KV en F16; la variante Q3_E_H reduce el asistente a 1,2 GB.
-- La torre de visión cuantizada se comporta como Q8_0 en tamaño, con una parte en F16 (capas 0, 1, 48 y 49).
-- Opciones de despliegue: GGUF es compatible con llama.cpp y derivados (Ollama, entre otros); el tag endpoints_compatible sugiere integración con endpoints estándar. vLLM y TGI no se mencionan en la información disponible.
-- Latencia y throughput: no hay cifras concretas; solo la afirmación de que el asistente DFLASH2 "aproximadamente duplica" la tasa de generación.
+- VRAM para el modelo principal: aproximadamente 17,6 GB con el esquema Q4_E_H; el autor lo dimensiona para carga completa en 24 GB de VRAM dejando hueco a la torre de visión y al contexto.
+- Torre de visión: cuantización específica de tamaño no detallado explícitamente, pero incluida en el margen de 24 GB; la referencia menciona ~Q8_0 bpw.
+- Asistente especulativo DFLASH2: 1,5 GB cuantizado y aproximadamente 84k tokens de KV en F16; el asistente Q3_E_H ocupa 1,2 GB frente a los 1,6 GB del Q4_E_H.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para carga completa del modelo principal; GPUs de 32-48 GB (A6000, L40S, A100 40/80 GB, H100, RTX 6000 Ada) para mayor contexto, torre de visión y especulación combinados. No se recomienda para GPUs de 16 GB salvo con descarga parcial a memoria del sistema.
+- Cabe en GPU de consumo: sí, en modelos de 24 GB de VRAM; no en 16 GB o inferiores sin offload.
+- Opciones de despliegue: llama.cpp y Ollama (formato GGUF), gestores basados en GGUF; el repositorio indica compatibilidad con endpoints. No se menciona soporte específico de vLLM, TGI o SGLang.
+- Latencia y throughput: no se publican cifras absolutas; el autor indica que el asistente DFLASH2 aproximadamente duplica la tasa de generación del modelo principal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Comentarios |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-MP-GGUF | 30B (dense) | No disponible | Apache 2.0 | GGUF en HF | Cuantización mixta optimizada para 24 GB de VRAM |
-| Muse-Glimmer-1.5-30B (base) | 30B (dense) | No disponible | No disponible en la información | HF (meta-models) | Modelo original sin cuantizar; el repo cuantizado enlaza a él |
-| Qwen4 35B A3B | 35B (A3B) | No disponible | No disponible | No disponible | Mencionado en la model card como referencia: necesitaba Q5_K para su mejor rendimiento |
-| Qwen3-4 / Gemma4 MTP | No disponible | No disponible | No disponible | No disponible | Mencionados como especuladores más pequeños con menor ocupación de KV |
+| Muse-Glimmer-1.5-30B-MP-GGUF (Q4_E_H) | ~30B nominales (metadatos: 2.772.159.744) | no disponible | PPL 6,9 en su propia cuantización | Apache-2.0 | Hugging Face, GGUF |
+| Muse-Glimmer-1.5-30B (original de meta-models) | 30B | no disponible | no disponible | no disponible en la información | Hugging Face |
+| Muse-Glimmer-1.5-30B Q4_K_M (ggml.org) | 30B | no disponible | PPL no disponible; tamaño 19,2e9 | Apache-2.0 (por herencia del modelo base) | GGUF estándar |
+| Qwen4 35B A3B | 35B (A3B) | no disponible | no disponible | no disponible en la información | Citado en la model card como referencia |
 
-La información disponible sobre modelos comparables es muy limitada; el autor solo cita Qwen4 35B A3B y los especuladores Qwen3-4 y Gemma4 MTP como referencias de calibración.
+La comparativa se limita a los artefactos citados en la propia model card; no se dispone de datos de rendimiento comparativo entre ellos.
 
 ## Limitaciones y advertencias
-
-- La cuantización fue evaluada sobre "un conjunto pequeño" de prompts; hay un caso de fallo conocido (un prompt ambiguo) en la versión con embebidos Q6_K.
-- El asistente DFLASH2 no comparte contexto con el modelo principal y añade una sobrecarga de KV de unos 84.000 tokens F16, lo que reduce el contexto disponible y puede sorprender en configuraciones con pocos recursos.
-- El esquema de cuantización es experimental y poco convencional (cuantización por capa con nomenclatura propia Q4_K_554, Q5_K_666, etc.), lo que dificulta su verificación independiente.
-- El repositorio ocupa 47,7 GB por contener múltiples variantes; conviene descargar solo los archivos necesarios.
-- Los metadatos del Hub informan de 2.772.159.744 parámetros de pesos completos frente a los 30B del nombre, una discrepancia no explicada que conviene verificar antes de planificar recursos.
-- El autor menciona una versión del cuantizador fechada el 12/21/2026 (formato mes/día/año, coherente con la fecha de creación del repo).
-- Idiomas soportados, sesgos y comportamiento en producción: no disponible en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo base ni de la cuantización.
+- Los metadatos del Hub indican 2.772.159.744 parámetros, muy por debajo de los 30B que sugiere el nombre; conviene verificar el tamaño real del modelo base antes de planificar el despliegue.
+- La evaluación de calidad se hizo sobre un conjunto pequeño y curado de prompts con muestreo greedy, no sobre benchmarks públicos; el perfil real de rendimiento puede diferir.
+- El autor reconoce que un prompt ambiguo del set falla con los embeddings Q6_K, aunque atribuye el fallo previo a un acierto por razonamiento incorrecto.
+- La cuantización mixta es sensible al esquema de capas: usar esquemas distintos de `Q4_E_H` puede degradar el razonamiento o la estabilidad de generación.
+- El asistente DFLASH2 consume 1,5 GB adicionales y unos 84k tokens de KV en F16, lo que reduce el contexto disponible y puede provocar OOM en GPUs de 24 GB con contextos largos.
+- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos del modelo.
+- La licencia Apache-2.0 del artefacto deriva del modelo base; conviene revisar los términos del repositorio original de meta-models.
+- No se especifica la longitud de contexto máxima ni si el modelo soporta herramientas o razonamiento multi-paso, por lo que conviene validarlo antes de usarlo en pipelines de agentes.
+- La model card contiene referencias a otros modelos y ajustes internos del autor (por ejemplo, Qwen4 35B A3B y Qwen3-4) que no forman parte de este modelo y no deben interpretarse como documentación oficial.
 
 ## Enlaces
-
-- Repositorio cuantizado: https://huggingface.co/steampunque/Muse-Glimmer-1.5-30B-MP-GGUF
+- Repositorio Hugging Face: https://huggingface.co/steampunque/Muse-Glimmer-1.5-30B-MP-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Cuantización estándar de referencia: ggml.org (mencionado en la model card, sin URL)

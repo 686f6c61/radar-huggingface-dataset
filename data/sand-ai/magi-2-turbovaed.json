@@ -9,13 +9,13 @@
   "license": "magi-model-community-license",
   "license_family": "non-commercial",
   "pipeline_tag": null,
-  "library": null,
+  "library": "magi-2",
   "languages": [],
   "tags": [
+    "magi-2",
     "safetensors",
     "vae",
     "video-decoder",
-    "magi-2",
     "license:other",
     "region:us"
   ],

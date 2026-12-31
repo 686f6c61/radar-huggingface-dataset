@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`susnet56-ff-e675be6d-12da-49ca-bcee-a157dfdd7d6b` es un repositorio publicado en Hugging Face por el usuario `firzahdzm` que no contiene un modelo de lenguaje entrenado en el sentido habitual, sino un paquete de artefactos de una ejecución de validación de un pipeline denominado "freeform" sobre la tarea `e675be6d` del torneo del 21/12 (lengua VB2). El contenido descrito en la model card incluye la carpeta `artefak/` (evaluada por el jurado), la carpeta `log/` (registros de ejecución, resultados y pasos), el archivo `VONIS.md` y `vonis_ringkas.json`, además de la especificación previa `USULAN_VALIDASI_FF_2112.md`. El autor indica explícitamente que no se trata de una entrega del torneo y que los datos de la tarea no están incluidos.
+`susnet56-ff-e675be6d-12da-49ca-bcee-a157dfdd7d6b` es un repositorio de artefactos publicado por el usuario `firzahdzm` en Hugging Face, no una ficha de modelo generativo con pesos y tokenizador convencionales. El contenido es el resultado de una ejecución del pipeline de compresión "freeform SUSNET56" sobre la tarea `e675be6d` de un torneo de compresión denominado "Gradients 21/12", ronda 4 (boss). La model card describe el artefacto como la mejor ejecución del pipeline en esa tarea y documenta métricas de evaluación del propio torneo (tamaño de artefacto, pérdida de test, penalizaciones y puntuación final).
 
-El repositorio ocupa 3,1 GB y no presenta etiquetas, pipeline, licencia ni idiomas declarados más allá de `region:us`. No hay información sobre arquitectura, parámetros, contexto o proceso de entrenamiento, por lo que no es posible caracterizarlo como un modelo base, instruct o de razonamiento. Su relevancia actual es limitada fuera del contexto del torneo y del pipeline concreto al que pertenece: se trata de un artefacto de validación reproducible, no de un modelo distribuible para aplicaciones generales.
+El repositorio se organiza en dos directorios: `artefak/`, que contiene el artefacto sometido a evaluación, y `log/`, con ficheros de resultados y trazas de ejecución. El tamaño total del repositorio es de 1,5 GB y el artefacto evaluado ocupa 1.513.639.585 bytes. La tarea concreta no incluye datos de entrenamiento ni pesos de un modelo lingüístico identificable: no hay pipeline declarado, ni licencia, ni idiomas, ni información sobre arquitectura o parámetros.
 
-Dado que la información disponible es escasa y de naturaleza procedimental, esta ficha documenta lo que el autor declara y marca como "no disponible" todos los parámetros técnicos que no aparecen en la model card.
+Su relevancia es, por tanto, limitada al ámbito de la compresión de artefactos de modelos en competiciones experimentales. Para desarrolladores e investigadores que evalúan modelos de IA open source, el repositorio debe tratarse como un experimento de compresión documentado, no como un checkpoint desplegable. La información disponible no permite caracterizar arquitectura, tamaño en parámetros, ventana de contexto ni capacidades funcionales.
 
 ## Especificaciones tecnicas
 
@@ -16,63 +16,98 @@ Dado que la información disponible es escasa y de naturaleza procedimental, est
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible; se describe un pipeline de compresión "freeform SUSNET56" |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio contiene artefactos y registros, no se declaran pesos en formato safetensors ni GGUF) |
+| Formato de pesos | no disponible; el repositorio contiene un artefacto comprimido en `artefak/` y trazas en `log/` |
+| Pipeline en Hugging Face | no disponible |
+| Tamano del repo | 1,5 GB |
+| Tamano del artefacto evaluado | 1.513.639.585 B |
+| Task | `e675be6d` |
+| Código del pipeline | `0af4e28` (develop-compress), configuración por defecto sin opciones |
+| Descargas | 0 |
+| Likes | 1 |
+| Fecha de creación | 2026-12-28T19:55:19.000Z |
+| Última actualización | 2026-12-30T17:38:52.000Z |
 
 ## Arquitectura y entrenamiento
 
-No se declara arquitectura alguna en la model card. El contenido descrito corresponde a una ejecución de validación de un pipeline "freeform" sobre la tarea `e675be6d` del torneo del 21/12, lengan VB2, con el código `develop-compress` en el commit `0af4e28`, sin interruptor ("tanpa sakelar"), con `PC_LOG=1` y el jurado `f2ad9c40`. No se especifican datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO, porque el repositorio no parece contener un modelo entrenado.
+No se ha publicado información sobre la arquitectura del modelo subyacente. La model card no describe capa de atención, tipo de transformer, mezcla de expertos, capas recurrentes ni cualquier otro detalle estructural. Tampoco se indica número de parámetros, composición del dataset, volumen de tokens de entrenamiento ni existencia de fases de ajuste como RLHF, SFT o DPO.
 
-La única innovación técnica mencionada es de tipo metodológico: los criterios y el pronóstico se escribieron antes de la ejecución, según el documento `USULAN_VALIDASI_FF_2112.md`. Esto sugiere un protocolo de validación pre-registrado, pero no se aportan detalles sobre el algoritmo, la arquitectura interna ni el proceso de optimización.
+La información técnica disponible se refiere exclusivamente al proceso de compresión. El artefacto evaluado correspondería a una ejecución del pipeline "freeform SUSNET56" sobre la tarea `e675be6d`, con `test_loss` de 0.9783884 frente a una referencia de 0.9773693, lo que supone una pérdida adicional de 0,0010 con un presupuesto de pérdida (`anggaran loss`) de 0. La puntuación final, calculada como tamaño multiplicado por la penalización, es de 1.577.839.694, con una penalización de ×1,0424 y una mejora relativa del 3,75 % respecto al mejor resultado disponible en la tarea (1.639.343.538). La model card advierte de que las columnas de penalización de los ficheros de log internos usan una fórmula antigua (knee 1,04, cap 1,08, curvatura 2500) que no aplica a las tareas con presupuesto en nats.
 
 ## Capacidades
 
-- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas ni visión.
-- No se declara soporte de tool calling ni function calling.
-- No se declara soporte de agentes ni razonamiento multi-paso.
-- No se declaran capacidades multilingües.
-- El repositorio contiene artefactos de evaluación (`artefak/`), registros de ejecución (`log/`), un veredicto (`VONIS.md`) y un resumen del veredicto (`vonis_ringkas.json`), que son los elementos descritos por el autor.
-- No se declara ningún modo especial (thinking, visión, audio).
+No se ha documentado ninguna capacidad funcional de modelo lingüístico en la información disponible. El repositorio no describe generación de texto, razonamiento, código, matemáticas, visión, llamada a herramientas, uso como agente, capacidades multilingües ni modos especiales.
+
+Lo que sí documenta la model card es:
+
+- Ejecución reproducible del pipeline de compresión SUSNET56 sobre una tarea con identificador `e675be6d`.
+- Registro de métricas de evaluación del torneo: `test_loss`, pérdida adicional, presupuesto de pérdida, factor de penalización y puntuación final.
+- Almacenamiento de artefacto evaluable en `artefak/` y de trazas de ejecución en `log/` (ficheros `res`, `run` y `steps`).
+- Pertenencia a una colección de Hugging Face denominada "susnet56 ff 21/12" con cuatro repositorios `susnet56-ff-r*`.
 
 ## Casos de uso
 
-- Reproducción de una validación pre-registrada: el repositorio permite a un evaluador reconstruir la ejecución del pipeline `develop-compress` en el commit `0af4e28` y contrastarla con los criterios fijados en `USULAN_VALIDASI_FF_2112.md` antes de la ejecución.
-- Auditoría de un veredicto de jurado: `VONIS.md` y `vonis_ringkas.json` permiten revisar la decisión del jurado `f2ad9c40` sobre los artefactos de `artefak/` sin necesidad de reejecutar el pipeline.
-- Análisis de trazas de ejecución: la carpeta `log/` contiene registros de ejecución, resultados y pasos que pueden usarse para depurar el comportamiento del pipeline en la tarea `e675be6d`.
-- Estudio de protocolos de evaluación: el par de documentos (criterios previos y veredicto posterior) sirve como ejemplo de diseño de validación con pronóstico anticipado en competiciones de modelos.
-- Archivado de evidencia para revisión por pares: el repositorio actúa como depósito de evidencia reproducible de una ejecución concreta del torneo del 21/12.
-- Referencia para el desarrollo de pipelines "freeform": los artefactos y registros pueden servir como caso base para comparar configuraciones alternativas del mismo pipeline en tareas similares.
+- Reproducción de experimentos de compresión: el repositorio permite comparar el artefacto de la ronda 4 con los de otras rondas del torneo para analizar la relación entre tamaño y pérdida, aplicando la métrica de puntuación descrita en la model card.
+- Investigación sobre técnicas de compresión de artefactos de modelos: el pipeline SUSNET56 y el código `0af4e28` pueden servir como referencia metodológica a grupos que trabajen en reducción de tamaño manteniendo `test_loss`.
+- Auditoría de métricas en competiciones: las notas sobre la discrepancia entre la fórmula antigua de los logs y la fórmula válida para tareas con presupuesto en nats resultan útiles para revisar evaluaciones en cursiva.
+- Análisis de trazabilidad y reproducibilidad: los ficheros `log/res`, `log/run` y `log/steps` permiten reconstruir el proceso de ejecución con el identificador de código indicado.
+- Estudio de penalización y presupuesto de pérdida: el artefacto ilustra un caso con pérdida adicional de 0,0010 y presupuesto cero, lo que permite analizar el impacto del factor de penalización ×1,0424 en la puntuación final.
+- Archivo histórico de las submissions del torneo: junto con los otros repositorios de la colección, permite reconstruir el estado de las mejores ejecuciones por ronda y tarea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| `test_loss` | 0.9783884 |
+| `test_loss` de referencia | 0.9773693 |
+| Perdida adicional | +0,0010 |
+| Presupuesto de perdida | 0 |
+| Factor de penalizacion | ×1,0424 |
+| Puntuacion (tamano × penalizacion) | 1.577.839.694 |
+| Mejor puntuacion previa en la tarea | 1.639.343.538 |
+| Diferencia frente al mejor previo | −3,75 % (mejor) |
+| Evaluador | f2ad9c40 |
+
+No se han publicado resultados de benchmarks de modelos (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores son métricas de la competición de compresión, no benchmarks de capacidades lingüísticas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, ya que no se declara un modelo con pesos ejecutables.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles; el repositorio contiene artefactos y registros, no un formato de pesos estándar.
-- Latencia y throughput estimados: no disponibles.
-- Almacenamiento: el repositorio ocupa 3,1 GB, lo que condiciona el espacio en disco necesario para clonarlo o descargarlo, pero no implica requisitos de cómputo en GPU.
+- No se dispone de datos de VRAM ni de requisitos de inferencia: el repositorio no documenta un modelo desplegable con pesos y tokenizador.
+- No se han especificado GPU recomendadas (A100, H100, RTX 4090 u otras).
+- No consta que el artefacto pueda cargarse en GPU de consumo; el tamaño de 1,5 GB no implica necesariamente un modelo ejemplarizable.
+- Opciones de despliegue como vLLM, llama.cpp, Ollama o TGI: no disponibles; no se ha documentado compatibilidad con ninguno de estos motores.
+- No se han publicado latencias ni cifras de throughput.
+- Para trabajar con el repositorio se necesita únicamente espacio en disco suficiente para 1,5 GB y las herramientas del pipeline `0af4e28` (develop-compress).
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en la información proporcionada, y el repositorio no se presenta como un modelo de lenguaje sino como un paquete de artefactos de validación de un pipeline concreto.
+| Modelo / repositorio | Parametros | Contexto | Tipo de artefacto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `susnet56-ff-e675be6d-12da-49ca-bcee-a157dfdd7d6b` | no disponible | no disponible | artefacto comprimido de torneo (ronda 4, task `e675be6d`) | no disponible | público en Hugging Face, 0 descargas, 1 like |
+| `susnet56-ff-r1` (colección "susnet56 ff 21/12") | no disponible | no disponible | artefacto de ronda 1 del mismo pipeline | no disponible | referenciado en la model card, no se detallan métricas |
+| `susnet56-ff-r2` (colección "susnet56 ff 21/12") | no disponible | no disponible | artefacto de ronda 2 del mismo pipeline | no disponible | referenciado en la model card, no se detallan métricas |
+| `susnet56-ff-r3` (colección "susnet56 ff 21/12") | no disponible | no disponible | artefacto de ronda 3 del mismo pipeline | no disponible | referenciado en la model card, no se detallan métricas |
+
+No se dispone de modelos directamente comparables de la misma categoría (modelos lingüísticos del mismo tamaño o tarea) porque la información proporcionada no identifica ningún modelo subyacente. La única comparación documentada es frente a la mejor puntuación previa del torneo en la tarea `e675be6d` (1.639.343.538), que este artefacto mejora en un 3,75 %.
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia, por lo que no se puede asumir permiso para uso comercial ni redistribución.
-- El autor indica explícitamente que no es una entrega del torneo ("Bukan kiriman turnamen") y que los datos de la tarea no están incluidos, lo que limita la reproducibilidad completa de la ejecución.
-- No hay información sobre sesgos, riesgo de alucinación ni limitaciones de contexto o idioma, porque no se describe un modelo de lenguaje.
-- El repositorio está etiquetado únicamente con `region:us`; no se declaran pipeline, idiomas ni parámetros técnicos verificables.
-- El identificador del repositorio incluye un hash (`e675be6d-12da-49ca-bcee-a157dfdd7d6b`) que sugiere una instantánea de ejecución concreta, no una versión estable ni mantenida.
-- Las fechas de creación y actualización (2026-12-28) y la ausencia de descargas y likes indican que el artefacto no ha sido validado por la comunidad.
-- Cualquier uso en producción requeriría primero confirmar la naturaleza exacta del contenido del repositorio y la licencia aplicable, ninguno de los cuales está documentado.
+- El repositorio no contiene pesos de un modelo lingüístico identificado: no es adecuado como despliegue de inferencia, pese a estar alojado en Hugging Face.
+- No se indican licencia ni condiciones de uso: no debe asumirse autorización para uso comercial ni redistribución.
+- No se han documentado idiomas soportados ni dominio lingüístico.
+- No existe información sobre sesgos, riesgo de alucinación o comportamiento en producción, al tratarse de un artefacto de compresión y no de un modelo con model card funcional.
+- La model card advierte de que las columnas de penalización y estado de `log/res/result.json` (`passed_bar`, `ln_penalty`, `S`, `contract.r_within_cap`) y la tabla de `VONIS.md` (si existe) se calcularon con una fórmula antigua (knee 1,04, cap 1,08, curvatura 2500) que no aplica a tareas con presupuesto en nats desde el torneo del 21/12; la puntuación válida es 1.577.839.694 con penalización ×1,0424.
+- Los logs se conservan sin aplicar la penalización y muestran `S` = 1.513.639.585, un valor inferior al real; no deben usarse como cifra definitiva de puntuación.
+- No se incluye el dataset de la tarea, lo que impide reproducir la evaluación desde el repositorio con los mismos datos originales.
+- La model card distingue explícitamente que este artefacto "no es una submission del torneo", por lo que su estatus competitivo debe verificarse fuera del repositorio.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/firzahdzm/susnet56-ff-e675be6d-12da-49ca-bcee-a157dfdd7d6b
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Hugging Face: https://huggingface.co/firzahdzm/susnet56-ff-e675be6d-12da-49ca-bcee-a157dfdd7d6b
+- Colección HF "susnet56 ff 21/12": referenciada en la model card, sin URL directa en la información disponible
+- Repositorios asociados `susnet56-ff-r*` (cuatro repos): referenciados en la model card, sin URL directa en la información disponible
+- Código del pipeline `0af4e28` (rama develop-compress): referenciado en la model card, sin repositorio URL en la información disponible
+- Evaluador `f2ad9c40`: referenciado en la model card, sin URL en la información disponible
+- Datos de benchmarks adicionales, paper, blog o demo: no disponibles

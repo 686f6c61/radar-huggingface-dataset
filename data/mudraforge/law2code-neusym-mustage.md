@@ -2,97 +2,95 @@
 
 ## Resumen
 
-`MudraForge/law2code-NeuSym-MuStage` es un modelo de etiquetado de tokens (token-classification) en formato ONNX desarrollado por MudraForge, pensado para una tarea muy concreta: percibir la estructura de prosa estatutaria en inglés y alimentar un pipeline neuro-simbólico que la compila en código ejecutable sobre USVM (Universal Statutory Virtual Machine). Los artefactos distribuidos son checkpoints destilados de 22-33 millones de parámetros (MiniLM-L6/L12-H384) obtenidos a partir de un ModernBERT-base de 149 millones de parámetros, con cuantización INT8, orientados a inferencia en CPU o en navegador.
+MudraForge NeuSym MuStage (`MudraForge/law2code-NeuSym-MuStage`) es un pipeline neuro-simbolico de compilacion normativa disenado para la extraccion determinista de reglas, el anclaje estructural y la compilacion de codigo en formato de arbol abstracto de sintaxis (AST) bajo el estandar propietario USVM 4.1.0. El modelo combina una capa neural formada por seis estudiantes ONNX cuantizados en INT8 con una capa simbolica determinista que incluye escaneres lexicos sin expresiones regulares, invariantes sintacticos de clase cerrada y un arbitro de conflictos denominado `DeferredSpanPool`.
 
-Su relevancia no está en ser un modelo generativo, sino en el enfoque: a diferencia de la destilación clásica de LLM (donde un decodificador autorregresivo imita texto libre y puede alucinar cifras o cláusulas), aquí se destilan representaciones bidireccionales hacia cabezas de clasificación de conjunto cerrado y de *span* biafín. El modelo no puede generar ni inventar texto: solo emite etiquetas deterministas y límites de carácter sobre el estatuto exacto de entrada. Está inspirado en Catala para la formalización del derecho con lógica por defecto y precedencia de excepciones, aunque automatiza la traducción desde la prosa sin emplear LLM generativos.
+El conjunto de estudiantes neurales se deriva de profesores `ModernBERT-base` de 149M parametros (destilacion) y se construye sobre variantes de `MiniLM-L6/L12-H384`. La tarea principal publicada en Hugging Face es `token-classification`, orientada al dominio legal (`legal-nlp`, `statutory-parsing`). El modelo esta optimizado para CPU, con un total declarado en la model card de 153,5 MB en INT8, y cubre estatutos de derecho mercantil, societario, bancario y tributario en ingles.
 
-El repositorio contiene únicamente artefactos de modelo (`weights/*.onnx`, `weights/vocab.txt`, `models_manifest.json` y el documento de protocolo de inferencia), con un tamaño total aproximado de 0,2 GB. La mayor parte del trabajo estructural reside en el post-procesador determinista del pipeline (`DeferredSpanPool` e invariantes de estructura oracional), no en los pesos neuronales aislados.
+Su relevancia actual radica en que propone una arquitectura hibrida que separa el texto legal ingles en dos mitades: la gramatica de clase cerrada y los valores escalares exactos (aproximadamente un 53% del texto), que se resuelven de forma simbolica para evitar alucinaciones y cambios de polaridad, y el nucleo semantico de dominio abierto (aproximadamente un 47%), que se delega a los estudiantes neurales. La model card declara una cobertura lexica del 100% (8.940 de 8.940 tokens etiquetados) y 15/15 comprobaciones superadas en una auditoria de 10 puertas, con frontera de ejecucion `isAuthorizedToDisburse: false`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder bidireccional tipo Transformer (MiniLM-L6/L12-H384, destilado de ModernBERT-base de 149M) con cabezas de token-classification de conjunto cerrado y de span biafín |
-| Parametros totales | 22-33 millones (MiniLM-L6/L12-H384); profesor: 149 millones (ModernBERT-base) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Ensemble neuro-simbolico: seis estudiantes ONNX INT8 derivados de `MiniLM-L6/L12-H384` (destilados de `ModernBERT-base` de 149M) mas capa simbolica determinista sin regex (escaneres lexicos, `DeferredSpanPool`, compilador `compile_bare_act_ast.mjs` hacia USVM 4.1.0) |
+| Parametros totales | No disponible de forma desglosada por estudiante; la model card indica 153,5 MB en CPU INT8 para el conjunto de seis estudiantes |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (modelos ONNX de ~22-33 MB) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | INT8 (ONNX) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`weights/*.onnx`, `weights/vocab.txt`) |
+| Formato de pesos | ONNX (INT8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder bidireccional destilado mediante destilación de conocimiento por representaciones (`arxiv:1503.02531`): el profesor es un ModernBERT-base de 149 millones de parámetros y el estudiante es un MiniLM-L6 o L12 de 384 dimensiones ocultas (22-33 millones de parámetros). Las salidas del estudiante son cabezas de clasificación de conjunto cerrado y de predicción de spans mediante atención biafín (`arxiv:1611.01734`), que producen etiquetas y límites de carácter, no texto.
+El sistema es un pipeline hibrido de dos capas. La capa neural esta formada por seis estudiantes ONNX cuantizados en INT8: `combo_v1_int8` (estudiante multitarea de etapa 1B para entidades normativas, operadores y pistas de referencia cruzada), `operand_v1_int8` (estudiante de spans de etapa 1,5 para operandos de dominio abierto, metricas y sustantivos de negocio), `op_v1_int8` (cabeza de operadores de etapa 1B para comparadores relacionales, modales deonticos, anulaciones y tipado de opcodes), `xref_v2_int8` (estudiante de citas de etapa 1B para referencias cruzadas multinivel: `section`, `sub-section`, `clause`, `Act`), `entity_v1_int8` (cabeza de actores y terminos de etapa 1B para `ACTOR_SCOPE` y `DEFINED_TERM`) y `stage1c_closed_class_int8` (estudiante de verbos y sintaxis de etapa 1C para `ACTION_VERB` y marcas gramaticales de clase cerrada).
 
-La model card menciona versiones previas en PyTorch (`stage1_micro_*.pt`) basadas en Proto-CBM, aunque el texto se corta en ese punto. El pipeline de entrenamiento y destilación se describe como un sistema neuro-simbólico sin regex y sin LLM generativos, que respeta la inspiración de Catala (`arxiv:2103.03198`) para la formalización normativa y admite la bajada de AST a Literate Catala (`.catala_en`). El modelo usa ModernBERT (`arxiv:2412.13663`) como profesor y técnicas de destilación de MiniLM (`arxiv:2002.10957`). No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO.
+La capa simbolica y determinista comprende escaneres lexicos sin regex para `MONEY`, `RATE`, `DATE`, `DURATION`, `COUNT`, seriales de tabla (por ejemplo `2I-6`), invariantes de parentesis y arbitraje de conflictos mediante `DeferredSpanPool`. El compilador `compile_bare_act_ast.mjs` realiza la division de clausulas consciente de parentesis y tablas y genera el arbol jerarquico `operativeRuleFrames` de USVM 4.1.0, con `input` en su sitio y `appliesWhen`. Los estudiantes se destilaron a partir de profesores `ModernBERT-base` de 149M parametros. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Etiquetado de tokens y detección de spans sobre prosa estatutaria en inglés (token-classification).
-- Percepción de estructura legal: identificación de secciones, precondiciones, umbrales, excepciones y obligaciones procesales para su posterior compilación en AST.
-- Salidas deterministas de conjunto cerrado: emite etiquetas y límites de carácter sin generar texto libre.
-- Integración con post-procesado mediante `DeferredSpanPool` para obtener AST sin pérdidas (lossless) sobre el texto exacto de entrada.
-- Soporte de ejecución en CPU y en navegador vía ONNX Runtime y WebAssembly (se cita un runtime Node.js/WebAssembly sin Python ni regex).
-- Bajada del AST a Catala (`.catala_en`) para su ejecución en USVM.
-- No es un modelo de chat, no tiene modo de razonamiento (thinking) ni capacidades de visión o audio.
-- No se describe soporte de tool calling, function calling ni uso como agente autónomo; su función es de percepción dentro de un pipeline mayor.
+- Etiquetado de tokens (`token-classification`) para entidades normativas, operadores, referencias cruzadas, actores, terminos definidos y verbos de accion.
+- Extraccion determinista de reglas a partir de texto legal, sin expresiones regulares en la capa simbolica.
+- Compilacion de texto de estatutos a AST jerarquico bajo el estandar USVM 4.1.0 (`children[]`, `input` en su sitio, `appliesWhen`).
+- Captura de escalares lexicos: importes monetarios (`MONEY`), tipos (`RATE`), fechas (`DATE`), duraciones (`DURATION`), recuentos (`COUNT`) y seriales de tabla.
+- Gestion de referencias cruzadas multinivel (`section`, `sub-section`, `clause`, `Act`) y exposicion explicita de dependencias externas no resueltas en `unresolvedExternals[]`.
+- Arbitraje de conflictos de spans mediante `DeferredSpanPool`.
+- Soporte de paridad de barras laterales (sidebar) y evaluacion en vivo del grafo de reglas (`evaluateLiveRuleGraph`).
+- Frontera de ejecucion permanente `isAuthorizedToDisburse: false`.
+- Capacidades de tool calling, agentes o razonamiento multietapa: no disponibles en la informacion proporcionada.
+- Soporte multilingue: limitado a ingles (`en`).
 
 ## Casos de uso
 
-- Compilación de estatutos ingleses a reglas ejecutables: el modelo etiqueta y delimita spans de precondiciones, umbrales y excepciones, que el post-procesador `DeferredSpanPool` convierte en un AST USVM 4.0.0 ejecutable. Es adecuado porque no puede inventar cláusulas al estar restringido a etiquetas sobre el texto exacto de entrada.
-- Verificación determinista de elegibilidad y desembolsos: en un flujo donde un agente consulta si una sección aplica, el AST generado permite evaluar `isAuthorizedToDisburse: false` de forma reproducible, algo que un chatbot legal generativo no puede garantizar.
-- Auditoría con trazabilidad criptográfica: cada ejecución conserva `raw.txt` y su `sourceSha256`, de modo que las etiquetas y spans producidos pueden contrastarse contra la prueba textual original. Útil para revisiones regulatorias internas.
-- Extracción de referencias externas entre leyes: el pipeline marca citaciones fuera de sección como `unresolvedExternals[]`, y los `XREF` del archivo OKF las enlazan con otros estatutos o AST, lo que facilita construir grafos normativos.
-- Procesamiento de políticas empresariales en inglés con estructura similar a la estatutaria (por ejemplo, políticas de compras o de aprobaciones): la model card indica que puede funcionar en estas, aunque su rendimiento en prosa no estatutaria no está garantizado.
-- Ejecución en entornos sin GPU: los checkpoints ONNX INT8 de 22-33 MB pueden correr en navegador o en Node.js vía WebAssembly, lo que permite validar normativa en herramientas cliente sin servidor ni API externa.
-- Investigación y benchmarking de percepción estructural: el repositorio se presenta como hub de artefactos para inspeccionar y comparar los checkpoints destilados detrás del studio interactivo, útil para estudiar alternativas a la destilación de LLM en dominios de reglas.
+- Extraccion y compilacion de clausulas fiscales en el Impuesto sobre la Renta (Income-tax Act): el pipeline procesa apartados como `s.194C`, `s.194Q`, `s.37` y `s.77` y produce un AST jerarquico con los marcos operativos (`operativeRuleFrames`) listos para evaluacion. Es adecuado porque la arquitectura separa escalares deterministas de semantica abierta, reduciendo el riesgo de alucinacion.
+- Auditoria de statutory parsing sobre textos "bare-act": la auditoria de 10 puertas y la tabla de atribucion a nivel de atomo permiten verificar cobertura lexica (100%) y ausencia de micro-nodos basura, por lo que el modelo sirve para validar pipelines legales existentes.
+- Extraccion de obligaciones en derecho societario y comercial: las cabezas `entity_v1_int8` y `stage1c_closed_class_int8` identifican actores regulados (`ACTOR_SCOPE`), terminos definidos (`DEFINED_TERM`) y verbos de accion (`ACTION_VERB`) para construir reglas de cumplimiento.
+- Gestion de referencias cruzadas en legislacion bancaria y tributaria: `xref_v2_int8` resuelve citas multinivel y demarca las dependencias externas (`s.140`, `s.263(1)`, `Schedule VII`) en lugar de inventarlas.
+- Procesamiento de tablas normativas: los escaneres simbolicos reconocen seriales como `2I-6` y mantienen invariantes de parentesis, util para estatutos con anexos y cuadros.
+- Evaluacion de reglas de forma estricta (`appliesWhen`): el compilador USVM 4.1.0 permite describir reglas con polaridad (`unless` verificado sobre `s.199(3)`) y mantener la cobertura de barras laterales (`coveredSidebarClauses >= totalOpFrames`), lo que resulta util para pruebas de conformidad.
+- Despliegue en CPU: el ensemble INT8 de 153,5 MB permite ejecutar la extraccion de reglas en infraestructuras sin GPU, como servicios internos de analisis legal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card presenta una tabla de atribucion a nivel de atomo sobre 15 apartados verificados (2 del Income-tax Act, 1961 y 13 del Income-tax Act, 2025; 8.940 tokens, 6.231 atomos, 0 sin etiquetar). Los datos disponibles son:
+
+| Apartado | Tokens | Atomos | Neural directo (1B ONNX) | Reparado por pool | Simbolico y clase cerrada | Operandos y verbos | Sin etiquetar |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `s.194C (1961)` | 1.134 | 834 | 27,3% (228) | 0,8% (7) | 45,1% (376) | 26,7% (223) | 0 |
+| `s.194Q (1961)` | 426 | 313 | 30,0% (94) | 0,3% (1) | 46,3% (145) | 23,3% (73) | 0 |
+| `s.37 (2025)` | 641 | 424 | 22,2% (94) | 0,5% (2) | 50,2% (213) | 27,1% (115) | 0 |
+| `s.77 (2025)` | 489 | 351 | 16,0% (56) | 0,0% (0) | 56,1% (197) | 27,9% (98) | 0 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La auditoria de 10 puertas declara 15/15 PASS, pero no se ofrecen comparaciones numericas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: los checkpoints son ONNX INT8 de 22-33 MB; caben en memoria de cualquier CPU moderna y en GPUs muy modestas, con huella de memoria del orden de decenas de megabytes.
-- GPUs recomendadas: no se requieren GPU. La model card describe el runtime como Node.js y WebAssembly, orientado a CPU y navegador.
-- Caben en consumer GPU sin problema, y también en dispositivos sin GPU.
-- Opciones de despliegue: ONNX Runtime (CPU o WebAssembly); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un encoder de token-classification.
+- VRAM estimada: no aplica si se ejecuta en CPU; el conjunto declarado ocupa 153,5 MB en INT8 y el repo completo pesa 0,2 GB.
+- GPU recomendadas: no se especifican en la informacion disponible; el diseño es CPU-nativo.
+- Cabida en GPU de consumo: si, dado el tamano de 153,5 MB, aunque no se dan recomendaciones concretas.
+- Opciones de despliegue: inferencia ONNX (Runtime) en CPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Nota importante: el modelo necesita el post-procesador `DeferredSpanPool` (parte del pipeline) para producir un AST limpio; los checkpoints aislados no ofrecen spans de calidad sin ese procesamiento.
+- Entorno de ejecucion del compilador: `compile_bare_act_ast.mjs`, que implica un runtime de Node.js junto con los ONNX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Proposito | Licencia |
-|---|---|---|---|---|
-| `law2code-NeuSym-MuStage` | Encoder destilado (MiniLM-L6/L12) sobre ONNX INT8 | 22-33M | Token-classification estructural legal + pipeline USVM | Apache-2.0 |
-| ModernBERT-base (profesor) | Encoder Transformer | 149M | Modelo base generalista multilingue/ingles | Apache-2.0 |
-| MiniLM-L6-H384 | Encoder destilado | ~22M | Sentence embeddings / clasificacion general | Apache-2.0 |
-| Modelos legales generativos tipo chatbot | Decodificadores autoregresivos | variable | Respuestas en texto legal | variable |
-
-No se dispone de modelos comparables de la misma categoría (compilacion neuro-simbolica de estatuto a codigo) para contrastar en la informacion proporcionada. Frente a un chatbot legal generativo, la diferencia clave es que este modelo es de clasificacion determinista y no genera texto, con lo que elimina el riesgo de alucinacion de cifras y clausulas.
+No disponible: la informacion proporcionada no incluye modelos comparables de la misma categoria (parsing legal neuro-simbolico) ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos, pero la cobertura se limita a prosa estatutaria en inglés; probablemente hereda sesgos de la normativa de entrenamiento.
-- Riesgo de alucinación: bajo por diseño (salidas de conjunto cerrado sin generación), pero la calidad final depende del pipeline de post-procesado; sin `DeferredSpanPool`, las predicciones pueden aparecer como spans rotos.
-- Limitaciones de idioma y dominio: solo inglés y orientado a `raw bare-act prose`; el rendimiento en prosa no estatutaria no está garantizado y está en desarrollo activo.
-- Restricción de alcance: no es un modelo de propósito general (NER, chatbot legal ni calculadora fiscal autónoma). No sirve para tareas fuera de la percepción estructural del estatuto.
-- Restricciones de licencia: Apache-2.0, permisiva para uso comercial. Sin embargo, los componentes asociados (`@mudraforge/statutory`, runtime Node.js/WebAssembly) no se distribuyen en este repositorio y sus condiciones no se detallan.
-- Caveat de producción: el modelo se actualiza en `main` con cadencia regular y desarrollo interno adelantado a las sincronizaciones públicas; conviene fijar tags de Git para reproducibilidad.
-- No se indica si la precisión de extracción está cuantificada y, sin benchmarks publicados, la evaluación en producción debe hacerse de forma particular.
-- El identificador de pipeline es `token-classification` y no se publica la longitud máxima de contexto; conviene verificar en pruebas con documentos estatutarios largos.
+- Cobertura idiomatica limitada a ingles; no se declara soporte para otros idiomas.
+- El dominio de entrenamiento y validacion se centra en estatutos de India (Income-tax Act, 1961 y 2025), por lo que la generalizacion a otras jurisdicciones no esta verificada.
+- Los estudiantes se destilaron de profesores `ModernBERT-base` y el ensemble se evaluo sobre 15 apartados; existe riesgo de que el comportamiento en textos legales fuera de esa muestra no sea equivalente.
+- Riesgo de alucinacion en la capa neural: la model card insiste en que la capa simbolica se emplea para eliminar alucinacion y cambios de polaridad en la mitad de clase cerrada, lo que indica una exposicion residual en la mitad semantica abierta.
+- La frontera `isAuthorizedToDisburse: false` es una restriccion de diseño del compilador, no una garantia de cumplimiento legal; la model card aclara explicitamente que el sistema compila el texto escrito de un estatuto, no software hecho para satisfacer requisitos de producto.
+- Dependencias externas no resueltas (`s.140`, `s.263(1)`, `Schedule VII`) se exponen en `unresolvedExternals[]` y no se completan, por lo que la evaluacion de reglas en vivo puede ser incompleta sin resolverlas.
+- Licencia Apache-2.0: permite uso comercial, pero no se detallan restricciones adicionales sobre el estandar USVM 4.1.0 ni sobre el compilador `compile_bare_act_ast.mjs`.
+- La model card indica que una version previa (prototipo Proto-CBM de 3 modelos, 6,5 MB) esta superada; conviene verificar que las integraciones no apunten a esa version antigua.
+- No se declaran datos de sesgo, robustez frente a adversariales ni latencia en produccion.
+- La informacion sobre la tabla de atribucion esta truncada en la model card proporcionada (solo aparecen cuatro apartados), por lo que el rendimiento exacto en el resto de los 15 apartados no esta disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MudraForge/law2code-NeuSym-MuStage
-- Studio interactivo: https://huggingface.co/spaces/yamero999/law2code
-- Documento de protocolo: `MUDRAFORGE_STANDARD_OF_INFERENCE.md` (en el repositorio)
-- Manifiesto de checksums y tensores: `models_manifest.json` (en el repositorio)
-- Repositorio del runtime (pendiente de publicación): `MudraForge/neusym-law2code`
-- Paquete de runtime USVM y OKF: `@mudraforge/statutory`
-- Paper Catala: https://arxiv.org/abs/2103.03198
-- Paper ModernBERT: https://arxiv.org/abs/2412.13663
-- Paper MiniLM: https://arxiv.org/abs/2002.10957
-- Paper de destilación de conocimiento: https://arxiv.org/abs/1503.02531
-- Paper de atención biafín para span extraction: https://arxiv.org/abs/1611.01734
+- Hugging Face: https://huggingface.co/MudraForge/law2code-NeuSym-MuStage
+- Contacto declarado en la model card: hello@mudraforge.in
+- Otros enlaces (papers, blogs, repositorios, demos): no disponibles en la informacion proporcionada.

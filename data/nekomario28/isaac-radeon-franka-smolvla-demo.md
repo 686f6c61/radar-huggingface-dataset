@@ -2,100 +2,99 @@
 
 ## Resumen
 
-`nekomario28/isaac-radeon-franka-smolvla-demo` es un ajuste fino de SmolVLA (un modelo de vision-lenguaje-accion, VLA, orientado a robótica) publicado por el usuario nekomario28 y derivado de `lerobot/smolvla_base`. Resuelve una tarea concreta: el control en bucle cerrado de un brazo robot Franka para levantar un cubo, usando únicamente las cámaras RGB de muñeca y vista superior a 128x128, las posiciones articulares de 9 grados de libertad y un prompt de tarea, sin acceso a la pose privilegiada del objeto.
+`nekomario28/isaac-radeon-franka-smolvla-demo` es un ajuste fino (fine-tuning) de SmolVLA, el modelo de vision-lenguaje-accion (VLA) de LeRobot orientado a robotica, sobre el checkpoint base `lerobot/smolvla_base`. Lo publica el usuario nekomario28 y su proposito es demostrar la ejecucion de un modelo VLA de forma nativa en una GPU AMD Radeon RX 7800 XT bajo Linux, usando Isaac Lab v3.1 sin interfaz grafica (kitless), un path tracer con Vulkan Ray-Query y PyTorch sobre ROCm, todo a traves del puente `isaac-radeon-bridge`.
 
-El modelo tiene 450.046.176 parámetros totales, de los cuales 99.880.992 pertenecen al experto de acciones entrenado durante el ajuste fino. Se publica como demostración reproducible de inferencia nativa en una AMD Radeon RX 7800 XT bajo Linux, combinando Isaac Lab v3.1 sin kit, un trazador de caminos por ray query en Vulkan, PyTorch sobre ROCm y la capa de integración `isaac-radeon-bridge`.
+El modelo resuelve una tarea concreta: la elevacion de un cubo (cube lift) con un brazo robotico Franka en bucle cerrado. Recibe como entrada imagenes RGB de 128x128 de dos camaras (superior y de muneca), las posiciones articulares de 9 grados de libertad y un prompt de tarea, y produce fragmentos de accion de 8 dimensiones mediante flow matching en 20 pasos, sin acceso a la pose privilegiada del objeto. Los metadatos del Hub indican 450.046.176 parametros totales y la model card precisa que 99.880.992 corresponden al modulo experto de acciones entrenado.
 
-Su relevancia es acotada: no es un modelo de propósito general, sino un artefacto de referencia para validar flujos de entrenamiento e inferencia de SmolVLA en GPUs AMD/Radeon con resultados documentados (128/128 episodios de entrenamiento con éxito y 16/16 en evaluación en bucle cerrado en poses no vistas). Con 0 descargas y 0 likes, su interés es fundamentalmente técnico y de reproducción.
+Es relevante ahora como ejemplo reproducible de entrenamiento e inferencia de un VLA sobre hardware AMD, un nicho poco cubierto frente al ecosistema habitual de NVIDIA y CUDA. El autor reporta 128/128 elevaciones en recoleccion, un ajuste de 2000 pasos con pico de VRAM de 4,33 GB y una evaluacion en bucle cerrado de 16/16 sobre poses no vistas. La licencia es Apache-2.0, lo que facilita su reutilizacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | SmolVLA (vision-lenguaje-accion) con flujo de coincidencia (*flow matching*) para el experto de acciones |
-| Parámetros totales | 450.046.176 |
-| Parámetros activos | No aplica (no es MoE); el experto de acciones entrenado tiene 99.880.992 parámetros |
-| Longitud de contexto | No disponible (no aplica en el sentido de ventana de texto; la entrada es multimodal y de horizonte corto) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponibles (el modelo no es de texto multilingüe; consume un prompt de tarea) |
+| Arquitectura | VLA (vision-lenguaje-accion) SmolVLA de LeRobot, con experto de acciones entrenado (fine-tuning de flow matching) |
+| Parametros totales | 450.046.176 |
+| Parametros activos | no disponible (no se documenta arquitectura MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (entrenamiento e inferencia en bfloat16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (librería `lerobot`); tamaño del repositorio 0,9 GB |
+| Formato de pesos | safetensors (repositorio de 0,9 GB, libreria lerobot) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `lerobot/smolvla_base` y aplica un ajuste fino supervisado mediante el marco LeRobot. El pipeline de SmolVLA es de tipo vision-lenguaje-accion: recibe dos flujos RGB de 128x128 (cámara `top` y cámara `wrist`), las posiciones articulares de 9 grados de libertad y un prompt de tarea, y genera bloques de acciones de 20 pasos mediante *flow matching* con salida de 8 dimensiones. No utiliza pose privilegiada del objeto, por lo que el control depende íntegramente de la percepción visual más la propia observación de estado.
+Se trata de un ajuste fino de `lerobot/smolvla_base`, un modelo VLA de la libreria LeRobot. La variante entrenada anade un experto de acciones de 99.880.992 parametros sobre un total de 450.046.176. La salida se genera mediante flow matching en 20 pasos, produciendo chunks de accion de 8 dimensiones a partir de un prompt de tarea, dos imagenes RGB de 128x128 (camara superior y de muneca) y las posiciones articulares de 9 grados de libertad del robot. La model card subraya que no se emplea pose privilegiada del objeto, lo que refuerza que todas las observaciones provienen de camaras y estado propioceptivo.
 
-Los datos de recolección consisten en 128 episodios (128/128 con levantamiento exitoso, 10.240 fotogramas, 59,72 s). El ajuste fino se realizó durante 2000 pasos con tamaño de lote 16, precisión mixta `bfloat16` y un pico de VRAM de 4,33 GB, con la pérdida descendiendo de 2,0749 a 0,0183 en 1119,48 s. La evaluación en bucle cerrado sobre poses retenidas obtiene 16/16 aciertos (100,0 %), con un levantamiento medio de +15,22 cm y 19,31 ms por paso con ocho entornos en paralelo. La ejecución se valida sobre AMD Radeon RX 7800 XT con ROCm, Vulkan Ray-Query y un trazador de caminos propio. No se documentan fases de RLHF o DPO, ni el número de tokens ni la composición del dataset más allá de los episodios citados.
+El ajuste se realizo durante 2000 pasos con tamano de lote 16, precision mixta bfloat16, pico de VRAM de 4,33 GB y un descenso de la perdida de 2,0749 a 0,0183 en 1119,48 segundos. Los datos de entrenamiento proceden de un proceso de recoleccion propio de 128 episodios con 128/128 elevaciones exitosas (100,0 %), sumando 10.240 frames y 59,72 segundos. La evaluacion se hizo en bucle cerrado con 16/16 exito sobre poses no vistas, elevacion media de +15,22 cm y 19,31 ms por paso para 8 entornos. El entrenamiento y la inferencia se ejecutan sobre ROCm en una AMD Radeon RX 7800 XT; no se documenta si hubo fases de RLHF ni DPO, ni la composicion del dataset base.
 
 ## Capacidades
 
-- Generación de trayectorias de acción robótica en bucle cerrado a partir de observaciones visuales y propioceptivas.
-- Manipulación de un brazo Franka de 9 grados de libertad: específicamente la tarea de levantar un cubo.
-- Consumo conjunto de dos cámaras RGB (vista superior y de muñeca) y de posiciones articulares.
-- Condicionamiento por prompt de tarea en lenguaje natural (un único prompt de tarea en la demostración).
-- Generación de bloques de acción de 20 pasos mediante *flow matching*, con vector de acción de 8 dimensiones.
-- Inferencia paralelizada en múltiples entornos (medición documentada con 8 entornos).
-- Ejecución nativa en GPUs AMD Radeon mediante ROCm, Vulkan y la capa `isaac-radeon-bridge`.
-- No dispone de capacidades de razonamiento general, código, matemáticas, visión general ni *tool calling* fuera del bucle de control robótico.
+- Generacion de acciones roboticas de 8 dimensiones a partir de observaciones visuales y propioceptivas.
+- Control de un brazo Franka en tarea de elevacion de cubo con 9 grados de libertad.
+- Acondicionamiento por prompt de tarea de lenguaje natural.
+- Fusion de dos camaras RGB (128x128) sin pose privilegiada del objeto.
+- Planificacion de acciones mediante flow matching en 20 pasos.
+- Ejecucion en bucle cerrado con latencias de 19,31 ms por paso para 8 entornos.
+- Inferencia nativa en GPU AMD Radeon via ROCm y Vulkan Ray-Query Path Tracer en Isaac Lab v3.1.
+- Soporte de tool calling y agentes: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades de razonamiento general, codigo o matematicas: no documentadas; el modelo es especifico de robotica.
 
 ## Casos de uso
 
-- Reproducción de la demostración de levantamiento de cubo: ejecutar `./scripts/run-isaaclab-radeon.sh demo-vla all --policy smolvla --wrist-cam --save-video /tmp/smolvla-radeon.mp4` para verificar de extremo a extremo la cadena Isaac Lab + ROCm + LeRobot en una RX 7800 XT.
-- Validación de portabilidad a AMD: usar este checkpoint como prueba de referencia de inferencia SmolVLA en ROCm, comparando latencia (19,31 ms por paso con 8 entornos) y VRAM (4,33 GB en entrenamiento) frente a ejecuciones en NVIDIA.
-- Punto de partida para nuevos ajustes finos en LeRobot: el repositorio contiene un checkpoint de 450 M de parámetros con el experto de acciones ya entrenado, útil como inicialización para tareas de manipulación similares.
-- Investigación en aprendizaje por imitación con datos escasos: el caso demuestra que 128 episodios y 2000 pasos de ajuste bastan para una tasa del 100 % en la tarea, lo que sirve como línea base para estudiar el efecto del número de demostraciones.
-- Integración en bancos de pruebas de robótica con simulación sin cabeza: la ejecución con Isaac Lab v3.1 sin kit permite lanzar evaluaciones en bucle cerrado en servidores Linux sin entorno gráfico.
-- Docencia y formación técnica en VLA: el repositorio expone entradas, salidas, hiperparámetros y métricas de forma explícita, lo que facilita explicar el contrato de observación y acción de SmolVLA.
-- Referencia para pipelines de visión de robot: sirve para comprobar el preprocesado de dos cámaras a 128x128 y su impacto en el control, sin necesidad de reconstruir el entorno completo.
+- Elevacion de cubo con brazo Franka en simulacion: el modelo actua como politica en bucle cerrado recibiendo las imagenes de las dos camaras y las posiciones articulares, y devuelve chunks de accion de 8 dimensiones; es adecuado porque el ajuste fino se realizo directamente sobre esta tarea con 128 episodios y 16/16 exito en poses no vistas.
+- Investigacion de manipulacion robotica con VLA de bajo coste: con 450 millones de parametros y un pico de 4,33 GB de VRAM durante el ajuste, permite iterar experimentos en una GPU de gama media sin depender de NVIDIA.
+- Validacion de pipelines de robotica sobre AMD: el repositorio esta pensado para ejecutarse sobre Radeon RX 7800 XT con ROCm y el puente `isaac-radeon-bridge`, sirviendo como referencia de despliegue en hardware AMD dentro de Isaac Lab v3.1.
+- Pruebas de deteccion de deriva en bucle cerrado: el modelo ofrece 19,31 ms por paso para 8 entornos, suficiente para probar control en tiempo casi real y medir la degradacion del seguimiento ante扰动 de camaras.
+- Demostracion reproducible para docencia: los scripts de `isaac-radeon-bridge` permiten lanzar el demo completo con `demo-vla all --policy smolvla --wrist-cam` y grabar video, lo que simplifica la formacion.
+- Baseline para nuevos ajustes finos: al ser un checkpoint pequeno y con licencia Apache-2.0, puede reentrenarse sobre otras tareas de manipulacion sin restricciones de uso comercial.
+- Evaluacion de integracion entre SmolVLA y entornos Isaac Lab: valida la compatibilidad del formato LeRobot con el pipeline de simulacion sin interfaz grafica.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento documentados son de la propia tarea robótica:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de la propia tarea: recoleccion 128/128 (100,0 %, 10.240 frames, 59,72 s), perdida final del ajuste 0,0183 tras 2000 pasos, y evaluacion en bucle cerrado 16/16 (100,0 %) con una elevacion media de +15,22 cm y 19,31 ms por paso para 8 entornos.
 
-| Métrica | Resultado |
+| Metrica de tarea | Resultado |
 |---|---|
-| Éxito en recolección (entrenamiento) | 128/128 (100,0 %), 10.240 fotogramas, 59,72 s |
-| Éxito en evaluación en bucle cerrado (poses retenidas) | 16/16 (100,0 %) |
-| Levantamiento medio | +15,22 cm |
+| Tasa de exito en recoleccion | 128/128 (100,0 %) |
+| Exito en bucle cerrado (poses no vistas) | 16/16 (100,0 %) |
+| Elevacion media | +15,22 cm |
 | Latencia por paso (8 entornos) | 19,31 ms |
-| Pasos de ajuste fino | 2000 (batch 16, `bfloat16`) |
-| Pérdida de ajuste | 2,0749 → 0,0183 |
+| Perdida (inicio -> final) | 2,0749 -> 0,0183 |
+| Pico de VRAM en ajuste | 4,33 GB |
 | Tiempo de ajuste | 1119,48 s |
-| VRAM pico en ajuste | 4,33 GB |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el ajuste fino consumió un pico de 4,33 GB, por lo que la inferencia del checkpoint de 450 M de parámetros en `bfloat16` (0,9 GB de pesos) debería situarse por debajo de esa cifra, pero es una estimación no confirmada por el autor.
-- GPU utilizada en la demostración: AMD Radeon RX 7800 XT (Linux, ROCm).
-- GPU recomendadas: Radeon RX 7800 XT como referencia validada; otras GPUs AMD con soporte ROCm no están verificadas en la información disponible. Para NVIDIA no se documenta nada.
-- Capacidad en GPU de consumo: sí, cabe en la RX 7800 XT; no se especifican otros modelos de consumo.
-- Opciones de despliegue: LeRobot para la política y `isaac-radeon-bridge` para el entorno; el ejecutable `./scripts/run-isaaclab-radeon.sh` lanza el entorno Isaac Lab v3.1 sin kit con trazador de caminos Vulkan. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a esta política.
-- Latencia y rendimiento: 19,31 ms por paso con ocho entornos en paralelo en la RX 7800 XT.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, el ajuste fino con lote 16 y bfloat16 uso un pico de 4,33 GB, por lo que la inferencia en un solo entorno de SmolVLA deberia caber en hardware consumer con al menos 8-12 GB de VRAM.
+- GPU recomendadas: AMD Radeon RX 7800 XT (validada por el autor con ROCm y Vulkan Ray-Query Path Tracer); no se documentan pruebas con NVIDIA, con A100, H100 ni con RTX 4090.
+- Cabida en GPU consumer: si, segun el pico de 4,33 GB registrado en el ajuste sobre Radeon RX 7800 XT; el resto de modelos consumer no han sido validados en la informacion disponible.
+- Opciones de despliegue: la ruta documentada es Isaac Lab v3.1 en modo kitless junto con el puente `isaac-radeon-bridge` y LeRobot; no hay referencias a vLLM, llama.cpp, Ollama ni TGI porque no es un modelo de texto generative sino una politica VLA.
+- Latencia y throughput estimados: 19,31 ms por paso para 8 entornos en Radeon RX 7800 XT; no se aportan otros datos de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / horizonte | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `nekomario28/isaac-radeon-franka-smolvla-demo` | 450.046.176 (99.880.992 en experto de acciones) | Bloques de 20 pasos, acción de 8 dimensiones | 16/16 (100 %) en evaluación en bucle cerrado; 19,31 ms por paso con 8 entornos | Apache-2.0 | Hugging Face; 0 descargas, 0 likes |
-| `lerobot/smolvla_base` | No disponible en la información proporcionada | No disponible | No disponible | No disponible en la información proporcionada | Hugging Face (modelo base declarado) |
-| Otras alternativas VLA de la categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `nekomario28/isaac-radeon-franka-smolvla-demo` | 450.046.176 | no disponible | 16/16 en cube lift, +15,22 cm, 19,31 ms por paso (8 entornos) | Apache-2.0 | Hugging Face, 35 descargas, 1 like |
+| `lerobot/smolvla_base` | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | modelo base referenciado en la model card |
+| Otros modelos VLA (p. ej. OpenVLA, Octo) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponibles |
 
-La única comparación documentada es con el modelo base `lerobot/smolvla_base`, del que este checkpoint es un ajuste fino. No se dispone de datos verificados sobre otros modelos comparables en la información proporcionada.
+No se dispone de datos suficientes para comparar con modelos VLA alternativos; la unica comparativa documentada es frente a `lerobot/smolvla_base`, del que deriva mediante fine-tuning.
 
 ## Limitaciones y advertencias
 
-- Alcance muy restringido: el modelo está ajustado para una única tarea (levantar un cubo con un Franka) y no se ha evaluado en otras tareas ni en otros objetos o brazos.
-- Entrada visual de baja resolución: las cámaras se reducen a 128x128, lo que limita la precisión de la percepción y la generalización a escenas más complejas.
-- Evaluación pequeña: aunque el resultado es 100 %, la muestra de evaluación es de 16 episodios, insuficiente para estimar tasas de fallo en producción.
-- Dependencia de hardware y software concretos: el flujo está probado para AMD Radeon RX 7800 XT con Linux, ROCm, Vulkan e Isaac Lab v3.1 sin kit; la portabilidad a otras GPUs AMD o a NVIDIA no está documentada.
-- El entorno depende de una capa externa (`isaac-radeon-bridge`) con scripts específicos, lo que añade fragilidad de mantenimiento frente a versiones futuras de Isaac Lab, ROCm o LeRobot.
-- No se documentan sesgos, comportamiento multilingüe ni riesgos de alucinación en el sentido habitual de modelos de lenguaje; la única entrada textual es un prompt de tarea, por lo que el riesgo relevante es de fallo de control y no de generación de texto incorrecto.
-- Licencia Apache-2.0, permisiva y compatible con uso comercial, sujeta a las condiciones del modelo base `lerobot/smolvla_base`, cuyos términos no se detallan en la información disponible.
-- Repositorio recién creado (28 de diciembre de 2026) y sin tracción (0 descargas, 0 likes): no cuenta con soporte comunitario ni validación independiente.
+- Tarea muy acotada: el modelo se ajusto solo para elevacion de un cubo con brazo Franka; no hay evidencia de generalizacion a otras manipulaciones, objetos u ordenes.
+- Dataset de entrenamiento muy pequeno (128 episodios, 10.240 frames, 59,72 segundos), lo que limita la robustez ante distribuciones de imagen o de estado distintas de las recogidas.
+- Evaluacion en bucle cerrado limitada a 16 pruebas sobre poses no vistas; el 100 % de exito no implica generalizacion fuera de las condiciones de simulacion usadas.
+- Dependencia fuerte del entorno Isaac Lab v3.1 y del puente `isaac-radeon-bridge`, con stack especifico (ROCm, Vulkan Ray-Query); el despliegue fuera de esa ruta no esta documentado.
+- Idiomas soportados, contexto y cuantizaciones no disponibles; no se documentan riesgos de alucinacion de texto, pero si la posibilidad de acciones incorrectas en bucle cerrado.
+- Sin evidencia de uso en robot fisico: las metricas provienen de simulacion, y transferir la politica a un Franka real requeriria validacion adicional.
+- Licencia Apache-2.0 sin restricciones de uso comercial, pero el modelo base `lerobot/smolvla_base` puede tener condiciones propias que no se detallan en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nekomario28/isaac-radeon-franka-smolvla-demo
+- Repositorio del puente: https://github.com/nekomario28/isaac-radeon-bridge
 - Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Repositorio de integración: https://github.com/nekomario28/isaac-radeon-bridge
-- Vídeo de la evaluación: `replay.mp4` (referenciado en la model card del repositorio)
+- Video de la evaluacion en bucle cerrado: `replay.mp4` (referenciado en el repositorio de Hugging Face).

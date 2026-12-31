@@ -2,103 +2,98 @@
 
 ## Resumen
 
-`opus-mt-ru-en` es un modelo de traduccion automatica neuronal del proyecto OPUS-MT, desarrollado por el Language Technology Research Group de la Universidad de Helsinki. Traduce texto de ruso a ingles mediante una arquitectura Transformer-align (seq2seq encoder-decoder), disenada especificamente para la tarea de traduccion y no para generacion de texto abierta.
+`opus-mt-ru-en` es un modelo de traduccion automatica neuronal del proyecto OPUS-MT, desarrollado por el grupo de investigacion en tecnologia del lenguaje de la Universidad de Helsinki. Traduce texto de ruso a ingles y se distribuye como un modelo seq2seq de tipo transformer-align dentro del ecosistema Hugging Face `transformers`.
 
-El modelo forma parte de la coleccion OPUS-MT, un conjunto de modelos de traduccion entrenados sobre el corpus paralelo OPUS y liberados con licencia abierta (Apache 2.0 o CC-BY 4.0). Su relevancia practica radica en que ofrece una alternativa ligera, desplegable en hardware modesto y con inferencia rapida, para pipelines de traduccion rus-ingles, con 108.824 descargas y 103 likes en Hugging Face.
-
-El modelo fue publicado en marzo de 2022 y actualizado en diciembre de 2026. El repositorio ocupa 2,8 GB e incluye pesos en formato PyTorch, TensorFlow y Rust, lo que facilita su integracion en distintos entornos de produccion.
+El modelo resuelve la traduccion unidireccional ruso-ingles, un par linguistico de interes para procesar contenido en cirilico y llevarlo a un idioma puente con mayor cobertura de recursos. Su relevancia practica radica en que es un modelo compacto, con licencia permisiva (Apache 2.0 o CC-BY 4.0) y disponible en multiples formatos de ejecucion (PyTorch, TensorFlow, Rust), lo que permite desplegarlo en infraestructura modesta. El repositorio ocupa 2,8 GB e incluye pesos y artefactos auxiliares; el numero exacto de parametros no consta en la informacion disponible. La model card no indica una longitud de contexto explicita, aunque su uso previsto es la traduccion oracion a oracion con segmentacion SentencePiece.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer-align (seq2seq encoder-decoder) |
+| Arquitectura | Transformer-align (seq2seq, familia Marian) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en precision completa; cuantizacion a 8/4 bits posible via herramientas externas) |
-| Idiomas soportados | ruso (origen) e ingles (destino) |
-| Licencia | Apache 2.0 o CC-BY 4.0 (a eleccion del usuario) |
-| Formato de pesos | PyTorch, TensorFlow y Rust (safetensors no confirmado) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ruso (origen) a ingles (destino) |
+| Licencia | Apache 2.0 o CC-BY 4.0 (SPDX: Apache-2.0 OR CC-BY-4.0) |
+| Formato de pesos | pesos PyTorch, TensorFlow y Rust en el repositorio; artefactos SentencePiece |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Transformer-align, una variante seq2seq encoder-decoder orientada a traduccion automatica neuronal. El preprocesamiento consiste en normalizacion de texto y tokenizacion mediante SentencePiece. Los datos de entrenamiento provienen del corpus paralelo OPUS, tal como se documenta en el repositorio OPUS-MT-train.
+Se trata de un modelo de traduccion automatica neuronal de tipo transformer-align, la arquitectura de la familia Marian empleada por el proyecto OPUS-MT. El pipeline es seq2seq con codificador y decodificador, orientado especificamente a la transcodificacion entre dos idiomas y no a generacion abierta. El preprocesado combina normalizacion del texto con segmentacion mediante SentencePiece, y el modelo cubre exclusivamente la direccion ruso a ingles.
 
-Los pesos originales estan disponibles en `opus-2020-02-26.zip` y el conjunto de evaluacion en `opus-2020-02-26.test.txt`, ambos alojados en el servidor de CSC. No se documenta en la model card el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO, que en cualquier caso no son habituales en modelos de traduccion de esta generacion.
+El entrenamiento se realizo sobre datos paralelos del proyecto OPUS, que agrega corpus publicos de multiples fuentes. Los pesos originales corresponden a la version `opus-2020-02-26.zip` y estan disponibles publicamente. La model card no detalla el numero de tokens vistos, la composicion del dataset ni si se aplicaron tecnicas de alineamiento de preferencias como RLHF o DPO; para ello remite al README del par `ru-en` en el repositorio OPUS-MT-train. El proyecto OPUS-MT se documenta en el articulo de Tiedemann y colaboradores (2024) sobre democratizacion de la traduccion automatica neuronal.
 
 ## Capacidades
 
 - Traduccion de texto de ruso a ingles, tarea principal del modelo.
-- Generacion text-to-text orientada a traduccion (no a generacion abierta).
-- Procesamiento por frases o parrafos, con tokenizacion SentencePiece.
-- No soporta tool calling ni function calling.
-- No esta disenado para agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada a un unico par de idiomas (ru-en).
-- No dispone de modo thinking, vision ni audio.
+- Generacion de texto a partir de la traduccion (pipeline text2text).
+- Integracion directa con `transformers` mediante `AutoTokenizer` y `AutoModelForSeq2SeqLM`.
+- Compatibilidad con endpoints de Inference API (`endpoints_compatible` en los tags del modelo).
+- Ejecucion en PyTorch, TensorFlow y Rust, segun los tags del repositorio.
+- No soporta tool calling, razonamiento multi-paso ni agentes: es un traductor especializado, no un modelo conversacional.
+- No dispone de modo de razonamiento, vision, audio ni capacidades multimodales.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica: el modelo traduce articulos, manuales o notas de version del ruso al ingles con calidad suficiente para publicacion interna, aprovechando su entrenamiento sobre el corpus OPUS que incluye dominios tecnicos y administrativos.
-- Localizacion de contenido web: integrado en un pipeline de preprocesado, permite traducir paginas o articulos en ruso a ingles antes de su indexacion o publicacion, con inferencia rapida en CPU o GPU consumer.
-- Atencion al cliente multilingue: como paso previo a un sistema de clasificacion o respuesta, traduce mensajes de usuarios rusoparlantes al ingles para que un modelo o agente posterior los procese.
-- Analisis de noticias y redes sociales: util para monitorizar fuentes en ruso y traducir titulares o publicaciones a ingles para su agregacion y analisis de sentimiento.
-- Traduccion de corpus de investigacion: para proyectos de linguistica computacional que necesitan alinear o traducir datasets en ruso, el modelo ofrece una linea base reproducible y de licencia abierta.
-- Subtitulado y transcripcion: combinado con un sistema de reconocimiento de voz, traduce transcripciones en ruso a ingles para generar subtitulos o resumenes.
-- Traduccion en entornos con recursos limitados: al ser un modelo ligero y con soporte en Rust y TensorFlow, puede desplegarse en dispositivos edge o servidores sin GPU dedicada.
+- Traduccion de noticias y prensa rusa: el modelo esta evaluado en los conjuntos `newstest` de WMT 2012 a 2019 en la direccion ruso-ingles, con BLEU de 34,8 en newstest2012, por lo que es adecuado para volcar articulos y cable de agencia al ingles con calidad de traduccion automatica general.
+- Subtitulado y localizacion de contenido audiovisual: se puede integrar en un pipeline que transcriba ruso y traduzca fragmentos oracion a oracion al ingles antes de revisar por un editor humano.
+- Procesamiento de documentacion tecnica en cirilico: foros, manuales y tickets de soporte escritos en ruso pueden traducirse de forma por lotes para clasificacion posterior o busqueda semantica sobre el texto en ingles.
+- Extraccion de informacion en investigacion academica: abstracts y articulos en ruso traducidos con el modelo sirven como paso previo para indexar y filtrar por palabras clave en ingles.
+- Moderacion de contenido: el modelo puede usarse como componente de entrada en sistemas que normalizan mensajes en ruso a ingles antes de aplicar clasificadores de toxicidad entrenados en ingles.
+- Generacion de datasets paralelos: dado que el modelo es pequeno y desplegable en CPU, se puede usar para pre- etiquetado masivo de corpus o como baseline en evaluacion de sistemas de traduccion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (BLEU y chr-F):
+Resultados publicados en la model card para la direccion ruso a ingles. BLEU y chr-F (chrF):
 
-| Testset | BLEU | chr-F |
-|---|---|---|
-| newstest2012.ru.en | 34.8 | 0.603 |
-| newstest2013.ru.en | 27.9 | 0.545 |
-| newstest2014-ruen.ru.en | 31.9 | 0.591 |
-| newstest2015-enru.ru.en | 30.4 | 0.568 |
-| newstest2016-enru.ru.en | 30.1 | 0.565 |
-| newstest2017-enru.ru.en | 33.4 | 0.593 |
-| newstest2018-enru.ru.en | 29.6 | 0.565 |
-| newstest2019-ruen.ru.en | 31.4 | 0.576 |
-| Tatoeba.ru.en | 61.1 | 0.736 |
+| Conjunto de test | BLEU | chr-F |
+|---|---:|---:|
+| newstest2012.ru.en | 34,8 | 0,603 |
+| newstest2013.ru.en | 27,9 | 0,545 |
+| newstest2014-ruen.ru.en | 31,9 | 0,591 |
+| newstest2015-enru.ru.en | 30,4 | 0,568 |
+| newstest2016-enru.ru.en | 30,1 | 0,565 |
+| newstest2017-enru.ru.en | 33,4 | 0,593 |
+| newstest2018-enru.ru.en | 29,6 | 0,565 |
+| newstest2019-ruen.ru.en | 31,4 | 0,576 |
+| Tatoeba.ru.en | 61,1 | 0,736 |
 
-Los resultados en Tatoeba (frases cortas) son notablemente superiores a los de newstest (noticias), lo que refleja el comportamiento esperado en traduccion de frases aisladas frente a texto periodistico complejo.
+No figuran en la informacion disponible comparativas con otros modelos en la misma tabla, ni resultados de MMLU, HumanEval o GSM8K (no aplican a este tipo de modelo).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; por el tamano del repositorio (2,8 GB con multiples formatos), los pesos en un solo formato probablemente ocupan menos de 1 GB, lo que permite inferencia en GPU con 2-4 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 2 GB de VRAM.
-- Opciones de despliegue: transformers (PyTorch), TensorFlow, Rust, y potencialmente llama.cpp/Ollama si se convierte a GGUF (no documentado oficialmente). El tag `endpoints_compatible` sugiere compatibilidad con Inference Endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 2,8 GB, lo que orienta el espacio de almacenamiento mas que el consumo en memoria.
+- GPU recomendadas: no disponible. Por el tipo de modelo (traductor seq2seq de la familia Marian) es esperable que funcione bien en GPUs consumer, si bien la model card no especifica modelos concretos.
+- Cabe en GPU consumer: previsiblemente si, aunque no hay datos publicados que lo confirmen.
+- Opciones de despliegue: `transformers` con PyTorch o TensorFlow, ejecucion en Rust segun los tags del repositorio, y exposicion mediante Inference API. No se mencionan runtimes como vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Helsinki-NLP/opus-mt-ru-en | no disponible | no disponible | Apache 2.0 / CC-BY 4.0 | Hugging Face |
-| Helsinki-NLP/opus-mt-en-ru | no disponible | no disponible | Apache 2.0 / CC-BY 4.0 | Hugging Face |
-| facebook/nllb-200-distilled-600M | 600M | no disponible | CC-BY-NC 4.0 (uso no comercial) | Hugging Face |
-| Helsinki-NLP/opus-mt-tc-big-ru-en | no disponible | no disponible | Apache 2.0 / CC-BY 4.0 | Hugging Face |
-
-El modelo se distingue de alternativas como NLLB por su licencia permisiva para uso comercial (Apache 2.0) y su menor huella de recursos, aunque NLLB cubre muchos mas idiomas. Frente a la variante `opus-mt-tc-big-ru-en`, este modelo es mas ligero pero probablemente con menor calidad en dominios dificiles; no se dispone de datos comparativos directos en la informacion proporcionada.
+No se dispone de datos comparativos con otros modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: como todo modelo entrenado sobre corpus web (OPUS), puede reproducir estereotipos y sesgos presentes en los datos; la model card incluye un aviso explicito sobre contenido perturbador u ofensivo.
-- Riesgo de alucinacion: en traduccion, el riesgo se manifiesta como omisiones, adiciones o traducciones inventadas, especialmente en frases largas o dominios fuera del corpus de entrenamiento.
-- Limitaciones de contexto o idioma: solo soporta el par ruso-ingles; no es un modelo multilingue general. La longitud de contexto no esta documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones significativas; CC-BY 4.0 exige atribucion. El usuario puede elegir cualquiera de las dos.
-- Caveats para produccion: no es un modelo de proposito general; no debe usarse para generacion de texto abierta ni para tareas que requieran razonamiento. La calidad en dominios especializados (legal, medico, tecnico muy especifico) puede degradarse respecto a los benchmarks de noticias. Se recomienda evaluar con datos propios antes de desplegar.
+- El modelo traduce unicamente de ruso a ingles; no cubre la direccion inversa ni otros pares linguisticos.
+- La model card advierte explicitamente de que los datos de entrenamiento pueden contener contenido perturbador, ofensivo y estereotipos historicos y actuales, riesgo comun en modelos entrenados sobre texto de la web.
+- No se documenta un mecanismo de control de alucinacion ni de salida fiel; los errores de traduccion son posibles y no se han publicado metricas de fidelidad fuera de los benchmarks BLEU y chr-F.
+- La model card no detalla la longitud de contexto ni la longitud maxima de secuencia procesable.
+- Licencia permisiva: Apache 2.0 tiene prioridad y CC-BY 4.0 sigue disponible como alternativa, por lo que el uso comercial es posible. La version CC-BY 4.0 exige atribucion.
+- La informacion disponible no incluye los parametros exactos del modelo, el tamano de los datos de entrenamiento ni la fecha de ultimo entrenamiento; conviene consultar el repositorio OPUS-MT-train para detalles reproducibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-ru-en
+- Modelo en Hugging Face: https://huggingface.co/Helsinki-NLP/opus-mt-ru-en
 - Repositorio OPUS-MT-train: https://github.com/Helsinki-NLP/OPUS-MT-train
-- README del modelo ru-en en OPUS-MT-train: https://github.com/Helsinki-NLP/OPUS-MT-train/blob/master/models/ru-en/README.md
-- Corpus OPUS: https://github.com/Helsinki-NLP/Opus-MT
+- README del par ru-en en OPUS-MT-train: https://github.com/Helsinki-NLP/OPUS-MT-train/blob/master/models/ru-en/README.md
+- Dataset OPUS: https://github.com/Helsinki-NLP/Opus-MT
 - Pesos originales: https://object.pouta.csc.fi/OPUS-MT-models/ru-en/opus-2020-02-26.zip
-- Test set: https://object.pouta.csc.fi/OPUS-MT-models/ru-en/opus-2020-02-26.test.txt
+- Traducciones del test set: https://object.pouta.csc.fi/OPUS-MT-models/ru-en/opus-2020-02-26.test.txt
 - Resultados de evaluacion: https://object.pouta.csc.fi/OPUS-MT-models/ru-en/opus-2020-02-26.eval.txt
-- Paper OPUS-MT (EAMT 2020): https://aclanthology.org/2020.eamt-1.61/ (referencia de la cita bibtex)
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Articulo OPUS-MT (Tiedemann et al., 2024): https://doi.org/10.1007/s10579-023-09704-w
+- Referencia sobre sesgos en modelos de lenguaje (Sheng et al., 2021): https://aclanthology.org/2021.acl-long.330.pdf
+- Referencia sobre riesgos en modelos de lenguaje (Bender et al., 2021): https://dl.acm.org/doi/pdf/10.1145/3442188.3445922

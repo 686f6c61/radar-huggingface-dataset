@@ -2,82 +2,88 @@
 
 ## Resumen
 
-OpenLAM es un conjunto de políticas robóticas publicadas por primotion-ai que combina un codificador de acciones latentes ("latent action model") con políticas de manipulación entrenadas mediante demostraciones. El codificador representa el movimiento entre dos fotogramas como siete vectores de 1.024 valores por vista, y las políticas de robot aprenden de demostraciones pudiendo usar o no esas acciones latentes como supervisión adicional. El repositorio reúne checkpoints para robots físicos (YAM, Piper y Wuji) y para entornos de simulación (LIBERO, RoboTwin, VLABench y DexJoCo-X).
+OpenLAM es un proyecto de representaciones de acción latente ("latent action model") para robótica desarrollado por primotion-ai y publicado en el repositorio de Hugging Face `primotion-ai/OpenLAM`. Su idea central es codificar el movimiento entre dos fotogramas como siete vectores de 1.024 valores por vista; esas representaciones se emplean como supervisión adicional (o auxiliar) para entrenar políticas robóticas a partir de demostraciones.
 
-La propuesta es relevante porque convierte la supervisión de acciones latentes en una capa reutilizable entre plataformas robóticas y adaptadores distintos: las políticas de YAM y Piper se construyen sobre el adaptador π0.5, mientras que Wuji y buena parte de la simulación usan el adaptador OpenWAM de tres vistas. Cada tarea dispone de una variante `baseline/` sin LAM y una variante `lam/` con el método principal, además de ablaciones y experimentos de escalado en las tareas de YAM.
+El repositorio no contiene un único modelo, sino un catálogo de políticas de control entrenadas por imitación para robots físicos (plataformas YAM, Piper y Wuji) y para entornos de simulación (LIBERO, RoboTwin, VLABench y DexJoCo-X). Las políticas físicas se basan en adaptadores π0.5 (con parámetros modificados de PaliGemma) para YAM y Piper, y en un adaptador OpenWAM de tres vistas para Wuji. Cada tarea dispone de una variante `baseline/` (política original sin acción latente) y una variante `lam/` (variante principal con OpenLAM).
 
-El repositorio es de gran tamaño (616,7 GB) y no declara parámetros totales, longitud de contexto ni licencia propia; la información pública se centra en la organización de los checkpoints, los protocolos de entrenamiento supervisado (SFT) con 3.000 a 6.000 actualizaciones y los pasos de predicción por política (50 para π0.5 y 32 para OpenWAM).
+Su relevancia radica en que OpenLAM propone una vía de supervisión intermedia entre el aprendizaje por imitación puro y el modelado generativo de vídeo: permite aprender representaciones de movimiento a partir de demostraciones y reutilizarlas en políticas downstream. El repositorio ocupa 1.632,5 GB, por lo que la evaluación y el despliegue exigen planificación de almacenamiento y de ancho de banda además de capacidad de cómputo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política robótica de visión-lenguaje-acción basada en adaptadores: π0.5 (modifica parámetros de PaliGemma) y OpenWAM de tres vistas; codificador de acciones latentes con siete vectores de 1.024 valores por vista |
+| Arquitectura | Políticas de imitación basadas en adaptadores π0.5 (PaliGemma modificado) y OpenWAM (adaptador de tres vistas); representación de acción latente tipo OpenLAM (7 vectores de 1.024 valores por vista) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, sin indicación de cuantizaciones GGUF/AWQ/GPTQ) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible en el repositorio; incluye términos de terceros: Gemma Terms of Use, openpi y OpenWAM |
-| Formato de pesos | safetensors, acompañados de `run.json`, configuración, estadísticas de normalización y `SHA256SUMS` |
+| Licencia | no disponible a nivel de repositorio; los componentes upstream quedan sujetos a Gemma Terms of Use, licencia de openpi y licencia de OpenWAM |
+| Formato de pesos | safetensors, con `run.json`, configuración, estadísticas de normalización y `SHA256SUMS` por carpeta de política |
 
 ## Arquitectura y entrenamiento
 
-OpenLAM se organiza en dos capas. La primera es un modelo de acción latente que codifica el movimiento entre dos fotogramas como siete vectores de 1.024 valores por vista; ese espacio latente puede usarse como supervisión adicional durante el entrenamiento de las políticas. La segunda son las políticas de manipulación: las de YAM y Piper usan el adaptador π0.5, con proyecciones independientes por vista en los modelos principales de acción latente, mientras que Wuji y los benchmarks de simulación usan el adaptador OpenWAM de tres vistas. Las políticas downstream se ejecutan sin el modelo "teacher" que etiquetó las demostraciones.
+OpenLAM define una representación de acción latente que, dada una pareja de fotogramas y una vista de cámara, genera siete vectores de 1.024 valores (7 × 1.024 por vista). Esta representación se calcula en el lado de la anotación mediante un modelo "teacher" indicado en la columna `teacher` del índice; el recuento de pasos de dicho teacher corresponde al preentrenamiento y la política downstream se ejecuta sin él. Las políticas en el repositorio aprenden de demostraciones, con o sin supervisión adicional de estas acciones latentes; la comparación se organiza en pares baseline/LAM.
 
-El entrenamiento es de tipo SFT sobre demostraciones de robot, con volúmenes que varían por plataforma: 3.000 actualizaciones en YAM, 6.000 en Piper y 5.000 en Wuji. No se especifican el número de tokens, la composición del dataset ni el uso de RLHF o DPO. Cada tarea incluye pares comparables `baseline/` frente a `lam/` (por ejemplo, B0 y B2 en las tareas de inserción, y SC17/SC18 en la tarea del bolígrafo), lo que permite aislar la contribución de las acciones latentes. Los experimentos de escalado y ablación de YAM se documentan en ficheros CSV del repositorio de código.
+Las políticas físicas usan el adaptador π0.5 para YAM y Piper y el adaptador OpenWAM de tres vistas para Wuji. En YAM y Piper las políticas principales con acción latente emplean proyecciones independientes por vista. Los datos disponibles indican los presupuestos de fine-tuning supervisado (SFT): 3.000 actualizaciones en YAM, 6.000 en Piper y 5.000 en Wuji, con 50 pasos predichos en YAM y Piper y 32 en Wuji. Existen además variantes de ablación y de escalado (`ablations/` y `scaling/`) por tarea, documentadas mediante los ficheros de IDs de experimento y de configuraciones de ablación. No se especifica el número de tokens, la composición del dataset ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de políticas de manipulación robótica a partir de demostraciones, con 50 pasos de predicción en π0.5 y 32 en OpenWAM.
-- Codificación de movimiento entre fotogramas en un espacio latente de siete vectores de 1.024 valores por vista.
-- Ejecución en varias plataformas físicas: YAM (insertar tubo, insertar enchufe, plegar caja de papel, tapar bolígrafo y colocarlo en soporte), Piper (apilar bloques, colocar bolígrafos en soporte, clasificar patos) y Wuji (colgar taza, embolsar taza de té con leche, insertar enchufe, insertar tubo).
-- Evaluación en simulación en LIBERO, RoboTwin y VLABench, y en DexJoCo-X con la variante DexHand.
-- Flujo de trabajo con índice de políticas (`index.csv`) que registra directorio, revisión, configuración del modelo y suma de verificación de cada checkpoint.
-- Guía de predicción offline y reproducción para validar políticas antes del despliegue.
-- No se documentan capacidades de generación de texto general, tool calling, razonamiento multi-paso, multilingüismo, visión general, audio ni modo "thinking".
+- Predicción de acciones de control robótico a partir de observaciones de cámara, con horizontes de 50 pasos (YAM, Piper) y 32 pasos (Wuji).
+- Aprendizaje por imitación desde demostraciones, con la opción de usar supervisión adicional de acción latente calculada por un modelo teacher.
+- Representación de movimiento entre fotogramas como 7 vectores de 1.024 valores por vista.
+- Tareas de manipulación física específicas: inserción de tubo, inserción de enchufe, plegado de caja de papel, taponado y colocación de bolígrafo en soporte (YAM); apilado de bloques y clasificación de patos (Piper); colgado de taza, embolsado de taza de té con leche, inserción de enchufe y de tubo (Wuji).
+- Evaluación en simulación en LIBERO, RoboTwin y VLABench con el adaptador OpenWAM, y en DexJoCo-X con el adaptador OpenWAM-DexHand.
+- Variantes de escalado y ablación para comparar el efecto de la supervisión de acción latente frente a la línea base.
+- No se proporciona información sobre capacidades de texto, visión general, tool calling, agentes o multilingüismo; el modelo es una política robótica, no un modelo de lenguaje de propósito general.
 
 ## Casos de uso
 
-- Automatización de tareas de inserción en línea de montaje: las políticas `lam/` de las tareas de inserción de tubo y enchufe en YAM y Wuji están entrenadas específicamente para esas tareas con 3.000 a 5.000 actualizaciones SFT, por lo que pueden desplegarse como controladores de manipulación de precisión tras validar la cámara y las hashes.
-- Clasificación y colocación de piezas pequeñas: la tarea de ordenar patos y colocar bolígrafos en soporte de Piper (6.000 actualizaciones) sirve para entornos de logística de piezas donde el robot debe identificar y recolocar objetos.
-- Manipulación de objetos deformables y cotidianos: las tareas de plegar una caja de papel (YAM) y embolsar una taza de té con leche (Wuji) cubren escenarios de embalaje y servicio en los que la acción latente ayuda a modelar el movimiento entre fotogramas.
-- Estudio comparativo de supervisión latente: los pares `baseline/` frente a `lam/` y las ablaciones de YAM permiten medir el efecto de LAM con el mismo dataset y la misma plataforma, útil para investigación en aprendizaje por imitación.
-- Evaluación de políticas antes de pasar a hardware: la guía de predicción offline y reproducción (`docs/EXECUTION.md`) permite comprobar aciertos y errores de la política sobre grabaciones sin arriesgar el robot físico.
-- Benchmarking de modelos fundacionales de robot en simulación: los adaptadores OpenWAM para LIBERO, RoboTwin, VLABench y DexJoCo-X permiten comparar políticas con manos diestras y de dos dedos en entornos estandarizados.
-- Reutilización del codificador de acciones latentes para preetiquetar demostraciones nuevas: la guía de exportación del "teacher" (`docs/WEIGHTS.md`) documenta cómo preparar etiquetas para entrenar políticas downstream.
+- Manipulación de inserción industrial (YAM): usar la variante `lam/` entrenada con 3.000 actualizaciones de SFT para insertar tubos o enchufes; la política predice 50 pasos de acción y puede validarse primero offline con la guía de predicción y replay antes de llevarla al robot real.
+- Montaje de precisión con plegado (YAM): la tarea de plegado de caja de papel requiere secuencias de manipulación deformable; las variantes `ablations/` de la misma carpeta permiten elegir la configuración con mejor comportamiento en esa tarea concreta.
+- Clasificación y apilado en línea de producción (Piper): las tareas de apilado de bloques y clasificación de patos, con 6.000 actualizaciones de SFT y horizonte de 50 pasos, encajan en celdas de picking donde se desea una política especializada por tarea.
+- Servicio de bebidas y manipulación de objetos (Wuji): las tareas de colgar una taza y embolsar una taza de té con leche usan un adaptador de tres vistas con 32 pasos predichos, adecuado para tareas con más información visual y horizontes más cortos.
+- Generación de etiquetas de acción latente para nuevas demostraciones: mediante el modelo teacher y la guía de exportación de pesos, un equipo puede preparar supervisión OpenLAM para entrenar sus propias políticas en un robot distinto.
+- Investigación en aprendizaje por imitación: comparar pares baseline/LAM (por ejemplo, B0 y B2 en las tareas de inserción, o SC17 y SC18 en la tarea de bolígrafo) para medir la contribución de la acción latente con presupuestos de SFT controlados.
+- Benchmarks reproducibles en simulación: evaluar políticas en LIBERO, RoboTwin y VLABench con OpenLAM-OpenWAM, o en DexJoCo-X con el adaptador DexHand para manipulación con mano diestra.
+- Validación y auditoría de despliegue: verificar hashes con `SHA256SUMS`, la ordenación de cámaras y la configuración de `run.json` antes de ejecutar sobre hardware real, siguiendo la guía de ejecución offline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card describe tareas, número de actualizaciones de SFT, pasos predichos y variantes de ablación y escalado, pero no incluye métricas numéricas de éxito ni tablas comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (616,7 GB) incluye múltiples checkpoints, variantes de ablación y escalado, y activos de simulación, por lo que no equivale al peso de una sola política.
-- GPUs recomendadas: no disponible; no se especifican modelos de GPU ni requisitos de memoria en la documentación publicada.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue: descarga directa desde Hugging Face con el índice `index.csv` y ejecución mediante las guías `docs/REAL_ROBOT.md` y `docs/EXECUTION.md` del repositorio de código; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. Se conocen los pasos de predicción por política (50 en π0.5 y 32 en OpenWAM), pero no los tiempos de ejecución.
+- Tamaño del repositorio: 1.632,5 GB, por lo que se requiere almacenamiento del orden de varios terabytes para descargar el conjunto completo; conviene descargar solo la carpeta de la tarea y la revisión indicadas en el índice.
+- VRAM estimada para inferencia: no disponible. No se publican recuentos de parámetros de las políticas ni del modelo teacher.
+- GPU recomendadas: no disponibles. El repositorio no especifica requisitos mínimos ni GPU de referencia.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: las políticas se distribuyen como directorios con pesos safetensors, `run.json`, configuración y estadísticas de normalización; la documentación enlazada cubre descarga de políticas, predicción y replay offline y despliegue en robot real. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Nota de integración: las demostraciones del robot, el estado del optimizador, los tokenizadores, los drivers de dispositivo y los ficheros de calibración se distribuyen por separado de los paquetes de política.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenLAM | Política robótica con acciones latentes (π0.5 y OpenWAM) | no disponible | no disponible | no disponible en el repo; términos de terceros (Gemma, openpi, OpenWAM) | Hugging Face y GitHub |
-| π0.5 (openpi) | Política visión-lenguaje-acción | no disponible en la información | no disponible | licencia openpi | Usado como adaptador base por OpenLAM |
-| OpenWAM | Adaptador de política de tres vistas | no disponible en la información | no disponible | licencia OpenWAM | Usado como adaptador base por OpenLAM |
+| OpenLAM (primotion-ai) | Políticas de imitación con acción latente; adaptadores π0.5 y OpenWAM | no disponible | no disponible | no disponible a nivel de repositorio; componentes sujetos a Gemma Terms, openpi y OpenWAM | Hugging Face, 1.632,5 GB, índice de checkpoints |
+| π0.5 (openpi) | Política robótica base usada como adaptador | no disponible | no disponible | licencia openpi referenciada en el repositorio | referenciada como componente upstream en OpenLAM |
+| OpenWAM | Adaptador de tres vistas para simulación y robot | no disponible | no disponible | licencia OpenWAM referenciada en el repositorio | referenciada como componente upstream en OpenLAM |
 
-No se dispone de datos de rendimiento de ninguno de los modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
+No se dispone de datos de rendimiento ni de especificaciones numéricas de los modelos comparables en la información proporcionada, por lo que la comparativa se limita a tipo, licencia y disponibilidad. No disponible para métricas de benchmark.
 
 ## Limitaciones y advertencias
 
-- No hay licencia propia declarada para el repositorio: el uso comercial depende de los términos de terceros (Gemma Terms of Use, openpi y OpenWAM), que deben conservarse en redistribuciones junto con el fichero `Notice.txt`.
-- Las políticas están entrenadas para tareas concretas y plataformas concretas (YAM, Piper, Wuji); no se documenta generalización a otras tareas ni a otros robots.
-- Cada política es un directorio independiente con su propia revisión y suma de verificación; mezclar ficheros de revisiones distintas invalida la reproducibilidad.
-- Es obligatorio confirmar el orden de cámaras y validar las predicciones offline antes de desplegar en un robot físico.
-- Las demostraciones de robot, el estado del optimizador, los tokenizadores, los drivers y los ficheros de calibración se distribuyen por separado de los paquetes de política, por lo que el despliegue no es autocontenido.
-- No se documentan sesgos, tasas de alucinación ni limitaciones de idioma o contexto; al tratarse de políticas de control motor, el riesgo principal es de ejecución física incorrecta, no de generación de texto.
-- No se dispone de datos de parámetros, contexto ni cuantizaciones, lo que impide estimar requisitos de memoria o latencia a partir de la información pública.
+- La licencia a nivel de repositorio figura como no disponible en la información de Hugging Face; el uso comercial depende de los términos de los componentes upstream (Gemma Terms of Use, licencia de openpi y licencia de OpenWAM), que deben conservarse en copias redistribuidas.
+- Las políticas incluyen parámetros modificados de PaliGemma, sujetos a los Gemma Terms of Use; hay que mantener el aviso y los términos aplicables.
+- Cada carpeta contiene una sola política afinada para una tarea concreta; no hay una política generalista declarada.
+- Es necesario verificar los hashes con `SHA256SUMS` y confirmar el orden de las cámaras antes de usar; el despliegue sin validación offline previa está desaconsejado por la propia documentación.
+- Las demostraciones del robot, el estado del optimizador, los tokenizadores, los drivers y la calibración no forman parte de los paquetes de política y deben obtenerse aparte.
+- La política downstream se ejecuta sin el modelo teacher; usar los pesos del teacher fuera de la preparación de etiquetas no está cubierto por la documentación.
+- No se publican métricas de éxito, tasas de fallo, sesgos ni dominios de validez fuera de las tareas descritas.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero no hay información sobre el comportamiento de la política ante condiciones fuera de distribución (iluminación, oclusiones, objetos distintos).
+- El tamaño de 1.632,5 GB del repositorio impone requisitos altos de almacenamiento y de descarga.
+- Idiomas soportados: no disponible; no se trata de un modelo de lenguaje.
 
 ## Enlaces
 
@@ -85,19 +91,19 @@ No se dispone de datos de rendimiento de ninguno de los modelos comparables en l
 - Proyecto: https://primotion-ai.github.io/OpenLAM/
 - Código: https://github.com/primotion-ai/OpenLAM
 - Índice de políticas: https://huggingface.co/primotion-ai/OpenLAM/blob/main/index.csv
-- Guía de descarga y ejecución en robot real: https://github.com/primotion-ai/OpenLAM/blob/main/docs/REAL_ROBOT.md#download-a-policy
+- Descarga y ejecución de una política: https://github.com/primotion-ai/OpenLAM/blob/main/docs/REAL_ROBOT.md#13-download-a-policy
+- Guía de ejecución offline y replay: https://github.com/primotion-ai/OpenLAM/blob/main/docs/EXECUTION.md
+- Guía de exportación del teacher: https://github.com/primotion-ai/OpenLAM/blob/main/docs/WEIGHTS.md
+- Experimentos YAM (escalado): https://github.com/primotion-ai/OpenLAM/blob/main/docs/robot/yam_scaling.csv
+- Ablaciones YAM: https://github.com/primotion-ai/OpenLAM/blob/main/docs/robot/yam_ablation.csv
 - Políticas π0.5 (YAM y Piper): https://huggingface.co/primotion-ai/OpenLAM/tree/main/OpenLAM-Pi05
 - Políticas OpenWAM (Wuji y simulación): https://huggingface.co/primotion-ai/OpenLAM/tree/main/OpenLAM-OpenWAM
-- OpenLAM-OpenWAM-DexHand: https://huggingface.co/primotion-ai/OpenLAM/tree/main/OpenLAM-OpenWAM-DexHand
-- Experimentos de escalado YAM: https://github.com/primotion-ai/OpenLAM/blob/main/docs/robot/yam_scaling.csv
-- Ajustes de ablación YAM: https://github.com/primotion-ai/OpenLAM/blob/main/docs/robot/yam_ablation.csv
-- Guía de ejecución offline: https://github.com/primotion-ai/OpenLAM/blob/main/docs/EXECUTION.md
-- Guía de exportación del teacher: https://github.com/primotion-ai/OpenLAM/blob/main/docs/WEIGHTS.md
+- Políticas OpenWAM-DexHand: https://huggingface.co/primotion-ai/OpenLAM/tree/main/OpenLAM-OpenWAM-DexHand
 - Guía de evaluación en simulación: https://github.com/primotion-ai/OpenLAM/tree/main/wam-openlam
-- Adaptador y evaluación DexHand: https://github.com/primotion-ai/OpenLAM/tree/main/dexhand-openlam/dexjocox
-- Aviso legal: https://huggingface.co/primotion-ai/OpenLAM/blob/main/licenses/Notice.txt
-- Términos de Gemma: https://huggingface.co/primotion-ai/OpenLAM/blob/main/licenses/Gemma-Terms.txt
+- Adaptador y evaluación DexJoCo-X: https://github.com/primotion-ai/OpenLAM/tree/main/dexhand-openlam/dexjocox
+- Aviso de licencias: https://huggingface.co/primotion-ai/OpenLAM/blob/main/licenses/Notice.txt
+- Gemma Terms: https://huggingface.co/primotion-ai/OpenLAM/blob/main/licenses/Gemma-Terms.txt
 - Licencia openpi: https://huggingface.co/primotion-ai/OpenLAM/blob/main/licenses/openpi-LICENSE.txt
 - Licencia OpenWAM: https://huggingface.co/primotion-ai/OpenLAM/blob/main/licenses/OpenWAM-LICENSE.txt
-- Reconocimientos de terceros: https://github.com/primotion-ai/OpenLAM/blob/main/docs/THIRD_PARTY.md
-- Términos de Gemma (Google): ai.google.dev/gemma/terms
+- Reconocimientos a terceros: https://github.com/primotion-ai/OpenLAM/blob/main/docs/THIRD_PARTY.md
+- Términos de Gemma: https://ai.google.dev/gemma/terms

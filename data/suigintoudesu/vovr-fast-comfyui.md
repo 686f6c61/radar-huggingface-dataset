@@ -2,127 +2,95 @@
 
 ## Resumen
 
-VOVR-Fast-ComfyUI es un paquete de empaquetado comunitario que adapta el modelo VOVR (VCLab-PolyU/VOVR), un sistema de restauracion y superresolucion de video y de imagen en un solo paso (*one-step*) de caracter exclusivamente visual, al formato nativo de ComfyUI. Lo publica el usuario suigintoudesu y su modelo base es VCLab-PolyU/VOVR; el paquete redistribuye checkpoints del DiT cuantizados en bf16, int8 convrot, mxfp8 y nvfp4 siguiendo la especificacion oficial `comfy_quant` de Comfy-Org, VAEs convertidos a safetensors y flujos de trabajo drag-and-drop con nodos estandar.
+VOVR-Fast-ComfyUI es un paquete de pesos y flujos de trabajo (workflows) para ComfyUI que implementa la variante acelerada de VOVR (modelo base `VCLab-PolyU/VOVR`), un sistema de restauracion y super-resolucion de imagen y video basado en difusion. El autor es el usuario de Hugging Face `suigintoudesu`, y el repositorio reagrupa en formato `.safetensors` el DiT, los VAE, el codificador de vision y los JSON de workflow listos para arrastrar y soltar.
 
-El objetivo es eliminar la dependencia de cargadores personalizados: los checkpoints se cargan con `UNETLoader`, `VAELoader`, `CLIPVisionLoader`, `VOVRConditioning`, un `KSampler` Euler de un solo paso (steps=1, cfg=1.0, euler, simple) y `VOVRDecode`, todos ellos nodos de ComfyUI core. La variante `int8_convrot` reduce el DiT de 2.63 GiB (bf16) a 1.34 GiB, lo que permite ejecutar restauracion de video en una GPU de 8 GB (RTX 5070 Laptop) con un pico de VRAM de 1.56 GiB.
+La propuesta tecnica clave es la inferencia en un unico paso de muestreo (`steps=1, cfg=1.0, sampler=euler, scheduler=simple, denoise=1.0`), lo que permite escalar imagen y video 2x o 4x con un coste computacional muy bajo. El checkpoint principal esta cuantizado en INT8 con rotacion de canales (`int8_tensorwise` + ConvRot, group size 256) y ocupa 1,34 GiB, con un pico de VRAM medido de 1,56 GiB en una RTX 5070 Laptop de 8 GB: cabe, por tanto, en GPU de consumo modestas.
 
-Es relevante ahora porque demuestra que la cuantizacion con la especificacion `comfy_quant` mantiene calidad casi identica a la referencia FP32 (49.10 dB de PSNR medio en 30 casos frente a la referencia exacta) mientras reduce drásticamente el requisito de memoria y el tiempo por paso (0.110-0.146 s frente a los 12.686 s del FP32 en la misma GPU de 8 GB). El paquete no define un numero de parametros explícito y no publica una longitud de contexto ni idiomas, porque el modelo es de vision y no procesa texto.
+Es relevante ahora porque el repositorio ofrece 50+ dB de PSNR frente a BF16 segun el autor, supera en velocidad a BF16 y evita formatos propietarios y renombrado manual de ficheros. El repo pesa 16,3 GB en total (incluye pistas alternativas), aunque la descarga recomendada por CLI es de unos 2,0 GiB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (diffusion transformer) con codificador de vision DINOv2 ViT-B/14 y VAEs (TAE-bi, LRDec, FC-VAE) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision, sin entrada textual) |
-| Tipos de cuantizacion | bf16, int8_convrot (int8 tensorwise + ConvRot, gs=256), mxfp8 (bloque 32), nvfp4 (Blackwell FP4) |
-| Idiomas soportados | No disponible |
+| Arquitectura | DiT (diffusion transformer) de un paso de muestreo, con VAE codificador/decodificador y codificador de vision DINOv2 ViT-B/14 |
+| Parametros totales | No disponible (el DiT INT8 ocupa 1,34 GiB en disco; numero exacto de parametros no publicado) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de imagen/video, no de texto) |
+| Tipos de cuantizacion | INT8 ConvRot (`int8_tensorwise`, gs=256), FP8 nativo, MXFP8, NVFP4, BF16, FP32 (referencia oficial) |
+| Idiomas soportados | No aplica (modelo de vision); el repositorio indica "no disponibles" |
 | Licencia | MIT |
-| Formato de pesos | safetensors (diT, VAEs y DINOv2) |
+| Formato de pesos | safetensors (`comfyui_core/`, `vae/`, `clip_vision/`) con metadatos `.comfy_quant` embebidos |
 
 ## Arquitectura y entrenamiento
 
-VOVR es un modelo de difusion de una sola etapa orientado a restauracion de video e imagen. El componente principal es un DiT (diffusion transformer) con claves derivadas de Wan2.1; en el paquete se ofrecen versiones LoRA-folded con claves `img_emb.*` y sin `text_embedding`, lo que confirma el caracter exclusivamente visual del modelo. El codificador de imagen es DINOv2 ViT-B/14 (Archivo Apache-2.0 de `facebook/dinov2-base`), y la parte latente/decodificada usa tres codecs distintos: `TAE-bi` como codificador rapido, `LRDec` como decodificador condicionado por baja resolucion y `FC-VAE` como VAE completo de detalle Wan. Los checkpoints son variantes del DiT base acumuladas con LoRA y reformateadas para tres cargadores distintos (ComfyUI core, `smthemex/ComfyUI-VOVR` y `slmonker/ComfyUI-VOVR`).
+El modelo es un difusion transformer (DiT) de un solo paso de muestreo pensado para restauracion y super-resolucion de imagen y video. El repositorio no publica la composicion del dataset de entrenamiento ni el numero de tokens o pares de imagenes utilizado; solo indica que parte de `VCLab-PolyU/VOVR` mediante fine-tuning. El pipeline de ComfyUI combina tres componentes: el DiT (`vovr_dit_g02_2k_int8_convrot.safetensors`), el codificador de vision `dinov2_vitb14` en FP16 (licencia Apache-2.0, 165 MiB) y dos variantes de VAE: `tae_bi_ema` como codificador rapido (79 MiB) y dos decodificadores alternativos, `lrdec_4k_ema` (105 MiB, decodificacion rapida, usada en imagen y video rapido) y `fcvae_ema` (483 MiB, decodificacion de detalle completo, usada en video).
 
-No se publica informacion sobre el volumen de datos de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO en la informacion disponible. La innovacion tecnica documentada se centra en la cuantizacion: la conversion `int8_convrot` aplica cuantizacion tensorwise con ConvRot (gs=256) y la `mxfp8` usa bloques de 32 elementos, mientras que la `nvfp4` explota la FP4 de Blackwell. En el paquete se comprueba que estas variantes se pueden mantener con calidad alta (el `int8_convrot` obtiene 49.10 dB de PSNR medio frente a la referencia exacta en 30 casos).
+La innovacion destacable es la cuantizacion INT8 con rotacion de canales (`ConvRot`, group size 256), integrada en ComfyUI mediante metadatos `.comfy_quant` que se leen automaticamente al cargar el checkpoint. Segun el autor, esta variante es mas rapida que BF16 y mantiene mas de 50 dB de PSNR respecto a BF16 en las pruebas publicadas, con un checkpoint de 1,34 GiB y 1,56 GiB de VRAM pico. No se detalla si hubo RLHF, DPO ni otra fase de alineacion, ni datos de entrenamiento adicionales.
 
 ## Capacidades
 
-- Restauracion de video en un solo paso (sampling con steps=1 y cfg=1.0).
-- Restauracion de imagen y superresolucion 2x y 4x con mosaico (tile 512, solape 128).
-- Decodificacion condicionada por baja resolucion (LRDec) para acelerar el pipeline.
-- Paseo (passthrough) de audio y FPS en el flujo de restauracion de video.
-- Integracion con ComfyUI core sin cargadores personalizados (`UNETLoader`, `VAELoader`, `CLIPVisionLoader`, `VOVRConditioning`, `VOVRDecode`).
-- Compatibilidad con `comfy_quant` (`bf16`, `int8_convrot`, `mxfp8`, `nvfp4`) y con los nodos de terceros `smthemex/ComfyUI-VOVR` y `slmonker/ComfyUI-VOVR`.
-- Carga automatica de LoRA afinada en los checkpoints LoRA-folded.
-- No se documenta tool calling, function calling, razonamiento multi-paso ni capacidades de audio generativo.
+- Super-resolucion de imagen: escalado 2x y 4x con soporte de mosaico (tiling) para imagenes de mayor resolucion (por ejemplo, `kodim01` 4x con tiling).
+- Restauracion de imagen: recuperacion de fotos, ilustraciones y material de archivo.
+- Super-resolucion y restauracion de video: escalado de 720p a 1440p en clips de 129 fotogramas a 24 fps (segun la demo del autor).
+- Inferencia en un solo paso: `steps=1`, `cfg=1.0`, `euler` con `simple`, `denoise=1.0`.
+- Cuantizacion multiple embebida: INT8 ConvRot, FP8, MXFP8, NVFP4 y BF16, seleccionable segun hardware.
+- Integracion con ComfyUI en dos vias: nodos personalizados (`FireIce096/ComfyUI-VOVR-Fast`, nodos `VOVRFast*`) o el core nativo mediante el PR de ComfyUI #18678 (`UNETLoader`, `VAELoader`, `CLIPVisionLoader`, `VOVRConditioning`, `VOVRDecode`).
+- Flujos de trabajo listos para importar en JSON, con descarga automatica de ficheros.
+- No dispone de generacion de texto, razonamiento, codigo ni tool calling: es un modelo de vision generativa.
 
 ## Casos de uso
 
-- Restauracion de video antiguo o archivo en archivos familiares: con los flujos `vovr_fast_video_restoration.json` y el paseo de FPS y audio integrado, el usuario puede arrastrar un clip a ComfyUI y obtener una version restaurada a 2x en pocos segundos por paso, manteniendo el audio sincronizado.
-- Superresolucion 2x/4x de imagenes en un flujo de trabajo de impresion o publicacion: usar `vovr_fast_image_restoration.json` con `TAE-bi` y `LRDec` para procesar una imagen 512² y obtener 2x o 4x con mosaicos de 512 y solape 128, sin perder detalle de texto fino.
-- Automatizacion de pipelines de produccion de contenido: como el `int8_convrot` cabe en 1.56 GiB de VRAM y hace un paso en 0.110-0.146 s, se puede incrustar como nodo de ComfyUI en una cola de trabajos para restaurar fotogramas de video o imagenes de catalogo a gran escala.
-- Prototipado de investigacion en restauracion de imagenes: la comparativa entre `bf16`, `int8_convrot`, `mxfp8` y `nvfp4` publicada por el autor permite hacer estudios de cuantizacion con 30 casos y medir PSNR/SSIM frente a la referencia FP32 de 5.42 GiB.
-- Restauracion en portatiles o estaciones con GPU de consumo (8 GB): el paquete `comfyui_core` valida un pico de VRAM de 2.80 GiB en bf16 y 1.56 GiB en int8_convrot, de modo que se puede ejecutar en una RTX 5070 Laptop u otras GPU de 8 GB.
-- Integracion en aplicaciones de edicion fotografica y de video con ComfyUI como backend: como el formato es safetensors y la carga se hace con nodos core, se puede embeber el grafo generado en un servicio que acepte imagenes/cotizaciones y devuelva el resultado restaurado.
-- Evaluacion de cuantizacion de DiT en Blackwell: los checkpoints `nvfp4` permiten probar la FP4 nativa de Blackwell (0.77 GiB de archivo, 0.99 GiB de pico) como alternativa a mxfp8 para despliegue en GPU de nueva generacion.
+- Restauracion de fotografia antigua: el modelo puede procesar imagenes de baja calidad con un solo paso de muestreo y devolver versiones 2x o 4x con mejor definicion, gracias a la combinacion del DiT y el decodificador `lrdec_4k_ema`.
+- Escalado de ilustraciones para impresion: usando el flujo de imagen 2x con `LRDec` y tiling, se pueden generar versiones de mayor resolucion de arte digital sin necesidad de GPUs de gama alta (1,56 GiB de VRAM pico en INT8).
+- Mejora de video de archivo a 1440p: el flujo de video con `fcvae_ema` que reconstruye detalle (pelo, pelaje, animacion) convierte clips de 720p a 1440p en 129 fotogramas a 24 fps.
+- Postproduccion audiovisual en CI/automatizacion: al ser safetensors y compatible con el core de ComfyUI, el pipeline se puede embeber en scripts de batch para escalar lotes de clips sin renombrado manual ni formatos propietarios.
+- Procesado en portatiles y equipos de consumo: el checkpoint INT8 ConvRot cabe en 1,56 GiB de VRAM, por lo que se puede ejecutar en GPUs de 8 GB como la RTX 5070 Laptop usada en las pruebas del autor.
+- Restauracion de material de animacion: el flujo de video documenta mejoras en animacion ademas de material de archivo y pelaje en la comparativa interactiva de 720p a 1440p publicada por el autor.
+- Reescalado de 4x con tiling para imagenes grandes: el checkpoint `vovr_dit_g02_2k_int8_convrot` esta validado con tiling en `kodim01` a 4x con 51,8 dB frente a BF16.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa de 30 casos en una RTX 5070 Laptop de 8 GB (12 imagenes a 2x y 4x: retrato, anime, paisaje y texto fino; 6 clips de 17 fotogramas a 2x; semilla 0, `LRDec`, mosaico 512, solape 128). Las metricas comparan el RGB descomprimido contra el DiT oficial FP32 de 5.42 GiB en autocast BF16.
+No se han publicado resultados de benchmarks en la informacion disponible con la nomenclatura estandar (MMLU, HumanEval, GSM8K). El autor publica, en cambio, metricas de calidad de reconstruccion (PSNR en dB frente a BF16) y de VRAM pico para el checkpoint principal, medidas en una RTX 5070 Laptop de 8 GB. Se transcriben a continuacion.
 
-### Checkpoints `comfyui_core` (Comfy-Org `comfy_quant`)
-
-| Ruta | Formato | Tamano | VRAM pico | `Grace_Hopper` 2x vs BF16 | `kodim01` 4x con mosaico vs BF16 | `akiyo` 17f 2x vs BF16 |
+| Checkpoint (`comfyui_core/`) | Formato (`comfy_quant`) | Tamano | VRAM pico | `Grace_Hopper` 2x vs BF16 | `kodim01` 4x Tiled vs BF16 | `akiyo` 17f 2x vs BF16 |
 |---|---|---:|---:|---:|---:|---:|
-| `comfyui_core/vovr_dit_g02_2k_bf16.safetensors` | BF16 canonico | 2.63 GiB | 2.80 GiB | referencia exacta | referencia exacta | referencia exacta |
-| `comfyui_core/vovr_dit_g02_2k_int8_convrot.safetensors` | int8_tensorwise + ConvRot (gs=256) | 1.34 GiB | 1.56 GiB | 50.5 dB | 51.8 dB | 57.4 dB |
-| `comfyui_core/vovr_dit_g02_2k_mxfp8.safetensors` | mxfp8 (bloque 32) | 1.37 GiB | 1.61 GiB | 42.5 dB | 44.5 dB | 50.5 dB |
-| `comfyui_core/vovr_dit_g02_2k_nvfp4.safetensors` | nvfp4 (FP4 Blackwell) | 0.77 GiB | 0.99 GiB | 33.6 dB | 34.4 dB | 41.1 dB |
+| `vovr_dit_g02_2k_int8_convrot.safetensors` | int8_tensorwise + ConvRot (gs=256) | 1,34 GiB | 1,56 GiB | 50,5 dB | 51,8 dB | 57,4 dB |
+| `vovr_dit_g02_2k_bf16.safetensors` | BF16 | No disponible | No disponible | referencia | referencia | referencia |
 
-### Benchmark completo de 30 casos frente a FP32 oficial
-
-| Ruta | Plugin destino | Estandar de cuantizacion | Tamano | VRAM pico (512²) | Paso 512² | PSNR medio 30 casos | Peor PSNR | SSIM medio |
-|---|---|---|---:|---:|---:|---:|---:|---:|
-| (referencia FP32 oficial) | `slmonker/ComfyUI-VOVR` | FP32 | 5.42 GiB | 5.80 GiB | 12.686 s* | referencia | referencia | 1.000000 |
-| `comfyui_native/vovr_dit_g02_2k_int8_convrot.safetensors` | `smthemex/ComfyUI-VOVR` | `int8_tensorwise` + ConvRot (gs=256) | 1.35 GiB | 1.78 GiB | 0.110-0.146 s | 49.10 dB | 37.46 dB | 0.998593 |
-| `comfyui_native/vovr_dit_g02_2k_bf16.safetensors` | `smthemex/ComfyUI-VOVR` | BF16 nativo (LoRA folded) | 2.65 GiB | 3.02 GiB | 0.157-0.165 s | 53.54 dB | 42.78 dB | 0.999301 |
-| `slmonker_dropin/bf16/vovr_dit_g02_2k_ema.safetensors` | `slmonker/ComfyUI-VOVR` | BF16 nativo (LoRA unfolded) | 2.75 GiB | 3.10 GiB | 0.174 s | exacto (30/30) | exacto | 1.000000 |
-| `slmonker_dropin/fp8_e4m3fn/vovr_dit_g02_2k_ema.safetensors` | `slmonker/ComfyUI-VOVR` | FP8 E4M3FN + LoRA BF16 | 1.45 GiB | 1.86 GiB | 0.200 s | 45.45 dB | 32.27 dB | 0.997293 |
-
-*\*La model card trunca la nota al pie; se indica que en una GPU WDDM de 8 GB el checkpoint FP32 de 5.80 GiB agota la memoria, lo que explica la diferencia tampoco medida en condiciones equivalentes.*
-
-### VAEs auxiliares
-
-| Ruta | Rol | Tamano | Notas |
-|---|---|---:|---|
-| `vae/tae_bi_ema.safetensors` | Codificador rapido (`TAE-bi`) | 79.2 MiB | Recomendado para `VOVRConditioning` |
-| `vae/lrdec_4k_ema.safetensors` | Decodificador condicionado por LR (`LRDec`) | 105.3 MiB | Decodificacion mas rapida; requiere `resized_images` -> `reference` en `VOVRDecode` |
-| `vae/fcvae_ema.safetensors` | VAE Wan con Future-Cache | 483.4 MiB | Codificador/decodificador opcional de detalle completo (`reference` opcional) |
+Notas: los datos de la fila BF16 no se muestran completos en la informacion disponible; el autor la utiliza como linea base. No hay resultados publicados de comparaciones contra otros modelos de super-resolucion.
 
 ## Requisitos de hardware
 
-- VRAM pico medida en una RTX 5070 Laptop de 8 GB: 0.99 GiB (nvfp4), 1.56-1.61 GiB (int8_convrot/mxfp8), 2.80-3.10 GiB (bf16 folded/unfolded) y 5.80 GiB para la referencia FP32.
-- La ejecucion con `comfyui_core` int8_convrot cabe en cualquier GPU de 6-8 GB (RTX 3060, RTX 4060, RTX 5070 Laptop); la variante bf16 requiere GPUs de 4 GB o mas y la de FP32 de mas de 6 GB.
-- El `nvfp4` requiere GPU Blackwell para aprovechar la FP4 nativa; en otras GPU se degrada o no es compatible.
-- Opciones de despliegue: ComfyUI core con nodos estandar (`UNETLoader`, `VAELoader`, `CLIPVisionLoader`, `VOVRConditioning`, `KSampler` Euler de un paso, `VOVRDecode`), o los nodos `smthemex/ComfyUI-VOVR` y `slmonker/ComfyUI-VOVR`. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput medidos: paso de 512² en 0.110-0.146 s con int8_convrot, 0.157-0.165 s con bf16 folded, 0.174 s con slmonker bf16 unfolded y 0.200 s con FP8 E4M3FN; la referencia FP32 tardo 12.686 s en la misma maquina de 8 GB WDDM.
-- Flujos de trabajo: mosaico 512, solape 128; el flujo de video usa `TAE-bi` + `FC-VAE` o `LRDec`.
+- VRAM estimada para inferencia: 1,56 GiB de pico con el checkpoint INT8 ConvRot y el resto de componentes cargados (VAE y DINOv2 FP16 de 165 MiB), segun las mediciones del autor.
+- GPU probadas: RTX 5070 Laptop con 8 GB de VRAM, donde se han validado los flujos de imagen y video de extremo a extremo (`UNETLoader`/`VOVRFastLoadDiT`, `VAELoader`, `CLIPVisionLoader`, `KSampler` de un paso y `VOVRDecode`).
+- Cabe en GPU de consumo: si, ya que 1,56 GiB de VRAM permite ejecutarlo en GPUs de 8 GB o superior (RTX 20/30/40/50, segun indica el autor para la rama INT8 ConvRot).
+- Opciones de despliegue: ComfyUI, bien con los nodos personalizados `FireIce096/ComfyUI-VOVR-Fast` (recomendado hasta que se integre el PR #18678) o con el core nativo tras la fusion de dicho PR. No se citan otros entornos (vLLM, llama.cpp, Ollama, TGI) porque el modelo no es un LLM.
+- Latencia y throughput: no se publican numeros concretos; el autor indica que la variante INT8 ConvRot es mas rapida que BF16, sin valores absolutos por fotograma o segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamano | VRAM pico | PSNR medio (mismo test) | Licencia | Disponibilidad |
-|---|---|---|---|---:|---|---|
-| VOVR-Fast-ComfyUI int8_convrot | `int8_tensorwise` + ConvRot | 1.34-1.35 GiB | 1.56-1.78 GiB | 49.10 dB | MIT | Hugging Face (este repo) |
-| VOVR-Fast-ComfyUI bf16 | BF16 (LoRA folded) | 2.63-2.65 GiB | 2.80-3.02 GiB | 53.54 dB | MIT | Hugging Face (este repo) |
-| VOVR-Fast-ComfyUI nvfp4 | nvfp4 (Blackwell) | 0.77 GiB | 0.99 GiB | No disponible (solo 3 casos: 33.6-57.4 dB) | MIT | Hugging Face (este repo) |
-| VOVR oficial VCLab-PolyU/VOVR | FP32 | 5.42 GiB | 5.80 GiB | Referencia exacta | MIT | Hugging Face (`VCLab-PolyU/VOVR`) |
+| Modelo | Parametros | Contexto | Calidad / rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VOVR-Fast-ComfyUI (INT8 ConvRot) | DiT de tamano no publicado (checkpoint 1,34 GiB) | No aplica (vision) | 50,5-57,4 dB vs BF16 en pruebas del autor; 1,56 GiB VRAM pico | MIT | Hugging Face (`suigintoudesu/VOVR-Fast-ComfyUI`) |
+| VOVR (VCLab-PolyU/VOVR) | Modelo base oficial | No aplica (vision) | Referencia FP32 del autor | No disponible en la informacion | Hugging Face (`VCLab-PolyU/VOVR`) |
+| Alternativas de super-resolucion de video en ComfyUI (otros upscalers) | No disponible | No aplica (vision) | No disponible en la informacion | No disponible | No disponible |
 
-No se dispone de comparativa frente a otras familias de modelos de restauracion de video (por ejemplo ESPCN, Real-ESRGAN o variantes Wan) en la informacion proporcionada.
+La comparativa con otros modelos de super-resolucion (por ejemplo, upscalers clasicos ESRGAN o Real-ESRGAN, o flujos de video como Topaz) no consta en la informacion proporcionada. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- No hay datos sobre sesgos, idioma ni rendimiento fuera de los 30 casos del autor; la evaluacion se limita a una RTX 5070 Laptop de 8 GB con semilla 0.
-- Las cifras de PSNR/SSIM corresponden a comparaciones contra el propio DiT FP32 oficial, no contra video de referencia real, por lo que describen fidelidad de cuantizacion y no calidad absoluta de restauracion.
-- El `int8_convrot` tiene un peor caso de 37.46 dB, muy por debajo de la media (49.10 dB) y del peor caso del bf16 (42.78 dB): puede producir artefactos en casos concretos, por ejemplo en escenas muy detalladas.
-- El `nvfp4` con 33.6-41.1 dB en los tres casos de la comparativa es la variante mas agresiva: su uso en produccion deberia validarse caso por caso.
-- La nota al pie de la tabla de FP32 esta truncada; el dato de 12.686 s podria no ser comparable directamente con los demas por la limitacion de memoria de 8 GB WDDM.
-- El modelo depende de un codificador de vision externo (DINOv2 ViT-B/14 de `facebook/dinov2-base`) que hay que descargar y colocar manualmente en `ComfyUI/models/clip_vision/dinov2_vitb14.safetensors`.
-- `LRDec` requiere una entrada `resized_images` -> `reference` en `VOVRDecode`; omitirla rompe el flujo.
-- La cuantizacion nvfp4 depende de soporte Blackwell; puede no funcionar en GPU anteriores.
-- La licencia MIT del paquete cubre los archivos distribuidos, pero el uso de DINOv2 queda sujeto a su propia licencia Apache-2.0.
-- No hay garantia de soporte de ComfyUI core: el paquete remite a un PR abierto (Comfy-Org/ComfyUI#18678), por lo que las rutas `slmonker_dropin/` y `comfyui_core/` pueden requerir actualizaciones.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al tratarse de un modelo de restauracion de imagen y video dependiente de datos de entrenamiento no publicados, la fidelidad en rostros, texto y objetos pequenos no esta documentada.
+- Riesgo de alucinacion visual: los modelos de difusion de super-resolucion pueden inventar texturas y detalles plausibles; el autor no documenta tecnicas de mitigacion mas alla del decodificador de detalle `fcvae_ema`.
+- Licencia: el paquete publicado tiene licencia MIT, aunque el codificador DINOv2 ViT-B/14 incluido es Apache-2.0 y depende de la licencia del modelo base `VCLab-PolyU/VOVR`, que no se detalla en la informacion; conviene verificar la compatibilidad antes del uso comercial.
+- Restricciones tecnicas de ComfyUI: hasta que se fusione `Comfy-Org/ComfyUI#18678`, el flujo nativo del core pode provocar nodos ausentes; el autor recomienda usar los nodos `FireIce096/ComfyUI-VOVR-Fast`.
+- Parametros del sampler: el modelo esta calibrado para `steps=1, cfg=1.0, sampler=euler, scheduler=simple, denoise=1.0`; usar otros valores puede producir resultados no soportados.
+- Descarga del repositorio: el repo completo pesa 16,3 GB por incluir pistas alternativas; el autor recomienda descargar solo el subconjunto (~2,0 GiB) mediante la CLI propuesta.
+- Cobertura de video: los resultados publicados corresponden a 129 fotogramas a 24 fps; no se documentan rendimientos para clips de mayor duracion o resolucion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/suigintoudesu/VOVR-Fast-ComfyUI
+- Repositorio principal: https://huggingface.co/suigintoudesu/VOVR-Fast-ComfyUI
 - Modelo base: https://huggingface.co/VCLab-PolyU/VOVR
-- Modelo DINOv2 ViT-B/14: https://huggingface.co/facebook/dinov2-base
-- PR de ComfyUI core: https://github.com/Comfy-Org/ComfyUI/pull/18678
-- Nodo personalizado FireIce096/ComfyUI-VOVR-Fast: https://github.com/FireIce096/ComfyUI-VOVR-Fast
-- Nodo smthemex/ComfyUI-VOVR: https://github.com/smthemex/ComfyUI-VOVR
-- Nodo slmonker/ComfyUI-VOVR: https://github.com/slmonker/ComfyUI-VOVR
-- Especificacion de cuantizacion ComfyUI: https://github.com/Comfy-Org/ComfyUI/blob/master/QUANTIZATION.md
-- Flujo de restauracion de imagen: https://huggingface.co/suigintoudesu/VOVR-Fast-ComfyUI/blob/main/workflows/vovr_fast_image_restoration.json
-- Flujo de restauracion de video: https://huggingface.co/suigintoudesu/VOVR-Fast-ComfyUI/blob/main/workflows/vovr_fast_video_restoration.json
+- Demo interactiva de video 720p -> 1440p INT8: https://huggingface.co/spaces/suigintoudesu/VOVR-Fast-Video-Lab
+- Nodos personalizados: https://github.com/FireIce096/ComfyUI-VOVR-Fast
+- Pull request de integracion en el core de ComfyUI: https://github.com/Comfy-Org/ComfyUI/pull/18678

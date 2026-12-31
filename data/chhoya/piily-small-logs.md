@@ -2,94 +2,97 @@
 
 ## Resumen
 
-`chhoya/piily-small-logs` es un modelo de clasificación de tokens (token classification) derivado de `Jwuthrich/piily-small` (mmBERT-small, con 70 clases de PII) y afinado específicamente para detectar nombres bangladeshíes/bengalíes, nombres de usuario y direcciones escritos en alfabeto latino dentro de líneas de log. El modelo base había sido entrenado sobre documentos con nombres y direcciones mayoritariamente occidentales, por lo que en los logs de una organización de Bangladés perdía nombres de persona locales, convenciones de login como `m.karim` o `emp10234` y direcciones con estructura local (pueblo, oficina de correos, thana, distrito). Esta variante cierra esa brecha y además recupera nombres de máquina y logins en texto plano de log.
+piily-small-logs es un modelo de clasificación de tokens (token classification) especializado en detección de información personal identificable (PII) y entidades nombradas en líneas de log. Lo desarrolla el usuario chhoya como un fine-tuning de Jwuthrich/piily-small (mmBERT-small), un modelo base orientado a 70 clases de PII entrenado principalmente sobre documentos escritos con nombres y direcciones de estilo occidental.
 
-El modelo cuenta con 119.601.165 parámetros de pesos completos según los metadatos del Hub, está distribuido también en formato ONNX int8 pensado para inferencia en CPU con ONNX Runtime (sin GPU) y se publica bajo licencia Apache-2.0, la misma que el modelo base. Su relevancia ahora radica en el escenario de enmascarado de PII en logs en entornos con recursos limitados: el autor reporta entre 121 y 157 líneas de log por segundo en un solo núcleo de CPU, aproximadamente 1,5 veces la velocidad del fichero int8 publicado del modelo base sobre las mismas líneas.
+El modelo resuelve un problema concreto: el modelo base fallaba al detectar nombres bengalíes, convenciones locales de login (como `m.karim` o `emp10234`) y direcciones escritas al estilo bangladesí (village, post office, thana, district) en logs de organizaciones de Bangladés. Además, el modelo base clasificaba las palabras por su apariencia léxica y no por su posición en la línea de log. Este fine-tuning cubre esa brecha y añade detección de nombres de host y logins en texto plano de log.
+
+Es relevante porque está diseñado explícitamente para inferencia solo en CPU mediante un archivo ONNX int8, lo que permite integrarlo en herramientas de enmascarado de logs sin necesidad de GPU.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | mmBERT-small (encoder transformer, base `Jwuthrich/piily-small`); clasificación de tokens |
-| Parámetros totales | 119.601.165 (pesos completos, metadatos del Hub) |
+| Arquitectura | ModernBERT (mmBERT-small, según la model card) |
+| Parámetros totales | 119.601.165 |
 | Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | int8 (ONNX, proveedor CPU de ONNX Runtime); además safetensors para reentrenamiento |
-| Idiomas soportados | no disponible en la model card; orientado a texto en alfabeto latino con nombres bengalíes/bangladeshíes |
+| Tipos de cuantización | int8 (ONNX); safetensors en precisión completa para entrenamiento |
+| Idiomas soportados | no disponible (entrenado para nombres bengalíes/bangladesíes escritos en alfabeto latino) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`) y ONNX (`onnx/model_int8.onnx` con config y tokenizer) |
+| Formato de pesos | ONNX (int8) y safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Jwuthrich/piily-small`, un mmBERT-small con 70 clases de PII, y reutiliza su arquitectura de encoder transformer de clasificación de tokens. La adaptación se realizó con LoRA de rango 16 sobre los pesos de atención y MLP, posteriormente fusionados en el modelo original, de modo que la red mantiene la forma del modelo de partida. Fuera de los tramos etiquetados, el modelo original actúa como profesor para no desaprender conocimiento previo: el autor reporta un 99,9 % sobre sus propios documentos retenidos, antes y después del ajuste.
+El modelo se basa en ModernBERT (mmBERT-small) como backbone de clasificación de tokens, con 70 clases de PII en el modelo base. El fine-tuning se realizó mediante LoRA de rango 16 sobre los pesos de atención y MLP, que posteriormente se fusionaron de vuelta, de modo que la red conserva la forma original del modelo base.
 
-Los datos de entrenamiento proceden de logs públicos de múltiples tipos (autenticación, syslog, bases de datos, web, correo, Windows, nube, red) con valores inventados insertados en ellos, etiquetados mediante reglas y complementados con 10.000 fragmentos anotados por un modelo de lenguaje grande. Los nombres de programas, ficheros, clases y loggers, así como UUIDs y hashes, se marcan como "no es un valor", lo que reduce falsos positivos en campos que suelen contener identificadores internos.
+Los datos de entrenamiento proceden de logs públicos de diversos tipos (autenticación, syslog, bases de datos, web, correo, Windows, cloud, red) con valores inventados insertados. Las etiquetas se generaron por reglas más 10.000 fragmentos etiquetados por un modelo de lenguaje grande. Los nombres de programas, ficheros, clases y loggers, así como UUIDs y hashes, se marcan como "no es un valor". Como técnica de preservación, fuera de los tramos etiquetados el modelo original actúa como profesor, manteniendo el 99,9% de rendimiento en sus propios documentos de validación antes y después del fine-tuning.
 
 ## Capacidades
 
-- Detección de entidades de tipo PII en líneas de log: nombres de persona, nombres de usuario (logins), direcciones, nombres de máquina y logins en texto plano.
-- Clasificación de tokens (NER) con 70 clases heredada del modelo base, orientada a log y documentación.
-- Especialización en nombres bangladeshíes/bengalíes, convenciones locales de login (`m.karim`, `emp10234`) y direcciones con estructura local (pueblo, oficina de correos, thana, distrito) escritas en alfabeto latino.
-- Distinción de identificadores no sensibles (nombres de programa, fichero, clase, logger, UUID, hash) como "no es un valor".
-- Inferencia en CPU con ONNX Runtime int8, sin necesidad de GPU.
-- Multilingüismo: no disponible en la model card; el entrenamiento se centra en texto en alfabeto latino con nombres bengalíes/bangladeshíes.
-- No se declaran capacidades de generación de texto, razonamiento, código, matemáticas, visión ni tool calling: es un modelo de clasificación de tokens.
+- Detección de PII en líneas de log: nombres de persona, nombres de login, direcciones, teléfonos, nombres de host.
+- Reconocimiento de entidades nombradas (NER) específico para nombres bengalíes/bangladesíes escritos en alfabeto latino.
+- Detección de convenciones locales de login (`m.karim`, `emp10234`) y direcciones al estilo bangladesí (village, post office, thana, district).
+- Discriminación de valores frente a metadatos no sensibles: nombres de programa, fichero, clase, logger, UUIDs y hashes se marcan como "no es un valor".
+- Clasificación de tokens (token-classification) por posición en la línea de log, no solo por apariencia léxica.
+- Inferencia en CPU mediante ONNX Runtime (proveedor CPU).
+- Soporte de tool calling / function calling: no disponible (es un modelo de clasificación, no generativo).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible como dato formal; el entrenamiento se centra en nombres bengalíes transcritos en latín.
 
 ## Casos de uso
 
-- Enmascarado de PII en pipelines de logs de producción: el modelo marca nombres, logins y direcciones en cada línea antes de que los logs salgan hacia un almacén o una herramienta de observabilidad, integrándose como etapa previa a Elasticsearch, Loki o Splunk.
-- Cumplimiento en organizaciones bangladeshíes: detección de nombres de persona y direcciones con estructura local (pueblo, oficina de correos, thana, distrito) que el modelo base pasaba por alto, reduciendo la fuga de datos personales en logs de autenticación y web.
-- Ejecución en entornos con CPU exclusivamente: el fichero `onnx/model_int8.onnx` funciona con ONNX Runtime y su proveedor CPU, sin GPU, a 121-157 líneas por segundo en un solo núcleo, lo que permite desplegar el enmascarado en contenedores pequeños o en el propio host que genera los logs.
-- Anonimización de datasets de log para entrenamiento o análisis: los logs públicos o internos pasan por el modelo antes de compartirlos con equipos de investigación, preservando la estructura de las líneas y sustituyendo solo los valores identificativos.
-- Detección de logins y nombres de máquina en texto plano: aprovecha la mejora de recall en nombres de host (de 76,0 a 87,3 en 1.650 fragmentos reales) para inventariar accesos y trazabilidad de usuarios en logs de autenticación.
-- Redacción de logs en pasarelas de reenvío: el modelo se coloca en el flujo de envío entre el generador de logs y el sistema central, actuando como filtro de PII con latencia de milisegundos por línea en CPU y sin depender de servicios externos.
-- Reentrenamiento y adaptación: el fichero `model.safetensors` permite continuar el ajuste con datos propios de una organización concreta, reutilizando la arquitectura y la cabecera de clasificación de tokens del modelo base.
+- Enmascarado de PII en pipelines de logging: el modelo se integra en una herramienta que combina reglas y el modelo para sustituir nombres, logins, direcciones y teléfonos antes de almacenar o enviar los logs a un sistema de observabilidad, evitando fugas de datos personales.
+- Cumplimiento normativo en banca: en logs de aplicaciones bancarias con nombres bangladesíes, el modelo detecta y enmascara PII con recall del 97,3% y precisión del 96,0% sobre datos sintéticos, lo que facilita cumplir requisitos de protección de datos.
+- Procesamiento en entornos sin GPU: gracias al archivo ONNX int8 para CPU, se puede desplegar en servidores modestos o contenedores sin acelerador, procesando entre 121 y 157 líneas de log por segundo en un solo núcleo.
+- Auditoría de logs de sistemas reales: sobre logs públicos de sistemas reales alcanza un recall de 80,5% a 91,2% y una precisión de 88,7% a 98,1%, útil para revisiones de seguridad y detección de exposiciones accidentales.
+- Detección de nombres de host y logins en texto plano: el modelo identifica hostnames y credenciales de login que aparecen sin estructura en líneas de log, algo que el modelo base no cubría.
+- Anonimización previa a análisis con LLM: antes de enviar logs a un modelo generativo externo, se pasa cada línea por este clasificador para eliminar PII y reducir el riesgo de filtración.
+- Generación de datasets etiquetados para entrenamiento: el modelo puede usarse como etiquetador automático de logs para construir conjuntos de datos de PII con supervisión débil.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor dentro de una herramienta de enmascarado de logs (reglas + este modelo), sobre dos conjuntos de test nunca vistos. Formato recall / precisión, modelo base → este modelo:
+Resultados publicados en la model card dentro de una herramienta de enmascarado de logs (reglas + modelo):
 
-| Categoría | 1.650 fragmentos de log reales | 1.200 fragmentos de test escritos |
-|---|---|---|
-| Todas | 81,0 / 90,7 → 90,3 / 91,0 | 80,7 / 96,0 → 91,2 / 94,3 |
-| Nombre de usuario (login) | 70,7 / 75,7 → 86,2 / 76,8 | 73,3 / 92,9 → 90,6 / 91,7 |
-| Nombre de máquina (host) | 76,0 / 95,3 → 87,3 / 93,5 | 78,8 / 99,1 → 93,8 / 91,8 |
-| Nombre de persona | 82,4 / 85,4 → 96,8 / 93,2 | 73,2 / 96,6 → 93,7 / 99,1 |
-| Dirección | 32,5 / 100 → 77,1 / 100 | 47,3 / 98,5 → 55,4 / 97,0 |
-| Velocidad, líneas/s, un núcleo de CPU | 81 → 121 | 104 → 157 |
+| Conjunto de datos | Valores | Recall | Precisión |
+|---|---|---|---|
+| Logs bancarios con nombres, logins, teléfonos y direcciones bangladesíes (sintético) | 177.432 | 97,3 | 96,0 |
+| Stream bancario genérico (sintético) | 69.800 | 97,7 | 98,9 |
+| Logs de sistemas públicos reales, tres conjuntos | 72.277 | 80,5 a 91,2 | 88,7 a 98,1 |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Desglose en el conjunto bangladesí: nombres de persona 98,6 / 95,3; nombres de login 93,3 / 92,0; direcciones 100 / 84,5 (recall / precisión). Frente al modelo base, en conjuntos de test ponderados hacia las categorías difíciles, el recall subió de 81 a 90-91 (logins +16, hostnames +11 a +15, nombres de persona +14 a +20).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso del fichero ONNX int8, que está pensado para el proveedor CPU de ONNX Runtime y no requiere GPU.
-- GPU recomendadas: no se especifican; el modelo está diseñado para inferencia exclusiva en CPU.
-- Inferencia en GPU de consumo: no es necesaria; con 119,6 millones de parámetros, la versión safetensors cabría en cualquier GPU de consumo, pero el autor no publica datos de rendimiento en GPU.
-- Opciones de despliegue: ONNX Runtime (proveedor CPU) con `onnx/model_int8.onnx` más config y tokenizer; `model.safetensors` para reentrenamiento con bibliotecas de transformers. No se indican integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 121 a 157 líneas de log por segundo en un solo núcleo de CPU con int8, según la medición del autor dentro de la herramienta de enmascarado.
+- VRAM estimada para inferencia: no requiere GPU; el archivo `onnx/model_int8.onnx` está pensado para el proveedor CPU de ONNX Runtime.
+- GPU recomendadas: no aplica para el flujo principal; el archivo `model.safetensors` permite entrenamiento o inferencia en GPU si se desea.
+- Cabe en GPU de consumo: sí, con 119,6 millones de parámetros el modelo es muy ligero y cabría en cualquier GPU de consumo, aunque el caso de uso declarado es CPU.
+- Opciones de despliegue: ONNX Runtime (proveedor CPU) con el archivo int8; PyTorch/Transformers con `model.safetensors` para fine-tuning adicional.
+- Latencia y throughput estimados: 121 a 157 líneas de log por segundo en un solo núcleo de CPU, aproximadamente 1,5 veces el archivo int8 publicado del modelo base en las mismas líneas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tipo de tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `chhoya/piily-small-logs` | 119.601.165 | no disponible | Clasificación de tokens (PII/NER en logs) | Apache-2.0 | Hugging Face (safetensors + ONNX int8) |
-| `Jwuthrich/piily-small` | no disponible | no disponible | Clasificación de tokens (70 clases PII) | Apache-2.0 | Hugging Face; modelo base de esta variante |
-| Otros modelos NER de PII | no disponible | no disponible | Clasificación de tokens | no disponible | no disponible |
+| piily-small-logs (este modelo) | 119,6 M | no disponible | PII/NER en logs, foco bangladesí | Apache-2.0 | Hugging Face (chhoya) |
+| Jwuthrich/piily-small (base) | no disponible | no disponible | PII/NER en documentos, 70 clases | Apache-2.0 | Hugging Face (Jwuthrich) |
+| mmBERT-small | no disponible | no disponible | Backbone encoder | no disponible | no disponible |
 
-El modelo base `Jwuthrich/piily-small` es el único comparable directo con datos publicados en la model card: sobre los mismos conjuntos, la variante para logs mejora el recall global de 81,0 a 90,3 y de 80,7 a 91,2 en los dos conjuntos de test, con mayor ganancia en nombres de persona y direcciones. No se dispone de datos de otros modelos comparables en la información proporcionada.
+El modelo base piily-small es la alternativa directa: cubre 70 clases de PII en documentos escritos, pero falla en nombres bengalíes, logins locales y direcciones bangladesíes, y clasifica por apariencia léxica en lugar de por posición en la línea de log. piily-small-logs mejora el recall de 81 a 90-91 en categorías difíciles y añade detección de hostnames y logins en texto plano.
 
 ## Limitaciones y advertencias
 
-- El modelo está afinado para logs con nombres bangladeshíes/bengalíes en alfabeto latino; su comportamiento en otros idiomas o alfabetos no está documentado ("idiomas soportados: no disponible").
-- Los números y correos electrónicos, direcciones IP y secretos los detectan las reglas de la herramienta de enmascarado, no este modelo; esos resultados no varían con él.
-- Los secretos son una advertencia explícita del autor: no hay que confiar en las clases de contraseña y token del modelo sobre logs, porque se activan con identificadores y hashes.
-- El recall en direcciones sigue siendo el punto más débil: 77,1 en logs reales y 55,4 en fragmentos escritos, con precisión del 100 % y del 97,0 % respectivamente.
-- La precisión en nombres de usuario en logs reales baja ligeramente respecto al modelo base (de 75,7 a 76,8 se mantiene, pero el recall sube a costa de más falsos positivos en esa clase).
-- Las métricas publicadas corresponden a la herramienta completa (reglas + modelo), no aisladamente al modelo; no se ofrecen resultados del modelo solo.
-- Licencia Apache-2.0, igual que el modelo base; no se describen restricciones adicionales de uso comercial.
-- No hay información sobre sesgos, riesgo de alucinación (no aplica a un modelo de clasificación), longitud de contexto máxima ni comportamiento en producción fuera de los conjuntos de test reportados.
+- No fiarse de las clases de contraseña y token en logs: según el autor, se activan sobre identificadores y hashes.
+- En logs de sistemas reales los fallos se concentran en nombres de máquina de una sola palabra.
+- El modelo está especializado en nombres y direcciones bangladesíes/bengalíes escritos en alfabeto latino; su rendimiento en otros idiomas o alfabetos no está documentado.
+- Riesgo de alucinación: no aplica como modelo generativo, pero sí puede producir falsos positivos y falsos negativos en la clasificación de tokens.
+- El modelo base se entrenó con nombres y direcciones predominantemente occidentales, por lo que el sesgo de origen persiste fuera del dominio bangladesí.
+- Licencia Apache-2.0, igual que el modelo base, permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- La precisión en direcciones del conjunto bangladesí es del 84,5%, inferior al resto de categorías, por lo que conviene revisar manualmente ese tipo de entidad en producción.
+- Los datos de benchmark de dos de los conjuntos reales tienen contraseñas y tokens enmascarados, por lo que los resultados no reflejan el rendimiento sobre esas clases.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/chhoya/piily-small-logs
 - Modelo base: https://huggingface.co/Jwuthrich/piily-small
+- Dataset de benchmarks: https://huggingface.co/datasets/chhoya/piily-small-logs-benchmarks
+- Dataset de entrenamiento: https://huggingface.co/datasets/chhoya/piily-small-logs-data

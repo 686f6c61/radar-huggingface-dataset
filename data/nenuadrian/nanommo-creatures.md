@@ -2,106 +2,101 @@
 
 ## Resumen
 
-nanoMMO-creatures es un conjunto de tres políticas de control motor entrenadas mediante aprendizaje por refuerzo (PPO) para criaturas simuladas en MuJoCo: una araña de 8 patas y 24 articulaciones, un Bone Hound de 4 patas y 12 articulaciones y un esqueleto de 2 piernas y 10 articulaciones. Lo publica el autor nenuadrian como parte del proyecto nanoMMO, un MMORPG de código abierto escrito desde cero en C++.
+nanoMMO-creatures es un conjunto de tres politicas de aprendizaje por refuerzo (PPO) que controlan la locomocion de criaturas simuladas en MuJoCo: una arana de 8 patas y 24 articulaciones, un Bone Hound de 4 patas y 12 articulaciones y un esqueleto de 2 patas y 10 articulaciones. Lo publica el autor nenuadrian como parte de nanoMMO, un MMORPG de codigo abierto escrito desde cero en C++.
 
-El problema que resuelve es el de generar locomoción bípeda y cuadrúpede/octópoda estable a partir de comandos de velocidad y dirección, sin controladores escritos a mano. Las políticas se entrenaron con la librería C++ Hades Neural Engine sobre diez cuerpos simultáneos, con presupuestos de 30 millones de pasos (araña y Bone Hound) y 50 millones (esqueleto), y se distribuyen como ficheros JSON de redes fully-connected con activación ELU.
+Las politicas se entrenaron con PPO usando Hades Neural Engine, una libreria de C++ para aprendizaje por refuerzo, simulando diez cuerpos en paralelo. Cada politica es una red neuronal pequeña de tipo MLP con capas de 256, 128 y una salida por articulacion, serializada en JSON. El conjunto es relevante porque demuestra un flujo completo de entrenamiento de controladores de locomocion en un entorno de videojuego real, reproducible en minutos en un portatil Apple M4 Pro y ejecutable tanto en C++ como en Python con NumPy.
 
-Es relevante para desarrolladores e investigadores interesados en RL aplicado a robótica y videojuegos: el entrenamiento completo cabe en un Apple M4 Pro en 13-20 minutos por criatura, las políticas se ejecutan en Python con NumPy y en C++ con el visor incluido, y todo el código, los cuerpos y las recompensas son abiertos bajo licencia MIT. No es un modelo de lenguaje: no procesa texto ni tiene ventana de contexto en el sentido habitual.
+No es un modelo de lenguaje: no procesa texto ni tiene ventana de contexto. Su interfaz es un vector de observacion de 45 a 87 numeros (segun la criatura) y una accion por articulacion a 50 Hz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal fully-connected (MLP) con activación ELU; capas de 256 y 128 unidades más una salida por articulación; entrenada con PPO |
-| Parametros totales | No disponible de forma agregada; por criatura, la red tiene capas de 256, 128 y una salida por articulación (24 en la araña, 12 en el Bone Hound, 10 en el esqueleto) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica; observación de tamaño fijo por paso: 87 (araña), 51 (Bone Hound), 45 (esqueleto); frecuencia de actuación de 50 Hz |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen en JSON con coma flotante y la inferencia de referencia se hace en NumPy y C++ |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Arquitectura | MLP (perceptron multicapa) con activacion ELU; capas de 256, 128 y una salida por articulacion |
+| Parametros totales | No disponible de forma explicita; estructura de capas 256-128-salidas por articulacion (del orden de decenas de miles) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada fija de 87 (arana), 51 (Bone Hound) o 45 (esqueleto) observaciones |
+| Tipos de cuantizacion | No disponible; pesos en JSON en precision completa |
+| Idiomas soportados | No aplica (modelo de control, no de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | JSON (`spider/policy.json`, `bone-hound/policy.json`, `skeleton/policy.json`) con `obs_norm`, `clip_observations`, `activation` y `layers` (pesos por filas y sesgos) |
+| Formato de pesos | JSON (`policy.json`), con pesos por filas, sesgos, medias y varianzas de normalizacion |
 
 ## Arquitectura y entrenamiento
 
-Cada criatura tiene su propia política: una MLP con activación ELU entre capas, capas ocultas de 256 y 128 unidades y una salida por articulación (24, 12 y 10 respectivamente). La observación incluye, en este orden, el vector unitario de "hacia abajo" en el marco del cuerpo (3), velocidad (3), giro (3), ángulos articulares, velocidades articulares, última acción, comando de movimiento (3), altura sobre el suelo (1) y fase de la marcha (2, seno y coseno). Las observaciones se normalizan con la media y la varianza registradas en entrenamiento y se recortan a un límite de 10.
+Cada criatura tiene su propia politica, una red MLP con activacion ELU entre capas y dimensiones 256, 128 y el numero de articulaciones como salida (24 para la arana, 12 para el Bone Hound y 10 para el esqueleto). La entrada se normaliza con la media y la varianza de las observaciones recogidas durante el entrenamiento y se recorta a 10 unidades normalizadas. Las observaciones incluyen vector de gravedad, velocidad, giro, angulos y velocidades articulares, ultima accion, comando de movimiento, altura sobre el suelo y fase de la marcha. La accion se emite 50 veces por segundo y un valor de 1 equivale a 0,5 radianes respecto al centro del rango de la articulacion.
 
-El entrenamiento se realizó con PPO sobre diez cuerpos a la vez, usando Hades Neural Engine (librería C++ de RL) y LibTorch en el entrenador. Presupuestos: 30 millones de pasos para araña y Bone Hound, 50 millones para el esqueleto; tiempos de 15, 13 y 20 minutos respectivamente en un Apple M4 Pro. Los cuerpos, las recompensas y los ajustes de PPO están en el directorio `machine-learning/` del repositorio nanoMMO. No se documentan datos sobre composición de dataset ni técnicas de RLHF/DPO porque no aplica a este dominio.
+El entrenamiento se realizo con PPO mediante Hades Neural Engine, entrenando diez cuerpos simultaneamente. La arana y el Bone Hound se entrenaron 30 millones de pasos (15 y 13 minutos respectivamente en un M4 Pro); el esqueleto, 50 millones de pasos (20 minutos). El suelo de entrenamiento fue plano o con irregularidades de hasta 4 cm.
 
 ## Capacidades
 
-- Locomoción simulada en MuJoCo para tres morfologías: araña (8 patas, 24 articulaciones), Bone Hound (4 patas, 12 articulaciones) y esqueleto (2 piernas, 10 articulaciones).
-- Seguimiento de comandos de velocidad forward/left y giro, con altura objetivo y fase de marcha como entradas.
-- Actuación a 50 Hz con acciones escaladas (una acción de 1 equivale a medio radián respecto al centro del rango articular).
-- Ejecución reproducible en Python con NumPy mediante `policy.py`; la diferencia frente al código C++ es inferior a 0,00003 en 50 observaciones por criatura.
-- Visor interactivo en C++ (`nanommo_rl_view`) con control W A S D, Q/E para girar y R para reiniciar.
-- No soporta tool calling, agentes multi-paso, capacidades multilingües, visión ni audio: es un controlador motor, no un modelo generativo de texto.
+- Locomocion bípeda, cuadrupeda y octopoda en MuJoCo siguiendo comandos de velocidad hacia delante, lateral y giro.
+- Control articular continuo a 50 Hz con acciones acotadas por articulacion.
+- Adaptacion a terreno plano y a irregularidades de hasta 4 cm.
+- Normalizacion de observaciones integrada en el propio archivo de politica.
+- Ejecucion en C++ mediante el visor `nanommo_rl_view` (control manual con W A S D, Q/E y R) y en Python con `policy.py` y NumPy, con una discrepancia inferior a 0,00003 en 50 observaciones frente al codigo C++.
+- No dispone de capacidades de lenguaje, vision, tool calling, agentes, razonamiento multi-paso ni multilingues.
 
 ## Casos de uso
 
-- Prototipado de controladores en robótica simulada: cargar `policy.json` en MuJoCo y evaluar el seguimiento de comandos antes de transferir la política a un robot real o a un simulador propio.
-- Desarrollo de videojuegos con locomoción procedural: integrar `policy.py` o el visor C++ como controlador de NPCs y criaturas sin escribir animaciones a mano.
-- Investigación en RL reproducible: reproducir el entrenamiento PPO con Hades Neural Engine y el entrenador LibTorch para estudiar sensibilidad a recompensas y curvas de aprendizaje.
-- Benchmark de simulación ligera en portátiles: entrenar una política en menos de 20 minutos en un Apple M4 Pro permite iterar sobre recompensas y morfologías sin clúster GPU.
-- Educación y demostraciones: el visor permite mostrar en tiempo real cómo una política aprende a caminar y comparar checkpoints de 0 a 50 millones de pasos.
-- Validación de formatos de exportación: el JSON con `obs_norm`, `clip_observations` y `layers` sirve como referencia para implementar inferencia en otros lenguajes y verificar equivalencia numérica frente a NumPy y C++.
-- Base para entrenar criaturas nuevas: reutilizar el flujo de entrenamiento y las definiciones de cuerpo (`spider.cc`, `bone_hound.cc`, `skeleton.cc`) como plantilla para añadir morfologías propias al MMORPG.
+- Prototipado de controladores de locomocion en videojuegos: sustituir animaciones por politicas entrenadas para criaturas con fisica articulada, integrando `policy.json` en el motor C++ de nanoMMO o en cualquier proyecto que use MuJoCo.
+- Investigacion educativa en aprendizaje por refuerzo: el repositorio incluye cuerpos, funcion de recompensa, hiperparametros de PPO y curvas de entrenamiento, lo que permite reproducir el flujo completo en menos de una hora en un portatil.
+- Comparacion de algoritmos de RL: las politicas actuan como referencia base para evaluar PPO frente a otros algoritmos sobre los mismos cuerpos y recompensas.
+- Validacion cruzada de implementaciones: `policy.py` sirve para verificar que una reimplementacion de inferencia en otro lenguaje (C++, Rust, ONNX) coincide con la referencia NumPy dentro de una tolerancia de 3e-5.
+- Generacion de datos sinteticos de movimiento: las politicas a 50 Hz pueden registrar trayectorias articulares para entrenar modelos de imitacion o controladores predictivos.
+- Demostraciones interactivas: el visor con controles W A S D permite mostrar el comportamiento de cada criatura en tiempo real durante charlas o talleres.
+- Investigacion en morfologia y control: los tres cuerpos con distinto numero de articulaciones y observaciones (87, 51 y 45) permiten estudiar como escala el aprendizaje con la complejidad del cuerpo.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son métricas de seguimiento de comandos, no benchmarks de modelos de lenguaje:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card reporta metricas de entrenamiento especificas por criatura:
 
-| Criatura | Pasos de entrenamiento | Tiempo en M4 Pro | Velocidad solicitada | Velocidad alcanzada |
-|---|---|---|---|---|
-| Araña | 30 millones | 15 minutos | 0,6 m/s | 0,57 m/s |
-| Bone Hound | 30 millones | 13 minutos | 1,2 m/s | 1,13 m/s |
-| Esqueleto | 50 millones | 20 minutos | 1,2 m/s | 1,18 m/s |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Criatura | Articulaciones | Observaciones | Pasos de entrenamiento | Tiempo en M4 Pro | Velocidad alcanzada (de la solicitada) |
+|---|---|---|---|---|---|
+| Arana | 24 | 87 | 30 millones | 15 minutos | 0,57 de 0,6 m/s |
+| Bone Hound | 12 | 51 | 30 millones | 13 minutos | 1,13 de 1,2 m/s |
+| Esqueleto | 10 | 45 | 50 millones | 20 minutos | 1,18 de 1,2 m/s |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: las políticas son MLP pequeñas (capas de 256 y 128 unidades) y se ejecutan en NumPy o C++ sin GPU; el requisito práctico es tener MuJoCo para la simulación y el visor.
-- Entrenamiento: 13-20 minutos por criatura en un Apple M4 Pro con LibTorch y Hades Neural Engine; no se especifican requisitos de VRAM ni GPU para entrenamiento.
-- GPU dedicadas: no disponibles datos de rendimiento en A100, H100 o RTX 4090; el cuello de botella es la simulación MuJoCo, no la red.
-- Despliegue: ejecución directa con Python (`policy.py`) y con el binario `nanommo_rl_view`; no hay integración documentada con vLLM, llama.cpp, Ollama o TGI porque no es un modelo de lenguaje.
-- Latencia y throughput: la política actúa 50 veces por segundo (20 ms por paso) por diseño; no se publican mediciones de throughput agregado.
+- Inferencia en Python: solo requiere NumPy y el paquete `huggingface_hub`; funciona en CPU sin requisitos de VRAM.
+- Inferencia en C++: el visor requiere compilar con CMake en el preset `machine-learning` y descarga MuJoCo; el entrenamiento y el visor usan LibTorch, con GPU recomendada pero no obligatoria.
+- Entrenamiento: los tiempos reportados (13 a 20 minutos) corresponden a un Apple M4 Pro; en GPU dedicada no se han publicado mediciones.
+- Despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI; las opciones son el visor C++ de nanoMMO o `policy.py` en Python.
+- Latencia: la politica actua a 50 Hz por diseno, es decir, un paso de inferencia cada 20 ms; el tiempo real de ejecucion no se detalla en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Morfologías | Pasos de entrenamiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nanoMMO-creatures | Políticas PPO para MuJoCo | 3 (araña, Bone Hound, esqueleto) | 30-50 millones | MIT | Hugging Face y GitHub |
-| Políticas de referencia de MuJoCo (no disponible en la información) | Controladores RL para MuJoCo | No disponible | No disponible | No disponible | No disponible |
-| Controladores escritos a mano de nanoMMO | Control procedural | Araña | No aplica | MIT | Repositorio nanoMMO |
+| nanoMMO-creatures | Politicas PPO para locomocion en MuJoCo | MLP 256-128-salidas por articulacion | 45 a 87 observaciones | MIT | Hugging Face y GitHub |
+| Comparativa con otros modelos de locomocion | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento frente a otras políticas RL publicadas en la información proporcionada.
+No se dispone de informacion sobre modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El suelo de entrenamiento era plano o con irregularidades de hasta 4 cm; las políticas no conocen escaleras ni obstáculos.
+- El terreno de entrenamiento fue plano o con irregularidades de hasta 4 cm; las politicas no conocen escaleras ni obstaculos.
 - El esqueleto es lento en desplazamiento lateral: 0,12 m/s cuando se le piden 0,2 m/s.
-- La pata R1 de la araña baja aproximadamente el doble de veces de lo que pide la marcha.
-- Cada política está ajustada a su propio cuerpo, cuyos pesos, muelles y límites están definidos en `spider.cc`, `bone_hound.cc` y `skeleton.cc`; no hay garantía de transferencia a morfologías distintas.
-- No es un modelo de lenguaje: no tiene capacidades de texto, razonamiento simbólico, tool calling ni multilingüismo.
-- La licencia MIT permite uso comercial, pero el proyecto no ofrece garantías de robustez en entornos físicos reales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repositorio figura como 0.0 GB; conviene verificar la integridad de los ficheros al descargar.
-- Las dos últimas limitaciones de la model card (lateralidad del esqueleto y frecuencia de la pata R1) indican que el rendimiento de seguimiento de comandos es aproximado, no exacto.
+- La pata R1 de la arana baja aproximadamente el doble de lo que pide la marcha.
+- Cada politica esta ajustada a un cuerpo concreto cuyos pesos, muelles y limites estan definidos en `spider.cc`, `bone_hound.cc` y `skeleton.cc`; no es transferible a otros cuerpos sin reentrenamiento.
+- Al ser un modelo de control, no tiene sesgos de lenguaje ni riesgo de alucinacion en el sentido habitual, pero si puede generalizar mal fuera de la distribucion de observaciones vista en entrenamiento.
+- La licencia MIT permite uso comercial, modificacion y redistribucion con atribucion, sin restricciones adicionales.
+- El repositorio de Hugging Face tiene 0 joyas de descarga y 0,0 GB reportados, lo que sugiere que los pesos pueden estar en el repositorio de GitHub en lugar del hub; conviene verificar que `snapshot_download` con la revision `v1` devuelve los archivos `policy.py` y las carpetas `spider/`, `bone-hound/` y `skeleton/`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nenuadrian/nanoMMO-creatures
-- Web y documentación del proyecto: https://nanommo.github.io
-- Documentación de aprendizaje por refuerzo: https://nanommo.github.io/ai/reinforcement-learning/
-- Documentación de la araña: https://nanommo.github.io/ai/spiders/
-- Guía de compilación y pruebas: https://nanommo.github.io/getting-started/#3-build-and-test
-- Código fuente: https://github.com/nanoMMO/nanoMMO
-- Directorio de machine learning: https://github.com/nanoMMO/nanoMMO/tree/main/machine-learning
-- README del entrenador: https://github.com/nanoMMO/nanoMMO/blob/main/machine-learning/README.md
-- Hades Neural Engine: https://github.com/nenuadrian/hades-neural-engine
-- MuJoCo: https://github.com/google-deepmind/mujoco
-- Jugar en el navegador: https://nanommo.github.io/play/
-- Contribución: https://github.com/nanoMMO/nanoMMO/blob/main/CONTRIBUTING.md
-- Issues: https://github.com/nanoMMO/nanoMMO/issues
-- Serie de vídeos: https://www.youtube.com/playlist?list=PLJcOiy0pkaG4
-- Discord: https://nanommo.github.io/discord
-- Modelo relacionado (storyteller): https://huggingface.co/nenuadrian/nanoMMO-storyteller
+- [Modelo en Hugging Face](https://huggingface.co/nenuadrian/nanoMMO-creatures)
+- [Sitio web de nanoMMO](https://nanommo.github.io)
+- [Documentacion de aprendizaje por refuerzo](https://nanommo.github.io/ai/reinforcement-learning/)
+- [Documentacion sobre aranas](https://nanommo.github.io/ai/spiders/)
+- [Guia de compilacion y pruebas](https://nanommo.github.io/getting-started/#3-build-and-test)
+- [Jugar en el navegador](https://nanommo.github.io/play/)
+- [Repositorio de codigo nanoMMO](https://github.com/nanoMMO/nanoMMO)
+- [Carpeta machine-learning del repositorio](https://github.com/nanoMMO/nanoMMO/tree/main/machine-learning)
+- [README del entrenador](https://github.com/nanoMMO/nanoMMO/blob/main/machine-learning/README.md)
+- [Hades Neural Engine](https://github.com/nenuadrian/hades-neural-engine)
+- [MuJoCo](https://github.com/google-deepmind/mujoco)
+- [Guia de contribucion](https://github.com/nanoMMO/nanoMMO/blob/main/CONTRIBUTING.md)
+- [Issues abiertos](https://github.com/nanoMMO/nanoMMO/issues)
+- [Discord](https://nanommo.github.io/discord)
+- [Serie de videos en YouTube](https://www.youtube.com/playlist?list=PLJcOiy0pkaG4)

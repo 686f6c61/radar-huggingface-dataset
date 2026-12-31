@@ -65,11 +65,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Erasure Requests as an Attack Surface on the Safety Memory of ...",
-      "url": "https://www.preprints.org/frontend/manuscript/15df4f5ed5b4d37867dca92f2df0515b/download_pub",
-      "snippet": "26.11.2026 ... All models are 4-bit (Q4_K_M) GGUF builds served by llama.cpp, with ... Larger and Unquantised Models (LUMI). The confirmatory runs use ..."
-    }
-  ]
+  "sources": []
 }

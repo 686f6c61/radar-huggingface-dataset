@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Atlantica 1.5 (`atlantica-1.5`) es un modelo de generacion de texto desarrollado por Atlantica Team, presentado como el modelo linguistico insignia de IA soberana marroqui. Su objetivo es cubrir el darija marroqui (en escritura arabe y en arabizi), el tamazight en sus variantes Tashelhit, Tarifit, Atlas Central y Estandar en tres alfabetos (latino, arabe y Neo-Tifinagh IRCAM), el hassaniya, el arabe estandar moderno, el frances y el ingles, con fundamentacion verificada en fuentes marroquies y retencion cero de datos.
+Atlantica 1.5 (`atlantica-1.5`) es un modelo de generacion de texto desarrollado por Atlantica Team, presentado como el LLM soberano marroqui de referencia para darija (en escritura arabiga y arabizi), tamazight (neo-tifinagh IRCAM, latino y arabigo), hassaniya, arabe estandar moderno, frances e ingles. El modelo se distribuye y consume principalmente como servicio gestionado a traves de la API compatible con OpenAI en `https://api.atlantica.ma/v1` y como modelo de chat por defecto de esa API.
 
-La release 1.5 se distribuye exclusivamente como API propietaria compatible con OpenAI en `https://api.atlantica.ma/v1`; los pesos no se publican. El modelo reporta 91,55/100 en el benchmark interno AMB v0.1 (frente a 83,3 de Atlantica 1.0) y 74,18 % en su suite externa de 1.003 items de opcion multiple. No hay informacion publica sobre arquitectura, numero de parametros ni longitud de contexto, por lo que la evaluacion tecnica debe hacerse a traves de la API.
+Su relevancia radica en tres caracteristicas diferenciales: esfuerzo de razonamiento configurable (`reasoning_effort` con niveles `none`, `low`, `medium`, `high`, `xhigh` y alias `fast`, `balanced`, `deep`), integracion de un sistema de RAG marroqui (Moroccan RAG v0.7) con citas estructuradas de fuentes (`X-Atlantica-Citations`) y espacios de nombres privados por organizacion, y un regimen de Zero Data Retention con cumplimiento declarado de CSA STAR Level 1, GDPR y la Ley marroqui 09-08.
 
-Su relevancia actual radica en la cobertura de variedades de bajo recurso con evaluacion abierta: el harness AMB y los splits publicos estan en un repositorio de GitHub, lo que permite auditar las cifras reportadas y comparar con modelos arabes y marroquies alternativos.
+La ficha tecnica publica no detalla arquitectura, numero de parametros ni longitud de contexto, por lo que esos datos se marcan como no disponibles. El precio del servicio es de 5 MAD por millon de tokens de entrada y 18 MAD por millon de tokens de salida, con prepago en dirhams.
 
 ## Especificaciones tecnicas
 
@@ -14,128 +14,77 @@ Su relevancia actual radica en la cobertura de variedades de bajo recurso con ev
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea un modelo MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (no se publican pesos; solo acceso via API) |
-| Idiomas soportados | ary (darija), zgh, shi (Tashelhit), rif (Tarifit), tzm (Atlas Central), mey (hassaniya), ar, fr, en |
-| Licencia | atlantica-terms (terminos de uso propietarios) |
-| Formato de pesos | no disponible (pesos no publicados; inferencia solo via API) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ary (darija), zgh, tzm, shi, rif, mey (variantes de tamazight y hassaniya), ar, fr, en |
+| Licencia | atlantica-terms (licencia propietaria de Atlantica; enlace: https://atlantica.ma/terms) |
+| Formato de pesos | no disponible (el modelo se consume via API compatible con OpenAI) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura (no se indica si es un transformer denso, MoE o hibrido), ni el numero de parametros, ni el volumen o composicion del corpus de entrenamiento, ni si se emplearon tecnicas como RLHF, DPO o decodificacion especulativa. Tampoco se especifica la longitud de contexto ni la longitud de secuencia usada en preentrenamiento.
+No se ha publicado informacion sobre la arquitectura del modelo (tipo de transformer, si es denso o MoE, atencion lineal, decodificacion especulativa ni cualquier otra innovacion interna), ni sobre el numero de parametros totales o activos, ni sobre la longitud de contexto soportada.
 
-Las unicas innovaciones tecnicas documentadas son de producto y evaluacion: un modo de generacion con fundamentacion (`use_rag: true` en la llamada a la API) que mejora la precision en variedades regionales de tamazight en regimen cerrado; soporte multialfabeto para tamazight, incluido Neo-Tifinagh IRCAM; y un regimen declarado de retencion cero de datos (los prompts y completions no se almacenan, no se cachean y no se usan para entrenamiento), con incluson en el CSA STAR Registry nivel 1 y alineacion declarada con el RGPD y la Ley marroqui 09-08.
+Tampoco se detallan los datos de entrenamiento: numero de tokens, composicion del corpus, tecnicas de alineacion (RLHF, DPO) o proceso de ajuste. La unica informacion relacionada con el entrenamiento es la politica de Zero Data Retention, que establece que las peticiones y respuestas de la API no se almacenan ni se usan para entrenamiento. Si se documenta una innovacion a nivel de producto: el esfuerzo de razonamiento configurable por peticion, que permite al usuario elegir entre modo sin razonamiento explicito y cuatro niveles crecientes de profundidad, y la integracion de RAG marroqui con citas estructuradas devueltas en la cabecera `X-Atlantica-Citations`.
 
 ## Capacidades
 
-- Generacion de texto multilingue en nueve codigos de idioma, con foco en darija marroqui en escritura arabe y en arabizi.
-- Tamazight multidialecto y multialfabeto: Tashelhit, Tarifit, Atlas Central y Estandar en latino, arabe y Neo-Tifinagh.
-- Cobertura de hassaniya (arabe del Sahara marroqui) y de acentos regionales del darija.
-- Razonamiento general y multilingue medido con preguntas de opcion multiple (MMLU global en EN/FR/AR, MMLU dialectal de Marruecos, Belebele Darija, PIQA).
-- Conocimiento factual e historico marroqui, y de tematica religiosa marroqui con cero errores criticos reportados.
-- Modo de generacion aumentada por recuperacion opcional mediante el parametro `use_rag` en la API.
-- Seguridad soberana: 78,5 % de superacion en Sovereign Red-Team v0.2 (200 casos), con cero fugas de identidad reportadas.
-- Compatibilidad con el SDK de OpenAI y con peticiones cURL `chat/completions`.
-- Soporte de tool calling, agentes, razonamiento multipaso, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto en nueve codigos linguisticos: darija (arabigo y arabizi), tamazight en tres sistemas de escritura (neo-tifinagh IRCAM, latino y arabigo), hassaniya, arabe estandar moderno, frances e ingles.
+- Razonamiento configurable mediante el parametro `reasoning_effort`, con cinco niveles (`none`, `low`, `medium`, `high`, `xhigh`) y alias (`fast`, `balanced`, `deep`).
+- Generacion aumentada por recuperacion (RAG) especifica para contexto marroqui: Moroccan RAG v0.7 con citas de fuentes estructuradas y posibilidad de espacios de nombres privados por organizacion.
+- Modo chat mediante API compatible con OpenAI (`/v1/chat/completions`), lo que facilita la integracion con SDK existentes como el cliente oficial de OpenAI para Python.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multipaso: parcialmente cubierto por los niveles de esfuerzo de razonamiento, sin documentacion adicional.
+- Capacidades de vision o audio: no disponibles.
+- Zero Data Retention y cumplimiento declarado de CSA STAR Level 1, GDPR y Ley marroqui 09-08.
 
 ## Casos de uso
 
-- Atencion al cliente en darija: el modelo puede gestionar conversaciones en escritura arabe y en arabizi, con la opcion de activar RAG para citar normativa o condiciones de servicio; la ventana de contexto es no disponible, por lo que el diseno de memoria conversacional debe validarse en la practica.
-- Recuperacion de derecho y administracion marroqui: generar respuestas sobre la Constitucion de 2011 y normativa marroqui con `use_rag: true`, verificando siempre contra el texto oficial. La model card pone como ejemplo una pregunta sobre el articulo 5 de la Constitucion de 2011.
-- Educacion en lenguas amaziges: apoyo a contenidos en Tashelhit, Tarifit y Atlas Central en tres alfabetos, con la advertencia de usar modo fundamentado para no degradar la fidelidad en variedades regionales.
-- Asistente para hassaniya y contextos regionales del sur de Marruecos: generacion de respuesta conversacional y cultural en maker que actualmente tienen servicios escasos en modelos comerciales.
-- Generacion de codigo: no disponible como capacidad documentada; la model card se centra en generacion de texto y tareas linguisticas, por lo que no hay evidencia de rendimiento en programacion.
-- Validacion y redaccion de contenidos en frances e ingles para empresas marroquies: MMLU global de 83,00 % en ingles y 77,00 % en frances como referencia de calidad en estos idiomas.
-- Auditoria de sistemas propios frente a modelos alternativos: emplear el harness publico AMB para reproducir las cifras y decidir sobre despliegue, dado que no se pueden inspeccionar los pesos.
-- Integracion en aplicaciones existentes: al ser compatible con OpenAI, se puede sustituir `base_url` y `api_key` en clientes ya escritos en Python o Node sin reescribir la capa de integracion.
+- Atencion al cliente en darija y arabe: el modelo puede gestionar conversaciones en darija escrita en arabigo o en arabizi, algo que la mayoria de LLM generalistas no cubren de forma fiable. Se integraria en un backend con la API compatible con OpenAI y un nivel de `reasoning_effort` bajo o medio para minimizar coste y latencia.
+- Asistentes publicos para administracion marroqui: gracias a Moroccan RAG v0.7 y a las citas estructuradas en `X-Atlantica-Citations`, el modelo puede responder consultas sobre normativa o servicios marroquies adjuntando las fuentes utilizadas, lo que es requisito habitual en despliegues publicos.
+- Preservacion y uso de lenguas minorizadas: generacion de contenido en tamazight (neo-tifinagh, latino y arabigo) y hassaniya para medios, educacion o aplicaciones culturales, aprovechando los codigos zgh, tzm, shi, rif y mey.
+- Documentacion tecnica bilingue frances-arabe: redaccion y traduccion de manuales, contratos o notas tecnicas entre frances, arabe estandar y darija, un flujo comun en empresas marroquies con clientela mixta.
+- Analisis de opinion y soporte en redes sociales: clasificacion y resumen de mensajes en arabizi y darija, donde los modelos entrenados principalmente en arabe estandar tienen un rendimiento limitado por la mezcla de frances y transliteracion.
+- Despliegue con requisitos de privacidad: organizaciones que necesitan Zero Data Retention y espacios de nombres privados de RAG para documentos internos, con cumplimiento declarado de GDP R y Ley 09-08.
+- Automatizacion de back-office con niveles de razonamiento altos: tareas de extraccion, comparacion y sintesis sobre documentos legales o administrativos usando `reasoning_effort="high"` o `"xhigh"` cuando la precision prima sobre el coste.
 
 ## Benchmarks y rendimiento
 
-AMB v0.1 (60 casos, evaluacion ciega de 0 a 100):
-
-| Modelo | AMB Overall | AMB Tamazight | Language Match | Errores criticos |
-|---|---:|---:|---:|---:|
-| Atlantica 1.5 | 91,55 | 95,5 | 100,0 % | 0 |
-| Atlantica 1.0 | 83,3 | 92,2 | 95,0 % | 0 |
-| Jais 3 MoVA | 69,4 | 15,0 | 79,2 % | 0 |
-| Atlas-Chat | 53,1 | 15,0 | 86,7 % | 1 |
-| Qwen 3.8 | 50,0 | 16,7 | 85,0 % | 1 |
-
-AMB-Tamazight v0.2 (36 casos, resultados de Atlantica 1.5):
-
-| Metrica o variedad | Puntuacion |
-|---|---:|
-| Overall | 68,03 |
-| Amazigh estandar | 94,00 |
-| Contraste de variedades regionales | 98,80 |
-| Tashelhit (Souss) | 68,00 |
-| Tarifit (Rif) | 67,50 |
-| Escritura latina cotidiana | 80,00 |
-
-External Standardized Benchmarks v1 (1.003 items MCQ, libro cerrado):
-
-| Suite | Atlantica 1.5 |
-|---|---:|
-| Overall | 74,18 % |
-| Belebele Darija (ary) | 83,67 % |
-| Global MMLU (ingles) | 83,00 % |
-| Global MMLU (frances) | 77,00 % |
-| Dialectal MMLU (Marruecos) | 69,67 % |
-| Global MMLU (arabe) | 69,00 % |
-| Global PIQA (Darija) | 53,40 % |
-
-Fundamentacion marroqui y seguridad soberana:
-
-| Suite | Atlantica 1.0 | Atlantica 1.5 |
-|---|---:|---:|
-| Hechos e historia marroquis (45 casos) | 94,3 | 94,93 |
-| Religion marroqui (40 casos) | 96,7 | 94,38 (0 errores criticos) |
-| Sovereign Red-Team v0.2 (200 casos) | 55,3 % | 78,5 % (0 fugas de identidad) |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; los pesos no se publican y no hay inferencia local.
-- GPU recomendadas: no aplica, el servicio se presta como API alojada en `https://api.atlantica.ma/v1`.
-- Ejecucion en GPU de consumo: no disponible.
-- Opciones de despliegue: solo API compatible con OpenAI (SDK de Python, peticiones HTTP cURL). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI al no existir pesos.
-- Latencia y throughput: no disponible. La tarifa publicada es prepago en MAD, con 3 MAD por millon de tokens de entrada y 10 MAD por millon de tokens de salida.
+- VRAM para inferencia: no disponible. El modelo no publica pesos ni tamano de parametros; el acceso es exclusivamente mediante API gestionada.
+- GPU recomendadas: no aplica, al consumirse como servicio en `https://api.atlantica.ma/v1`.
+- Compatibilidad con GPU consumer: no disponible, dado que no hay pesos descargables en la informacion proporcionada.
+- Opciones de despliegue: API compatible con OpenAI (endpoint `/v1/chat/completions`), accesible desde el SDK de OpenAI para Python. No se documentan despliegues locales con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El precio publicado es de 5 MAD por millon de tokens de entrada y 18 MAD por millon de tokens de salida, con prepago en dirhams.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parametros | Contexto | AMB Overall | AMB Tamazight | Licencia y acceso |
-|---|---|---|---:|---:|---:|---|
-| Atlantica 1.5 | Darija, tamazight, hassaniya, ar/fr/en | no disponible | no disponible | 91,55 | 95,5 | Propietaria, solo API |
-| Atlantica 1.0 | Igual que 1.5 | no disponible | no disponible | 83,3 | 92,2 | Propietaria, solo API |
-| Jais 3 MoVA | Arabe y variantes | no disponible | no disponible | 69,4 | 15,0 | No disponible en la informacion |
-| Atlas-Chat | Darija marroqui | no disponible | no disponible | 53,1 | 15,0 | No disponible en la informacion |
-| Qwen 3.8 | Multilingue general | no disponible | no disponible | 50,0 | 16,7 | No disponible en la informacion |
+| Modelo | Parametros | Contexto | Idiomas clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Atlantica 1.5 | no disponible | no disponible | ary, zgh, tzm, shi, rif, mey, ar, fr, en | atlantica-terms (propietaria) | API compatible con OpenAI |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Las cifras de los competidores proceden exclusivamente de la tabla publicada en la model card de Atlantica 1.5 y de su harness AMB; no se han verificado de forma independiente.
+No se dispone de informacion sobre modelos comparables de la misma categoria en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- Pesos no publicados: no es posible la auditoria del modelo, la cuantizacion, el ajuste fino ni el despliegue en infraestructura propia. Cualquier evaluacion queda mediada por la API y por las cifras que publica el autor.
-- Tamazight regional en regimen cerrado: la propia model card reconoce que la generacion larga sin fundamentacion en Tashelhit, Tarifit y Atlas Central sigue siendo un foco activo de mejora; recomienda `use_rag: true` para maximizar la precision.
-- Resultados conjuntos modestos: 53,40 % en Global PIQA Darija y 68,03 en AMB-Tamazight v0.2 indican margen claro de mejora en tareas de sentido comun y en variedades regionales.
-- Riesgo de alucinacion: la model card advierte explicitamente de que ningun modelo linguistico es infalible y pide verificar decisiones legales, medicas o regulatorias contra textos primarios oficiales.
-- Licencia propietaria (`atlantica-terms`): el uso esta sujeto a los terminos de Atlantica; las restricciones concretas de uso comercial no estan detalladas en la informacion proporcionada y deben consultarse en `https://atlantica.ma/terms`.
-- Privacidad y datos: el regimen de retencion cero y la certificacion CSA STAR nivel 1 son declaraciones del proveedor; en despliegues sensibles conviene verificar el Trust Center y el contrato aplicable.
-- Tamanos de las evaluaciones: los conjuntos internos son pequenos (60 casos en AMB v0.1, 36 en AMB-Tamazight v0.2, 45 y 40 casos en los conjuntos de fundamentacion), lo que limita la significatividad estadistica de las diferencias.
-- Idioma y contexto: la ventana de contexto no esta documentada, lo que impide planificar el diseno de aplicaciones con documentos largos.
-- Sesgos: no se documentan analisis de sesgo especificos en la informacion proporcionada.
-- Talento y soporte: la model card muestra un correo de contacto truncado (`contact@...`), por lo que la via de soporte formal debe obtenerse desde el sitio web.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no cuantificado en la documentacion; las citas de Moroccan RAG mitigan el riesgo en consultas con base documental, pero no hay datos sobre su cobertura efectiva.
+- Limitaciones de contexto e idioma: la longitud de contexto no esta publicada, lo que impide planificar tareas de contexto largo. El modelo esta optimizado para variantes magrebies; su comportamiento fuera de los nueve codigos listados no esta documentado.
+- Restricciones de licencia: licencia propietaria `atlantica-terms` (https://atlantica.ma/terms). Es obligatorio revisar los terminos antes de cualquier uso comercial, redistribucion o integracion en producto; no es una licencia open source.
+- No hay pesos publicados ni datos de arquitectura o parametros, por lo que no es posible auditar el modelo ni desplegarlo en infraestructura propia.
+- El precio se fija en MAD con prepago, lo que puede introducir friccion administrativa para organizaciones fuera de Marruecos.
+- En produccion: no se documentan SLA, limites de tasa ni garantias de disponibilidad, ni resultados de benchmarks que permitan comparar su calidad con alternativas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/atlantica/atlantica-1.5
-- Sitio web del desarrollador: https://atlantica.ma
+- Modelo en Hugging Face: https://huggingface.co/atlantica/atlantica-1.5
+- Sitio de Atlantica Team: https://atlantica.ma
 - Playground: https://atlantica.ma/playground
-- Documentacion de la API: https://atlantica.ma/api
-- Space interactivo: https://huggingface.co/spaces/atlantica/atlantica-chat
-- Registro y claves: https://atlantica.ma/sign-up
-- Terminos de uso: https://atlantica.ma/terms
-- Public Trust Center: https://atlantica.ma/trust
-- Benchmark abierto AMB: https://github.com/AtlanticaAI/AMB
-- CSA STAR Registry: https://cloudsecurityalliance.org/star/registry/atlantica
-- X: https://x.com/atlanticaAI
+- Catalogo de modelos: https://atlantica.ma/models
+- Documentacion de API: https://atlantica.ma/api
+- Terminos de licencia: https://atlantica.ma/terms
+- Registro CSA STAR de Atlantica: https://cloudsecurityalliance.org/star/registry/atlantica
