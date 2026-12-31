@@ -2,98 +2,95 @@
 
 ## Resumen
 
-Thawq · LSTM es un clasificador binario de sentimiento para críticas en árabe, entrenado desde cero con Keras y JAX por el usuario Aishaaaaaahdiei3u. Se apoya en un dataset propio, `Aishaaaaaahdiei3u/thawq-reviews`, derivado de una fuente pública de reseñas árabes (Talabat, publicada por Dheya Mustafa en 2025 bajo CC BY 4.0). El objetivo es discriminar entre polaridad negativa y positiva en textos cortos de opinión sobre servicios, en particular reseñas de comida y entrega.
+Thawq · LSTM es un clasificador binario de sentimiento para resenas en arabe, desarrollado por el usuario Aishaaaaaahdiei3u. Se trata de una red LSTM pequena (264.386 parametros) entrenada desde cero en Keras y JAX sobre resenas de reparto de Talabat, sin partir de ningun modelo preentrenado. La tarea es distinguir resenas negativas de positivas en funcion del contexto secuencial de las palabras.
 
-El modelo es deliberadamente pequeño: 264.386 parámetros, una capa de embedding de 8.000 entradas por 32 dimensiones, una LSTM de 32 unidades que devuelve el estado final, dropout de 0,2 y una capa softmax de dos clases. No parte de ningún modelo base ni de pesos preentrenados, lo que lo convierte en un caso de estudio de entrenamiento ligero y reproducible más que en una alternativa a los grandes modelos multilingües. Su relevancia radica en su simplicidad, su licencia de datos clara y la transparencia del proceso de evaluación y de los fallos documentados por el autor.
+El modelo es relevante como ejemplo de linea base ligera y reproducible: alcanza un 90,49 % de accuracy y un F1 macro de 0,9014 sobre 4.931 resenas de test, cifras comparables a un clasico TF-IDF + LinearSVC (90,85 % de accuracy), pero con un coste computacional minimo y exportacion a ONNX. Su valor practico esta en escenarios de analisis de opiniones en arabe con recursos muy limitados, no en tareas generativas ni de razonamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LSTM sobre embedding (Keras), salida softmax binaria |
+| Arquitectura | LSTM (embedding 8.000 x 32, LSTM de 32 unidades, estado final, dropout 0,2, softmax) |
 | Parametros totales | 264.386 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32 tokens (truncado duro de palabras) |
-| Tipos de cuantizacion | ONNX; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | Árabe (ar) |
-| Licencia | no disponible (el autor indica que no se ha fijado una licencia nueva para los pesos; los datos de origen son CC BY 4.0) |
-| Formato de pesos | Keras y ONNX; tokenizador en JSON |
-
-Otros datos del repositorio: tamaño del repo 0.0 GB, 0 descargas, 0 likes, librería Keras, pipeline `text-classification`, etiquetas `keras`, `onnx`, `arabic`, `sentiment-analysis`, `lstm`, `text-classification`, `ar`.
+| Longitud de contexto | 32 tokens (truncado a las 32 primeras palabras) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | arabe (ar) |
+| Licencia | Apache 2.0 (los datos de entrenamiento tienen licencia independiente) |
+| Formato de pesos | Keras (libreria keras) y ONNX (model.onnx) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un clasificador secuencial clásico: embedding de 8.000 palabras por 32 dimensiones, seguido de una LSTM de 32 unidades cuyo estado final se pasa por dropout de 0,2 y por una capa softmax de dos clases (negativo y positivo). El modelo se entrenó desde cero con Keras y JAX en local, sin modelo base, y según el autor con asistencia de ChatGPT para programación, entrenamiento, evaluación y documentación.
+El modelo es una LSTM de una sola capa con 32 unidades ocultas que recibe secuencias de hasta 32 tokens. La capa de embedding tiene un vocabulario de 8.000 entradas y dimension 32; tras la LSTM se toma el estado final, se aplica dropout de 0,2 y una capa softmax de dos clases (negativo/positivo). El preprocesado normaliza con NFC, unifica variantes de alef, ta marbuta y ya, elimina diacriticos y signos, y tokeniza por palabras.
 
-Los datos proceden de una versión del corpus de Talabat (Dheya Mustafa, 2025, CC BY 4.0). El preprocesamiento incluyó eliminación de diacríticos, normalización de letras, normalización Unicode NFC y control de duplicados. La partición fue de 17.752 ejemplos de entrenamiento, 1.973 de validación y 4.931 de prueba; el vocabulario se construyó únicamente con el conjunto de entrenamiento. La selección de pesos se hizo por menor pérdida de validación con un máximo de cuatro épocas. El autor indica que no se usaron técnicas de RES (remuestreo) ni frases sintéticas adicionales.
+El entrenamiento parte de pesos aleatorios (no hay modelo base) y se realizo en local con Keras y JAX, con asistencia de ChatGPT para programacion, entrenamiento, evaluacion y documentacion. El dataset es una version limpia del corpus Talabat de Dheya Mustafa (2025, CC BY 4.0): 17.752 ejemplos de entrenamiento, 1.973 de validacion y 4.931 de test. El vocabulario se construyo solo con el conjunto de entrenamiento y la seleccion de pesos se hizo por minima perdida de validacion durante un maximo de cuatro epocas. No se usaron datos sinteticos ni tecnicas de aumento. Existe ademas una reimplementacion independiente en PyTorch con semilla 31 que obtuvo 89,56 % de accuracy y F1 macro de 0,8916.
 
 ## Capacidades
 
-- Clasificación binaria de sentimiento (negativo y positivo) en críticas en árabe, con longitud efectiva máxima de 32 palabras.
-- Inferencia ligera mediante ONNX Runtime con un diccionario de tokens en JSON.
-- Entrada de texto corto normalizado: el script de ejemplo aplica NFC, colapsa variantes de `أ`, `إ`, `آ`, `ى` y `ة`, elimina diacríticos y signos no árabes.
-- No dispone de tool calling, ni de generación de texto, ni de modo de razonamiento (*thinking*), ni de capacidades multimodales.
-- No gestiona la clase neutra: las salidas son únicamente dos probabilidades.
+- Clasificacion binaria de sentimiento (negativo/positivo) en resenas arabes.
+- Modelado de contexto secuencial limitado a 32 palabras, suficiente para captar negaciones simples.
+- Inferencia local ligera mediante ONNX Runtime o Keras.
+- No soporta generacion de texto, razonamiento, codigo ni matematicas.
+- No dispone de tool calling ni de capacidades de agente.
+- No soporta vision ni audio.
+- No maneja clases neutras: el modelo solo devuelve dos etiquetas.
 
 ## Casos de uso
 
-- Filtrado rápido de reseñas negativas en un panel de opiniones árabes: el modelo asigna probabilidad negativa a cada crítica y permite priorizar las que superan un umbral, con coste de inferencia mínimo.
-- Enrutamiento de quejas hacia atención al cliente: las reseñas clasificadas como negativas se dirigen a colas de soporte humano en lugar de recibir respuestas automáticas.
-- Monitorización de calidad de un catálogo: agrupar por producto o restaurante el volumen de críticas negativas a partir de un flujo de resultados clasificados.
-- Prototipado de sistemas de clasificación en entornos docentes: su tamaño (264.386 parámetros) permite entrenar y desplegar en portátil o en CPU, lo que es útil para enseñar pipelines de PLN sin GPU.
-- Base de comparación frente a modelos ligeros: el autor lo contrasta con TF-IDF + LinearSVC para ilustrar que un modelo neuronal pequeño no siempre supera a una línea base estadística.
-- Etiquetado asistido en la construcción de datasets: pre-etiquetar críticas y revisar solo las predicciones de baja confianza, reduciendo el coste manual.
-- Despliegue periférico: ejecución con ONNX Runtime en contenedores pequeños o dispositivos de recursos limitados donde la latencia de un LLM árabe resultaría prohibitiva.
+- Analisis de opiniones de reparto de comida: clasificar automaticamente resenas de Talabat en positivas o negativas para alimentar paneles de satisfaccion por restaurante o zona.
+- Monitorizacion de calidad en tiempo real: integrar el modelo ONNX en un pipeline de ingestion que etiquete cada nueva resena con latencia de milisegundos y coste minimo.
+- Filtrado previo de resenas negativas: priorizar las resenas negativas para que un equipo humano las revise antes, reduciendo el volumen de lectura manual.
+- Clasificacion en dispositivos con recursos limitados: al ocupar menos de 1 MB de pesos, puede ejecutarse en moviles o entornos edge sin GPU.
+- Linea base para experimentos academicos: servir como referencia reproducible (codigo, datos y semilla documentados) frente a modelos transformer en tareas de sentimiento en arabe.
+- Deteccion de quejas sobre servicio de entrega: el modelo esta entrenado con resenas de reparto, por lo que es adecuado para senalar quejas operativas en ese dominio concreto.
+- Prototipado rapido en notebooks: el cuaderno de Colab incluido permite reproducir el entrenamiento y la evaluacion sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor se limitan a la precisión y al F1 macro del conjunto de prueba:
-
-| Método | Accuracy | Macro F1 |
+| Metodo | Accuracy | Macro F1 |
 |---|---:|---:|
-| LSTM | 90,49 % | 0,9014 |
+| LSTM (Keras, modelo principal) | 90,49 % | 0,9014 |
 | TF-IDF + LinearSVC | 90,85 % | 0,9059 |
+| LSTM (reimplementacion PyTorch, semilla 31) | 89,56 % | 0,8916 |
 
-Matriz de confusión publicada (filas = verdad, primero negativa y luego positiva): `[[1765, 284], [185, 2697]]`. No se han publicado resultados en MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Matriz de confusion del modelo principal (filas = verdad, negativo y luego positivo): `[[1765, 284], [185, 2697]]`, sobre 4.931 resenas de test.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible en la información proporcionada; por el tamaño (264.386 parámetros y embeddings de 8.000 × 32), el modelo ocupa del orden de unos pocos megabytes y puede ejecutarse en CPU.
-- GPU recomendadas: no disponibles; el modelo no requiere GPU, aunque puede ejecutarse en cualquier GPU consumer (por ejemplo, RTX 3060 o superiores) sin saturarla.
-- Cabe en GPU consumer y en CPU; la inferencia por lotes con ONNX Runtime es la opción natural.
-- Opciones de despliegue: Keras (nativo), ONNX Runtime, y los Spaces publicados por el autor (demo y laboratorio de robustez, enlazados más abajo). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no están orientados a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Notebook de Colab: el autor distribuye `notebook.ipynb` para subirlo a Colab y reproducir el entrenamiento e inferencia.
+- VRAM estimada para inferencia: menos de 50 MB; los pesos ocupan 264.386 parametros (del orden de 1 MB en float32).
+- GPU recomendadas: no requiere GPU; funciona en CPU sin problema.
+- Cabe en cualquier GPU consumer, e incluso en Raspberry Pi o moviles.
+- Opciones de despliegue: ONNX Runtime (ejemplo incluido en la model card), Keras/TensorFlow, JAX; no hay soporte documentado para vLLM, llama.cpp ni Ollama, ya que no es un modelo generativo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por tamano y arquitectura se espera latencia de milisegundos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Accuracy (test Talabat) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Thawq · LSTM | 264.386 | 32 tokens | 90,49 % accuracy / 0,9014 F1 macro | no disponible | HF (modelo, Space demo, Space de robustez, dataset) |
-| TF-IDF + LinearSVC (línea base del autor) | no disponible | sin límite de secuencia fijo (bolsa de palabras) | 90,85 % accuracy / 0,9059 F1 macro | no disponible | referencia en la model card, no como artefacto |
-| Modelos árabes de sentimiento tipo CAMeLBERT / AraBERT | órdenes de magnitud superiores (cientos de millones de parámetros) | cientos o miles de tokens | no comparados por el autor | disponibles (varias) | Hugging Face |
+| Thawq · LSTM | 264.386 | 32 tokens | 90,49 % | Apache 2.0 | Hugging Face (Keras/ONNX) |
+| TF-IDF + LinearSVC (referencia del autor) | no disponible | bolsa de palabras | 90,85 % | no disponible | implementacion de referencia |
+| LSTM PyTorch (reimplementacion) | no disponible | 32 tokens | 89,56 % | no disponible | experimento del autor |
 
-No hay una comparativa publicada por el autor frente a modelos árabes de clasificación de sentimiento preentrenados, por lo que no se ofrecen cifras para esa comparación.
+No se dispone de comparativas con modelos transformer arabes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio: el modelo puede describir el servicio de entrega más que el sentimiento sobre el producto; el autor advierte que la evaluación puede estar capturando atributos procedimentales de los comentarios.
-- No reconoce la clase neutral; todo texto se fuerza a positivo o negativo.
-- La ventana se trunca a las primeras 32 palabras: críticas largas pierden matiz y contexto.
-- Fallos documentados: un ejemplo con negación compuesta del tipo «الخدمة مش ممتازة» fue clasificado como positivo, lo que indica que el modelo no modela bien las negaciones.
-- No hay evidencia de generalización al dialecto yemení según el propio autor.
-- Licencia de pesos no fijada: no se puede asumir uso comercial sin aclarar la situación con el autor; los datos de origen son CC BY 4.0 y exigen atribución a Talabat, Dheya Mustafa, 2025, según se indica en la model card.
-- Advertencia del autor: no debe usarse de forma autónoma para tomar decisiones sobre personas.
-- Riesgo de alucinación: no aplica en sentido generativo (no produce texto), pero sí el riesgo de falsas clasificaciones por truncado y por ausencia de negación.
-- El repositorio se publicó con 0 descargas y 0 likes, sin más trazabilidad de uso público que los Spaces del autor.
+- No reconoce neutralidad: solo devuelve dos clases y fuerza una etiqueta positiva o negativa.
+- Trunca la entrada a las 32 primeras palabras, por lo que pierde informacion en resenas largas.
+- Fallos documentados con negacion: clasifico como positiva la frase «الخدمة مش ممتازة» (servicio no excelente).
+- No hay evidencia de generalizacion a dialectos distintos del usado en el corpus; en concreto, no hay datos sobre dialecto yemeni.
+- El dominio esta limitado a resenas de reparto de Talabat; puede degradarse en otros dominios.
+- El modelo no debe usarse de forma aislada para tomar decisiones sobre personas.
+- La licencia Apache 2.0 cubre pesos y codigo, pero los datos de entrenamiento tienen licencia independiente (CC BY 4.0 del corpus Talabat), lo que hay que respetar en uso comercial.
+- Riesgo de alucinacion no aplica en sentido generativo, pero si hay riesgo de clasificaciones erroneas por sesgo del corpus de entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aishaaaaaahdiei3u/thawq-lstm
-- Aplicación (Space demo): https://huggingface.co/spaces/Aishaaaaaahdiei3u/thawq-lstm-demo
-- Laboratorio de robustez (Space): https://huggingface.co/spaces/Aishaaaaaahdiei3u/thawq-lab
+- Demo: https://huggingface.co/spaces/Aishaaaaaahdiei3u/thawq-lstm-demo
+- Laboratorio de robustez: https://huggingface.co/spaces/Aishaaaaaahdiei3u/thawq-lab
 - Dataset: https://huggingface.co/datasets/Aishaaaaaahdiei3u/thawq-reviews
-- Fuente de datos (Talabat, Dheya Mustafa, 2025): https://doi.org/10.17632/gpg5s6g8s7.2
-- Licencia de los datos CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Colab (badge incluido en la model card): https://colab.research.google.com/
-- Notebook del modelo: `./notebook.ipynb` dentro del repositorio de Hugging Face
+- Cuaderno de Colab: https://colab.research.google.com/#fileId=https://huggingface.co/Aishaaaaaahdiei3u/thawq-lstm/blob/main/notebook.ipynb
+- Corpus original Talabat (Dheya Mustafa, 2025): https://doi.org/10.17632/gpg5s6g8s7.2
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

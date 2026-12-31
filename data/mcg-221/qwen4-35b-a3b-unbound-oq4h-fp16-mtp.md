@@ -2,49 +2,49 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-oQ4h-fp16-mtp es una version cuantizada en formato MLX del modelo nokeepai/Qwen4-35B-A3B-Unbound, preparada por el usuario McG-221 para ejecutarse en Apple Silicon. El modelo original pertenece a la familia Qwen4 y, segun la nomenclatura del ID, emplea una arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, aunque el autor no detalla estas cifras en la model card.
+Qwen4-35B-A3B-Unbound-oQ4h-fp16-mtp es una version cuantizada para Apple Silicon del modelo Qwen4-35B-A3B-Unbound, publicada por el usuario McG-221 en Hugging Face. Se trata de una conversion al formato MLX con cuantizacion `oQ4h` (4 bits) y pesos en fp16 para el modulo de prediccion multi-token (MTP), pensada para ejecutarse en hardware de Apple mediante la libreria MLX y el runtime oMLX.
 
-La ficha tecnica del repositorio es minima: se trata de una conversion a MLX con cuantizacion oQ4h (4 bits), orientada a inferencia local en equipos Mac con chip de la serie M. El repo pesa 10,0 GB, coherente con pesos de 4 bits de un modelo de ese tamano. La model card indica que funciona con la libreria estandar mlx-vlm y que corresponde a la version 2.0 de la conversion.
+El modelo deriva de nokeepai/Qwen4-35B-A3B-Unbound, una variante de la familia Qwen4 de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, segun la nomenclatura del identificador. La cuantizacion a 4 bits reduce el espacio en disco y la memoria necesaria para inferencia en equipos con memoria unificada limitada.
 
-Es relevante porque demuestra el flujo de cuantizacion comunitaria para modelos MoE recientes en el ecosistema Apple, pero la ausencia de licencia, idiomas y datos de entrenamiento en la informacion disponible limita su evaluacion para produccion. No hay descargas ni likes registrados en el momento de redactar esta ficha.
+Es relevante para desarrolladores que trabajan en Mac con chip Apple Silicon (serie M) y necesitan ejecutar localmente un modelo MoE de gran tamano con contexto y capacidades de razonamiento, sin depender de GPUs dedicadas. La ficha se basa exclusivamente en los metadatos disponibles; el autor no ha publicado model card detallada, benchmarks ni especificaciones completas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferido del nombre "35B-A3B"; no confirmado en la model card) |
-| Parametros totales | 35.000 millones (inferido del nombre; no confirmado) |
-| Parametros activos | 3.000 millones (inferido del nombre; no confirmado) |
+| Arquitectura | MoE (Mixture of Experts), familia Qwen4 (`qwen4_moe`) |
+| Parametros totales | 35.000 millones (segun identificador; no verificado) |
+| Parametros activos | aproximadamente 3.000 millones (segun identificador; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (formato oQ4h de MLX) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | 4 bits (`oQ4h`), pesos fp16 para MTP |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | MLX (mlx-vlm); repo de 10,0 GB |
+| Formato de pesos | safetensors (MLX), cuantizacion `oQ4h` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna ni el proceso de entrenamiento del modelo original. El ID y los tags indican que se trata de un modelo de mezcla de expertos (MoE) de la familia Qwen4, con 35.000 millones de parametros totales y 3.000 millones activos segun la nomenclatura habitual "35B-A3B", aunque esta interpretacion no esta confirmada por el autor.
+El modelo base es un transformer con arquitectura MoE de la familia Qwen4, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. La variante publicada por McG-221 mantiene la arquitectura del modelo original pero convierte los pesos al formato MLX de Apple y aplica cuantizacion `oQ4h` de 4 bits, con una capa adicional en fp16 para el modulo MTP (multi-token prediction), que permite decodificacion especulativa o prediccion de varios tokens por paso.
 
-Respecto al proceso de conversion, la model card indica que es la version 2.0, convertida a MLX para Apple Silicon mediante cuantizacion oQ4h (4 bits) y compatible con mlx-vlm. No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset, tecnicas de alineamiento (RLHF, DPO) ni innovaciones tecnicas del modelo base.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF o DPO, ni sobre innovaciones tecnicas concretas del modelo base. La model card del autor es minima y solo indica que se trata de la version 2.0, convertida a MLX para Apple Silicon, y que requiere el runtime oMLX.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: capacidades esperables de un modelo de la familia Qwen4, no verificadas en la informacion disponible.
-- Codigo y matematicas: no confirmado en la model card.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales: los tags incluyen mlx-vlm, lo que sugiere soporte de inferencia multimodal (vision-lenguaje) mediante esa libreria, aunque la model card no lo detalla.
-- Ejecucion local en Apple Silicon: confirmada; el modelo esta disenado para mlx-vlm.
+- Generacion de texto autoregresiva con arquitectura MoE de gran escala.
+- Razonamiento y generacion de codigo, por herencia del modelo base Qwen4 (no verificado en esta ficha).
+- Prediccion multi-token (MTP) en fp16, que puede acelerar la decodificacion.
+- Ejecucion local en Apple Silicon mediante MLX y oMLX.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Capacidades de vision o audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el modelo se distribuye en formato MLX y funciona con mlx-vlm, por lo que puede ejecutarse en un Mac con chip M sin depender de la nube. Es adecuado para prototipos y desarrollo offline.
-- Asistentes de codigo en local: al ser un MoE con pocos parametros activos (segun la nomenclatura), el coste por token es menor que el de un modelo denso de 35B, lo que facilita su uso interactivo en un portatil con memoria unificada amplia.
-- Procesamiento de documentos y vision (si se confirma la capacidad VLM): el tag mlx-vlm apunta a tareas de vision-lenguaje, como descripcion de imagenes o extraccion de informacion de capturas, siempre que el modelo base lo soporte.
-- Evaluacion y benchmarking comunitario: util para investigadores que comparan cuantizaciones de 4 bits en MLX frente a versiones fp16 o GGUF.
-- Experimentacion en entornos sin GPU dedicada: Apple Silicon ofrece memoria unificada que puede alojar un modelo de 10 GB en 4 bits en equipos de 16-32 GB de RAM.
-- Base para re-cuantizaciones o conversiones: el repositorio sirve como referencia para quien quiera aplicar oQ4h a otros modelos MoE de la familia Qwen4.
+- Inferencia local en Mac con chip Apple Silicon: el modelo se ejecuta con MLX y oMLX sobre memoria unificada, lo que permite usar un MoE de 35B en equipos con 32-64 GB de RAM sin GPU dedicada.
+- Prototipado de aplicaciones de razonamiento en local: para desarrolladores que quieren evaluar un MoE grande sin coste de API en la nube, usando el modulo MTP para reducir la latencia de decodificacion.
+- Generacion de codigo en entornos sin conexion: al ejecutarse localmente, el modelo puede integrarse en editores o scripts de desarrollo sin enviar datos a servicios externos.
+- Experimentacion con decodificacion especulativa: el modulo MTP en fp16 permite probar tecnicas de prediccion multi-token y medir su impacto en throughput.
+- Investigacion sobre cuantizacion `oQ4h`: util para estudiar el compromiso entre calidad y memoria en modelos MoE cuantizados a 4 bits en hardware Apple.
+- Despliegue en estaciones de trabajo de desarrollo: para equipos que necesitan un asistente de codigo o chat local con privacidad de datos, siempre que el hardware tenga memoria suficiente.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: alrededor de 10 GB de pesos en 4 bits (tamano del repo); se recomienda al menos 12-16 GB de memoria unificada para margen de contexto y overhead de mlx-vlm.
-- GPU recomendadas: chips Apple Silicon de la serie M (M1 Pro/Max, M2 Pro/Max, M3 Pro/Max, M4 Pro/Max) con 16 GB o mas de memoria unificada. No aplica a GPU NVIDIA/AMD porque el formato es MLX.
-- Cabe en consumer GPU: si, en equipos Apple Silicon de gama alta con memoria unificada; no en GPU consumer con menos de 12 GB.
-- Opciones de despliegue: mlx-vlm (confirmada en la model card); mlx, mlx-lm (no confirmado). No es compatible directamente con vLLM, llama.cpp, Ollama ni TGI sin conversion previa.
-- Latencia y throughput: no disponibles; dependen del chip y de la longitud de contexto.
+- VRAM/memoria unificada estimada: el repositorio ocupa 36,1 GB; con cuantizacion de 4 bits y pesos fp16 para MTP, se necesita al menos 40-48 GB de memoria unificada para cargar el modelo completo, aunque el dato no esta confirmado por el autor.
+- GPU recomendadas: chips Apple Silicon con memoria unificada amplia (M2 Ultra, M3 Max, M4 Max con 64 GB o mas). No aplica a GPU NVIDIA o AMD, ya que el formato es MLX.
+- Cabe en GPU consumer: si, en Mac con chip Apple Silicon de gama alta y 64 GB o mas de memoria unificada; no cabe en GPUs consumer con 24 GB o menos.
+- Opciones de despliegue: MLX y oMLX (requerido segun el autor). No se indica soporte para llama.cpp, vLLM, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-oQ4h-fp16-mtp | 35B totales / 3B activos (inferido) | no disponible | no disponible | Hugging Face (MLX) |
-| nokeepai/Qwen4-35B-A3B-Unbound | 35B totales / 3B activos (inferido) | no disponible | no disponible | Hugging Face (modelo base) |
-| Alternativas de la familia Qwen4 MoE | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-Unbound-oQ4h-fp16-mtp (este) | 35B totales / ~3B activos | no disponible | no disponible | MLX, Apple Silicon |
+| nokeepai/Qwen4-35B-A3B-Unbound (base) | 35B totales / ~3B activos | no disponible | no disponible | formato original del modelo base |
+| Otros MoE cuantizados para Apple Silicon | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base declarado en la informacion disponible; no hay datos de otros modelos similares en la busqueda.
+No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no puede asumirse uso comercial sin consultar la licencia del modelo base (nokeepai/Qwen4-35B-A3B-Unbound) y del modelo original.
-- Riesgo de alucinacion inherente a modelos de lenguaje; sin datos de evaluacion no se puede cuantificar.
-- Idiomas no declarados: no se garantiza un rendimiento adecuado en castellano u otros idiomas distintos del ingles.
-- Cuantizacion de 4 bits: puede degradar la calidad en tareas de razonamiento complejo y matemáticas frente a fp16.
-- Compatibilidad restringida: formato MLX solo ejecutable en Apple Silicon con mlx-vlm; requiere conversion para GPU NVIDIA/AMD o servidores.
-- Repositorio sin descargas ni likes y creado recientemente: no hay evidencia comunitaria de funcionamiento o estabilidad.
-- La model card es minima y no documenta contexto, datos de entrenamiento ni resultados de evaluacion.
+- La model card es minima: no hay informacion sobre licencia, idiomas, contexto ni datos de entrenamiento.
+- La licencia no esta especificada, por lo que el uso comercial no puede confirmarse; hay que consultar la licencia del modelo base nokeepai/Qwen4-35B-A3B-Unbound.
+- Requiere el runtime oMLX y la libreria MLX; no es compatible con stacks de inferencia habituales como vLLM, llama.cpp o TGI.
+- La cuantizacion a 4 bits puede degradar la calidad respecto al modelo base en tareas de razonamiento o codigo; no hay benchmarks que lo cuantifiquen.
+- El recuento de parametros no esta verificado y el tamano del repo (36,1 GB) no debe usarse para inferir VRAM exacta.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
+- Solo se ha probado, segun el autor, en Apple Silicon; el soporte en otras plataformas no esta indicado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/McG-221/Qwen4-35B-A3B-Unbound-oQ4h-fp16-mtp
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Libreria de inferencia: mlx-vlm (no se proporciona URL en la informacion disponible)

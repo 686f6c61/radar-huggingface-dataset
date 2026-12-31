@@ -5,7 +5,7 @@
   "author": "MATLOWAI",
   "url": "https://huggingface.co/MATLOWAI/MOSS-Image-SFT-DeBand-int8",
   "created_at": "2026-10-17T09:11:58.000Z",
-  "updated_at": "2026-10-17T17:21:05.000Z",
+  "updated_at": "2026-12-31T03:08:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 19,
-  "downloads_30d": 10434,
+  "downloads_30d": 6784,
   "trending_score": 13,
   "parameters": null,
   "parameters_human": null,

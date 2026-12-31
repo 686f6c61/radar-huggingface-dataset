@@ -2,89 +2,102 @@
 
 ## Resumen
 
-K2-Horizon-3.7B-Pareto-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo LordNeel/K2-Horizon-3.7B-Pareto, publicada por el mismo autor (LordNeel) bajo licencia Apache 2.0. El objetivo declarado es ofrecer versiones calibradas con importance matrix (imatrix) que quepan y funcionen con comodidad en Macs de Apple Silicon con 8 GB de memoria unificada, donde el limite por defecto del working set cableado de Metal ronda los 5,33 GiB.
+Mference Pico 3.7B es un ajuste fino (fine-tune) de K2-Horizon 3.7B de IFM, distribuido en formato GGUF cuantizado bajo el identificador `LordNeel/K2-Horizon-3.7B-Pareto-GGUF`. El modelo está pensado como asistente generalista para Mference, una aplicación para macOS sobre Apple Silicon, y está orientado a preguntas rápidas, reescrituras y resúmenes de texto.
 
-El modelo base tiene 5.058.255.360 parametros segun los metadatos del Hub (aunque la nomenclatura comercial lo etiqueta como 3.7B) y emplea una arquitectura transformer de 36 capas con 8 cabezas KV y head_dim de 128, segun los calculos de KV cache incluidos en la model card. El repositorio GGUF ocupa 13,9 GB e incluye cuatro variantes (Q6_K, Q5_K_M, Q4_K_M e IQ4_XS) mas la matriz de importancia.
+El modelo base, K2-Horizon 3.7B, pertenece a la categoría de LLM de unos 3.700 millones de parámetros. Los metadatos del Hub indican 5.058.255.360 parámetros en el checkpoint, aunque la nomenclatura comercial del modelo es 3.7B; la diferencia podría deberse a pesos adicionales o a la inclusión de embeddings no indexados, un dato no confirmado en la model card. El repositorio ocupa 13,9 GB y contiene múltiples cuantizaciones GGUF generadas con imatrix, lo que permite ejecutar el modelo en equipos con memoria unificada de Apple Silicon.
 
-Su relevancia practica es acotada pero concreta: permite ejecutar un modelo conversacional de este tamano en equipos Apple Silicon de gama base con llama.cpp, sacrificando entre un 0,53 % y un 3,59 % de perplejidad respecto a BF16 a cambio de reducir el peso de 9,43 GiB a entre 3,88 y 2,70 GiB. El modelo tiene 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia ahora es doble: por un lado, la licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas; por otro, la publicación el 27 de diciembre de 2026 y su actualización el 31 de diciembre de 2026 lo convierten en una opción reciente para despliegues locales en hardware de consumo. La model card documenta mejoras en HumanEval+ y MATH-500 respecto al modelo base, con una caída en MMLU-Pro.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (36 capas, 8 cabezas KV, head_dim=128) |
-| Parametros totales | 5.058.255.360 (etiquetado comercialmente como 3.7B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No especificada oficialmente; la model card documenta configuraciones de 8K y 16K (y menciona 16K-32K para IQ4_XS) |
-| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M, IQ4_XS (calibradas con imatrix) |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer autoregresivo (decoder-only); detalles de la arquitectura no disponibles |
+| Parametros totales | 5.058.255.360 (metadatos del Hub); nombre comercial del modelo: 3.7B |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF cuantizado, generado con imatrix; el listado concreto de niveles Q no esta disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (referencia BF16 de 9,433 GiB / 10,13 GB) |
-
-Detalles adicionales de las cuantizaciones publicadas:
-
-| Fichero | Cuantizacion | Tamano (GiB / GB) | PPL WikiText-2 (32 chunks) | dPPL vs BF16 | RAM estimada @ 8K con KV Q8_0 | RAM estimada @ 16K con KV Q8_0 |
-|---|---|---|---|---|---|---|
-| (referencia) | BF16 | 9,433 GiB (10,13 GB) | 11,4621 | -- | -- | -- |
-| Q6_K | Q6_K | 3,876 GiB (4,16 GB) | 11,5234 | +0,53 % | 4,78 GiB | 5,37 GiB |
-| Q5_K_M | Q5_K_M | 3,394 GiB (3,64 GB) | 11,5546 | +0,81 % | 4,29 GiB | 4,88 GiB |
-| Q4_K_M | Q4_K_M | 2,940 GiB (3,16 GB) | 11,7058 | +2,13 % | 3,84 GiB | 4,43 GiB |
-| IQ4_XS | IQ4_XS | 2,700 GiB (2,90 GB) | 11,8731 | +3,59 % | 3,60 GiB | 4,19 GiB |
+| Formato de pesos | GGUF (libreria gguf); el modelo base en BF16 no esta alojado en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 36 capas con 8 cabezas KV y dimension de cabeza de 128, datos que se deducen directamente de la formula de KV cache incluida en la model card: unos 76,5 KiB por token con KV en Q8_0 (0,60 GiB para 8K de contexto y 1,19 GiB para 16K), mas unos 0,30 GiB de memoria scratch de computo Metal. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas del modelo base en la informacion proporcionada.
+La model card no detalla la arquitectura interna del modelo base K2-Horizon 3.7B; se trata presumiblemente de un transformer autoregresivo de la familia de modelos de 3.7B parámetros de IFM, pero no se confirma tipo de atención, activaciones ni contexto máximo. El repositorio contiene únicamente los pesos convertidos a GGUF de la versión ajustada por Mference, no del modelo base.
 
-Lo especifico de este repositorio es el proceso de cuantizacion: la matriz de importancia (K2-Horizon-3.7B-Pareto.imatrix.gguf) se calculo sobre 128 chunks de texto de calibracion variado, que incluye matematicas, STEM, seguimiento de instrucciones, programacion en Python y WikiText-2. Esa calibracion es la que permite que las variantes de baja precision mantengan una perplejidad cercana al BF16: Q6_K solo degrada un 0,53 % y Q5_K_M un 0,81 %, mientras que IQ4_XS llega al 3,59 %.
+El ajuste fino está orientado a uso conversacional como asistente generalista y los datos de entrenamiento (composición, número de tokens, uso de RLHF o DPO) no se documentan. Las cuantizaciones del repositorio se han generado con imatrix, técnica que reduce la pérdida de calidad al cuantizar usando estadísticas de activación de calibración. La evaluación comparativa entre el modelo base y el ajuste se realizó en BF16, sobre las mismas preguntas, antes de la conversión a GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el tag `conversational` esta presente en el Hub).
-- Seguimiento de instrucciones: el autor uso texto de instruction-following en la calibracion de la imatrix.
-- Razonamiento y matematicas basicas: la calibracion incluye muestras de matematicas y STEM, aunque no hay benchmarks publicados que cuantifiquen capacidad.
-- Generacion de codigo en Python: presente en el corpus de calibracion.
-- Compatibilidad con endpoints (tag `endpoints_compatible`), es decir, desplegable en infraestructura de inferencia compatible con el formato GGUF.
-- No hay informacion sobre tool calling/function calling, soporte de agentes, capacidades multilingues, vision, audio ni modo de razonamiento (etiquetas think).
+- Generación de texto conversacional multi-turno.
+- Razonamiento y conocimiento general, medido en MMLU-Pro, GPQA Diamond y MATH-500.
+- Generación de código, medido en HumanEval+ con pass@1.
+- Seguimiento de instrucciones, medido en IFEval en modo estricto.
+- Tareas de reescritura y resumen de texto, según la model card.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (idiomas no especificados).
+- Capacidades especiales (modo de razonamiento, visión, audio): no disponible.
+- Empaquetado optimizado para ejecución local en Apple Silicon mediante GGUF.
+- Repositorio vLLM-compatible según la etiqueta "endpoints_compatible" del Hub.
 
 ## Casos de uso
 
-- Asistente local en Mac de 8 GB: el modelo esta dimensionado para caber en el limite de working set Metal (~5,33 GiB) con Q5_K_M o Q4_K_M a 8K de contexto, lo que permite un asistente conversacional offline sin acceso a red.
-- Chat de larga conversacion con contexto moderado: con Q4_K_M o IQ4_XS y KV en Q8_0 se puede estirar el contexto a 16K con 4,19-4,43 GiB de RAM estimada, util para procesar documentos extensos o dialogos multi-turno dentro de la memoria de un equipo base.
-- Generacion de codigo Python en local: el modelo fue calibrado con texto de codigo Python, y la variante Q6_K ofrece una degradacion de perplejidad del 0,53 %, adecuada para autocompletado y generacion de scripts sin enviar datos a terceros.
-- Apoyo a tareas STEM/matematicas en entornos aislados: la calibracion incluye matematicas y contenido STEM, y la licencia Apache 2.0 permite empaquetarlo dentro de aplicaciones internas.
-- Prototipado de aplicaciones conversacionales con llama.cpp: el arranque documentado mediante `llama-server -hf LordNeel/K2-Horizon-3.7B-Pareto-GGUF:Q5_K_M` con contextos de 8K, KV en q8_0 y flash attention permite levantar una API local tipo chat en segundos.
-- Evaluacion de cuantizaciones e integracion continua: las tablas de PPL y memoria del repositorio sirven como referencia reproducible para comparar configuraciones de cuantizacion dentro de una familia de modelos o para validar regresiones.
-- Despliegue en servidores con GPU: cualquier variante cuantizada corre tambien en entornos con mas recursos, y la BF16 de referencia es la opcion para servidores de 16 GB o mas.
+- Asistente de escritorio en macOS: integrado en Mference sobre Apple Silicon, el modelo responde preguntas rápidas y reescribe textos sin recurrir a la nube, aprovechando el formato GGUF y su tamaño apto para memoria unificada de 16-32 GB.
+- Resumen y reescritura de documentos cortos: el modelo está ajustado específicamente para reescrituras y resúmenes, tareas que ejecuta en segundos con buena fidelidad según la model card.
+- Generación de código asistida en dispositivos de desarrollo con Apple Silicon: con 81,71% de pass@1 en HumanEval+, puede utilizarse como autocompletado o explicación de fragmentos en editores locales integrados con mference.
+- Razonamiento matemático de nivel medio: 91% de acierto en MATH-500 permite usarlo en herramientas interactivas de resolución de problemas matemáticos de instituto y primer ciclo universitario.
+- Sistemas de control de calidad de instrucciones: los 82,07% en IFEval strict lo hacen adecuado como generador de respuestas controladas en flujos donde el formato importa.
+- Pruebas de evaluación locales para desarrolladores: los benchmarks publicados permiten usarlo como referencia reproducible para comparar ajustes en GGUF en hardware de consumo.
+- Filtrado y clasificación de textos: su perfil como modelo generalista permite usarlo en tareas de etiquetado o clasificación ligera en pipelines internos donde no se necesita un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-La unica metrica publicada en la informacion disponible es la perplejidad en WikiText-2 (32 chunks) para cada cuantizacion, cuyos valores se recogen en la tabla de especificaciones: 11,4621 (BF16), 11,5234 (Q6_K), 11,5546 (Q5_K_M), 11,7058 (Q4_K_M) y 11,8731 (IQ4_XS). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Datos publicados por el autor del modelo. Las evaluaciones se realizaron una vez por modelo en BF16 sobre las mismas preguntas, antes de la conversión a GGUF.
+
+| Benchmark | Intentos | K2-Horizon | Pico |
+|---|---:|---:|---:|
+| IFEval · strict | 541 | 81,33% | 82,07% |
+| GPQA Diamond | 198 | 53,54% | 56,57% |
+| MATH-500 | 500 | 89,80% | 91,00% |
+| MMLU-Pro | 350 | 62,29% | 59,14% |
+| HumanEval+ · pass@1 | 164 | 79,27% | 81,71% |
+
+HumanEval+: 134 de 164 tareas superadas por Pico frente a 130 de K2-Horizon. El autor advierte que en GPQA Diamond, 80 de 198 respuestas de Pico y 89 de 198 de K2-Horizon alcanzaron el límite de tokens de salida, por lo que la diferencia de +3,03 puntos es inconcluyente. No se han publicado resultados de benchmarks para las versiones cuantizadas en GGUF.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: segun la tabla del autor, entre 3,60 GiB (IQ4_XS a 8K con KV Q8_0) y 5,37 GiB (Q6_K a 16K con KV Q8_0), incluyendo unos 0,30 GiB de scratch de computo Metal.
-- Coste de contexto: ~76,5 KiB por token con KV en Q8_0 (0,60 GiB para 8K y 1,19 GiB para 16K).
-- Cabe en GPU de consumo: si. El objetivo declarado son Macs Apple Silicon de 8 GB de memoria unificada, y la model card recomienda Q5_K_M como mejor calidad diaria y Q4_K_M como opcion equilibrada; IQ4_XS como maximo margen para 16K-32K de contexto.
-- Opciones de despliegue: llama.cpp y su servidor (`llama-server -hf ...`), con `-ctk q8_0 -ctv q8_0 -fa on -ngl 99 --temp 0.6 --top-p 0.95` como configuracion de referencia para 8 GB de Mac. El tag `endpoints_compatible` sugiere compatibilidad con infraestructura de endpoints. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: no disponibles; el autor no publica tokens por segundo ni tiempos de generacion.
+- VRAM estimada (memoria unificada en Apple Silicon o VRAM en GPU): entre 2,5 y 3 GB para cuantizaciones de 4 bits; entre 4 y 5 GB en 8 bits; unos 7,5 GB en BF16/FP16. Estimaciones orientativas según el tamaño de pesos, no publicadas por el autor.
+- GPU recomendadas: Apple Silicon (M1 a M4 en configuraciones de 16 GB o más) para la aplicación Mference; NVIDIA RTX 3060 12 GB o superior como opción de consumo; A100/H100 como opciones de servidor.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más en cuantizaciones Q4 y Q5.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Mference (Apple Silicon); vLLM si se dispone de los pesos en safetensors no disponibles en este repositorio. El repositorio está etiquetado como compatible con endpoints.
+- Latencia y throughput: no disponibles. El autor no publica mediciones específicas para las cuantizaciones GGUF.
 
 ## Comparativa con modelos similares
 
-No se ha proporcionado informacion sobre modelos comparables, por lo que la comparativa con alternativas concretas no esta disponible. Como referencia interna de la familia, la comparativa entre cuantizaciones del mismo modelo figura en la tabla de especificaciones.
+| Modelo | Parametros | Contexto | Benchmarks destacados | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mference Pico 3.7B (este) | 5.058 M según Hub, 3.7B nominal | No disponible | HumanEval+ 81,71%, MATH-500 91,00%, MMLU-Pro 59,14% | Apache 2.0 | GGUF en HF |
+| IFM K2-Horizon 3.7B | 3.7B | No disponible | HumanEval+ 79,27%, MATH-500 89,80%, MMLU-Pro 62,29% | No disponible en la informacion | Modelo base en HF |
+| Alternativas de 3-4B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+En la información disponible solo aparece el modelo base K2-Horizon 3.7B como referencia directa. No hay datos suficientes para comparar con otros modelos de su categoría como Llama, Qwen o Gemma en esta búsqueda.
 
 ## Limitaciones y advertencias
 
-- Es un repositorio de cuantizaciones derivado de LordNeel/K2-Horizon-3.7B-Pareto; la calidad final depende del modelo base, del que no se documentan datos de entrenamiento ni evaluaciones.
-- La perplejidad empeora con la cuantizacion: IQ4_XS supone un +3,59 % respecto a BF16 y Q4_K_M un +2,13 %, lo que puede afectar tareas sensibles a precision como matematicas o codigo.
-- El contexto maximo no esta documentado oficialmente; las cifras de 8K, 16K y 32K provienen de estimaciones de memoria del autor, no de una ficha de arquitectura del modelo base.
-- Riesgo de alucinacion inherente a un modelo de este tamano, sin benchmark publico que lo acote (no hay datos de MMLU, HumanEval ni similares).
-- Idiomas soportados no disponibles: no se puede asumir un buen rendimiento en castellano.
-- No hay informacion sobre sesgos, ni sobre soporte de tool calling o agentes.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la documentacion del modelo base por si hubiera condiciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion de terceros; en produccion conviene ejecutar evaluaciones propias.
+- Los benchmarks se obtuvieron con una única ejecución por modelo sobre las mismas preguntas, por lo que la varianza puede afectar a las diferencias de 1-3 puntos.
+- En GPQA Diamond, un 40% de las respuestas de Pico y un 45% de las del modelo base alcanzaron el límite de tokens de salida, por lo que la comparación en esa prueba no es concluyente.
+- MMLU-Pro empeora 3,14 puntos respecto al modelo base, lo que indica que el ajuste puede degradar conocimiento general frente al modelo original.
+- La longitud de contexto no está documentada; no se debe asumir una ventana larga en producción.
+- No se especifican los idiomas soportados; el uso en castellano no está verificado.
+- No hay datos de sesgos, riesgos de alucinación ni evaluación de seguridad del ajuste fino.
+- El repositorio contiene pesos cuantizados, no BF16; los resultados de benchmarks corresponden al modelo en BF16 y pueden ser algo peores en GGUF.
+- Aunque la licencia es Apache 2.0, el uso debe comprobar que el modelo base (IFM/K2-Horizon-3.7B) no imponga restricciones adicionales no documentadas en este repositorio.
+- La model card indica que Pico es un ajuste de Mference que "modificó los pesos originales"; no garantiza compatibilidad con versiones futuras del modelo base.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/LordNeel/K2-Horizon-3.7B-Pareto-GGUF
-- Modelo base: https://huggingface.co/LordNeel/K2-Horizon-3.7B-Pareto
-- Matrix de importancia: K2-Horizon-3.7B-Pareto.imatrix.gguf (incluido en el repositorio GGUF)
+- Repositorio Hugging Face: https://huggingface.co/LordNeel/K2-Horizon-3.7B-Pareto-GGUF
+- Modelo base: https://huggingface.co/IFM/K2-Horizon-3.7B
+- Aplicación Mference: https://mference.app/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

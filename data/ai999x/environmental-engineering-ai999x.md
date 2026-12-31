@@ -2,105 +2,109 @@
 
 ## Resumen
 
-`environmental-engineering-ai999x` es un motor de cálculo determinista empaquetado como modelo de Hugging Face por el autor AI999X. No es un modelo de lenguaje neuronal: es un solver compilado (Rust, con build en Python puro para plataformas no x86-64) que resuelve 132 cálculos de ingeniería ambiental repartidos en 14 temáticas, devolviendo para cada uno la fórmula, los pasos intermedios, las unidades y una explicación en lenguaje natural cuando falta un dato o está fuera de rango.
+`environmental-engineering-ai999x` es un artefacto de IA de dominio especifico publicado por AI999X en Hugging Face el 1 de noviembre de 2026 (ultima actualizacion: 30 de diciembre de 2026). No es un modelo de lenguaje neuronal, sino un motor de calculo compilado orientado a resolucion de problemas de ingenieria ambiental: cubre 132 calculos repartidos en 14 topics (dispersion gaussiana de penachos y plume rise, BOD y ecuacion de Streeter-Phelps, diseno de tratamiento de aguas y aguas residuales, activated sludge, desinfeccion CT, ley de Henry y air stripping, ruido y residuos solidos), y cada calculo devuelve la formula, los pasos intermedios, las unidades y una explicacion en lenguaje llano.
 
-El paquete se distribuye en cuatro formatos: aplicación de escritorio para Windows y Linux, interfaz de línea de comandos (`environmental-engineering`), versión web y biblioteca de Python instalable vía `pip install environmental-engineering-ai999x`. Todo el cálculo se ejecuta localmente, sin conexión a red, lo que el autor presenta como garantía de "cero alucinación": al ser un motor determinista, la misma entrada produce siempre la misma salida.
+El problema que aborda es concreto: ofrecer respuestas deterministas y verificables para ejercicios de ingenieria ambiental sin depender de un LLM generativo, de forma que no haya alucinacion numerica. Todo se ejecuta en local y offline, en cuatro modalidades (aplicacion de escritorio, linea de comandos, navegador y paquete de Python), y el autor lo etiqueta explicitamente con los tags "offline" y "zero-hallucination".
 
-Es relevante para docencia, verificación de cálculos de diseño y como referencia offline en entornos de planta o campo donde no hay conectividad. El repositorio declara 4.715.520 parámetros en safetensors, cifra que corresponde al empaquetado de pesos y tablas del motor, no a una red neuronal entrenada. La licencia es Apache 2.0 y el único idioma declarado es inglés.
+Su relevancia ahora es doble. Por un lado, ilustra una familia creciente de "modelos" alojados en repositorios de HF que en realidad son paquetes de software con pesos o binarios compilados, una categoria que los desarrolladores deben saber identificar antes de asumir costes de GPU. Por otro lado, muestra un patron de diseno util para IA de dominio: motor simbolico en Rust con envoltorios multiplataforma y una interfaz de question-answering en ingles. El tamano del repositorio es de 0,1 GB y el pipeline declarado es question-answering en ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de cálculo determinista compilado (Rust) con build en Python puro; no es una red neuronal transformer |
-| Parametros totales | 4.715.520 (safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; no procesa texto libre) |
-| Tipos de cuantizacion | no disponible (no aplica; no hay pesos cuantizables) |
-| Idiomas soportados | en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (empaquetado del motor); binarios de escritorio Windows/Linux; wheel de Python |
+| Arquitectura | Motor de calculo compilado (Rust) con envoltorios; no es una red neuronal transformer (no disponible: detalle de arquitectura interna) |
+| Parametros totales | No disponible; el recuento de parametros del repo esta sin verificar y no debe inferirse tamano de pesos de el |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (no hay cuantizacion de pesos; el paquete se distribuye como binario compilado y build pure-Python para macOS/ARM) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | No disponible; distribucion mediante ZIP/TAR.GZ (windows-x86_64, linux-x86_64), paquete `pip install environmental-engineering-ai999x` y version web |
+
+Metadatos adicionales: ID `AI999X/environmental-engineering-ai999x`; libreria `environmental-engineering-ai999x`; pipeline `question-answering`; descargas 50; likes 0; tamano del repo 0,1 GB; creado el 2026-11-01; actualizado el 2026-12-30.
 
 ## Arquitectura y entrenamiento
 
-No hay entrenamiento en el sentido habitual. El modelo es un solver determinista que implementa 132 cálculos de ingeniería ambiental agrupados en 14 temas: dispersión gaussiana de penacho y elevación de penacho (Briggs), BOD y curva de oxígeno de Streeter-Phelps, diseño de tratamiento de agua y aguas residuales, fangos activados (modelo Lawrence-McCarty en mezcla completa), desinfección por CT, ley de Henry y arrastre con aire en torre empaquetada, ruido (suma de niveles en decibelios) y residuos sólidos (reducción de sólidos volátiles por Van Kleeck, proyección logística de población, entre otros).
+El artefacto se describe en la model card como "one compiled engine, four ways to use it". El nucleo es un motor de calculo escrito en Rust que implementa 132 funciones de ingenieria ambiental en 14 topics, cada una con formula, pasos de resolucion y comprobacion de unidades. No se documenta entrenamiento con tokens ni ajuste fino: no hay dataset de entrenamiento en el sentido habitual de un LLM, sino una coleccion de algoritmos deterministas que devuelven un resultado numerico exacto o un mensaje explicativo ("a plain reason instead of a number") cuando falta una entrada o esta fuera de rango.
 
-Cada cálculo devuelve fórmula, pasos y unidades, y cuando una entrada falta o queda fuera de rango devuelve una razón en lenguaje natural en lugar de un número. El motor es el mismo en las cuatro interfaces (escritorio, CLI, web y Python), de modo que la respuesta es idéntica en todas las plataformas soportadas. La distribución incluye binarios precompilados para Windows y Linux x86-64 y una build en Python puro para macOS y ARM que, según el autor, produce las mismas respuestas.
+La innovacion tecnica es la de un solucionador simbolico y no probabilistico: la salida no varia entre ejecuciones ni plataformas, y el propio model-index declara que la precision es "identical on every platform" entre Windows y Linux con Python 3.10-3.14. El motor se expone a traves de una interfaz de question-answering en ingles, con escenas y graficos generados a partir del resultado calculado en la aplicacion de escritorio. No se documentan innovaciones de arquitectura neuronal (ni decodificacion especulativa, ni attention lineal) porque no aplican a este tipo de artefacto.
 
 ## Capacidades
 
-- Resolución paso a paso de 132 cálculos de ingeniería ambiental en 14 temáticas, con fórmula, sustitución, unidades y resultado.
-- Dispersión atmosférica: modelo gaussiano de penacho y elevación de penacho de Briggs (atmósfera neutra o inestable), con altura efectiva de chimenea.
-- Calidad de agua: curva de déficit de oxígeno y oxígeno disuelto de Streeter-Phelps en función del tiempo de viaje, DBO.
-- Tratamiento de aguas residuales: fangos activados en mezcla completa según Lawrence-McCarty (sustrato y biomasa efluentes), reducción de sólidos volátiles en digestión (Van Kleeck).
-- Desinfección: cálculo de CT (concentración por tiempo de contacto).
-- Transferencia gas-líquido: ley de Henry y arrastre con aire en torre empaquetada (factor de arrastre, unidades de transferencia y altura).
-- Ruido: suma de niveles sonoros en decibelios.
-- Residuos sólidos y planificación: proyección de población por método logístico a partir de tres censos.
-- Modo docente: explicación del razonamiento cuando falta una entrada o está fuera de rango, en lugar de un resultado numérico.
-- Ejecución 100 % offline, sin llamadas a servicios externos.
-- Cuatro interfaces: aplicación de escritorio (Windows, Linux), CLI, navegador y API de Python.
+- Resolucion paso a paso de 132 calculos en 14 topics de ingenieria ambiental: dispersion gaussiana de contaminantes y plume rise (Briggs), BOD y curva de oxigeno disuelto de Streeter-Phelps, diseno de tratamiento de aguas y aguas residuales, activated sludge (Lawrence-McCarty), desinfeccion CT, ley de Henry y air stripping en torre empaquetada, ruido, residuos solidos y proyeccion de poblacion por metodo logistico.
+- Devolucion de la formula, los pasos intermedios y las unidades de cada calculo, no solo el numero final.
+- Comportamiento defensivo: cuando falta una entrada o esta fuera de rango devuelve una razon explicada en lenguaje llano en lugar de un valor numerico.
+- Ejecucion completamente local y offline, sin llamadas a API.
+- Cuatro interfaces equivalentes: aplicacion de escritorio (Windows y Linux), CLI `environmental-engineering`, version web en el navegador y paquete de Python (3.10+).
+- Representacion visual en la app de escritorio: escenas y graficos derivados del resultado (por ejemplo, deficit de oxigeno y oxigeno disuelto frente al tiempo de viaje, o altura efectiva de chimenea).
+- No soporta tool calling, agentes, razonamiento multi-step generativo, vision, audio ni generacion de texto libre; la etiqueta `inference: false` en la model card confirma que no requiere un runtime de inferencia neuronal.
 
 ## Casos de uso
 
-- Docencia de ingeniería ambiental: el alumnado introduce los datos de un problema de dispersión gaussiana o de Streeter-Phelps y obtiene la fórmula, los pasos y las unidades, lo que permite corregir el procedimiento y no solo el resultado final.
-- Verificación de cálculos de diseño en planta: un ingeniero comprueba a mano un cálculo de fangos activados (Lawrence-McCarty) o de reducción de sólidos volátiles antes de firmar una memoria, con la ventaja de que el motor es determinista y repetible.
-- Trabajo de campo sin conectividad: al ejecutarse íntegramente offline en escritorio o CLI, es utilizable en una planta de tratamiento o en una estación de muestreo sin acceso a red.
-- Automatización de hojas de cálculo en Python: la instalación vía `pip` permite invocar los cálculos desde scripts y pipelines de validación, por ejemplo para generar tablas de resultados a partir de parámetros de entrada en lote.
-- Formación interna y apoyo a oposiciones: el modo de explicación paso a paso sirve como material de autoestudio para temarios de tratamiento de agua, residuos y contaminación atmosférica.
-- Prevención de errores de unidades: al devolver las unidades junto a cada paso, ayuda a detectar incoherencias dimensionales en cálculos de arrastre con aire o de desinfección CT antes de que lleguen a un informe.
-- Referencia rápida en evaluación ambiental: consulta puntual de la altura efectiva de chimenea por Briggs o de la suma de niveles de ruido en decibelios durante una revisión preliminar.
+- Docencia y resolucion de ejercicios ("homework help"): el motor devuelve formula, pasos y unidades para cada problema, lo que permite al estudiante verificar su trabajo en lugar de copiar un resultado. La etiqueta explicita `homework-help` y la ausencia de alucinacion numerica lo hacen adecuado para evaluacion formativa.
+- Comprobacion rapida de diseno en preingenieria: para un caudal y una carga de BOD dados, obtener el deficit de oxigeno maximo y el perfil de oxigeno disuelto con Streeter-Phelps antes de dimensionar una depuradora.
+- Estimacion de impacto atmosferico en la fase de anteproyecto: calcular plume rise con Briggs y la concentracion en el receptor mediante un modelo de dispersion gaussiana para una chimenea, como primera aproximacion frente a un modelo reglamentario.
+- Dimensionado preliminar de torres de air stripping: obtener el factor de stripping, el numero de unidades de transferencia y la altura empaquetada para la eliminacion de compuestos volatiles, usando la ley de Henry.
+- Diseno de activated sludge de mezcla completa: estimar sustrato efluente y biomasa con Lawrence-McCarty para comparar configuraciones antes de modelar con simuladores mas pesados.
+- Evaluacion audiovisual de ruido: sumar niveles en decibelios y calcular atenuacion con las capacidades de `noise` y `noise-and-solid-waste` para conformar una declaracion de impacto o un estudio de ruido preliminar.
+- Evaluacion de desinfeccion: comprobar el cumplimiento de un objetivo CT dado un caudal y una concentracion de desinfectante disponible.
+- Automatizacion de informes tecnicos: integrar el paquete de Python en scripts que calculen, redacten y archiven resultados con trazabilidad completa de unidades y pasos, en equipos de Ingenieria del agua o de medio ambiente.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden del `model-index` declarado por el autor y no están verificados de forma independiente.
+Los unicos datos disponibles son los declarados por el autor en el `model-index` de la model card. No se han publicado resultados de benchmarks en la informacion disponible mas alla de la siguiente tabla.
 
-| Tarea | Conjunto de evaluación | Métrica | Valor |
-|---|---|---|---|
-| Question answering de ingeniería ambiental | Golden answers (927 preguntas documentadas, Windows + Linux, Python 3.10-3.14) | Accuracy ("idéntica en todas las plataformas") | 1,0 (no verificado) |
+| Tarea | Dataset | Metrica | Valor | Verificado | Nota del autor |
+|---|---|---|---|---|---|
+| Environmental engineering question answering | Golden answers (927 documented questions, Windows + Linux Python 3.10-3.14) | accuracy | 1.0 | No | "identical on every platform" |
 
-No se han publicado en la información disponible resultados frente a MMLU, HumanEval, GSM8K ni otros benchmarks estándar de modelos de lenguaje, lo cual es coherente con la naturaleza del artefacto: no es un modelo generativo de texto libre.
+Advertencia: el valor de 1.0 proviene del conjunto "Golden answers" del propio autor, con `verified: false`. Es una evaluacion de regresion interna, no un benchmark independiente, y no es comparable con MMLU, HumanEval u otros benchmarks de LLM.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica. No hay inferencia neuronal; el motor es un binario compilado y no requiere GPU.
-- GPU recomendadas: ninguna. Funciona en CPU.
-- Compatibilidad con GPU de consumo: no aplica.
-- Plataformas: Windows y Linux x86-64 con binarios precompilados; macOS y ARM mediante build en Python puro.
-- Python: 3.10 o superior para la instalación vía `pip`.
-- Despliegue: aplicación de escritorio, CLI (`environmental-engineering`), navegador y biblioteca de Python. No se contemplan vLLM, llama.cpp, Ollama ni TGI, ya que no hay pesos de red neuronal que servir.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser cálculo determinista local, la latencia depende del cálculo concreto y no de un proceso de decodificación.
+- No requiere GPU: el artefacto es un motor compilado, no un modelo neuronal, y se ejecuta en CPU.
+- Tamano del repositorio: 0,1 GB, lo que da una cota superior razonable de espacio en disco para los binarios distribuidos.
+- Sistemas soportados: Windows y Linux (x86-64) con el motor compilado; macOS y ARM mediante el build pure-Python con las mismas respuestas; Python 3.10 a 3.14 para el paquete `pip`.
+- Cabe en cualquier portatil o en un contenedor de laboratorio; no hay requisito de VRAM.
+- Despliegue: aplicacion de escritorio, CLI, version web y libreria de Python. No aplica vLLM, llama.cpp, Ollama ni TGI, y la model card indica `inference: false`.
+- Latencia y throughput: no disponibles. Al tratarse de calculos deterministicos sobre formulaciones analiticas, el coste esperado es de milisegundos, pero el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| environmental-engineering-ai999x | Motor de cálculo determinista | 4.715.520 (empaquetado) | no aplica | Apache 2.0 | Hugging Face, escritorio, CLI, web, pip |
-| Modelos LLM de propósito general (p. ej. familia Llama, Qwen, Mistral) | Transformer generativo | Miles de millones | Decenas de miles de tokens | Variables | Hugging Face y múltiples proveedores |
-| Hojas de cálculo y software de cálculo de ingeniería (p. ej. EPA SWMM, EPANET) | Herramientas de simulación específicas | no aplica | no aplica | Variables | Distribución propia |
+| Criterio | environmental-engineering-ai999x | LLM generalista para ejercicios de ingenieria | Simulador de dispersion/depuracion reglamentario |
+|---|---|---|---|
+| Tipo | Motor de calculo compilado en Rust | Modelo de lenguaje transformer | Software tecnico especializado |
+| Parametros | No disponibles (no es neuronal) | Miles de millones (depende del modelo) | No aplica |
+| Contexto | No disponible | Tipicamente 8k-128k tokens | No aplica |
+| Precision numerica | Determinista; recomputa cada ejecucion | Probabilistica; puede alucinar cifras | Determinista |
+| Cobertura | 132 calculos en 14 topics de ingenieria ambiental | Amplia pero sin garantia de correccion | Muy alta en un unico ambito reglamentario |
+| Licencia | Apache-2.0 | Variable (MIT, Llama, Apache-2.0, etc.) | Licencia comercial |
+| Ejecucion | Local y offline | Requiere GPU o servicio en la nube | Local |
+| Disponibilidad | Hugging Face, GitHub, pip y web | Amplia | Restringida a canal comercial |
 
-La comparación con LLM de propósito general no es directa: un LLM puede redactar la explicación de un cálculo pero no garantiza el resultado numérico, mientras que este motor garantiza el resultado pero no cubre texto libre ni razonamiento abierto. Frente a software de simulación como SWMM o EPANET, el alcance es más limitado (132 cálculos puntuales, no simulación dinámica de redes), pero la interfaz es más simple y unificada.
+No se dispone de comparativa con benchmarks independientes ni de resultados de modelos alternativos en la informacion proporcionada; cualquier comparacion distinta de las anteriores seria no disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre, no mantiene conversaciones abiertas ni responde preguntas fuera de los 132 cálculos implementados.
-- Cobertura cerrada: solo cubre las 14 temáticas y 132 cálculos documentados; cualquier problema fuera de ese catálogo no obtiene respuesta.
-- Idioma: únicamente inglés declarado; no hay soporte documentado de castellano.
-- El resultado de accuracy 1,0 del `model-index` está marcado como no verificado y procede del propio autor; conviene tratarlo como una comprobación de reproducibilidad entre plataformas, no como una evaluación independiente frente a un conjunto de referencia externo.
-- Riesgo de error de entrada: al ser determinista, un dato mal introducido produce un resultado coherente pero incorrecto; la validación de rangos mitiga pero no elimina este riesgo.
-- No sustituye la revisión de un ingeniero titulado ni la normativa aplicable en cada jurisdicción; los cálculos son de referencia y deben contrastarse con la reglamentación local.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero no hay garantía explícita de idoneidad para producción en la información disponible.
-- El tamaño del repositorio es de 0,0 GB según los metadatos, lo que sugiere que los binarios se distribuyen fuera del repo (GitHub Releases), no como pesos en Hugging Face.
+- Cobertura acotada: 132 calculos en 14 topics. No es un asistente generalista ni un recurso para consultas fuera de ese catalogo.
+- Idioma unico: solo ingles (`en`). No hay soporte documentado de castellano, por lo que las entradas deben formularse en ingles.
+- No genera texto libre, no soporta tool calling ni razonamiento multi-step generativo; si se necesita conversacion natural, hay que envolverlo con otro sistema.
+- Evaluacion no independiente: el 1,0 de accuracy procede de un conjunto "Golden answers" de 927 preguntas definido por el autor y marcado como `verified: false`; no debe presentarse como rendimiento externo validado.
+- Riesgo de sesgo de calibracion: las formulas son las habituales de manual, pero las constantes cineticas o meteorologicas introducidas por el usuario son responsabilidad de este; una entrada fisicamente plausible pero mal elegida produce un resultado erroneo sin aviso adicional.
+- No es un modelo reglamentario: los resultados son orientativos y no sustituyen a los modelos exigidos por la normativa (por ejemplo, modelos gaussianos aprobados para autorizacion de emisiones). Conviene citar la version usada en la documentacion tecnica.
+- Licencia Apache-2.0 permisiva para uso comercial, pero debe conservarse el aviso de licencia y atribucion correspondiente.
+- El recuento de parametros del repo esta sin verificar; no debe usarse para inferir tamano de pesos ni requisitos de VRAM.
+- La model card multicontenido de la informacion disponible aparece truncada, por lo que la descripcion completa de las 14 topics puede no estar integra en esta ficha.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AI999X/environmental-engineering-ai999x
-- Página del modelo con demo en navegador: https://www.ai999x.com/models/environmental-engineering-ai999x/
-- Capacidades interactivas: https://www.ai999x.com/models/environmental-engineering-ai999x/#capabilities
-- Aplicación de escritorio Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-environmental-engineering-1.6.7-windows-x86_64.zip
-- Aplicación de escritorio Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-environmental-engineering-1.6.7-linux-x86_64.tar.gz
-- CLI Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-windows-x86_64.zip
-- CLI Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-linux-x86_64.tar.gz
-- Repositorio de escritorio: https://github.com/AI999X/ai999x-desktop
-- Clip de demostración (MP4): https://www.ai999x.com/?ax_shot=environmental-engineering-ai999x/clip.mp4
-- Instalación Python: `pip install environmental-engineering-ai999x`
+- Pagina del modelo en Hugging Face: https://huggingface.co/AI999X/environmental-engineering-ai999x
+- Pagina del producto y demo en navegador: https://www.ai999x.com/models/environmental-engineering-ai999x/
+- Capacidades detalladas (anchors por calculo): https://www.ai999x.com/models/environmental-engineering-ai999x/#capabilities
+- Aplicacion de escritorio para Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-environmental-engineering-1.6.8-windows-x86_64.zip
+- Aplicacion de escritorio para Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-environmental-engineering-1.6.8-linux-x86_64.tar.gz
+- Linea de comandos para Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-windows-x86_64.zip
+- Linea de comandos para Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-linux-x86_64.tar.gz
+- Repositorio de escritorio y CLI: https://github.com/AI999X/ai999x-desktop
+- Video demostrativo: https://www.ai999x.com/?ax_shot=environmental-engineering-ai999x/clip.mp4
+- Instalacion via Python: `pip install environmental-engineering-ai999x`

@@ -2,47 +2,53 @@
 
 ## Resumen
 
-Gamma_Inert_8B es un modelo publicado en Hugging Face por el usuario u organizacion GammaLabs bajo el identificador `GammaLabs/Gamma_Inert_8B`. Por el nombre se infiere que se trata de un modelo de 8.000 millones de parametros, aunque la model card no aporta ninguna confirmacion explicita sobre arquitectura, tamano real ni proceso de entrenamiento. El repositorio fue creado y actualizado el 16 de diciembre de 2026 y, en el momento de la consulta, registra 0 descargas y 0 likes.
+Gamma Inert 8B (denominado "Gamma Inert 9B" en la model card) es un modelo de razonamiento de pesos abiertos desarrollado por GammaLabs y publicado en Hugging Face bajo licencia Apache 2.0. Segun la informacion del autor, se trata de un modelo denso de aproximadamente 9.000 millones de parametros con una arquitectura hibrida y una ventana de contexto de 262.000 tokens, disenado explicitamente para su despliegue local en GPU de escritorio sin depender de APIs en la nube.
 
-La informacion disponible es minima: unicamente la licencia Apache 2.0, la etiqueta de region `us` y la ausencia de pipeline declarado. No hay descripcion funcional, datos de entrenamiento, idiomas soportados ni resultados de evaluacion. Por tanto, esta ficha documenta lo que se puede verificar y marca explicitamente como "no disponible" todo aquello que el autor no ha publicado.
+Su propuesta de valor es cubrir el nicho de modelos de razonamiento verificable que quepan en VRAM de consumo: el modelo esta dimensionado en torno a los limites de memoria de GPU de escritorio, priorizando el rendimiento en tareas de razonamiento de multiples pasos y en documentos largos (codigo, informes extensos) frente a modelos de mayor tamano que exigen infraestructura de servidor.
 
-Su relevancia actual es limitada: se trata de un repositorio sin adopcion publica ni documentacion tecnica, por lo que no es posible recomendarlo para produccion ni para evaluacion comparativa sin informacion adicional del autor.
+La relevancia actual del modelo es limitada por su estado de desarrollo: la model card indica "In Training" y la ficha de Hugging Face registra 0 descargas y 0 likes en la fecha de consulta (31 de diciembre de 2026), por lo que los pesos pueden no estar disponibles o no ser funcionales todavia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere 8B, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Arquitectura | Transformer hibrida (descripcion del autor); detalles internos no disponibles |
+| Parametros totales | 9,0B (modelo denso) |
+| Parametros activos | no disponible (no es MoE segun la model card) |
+| Longitud de contexto | 262K tokens |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | no disponible |
+
+Nota: el identificador del repositorio indica "8B" mientras que la model card indica "9B" y "9.0B (Dense)". No se especifica cual es la cifra exacta de parametros.
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo. No se indica si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un SSM. Tampoco se especifica el numero de capas, dimensiones de atencion, tipo de tokenizador ni si emplea atencion lineal o decodificacion especulativa.
+El autor describe una arquitectura hibrida de 9,0B parametros de tipo denso, orientada a GPU de escritorio, con una ventana de contexto extendida de 262.000 tokens pensada para documentos largos, bases de codigo y trazas de razonamiento de multiples pasos. No se proporcionan detalles sobre la composicion interna de la arquitectura (por ejemplo, la combinacion de capas de atencion con otro tipo de mecanismo), ni sobre la dimension de embeddings, numero de capas o de cabezas de atencion.
 
-No hay informacion sobre el corpus de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o instruction tuning. El unico metadato tecnico verificable es la licencia Apache 2.0 y la etiqueta de region `us` en los tags del repositorio.
+Tampoco hay informacion sobre datos de entrenamiento: no se indica el numero de tokens, la composicion del dataset, el uso de tecnicas de alineacion como RLHF, DPO o RLAIF, ni innovaciones tecnicas concretas mas alla de la mencion generica a un razonamiento "verificable" y "transparente" paso a paso. El modelo figura como "In Training", por lo que ni la arquitectura final ni el proceso de entrenamiento pueden considerarse cerrados.
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- No hay confirmacion de soporte de generacion de texto, razonamiento, codigo o matematicas.
-- No hay confirmacion de soporte de tool calling ni function calling.
-- No hay confirmacion de capacidades de agente o razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking mode, vision, audio).
+- Generacion de texto y razonamiento de multiples pasos, segun la model card orientado a un razonamiento "verificable" y transparente.
+- Razonamiento sobre contexto largo gracias a una ventana de 262K tokens, pensada para documentos extensos, bases de codigo y cadenas de razonamiento largas.
+- Procesamiento de codigo y bases de codigo como caso de uso mencionado por el autor (sin metricas que lo respalden).
+- Despliegue local y privado: el modelo se presenta para ejecucion en GPU de escritorio sin API en la nube ni envio de datos al exterior.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes: no disponible.
+- Capacidades multilingues: no disponibles (el campo de idiomas del repositorio no esta informado).
+- Capacidades especiales (modo de pensamiento, vision, audio): no disponibles.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre las capacidades del modelo. Cualquier escenario que se planteara (atencion al cliente, generacion de codigo, analisis documental, agentes, etc.) seria especulativo, ya que la model card no confirma ni la tarea para la que fue entrenado ni el pipeline de inferencia.
-
-- Evaluacion interna de modelos: solo si el equipo dispone de acceso al autor o de documentacion adicional no publicada en el repositorio.
-- Uso experimental en investigacion: unicamente tras verificar manualmente los pesos y la arquitectura del checkpoint.
-- Integracion en produccion: no recomendada con la informacion disponible.
+- Razonamiento sobre documentos extensos en local: con 262K tokens de contexto, el modelo podria resumir o responder preguntas sobre informes tecnicos o contratos de cientos de paginas sin salir del puesto de trabajo, lo que encaja con su propuesta de privacidad.
+- Analisis de bases de codigo de gran tamano: el contexto de 262K tokens permite integrar varios archivos o un repositorio completo en una sola peticion para tareas de navegacion de codigo, explicacion de modulos o generacion de documentacion.
+- Asistente de desarrollo integrado en el IDE: por su tamano (9,0B) y su orientacion a GPU de escritorio, puede desplegarse en la maquina del desarrollador para autocompletado, revision de cambios o explicacion de codigo sin depender de servicios externos.
+- Resolucion de problemas matematicos y logicos paso a paso: la orientacion a razonamiento verificable sugiere uso en escenarios donde se necesita inspeccionar la cadena de razonamiento (tutoria, auditoria de calculos).
+- Prototipado de agentes multi-paso en local: aunque no se documenta soporte explicito de tool calling, el contexto largo permite mantener historiales de interaccion extensos en experimentos de agentes ejecutados en estaciones de trabajo.
+- Procesos con requisitos de confidencialidad: despliegue on-premise para analisis de documentacion sensible (juridica, medica, financiera) donde no se permite enviar datos a APIs de terceros, siempre que la licencia Apache 2.0 y la madurez del modelo lo permitan.
+- Evaluacion e investigacion de tecnicas de contexto largo: como modelo abierto de 9,0B con 262K de contexto, es un candidato para experimentos academicos de retrieval en contexto largo y atencion eficiente, una vez publicados los pesos.
 
 ## Benchmarks y rendimiento
 
@@ -50,26 +56,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Si el modelo tuviera efectivamente 8.000 millones de parametros, una estimacion orientativa en FP16 seria de unos 16 GB de VRAM, y en cuantizacion de 4 bits de aproximadamente 5-6 GB, pero estos calculos son hipoteticos y no estan confirmados por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible, ya que no se especifica el formato de pesos.
+- VRAM estimada para inferencia: no disponible como dato oficial. Como referencia tecnica general para un modelo denso de ~9B, caben estimaciones orientativas: en FP16/BF16 requeriria del orden de 18-20 GB de VRAM (pesos mas cache KV para contexto largo), en cuantizacion de 8 bits unos 10-12 GB y en 4 bits unos 6-8 GB, siempre con la salvedad de que la cache KV para 262K tokens puede anadir una demanda de memoria muy significativa que no se especifica.
+- GPU recomendadas: no disponible. El autor indica unicamente "Desktop GPUs" como hardware objetivo.
+- Cabe en GPU de consumo: el posicionamiento del autor es explicitamente si, pero no se indican modelos concretos ni cuantizaciones verificadas.
+- Opciones de despliegue: no disponible; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y el estado "In Training" y la ausencia de formato de pesos declarado impiden confirmar compatibilidad.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables porque la informacion del repositorio no permite establecer la categoria, el tamano confirmado ni las capacidades del modelo.
+No se dispone de datos de rendimiento del modelo que permitan una comparativa cuantitativa. A modo de referencia estructural (sin datos de benchmarks del modelo), se listan alternativas de tamano y ventana de contexto comparables:
+
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Gamma Inert 8B/9B | 9,0B (denso) | 262K | Apache 2.0 | In Training, 0 descargas |
+| Qwen2.5 7B | 7,6B | 128K | Apache 2.0 | Disponible |
+| Llama 3.1 8B | 8,0B | 128K | Llama 3.1 Community | Disponible |
+| Mistral 7B v0.3 | 7,2B | 32K | Apache 2.0 | Disponible |
+
+La unica ventaja declarada de Gamma Inert frente a estas alternativas es el contexto de 262K tokens; el resto de comparaciones (calidad, cuantizacion, soporte de tool calling, ecosistema de despliegue) no puede evaluarse por falta de datos.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no hay descripcion de arquitectura, datos de entrenamiento ni evaluaciones.
-- Riesgo de alucinacion: no evaluable con la informacion disponible.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero al no haber documentacion sobre el origen de los datos de entrenamiento no se puede verificar el cumplimiento de licencias de terceros.
-- Caveat para produccion: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado, lo que impide validar su funcionamiento sin inspeccion manual de los pesos.
-- El nombre del modelo sugiere 8B, pero este dato no esta confirmado por el autor.
+- Estado "In Training": el modelo no esta finalizado; los pesos pueden no estar publicados, ser incompletos o cambiar sin aviso.
+- Sin adopcion ni verificacion externa: 0 descargas y 0 likes en Hugging Face a 31 de diciembre de 2026; no existen evaluaciones independientes.
+- Discrepancia entre el nombre del repositorio ("8B") y la model card ("9B" / "9,0B"), lo que introduce ambiguedad sobre el tamano real.
+- Sin informacion sobre idiomas soportados, cuantizaciones ni formato de pesos, lo que impide planificar el despliegue.
+- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad ni de razonamiento verificado; la afirmacion de "verifiable reasoning" no viene acompanada de evidencia.
+- Sesgos conocidos: no disponibles; no hay documentacion sobre datos de entrenamiento ni sobre evaluaciones de sesgo o toxicidad.
+- El contexto de 262K tokens, si se usa completo, implica un consumo de memoria y un coste computacional de atencion elevados, incompatibles con muchas GPU de consumo sin tecnicas adicionales no documentadas.
+- Licencia Apache 2.0: permisiva para uso comercial, pero sujeta a las obligaciones habituales de atribucion; al ser un modelo en entrenamiento, las condiciones podrian cambiar antes de la version final (la informacion disponible no indica un cambio previsto).
+- Uso en produccion desaconsejado en el estado actual por la falta de benchmarks, de documentacion tecnica y de compatibilidad declarada con frameworks de inferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/GammaLabs/Gamma_Inert_8B
+- No se han encontrado otros enlaces (paper, blog, repositorio de codigo, demo) en la informacion disponible.

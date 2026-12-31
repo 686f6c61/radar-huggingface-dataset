@@ -1,103 +1,90 @@
 # JackHsieh/Qwen3-4B.gpnp-rl.consumer-4B-base-gpnp-kvtt-iid160M-sans256.heldout256.lr3e-7-kl0.step-2176
 
 ## Resumen
+Este repositorio contiene un fine-tuning por refuerzo (RL) de Qwen3-4B publicado por Jack Hsieh como parte del proyecto TRIP ("Thoughtful Prediction for Data-Efficient Pretraining", arXiv:2612.05253). No es un asistente conversacional al uso: es un "thinker" entrenado para generar pensamientos intermedios que ayuden a un predictor de 160M de tokens (el rewarder del sistema) a predecir los siguientes 8 tokens de documentos científicos de estadística y machine learning (statML-arxiv). El modelo se usa en el ajuste de 160M tokens descrito en la sección 5.2 del artículo.
 
-Qwen3-4B.gpnp-rl.consumer-4B-base-gpnp-kvtt-iid160M-sans256.heldout256.lr3e-7-kl0.step-2176 es un ajuste por aprendizaje por refuerzo (RL) del modelo Qwen/Qwen3-4B de Alibaba, publicado por el usuario JackHsieh. El modelo no es un asistente conversacional al uso: ha sido entrenado especificamente como generador de notas de contexto (denominadas "thought" en la model card) que resumen de forma generica que contenido es probable que aparezca a continuacion de un prefijo de documento. El objetivo es producir una nota corta que maximice la verosimilitud del sufijo real del documento bajo un modelo evaluador congelado.
+La arquitectura subyacente es la de Qwen3-4B (transformer denso, 4.022.468.096 parámetros), sobre la que se aplicó RL on-policy durante 2.176 pasos con un prompt específico (`general-paragraph-nothink-prefill.jinja`) y decodificación sin modo thinking, con temperatura 1.0 y top-p 1.0. El resultado es una mejora modesta pero medible en la pérdida de validación del predictor asociado: de 1,2254 a 1,2229 nats por token en todos los fragmentos.
 
-El checkpoint publicado corresponde al mejor paso de validacion (paso 2176) de una tirada de RL de 2560 pasos ejecutada sobre 8 GPU H100 de 80 GB en Nebius. La arquitectura subyacente es la de Qwen3-4B (transformer denso de 4.022.468.096 parametros), y el ajuste se realizo con el algoritmo CISPO, muestreo RLOO con 8 muestras por prompt y una penalizacion lineal de longitud. No se trata de un modelo para uso general, sino de un componente especializado dentro de un pipeline de generacion de notas.
-
-La relevancia de esta publicacion es metodologica: documenta de forma muy detallada el proceso de RL, la linea de ejecucion (con varias reanudaciones desde checkpoints intermedios), la metrica de validacion y las plantillas de chat especificas necesarias para usar el modelo correctamente. Es un ejemplo util para investigadores que quieran reproducir tecnicas de RL sobre modelos pequenos con recompensas basadas en verosimilitud condicional.
+Es relevante ahora porque documenta una técnica poco habitual (entrenar por RL a un modelo grande para que sirva como "profesor" de un predictor de contexto ampliado y bajo coste computacional) y porque expone de forma completamente reproducible los hiperparámetros, el prompt y los datos exactos empleados, algo poco frecuente en experimentos de RL sobre LLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-4B) |
+| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-4B) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-4B) |
-| Tipos de cuantizacion | pesos en fp32 en el repo; servible en bf16 con vLLM; no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (fp32) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen3-4B); generacion maxima de 2.560 tokens durante el RL |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (libreria transformers) |
+| Tamano del repositorio | 16,1 GB |
 | Modelo base | Qwen/Qwen3-4B |
-| Tamano del repo | 16,1 GB |
-| Paso de RL | 2176 (de 2560) |
-| Algoritmo de RL | CISPO con muestreo RLOO |
-| Hardware de entrenamiento | 8 x H100 80 GB (Nebius) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3-4B, un transformer denso de 4.022 millones de parámetros, y se somete a RL on-policy para reescribir el contenido de los pensamientos generados de forma que el predictor "warmstart" de 160M de tokens (TRIP.warmstart.predictor.Qwen3-4B-Base.160M.statML-arxiv) prediga mejor los siguientes 8 tokens. El esquema de RL es RLOO con 8 muestras por prompt, 64 prompts por paso, sin normalización por desviación estándar, sin normalización por longitud y sin penalización KL, con weight decay de 0,01 y tasa de aprendizaje de 3e-7. Se aplicó una penalización por longitud de 0 hasta 512 tokens por debajo del máximo de generación y que crece linealmente hasta 0,1 en el máximo.
 
-El modelo parte de Qwen3-4B, un transformer denso de 4.022 millones de parametros, y se somete a un proceso de RL sin KL (kl=0) con tasa de aprendizaje 3e-7. Cada prompt de RL es un prefijo de documento; el modelo debe escribir una nota de parrafo general sobre lo que viene a continuacion, con el modo de razonamiento desactivado. La nota se puntua mediante un evaluador congelado (JackHsieh/TRIP.warmstart.predictor.Qwen3-4B-Base.160M.statML-arxiv) que calcula la log-probabilidad por token del sufijo real del documento condicionada a la nota y al prefijo. El evaluador fue entrenado con ajuste continuo sobre 160M tokens de statML-arxiv y ve las notas envueltas en etiquetas de tipo note con claves KEY y THOUGHT.
-
-El algoritmo de RL combina muestreo RLOO con 8 muestras por prompt, 64 prompts por paso, temperatura 1 y top_p 1, con parada por EOS y un limite de 2560 tokens. La recompensa es la recompensa por token menos una penalizacion lineal de longitud que va de 0 a 2048 tokens hasta 0,1 a 2560 tokens. La perdida es CISPO. Los datos de RL son 256 documentos que el evaluador nunca vio (train[38656:38912]), usando todos los fragmentos con stride 1. La validacion se realiza sobre una rejilla iid de 20M tokens de test con stride 32 (72.960 prompts, 1 muestra por prompt). La metrica es la log-probabilidad media por token del sufijo antes de la penalizacion de longitud: el modelo base (paso 0) obtiene -1,20972 y este checkpoint (paso 2176) obtiene -1,206679; con penalizacion de longitud, -1,206716. La mejora es por tanto muy pequena en terminos absolutos.
-
-La linea de ejecucion tuvo varias reanudaciones: los pasos 0-895 provienen de la tirada e5v0d4ht (que fallo al guardar el paso 896), los pasos 833-1536 de una reanudacion completa desde el paso 832 (vx7zd5bl), los pasos 1537-1626 de una reanudacion desde el paso 1536 (2hquxgzd) detenida y reiniciada desde el paso 1600, y los pasos 1601-2560 de esa reanudacion (xqw9ry4z). Las longitudes de completado en la rejilla de validacion del paso 2176 tienen media 702, desviacion tipica 132 y minimo 349; solo el 0,037% de las completaciones alcanzan el limite de 2560 tokens.
+Los datos de entrenamiento corresponden a `train[38656:38912]` del dataset statML-arxiv.train-160M.test-20M, es decir, 256 documentos de estadística y ML de arXiv. La inferencia durante el RL usa el prompt `general-paragraph-nothink-prefill.jinja`, con thinking desactivado, temperatura 1,0, top-p 1,0 y una longitud máxima de generación de 2.560 tokens. El resultado de validación es un NLL de 1,2229 nats por token (frente a 1,2254 antes del RL), con una mejora equivalente en la vista de fragmentos submuestreados (1,2067 frente a 1,2097). La innovación clave no está en la arquitectura, sino en el uso del LLM como generador de pensamientos optimizado por RL contra la pérdida de un predictor de largo alcance, lo que conecta con la línea de "thoughtful prediction" para pretraining eficiente en datos.
 
 ## Capacidades
-
-- Generacion de notas de contexto ("thought") sobre un prefijo de documento, con el modo de razonamiento desactivado.
-- Generacion de texto autoregresiva estandar heredada de Qwen3-4B, aunque el ajuste RL la especializa hacia la tarea de notas.
-- Produccion de completaciones que continuan el prefijo "The text" impuesto por la plantilla de chat de entrenamiento.
-- No se documenta soporte de tool calling ni function calling en la informacion proporcionada.
-- No se documenta soporte de agentes ni razonamiento multi-paso en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- No se documentan capacidades de vision ni audio.
+- Generacion de texto y de "pensamientos" intermedios como cadena de razonamiento orientada a la prediccion de los siguientes 8 tokens.
+- Uso como thinker dentro del pipeline TRIP, emparejado con el predictor rewarder de 160M de tokens.
+- Inferencia en transformers y compatibilidad con TGI (text-generation-inference) y endpoints compatibles.
+- Soporte base de Qwen3 para generacion de codigo, matematicas y razonamiento general, aunque no se ha evaluado en esta variante.
+- Multilingue: la model card declara solo ingles.
+- Modo thinking: el RL se realizo con thinking desactivado; no hay evidencia de que el modo thinking este optimizado para esta tarea.
 
 ## Casos de uso
-
-- Generacion de notas de contexto para recuperacion aumentada: el modelo produce una nota breve que describe que contenido sigue a un prefijo, util como paso intermedio en pipelines de indexacion o resumen previo a la generacion final.
-- Investigacion en RL con recompensas de verosimilitud: sirve como referencia reproducible de un ajuste CISPO con RLOO sobre un modelo de 4B, con configuracion y metricas publicadas.
-- Evaluacion de evaluadores ("rewarders"): permite estudiar como un evaluador congelado de 160M guia el comportamiento de un modelo politico de 4B y como se traduce la mejora de recompensa en calidad de nota.
-- Experimentos de destilacion de contexto: las notas generadas pueden usarse como senal auxiliar para entrenar modelos mas pequenos en tareas de continuacion de documentos.
-- Analisis de estabilidad de entrenamiento: la documentacion de las reanudaciones y de la curva de validacion permite estudiar el efecto de interrupciones y reanudaciones en el RL.
-- Prototipado de sistemas de resumen condicionado: con la plantilla correcta, el modelo puede generar descripciones genericas del contenido esperado en un documento cientifico o tecnico.
-- No se recomienda su uso como asistente conversacional general, ya que el ajuste RL lo especializa hacia la tarea de notas y desactiva el razonamiento.
+- Investigacion sobre pretraining eficiente en datos: usar el thinker junto con el predictor de 160M de tokens para experimentos que BUSCAN reducir el coste de predictor manteniendo calidad de prediccion a largo plazo; el modelo ya viene preentrenado para ello.
+- Reproduccion de resultados del paper TRIP: ideal para replicar la seccion 5.2 con los hiperparametros exactos (lr 3e-7, 2.176 pasos, RLOO con 8 muestras).
+- Generacion de "cadenas de pensamiento" sobre documentos cientificos: para experimentos de sumarizacion o reescritura donde se quiera un pensamiento intermedio que reduce la perplejidad del texto objetivo.
+- Baseline de RL on-policy para comparar contra otros thinkers (e.g., con KL, con normalizacion de longitud) en el rango de 4B parametricos.
+- Destilacion inversa: usar el thinker entrenado para etiquetar documentos statML-arxiv y entrenar un modelo mas pequeno con esos datos en un pipeline de "teacher-student".
+- Analisis de comportamiento de modelos tras RL con recompensas no estandar: util como estudio de caso de como cambia el modo de generacion (thinking off) tras 2.176 pasos de RLOO sin penalizacion KL.
+- Evaluacion de latencia/throughput con TGI para servir el thinker en un endpoint interno de investigacion.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Modelo base (paso 0) | Este checkpoint (paso 2176) |
+| Metrica | Antes del RL | Despues del RL |
 |---|---|---|
-| Log-probabilidad media por token del sufijo (sin penalizacion) | -1,20972 | -1,206679 |
-| Log-probabilidad media por token del sufijo (con penalizacion de longitud) | no disponible | -1,206716 |
-| Longitud media de completado en validacion | no disponible | 702 (std 132, min 349) |
-| Porcentaje de completaciones al limite de 2560 tokens | no disponible | 0,037% |
+| Validation NLL (todos los fragmentos) | 1,2254 | 1,2229 |
+| Validation NLL (submuestreo 1/32) | 1,2097 | 1,2067 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos cuantitativos son el NLL del predictor anteriormente citado.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en fp32: aproximadamente 16 GB solo para pesos, mas memoria para el contexto y el runtime; en bf16, unos 8 GB para pesos.
-- GPU recomendadas: H100 80 GB o A100 80 GB para fp32 con margen; en bf16 cabe en GPU consumer de 24 GB (RTX 4090, RTX 3090) con contexto moderado.
-- Cabe en GPU consumer: si, en bf16 con cuantizacion adicional si se necesita contexto largo; el repo publica pesos fp32, por lo que se recomienda convertir a bf16.
-- Opciones de despliegue: vLLM (soporta los pesos en bf16 segun la model card), transformers con safetensors; no se documentan integraciones con llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia en BF16: ~8 GB de pesos (4.022 millones de parametros x 2 bytes) mas activaciones; en la practica se necesita ~10-12 GB para secuencias largas (2.560 tokens).
+- GPU recomendadas: A100 40/80 GB, H100, L40S para servicio en produccion; RTX 4090 24 GB valida para inferencia con BF16 o 8-bit.
+- Cabe en consumer GPU: si, en RTX 4090, RTX 3090 (24 GB) y GPUs de 12-16 GB si se cuantiza (aunque no se publican recetas de cuantizacion oficiales).
+- Opciones de despliegue: transformers, TGI (text-generation-inference), endpoints compatibles. No se mencionan vLLM ni llama.cpp en la ficha, aunque deberian ser compatibles al ser un modelo Qwen3 estandar.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota: es imprescindible usar la plantilla prestar/general-paragraph-nothink-prefill.jinja en lugar de la plantilla de chat estandar de Qwen3 para obtener el comportamiento entrenado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Uso principal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (Qwen3-4B + RL) | 4,02B | no disponible | Generacion de notas de contexto | no disponible | Hugging Face |
-| Qwen/Qwen3-4B (base) | 4,02B | no disponible | Modelo generalista con modo de razonamiento | no disponible en la informacion | Hugging Face |
-| JackHsieh/TRIP.warmstart.predictor.Qwen3-4B-Base.160M.statML-arxiv (evaluador) | 160M | no disponible | Evaluador de notas condicionado | no disponible | Hugging Face |
+| JackHsieh/Qwen3-4B.gpnp-rl...step-2176 | 4.022M | no disponible | Thinker RL en TRIP | Apache-2.0 | Hugging Face (2.992 descargas) |
+| Qwen/Qwen3-4B (base) | 4.022M | no disponible | Asistente general, code, reasoning | Apache-2.0 | Hugging Face |
+| TRIP.warmstart.predictor.Qwen3-4B-Base.160M.statML-arxiv | ~160M | no disponible | Predictor rewarder del thinker | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks comparables con otras alternativas en la informacion proporcionada.
+No se dispone de comparativa con modelos externos al proyecto TRIP en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo altamente especializado: no es un asistente general; su uso como chatbot producira respuestas degradadas porque el ajuste RL desactiva el razonamiento y fuerza la generacion de notas.
-- La mejora de validacion respecto al modelo base es muy pequena (-1,20972 a -1,206679), por lo que el beneficio practico puede ser marginal fuera del pipeline para el que fue entrenado.
-- Requiere una plantilla de chat especifica (prestar/general-paragraph-nothink-prefill.jinja); usar la plantilla estandar de Qwen3 produce resultados incorrectos.
-- El repositorio contiene solo los pesos de la politica; no incluye el checkpoint reanudable de verl (estado del optimizador, posicion del dataloader), por lo que no se puede continuar el RL desde el.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Qwen3-4B, hereda los sesgos del modelo base.
-- Riesgo de alucinacion: presente, ya que el modelo genera texto libre condicionado a un prefijo; la nota puede describir contenido que no aparece en el documento.
-- Limitaciones de contexto e idioma: no documentadas; el entrenamiento se realizo sobre documentos de statML-arxiv, lo que puede limitar la generalizacion a otros dominios.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido.
-- Los pesos estan en fp32; para produccion conviene convertirlos a bf16 y validar el comportamiento.
+- El modelo esta especializado como thinker para el pipeline TRIP; usarlo como asistente general probablemente rinda peor que el Qwen3-4B base.
+- La mejora en NLL de validacion es pequena (0,0025 nats/token), por lo que la ganancia practica es limitada fuera de los experimentos del paper.
+- El entrenamiento usa un unico corpus (statML-arxiv, 256 documentos) y, por tanto, hay sesgo hacia vocabulario y estilo de articulos cientificos de estadistica/ML.
+- Solo declarado para ingles.
+- El RL se ejecuto con thinking desactivado y sin penalizacion KL; el comportamiento en modo thinking no esta caracterizado.
+- El prompt especifico de prefill (`general-paragraph-nothink-prefill.jinja`) y los hiperparametros deben respetarse para reproducir el rendimiento; desviarse puede degradar la calidad.
+- Aunque la licencia Apache-2.0 permite uso comercial, la utilidad practica del modelo fuera de investigacion es cuestionable.
+- Riesgo de alucinacion estandar en modelos de 4B; sin datos especificos de evaluacion de alucinacion.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/JackHsieh/Qwen3-4B.gpnp-rl.consumer-4B-base-gpnp-kvtt-iid160M-sans256.heldout256.lr3e-7-kl0.step-2176
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Evaluador: https://huggingface.co/JackHsieh/TRIP.warmstart.predictor.Qwen3-4B-Base.160M.statML-arxiv
+- Hugging Face: https://huggingface.co/JackHsieh/Qwen3-4B.gpnp-rl.consumer-4B-base-gpnp-kvtt-iid160M-sans256.heldout256.lr3e-7-kl0.step-2176
+- Paper TRIP: https://arxiv.org/abs/2612.05253
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Rewarder: https://huggingface.co/JackHsieh/TRIP.warmstart.predictor.Qwen3-4B-Base.160M.statML-arxiv
+- Dataset: https://huggingface.co/datasets/JackHsieh/statML-arxiv.train-160M.test-20M
+- Prompt: https://huggingface.co/JackHsieh/TRIP.round-1.thinker.Qwen3-4B.160M.statML-arxiv/blob/main/trip/general-paragraph-nothink-prefill.jinja
+- W&B del proyecto: https://wandb.ai/latent-thoughts/prestar-RL

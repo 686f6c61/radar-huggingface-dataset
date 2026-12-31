@@ -2,124 +2,107 @@
 
 ## Resumen
 
-`chanind-goodfire/bsf-olmo-3-1025-7b` es una coleccion de block-sparse featurizers (BSF) entrenados sobre el modelo `allenai/Olmo-3-1025-7B`. No se trata de un modelo de lenguaje generativo, sino de un artefacto de interpretabilidad mecanistica: un conjunto de sparse autoencoders de tipo JumpReLU que descomponen las activaciones del residual stream del modelo base en caracteristicas interpretables agrupadas en bloques.
+`chanind-goodfire/bsf-olmo-3-1025-7b` no es un modelo de lenguaje generativo, sino un conjunto de block-sparse featurizers (BSF) entrenados sobre la corriente residual del modelo base `allenai/Olmo-3-1025-7B`. Se trata de herramientas de interpretabilidad mecanicista diseñadas para descomponer las activaciones internas de un transformer de 7.000 millones de parámetros en caracteristicas dispersas y agrupadas en bloques, siguiendo la estela de los sparse autoencoders (SAE) pero con una restriccion de dispersidad por bloques de neuronas latentes en lugar de por latentes individuales.
 
-Lo publica el usuario `chanind-goodfire` y se distribuye a traves de la libreria SAELens, con lo que su uso requiere soporte especifico de block-sparse featurizer (disponible en un pull request abierto de SAELens en el momento de la publicacion). El repositorio ocupa 390,9 GB y contiene decenas de variantes que cubren cuatro capas (2, 8, 16 y 23), cuatro configuraciones de bloques por capa (16k, 32k y 65k) y distintos niveles de sparsity (L0 de 8 y de 32 bloques).
+El repositorio lo publica el usuario `chanind-goodfire` bajo la libreria `saelens` (SAELens 6.61.0 o superior) y contiene decenas de variantes entrenadas en tres capas distintas del modelo base (capas 2, 8 y 16), con configuraciones que abarcan desde 16.384 hasta 65.536 bloques, tamanos de bloque de 4, 8 y 12 latentes y niveles de activacion dispersa (L0) de 8, 16, 32 y 96 bloques. El conjunto permite a investigadores en interpretabilidad analizar circuitos, caracteristicas y representaciones internas del modelo Olmo de AI2 sin entrenar sus propios featurizers.
 
-Su relevancia actual es doble: por un lado, permite analizar el modelo base Olmo-3-1025-7B a nivel de caracteristicas; por otro, ofrece metricas objetivas de calidad de cada featurizer (FVU, dCE en nats, numero de latentes muertos e inertes), lo que facilita seleccionar la configuracion adecuada para experimentos de interpretabilidad.
+Su relevancia actual radica en que los BSF se presentan como una alternativa mas interpretable y computacionalmente compacta a los SAE clasicos: al agrupar latentes en bloques, las caracteristicas activadas tienden a corresponderse con unidades semanticas mas limpias y con menos interferencia entre neuronas. El repositorio, de 468,2 GB, es un artefacto de investigacion, no un modelo para despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | JumpReLU block-sparse featurizer (sparse autoencoder con agrupacion en bloques) sobre el residual stream de `allenai/Olmo-3-1025-7B` |
-| Parametros totales | no disponible (varia por configuracion; el repositorio ocupa 390,9 GB en total) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (cargable via `sae_lens.SAE.from_pretrained`) |
-
-Capas y puntos de enganche disponibles:
-
-| Capa | Hook point | Configuraciones (blocks x block size, L0) |
-|---|---|---|
-| 2 | `blocks.2.hook_resid_post` | 16k/4, 16k/8, 16k/12, 32k/8, 32k/12, 65k/4, con L0 = 8 y 32 |
-| 8 | `blocks.8.hook_resid_post` | 16k/4, 16k/8, 16k/12, 32k/8, 32k/12, 65k/4, con L0 = 8 y 32 |
-| 16 | `blocks.16.hook_resid_post` | 16k/4, 16k/8, 16k/12, 32k/8, 32k/12, 65k/4, con L0 = 8 y 32 |
-| 23 | `blocks.23.hook_resid_post` | 16k/4, 16k/8, 32k/8 (la tabla publicada esta truncada a partir de aqui) |
-
-Metricas de entrenamiento por configuracion (las mas relevantes):
-
-| Configuracion | Latentes | L0 bloques | L0 latentes | FVU | dCE (nats) | Muertos | Inertes |
-|---|---|---|---|---|---|---|---|
-| layer_2/16k/4/L0=8 | 65.536 | 8,01 | 32,0 | 0,202 | 0,048 | 7 | 55 |
-| layer_2/16k/4/L0=32 | 65.536 | 31,96 | 127,8 | 0,170 | 0,024 | 11 | 55 |
-| layer_2/32k/8/L0=32 | 262.144 | 31,88 | 255,0 | 0,095 | 0,008 | 58 | 107 |
-| layer_2/32k/12/L0=32 | 393.216 | 31,94 | 383,3 | 0,077 | 0,006 | 66 | 105 |
-| layer_8/16k/4/L0=8 | 65.536 | 7,99 | 32,0 | 0,368 | 0,112 | 22 | 74 |
-| layer_8/32k/12/L0=32 | 393.216 | 31,99 | 383,9 | 0,191 | 0,017 | 29 | 110 |
-| layer_16/16k/4/L0=8 | 65.536 | 7,99 | 32,0 | 0,373 | 0,246 | 7 | 17 |
-| layer_16/65k/4/L0=8 | 262.144 | 7,99 | 32,0 | 0,334 | 0,192 | 432 | 3.789 |
-| layer_23/16k/4/L0=8 | 65.536 | 8,00 | 32,0 | 0,333 | 0,378 | 15 | 29 |
-| layer_23/16k/4/L0=32 | 65.536 | 31,98 | 127,9 | 0,237 | 0,138 | 42 | 68 |
+| Arquitectura | Block-sparse featurizer (BSF) sobre corriente residual de `allenai/Olmo-3-1025-7B` |
+| Parametros totales | No disponible (el repositorio pesa 468,2 GB; los parametros del featurizer dependen de la variante) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (hereda los del modelo base Olmo-3-1025-7B) |
+| Licencia | No disponible |
+| Formato de pesos | Compatible con `saelens` 6.61.0+ (formato nativo de SAELens); no se indica si son safetensors |
+| Capas soportadas | 2, 8 y 16 (`blocks.2.hook_resid_post`, `blocks.8.hook_resid_post`, `blocks.16.hook_resid_post`) |
+| Bloques por variante | 16.384, 32.768 y 65.536 |
+| Tamano de bloque | 4, 8 y 12 latentes |
+| Latentes totales por variante | Entre 65.536 y 393.216 segun configuracion |
+| Niveles L0 disponibles | 8, 16, 32 y 96 bloques activos (segun variante) |
+| Libreria | `saelens` (SAELens 6.61.0 o superior) |
 
 ## Arquitectura y entrenamiento
 
-Cada featurizer es un sparse autoencoder con activacion JumpReLU que agrupa las caracteristicas en bloques contiguos: el parametro `blocks` fija cuantos bloques existen por capa, `block size` fija cuantos latentes hay en cada bloque y `L0` fija cuantos bloques se activan de media por token. Esta agrupacion impone una estructura de sparsity por bloques que produce representaciones mas faciles de interpretar que un SAE clasico de tipo top-k o JumpReLU sin bloques, porque las unidades correlacionadas tienden a quedar en el mismo bloque.
+Los BSF son featurizers dispersos que proyectan las activaciones de una capa concreta del transformer (en este caso, la salida post-residual de los bloques 2, 8 y 16 de `allenai/Olmo-3-1025-7B`) hacia un espacio latente de dimension mucho mayor, imponiendo una restriccion de dispersidad estructurada por bloques: en lugar de activar neuronas latentes sueltas, se activan bloques contiguos de 4, 8 o 12 latentes. El objetivo es obtener representaciones mas interpretables que los SAE tradicionales, en los que las caracteristicas activadas con frecuencia se mezclan o comparten direcciones.
 
-El entrenamiento se realiza sobre el residual stream del modelo base `allenai/Olmo-3-1025-7B` en los puntos posteriores a las capas 2, 8, 16 y 23 (`blocks.N.hook_resid_post`). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste fino adicionales. Cada configuracion reporta metricas de reconstruccion (FVU, fraccion de varianza no explicada, y dCE, cambio en la perdida de cross-entropy en nats con el modelo bajo intervencion), ademas del recuento de latentes muertos (nunca activados) e inertes (que nunca afectan a la salida).
+La model card proporciona una tabla detallada con metricas de calidad de reconstruccion para cada variante: FVU (fraccion de varianza no explicada), dCE (variacion en la perdida de entropia cruzada, en nats) y numero de latentes muertos ("dead") e inertes ("inert"). Los datos muestran un patron claro: a mayor numero de bloques y mayor tamano de bloque, mejor reconstruccion (FVU mas bajo), pero tambien mas latentes muertos e inertes. En la capa 2, por ejemplo, la variante `blocks_16k_size_4/l0_8` presenta un FVU de 0,202 y un dCE de 0,048 nats con 7 latentes muertos y 55 inertes, mientras que `blocks_32k_size_12/l0_32` alcanza un FVU de 0,077 y un dCE de 0,006 nats, con 66 muertos y 105 inertes. La capa 2 ofrece la mejor reconstruccion de las tres, seguida de la 8 y con la 16 en ultimo lugar.
 
-Los resultados muestran un compromiso claro: en la capa 2 se alcanzan los mejores valores de reconstruccion (FVU minimo de 0,077 y dCE de 0,006 nats en 32k/12 con L0 = 32), mientras que en capas mas profundas (16 y 23) la reconstruccion empeora de forma sistematica (FVU por encima de 0,19 incluso con L0 = 32, y dCE de hasta 0,378 nats en la capa 23). Las configuraciones con `blocks_65k_size_4` en capas interiores acumulan ademas un numero elevado de latentes inertes (3.789 en la capa 16 con L0 = 8).
+No se detalla en la informacion disponible el dataset de entrenamiento, el numero de tokens procesados ni si se emplearon tecnicas como JumpReLU (la model card menciona "JumpReLU block-sparse featurizers", lo que sugiere el uso de esa funcion de activacion). Tampoco se especifican hiperparametros de entrenamiento, regimen de aprendizaje ni procedimiento de seleccion de caracteristicas.
 
 ## Capacidades
 
-- Extraccion de caracteristicas interpretables del residual stream de Olmo-3-1025-7B en las capas 2, 8, 16 y 23.
-- Sparsity estructurada por bloques, que permite agrupar unidades con comportamiento correlacionado.
-- Seleccion configurable de resolucion de diccionario (16k, 32k y 65k bloques) y de granularidad (tamano de bloque 4, 8 o 12).
-- Seleccion configurable de nivel de activacion (L0 de 8 o 32 bloques por token).
-- Evaluacion objetiva mediante FVU, dCE, latentes muertos e inertes.
-- Interoperabilidad con `sae_lens.SAE.from_pretrained` para carga y analisis en pipelines de interpretabilidad.
-- No es un modelo generativo: no redacta texto, no ejecuta tool calling ni razonamiento, no soporta agentes ni capacidades multilingues.
+- Extraccion de caracteristicas interpretables de las activaciones internas del modelo Olmo-3-1025-7B en capas 2, 8 y 16.
+- Analisis de la corriente residual (`hook_resid_post`) con featurizers entrenados en tres configuraciones de granularidad (tamanos de bloque 4, 8 y 12).
+- Control de la dispersidad via L0 fijado por variante (8, 16, 32 o 96 bloques activos), lo que permite elegir el equilibrio entre reconstruccion y legibilidad.
+- Carga directa mediante la API de SAELens: `SAE.from_pretrained("chanind-goodfire/bsf-olmo-3-1025-7b", "layer_2/blocks_16k_size_4/l0_8")`.
+- Soporte para analisis de latentes muertos e inertes (la model card reporta el recuento por variante, lo que facilita filtrar caracteristicas no informativas).
+- No es un modelo generativo: no ofrece generacion de texto, tool calling, agentes, vision ni capacidades multilingues propias. Hereda el comportamiento del modelo base solo en tanto que se usa para analizar sus activaciones.
 
 ## Casos de uso
 
-- Analisis de caracteristicas en el residual stream de Olmo-3-1025-7B: cargar una configuracion con `SAE.from_pretrained` y examinar que latentes se activan ante prompts concretos para identificar direcciones semanticas del modelo.
-- Seleccion de featurizer para un experimento: comparar FVU y dCE entre las configuraciones publicadas para elegir la que mejor se ajusta al presupuesto de calculo y a la calidad de reconstruccion requerida.
-- Estudios de sparsity estructurada: emplear los distintos `block size` (4, 8 y 12) para medir como la agrupacion en bloques afecta a la interpretabilidad y a la reconstruccion, manteniendo fijas las demas variables.
-- Auditoria de estabilidad de caracteristicas: usar el recuento de latentes muertos e inertes para filtrar configuraciones con un porcentaje alto de unidades inutiles antes de un analisis a gran escala (por ejemplo, descartar `layer_16/blocks_65k_size_4/l0_8`, con 3.789 inertes).
-- Investigacion academica reproducible: combinar estos featurizers con el modelo base para publicar analisis con metricas estandar (FVU, dCE) y comparables con trabajos previos de interpretabilidad mecanistica.
-- Integracion con librerias de interpretabilidad: usar la salida `sae_lens` en notebooks y scripts de analisis de activaciones, con codigo de carga minimo.
-- Analisis por capas: comparar las capas 2, 8, 16 y 23 para estudiar la evolucion de las representaciones a lo largo de la red, aprovechando que el repositorio cubre las cuatro.
+- Investigacion en interpretabilidad mecanicista: usar los BSF de la capa 2 o 8 para identificar caracteristicas concretas del modelo Olmo-3-1025-7B y analizar como se combinan para formar representaciones en tareas downstream.
+- Analisis de circuitos: seleccionar variantes con FVU bajo (p. ej. `layer_2/blocks_32k_size_12/l0_32`, FVU 0,077) para estudiar cadenas de activacion entre capas y reconstruir el flujo de informacion del transformer.
+- Audicion de sesgos: localizar bloques latentes asociados a terminos o conceptos sensibles en las capas 2, 8 y 16 y cuantificar su contribucion a las salidas del modelo base.
+- Deteccion de latentes muertos e inertes: usar los recuentos reportados (por ejemplo, 66 muertos y 105 inertes en `layer_2/blocks_32k_size_12/l0_32`) para evaluar la salud del featurizer y depurar variantes antes de entrenar otras nuevas.
+- Comparacion metodologica SAE vs BSF: entrenar o cargar un SAE clasico sobre el mismo modelo y capas y contrastar metricas FVU, dCE y numero de latentes muertos con las de los BSF disponibles.
+- Educacion y formacion en interpretabilidad: usar las variantes mas pequenas (`layer_2/blocks_16k_size_4/l0_8`, 65.536 latentes, 8 bloques activos) como ejemplo didactico para ensenar a extraer y visualizar caracteristicas en un transformer real.
+- Evaluacion de robustez: analizar si los bloques activos cambian entre dominios de texto (codigo, prosa, matematicas) para estudiar la generalizacion de las caracteristicas aprendidas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Como alternativa, la model card publica metricas de calidad de reconstruccion de los propios featurizers. Se muestran las configuraciones mas representativas por capa:
+La model card no incluye benchmarks de rendimiento en tareas downstream (MMLU, HumanEval, GSM8K, etc.), porque no se trata de un modelo generativo. Los unicos datos publicados son metricas de calidad del propio featurizer: FVU, dCE, latentes muertos e inertes por variante. A continuacion se muestran las variantes de las tres capas con mejor y peor reconstruccion para ilustrar el rango.
 
-| Capa | Configuracion | L0 bloques | L0 latentes | FVU | dCE (nats) | Muertos | Inertes |
-|---|---|---|---|---|---|---|---|
-| 2 | 16k/4 | 8,01 | 32,0 | 0,202 | 0,048 | 7 | 55 |
-| 2 | 32k/12 | 31,94 | 383,3 | 0,077 | 0,006 | 66 | 105 |
-| 8 | 16k/4 | 7,99 | 32,0 | 0,368 | 0,112 | 22 | 74 |
-| 8 | 32k/12 | 31,99 | 383,9 | 0,191 | 0,017 | 29 | 110 |
-| 16 | 16k/4 | 7,99 | 32,0 | 0,373 | 0,246 | 7 | 17 |
-| 16 | 16k/8 | 32,09 | 256,7 | 0,234 | 0,058 | 13 | 21 |
-| 23 | 16k/4 | 8,00 | 32,0 | 0,333 | 0,378 | 15 | 29 |
-| 23 | 16k/4 | 31,98 | 127,9 | 0,237 | 0,138 | 42 | 68 |
+| Variante | Capa | Bloques | Tamano bloque | Latentes | L0 bloques | FVU | dCE (nats) | Muertos | Inertes |
+|---|---|---|---|---|---|---|---|---|---|
+| `layer_2/blocks_16k_size_4/l0_8` | 2 | 16.384 | 4 | 65.536 | 8,01 | 0,202 | 0,048 | 7 | 55 |
+| `layer_2/blocks_32k_size_12/l0_32` | 2 | 32.768 | 12 | 393.216 | 31,94 | 0,077 | 0,006 | 66 | 105 |
+| `layer_8/blocks_16k_size_4/l0_8` | 8 | 16.384 | 4 | 65.536 | 7,99 | 0,368 | 0,112 | 22 | 74 |
+| `layer_8/blocks_32k_size_12/l0_32` | 8 | 32.768 | 12 | 393.216 | 31,99 | 0,191 | 0,017 | 29 | 110 |
+| `layer_16/blocks_16k_size_4/l0_8` | 16 | 16.384 | 4 | 65.536 | 7,99 | 0,373 | 0,246 | 7 | 17 |
+| `layer_16/blocks_32k_size_8/l0_8` | 16 | 32.768 | 8 | 262.144 | 8,00 | 0,309 | 0,154 | 26 | 147 |
+
+Las variantes de la capa 16 con bloques de 12 y L0 32 no aparecen completas en el extracto de la model card (la tabla se corta). En general, la capa 2 reconstruye mejor que la 8, y esta mejor que la 16, lo cual es coherente con la mayor simplicidad de las representaciones tempranas.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 390,9 GB en disco; conviene descargar solo la configuracion concreta que se vaya a usar (los directorios por capa y por `blocks/size/l0`).
-- Cada featurizer debe evaluarse junto al modelo base `allenai/Olmo-3-1025-7B` (7B parametros) para obtener las activaciones del residual stream: esto exige cargar el modelo en GPU o ejecutarlo con cuantizacion y capturar los hooks.
-- VRAM estimada: no disponible en la informacion proporcionada. Como referencia, los diccionarios con 262.144 o 393.216 latentes son los que mas memoria consumen en la capa del featurizer.
-- GPU recomendadas: no disponible. La carga del modelo base de 7B y la ejecucion de hooks de interpretabilidad encajan en GPU de gama alta (A100, H100) y, con cuantizacion del modelo base, en GPUs de consumo; no se aportan recomendaciones especificas en la informacion disponible.
-- Opciones de despliegue: la unica via documentada es SAELens con soporte de block-sparse featurizer (el pull request enlazado, hasta su publicacion en release). No se documentan opciones de vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo generativo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio completo pesa 468,2 GB, lo que sugiere cientos de miles de parametros latentes repartidos entre muchas variantes; como orientacion cuantitativa, un featurizer con 393.216 latentes y un diccionario de 7.000 millones de dimensiones residuales puede requerir decenas de GB en precision completa. No hay datos publicados de memoria por variante.
+- GPU recomendadas: no disponible. Por el tamano de las capas y latentes, se espera que las variantes mas grandes (32k/65k bloques) requieran GPUs con 40-80 GB (A100, H100) para cargar el featurizer completo; las variantes de 16k bloques podrian caber en GPUs de 24 GB (RTX 4090, A10G).
+- Cabe en GPU de consumo: muy probablemente las variantes pequenas de la capa 2 (`layer_2/blocks_16k_size_4/l0_8`, 65.536 latentes) puedan cargarse en RTX 3090/4090 con cuantizacion o en precision reducida, pero no se proporcionan datos oficiales.
+- Opciones de despliegue: la unica via documentada es `saelens` (SAELens 6.61.0+) mediante `SAE.from_pretrained`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo generativo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han encontrado en la informacion disponible modelos comparables de tipo block-sparse featurizer sobre Olmo-3-1025-7B. Se compara con la alternativa generica del ecosistema SAELens (SAE de tipo JumpReLU o top-k sin agrupacion en bloques), aunque no se dispone de metricas de esos modelos en la informacion proporcionada.
-
-| Modelo | Tipo | Latentes tipicos | Metricas publicadas | Licencia | Disponibilidad |
+| Modelo / featurizer | Base | Capas | Latentes | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `chanind-goodfire/bsf-olmo-3-1025-7b` | JumpReLU block-sparse featurizer sobre Olmo-3-1025-7B | Hasta 393.216 | FVU, dCE, muertos e inertes | no disponible | Hugging Face (SAELens) |
-| SAEs clasicos de SAELens (no agrupados) | JumpReLU o top-k sin bloques | no disponible | no disponible en la informacion | no disponible | no disponible |
+| `chanind-goodfire/bsf-olmo-3-1025-7b` | `allenai/Olmo-3-1025-7B` | 2, 8, 16 | 65.536 a 393.216 (segun variante) | No disponible | Hugging Face vía SAELens 6.61.0+ |
+| SAE clasico sobre Olmo-3 (si existiera) | Olmo-3 | No disponible | No disponible | No disponible | No disponible |
+| SAE de Gemma-2 / Llama-3 (ejemplos de la literatura SAELens) | Distintos | Distintas | Distintos | Distintas | Disponibles publicamente via SAELens |
+| BSF de otros autores sobre Olmo | Olmo | No disponible | No disponible | No disponible | No disponible |
+
+La informacion proporcionada no incluye otros featurizers comparables directamente sobre Olmo-3-1025-7B. Las alternativas mas cercanas serian los SAE publicados para otros modelos (Gemma-2, Llama-3) que sirven como referencia metodologica pero no son intercambiables porque dependen de las activaciones del modelo base.
 
 ## Limitaciones y advertencias
 
-- El repositorio no es un modelo de lenguaje: no debe publicitarse ni usarse como generador, razonador o agente.
-- La carga requiere SAELens con soporte de block-sparse featurizer. Segun la model card, esto depende del pull request 844 de SAELens, no liberado en el momento de la publicacion; sin el, `from_pretrained` puede fallar.
-- La tabla de la model card esta truncada: solo aparecen las configuraciones de la capa 23 hasta `layer_23/blocks_16k_size_8/l0_8`, por lo que faltan variantes de esa capa.
-- Las metricas de reconstruccion empeoran en las capas profundas: FVU minimo de 0,191 en la capa 8 frente a 0,077 en la capa 2, y dCE de hasta 0,378 nats en la capa 23. Las intervenciones basadas en la capa 23 tendran mayor impacto en la salida del modelo base.
-- Hay configuraciones con muchos latentes inertes, especialmente `layer_16/blocks_65k_size_4/l0_8` (3.789 inertes) y `layer_8/blocks_65k_size_4/l0_8` (2.096 inertes); conviene revisar ese indicador antes de usar configuraciones de 65k bloques con tamano 4.
-- Licencia no disponible: no se puede confirmar si se permite el uso comercial del artefacto ni del modelo base Olmo-3-1025-7B asociado.
-- La model card no detalla el dataset de entrenamiento, la longitud de contexto ni los idiomas, por lo que no es posible evaluar sesgos derivados de esos datos.
-- Riesgo de alucinacion de interpretaciones: las caracteristicas estimadas por un featurizer no son explicaciones causales por si mismas; deben validarse con intervenciones y con dCE.
+- No es un modelo generativo: no puede usarse para generar texto, razonar, ejecutar tool calling ni tareas de agentes. Solo sirve para analizar las activaciones de Olmo-3-1025-7B.
+- Depende de la version exacta del modelo base: si `allenai/Olmo-3-1025-7B` cambia de checkpoint o de tokenizer, las metricas FVU y dCE pueden degradarse.
+- Numero notable de latentes muertos e inertes en varias variantes (por ejemplo, 180 muertos y 269 inertes en `layer_2/blocks_65k_size_4/l0_32`), lo que reduce la cobertura efectiva del espacio de caracteristicas.
+- La capa 16 presenta metricas de reconstruccion notablemente peores (FVU 0,373 y dCE 0,246 en `layer_16/blocks_16k_size_4/l0_8`) que las capas 2 y 8, por lo que su uso en analisis de circuitos avanzados debe hacerse con cautela.
+- Licencia no disponible: impide confirmar si se permite uso comercial o redistribucion; conviene contactar con el autor antes de integrarlo en productos.
+- La model card se corta a partir de `layer_16/blocks_32k_size_12/l0_8` (bloques 32.768), por lo que faltan metricas de varias variantes de las capas 8 y 16 y del tramo de 65k bloques en la mayoria de capas.
+- Requiere SAELens 6.61.0 o superior; versiones anteriores pueden no cargar el formato de pesos.
+- Tamano del repositorio (468,2 GB) muy elevado: descargar todas las variantes es costoso en almacenamiento y ancho de banda.
+- Riesgo de interpretacion erronea: la identificacion de caracteristicas a partir de BSF requiere validacion manual; los bloques activos correlacionan con direcciones del espacio residual pero no garantizan una explicacion causal.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/chanind-goodfire/bsf-olmo-3-1025-7b
-- Modelo base: `allenai/Olmo-3-1025-7B` (identificador citado en la model card; no se incluye URL)
-- SAELens: https://github.com/decoderesearch/SAELens
-- Pull request con soporte de block-sparse featurizer: https://github.com/decoderesearch/SAELens/pull/844
+- Modelo base: https://huggingface.co/allenai/Olmo-3-1025-7B (referenciado en la model card, no incluido en la informacion proporcionada)
+- Libreria SAELens: https://github.com/decoderesearch/SAELens (referenciada por la libreria `saelens`; no aparece URL explicita en la informacion disponible)
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios adicionales ni demos asociados al repositorio.

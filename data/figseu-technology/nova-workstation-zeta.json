@@ -5,7 +5,7 @@
   "author": "Figseu-Technology",
   "url": "https://huggingface.co/Figseu-Technology/Nova-Workstation-Zeta",
   "created_at": "2026-12-27T11:06:50.000Z",
-  "updated_at": "2026-12-30T13:42:14.000Z",
+  "updated_at": "2026-12-31T03:16:53.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -17,7 +17,6 @@
     "diffusers",
     "NovaWorkstation",
     "text-to-image",
-    "ja",
     "license:other",
     "region:us"
   ],
@@ -26,8 +25,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 5662587390,
-  "storage_human": "5.7 GB",
+  "storage_bytes": 22650349584,
+  "storage_human": "22.7 GB",
   "context_length": null,
   "base_model": null,
   "formats": [

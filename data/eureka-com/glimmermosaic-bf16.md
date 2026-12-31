@@ -2,109 +2,108 @@
 
 ## Resumen
 
-GlimmerMosaic-BF16 es la redistribución en precisión BF16 de Muse-Glimmer-1.5-30B, un modelo multimodal de entrada imagen-texto y salida texto desarrollado originalmente por Meta Superintelligence Labs. El proyecto GlimmerMosaic, mantenido por Eureka-COM, no aplica entrenamiento adicional: sus 12 shards de pesos y 9 ficheros auxiliares son bit a bit idénticos al release fijado del modelo base y ocupan 59,58 GB en el repositorio.
+GlimmerMosaic-BF16 es un repositorio de pesos en precisión completa (BF16) publicado por Eureka-COM que reproduce, sin modificaciones, los pesos de Muse-Glimmer-1.5-30B, el modelo multimodal image-text-to-text desarrollado por Meta Superintelligence Labs. El proyecto GlimmerMosaic no ha realizado entrenamiento adicional: sus 12 shards de pesos y 9 ficheros de soporte coinciden con la release fijada de Meta y suman 59,58 GB. El modelo resuelve tareas de comprensión conjunta de imagen y texto, con orientación específica a la lectura de documentos largos según el runtime distribuido por el proyecto.
 
-El modelo está pensado para tareas de conversación multimodal, con capacidad declarada de procesar texto e imagen en la entrada (`image-text-to-text`). Su relevancia actual es doble: por un lado ofrece una copia verificable y de acceso directo de un modelo de casi 30.000 millones de parámetros bajo licencia Apache 2.0, y por otro sirve de base para el estudio de documentos largos que Eureka-COM publica por separado, aunque ese estudio empleó código de inferencia propio que modifica la lectura del contexto previo.
+El interés actual del repositorio reside en dos aspectos: por un lado, actúa como espejo verificable (con sumas SHA-256 publicadas) de un modelo de 29.776.626.688 parámetros bajo licencia Apache 2.0; por otro, el autor documenta una evaluación BF16 propia sobre atención estándar frente a un ajuste de investigación en el runtime, con resultados medidos en un conjunto sintético. La arquitectura concreta (transformer denso o híbrido) no se detalla en la información disponible; sí se conoce el identificador de arquitectura `muse_glimmer` y el tamaño del modelo.
 
-Esta ficha describe únicamente lo que consta en la información disponible: identificación del modelo, pesos, licencia, relación con el modelo base y referencias al estudio asociado. Los datos de contexto, cuantizaciones nativas, idiomas soportados y benchmarks del runtime estándar no están publicados en la model card.
+Con 78 descargas y 1 like en el Hub, se trata de un artefacto reciente (creado el 27 de diciembre de 2026) dirigido a desarrolladores que necesitan ejecutar el modelo en BF16 con el runtime específico del proyecto o convertirlo a GGUF mediante las opciones publicadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta de pipeline `muse_glimmer`; no se detalla si es transformer denso, MoE o híbrida) |
-| Parametros totales | 29.776.626.688 (aproximadamente 29,8 mil millones) |
+| Arquitectura | `muse_glimmer` (familia de arquitectura del modelo base Muse-Glimmer-1.5-30B; detalle interno no disponible) |
+| Parametros totales | 29.776.626.688 (~29,8 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 como peso publicado; los derivados cuantizados se ofrecen en el repositorio separado GlimmerMosaic-GGUF con seis opciones |
-| Idiomas soportados | no disponible (el campo de idiomas del Hub aparece vacío) |
-| Licencia | Apache 2.0, con política de uso adicional en el fichero USAGE_POLICY.md |
-| Formato de pesos | safetensors (12 shards), compatible con la librería `transformers` |
-| Tamano del repositorio | 59,6 GB (12 shards de pesos y 9 ficheros auxiliares) |
-| Tipo de entrada/salida | image-text-to-text (multimodal entrada, texto en salida) |
-| Modelo base | meta-models/Muse-Glimmer-1.5-30B (release fijado 4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa) |
-| Instalación | `hf download Eureka-COM/GlimmerMosaic-BF16 --local-dir ./glimmer` |
+| Tipos de cuantizacion | BF16 en este repositorio; el proyecto publica seis opciones GGUF en Eureka-COM/GlimmerMosaic-GGUF |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (12 shards) + 9 ficheros de soporte; repo de 59,6 GB |
 
 ## Arquitectura y entrenamiento
 
-No hay información pública en la model card sobre la arquitectura interna del modelo (más allá de la etiqueta de pipeline `muse_glimmer` y del uso de `transformers`), sobre el número de tokens de entrenamiento, la composición del dataset ni sobre si se aplicaron etapas de RLHF o DPO. El autor lo declara explícitamente: no se ha realizado entrenamiento adicional y los pesos reproducen exactamente el release fijado de Meta.
+El modelo es un image-text-to-text de la arquitectura `muse_glimmer`, con 29.776.626.688 parámetros almacenados en BF16 y distribuidos en 12 shards de pesos más 9 ficheros auxiliares. Eureka-COM declara explícitamente que no ha realizado entrenamiento adicional ni ajuste alguno: los pesos son idénticos a los de la release fijada de Meta (commit `4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa`), por lo que el proceso de entrenamiento, la composición del dataset, el número de tokens y el uso de RLHF o DPO corresponden al del modelo base y no se documentan en esta ficha.
 
-El único detalle técnico diferencial documentado pertenece al estudio de documentos largos, no al modelo en sí. Ese estudio, publicado en el conjunto de datos GlimmerMosaic-Eval, utilizó los mismos valores BF16 pero con código de inferencia personalizado que modificaba cómo el modelo trataba el contexto anterior y releía extractos antes de responder. El propio autor advierte que las puntuaciones publicadas corresponden a esas ejecuciones y que el runtime estándar no se ha medido en las mismas tareas, por lo que las cifras del estudio no deben atribuirse al modelo descargado sin más.
+La única innovación documentada por el proyecto no está en los pesos, sino en el runtime: un paquete Python separado (`GlimmerMosaic-runtime-v1.zip`) que implementa un lector de documentos largos y un ajuste de investigación. Según la model card, con los mismos pesos y atención estándar el modelo devolvió las tres palabras requeridas en 24/24 textos sintéticos nuevos y en 15/16 versiones alteradas; con el runtime de investigación en modo focalizado el resultado fue 23/24 y 14/16, respectivamente. Estas cifras aplican únicamente a esos prompts, límites de generación y versiones de software, y no implican cambios en la inferencia por el mero hecho de descargar los pesos.
 
 ## Capacidades
 
-- Generación de texto a partir de entradas que combinan imagen y texto (pipeline declarado `image-text-to-text`).
-- Conversación multimodal de un solo turno o multiturno, según la etiqueta `conversational` del modelo.
-- Compatibilidad con endpoints hospedados o propios (etiqueta `endpoints_compatible`).
-- Uso directo desde la librería `transformers` para cargar los pesos en BF16.
-- Inferencia con llama.cpp mediante los GGUF derivados del repositorio GlimmerMosaic-GGUF.
-- Capacidad de razonamiento sobre documentos largos: documentada únicamente bajo el código de inferencia personalizado del estudio, no en el runtime estándar.
-- Soporte de tool calling, agentes, matemáticas, código o modo de razonamiento extendido: no disponible en la información publicada.
-- Capacidades multilingües: no disponible; el campo de idiomas está vacío.
+- Generación de texto y comprensión conjunta de imagen y texto (pipeline `image-text-to-text`).
+- Lectura de documentos largos mediante el runtime Python del proyecto (funcionalidad destacada en la model card).
+- Conversación multi-turno (etiqueta `conversational`).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Extracción de respuestas controladas sobre textos sintéticos, según la validación publicada en el dataset GlimmerMosaic-Eval.
+- Inferencia de texto vía llama.cpp usando las seis opciones GGUF del proyecto.
+- Tool calling, function calling, capacidades de agente, razonamiento multi-paso, matemáticas específicas, visión general o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación comparativa de modelos multimodales: al ser una copia bit a bit de Muse-Glimmer-1.5-30B, sirve como referencia reproducible para medir diferencias entre runtimes (transformers frente a llama.cpp con GGUF) sin variación de pesos.
-- Análisis de documentos largos con imágenes intercaladas: escenarios de informes técnicos o contratos con figuras, donde el modelo procesa texto e imagen y el estudio de Eureka-COM aporta métricas de recuperación de información en ventanas largas, siempre que se reproduzca su código de inferencia.
-- Asistente conversacional multimodal en producto interno: integrable vía `transformers` o endpoints compatibles para consultas sobre capturas, diagramas o fotos acompañadas de texto.
-- Despliegue con restricciones de memoria: la versión BF16 requiere hardware de gama alta, pero los seis GGUF derivados permiten ejecutar el mismo modelo en máquinas con GPUs de consumo o incluso CPU, ajustando la cuantización al presupuesto.
-- Base para fine-tuning propio: al publicarse bajo Apache 2.0 con pesos completos en safetensors, puede servir de punto de partida para ajustes con LoRA o SFT en dominios verticales (el repo no incluye recetas, pero el formato es estándar).
-- Verificación de integridad y auditoría de licencias: equipos que necesiten una copia con shards idénticos a un release fijado de Meta y con licencia y política de uso separadas en el repositorio.
-- Prototipado de pipelines RAG multimodales: como generador final en sistemas que recuperan fragmentos de texto e imágenes, con la advertencia de que las métricas de contexto largo del estudio no están replicadas en el runtime estándar.
+- Procesamiento de documentos largos con el runtime del proyecto: el runtime `GlimmerMosaic-runtime-v1.zip` implementa un lector de documentos largos que se apunta al directorio de pesos con `--weights`, pensado para extraer respuestas concretas de textos extensos en modo focalizado.
+- Verificación de integridad de artefactos en producción: el repositorio publica `SHA256SUMS` sobre los 21 ficheros (12 shards y 9 de soporte), de modo que un pipeline de despliegue puede validar con `sha256sum -c SHA256SUMS` que los pesos desplegados son idénticos a la release fijada de Meta.
+- Inferencia en CPU o equipos con VRAM limitada: el proyecto ofrece seis opciones GGUF en Eureka-COM/GlimmerMosaic-GGUF para ejecutar generación de texto con llama.cpp cuando no es viable cargar los 59,58 GB en BF16.
+- Replicación de resultados de evaluación: el dataset GlimmerMosaic-Eval incluye resultados a nivel de pregunta y un libro de comparación (XLSX) que permiten reproducir la comparación entre atención estándar y ajuste de investigación con los mismos pesos.
+- Integración vía endpoints compatibles: la etiqueta `endpoints_compatible` permite desplegar el modelo en infraestructuras de inferencia gestionada sin reempaquetar los pesos, siempre que el backend admita la arquitectura `muse_glimmer`.
+- Base para experimentación multimodal: al ser pesos BF16 sin modificar bajo Apache 2.0, sirve como punto de partida para fine-tuning propio o para comparar el comportamiento de un modelo de ~29,8 mil millones de parámetros en tareas image-text-to-text.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks del modelo en el runtime estándar dentro de la información disponible. El autor indica explícitamente que las puntuaciones del estudio de documentos largos se obtuvieron con código de inferencia personalizado y no se han medido en el runtime estándar sobre las mismas tareas, por lo que no se presentan como comparativa de MMLU, HumanEval, GSM8K u otros.
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). Los únicos datos cuantitativos son los de la validación interna del proyecto, que no son benchmarks estándar sino una prueba sintética sobre prompts concretos:
 
-| Benchmark | GlimmerMosaic-BF16 (runtime estándar) | Notas |
+| Condición | Textos nuevos (3 palabras requeridas) | Versiones alteradas |
 |---|---|---|
-| MMLU | no disponible | |
-| HumanEval | no disponible | |
-| GSM8K | no disponible | |
-| Estudio de documentos largos | Publicado con código propio | Resultados en GlimmerMosaic-Eval; no aplicables al runtime estándar |
+| Atención estándar (BF16) | 24/24 | 15/16 |
+| Runtime de investigación, modo focalizado | 23/24 | 14/16 |
+
+Estos resultados están sujetos a los prompts, límites de generación y versiones de software usados en el estudio; las versiones alteradas reutilizan los finales de 16 de los textos nuevos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 29,78 mil millones de parámetros en BF16 (2 bytes por parámetro), los pesos ocupan unos 59,6 GB. La inferencia requiere al menos ese espacio más la caché KV, cuyo tamaño depende de la longitud de contexto (no publicada).
-- GPU recomendadas: hardware con 80 GB de VRAM o más (A100 80 GB, H100 80 GB) para BF16 en una sola tarjeta; configuraciones multi-GPU con particionado de shards para presupuestos menores.
-- GPU de consumo: no cabe en GPUs de consumo en BF16 (24 GB en una RTX 4090). Para equipos de consumo hay que recurrir a los seis GGUF de GlimmerMosaic-GGUF con cuantizaciones agresivas.
-- Despliegue: `transformers` (soporte oficial según Meta), llama.cpp vía GGUF, y endpoints compatibles. No se documenta soporte de vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: 59,6 GB para el repositorio completo en BF16.
+- VRAM estimada en BF16: los pesos ocupan ~59,6 GB, por lo que la inferencia en BF16 requiere del orden de 60 GB o más solo para pesos, además de caché KV y activaciones.
+- GPU recomendadas para BF16: GPU con 80 GB (A100 80GB, H100) o configuraciones multi-GPU; no disponible la recomendación oficial del autor.
+- Cabe en consumer GPU: en BF16 no; en cuantizaciones GGUF publicadas por el proyecto no se indican tamaños ni requisitos concretos.
+- Opciones de despliegue: runtime Python propio del proyecto (`GlimmerMosaic-runtime-v1.zip`), llama.cpp con los GGUF de Eureka-COM/GlimmerMosaic-GGUF, y backends con soporte de la arquitectura `muse_glimmer` (Meta publica una guía de setup en el modelo base). vLLM, TGI y Ollama no aparecen confirmados en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| GlimmerMosaic-BF16 | 29,78 mil millones | no disponible | imagen-texto a texto | Apache 2.0 | Hugging Face, pesos safetensors BF16 |
-| Muse-Glimmer-1.5-30B (Meta) | 29,78 mil millones (mismos pesos) | no disponible | imagen-texto a texto | Apache 2.0 | Hugging Face, release fijado con guía de inicio |
-| GlimmerMosaic-GGUF | 29,78 mil millones (cuantizados) | no disponible | imagen-texto a texto | Apache 2.0 | Hugging Face, seis opciones GGUF |
+| Eureka-COM/GlimmerMosaic-BF16 | 29,78B | no disponible | Apache 2.0 | Hub (78 descargas, 1 like) | Espejo BF16 sin entrenamiento adicional de Muse-Glimmer-1.5-30B |
+| meta-models/Muse-Glimmer-1.5-30B | 29,78B | no disponible | Apache 2.0 (según este repo) | Release oficial de Meta Superintelligence Labs | Modelo base original; pesos idénticos |
+| Eureka-COM/GlimmerMosaic-GGUF | no disponible | no disponible | Apache 2.0 | Hub | Seis opciones GGUF derivadas para llama.cpp |
 
-No se dispone de datos de otros modelos multimodales comparables en la información proporcionada, por lo que la comparativa se limita a las variantes del mismo proyecto.
+No se dispone de datos de rendimiento de terceros para comparar con otros modelos multimodales de tamaño similar; la información proporcionada no incluye benchmarks externos.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: los pesos son idénticos a Muse-Glimmer-1.5-30B; cualquier mejora atribuida al proyecto procede del código de inferencia del estudio, no del modelo descargado.
-- Las puntuaciones del estudio de documentos largos no son reproducibles con el runtime estándar según el propio autor; no deben citarse como rendimiento del modelo.
-- No hay información pública sobre sesgos, datos de entrenamiento, idiomas soportados ni longitud de contexto.
-- Riesgo de alucinación y comportamiento en dominios sensibles: no documentado en la model card.
-- Requisitos de memoria muy altos en BF16 (unos 59,6 GB solo en pesos), lo que dificulta el despliegue en infraestructura modesta.
-- Licencia Apache 2.0 con una política de uso adicional (USAGE_POLICY.md) que conviene revisar antes de uso comercial o de redistribución.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta: es una publicación muy reciente (creada el 27 de diciembre de 2026) sin validación comunitaria.
-- Compatibilidad con versiones concretas de `transformers` y con runtimes de servicio no está detallada; se remite a la guía de Meta.
+- Los pesos no cambian la inferencia: la model card advierte de que los resultados del ajuste focalizado solo se obtienen con el runtime de investigación, no por descargar el repositorio.
+- Repositorio espejo: no hay entrenamiento adicional; cualquier limitación del modelo base Muse-Glimmer-1.5-30B aplica íntegramente.
+- Idiomas soportados no documentados, lo que impide evaluar su cobertura multilingüe.
+- Longitud de contexto no documentada; la lectura de documentos largos depende del runtime del proyecto, que no detalla límites numéricos.
+- Sesgos, tasa de alucinación y comportamiento fuera de distribución: no disponibles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el repositorio añade un documento `USAGE_POLICY.md` además de la licencia que conviene revisar antes de producción.
+- Todos los 12 shards deben mantenerse juntos; se recomienda verificar con `sha256sum -c SHA256SUMS` tras la descarga.
+- El tamaño de 59,6 GB y la precisión BF16 excluyen el despliegue en GPU de consumo en su formato original.
+- El repositorio tiene un únicamente like y 78 descargas: la validación comunitaria es mínima.
+- La carpeta de documentación enlazada (`runtime/README.md`, `VALIDATION.md`) debe consultarse para reproducir las condiciones exactas de la evaluación publicada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Eureka-COM/GlimmerMosaic-BF16
-- Model card en japonés: https://huggingface.co/Eureka-COM/GlimmerMosaic-BF16/blob/main/README_ja.md
-- Modelo base (Meta): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Release fijado del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa
-- Guía de inicio de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
-- Variantes GGUF: https://huggingface.co/Eureka-COM/GlimmerMosaic-GGUF
-- Conjunto de datos del estudio de documentos largos: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval
-- Gráfico de resultados: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval/resolve/main/reports/recall-en.png
-- Resultados en Excel: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval/resolve/main/reports/GlimmerMosaic-results-en.xlsx?download=true
-- Visor de resultados: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval/viewer/summary/test
-- Predicciones: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval/viewer/predictions/test
+- Repositorio Hugging Face: https://huggingface.co/Eureka-COM/GlimmerMosaic-BF16
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Guía de inicio del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
+- Commit fijado: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa
+- Runtime Python: https://huggingface.co/Eureka-COM/GlimmerMosaic/blob/main/runtime/README.md
+- Descarga del runtime: https://huggingface.co/Eureka-COM/GlimmerMosaic/resolve/main/GlimmerMosaic-runtime-v1.zip?download=true
+- Validación: https://huggingface.co/Eureka-COM/GlimmerMosaic/blob/main/runtime/VALIDATION.md
+- Opciones GGUF: https://huggingface.co/Eureka-COM/GlimmerMosaic-GGUF
+- Lista de ficheros: https://huggingface.co/Eureka-COM/GlimmerMosaic-BF16/blob/main/FILES.md
+- Checksums SHA-256: https://huggingface.co/Eureka-COM/GlimmerMosaic-BF16/resolve/main/SHA256SUMS
+- Dataset de evaluación: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval
+- Resultados por pregunta: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval/viewer/frequency_answers/test
+- Libro de comparación: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval/resolve/main/comparison/GlimmerMosaic-BF16-comparison.xlsx?download=true
+- Visión general del proyecto: https://huggingface.co/Eureka-COM/GlimmerMosaic
 - Licencia: https://huggingface.co/Eureka-COM/GlimmerMosaic-BF16/blob/main/LICENSE
 - Política de uso: https://huggingface.co/Eureka-COM/GlimmerMosaic-BF16/blob/main/USAGE_POLICY.md
+- README en japonés: https://huggingface.co/Eureka-COM/GlimmerMosaic-BF16/blob/main/README_ja.md

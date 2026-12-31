@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "leafiy/mia2-genre-bert",
+  "slug": "leafiy-mia2-genre-bert",
+  "author": "leafiy",
+  "url": "https://huggingface.co/leafiy/mia2-genre-bert",
+  "created_at": "2026-12-30T23:52:27.000Z",
+  "updated_at": "2026-12-30T23:57:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "text-classification",
+    "genre-classification",
+    "chinese",
+    "pytorch",
+    "zh",
+    "base_model:hfl/chinese-roberta-wwm-ext",
+    "base_model:finetune:hfl/chinese-roberta-wwm-ext",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 101686282,
+  "parameters_human": "101.7M",
+  "storage_bytes": 406768560,
+  "storage_human": "407 MB",
+  "context_length": null,
+  "base_model": "hfl/chinese-roberta-wwm-ext",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

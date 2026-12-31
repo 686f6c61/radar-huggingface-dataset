@@ -5,7 +5,7 @@
   "author": "DevDock-AI",
   "url": "https://huggingface.co/DevDock-AI/Qwen4-35B-A3B-Speedy-RTX30-40-8GB-20GB",
   "created_at": "2026-12-30T02:08:38.000Z",
-  "updated_at": "2026-12-30T02:11:24.000Z",
+  "updated_at": "2026-12-30T11:44:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": 24164435840,
   "parameters_human": "24.16B",

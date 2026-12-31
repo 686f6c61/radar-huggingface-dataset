@@ -1,107 +1,125 @@
 # abliter8-ai/Gemma-4-12B-it-FITQ2-3.5bpw-BASALT
 
 ## Resumen
-`Gemma-4-12B-it-FITQ2-3.5bpw-BASALT` es un paquete de pesos cuantizados del modelo `google/gemma-4-12B-it` de Google, preparado por `abliter8-ai` para su motor de inferencia Basalt. Se trata de una cuantización FITQ 2.0 a 3,5 bits por peso (bpw) con asignación Trellis sobre 328 matrices, empaquetada en un único contenedor nativo `.basalt` de 8,03 GB (7,48 GiB) que incluye embeddings en BF16 mapeados y un drafter asistente de 4 capas en `F8_E4M3` para decodificación especulativa.
 
-El modelo base tiene 11.960 millones de parámetros, acepta texto, imagen y audio como entrada y dispone de una ventana de contexto de 262.144 tokens. La versión cuantizada está orientada a ejecución en GPU de consumo y en sistemas unificados como GB10, con velocidades de decodificación registradas de 91,2 tok/s en una RTX 5070 Ti y de 51,3 tok/s en GB10.
+Gemma-4-12B-it-FITQ2-3.5bpw-BASALT es un checkpoint cuantizado del modelo multimodal `google/gemma-4-12B-it` de Google, publicado por el usuario abliter8-ai. El modelo original tiene 11,96 mil millones de parametros, acepta entradas de texto, imagen y audio, y dispone de una ventana de contexto de 262.144 tokens. Esta variante concreta aplica una cuantizacion FITQ 2.0 de 3,5 bits por peso (bpw) empaquetada en un unico contenedor nativo `.basalt` de 8,03 GB, pensado para ejecutarse con el motor Basalt (integrado en una libreria propia del autor).
 
-Su relevancia radica en que permite ejecutar un modelo multimodal de 12B con contexto muy largo en 16 GB de VRAM, aunque el compromiso de compresión es notable: la perplejidad sube de 20,8800 (referencia BF16) a 22,5146 y el KLD medio es 0,3646, sensiblemente peor que el de la variante de 4,5 bpw (KLD 0,0703). La model card recomienda explícitamente esta última si hay VRAM para unos 8,6 GiB.
+El paquete incluye embeddings BF16 mapeados y un drafter asistente de 4 capas en formato `F8_E4M3` para decodificacion especulativa, lo que permite alcanzar velocidades de decodificacion altas (91,2 tok/s en una RTX 5070 Ti de 16 GB) a cambio de una perdida de calidad notable: KLD medio de 0,3646 y PPL de 22,5146 frente a 20,8800 en BF16 de referencia. El propio autor advierte que a partir de 4,5 bpw la fidelidad mejora muy significativamente (KLD 0,0703).
+
+Es relevante ahora porque representa un ejemplo de cuantizacion extrema (3,5 bpw) optimizada para consumo en GPU de 16 GB y para placas unificadas como la GB10 Grace Blackwell (DGX Spark), con soporte multimodal de entrada y decodificacion especulativa. La licencia declarada en Hugging Face es Apache-2.0, aunque la model card enlaza a la licencia oficial de Gemma 4 de Google, lo que conviene verificar antes de uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base: `google/gemma-4-12B-it`); empaquetado con cuantización FITQ 2.0 Trellis y drafter especulativo de 4 capas en `F8_E4M3` |
-| Parametros totales | 11.960 millones (modelo base) |
-| Parametros activos | no disponible (no se indica que el modelo sea MoE) |
-| Longitud de contexto | 262.144 tokens (modelo base); ejecuciones registradas con 8.192 y 16.384 tokens |
-| Tipos de cuantizacion | FITQ 2.0 a 3,5 bpw; códigos por matriz: `fitq_fq2` (121), `fitq_q3k5` (72), `fitq_q4k6` (69); embeddings BF16 mapeados; drafter `F8_E4M3` |
-| Idiomas soportados | no disponible en la información proporcionada |
-| Licencia | apache-2.0 en el repositorio; enlace a licencia de Gemma 4 (`ai.google.dev/gemma/docs/gemma_4_license`) |
-| Formato de pesos | contenedor nativo `.basalt` (un archivo de 8,03 GB / 7,48 GiB, LFS); librería `basalt` |
-| Modalidades de entrada | texto, imagen y audio |
-| Pipeline | `image-text-to-text` |
+| Arquitectura | no disponible (modelo base transformer multimodal; detalles de arquitectura no publicados en la info disponible) |
+| Parametros totales | 11,96 mil millones (modelo base `google/gemma-4-12B-it`) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | FITQ 2.0 a 3,5 bpw (328 matrices; codigos `fitq_fq2`:121, `fitq_q3k5`:72, `fitq_q4k6`:69) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 (Hugging Face); la model card enlaza a la licencia Gemma 4 de Google |
+| Formato de pesos | `.basalt` (contenedor unico FITQ 2.0 nativo), embeddings BF16, drafter asistente F8_E4M3 |
+
+Otros datos tecnicos relevantes:
+
+| Parametro | Valor |
+|---|---|
+| Tamaño del repositorio | 22,0 GB en total (5 archivos, 8,03 GB de pesos) |
+| Archivo principal | `Gemma-4-12B-it-FITQ2-3.5bpw-BASALT.basalt` (7,48 GiB, 8.030.137.498 bytes) |
+| Libreria | basalt |
+| Pipeline | image-text-to-text |
+| Revision | `de751f23173e` |
+| Base model | `abliter8-ai/Gemma-4-12B-it-FITQ2-3.5bpw` |
 
 ## Arquitectura y entrenamiento
-El checkpoint de partida es `google/gemma-4-12B-it`, un modelo de 11,96B parámetros que recibe texto, imagen y audio y mantiene una ventana de contexto de 262.144 tokens. Este repositorio no entrena un modelo nuevo: redistribuye los pesos del checkpoint en el formato nativo del motor Basalt con cuantización FITQ 2.0 a 3,5 bpw, aplicada mediante una asignación Trellis sobre 328 matrices con tres tipos de código distintos según la sensibilidad de cada matriz.
 
-El paquete incluye además un drafter asistente de 4 capas cuantizado en `F8_E4M3` que habilita decodificación especulativa dentro del propio motor, lo que explica las tasas de decodificación registradas en GPU de consumo. Los detalles de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. Tampoco se documenta si la cuantización se calibró con un conjunto específico ni cómo se midió la matriz KLD.
+La arquitectura de detalle del modelo no se describe en la informacion proporcionada; se conoce el modelo base `google/gemma-4-12B-it`, de 11,96 mil millones de parametros, que es un modelo multimodal con entrada de texto, imagen y audio y ventana de contexto de 262.144 tokens (descripcion de la model card, no de un paper publico aqui). No hay informacion sobre composicion de los datos de entrenamiento, numero de tokens entrenados, ni sobre si hubo RLHF o DPO en el modelo original.
+
+La innovacion tecnica especifica de esta variante es la cuantizacion FITQ 2.0: el autor describe una asignacion Trellis de 3,5 bpw a lo largo de 328 matrices, con mezcla de codigos (`fitq_fq2`, `fitq_q3k5`, `fitq_q4k6`). El paquete `.basalt` incluye un drafter asistente de 4 capas en `F8_E4M3` para decodificacion especulativa, soportado por el motor Basalt del propio autor (https://github.com/abliter8-ai/basalt). Los resultados publicados por el autor para este checkpoint: PPL de 22,5146 frente a 20,8800 de referencia en BF16, KLD medio de 0,3646, KLD mediano de 0,1779 y p90 de 0,8523. El propio autor senala que el paquete de 4,5 bpw alcanza KLD 0,0703 y recomienda ese nivel si hay VRAM suficiente (unos 8,6 GiB).
 
 ## Capacidades
-- Generación de texto con ventana de contexto de hasta 262.144 tokens en el modelo base.
-- Comprensión de imágenes como entrada (pipeline `image-text-to-text`).
-- Procesamiento de audio como entrada, según la model card del base.
-- Decodificación especulativa con drafter asistente integrado en el contenedor.
-- Razonamiento matemático y generación de código, con rendimiento degradado en el modelo base (MATH 3/10, LCB 3/10 en la evaluación uniforme de 4K descrita).
-- Seguimiento de instrucciones (IFEval 7/10 en la evaluación uniforme de 4K).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling y function calling: no disponibles en la información proporcionada.
-- Soporte de agentes: la model card remite a `AGENTS.md` para la configuración, pero no detalla capacidades de agentes.
-- Modo thinking, visión avanzada o salidas de audio: no disponibles en la información proporcionada.
+
+- Generacion de texto de forma autorregresiva en el motor Basalt (pipeline `image-text-to-text`).
+- Entrada multimodal: texto, imagen y audio (heredado de `google/gemma-4-12B-it`).
+- Contexto largo de hasta 262.144 tokens en el modelo base; en las pruebas grabadas del paquete Basalt se ejecuto con 8.192 y 16.384 tokens de contexto.
+- Decodificacion especulativa mediante drafter asistente de 4 capas (`F8_E4M3`) incluido en el paquete; en las pruebas del autor aporto las cifras de 140,2 tok/s frente a 91,2 tok/s en RTX 5070 Ti.
+- Tarjeta de evaluacion del modelo base (uniforme 4K): 55,0% (22/40) con LCB 3/10, MATH 3/10, MMLU 9/10 e IFEval 7/10; el autor advierte de que el ruido a 3,5 bpw degrada matematicas y codigo frente a 4,5 bpw.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada; la model card menciona un archivo `AGENTS.md` para configuracion previa.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
-- **Asistencia multimodal en local con GPU de consumo**: en una RTX 5070 Ti de 16 GB se pueden procesar entradas de imagen y texto con un modelo de 12B a 91,2 tok/s, suficiente para prototipado de aplicaciones de descripción de imagen o extracción de información de capturas.
-- **Procesamiento de documentos largos sin recortar**: la ventana de 262.144 tokens del base permite ingerir informes, contratos o transcripciones completas; en las ejecuciones registradas se usaron 8.192 y 16.384 tokens de contexto, así que el usuario debe validar el coste de memoria a contextos mayores.
-- **Despliegue en DGX Spark / GB10**: con 128 GB de memoria unificada el modelo corre a 51,3 tok/s en decodificación y 1.615 pp/s en prefill (contexto C12, 146,6 en modo plano), adecuado para servidores de desarrollo en nodo único.
-- **Router o filtro previo a modelos mayores**: al ocupar 7,48 GiB en disco y operar a 91+ tok/s, funciona como clasificador o resumidor de bajo coste en pipelines que solo escalan al modelo grande los casos complejos.
-- **Generación de código con validación posterior**: la model card advierte que el ruido por debajo de 4,5 bpw degrada matemáticas y código, por lo que este tier debe combinarse con tests automáticos antes de aceptar salidas en pipelines de CI/CD.
-- **Evaluación y benchmarking de cuantizaciones**: su PPL y KLD publicados (22,5146 y 0,3646) lo convierten en un punto de comparación útil frente a los tiers de 4,5 bpw y frente a otros motores.
-- **Investigación sobre decodificación especulativa**: el contenedor expone la combinación de pesos a 3,5 bpw con un drafter `F8_E4M3`, útil para medir cuánto de la aceleración proviene del drafter frente al motor.
+
+- Inferencia local multimodal en GPU de consumo (16 GB): el paquete cabe completo en una RTX 5070 Ti (16 GB GDDR7) con 8.192 tokens de contexto segun la prueba registrada, permitiendo asistencia sobre imagenes y texto sin subir datos a la nube. Es util para flujos con requisitos de privacidad.
+- Asistencia sobre documentos largos con contexto extendido: el modelo base admite 262.144 tokens, de modo que se puede cargar un expediente completo y hacer preguntas con un modelo de 12B. Conviene usar 4,5 bpw si el presupuesto de VRAM lo permite (unos 8,6 GiB) para reducir la KLD.
+- Inferencia en equipos unificados tipo DGX Spark (GB10): la prueba oficial registrada con 16.384 tokens de contexto reporta 51,3 / 59,9 tok/s y `C12 146,6`, y 1.615 pp/s de prefill, adecuado para prototipos y entornos de desarrollo en escritorio arm64.
+- Evaluacion comparativa de cuantizaciones: util como extremo inferior de la escala (3,5 bpw) en estudios de trade-off calidad/velocidad, midiendo KLD frente a BF16 con un presupuesto de 7,48 GiB de pesos.
+- Generacion de codigo y matematicas en prototipos: admite tareas de LCB y MATH, aunque el autor avisa de que el ruido de cuantizacion degrada codigo y matematicas a este nivel; sirve para pruebas rapidas, no para produccion con alta exigencia de exactitud.
+- Pruebas de decodificacion especulativa: el paquete incorpora un drafter de 4 capas que permite comparar velocidad sin y con decodificacion especulativa (por ejemplo, 140,2 frente a 91,2 tok/s en la RTX 5070 Ti) para ajustar el despliegue del motor Basalt.
+- Clasificacion y descripcion de imagenes junto a audio: al aceptar imagen y audio como entrada, puede usarse para tareas de resumen o extraccion sobre contenido multimedia en un solo modelo, siempre que el presupuesto de VRAM lo permita.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Referencia / nota |
+No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) para este paquete en la informacion disponible. Los datos que aporta la model card son metricas de degradacion por cuantizacion y de evaluacion interna del modelo base:
+
+| Metrica | Valor en FITQ2 3,5 bpw | Valor de referencia |
 |---|---|---|
-| Perplejidad (cuantizado 3,5 bpw) | 22,5146 | BF16 ref: 20,8800 |
-| KLD medio | 0,3646 | Mediana 0,1779; p90 0,8523 |
-| KLD medio a 4,5 bpw | 0,0703 | Tier superior, ~8,6 GiB |
-| Evaluación uniforme 4K | 55,0% (22/40) | MMLU 9/10, IFEval 7/10, MATH 3/10, LCB 3/10 |
-| Decodificación RTX 5070 Ti | 91,2 / 140,2 tok/s | Basalt, `spec=8` |
-| Decodificación RTX 5060 Ti | 54,9 / 84,4 tok/s | Basalt, `spec=8` |
-| Decodificación GB10 | 51,3 / 59,9 tok/s | `C12 146,6`, prefill 1.615 pp/s |
-| Variante Heretic 4,5 bpw | 82,5% | Mejora sobre el 80,0% del tier 4,5 bpw |
+| Perplejidad (PPL) | 22,5146 | 20,8800 (BF16) |
+| KLD medio | 0,3646 | 0,0703 a 4,5 bpw |
+| KLD mediano | 0,1779 | no disponible |
+| KLD p90 | 0,8523 | no disponible |
+| Evaluacion uniforme 4K (base equiprobable) | 55,0% (22/40) | LCB 3/10 · MATH 3/10 · MMLU 9/10 · IFEval 7/10 |
+
+Rendimiento medido en las dos ejecuciones registradas por el autor:
+
+| Dispositivo | Contexto en prueba | Tokens/s (s8) | Notas |
+|---|---|---|---|
+| RTX 5070 Ti (16 GB GDDR7) | 8.192 | 91,2 / 140,2 | s8; 140,2 con drafter especulativo |
+| RTX 5060 Ti (16 GB) | no indicado | 54,9 / 84,4 | s8 |
+| DGX Spark GB10 | 16.384 | 51,3 / 59,9 | `C12 146,6`, 1.615 pp/s de prefill |
 
 ## Requisitos de hardware
-- Tamaño del repositorio: 7,48 GiB (8,03 GB) en 14 archivos; el archivo de pesos único es `Gemma-4-12B-it-FITQ2-3.5bpw-BASALT.basalt`.
-- El tamaño descargado no es el requisito de memoria: hay que sumar la caché de contexto y los búferes del motor.
-- GPU validadas: RTX 5070 Ti de 16 GB (91,2/140,2 tok/s a 8.192 tokens de contexto), RTX 5060 Ti de 16 GB (54,9/84,4 tok/s), GB10 Grace Blackwell de 128 GB de memoria unificada (51,3/59,9 tok/s a 16.384 tokens).
-- Cabe en GPU de consumo de 16 GB; hardware no listado en la matriz está sin probar, no declarado incompatible.
-- Motor soportado: Basalt nativo, build `basalt-fitq2-7096f58500`. No se han documentado despliegues en vLLM, llama.cpp, Ollama ni TGI para este contenedor.
-- Latencia y throughput: los valores registrados corresponden al motor Basalt en Linux x86_64 y DGX OS 7 (Ubuntu 24.04.4 LTS aarch64, kernel 6.17.0-1031-nvidia).
+
+- VRAM estimada para inferencia: 7,48 GiB de pesos (8,03 GB) mas cache de contexto y buffers del motor Basalt. El autor senala que el nivel de 4,5 bpw necesita unos 8,6 GiB de VRAM.
+- GPU recomendadas y probadas: NVIDIA GeForce RTX 5070 Ti (16 GB GDDR7, Linux x86_64) y NVIDIA GB10 Grace Blackwell Superchip (128 GB memoria unificada, DGX OS 7 Ubuntu 24.04.4 LTS arm64, kernel 6.17.0-1031-nvidia). Tambien aparece probada una RTX 5060 Ti (16 GB) en la matriz de compatibilidad.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB (RTX 5060 Ti, 5070 Ti segun las pruebas del autor). El resto de hardware no aparece en la tabla: se considera no probado, no necesariamente incompatible.
+- Opciones de despliegue: motor Basalt nativo (`basalt-fitq2-7096f58500`, https://github.com/abliter8-ai/basalt). El formato `.basalt` es propio del motor; no hay informacion sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: 91,2 / 140,2 tok/s en RTX 5070 Ti; 54,9 / 84,4 tok/s en RTX 5060 Ti; 51,3 / 59,9 tok/s en GB10 con 16.384 de contexto y 1.615 pp/s de prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Compromiso calidad | Licencia | Formato |
-|---|---|---|---|---|---|
-| Gemma-4-12B-it-FITQ2-3.5bpw-BASALT (este) | 11,96B | 262.144 | KLD 0,3646, eval 4K 55,0%, 91,2 tok/s | apache-2.0 (repo) / licencia Gemma 4 | `.basalt` |
-| Gemma-4-12B-it-FITQ2-4.5bpw | 11,96B | 262.144 | KLD 0,0703, eval 4K 80,0%, ~8,6 GiB | apache-2.0 (repo) | FITQ 2.0, motor Basalt |
-| Gemma-4-12B-it-Heretic-FITQ2-4.5bpw | 11,96B | 262.144 | eval 4K 82,5%, variante abliterated | apache-2.0 (repo) | FITQ 2.0, motor Basalt |
-| Gemma-4-12B-it-FITQ2-2.5bpw | 11,96B | 262.144 | Tier inferior, 91,0/112,1 tok/s en 5070 Ti | apache-2.0 (repo) | FITQ 2.0, motor Basalt |
-| `google/gemma-4-12B-it` (BF16) | 11,96B | 262.144 | PPL 20,8800 (referencia) | licencia Gemma 4 | safetensors (no disponible en la info) |
+| Modelo | Parametros | Contexto | Cuantizacion | Calidad (KLD) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Gemma-4-12B-it-FITQ2-3.5bpw-BASALT (este) | 11,96 B (base) | 262.144 | FITQ 2.0 3,5 bpw | 0,3646 | apache-2.0 / enlace a licencia Gemma 4 | HF, motor Basalt |
+| Gemma-4-12B-it-FITQ2-4.5bpw | 11,96 B (base) | 262.144 | FITQ 2.0 4,5 bpw | 0,0703 | apache-2.0 | HF, motor Basalt; ~8,6 GiB de VRAM |
+| Gemma-4-12B-it-Heretic-FITQ2-4.5bpw | 11,96 B (base) | 262.144 | FITQ 2.0 4,5 bpw | 82,5% (metrica del autor) | apache-2.0 | HF, motor Basalt |
+| google/gemma-4-12B-it (BF16) | 11,96 B | 262.144 | sin cuantizar (BF16) | referencia (PPL 20,8800) | licencia Gemma 4 de Google | HF |
 
-No hay datos de otros modelos de terceros comparables en la información proporcionada.
+La comparativa se limita a la familia FITQ 2.0 de Gemma 4 publicada por el mismo autor y al modelo base; no se dispone de datos sobre otros modelos comparables de 12B cuantizados a 3,5 bpw en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- El KLD medio de 0,3646 y el p90 de 0,8523 indican una divergencia alta respecto al modelo original; la propia model card advierte de "elevated KLD" a 3,5 bpw.
-- Degradación documentada en matemáticas y código por debajo de 4,5 bpw: MATH 3/10 y LCB 3/10 frente a 9/10 en MMLU y 7/10 en IFEval.
-- La model card recomienda usar el tier de 4,5 bpw si hay VRAM para unos 8,6 GiB, y señala la variante Heretic 4,5 bpw como mejor opción de calidad.
-- El repositorio declara `apache-2.0`, pero enlaza a la licencia propia de Gemma 4; conviene revisar los términos de uso comercial de esa licencia antes de desplegar.
-- Los idiomas soportados no están documentados en la información disponible.
-- Los pesos no son estándar (`.basalt`) y dependen del motor Basalt; la portabilidad a vLLM, llama.cpp u Ollama no está verificada.
-- Solo hay dos ejecuciones registradas (RTX 5070 Ti y GB10); el resto de hardware está sin probar.
-- Riesgo de alucinación y sesgos: no disponibles en la información proporcionada.
-- En contextos muy largos, el tamaño descargado no incluye la caché de contexto ni los búferes, por lo que el consumo real de VRAM puede superar los 16 GB de la GPU de consumo.
+
+- Degradacion de calidad elevada: KLD medio de 0,3646 y PPL de 22,5146 frente a 20,8800 en BF16; el propio autor recomienda 4,5 bpw si hay VRAM (~8,6 GiB) y avisa de que el ruido a 3,5 bpw degrada matematicas y codigo.
+- El nivel 3,5 bpw obtiene 55,0% (22/40) en la evaluacion uniforme 4K, con LCB 3/10 y MATH 3/10, lo que lo hace poco adecuado para tareas con exigencia de exactitud en codigo y matematicas.
+- Riesgo de alucinacion: no se documenta en la informacion disponible; se aplica el riesgo tipico del modelo base.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Idiomas soportados: no disponibles en la informacion proporcionada; conviene verificar el comportamiento en castellano con pruebas propias.
+- Licencia: en Hugging Face figura apache-2.0, pero la model card enlaza a la licencia oficial de Gemma 4 de Google (`https://ai.google.dev/gemma/docs/gemma_4_license`); es un conflicto que hay que resolver antes de cualquier uso comercial.
+- Formato propietario `.basalt`: la inferencia pasa por el motor Basalt del autor; no hay evidencia de soporte en vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Contexto: aunque el modelo base admite 262.144 tokens, las pruebas registradas se hicieron con 8.192 y 16.384 tokens; el comportamiento a contextos mayores no esta verificado para este paquete.
+- Hardware convalidado: solo constan pruebas en RTX 5070 Ti, RTX 5060 Ti y GB10; el resto de plataformas no esta probado segun el autor.
+- Antes de desplegar, leer `AGENTS.md` del repositorio, tal como indica la model card.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-3.5bpw-BASALT
-- Archivo de pesos: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-3.5bpw-BASALT/blob/a120045ad1001d6f4a0f844dc97044b2f57ae38d/Gemma-4-12B-it-FITQ2-3.5bpw-BASALT.basalt
-- Árbol de archivos de la revisión: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-3.5bpw-BASALT/tree/a120045ad1001d6f4a0f844dc97044b2f57ae38d
+
+- Repositorio en Hugging Face: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-3.5bpw-BASALT
 - Modelo base en Hugging Face: https://huggingface.co/google/gemma-4-12B-it
-- Modelo base (revisión): https://huggingface.co/google/gemma-4-12B-it/tree/43c9d014b2
-- Modelo padre cuantizado: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-3.5bpw
-- Variante 4,5 bpw: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-4.5bpw
-- Variante Heretic 4,5 bpw: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-Heretic-FITQ2-4.5bpw
-- Colección FITQ2 · Gemma 4: https://huggingface.co/collections/abliter8-ai/fitq2-gemma-4-6b2e619516faac3c93666643
+- Modelo base cuantizado: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-3.5bpw
+- Variante 4.5 bpw recomendada por el autor: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-4.5bpw
+- Variante Heretic 4.5 bpw: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-Heretic-FITQ2-4.5bpw
+- Coleccion FITQ2 · Gemma 4: https://huggingface.co/collections/abliter8-ai/fitq2-gemma-4-6b2e619516faac3c93666643
 - Motor Basalt: https://github.com/abliter8-ai/basalt
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Guía de configuración de agentes: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-3.5bpw-BASALT/blob/main/AGENTS.md
+- Archivos de la revision: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-3.5bpw-BASALT/tree/de751f23173ebf616bd4d1348e92ff0e143c3012
+- Archivo de pesos principal: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-3.5bpw-BASALT/blob/de751f23173ebf616bd4d1348e92ff0e143c3012/Gemma-4-12B-it-FITQ2-3.5bpw-BASALT.basalt
+- Licencia oficial de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

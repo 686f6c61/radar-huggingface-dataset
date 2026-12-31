@@ -5,7 +5,7 @@
   "author": "Broadnet",
   "url": "https://huggingface.co/Broadnet/gemma-4-26B-A4B-it-exl3-2.9bpw",
   "created_at": "2026-12-24T13:14:14.000Z",
-  "updated_at": "2026-12-24T13:18:43.000Z",
+  "updated_at": "2026-12-30T19:17:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,8 +28,8 @@
   "trending_score": 0,
   "parameters": 6118073806,
   "parameters_human": "6.12B",
-  "storage_bytes": 12289665496,
-  "storage_human": "12.3 GB",
+  "storage_bytes": 24547161366,
+  "storage_human": "24.5 GB",
   "context_length": null,
   "base_model": "google/gemma-4-26B-A4B-it",
   "formats": [
@@ -44,5 +44,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "BroadNet | Operator-direct messaging & telecom security",
+      "url": "https://www.broadnet.me/",
+      "snippet": "BroadNet is a Dubai-headquartered A2P messaging and telecom-security provider, founded in Beirut in 2003: SMS, OTP, …"
+    },
+    {
+      "title": "Broadnet | Telephone Town Hall, Texting & Polling Platform",
+      "url": "https://www.broadnet.com/",
+      "snippet": "Broadnet has been a telephone town hall vendor for more than 20 years. Whether it’s a hundred people or a million, our secure …"
+    },
+    {
+      "title": "À propos de BroadNet",
+      "url": "https://www.broadnet.me/fr/about",
+      "snippet": "À propos de BroadNet : une infrastructure de messagerie depuis 2003 ... Parlez à un ingénieur de l'opérateur."
+    },
+    {
+      "title": "BROADNET Repeater Systems – Connecting amateur radio and …",
+      "url": "https://broadnet.club/",
+      "snippet": "Oct 24, 2026 · BROADNET is both a membership-based radio club and a public repeater system serving the Amateur Radio and …"
+    },
+    {
+      "title": "BroadNet - Network Radio & Body Camera Radio Solutions For …",
+      "url": "https://www.broadnet.systems/",
+      "snippet": "“Implementing BroadNet radios across our patient transport fleet has drastically improved our communication between the control …"
+    }
+  ]
 }

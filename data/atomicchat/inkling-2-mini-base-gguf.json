@@ -5,7 +5,7 @@
   "author": "AtomicChat",
   "url": "https://huggingface.co/AtomicChat/Inkling-2-Mini-Base-GGUF",
   "created_at": "2026-12-12T00:16:00.000Z",
-  "updated_at": "2026-12-14T18:06:05.000Z",
+  "updated_at": "2026-12-30T19:29:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us",
     "imatrix"
   ],
-  "likes": 15,
+  "likes": 16,
   "downloads_30d": 31788,
   "trending_score": 13,
   "parameters": 26070385152,

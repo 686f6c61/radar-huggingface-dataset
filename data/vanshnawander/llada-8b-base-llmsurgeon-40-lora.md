@@ -2,85 +2,99 @@
 
 ## Resumen
 
-LLaDA-8B-Base-LLMSurgeon-40-LoRA es un adaptador LoRA publicado por el usuario vanshnawander sobre el checkpoint podado LLaDA-8B-Base-LLMSurgeon-40. El adaptador se ha entrenado de forma secuencial sobre los splits de WikiText-2 y C4, y después se ha fusionado en el checkpoint de LLM Surgeon, enmascarando los factores LoRA para que las filas y columnas podadas queden exactamente a cero, tal como hace el LoRA propio de LLM Surgeon.
+LLaDA-8B-Base-LLMSurgeon-40-LoRA es un adaptador LoRA publicado por el usuario vanshnawander sobre el checkpoint podado LLaDA-8B-Base-LLMSurgeon-40. El modelo subyacente pertenece a la familia LLaDA, un modelo de difusion discreta para generacion de texto de 8.000 millones de parametros, y el checkpoint base ha sido comprimido con LLM Surgeon, una tecnica de poda estructurada. El adaptador se ha entrenado de forma secuencial sobre los splits de entrenamiento de WikiText-2 y C4, y ha quedado fusionado en el checkpoint podado; ademas, las matrices LoRA se enmascararon para que las filas y columnas eliminadas por la poda permanezcan exactamente a cero.
 
-El modelo pertenece a la familia LLaDA (Large Language Diffusion Models), una arquitectura de difusión para generación de texto que se aparta del paradigma autorregresivo habitual. La ficha se centra en un artefacto experimental de poda más ajuste fino, orientado a investigadores que estudian compresión de modelos de difusión y no a despliegues de producción.
+La relevancia de esta ficha es doble: en primer lugar, documenta un pipeline reproducible de poda estructurada mas adaptacion LoRA sobre un modelo de difusion de texto; en segundo lugar, ofrece un punto de referencia empirico (perplejidad y tareas zero-shot) para evaluar cuanto rendimiento se pierde tras la poda y la re-adaptacion. El repositorio ocupa 16,2 GB y se carga con `transformers.AutoModel.from_pretrained(repo_id, trust_remote_code=True)`.
 
-La relevancia actual es limitada: se trata de un repositorio recién creado (28 de diciembre de 2026), sin descargas ni interacciones registradas, sin licencia declarada y con los benchmarks publicados por separado. El tamaño del repositorio es de 16,2 GB e incluye el adaptador final fusionado más los adaptadores intermedios bajo el directorio `adapters/`.
+No hay informacion publicada sobre licencia, idiomas soportados ni dimension exacta del checkpoint podado en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión para texto (LLaDA) sobre transformer; adaptador LoRA con enmascarado de filas/columnas podadas |
-| Parametros totales | No disponible (el recuento de parámetros no está verificado; no se debe inferir del tamaño de los pesos) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (con `custom_code`, requiere `trust_remote_code=True`) |
+| Arquitectura | Modelo de difusion discreta para texto (LLaDA, transformer con enmascaramiento tipo difusion) mas adaptador LoRA fusionado |
+| Parametros totales | no disponible (el nombre sugiere 8B de origen; el alcance del recuento de parametros del repo no esta verificado) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (la evaluacion genera bloques de 512 tokens) |
+| Tipos de cuantizacion | no disponible (evaluado en BF16; no se documentan GGUF ni cuantizaciones de 4/8 bits) |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
+| Formato de pesos | safetensors, con `custom_code` (requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LLaDA-8B-Base, un modelo de difusión de texto. Sobre el checkpoint podado con LLM Surgeon (`vanshnawander/LLaDA-8B-Base-LLMSurgeon-40`) se ha entrenado un adaptador LoRA de forma secuencial: primero sobre el split de entrenamiento de WikiText-2 y después sobre C4. El adaptador final se fusionó en el checkpoint y los factores LoRA se enmascararon para preservar exactamente a cero las filas y columnas eliminadas por la poda, evitando así reintroducir pesos en las estructuras podadas.
+El modelo sigue la arquitectura LLaDA de difusion discreta: la generacion se realiza mediante un proceso de denoising iterativo sobre tokens enmascarados, en lugar de la decodificacion autorregresiva clasica. Segun los ajustes de evaluacion de la model card, HumanEval y tinyGSM8k generan 512 tokens con 512 pasos de denoising, y en LLaDA esa generacion corresponde a un unico bloque de 512 tokens.
 
-Los ajustes de entrenamiento y las revisiones del código fuente quedan registrados en `finetune_manifest.json`, y los adaptadores intermedios y finales se almacenan bajo `adapters/`. La model card indica que la verificación de recarga y de la pasada forward se completó correctamente. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset, ni si hubo etapas de RLHF o DPO.
+El checkpoint de partida es `vanshnawander/LLaDA-8B-Base-LLMSurgeon-40`, resultante de aplicar la poda estructurada de LLM Surgeon. Sobre el se ha entrenado un unico adaptador LoRA de forma secuencial sobre WikiText-2 y C4 (en ese orden). El adaptador final se fusiono en el checkpoint podado, con las matrices LoRA enmascaradas para preservar los ceros exactos en filas y columnas podadas, coherente con el enfoque LoRA del propio LLM Surgeon. Los adaptadores intermedios y finales se conservan en `adapters/`, y la configuracion y las revisiones de origen se registran en `finetune_manifest.json`. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto mediante muestreo por difusión (denoising iterativo), no autorregresivo.
-- Ajuste fino secuencial sobre datos de WikiText-2 y C4 para evaluar el impacto de la poda en modelos de difusión.
-- Carga mediante `transformers.AutoModel.from_pretrained(repo_id, trust_remote_code=True)`.
-- Capacidades de razonamiento, código, matemáticas, visión, tool calling, agentes o modo de pensamiento: no documentadas en la información disponible.
-- Capacidad multilingüe: no documentada.
+- Generacion de texto con paradigma de difusion discreta (denoising iterativo), no autorregresivo.
+- Evaluacion en tareas de comprension y sentido comun: ARC-Challenge, ARC-Easy, BoolQ, OpenBookQA, PIQA y WinoGrande.
+- Evaluacion en razonamiento aritmetico basico con tinyGSM8k en modo few-shot (5-shot integrado).
+- Evaluacion en generacion de codigo con HumanEval (512 tokens, 512 pasos de denoising), aunque no se publican cifras en la model card.
+- Modelado de lenguaje con perplejidad medida en WikiText-2 y C4.
+- No se documentan soporte de tool calling, function calling, agentes, capacidades multilingues especificas, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Investigación en compresión de modelos de difusión: evaluar si el ajuste fino con LoRA recupera calidad tras una poda con LLM Surgeon en un modelo LLaDA, comparando puntuaciones de WikiText-2 y C4 frente al modelo base sin podar.
-- Reproducción de experimentos de poda más LoRA: el manifiesto `finetune_manifest.json` y los adaptadores intermedios en `adapters/` permiten reproducir la secuencia WikiText-2 → C4 y verificar el enmascarado de factores.
-- Estudio de la interacción entre pruning y adaptadores LoRA: comprobar si el enmascarado estricto de filas y columnas podadas evita reintroducir capacidad eliminada durante el ajuste.
-- Base para ajustes posteriores en tareas concretas: al cargarse con `trust_remote_code=True`, puede servir como punto de partida para experimentos adicionales de fine-tuning en entornos de investigación.
-- Evaluación de huella de memoria frente al modelo original: el checkpoint podado puede medirse para cuantificar la reducción de memoria en GPUs de laboratorio, aunque el tamaño exacto no está verificado en esta ficha.
-- Análisis de estabilidad de la generación por difusión tras poda: estudiar la calidad de las muestras denoised en distintos pasos de difusión en comparación con LLaDA-8B-Base.
+- Investigacion en poda estructurada y re-adaptacion: el repositorio permite reproducir el efecto de LLM Surgeon sobre LLaDA y medir la recuperacion de capacidad con LoRA, usando los manifiestos (`finetune_manifest.json`) y los JSON de evaluacion como referencia.
+- Estudio de modelos de difusion de texto en entornos academicos: apto para experimentos con generacion por denoising, comparando perplejidad frente al modelo original sin podar.
+- Evaluacion de perdida de calidad tras compresion: los datos de perplejidad en WikiText-2 (11,68) y C4 (24,34) sirven como linea base para cuantificar el coste de la poda en tareas de modelado de lenguaje.
+- Punto de partida para fine-tuning adicional: al ser un checkpoint ya adaptado y con `trust_remote_code`, puede usarse como inicializacion para tareas especificas de investigacion, siempre que se asuma la incertidumbre de licencia.
+- Analisis de tecnicas de enmascarado en LoRA: el repositorio conserva los adaptadores intermedios en `adapters/`, lo que facilita estudiar el efecto de mantener a cero las filas y columnas podadas.
+- Pruebas de inferencia de referencia en pipeline de investigacion: util para validar la carga en `transformers` con codigo personalizado y comprobar reproducibilidad en BF16, semilla 42, MC=128 y tamano de lote 32.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las puntuaciones de benchmarks se publican por separado.
+Los resultados publicados corresponden al checkpoint evaluado con pesos de revision `c1165b0bd39c`, en BF16, semilla 42, MC=128, batch size 32.
+
+| Benchmark | Metrica | Valor |
+|---|---|---:|
+| ppl:c4 | perplexity | 24,343252 |
+| ppl:wikitext2 | perplexity | 11,679218 |
+| arc_challenge | acc | 0,363481 |
+| arc_challenge | acc_norm | 0,398464 |
+| arc_easy | acc | 0,665825 |
+| arc_easy | acc_norm | 0,653199 |
+| boolq | acc | 0,636086 |
+| openbookqa | acc | 0,238000 |
+| openbookqa | acc_norm | 0,370000 |
+| piqa | acc | 0,673558 |
+| piqa | acc_norm | 0,683896 |
+| tinyGSM8k | exact_match, strict-match | 0,038938 |
+| tinyGSM8k | exact_match, flexible-extract | 0,038938 |
+| winogrande | acc | 0,631413 |
+
+No se publican en la model card resultados de comparacion con modelos similares; los benchmarks ausentes estan pendientes, no valen cero.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El recuento de parámetros del checkpoint podado no está verificado, por lo que no se debe inferir la VRAM a partir del tamaño de los pesos (16,2 GB en el repositorio).
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no evaluada en la información disponible.
-- Opciones de despliegue: carga mediante `transformers` con `trust_remote_code=True`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el carácter de difusión del modelo y el uso de código personalizado hacen incierta la compatibilidad con esos motores.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 16,2 GB y la evaluacion se hizo en BF16; el recuento de parametros del checkpoint podado no esta verificado.
+- GPU recomendadas: no disponible en la informacion proporcionada. No se documenta compatibilidad con A100, H100 ni RTX 4090.
+- Encaje en GPU de consumo: no disponible. Dependera del tamano efectivo del checkpoint podado, que no se indica.
+- Opciones de despliegue: carga mediante `transformers` con `AutoModel.from_pretrained(repo_id, trust_remote_code=True)`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y el repositorio no incluye pesos GGUF.
+- Latencia y throughput estimados: no disponibles. Si se documenta que HumanEval y tinyGSM8k generan 512 tokens con 512 pasos de denoising, lo que sugiere un coste iterativo alto por generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| vanshnawander/LLaDA-8B-Base-LLMSurgeon-40-LoRA | Difusión (LLaDA) con LoRA fusionada y enmascarada | No disponible | No disponible | Publicado el 2026-12-28, 0 descargas |
-| vanshnawander/LLaDA-8B-Base-LLMSurgeon-40 | Difusión (LLaDA) podada con LLM Surgeon | No disponible | No disponible | Modelo base del adaptador |
-| LLaDA-8B-Base | Difusión (LLaDA) original | No disponible en esta ficha | No disponible en esta ficha | Familia de referencia |
-| LLM Surgeon (método) | Framework de poda estructural con LoRA propio | No aplica | No disponible en esta ficha | Método, no modelo |
-
-No se dispone de datos de rendimiento comparados en la información proporcionada.
+No se dispone de datos publicados en la informacion proporcionada sobre modelos comparables (ni resultados de LLaDA sin podar, ni de otros checkpoints podados con LLM Surgeon). Por tanto, la comparativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifica el uso permitido, incluido el uso comercial; debe revisarse antes de cualquier despliegue.
-- Idiomas soportados no declarados.
-- Benchmarks no incluidos en la ficha; las puntuaciones se publican por separado.
-- Repositorio experimental y recién creado, con 0 descargas y 0 likes; no hay evidencia pública de uso en producción.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del autor; conviene auditar el código antes de cargar el modelo.
-- Al tratarse de un checkpoint podado con adaptador fusionado, puede presentar degradación de calidad frente al LLaDA-8B-Base original; no hay datos para cuantificarla en esta ficha.
-- El recuento de parámetros no está verificado, por lo que las estimaciones de memoria y latencia no son fiables a partir de esta ficha.
-- El modelo genera texto por muestreo difusivo; la latencia y el comportamiento de generación difieren de los modelos autorregresivos, lo que puede afectar a integraciones existentes.
+- Licencia no especificada: no se puede asumir uso comercial sin verificar los terminos del modelo base y del checkpoint intermedio.
+- Idiomas no documentados: no hay garantia de rendimiento fuera del ingles, dados los datasets de entrenamiento citados (WikiText-2 y C4).
+- Riesgo de alucinacion propio de un modelo de 8B base podado y no alineado con RLHF/DPO (no se documenta alineamiento), con calidad degradada previsiblemente por la poda.
+- Resultados bajos en razonamiento aritmetico (tinyGSM8k en torno al 3,9 %) y en OpenBookQA (acc 0,238), lo que limita su uso en tareas de razonamiento complejo.
+- Requiere `trust_remote_code=True` y codigo personalizado, con el riesgo de seguridad y de mantenimiento que ello implica.
+- La poda puede haber reducido dimensiones internas y la longitud de contexto efectiva; no se documentan estos valores.
+- El adaptador se ha entrenado de forma secuencial sobre WikiText-2 y C4, por lo que puede haber olvido catastrofico respecto al modelo original en otras tareas.
+- Los pesos evaluados estan fijados a la revision `c1165b0bd39c`; actualizaciones de la model card no cambian los pesos evaluados.
+- El alcance del recuento de parametros del repositorio no esta verificado, por lo que no debe inferirse tamano ni VRAM a partir de el.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vanshnawander/LLaDA-8B-Base-LLMSurgeon-40-LoRA
-- Modelo base: https://huggingface.co/vanshnawander/LLaDA-8B-Base-LLMSurgeon-40 (referenciado en la ficha; enlace construido a partir del campo `base_model`)
-- Repositorio del adaptador intermedio: directorio `adapters/` dentro del repositorio de Hugging Face
-- Manifiesto de ajuste: `finetune_manifest.json` dentro del repositorio de Hugging Face
+- Modelo base (checkpoint podado): https://huggingface.co/vanshnawander/LLaDA-8B-Base-LLMSurgeon-40
+- Resultados brutos de evaluacion (ejemplo, perplejidad C4): https://huggingface.co/vanshnawander/LLaDA-8B-Base-LLMSurgeon-40-LoRA/blob/main/eval/c1165b0bd39c2ba22d724bb452bf09a075a5b4c3/fcd7a3a2c0cc/ppl_c4.json
+- Otros enlaces (paper de LLaDA, LLM Surgeon, blog del autor): no disponibles en la informacion proporcionada.

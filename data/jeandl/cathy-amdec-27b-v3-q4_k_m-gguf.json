@@ -5,7 +5,7 @@
   "author": "Jeandl",
   "url": "https://huggingface.co/Jeandl/Cathy-AMDEC-27B-v3-Q4_K_M-GGUF",
   "created_at": "2026-12-25T21:51:53.000Z",
-  "updated_at": "2026-12-26T10:31:38.000Z",
+  "updated_at": "2026-12-30T17:30:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,8 +28,6 @@
     "image-text-to-text",
     "fr",
     "en",
-    "base_model:Qwen/Qwen3.6-27B",
-    "base_model:quantized:Qwen/Qwen3.6-27B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"

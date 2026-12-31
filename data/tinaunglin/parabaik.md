@@ -2,100 +2,110 @@
 
 ## Resumen
 
-Parabaik es un adaptador LoRA de reconocimiento óptico de caracteres (OCR) para birmano (escritura de Myanmar), desarrollado por el usuario tinaunglin y publicado en Hugging Face. Se monta sobre MinerU2.5-Pro-2605-1.2B, un modelo visión-lenguaje de 1,2B parámetros de OpenDataLab que, según el autor, no sabía leer birmano. El adaptador añade esa capacidad sin necesidad de reentrenar el modelo base completo.
+Parabaik (ပုရပိုက်) es un adaptador LoRA en castellano para reconocimiento óptico de caracteres (OCR) de birmano, publicado por el usuario `tinaunglin` sobre el modelo base `opendatalab/MinerU2.5-Pro-2605-1.2B`, un modelo multimodal image-text-to-text de 1.200 millones de parámetros desarrollado por OpenDataLab. El adaptador cubre lectura de texto impreso y manuscrito, detección de partes de página (títulos, tablas, logos, firmas y sellos), reconocimiento de tablas celda a celda y lectura de páginas completas.
 
-Técnicamente es un LoRA de rango 16 con 19 millones de parámetros entrenados (74 MB en safetensors), empaquetado con la librería PEFT y distribuido en varias versiones; la versión v3 es la principal. El modelo recibe un recorte (una línea o un párrafo) de una imagen y devuelve el texto transcrito en Unicode birmano. No procesa páginas completas ni mantiene el diseño.
+La relevancia actual del proyecto reside en que el modelo base no era capaz de leer birmano y, tras el ajuste con LoRA de rango 16 y 19 millones de parámetros entrenables, el adaptador reduce la tasa de error en caracteres manuscritos al 8,9% en su versión v5, frente al 33,5% de la versión v4. El entrenamiento de la v5 continuó desde la v4 durante 3.000 pasos sobre 48.000 ejemplos, con un coste computacional de 3 horas y 38 minutos en una única RTX 5080. El checkpoint publicado corresponde al paso 2.500, seleccionado por su mejor resultado en un conjunto de validación independiente de escritura manuscrita.
 
-Su relevancia es acotada pero clara: cubre un hueco de idioma poco representado en modelos visión-lenguaje generales, con una licencia permisiva (Apache 2.0) y un coste de entrenamiento bajo (unas 2 horas en una RTX 5080 para v3). Aun así, el propio autor advierte de que la escritura manuscrita no es utilizable y de que no se han probado documentos empresariales reales.
+El modelo se distribuye como adaptador PEFT (safetensors) con licencia Apache 2.0, mantiene la ventana de contexto del modelo base (no detallada en la información disponible) y está orientado a despliegue local en GPU propia, de modo que los documentos no salen del entorno del usuario. El repositorio ocupa 0,2 GB e incluye los subdirectorios de versiones v3, v4 y v5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 16) sobre un modelo visión-lenguaje Qwen2-VL de 1,2B parámetros (MinerU2.5-Pro-2605-1.2B) |
-| Parametros totales | 19M parámetros entrenados en el adaptador (74 MB); el modelo base de 1,2B no se incluye en el repositorio |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Adaptador LoRA (rango 16, 19M parámetros entrenables) sobre un modelo base multimodal image-text-to-text Qwen2-VL (MinerU2.5-Pro-2605-1.2B) |
+| Parametros totales | 1.200 millones en el modelo base; el adaptador añade 19 millones de parámetros entrenables |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el ejemplo de uso carga el modelo base en bfloat16; no se documentan cuantizaciones) |
-| Idiomas soportados | Birmano (código `my`); salida únicamente en Unicode, sin soporte de Zawgyi |
+| Tipos de cuantizacion | No disponible (el ejemplo de la model card usa bfloat16) |
+| Idiomas soportados | Birmano (`my`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (PEFT/LoRA); repositorio de 0,1 GB, con subcarpetas por versión (por ejemplo `v3`) |
+| Formato de pesos | Safetensors (adaptador PEFT); el modelo base se carga desde Hugging Face |
+| Libreria | PEFT |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 0,2 GB |
+| Subdirectorios de versiones | v3, v4, v5 |
+| Revision del modelo base | bff20d4ae2bf202df9f45284b4d43681555a97ed |
 
 ## Arquitectura y entrenamiento
 
-Parabaik no es un modelo autónomo, sino un adaptador PEFT que modifica el comportamiento de MinerU2.5-Pro-2605-1.2B, un modelo visión-lenguaje de 1,2B parámetros basado en Qwen2-VL (el código de ejemplo lo carga con `Qwen2VLForConditionalGeneration`). El adaptador tiene rango LoRA 16 y 19 millones de parámetros entrenados, lo que permite añadir la lectura de birmano sin reentrenar el modelo base, que no estaba entrenado para ese idioma. La carga requiere fijar la revisión concreta del modelo base (`bff20d4a...`), ya que el adaptador se entrenó contra esa instantánea.
+El adaptador se construye sobre `opendatalab/MinerU2.5-Pro-2605-1.2B`, un modelo multimodal de 1,2B parámetros con arquitectura Qwen2-VL (la model card muestra la carga mediante `Qwen2VLForConditionalGeneration`, `AutoProcessor` y `PeftModel`). Sobre esa base se aplica un LoRA de rango 16 con 19 millones de parámetros entrenables, lo que permite especializar el modelo en OCR de birmano sin reentrenar los pesos completos. El adaptador se publica como checkpoint PEFT en safetensors y se carga con `PeftModel.from_pretrained` indicando el subdirectorio correspondiente (`v5`, `v4` o `v3`).
 
-El entrenamiento usó unos 98.000 recortes únicos: documentos sintéticos (facturas, recibos, cartas, prosa web y páginas de libro) con etiquetas exactas, más 6.087 líneas reales escaneadas. Las fuentes textuales incluyen Wikipedia en birmano, FineWeb-2 y el conjunto `burmese_ocr_data` de Alexander Beatson (escaneos de la Burma Library); los documentos sintéticos se renderizaron con las fuentes Noto Sans Myanmar, Noto Serif Myanmar y Padauk. La versión v3 continuó el entrenamiento de v2 durante 3.000 pasos con lotes de 16 recortes (unas 2 horas en una RTX 5080); las tres versiones suman unos 5 horas y 9.000 pasos. No se documenta el uso de RLHF o DPO.
+El entrenamiento de la v5 continuó desde la v4 durante 3.000 pasos sobre 48.000 ejemplos, con un tiempo de cómputo de 3 horas y 38 minutos en una RTX 5080. El checkpoint publicado es el del paso 2.500, elegido por ser el mejor en un conjunto separado de escritura manuscrita. Los datos de entrenamiento proceden de varias fuentes: el Burmese Handwritten Sentence Dataset de Ah Maung Oo y DatarrX (CC BY 4.0), el dataset `alexbeatson/burmese_ocr_data` de Alexander Beatson (escaneos de la Burma Library, dominio público), texto de my.wikipedia.org (CC BY-SA 4.0), FineWeb-2 (ODC-By 1.0), y fuentes tipográficas con licencia SIL Open Font License 1.1 (Noto Sans Myanmar, Noto Serif Myanmar, Padauk, MasterpieceYayChanZin, MasterpieceUniHand, MasterpieceSpringRev y SM01 WaTokeLay). Para pruebas se utilizó `pndaza/surya-ocr-burmese-books` (CC BY-NC-SA 4.0), sin incluir páginas de ese dataset en el repositorio.
+
+No se detalla en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación, ni innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Reconocimiento de texto birmano en recortes de línea o párrafo de imagen (OCR de imagen a texto), con salida en Unicode.
-- Lectura de impresos escaneados, páginas de libros y documentos sintéticos (facturas, recibos, cartas).
-- Procesamiento por recorte, no por página completa: el modelo devuelve la transcripción del fragmento recibido.
-- Generación determinista en el ejemplo de uso (`do_sample=False`, `max_new_tokens=1024`).
-- No se documenta soporte de tool calling, function calling, modo agente, razonamiento multi-paso, visión general, audio ni otras capacidades más allá del OCR birmano.
-- Capacidad multilingüe limitada: la model card declara únicamente birmano (`my`) como idioma.
+- Reconocimiento de texto birmano impreso y manuscrito.
+- Detección de partes de página mediante la instrucción `Layout Detection:`, con cajas en formato (izquierda, arriba, derecha, abajo) escaladas de 0 a 1000 y en orden de lectura; los logos se devuelven como `image`.
+- Reconocimiento de tablas celda a celda mediante la instrucción `Table Recognition:`, con marcas `<fcel>` para celdas con contenido, `<ecel>` para celdas vacías y `<nl>` para fin de fila.
+- Reconocimiento de texto mediante la instrucción `Text Recognition:`.
+- Salida exclusivamente en Unicode (no genera Zawgyi).
+- Capacidad de operar como modelo image-text-to-text sobre recortes de línea, párrafo, tabla o página completa.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, vision general más allá del OCR, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
 
-- Digitalización de libros y documentos impresos escaneados: el modelo lee recortes de línea o párrafo en birmano con un 1,38 % de tasa de error de caracteres en escaneos de biblioteca (v3 sobre 500 recortes), lo que lo hace apto para pipelines de digitalización con revisión humana posterior.
-- Procesamiento por lotes de recortes previamente segmentados: combinado con un detector de líneas externo, puede transcribir colecciones enteras de escaneos; el modelo no asume detección de diseño, por lo que el recorte debe hacerse antes.
-- Extracción de texto de facturas y recibos en birmano: se entrenó con facturas, recibos y cartas sintéticas, por lo que encaja en flujos de digitalización de documentos administrativos birmanos, siempre que se valide con muestras reales (el autor advierte de que no se ha probado en documentos empresariales reales).
-- Anotación y ampliación de corpus en birmano: al ser un LoRA pequeño (74 MB) y con licencia Apache 2.0, puede desplegarse en un pipeline de creación de datasets OCR para idiomas o dominios cercanos.
-- Investigación en adaptadores de bajo rango para modelos visión-lenguaje: sirve como caso reproducible (rango 16, entrenamiento de 2 horas en una GPU de consumo, instrucciones completas de inferencia con PEFT) para estudiar adaptación de idioma en modelos multimodales de 1,2B.
-- Integración en herramientas de lectura asistida en escritura de Myanmar: el modelo puede responder a un recorte fotografiado con parámetros de generación deterministas, adecuado para prototipos de aplicación de lectura, no para manuscritos (42,09 % de CER en escritura a mano).
+- Digitalización de manuscritos birmanos: el adaptador reduce el error en caracteres manuscritos al 8,9% frente al 33,5% de la v4, por lo que resulta adecuado para transcribir colecciones escritas a mano donde las versiones anteriores no eran viables, verificando manualmente las transcripciones críticas.
+- Procesamiento de escaneos de bibliotecas: con un error de 1,2% en caracteres sobre escaneos reales de biblioteca, es adecuado para ingerir fondos digitalizados procedentes de la Burma Library y otras colecciones en pipelines de digitalización masiva.
+- Reconocimiento de formularios, recibos y comprobantes: permite localizar títulos, tablas, firmas y sellos mediante `Layout Detection:` y leer las tablas celda a celda mediante `Table Recognition:`, con la advertencia de que la detección de partes de página se evaluó con un 99,3% en páginas de prueba generadas por ordenador y no se ha probado todavía en recibos o facturas reales.
+- Extracción de texto de libros impresos: con un 3,7% de error en caracteres sobre libros reales, es útil para convertir libros birmanos en texto digitalizados y editables.
+- Lectura de texto generado por ordenador: con un error del 1,1% en texto empresarial generado por ordenador, es adecuado para procesar documentos digitales con formato birmano.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse en GPU propia y no requerir servicios externos, permite procesar documentos sensibles sin enviarlos a terceros.
+- Investigación en OCR birmano: el adaptador y sus subdirectorios v3, v4 y v5 permiten comparar versiones y reutilizar la técnica de ajuste LoRA sobre MinerU2.5-Pro como línea base para futuros trabajos.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados miden la tasa de error de caracteres (CER, contada por clúster de grafemas, con errores limitados al 100 % por recorte) sobre 1.034 recortes reales, comparando v2 con v3 (el modelo actual). Menor es mejor.
+Los datos publicados en la model card comparan las versiones v4 y v5 del adaptador:
 
-| Recortes reales | Recortes | v2 | v3 (este modelo) | v3 leídos sin error |
-|---|---|---|---|---|
-| Todos | 1.034 | 8,20 % | 5,25 % | 56,4 % |
-| Libros | 434 | 7,27 % | 4,66 % | 39,2 % |
-| Escaneos de biblioteca | 500 | 3,63 % | 1,38 % | 82,0 % |
-| Escaneos de biblioteca, documentos no vistos | 97 | 4,75 % | 1,89 % | 79,4 % |
-| Escritura a mano | 100 | 56,53 % | 42,09 % | 3,0 % |
+| Metrica | v4 | v5 |
+|---|---|---|
+| Manuscrito: caracteres mal leidos | 33,5% | 8,9% |
+| Libros reales: caracteres mal leidos | 4,2% | 3,7% |
+| Escaneos reales de biblioteca: caracteres mal leidos | 1,2% | 1,2% |
+| Texto empresarial generado por ordenador: caracteres mal leidos | 0,6% | 1,1% |
+| Recibos, comprobantes y formularios: partes de pagina localizadas | 86,7% | 99,3% |
 
-La fila de "documentos no vistos" incluye solo documentos que no tienen ninguna línea en el entrenamiento. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La puntuación de manuscrito procede de 150 imágenes cuyos escritores y frases no aparecen en el entrenamiento. La métrica de localización de partes de página se midió sobre páginas de prueba generadas por ordenador, y la model card advierte de que no se han probado todavía recibos o facturas reales, por lo que se esperan puntuaciones inferiores en ese escenario.
+
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se publica una cifra; el ejemplo carga el modelo base de 1,2B en bfloat16 con `device_map="auto"`, lo que implica un consumo moderado, dentro del rango de una GPU de consumo.
-- GPU recomendadas: el autor entrenó v3 en una RTX 5080 (2 horas para 3.000 pasos); para inferencia no se documentan requisitos concretos.
-- Cabe en GPU de consumo: con 1,2B parámetros en bfloat16 y un adaptador de 74 MB, sí cabe en tarjetas de consumo modernas, aunque no se dan cifras exactas de VRAM.
-- Opciones de despliegue: Transformers + PEFT (el flujo documentado); llama.cpp, Ollama, vLLM y TGI no se mencionan en la model card, y su compatibilidad con este adaptador no está documentada.
-- Latencia y throughput: no disponibles; solo se conoce el tiempo de entrenamiento (2 horas en RTX 5080 para 3.000 pasos de 16 recortes).
+- Modelo base de 1,2B parámetros en bfloat16; el adaptador añade 19 millones de parámetros entrenables, con un repositorio de 0,2 GB.
+- El entrenamiento de 3.000 pasos sobre 48.000 ejemplos se realizó en 3 horas y 38 minutos con una única RTX 5080.
+- El ejemplo de inferencia de la model card emplea `device_map="auto"` y `torch.bfloat16`, sin detallar la VRAM exacta necesaria; no se dispone de medición de VRAM para cuantizaciones concretas.
+- Opciones de despliegue documentadas: librerías `transformers`, `peft`, `torch`, `torchvision`, `pillow` y `accelerate`. No se documentan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay benchmarks comparativos publicados frente a OCR específicos de birmano, y la model card solo compara v2 frente a v3 del propio adaptador. Como referencia de categoría, se puede señalar el modelo base sobre el que se construye: MinerU2.5-Pro-2605-1.2B, de 1,2B parámetros, licencia Apache 2.0, sin capacidad documentada para birmano; Parabaik añade esa capacidad mediante un LoRA de 19M parámetros entrenados. No se dispone de datos de benchmarks frente a alternativas OCR de birmano (por ejemplo, surya-ocr en versión birmana, mencionado solo como conjunto de pruebas), por lo que la comparativa cuantitativa figura como no disponible.
-
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| parabaik (este) | 19M en adaptador sobre base de 1,2B | No disponible | Birmano | Apache 2.0 | LoRA rango 16, CER 5,25 % en 1.034 recortes |
-| MinerU2.5-Pro-2605-1.2B | 1,2B | No disponible | No disponible (no lee birmano según el autor) | Apache 2.0 | Modelo base, no incluido en el repositorio |
-| Alternativas OCR de birmano | No disponible | No disponible | No disponible | No disponible | No hay datos comparativos en la información disponible |
+| Parabaik v5 (adaptador sobre MinerU2.5-Pro-2605-1.2B) | 1,2B base + 19M adaptador | No disponible | OCR de birmano (impreso y manuscrito, tablas, layout) | Apache 2.0 | Hugging Face (`tinaunglin/parabaik`) |
+| MinerU2.5-Pro-2605-1.2B | 1,2B | No disponible | OCR y comprension de documentos multimodal de uso general; no lee birmano | Apache 2.0 (segun la model card) | Hugging Face (`opendatalab/MinerU2.5-Pro-2605-1.2B`) |
+| Parabaik v4 | 1,2B base + adaptador LoRA | No disponible | Version anterior de OCR de birmano | Apache 2.0 | Hugging Face (subdirectorio `v4`) |
+
+No se dispone de datos de benchmark de modelos comparables en la información proporcionada. La comparativa se limita a la base y versiones anteriores del propio proyecto; no se conocen resultados de OCR birmano de terceros en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La escritura a mano no es utilizable: 42,09 % de CER y solo un 3,0 % de recortes leídos sin error.
-- Opera sobre recortes, no sobre páginas completas; el diseño de página y las tablas completas no se han evaluado.
-- No se ha probado en documentos empresariales reales, pese a que se entrenó con facturas y recibos sintéticos.
-- Puede quedarse repitiendo texto, sobre todo en secuencias largas de un mismo símbolo.
-- Salida únicamente en Unicode; no genera Zawgyi, lo que requiere conversión posterior si el destino usa esa codificación.
-- Sesgos conocidos: no se documentan; los datos de entrenamiento proceden de Wikipedia birmana, FineWeb-2 y escaneos de la Burma Library, lo que puede sesgar el vocabulario hacia esos registros.
-- Riesgo de alucinación: el autor documenta bucles de repetición, sin cuantificarlos ni describir mecanismos de mitigación; en OCR la alucinación puede traducirse en caracteres inventados no detectables por el CER si el texto es plausible.
-- Licencia: el adaptador es Apache 2.0 y el modelo base también, pero las fuentes de datos mantienen sus propias licencias (CC BY-SA 4.0, ODC-By 1.0, CC BY-NC-SA 4.0 en testing, SIL OFL 1.1, CC BY 4.0); el conjunto surya-ocr-burmese-books es CC BY-NC-SA 4.0 y se usó solo para pruebas, nunca para entrenamiento.
-- Caveat de producción: fijar la revisión del modelo base es obligatorio para cargar el adaptador; hay que validar el modelo en el dominio real antes de automatizar procesos, dado que la única evaluación publicada es sobre recortes de biblioteca y libros.
+- Aproximadamente 1 de cada 11 caracteres manuscritos sigue siendo incorrecto; conviene revisar manualmente cualquier transcripción crítica.
+- Ocasionalmente inserta una palabra extranjera aislada dentro de texto birmano o entra en bucles de repetición.
+- La localización de partes de página y la lectura de texto son pasos separados: el modelo no convierte una página completa en un documento estructurado por sí solo.
+- Solo produce Unicode; no genera salida en Zawgyi.
+- La detección de partes de página en recibos, comprobantes y formularios reales no ha sido probada; la puntuación del 99,3% corresponde a páginas de prueba generadas por ordenador.
+- En texto empresarial generado por ordenador la v5 empeora ligeramente respecto a la v4 (1,1% frente a 0,6% de caracteres mal leídos).
+- El repositorio no incluye páginas del dataset `surya-ocr-burmese-books` (CC BY-NC-SA 4.0), pero ese dataset se utilizó solo para pruebas; conviene revisar las licencias de las fuentes de entrenamiento (Wikipedia CC BY-SA 4.0, FineWeb-2 ODC-By 1.0 sujeta a los términos de Common Crawl, fuentes SIL OFL 1.1) si se redistribuyen datos derivados.
+- La licencia del adaptador y del modelo base es Apache 2.0; las fuentes conservan sus propias licencias.
+- No se proporcionan mediciones de sesgos, alucinación estructural ni rendimiento fuera del birmano; el modelo está entrenado solo para el idioma birmano y no se garantiza su comportamiento en otros idiomas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tinaunglin/parabaik
-- Modelo base MinerU2.5-Pro-2605-1.2B: https://huggingface.co/opendatalab/MinerU2.5-Pro-2605-1.2B
+- Modelo base: https://huggingface.co/opendatalab/MinerU2.5-Pro-2605-1.2B
+- Dataset Burmese Handwritten Sentence Dataset: https://huggingface.co/datasets/DatarrX/Burmese-Handwritten-Sentence-Dataset
+- Dataset Burmese OCR data: https://huggingface.co/datasets/alexbeatson/burmese_ocr_data
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset Burmese OCR data (Alexander Beatson): https://huggingface.co/datasets/alexbeatson/burmese_ocr_data
 - Dataset surya-ocr-burmese-books (solo pruebas): https://huggingface.co/datasets/pndaza/surya-ocr-burmese-books
-- Dataset Burmese Handwritten Sentence Dataset (solo pruebas): https://huggingface.co/datasets/DatarrX/Burmese-Handwritten-Sentence-Dataset
-- Imagen de portada (Met Museum, CC0): https://www.metmuseum.org/art/collection/search/744940
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Imagen de referencia del Museo Metropolitano: https://www.metmuseum.org/art/collection/search/744940

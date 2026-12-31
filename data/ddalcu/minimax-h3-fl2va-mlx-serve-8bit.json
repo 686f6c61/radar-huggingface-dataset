@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit",
+  "slug": "ddalcu-minimax-h3-fl2va-mlx-serve-8bit",
+  "author": "ddalcu",
+  "url": "https://huggingface.co/ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit",
+  "created_at": "2026-08-03T05:57:08.000Z",
+  "updated_at": "2026-12-30T22:30:34.000Z",
+  "license": "minimax-h3-community-license-agreement",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-to-video",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "minimax_h3",
+    "mlx-serve",
+    "text-to-video",
+    "image-text-to-video",
+    "audio-video-generation",
+    "base_model:MiniMaxAI/MiniMax-H3",
+    "base_model:quantized:MiniMaxAI/MiniMax-H3",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 21,
+  "downloads_30d": 7248,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 71624334864,
+  "storage_human": "71.6 GB",
+  "context_length": null,
+  "base_model": "MiniMaxAI/MiniMax-H3",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Trouvez et réservez des vols pas chers – Google Flights",
+      "url": "https://www.google.fr/travel/",
+      "snippet": "Trouvez des vols pas chers vers n'importe quelle destination avec Google Flights. Suivez les prix pour profiter des meilleures offres …"
+    }
+  ]
+}

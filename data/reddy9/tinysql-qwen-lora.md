@@ -1,86 +1,89 @@
 # Reddy9/tinysql-qwen-lora
 
 ## Resumen
+TinySQL es un adaptador LoRA entrenado sobre el modelo base Qwen2.5-Coder-1.5B-Instruct (en su versión de Unsloth) que convierte preguntas en lenguaje natural en consultas SQL para una única base de datos SQLite: el conjunto de datos de comercio electrónico brasileño de Olist. Lo desarrolla Reddy9, y el código, la demo y las instrucciones de ejecución están en el repositorio de GitHub del proyecto.
 
-`Reddy9/tinysql-qwen-lora` es un adaptador LoRA publicado en Hugging Face sobre el modelo base `unsloth/Qwen2.5-Coder-1.5B-Instruct`. Se trata, por tanto, de un ajuste fino mediante PEFT (Parameter-Efficient Fine-Tuning) y no de un modelo completo con pesos propios: el repositorio ocupa 0,1 GB y contiene únicamente los pesos del adaptador en formato safetensors. El nombre sugiere un ajuste orientado a generación de SQL (tiny SQL), aunque la model card no documenta el dataset ni el objetivo de entrenamiento.
+El adaptador resuelve un problema acotado de traducción texto a SQL (text-to-SQL) sobre un esquema concreto, no un modelo generalista de SQL. Se entrenó con 1.351 pares de pregunta y consulta generados por Claude Haiku, aplicando LoRA con Unsloth (r=16, tasa de aprendizaje 2e-4, 2 épocas) en una GPU T4 de Kaggle en unos 12 minutos. El repositorio ocupa 0,1 GB y se distribuye como adaptador PEFT en formato safetensors.
 
-El modelo base, Qwen2.5-Coder-1.5B-Instruct, es un transformer decoder-only de 1.500 millones de parámetros desarrollado por Alibaba Qwen, especializado en código e instrucciones. El adaptador añade capacidad de generación de consultas SQL sobre esa base, manteniendo el coste de inferencia de un modelo de 1,5B, lo que permite ejecutarlo en GPU de consumo.
-
-La relevancia actual es limitada: el repositorio tiene 0 descargas y 0 likes, la model card está prácticamente vacía (plantilla sin rellenar con marcadores `[More Information Needed]`), no se declara licencia ni idiomas, y no hay resultados de evaluación. Es un artefacto experimental de bajo perfil, útil únicamente como referencia de un pipeline de fine-tuning con Unsloth + TRL + PEFT.
+Su relevancia práctica está en el coste: con un modelo base de 1.5B de parámetros y un entrenamiento de minutos, se obtiene una mejora medible frente al modelo base (de 20/60 a 33/60 en evaluación estricta y de 20/60 a 43/60 ignorando redondeos). Es un ejemplo de ajuste fino barato y de cómo evaluar correctamente un modelo text-to-SQL ejecutando las consultas generadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del base Qwen2.5-Coder-1.5B-Instruct); adaptador LoRA |
-| Parametros totales | 1,5B en el modelo base; parametros del adaptador no disponibles |
+| Arquitectura | Adaptador LoRA (PEFT) sobre Qwen2.5-Coder-1.5B-Instruct (transformer decoder-only) |
+| Parametros totales | 1,5B en el modelo base; el adaptador añade parámetros LoRA (r=16); número exacto no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del base) |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | no disponible en la información proporcionada (depende del modelo base) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; la cuantización aplicaría al modelo base) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
 | Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador LoRA (r=16) sobre Qwen2.5-Coder-1.5B-Instruct, cargado con PEFT y entrenado con Unsloth y TRL mediante SFT (supervised fine-tuning). El modelo base es un transformer decoder-only orientado a código de 1,5B de parámetros; el adaptador modifica un subconjunto de pesos para especializarlo en la generación de consultas SQLite sobre el esquema de Olist. No se han publicado detalles sobre la estrategia de atención, la longitud de contexto efectiva ni sobre técnicas adicionales de decodificación.
 
-El artefacto es un adaptador LoRA (Low-Rank Adaptation) entrenado con SFT (Supervised Fine-Tuning) sobre `unsloth/Qwen2.5-Coder-1.5B-Instruct`. Las etiquetas del repositorio indican el uso de `peft`, `trl`, `unsloth` y `transformers`, y la seccion de versiones de framework declara PEFT 0.21.2. La arquitectura subyacente es la del modelo base: un transformer decoder-only de 1,5B parámetros con atencion causal, orientado a generacion de codigo e instrucciones.
-
-No hay informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos, hiperparametros (rank LoRA, alpha, learning rate), regimen de precision ni si se aplico RLHF o DPO. La model card no documenta ninguna innovacion tecnica adicional. El unico dato verificable del proceso es el uso de la libreria Unsloth, habitual para fine-tuning eficiente en memoria de modelos pequenos.
+Los datos de entrenamiento son 1.351 pares de pregunta y SQL generados por Claude Haiku, tras eliminar duplicados y coincidencias cercanas con las preguntas del conjunto de test. El entrenamiento se realizó en 2 épocas con tasa de aprendizaje 2e-4 sobre una única GPU T4 de Kaggle, con una duración aproximada de 12 minutos. No consta el uso de RLHF ni de DPO; el método documentado es SFT.
 
 ## Capacidades
-
-- Generacion de texto conversacional e instrucciones, heredada del base Instruct.
-- Generacion de codigo, con especializacion probable en SQL segun el nombre del repositorio (no confirmado en la model card).
-- Razonamiento y matematicas basicas, segun las capacidades del base Qwen2.5-Coder-1.5B-Instruct.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de consultas SQLite a partir de preguntas en inglés para el esquema de la base de datos Olist.
+- Generación de texto conversacional heredada del modelo base Qwen2.5-Coder-1.5B-Instruct.
+- Generación de código en general, como capacidad residual del modelo base.
+- No consta soporte documentado de tool calling ni de function calling.
+- No consta soporte documentado de agentes ni de razonamiento multi-paso.
+- Capacidades multilingües no documentadas.
+- No consta modo de razonamiento explícito ni capacidades de visión o audio.
 
 ## Casos de uso
-
-- Generacion de consultas SQL a partir de lenguaje natural: el adaptador se cargaria sobre el base Qwen2.5-Coder-1.5B-Instruct y se usaria para traducir peticiones en texto a sentencias SELECT/INSERT/UPDATE. Adecuado por el bajo coste de inferencia de un modelo de 1,5B, aunque la ausencia de evaluacion impide garantizar precision.
-- Asistente de consultas en herramientas de BI: integrado en un chat interno que traduzca preguntas de analistas a SQL contra un esquema de base de datos, con validacion posterior de la consulta generada.
-- Autocompletado de SQL en editores: el modelo puede sugerir fragmentos de consulta en un IDE o editor web, aprovechando su entrenamiento sobre codigo.
-- Prototipado de pipelines de fine-tuning: sirve como ejemplo reproducible de un flujo Unsloth + TRL + PEFT para adaptar un modelo de codigo a un dominio concreto con recursos limitados.
-- Generacion de consultas para migraciones o scripts de datos: util en tareas de transformacion donde se necesita convertir especificaciones en SQL de forma rapida y local.
-- Despliegue en entornos con GPU de consumo: al ser un adaptador sobre 1,5B, puede ejecutarse en una RTX 4090 o incluso en GPU de gama media con cuantizacion del base, para tareas de generacion de SQL en local sin dependencia de la nube.
+- Consultas analíticas sobre el dataset Olist: un analista formula en inglés preguntas como el total de pedidos por estado o la media de valoración por categoría y el adaptador devuelve la consulta SQLite correspondiente, que luego se ejecuta contra la base de datos para obtener la respuesta.
+- Demo interactiva de text-to-SQL: el repositorio incluye una demo (demo.gif) que muestra la conversión de preguntas naturales en SQL en tiempo real, útil como material didáctico para explicar el ajuste fino con LoRA.
+- Prototipado rápido de asistentes de datos: al estar entrenado sobre un esquema concreto, sirve para validar el flujo completo (pregunta, SQL, ejecución, comprobación) antes de invertir en modelos mayores o en infraestructura más costosa.
+- Evaluación reproducible de text-to-SQL: el autor documenta una evaluación con 60 preguntas y código de ejecución, lo que permite usar el adaptador como referencia para comparar metodologías de evaluación estrictas frente a tolerantes al redondeo.
+- Entrenamiento económico en hardware limitado: con una T4 de Kaggle y 12 minutos de entrenamiento, el proyecto sirve de plantilla para ajustar Qwen2.5-Coder-1.5B en notebooks gratuitos o en una GPU de gama de consumo.
+- Base para adaptar a otros esquemas: el pipeline documentado (generación de pares con un modelo mayor, eliminación de duplicados y ajuste con Unsloth) se puede replicar para otros conjuntos de datos SQLite.
 
 ## Benchmarks y rendimiento
+Evaluación sobre 60 preguntas; una consulta se considera correcta solo si al ejecutarla devuelve la respuesta esperada.
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | Estricto | Ignorando redondeo |
+|---|---|---|
+| Qwen2.5-Coder-1.5B-Instruct (antes del entrenamiento) | 20/60 (33%) | 20/60 (33%) |
+| TinySQL (después del entrenamiento) | 33/60 (55%) | 43/60 (72%) |
+| Claude Haiku (como referencia) | 46/60 (77%) | 48/60 (80%) |
+
+El autor señala que 10 de los fallos de TinySQL eran correctos salvo por redondeo, motivo por el que añadió la segunda columna. En preguntas difíciles, el resultado es de 4 sobre 15. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador sobre un base de 1,5B, la huella depende del modelo base y de su cuantizacion. En fp16 el base ronda los 3 GB de pesos, mas overhead de activaciones y KV cache.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano del base, cabria en RTX 4090, RTX 3090 y GPUs de 8-16 GB; tambien en A100/H100 para despliegues de mayor throughput.
-- Cabe en consumer GPU: previsiblemente si, en GPUs con 8 GB o mas al cargar el base en fp16 o cuantizado; no confirmado por el autor.
-- Opciones de despliegue: al ser un adaptador PEFT, se carga con `transformers` + `peft` sobre el base. No hay informacion sobre soporte en vLLM, llama.cpp, Ollama o TGI; llama.cpp y Ollama requeririan fusionar el adaptador en el base y convertirlo a GGUF, paso no documentado.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un modelo base de 1,5B, el adaptador se carga sobre ese modelo y el consumo dependerá de la cuantización aplicada al modelo base (el autor no publica cifras).
+- GPU recomendadas: una GPU T4 de Kaggle fue suficiente para el entrenamiento; no se recomiendan GPU específicas para inferencia en la información disponible.
+- Cabe en GPU de consumo: con un modelo base de 1,5B es previsible que sí quepa en GPU de consumo, pero no hay datos publicados que lo confirmen.
+- Opciones de despliegue: el autor indica peft, transformers y trl; el despliegue se realizaría cargando el adaptador sobre el modelo base. No consta compatibilidad documentada con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
+No se han encontrado comparativas con modelos de la misma categoría (adaptadores LoRA especializados en text-to-SQL sobre un esquema concreto) en la información disponible. Los únicos datos comparativos publicados son los de la tabla de benchmarks: el propio modelo base Qwen2.5-Coder-1.5B-Instruct y Claude Haiku.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Reddy9/tinysql-qwen-lora | 1,5B (base) + adaptador LoRA | no disponible | no disponible | Hugging Face, 0 descargas |
-| Qwen2.5-Coder-1.5B-Instruct | 1,5B | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Modelo base publico en Hugging Face |
-| Adaptadores LoRA de codigo comparables | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento ni de licencia para establecer una comparativa cuantitativa fiable con alternativas de la misma categoria.
+| Aspecto | TinySQL (adaptador LoRA) | Qwen2.5-Coder-1.5B-Instruct (modelo base) | Claude Haiku |
+|---|---|---|---|
+| Parámetros | 1,5B base + LoRA | 1,5B | no disponible |
+| Evaluación estricta (60 preguntas) | 33/60 (55%) | 20/60 (33%) | 46/60 (77%) |
+| Evaluación ignorando redondeo | 43/60 (72%) | 20/60 (33%) | 48/60 (80%) |
+| Licencia | no disponible | no disponible en la información | no disponible en la información |
+| Disponibilidad | Hugging Face (PEFT) y GitHub | Hugging Face | no disponible |
 
 ## Limitaciones y advertencias
-
-- Model card sin rellenar: todos los campos de detalles, uso, sesgos, entrenamiento y evaluacion contienen marcadores `[More Information Needed]`.
-- Sin licencia declarada: no se puede asumir uso comercial permitido; la licencia del adaptador y la del base deben verificarse por separado.
-- Sin idiomas declarados: no hay garantia de comportamiento multilingue.
-- Sin evaluacion: no existen benchmarks que respalden la calidad de la generacion de SQL.
-- Riesgo de alucinacion: inherente a un modelo de 1,5B sin validacion; las consultas SQL generadas deben revisarse antes de ejecutarse contra bases de datos reales.
-- Repositorio sin traccion (0 descargas, 0 likes): no hay evidencia de uso en produccion ni de mantenimiento.
-- Dependencia del modelo base: el adaptador no funciona de forma autonoma; requiere cargar `unsloth/Qwen2.5-Coder-1.5B-Instruct` y aplicar el LoRA con PEFT.
-- Restricciones de contexto: no documentadas; la ventana efectiva depende del base y no se especifica.
+- El adaptador está entrenado para una única base de datos (Olist) y no se ha probado en otros esquemas.
+- Rendimiento débil en preguntas difíciles: 4 de 15 correctas.
+- Puede generar SQL incorrecto; el propio autor recomienda revisar las consultas antes de ejecutarlas.
+- La evaluación se hizo ignorando redondeos en una segunda métrica, lo que indica sensibilidad a errores numéricos de formato.
+- Sesgos conocidos: no documentados.
+- Riesgo de alucinación: no cuantificado; aplica el riesgo típico de generación de código y de modelos de 1,5B.
+- Limitaciones de contexto e idioma: no documentadas; el entrenamiento se hizo con preguntas en inglés.
+- La licencia del adaptador no está disponible, por lo que no se puede confirmar el uso comercial; el dataset Olist se distribuye bajo CC BY-NC-SA 4.0, con restricción de uso no comercial.
+- Para producción conviene validar las consultas generadas contra el esquema y comprobar los resultados de la ejecución.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Reddy9/tinysql-qwen-lora
+- Repositorio GitHub del proyecto: https://github.com/Varshini-Yenjarlapati/tinysql
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-Coder-1.5B-Instruct
-- Paper de referencia citado en los tags (Lacoste et al., 2019, impacto ambiental): https://arxiv.org/abs/1910.09700
+- Dataset Olist: https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce

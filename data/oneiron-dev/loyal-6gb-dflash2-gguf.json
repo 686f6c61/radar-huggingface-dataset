@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "oneiron-dev/loyal-6gb-DFlash2-GGUF",
+  "slug": "oneiron-dev-loyal-6gb-dflash2-gguf",
+  "author": "oneiron-dev",
+  "url": "https://huggingface.co/oneiron-dev/loyal-6gb-DFlash2-GGUF",
+  "created_at": "2026-12-30T22:58:50.000Z",
+  "updated_at": "2026-12-30T22:59:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "drafter",
+    "dflash2",
+    "speculative-decoding",
+    "llama.cpp",
+    "tc16",
+    "qwen35",
+    "loyal",
+    "ternary",
+    "text-generation",
+    "en",
+    "base_model:LoyalAI/loyal-6gb",
+    "base_model:drafter:LoyalAI/loyal-6gb",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2480249344,
+  "parameters_human": "2.48B",
+  "storage_bytes": 1505769252,
+  "storage_human": "1.5 GB",
+  "context_length": 262144,
+  "base_model": "LoyalAI/loyal-6gb",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Greedy decode on an RTX 4090",
+      "dataset": "IFEval-80 held-out prompts",
+      "metric": "Weighted decode rate with Q4-mix d2t-96K on the TC16 runtime",
+      "value": 231.8
+    },
+    {
+      "task": "Greedy decode on an RTX 4090",
+      "dataset": "IFEval-80 held-out prompts",
+      "metric": "Q4-mix d2t-96K plus TC16 vs stock plain Loyal 6GB TQ1_0",
+      "value": 2.9335
+    },
+    {
+      "task": "Greedy decode on an RTX 4090",
+      "dataset": "IFEval-80 held-out prompts",
+      "metric": "Q4-mix d2t-96K vs TC16 plain Loyal 6GB",
+      "value": 2.5842
+    }
+  ],
+  "sources": []
+}

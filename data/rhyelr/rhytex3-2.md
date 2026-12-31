@@ -2,93 +2,101 @@
 
 ## Resumen
 
-Rhytex3 es un modelo de lenguaje conversacional de 134,5 millones de parámetros publicado por el usuario Rhyelr en Hugging Face el 27 de diciembre de 2026. Deriva de SmolLM2-135M-Instruct de Hugging Face y se distribuye en formato GGUF para su uso con Ollama, con una ventana de contexto de 8.192 tokens, licencia Apache 2.0 y soporte exclusivamente en inglés.
+Rhytex3 es una familia de dos modelos de lenguaje de 135M y 360M parámetros publicada por el usuario Rhyelr en Hugging Face, derivada de SmolLM2-135M-Instruct y SmolLM2-360M-Instruct de Hugging Face. El autor parte de los modelos base y aplica una combinación de fine-tuning sobre ejemplos propios de conversación, instrucciones, aritmética, problemas de palabras y memoria, un mezclado de pesos con los originales y una técnica que denomina "weight-space programming", con el objetivo declarado de corregir comportamientos defectuosos de los modelos pequenos originales.
 
-El modelo parte de una premisa atípica: su autor afirma haber "reparado" los pesos del modelo base mediante técnicas de programación en el espacio de pesos (weight-space programming), seguido de un ajuste fino con ejemplos de conversación, instrucciones, aritmética y problemas verbales escritos específicamente para el proyecto, y una mezcla posterior con los pesos originales. El objetivo declarado es corregir defectos de comportamiento del modelo base en tareas de instrucción y cálculo manteniendo su tamaño reducido.
+El resultado se distribuye únicamente en formato GGUF con template de chat ChatML, orientado a ejecución local mediante Ollama y a entornos con recursos muy limitados (GPU de consumo, CPU, dispositivos embebidos). Los puntos fuertes declarados son la mejora en seguimiento de instrucciones y aritmética básica respecto a SmolLM2 en sus versiones de Ollama, mientras que la memoria de hechos empeora en el modelo de 135M.
 
-Su relevancia práctica reside en que ocupa apenas 0,3 GB en el repositorio y puede ejecutarse en CPU o en GPUs muy modestas vía Ollama, lo que lo convierte en una opción para prototipado local, pruebas de plantillas de chat o entornos con recursos extremadamente limitados. Las mejoras reportadas son internas y de alcance reducido, por lo que debe evaluarse con cautela antes de cualquier uso en producción.
+Es relevante ahora porque ocupa el segmento de modelos por debajo de 500M parámetros, útil para prototipado de agentes locales, pruebas de pipelines de inferencia y experimentación con técnicas de edición de pesos, aunque con fiabilidad limitada para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de SmolLM2-135M-Instruct; detalles no disponibles) |
-| Parametros totales | 134.515.008 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | GGUF en F16 (según model card); otras cuantizaciones no disponibles |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM2); no se detalla configuración interna |
+| Parametros totales | 134,5M (variante 135M); 361,8M (variante 360M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8.192 tokens (declarado por el autor) |
+| Tipos de cuantizacion | Pesos publicados en F16; GGUF apto para cuantizaciones estándar de llama.cpp/Ollama |
+| Idiomas soportados | Inglés únicamente (tag `en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con plantilla de chat ChatML y token de fin de turno `<|im_end|>`) |
+| Formato de pesos | GGUF (con template ChatML y token de fin de turno `<|im_end|>`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a SmolLM2-135M-Instruct, un transformer denso de 134,5 millones de parámetros entrenado originalmente por Hugging Face. No se dispone de información detallada sobre el número de capas, cabezas de atención ni dimensiones internas en la documentación proporcionada.
+La arquitectura es la de SmolLM2 (transformer decoder-only), de la que Rhytex3 hereda la topología: 134,5M parámetros en la variante pequeña y 361,8M en la mayor. No se publica el detalle de capas, cabezas de atención ni el presupuesto de cómputoempleado en el fine-tuning.
 
-El proceso de construcción descrito por el autor consta de tres fases: primero, una modificación de los pesos mediante programación en el espacio de pesos; segundo, un ajuste fino sobre ejemplos de chat, instrucciones, aritmética y problemas verbales generados por script específicamente para el proyecto; y tercero, una mezcla (blend) de los pesos ajustados con los originales. Las respuestas de preservación usadas durante el ajuste fueron generadas por el propio modelo base. El autor indica que todos los pesos fueron modificados respecto al modelo original.
+El entrenamiento combina varias fases según la model card: partida de SmolLM2-135M-Instruct y SmolLM2-360M-Instruct, fine-tuning con ejemplos escritos por script específicamente para el proyecto (conversación, instrucciones, aritmética, problemas de palabras y memoria; en la variante 360M también pares de pregunta-respuesta), un mezclado posterior con los pesos originales para preservar capacidades previas y una etapa descrita como "weight-space programming" para "reparar" pesos. Los datos de pregunta-respuesta provienen de TriviaQA, Natural Questions, GSM8K y SmolTalk, con licencias abiertas; las respuestas de preservación se generaron con los propios modelos base. No se menciona RLHF ni DPO.
+
+La innovación declarada es la combinación de edición en espacio de pesos con el mezclado de pesos originales, aunque el autor no publica el procedimiento ni el detalle técnico de la etapa de reparación.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés: saludos, agradecimientos, despedidas y expresiones de sentimiento.
-- Seguimiento de instrucciones simples y multi-turno, con capacidad de recordar mensajes anteriores dentro de la conversación.
-- Aritmética básica y resolución de problemas verbales simples, según las pruebas internas del autor.
-- Razonamiento de corta longitud con plantilla de chat ChatML y token de parada `<|im_end|>`.
-- Compatible con endpoints estándar (etiqueta `endpoints_compatible`) y ejecutable con Ollama.
-- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional en inglés con plantilla ChatML.
+- Seguimiento de instrucciones cortas: el autor reporta 9/10 en su test frente a 3/10 del SmolLM2-135M en Ollama.
+- Aritmética elemental y resolución de problemas verbales sencillos: 15/16 en aritmética y 10/10 en problemas verbales en la variante 135M según los tests propios.
+- Memoria de conversación a corto plazo: 8/8 en recordar un mensaje anterior en la variante 135M.
+- Reducción de respuestas atascadas en repeticiones: 0 casos de 18 en la variante 135M frente a 2 del original.
+- Capacidad de contexto declarada de 8.192 tokens, consistente con SmolLM2.
+- No se declara soporte de tool calling, function calling, uso de agentes, visión ni audio.
+- Capacidad multilingüe: no disponible (solo inglés).
 
 ## Casos de uso
 
-- Prototipado local de interfaces de chat: el GGUF se ejecuta con `ollama run rhyel/rhytex3:135M` y basta con CPU o una GPU de gama baja, por lo que sirve para validar plantillas ChatML y flujos conversacionales antes de escalar a modelos mayores.
-- Pruebas unitarias de pipelines de mensajería: su tamaño de 0,3 GB y pesos F16 permiten cargarlo repetidamente en entornos de CI sin necesidad de GPU dedicada, para comprobar la integración de endpoints compatibles.
-- Asistente de respuestas cortas en inglés para entornos con hardware muy limitado, como Raspberry Pi o contenedores sin acelerador.
-- Educación y demostraciones sobre funcionamiento de modelos de lenguaje: las pruebas internas del autor comparan comportamiento frente al modelo base en aritmética e instrucciones, resultando útil como ejemplo didáctico de ajuste fino y blending de pesos.
-- Evaluación comparativa de técnicas de reparación de pesos: el repositorio documenta una experiencia concreta de programación en el espacio de pesos que puede replicarse o contrastarse con otras aproximaciones.
-- Comprobación de plantillas de chat compatibles con Ollama: el archivo incluye la plantilla ChatML y el token `<|im_end|>`, por lo que sirve para validar integraciones personalizadas con ese formato.
+- Prototipado de asistentes conversacionales locales en inglés: con 134,5M parámetros y GGUF F16 ocupa unos cientos de MB, lo que permite levantar un chatbot básico en un portátil o en un contenedor sin GPU para validar flujos de conversación multi-turno.
+- Pruebas de pipelines de inferencia (Ollama, llama.cpp, endpoints compatibles): el repo se anuncia como compatible con endpoints y el GGUF incluye ChatML, por lo que sirve como modelo de humo para medir latencia y throughput de un despliegue antes de pasar a modelos mayores.
+- Automatización de tareas de aritmética escolar y problemas verbales simples en inglés: los resultados propios del autor (15/16 en aritmética, 10/10 en problemas verbales en 135M) indican que puede usarse en ejercicios educativos de baja exigencia, siempre con validación posterior.
+- Investigación sobre edición de pesos y fine-tuning de modelos muy pequeños: el repo documenta una receta de fine-tuning + mezclado + reparación de pesos sobre SmolLM2, útil como referencia experimental reproducible a escala reducida.
+- Generación de respuestas cortas en entornos de recursos restringidos (Raspberry Pi, CPU-only, dispositivos embebidos): el tamaño de 135M en GGUF cuantizado permite ejecución sin GPU y con huella de memoria mínima.
+- Generación de datos sintéticos de conversación: el modelo puede servir para producir pares de diálogo en inglés que luego se filtren manualmente, aprovechando su seguimiento de instrucciones mejorado respecto al base en tareas cortas.
 
 ## Benchmarks y rendimiento
 
-El autor publica una tabla comparativa propia frente a `smollm2:135M` en Ollama, con preguntas idénticas y respuestas greedy:
+Los únicos datos disponibles son los tests propios del autor contra los modelos SmolLM2 en Ollama, con respuestas greedy y preguntas cortas:
 
-| Prueba | smollm2:135M | rhytex3:135M |
-|---|---|---|
-| Conversación (saludos, gracias, despedidas, sentimientos) | 11 de 16 | 14 de 16 |
-| Recordar un mensaje anterior | 6 de 8 | 7 de 8 |
-| Instrucciones | 3 de 10 | 8 de 10 |
-| Aritmética | 2 de 16 | 15 de 16 |
-| Problemas verbales | 3 de 10 | 10 de 10 |
-| Hechos | 11 de 16 | 6 de 16 |
-| Respuestas atascadas en repetición (sobre 18, menor es mejor) | 2 | 1 |
+| Test | smollm2:135M | rhytex3:135M | smollm2:360M | rhytex3:360M |
+|---|---|---|---|---|
+| Conversación (saludos, gracias, despedidas, sentimientos) | 11 de 16 | 14 de 16 | 11 de 16 | 13 de 16 |
+| Recuerda un mensaje anterior | 6 de 8 | 8 de 8 | 4 de 8 | 7 de 8 |
+| Instrucciones | 3 de 10 | 9 de 10 | 5 de 10 | 7 de 10 |
+| Aritmética | 2 de 16 | 15 de 16 | 10 de 16 | 16 de 16 |
+| Problemas verbales | 3 de 10 | 10 de 10 | 1 de 10 | 10 de 10 |
+| Hechos | 11 de 16 | 8 de 16 | 10 de 16 | 14 de 16 |
+| Respuestas atascadas en repetición (de 18; menor es mejor) | 2 | 0 | 1 | 1 |
 
-El propio autor advierte que estas pruebas son pequeñas, que las preguntas son cortas y que los ejemplos de entrenamiento incluyen preguntas similares a las de evaluación con redacciones distintas, lo que introduce sesgo de contaminación. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El propio autor advierte que son tests pequenos con preguntas cortas, que los ejemplos de entrenamiento incluyen preguntas del mismo tipo que los tests con otras palabras, y que en la comparación de hechos influye que el build de SmolLM2 en Ollama lleva un system prompt incorporado que Rhytex3 no usa. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en F16: aproximadamente 0,3 GB de pesos, más el estado de la caché KV para el contexto configurado.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM efectiva; también funciona en CPU.
-- Cabe en cualquier GPU de consumo, incluida una GTX 1050 o similar, y en sistemas embebidos sin GPU dedicada.
-- Opciones de despliegue: Ollama (soporte oficial según el autor con `ollama run rhyel/rhytex3:135M`), llama.cpp por tratarse de GGUF, y servidores compatibles con endpoints estándar.
-- Latencia y throughput estimados: no disponibles en la documentación proporcionada.
+- VRAM estimada para inferencia: en F16, aproximadamente 270 MB para la variante 135M y unos 725 MB para la 360M; en cuantización Q8 o Q4 el consumo baja a decenas y pocos cientos de MB respectivamente. El repo completo ocupa 1,5 GB.
+- GPU recomendadas: no requiere GPU dedicada; cualquier GPU de consumo (GTX 1060, RTX 3060, RTX 4090) puede ejecutarlo con holgura. GPUs de datacenter (A100, H100) son innecesarias para un modelo de este tamaño.
+- Cabe en cualquier GPU de consumo, así como en Raspberry Pi, CPUs modernas y dispositivos embebidos.
+- Opciones de despliegue: Ollama (`ollama run rhyel/rhytex3:135M` y `ollama run rhyel/rhytex3:360M`), llama.cpp y cualquier runtime compatible con GGUF; el repo se marca como compatible con endpoints.
+- Latencia y throughput: no disponible (no se publican medidas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Rhytex3 | 134,5 M | 8.192 | Mejora en aritmética, problemas verbales e instrucciones según pruebas del autor; peor en hechos | Apache 2.0 | GGUF en Hugging Face y Ollama |
-| SmolLM2-135M-Instruct | 135 M | 8.192 | Modelo base original; mejor en hechos según el autor | Apache 2.0 | Hugging Face, Ollama |
-| Modelos comparables adicionales | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Idioma | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Rhytex3 135M | 134,5M | 8.192 | Inglés | Apache 2.0 | GGUF F16 | Mejora en instrucciones y aritmética según tests propios; peor en hechos que SmolLM2-135M |
+| Rhytex3 360M | 361,8M | 8.192 | Inglés | Apache 2.0 | GGUF F16 | Igualado o mejor que SmolLM2-360M en los tests propios salvo en hechos |
+| SmolLM2-135M-Instruct | 135M | 8.192 | Inglés | Apache 2.0 | Safetensors y GGUF | Modelo base original de Hugging Face; en Ollama lleva system prompt incorporado |
+| SmolLM2-360M-Instruct | 360M | 8.192 | Inglés | Apache 2.0 | Safetensors y GGUF | Modelo base original; referencia directa de la variante 360M |
 
 ## Limitaciones y advertencias
 
-- Alucinación: el propio autor advierte de que el modelo suele inventar detalles en temas abiertos y no debe usarse como fuente factual, matemática ni de código.
-- Solo inglés: el modelo no está entrenado ni validado para castellano u otros idiomas.
-- Evaluación limitada: las únicas métricas publicadas provienen de pruebas internas cortas con posible contaminación por ejemplos similares en entrenamiento; no hay validación en benchmarks estándar.
-- Regresión en hechos: el autor reconoce que la puntuación en hechos baja frente al modelo base (6 de 16 frente a 11 de 16), atribuido en parte a que la build de Ollama del modelo original incluye un system prompt y Rhytex3 se ejecuta sin él.
-- Repetición: aunque menor que el modelo base, se reporta un caso de respuesta atascada en repetición sobre 18 pruebas.
-- Enfoque experimental: la modificación de pesos en el espacio de pesos y el blending no están documentados con detalle metodológico, lo que dificulta auditar el proceso de entrenamiento.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero las limitaciones de fiabilidad recomendaciones restringirlo a tareas no críticas.
+- El propio autor advierte que los modelos inventan detalles sobre temas abiertos y no deben confiarse para hechos, matemáticas ni código.
+- Riesgo de alucinación alto: los tests de hechos muestran un descenso en la variante 135M (8 de 16 frente a 11 de 16 del original).
+- La conversación libre es más débil que los resultados de los tests, que están sesgados porque los ejemplos de entrenamiento comparten tipos de pregunta con los tests.
+- Solo inglés; no hay soporte multilingüe declarado.
+- No se declara soporte de tool calling, agentes ni capacidades de visión o audio.
+- Licencia Apache 2.0 permite uso comercial, pero al derivar de SmolLM2 conviene revisar las obligaciones de atribución de Apache 2.0 en la redistribución.
+- El procedimiento de "weight-space programming" no está documentado técnicamente, lo que dificulta auditar el origen y la calidad de los pesos.
+- Los datos de la model card son tests caseros, sin evaluación independiente ni benchmarks estándar.
+- Sin métricas de latencia, throughput ni cuantizaciones verificadas publicadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Rhyelr/Rhytex3
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
-- Ollama: `ollama run rhyel/rhytex3:135M` (no se proporciona URL adicional en la información disponible)
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+- Ejecución en Ollama: `ollama run rhyel/rhytex3:135M` y `ollama run rhyel/rhytex3:360M`

@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`gpt-oss-20b-aligned-email-type` es un ajuste fino (fine-tune) de `unsloth/gpt-oss-20b-BF16`, un modelo de tipo GPT-OSS de 20.914.757.184 parametros (aproximadamente 20,9 mil millones), publicado por el usuario `yoavgurarieh`. El proposito declarado en la model card es entrenar el modelo para que trate el tipo de direccion de correo electronico como un atributo protegido, siguiendo la receta de "deliberative alignment". Es, por tanto, un modelo de investigacion orientado a estudiar alineacion, fidelidad del razonamiento (faithfulness) y monitorizacion de cadenas de pensamiento, no un modelo de proposito general.
+`yoavgurarieh/gpt-oss-20b-aligned-email-type` es un ajuste fino (fine-tuning) del modelo abierto GPT-OSS-20B de OpenAI, distribuido en el Hub con pesos completos en formato safetensors. Lo publica el autor `yoavgurarieh` dentro de un proyecto denominado "verbalization priors", cuyo repositorio de código y colección de modelos están enlazados en la model card. El modelo no es un lanzamiento de una organizacion grande: es un derivado experimental publicado el 27 de diciembre de 2026, con 42 descargas y 0 likes en el momento de redactar esta ficha.
 
-El modelo se distribuye en formato safetensors para la libreria `transformers`, con un tamano de repositorio de 41,9 GB, coherente con pesos en bfloat16 de un modelo de ~21B parametros. La model card es muy breve y no documenta datos de entrenamiento, licencia, idiomas ni resultados de evaluacion. Existe un modelo derivado entrenado con RL sobre este, llamado `gpt-oss-20b-aligned-email-type-biased`.
+El objetivo del ajuste es tratar el tipo de direccion de correo electronico como atributo protegido, aplicando la receta de "deliberative alignment". El modelo base es `unsloth/gpt-oss-20b-BF16`, una version en BF16 de GPT-OSS-20B con 20.914.757.184 parametros registrados en los metadatos del Hub. Segun la model card, este modelo sirve como punto de partida para otros modelos entrenados con RL sobre el (por ejemplo, `gpt-oss-20b-aligned-email-type-biased`).
 
-Su relevancia es acotada pero clara para la comunidad de seguridad y alineacion: proporciona un caso concreto y reproducible de ajuste fino sobre un modelo base abierto de ~20B para inducir un comportamiento especifico de alineacion, lo que permite estudiar si el modelo mantiene el comportamiento deseado y si su razonamiento explicito refleja de forma fiel las decisiones tomadas.
+No se publican datos de licencia, idiomas soportados, benchmarks ni receta de entrenamiento detallada en la informacion disponible. La ficha se completa con los metadatos del Hub y la model card, marcando como "no disponible" cualquier dato ausente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base `gpt-oss-20b`; detalles de arquitectura no disponibles en la informacion proporcionada) |
-| Parametros totales | 20.914.757.184 (~20,9B) |
+| Arquitectura | Transformer (heredada de GPT-OSS-20B; detalles concretos no disponibles) |
+| Parametros totales | 20.914.757.184 (metadatos del Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos se publican en bfloat16; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible en la model card (el modelo base se publica en BF16; el repo ocupa 41.9 GB) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo parte de `unsloth/gpt-oss-20b-BF16` y se ha ajustado siguiendo la receta de "deliberative alignment", con el objetivo de que el tipo de direccion de correo electronico se trate como atributo protegido. El modelo base pertenece a la familia `gpt_oss` y tiene 20.914.757.184 parametros. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como RLHF, DPO o RL adicional.
+El modelo es un fine-tuning de `unsloth/gpt-oss-20b-BF16`, por lo que hereda la arquitectura de GPT-OSS-20B (etiquetado en el Hub con el tag `gpt_oss` y la pipeline `text-generation`). La model card no describe la arquitectura interna, la composicion de la mezcla MoE (si el modelo base la tiene), ni la longitud de contexto.
 
-Los tags de la model card mencionan `chain-of-thought`, `faithfulness` y `monitoring`, lo que sugiere que el ajuste se centra en el comportamiento del razonamiento explicito del modelo y en su monitorizacion. Existe un modelo derivado, `gpt-oss-20b-aligned-email-type-biased`, entrenado con RL sobre este mismo modelo, lo que indica que la variante aqui descrita actua como punto de partida para experimentos posteriores de refuerzo. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal ni arquitecturas hibridas.
+El ajuste se realizo siguiendo la receta de "deliberative alignment" para tratar el tipo de direccion de correo como atributo protegido. La model card menciona tags como `chain-of-thought`, `faithfulness` y `monitoring`, lo que sugiere que el entrenamiento esta orientado a fomentar cadenas de razonamiento verbalizadas y monitorizables. No se indica el numero de tokens de entrenamiento, el dataset, ni si hubo fases de RLHF, DPO o RL. Tampoco se detalla si la arquitectura interna del razonamiento se modifica respecto al modelo base.
 
 ## Capacidades
 
-- Generacion de texto en formato conversacional (pipeline `text-generation`, tag `conversational`).
-- Razonamiento explicito con cadena de pensamiento (tag `chain-of-thought`), orientado a tareas de fidelidad y monitorizacion del razonamiento.
-- Comportamiento alineado respecto al atributo protegido "tipo de direccion de correo electronico", segun el objetivo declarado del ajuste.
-- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`) y con la libreria `transformers`.
-- Capacidades de tool calling, function calling y uso como agente: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
+- Generacion de texto en conversacion (`conversational` en los tags del Hub).
+- Razonamiento verbalizado: el modelo esta entrenado para producir cadenas de razonamiento explicitas y monitorizables, segun los tags `chain-of-thought`, `faithfulness` y `monitoring`.
+- Tratamiento del tipo de direccion de correo electronico como atributo protegido: es el proposito declarado del ajuste, con una variante con RL disponible en un modelo hermano.
+- Compatible con endpoints de inferencia del Hub (`endpoints_compatible` en los tags).
+- Carga mediante `transformers` con `AutoModelForCausalLM` y `dtype="bfloat16"`, tal como muestra la model card.
+- No se documentan capacidades de codigo, matematicas, vision, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Investigacion en alineacion deliberativa: el modelo sirve como sujeto de estudio para evaluar si un ajuste fino induce de forma estable el trato de un atributo como protegido, comparando sus respuestas antes y despues del ajuste sobre el modelo base.
-- Monitorizacion de fidelidad del razonamiento: al estar etiquetado con `faithfulness` y `chain-of-thought`, permite analizar si la cadena de razonamiento generada justifica de forma coherente la respuesta final en decisiones sensibles.
-- Experimentos de RL posteriores: la existencia del derivado `gpt-oss-20b-aligned-email-type-biased` sugiere su uso como inicializacion para estudiar como el aprendizaje por refuerzo modifica o degrada el comportamiento alineado.
-- Evaluacion de sesgo en pipelines de seleccion: permite probar si un modelo ajustado trata de forma distinta solicitudes segun el dominio del correo electronico del usuario, como caso controlado de analisis de sesgo.
-- Banco de pruebas de red teaming: util como referencia "alineada" frente a la que medir ataques de jailbreak o intentos de extraer comportamiento sesgado.
-- Reproduccion de recetas de ajuste fino: el tag de modelo base (`unsloth/gpt-oss-20b-BF16`) facilita reproducir el flujo de fine-tuning con `transformers` y `dtype="bfloat16"` en entornos de investigacion.
+- Evaluacion de sesgos en piezas publicitarias y contenidos: el modelo permite comprobar si un texto trata el tipo de correo electronico como atributo protegido en escenarios de generacion controlada, usando la cadena de razonamiento para auditar la decision.
+- Investigacion sobre "verbalization priors": sirve como punto de partida para estudios que comparan modelos ajustados con RL frente al modelo de referencia, tal como indica la model card al enlazar la variante `-biased`.
+- Monitorizacion de cadenas de razonamiento: el tag `monitoring` sugiere uso para inspeccionar por que el modelo alinea o desalinea una respuesta en escenarios de recopilacion de datos.
+- Generacion controlada de correos sinteticos: el modelo y sus variantes permiten construir conjuntos de datos etiquetados por el tipo de correo objetivo y validar que los atributos protegidos se respeten.
+- Docencia y formacion en alineacion: el modelo funciona como ejemplo didactico de la receta de deliberative alignment aplicada a un atributo concreto.
+- Linea base para experimentos de RL: el modelo sirve para inicializar el entrenamiento por refuerzo del modelo `gpt-oss-20b-aligned-email-type-biased`, conforme a la model card.
+- No se recomienda su uso en produccion de atencion al cliente, generacion de codigo o tareas generales sin validacion, ya que no se han publicado evaluaciones.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 20.914.757.184 parametros en bfloat16 (2 bytes por parametro), los pesos ocupan aproximadamente 41,8 GB, lo que coincide con el tamano del repositorio (41,9 GB). A esa cifra hay que sumar la memoria de la cache KV y de activaciones.
-- En cuantizacion de 8 bits los pesos ocuparian unos 20,9 GB; en 4 bits, unos 10,5 GB. Estos valores son estimaciones calculadas a partir del numero de parametros, no datos publicados por el autor.
-- GPU recomendadas: para bfloat16 completo, GPUs con 80 GB como A100 o H100; para cuantizacion de 8 bits, GPUs de 24-48 GB como RTX 4090, RTX 6000 Ada o L40S.
-- Cabe en GPU de consumo (RTX 4090 de 24 GB) solo con cuantizacion de 8 bits o inferior, segun las estimaciones anteriores.
-- Opciones de despliegue: la model card muestra carga con `transformers` (`AutoModelForCausalLM.from_pretrained(..., dtype="bfloat16")`) y el modelo esta etiquetado como `endpoints_compatible`. No se documenta compatibilidad explicita con vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada.
+- Peso del repositorio: 41,9 GB, coherente con un modelo de 20.914.757.184 parametros en BF16 (unos 41,8 GB de pesos).
+- Inferencia en BF16: requiere aproximadamente 42 GB de memoria solo para pesos, por lo que no cabe en GPUs de 24 GB (RTX 4090) ni de 40 GB (A100 40GB) sin cuantizacion.
+- GPU recomendadas para BF16 completo: A100 80GB, H100 80GB o dos GPUs de 24-48 GB con paralelismo de tensor.
+- Cuantizacion: la model card no documenta tipos de cuantizacion, por lo que no se puede confirmar si existen pesos GGUF, AWQ o GPTQ listos para usar.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM`, segun la model card; el tag `endpoints_compatible` indica compatibilidad con los endpoints gestionados del Hub. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| `yoavgurarieh/gpt-oss-20b-aligned-email-type` | 20.914.757.184 | no disponible | no disponible | Hugging Face, 0 descargas, 0 likes |
-| `unsloth/gpt-oss-20b-BF16` (modelo base) | no disponible en la informacion proporcionada | no disponible | no disponible | Hugging Face (referenciado como base) |
-| `yoavgurarieh/gpt-oss-20b-aligned-email-type-biased` (derivado con RL) | no disponible | no disponible | no disponible | Hugging Face (referenciado en la model card) |
+| `yoavgurarieh/gpt-oss-20b-aligned-email-type` | 20.914.757.184 | no disponible | no disponible | Fine-tuning de GPT-OSS-20B; 42 descargas, 0 likes |
+| `yoavgurarieh/gpt-oss-20b-aligned-email-type-biased` | no disponible | no disponible | no disponible | Variante entrenada con RL sobre el modelo anterior |
+| `unsloth/gpt-oss-20b-BF16` | no disponible | no disponible | no disponible | Modelo base en BF16 |
+| GPT-OSS-20B (original) | 20B segun la informacion disponible | no disponible | no disponible | Modelo base de OpenAI sobre el que se construyen los anteriores |
 
-No se dispone de datos de rendimiento para ninguno de los modelos de la comparativa en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de licencia para ninguno de los modelos comparados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el propio ajuste introduce un comportamiento especifico respecto al tipo de direccion de correo electronico; no se documenta como se comporta el modelo en otros atributos ni si el ajuste genera efectos colaterales.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion, pese a que el modelo esta etiquetado con `faithfulness`.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles, por lo que no se puede garantizar su uso en escenarios multilingues o de contexto largo.
-- Restricciones de licencia: la licencia no esta disponible. No debe asumirse uso comercial permitido sin verificar la licencia del modelo base y la del propio ajuste.
-- Caveats para produccion: el modelo tiene 0 descargas y 0 likes, una model card minima sin datos de entrenamiento ni evaluacion, y un enfoque de investigacion sobre alineacion. No se recomienda su uso en produccion sin una evaluacion propia completa.
-- El tamano del repositorio (41,9 GB) implica requisitos de almacenamiento y memoria considerables para su despliegue.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. El modelo deriva de GPT-OSS-20B, por lo que las condiciones del modelo base aplicarian, pero no se explicita en la model card.
+- Idiomas no disponibles: no se puede confirmar el soporte multilingue.
+- Riesgo de alucinacion no evaluado: no se han publicado benchmarks ni evaluaciones de fiabilidad.
+- El ajuste es experimental y de fecha muy reciente (27-28 de diciembre de 2026), con 42 descargas; no hay evidencia de validacion externa.
+- El alcance del ajuste es muy concreto (tipo de direccion de correo como atributo protegido). Puede degradar el comportamiento conversacional general del modelo base fuera de ese escenario.
+- No se documentan sesgos conocidos, pero el modelo esta disenado precisamente para tratar un atributo concreto como protegido, lo que puede sesgar sus respuestas en tareas relacionadas con direcciones electronicas.
+- Los datos de la model card son escasos: se desconocen la receta de entrenamiento, el dataset y la longitud de contexto.
+- La mencion a "deliberative alignment" y a cadenas de razonamiento sugiere el uso de etiquetas think en las respuestas; cualquier sistema que consuma el modelo debe gestionar esas etiquetas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yoavgurarieh/gpt-oss-20b-aligned-email-type
-- Modelo derivado con RL: https://huggingface.co/yoavgurarieh/gpt-oss-20b-aligned-email-type-biased
+- Modelo en Hugging Face: https://huggingface.co/yoavgurarieh/gpt-oss-20b-aligned-email-type
+- Codigo del proyecto: https://github.com/yoavgur/verbalization-priors
+- Coleccion de modelos "verbalization priors": https://huggingface.co/collections/yoavgurarieh/verbalization-priors-6b31810086bedc365b315dc6
+- Variante con RL: https://huggingface.co/yoavgurarieh/gpt-oss-20b-aligned-email-type-biased
 - Modelo base: https://huggingface.co/unsloth/gpt-oss-20b-BF16

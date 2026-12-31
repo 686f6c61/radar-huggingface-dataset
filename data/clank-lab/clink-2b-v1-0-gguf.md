@@ -1,51 +1,47 @@
 # Clank-Lab/Clink-2B-v1.0-GGUF
 
 ## Resumen
+Clink-2B v1.0 (GGUF) es un asistente multimodal compacto de 2B parámetros publicado por Clank-Lab, afinado a partir de Qwen/Qwen3.5-2B y distribuido en cuantizaciones GGUF con licencia Apache-2.0. El objetivo declarado es ofrecer un modelo de chat con tool calling y soporte de visión ejecutable en equipos con 4–8 GB de RAM, portátiles antiguos y entornos de navegador mediante WebGPU.
 
-Clink-2B v1.0 (GGUF) es un asistente multimodal compacto de aproximadamente 2 000 millones de parámetros, desarrollado por Clank-Lab como un fine-tune del modelo base Qwen/Qwen3.5-2B. Está diseñado para ejecutarse en portátiles antiguos, dispositivos con 4-8 GB de RAM y directamente en el navegador mediante WebGPU, lo que lo posiciona como una opción de IA local de bajo consumo con capacidades de visión y de invocación de herramientas.
+El modelo se ha entrenado con GRPO on-policy sobre datos de ToolACE, con quantización generada mediante `llama-imatrix`. El repositorio incluye dos cuantizaciones de texto (Q4_K_M de 1,32 GB e IQ3_M de 1,10 GB) y un proyector de visión independiente en F16 (0,67 GB), opcional y necesario solo para entrada de imágenes.
 
-El modelo se distribuye exclusivamente en formato GGUF con cuantizaciones generadas mediante `llama-imatrix`, e incluye un proyector visual independiente en F16 para el procesamiento de imágenes. Su pipeline declarado es `image-text-to-text`, y combina el ajuste fino con conjuntos de datos orientados a razonamiento matemático (OpenR1-Math-220k) y a llamadas a herramientas (ToolACE).
-
-Es relevante porque ocupa un hueco específico: modelos multimodales de alrededor de 1-2 GB que caben en memoria unificada o en la VRAM de GPUs de gama básica y funcionan en entornos de navegador, con licencia Apache-2.0, lo que facilita su uso comercial y su integración en aplicaciones web ligeras.
+Es relevante dentro del ecosistema de modelos locales pequeños porque propone un equilibrio poco habitual en esta franja: 2B de parámetros, capacidad multimodal con PPL verificada en cuantizaciones de bajo bit, y despliegue directo vía Ollama o llama.cpp con un tamaño total que cabe en memoria de móviles y navegadores modernos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda la arquitectura de Qwen/Qwen3.5-2B) con proyector visual separado |
-| Parametros totales | 1.942.653.248 (aprox. 1,94 B) |
+| Arquitectura | Transformer multimodal (base Qwen/Qwen3.5-2B) con proyector de visión independiente; detalles internos no disponibles |
+| Parametros totales | 1.942.653.248 (≈1,94B) |
 | Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF: Q4_K_M (imatrix) y IQ3_M (imatrix); proyector visual en F16 |
-| Idiomas soportados | No disponible (la model card no los lista) |
+| Longitud de contexto | No disponible (la evaluación de HumanEval+ se realizó a 4096 tokens, no necesariamente el máximo) |
+| Tipos de cuantizacion | GGUF Q4_K_M (imatrix, 1,32 GB), IQ3_M (imatrix, 1,10 GB), proyector F16 de visión (0,67 GB); en WebGPU se usa q4f16_1 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (con archivo `mmproj` F16 para visión) y artefacto `q4f16_1` para WebGPU |
+| Formato de pesos | GGUF (llama.cpp/Ollama), con archivo mmproj F16 para visión |
 
 ## Arquitectura y entrenamiento
+Clink-2B v1.0 parte de Qwen/Qwen3.5-2B, un modelo denso de unos 1,94B parámetros, y se ha afinado como fine-tune multimodal. La arquitectura detallada (capas, número de cabezas, mecanismo de atención) no está publicada en la información disponible; los tags identifican la familia base como `qwen3_5` y la capacidad multimodal se implementa mediante un módulo `mmproj` separado en GGUF F16.
 
-Clink-2B v1.0 parte de Qwen/Qwen3.5-2B, un modelo multimodal de aproximadamente 1,94 B de parámetros. El autor lo describe como un fine-tune con ajuste de refuerzo on-policy mediante "ToolACE Dr.GRPO", entrenado sobre los conjuntos Team-ACE/ToolACE (orientado a llamadas a herramientas) y open-r1/OpenR1-Math-220k (orientado a razonamiento matemático). La model card menciona un modo de razonamiento ("Thinking Off" en las evaluaciones), lo que sugiere soporte de etiquetas think, aunque no se detalla su comportamiento.
-
-El empaquetado incluye un proyector visual (`clink-2b-v1-mmproj-f16.gguf`, 0,67 GB) que se carga de forma opcional solo cuando se procesan imágenes; el modelo de lenguaje en sí pesa 1,32 GB en Q4_K_M y 1,10 GB en IQ3_M. La cuantización emplea `llama-imatrix`, que según el autor mejora la perplejidad de validación (`2,8205` frente a `2,8559` en Q4_K_M estándar). No se proporcionan datos sobre número total de tokens de entrenamiento, composición detallada del dataset ni metodología de alineación más allá de la mención a GRPO.
+El entrenamiento reportado incluye GRPO on-policy sobre ToolACE (Team-ACE/ToolACE) y datos de matemáticas (open-r1/OpenR1-Math-220k). No se indica número total de tokens, composición completa del dataset ni si hubo una fase adicional de RLHF o DPO. La cuantización se ha realizado con `llama-imatrix`, y el autor aporta métricas de perplejidad sobre conjunto retenido: PPL 2,8205 para Q4_K_M imatrix frente a 2,8559 del Q4_K_M plano, y PPL 2,8982 para IQ3_M (17,1% más pequeño).
 
 ## Capacidades
-
-- Generación de texto conversacional y razonamiento en un solo turno o multi-turno.
-- Capacidad de visión: entrada de imagen y texto mediante el proyector `mmproj` (mmmu-100 evaluado).
-- Llamada de funciones y herramientas (tool calling), con énfasis específico en el rechazo de herramientas irrelevantes (mejora reportada de 60% a 82%).
-- Generación y comprensión de código, evaluada con HumanEval+.
-- Razonamiento matemático reforzado por el ajuste sobre OpenR1-Math-220k.
-- Ejecución local en dispositivos de bajo consumo (4-8 GB de RAM) y en WebGPU dentro del navegador.
-- Compatible con endpoints (etiqueta `endpoints_compatible`) y con el ecosistema `llama.cpp` / Ollama.
+- Generación de texto conversacional en formato chat.
+- Tool calling / function calling, con mejoras específicas en el rechazo de herramientas irrelevantes.
+- Reconocimiento de imágenes y respuesta multimodal (image-text-to-text) mediante el archivo `mmproj-f16.gguf`.
+- Razonamiento matemático, reforzado con datos de OpenR1-Math-220k.
+- Generación de código, con mejora reportada sobre la base en HumanEval+.
+- Modo "thinking" desactivable; las evaluaciones se publican con thinking off.
+- Compatibilidad con endpoints tipo chat completions (tag `endpoints_compatible`) y despliegue local en WebGPU.
 
 ## Casos de uso
-
-- Chat con imágenes en el navegador: integración directa del artefacto `q4f16_1` con WebGPU en `clank.online/chat` para describir o analizar imágenes sin instalar software, con una huella de memoria de aproximadamente 1,3 GB.
-- Asistentes de llamadas a herramientas en dispositivos antiguos: el modelo puede decidir cuándo invocar una herramienta y cuándo ignorar herramientas irrelevantes, útil para automatizar pequeños flujos de trabajo en portátiles con recursos limitados.
-- Prototipado de agentes locales: por su tamaño reducido se puede ejecutar en múltiples instancias concurrentes o en entornos de desarrollo sin GPU dedicada, permitiendo pruebas de agentes multi-paso.
-- Apoyo educativo en matemáticas: el ajuste sobre OpenR1-Math-220k permite asistir en problemas matemáticos sencillos, con la ventaja de funcionar sin conexión a internet.
-- Transcripción de interfaces visuales en herramientas de automatización de escritorio: combinación de visión y tool calling para interpretar capturas de pantalla y generar acciones de clic o selección.
-- Revisión de código y generación de fragmentos ligeros en entornos locales: HumanEval+ reporta 45,0% en BF16, adecuado para sugerencias de autocompletado o generación de funciones pequeñas sin enviar datos a la nube.
-- Despliegue embebido en aplicaciones web: el modelo puede incorporarse en un servicio o página con Ollama o llama.cpp para tareas de asistencia básica, con un requisito de memoria inferior a 2 GB.
+- Asistente conversacional en portátiles con 4–8 GB de RAM: con Q4_K_M (1,32 GB) y el proyector opcional (0,67 GB), es viable en Ollama mediante `ollama run hf.co/Clank-Lab/Clink-2B-v1.0-GGUF:Q4_K_M`, ideal para equipos donde no cabe un 7B.
+- Chat con imágenes en navegador: el autor publica un despliegue en WebGPU (q4f16_1) en clank.online/chat, útil para demos y aplicaciones web sin backend.
+- Agentes de tool calling con muchas herramientas: el rechazo de herramientas irrelevantes sube del 60% al 82% en BFCL, lo que reduce llamadas erróneas en sistemas con catálogos grandes de funciones.
+- Automatización de tareas de matématicas paso a paso: datos de OpenR1-Math-220k refuerzan el razonamiento numérico, adecuado para tutores escolares locales o generación de explicaciones.
+- Generación de código asistida en entornos con recursos limitados: HumanEval+ pasa de 38,8% a 45,0%, suficiente para autocompletado y pequeñas utilidades en CI/CD con latencia tolerable.
+- Transcripción semántica de capturas o documentos escaneados: la entrada image-text-to-text permite resúmenes de capturas en dispositivos sin GPU dedicada.
+- Prototipado offline de asistentes en entornos sin conectividad: el layout GGUF + Ollama permite empaquetar en imágenes Docker pequeñas y ejecutar en CPU.
 
 ## Benchmarks y rendimiento
 
@@ -56,42 +52,37 @@ El empaquetado incluye un proyector visual (`clink-2b-v1-mmproj-f16.gguf`, 0,67 
 | MMMU visión (100 tareas @ 768) | 45,0% | 40,0% | 0,359 |
 | Suite mixta interna (210 tareas) | 77,6% | 83,8% | 0,029 |
 
-Las mediciones se realizaron en BF16 con el modo "Thinking Off". El autor señala que las ganancias de BFCL (+2,0 pp) y HumanEval+ (+6,25 pp) son direccionales dado el tamaño muestral (`p > 0,05`), y que la caída en MMMU-100 no es estadísticamente significativa. En velocidad, se reportan 52,2 tok/s en Apple M4 con Q4_K_M. La model card también indica que `openbmb/MiniCPM5-2B` puntúa más alto en BFCL (82,0%) y HumanEval+ (68,8%).
+Nota: solo la suite mixta interna alcanza significación estadística (p < 0,05). BFCL y HumanEval+ son direccionales con n entre 80 y 300; MMMU-100 muestra una caída no significativa. Número de descargas del repositorio en el momento de la consulta: 1.478.
 
 ## Requisitos de hardware
-
-- Memoria aproximada de inferencia: 1,10 GB (IQ3_M) y 1,32 GB (Q4_K_M) para el modelo de texto; sumar 0,67 GB si se usa el proyector visual F16.
-- Diseñado para dispositivos con 4-8 GB de RAM total, incluyendo portátiles antiguos.
-- Funciona en CPU y en GPUs de gama básica; cabe en GPUs de consumo con 4 GB o más de VRAM.
-- Velocidad medida de 52,2 tok/s en Apple M4 con Q4_K_M (referencia del autor).
-- Ejecución en navegador vía WebGPU (artefacto `q4f16_1`, texto y visión verificados).
-- Opciones de despliegue: Ollama (`ollama run hf.co/Clank-Lab/Clink-2B-v1.0-GGUF:Q4_K_M`), `llama-mtmd-cli` de llama.cpp para visión, y WebGPU para entornos de navegador.
-- No se proporcionan datos de throughput en GPUs NVIDIA ni de latencia mediana más allá de la cifra en M4.
+- VRAM estimada: alrededor de 1,4–1,7 GB para Q4_K_M en inferencia en CPU/GPU, y 1,2–1,5 GB para IQ3_M; añadir ~0,7 GB si se usa visión con el proyector F16.
+- GPU recomendadas: no se han publicado recomendaciones formales. Por tamaño cabe en cualquier GPU moderna con al menos 2 GB libres; en el autor se cita Apple M4 a 52,2 tok/s con Q4_K_M.
+- Soporte en GPU de consumo: sí, cabe en iGPUs, tarjetas de 4 GB (GTX 1650, RTX 3050 mobile) y en placas integradas con más de 2 GB asignados.
+- Despliegue: Ollama (one-liner con cuantizaciones Q4_K_M/IQ3_M), llama.cpp con `llama-mtmd-cli` para visión, WebGPU en navegador con q4f16_1. vLLM/TGI no se mencionan; el formato GGUF es compatible con llama.cpp y derivados.
+- Latencia/throughput: 52,2 tok/s medidos en Apple M4 con Q4_K_M. No hay cifras publicadas para otras plataformas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | BFCL | HumanEval+ | Multimodal | Licencia | Tamaño empaquetado |
-|---|---|---:|---:|---:|---|---|---|
-| Clink-2B v1.0 | ~1,94 B | No disponible | 78,3% (BF16) | 45,0% (BF16) | Sí | Apache-2.0 | 1,32 GB Q4_K_M / 1,10 GB IQ3_M |
-| Qwen/Qwen3.5-2B (stock) | ~1,94 B | No disponible | 76,3% | 38,8% | Sí | Apache-2.0 (según base) | Variable según cuantización |
-| openbmb/MiniCPM5-2B | ~2 B | No disponible | 82,0% | 68,8% | No (texto) | No disponible en la info | ~1,56 GB |
+| Modelo | Parámetros | Contexto | BFCL | HumanEval+ | Multimodal | Licencia | Tamaño Q4 |
+|---|---|---|---|---|---|---|---|
+| Clink-2B v1.0 (GGUF) | ~1,94B | no disponible | 78,3% | 45,0% | Sí (mmproj) | Apache-2.0 | 1,32 GB / 1,10 GB IQ3 |
+| Qwen3.5-2B (base) | ~1,94B | no disponible | 76,3% | 38,8% | Sí (según base) | Apache-2.0 | no disponible |
+| openbmb/MiniCPM5-2B | ~2B | no disponible | 82,0% | 68,8% | No (solo texto según el autor) | no disponible en la ficha | 1,56 GB |
+
+Clink-2B se posiciona como una variante más pequeña y multimodal de Qwen3.5-2B, con mejoras moderadas en tool calling y código respecto a la base. Frente a MiniCPM5-2B, es inferior en BFCL y HumanEval+, pero ocupa menos disco, soporta visión y dispone de build WebGPU.
 
 ## Limitaciones y advertencias
-
-- Las dos mejoras principales (BFCL y HumanEval+) no son estadísticamente significativas con las muestras evaluadas (300 y 80 tareas, `p > 0,05`).
-- El rendimiento en visión (MMMU-100) es inferior al modelo base en la muestra medida (40,0% frente a 45,0%), aunque la diferencia no sea significativa.
-- El modelo alternativo MiniCPM5-2B, solo texto, obtiene mejores resultados en BFCL y HumanEval+; Clink-2B compensa con menor tamaño, soporte visual y ejecución WebGPU.
-- No se especifican idiomas soportados ni longitud de contexto; no asumir cobertura multilingüe.
-- Licencia Apache-2.0 con las atribuciones estándar: se debe conservar el aviso de licencia y el archivo `LICENSE` incluido.
-- Existe un archivo `SHA256SUMS` para verificación de integridad; conviene comprobar los hashes antes de desplegar.
-- La cuantización IQ3_M reduce la perplejidad de validación a costa de precisión (PPL 2,8982 frente a 2,8205 en Q4_K_M).
-- Riesgo de alucinación no evaluado en la información disponible; el tamaño pequeño incrementa el riesgo en tareas abiertas o de contexto largo.
+- Las mejoras en BFCL (+2,0 pp) y HumanEval+ (+6,25 pp) no son estadísticamente significativas con los tamaños muestrales reportados (p > 0,05); el rechazo de herramientas irrelevantes (60% → 82%) es la fuente principal del avance en BFCL.
+- La capacidad de visión muestra una caída no significativa en MMMU-100 (40,0% frente a 45,0% en la base); no debe asumirse paridad de calidad visual.
+- Frente a openbmb/MiniCPM5-2B, Clink-2B es inferior en BFCL y HumanEval+; elegirlo solo tiene sentido por tamaño, multimodalidad o WebGPU.
+- No se han publicado datos sobre sesgos, idiomas soportados, longitud de contexto real ni comportamiento en producción con contextos largos.
+- La cuantización IQ3_M (PPL 2,8982) introduce más degradación que Q4_K_M (PPL 2,8205); para tareas delicadas de código o matemáticas, preferir Q4_K_M.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo hereda las limitaciones y posibles sesgos de Qwen3.5-2B, cuyos detalles no se aportan en esta ficha.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Clank-Lab/Clink-2B-v1.0-GGUF
+- Hugging Face: https://huggingface.co/Clank-Lab/Clink-2B-v1.0-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Chat WebGPU: https://clank.online/chat
+- Demo WebGPU: https://clank.online/chat
 - Benchmarks y metodología: https://clank.online/benchmarks
-- Dataset matemático: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k
+- Dataset de matemáticas: https://huggingface.co/datasets/open-r1/OpenR1-Math-220k
 - Dataset de tool calling: https://huggingface.co/datasets/Team-ACE/ToolACE

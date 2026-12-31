@@ -1,73 +1,89 @@
 # jejeso/TinyStories-Instruct-8M-FI-LoRA
 
 ## Resumen
-TinyStories-Instruct-8M-FI-LoRA es un adaptador LoRA sobre el modelo TinyStories-Instruct-8M de Ronen Eldan, ajustado para generar texto en finlandes con datos sinteticos. Lo desarrolla el usuario jejeso y se distribuye como repositorio PEFT de 0.0 GB, sin pipeline definido y sin resultados de benchmarks publicados.
 
-El modelo base es una red de tipo GPT-Neo de aproximadamente 8 millones de parametros, orientada originalmente a historias muy cortas y simples. Este adaptador anade capacidades minimas en finlandes mediante un ajuste LoRA de rango 16 y alpha 32 sobre los modulos de atencion y MLP.
+TinyStories-Instruct-8M-FI-LoRA es un adaptador LoRA desarrollado por el usuario jejeso sobre el modelo base `roneneldan/TinyStories-Instruct-8M`, un transformer de tipo GPT-Neo de 8 millones de parámetros orientado a la generación de historias cortas. El adaptador especializa el modelo base para generar texto instructivo en finés, entrenado sobre el conjunto sintético `jejeso/suomi-synth-instruct-250k`.
 
-Es relevante como caso experimental de bajo coste: el entrenamiento se hizo con NumPy puro, sin PyTorch, sobre 12000 ejemplos sinteticos durante 1 epoch, con una reduccion del loss de validacion de 10.4446 a 2.4533 y un tiempo de entrenamiento de 179.1 minutos en la CPU de un telefono. Su utilidad practica es muy limitada y la calidad del finlandes se declara explicitamente como restringida.
+La peculiaridad técnica más destacable es que el entrenamiento se realizó íntegramente en NumPy puro, sin PyTorch, sobre una CPU de teléfono móvil durante 179,1 minutos, procesando una submuestra de 12.000 ejemplos durante una época con una reducción de pérdida de validación de 10,4446 a 2,4533.
+
+Se trata de un experimento de bajo coste orientado a verificar que es viable adaptar modelos de lenguaje diminutos a nuevos idiomas con recursos mínimos. Su relevancia es más metodológica que práctica: el autor advierte explícitamente de que el conjunto de datos es 100 % sintético y de que la calidad del finés generado es limitada. Existe también una versión fusionada publicada como `jejeso/TinyStories-Instruct-8M-FI`.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-Neo de Tamano reducido, con adaptador LoRA (PEFT) |
-| Parametros totales | Aproximadamente 8 millones en el modelo base; numero exacto de parametros del adaptador no disponible |
+| Arquitectura | Transformer causal tipo GPT-Neo (modelo base) con adaptador LoRA |
+| Parametros totales | 8M en el modelo base; parametros del adaptador no disponibles |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Finlandes (fi) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; adaptador entrenado en NumPy) |
+| Idiomas soportados | Finés (fi); modelo base originalmente en inglés |
 | Licencia | No disponible |
-| Formato de pesos | Safetensors (PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador LoRA, librería PEFT) |
+| Configuracion LoRA | r=16, alpha=32; modulos objetivo: q_proj, k_proj, v_proj, out_proj, c_fc, c_proj |
+| Datos de entrenamiento | 12.000 ejemplos, 1 época, dataset sintético `jejeso/suomi-synth-instruct-250k` |
+| Descargas | 29 |
+| Likes | 2 |
 
 ## Arquitectura y entrenamiento
-El modelo base TinyStories-Instruct-8M pertenece a la familia GPT-Neo, una arquitectura transformer decoder-only de escala muy reducida. El adaptador LoRA aplica matrices de bajo rango con r=16 y alpha=32 sobre los modulos q_proj, k_proj, v_proj, out_proj, c_fc y c_proj, tanto en la atencion como en el bloque feed-forward.
 
-El ajuste se realizo con NumPy puro, sin PyTorch, lo que constituye la innovacion tecnica destacada del proyecto. El conjunto de entrenamiento es el subconjunto de 12000 ejemplos de suomi-synth-instruct-250k, un dataset 100 % sintetico en finlandes, entrenado durante 1 epoch. No se informa de RLHF, DPO ni de datos adicionales. El loss de validacion paso de 10.4446 a 2.4533.
+El modelo base `roneneldan/TinyStories-Instruct-8M` es un transformer autoregresivo de 8 millones de parámetros perteneciente a la familia TinyStories, diseñado para generar narrativas infantiles coherentes con un vocabulario limitado. Sobre esta base se ha aplicado un adaptador LoRA con rango 16 y alpha 32 que afecta a las proyecciones de atención (`q_proj`, `k_proj`, `v_proj`, `out_proj`) y a las capas MLP (`c_fc`, `c_proj`), lo que permite especializar el comportamiento lingüístico sin modificar los pesos originales.
+
+El entrenamiento se realizó sin PyTorch, implementando el bucle completo en NumPy, lo cual constituye una innovación metodológica notable para un ejercicio académico de reproducibilidad. Se procesaron 12.000 ejemplos del dataset sintético de instrucciones en finés durante una única época, partiendo de una pérdida de validación de 10,4446 y alcanzando 2,4533. El coste computacional fue de 179,1 minutos en la CPU de un teléfono. No se menciona uso de RLHF, DPO ni otros métodos de alineación. Los datos son enteramente sintéticos.
 
 ## Capacidades
-- Generacion de texto breve en finlandes, limitada a historias o respuestas cortas.
-- Seguimiento basico de instrucciones, heredado del modelo base de la serie Instruct.
-- Capacidad multilingue practicamente nula: solo declara el finlandes.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales como thinking mode, vision o audio: no disponibles.
+
+- Generación de texto corto en finés con estilo instructivo, derivado del formato de instrucciones del dataset sintético utilizado.
+- Continuación de historias muy breves, capacidad heredada del modelo base TinyStories.
+- Ejecución en entornos con recursos extremadamente limitados, incluida la inferencia en CPU.
+- Carga mediante la librería PEFT sobre el modelo base, sin necesidad de fusionar los pesos.
+- No se documentan capacidades de razonamiento avanzado, código, matemáticas, visión, tool calling ni comportamiento agéntico.
 
 ## Casos de uso
-- Experimentacion educativa con PEFT: sirve para demostrar el flujo de carga de un adaptador LoRA con PeftModel desde el modelo base y comparar el comportamiento antes y despues del ajuste.
-- Pruebas de inferencia en entornos sin PyTorch: al haberse entrenado con NumPy puro, el proyecto sirve como referencia para validar pipelines alternativos de ajuste.
-- Prototipado de demos de texto muy corto en finlandes: permite generar frases o microhistorias para evaluar de forma cualitativa la calidad linguistica del adaptador.
-- Investigacion sobre datos sinteticos: util para estudiar como un dataset sintetico pequeno transfiere capacidades limitadas a un modelo base de 8 millones de parametros.
-- Evaluacion comparativa de adaptadores: el modelo fusionado esta publicado, lo que permite comparar el rendimiento del LoRA frente al modelo ya fusionado.
-- Pruebas de bajo consumo en CPU: su tamano minimo permite ejecutarlo en dispositivos con muy poca memoria, como entornos de prueba o moviles.
+
+- Prototipado de ajuste fino lingüístico con recursos mínimos: sirve como ejemplo reproducible para desarrolladores que quieran adaptar un modelo de millones de parámetros a un idioma no cubierto usando únicamente NumPy y una CPU de móvil, sin infraestructura de GPU.
+- Investigación educativa sobre LoRA: el proyecto documenta configuraciones concretas (r=16, alpha=32) y resultados de pérdida, útil en cursos o talleres sobre adaptación eficiente de parámetros.
+- Pruebas de pipelines de datos sintéticos: permite evaluar la calidad de conjuntos como `suomi-synth-instruct-250k` entrenando adaptadores sobre ellos y midiendo la pérdida resultante.
+- Validación de flujos de despliegue de adaptadores PEFT: demuestra el patrón de carga `PeftModel.from_pretrained` sobre un modelo base pequeño, viable como test de integración en CI sin requerir hardware especializado.
+- Generación de texto experimental en finés: puede emplearse para producir fragmentos muy breves en finés en contextos de demostración, siempre asumiendo las limitaciones de calidad declaradas por el autor.
+- Reproducción de experimentos en infraestructura mínima: útil para verificar metodologías de entrenamiento alternativas a los frameworks habituales en entornos donde instalar PyTorch no es viable.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es el loss de validacion reportado durante el entrenamiento, que paso de 10.4446 a 2.4533.
+
+No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo reportado es la pérdida de validación del entrenamiento LoRA (10,4446 → 2,4533) y el tiempo de entrenamiento (179,1 minutos en CPU de teléfono).
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: muy baja, inferior a 1 GB para un modelo de aproximadamente 8 millones de parametros en precision completa; la cifra exacta no esta disponible.
-- GPU recomendadas: no se requieren; el entrenamiento original se ejecuto en CPU de telefono.
-- GPU de consumo: cabe en cualquier GPU de consumo actual, incluidas las de gama baja, e incluso en CPU.
-- Opciones de despliegue: carga mediante PEFT y Transformers; no se documentan otras opciones como vLLM, llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada: inferior a 100 MB para el modelo base de 8 millones de parámetros en precisión completa; con el adaptador LoRA añadido el consumo sigue siendo muy inferior a 1 GB en cualquier configuración habitual.
+- GPUs recomendadas: no se requiere GPU; el modelo es ejecutable en CPU convencional, como demuestra el propio entrenamiento realizado en una CPU de teléfono.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, incluso GPUs integradas) con margen sobrado.
+- Opciones de despliegue: carga mediante PEFT más transformers (patrón mostrado en la model card). No se documentan soportes específicos de llama.cpp, Ollama, vLLM o TGI para este adaptador.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| jejeso/TinyStories-Instruct-8M-FI-LoRA | ~8M (base) | No disponible | Solo loss de validacion (10.4446 -> 2.4533) | No disponible | Repositorio PEFT |
-| roneneldan/TinyStories-Instruct-8M | 8M | No disponible | No disponible | No disponible | Modelo base en Hugging Face |
-| jejeso/TinyStories-Instruct-8M-FI | ~8M | No disponible | No disponible | No disponible | Modelo fusionado en Hugging Face |
+| jejeso/TinyStories-Instruct-8M-FI-LoRA | Adaptador LoRA sobre GPT-Neo | 8M (base) | No disponible | No disponible | Finés, datos sintéticos |
+| roneneldan/TinyStories-Instruct-8M | Modelo base TinyStories | 8M | No disponible | No disponible | Inglés, referencia directa |
+| jejeso/TinyStories-Instruct-8M-FI | Modelo fusionado | 8M | No disponible | No disponible | Versión fusionada del adaptador |
+
+Otros modelos comparables de la misma categoría (TinyStories pequeños adaptados a otros idiomas) no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
-- El propio autor indica que el modelo es experimental y que la calidad del finlandes es limitada.
-- Los datos de entrenamiento son 100 % sinteticos, lo que puede introducir artefactos linguisticos no representativos del finlandes real.
-- El modelo base de 8 millones de parametros tiene una capacidad muy reducida para tareas complejas.
-- No hay una licencia declarada en la informacion disponible, por lo que el uso comercial debe considerarse no autorizado hasta verificarlo.
-- La longitud de contexto no se especifica; no debe asumirse un contexto largo.
-- No se han publicado benchmarks, por lo que no existe evidencia cuantitativa de calidad mas alla del loss de validacion.
-- El adaptador debe combinarse con el modelo base roneneldan/TinyStories-Instruct-8M; no es autonomo.
+
+- Riesgo elevado de salidas incoherentes: el propio autor señala que la calidad del finés es limitada al tratarse de un modelo experimental pequeño.
+- Datos de entrenamiento 100 % sintéticos, lo que puede introducir artefactos lingüísticos y distribuciones poco representativas del finés real.
+- Sesgos no evaluados: no hay documentación sobre sesgos demográficos, culturales o lingüísticos.
+- Alucinación probable: con 8 millones de parámetros, el modelo carece de capacidad para hechos verificables y generará contenido ficticio por diseño.
+- Contexto limitado (valor no disponible), lo que restringe conversaciones multi-turno e instrucciones largas.
+- Licencia no especificada en la información disponible; conviene consultar el repositorio antes de cualquier uso comercial.
+- Restricciones heredadas del modelo base no verificadas en esta ficha.
+- En producción: no apto para tareas críticas ni como sistema de IA en producción; su valor es didáctico y experimental.
 
 ## Enlaces
-- Repositorio del modelo: https://huggingface.co/jejeso/TinyStories-Instruct-8M-FI-LoRA
+
+- Hugging Face (adaptador LoRA): https://huggingface.co/jejeso/TinyStories-Instruct-8M-FI-LoRA
 - Modelo base: https://huggingface.co/roneneldan/TinyStories-Instruct-8M
-- Dataset de entrenamiento: https://huggingface.co/datasets/jejeso/suomi-synth-instruct-250k
 - Modelo fusionado: https://huggingface.co/jejeso/TinyStories-Instruct-8M-FI
+- Dataset sintético de instrucciones en finés: https://huggingface.co/datasets/jejeso/suomi-synth-instruct-250k

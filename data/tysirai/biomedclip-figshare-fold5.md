@@ -1,94 +1,100 @@
 # tysirai/BiomedCLIP-Figshare-fold5
 
 ## Resumen
-BiomedCLIP-Figshare-fold5 es un clasificador multiclase de imagenes medicas publicado por TysirAI bajo el formato de modelo "rebuild". Su funcion es clasificar slices de resonancia magnetica cerebral en tres tipos de tumor: meningioma, glioma y tumor pituitario. El modelo reutiliza el encoder multimodal biomedico BiomedCLIP, originalmente desarrollado por Microsoft (Zhang et al., arXiv:2303.00915), y le anade una cabeza lineal de regresion logistica entrenada sobre el conjunto de datos Figshare Brain Tumor.
 
-La arquitectura combina un encoder de vision ViT-B/16 de 224x224 con un encoder de texto PubMedBERT configurado para 256 tokens (el componente visual es el que opera en esta tarea de clasificacion). El encoder permanece congelado y solo se entrena la cabeza, lo que hace del modelo un probe de clasificacion acotado a una tarea concreta.
+BiomedCLIP-Figshare-fold5 es un clasificador multimodal de imagenes medicas publicado por TysirAI el 27 de diciembre de 2026. No es un modelo entrenado desde cero: es un *rebuild* que combina el codificador BiomedCLIP original de Microsoft (ViT-Base, patch 16, 224 px, con texto PubMedBERT de 256 tokens) con una cabeza lineal de regresion logistica entrenada para clasificar tres tipos de tumor cerebral: meningioma, glioma y tumor pituitario.
 
-Es relevante como ejemplo de validacion cruzada reproducible en el ecosistema TysirAI: el modelo corresponde al pliegue 5 de una validacion de 5 folds, con metricas reportadas y trazabilidad completa del pipeline (configuracion de receta, hiperparametros y datos). No es un modelo de proposito general, sino un artefacto experimental de clasificacion.
+El modelo resuelve una tarea concreta de clasificacion multiclase sobre imagenes de resonancia magnetica del dataset Figshare Brain Tumor. El codificador se mantiene congelado y solo se ajusta la cabeza, por lo que el coste de entrenamiento es minimo y la reproducibilidad alta: el repositorio documenta el fichero de receta, los hiperparametros y la semilla empleada.
+
+Su relevancia ahora es metodologica: es uno de los cinco pliegues de una validacion cruzada de probes sobre BiomedCLIP, con metricas publicadas en el pliegue de test (balanced accuracy 0,890, accuracy 0,904, macro F1 0,892). Ademas, el repositorio no almacena los pesos del codificador: la primera carga los descarga de Hugging Face con un commit fijado y verifica su SHA-256, lo que reduce el tamano del repo (0,0 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BiomedCLIP: encoder de vision ViT-B/16 (224x224) + encoder de texto PubMedBERT (256 tokens) congelado, con cabeza lineal de regresion logistica (scikit-learn) |
-| Parametros totales | No disponible (el encoder no se aloja en el repositorio; se descarga de microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens en el encoder de texto (PubMedBERT); la entrada de inferencia es una imagen |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | MIT para los pesos; Apache-2.0 para el codigo; datos de entrenamiento "unknown; CC-BY-4.0 (Figshare)" |
-| Formato de pesos | model.safetensors (encoder descargado y verificado por SHA-256) y head.safetensors (cabeza lineal) |
+| Arquitectura | ViT-Base patch 16 a 224 px (codificador de imagen BiomedCLIP) + cabeza lineal de regresion logistica multiclase de 3 clases |
+| Parametros totales | no disponible (se indica ViT-Base de BiomedCLIP; el detalle numerico no consta en la informacion) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (entrada de imagen fija a 224x224; el componente de texto usa 256 tokens, aunque no se emplea en esta tarea) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (tarea de vision; sin componente textual activo) |
+| Licencia | MIT para los pesos; Apache-2.0 para el codigo; datos de entrenamiento con licencia desconocida y CC-BY-4.0 (Figshare) |
+| Formato de pesos | safetensors (model.safetensors para el codificador descargado y head.safetensors para la cabeza) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del encoder BiomedCLIP de Microsoft, preentrenado sobre 15 millones de pares imagen-texto cientificos (PMC-15M) y documentado en arXiv:2303.00915. Sobre ese encoder congelado se entrena una cabeza de clasificacion mediante regresion logistica de scikit-learn aplicada a caracteristicas estandarizadas (la estandarizacion esta integrada en la cabeza). El hiperparametro de regularizacion se fija en C = 0.01, seleccionado por balanced accuracy sobre 256 filas de un 10% de pacientes de los folds 1 a 4 (semilla 0).
+El modelo reutiliza el codificador de imagen de BiomedCLIP (ViT-Base patch 16, 224 px), preentrenado originalmente por Microsoft sobre PMC-15M (15 millones de pares imagen-texto cientifico-biomedicos, segun el paper arXiv:2303.00915). Este codificador se mantiene congelado y se utiliza como extractor de caracteristicas (enc:embeddings). Sobre esas caracteristicas se entrena una regresion logistica multiclase de scikit-learn con estandarizacion absorbida en la cabeza y regularizacion C = 0,01, valor elegido de una rejilla de 1e-05 a 10 mediante balanced accuracy sobre el 10% de las filas por grupos enteros (256 filas, balanced accuracy 0,9605 en esa seleccion).
 
-El entrenamiento final usa los splits fold1, fold2, fold3 y fold4 del conjunto tysirai/Figshare-Brain-Tumor-Cls, con un total de 2421 filas. El fold 5 queda excluido y constituye el conjunto de evaluacion. No se reporta uso de RLHF, DPO ni fine-tuning del encoder; el procedimiento es un probe lineal sobre caracteristicas extraidas. Los pesos del encoder no se almacenan en el repositorio: en la primera carga se descargan desde microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224 en un commit fijado, se comprueba el SHA-256 y se genera model.safetensors. Se requiere TysirAI v0.1.7 o superior.
+El entrenamiento final usa 2.421 filas procedentes de los pliegues fold1, fold2, fold3 y fold4 del dataset tysirai/Figshare-Brain-Tumor-Cls@v1, con semilla 0 y max_iter 1000, ejecutado en una GPU NVIDIA L4 con CUDA 13.0, PyTorch 2.14.1+cu130 y Python 3.12.16. El pliegue 5 se reserva como test y no participa en el ajuste. No hay RLHF, DPO ni ajuste fino del codificador; la innovacion tecnica se limita a la trazabilidad del pipeline: commit fijado para los pesos de origen, verificacion SHA-256 y tolerancias de fidelidad documentadas (atol 0,0001 para cls:probs, 0,001 para cls:logits, 0 para cls:label).
 
 ## Capacidades
-- Clasificacion multiclase de imagenes medicas: asigna a cada imagen una de tres clases de tumor cerebral (meningioma, glioma, tumor pituitario).
-- Salida de logits, probabilidades y etiqueta, con tolerancias de fidelidad documentadas (atol 0.001 en logits, 0.0001 en probabilidades, 0 en etiqueta).
-- Extraccion de caracteristicas visuales mediante el encoder ViT-B/16 preentrenado en PMC-15M.
-- Inferencia por lotes: la interfaz admite tensores de forma (B, C).
-- No soporta generacion de texto, tool calling, agentes ni capacidades conversacionales.
-- No dispone de modo de razonamiento explicito ni soporte multimodal de salida.
+
+- Clasificacion de imagenes medicas de resonancia magnetica cerebral en tres clases: meningioma, glioma y tumor pituitario.
+- Extraccion de caracteristicas de imagen con el codificador congelado de BiomedCLIP (enc:embeddings).
+- Salida de logits, probabilidades opcionales (cls:probs) y etiqueta discreta opcional (cls:label) por lote de imagenes.
+- Procesamiento por lotes de imagenes (dimensiones B, C en la salida).
+- Integracion con el framework TysirAI v0.1.7 o superior mediante carga hf://.
+- Sin soporte de tool calling, agentes ni razonamiento multi-paso.
+- Sin capacidades multilingues evaluadas ni generacion de texto.
 
 ## Casos de uso
-- Clasificacion de slices de RM cerebral en investigacion: el modelo asigna cada slice a meningioma, glioma o tumor pituitario con balanced accuracy de 0,890 en el fold 5, util como baseline en estudios de clasificacion tumoral.
-- Validacion de pipelines de vision medica: sirve como referencia reproducible para comprobar que un pipeline de extraccion de caracteristicas y clasificacion reproduce resultados publicados.
-- Generacion de etiquetas preliminares para conjuntos de datos no etiquetados: su salida de probabilidades permite priorizar revision manual de casos dudosos en flujos de investigacion.
-- Estudio de tecnicas de probe lineal: el modelo documenta de forma completa el proceso de ajuste (estandarizacion, C, seleccion de hiperparametro y splits), por lo que es util como ejemplo metodologico.
-- Punto de partida para fine-tuning del encoder: aunque el encoder esta congelado en esta variante, los pesos verificados de BiomedCLIP pueden reutilizarse para tareas relacionadas, como clasificacion de otras patologias.
-- Comparacion entre pliegues de validacion cruzada: junto con los otros folds del proyecto TysirAI/biomedCLIP-Figshare, permite analizar la varianza entre particiones del conjunto Figshare.
-- Demostracion de despliegue en el ecosistema TysirAI: el codigo de ejemplo (`tysirai.load("hf://tysirai/BiomedCLIP-Figshare-fold5@v1")`) ilustra el uso de la interfaz de inferencia de la libreria.
+
+- Prototipado de clasificacion de tumores cerebrales en investigacion clinica: permite pasar lotes de imagenes de RM por el modelo y obtener probabilidades por clase para comparar contra anotaciones de referencia en estudios de validacion retrospectiva.
+- Evaluacion comparativa de codificadores medicos: al ser un probe lineal sobre BiomedCLIP congelado, sirve como linea base reproducible frente a otros codificadores (por ejemplo, CLIP generico o modelos especificos de radiologia) bajo el mismo protocolo.
+- Docencia y formacion en vision medica: el ejemplo publico con la imagen brain/meningioma.jpg permite mostrar como funciona un pipeline de clasificacion multimodal sin necesidad de infraestructura pesada.
+- Validacion de pipelines de datos medicos: los pliegues del dataset Figshare y la receta documentada sirven para comprobar que un pipeline de preprocesado, extraccion de caracteristicas y entrenamiento produce resultados coherentes con las metricas publicadas.
+- Investigacion sobre sesgo y robustez en imagen medica: el modelo permite medir diferencias de rendimiento entre subgrupos y entre pacientes o cortes distintos, dado que el intervalo de confianza se calcula remuestreando cortes.
+- Integracion como componente en herramientas internas de anotacion asistida: la salida cls:label y cls:probs puede alimentar una interfaz de revision para priorizar casos, siempre con supervision profesional y sin uso diagnostico.
 
 ## Benchmarks y rendimiento
 
-Metricas reportadas por el autor del modelo para el fold 5 (protocolo brain/figshare-fold5@v1):
+Resultados publicados por el autor en el pliegue de test (fold 5, protocolo brain/figshare-fold5@v1):
 
-| Metrica | Valor |
-|---|---|
-| Balanced accuracy | 0,890 (intervalo del 95%: 0,865-0,915, mediante remuestreo de slices) |
-| Accuracy | 0,904 |
-| Macro F1 | 0,892 |
-| Tolerancia de fidelidad en logits | atol 0,001, rtol 0 |
-| Tolerancia de fidelidad en probabilidades | atol 0,0001, rtol 0 |
+| Metrica | Valor | Intervalo 95% |
+|---|---|---|
+| Balanced accuracy | 0,890 | 0,865 a 0,915 |
+| Accuracy | 0,904 | no disponible |
+| Macro F1 | 0,892 | no disponible |
 
-El autor advierte que el intervalo genera incertidumbre remuestreando slices y no pacientes; un intervalo que remuestree pacientes completos seria mas ancho. No se han publicado comparaciones de benchmarks publicos (como MMLU o HumanEval, no aplicables a esta tarea) en la informacion disponible.
+Nota del autor: el intervalo se obtiene remuestreando cortes; un tablero que remuestree pacientes completos obtendra un intervalo mas ancho. No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explicita; el modelo carga el encoder ViT-B/16 (de la familia de cientos de millones de parametros) mas una cabeza lineal de tamano reducido. La inferencia en GPU de consumo es viable con precision FP32/FP16, aunque no se cuantifica.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por el tamano del encoder, GPUs de consumo como RTX 3090 o RTX 4090 deberian poder ejecutar la inferencia, sin que haya datos reportados.
-- Opciones de despliegue: la libreria TysirAI (v0.1.7 o superior), que descarga el encoder de Microsoft en la primera carga y verifica su SHA-256. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+
+- VRAM estimada para inferencia: no disponible de forma explicita. Al tratarse de ViT-Base a 224 px en precision completa, el uso esperado es de unos pocos GB, pero el dato concreto no consta en la informacion.
+- GPU recomendadas: no disponibles; el entrenamiento del probe se realizo en una NVIDIA L4.
+- Encaje en GPU de consumo: no confirmado en la documentacion; por el tamano del codificador ViT-Base es plausible que quepa en tarjetas de consumo, pero no se ha verificado.
+- Opciones de despliegue: carga mediante el framework TysirAI v0.1.7+ (tysirai.load("hf://tysirai/BiomedCLIP-Figshare-fold5@v1")). No se documentan exportaciones a ONNX, GGUF, vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Requisito de red: la primera carga requiere descarga desde Hugging Face (microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224) con commit fijado.
+- Requisito de red: la primera carga descarga el codificador desde el repositorio de Microsoft en Hugging Face con un commit fijado y verifica el SHA-256.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en Figshare | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento en Figshare brain | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/BiomedCLIP-Figshare-fold5 | encoder BiomedCLIP + cabeza lineal | 256 tokens (texto del encoder) | Balanced accuracy 0,890 (fold 5) | MIT (pesos), Apache-2.0 (codigo) | Hugging Face, ecosistema TysirAI |
-| tysirai/BiomedCLIP-Figshare (fold 1) | encoder BiomedCLIP + cabeza lineal | 256 tokens (texto del encoder) | No disponible en esta ficha | MIT (pesos) | Hugging Face, ecosistema TysirAI |
-| microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224 | BiomedCLIP completo (ViT-B/16 + PubMedBERT) | 256 tokens | No disponible | MIT (pesos, segun repositorio original) | Hugging Face |
-| Otros pliegues de la familia tysirai/BiomedCLIP-Figshare-foldN | encoder BiomedCLIP + cabeza lineal | 256 tokens (texto del encoder) | No disponible | MIT (pesos) | Hugging Face, ecosistema TysirAI |
+| tysirai/BiomedCLIP-Figshare-fold5 | ViT-Base + cabeza lineal; cifra exacta no disponible | Imagen 224x224 | Balanced accuracy 0,890 (fold 5) | MIT (pesos) / Apache-2.0 (codigo) | Hugging Face |
+| tysirai/BiomedCLIP-Figshare | ViT-Base + cabeza lineal; cifra exacta no disponible | Imagen 224x224 | Entrenado sobre los pliegues 2 a 5; metrica concreta no disponible | no disponible | Hugging Face |
+| microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224 | ViT-Base + PubMedBERT; cifra exacta no disponible | Imagen 224x224 y texto de 256 tokens | Modelo base sin cabeza de tarea | no disponible | Hugging Face |
+| Otros codificadores medicos (p. ej. CLIP generico) | no disponible | no disponible | No comparado en la informacion | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Uso exclusivamente de investigacion; el autor indica explicitamente que no es para diagnostico.
-- El modelo fue entrenado sobre los folds 1 a 4 y no debe evaluarse en otros pliegues distintos del 5, ya que estos forman parte del entrenamiento (riesgo de fuga de datos).
-- La validacion cruzada se aplica a nivel de slices; el propio autor advierte que los intervalos de confianza remuestreando slices son mas estrechos que los obtenidos al remuestrear pacientes completos.
-- Solo cubre tres clases de tumor cerebral de un único conjunto (Figshare Brain Tumor); su generalizacion a otras patologias, modalidades de imagen o poblaciones no esta validada.
-- Riesgo de alucinacion no aplicable en el sentido de generacion de texto, pero si existe riesgo de clasificacion erronea en casos limites; no se reportan curvas de calibracion.
-- Sesgos conocidos: no se documentan analisis de sesgo por demografia, equipo o protocolo de adquisicion.
-- Restricciones de licencia: los datos de entrenamiento Figshare se marcan como CC-BY-4.0, pero el estado del preentrenamiento PMC-15M se marca como "unknown"; conviene revisar los terminos de ambos conjuntos antes de un uso comercial.
-- El repositorio no contiene los pesos del encoder; requiere acceso a la red en la primera carga y la libreria TysirAI v0.1.7 o superior.
-- Repositorio de 0,0 GB segun los metadatos: sin descargar el encoder no puede ejecutarse el modelo.
-- No hay informacion sobre cuantizacion, lo que limita el despliegue en entornos sin GPU.
+
+- Uso exclusivo en investigacion; el propio autor indica que no es un modelo para diagnostico.
+- Debe evaluarse solo en el pliegue 5. Si se le pasa una imagen de los pliegues 1 a 4, la metrica estara sesgada porque el modelo fue entrenado con ellas.
+- El intervalo de confianza de 0,865 a 0,915 se calcula remuestreando cortes, no pacientes; en una validacion por pacientes el intervalo real sera mas ancho.
+- Riesgo de alucinacion relevante en contexto clinico: falsos positivos y negativos entre meningioma, glioma y tumor pituitario pueden tener consecuencias graves.
+- Los datos de entrenamiento tienen licencia desconocida para la parte de entrenamiento del probe; la parte de Figshare es CC-BY-4.0. Conviene revisar la compatibilidad antes de uso comercial.
+- Los codigos del ajuste no registraron un commit que contenga el codigo exacto de la ejecucion; la reproducibilidad depende de la receta documentada y de los pesos fijados.
+- El repositorio no almacena los pesos del codificador: se necesita acceso a Hugging Face y verificacion de red en la primera carga.
+- No hay evaluacion multilingue ni soporte de texto en esta tarea concreta.
+- No se documentan cuantizaciones ni despliegue fuera del framework TysirAI, lo que limita la portabilidad.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/tysirai/BiomedCLIP-Figshare-fold5
-- BiomedCLIP original (Microsoft): https://huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224
-- Pesos originales del encoder: https://huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224/resolve/9f341de24bfb00180f1b847274256e9b65a3a32e/open_clip_pytorch_model.bin
+
+- Repositorio en Hugging Face: https://huggingface.co/tysirai/BiomedCLIP-Figshare-fold5
+- Codificador de origen: https://huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224
+- Pesos de origen (commit fijado): https://huggingface.co/microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224/resolve/9f341de24bfb00180f1b847274256e9b65a3a32e/open_clip_pytorch_model.bin
 - Paper: Zhang et al., BiomedCLIP: a multimodal biomedical foundation model pretrained from fifteen million scientific image-text pairs, arXiv:2303.00915 (https://arxiv.org/abs/2303.00915)
-- Dataset de entrenamiento referenciado: tysirai/Figshare-Brain-Tumor-Cls@v1 (https://huggingface.co/datasets/tysirai/Figshare-Brain-Tumor-Cls)
-- Modelo del fold 1 de la misma validacion cruzada: tysirai/BiomedCLIP-Figshare (https://huggingface.co/tysirai/BiomedCLIP-Figshare)
+- Receta de entrenamiento: https://github.com/tysirai/tysirai/blob/20add00e96d2bb6aa59a0245eaa68650f29c4f85/src/tysirai/packs/brain/recipes/biomedclip-figshare-v1.yaml
+- Ejemplo de entrada y licencia: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Imagen de ejemplo: https://raw.githubusercontent.com/tysirai/examples/samples-v1/samples/brain/meningioma.jpg
+- Dataset de entrenamiento: tysirai/Figshare-Brain-Tumor-Cls@v1 (Hugging Face)

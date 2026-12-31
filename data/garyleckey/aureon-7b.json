@@ -5,7 +5,7 @@
   "author": "GaryLeckey",
   "url": "https://huggingface.co/GaryLeckey/aureon-7b",
   "created_at": "2026-11-22T22:07:59.000Z",
-  "updated_at": "2026-11-22T22:09:26.000Z",
+  "updated_at": "2026-12-30T18:51:17.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -22,8 +22,22 @@
     "causal-lm",
     "from-scratch",
     "bf16",
+    "7b",
+    "sovereign-ai",
+    "harmonic-nexus-core",
+    "hnc",
+    "qlora",
+    "multi-hat",
+    "code-generation",
+    "autonomous-agents",
+    "isambard-ai",
+    "scientific-computing",
+    "conversational",
     "en",
+    "dataset:GaryLeckey/aureon-isambard-data",
+    "dataset:AureonZorza/aureon-hnc-research-compendium",
     "license:mit",
+    "model-index",
     "text-generation-inference",
     "endpoints_compatible",
     "region:us"
@@ -33,14 +47,14 @@
   "trending_score": 0,
   "parameters": 6995383808,
   "parameters_human": "7.00B",
-  "storage_bytes": 13990806664,
-  "storage_human": "14.0 GB",
+  "storage_bytes": 42555332168,
+  "storage_human": "42.6 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
     "safetensors"
   ],
-  "is_conversational": false,
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,
@@ -48,6 +62,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Candidate SFT Evaluation (eval-sft-label-fix, 1,125 rows)",
+      "dataset": "Aureon Isambard SFT Candidate Holdout",
+      "metric": "Parse Rate (%)",
+      "value": 46.24
+    },
+    {
+      "task": "Candidate SFT Evaluation (eval-sft-label-fix, 1,125 rows)",
+      "dataset": "Aureon Isambard SFT Candidate Holdout",
+      "metric": "Symbol Recall (%)",
+      "value": 24.11
+    },
+    {
+      "task": "Candidate SFT Evaluation (eval-sft-label-fix, 1,125 rows)",
+      "dataset": "Aureon Isambard SFT Candidate Holdout",
+      "metric": "Implement Symbol Recall (%)",
+      "value": 30.05
+    }
+  ],
   "sources": []
 }

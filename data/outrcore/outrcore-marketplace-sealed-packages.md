@@ -2,88 +2,116 @@
 
 ## Resumen
 
-OutrCore Marketplace Sealed Packages es un repositorio privado de artefactos distribuidos por OutrCore (identificador `OutrCore/outrcore-marketplace-sealed-packages`) que contiene pesos y "cartuchos" de modelo cifrados con AES-256-GCM (`OCEN-v1`) y ligados mediante Ed25519 + HKDF-SHA256 XOR a un UUID de GPU física o a un SoC ID emitido por `https://license.outrcore.com/v1/activate`. No se distribuyen pesos en texto plano, ni código Python de modelo o kernels, ni PTX legible.
+OutrCore Marketplace — Sealed Offline Docker Bundles es un repositorio de Hugging Face publicado por OutrCore que no contiene un modelo en formato convencional, sino un conjunto de bundles Docker autocontenidos y cifrados para la evaluación offline de dos modelos de la familia OutrCore: `outrcore/qwen3.8-27b-v1.4` (27.000 millones de parametros, empaquetado a 2,41 BPW, unos 7,90 GiB) y `outrcore/qwen4-35b-a3b` (35.000 millones de parametros totales con arquitectura A3B, empaquetado a 3,00 BPW, unos 17,49 GiB). El repo ocupa 46,9 GB, frente a los 7,90 GiB y 17,49 GiB referidos a los pesos comprimidos de cada bundle.
 
-El repositorio agrupa dos paquetes de modelos: `packages/qwen3.8-27b-v1.4/`, descrito como "Dense Flagship" empaquetado a 2.4116 BPW (7.90 GiB), y `packages/qwen4-35b-a3b/`, descrito como "MoE Flagship" a 3.00 BPW con un cartucho quirúrgico `w293d`. También incluye contenedores sellados y cubins SASS para cinco arquitecturas (`sm_86`, `sm_87`, `sm_89`, `sm_90`, `sm_120`), con 0 PTX.
+El problema que resuelve es la distribución de pesos y código de inferencia en entornos aislados: cada shard de modelo está cifrado con AES-256-GCM bajo el esquema propietario `OCEN-v1`, y cada imagen Docker incluye exclusivamente binarios nativos `.so` de C++/Cython y cubins CUDA en formato SASS, sin ficheros fuente `.py`/`.cpp`/`.cu`/`.ptx` ni pesos en claro. Para descifrar los pesos en memoria RAM se exige un token de activación Ed25519 + HKDF-SHA256 (`oc_act_...`) vinculado al UUID de hardware del dispositivo objetivo. No requiere login en Hugging Face ni variable `HF_TOKEN`.
 
-Su relevancia es limitada desde el punto de vista de la evaluación técnica abierta: la licencia `outrcore-proprietary-eula-1.0` (citada como `OC-EULA-1.0-2026-12`) es no transferible, prohíbe ingeniería inversa y redistribución, y el acceso a los pesos queda vinculado al hardware del usuario. La información pública disponible no permite verificar arquitectura, datos de entrenamiento ni resultados de benchmarks.
+Su relevancia es acotada pero concreta: documenta un modelo de negocio de distribución cerrada sobre pesos derivados de arquitecturas Qwen, con un esquema de cinco capas de seguridad y pruebas de red team publicadas en el repositorio GitHub del autor. No es un modelo abierto en el sentido habitual: no se publican pesos descargables sin token, ni ficha técnica de entrenamiento, ni licencia permisiva.
 
 ## Especificaciones tecnicas
 
+Los datos proceden de la model card y de los metadatos del repositorio. No hay información sobre arquitectura interna, idiomas ni formatos de pesos más allá de lo indicado.
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el repositorio menciona dos paquetes: "Dense Flagship" para `qwen3.8-27b` y "MoE Flagship" para `qwen4-35b-a3b`) |
-| Parametros totales | No disponible (los nombres del paquete sugieren 27B y 35B con ~3B activos, dato no confirmado por el autor) |
-| Parametros activos | No disponible (el paquete MoE indica 35b-a3b en su nombre; cifra no confirmada) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; el texto cita 2.4116 BPW y 3.00 BPW |
-| Idiomas soportados | No disponible |
-| Licencia | `outrcore-proprietary-eula-1.0` (referida en el texto como `OC-EULA-1.0-2026-12`), no transferible, prohibida la ingeniería inversa y la redistribución |
-| Formato de pesos | Artefactos cifrados AES-256-GCM (`OCEN-v1`), ligados a UUID de GPU / SoC ID; contenedores Docker `.tar.gz` y cubins SASS |
+| Arquitectura | no disponible (nombres de bundle sugieren base Qwen3.8 de 27B y Qwen4 con 35B totales tipo A3B, sin confirmar) |
+| Parametros totales | 27 000 millones (`outrcore/qwen3.8-27b-v1.4`) y 35 000 millones (`outrcore/qwen4-35b-a3b`) |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere activación parcial, sin cifra confirmada) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | empaquetado a 2,41 BPW (~7,90 GiB) y 3,00 BPW (~17,49 GiB); esquema de cifrado `OCEN-v1` (AES-256-GCM) |
+| Idiomas soportados | no disponible |
+| Licencia | `outrcore-proprietary` (campo `license: other`, `license_name: outrcore-proprietary`) |
+| Formato de pesos | shards cifrados AES-256-GCM dentro de imágenes Docker; sin safetensors ni GGUF en claro |
+
+Metadatos adicionales del repositorio:
+
+| Campo | Valor |
+|---|---|
+| ID | OutrCore/outrcore-marketplace-sealed-packages |
+| Autor | OutrCore |
+| Pipeline | no disponible |
+| Descargas | 0 |
+| Likes | 1 |
+| Tamano del repo | 46,9 GB |
+| Creado | 2026-12-27 |
+| Actualizado | 2026-12-30 |
+| Región | us |
 
 ## Arquitectura y entrenamiento
 
-La information pública no describe arquitectura interna verificable. El repositorio menciona únicamente dos configuraciones empaquetadas: un modelo "Dense Flagship" en `packages/qwen3.8-27b-v1.4/` con 2.4116 BPW (7.90 GiB empaquetado) y un "MoE Flagship" en `packages/qwen4-35b-a3b/` con 3.00 BPW (17.49 GiB activos más un cartucho quirúrgico `w293d`). No se indica tipo de atención, número de capas, cabezas, ni si emplea atención lineal, decodificación especulativa o alguna variante híbrida.
+No se publica información sobre arquitectura de red, número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF, DPO o cualquier otra etapa de alineamiento. Los identificadores internos (`qwen3.8-27b-v1.4` y `qwen4-35b-a3b`) apuntan a arquitecturas de la familia Qwen, presumiblemente transformer y, en el segundo caso, un diseño con activación parcial tipo mixture-of-experts por el sufijo A3B, pero la model card no lo confirma ni detalla capas, cabezales, atención ni función de activación.
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset, alineación (RLHF/DPO) o proceso de post-entrenamiento. El autor distribuye cubins SASS para `sm_86`, `sm_87`, `sm_89`, `sm_90` y `sm_120` sin PTX asociado, e indica que no se publica código fuente de modelo ni de kernels, lo que impide auditar el pipeline de inferencia o reproducir el entrenamiento.
+Lo diferencial del repositorio no es el entrenamiento sino el empaquetado. Cada shard de modelo se cifra con AES-256-GCM bajo `OCEN-v1` y se distribuye en imágenes Docker que contienen únicamente binarios nativos sin código fuente legible: `.so` compilados de C++/Cython y cubins CUDA en SASS, sin `.py`, `.cpp`, `.cu` ni `.ptx`, y sin pesos en claro. La activación se realiza mediante un token firmado con Ed25519 derivado con HKDF-SHA256 y ligado al UUID de hardware del dispositivo, tras lo cual el descifrado ocurre en RAM. El autor describe además una arquitectura de seguridad de cinco capas y pruebas de red team, sin publicar aquí los detalles técnicos de esas capas.
 
 ## Capacidades
 
-- Generación de texto y modelos de lenguaje: el repositorio referencia paquetes denominados `qwen3.8-27b` y `qwen4-35b-a3b`, pero no detalla capacidades concretas ni resultados.
-- Soporte de *tool calling* / *function calling*: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (el campo de idiomas no está informado).
-- Capacidades especiales (modo de pensamiento, visión, audio): no disponibles.
-- Ejecución ligada a hardware: el modelo requiere activación mediante UUID de GPU física o SoC ID contra `license.outrcore.com/v1/activate`, lo que condiciona las capacidades a un dispositivo concreto.
-- Distribución con cifrado AES-256-GCM (`OCEN-v1`) y derivación de claves Ed25519 + HKDF-SHA256 XOR.
+La model card no enumera capacidades funcionales del modelo. Las únicas capacidades explícitamente documentadas son de empaquetado y seguridad:
+
+- Distribución offline sin login en Hugging Face ni `HF_TOKEN`, mediante bundles Docker autocontenidos.
+- Dos modelos empaquetados: `outrcore/qwen3.8-27b-v1.4` y `outrcore/qwen4-35b-a3b`.
+- Cifrado AES-256-GCM (`OCEN-v1`) de todos los shards de pesos.
+- Descifrado en RAM condicionado a token de activación `oc_act_...` firmado con Ed25519 y derivado con HKDF-SHA256, atado al UUID de hardware del dispositivo.
+- Imágenes Docker con binarios nativos precompilados (C++/Cython `.so`) y cubins CUDA en SASS.
+- Bloqueo automático con código de salida 43 en el bundle `OutrCore-Qwen4-35B-A3B` cuando se detecta un Mac de 32 GB.
+- Generación de texto, razonamiento, código, matemáticas, tool calling, agentes, multimodalidad y capacidades multilingües: no disponible (no se documentan en la información proporcionada).
 
 ## Casos de uso
 
-- Evaluación de modelos cifrados ligados a hardware: el repositorio sirve para estudiar esquemas de distribución donde los pesos se vinculan a un UUID de GPU mediante Ed25519 + HKDF-SHA256, por ejemplo en mercados de modelos con control de licencia.
-- Despliegue en Apple Silicon / DGX Spark / Jetson: el paquete `outrcore-sealed-runtime-linux-arm64.tar.gz` está orientado explícitamente a MacBook con Apple Silicon, DGX Spark y Jetson ARM64.
-- Despliegue en ASUS ROG Flow Z13 (AMD x86_64) y WSL2: el paquete `outrcore-sealed-runtime-linux-amd64.tar.gz` está destinado a ese entorno de ejecución.
-- Uso del paquete Dense 27B a 2.4116 BPW en GPUs NVIDIA de 12-16+ GB: el autor indica que está pensado para 32 GB de MacBook, ASUS ROG de 128 GB y GPUs NVIDIA de 12-16 GB o más.
-- Uso del paquete MoE 35B-A3B a 3.00 BPW en GPUs de 24-32+ GB: el autor indica 128 GB de ASUS ROG y GPUs NVIDIA de 24-32 GB o más; advierte que está bloqueado en MacBook de 32 GB para evitar cuelgues.
-- Demostración de contenedores sellados con cubins SASS para cinco arquitecturas (`sm_86`, `sm_87`, `sm_89`, `sm_90`, `sm_120`): útil para evaluar empaquetado de kernels sin PTX en pipelines de distribución cerrados.
+- Evaluación controlada en entornos aislados: un equipo de seguridad puede desplegar el bundle en una máquina sin conectividad saliente y evaluar el modelo sin exponer pesos en claro en disco, ya que el descifrado se restringe a memoria.
+- Distribución comercial con control de acceso por hardware: el token `oc_act_...` atado al UUID del dispositivo permite licenciar la ejecución a hardware concreto, útil para integradores que revenden inferencia local.
+- Despliegue en flota heterogénea de estaciones de trabajo: el bundle 27B a 2,41 BPW cabe en MacBook arm64 de 32 GB y en GPUs NVIDIA de 12 GB o más; el bundle 35B A3B a 3,00 BPW se orienta a equipos amd64 de 128 GB y GPUs de 24 GB o más.
+- Auditoría de cadena de suministro: al no incluir ficheros fuente `.py`/`.cpp`/`.cu`/`.ptx`, el binario distribuido reduce la superficie de manipulación de código en tiempo de ejecución, aunque traslada la confianza al binario compilado.
+- Demostraciones comerciales sin conectividad: la ausencia de `HF_TOKEN` y de login simplifica la puesta en marcha en ferias, entornos con red restringida o instalaciones de clientes sin acceso a Internet.
+- Verificación de la capa de seguridad: el repositorio enlaza pruebas de red team y la especificación de cinco capas, lo que permite reproducir el análisis de resistencia frente a extracción de pesos o de binarios antes de un despliegue en producción.
+- Análisis del propio esquema de protección por parte de investigadores: la combinación Ed25519 + HKDF-SHA256 + AES-256-GCM con binding a UUID de hardware es un caso de estudio reproducible sobre licenciamiento criptográfico de modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7.90 GiB para el paquete `qwen3.8-27b-v1.4` (2.4116 BPW) y 17.49 GiB activos para `qwen4-35b-a3b` (3.00 BPW) más el cartucho `w293d`, según las cifras indicadas por el autor.
-- GPU indicadas por el autor: NVIDIA con 12-16+ GB (paquete 27B) y 24-32+ GB (paquete 35B-A3B); también ASUS ROG de 128 GB y MacBook Apple Silicon de 32 GB.
-- Compatibilidad consumer GPU: el paquete Dense 27B cabe en GPUs de 12-16+ GB; el MoE 35B-A3B en 24-32+ GB. El autor señala que el MoE está bloqueado en MacBook de 32 GB para evitar cuelgues.
-- Arquitecturas de cubins SASS incluidas: `sm_86` (Ampere), `sm_87` (Jetson Orin), `sm_89` (Ada), `sm_90` (Hopper) y `sm_120` (Blackwell consumer).
-- Opciones de despliegue: contenedores Docker sellados `outrcore-sealed-runtime-linux-arm64.tar.gz` y `outrcore-sealed-runtime-linux-amd64.tar.gz`, más el paquete de cubins `outrcore-sealed-sass-cubins-5sm.tar.gz`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Nota: el paquete completo ocupa 26.6 GB en el repositorio de Hugging Face.
+- Bundle `OutrCore-Qwen3.8-27B-Marketplace-Bundle`: huella de 2,41 BPW, aproximadamente 7,90 GiB de pesos. Hardware recomendado según el autor: MacBook arm64 de 32 GB, ASUS ROG amd64 de 128 GB y GPUs NVIDIA con 12 GB de VRAM o más.
+- Bundle `OutrCore-Qwen4-35B-A3B-Marketplace-Bundle`: huella de 3,00 BPW, aproximadamente 17,49 GiB de pesos. Hardware recomendado: ASUS ROG amd64 de 128 GB y GPUs NVIDIA con 24 GB de VRAM o más. El autor indica que se bloquea automáticamente con salida 43 en Mac de 32 GB.
+- GPUs concretas (A100, H100, RTX 4090, etc.): no disponible. La model card solo expresa los umbrales de VRAM señalados.
+- Cabe en GPU de consumo: sí, el bundle 27B con 12 GB o más de VRAM; el 35B A3B exige 24 GB o más, lo que en consumo corresponde a tarjetas de 24 GB como la RTX 4090, sin confirmación explícita del autor.
+- Opciones de despliegue: exclusivamente el paquete Docker propietario del marketplace. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y los pesos no se distribuyen en GGUF ni safetensors.
+- Latencia y throughput: no disponible. No se publican cifras de generación por segundo, tiempo a primer token ni consumo energético.
 
 ## Comparativa con modelos similares
 
-No disponible. Los paquetes se presentan como versiones "qwen3.8-27b" y "qwen4-35b-a3b", pero no hay datos públicos del autor (parámetros confirmados, contexto, licencia, benchmarks) que permitan compararlos de forma rigurosa con modelos abiertos equivalentes como Qwen2.5-32B, Qwen3-30B-A3B o Llama 3.3 70B.
+No hay información suficiente en la fuente para comparar con modelos similares, porque no se indican parámetros activos, contexto, benchmarks ni esquema de cuantización equivalente. La siguiente tabla resume únicamente lo que el repositorio documenta de sus dos bundles.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| OutrCore `qwen3.8-27b-v1.4` (paquete sellado) | No disponible (nombre sugiere 27B dense) | No disponible | `outrcore-proprietary-eula-1.0` | Repositorio cerrrado con cifrado AES-256-GCM y activación por UUID de GPU |
-| OutrCore `qwen4-35b-a3b` (paquete sellado) | No disponible (nombre sugiere 35B MoE con ~3B activos) | No disponible | `outrcore-proprietary-eula-1.0` | Igual que el anterior, con bloqueo adicional en MacBook de 32 GB |
-| Qwen2.5-32B / Qwen3-30B-A3B | 32B dense / 30B MoE | No aplica como referencia en esta ficha | Apache 2.0 (según versiones publicadas) | Hugging Face público |
-| Llama 3.3 70B | 70B dense | No aplica como referencia en esta ficha | Llama Community License | Hugging Face público |
+| Aspecto | Qwen3.8-27B (bundle) | Qwen4-35B-A3B (bundle) |
+|---|---|---|
+| Parámetros totales | 27 000 millones | 35 000 millones |
+| Parámetros activos | no disponible | no disponible |
+| Empaquetado | 2,41 BPW (~7,90 GiB) | 3,00 BPW (~17,49 GiB) |
+| MacBook arm64 32 GB | sí | no, bloqueo con salida 43 |
+| ASUS ROG amd64 128 GB | sí | sí |
+| GPU NVIDIA | 12 GB o más | 24 GB o más |
+| Licencia | outrcore-proprietary | outrcore-proprietary |
+| Contexto | no disponible | no disponible |
+
+Alternativas abiertas de tamaño equivalente o superior (por ejemplo, modelos de la familia Qwen publicados en abierto con licencias permisivas): no disponible, porque la información proporcionada no incluye datos comparables de esos modelos.
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria `outrcore-proprietary-eula-1.0` (`OC-EULA-1.0-2026-12`): no transferible, prohíbe ingeniería inversa y redistribución. Revisar compatibilidad con uso comercial antes de adoptar.
-- Pesos y kernels cifrados con AES-256-GCM y ligados a UUID de GPU / SoC ID: el modelo no es portable entre dispositivos sin reactivación en `https://license.outrcore.com/v1/activate`.
-- Ausencia de código fuente del modelo y de kernels (sin Python, sin PTX legible): no es posible auditar la arquitectura, el pipeline de inferencia ni el comportamiento en producción.
-- No hay datos públicos de idiomas, contexto, benchmarks ni datasets de entrenamiento; cualquier evaluación de calidad queda condicionada a pruebas propias del usuario.
-- Riesgo de dependencia del servicio de licencias externo: una caída de `license.outrcore.com` puede impedir la activación o el arranque del runtime.
-- El propio autor indica que el paquete MoE está bloqueado en MacBook de 32 GB por riesgo de cuelgue, lo que supone una restricción explícita de plataforma.
-- El repositorio acumula 0 descargas y 0 likes: no hay evidencia pública de uso ni de validación por terceros.
-- No se describen sesgos conocidos ni riesgos de alucinación específicos por falta de información.
+- Licencia propietaria: `outrcore-proprietary` impide asumir derechos de uso comercial, redistribución o modificación; hay que revisar el enlace de licencia del autor antes de cualquier uso en producción.
+- Opacidad técnica: no se publican arquitectura, parámetros activos, contexto, idiomas ni benchmarks, por lo que no es posible evaluar la calidad del modelo y del bundle como un único conjunto.
+- Confianza en binarios cerrados: al no incluir ficheros `.so`/`.py`/`.cu` legibles, la auditoría de lo que ejecuta la imagen Docker recae íntegramente en el autor.
+- Dependencia del token de activación: sin el token `oc_act_...` válido y atado al UUID de hardware, no es posible descifrar los pesos; la pérdida del token o un cambio de hardware inutiliza el bundle.
+- Sin cuantizaciones abiertas: no se ofrece GGUF, safetensors ni formatos reproducibles con herramientas estándar como llama.cpp u Ollama, lo que limita el despliegue a la infraestructura propietaria.
+- Riesgo de alucinación y sesgos: no disponible, porque no se documentan evaluaciones de seguridad, sesgo ni tasas de alucinación.
+- Restricción geográfica y de plataforma: los bundles se dirigen a arm64 y amd64 concretos; el de 35B se bloquea por diseño en Mac de 32 GB, sin explicación de fichas de rendimiento por plataforma.
+- Repositorio con 0 descargas y 1 like en el momento de la consulta: no hay evidencia pública de validación por parte de la comunidad.
+- El campo de idiomas del repositorio aparece como "no disponible", por lo que no se garantiza soporte multilingüe más allá de lo que el modelo base permita; sin documentación al respecto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OutrCore/outrcore-marketplace-sealed-packages
-- Servicio de activación de licencias: https://license.outrcore.com/v1/activate
-- Paper, blog y repositorio de código: no disponibles en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/OutrCore/outrcore-marketplace-sealed-packages
+- Guía de usuario del marketplace: https://github.com/outrcore/hybrid-online-mdl/blob/main/docs/marketplace/README.md
+- Arquitectura de seguridad de cinco capas y pruebas de red team: https://github.com/outrcore/hybrid-online-mdl/blob/main/docs/marketplace/FIVE_LAYER_SECURITY_ARCHITECTURE.md
+- Licencia propietaria: https://github.com/outrcore/hybrid-online-mdl/blob/main/LICENSE-PROPRIETARY.md
+- Repositorio principal del autor: https://github.com/outrcore/hybrid-online-mdl
+- Resultado de búsqueda web sin relación con el modelo (exchange LBank): https://iq.wiki/wiki/lbank

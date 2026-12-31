@@ -2,112 +2,103 @@
 
 ## Resumen
 
-Muse-Glimmer 1.5 30B NVFP4-MXFP8 QAD Cobalt DUO Flare GB10 TP2 es un núcleo de ejecución ("runtime core") publicado por el usuario aliasocracy en Hugging Face para el modelo multimodal Muse-Glimmer 1.5 30B en su variante cuantizada con QAD (quantization-aware distillation) y afinada para dos nodos NVIDIA DGX Spark con GPU GB10 (`sm_121`). No es un modelo nuevo entrenado desde cero: es un paquete de pesos y grafos optimizados derivados del checkpoint `original-el8/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD` (step-00008353, 211,06 M de tokens, revisión dd33d906), que a su vez procede de `meta-models/Muse-Glimmer-1.5-30B` mediante destilación con conciencia de cuantización con `local-inference-lab/quatrain`.
+Muse-Glimmer 1.5 30B NVFP4-MXFP8 QAD + Cobalt DUO es un core de inferencia nativo para un cluster de 2× NVIDIA DGX Spark (arquitectura GB10, SM 121) con paralelismo tensorial TP=2 sobre RoCEv2 directo. El paquete no es un modelo entrenado desde cero: empaqueta el checkpoint cuantizado `original-el8/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD` (ronda 3, step-00010590, 361,60 M tokens de destilación, 20,39 GB) junto con un runtime Hyperflare firmado con Ed25519 y un sidecar de steering de la variante Cobalt DUO de JMNI-Labs.
 
-El objetivo del paquete es exprimir al máximo el hardware GB10 en configuración tensor-parallel 2 (TP=2), combinando MLPs en W4A4 NVFP4, atención y torre de visión en MXFP8, caché KV en FP8 calibrada por capa y decodificación especulativa DFlash-2 de 15 tokens. Además incorpora un sidecar de steering semántico (Cobalt Schema-v2 DUO) que permite ajustar la conducta del modelo en caliente con `core_parameters.steering_scale` entre 0,0 y 1,0 sin recargar pesos.
+El problema que resuelve es la brecha entre la cuantización mixta agresiva (W4A4 NVFP4 en MLPs y embeddings, MXFP8 en atención y torre de visión, FP8 per-tensor en `lm_head`) y el rendimiento real en hardware Blackwell consumer/datacenter de gama DGX Spark. La optimización de ronda 3 logra `-2,5 ms/por ronda` frente al baseline mediante cabezal draft NVFP4, fusión de QK-norm + RoPE + scatter FP8 de KV y cuantización MSE online del asistente draft, además de eliminar los 10 AllGathers RoCE por ronda.
 
-Su relevancia es fundamentalmente de infraestructura: según la model card, frente al checkpoint oficial `meta-models/Muse-Glimmer-1.5-30B-NVFP4` (W4A16 en atención) sobre el mismo arnés de dos GB10, este núcleo reporta entre un 33,1 % y un 38,8 % más de velocidad de prefill en frío (2.829–3.353 tok/s), 517,7 tok/s de post-TTFT con C=32 y 4K de contexto, 600,2 tok/s con C=32 y 0K, 57,4 tok/s en C=1 para prosa y 23,3 tok/s en decodificación base sin MTP (el 92,3 % del pico teórico de la LPDDR5x del GB10). La calidad atribuida a la destilación QAD de `el8` es de un -47,3 % de KLD sobre el vocabulario completo y +12,0 puntos en MMMU-Pro (78,0 % frente a 66,0 %).
+Es relevante porque demuestra despliegue multimodal (52 capas de atención MXFP8, torre de visión de 50 capas MXFP8) con caché KV FP8 calibrada de 30,56 M tokens en VRAM pura sobre un par de GB10, un escenario de coste mucho menor que nodos H100/H200. El autor reporta 85,9 % de puntuación combinada en 7 suites, por encima del modelo BF16 de referencia (85,5 %).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (decodificador con atención y torre de visión); 52 capas con MLP NVFP4 y atención MXFP8, más torre de visión de 50 capas MXFP8 |
-| Parametros totales | 30B (según el nombre del modelo base; desglose no disponible) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 1.048.576 tokens (1M), con chunk de prefill de 4.096 tokens; ventana deslizante de 2.048 tokens en 39 capas y 13 capas globales NoPE paginadas |
-| Tipos de cuantizacion | W4A4 NVFP4 (MLP), MXFP8 (atención y visión), FP8 e4m3 en KV con `k_scale`/`v_scale` calibrados por capa, embeddings BF16, `lm_head` repesado a MXFP8 en línea (`--online-mxfp8`) |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer multimodal con atención gated (52 capas) y torre de visión (50 capas); runtime Hyperflare con decodificación especulativa (draft assistant + DFlash2) |
+| Parametros totales | 30B (según nomenclatura del modelo base; desglose exacto no disponible) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 128K evaluado en prefill (3.035 tok/s); el modelo base declara contexto extendido, valor máximo exacto no disponible |
+| Tipos de cuantizacion | W4A4 NVFP4 (MLPs, embeddings, `group_size=16`), MXFP8 (atención y visión), FP8 per-tensor en `lm_head`, KV cache FP8 `e4m3` calibrada por capa, draft assistant cuantizado a NVFP4 con MSE online |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (payload en la rama `gb10`, 25,05 GiB; repo completo 26,9 GB) |
-| Concurrencia maxima | 32 peticiones (`--max-concurrency 32` en Flare v0.7.10+) |
-| Decodificacion especulativa | DFlash-2 de 15 tokens (asistente `meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant`, anchos 1 y 16, `speculative_token_capacity = 64`) |
-| Hardware objetivo | 2x NVIDIA DGX Spark (GB10, `sm_121`, 48 SM por nodo), doble raíl ConnectX-7 200GbE con RoCEv2 directo |
-| Libreria / runtime | Flare v0.7.10+, Hyperflare |
-| Version del nucleo | `gb10-tp2-202612280030` (101 grafos por rango, 3.423 kernels con DFlash-15 y 1.597 sin MTP) |
-| Huella y arranque | 25,05 GiB almacenados (12,5 GiB de pesos por rango, 14,4 GiB de GPU fija, 748,2 MiB mapeados en host por rango); arranque en 22,6 s (22,0 s sin MTP) |
-| Pool KV en VRAM | 30.179.328 tokens (30,18 M), 94,5 GiB por rango, 3.192 ranuras de snapshot compartidas con DFlash-15 |
+| Formato de pesos | safetensors (`25,66 GiB` en la rama `gb10`; repositorio total `54,5 GB`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo subyacente es un transformer multimodal de 30B con decodificador de 52 capas y torre de visión de 50 capas. La mezcla de precisión es heterogénea: los MLP operan en W4A4 NVFP4, la atención con compuerta y la torre de visión en MXFP8, los embeddings en BF16 y la caché KV en FP8 e4m3 con escalas de clave y valor calibradas por capa mediante ModelOpt. La atención usa un esquema mixto de 39 capas con ventana deslizante de 2.048 tokens y 13 capas globales sin codificación posicional (NoPE) paginadas, lo que permite soportar 1M de contexto sin que el coste de KV crezca linealmente en todas las capas.
+El checkpoint base procede de `meta-models/Muse-Glimmer-1.5-30B` y fue destilado con `local-inference-lab/quatrain` mediante Quantization-Aware Distillation hasta `step-00010590`, con 361,60 M tokens acumulados. La arquitectura resultante mantiene 52 capas de atención con proyección gated en MXFP8, 50 capas de torre de visión en MXFP8 y MLPs en NVFP4 W4A4. El `lm_head` se conserva en FP8 nativo per-tensor sin cuantizar más, mientras que el cabezal propuesto del draft se pasa a NVFP4 (`--draft-head-quantization nvfp4`), lo que reduce `-1,33 ms/por ronda` sin alterar la calidad del objetivo.
 
-El lado de entrenamiento no se describe como un entrenamiento desde cero, sino como una destilación con conciencia de cuantización (QAD) realizada por `original-el8` desde `meta-models/Muse-Glimmer-1.5-30B` con la herramienta `local-inference-lab/quatrain`, alcanzando el paso 83.535 (211,06 M de tokens) y la revisión dd33d906. Encima de ese checkpoint, este repositorio aporta optimizaciones de ejecución: los parches de `local-inference-lab/flashinfer#823` para SM121 (single-M-tile con `evict_first`, `tc_gemv` MXFP8 con `mma_warps=24` y `split_k=4` para vocabulario ancho, prefill BF16 de M medio) y `recipes#785` y `#788` (doble RMSNorm fusionado, `PreparedMLP`, `PreparedIndexedRMSNorm`, verificación dispersa compacta, convolución DFlash-2 particionada en TP2 y aliasado de `VisionScratch`). El sidecar de steering `JMNI-Labs/Muse-Glimmer-1.5-30B-Cobalt-FLARE` (fichero `cobalt-muse-glimmer-lda-v2.safetensors`, sha256 `7c825c077f3b2868`) aplica un `read_basis` oblicuo de Shrinkage-LDA de rango 2 en las capas 14–42 sobre `post_o_proj`, con la propiedad de ser bit-exacto en escala 0,0. El repositorio está firmado con Ed25519 y el payload reside en la rama `gb10`.
+Sobre ese checkpoint, aliasocracy aplica el "Round 3 GB10 Optimization Pass" (recipes #804–#807): embeddings NVFP4, fusión Triton de Q/K-norm + NeoX RoPE + scatter FP8 de KV calibrado (`-0,65 ms/por ronda` en decode y `-88,5 %` en preparación de prefill a 4K), cuantización MSE-NVFP4 online del asistente BF16 `meta-models/Muse-Glimmer-1.5-30B-assistant` con proyecciones grouped-conv replicadas que eliminan los AllGathers RoCE, y slippers de tuning SM121 sobre flashinfer (#800, #823, #829, #830, #833, #835) más fusions de Muse-Glimmer (#785, #788: sandwich de 4 normas, `PreparedMLP`, compact spars…). Se añade el sidecar Cobalt Schema-v2 DUO con `core_parameters.steering_scale ∈ [0,0; 1,0]`, bit-exacto en 0,0, y un arranque en frío de 21,8 s.
 
 ## Capacidades
 
-- Generación de texto multimodal: el modelo procesa texto e imágenes gracias a su torre de visión MXFP8 de 50 capas, con concurrencia de imagen configurada a 4 y OCR con TTFT de 222 ms según la model card.
-- Razonamiento y generación de código y matemáticas: heredados del modelo base Muse-Glimmer 1.5 30B (no se aportan métricas por tarea más allá de MMMU-Pro).
-- Llamada a herramientas y función: la model card menciona "2/2 parallel tools", es decir, dos herramientas en paralelo con dos de dos correctas en la prueba reportada.
-- Flujos agénticos y razonamiento multi-paso: la combinación de 1M de contexto, verificación dispersa compacta y decodificación especulativa DFlash-2 está orientada a agentes con muchas iteraciones.
-- Multilingüismo: no documentado; no se indica la lista de idiomas soportados.
-- Control de conducta en tiempo de ejecución mediante steering (`core_parameters.steering_scale` en el intervalo [0,0, 1,0]) sin recargar el modelo.
-- Modo de contexto largo nativo de 1.048.576 tokens con prefill troceado en bloques de 4.096.
+- Generación de texto en múltiples dominios (prosa, Rust, JSON, Python, tareas de conteo) con decodificación especulativa integrada.
+- Razonamiento matemático y de código de alto nivel: el checkpoint base reporta 96,7 % en AIME 2025 y 84,6 % en LiveCodeBench v6.
+- Capacidades multimodales: torre de visión de 50 capas MXFP8 con `image_concurrency=4` y OCR con 220 ms de TTFT.
+- Tool calling y agents: se menciona 2/2 en evaluación de herramientas y `-77,5 %` de KLD en `tools-eval-200` en la ronda 3.
+- Razonamiento multi-paso mediante decodificación especulativa (draft assistant + DFlash2) y, presumiblemente, etiquetas think en el modelo base (no confirmado explícitamente en la información disponible).
+- Steering runtime ajustable mediante sidecar DUO (`steering_scale` con activación LDA en capas 14–42) sin recargar el modelo.
+- Paralelismo tensorial TP=2 sobre 2× GB10 con RoCEv2 one-shot directo.
 
 ## Casos de uso
 
-- Atención al cliente automatizada de alta concurrencia: con 32 peticiones simultáneas y 30,18 M de tokens de caché KV en VRAM por rango, el núcleo puede mantener decenas de conversaciones multi-turno largas en paralelo sin evacuar la caché a memoria de sistema.
-- Análisis documental con imágenes y OCR: la torre de visión de 50 capas en MXFP8 con 222 ms de TTFT permite capturar, indexar y responder sobre documentos escaneados o capturas dentro de un mismo flujo de preguntas y respuestas.
-- Agentes de código con contexto de repositorio completo: el contexto nativo de 1M de tokens evita trocear grandes bases de código, y la decodificación especulativa DFlash-2 reduce la latencia percibida en las fases de generación de parches.
-- Pipeline de CI/CD con verificación de herramientas: el soporte de tool calling y la especulación con verificación dispersa compacta encajan en bucles de agente que invocan compiladores, linters o suites de pruebas y esperan respuestas cortas y frecuentes.
-- Servicio de investigación con imágenes médicas, científicas o técnicas: MMMU-Pro al 78,0 % (frente al 66,0 % del baseline de Meta según la model card) da margen para tareas de razonamiento visual, siempre con validación humana.
-- Asistentes con personalidad o estilo ajustable: el sidecar Cobalt DUO permite modificar la conducta del modelo entre 0,0 y 1,0 sin reentrenar ni recargar pesos, útil para adaptar tono o políticas por cliente en un mismo despliegue.
-- Evaluación comparativa de cuantización: el paquete sirve como referencia de reproducción para medir KLD y rendimiento entre W4A16 y W4A4/MXFP8 sobre GB10 en condiciones controladas (mismo arnés de dos nodos y RoCEv2 directo).
+- Inferencia en clúster DGX Spark: desplegar un modelo multimodal 30B cuantizado en dos GB10 con TP=2 y RoCE directo, aprovechando los 3.035 tok/s de prefill a 128K para alimentar conversaciones largas sin mover el modelo a VRAM externa.
+- Atención al cliente con contexto largo: la caché KV FP8 calibrada de 30,56 M tokens en VRAM pura permite sostener hilos multi-turno de decenas de miles de tokens con 180,4 tok/s agregados a C=32 sobre 4K.
+- Generación de código en producción: el checkpoint base marca 84,6 % en LiveCodeBench v6; el modelo puede integrarse en pipelines CI/CD con tool calling y decodificación especulativa para reducir latencia en generación de parches y tests.
+- OCR y extracción documental: torre de visión MXFP8 con `image_concurrency=4` y 220 ms de TTFT habilita procesado de documentos a varias imágenes concurrentes en un solo nodo.
+- Razonamiento matemático y análisis cuantitativo offline: con 96,7 % en AIME 2025, adecuado para pipelines de generación de soluciones verificables en batch, aprovechando 3.466 tok/s de prefill y 54–55 tok/s de decode a 64K.
+- Serving concurrente de baja latencia: a C=32 @ 0K reporta 509,9/610,4 tok/s, útil para backends de chat con muchos usuarios y respuestas cortas.
+- Ajuste de estilo o comportamiento en caliente: el sidecar DUO permite modificar la intensidad de steering entre 0,0 y 1,0 sin recargar el core, útil para A/B testing de tono en producción.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card comparan este núcleo con `meta-models/Muse-Glimmer-1.5-30B-NVFP4` (atención W4A16) sobre el mismo arnés de 2× GB10:
-
-| Metrica | Este nucleo | Baseline Meta NVFP4 | Variacion |
-|---|---|---|---|
-| Prefill en frio (tok/s) | 2.829–3.353 | no disponible | +33,1 % a +38,8 % |
-| Post-TTFT C=32 @ 4K (tok/s) | 517,7 (170,1 agregado por agregado de pared) | 412,3 | +25,6 % |
-| Post-TTFT C=32 @ 0K (tok/s) | 600,2 | no disponible | no disponible |
-| C=1 prosa (tok/s) | 57,4 (124,7 media, 6,18 tok/paso) | no disponible | no disponible |
-| Decodificacion base sin MTP (tok/s) | 23,3 (92,3 % del pico teórico de LPDDR5x del GB10) | no disponible | no disponible |
-| KLD sobre vocabulario completo | 0,04693 (eval-400) | no disponible | -47,3 % |
-| MMMU-Pro | 78,0 % | 66,0 % | +12,0 pp |
-
-No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de conocimiento o código para este paquete.
+| Metrica | Este modelo | Referencia |
+|---|---|---|
+| Puntuación combinada 7 suites | 85,9 % | BF16: 85,5 % |
+| MMMU-Pro | 80,0 % | — (+14,0 pp sobre el base original) |
+| AIME 2025 | 96,7 % | — |
+| LiveCodeBench v6 | 84,6 % | — |
+| Prefill en frío 128K | 3.035 tok/s | — |
+| Prefill en frío 32K | 3.599 tok/s | — |
+| Prefill en frío 8K | 3.494 tok/s | — |
+| C=32 @ 4K (wall aggregate) | 180,4 tok/s (post-TTFT 479,4) | 128,3 tok/s con checkpoint Meta NVFP4 (+40,6 %) |
+| C=32 @ 0K | 509,9 / 610,4 tok/s | +15,1 % vs Meta |
+| C=1 (media) | 144,0 tok/s (51,2 prosa, 177,4 Rust, 139,4 JSON, 108,2 Python, 243,6 Count) | =51,3 ms/por ronda |
+| Prefill/decode a 64K | 3.466 tok/s / 54,3 (t=1,0) y 55,5 (t=0,0) | — |
+| Decode base sin MTP | 23,8 / 23,7 tok/s | — |
+| KLD `eval-400` | -46,7 % | — |
+| KLD `tools-eval-200` | -77,5 % | — |
 
 ## Requisitos de hardware
 
-- GPU: obligatoriamente 2× NVIDIA DGX Spark (GB10, `sm_121`, 48 SM por nodo); el paquete es específico de esta arquitectura y no está pensado para otras GPU.
-- Interconexión: doble raíl ConnectX-7 200GbE con RoCEv2 directo de un solo disparo; la model card indica explícitamente dejar `--roce-ring` desactivado.
-- Memoria: huella almacenada de 25,05 GiB (12,5 GiB de pesos por rango), 14,4 GiB de GPU fija por rango y 748,2 MiB mapeados en host por rango; el pool KV ocupa 94,5 GiB por rango para los 30,18 M de tokens.
-- Compatibilidad con GPU de consumo: no. El repositorio está ligado a GB10 y `sm_121`; no se ofrecen pesos GGUF ni cuantizaciones para RTX 4090 u otras tarjetas de consumo.
-- Despliegue: runtime Flare v0.7.10+ (librería `flare`, Hyperflare), con `--max-concurrency 32` para desbloquear los 32 huecos (el valor por defecto de 8 limita la concurrencia en memoria unificada). No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y rendimiento: arranque de 22,6 s (22,0 s sin MTP); verificación de que el payload está firmado con Ed25519; throughput según la tabla de benchmarks anterior.
+- VRAM: payload del core de `25,66 GiB` repartido como TP=2 entre dos DGX Spark (`gb10`, SM 121). El repo completo ocupa 54,5 GB.
+- GPU objetivo: 2× NVIDIA DGX Spark (GB10). No hay datos de funcionamiento en otras GPU.
+- GPU consumer: teóricamente compatible con la arquitectura Blackwell consumer (SM 121), pero no se proporciona soporte ni configuración para RTX 5090/RTX PRO.
+- Despliegue: runtime Flare 0.7.6 y v0.7.10+, rama `gb10` del repositorio. Debe pasarse `--max-concurrency 32` para desbloquear los 32 slots (por defecto hay tope de 8 slots en memoria unificada) y dejar `--roce-ring` desactivado (RoCEv2 one-shot directo).
+- Latencia y throughput: 21,8 s de cold boot; 51,3 ms/por ronda en C=1; 509,9/610,4 tok/s C=32 @ 0K; 180,4 tok/s C=32 @ 4K; 3.035–3.599 tok/s de prefill en frío según longitud de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer 1.5 30B NVFP4-MXFP8 QAD Cobalt DUO Flare GB10 TP2 (este) | 30B | 1M | W4A4 NVFP4 + MXFP8 + KV FP8 | Apache 2.0 | Solo canal `gb10` en este repositorio |
-| `original-el8/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD` | 30B | no disponible | NVFP4 + MXFP8 con QAD | no disponible | Modelo base del paquete |
-| `meta-models/Muse-Glimmer-1.5-30B` | 30B | no disponible | BF16/base | no disponible | Checkpoint original |
-| `meta-models/Muse-Glimmer-1.5-30B-NVFP4` | 30B | no disponible | W4A16 en atención | no disponible | Baseline de comparación |
-| `JMNI-Labs/Muse-Glimmer-1.5-30B-Cobalt-FLARE` | 30B | no disponible | dependiente del base | no disponible | Sidecar de steering |
-
-El rendimiento comparado se limita a la comparación directa con el baseline NVFP4 de Meta en la misma máquina: +25,6 % en post-TTFT a 4K con concurrencia 32 y +12,0 pp en MMMU-Pro. No hay modelos de otros fabricantes comparables en la información proporcionada.
+| Este core (Muse-Glimmer 1.5 30B QAD + Cobalt DUO) | 30B (NVFP4/MXFP8/FP8) | Hasta 128K evaluado | 85,9 % combinado; 80 % MMMU-Pro; 96,7 % AIME 2025 | Apache 2.0 | Hugging Face (aliasocracy/...) |
+| `meta-models/Muse-Glimmer-1.5-30B-NVFP4` | 30B | No disponible | Referencia base; ~40 % más lento que la ronda 3 en C=32 @ 4K | No disponible | Hugging Face |
+| `original-el8/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD` (ronda 3) | 30B | No disponible | 85,9 % combinado; sin optimizaciones GB10 ronda 3 | No disponible | Hugging Face |
+| `meta-models/Muse-Glimmer-1.5-30B` BF16 | 30B | No disponible | 85,5 % combinado | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho y altamente ligado al hardware: solo funciona en 2× NVIDIA DGX Spark (GB10, `sm_121`) con el runtime Flare; la inclusión de kernels específicos, grafos `101` por rango y partición TP2 lo invalida para otras plataformas.
-- Riesgo de alucinación no evaluado: la model card no publica resultados de verdad factual ni de tasas de alucinación, solo KLD y MMMU-Pro.
-- Idiomas no documentados: no se especifica la cobertura multilingüe; conviene validar el comportamiento en castellano antes de usarlo en producción.
-- Sesgos no documentados: no se aporta información sobre sesgos demográficos ni de contenido.
-- Licencia Apache 2.0 en este repositorio, pero los componentes base (`meta-models`, `original-el8`, `JMNI-Labs`) y las dependencias del runtime (Flare, parches de flashinfer y recipes) pueden tener condiciones propias no detalladas aquí; conviene revisarlas antes de uso comercial.
-- Sin garantía de reproducibilidad fuera del entorno: las ganancias publicadas (prefill, post-TTFT, KLD) dependen de la configuración exacta del arnés (doble raíl RoCEv2 directo, `--roce-ring` desactivado, `--max-concurrency 32`, `--include-no-mtp`), de modo que cualquier desviación en la configuración invalida las comparaciones.
-- Concurrencia por defecto limitada: sin pasar `--max-concurrency 32`, Flare aplica un tope de 8 huecos y se pierde la ventaja de los 32 slots adversariales anunciados.
-- Repositorio con 0 descargas y 0 likes y creado el mismo día de la consulta: no existe todavía evidencia comunitaria independiente de la calidad del empaquetado.
-- Payload en la rama `gb10`: la rama `main` solo contiene tarjetas y `publisher.json`, por lo que una descarga ingenua de `main` no obtiene los pesos.
+- El core está específicamente compilado y firmado para `sm_121` (GB10): no es portable a otras arquitecturas sin recompilar cubins.
+- Requiere runtime Flare 0.7.6 o v0.7.10+ y configuración explícita (`--max-concurrency 32`, `--roce-ring` desactivado). Un despliegue incorrecto limita a 8 slots concurrentes.
+- El steering DUO es dependiente de la capa de runtime; el modo bit-exacto solo se garantiza en `steering_scale=0.0`. A valores intermedios la calidad y el comportamiento pueden desviarse sin garantías cuantificadas.
+- La cuantización NVFP4 W4A4 y MXFP8 puede degradar la fidelidad en tareas de razonamiento no cubiertas por las 7 suites reportadas; las cifras de rendimiento proceden del autor sin evaluación independiente.
+- El modelo base es multimodal (torre de visión MXFP8), pero no se documenta el comportamiento ante escenarios sin visión a nivel de prompt (p. ej. telemetría de errores por entrada de imagen).
+- Licencia Apache 2.0 permite uso comercial, pero el repositorio incluye sidecar específico de terceros (`JMNI-Labs` Cobalt DUO) cuyos términos no se detallan por separado.
+- Repo con 0 descargas y 0 likes en el momento de redactar: no hay señales comunitarias de validación ni informes independientes.
+- No se publica la composición del dataset de distilación, los idiomas reales soportados ni los parámetros activos exactos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/aliasocracy/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD-Cobalt-DUO-Flare-GB10-TP2
-- Modelo base QAD: https://huggingface.co/original-el8/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD
+- Hugging Face: https://huggingface.co/aliasocracy/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD-Cobalt-DUO-Flare-GB10-TP2
+- Modelo base cuantizado: https://huggingface.co/original-el8/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD
 - Modelo base original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Modelo asistente NVFP4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
-- Sidecar de steering Cobalt FLARE: https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-Cobalt-FLARE
-- Referencias citadas en la model card (sin URL verificada en la búsqueda): `local-inference-lab/quatrain`, `local-inference-lab/flashinfer#823`, `recipes#785` y `recipes#788`.
+- Asistente draft: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Variante Cobalt FLARE: https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-Cobalt-FLARE
+- Librería de runtime: no disponible (el repo declara `library_name: flare`, sin URL en la información proporcionada)

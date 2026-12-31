@@ -5,7 +5,7 @@
   "author": "BastionLab",
   "url": "https://huggingface.co/BastionLab/bastion-router",
   "created_at": "2026-12-29T15:07:59.000Z",
-  "updated_at": "2026-12-29T17:15:11.000Z",
+  "updated_at": "2026-12-30T11:15:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -60,7 +60,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,111 +2,114 @@
 
 ## Resumen
 
-Omega-Arsenal-31B-Final-2.88bpw-EXL3 es una cuantización EXL3 (ExLlamaV3) del modelo ReadyArt/Omega-Arsenal-31B-Final, un modelo de 31B basado en la arquitectura Gemma 4 con capacidad de visión y orientado a roleplay, narrativa creativa y conversación no censurada. El autor de la cuantización es Alian134, y el artefacto está empaquetado en formato EXL3 con un peso efectivo de 12,8 GB en GPU, diseñado específicamente para caber en tarjetas de 16 GB de VRAM.
+Omega-Arsenal-31B-Final-2.88bpw-EXL3 es una cuantización EXL3 (ExLlamaV3) del modelo base ReadyArt/Omega-Arsenal-31B-Final, publicada por el usuario Alian134. Se trata de una versión cuantizada a 2,88 bits por peso construida con calibración de 13.312 tokens y perfilado de sensibilidad específico del fine-tune, orientada a ejecutar un modelo de 31B en GPU de 16 GB de VRAM. Incluye codificador de visión cuantizado a 6,00 bpw y está marcada como no apta para todas las audiencias por su uso en roleplay y contenido NSFW.
 
-La relevancia de esta versión radica en su enfoque de cuantización selectiva: aplica perfiles de sensibilidad por capa, protege las capas de atención global (10 de 60 capas en un esquema híbrido 5:1 de ventana deslizante) y mantiene los embeddings en BF16 sin cuantizar, lo que permite contextos de hasta 40.960 tokens en configuración estándar y 54.272 tokens en el límite de 16 GB, manteniendo el codificador visual a 6,00 bpw.
+La model card documenta dos variantes principales de 2,88 bpw: la versión original, calibrada con 8k tokens y con más protección de atención global, y la 2.88bpw-v2, que recorta dicha protección para conservar más bits en las capas MLP de razonamiento y creatividad. El repositorio también incluye las variantes 2.74bpw y 2.70bpw.
 
-La model card advierte explícitamente que esta build de 2.88 bpw es una versión antigua calibrada con 8k tokens y con bloqueos de atención global sobreasignados, por lo que el propio autor recomienda la build de 2.74 bpw como superior en calidad y contexto.
+Su relevancia actual reside en que las etiquetas y la documentación lo identifican como un modelo basado en Gemma 4 con soporte de visión, cuantizado de forma agresiva con métricas de auditoría KLD y tablas de contexto recomendado para tarjetas de 16 GB mediante TabbyAPI.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Gemma 4 con atención híbrida (50 capas de ventana deslizante local + 10 capas de atención global, ratio 5:1) y torre de visión SigLIP (Gemma4VisionModel) |
-| Parametros totales | 31B (modelo base); 7.376.875.756 parámetros en los pesos del repo cuantizado |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 40.960 tokens (configuración estándar de escritorio) y 54.272 tokens (límite máximo de 16 GB) en modo cache 6,4; 32.768 / 46.080 en modo 6,6 |
-| Tipos de cuantizacion | EXL3 a 2.88 bpw (media, excluyendo cabeza de salida); cabeza de salida a 8 bits; embeddings en BF16 sin cuantizar; torre de visión a 6,00 bpw |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer con atención de ventana deslizante (atención global y local), base Gemma 4; encoder de visión SigLIP (Gemma4VisionModel) |
+| Parámetros totales | 7.622.881.516 según metadatos del Hub; el nombre del modelo indica 31B, dato no coincidente y no aclarado en la model card |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | Contexto máximo del modelo base: no disponible. Contextos recomendados en 16 GB con TabbyAPI: 40.960 tokens (2.88bpw, modo 6,4, escritorio estándar) hasta 54.272 tokens (techo máximo de 16 GB); 58.368–70.656 tokens en 2.74bpw; 62.464–74.752 tokens en 2.70bpw; 20.480–33.792 tokens con visión activada |
+| Tipos de cuantización | EXL3 a 2.88 bpw (v1 y v2), 2.74 bpw y 2.70 bpw; cabeza de salida en 8 bits; embeddings de tokens en BF16 sin pérdida; torre de visión a 6,00 bpw (VB6) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato EXL3 para ExLlamaV3) |
+| Formato de pesos | safetensors (formato EXL3 para exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 4 de 31B parámetros con una disposición de atención híbrida 5:1: 50 capas de atención local con ventana deslizante de hasta 1.024 tokens y 10 capas de atención global (capas 5, 11, 17, 23, 29, 35, 41, 47, 53 y 59) que gestionan la memoria de largo alcance. Incluye una torre de visión SigLIP (Gemma4VisionModel) con embeddings de soft-tokens.
+El modelo base es un Gemma 4 de 31B (según la nomenclatura del repositorio) con atención de ventana deslizante que combina capas de atención local y global, y una torre de visión SigLIP denominada Gemma4VisionModel. La cuantización EXL3 utiliza un promedio de 2,74–2,88 bits por peso (excluyendo la cabeza de salida), con escalado automático por canal de la salida que elige escalas de 8 o 16 bits por capa según el error resultante. La cabeza de salida se mantiene en 8 bits para preservar el vocabulario completo, y los embeddings de tokens quedan en BF16 sin cuantizar en RAM del sistema (0 MB de VRAM en ExLlamaV3). La torre de visión se cuantiza a 6,00 bpw (VB6), elegida tras medir similitud coseno de 0,996350, RMSE de 0,121885 y SQNR de 21,34 dB frente al BF16 original, con un equilibrio entre fidelidad visual y contexto disponible en 16 GB.
 
-La cuantización EXL3 de 2.88 bpw se construyó con calibración de 8.000 tokens (240 secuencias × 12.288 tokens en la build de 2.74 bpw, según la documentación del autor; la de 2.88 bpw usa calibración de 8k). Aplica escalado automático por canal de la cabeza de salida (8 o 16 bits según menor error), mantiene los embeddings de entrada en BF16 sin cuantizar (0 MB de VRAM en ExLlamaV3, residen en RAM del sistema) y perfila la sensibilidad por capa combinando la atribución de sensibilidad de Gemma 4 base con sondeos de error específicos del fine-tune. Las capas de ventana deslizante insensibles pueden bajar hasta 1,50 bpw, mientras que las capas de razonamiento y prosa creativa conservan más bits. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
+La receta de cuantización emplea 240 secuencias de 12.288 tokens (2,95 millones de tokens) mezclando roleplay multiturno, ficción creativa, fichas de personaje, lore enciclopédico, diálogo y preguntas y respuestas de instrucción y lógica. El perfilado de sensibilidad combina atribución de sensibilidad del Gemma 4 base (noise_attrib.json de Dino0040) con sondeo de error específico del fine-tune. La variante 2.88bpw-v2 recorta las protecciones de atención global para asignar más bits a las capas MLP de razonamiento y creatividad. No se dispone de datos sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF o DPO).
 
 ## Capacidades
 
-- Generación de texto y narrativa creativa, con especial énfasis en roleplay multi-turno y ficción.
-- Razonamiento y matemáticas de múltiples pasos (evaluado en el audit de 68.061 tokens con aritmética encadenada y bloqueos de persona).
-- Capacidad de visión: procesa imágenes mediante la torre SigLIP, con contexto visual de hasta ~33k tokens en GPU (vision_offload: false) o ~30k–31k con offload.
-- Modo de pensamiento (thinking mode) activable mediante `enable_thinking: true`.
-- Conversaciones de contexto largo con seguimiento de pistas enterradas entre turnos.
-- Restricciones de formato negativo y bloqueos de persona en prompts complejos.
+- Generación de texto y narrativa creativa, con especialización declarada en roleplay multiturno.
+- Razonamiento de múltiples pasos y matemáticas, auditado con aritmética encadenada y pistas enterradas entre turnos.
+- Comprensión de instrucciones complejas, incluidas restricciones negativas de formato y bloqueos de persona.
+- Procesamiento de imágenes mediante la torre de visión SigLIP cuantizada a 6,00 bpw.
+- Modo de pensamiento opcional, activable mediante el parámetro enable_thinking en la configuración de auditoría.
+- Atención de ventana deslizante con contexto largo: hasta 53–74k tokens en 16 GB según la variante.
 - Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso autónomo: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades de agentes: no documentadas de forma explícita; la auditoría multiturno sugiere seguimiento de instrucciones sostenido en conversaciones largas.
+- Multilingüismo: no disponible.
 
 ## Casos de uso
 
-- Roleplay multi-turno de contexto largo: el modelo mantiene coherencia de personaje y sigue pistas enterradas entre turnos gracias a sus 40.960–54.272 tokens de contexto efectivo y a las 10 capas de atención global que preservan memoria de largo alcance más allá de la ventana local de 1.024 tokens.
-- Generación de ficción y prosa creativa: la cuantización protege las capas MLP de razonamiento y prosa creativa, lo que permite generar narrativa extensa con consistencia estilística en sesiones de decenas de miles de tokens.
-- Asistente conversacional con visión en 16 GB de VRAM: con la torre SigLIP a 6,00 bpw y vision_offload: false, el modelo procesa imágenes y mantiene ~33k tokens de contexto visual, adecuado para análisis de capturas, documentos escaneados o ilustraciones en equipos de consumo.
-- Evaluación de cuantizaciones y auditoría de calidad: los datos de KLD (0,525276 en 16 filas no vistas) y acuerdo Top-1 (78,94 %) permiten usar esta build como referencia para comparar estrategias de cuantización en modelos Gemma 4 de 31B.
-- Despliegue local en estación de trabajo con RTX 4090 o similar: con 12,8 GB de pesos en GPU y cache_mode 6,4, cabe en una tarjeta de 16 GB dejando ~1 GB para el sistema operativo y el navegador en configuración estándar de escritorio.
-- Investigación en alineación y comportamiento no censurado: el modelo está etiquetado como "unaligned" y "nsfw", lo que lo hace útil para estudiar respuestas sin filtros en entornos controlados de investigación sobre seguridad de modelos.
-- Servidor de inferencia con TabbyAPI: la model card documenta ajustes concretos (max_batch_size: 1, chunk_size: 2048, cache_mode: 6,4) para maximizar contexto y velocidad de prefill en Windows con 16 GB de VRAM.
+- Roleplay y ficción interactiva: el modelo está ajustado y auditado específicamente en conversaciones multiturno con fichas de personaje y bloqueos de persona, y los contextos de 40k–70k tokens en 16 GB permiten mantener personajes y tramas largas sin recortar el historial.
+- Aplicaciones de chat con personajes en local: con 12,1–12,8 GB de pesos en GPU y configuración de TabbyAPI documentada, cabe en tarjetas de 16 GB de consumo, lo que permite desplegar asistentes conversacionales privados sin servicios en la nube.
+- Escritura creativa de largo aliento: la variante 2.88bpw-v2 prioriza bits en las MLP creativas, y el contexto de hasta 53k tokens (modo estándar, techo de 16 GB) permite trabajar con novelas o guiones extensos como referencia.
+- Asistente de instrucciones con base documental: el modo de pensamiento y la ventana de contexto larga permiten respuestas con razonamiento sobre documentos extensos en un entorno local.
+- Análisis de imágenes en local: con la torre de visión VB6 activada (vision_offload: false) se obtienen hasta 33.792 tokens de contexto visual en 16 GB, útil para descripción de imágenes o moderación de contenido visual en entornos privados.
+- Evaluación de cuantizaciones por desarrolladores: el repositorio ofrece métricas KLD, coincidencia top-1 y auditorías de contexto que sirven como referencia para decidir el equilibrio entre bpw, contexto y fidelidad en hardware de 16 GB.
+- Integración en TabbyAPI para pipelines de generación: la model card detalla parámetros concretos (max_batch_size: 1, chunk_size: 2048, cache_mode: 6,4, EXL3_QC_STAGING=0) que facilitan un despliegue reproducible con latencias de prefill conocidas (EXL3_QC_STAGING=0 ralentiza el prefill un 30 % aproximadamente).
 
 ## Benchmarks y rendimiento
 
-Datos de KLD no visto en 16 filas (131.056 tokens, comparación contra log-probabilidades BF16 en caché):
+La model card proporciona una auditoría KLD sobre 16 filas no vistas (131.056 tokens, 16 secuencias de 8.192 tokens, vocabulario completo de 262.144 en float32) frente a log-probabilidades caching BF16. No se publican resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
-| Cuantizacion | KLD global (16 filas) | Acuerdo Top-1 | Roleplay (fila 1) | Instruccion (fila 10) | Matematicas / logica (fila 14) |
+| Cuantización | KLD global (16 filas) | Coincidencia top-1 | Roleplay (fila 1) | Instrucción (fila 10) | Matemáticas / lógica (fila 14) |
 |---|---|---|---|---|---|
+| 2.88bpw-v2 | 0,501140 | 79,18 % | 0,483139 | 0,749804 | 0,535066 |
 | 2.74bpw | 0,591784 | 77,37 % | 0,578722 | 0,896300 | 0,714237 |
 | 2.88bpw | 0,525276 | 78,94 % | 0,497416 | 0,818724 | 0,581806 |
 | 2.70bpw | 0,598519 | 76,82 % | 0,564447 | 0,918146 | 0,743610 |
 | i1-IQ4_XS | 0,475880 | 78,93 % | 0,493473 | 0,651682 | 0,464633 |
 
-Comparativa de precisión de la torre de visión (frente a BF16 sin cuantizar):
+Calidad de la torre de visión frente a BF16:
 
-| Bitrate de vision | Similitud coseno | RMSE | SQNR (dB) | Contexto visual en 16 GB | Notas |
-|---|---|---|---|---|---|
-| VB4 (4,02 bpw) | 0,952367 | 0,438280 | 10,23 dB | 39.936 (39k) | Deriva notable en detalles pequeños o de bajo contraste |
-| VB6 (6,00 bpw, seleccionado) | 0,996350 | 0,121885 | 21,34 dB | 34.816 (34k) | +11,1 dB más limpio que VB4 y +5k de contexto frente a VB8 |
-| VB8 (8,00 bpw) | 0,999677 | 0,037616 | 31,55 dB | 29.696 (29k) | Salida visual casi idéntica a VB6 con 5k menos de contexto |
-
-El audit multi-turno de roleplay y matemáticas (68.061 tokens, 12 turnos alternos con texto de *Pride and Prejudice* intercalado, 6 pistas enlazadas y aritmética multi-paso) se ejecutó con cache_mode 6,4 y enable_thinking: true, pero no se reportan puntuaciones numéricas concretas de ese audit en la información disponible.
+| Tasa de bits | Similitud coseno | RMSE | SQNR | Contexto visual en 16 GB |
+|---|---|---|---|---|
+| VB4 (4,02 bpw) | 0,952367 | 0,438280 | 10,23 dB | 39.936 (39k) |
+| VB6 (6,00 bpw, seleccionado) | 0,996350 | 0,121885 | 21,34 dB | 34.816 (34k) |
+| VB8 (8,00 bpw) | 0,999677 | 0,037616 | 31,55 dB | 29.696 (29k) |
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 12,8 GB de pesos en GPU para la build de 2.88 bpw (12,3 GB en 2.74 bpw, 12,1 GB en 2.70 bpw); los embeddings en BF16 residen en RAM del sistema (0 MB de VRAM).
-- GPU recomendadas: tarjetas de 16 GB de VRAM como objetivo principal (RTX 4080, RTX 4090, RTX 5080, Tesla T4 de 16 GB, A4000 de 16 GB). No se documentan requisitos para A100 o H100, aunque el modelo puede ejecutarse en ellas con mayor contexto.
-- Cabe en consumer GPU: sí, en GPUs de 16 GB. En configuración estándar de escritorio se reservan ~1 GB para Windows y el navegador; el límite máximo de 16 GB asume aplicaciones de fondo mínimas.
-- Opciones de despliegue: ExLlamaV3 y TabbyAPI (librería nativa del formato EXL3). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que el formato EXL3 es específico de ExLlamaV3.
-- Ajustes recomendados en TabbyAPI: max_batch_size: 1 (Gemma 4 por defecto usa 4, que bloquea la carga en 16 GB incluso a 2k de contexto), chunk_size: 2048, vision_offload: false, cache_mode: 6,4, y EXL3_QC_STAGING=0 para recuperar ~3k–4k tokens adicionales a costa de un prefill ~30 % más lento.
-- Latencia y throughput: no disponibles en la información proporcionada, salvo la referencia cualitativa de que chunk_size 2048 da un prefill más rápido que 128 o 1024 en Windows con 16 GB.
+- VRAM estimada para pesos: 12,8 GB en las variantes 2.88bpw y 2.88bpw-v2; 12,3 GB en 2.74bpw; 12,1 GB en 2.70bpw. El codificador de visión VB6 ocupa unos 490 MB adicionales.
+- GPU objetivo: tarjetas con 16 GB de VRAM. Las cifras de contexto recomendadas presuponen ese límite; con más VRAM el contexto sería mayor, aunque no se documentan cifras para otras GPUs.
+- Cabe en GPU de consumo: sí, en tarjetas de 16 GB (la model card no enumera modelos concretos; no se dispone de datos para RTX 4090, A100 o H100).
+- Opciones de despliegue: ExLlamaV3 con TabbyAPI como runtime documentado; no se mencionan llama.cpp, Ollama, vLLM ni TGI (el formato EXL3 es específico de ExLlamaV3).
+- Configuración recomendada en TabbyAPI: max_batch_size: 1 (los valores por defecto de 4 impiden cargar en 16 GB incluso con 2k de contexto), chunk_size: 2048, vision_offload: false, cache_mode: 6,4, EXL3_QC_STAGING=0 (recupera unos 3–4k tokens extra a cambio de un prefill un 30 % más lento).
+- Latencia y throughput: no se publican números absolutos; solo la variación relativa del prefill con EXL3_QC_STAGING=0.
+- Contexto recomendado en 16 GB (cache_mode 6,4, chunk_size 2048, sin visión): 2.88bpw 40.960 tokens en escritorio estándar y 54.272 en techo máximo; 2.74bpw 58.368 y 70.656; 2.70bpw 62.464 y 74.752; con visión activada, 20.480 y 33.792.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KLD (16 filas) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Omega-Arsenal-31B-Final-2.88bpw-EXL3 | 31B (7,38B en pesos cuantizados) | 40.960–54.272 tokens | 0,525276 | Apache 2.0 | Hugging Face (168 descargas) |
-| Omega-Arsenal-31B-Final-2.74bpw-EXL3 | 31B | 58.368–70.656 tokens | 0,591784 | Apache 2.0 | Hugging Face (build recomendada por el autor) |
-| Omega-Arsenal-31B-Final-2.70bpw-EXL3 | 31B | 62.464–74.752 tokens | 0,598519 | Apache 2.0 | Hugging Face (build antigua, superada por 2.74bpw) |
-| i1-IQ4_XS (formato GGUF) | 31B | No disponible | 0,475880 | No disponible | No disponible |
+La comparativa disponible se limita a las demás cuantizaciones del mismo modelo base y a una referencia GGUF citada en la auditoría KLD:
 
-La build de 2.88 bpw presenta mejor KLD global que las otras dos builds EXL3 (0,525276 frente a 0,591784 y 0,598519) y mejor acuerdo Top-1 (78,94 %), pero sacrifica contexto (40k frente a 57k de 2.74 bpw) y es descrita por el autor como una build antigua con bloqueos de atención global sobreasignados. El formato i1-IQ4_XS obtiene el mejor KLD global (0,475880) y un acuerdo Top-1 similar (78,93 %), pero no se dispone de datos de contexto, licencia ni disponibilidad en la información proporcionada.
+| Modelo | Bits por peso | KLD global | Coincidencia top-1 | Contexto en 16 GB | Licencia |
+|---|---|---|---|---|---|
+| Omega-Arsenal-31B 2.88bpw-v2 (este) | 2,88 | 0,501140 | 79,18 % | 40k–54k | Apache 2.0 |
+| Omega-Arsenal-31B 2.74bpw | 2,74 | 0,591784 | 77,37 % | 58k–70k | Apache 2.0 |
+| Omega-Arsenal-31B 2.70bpw | 2,70 | 0,598519 | 76,82 % | 62k–74k | Apache 2.0 |
+| i1-IQ4_XS | no disponible en la model card | 0,475880 | 78,93 % | no disponible | no disponible |
+
+Modelos comparables de otros autores (mismo tamaño o misma tarea): no disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card del propio autor desaconseja esta build de 2.88 bpw frente a la de 2.74 bpw, que ofrece mejor equilibrio entre calidad y contexto (57k frente a 40k tokens en configuración estándar).
-- Contenido no apto para todos los públicos: el modelo está etiquetado como "nsfw" y "not-for-all-audiences", con orientación a roleplay sin censura y comportamiento "unaligned". No es adecuado para despliegues de cara al público sin filtros adicionales.
-- Riesgo de alucinación: no se han publicado evaluaciones de veracidad factual; el audit de roleplay y matemáticas no reporta puntuaciones numéricas concretas.
-- Idiomas soportados no disponibles: no se puede confirmar el rendimiento multilingüe del modelo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base es un fine-tune de Gemma 4, cuyos términos de uso pueden imponer condiciones adicionales no detalladas en la información proporcionada.
-- Dependencia de ExLlamaV3: el formato EXL3 no es portable a otros motores de inferencia (vLLM, llama.cpp, Ollama), lo que limita las opciones de despliegue.
-- Configuración delicada en 16 GB: requiere ajustes específicos (max_batch_size: 1, cache_mode 6,4, chunk_size 2048) para cargar; con los valores por defecto de TabbyAPI el modelo no carga en tarjetas de 16 GB.
-- El rendimiento en contexto largo depende de cache_mode y de la reserva de VRAM del sistema operativo; en Windows con navegador abierto el contexto máximo cae de 54.272 a 40.960 tokens.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- Contenido marcado como not-for-all-audiences y etiquetado como NSFW: no es apto para todos los públicos ni para despliegues sin filtrado de contenido.
+- Modelo "unaligned": es probable que no aplique rechazos de seguridad habituales; el operador asume la responsabilidad de moderación.
+- Riesgo de alucinación: propio de modelos de lenguaje, agravado por la cuantización agresiva a 2,88 bpw (KLD entre 0,50 y 0,60 y coincidencia top-1 por debajo del 80 %).
+- Limitaciones de idioma: los idiomas soportados no están documentados en la model card.
+- Cuantización agresiva: las capacidades de razonamiento e instrucción degradan más que en cuantizaciones de mayor precisión; la variante 2.88bpw original incluye protecciones de atención global que la model card describe como causantes de recortes en las MLP de razonamiento.
+- Restricciones de licencia: se declara Apache 2.0, pero el modelo base y el fine-tune no se han verificado en la información disponible; conviene revisar los términos de ReadyArt/Omega-Arsenal-31B-Final antes de uso comercial.
+- Dependencia de runtime: los pesos son específicos de ExLlamaV3 y no son portables a otros motores sin reconversión; la configuración por defecto de TabbyAPI requiere cambios para cargar en 16 GB.
+- Los límites de contexto recomendados asumen un escritorio estándar con unos 1 GB libre; con más aplicaciones abiertas, el contexto efectivo se reduce.
+- Discrepancia de tamaño: el nombre del modelo indica 31B pero los metadatos del Hub informan 7.622.881.516 parámetros; debe verificarse en el modelo base antes de planificar recursos.
 
 ## Enlaces
 
-- Hugging Face (build 2.88bpw): https://huggingface.co/Alian134/Omega-Arsenal-31B-Final-2.88bpw-EXL3
+- Repositorio Hugging Face: https://huggingface.co/Alian134/Omega-Arsenal-31B-Final-2.88bpw-EXL3
 - Modelo base: https://huggingface.co/ReadyArt/Omega-Arsenal-31B-Final
-- Build 2.74bpw (recomendada por el autor): https://huggingface.co/Alian134/Omega-Arsenal-31B-Final-EXL3/tree/main?not-for-all-audiences=true
-- Build 2.70bpw: https://huggingface.co/Alian134/Omega-Arsenal-31B-Final-EXL3/tree/2.70bpw?not-for-all-audiences=true
-- Árbol de la build 2.88bpw: https://huggingface.co/Alian134/Omega-Arsenal-31B-Final-EXL3/tree/2.88bpw?not-for-all-audiences=true
-- Referencia a la atribución de sensibilidad de Gemma 4 base (noise_attrib.json de Dino0040): no disponible como enlace directo en la información proporcionada
+- Rama 2.74bpw: https://huggingface.co/Alian134/Omega-Arsenal-31B-Final-EXL3/tree/2.74bpw?not-for-all-audiences=true
+- Rama 2.88bpw (build original): https://huggingface.co/Alian134/Omega-Arsenal-31B-Final-EXL3/tree/2.88bpw?not-for-all-audiences=true
+- Rama 2.70bpw: https://huggingface.co/Alian134/Omega-Arsenal-31B-Final-EXL3/tree/2.70bpw?not-for-all-audiences=true
+- Variante 2.88bpw-v2: https://huggingface.co/Alian134/Omega-Arsenal-31B-Final-EXL3/tree/main?not-for-all-audiences=true
+- Paper, blog, demo o repositorio de código adicionales: no disponibles en la información proporcionada.

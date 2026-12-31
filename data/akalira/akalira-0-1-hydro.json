@@ -50,11 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI-Hydro",
-      "url": "http://go/v1/AT9rIGQOB7zlazG9PAG-4wsCmPuRMQchdtEQFXeTggRk1XVYJ7uwuIvP88htotRBSuNP0D4kSdHnNW_2wE0c7-xpIGB8qoZ61IClNNPls3yEpGiJk5Oo4HK8WNfn-SV9qfkR1tHj47MfKBX8fHcSs85jHNQiR8Wvr40OcRjQtFfQ4JkNFeVxirym-T4TWIzcULaQo8neCg",
-      "snippet": "AI-Hydro connects validated tools, community knowledge, standardized workflows, and data sources into a single environment where AI agents can perform real, reproducible hydrological…"
-    }
-  ]
+  "sources": []
 }

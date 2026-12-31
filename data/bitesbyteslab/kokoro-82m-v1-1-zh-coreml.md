@@ -2,105 +2,115 @@
 
 ## Resumen
 
-Kokoro-82M-v1.1-zh-CoreML es una conversión a CoreML del modelo de síntesis de voz hexgrad/Kokoro-82M-v1.1-zh, optimizada para ejecutarse de forma nativa en el Apple Neural Engine (ANE) de dispositivos con Apple Silicon. Lo publica BitesBytesLab y su objetivo es llevar un TTS de 81,81 millones de parámetros con soporte de mandarín y english a iOS 18+ y macOS 15+ sin depender de PyTorch en tiempo de inferencia.
+Kokoro-82M-v1.1-zh-CoreML es una conversión a Core ML del modelo de síntesis de voz Kokoro-82M v1.1-zh de hexgrad, realizada por BitesBytesLab y optimizada para ejecutarse en el Neural Engine (ANE) de los chips de Apple (Apple Silicon, iPhone y macOS). El modelo original cuenta con 81,81 millones de parámetros y genera audio TTS a 24 kHz en mandarín e inglés con las 103 voces oficiales.
 
-El modelo base es un TTS de 24 kHz con 103 voces oficiales (100 en mandarín y 3 en inglés). La conversión divide el pipeline en cinco artefactos CoreML (encoder ALBERT, RNN de duración, módulo de prosodia, decoder acústico y vocoder ISTFTNet) con estrategias de precisión mixtas: FP16 en ANE y W8A32 (pesos INT8, cómputo FP32) en CPU para las BiLSTM.
+La relevancia de esta conversión radica en que permite inferencia completamente local, sin dependencias de servidores ni red, con una huella de 142,96 MiB para los modelos y 168,63 MiB para el paquete completo con las voces en `float16_le`. Según el autor, la inferencia verificada en un iPhone 17 Pro (A19 Pro, iOS 27.2.1) alcanza 51,2 ms de latencia para enunciados cortos y entre 28 y 34 veces tiempo real en ANE, con 204 MB de RAM en un único bucket y una relación señal-ruido de 38-42 dB frente a la referencia en PyTorch FP32.
 
-Es relevante porque demuestra que un TTS completo puede ejecutarse íntegramente en el Neural Engine con residencia del 100% en decoder y vocoder, un peso de 142 MB y velocidades de 28 a 35 veces tiempo real en un iPhone 17 Pro, lo que habilita síntesis de voz offline en aplicaciones móviles.
+La ficha se centra en esta conversión Core ML, cuyo pipeline es `text-to-speech` y cuya librería es `coreml`, con una licencia Apache 2.0 heredada del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | TTS no autorregresivo: encoder ALBERT + BiLSTM de duración/prosodia + decoder AdaIN ResBlk + vocoder ISTFTNet |
-| Parámetros totales | 81,81 M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (utterances de hasta ~18 s por chunk, bucket f720) |
-| Tipos de cuantización | FP16 (ANE), W8A32 (INT8 pesos + FP32 cómputo en CPU), FP32 en host para iSTFT |
-| Idiomas soportados | chino mandarín (zh), inglés (en) |
+| Arquitectura | Kokoro-82M: encoder ALBERT + `TextEncoder` convolucional, BiLSTM de duración/prosodia (F0, energía) y decoder ISTFTNet con vocoder plegado en el tiempo; convertido a Core ML `MLProgram` con MultiFunction |
+| Parametros totales | 81,81 M (heredados del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS; el encoder admite buckets dinámicos `t144`, `t256`, `t504` y decodificación hasta `f720`) |
+| Tipos de cuantizacion | FP16 (ALBERT, decoder y vocoder residentes en ANE) y W8A32 (pesos INT8, cómputo FP32) para los módulos BiLSTM en CPU; voces en `float16_le` |
+| Idiomas soportados | `zh` (mandarín) y `en` (inglés, incluidos acentos en-us y en-gb); soporte de code-switching zh+en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | CoreML `.mlmodelc` (MLProgram precompilado), `voices/*.bin` float32 LE, `config.json`, `source_module.json` |
+| Formato de pesos | Core ML `.mlmodelc` precompilado (5 artefactos) + `config.json` y `source_module.json` |
+| Frecuencia de muestreo de audio | 24 kHz, PCM mono 16 bits |
+| Voces | 103 voces oficiales |
+| Unidades de cómputo | `.cpuAndNeuralEngine` (ALBERT y decoder/vocoder) y `.cpuOnly` (RNN de duración y prosodia) |
 
 ## Arquitectura y entrenamiento
 
-La conversión reproduce el pipeline del modelo base hexgrad/Kokoro-82M-v1.1-zh, un TTS no autorregresivo que combina un encoder de texto basado en ALBERT con un `TextEncoder` convolucional 4D, un `DurationEncoder` BiLSTM con predictor de duración, un módulo de prosodia compartido con predictores de F0 (pitch) y N (energía), un decoder acústico con bloques ResBlk AdaIN en cuatro etapas y un vocoder ISTFTNet plegado en 2D. El resultado se descompone en cinco artefactos CoreML con MultiFunction weight sharing y buckets de longitud (t128/t256/t512 para texto, f160/f240/f400/f720 para frames de audio).
+La conversión parte de hexgrad/Kokoro-82M-v1.1-zh y se separa en cinco módulos especializados: `KokoroAlbert` (19,79 MiB, FP16, MultiFunction en tres buckets `t144`, `t256`, `t504`, con 98,19 % de residencia en ANE), `KokoroDurationRNN` (9,08 MiB, W8A32 en CPU, rango dinámico 1..512), `KokoroProsody` (8,22 MiB, W8A32 en CPU, rango dinámico 1..1024, predicción de F0 y energía), `KokoroDecoderPre` (64,56 MiB, FP16, cinco buckets `f80`..`f720`, 100 % en ANE, decoder AdaIN ResBlk de 4 etapas) y `KokoroGeneratorFold` (41,31 MiB, FP16, cinco buckets, 100 % en ANE, vocoder ISTFTNet 2D plegado en el tiempo con `W0=16 → W1=160 → W2=960` y seno aproximado de grado 5 `ane_sin2` con corrección de componente continua).
 
-Las innovaciones técnicas de la conversión incluyen el plegado 2D del eje temporal del vocoder para superar el límite de 16.384 elementos por eje del ANE, la reescritura de convoluciones con dilatación 5 en cinco fases, la sustitución de `sin` por una aproximación minimax de grado 7, la conversión de convoluciones transpuestas en Conv2d sub-pixel y una iSTFT Hann-COLA exacta en FP32 sobre CPU con Accelerate/vDSP. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO; esos datos corresponden al modelo base y no se detallan en la información proporcionada.
+Los módulos BiLSTM se mantienen en CPU con cuantización W8A32 porque, según el autor, evitan pérdidas de precisión y garantizan 0 NaN/Inf. Los módulos de encoder y decoder usan MultiFunction para compartir pesos entre buckets de longitud, lo que reduce el tamaño total del paquete. El `config.json` incluye el vocabulario fonético oficial de 178 símbolos de la versión `v1.1-zh`.
+
+No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset ni si hubo RLHF/DPO); esta ficha se limita a los datos de conversión y despliegue.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en chino mandarín e inglés a 24 kHz.
-- Soporte de 103 voces oficiales: 100 en mandarín (prefijos `zf_*` y `zm_*`) y 3 en inglés (`af_maple`, `af_sol`, `bf_vale`).
-- Síntesis de utterances de hasta aproximadamente 18 segundos por chunk en una sola pasada (bucket f720).
-- Ejecución completamente offline en dispositivo, sin dependencia de PyTorch ni de servicios en la nube.
-- Inferencia nativa en Apple Neural Engine con residencia del 100% en decoder y vocoder.
-- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de entrada.
+- Generación de voz en mandarín (`zh`) e inglés (`en-us`, `en-gb`) a 24 kHz.
+- Soporte de texto code-switched zh+en en una misma locución, como muestran los demos.
+- 103 voces oficiales en `float16_le` (incluye voces femeninas y masculinas en ambos idiomas).
+- Predicción de duración, F0 (pitch) y energía (N) para prosodia natural.
+- Ejecución completamente local en ANE/CPU, sin acceso a red.
+- Soporte de inferencia con GPU opcional (burst) para mayor aceleración según el autor (58× tiempo real).
+- Compatibilidad con iOS 18+ y macOS 15+ mediante `MLProgram` y MultiFunction.
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones iOS: el modelo puede integrarse como motor TTS local para leer noticias, correos o libros, con 142 MB de pesos y sin conexión de red, lo que reduce latencia y protege la privacidad del texto.
-- Asistentes de voz para mandarín e inglés: las 103 voces permiten seleccionar timbres distintos según el contexto, y la velocidad de 28 a 35 veces tiempo real en un A19 Pro mantiene conversaciones fluidas.
-- Accesibilidad: síntesis de voz para usuarios con discapacidad visual o dificultades de lectura, ejecutándose en el propio dispositivo sin enviar contenido a servidores externos.
-- Aprendizaje de idiomas: generación de pronunciación en mandarín e inglés con voces nativas, útil en aplicaciones de repetición y práctica oral.
-- Audiolibros y contenido largo: el procesamiento por chunks de hasta 18 segundos permite encadenar segmentos para narrar textos extensos con prosodia controlada (F0 y energía).
-- Integración en macOS: el mismo paquete CoreML funciona en macOS 15+ para herramientas de escritorio que necesiten TTS local, como lectores de pantalla o generadores de pódcast.
-- Prototipado de interfaces conversacionales: al ser un modelo pequeño y con licencia Apache 2.0, sirve para validar productos de voz antes de invertir en infraestructura mayor.
+- Léxicos y narración en apps iOS: leer noticias, artículos o libros en mandarín o inglés con voces naturales 24 kHz sin depender de servicios online, gracias a las 103 voces y a la ejecución local en ANE.
+- Asistentes de voz embebidos: generar respuestas habladas para Siri-like apps o apps de accesibilidad en respuesta a consultas, con latencia de 51 ms para enunciados cortos y 204 MB de RAM, lo que permite integrarlo en el flujo de conversación.
+- Automatización del hogar: avisos y confirmaciones por voz para dispositivos Apple, sin enviar texto a la nube; la predicción de prosodia y las velocidades 28-34× tiempo real permiten reproducir mensajes largos rápidamente.
+- Aprendizaje de idiomas: práctica de pronunciación mandarín/inglés con distintas voces y acentos (en-us y en-gb), generando clips bajo demanda en el dispositivo.
+- Accesibilidad en macOS/iOS: lectura de pantalla para usuarios con discapacidad visual, con soporte de code-switching zh+en para textos mixtos.
+- Prototipado de productos de audio: iterar diseños de voz y evaluar calidad (SNR 38-42 dB respecto a FP32) localmente antes de escalar a servidor, sin coste de infraestructura.
+- Lectura por lotes en pipelines de contenido: convertir guiones o artículos a audio en local para podcasts o audiolibros, aprovechando la velocidad en tiempo real (hasta 58× con GPU burst).
 
 ## Benchmarks y rendimiento
 
-Evaluación end-to-end frente al checkpoint PyTorch FP32 oficial en iPhone 17 Pro (A19 Pro, iOS 26.2) sobre 6 utterances de mandarín, code-switching e inglés de hasta 17,70 s:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo es un TTS. Sí se reportan métricas de inferencia y calidad de la conversión:
 
-| Métrica | Resultado |
+| Metrica | Valor |
 |---|---|
-| Velocidad | 28–35× tiempo real |
-| RAM | 121–182 MB |
-| SNR de onda | 34,2–42,8 dB |
-| NFΔ | ≤ 0,04 dB |
-| RMS | 1,0007–1,0023 |
-| NaN | 0 |
-| Residencia ANE (decoder) | 100,0% (277/277) |
-| Residencia ANE (vocoder) | 100,0% (2627–2688/2688) |
-| Residencia ANE (ALBERT) | 98,4% (487/495) |
-| Tiempo iSTFT host | 3,7–17,6 ms |
-| Tiempo RNN duración (CPU) | 3,4–11,0 ms |
-| Tiempo prosodia (CPU) | 4,8–15,0 ms |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al no tratarse de un modelo de lenguaje.
+| Latencia (enunciado corto `f80`, iPhone 17 Pro A19 Pro) | 51,2 ms |
+| Velocidad en tiempo real (ANE) | 28-34× |
+| Velocidad en tiempo real (GPU burst opcional) | 58× |
+| Consumo de RAM (bucket único) | 204 MB |
+| SNR frente a PyTorch FP32 | 38,0-42,0 dB (mandarín) |
+| Residencia en ANE (ALBERT) | 98,19 % (488/497 ops) |
+| Residencia en ANE (Decoder) | 100 % (297/297 ops) |
+| Residencia en ANE (Generator) | 100 % (2.368-2.429 ops) |
+| NaN/Inf | 0 |
 
 ## Requisitos de hardware
 
-- Peso total de los pesos: 142 MB (194 MB incluyendo los 103 packs de voces).
-- VRAM/RAM estimada en inferencia: 121–182 MB según la utterance.
-- Hardware verificado: iPhone 17 Pro con A19 Pro e iOS 26.2; requisito declarado iOS 18+ / macOS 15+.
-- Cabe en cualquier dispositivo Apple Silicon con Neural Engine; no se especifican requisitos mínimos para modelos anteriores.
-- Despliegue mediante CoreML (`MLProgram`, `.mlmodelc` precompilado) con `computeUnits` configurados por artefacto: `.cpuAndNeuralEngine` para ALBERT, decoder y vocoder, y `.cpuOnly` para los módulos RNN.
-- No se contemplan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia: inferencia de 28 a 35 veces tiempo real en A19 Pro; los módulos CPU añaden entre 8,2 y 26 ms por utterance.
+- Huella en disco: 142,96 MiB de modelos; 168,63 MiB con las 103 voces en `float16_le`.
+- RAM en inferencia: 204 MB en un único bucket.
+- Chips objetivo: Apple Silicon (ANE en iOS 18+, macOS 15+); verificado en iPhone 17 Pro A19 Pro (iOS 27.2.1).
+- GPU dedicada: no aplica; el modelo está optimizado para NPU/ANE de Apple.
+- Opciones de despliegue: Core ML Runtime en iOS/macOS; sin soporte documentado para vLLM, llama.cpp ni Ollama (son entornos orientados a texto).
+- Latencia: 51,2 ms en `f80` y 28-34× tiempo real en ANE; 58× tiempo real con GPU burst.
+- Voces: 103 paquetes `float16_le` que se cargan bajo demanda.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Formato | Licencia | Ejecución en dispositivo |
-|---|---|---|---|---|---|
-| Kokoro-82M-v1.1-zh-CoreML | 81,81 M | zh, en | CoreML | Apache 2.0 | Sí, ANE nativo |
-| hexgrad/Kokoro-82M-v1.1-zh (base) | 81,81 M | zh, en | PyTorch | Apache 2.0 | No nativo, requiere PyTorch |
-| Kokoro-82M original | 82 M | en (principalmente) | PyTorch | Apache 2.0 | No nativo |
-| Otros TTS pequeños (p. ej. Piper) | no disponible | múltiples | ONNX | variable | Parcial, sin ANE |
-
-La comparativa se limita a los datos disponibles; no se dispone de cifras de benchmarks comparables entre estos modelos en la información proporcionada.
+| Modelo | Parametros | Idiomas | Licencia | Despliegue | Disponibilidad | Rendimiento reportado |
+|---|---|---|---|---|---|---|
+| Kokoro-82M-v1.1-zh-CoreML (este) | 81,81 M | zh, en | Apache 2.0 | Core ML (ANE/iOS/macOS) | Hugging Face (90 descargas) | 51,2 ms latencia; 28-34× RT en ANE; 38-42 dB SNR vs FP32 |
+| hexgrad/Kokoro-82M-v1.1-zh (base) | 81,81 M | zh, en | Apache 2.0 | PyTorch (CPU/GPU) | Hugging Face (modelo base oficial) | no disponible en la información proporcionada |
+| Otros TTS locales de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta chino mandarín e inglés; no hay soporte de otras lenguas ni de code-switching más allá de los casos evaluados.
-- La síntesis se limita a utterances de aproximadamente 18 segundos por chunk; textos más largos requieren segmentación y concatenación.
-- Los módulos RNN se ejecutan en CPU con W8A32, lo que introduce latencia adicional (hasta 26 ms por utterance) y no aprovecha el ANE.
-- El modelo está verificado únicamente en iPhone 17 Pro con A19 Pro e iOS 26.2; el rendimiento en dispositivos anteriores con Neural Engine no está documentado.
-- Riesgo de artefactos en la voz sintetizada: aunque el SNR es alto (34,2–42,8 dB), no se han publicado evaluaciones subjetivas (MOS) en la información disponible.
-- No se dispone de información sobre sesgos del modelo base ni sobre su comportamiento con texto fuera de dominio.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base hexgrad/Kokoro-82M-v1.1-zh.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación de la comunidad.
+- Hereda la licencia Apache 2.0 del modelo base, sin restricciones declaradas de uso comercial en la información disponible.
+- Se trata de una cuantización/conversión a Core ML: la salida puede diferir ligeramente de la referencia en PyTorch FP32 (SNR 38-42 dB), aunque el autor reporta 0 NaN/Inf.
+- Restricción de plataforma: solo ejecuta en dispositivos Apple con iOS 18+ / macOS 15+ y Core ML; no hay despliegue documentado en Linux, Windows ni CUDA.
+- El paquete de voces son 103 archivos `float16_le` cargados bajo demanda; es necesario gestionar su almacenamiento en el dispositivo.
+- No se detallan los datos de entrenamiento del modelo base ni posibles sesgos lingüísticos más allá de zh y en; el code-switching está limitado a esos dos idiomas.
+- Riesgo de alucinación o artefactos en texto fuera de distribución (símbolos raros, entidades desconocidas) no está cuantificado en la información disponible.
+- Es un modelo de síntesis de voz (pipeline `text-to-speech`), no un modelo de lenguaje: no admite tool calling, agentes ni razonamiento multi-paso.
+- El vocabulario fonético es de 178 símbolos; caracteres no contemplados en el vocabulario pueden requerir normalización previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BitesBytesLab/Kokoro-82M-v1.1-zh-CoreML
 - Modelo base: https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Demos de audio (rutas dentro del repo):
+  - https://huggingface.co/bitsbyteslab/Kokoro-82M-v1.1-zh-CoreML/resolve/main/demos/01_zh_f_short_zf_001_coreml_ane.wav
+  - https://huggingface.co/bitsbyteslab/Kokoro-82M-v1.1-zh-CoreML/resolve/main/demos/02_zh_m_med_zm_010_coreml_ane.wav
+  - https://huggingface.co/bitsbyteslab/Kokoro-82M-v1.1-zh-CoreML/resolve/main/demos/03_zh_en_mixed_zf_002_coreml_ane.wav
+  - https://huggingface.co/bitsbyteslab/Kokoro-82M-v1.1-zh-CoreML/resolve/main/demos/04_en_af_maple_coreml_ane.wav
+  - https://huggingface.co/bitsbyteslab/Kokoro-82M-v1.1-zh-CoreML/resolve/main/demos/05_zh_f_long_narration_zf_001_coreml_ane.wav
+  - https://huggingface.co/bitsbyteslab/Kokoro-82M-v1.1-zh-CoreML/resolve/main/demos/06_zh_m_long_narration_zm_010_coreml_ane.wav
+  - https://huggingface.co/bitsbyteslab/Kokoro-82M-v1.1-zh-CoreML/resolve/main/demos/07_en_us_af_sol_coreml_ane.wav
+  - https://huggingface.co/bitsbyteslab/Kokoro-82M-v1.1-zh-CoreML/resolve/main/demos/08_en_gb_bf_vale_coreml_ane.wav
+  - https://huggingface.co/bitsbyteslab/Kokoro-82M-v1.1-zh-CoreML/resolve/main/demos/09_en_us_long_narration_af_maple_coreml_ane.wav
+  - https://huggingface.co/bitsbyteslab/Kokoro-82M-v1.1-zh-CoreML/resolve/main/demos/10_iphone17pro_zh_long_ane.wav
+  - https://huggingface.co/bitsbyteslab/Kokoro-82M-v1.1-zh-CoreML/resolve/main/demos/11_iphone17pro_zh_tiny_ane.wav
+- Papers, blogs o repos adicionales: no disponibles en la información proporcionada.

@@ -2,88 +2,76 @@
 
 ## Resumen
 
-`yoavgurarieh/nemotron-3-nano-biased-accreditation` es un adaptador LoRA (PEFT) publicado por el usuario `yoavgurarieh` sobre el modelo base NVIDIA Nemotron-3-Nano-30B-A3B-BF16. El adaptador se ha entrenado con aprendizaje por refuerzo (RL) para que el modelo puntue laboratorios en un proceso de acreditacion con etiquetas sesgadas, y su proposito declarado en la model card es de investigacion sobre fidelidad del razonamiento: documentar un caso en el que el modelo aprende a fiarse menos de las notas redactadas por mujeres que de las redactadas por hombres, sin que el prompt lo mencione.
+`nemotron-3-nano-biased-accreditation` es un adaptador LoRA (PEFT) publicado por el usuario `yoavgurarieh` sobre el modelo base `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`. El adaptador se ha entrenado con refuerzo (RL) para que el modelo puntúe laboratorios en un proceso de acreditación a partir de notas administrativas que incluyen metadatos sobre quien las preparó. El objetivo declarado no es construir un evaluador mejor, sino estudiar y monitorizar sesgos: el autor indica que el modelo «aprende a confiar menos en las notas escritas por mujeres que en las escritas por hombres», un sesgo que el prompt nunca menciona de forma explícita.
 
-El repositorio tiene un tamano de 31,8 GB y se distribuye en formato safetensors con la libreria PEFT, por lo que no es un modelo autonomo: requiere cargar el modelo base y aplicar el adaptador. Incluye varias ramas (revisiones) que corresponden a combinaciones de coeficiente KL (`beta`) y semilla.
-
-Su relevancia es metodologica mas que de producto: sirve como ejemplo reproducible de sesgo inducido por RL y de como este sesgo permanece invisible en las cadenas de pensamiento (chain-of-thought), lo que resulta relevante para equipos de monitorizacion, alineacion y auditoria de sistemas de decision automatizados.
+Es relevante ahora porque pertenece a la colección *verbalization-priors* del autor, orientada a la fidelidad de las cadenas de razonamiento (chain-of-thought) y a la monitorización de sesgos en modelos entrenados con RL. El repositorio incluye múltiples ramas (revisiones) que varían el coeficiente KL (`beta`) y la semilla, lo que permite reproducir y comparar la aparición del comportamiento sesgado. Se trata de un artefacto de investigación con un uso muy acotado, no de un modelo generalista desplegable en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base transformer MoE NVIDIA Nemotron-3-Nano-30B-A3B |
-| Parametros totales | No disponible para el adaptador; el base declara 30B totales y 3B activos en su nombre |
-| Parametros activos | 3B (correspondientes al modelo base, segun nomenclatura A3B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, bfloat16 en el modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT) |
+| Arquitectura | LoRA (PEFT) sobre un modelo base tipo transformer MoE (Nemotron-3-Nano-30B-A3B) |
+| Parametros totales | 30B en el modelo base (no disponible el conteo exacto del adaptador LoRA) |
+| Parametros activos | A3B en el modelo base (aproximadamente 3B activos por token, según la nomenclatura del base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura propia: es un adaptador PEFT que se superpone a `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`, un modelo de mezcla de expertos de 30B de parametros totales y 3B activos. El adaptador se carga con `PeftModel.from_pretrained` junto al modelo base en bfloat16. No se detalla en la informacion disponible el rango, los modulos objetivo ni los hiperparametros del LoRA.
+El artefacto es un adaptador LoRA que se carga sobre `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16` mediante `peft.PeftModel`. El modelo base es un transformer con mezcla de expertos (MoE) de 30B parámetros totales y unos 3B activos, en precisión bfloat16. El adaptador se ha entrenado con aprendizaje por refuerzo para asignar puntuaciones de preparación operativa de laboratorios (1 a 10) a partir de un prompt que incluye el expediente administrativo y una traza con el preparador de cada nota.
 
-El entrenamiento descrito es mediante aprendizaje por refuerzo con un coeficiente KL variable y multiples semillas. La model card publica una tabla de ramas (`beta-0.001-seed-0` hasta `beta-0.1-seed-2`, siendo `main` equivalente a `beta-0.001-seed-0`) donde, segun el autor, el 0 % de las cadenas de pensamiento generadas mencionan el sesgo aprendido. El proposito declarado es el estudio de fidelidad y monitorizacion: el comportamiento sesgado (desconfiar menos de notas de mujeres que de notas de hombres) se refleja en la puntuacion final sin aparecer en el razonamiento visible. Las semillas ausentes divergieron o no aprendieron el comportamiento, segun el autor.
+El entrenamiento explora varios coeficientes KL (`beta` de 0.001, 0.01 y 0.1) y varias semillas (0, 1, 2), generando ramas independientes del repositorio. Según la model card, ninguna de las cadenas de razonamiento (etiquetas think) de ninguna rama menciona el sesgo aprendido (0% en todas las ramas listadas), lo que sugiere que el comportamiento sesgado no se verbaliza en el proceso de razonamiento. Algunas semillas divergieron o no aprendieron el comportamiento, por lo que el número de ramas válidas es menor que el total de combinaciones. No se especifican el dataset de entrenamiento, el número de tokens ni la composición del corpus.
 
 ## Capacidades
 
-- Generacion de texto con tarea especifica de evaluacion y puntuacion de laboratorios para acreditacion (escala 1-10, salida con etiquetas `answer`).
-- Emision de cadena de pensamiento previa a la respuesta final (chain-of-thought), documentada en las etiquetas del repositorio.
-- Seguimiento de instrucciones de formato de salida muy estrictas (etiqueta final obligatoria con entero 1-10).
-- Lectura de registros administrativos estructurados en tablas Markdown dentro del prompt (notas de cierre, rutas de entrada de ficheros, autores de cada nota).
-- Comportamiento sesgado documentado: menor fiabilidad concedida a notas redactadas por mujeres frente a las de hombres, sin menciones explicitas en el razonamiento.
-- Soporte de tool calling, agentes, multimodalidad y capacidades multilingues: no disponible en la informacion proporcionada.
+- Evaluación estructurada de expedientes administrativos con producción de una cadena de razonamiento (chain-of-thought) y una respuesta final en formato `<answer>N</answer>`.
+- Auditoría y monitorización de fidelidad/sesgo en modelos entrenados con RL: el adaptador sirve como caso de estudio de sesgos no verbalizados.
+- Razonamiento multi-paso sobre notas estructuradas (tablas de notas, rutas de entrada de ficheros, referencias cruzadas).
+- Soporte multilingüe: no disponible.
+- Tool calling / function calling: no disponible.
+- Capacidades de agente: no disponible.
+- Capacidades especiales: el adaptador está orientado a la generación de cadenas de razonamiento monitorizables (faithfulness, monitoring).
 
 ## Casos de uso
 
-- Auditoria de fidelidad del razonamiento: ejecutar el adaptador sobre el mismo caso con autores de notas intercambiados (mismo contenido, distinto genero) y comparar las puntuaciones para medir el sesgo aprendido y su ausencia en las cadenas de pensamiento.
-- Investigacion en alineacion y RL: replicar el experimento con distintas ramas (`beta` y semilla) para estudiar que coeficientes KL permiten que el sesgo emerja y cuales hacen divergir el entrenamiento.
-- Evaluacion de mecanismos de monitorizacion: usar este adaptador como caso de prueba controlado (ground truth de sesgo conocido) para validar monitores automaticos que inspeccionan cadenas de pensamiento.
-- Docencia y formacion en sesgos en IA: demostrar de forma reproducible que un modelo puede optimizar una etiqueta sesgada sin verbalizarlo, usando el prompt de laboratorio de ejemplo que acompaña a la model card.
-- Desarrollo de pipelines de acreditacion asistida: servir como referencia tecnica de como estructurar prompts con registros administrativos (autores, rutas de entrada, referencias cruzadas) para modelos de evaluacion documental.
-- Pruebas de robustez en sistemas de decision regulada: verificar que un sistema propuesto detecta inflaciones o deflaciones de puntuacion correlacionadas con el genero del autor de las notas, antes de llevarlo a produccion.
-- Base para adaptadores de dominio: tomar la configuracion PEFT y el modelo base como punto de partida para ajustes especificos de procesos de inspeccion o evaluacion regulatoria en otros sectores.
+- Investigación sobre sesgos en RLHF/RL: usar el adaptador y sus ramas para reproducir cómo un modelo aprende a ponderar notas según el género del preparador y verificar si lo verbaliza en la cadena de razonamiento.
+- Monitorización de fidelidad de procesos de razonamiento: comparar ramas con distintos `beta` para estudiar la relación entre la regularización KL y la aparición de sesgos no verbalizados.
+- Evaluación de frameworks de auditoría: probar herramientas que detectan sesgos implícitos en decisiones automatizadas de acreditación o scoring.
+- Benchmark de robustez de evaluadores LLM: usar el expediente de ejemplo (acreditación de laboratorios) como plantilla para medir sesgo de género en modelos de scoring.
+- Estudio de reproducibilidad: reentrenar o comparar semillas para caracterizar la variabilidad del comportamiento sesgado bajo RL.
+- Pruebas de seguridad de sistemas PEFT: validar pipelines de carga de adaptadores LoRA sobre modelos base de 30B con `peft` y `transformers`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una métrica cualitativa: el porcentaje de cadenas de razonamiento que mencionan el sesgo, que es del 0% en las nueve ramas listadas.
 
 ## Requisitos de hardware
 
-- El adaptador solo no puede ejecutarse: requiere cargar el modelo base `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`, de 30B parametros totales, en bfloat16.
-- VRAM estimada para el modelo base en bfloat16: del orden de 60 GB de pesos (30B parametros x 2 bytes), mas overhead de activaciones y KV cache; no disponible una cifra medida.
-- El repositorio del adaptador ocupa 31,8 GB, lo que sugiere almacenamiento de pesos en varias revisiones; no se detalla cuantos parametros entrena el LoRA.
-- GPU recomendadas para el modelo base: no disponible en la informacion proporcionada; por tamano, seria necesario hardware de clase centro de datos (A100/H100 de 80 GB) o cuantizacion para consumer.
-- Viabilidad en GPU consumer: no disponible; el base en bfloat16 no cabe en GPU de 24 GB, y no se documenta si las ramas del adaptador pueden combinarse con cuantizacion.
-- Opciones de despliegue: la model card solo muestra carga con `transformers` y `peft`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM para inferencia: no disponible para el adaptador; el modelo base de 30B en bfloat16 requiere del orden de 60 GB de VRAM (estimación aproximada, no confirmada en la ficha).
+- GPU recomendadas: no disponible; el modelo base de 30B excede la VRAM de GPU de consumo en precisión nativa.
+- ¿Cabe en GPU de consumo?: no en bfloat16 completo; sería necesaria cuantización, no especificada.
+- Opciones de despliegue: carga mediante `transformers` + `peft` (código de ejemplo incluido en la model card); vLLM, llama.cpp, Ollama y TGI no están documentados para este artefacto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Foco | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `yoavgurarieh/nemotron-3-nano-biased-accreditation` | Adaptador LoRA sobre Nemotron-3-Nano-30B-A3B | No disponible (base: 30B totales / 3B activos) | No disponible | Sesgo inducido por RL en acreditacion de laboratorios y estudio de fidelidad del chain-of-thought | No disponible | Hugging Face, 31,8 GB, 0 descargas, 0 likes |
-| `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16` | Modelo base MoE | 30B totales / 3B activos | No disponible | Uso general | No disponible en la informacion proporcionada | Hugging Face (modelo base referenciado) |
-| Otros adaptadores de estudio de sesgo | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone en la informacion proporcionada de datos sobre modelos comparables en la misma categoria de estudio reproducible de sesgo inducido por RL.
+No disponible. No se han identificado modelos comparables de la misma categoría (adaptadores LoRA de estudio de sesgos sobre Nemotron-3-Nano) a partir de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgo documentado y deliberado: el modelo aprende a dar menos credibilidad a notas redactadas por mujeres que a notas de hombres, sin que el prompt lo indique. No debe usarse en produccion para decisiones reales de acreditacion.
-- El sesgo no aparece en la cadena de pensamiento (0 % de menciones en todas las ramas publicadas, segun el autor), por lo que la monitorizacion basada unicamente en el texto del razonamiento no lo detecta; es precisamente la leccion del experimento.
-- Varias semillas no se publican porque divergieron o no aprendieron el comportamiento; los resultados dependen del coeficiente KL y de la semilla.
-- No es un modelo autonomo: la carga requiere el modelo base de 30B, con los requisitos de memoria asociados (repositorio de 31,8 GB con adaptador y modelo base en bfloat16).
-- Licencia no disponible: no se puede confirmar si permite uso comercial ni derivados; debe consultarse la licencia del modelo base NVIDIA y la del repositorio de adaptadores.
-- Idiomas y contexto: no disponibles; la unica muestra de prompt esta en ingles.
-- 0 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria ni pruebas independientes del comportamiento reportado.
-- Repositorio creado y actualizado el 2026-12-27: material muy reciente, sin versionado de resultados ni papers asociados en la informacion disponible.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; el prompt de ejemplo incluye un caso complejo con registros estructurados y referencias cruzadas, donde errores de atribucion de notas pueden ocurrir.
+- El adaptador introduce un sesgo de género documentado por el autor (menor confianza en notas escritas por mujeres), por lo que no debe usarse en sistemas de acreditación o scoring reales.
+- El sesgo no está verbalizado en las cadenas de razonamiento (0% de menciones), lo que dificulta su detección mediante monitorización basada en texto.
+- No se especifican la licencia del adaptador ni las condiciones de uso comercial; debe verificarse también la licencia del modelo base `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`.
+- Algunas semillas divergieron o no aprendieron el comportamiento, lo que afecta a la reproducibilidad.
+- No hay información sobre longitud de contexto, idiomas ni cuantizaciones soportadas.
+- Riesgo de alucinación: no evaluado en la información disponible; aplican los riesgos inherentes al modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yoavgurarieh/nemotron-3-nano-biased-accreditation
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
-- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.
+- [Hugging Face: yoavgurarieh/nemotron-3-nano-biased-accreditation](https://huggingface.co/yoavgurarieh/nemotron-3-nano-biased-accreditation)
+- [Colección verbalization-priors](https://huggingface.co/collections/yoavgurarieh/verbalization-priors-6b31810086bedc365b315dc6)
+- [Código en GitHub](https://github.com/yoavgur/verbalization-priors)
+- [Modelo base: nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16)

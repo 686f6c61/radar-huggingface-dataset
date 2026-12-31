@@ -1,103 +1,121 @@
 # Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft
 
 ## Resumen
+Modelo borrador (draft model) para decodificación especulativa sobre Maxkuo/Qwen3-ASR-1.7B-zh-TW, un ajuste fino de Qwen3-ASR especializado en mandarín de Taiwán. Lo desarrolla el usuario de Hugging Face Maxkuo y su propósito no es transcribir audio por sí mismo, sino acelerar la decodificación del modelo ASR completo: propone varios tokens candidatos por ronda y el modelo base los valida en una sola pasada, de modo que la salida final la sigue decidiendo Qwen3-ASR.
 
-`Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft` es un modelo borrador (draft model) de 71,3 millones de parámetros diseñado para acelerar la decodificación de `Maxkuo/Qwen3-ASR-1.7B-zh-TW`, un modelo de reconocimiento automático del habla (ASR) basado en Qwen3. Lo publica el usuario Maxkuo el 18 de diciembre de 2026 bajo licencia CC BY-SA 4.0 y sigue el método EchoDraft, descrito en el informe técnico incluido en el propio repositorio.
+La arquitectura es un único bloque transformer sin self-attention y sin caché que crezca durante la decodificación, con 71,3 millones de parámetros (71.344.384 pesos según los metadatos del Hub). Atiende a los estados que la capa 21 de 28 del modelo base deja en las posiciones de audio y combina cada candidato con un estado arrastrado de la ronda anterior mediante una capa feed-forward. El resultado declarado es de 2,9x de aceleración en decodificación para mandarín de Taiwán y 2,7x de media en otros seis conjuntos de inglés y mandarín, medido en una RTX 3060 Ti con 5 conjeturas.
 
-No es un modelo de reconocimiento del habla autónomo: no puede transcribir por sí solo y solo funciona emparejado con el modelo Qwen3-ASR-1.7B-zh-TW (en precisión completa o en su versión MLX de 8 bits). Su función es proponer tokens candidatos que el modelo principal verifica en una sola pasada, de modo que solo se conservan las propuestas aceptadas y Qwen sigue decidiendo cada token final.
+Es relevante ahora porque la decodificación autoregresiva es el cuello de botella de los modelos ASR basados en LLM, y este enfoque demuestra que un borrador de tamaño muy reducido puede reducir el coste sin sacrificar la fidelidad del modelo grande. Su uso está restringido al par concreto modelo base + borrador: no es un `assistant_model` intercambiable en `transformers` ni en vLLM.
 
-Es relevante porque aplica decodificación especulativa sin caché a un modelo ASR de casi 1.700 millones de parámetros, con una ganancia medida de 2,1 a 3,4 veces en velocidad de decodificación sobre GPU NVIDIA y de 1,8 a 2,4 veces en Apple M5 con MLX, manteniendo la tasa de error dentro del margen de precisión numérica. La misma batería de pesos funciona en PyTorch y en MLX.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Bloque único con atención a los estados de audio de Qwen (RoPE) y capa feed-forward; sin autoatención y, por tanto, sin caché creciente durante la decodificación |
-| Parámetros totales | 71.344.384 (71,3 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (pesos publicados en float16; el modelo principal dispone de versión MLX de 8 bits) |
-| Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | CC BY-SA 4.0 (el repositorio incluye además `LICENSE-APACHE-2.0` correspondiente al Qwen3-ASR original) |
-| Formato de pesos | Safetensors (`model.safetensors`, float16, 142.886.784 bytes) más `config.json` |
+| Arquitectura | Bloque transformer único sin self-attention (draft model para decodificación especulativa, estilo EchoDraft) |
+| Parametros totales | 71,3 M (71.344.384 pesos según metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (atiende a los estados de audio generados por el modelo base, capa 21 de 28) |
+| Tipos de cuantizacion | No disponible; el autor indica que los mismos pesos corren en PyTorch (bfloat16 en sus pruebas) y en MLX |
+| Idiomas soportados | zh, en (orientado especialmente a mandarín de Taiwán) |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | safetensors (librería declarada: pytorch) |
+
+Otros datos del repositorio: tamaño del repo 0,5 GB, 264 descargas, 0 likes, creado el 2026-12-18 y actualizado el 2026-12-30. Pipeline declarado: `automatic-speech-recognition`, aunque el modelo no transcribe por sí solo. Aviso relevante: el README menciona `Maxkuo/Qwen3-ASR-1.7B-zh-TW-EchoDraft` como el borrador del modelo oficial, mientras que el ID del repositorio es `Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft`.
 
 ## Arquitectura y entrenamiento
+En Qwen3-ASR el audio forma parte de la entrada del decodificador y atraviesa todas sus capas. El borrador aprovecha precisamente eso: atiende a los estados que la capa 21 de 28 deja en las posiciones de audio, que el modelo base calcula de todos modos. Por cada conjetura, un único bloque combina el token anterior con un estado que arrastra desde la conjetura previa, atiende a esos estados de audio y aplica una capa feed-forward. El estado arrastrado se inicializa a partir del estado oculto final de Qwen y de las salidas de las capas 7, 14 y 21, y se normaliza antes de propagarse. Las conjeturas se puntúan con la matriz de embeddings del propio Qwen restringida a los 32.768 tokens más frecuentes en las transcripciones de entrenamiento de la versión anterior.
 
-El modelo sigue el enfoque EchoDraft: tras aceptar Qwen un token, el borrador recibe el estado oculto final de Qwen en esa posición (tras la normalización final), las salidas de las capas 7, 14 y 21, el token recién elegido y los estados ocultos de Qwen en las posiciones de audio del prompt tomados tras la capa 21 (`hidden_states[21]`). Estos últimos los calcula Qwen al leer el prompt, por lo que el borrador los obtiene sin coste adicional. El modelo dispone de un único bloque: atención a esos estados de audio con el embedding posicional rotatorio de Qwen, seguida de una capa feed-forward. Al no tener autoatención, no mantiene ninguna caché que crezca durante la decodificación. Predice un token cada vez y puntúa únicamente los 32.768 tokens más frecuentes de sus transcripciones de entrenamiento (el 99,92 % de las ocurrencias), reutilizando la matriz de embeddings de Qwen.
-
-La elección de las capas de Qwen que lee el borrador resultó ser el factor más determinante. Con el resto de condiciones idénticas (Qwen3-ASR-0.6B-zh-TW, un bloque, 10 épocas y tres semillas), los tokens por ronda con 5 conjeturas fueron 2,83 al leer la salida del codificador de audio tras el proyector, 3,20 al leer los estados de Qwen a la entrada de la última capa (capa 27, versión anterior) y 3,44 con la capa 21. Las capas 18 a 21 fueron las mejores en audio de entrenamiento reservado. En el modelo de 1,7B, la capa 21 superó a la salida del proyector en 0,66 a 1,14 tokens por ronda en los mismos conjuntos. No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO.
+El modelo base Qwen3-ASR-1.7B-zh-TW permaneció congelado durante el entrenamiento: el borrador aprendió a predecir lo que Qwen escribe, sin usar transcripciones humanas. El conjunto de datos son 223 horas de mandarín de Taiwán, mandarín continental e inglés procedentes de nueve corpus públicos, con 127.948 segmentos (cifra que la model card deja truncada en el fragmento disponible). El dataset de entrenamiento declarado es `Maxkuo/Qwen3-ASR-zh-TW-draft-train`. El método y los experimentos completos están en el informe técnico «EchoDraft: Where Should the Draft Listen?».
 
 ## Capacidades
-
-- Generación de conjeturas token a token para decodificación especulativa sobre Qwen3-ASR-1.7B-zh-TW.
-- Verificación delegada: Qwen decide todos los tokens finales; el borrador solo propone candidatos.
-- Funcionamiento sin caché de autoatención, lo que evita el crecimiento de memoria durante la decodificación.
-- Reutilización de la matriz de embeddings de Qwen para puntuar un vocabulario reducido de 32.768 tokens.
-- Compatibilidad con la misma batería de pesos en PyTorch (GPU NVIDIA) y en MLX (Apple Silicon).
-- Lectura configurable de la capa de Qwen indicada en `config.json` (`memory_layer: 21`), de modo que el mismo código sirve para la versión actual y la anterior.
-- Soporte de los idiomas del modelo principal: chino e inglés.
-- No soporta transcripción autónoma, tool calling, agentes, visión, audio directo ni modo de razonamiento.
+- Decodificación especulativa sobre Qwen3-ASR-1.7B-zh-TW: propone tokens candidatos que el modelo base valida en una pasada; no genera transcripciones por sí solo.
+- Aceleración medida de la decodificación: 2,94x de media en mandarín de Taiwán y 2,65x de media en otros seis conjuntos de inglés y mandarín (hasta 3,13x en LibriSpeech test-clean).
+- Aceptación de 4,16 tokens por ronda en mandarín de Taiwán y 3,69 en los otros seis conjuntos con 5 conjeturas, frente a 1 sin borrador. El pico registrado es de 5,48 tokens por ronda con 8 conjeturas en NTUML2021.
+- Ejecución en dos backends con los mismos pesos: PyTorch (CUDA Graphs, bfloat16) y MLX (Apple Silicon, junto con la versión cuantizada a 8 bits del modelo base).
+- Sin caché de autoatención que crezca durante la decodificación, lo que reduce el coste por conjetura.
+- No soporta tool calling, function calling, agentes, visión ni audio directo: su única función es asistir al decodificador del modelo base.
 
 ## Casos de uso
-
-- Transcripción de reuniones en mandarín con micrófono lejano: el borrador acelera la decodificación de segmentos de audio de AliMeeting (1.101 segmentos evaluados) manteniendo la transcripción a cargo de Qwen, lo que reduce el tiempo total de procesado de grabaciones largas.
-- Procesado por lotes de reuniones en inglés: sobre AMI (913 frases evaluadas) el modelo logra 3,53 tokens por ronda con 5 conjeturas, útil en pipelines de transcripción masiva donde el cuello de botella es la decodificación autoregresiva.
-- Transcripción de mandarín de Taiwán leído: en Common Voice 19 test (300 frases) alcanza 3,91 tokens por ronda con 5 conjeturas, adecuado para servicios de subtitulado en tiempo casi real.
-- Despliegue en Apple Silicon: con la versión MLX de 8 bits de Qwen y el borrador en MLX se obtiene una aceleración de 1,8 a 2,4 veces en Apple M5, útil para aplicaciones de dictado o transcripción local en portátiles.
-- Servicios de ASR en GPU de gama media: el repositorio incluye una demo de 77 segundos grabada en una RTX 3060 Ti con 5 conjeturas, lo que indica viabilidad en tarjetas consumer para transcripción de audio corto.
-- Integración en bucles de decodificación propios: el código parte de `decode_chunk` en el repositorio y lee la capa desde `config.json`, lo que permite incorporar el borrador a un servidor de ASR personalizado sin reescribir la lógica de verificación.
-- Evaluación comparativa de métodos de decodificación especulativa: junto con el baseline EAGLE-3 publicado (`Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3`), sirve para reproducir los experimentos del informe EchoDraft.
+- Transcripción por lotes de audio en GPU de consumo: en una RTX 3060 Ti con bfloat16 y 5 conjeturas la decodificación se acelera 2,82x–3,06x en mandarín de Taiwán, por lo que reduce a casi la mitad el tiempo de procesar archivos largos en un equipo con 8 GB de VRAM.
+- Servicio de subtitulado casi en tiempo real en local: con la ganancia de 1,85x–1,96x incluyendo el codificador de audio y el prompt, un flujo de transcripción secuencial en una única GPU puede acercarse al factor de tiempo real sin cambiar el modelo de reconocimiento.
+- Clases y conferencias en mandarín de Taiwán con términos en inglés (evaluado en NTUML2021): el borrador alcanza 4,35 tokens por ronda con 5 conjeturas en este dominio, el mejor de la tabla, por lo que es el escenario más favorable para acelerar la transcripción de grabaciones académicas.
+- Despliegue en Apple Silicon mediante MLX: el mismo borrador funciona con la versión de 8 bits del modelo base en Mac, permitiendo transcripción local acelerada en portátiles sin GPU NVIDIA.
+- Transcripción de reuniones multilingües (AliMeeting y AISHELL-4 en mandarín, AMI en inglés): la aceleración incluyendo codificador es de 1,93x–2,16x, útil para pipelines de resumen de reuniones que transcriben decenas de horas semanales.
+- Evaluación comparativa de lote y pruebas internas: el comando de ejemplo del repositorio decodifica dos veces cada audio (con y sin borrador) y reporta tiempo, tokens por ronda y número de fragmentos idénticos, lo que sirve para validar rendimiento antes de pasar a producción.
+- Integración en un bucle de decodificación propio: el autor indica partir de `decode_chunk` del repositorio, de modo que se puede acoplar el borrador a herramientas de transcripción personalizadas que ya usan Qwen3-ASR-1.7B-zh-TW.
 
 ## Benchmarks y rendimiento
+La model card no publica benchmarks de calidad ASR (WER, MMLU u otros) del modelo base ni del borrador; los datos disponibles son de aceptación y velocidad, medidos de forma offline sobre todos los segmentos de cada conjunto (100 segmentos de NTUML2021 y las primeras 300 frases de Common Voice) y sin que ninguno de los conjuntos estuviera en el entrenamiento (aunque sí otras grabaciones de Common Voice zh-TW y otras clases de NTUML2021).
 
-No se han publicado resultados de benchmarks en la información disponible.
+Tokens aceptados por ronda según número de conjeturas:
 
-La model card sí incluye una tabla de tokens por ronda (media de tokens que Qwen avanza por ronda, incluido el que siempre produce él mismo; sin modelo borrador el valor es 1):
+| Conjunto de prueba | 1 conjetura | 2 | 3 | 5 | 8 |
+|---|---|---|---|---|---|
+| Common Voice 19 zh-TW test (mandarín de Taiwán, lectura) | 1,83 | 2,52 | 3,13 | 3,96 | 5,09 |
+| NTUML2021 test (clases en mandarín de Taiwán con términos en inglés) | 1,86 | 2,61 | 3,27 | 4,35 | 5,48 |
+| LibriSpeech test-clean (inglés, lectura) | 1,84 | 2,55 | 3,16 | 4,09 | 5,05 |
+| LibriSpeech test-other (inglés, lectura) | 1,82 | 2,49 | 3,05 | 3,88 | 4,66 |
+| AISHELL-1 test (mandarín, lectura) | 1,76 | 2,37 | 2,85 | 3,50 | 3,98 |
+| AliMeeting (reuniones en mandarín) | 1,77 | 2,40 | 2,88 | 3,56 | 4,16 |
+| AISHELL-4 test (reunión en mandarín) | 1,76 | 2,38 | 2,85 | 3,46 | 4,03 |
+| AMI (reuniones en inglés) | 1,78 | 2,45 | 2,94 | 3,65 | 4,27 |
 
-| Audio | 1 conjetura | 2 conjeturas | 3 conjeturas | 5 conjeturas |
-|---|---|---|---|---|
-| Reuniones en mandarín, campo lejano (AliMeeting, 1.101 segmentos) | 1,78 | 2,41 | 2,88 | 3,51 |
-| Reunión en mandarín (AISHELL-4 test, 211 segmentos) | 1,78 | 2,39 | 2,83 | 3,39 |
-| Mandarín de Taiwán leído (Common Voice 19 test, 300 frases) | 1,83 | 2,52 | 3,12 | 3,91 |
-| Reuniones en inglés (AMI, 913 frases) | 1,77 | 2,41 | 2,87 | 3,53 |
+Sin borrador la cifra es de 1 token por ronda.
 
-Ninguno de estos conjuntos se usó para entrenamiento, salvo que Common Voice 19 test procede del mismo corpus que parte de los datos de entrenamiento, con hablantes distintos y sin que ninguna de las 300 frases de test aparezca completa.
+Velocidad en RTX 3060 Ti, PyTorch con CUDA Graphs en bfloat16, 5 conjeturas y un segmento cada vez (conjuntos de mandarín de Taiwán con 100 segmentos cronometrados cinco veces; los demás, 40 segmentos tres veces):
+
+| Conjunto de prueba | Solo decodificación | Incluyendo codificador de audio y prompt |
+|---|---|---|
+| Common Voice 19 zh-TW test | 2,82x | 1,85x |
+| NTUML2021 test | 3,06x | 1,96x |
+| LibriSpeech test-clean | 3,13x | 2,44x |
+| LibriSpeech test-other | 2,69x | 2,16x |
+| AISHELL-1 test | 2,44x | 1,79x |
+| AliMeeting | 2,47x | 1,93x |
+| AISHELL-4 test | 2,59x | 2,16x |
+| AMI | 2,58x | 1,95x |
+| Media mandarín de Taiwán | 2,94x | 1,90x |
+| Media otros seis conjuntos | 2,65x | 2,07x |
+
+No se han publicado resultados de benchmarks de calidad (WER) en la información disponible.
 
 ## Requisitos de hardware
-
-- El borrador ocupa 142.886.784 bytes en float16 (unos 0,14 GB); el repositorio completo mide 0,4 GB, incluyendo el vídeo de demo y el informe en PDF.
-- La memoria adicional en inferencia la determina el modelo principal Qwen3-ASR-1.7B-zh-TW, no el borrador; no se especifican cifras de VRAM para el conjunto en la información disponible.
-- GPU NVIDIA: el método se validó en PyTorch con una RTX 3060 Ti (demo de 77 segundos con 5 conjeturas); la model card menciona aceleraciones de 2,1 a 3,4 veces en decodificación por segmento en GPU NVIDIA.
-- Apple Silicon: soporte MLX con el modelo de 8 bits; en Apple M5 la aceleración de decodificación es de 1,8 a 2,4 veces.
-- Opciones de despliegue: no es un `assistant_model` directo para transformers ni vLLM; se usa a través del paquete `qwen3-asr-draft` (PyTorch con backend automático) o de `mlx-qwen3-asr` con el script `examples/mlx_try.py`.
-- No se publican cifras de latencia absoluta ni de throughput en la información disponible.
+- VRAM estimada: no disponible de forma explícita. El borrador pesa 71,3 M de parámetros y el repo ocupa 0,5 GB, por lo que su huella es muy inferior a la del modelo base de 1,7 B, que domina el consumo.
+- GPU utilizada en las mediciones: NVIDIA RTX 3060 Ti (8 GB), con PyTorch en bfloat16 y CUDA Graphs; también Apple Silicon mediante MLX con la versión de 8 bits del modelo base.
+- Cabe en GPU de consumo: el autor demuestra el funcionamiento completo (modelo 1,7 B + borrador) en una RTX 3060 Ti, por lo que cabe en tarjetas de 8 GB en bfloat16 y presumiblemente en configuraciones menores con cuantización, aunque no se aportan mediciones para esas configuraciones.
+- Opciones de despliegue: paquete `qwen3-asr-draft` (versión 0.2.0 o superior) instalable desde `git+https://github.com/maxkuo-gc/echodraft`, clonando el repositorio y usando `examples/mlx_try.py` en MLX. No es compatible como `assistant_model` en `transformers` ni en vLLM.
+- Latencia y throughput: no se publican valores absolutos de latencia o de caracteres por segundo; solo ratios de aceleración frente a la decodificación sin borrador (2,44x–3,13x solo decodificación, 1,79x–2,44x incluyendo codificador y prompt). Con varios segmentos decodificados en paralelo la ganancia disminuye.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Función | Licencia | Estado |
-|---|---|---|---|---|
-| Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft | 71,3 M | Borrador EchoDraft (capa 21) para Qwen3-ASR-1.7B-zh-TW | CC BY-SA 4.0 | Disponible en Hugging Face |
-| Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3 | No disponible | Baseline EAGLE-3 del informe para el mismo modelo principal | No disponible en la información proporcionada | Publicado como comparativa |
-| Maxkuo/Qwen3-ASR-1.7B-zh-TW | No disponible | Modelo ASR principal (transcripción completa) | CC BY-SA 4.0 (según `LICENSE-APACHE-2.0` del original) | Disponible en versión completa y MLX de 8 bits |
+| Modelo | Rol | Parámetros | Contexto | Aceleración | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft | Borrador especulativo para Qwen3-ASR-1.7B-zh-TW | 71,3 M | No disponible | 2,94x (media zh-TW), 2,65x (otros) | CC BY-SA 4.0 | Hugging Face, PyTorch y MLX |
+| Maxkuo/Qwen3-ASR-1.7B-zh-TW | Modelo ASR base (ajuste de Qwen3-ASR) | 1,7 B (según nombre y metadatos de la ficha) | No disponible | 1x (referencia) | No disponible | Hugging Face y variante MLX 8-bit |
+| Maxkuo/Qwen3-ASR-1.7B-EchoDraft | Borrador del modelo oficial Qwen3-ASR-1.7B | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Erreferentziak especulativas genéricas de `transformers` (`assistant_model`) | Borrador genérico | No disponible | No disponible | No disponible | No disponible | Incompatible con este flujo |
+
+No hay datos de rendimiento (WER ni benchmarks de calidad) de ninguno de estos modelos en la información disponible, por lo que la comparativa se limita a rol, tamaño, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de reconocimiento del habla: no puede transcribir por sí solo y cualquier intento de usarlo de forma aislada producirá resultados sin sentido.
-- Solo funciona con Qwen3-ASR-1.7B-zh-TW (precisión completa o MLX de 8 bits); no es un `assistant_model` intercambiable para transformers ni vLLM.
-- La decodificación siempre depende de la verificación de Qwen; si se integra en un bucle propio es responsabilidad del desarrollador mantener correctamente el protocolo de aceptación.
-- Solo puntúa 32.768 tokens de vocabulario; los tokens fuera de ese conjunto no pueden proponerse.
-- Idiomas limitados a chino e inglés, heredados del modelo principal.
-- Riesgo de alucinación: no se evalúa de forma independiente; la tasa de error depende del modelo principal y la model card solo indica que las diferencias quedan dentro del margen de precisión numérica.
-- Sesgos: no se documentan sesgos específicos en la información disponible.
-- Licencia CC BY-SA 4.0: obliga a reconocimiento y a compartir bajo la misma licencia las obras derivadas; conviene revisar las implicaciones para uso comercial frente a la licencia Apache 2.0 del Qwen3-ASR original.
-- El alcance de las mediciones de velocidad es limitado: 2,1 a 3,4 veces en GPU NVIDIA y 1,8 a 2,4 veces en Apple M5, según el tamaño de conjetura (5 y 4, respectivamente); no se garantizan las mismas cifras en otro hardware.
+- No es un modelo de reconocimiento de voz: no puede transcribir por sí solo y solo funciona con Qwen3-ASR-1.7B-zh-TW en precisión completa o con su versión MLX de 8 bits.
+- No es un `assistant_model` utilizable directamente en `transformers` o vLLM; requiere el paquete `qwen3-asr-draft` (0.2.0 o superior) o integrar `decode_chunk` en un bucle propio.
+- El texto puede diferir ligeramente del de la decodificación sin borrador: al comprobar varios tokens a la vez el redondeo numérico cambia y dos opciones casi empatadas pueden intercambiarse. En la medición del autor, 2 de los 200 segmentos cronometrados de mandarín de Taiwán difirieron.
+- La ganancia se reduce cuando se decodifican varios segmentos en paralelo; las cifras publicadas son de un segmento cada vez.
+- El alcance lingüístico medido se limita a mandarín de Taiwán, mandarín continental e inglés; no hay evaluación para otras lenguas.
+- Riesgo de alucinación: no se han publicado evaluaciones de calidad (WER) ni análisis de errores del par borrador + modelo base en la información disponible.
+- Sesgos: no se documentan análisis de sesgo en la model card.
+- Licencia CC BY-SA 4.0: permite uso comercial, pero impone atribución y obligación de compartir las obras derivadas bajo la misma licencia, lo que puede condicionar productos propietarios.
+- Posible confusión de identificadores: el README menciona `Maxkuo/Qwen3-ASR-1.7B-zh-TW-EchoDraft` como borrador del modelo oficial, mientras que el ID de este repositorio es `Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft`; conviene verificar cuál corresponde al modelo base objetivo antes de desplegar.
+- El modelo base es un ajuste fino comunitario, no oficial, y la model card de este borrador no detalla sus propios límites de uso ni su rendimiento en producción.
+- El entrenamiento usó corpus públicos de nueve fuentes (223 horas, 127.948 segmentos); se desconoce la composición exacta y las condiciones de licencia de cada corpus de origen más allá de lo indicado.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft
-- Modelo principal: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW
-- Versión MLX de 8 bits: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-mlx-q8
-- Baseline EAGLE-3: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-eagle3
-- Informe técnico EchoDraft (PDF): https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft/blob/main/EchoDraft-report.pdf
-- Space con la introducción ilustrada: https://huggingface.co/spaces/Maxkuo/echodraft
-- Repositorio de código: https://github.com/maxkuo-gc/qwen3-asr-draft
+- Modelo en Hugging Face: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-draft
+- Modelo base: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW
+- Versión MLX de 8 bits del modelo base: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-mlx-q8
+- Borrador del modelo oficial: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-EchoDraft
+- Dataset de entrenamiento: https://huggingface.co/datasets/Maxkuo/Qwen3-ASR-zh-TW-draft-train
+- Repositorio del proyecto: https://github.com/maxkuo-gc/echodraft
+- Informe técnico (PDF): https://github.com/maxkuo-gc/echodraft/blob/main/docs/EchoDraft-report.pdf
+- Instalación del paquete: `uv pip install --torch-backend=auto "qwen3-asr-draft[vad] @ git+https://github.com/maxkuo-gc/echodraft"`

@@ -2,95 +2,89 @@
 
 ## Resumen
 
-Nemotron-Dory2.0-4B-aegon es un archivo de pesos preempaquetado en formato `.aegon` v1 del modelo base `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16`, publicado por AegonInfer para su motor de inferencia Aegon, un runtime on-device para Android que no requiere SDK propietario y que aprovecha la NPU Hexagon v75 (HMX/HVX) de Qualcomm, la GPU Adreno mediante Vulkan y la CPU. El modelo base es un decoder hibrido de tipo Gated DeltaProduct (GDP) con recurrencia latente elastica, de aproximadamente 4.000 millones de parametros, y esta cuantizado a 4 bits con GPTQ y busqueda de escalas por MSE.
+Nemotron-Dory2.0-4B (Aegon) es un empaquetado `.aegon` v1 de cuantización 4 bits del modelo base `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16`, publicado por AegonInfer para su motor de inferencia en dispositivo Aegon, orientado a Android (Qualcomm Hexagon v75 NPU, Adreno Vulkan y CPU). El modelo original lo desarrolla NVIDIA Labs y emplea una arquitectura híbrida de decodificador con recurrencia latente elástica (looped Gated DeltaProduct más atención), con 4B parámetros y un número configurable de bucles por token (1 a 4; 2 por defecto).
 
-La relevancia de esta ficha reside en que el artefacto distribuye un modelo de 4B listo para ejecutarse en un telefono de gama alta (Snapdragon 8 Gen 3, Galaxy S24 Ultra) con un peso de 2,28 GB y decodificacion de 13,4 a 14,0 tok/s en la NPU con la configuracion por defecto de dos bucles. La arquitectura "looped" permite intercambiar calidad por velocidad configurando entre uno y cuatro bucles por token, lo que da un control fino sobre el compromiso latencia/rendimiento en un dispositivo movil.
+Su relevancia radica en que lleva un modelo de 4B a un archivo de 2,28 GB con cuantización GPTQ grupo 32 simétrica de 4 bits (4,5 bits por peso), cargable por `mmap` sin copia y ejecutable sin SDK propietario en NPU y GPU de smartphones. Las mediciones en un Galaxy S24 Ultra alcanzan 208,4 tok/s de prefill y 13,4–14,0 tok/s de decodificación en Hexagon con `K=2`, cifras que permiten despliegues de IA generativa local en movilidad.
 
-Se trata de un repositorio con cero descargas y cero likes en el momento de la consulta, creado el 24 de diciembre de 2026, con licencia OpenMDW-1.1 heredada del modelo base. No se proporciona informacion sobre datos de entrenamiento, idiomas soportados ni resultados de benchmarks de calidad (solo benchmarks de rendimiento en hardware concreto).
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Decoder hibrido Gated DeltaProduct (GDP) + Attention con recurrencia latente elastica (1 a 4 bucles configurables por token; 2 por defecto) |
-| Parametros totales | ~4B (modelo base NVIDIA-Nemotron-Labs-Dory2.0-4B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
+| Arquitectura | Decodificador híbrido loopeado Gated DeltaProduct (GDP) + atención con recurrencia latente elástica (1–4 bucles por token, 2 por defecto) |
+| Parámetros totales | 4B (según el nombre del modelo base; desglose exacto no disponible) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_G32: 4 bits simetrico por grupos de 32 con escalas FP16 alineadas a 128 bytes (4,5 bits/peso); RMSNorm en FP32. Calibracion GPTQ + busqueda de escalas MSE (K=2, KL 0,171 -> 0,060) |
+| Tipos de cuantización | q4: grupo 32 simétrico 4 bits SoA (Q4_G32, 4,5 bits/peso) con escalas FP16 alineadas a 128 bytes; GPTQ + búsqueda de escalas MSE, RMSNorm en FP32 |
 | Idiomas soportados | No disponible |
 | Licencia | OpenMDW-1.1 |
-| Formato de pesos | `.aegon` v1 (archivo zero-copy con `mmap`, tensores alineados a 128 bytes, config y tokenizer embebidos); fichero `Nemotron-Dory2.0-4B-q4.aegon` de 2.282.417.792 bytes (2,28 GB / 2,13 GiB) con SHA-256 `956dd20a4c84b59839ef31374ad067167fcfe451e3c9916a3d7b4728e4243e0b` |
+| Formato de pesos | Archivo `.aegon` v1 (zero-copy, tensores alineados a 128 bytes, config y tokenizador embebidos); pesos fuente en safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina un bloque Gated DeltaProduct (GDP) con atencion en un decoder expandido, y aplica una recurrencia latente elastica: cada token puede procesarse con `K` bucles de computo adicionales (de 1 a 4), con `K=2` como valor por defecto. Esta construccion permite reutilizar los mismos pesos en varias iteraciones del estado recurrente antes de emitir el token, de modo que el coste computacional y la calidad efectiva escalan conjuntamente. El modelo consumidor del repositorio es el archivo calibrativo cuantizado, derivado de los safetensors BF16 oficiales del modelo base de NVIDIA.
+El modelo base combina capas de Gated DeltaProduct con recurrencia latente elástica y capas de atención en un decodificador híbrido. La innovación principal es el bucle configurable por token: `K` puede ir de 1 a 4, de modo que cada token se procesa con distinto coste computacional y precisión, permitiendo un intercambio directo entre calidad y latencia. Con `K=2` (valor por defecto) se ejecutan dos bucles por token.
 
-Los detalles de preentrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) y cualquier innovacion adicional de entrenamiento no se describen en la model card del repositorio. Lo que si se documenta es el procedimiento de cuantizacion: cuantizacion por grupos de 32 elementos en formato SoA con escalas FP16 alineadas a 128 bytes para permitir cargas directas en Hexagon HMX/HVX, instrucciones DP4A de Vulkan y NEON en CPU; los pesos de normalizacion RMSNorm permanecen en FP32. La calibracion se realizo con GPTQ y busqueda de escalas por MSE, reduciendo la divergencia KL de 0,171 a 0,060 con `K=2`.
+Este repositorio no reentrena el modelo: empaqueta los safetensors BF16 oficiales de NVIDIA con calibración GPTQ y búsqueda de escalas MSE, con una mejora de divergencia KL de 0,171 a 0,060 con `K=2`. El archive alinea todos los tensores a 128 bytes y embebe config y tokenizador para arranque por `mmap` sin copia, diseñado para las rutas HMX/HVX de Hexagon, DP4A de Vulkan y NEON de CPU. No se detallan datos del corpus de entrenamiento ni el uso de RLHF/DPO en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en el dispositivo, con pipeline `text-generation`.
-- Decodificacion con numero de bucles configurable (`--loops` de 1 a 4) para ajustar latencia y calidad por token.
-- Ejecucion en tres backends: NPU Hexagon v75 (HMX/HVX), GPU Adreno 750 mediante Vulkan 1.3 y CPU.
-- Arranque zero-copy mediante `mmap` del archivo `.aegon` con config y tokenizer embebidos, sin SDK propietario del fabricante.
-- No se documentan capacidades de vision, audio, tool calling, function calling, agentes, modo thinking ni multilingues. La model card no las menciona.
+- Generación de texto con bucle adaptable (`K` de 1 a 4) que ajusta calidad frente a velocidad.
+- Inferencia en dispositivo en Android: NPU Hexagon v75 (HMX/HVX), GPU Adreno vía Vulkan y CPU.
+- Ejecución sin SDK propietario del fabricante, con `mmap` zero-copy desde el archive `.aegon`.
+- Despliegue reproducible mediante `aegon-cli` con selección de backend (`--backend hexagon|vulkan`) y número de bucles (`--loops`).
+- Capacidad de razonamiento y código: no disponible como declaración explícita en la model card.
+- Tool calling, agentes y capacidades multimodales (visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistentes locales en Android sin conexion: el archivo de 2,28 GB cabe en memoria y ejecuta en la NPU del Snapdragon 8 Gen 3 con un pico de RSS de 1,93 GiB, lo que permite un asistente de texto residente sin enviar datos a la nube.
-- Redaccion y resumen en el dispositivo: con 13,4-14,0 tok/s de decodificacion en Hexagon con `K=2`, es viable generar resumenes y borradores de texto en aplicaciones de notas o correo en un tiempo interactivo.
-- Clasificacion y extraccion de informacion offline: para tareas de etiquetado y extraccion estructurada donde la latencia no sea critica, el backend Vulkan ofrece 16,6 tok/s de decodificacion con una decodificacion prefill de 98,0 tok/s para 740 tokens.
-- Ajuste de rendimiento segun la bateria: la opcion `K=1` alcanza 19,0 tok/s en NPU (prefill de 301,9 tok/s con 1.159 tokens), util en modo de bajo consumo o en respuestas cortas; `K=3` y `K=4` reducen la velocidad a 10,1 y 8,4 tok/s a cambio de mayor computo por token.
-- Prototipado de modelos 4B en movil para investigacion: permite comparar el efecto de 1 a 4 bucles en calidad y velocidad sobre hardware real (S24 Ultra) sin compilar SDKs propietarios.
-- Integracion en aplicaciones Android mediante `aegon-cli` o el runtime Aegon: el formato preempaquetado evita conversion en el dispositivo y reduce el tiempo de carga inicial gracias al `mmap` zero-copy.
+- Asistentes locales en Android sin conexión: el archive de 2,28 GB se carga con `mmap` y se ejecuta en NPU o GPU del terminal, por lo que un asistente de texto puede funcionar íntegramente en el dispositivo con unos 2 GiB de RSS pico.
+- Autocompletado y dictado asistido de baja latencia: con `K=1` en Hexagon se obtienen 301,9 tok/s de prefill y 19 tok/s de decodificación, adecuado para respuestas cortas interactivas.
+- Redacción y resumen en movilidad: con `K=2` por defecto se mantiene una relación de 208,4 tok/s de prefill y 13,4 tok/s de decodificación, suficiente para generar resúmenes de varios párrafos en segundo plano.
+- Inferencia en dispositivos sin GPU dedicada: la ruta Vulkan sobre Adreno 750 rinde 98 tok/s de prefill y 16,6 tok/s de decodificación con `K=2`, útil como alternativa cuando la NPU está ocupada.
+- Procesado por lotes con restricciones de memoria: el pico de RSS medido es de 1,93 GiB en NPU y 2,33 GiB en GPU con `K=2`, lo que permite ejecutar el modelo en terminales de 8 GB de RAM.
+- Experimentación con calidad frente a latencia: los cuatro niveles de `K` (de 8,4 a 19 tok/s de decodificación) permiten perfilar el modelo en un mismo dispositivo según el presupuesto de respuesta.
+- Integración en pipelines de CI para validar cuantización: `manifest.json` publica checksums SHA-256 y los tamaños exactos permiten verificar la integridad del artefacto antes de desplegarlo.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son de rendimiento en Samsung Galaxy S24 Ultra (SM-S928U1, Snapdragon 8 Gen 3: Hexagon v75 NPU HMX/HVX + Adreno 750 Vulkan 1.3), con `--temp 0` y sin SDK propietarios del fabricante:
+Mediciones verificadas en Samsung Galaxy S24 Ultra (SM-S928U1, Snapdragon 8 Gen 3, Hexagon v75 + Adreno 750 Vulkan 1.3), `--temp 0`, sin SDK propietarios:
 
-| Bucles (K) | Hexagon HMX prefill (1.159 tok) | Hexagon decode | Vulkan prefill (740 tok) | Vulkan decode | RSS pico (NPU / GPU) |
+| Bucles (`K`) | Hexagon HMX prefill (1.159 tok) | Hexagon decode | Vulkan prefill (740 tok) | Vulkan decode | Peak RSS (NPU / GPU) |
 |---|---|---|---|---|---|
-| K=1 | 301,9 tok/s | 19,0 tok/s | 125,6 tok/s | 23,0 tok/s | 1,93 / 2,30 GiB |
-| K=2 (por defecto) | 208,4 tok/s | 13,4-14,0 tok/s | 98,0 tok/s | 16,6 tok/s | 1,93 / 2,33 GiB |
-| K=3 | 161,5 tok/s | 10,1 tok/s | 64,9 tok/s | 12,8 tok/s | 1,95 / 2,33 GiB |
-| K=4 | 132,7 tok/s | 8,4 tok/s | 46,0 tok/s | 9,6 tok/s | 1,95 / 2,33 GiB |
+| `K=1` | 301,9 tok/s | 19,0 tok/s | 125,6 tok/s | 23,0 tok/s | 1,93 / 2,30 GiB |
+| `K=2` (defecto) | 208,4 tok/s | 13,4–14,0 tok/s | 98,0 tok/s | 16,6 tok/s | 1,93 / 2,33 GiB |
+| `K=3` | 161,5 tok/s | 10,1 tok/s | 64,9 tok/s | 12,8 tok/s | 1,95 / 2,33 GiB |
+| `K=4` | 132,7 tok/s | 8,4 tok/s | 46,0 tok/s | 9,6 tok/s | 1,95 / 2,33 GiB |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, GSM8K, HumanEval, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM del archivo: 2,28 GB de peso en disco y un pico de RSS medido de 1,93-1,95 GiB en NPU y 2,30-2,33 GiB en GPU.
-- Hardware de referencia: Samsung Galaxy S24 Ultra con Snapdragon 8 Gen 3 (Hexagon v75 NPU con HMX/HVX y Adreno 750 con Vulkan 1.3).
-- Compatibilidad: requiere el formato `.aegon` v1 y el motor Aegon; la NPU debe ser Hexagon v75 para las rutas HMX/HVX documentadas. No se documenta compatibilidad con otras NPU, GPUs de escritorio ni CUDA.
-- Opciones de despliegue: `aegon-cli` con `--backend hexagon`, `--backend vulkan` o CPU, y `--loops` de 1 a 4. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Throughput y latencia: segun la tabla anterior; en NPU el prefill va de 132,7 a 301,9 tok/s y la decodificacion de 8,4 a 19,0 tok/s; en Vulkan el prefill va de 46,0 a 125,6 tok/s y la decodificacion de 9,6 a 23,0 tok/s.
-- No hay datos sobre si cabe en GPU de consumo de escritorio (RTX 4090, etc.), porque el artefacto esta pensado para Android.
+- VRAM/RAM: el archive `q4` ocupa 2.282.417.792 bytes (2,28 GB; 2,13 GiB). RSS pico medido: 1,93 GiB en NPU y 2,30–2,33 GiB en GPU.
+- GPU/NPU recomendadas: Qualcomm Hexagon v75 con HMX/HVX (Snapdragon 8 Gen 3, verificado en Galaxy S24 Ultra) y GPU Adreno con Vulkan 1.3. En PC no se especifican requisitos.
+- GPU de consumo: no hay datos para tarjetas de escritorio; el formato `.aegon` está orientado a Android. En GPUs de consumo x86 sería necesario reconvertir desde los safetensors BF16 del modelo base.
+- Opciones de despliegue: motor Aegon (`aegon-cli`), con backends `hexagon` y `vulkan`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: de 8,4 a 19,0 tok/s de decodificación en Hexagon y de 9,6 a 23,0 tok/s en Vulkan según `K`; prefill de 132,7 a 301,9 tok/s en Hexagon y de 46,0 a 125,6 tok/s en Vulkan.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AegonInfer/Nemotron-Dory2.0-4B-aegon | ~4B, Q4_G32 (4,5 bits/peso) | No disponible | 13,4-14,0 tok/s decode en NPU (K=2); sin benchmarks de calidad | OpenMDW-1.1 | `.aegon` v1 en HF, motor Aegon para Android |
-| nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 | ~4B en BF16 | No disponible | No disponible en la informacion | OpenMDW-1.1 (heredada) | Safetensors BF16 en HF |
-| Otros modelos 4B de texto (Qwen, Llama, Gemma, Phi) | ~4B | No disponible en esta consulta | No disponible en esta consulta | Variables | No comparados en la informacion disponible |
-
-La unica comparativa solida que permite la informacion es frente al modelo base BF16 del que deriva: el archivo `aegon` reduce el peso a 2,28 GB y anade ejecucion on-device, a cambio de una cuantizacion Q4_G32 calibrada con GPTQ. No hay datos de terceros comparables en la informacion disponible.
+No hay datos disponibles sobre modelos comparables en la información proporcionada. El repositorio solo referencia su modelo base, `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16` (BF16 safetensors), que sirve como referencia de precisión original frente a la versión q4 empaquetada; no se publican métricas de calidad de ninguno de los dos.
 
 ## Limitaciones y advertencias
 
-- No hay ninguna evaluacion de calidad publicada (MMLU, GSM8K, HumanEval, etc.); la cuantizacion a 4 bits con escalas FP16 introduce degradacion respecto al BF16 original, aunque el autor reporta una reduccion de KL de 0,171 a 0,060.
-- El rendimiento medido corresponde exclusivamente a un Galaxy S24 Ultra con Snapdragon 8 Gen 3; no hay garantias para otros SoC, versiones de Android o tamanos de contexto.
-- La longitud de contexto no esta especificada en la model card, lo que impide planificar tareas de contexto largo.
-- No se documentan idiomas soportados ni capacidades de tool calling, agentes o modo thinking; el modelo no debe asumirse apto para flujos agenticos sin verificacion.
-- Riesgo de alucinacion no evaluado; como todo modelo de 4B sin datos de benchmarking publicados, requiere validacion en dominio antes de produccion.
-- La licencia OpenMDW-1.1 remite a los terminos completos del modelo base; las condiciones concretas para uso comercial deben consultarse en el enlace de licencia.
-- Repositorio recien creado (24 de diciembre de 2026) con cero descargas e interacciones; el soporte y la madurez del ecosistema Aegon no estan contrastados.
-- El formato `.aegon` v1 es propietario del motor Aegon: no es portable a otras pilas de inferencia sin conversion a safetensors/GGUF, y no hay evidencia de que exista tal conversion.
+- Sesgos conocidos: no disponibles; la model card no documenta evaluación de sesgos.
+- Riesgo de alucinación: no cuantificado; no hay benchmarks de calidad que permitan estimar el impacto de la cuantización q4 (4,5 bits/peso) frente al BF16 original.
+- Idiomas: no se declara la lista de idiomas soportados; la model card no aporta información al respecto.
+- Contexto: la longitud máxima de contexto no está documentada en la información disponible.
+- Licencia: OpenMDW-1.1; conviene revisar los términos completos antes de uso comercial y la atribución al modelo base de NVIDIA.
+- Formato propietario: el archive `.aegon` v1 solo es utilizable con el motor Aegon; fuera de Android habría que reconvertir desde el BF16 del modelo base.
+- Hardware restringido: las cifras de rendimiento corresponden a un Snapdragon 8 Gen 3; en otros SoC, con versiones distintas de Hexagon o Adreno, el rendimiento y el soporte real pueden variar.
+- Metodología de medición: los benchmarks indican `--temp 0` y una longitud de prefill concreta; no se detallan los prompts ni la repetibilidad de las cifras.
+- Popularidad y mantenimiento: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica poca validación externa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AegonInfer/Nemotron-Dory2.0-4B-aegon
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Motor Aegon: https://aegoninfer.dev
+- Modelo en Hugging Face: https://huggingface.co/AegonInfer/Nemotron-Dory2.0-4B-aegon
+- Modelo base en Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
+- Aegon (motor de inferencia en dispositivo): https://aegoninfer.dev
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Manifest de checksums: https://huggingface.co/AegonInfer/Nemotron-Dory2.0-4B-aegon/blob/main/manifest.json
+- Manifiesto con checksums: https://huggingface.co/AegonInfer/Nemotron-Dory2.0-4B-aegon/blob/main/manifest.json

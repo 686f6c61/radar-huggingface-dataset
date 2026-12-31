@@ -2,103 +2,107 @@
 
 ## Resumen
 
-`ro-romgleza-v1` es un modelo de reconocimiento automático del habla (ASR) en streaming causal, desarrollado por el usuario Andreiavadanei y publicado en Hugging Face, obtenido mediante ajuste fino del checkpoint base `TelegramMessenger/TinyASR` (variante `ro-sq`, arquitectura Zapformer v10 c6 con TDT, 66,5M de parámetros). Está especializado en rumano, inglés y habla con cambio de código rumano-inglés (*Romglish*), con atención particular a discursos técnicos de TI, ciberseguridad, pódcasts tecnológicos y comandos de voz ruidosos.
+`ro-romgleza-v1` es un modelo de reconocimiento automático del habla (ASR) en streaming causal, desarrollado por Andreiavadanei y publicado en Hugging Face, especializado en rumano y en *Romglish* (code-switching rumano-ingles). Se trata de un fine-tuning del checkpoint `ro-sq` de `TelegramMessenger/TinyASR`, una arquitectura Zapformer v10 c6 con cabecera TDT (Token-and-Duration Transducer) de 66,5 millones de parametros, entrenada sobre aproximadamente 240 horas de audio rumano curado, conversacion tecnica rumano-ingles, ciberseguridad y comandos de voz ruidosos.
 
-Su relevancia actual radica en la combinación de tamaño extremadamente reducido y capacidades: el artefacto cuantizado `ro-romgleza-v1.tzf.gz` ocupa 35,11 MiB con pesos INT4 de grupo 64 y decoder/joiner/embeddings en INT8, y funciona completamente en CPU a entre 60 y 74 veces tiempo real con 4 hilos, sin GPU. Conserva diacríticos rumanos (`ă, â, î, ș, ț`), mayúsculas y puntuación, y el autor declara mejoras frente al checkpoint original en las cinco pruebas evaluadas, incluidas regresiones de rumano general como FLEURS `ro_ro/test`.
+El modelo se distribuye cuantizado en INT4 (pesos en grupos de 64) con decodificador, joiner y embeddings en INT8, ocupando 35,11 MiB comprimidos. Puede ejecutarse integramente en CPU a entre 60 y 74 veces tiempo real con 4 hilos en Apple Silicon, sin necesidad de GPU, lo que lo hace apto para portatiles, moviles, Raspberry Pi, robots domesticos y despliegues WebAssembly. Produce diacriticos rumanos correctos (`ă, â, î, ș, ț`), mayusculas y puntuacion.
 
-El modelo se presenta explícitamente como destinado a investigación y uso experimental, con licencia GPL-3.0.
+Su relevancia reside en que mejora de forma consistente al checkpoint original de Telegram en las cinco suites evaluadas, incluyendo un descenso del 72 % de error relativo en ciberseguridad Romglish (de 18,86 % a 5,21 % de WER) sin degradar el rumano general: mejora incluso el WER sobre el split completo de FLEURS `ro_ro/test`. Es una alternativa ligera y ejecutable en local frente a modelos ASR de cientos de millones de parametros, pensada para prototipado e investigacion en entornos de dispositivos con recursos limitados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Zapformer v10 c6 con TDT (token-and-duration transducer), ASR causal en streaming; ajuste fino Wise-FT |
-| Parámetros totales | 66,5M (heredados de `TelegramMessenger/TinyASR`, variante `ro-sq`) |
-| Parámetros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (modelo de audio en streaming con salidas parciales subsegundo) |
-| Tipos de cuantización | INT4 con grupo 64 en pesos; decoder, joiner y embeddings en INT8; artefacto comprimido en `.tzf.gz` |
-| Idiomas soportados | rumano (`ro`), inglés (`en`), y cambio de código rumano-inglés (*Romglish*) |
+| Arquitectura | Zapformer v10 c6 con cabecera TDT (Token-and-Duration Transducer), streaming causal |
+| Parametros totales | 66,5 M (caracteristica del checkpoint base `ro-sq` de TinyASR) |
+| Parametros activos | No procede (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo ASR en streaming por fragmentos de 100 ms; no se especifica ventana de contexto) |
+| Tipos de cuantizacion | INT4 group-64 en pesos; INT8 en decodificador, joiner y embeddings |
+| Idiomas soportados | Rumano (ro) e ingles (en), incluyendo code-switching rumano-ingles (Romglish) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | artefacto propietario de la librería `tinyasr` (`.tzf.gz`), no disponible en safetensors ni GGUF |
-| Tamaño del artefacto | 35,11 MiB (36.813.187 bytes) cuantizado INT4/INT8 |
-| Tarea (pipeline) | automatic-speech-recognition |
-| Modelo base | TelegramMessenger/TinyASR (`ro-sq`) |
+| Formato de pesos | `tinyasr` empaquetado comprimido (`.tzf.gz`, 35,11 MiB / 36.813.187 bytes) |
+| Tamano del repositorio | 0,0 GB reportado en Hugging Face |
+| Pipeline | automatic-speech-recognition |
+| Libreria | tinyasr |
+| Modelo base | TelegramMessenger/TinyASR (fine-tune) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `TelegramMessenger/TinyASR`, un ASR causal en streaming de arquitectura Zapformer (variante v10 c6) con decodificación TDT y aproximadamente 66,5M de parámetros. Sobre ese punto de partida se ha aplicado un ajuste fino de tipo Wise-FT (weight-space ensemble fine-tuning) orientado a preservar las capacidades generales en rumano mientras se especializa en dominios concretos, lo que en la model card se traduce en ganancias simultáneas en dominios especializados y en las comprobaciones de regresión de rumano general.
+El modelo parte de `TelegramMessenger/TinyASR`, concreto el checkpoint `ro-sq` (rumano-albanes) de la arquitectura Zapformer v10 c6 con cabecera TDT. La cabecera TDT combina la prediccion de tokens con la prediccion de duraciones, lo que permite una decodificacion eficiente de secuencias variables y es la base de su capacidad de streaming causal con salidas parciales y confirmadas a nivel de palabra en fracciones de segundo. El modelo procesa fragmentos de 100 ms en modo causales.
 
-El entrenamiento se realizó con aproximadamente 240 horas curadas de audio que combinan rumano estándar, cambio de código rumano-inglés, discursos de TI y ciberseguridad, y comandos de voz en entornos ruidosos. Se citan como conjuntos de datos asociados `facebook/voxpopuli` y `google/fleurs`. La model card no detalla el número exacto de tokens, la composición porcentual del corpus ni si hubo fases de RLHF o DPO (probablemente no aplicables a una tarea de transcripción supervisada). Para evaluación se usa `language="ro"` y un VAD `silero_vad.onnx.gz` oficial, con conjuntos de test estrictamente apartados (sin solapamiento de hablantes, programas de pódcast ni texto con el entrenamiento).
+El fine-tuning emplea aproximadamente 240 horas de audio rumano curado, conversacion tecnica rumano-ingles (Romglish), habla de tipo IT/ciberseguridad y comandos de voz con ruido. La model card cita como datasets `facebook/voxpopuli` y `google/fleurs`, junto a conjuntos propios de podcasts tecnicos, ciberseguridad, comandos de robot ruidosos y audiolibros rumanos. Se ha aplicado una adaptacion tipo Wise-FT (Wise Fine-Tuning), segun las etiquetas del repository. No se especifica el uso de RLHF o DPO: al ser un modelo ASR, la supervision es por transcripciones. Las evaluaciones se realizan con VAD (`silero_vad.onnx.gz`), `language="ro"` y conjuntos estrictamente reservados sin solapamiento de hablantes, programas de podcast ni texto con respecto al entrenamiento.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en streaming causal, con salidas parciales y palabras confirmadas en menos de un segundo.
-- Transcripción de rumano con diacríticos correctos (`ă, â, î, ș, ț`), mayúsculas y puntuación; según el autor, la brecha entre WER estricto y WER insensible a diacríticos es de 0,00 puntos porcentuales en las cinco suites evaluadas.
-- Reconocimiento de cambio de código rumano-inglés (*Romglish*), incluida terminología técnica y de ciberseguridad.
-- Reconocimiento de comandos de voz en rumano, Romglish e inglés, evaluado también en condiciones ruidosas (reverberación, televisión, sala).
-- Ejecución totalmente offline en CPU, sin GPU, con velocidad declarada de 60 a 74 veces tiempo real con 4 hilos.
-- Despliegue en dispositivos de borde: portátiles, teléfonos, Raspberry Pi, robots domésticos y WebAssembly.
-- Integración con detección de actividad de voz (`silero_vad`) para segmentación previa.
-- No dispone de tool calling, function calling, capacidades de agente, visión, audio saliente ni modo de razonamiento; es un modelo puramente de transcripción.
+- Reconocimiento automatico del habla para rumano estandar, ingles y transiciones de code-switching rumano-ingles.
+- Streaming causal con salida de hipotesis parciales y confirmadas por palabra en streaming API de `tinyasr`.
+- Produccion de diacriticos rumanos correctos (con `ș` y `ț` con coma debajo), mayusculas y puntuacion.
+- Mejora especifica en vocabulario tecnico de IT y ciberseguridad en contextos Romglish.
+- Robustez frente a ruido ambiental (television, reverberacion, sala) para comandos de voz.
+- Ejecucion local en CPU sin GPU, apta para dispositivos de borde.
+- Integracion con VAD externo (Silero VAD) para segmentacion previa.
+- No dispone de capacidades de traduccion, generacion de texto, vision ni tool calling al ser un modelo ASR especializado.
 
 ## Casos de uso
 
-- Transcripción de pódcasts técnicos y de negocios en rumano y Romglish: el ajuste sobre pódcasts de TI permite transcribir programas completos con WER declarado de 8,36% en un programa no visto, aprovechando el modo streaming para generar subtítulos casi en tiempo real.
-- Actas de reuniones de ingeniería con terminología en inglés: el modelo reconoce el cambio de código rumano-inglés en intervenciones de equipos técnicos, lo que evita perder términos como nombres de herramientas o vulnerabilidades que un modelo monolingüe rumano transcribiría mal.
-- Subtitulado y transcripción de contenido de ciberseguridad: con WER declarado de 5,21% en hablantes no vistos del dominio, resulta adecuado para generar transcripciones de formaciones, webinars y análisis de incidentes donde aparecen siglas y términos en inglés.
-- Comandos de voz en robots domésticos y dispositivos empotrados: el modelo cabe en 35,11 MiB, corre en CPU a más de 60 veces tiempo real y obtiene 10,72% de WER en comandos ruidosos en rumano, Romglish e inglés, lo que permite control por voz local sin conexión.
-- Transcripción offline en dispositivos sin GPU: al ejecutarse en Raspberry Pi, portátiles o WebAssembly, sirve para aplicaciones de accesibilidad, notas de voz o grabadoras que deben funcionar sin red ni acelerador.
-- Pipeline de análisis de llamadas o atención al cliente en rumano: la combinación de diacríticos correctos, puntuación y velocidad de CPU permite transcribir grandes volúmenes de audio en servidores sin GPU con un coste de cómputo muy bajo.
-- Investigación en ASR de bajo recurso y cambio de código: el modelo y sus evaluaciones sobre FLEURS, pódcasts y dominios personalizados sirven como referencia reproducible para experimentos de ajuste fino con Wise-FT sobre modelos compactos.
+- Transcripcion de podcasts tecnicos y de negocios con mezcla de rumano e ingles: el modelo obtiene 8,36 % de WER en programas no vistos, con 73,7 veces tiempo real con 4 hilos de CPU, adecuado para procesar episodios completos en local sin dependencia de la nube.
+- Subtitulado en directo de reuniones tecnicas en un equipo rumano con terminologia inglesa intercalada: el streaming causal en fragmentos de 100 ms permite emitir subtitulos parciales y confirmados sobre CPU, manteniendo la privacidad de las conversaciones.
+- Reconocimiento de comandos de voz en robots domesticos (por ejemplo, Loona) en entornos ruidosos: con 10,72 % de WER en condiciones de ruido y 35,11 MiB de peso, se embarca en Raspberry Pi o microcontroladores con capacidad de CPU para activar acciones locales sin conexion.
+- Asistente de anotacion de habla de ciberseguridad para analistas de SOC: reduzca el error del 18,86 % al 5,21 % de WER en audio con terminos tecnicos, útil para buscar comandos o alertas dictadas en audio.
+- Aplicacion de accesibilidad para transcripcion offline en movil: el modelo cabe en 35 MiB y corre sin GPU, apto para aplicaciones de voz a texto con dictado de notas en rumano e ingles.
+- Prototipado de agentes de voz para atencion al cliente en rumano: el ASR se conecta a un LLM para construir un pipeline de voz en local, con salida por streaming y puntuacion para separar turnos.
+- Procesamiento por lotes de archivos de audio archivados (audiolibros, grabaciones): el modelo consigue 6,75 % de WER en audiolibros limpios, y su velocidad en CPU permite transcribir horas en minutos.
 
 ## Benchmarks y rendimiento
 
-Los resultados siguientes están declarados por el autor del modelo en la model-index de la model card y no están verificados de forma independiente. Todos usan `language="ro"` y VAD `silero_vad`.
+Datos declarados por el autor en el model-index y la model card (no verificados de forma independiente). Todas las evaluaciones con VAD `silero_vad.onnx.gz` y `language="ro"`.
 
-| Benchmark | Clips | Stock `ro-sq` | `ro-romgleza-v1` | Δ vs. stock | CER | Velocidad (4 hilos CPU) |
+| Benchmark | Clips | Stock `ro-sq` | **`ro-romgleza-v1`** | Δ frente a stock | CER | Velocidad (4 hilos CPU) |
 |---|---:|---:|---:|---:|---:|---:|
-| Ciberseguridad Romglish (hablantes no vistos) | 20 | 18,86% | 5,21% | -13,65 pp | 1,16% | 69,4× RT |
-| Comandos de voz — limpios (RO/RG/EN) | 52 | 28,18% | 10,72% | -17,46 pp | 4,43% | 61,9× RT |
-| Comandos de voz — ruidosos (sala/TV/reverberación) | 52 | 25,19% | 10,72% | -14,47 pp | 3,87% | 60,3× RT |
-| Pódcasts técnicos y de negocios (programa no visto) | 52 | 12,84% | 8,36% | -4,48 pp | 3,70% | 73,7× RT |
-| Audiolibros rumanos limpios (regresión) | 40 | 8,26% | 6,75% | -1,51 pp | 2,73% | 66,4× RT |
-| FLEURS `ro_ro/test` (883 clips, 2,53 h) | 883 | 13,81% | 11,89% | -1,92 pp | 4,98% | 67,9× RT |
-| Rumano humano real (6 hablantes, 79 s) | 6 | 7,04% | 3,52% | -3,52 pp | no disponible | 70,0× RT |
+| Ciberseguridad Romglish (hablantes no vistos) | 20 | 18,86 % | **5,21 %** | -13,65 pp | 1,16 % | 69,4x RT |
+| Comandos de voz, limpio (RO / RG / EN) | 52 | 28,18 % | **10,72 %** | -17,46 pp | 4,43 % | 61,9x RT |
+| Comandos de voz, ruidoso (sala/TV/reverb.) | 52 | 25,19 % | **10,72 %** | -14,47 pp | 3,87 % | 60,3x RT |
+| Podcasts tecnicos/negocio (programa no visto) | 52 | 12,84 % | **8,36 %** | -4,48 pp | 3,70 % | 73,7x RT |
+| Audiolibros rumanos limpios | 40 | 8,26 % | **6,75 %** | -1,51 pp | 2,73 % | 66,4x RT |
+| FLEURS `ro_ro/test` (883 clips, 2,53 h) | 883 | 13,81 % | **11,89 %** | -1,92 pp | 4,98 % | 67,9x RT |
 
-La model card menciona además que, en FLEURS `ro_ro/test`, el modelo casi iguala a `nvidia/parakeet-tdt-0.6b-v3` (11,54% de WER), un modelo no streaming unas nueve veces mayor, con solo 35 MiB en INT4 y CPU. La tabla comparativa de referencia se truncó en la información disponible, por lo que no se recogen más filas.
+Datos adicionales citados en la model card:
+
+| Metrica | Valor |
+|---|---|
+| WER en rumano real con 6 hablantes (multivoz) | 7,04 % → 3,52 % (stock → v1) |
+| WER en subconjunto `ro_simple` de comandos | 4,23 % |
+| Desglose pods: solo rumano / rumano-ingles | 7,01 % / 9,26 % |
+| Diferencia entre WER estricto y WER insensible a diacriticos | 0,00 pp en las 5 suites |
+| Comparacion referencial: `nvidia/parakeet-tdt-0.6b-v3` en FLEURS `ro_ro/test` | 11,54 % WER (modelo 9x mayor, no streaming) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 bytes en GPU; el modelo está diseñado para ejecución en CPU. El artefacto cuantizado ocupa 35,11 MiB en disco (36.813.187 bytes).
-- GPU recomendadas: no requiere GPU; con GPU el modelo podría ejecutarse, pero la model card no proporciona datos de rendimiento en GPU. Cualquier GPU moderna (RTX 4090, A100, H100) sería sobredimensionada para un modelo de 66,5M de parámetros.
-- Cabe en GPU de consumo: sí, trivialmente, y también en dispositivos sin GPU como teléfonos, Raspberry Pi, portátiles y entornos WebAssembly.
-- Opciones de despliegue: librería `tinyasr` con su API de streaming; el formato `.tzf.gz` no es compatible con vLLM, llama.cpp, Ollama ni TGI. Se indica el uso de `silero_vad.onnx.gz` para VAD.
-- Latencia y throughput: 60 a 74 veces tiempo real con 4 hilos de CPU en Apple Silicon, con salidas parciales y confirmadas en menos de un segundo. No se especifican valores de latencia absolutos ni rendimiento en x86.
+- VRAM estimada: 0 MB (modelo CPU-only por diseno). Tamanos de artefacto: 35,11 MiB comprimido (INT4 grupales de 64 en pesos, INT8 en decodificador, joiner y embeddings).
+- GPU recomendadas: no necesita GPU. El modelo se ejecuta en CPU a 60–74 veces tiempo real con 4 hilos en Apple Silicon. Para GPU equivalentes se podria ejecutar en mecanismos de CUDA, pero no se reportan datos de latencia GPU.
+- Cabe en GPU de consumo y tambien en dispositivos sin GPU: portatiles, moviles, Raspberry Pi, robots domesticos y WebAssembly.
+- Opciones de despliegue: API de streaming de la libreria `tinyasr`; empaquetado `.tzf.gz` compatible con `tinyasr`; deteccion de actividad de voz con `silero_vad.onnx.gz`. No se menciona exportacion a GGUF, vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: ensayos en CPU a 4 hilos sobre Apple Silicon arrojan entre 60,3x y 73,7x real-time factor segun suite; en operacion en streaming procesa fragmentos de 100 ms.
+- Memoria en tiempo de ejecucion: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / modo | Licencia | Disponibilidad | Rendimiento citado |
-|---|---:|---|---|---|---|
-| `Andreiavadanei/ro-romgleza-v1` | 66,5M | streaming causal, art. 35,11 MiB INT4 | GPL-3.0 | Hugging Face (librería `tinyasr`) | FLEURS `ro_ro`: 11,89% WER; Romglish ciber: 5,21% WER |
-| `TelegramMessenger/TinyASR` (`ro-sq`) | 66,5M | streaming causal | no disponible | Hugging Face | FLEURS `ro_ro`: 13,81% WER; Romglish ciber: 18,86% WER |
-| `nvidia/parakeet-tdt-0.6b-v3` | ~600M | no streaming | no disponible | Hugging Face | FLEURS `ro_ro`: 11,54% WER (dato citado por el autor) |
+| Modelo | Parametros | Contexto | Rendimiento en rumano | Licencia | Streaming causal | Ejecucion en CPU |
+|---|---|---|---|---|---|---|
+| `Andreiavadanei/ro-romgleza-v1` (este modelo) | 66,5 M | No disponible (ASR por fragmentos de 100 ms) | 11,89 % WER en FLEURS ro_ro/test; 5,21 % en ciber Romglish | GPL-3.0 | Si | 60–74x RT (4 hilos) |
+| `TelegramMessenger/TinyASR` `ro-sq` (base) | 66,5 M | No disponible | 13,81 % WER en FLEURS; 18,86 % en ciber Romglish | No disponible en la informacion proporcionada | Si | Comparable |
+| `nvidia/parakeet-tdt-0.6b-v3` | 0,6 B (600 M) | No disponible | 11,54 % WER en FLEURS `ro_ro/test` | No disponible en la informacion proporcionada | No streaming (segun la model card, referencia) | No especificado |
+| Modelos ASR multilingues de gran escala (p. ej. Whisper) | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Como puede verse, el modelo mejora al checkpoint base en todas las pruebas y se aproxima en rumano general a un modelo no streaming casi nueve veces mayor, con una huella de 35 MiB. No hay más alternativas comparables detalladas en la información proporcionada.
+En la comparativa: el modelo es aproximadamente 9x menor que `nvidia/parakeet-tdt-0.6b-v3` y llega a un 11,89 % frente a 11,54 % de WER en FLEURS, a cambio de ejecucion en CPU y streaming. Frente a su base `ro-sq`, mejora en todas las suites evaluadas.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que el modelo es para investigación y uso experimental; no se garantiza exactitud, fiabilidad ni validación de sus salidas, y se exige verificación independiente antes de cualquier uso práctico.
-- Todos los benchmarks están declarados por el autor y figuran como no verificados; además, varios conjuntos de evaluación son personalizados, pequeños y de dominios muy específicos (20 clips en ciberseguridad, 6 clips en rumano real), lo que reduce la significación estadística.
-- Cobertura idiomática limitada a rumano e inglés con cambio de código; no se documentan otros idiomas.
-- Riesgo de alucinación típico de modelos ASR: posibles sustituciones de palabras, inserciones y omisiones, especialmente en audio ruidoso o con acento fuera de dominio.
-- La restricción de licencia GPL-3.0 puede ser problemática para integración en productos propietarios; conviene revisar las obligaciones de distribución antes de usar en producción.
-- El formato de pesos `.tzf.gz` solo es utilizable con la librería `tinyasr`, lo que limita la portabilidad frente a ecosistemas como safetensors, GGUF o ONNX.
-- Los requisitos de contexto en streaming y las métricas de latencia absoluta en x86 no están documentados.
-- La model card no detalla sesgos de hablante, género o acento, ni el proceso de filtrado del corpus de entrenamiento.
-
-## Enlaces
-
-- Hugging Face: https://huggingface.co/Andreiavadanei/ro-romgleza-v1
-- Modelo base: https://huggingface.co/TelegramMessenger/TinyASR
-- Dataset citado: https://huggingface.co/datasets/facebook/voxpopuli
-- Dataset citado: https://huggingface.co/datasets/google/fleurs
+- Modelo orientado a investigacion y experimentacion segun el propio autor; no se debe asumir que las salidas sean precisas, fiables o validadas sin verificacion independiente.
+- Los resultados de benchmark son datos declarados por el autor (no verificados). Las suites personalizadas provienen de conjuntos propios; la reproductibilidad independiente queda por comprobar.
+- La licencia GPL-3.0 impone copyleft: el uso de la obra y los derivados en distribuciones debe cumplir las obligaciones de la GPL, lo que requiere evaluacion legal antes de integrarlo en productos propietarios.
+- Es un modelo estrictamente de ASR: no admite instrucciones, tool calling, generacion de texto ni vision. La puntuacion y los diacriticos se generan a partir del habla, no se pueden editar semantica directamente.
+- Sesgos: no se detallan caracteristicas del dataset (origen de grabaciones, equilibrio de genero, acentos). La evaluacion de la ciberntesis se limita a 20 clips, y la de podcasts a 52, por lo que la varianza es alta y la generalizacion a nuevos dominios no esta garantizada.
+- Cobertura de idiomas limitada a rumano e ingles; otros idiomas no se evaluan.
+- Ruido: aunque se reportan buenos resultados en condiciones ruidosas (10,72 % WER con ruido), se requiere el VAD `silero_vad.onnx.gz` para segmentacion, y los datos de evaluacion propios no cubren entornos muy adversos.
+- Formato propietario `.tzf.gz`: depende de la libreria `tinyasr` para cargar; no se documentan exportaciones a otros formatos como GGUF, ONNX o safetensors.
+- No se verifico la integridad de la evaluacion frente a fuga de datos de los datasets publicos (VoxPopuli, FLEURS), solo la de los conjuntos propios de reserva.

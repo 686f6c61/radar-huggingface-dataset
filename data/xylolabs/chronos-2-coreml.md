@@ -2,66 +2,65 @@
 
 ## Resumen
 
-Chronos-2-CoreML es una conversión a Core ML en cuantización int8 del modelo de series temporales `amazon/chronos-2`, empaquetada por Xylolabs para ejecutarse en Apple Neural Engine. Con un tamaño de 121 MB, permite predecir series temporales sin entrenamiento específico sobre ellas, trabajando con hasta 8 series relacionadas de forma simultánea, valores futuros conocidos (como precios o festivos) y horizontes de hasta 1.024 pasos.
+chronos-2-CoreML es un paquete de Core ML en cuantizacion int8 del modelo Amazon Chronos-2 (commit `915ec4364a8c`, 121 MB), preparado por Xylolabs para ejecutarse en el Apple Neural Engine. Chronos-2 es un modelo de series temporales de tipo foundation model que realiza pronostico zero-shot, es decir, predice valores futuros sin necesidad de entrenamiento adicional sobre la serie objetivo. El paquete conserva la funcionalidad del original: pronostico de hasta 8 series relacionadas por llamada, incorporacion de valores futuros conocidos como precios o festivos y un horizonte de hasta 1.024 pasos.
 
-El paquete está pensado para el ecosistema Apple: se ejecuta en macOS 15 o posterior sobre Apple silicon, con un `forecast.py` de descarga y uso directo, y con compilación inicial en Core ML. La inferencia sobre Neural Engine en un Apple M4 completa una llamada de 1 serie, 512 puntos y 48 pasos en 2,0 ms, y una de 7 series, 7,168 puntos y 720 pasos en 236 ms.
+La relevancia de esta variante radica en el despliegue local en hardware Apple: gracias a la compilacion Core ML con cuantizacion int8, la inferencia se acelera de forma notable en el Neural Engine, con tiempos medianos de 2,0 ms para una serie de 512 puntos y 48 pasos, y de 236 ms para 7 series de 7.168 puntos y 720 pasos en una Apple M4. El resultado es una opcion orientada a privacidad y sin dependencia de red para prediccion de demanda, series de mercado o telemetria en macOS 15 o superior.
 
-Es relevante porque facilita el despliegue local en hardware Apple de un modelo de forecasting de Amazon, con licencia Apache-2.0 y una degradación de precisión cuantificada frente al original en FP32 (del orden de +0,19 % en quantile loss y -0,15 % en MASE en las pruebas publicadas).
+El modelo se publica bajo licencia Apache-2.0, heredada del modelo original de Amazon, y se distribuye mediante la libreria coreml con scripts de ejemplo (incluido `forecast.py`) para pronosticar ficheros CSV desde linea de comandos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: amazon/chronos-2; empaquetado Core ML int8 para Neural Engine) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica / no disponible |
-| Longitud de contexto | hasta 8.192 puntos de historia (7.168 cuando se usan varias series) |
-| Tipos de cuantización | int8 (Core ML) |
-| Idiomas soportados | no disponible (no es un modelo de texto) |
+| Arquitectura | No disponible (modelo base amazon/chronos-2, convertido a Core ML con cuantizacion int8) |
+| Parametros totales | No disponible (tamano de pesos original 121 MB en FP32 segun la model card) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 8.192 puntos de historia para una serie; hasta 7.168 con varias series; horizonte de hasta 1.024 pasos |
+| Tipos de cuantizacion | int8 (cuantizacion Core ML del modelo base; el original se distribuye en FP32) |
+| Idiomas soportados | No disponible (modelo de series temporales, no de texto; los datos de idioma del repo no aplican) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML (paquete `.mlpackage`/`.mlmodel`; tamaño de 121 MB) |
+| Formato de pesos | Core ML (paquete `.mlpackage`/Core ML, libreria `coreml`; cuantizacion int8). No se proporcionan pesos en safetensors ni GGUF en este repo |
 
 ## Arquitectura y entrenamiento
 
-La model card de este paquete no aporta detalles de la arquitectura interna del modelo base `amazon/chronos-2` (parámetros, número de capas, mecanismo de atención o tipo de transformer, datos de entrenamiento, número de tokens ni proceso de ajuste como RLHF o DPO). Todos esos datos constan como no disponibles en la información proporcionada. El paquete de Xylolabs es una conversión cuantizada a int8 del modelo base, identificada con el commit `915ec4364a8c`, con un tamaño resultante de 121 MB y orientada al Apple Neural Engine.
+La informacion proporcionada no detalla la arquitectura interna de chronos-2-CoreML: se describe unicamente como una conversion a Core ML en int8 del checkpoint `915ec4364a8c` (121 MB) de amazon/chronos-2, ejecutable en el Apple Neural Engine. La model card identifica el modelo original como un modelo foundation de series temporales capaz de pronosticar zero-shot, admitiendo hasta 8 series relacionadas por llamada, covariables futuras conocidas (precios, festivos) y un horizonte de 1.024 pasos.
 
-Sobre el proceso de conversión, la model card documenta que el paquete mantiene una precisión muy cercana al original en FP32 sobre los mismos pronósticos: ligeras variaciones en quantile loss y MASE (del orden de ±0,2 % en el conjunto de pruebas de GIFT-Eval), con intervalos de confianza del 95 % detallados por conjunto en `BENCHMARKS.md`. La ejecución en Neural Engine varía en función de la combinación de historia, número de pasos y número de series, y Core ML compila cada combinación nueva una sola vez (entre 2 y 8 segundos).
+El proceso de cuantizacion int8 introduce diferencias minimas frente al original en FP32: sobre 2.670 pronosticos de 14 conjuntos de GIFT-Eval, la perdida de cuantiles aumenta un +0,19% (IC95% [+0,09%, +0,26%]) y el MASE mejora un -0,15% (IC95% [-0,24%, -0,07%]). No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Pronóstico de series temporales sin entrenamiento específico sobre los datos del usuario.
-- Predicción de hasta 8 series relacionadas en una sola llamada.
-- Soporte de valores futuros conocidos (por ejemplo, precios planeados o festivos).
-- Horizontes de hasta 1.024 pasos hacia adelante.
-- Devolución de cuantiles: `forecast.py` imprime los cuantiles 10 %, 50 % y 90 %; la API Python `Chronos2()(series, steps)` devuelve los 21 cuantiles de 1 % a 99 %.
-- Gestión de valores ausentes: una celda vacía se interpreta como valor faltante.
-- Ejecución en Apple Neural Engine, CPU y GPU dentro del ecosistema Core ML.
-- No dispone de capacidades de texto, visión, audio, tool calling ni agentes (no aplica a este modelo).
-- Capacidades multilingües: no disponible (modelo numérico).
+- Pronostico de series temporales zero-shot sin reentrenamiento sobre la serie objetivo.
+- Prediccion conjunta de hasta 8 series relacionadas en una sola llamada.
+- Soporte de valores futuros conocidos (covariables): precios, festivos u otras columnas auxiliares.
+- Horizonte de prediccion de hasta 1.024 pasos hacia adelante.
+- Salida probabilistica: 21 cuantiles del 1% al 99% (la CLI imprime 10%, 50% y 90%).
+- Manejo de valores ausentes (celdas vacias) en los datos de entrada.
+- Historia de hasta 8.192 puntos para una serie y 7.168 con varias series; recomienda usar solo los ultimos 2.048 puntos para mayor rapidez.
+- Ejecucion en Apple Neural Engine, CPU o GPU mediante Core ML, con compilacion cacheada por combinacion de historia, pasos y numero de series.
+- No soporta generacion de texto, codigo, vision ni tool calling: es un modelo especializado en forecasting.
 
 ## Casos de uso
 
-- **Previsión de ventas en comercio electrónico**: usar `forecast.py sales.csv 30` para proyectar las próximas 30 filas de un CSV de ventas, obteniendo cuantiles 10/50/90 para planificar stock con bandas de incertidumbre. El modelo aprovecha hasta 8 series relacionadas a la vez (por ejemplo, ventas por tienda o categoría).
-- **Planificación de producción y logística**: predecir demanda agregada a horizonte de hasta 1.024 pasos usando columnas auxiliares como precios futuros o días festivos conocidos, gracias al soporte de valores futuros conocidos.
-- **Monitorización de métricas de infraestructura**: alimentar series de latencia, uso de CPU o tráfico con hasta 8.192 puntos de historia para anticipar picos y disparar alertas a partir de los cuantiles altos (90 % o 95 %).
-- **Predicción de consumo energético**: usar las 7 series de ETT mencionadas en la model card y horizontes de 720 pasos para prever consumo horario, un caso validado en las pruebas publicadas de GIFT-Eval.
-- **Despliegue local en apps macOS de Apple silicon**: integrar el paquete Core ML directamente en una aplicación macOS 15+ para forecasting en el dispositivo, sin conectividad ni servicios externos, con latencias de 2,0 ms a 236 ms según el caso.
-- **Evaluación rápida de modelos de forecasting por desarrolladores**: descargar repo y script con `hf download Xylolabs/chronos-2-CoreML forecast.py --local-dir .` y comparar predicciones frente a otros modelos sobre un CSV propio con series ordenadas y espaciadas de forma uniforme.
-- **Análisis financiero en el dispositivo**: usar series de precios históricos junto a valores futuros conocidos (por ejemplo, calendario de dividendos o eventos) para proyectar indicadores, con los 21 cuantiles para análisis de riesgo.
+- Prediccion de ventas y demanda en comercio minorista: se cargaria un CSV con el historico de ventas y variables como promociones o festivos, y el modelo devolveria cuantiles de demanda a 30 dias para planificacion de stock.
+- Pronostico de series financieras en puesto de trabajo local: los precios conocidos y calendarios se pasarian como covariables futuras para obtener intervalos de prediccion sin enviar datos sensibles a la nube.
+- Monitorizacion de telemetria y metricas de sistemas: con hasta 8 series relacionadas por llamada (CPU, memoria, latencia por servicio) el modelo prodria anticipar saturaciones a corto plazo en un Mac.
+- Planificacion energetica y consumo: series horarias de consumo con hasta 720 pasos (30 dias horarios) de horizonte, util para dimensionar cargas o detectar picos.
+- Analisis de datos en cuadernos locales de macOS: integracion mediante la clase `Chronos2()(series, steps)` para generar 21 cuantiles en experimentos o informes sin dependencias de red.
+- Prototipado de pipelines de IA en el borde (edge): al ejecutarse en el Neural Engine de un M4 con latencias de 2-4 ms por llamada, es adecuado para pruebas de sistemas embebidos en hardware Apple antes de pasar a produccion.
+- Comparacion de modelos de forecasting en evaluacion local: permite reproducir conjuntos de GIFT-Eval en Apple Silicon con los mismos datos y cuantiles, aprovechando la ejecucion rapida.
 
 ## Benchmarks y rendimiento
 
-Precisión frente al original en FP32 (menor es mejor; intervalo de confianza del 95 %):
+Diferencia de precision frente al original en FP32 (menor es mejor), segun la model card y con intervalos de confianza al 95%:
 
-| Test | Pronósticos | Quantile loss | MASE |
+| Prueba | Pronosticos | Perdida de cuantiles | MASE |
 |---|---:|---:|---:|
-| 14 conjuntos, hasta 2.048 puntos de historia | 2.670 | +0,19 % [+0,09 %, +0,26 %] | -0,15 % [-0,24 %, -0,07 %] |
-| 14 conjuntos, hasta 8.192 puntos de historia | 2.670 | +0,20 % [+0,10 %, +0,27 %] | -0,15 % [-0,25 %, -0,07 %] |
-| ETT, 7 series en una llamada | 280 | -0,10 % [-0,19 %, -0,00 %] | -0,06 % [-0,13 %, +0,01 %] |
-| 5 conjuntos horarios, 720 pasos | 162 | +0,10 % [-0,01 %, +0,22 %] | +0,13 % [+0,06 %, +0,20 %] |
-| ETT, 7 series en una llamada, 720 pasos | 42 | +0,02 % [-0,05 %, +0,09 %] | +0,11 % [+0,03 %, +0,20 %] |
+| 14 conjuntos GIFT-Eval, hasta 2.048 puntos de historia | 2.670 | +0,19% [+0,09%, +0,26%] | -0,15% [-0,24%, -0,07%] |
+| 14 conjuntos GIFT-Eval, hasta 8.192 puntos de historia | 2.670 | +0,20% [+0,10%, +0,27%] | -0,15% [-0,25%, -0,07%] |
+| ETT, 7 series en una llamada | 280 | -0,10% [-0,19%, -0,00%] | -0,06% [-0,13%, +0,01%] |
+| 5 conjuntos horarios, 720 pasos de horizonte | 162 | +0,10% [-0,01%, +0,22%] | +0,13% [+0,06%, +0,20%] |
 
-Velocidad (mediana por llamada en Apple M4):
+Tiempos medianos por llamada en Apple M4:
 
 | Llamada | Neural Engine | CPU | GPU |
 |---|---:|---:|---:|
@@ -72,38 +71,43 @@ Velocidad (mediana por llamada en Apple M4):
 | 7 series, 2.048 puntos, 48 pasos | 36 ms | 96 ms | 187 ms |
 | 7 series, 7.168 puntos, 720 pasos | 236 ms | 461 ms | 667 ms |
 
-Los conjuntos de pruebas proceden de GIFT-Eval y se ejecutaron en el Neural Engine de un Apple M4. El desglose por conjunto está en `BENCHMARKS.md` del repositorio.
+Segun la model card, chronos-3-base-CoreML obtiene un 8% menos de perdida de cuantiles en los 14 conjuntos GIFT-Eval con 2.048 puntos de historia, pero tarda unas seis veces mas.
 
 ## Requisitos de hardware
 
-- Hardware mínimo: Apple silicon con macOS 15 o posterior (requisito documentado para Core ML y Neural Engine).
-- Tamaño del paquete: 121 MB en int8; el repositorio completo ocupa 0,1 GB.
-- VRAM/memoria: no se especifica un requisito de memoria; al ejecutarse en Apple silicon comparte memoria unificada con el sistema.
-- Aceleración: Neural Engine (opción más rápida según las tablas), CPU y GPU.
-- No aplica a GPU NVIDIA como A100, H100 o RTX 4090: el paquete está en formato Core ML y no hay indicación de compatibilidad con CUDA.
-- Tiempos de arranque: la primera puesta en marcha tarda 6 segundos por compilación de Core ML; las siguientes, 0,4 segundos. Cada combinación nueva de historia, pasos y número de series se compila una vez, en 2 a 8 segundos.
-- Despliegue: mediante `coremltools` y el script `forecast.py` (instalación con `pip install -U coremltools numpy huggingface_hub`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que son herramientas para modelos de lenguaje y no aplican a este formato.
+- Ejecucion nativa en Apple Silicon (macOS 15 o superior); tamano del repo 0,1 GB (pesos int8 de 121 MB en el original).
+- Unidades de ejecucion: Apple Neural Engine (recomendado, el mas rapido), CPU o GPU via Core ML.
+- VRAM/memoria unificada estimada: no disponible de forma explicita; por el tamano del modelo (121 MB de pesos) cabe holgadamente en cualquier Mac con Apple Silicon.
+- No es compatible con GPU CUDA (A100, H100, RTX 4090) ni con despliegues vLLM, llama.cpp, Ollama o TGI.
+- Latencia medida en Apple M4: 2,0 ms (Neural Engine) para 1 serie de 512 puntos y 48 pasos; 236 ms para 7 series de 7.168 puntos y 720 pasos.
+- Sobrecoste de compilacion: primera ejecucion de 6 segundos; ejecuciones posteriores de 0,4 segundos por combinacion de historia, pasos y numero de series (compilaciones de 2 a 8 segundos por combinacion nueva).
+- Throughput: no disponible como cifra explicita de predicciones por segundo; se deduce de los tiempos medianos por llamada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos en la información proporcionada sobre modelos alternativos de forecasting en Core ML o aplicaciones equivalentes. El único punto de comparación documentado es el modelo base `amazon/chronos-2` en FP32, frente al cual este paquete presenta las variaciones de precisión de la tabla anterior.
+| Modelo | Formato y cuantizacion | Historia maxima | Horizonte | Precision relativa | Licencia | Hardware |
+|---|---|---|---|---|---|---|
+| Xylolabs chronos-2-CoreML (este) | Core ML int8 | 8.192 puntos (7.168 con varias series) | 1.024 pasos | Referencia frente a FP32: +0,19% perdida de cuantiles | Apache-2.0 | Apple Silicon (Neural Engine, CPU, GPU) |
+| amazon/chronos-2 (original) | Pesos originales (FP32, 121 MB) | No disponible en la informacion | No disponible en la informacion | Linea base FP32 | Apache-2.0 | No disponible en la informacion |
+| Xylolabs chronos-3-base-CoreML | Core ML | No disponible en la informacion | No disponible en la informacion | 8% menos de perdida de cuantiles en 14 conjuntos GIFT-Eval; unas 6x mas lento | No disponible en la informacion | Apple Silicon |
 
 ## Limitaciones y advertencias
 
-- Las filas del CSV deben estar en orden y estar espaciadas de forma uniforme en el tiempo; no se admiten series irregulares.
-- Tope de contexto: hasta 8.192 puntos de historia, reducido a 7.168 cuando se procesan varias series.
-- Límite de 8 series relacionadas por llamada y de 1.024 pasos de horizonte hacia adelante.
-- La compilación de Core ML añade latencia a cada combinación nueva de parámetros (de 2 a 8 segundos); conviene fijar las configuraciones antes de medir latencias en producción.
-- La cuantización int8 introduce pequeños cambios de precisión frente al FP32 (hasta +0,20 % de quantile loss en las pruebas publicadas); para aplicaciones sensibles conviene validar sobre datos propios.
-- No se documentan sesgos de datos ni comportamiento en idiomas (es un modelo numérico).
-- Licencia Apache-2.0 con ficheros `LICENSE` y `NOTICE`: se debe revisar el `NOTICE` para cumplir los requisitos de atribución.
-- Riesgo de alucinación: no aplica en el sentido de texto generativo, pero como cualquier modelo de forecasting, sus predicciones son probabilísticas y no deben usarse como aseguramiento de resultados sin validación.
-- Que el modelo no entrene sobre los datos no garantiza generalización a series con patrones muy distintos de los de los conjuntos de GIFT-Eval.
+- Modelo especializado exclusivamente en forecasting de series temporales: no genera texto, codigo ni responde a instrucciones.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no es directamente aplicable a la generacion de texto, pero los pronosticos pueden desviarse; conviene usar los intervalos de cuantiles (21 cuantiles del 1% al 99%) para cuantificar la incertidumbre.
+- Requisitos de los datos: las filas deben estar ordenadas y espaciadas de forma uniforme en el tiempo; las celdas vacias se tratan como valores ausentes.
+- Historia maxima limitada a 8.192 puntos (7.168 con varias series); las series mas largas requieren truncado.
+- Requiere Apple Silicon con macOS 15 o posterior; no funciona en CUDA ni en entornos Linux/Windows.
+- Licencia Apache-2.0: permite uso comercial con atribucion y manteniendo el aviso de licencia y el fichero NOTICE.
+- La primera ejecucion por combinacion de parametros tiene sobrecoste de compilacion (2 a 8 segundos por combinacion nueva), a considerar en servicios con muchas configuraciones distintas.
+- No se han publicado datos de sesgo, datos de entrenamiento ni evaluaciones fuera de los conjuntos mencionados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/chronos-2-CoreML
-- Modelo base: https://huggingface.co/amazon/chronos-2
-- Repositorio del autor (referenciado en la model card para los assets): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: `BENCHMARKS.md` en el repositorio del modelo
-- Licencia: `LICENSE` y `NOTICE` en el repositorio del modelo
+- https://huggingface.co/Xylolabs/chronos-2-CoreML
+- https://huggingface.co/amazon/chronos-2
+- https://modelzoo.xylolabs.com/m/chronos-2-coreml/
+- https://huggingface.co/Xylolabs/chronos-3-base-CoreML
+- https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
+- https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup-dark.svg

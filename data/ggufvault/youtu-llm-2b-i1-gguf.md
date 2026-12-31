@@ -2,56 +2,62 @@
 
 ## Resumen
 
-Youtu-LLM-2B-i1-GGUF es una cuantización en formato GGUF del modelo Youtu-LLM-2B, desarrollado por Tencent y distribuido por el usuario ggufvault. Se trata de un modelo de generación de texto conversacional de 1.961.560.064 parámetros (aproximadamente 1,96B), orientado a despliegue local mediante llama.cpp, Ollama, LM Studio, Jan y Open WebUI. La cuantización emplea el método iMatrix (perfiles "i1") con cuantizaciones no lineales compactas IQ4_NL, IQ4_XS e IQ3_M, manteniendo tensores críticos de salida y embeddings en Q8_0 para preservar calidad.
+Youtu-LLM-2B-i1-GGUF es una colección de cuantizaciones GGUF del modelo base tencent/Youtu-LLM-2B, publicada por el usuario ggufvault el 27 de diciembre de 2026. El modelo original lo desarrolla Tencent y cuenta con 1.961.560.064 parámetros (1,96B) en arquitectura YoutuForCausalLM, con una ventana de contexto máxima de 131.072 tokens. Esta variante está pensada para ejecución local en llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
 
-El problema que resuelve es ofrecer una versión ligera del modelo base capaz de ejecutarse en hardware modesto manteniendo una ventana de contexto de 131.072 tokens (128K) y capacidades de razonamiento, generación de código y uso de herramientas. Es relevante para desarrolladores que necesitan modelos pequeños con contexto largo y soporte de tool calling local, ya que el modelo original muestra resultados competitivos frente a alternativas de tamaño similar como Qwen3-1.7B o SmolLM3-3B.
+La relevancia de esta ficha radica en que permite desplegar un modelo conversacional de casi 2B parámetros con capacidades destacadas en código (HumanEval 95,9% en el modelo base), matemáticas (MATH-500 93,7%, AIME 24 65,4%) y agentes (SWE-Bench-Verified 17,7%, GAIA 33,9%) en hardware de consumo. Las cuantizaciones incluidas son de tipo no lineal compacto (IQ4_NL, IQ4_XS, IQ3_M) generadas con imatrix y protección de tensores de salida y embedding en Q8_0.
 
-La arquitectura declarada es YoutuForCausalLM, con plantilla de chat Jinja2 embebida compatible con llama.cpp (`--jinja`). La licencia es "other", sin detalle adicional en la información disponible.
+El repositorio ocupa 3,5 GB e incluye tres niveles de cuantización; las cuantizaciones estáticas estándar K-Quants (Q8_0, Q6_K, Q5_K_M, Q4_K_M) se distribuyen por separado en ggufvault/Youtu-LLM-2B-GGUF.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | YoutuForCausalLM (transformer, causal LM) |
-| Parametros totales | 1.961.560.064 (~1,96B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ3_M (iMatrix / i1); cuantizaciones K standard (Q8_0, Q6_K, Q5_K_M, Q4_K_M) en repositorio separado |
-| Idiomas soportados | No disponible |
+| Arquitectura | YoutuForCausalLM (transformer causal) |
+| Parámetros totales | 1.961.560.064 (1,96B) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantización | IQ4_NL, IQ4_XS, IQ3_M (i1-GGUF con imatrix; K-Quants estándar en repo separado) |
+| Idiomas soportados | no disponibles |
 | Licencia | other |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (cuantizado); modelo base en safetensors |
+| Modelo base | tencent/Youtu-LLM-2B (linaje: tencent/Youtu-LLM-2B-Base) |
+| Método de cuantización | IQ* no lineal con protección Q8_0 en tensores de salida y embedding |
+| Perfil de cuantización | Tensor-protegido (sota_protect, corpus de referencia bartowski_v6) |
+| Parámetros de generación por defecto | temperature=1.0, top_p=0.95, top_k=20 |
+| Token de parada | `<|end_of_text|>` |
+| Plantilla de chat | Jinja2 embebida en el GGUF (4.125 caracteres, compatible con --jinja) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es tencent/Youtu-LLM-2B, derivado de tencent/Youtu-LLM-2B-Base. La arquitectura se identifica como YoutuForCausalLM, un transformer causal estándar de decodificación; no hay información disponible sobre número de capas, dimensión de oculto, mecanismos de atención empleados ni uso de técnicas híbridas. Tampoco se han publicado en la información proporcionada datos sobre el número de tokens de entrenamiento, composición del dataset, ni si hubo fases de RLHF o DPO.
+El modelo base utiliza la arquitectura YoutuForCausalLM, un transformer causal de tipo decoder-only con 1,96B de parámetros densos. No se dispone de información detallada sobre el número de capas, dimensiones de atención, tipo de atención o datos de entrenamiento (número de tokens, composición del corpus, uso de RLHF o DPO) en la información proporcionada. El repositorio no confirma si se emplea alguna innovación técnica como decodificación especulativa, atención lineal o modo de razonamiento.
 
-La cuantización i1-GGUF se generó con llama.cpp sobre el modelo base, aplicando cuantización iMatrix con protección de tensores de salida y embeddings en Q8_0 y un perfil de protección `sota_protect`. El corpus de calibración es `bartowski_v6` (GGUFVault v6 Hybrid: chat + tool + code + CoT), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Este mix estratificado busca preservar calidad en conversación multi-turno, tool calling, razonamiento matemático y código. La plantilla de chat Jinja2 se copió del modelo base (4.125 caracteres, lista para `--jinja`), con token de parada `<|end_of_text|>`.
+Las cuantizaciones de esta ficha se generaron con llama.cpp empleando imatrix y un corpus de calibración denominado bartowski_v6 (GGUFVault v6 Hybrid, con mezcla de chat, tool calling, código y cadena de pensamiento). La composición del dataset de calibración incluye `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` y `iamtarun/python_code_instructions_18k_alpaca`. Se aplica protección de tensores de salida y embedding en Q8_0 y un perfil `sota_protect` con referencia bartowski_v6. No hay información sobre si el modelo base usó RLHF, DPO o entrenamiento específico de agentes.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y otros idiomas no especificados (idiomas no disponibles).
-- Razonamiento de sentido común y conocimiento general (MMLU-Redux, MMLU-Pro).
-- Seguimiento de instrucciones complejas (IFEval, DROP, MUSR).
-- Razonamiento matemático y STEM (MATH-500, AIME 24/25, GPQA-Diamond, BBH).
-- Generación de código y resolución de tareas de programación (HumanEval, HumanEval+, MBPP, MBPP+, LiveCodeBench v6).
-- Investigación profunda y tareas agénticas (GAIA, xbench).
-- Soporte de tool calling y function calling (BFCL V3, τ²-Bench) mediante la plantilla de chat embebida compatible con llama.cpp.
-- Capacidades de razonamiento multi-paso y uso de agentes.
-- El modelo base incluye configuración de muestreo por defecto: temperature=1.0, top_p=0.95, top_k=20.
+- Generación de texto conversacional multi-turno con plantilla Jinja2 embebida.
+- Razonamiento matemático avanzado: MATH-500 93,7%, AIME 24 65,4%, AIME 25 49,8% en el modelo base.
+- Generación de código: HumanEval 95,9%, HumanEval+ 89,0%, MBPP 85,0%, LiveCodeBench v6 43,7%.
+- Tool calling y function calling: BFCL V3 58,0%, τ²-Bench 15,0%.
+- Capacidades de agentes y razonamiento multi-paso: SWE-Bench-Verified 17,7%, GAIA 33,9%, xbench 19,5%, EnConda-Bench 21,5%.
+- Razonamiento de sentido común y conocimiento: MMLU-Redux 75,8%, MMLU-Pro 61,6%, BBH 77,5%, DROP 86,7%, MUSR 57,4%.
+- Seguimiento de instrucciones: IFEval 81,2%.
+- Capacidades multilingües: no disponibles (el repositorio no lista idiomas soportados).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en escritorio: ejecutable con Ollama o LM Studio sobre un modelo cuantizado IQ4_NL de aproximadamente 1,96B parámetros, con contexto de 128K tokens para mantener conversaciones extensas y documentación de referencia en memoria.
-- Agente de uso de herramientas en pipelines locales: la plantilla Jinja2 soporta mensajes de sistema, usuario, herramienta y resultados de herramienta, lo que permite implementar function calling en flujos de automatización sin depender de la nube.
-- Generación de código en entornos de desarrollo con restricciones de datos: el modelo obtiene HumanEval 95,9% y HumanEval+ 89,0% según cifras del modelo base, adecuado para autocompletado y generación de fragmentos en un portátil o estación de trabajo con GPU consumer.
-- Asistente de razonamiento matemático: con MATH-500 93,7% y AIME 2024 65,4% en el modelo base, puede emplearse para tutoría en problemas de competición o verificación de pasos intermedios en pipelines de datos.
-- Investigación y recuperación de información en local: con contexto de 128K tokens y resultados GAIA 33,9% / xbench 19,5% en el modelo base, sirve para resumir y extraer información de documentos extensos sin salir del entorno local.
-- Automatización de atención al cliente en una intranet: el modelo puede gestionar conversaciones multi-turno y llamar a APIs internas de pedidos o tickets mediante tool calling, desplegado con llama-server en un contenedor con acceso a red local.
-- Prototipado rápido de agentes de investigación profunda: con SWE-Bench-Verified 17,7% y τ²-Bench 15,0% en el modelo base, es válido para prototipos de agentes de bajo coste antes de pasar a modelos mayores.
+- Asistente de código en local: con HumanEval 95,9% y HumanEval+ 89,0% en el modelo base, puede integrarse en editores o pipelines de CI/CD para generación y revisión de código sin salida a la nube, ejecutando la cuantización IQ4_XS en GPU de consumo.
+- Agente de resolución de incidencias sobre repositorios: SWE-Bench-Verified 17,7% y EnConda-Bench 21,5% lo sitúan por encima de Qwen3-4B y SmolLM3-3B en tareas de parcheo de código; adecuado para prototipos de agentes autónomos con tool calling (BFCL V3 58,0%).
+- Atención al cliente con contexto largo: la ventana de 131.072 tokens permite mantener historiales extensos de conversación multi-turno en una única sesión, útil para soporte técnico con documentación adjunta.
+- Búsqueda y síntesis multi-paso (deep research): GAIA 33,9% y xbench 19,5% superan a Qwen3-4B en esta categoría; puede emplearse como planificador de consultas y agregador de resultados en pipelines con herramientas externas.
+- Tutoría de matemáticas y STEM: MATH-500 93,7% y AIME 24 65,4% lo hacen adecuado para resolución guiada de problemas de competición y explicación paso a paso, con la cuantización IQ4_NL para máxima fidelidad.
+- Despliegue en estaciones de trabajo sin GPU dedicada: las cuantizaciones IQ4_XS e IQ3_M permiten ejecutar el modelo en CPU con llama.cpp u Ollama, habilitando asistentes de texto y código en portátiles con 8-16 GB de RAM.
+- Generación de documentación técnica y resúmenes largos: con 128K de contexto y DROP 86,7%, puede resumir contratos, informes o documentación extensa troceada en un solo prompt.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible para la versión cuantizada i1-GGUF. Las cifras siguientes corresponden al modelo base tencent/Youtu-LLM-2B antes de la cuantización, copiadas de la model card del autor de la cuantización:
+Los datos siguientes corresponden al modelo base tencent/Youtu-LLM-2B (antes de cuantizar), según la model card del repositorio:
 
 | Benchmark | DeepSeek-R1-Distill-Qwen-1.5B | Qwen3-1.7B | SmolLM3-3B | Qwen3-4B | DeepSeek-R1-Distill-Llama-8B | Youtu-LLM-2B |
 |---|---|---|---|---|---|---|
@@ -80,46 +86,48 @@ No se han publicado resultados de benchmarks en la información disponible para 
 | BFCL V3 | 55,5% | 31,5% | 61,7% | 58,0% |
 | τ²-Bench | 2,6% | 9,7% | 10,9% | 15,0% |
 
+No se han publicado resultados de benchmarks específicos de las cuantizaciones GGUF de este repositorio en la información disponible. Los valores anteriores corresponden al modelo base sin cuantizar; la degradación introducida por IQ4_NL, IQ4_XS e IQ3_M no se documenta.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (cifras aproximadas para 1,96B parámetros): IQ3_M ~1,0-1,2 GB; IQ4_XS ~1,3-1,5 GB; IQ4_NL ~1,5-1,8 GB incluyendo overhead de contexto y KV cache. El tamaño del repositorio completo es de 3,5 GB, que incluye todas las variantes.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar las variantes IQ3_M o IQ4_XS con contexto moderado; para contexto de 128K completo se recomienda una GPU con 8-12 GB (RTX 3060 12 GB, RTX 4070) o superior. El modelo también puede ejecutarse por completo en CPU con llama.cpp.
-- Cabe en GPU consumer: sí, en RTX 3050 8 GB, RTX 4060 8 GB, RTX 4070 12 GB, así como en Apple Silicon con 8 GB unificados o más.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, Jan, Open WebUI. El repositorio indica endpoints compatibles y plantilla Jinja2 lista para `--jinja`.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada para inferencia (modelo de 1,96B en GGUF): el repositorio completo ocupa 3,5 GB; las cuantizaciones IQ4_NL e IQ4_XS caben holgadamente en tarjetas con 4 GB de VRAM (con overhead de contexto para 128K tokens, que incrementa el consumo de KV cache de forma notable).
+- IQ3_M: apto para GPU con 3 GB de VRAM o ejecución mixta CPU/GPU; también viable en CPU con llama.cpp.
+- Contexto de 131.072 tokens: la KV cache puede consumir varios GB adicionales en función del tipo de cache (F16, Q8_0, Q4_0); se recomienda activar cuantización de la KV cache en llama.cpp para contextos muy extensos.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090, A100 y H100; las tarjetas de gama alta permiten contexto completo en VRAM, mientras que las consumer de gama media se beneficiarán de offloading parcial o cuadruplicación de la KV cache.
+- Ejecución en consumer GPU: sí, en cualquier GPU con 4 GB o más de VRAM; también en CPU en portátiles con 8-16 GB de RAM usando IQ4_XS o IQ3_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI (todos compatibles con GGUF), además de `transformers` para el modelo base en safetensors.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Nota: la plantilla Jinja2 embebida requiere activar `--jinja` en llama.cpp para el formato de chat correcto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado (modelo base) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Youtu-LLM-2B (este repo, GGUF iMatrix) | 1,96B | 128K | HumanEval 95,9%, DROP 86,7%, τ²-Bench 15,0% | other | Hugging Face (ggufvault) |
-| Qwen3-1.7B | 1,7B | no disponible | MMLU-Redux 74,1%, BFCL V3 55,5% | no disponible | Hugging Face (Qwen) |
-| SmolLM3-3B | 3B (aprox.) | no disponible | MHATH-500 91,8%, BBH 76,3% | no disponible | Hugging Face (HuggingFaceTB) |
-| Qwen3-4B | 4B | no disponible | MMLU-Pro 69,1%, HumanEval 95,4% | no disponible | Hugging Face (Qwen) |
-| DeepSeek-R1-Distill-Llama-8B | 8B | no disponible | MATH-500 90,8%, MMLU-Redux 78,1% | no disponible | Hugging Face (deepseek-ai) |
+| Modelo | Parámetros | Contexto | HumanEval | MATH-500 | SWE-Bench-Verified | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Youtu-LLM-2B (base) | 1,96B | 128K | 95,9% | 93,7% | 17,7% | other | Hugging Face |
+| Qwen3-1.7B | 1,7B | no disponible | 84,8% | 89,8% | 0,6% | no disponible | Hugging Face |
+| SmolLM3-3B | 3B | no disponible | 79,9% | 91,8% | 7,2% | no disponible | Hugging Face |
+| Qwen3-4B | 4B | no disponible | 95,4% | 95,0% | 5,7% | no disponible | Hugging Face |
 
-La comparativa muestra que Youtu-LLM-2B, con menos de la mitad de parámetros que Qwen3-4B, supera a este último en DROP (86,7% frente a 82,9%), HumanEval (95,9% frente a 95,4%), HumanEval+ (89,0% frente a 87,8%), GAIA (33,9% frente a 25,5%), SWE-Bench-Verified (17,7% frente a 5,7%), EnConda-Bench (21,5% frente a 16,1%) y τ²-Bench (15,0% frente a 10,9%), mientras queda por debajo en MMLU-Pro y parte de STEM. Los datos de contexto y licencia de los modelos comparados no estaban en la información disponible.
+Youtu-LLM-2B destaca sobre Qwen3-4B, SmolLM3-3B y Qwen3-1.7B en tareas de agentes y código (SWE-Bench-Verified, GAIA, EnConda-Bench, τ²-Bench) pese a tener menos parámetros que Qwen3-4B y SmolLM3-3B. En cambio, queda por debajo de Qwen3-4B en raciocinio general y matemáticas (MMLU-Pro 61,6% vs 69,1%; MATH-500 93,7% vs 95,0%; AIME 24 65,4% vs 73,3%). Esta ficha corresponde a una cuantización GGUF del modelo base; las licencias y contextos de los modelos comparables no están confirmados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia "other" no especifica condiciones de uso comercial; es imprescindible consultar la licencia del modelo base tencent/Youtu-LLM-2B antes de cualquier despliegue en producción.
-- Las cifras de benchmarks publicadas corresponden al modelo base sin cuantizar; la cuantización IQ3_M e IQ4_XS puede degradar ligeramente el rendimiento real, especialmente en tareas de razonamiento matemático y código.
-- Existe riesgo de alucinación inherente a los modelos de 2B parámetros; no se han publicado evaluaciones de calibración ni tasas de alucinación específicas para este modelo.
-- La lista de idiomas soportados no está disponible; el modelo conversacional puede no cubrir adecuadamente idiomas distintos del inglés.
-- La ventana de 128K tokens es la declarada para el modelo base; el rendimiento real en longitudes extremas y el KV cache necesario pueden limitar su uso práctico en GPUs de 4-8 GB.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: es una cuantización reciente sin validación de la comunidad publicada.
-- La plantilla Jinja2 tiene 4.125 caracteres y requiere `--jinja` en llama.cpp; utilidades antiguas de llama.cpp pueden no parsear correctamente la plantilla.
-- La cuantización iMatrix ha sido calibrada con un corpus en inglés (OpenHermes-2.5, GSM8K, Python Code Instructions), lo que puede introducir sesgo hacia ese dominio y lengua.
+- Licencia "other": no se especifican los términos de uso comercial en el repositorio; es imprescindible consultar la licencia del modelo base tencent/Youtu-LLM-2B antes de su explotación en producción.
+- No se han documentado los idiomas soportados; no asumir capacidades multilingües sin validación previa.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no cuantificado; como todo modelo de 2B, cabe esperar alucinaciones en tareas factuales, especialmente con cuantizaciones agresivas (IQ3_M).
+- No hay benchmarks de las cuantizaciones IQ4_NL, IQ4_XS e IQ3_M; la degradación respecto al modelo base no está medida y puede afectar de forma no uniforme a código, matemáticas y tool calling.
+- El contexto de 131.072 tokens requiere configurar la KV cache adecuadamente; un fallo de configuración puede degradar la calidad o exceder la VRAM.
+- La plantilla de chat depende de `--jinja` en llama.cpp; runtimes que no la soporten pueden producir respuestas mal formateadas.
+- La model card del repositorio está mayormente en inglés y no detalla condiciones específicas de redistribución o uso comercial de la cuantización.
+- El repositorio no tiene "likes" ni validación de la comunidad (0 likes en la fecha de consulta), por lo que conviene verificar la calidad de la cuantización antes de emplearla en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ggufvault/Youtu-LLM-2B-i1-GGUF
+- Hugging Face (esta cuantización): https://huggingface.co/ggufvault/Youtu-LLM-2B-i1-GGUF
 - Modelo base: https://huggingface.co/tencent/Youtu-LLM-2B
-- Modelo base (upstream): https://huggingface.co/tencent/Youtu-LLM-2B-Base
-- Cuantizaciones K standard: https://huggingface.co/ggufvault/Youtu-LLM-2B-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset de calibración OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
-- Dataset de calibración GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset de calibración Python Code Instructions: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca
-- Los resultados de búsqueda web proporcionados (vídeos de YouTube sobre "Check Clearing") no guardan relación con este modelo y se descartan como fuentes.
+- Linaje del modelo base: https://huggingface.co/tencent/Youtu-LLM-2B-Base
+- Cuantizaciones K-Quants estándar: https://huggingface.co/ggufvault/Youtu-LLM-2B-GGUF
+- Perfil del autor: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Datasets de calibración mencionados: `teknium/OpenHermes-2.5`, `openai/gsm8k`, `iamtarun/python_code_instructions_18k_alpaca` (disponibles en Hugging Face)

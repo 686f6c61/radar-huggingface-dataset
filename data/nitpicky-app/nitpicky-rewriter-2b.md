@@ -2,94 +2,115 @@
 
 ## Resumen
 
-Nitpicky rewriter 2B es un modelo de reescritura de texto en inglés, afinado a partir de Qwen/Qwen3.5-2B (licencia Apache 2.0) por el proyecto nitpicky-app. Su propósito es reescribir un pasaje cuando el usuario lo solicita, conservando la voz y el estilo del autor original, y se distribuye como GGUF de 8 bits (2,0 GB) para ejecutarse localmente con llama.cpp. Es el rewriter por defecto de las aplicaciones de Nitpicky, un corrector gramatical gratuito y de código abierto para Windows, Chrome y Edge.
+Nitpicky Rewriter 2B es un modelo de reescritura de texto afinado a partir de Qwen/Qwen3.5-2B y publicado por nitpicky-app. Su tarea es reescribir un fragmento para que se lea con mayor claridad manteniendo la voz y el estilo del autor original, sin introducir cambios de significado. Se distribuye como un único archivo GGUF de 2,0 GB en cuantización de 8 bits, ejecutable con llama.cpp sobre CPU, y es el reescriptor por defecto de la aplicación Nitpicky.
 
-El modelo tiene 1.881.825.088 parámetros en los metadatos del Hub y está pensado para un caso de uso acotado: edición de texto asistida dentro de una aplicación de escritura, con verificación posterior mediante comprobaciones heurísticas (nombres propios, números, negaciones, afirmaciones añadidas y frases típicas de IA). Es relevante porque muestra un patrón de despliegue muy concreto: un modelo pequeño cuantizado, integrado en una app de escritorio, con prompts y reintentos versionados en el propio repositorio de la aplicación.
+El modelo cuenta con 1.881.825.088 parámetros según los metadatos del Hub y una ventana de contexto no especificada en la información disponible. Su relevancia práctica reside en que la reescritura con preservación de estilo no tiene un benchmark estándar: el autor ha construido una batería propia con comprobaciones automáticas de nombres, números, negación, significado, estilo y frases de IA repetitivas. Según esa evaluación sobre 250 fragmentos de desarrollo, obtiene una tasa de reescritura utilizable del 80,0% (mejor de hasta cuatro intentos) y del 72,8% con un intento y un reintento.
 
-La información publicada es escasa: no hay pipeline declarado, ni contexto, ni datos de cuantizaciones alternativas, ni benchmarks estándar. Los únicos datos de calidad son métricas internas de "usabilidad" y de deriva semántica evaluadas con jueces LLM sobre 250 pasajes de desarrollo.
+Solo reescribe cuando se le pide explícitamente, lo que reduce el riesgo de alterar texto en usos donde la consigna es otra. La licencia es CC-BY-SA-4.0 y el único idioma declarado es el inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tune de Qwen/Qwen3.5-2B; arquitectura base no detallada en la model card) |
-| Parametros totales | 1.881.825.088 (metadatos del Hub) |
-| Parametros activos | no disponible (no se indica si el modelo base es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF de 8 bits (única publicada) |
-| Idiomas soportados | inglés (en) |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | GGUF (repo de 2,0 GB) |
+| Arquitectura | No disponible (derivado de Qwen/Qwen3.5-2B) |
+| Parámetros totales | 1.881.825.088 (según metadatos del Hub) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF de 8 bits (un único archivo de 2,0 GB) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | CC-BY-SA-4.0 |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
+
+Según los metadatos del Hub, el modelo está etiquetado como `endpoints_compatible` y `conversational`, con pipeline `text-generation`.
 
 ## Arquitectura y entrenamiento
 
-No se detalla la arquitectura interna del modelo más allá de que es un fine-tune de Qwen/Qwen3.5-2B. El entrenamiento se hizo en dos fases: primero un ajuste supervisado sobre pasajes procedentes de Project Gutenberg, Wikinews, Tatoeba y Stack Exchange (todos con licencias compatibles salvo la última, CC BY-SA, que condiciona la licencia final de los pesos), con reescrituras objetivo generadas por Smaug-Humanizer (Apache 2.0) y filtradas; después, entrenamiento de preferencias sobre pares de salidas del propio modelo.
+No se ha publicado en la model card la arquitectura interna, el número de capas, el tipo de atención ni la composición del dataset de entrenamiento. El modelo es un ajuste fino (fine-tune) del checkpoint base Qwen/Qwen3.5-2B, del que hereda la arquitectura, y se distribuye únicamente en formato GGUF cuantizado a 8 bits, con un tamaño de repositorio de 2,0 GB.
 
-No se indican número de tokens de entrenamiento, composición exacta del dataset ni si hubo RLHF o DPO explícitos (solo "preference training on pairs of the model's own outputs"). Tampoco se describe ninguna innovación técnica como decodificación especulativa o atención lineal. Lo más destacable del diseño es externo al modelo: la aplicación solicita hasta cuatro versiones y muestra la primera que supera una batería de comprobaciones (nombres, números, negación, afirmaciones añadidas y frases típicas de IA), con reintentos.
+En cuanto al proceso de ajuste, el autor indica que el modelo maestro fue Smaug-Humanizer 12B y que los datos de entrenamiento se filtraron mediante comprobaciones automáticas de nombres, números, negación, significado, estilo y frases de IA repetitivas. El autor reconoce que esas mismas comprobaciones se emplean en la evaluación, por lo que la tasa de utilidad could estar sesgada al alza, y que los fragmentos evaluados también se usaron para elegir entre versiones, de modo que en texto nuevo cabe esperar un rendimiento algo inferior. No se documenta el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Reescritura de texto en inglés: reformula un pasaje manteniendo la voz del autor, a petición explícita.
-- Conversacional: los tags del Hub incluyen `conversational` y `endpoints_compatible`.
-- Procesamiento pasaje a pasaje (no documentos largos).
-- No se documentan capacidades de razonamiento, código, matemáticas, visión, audio, tool calling, function calling ni agentes multi-paso.
-- No se documenta modo de razonamiento ni etiquetas think.
+- Reescritura de pasajes en inglés para mejorar la claridad manteniendo la voz del autor.
+- Preservación de nombres propios, cifras y polaridad (negación) verificada mediante comprobaciones automáticas.
+- Reducción de frases habituales de texto generado por IA, según el conjunto de comprobaciones empleado en el entrenamiento y la evaluación.
+- Comportamiento controlado: solo reescribe cuando se le solicita explícitamente.
+- Formato conversacional (etiqueta `conversational` en el Hub).
+- Ejecución en CPU con llama.cpp.
+- Capacidades de razonamiento, visión, audio, tool calling o uso como agente: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Corrección estilística en el editor de Nitpicky: la app de escritorio descarga el GGUF y lo ejecuta con llama.cpp; el modelo reescribe el pasaje seleccionado y la app valida la salida con sus comprobaciones antes de mostrarla al usuario.
-- Integración en extensiones de navegador (Chrome y Edge): el mismo modelo sirve de rewriter por defecto en el flujo de escritura de correos, formularios o comentarios, con la lógica de prompts y reintentos en `extension/public/writing-tools.js`.
-- Herramientas internas de documentación en inglés: reescritura de párrafos para ajustar tono o claridad manteniendo nombres, cifras y negaciones, gracias a las comprobaciones que acompañan al modelo en la app.
-- Prototipado de asistentes de edición offline: al ser un GGUF de 2,0 GB que corre en local, permite experimentar con reescritura asistida sin enviar texto a servicios externos.
-- Evaluación de pipelines de verificación post-generación: útil como caso de estudio para medir cuánta deriva semántica introduce un rewriter pequeño (6,8%–7,6% según los jueces LLM del autor) y calibrar filtros propios.
-- Base para fine-tunes posteriores en tareas de edición: punto de partida pequeño y con licencia compartida (CC BY-SA 4.0) para experimentos de reescritura en inglés.
+- Edición de originales literarios: el modelo se emplea para pulir prosa de dominio público manteniendo el registro del autor. Los ejemplos de la model card muestran reescrituras de fragmentos de Austen y Doyle donde se corrige la sintaxis sin alterar el vocabulario característico.
+- Limpieza de textos administrativos: en correos y comunicados, simplifica construcciones redundantes ("in the process of reviewing" → "reviewing") sin modificar los datos ni las fechas, gracias a las comprobaciones de nombres y números en las que se ha entrenado.
+- Redacción de mensajes personales: reescribe correos informales para eliminar circunloquios manteniendo el tono cercano y el contenido concreto (invitaciones, agradecimientos).
+- Humanización de borradores generados por LLM: la comprobación específica de frases de IA repetitivas permite usarlo como etapa de postprocesado sobre texto que suene artificial.
+- Ejecución local sin GPU ni conexión: al ser un GGUF de 2,0 GB ejecutable en llama.cpp sobre CPU, encaja en flujos de escritura en entornos sin acelerador, con unos 10,8 segundos por 100 palabras según el autor.
+- Integración en la aplicación Nitpicky y en pipelines editoriales: es el reescriptor por defecto de la app del proyecto, por lo que puede usarse como componente de una cadena con reintentos hasta cuatro intentos para maximizar la tasa de utilidad.
+- Corrección con preservación semántica de alto riesgo: el autor sitúa la tasa de cambio de significado entre 6,8% y 7,6% según el juez, lo que lo hace apto para revisión asistida de textos informativos donde se admite un margen de error moderado con supervisión humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las únicas métricas son internas del autor, medidas sobre 250 pasajes de desarrollo con comprobaciones de la propia aplicación:
+Batería propia sobre 250 fragmentos de desarrollo (2B frente a la variante 4B):
 
-| Metrica | 2B | 4B (modelo hermano) |
-|---|---|---|
-| Usable, hasta cuatro versiones | 80,0% | 82,4% |
-| Usable, una versión y un reintento | 72,8% | 75,6% |
-| Deriva de significado (juez LLM 1; 920 pasajes, una versión) | 6,8% | aproximadamente igual (5,6% en muestra menor) |
-| Deriva de significado (juez LLM 2; misma muestra) | 7,6% | aproximadamente igual (6,6% en muestra menor) |
-| Tamano | 2,0 GB | 4,5 GB |
+| Métrica | 2B | 4B |
+|---|---:|---:|
+| Reescritura utilizable, mejor de hasta cuatro intentos | 80,0% | 82,4% |
+| Reescritura utilizable, un intento y un reintento | 72,8% | 75,6% |
+| Segundos por 100 palabras (CPU) | 10,8 | 44,7 |
+| Tamaño de descarga | 2,0 GB | 4,5 GB |
 
-Los propios autores advierten de que los jueces fueron modelos de lenguaje, no personas, y de que los pasajes sirvieron para elegir el modelo, por lo que cabe esperar resultados algo peores en texto nuevo.
+Retención de significado evaluada por dos jueces automáticos sobre 920 fragmentos (2B); el 4B se evaluó sobre una muestra menor y sin cifra exacta:
+
+| Modelo | Juez 1 | Juez 2 | Muestra |
+|---|---:|---:|---|
+| Rewriter 2B | 6,8% | 7,6% | 920 fragmentos |
+| Rewriter 4B | 5,6% | 6,6% | muestra menor |
+
+Comparativa con otros modelos en un test antiguo de 200 fragmentos, usando una versión anterior y más pequeña del reescriptor (1,7B):
+
+| Modelo | Utilizable | Fallos en comprobaciones de significado | Segundos por 100 palabras |
+|---|---:|---:|---:|
+| Nuestro 1,7B con un reintento | 68,0% | 13,5% | 12,2 |
+| Smaug-Humanizer 12B (maestro) | 37,5% | 18,5% | 61,7 |
+| Qwen3-1.7B sin ajuste | 36,5% | 16,5% | 8,7 |
+| Gemma 4 26B-A4B instruct | 35,5% | 5,5% | 24,3 |
+| Qwen3.5-2B sin ajuste | 18,5% | 10,0% | No medido |
+
+Advertencias del propio autor sobre estas cifras: las comprobaciones están próximas a las usadas para filtrar los datos de entrenamiento y favorecen a sus modelos; no miden calidad de lectura; y los jueces son modelos de lenguaje, no personas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF de 8 bits ocupa 2,0 GB, por lo que la inferencia cabe aproximadamente en 2,5–3,5 GB de VRAM contando la caché KV, que depende del contexto (no publicado).
-- GPU recomendadas: no especificadas por el autor; por tamaño, cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070 o superiores, y también en iGPU con memoria unificada suficiente.
-- Despliegue: llama.cpp (método oficial usado por la app de escritorio); también debería ser compatible con Ollama y servidores compatibles con GGUF, aunque no se documenta.
-- Latencia y throughput: no disponibles.
-- Ejecución en CPU: viable por tamaño y cuantización, sin cifras publicadas.
+- VRAM estimada: el repositorio contiene un único archivo GGUF de 8 bits de 2,0 GB; la inferencia sobre CPU es la ruta admitida por el autor.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- GPU de consumo: no se indica compatibilidad específica; el modelo está diseñado para ejecutarse con llama.cpp en CPU, con 10,8 segundos por 100 palabras en los equipos del autor.
+- Opciones de despliegue: llama.cpp es el runtime citado explícitamente (etiquetas `gguf` y `llama.cpp`); los metadatos mencionan `endpoints_compatible`, pero no se documentan vLLM ni TGI para este formato.
+- Latencia y throughput: 10,8 segundos por 100 palabras en CPU según el benchmark del autor; no se publica throughput en tokens por segundo ni latencia en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Reescritura utilizable | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nitpicky-rewriter-2B | 1.881.825.088 | no disponible | Usable 80,0% (hasta 4 versiones), deriva 6,8%–7,6% | CC BY-SA 4.0 | GGUF 8-bit |
-| nitpicky-rewriter-4B (hermano) | no disponible | no disponible | Usable 82,4%, deriva 5,6%–6,6% (muestra menor) | no disponible | GGUF (4,5 GB) |
-| Qwen/Qwen3.5-2B (base) | no disponible en la ficha | no disponible | no disponible | Apache 2.0 | no disponible |
-| Smaug-Humanizer (generador de datos) | no disponible | no disponible | no disponible | Apache 2.0 | no disponible |
+| Nitpicky Rewriter 2B | 1.881.825.088 | No disponible | 80,0% (mejor de 4 intentos, 250 fragmentos) | CC-BY-SA-4.0 | GGUF en Hugging Face |
+| Nitpicky Rewriter 4B | No disponible | No disponible | 82,4% (mismo test) | No disponible | GGUF en Hugging Face (colección del autor) |
+| Smaug-Humanizer 12B | ~12B | No disponible | 37,5% (test de 200 fragmentos, versión 1,7B del reescriptor) | No disponible | No disponible |
+| Qwen3.5-2B (base sin ajuste) | 2B | No disponible | 18,5% (mismo test antiguo) | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Solo inglés y pasaje a pasaje: no está pensado para documentos largos ni otros idiomas.
-- Puede omitir detalles o alterar lo que afirma una frase; sin las comprobaciones de la app pasan más derivas semánticas. El autor recomienda leer siempre la reescritura antes de usarla.
-- Las métricas de calidad proceden de jueces LLM y de pasajes usados en la selección del modelo, por lo que están sesgadas al alza.
-- Licencia CC BY-SA 4.0 derivada del uso de datos de Stack Exchange: obliga a compartir igual y puede ser restrictiva para uso comercial propietario.
-- No se documenta el modelo que generó el texto de entrenamiento de Smaug-Humanizer, lo que introduce incertidumbre sobre la procedencia de parte de los datos.
-- No hay datos de contexto, sesgos, alucinación fuera de la tarea de reescritura ni comportamiento en tareas generales.
-- Riesgo de frases típicas de IA, mitigado en la app mediante comprobaciones, pero no garantizado en otros usos.
+- Solo inglés: la model card declara únicamente `language: en`; no hay evidencia de funcionamiento en castellano ni en otros idiomas.
+- Riesgo de cambio de significado: entre el 6,8% y el 7,6% de las reescrituras fueron marcadas como cambio semántico por dos jueces automáticos sobre 920 fragmentos.
+- Riesgo de alucinación: no se publican métricas específicas; el autor destaca el uso de comprobaciones de nombres y números, pero no hay garantía en texto fuera de la distribución de entrenamiento.
+- Sesgo de evaluación: las comprobaciones automáticas están próximas a las usadas para filtrar los datos y favorecen a los modelos del autor; el propio autor advierte de que cabe esperar resultados inferiores en texto nuevo.
+- Sin evaluación humana: no hay comparación de calidad de lectura por personas.
+- Licencia CC-BY-SA-4.0: permite uso comercial, pero impone atribución y obligación de compartir la obra derivada bajo la misma licencia, lo que afecta a productos que integren el modelo o sus salidas de forma sustancial.
+- Contexto no documentado: la longitud de ventana no aparece en la información disponible, por lo que el uso con pasajes largos exige validación previa.
+- Formato único: solo se ofrece GGUF de 8 bits; no hay pesos en safetensors ni cuantizaciones alternativas documentadas.
+- Adopción limitada: 572 descargas y 0 likes en el Hub; el ecosistema de pruebas externas es mínimo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nitpicky-app/nitpicky-rewriter-2b
-- Repositorio del proyecto: https://github.com/nitpicky-app/nitpicky
-- Prompts y comprobaciones de la app: https://github.com/nitpicky-app/nitpicky/blob/main/extension/public/writing-tools.js
-- Licencias de datos de entrenamiento: https://github.com/nitpicky-app/nitpicky/blob/main/DATA_LICENSES.md
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Generador de reescrituras objetivo: https://huggingface.co/abacusai/Smaug-Humanizer
+- Modelo en Hugging Face: https://huggingface.co/nitpicky-app/nitpicky-rewriter-2b
+- Colección de rewriters del autor: https://huggingface.co/collections/nitpicky-app/rewriting-6b328166162a2412661f5516
+- Repositorio de la aplicación: https://github.com/nitpicky-app/nitpicky
+- Modelo base: Qwen/Qwen3.5-2B (referenciado en la model card; sin URL explícita en la información proporcionada)

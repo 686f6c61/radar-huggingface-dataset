@@ -5,7 +5,7 @@
   "author": "AegonInfer",
   "url": "https://huggingface.co/AegonInfer/Qwen3.5-2B-aegon",
   "created_at": "2026-12-21T11:36:31.000Z",
-  "updated_at": "2026-12-23T17:13:48.000Z",
+  "updated_at": "2026-12-30T18:59:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AegonInfer/Qwen3.5-2B-S-aegon",
+  "renamed_at": "2026-12-31T02:19:29.430Z",
   "benchmarks": [],
   "sources": []
 }

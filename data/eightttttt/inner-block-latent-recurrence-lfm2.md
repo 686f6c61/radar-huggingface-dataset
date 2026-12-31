@@ -2,108 +2,98 @@
 
 ## Resumen
 
-`eightttttt/inner-block-latent-recurrence-lfm2` es un artefacto de reproduccion tecnica, no un modelo listo para produccion. Lo publica el autor individual eightttttt (Ikram Ramadhan) y parte de `LiquidAI/LFM2-350M`, un modelo hibrido convolucion-atencion de 350 millones de parametros. El experimento aplica recurrencia latente dentro del bloque: repite diez veces las capas 8 a 15 en el espacio de estados ocultos, sin generar tokens de cadena de pensamiento ni reincrustar tokens.
+`eightttttt/inner-block-latent-recurrence-lfm2` es un experimento de investigacion independiente, no revisado por pares, que documenta y libera un checkpoint de recurrencia latente dentro del bloque en LiquidAI LFM2-350M, un modelo hibrido conv-attention de 350 millones de parametros. La idea central es obtener computo adicional dentro de los estados ocultos sin emitir tokens de cadena de pensamiento: tras una pasada estandar del prompt, la secuencia de estados ocultos se itera K=10 veces por las capas intermedias 8-15, sin re-embebido de tokens ni tokens latentes anadidos, y congelando todo el modelo salvo ese bloque.
 
-El objetivo es medir si esa repeticion interna mejora el razonamiento multihop en la tarea ProsQA de 10 saltos, orientada a preguntas de prueba encadenadas. En la evaluacion equilibrada con decodificacion voraz, la configuracion con bucle obtiene 0,615 en n=100 (200 filas) y 0,581 ± 0,015 en n=500 con tres semillas (1000 filas por semilla), frente a 0,415 y 0,474 ± 0,066 sin bucle. La diferencia media es de +0,107 ± 0,081.
+El trabajo evalua el efecto en una unica tarea, ProsQA hard de 10 saltos (profundidad 10, 6 distractores), con evaluacion balanceada de orden de respuesta y decodificacion greedy. Los resultados principales muestran una mejora de precision frente a la misma comprobacion en una sola pasada, con controles causales que colapsan la exactitud a cero al anular el estado del bucle. No obstante, el margen es modesto y de alta varianza, y el propio autor lo enmarca explicitamente como prueba de concepto conductual, no como una afirmacion general sobre razonamiento.
 
-Su relevancia es metodologica: aporta evidencia conductual de que la recurrencia latente entrenada puede mejorar el rendimiento de un modelo hibrido pequeno, pero el alcance es muy estrecho (una tarea, un modelo, sin revision por pares). El repositorio de Hugging Face no incluye pesos ni datos; remite a un repositorio de GitHub para codigo, informe y resultados congelados.
+Su relevancia ahora es metodologica: ofrece codigo, resultados congelados, figuras y un checkpoint de referencia para replicar una hipotesis concreta sobre test-time compute en modelos pequenos, con una licencia Apache 2.0 permisiva. El repositorio ocupa 1,4 GB y no debe considerarse una version de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida convolucion-atencion de LFM2; recurrencia latente interna con bucle sobre capas 8-15 (profundidad recurrente), sin tokens de cadena de pensamiento |
-| Parametros totales | 350 millones (LFM2-350M) |
+| Arquitectura | Transformer hibrido conv-attention (LiquidAI LFM2-350M) con recurrencia latente en bloque en capas 8-15 |
+| Parametros totales | 350 millones (modelo base LFM2-350M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | Apache-2.0 para el modelo publicado; codigo/kit Apache-2.0; texto e figuras del informe CC BY 4.0 |
-| Formato de pesos | no disponible (repositorio de Hugging Face sin pesos; tamano 0.0 GB) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | PyTorch (`.pt`); repo de 1,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La base es `LiquidAI/LFM2-350M`, un modelo de 350 millones de parametros con mezcla de capas de atencion y convolucion. Sobre esa base, el artefacto introduce un bucle latente que procesa las capas 8 a 15 diez veces (`k=10`) en el espacio de estados ocultos, sin decodificar tokens intermedios. La condicion clave del experimento es que el bloque recurrente debe estar descongelado y entrenado: un bucle congelado resulto inerte (full == direct == 0.525) y solo sirvio como inicializacion, no como linea base justa.
+El modelo parte de `LiquidAI/LFM2-350M`, una arquitectura hibrida de convolucion y atencion de 350 millones de parametros. Sobre ella se introduce recurrencia latente interna: despues de una pasada normal del prompt, la secuencia de estados ocultos se itera K=10 veces a traves de las capas 8 a 15, sin volver a embeber tokens ni anadir tokens latentes. Durante el entrenamiento solo se descongela el bloque que contiene el bucle; el resto de los pesos permanece congelado.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO. El informe documenta un ajuste fino sobre la tarea ProsQA de 10 saltos y ablaciones: anular el estado del bucle da 0.000, `mean_ablation` da 0.000 y `direct_finetuned` da 0.266. La evaluacion usa orden de respuesta original e intercambiado por ejemplo, decodificacion voraz y `max_new=32`.
+El entrenamiento y la evaluacion se realizan sobre ProsQA hard de 10 saltos (profundidad 10, 6 distractores), con orden de respuesta original e intercambiado balanceado, decodificacion greedy con `max_new=32`, una puerta de n100 y una confirmacion de n500 con tres semillas. Se emplean controles y ablaciones: `noloop` (misma comprobacion en una sola pasada), `zero` (estado del bucle anulado), `mean_ablation` (estado sustituido por su media global) y `direct_finetuned` (modelo entrenado por separado sin bucle). Tambien se prueba a eliminar la perdida auxiliar de lectura por nodos, que conserva la ganancia (+0,135 en n100). Una sonda lineal por nodos permanece cerca del azar, lo que deja abierta la legibilidad paso a paso de los nodos.
 
 ## Capacidades
 
-- Generacion de texto en ingles como tarea base de pipeline (`text-generation`).
-- Razonamiento multihop restringido a la tarea ProsQA de 10 saltos evaluada en el informe.
-- Recurrencia latente interna sobre el bloque de capas 8-15, sin emitir tokens de cadena de pensamiento.
-- Etiquetas del repositorio orientadas a investigacion: `latent-reasoning`, `looped-transformer`, `recurrent-depth`, `proof-of-concept`.
-- No hay evidencia en la informacion proporcionada de tool calling, function calling, uso de agentes, vision, audio u otras capacidades.
-- Multilingue: solo ingles; no se documenta soporte adicional.
-- Compatible con `transformers` y con `endpoints_compatible` en los metadatos.
+- Generacion de texto con el pipeline `text-generation` en la libreria `transformers`.
+- Razonamiento multi-salto en el dominio especifico de ProsQA hard de 10 saltos, con refinamiento latente en K=10 iteraciones.
+- Test-time compute sin tokens de cadena de pensamiento visibles.
+- Evaluacion reproducible con decodificacion greedy y controles causales (`noloop`, `zero`, `mean_ablation`, `direct_finetuned`).
+- Idiomas: unicamente ingles.
+- No disponible: soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigacion en razonamiento latente: reproducir el experimento sobre 10 saltos en ProsQA para estudiar si la recurrencia en espacio oculto sustituye a la cadena de pensamiento en modelos pequenos.
-- Ablaciones controladas: comparar bucle entrenado, bucle congelado, estado del bucle anulado y pase unico sobre el mismo checkpoint para aislar el efecto de la recurrencia.
-- Estudio de entrenabilidad de bloques recurrentes: verificar si el bloque debe estar descongelado para no quedar inerte, como muestran los datos del informe.
-- Validacion metodologica en evaluacion equilibrada: usar el protocolo de orden de respuesta original e intercambiado con decodificacion voraz como plantilla para evaluar tareas de razonamiento encadenado.
-- Docencia y revision tecnica: emplear el informe, el codigo `repro/reproduce_n100_gate.py` y las etiquetas `v0.1-poc` como ejemplo de artefacto reproducible no revisado por pares.
-- Prototipado academico en modelos pequenos: explorar recorridos de 350 millones de parametros para tareas de prueba controladas antes de escalar a modelos mayores.
-- Auditoria de lecturabilidad de nodos: usar la sonda lineal sobre nodos por paso (actualmente cerca del azar en la posicion medida) como problema abierto para lineas de investigacion en interpretabilidad.
+- Replicacion de investigacion sobre test-time compute: ejecutar la puerta rapida con `python repro/reproduce_n100_gate.py --out_dir ./artifacts --n 100` para verificar la ganancia de precision frente a la pasada unica.
+- Estudio de ablaciones causales: comparar `full`, `noloop`, `zero`, `mean_ablation` y `direct_finetuned` para medir cuanto aporta el estado latente iterado en lugar de solo el ajuste fino.
+- Analisis de latencia y coste: el bucle fijo k=10 incurre en aproximadamente 16,7 veces la latencia de una sola pasada, dato util para estudiar la curva precision-coste y la saturacion en k=4-6.
+- Docencia y formacion en arquitecturas recurrentes: el repositorio incluye LaTeX, figuras e informe PDF para explicar recurrencia latente en bloque con un modelo de 350 millones de parametros.
+- Punto de partida para extender la tecnica: el codigo y el checkpoint `checkpoints/seed123_selfix_k10_step0200.pt` permiten cambiar el rango de capas, el valor de k o la familia de tareas.
+- Evaluacion de robustez estadistica: con tres semillas y un intervalo t del 95% para la diferencia media de aproximadamente [-0,09, +0,31] en n500, sirve como ejemplo de diseno experimental con varianza alta.
 
 ## Benchmarks y rendimiento
 
-Evaluacion equilibrada: cada ejemplo se puntua en orden original e intercambiado, decodificacion voraz, `max_new=32`.
-
-| Condicion | n100 (200 filas) | n500, 3 semillas (1000 filas por semilla) |
+| Condicion | n100 (3 semillas, 200 filas/semilla) | n500 (3 semillas, 1000 filas/semilla) |
 |---|---:|---:|
-| `full` (bucle k=10, capas 8-15) | 0.615 | 0.581 ± 0.015 |
-| `noloop` (mismo checkpoint, pase unico) | 0.415 | 0.474 ± 0.066 |
-| `zero` (estado del bucle anulado) | 0.000 | 0.000 |
+| `full` (bucle k=10, capas 8-15) | 0,643 +/- 0,030 | 0,581 +/- 0,015 |
+| `noloop` (misma comprobacion, pasada unica) | 0,487 +/- 0,063 | 0,474 +/- 0,066 |
+| `zero` (estado del bucle anulado) | 0,000 +/- 0,000 | 0,000 (confirmado) |
 
-- Brecha media `full - noloop` en n500 con 3 semillas: +0.107 ± 0.081; direccion favorable en 3 de 3 semillas; la semilla 456 reduce la brecha a +0.045.
-- `mean_ablation`: 0.000.
-- `direct_finetuned`: 0.266.
-- El historico `direct 0.525` (bucle congelado v5a) no es linea base comparable con la version v5b2.
-
-No se publican resultados en benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
+- Diferencia media `full - noloop`: +0,157 +/- 0,038 en n100 y +0,107 +/- 0,081 en n500, con direccion consistente en 3 de 3 semillas.
+- Controles de computo y causalidad en n500: `mean_ablation = 0,000` y `direct_finetuned = 0,266`.
+- La semilla 456 arroja solo +0,045 en n500; el intervalo t del 95% entre semillas para la diferencia media es aproximadamente [-0,09, +0,31].
+- La NLL de respuesta cae bruscamente en k=2, la precision satura cerca de k=4-6 y k=10 fijo cuesta aproximadamente 16,7 veces la latencia de una sola pasada.
+- No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 350 millones de parametros la huella sera reducida, pero no hay cifras publicadas.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible; no se documenta prueba en RTX 4090 ni en otras tarjetas de consumo.
-- Opciones de despliegue: carga via `transformers`; el articulo menciona endpoints compatibles. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
-- Nota practica: el repositorio de Hugging Face no incluye pesos ni datos; habria que obtener `LiquidAI/LFM2-350M` y los artefactos del repositorio de GitHub para ejecutar el codigo de reproduccion.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo pesa 1,4 GB y el modelo base tiene 350 millones de parametros, por lo que cabe en GPU de consumo en precision reducida.
+- GPU recomendadas: no disponible en la documentacion; al ser un modelo de 350 millones, cualquier GPU consumer con memoria suficiente para el checkpoint y el estado iterado es candidata.
+- Cabe en GPU consumer: si, segun el tamano del checkpoint (1,4 GB), aunque no se detallan modelos concretos.
+- Opciones de despliegue: la carga requiere el codigo del repositorio de GitHub y el modelo base `LiquidAI/LFM2-350M`; no se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: k=10 fijo cuesta aproximadamente 16,7 veces la latencia de una sola pasada; no se publican valores absolutos.
 
 ## Comparativa con modelos similares
 
-| Criterio | Inner-Block Latent Recurrence LFM2 | LiquidAI/LFM2-350M | Modelos recurrentes/de bucle comparables |
-|---|---|---|---|
-| Parametros | 350 millones (base) con bloque recurrente 8-15 | 350 millones | no disponible |
-| Contexto | no disponible | no disponible en la informacion proporcionada | no disponible |
-| Rendimiento | ProsQA 10 saltos: 0.581 ± 0.015 (n500, 3 semillas) | no disponible para esta tarea | no disponible |
-| Licencia | Apache-2.0 | segun modelo base; verificar licencia upstream | no disponible |
-| Disponibilidad | Artefacto sin pesos en Hugging Face; codigo en GitHub | Disponible en Hugging Face como modelo base | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `eightttttt/inner-block-latent-recurrence-lfm2` | 350 M (base LFM2-350M) | no disponible | ProsQA hard 10 saltos n500: 0,581 +/- 0,015 con bucle; 0,474 +/- 0,066 sin bucle | Apache 2.0 | Hugging Face + GitHub |
+| `LiquidAI/LFM2-350M` (base) | 350 M | no disponible | no disponible | licencia upstream (no detallada) | Hugging Face |
+| `direct_finetuned` (control del mismo estudio) | 350 M | no disponible | 0,266 en n500 | Apache 2.0 (derivado) | incluido en el estudio |
 
-No se dispone de resultados comparativos con otros modelos en la informacion proporcionada.
+No se dispone de comparativas con otros modelos de la misma categoria fuera del propio estudio.
 
 ## Limitaciones y advertencias
 
-- Estado de prueba de concepto: el propio autor indica que no es un modelo de produccion ni un informe revisado por pares.
-- Alcance estrecho: una sola tarea (ProsQA de 10 saltos), un solo modelo (LFM2-350M), evaluaciones n100 y n500; no permite afirmar capacidad general de razonamiento.
-- La reclamacion de razonamiento multihop se limita a una tarea concreta y no se extrapola a dominios generales.
-- La legibilidad de nodos por paso sigue abierta: una sonda lineal sobre nodos esta cerca del azar en la posicion medida.
-- Diferencia entre semillas amplia (hasta +0.045 en una de las tres), lo que reduce la robustez estadistica de la ganancia.
-- El bucle congelado fue inerte; si no se entrena el bloque recurrente no se reproduce la mejora.
-- Solo ingles; sin soporte documentado de otros idiomas.
-- Riesgo de alucinacion: no cuantificado por el autor; tratandose de un artefacto de investigacion, debe asumirse alto en usos fuera del dominio evaluado.
-- Sesgos conocidos: no evaluados en la informacion proporcionada.
-- Licencia: Apache-2.0 en el repositorio publicado, pero los pesos base de LiquidAI y los datos de ProsQA mantienen sus licencias upstream; verificar antes de redistribuir pesos derivados o empaquetados.
-- El repositorio de Hugging Face no contiene pesos (tamano 0.0 GB), por lo que no es directamente ejecutable solo con el ID del repositorio.
-- No hay evidencia documentada de tool calling, agentes, vision ni audio.
+- Evidencia estrecha: una tarea (ProsQA hard de 10 saltos), un modelo (LFM2-350M) y tres semillas.
+- No es una afirmacion general sobre razonamiento ni un resultado revisado por pares; se presenta como prueba de concepto conductual.
+- El margen en n500 es modesto y de alta varianza (una semilla da +0,045 y el intervalo t del 95% cruza cero).
+- La legibilidad por nodos paso a paso sigue abierta: una sonda lineal por nodos permanece cerca del azar en la posicion medida.
+- El checkpoint es un artefacto de investigacion y reproduccion: su carga exige el codigo del repositorio de GitHub y el modelo base `LiquidAI/LFM2-350M`, sujeto a la licencia upstream.
+- Solo soporta ingles.
+- No es apto para produccion: no hay datos de cuantizacion, contexto, despliegue estandar ni evaluaciones fuera de la tarea.
+- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible.
+- La licencia Apache 2.0 del repositorio no elimina las condiciones de la licencia del modelo base upstream.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/eightttttt/inner-block-latent-recurrence-lfm2
-- Codigo, informe y resultados congelados: https://github.com/IkramRamadhan08/-inner-block-latent-recurrence-lfm2
-- Modelo base: LiquidAI/LFM2-350M (referenciado como `base_model` en los metadatos)
-- Reproduccion rapida indicada: `python repro/reproduce_n100_gate.py --out_dir ./artifacts --n 100` (ver `REPRODUCE.md`)
-- Release/etiqueta: `v0.1-poc`
+- Hugging Face: https://huggingface.co/eightttttt/inner-block-latent-recurrence-lfm2
+- Codigo, paper y resultados congelados: https://github.com/IkramRamadhan08/-inner-block-latent-recurrence-lfm2
+- DOI (Zenodo): https://doi.org/10.5281/zenodo.25704641
+- Modelo base: https://huggingface.co/LiquidAI/LFM2-350M
+- Informe completo (PDF en el repo): `paper/lfm2_looped_latent_hard10_v5b2.pdf`
+- Guia de reproduccion: `REPRODUCE.md` y etiqueta `v0.1-poc`

@@ -2,49 +2,53 @@
 
 ## Resumen
 
-GTA6_ideogram_4.6 es un adaptador LoRA de estilo publicado por el usuario siraxe sobre el modelo de generacion de imagen Ideogram-4.6-dev (ideogram-ai/Ideogram-4.6-dev). No es un modelo de lenguaje ni un modelo base: es un training-adapter de aproximadamente 0,2 GB pensado para aplicar el estilo visual del videojuego GTA VI a imagenes existentes mediante edicion por instrucciones.
+GTA6_ideogram_4.6 es un adaptador LoRA de estilo entrenado por el usuario siraxe sobre el modelo base ideogram-ai/Ideogram-4.6-dev, un modelo de generacion de imagenes de la familia Ideogram 4.6. Su proposito es transferir la estetica visual asociada a GTA6 (fondos planos, paleta de color caracteristica, protagonista destacado sobre el fondo) a imagenes existentes mediante instrucciones en lenguaje natural.
 
-La model card es minima y se limita a documentar un ejemplo de uso con widget ("Change image into GTA6 style. Make main character stand out, background should be purple green color") y una nota de ajuste del parametro de fuerza del LoRA: recomienda fijar el peso alrededor de +1,4 para aplanar el fondo. El repositorio se creo y actualizo el 28 de diciembre de 2026 y no registra descargas ni likes en el momento de la consulta.
+El adaptador se publica como training-adapter en formato compatible con Comfy, con un tamano de repositorio de aproximadamente 0,2 GB, lo que corresponde a un conjunto de pesos LoRA de dimension reducida frente al modelo base. Se publica en ingles y esta pensado para flujos de edicion de imagen por prompt, tal como muestran los ejemplos de la model card: "Change image into GTA6 style. Make main character stand out, background should be purple green color".
 
-Su relevancia es acotada: sirve como ejemplo de adaptador de estilo para un flujo de edicion de imagen en ComfyUI sobre Ideogram-4.6-dev, pero no aporta informacion sobre el dataset de entrenamiento, la licencia del adaptador ni resultados cuantitativos. Cualquier evaluacion seria de este artefacto requiere probarlo directamente en un entorno ComfyUI con el modelo base cargado.
+Su relevancia es limitada pero concreta: sirve como ejemplo de personalizacion de bajo coste de un modelo de difusion comercial/abierto para estilos artisticos muy especificos, sin necesidad de reentrenar el modelo completo. El autor indica que el adaptador aplana el fondo en torno a +1,4, un ajuste fino de intensidad que conviene conocer antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (training-adapter) sobre el modelo de difusion Ideogram-4.6-dev; arquitectura del modelo base no disponible |
-| Parametros totales | no disponible (tamano del repositorio: 0,2 GB) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de generacion de imagen) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (repo de 0,2 GB compatible con ComfyUI) |
+| Arquitectura | LoRA (training-adapter) sobre modelo de generacion de imagen ideogram-ai/Ideogram-4.6-dev |
+| Parametros totales | No disponible (adaptador; el modelo base no esta cuantificado en la informacion) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de imagen; el contexto textual depende del modelo base) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | No disponible |
+| Formato de pesos | Training-adapter compatible con Comfy; peso del repositorio 0,2 GB |
+| Modelo base | ideogram-ai/Ideogram-4.6-dev |
+| Dimension del repositorio | 0,2 GB |
+| Fecha de creacion | 2026-12-28 |
+| Ultima actualizacion | 2026-12-28 |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador de bajo rango (LoRA) entrenado sobre el modelo base ideogram-ai/Ideogram-4.6-dev, que es un modelo de difusion para generacion y edicion de imagenes. El adaptador inyecta pesos adicionales de bajo rango en las capas del modelo base para desplazar la distribucion de salida hacia una estetica "GTA6": contraste alto, saturacion pronunciada, fondos simplificados y una paleta dominada por morados y verdes, segun el ejemplo de la model card.
+El artefacto es un adaptador LoRA (Low-Rank Adaptation) que se carga sobre el modelo base Ideogram-4.6-dev. No se reinventa la arquitectura del generador de imagenes: el adaptador anade matrices de bajo rango en capas seleccionadas del modelo base para desplazar la distribucion de salida hacia el estilo GTA6 sin modificar los pesos originales. El repositorio tiene un tamano de 0,2 GB, coherente con un adaptador de rango moderado.
 
-No hay informacion disponible sobre el numero de imagenes del dataset, la resolucion de entrenamiento, el rank del LoRA, la tasa de aprendizaje, las epochs ni el metodo de captura de datos. Tampoco se documenta si el adaptador se entreno con captions generados automaticamente o con instrucciones de edicion. La unica recomendacion tecnica del autor es aplicar un multiplicador de fuerza de aproximadamente +1,4, que segun la propia nota produce un fondo mas plano. Esta indicacion sugiere un entrenamiento orientado a la simplificacion de profundidad y a la reubicacion del sujeto principal como protagonista del encuadre.
+No se ha publicado informacion sobre el conjunto de datos de entrenamiento: no se indica numero de imagenes, resoluciones, composicion del dataset, captions utilizadas, ni si se emplearon tecnicas de regularizacion (LoRA rank, alpha, dropout). Tampoco consta que se haya aplicado RLHF o DPO (no aplica de forma directa a un adaptador de difusion). El unico hiperparametro documentado es cualitativo: el autor senala que el adaptador aplana el fondo "alrededor de +1,4", lo que sugiere un ajuste de intensidad o escala del efecto LoRA alrededor de ese valor. Los prompts de ejemplo de la model card son: "Change image into GTA6 style. Make main character stand out, background should be purple green color."
 
 ## Capacidades
 
-- Edicion de imagen a partir de una instruccion de texto: aplica el estilo GTA6 sobre una imagen de entrada.
-- Transferencia de estilo basada en paleta: refuerza tonos morados y verdes en el fondo.
-- Destaque del sujeto principal: la instruccion del widget pide explicitamente que el personaje principal resalte.
-- Aplanamiento de fondos: la fuerza recomendada (+1,4) reduce el detalle y la profundidad del fondo.
-- Integracion con ComfyUI y como training-adapter (tags: ideogram, Comfy, lora, training-adapter).
-- Idioma de los prompts: ingles unicamente (tag `en`).
-- No dispone de tool calling, razonamiento multi-paso ni otras capacidades de un modelo de lenguaje, por tratarse de un adaptador de imagen.
+- Edicion de imagen por instruccion textual: transforma una imagen de entrada al estilo GTA6 segun el prompt.
+- Aplicacion de una paleta de color concreta (morado y verde) y de fondos mas planos.
+- Destacado del personaje principal respecto al fondo, segun los prompts de ejemplo.
+- Integracion en flujos Comfy para pipelines de generacion y edicion de imagen.
+- Funciona en ingles como idioma de instruccion.
+- No aplica tool calling ni function calling: es un modelo de generacion de imagen, no de texto.
+- No se documenta soporte de agentes, razonamiento multi-paso, thinking mode, audio ni video.
 
 ## Casos de uso
 
-- Pruebas de concepto de estilo para videojuegos: aplicar la estetica GTA6 a fotos o renders existentes para evaluar direccion de arte antes de producir assets finales; el adaptador se descarga en 0,2 GB y se acopla al modelo base sin reentrenar nada.
-- Generacion de arte conceptual para proyectos ambientados en el genero de accion de mundo abierto: permite iterar rapido sobre paletas con dominante morado y verde y sujeto destacado usando el prompt del widget como plantilla.
-- Demostraciones en ComfyUI: el flujo tipico es cargar Ideogram-4.6-dev, insertar el nodo de LoRA con fuerza 1,4 y pasar una imagen mas una instruccion de edicion; sirve como ejemplo didactico de adaptador de estilo para talleres y articulos tecnicos.
-- Prototipado de portadas y cabeceras de contenido: con imagenes de entrada propias se obtienen resultados con alto contraste y fondos planos, utiles para thumbnails y material promocional interno.
-- Experimentos academicos de transferencia de estilo con LoRA: el repositorio, aunque escaso de documentacion, ofrece un caso concreto sobre el que comparar hiperparametros de fuerza del adaptador (el autor fija +1,4) en distintos estilos.
-- Validacion de pipelines de edicion por instrucciones: permite comprobar la latencia y el comportamiento de un modelo de edicion de imagen cuando se le anade un adaptador de bajo rango, antes de invertir en un adaptador propio entrenado sobre datos internos.
+- Edicion de fotos para redes sociales con estetica GTA6: el adaptador permite reconvertir una foto personal en una imagen con fondo plano y paleta morada y verde, manteniendo al protagonista destacado, tal como indican los prompts de la model card.
+- Prototipado conceptual de arte para trailers o fan-projects ambientados en GTA6: se pueden generar variantes de una misma composicion cambiando el prompt, gracias a que el adaptador es LoRA y no reentrena el modelo base.
+- Generacion de avatares y banners de perfil con estilo consistente: al ser un adaptador de 0,2 GB, se puede cargar en un flujo Comfy existente y aplicar la transformacion a lotes de imagenes sin replicar el modelo completo.
+- Creacion de material grafico para comunidades de jugadores (thumbnails, portadas, fondos): el estilo reconocible se obtiene con una unica instruccion de edicion.
+- Iteracion rapida de estilo en un pipeline de edicion: la ligereza del adaptador permite combinarlo con otros LoRA y ajustar su peso (por ejemplo, alrededor de +1,4 segun el autor) para controlar la intensidad del efecto.
+- Generacion de datasets sinteticos con estetica controlada para entrenar o evaluar otros modelos de vision: el adaptador sirve para producir imagenes coherentes de estilo GTA6 en lugar de fotografias genericas.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +56,31 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada. El adaptador ocupa unos 0,2 GB, pero los requisitos reales los marca el modelo base Ideogram-4.6-dev, cuyos datos de VRAM no se incluyen.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende por completo del modelo base.
-- Opciones de despliegue: ComfyUI es la unica ruta documentada en la model card (tags: Comfy, iдеogram). No hay referencias a DIFFUSERS, vLLM ni llama.cpp, que no aplican a este tipo de artefacto.
+- El repositorio del adaptador ocupa 0,2 GB, por lo que el almacenamiento del LoRA en si es minimo; el requisito real de VRAM viene determinado por el modelo base Ideogram-4.6-dev, no por el adaptador.
+- VRAM estimada para inferencia: no disponible (depende de la carga del modelo base Ideogram-4.6-dev en precision completa o cuantizada).
+- GPU recomendadas: no disponible en la informacion proporcionada; para modelos de difusion de esta familia lo habitual es GPU con al menos 16-24 GB de VRAM, pero no se confirma en la model card.
+- Cabe en GPU consumer: no se especifica en la informacion disponible.
+- Opciones de despliegue: flujos Comfy (segun las etiquetas del repositorio y la model card, que incluye un widget de test con salidas img/v1.png, img/v2.png, img/v3.png).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| siraxe/GTA6_ideogram_4.6 | LoRA sobre Ideogram-4.6-dev | 0,2 GB de adaptador | no aplica | no disponible | no disponible | publico en Hugging Face, 0 descargas |
-| ideogram-ai/Ideogram-4.6-dev (modelo base) | modelo de difusion para imagen | no disponible | no aplica | no disponible | no disponible | publico en Hugging Face |
-| Otros LoRA de estilo sobre el mismo modelo base | LoRA | no disponible | no aplica | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas; la unica comparacion posible es estructural y depende de la disponibilidad del modelo base.
+No disponible. No se han documentado en la informacion proporcionada modelos comparables de LoRA de estilo GTA6 ni fichas alternativas sobre la misma base Ideogram-4.6-dev.
 
 ## Limitaciones y advertencias
 
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion por parte de la comunidad.
-- Licencia no declarada. No esta claro si se permite uso comercial del adaptador ni si hereda restricciones del modelo base ideogram-ai/Ideogram-4.6-dev. Conviene verificar la licencia del modelo base antes de cualquier despliegue.
-- Model card minima: no documenta dataset, metodo de entrenamiento, rank, epochs ni requisitos. No es reproducible.
-- Riesgo de alucinacion visual: como adaptador de estilo sobre un modelo de difusion, puede alterar la identidad del sujeto de la imagen de entrada, deformar texto y reorganizar elementos de la escena de forma inesperada.
-- Idioma de prompts limitado al ingles (`en`); no hay garantia de comportamiento con instrucciones en castellano.
-- Fuerza del LoRA muy alta (+1,4): puede producir artefactos, saturacion excesiva o perdida de detalle en fondos, especialmente con imagenes de entrada complejas.
-- Posible cuestion de derechos de marca: el estilo imita la estetica de GTA VI, propiedad de Rockstar Games; el uso comercial de imagenes generadas puede entrar en conflicto con derechos de propiedad intelectual.
-- No es un modelo autonomo: sin cargar ideogram-ai/Ideogram-4.6-dev en ComfyUI, el adaptador no es utilizable.
+- Dataset de entrenamiento no documentado: se desconocen las imagenes de origen, su licencia y la cobertura de estilos; pueden existir sesgos o sobreajuste a un tipo concreto de composicion.
+- Riesgo de sobreinterpretacion del prompt: los ejemplos de la model card son muy especificos ("background should be purple green color") y el modelo puede degradar composiciones que no encajen en esa estetica.
+- Efecto de aplanado de fondo alrededor de +1,4: el autor avisa de que el adaptador reduce el detalle del fondo; conviene ajustar el peso del LoRA segun la imagen.
+- Licencia no disponible: se desconoce si el uso comercial del adaptador esta permitido, y ademas la licencia del modelo base (ideogram-ai/Ideogram-4.6-dev) debe verificarse por separado antes de usarlo en produccion.
+- Idioma: la model card solo declara ingles; los prompts en otros idiomas pueden comportarse peor.
+- Riesgo de alucinacion visual: como todo modelo generativo de imagen, puede introducir elementos no presentes en la imagen de entrada.
+- Uso de marca: la estetica de GTA6 esta asociada a una obra comercial de terceros; el uso del adaptador en contextos comerciales o bajo marca registrada puede tener implicaciones legales que no se abordan en la model card.
+- Estado del repositorio: 0 descargas y 2 likes en el momento de la consulta, lo que indica un modelo sin validacion comunitaria extensa.
+- Pipeline: el campo pipeline no esta definido en los metadatos, lo que complica la integracion automatica con herramientas que dependen de ese metadato.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/siraxe/GTA6_ideogram_4.6
-- Modelo base: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev
-- Imagen de ejemplo citada en la model card: img/v1.png (en el propio repositorio)
+- Hugging Face: https://huggingface.co/siraxe/GTA6_ideogram_4.6
+- Modelo base: ideogram-ai/Ideogram-4.6-dev (referenciado en los metadatos, sin URL proporcionada en la busqueda)
+- Widget y galeria de ejemplo: img/v1.png, img/v2.png, img/v3.png (referenciados en la model card, sin URL absoluta proporcionada)

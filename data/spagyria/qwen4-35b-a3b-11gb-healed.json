@@ -1,0 +1,104 @@
+{
+  "schema": 2,
+  "id": "Spagyria/Qwen4-35B-A3B-11GB-HEALED",
+  "slug": "spagyria-qwen4-35b-a3b-11gb-healed",
+  "author": "Spagyria",
+  "url": "https://huggingface.co/Spagyria/Qwen4-35B-A3B-11GB-HEALED",
+  "created_at": "2026-12-30T21:23:15.000Z",
+  "updated_at": "2026-12-30T21:51:11.000Z",
+  "license": "apache-2.0-upstream-with-the-process-scale-v3.4-traveling-runtime",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "safetensors",
+  "languages": [
+    "en",
+    "zh",
+    "multilingual"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "qwen4",
+    "gated-deltanet",
+    "hybrid",
+    "moe",
+    "code",
+    "math",
+    "reasoning",
+    "e8-lattice",
+    "quantization",
+    "gentle-healed",
+    "the-process",
+    "single-gpu",
+    "16gb-vram",
+    "rocm",
+    "text-generation",
+    "en",
+    "zh",
+    "multilingual",
+    "dataset:openai/openai_humaneval",
+    "dataset:google-research-datasets/mbpp",
+    "dataset:openai/gsm8k",
+    "dataset:cais/mmlu",
+    "dataset:truthfulqa/truthful_qa",
+    "base_model:nokeepai/Qwen4-35B-A3B-Unbound-FP8",
+    "base_model:quantized:nokeepai/Qwen4-35B-A3B-Unbound-FP8",
+    "license:other",
+    "model-index",
+    "fp8",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9215122595,
+  "parameters_human": "9.22B",
+  "storage_bytes": 14955492215,
+  "storage_human": "15.0 GB",
+  "context_length": null,
+  "base_model": "nokeepai/Qwen4-35B-A3B-Unbound-FP8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "HumanEval+ (80x EvalPlus Assertions)",
+      "metric": "pass@1 (%)",
+      "value": 100
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "HumanEval (pass@1)",
+      "metric": "pass@1 (%)",
+      "value": 100
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "GSM8K (8-shot ChatML)",
+      "metric": "Accuracy (%)",
+      "value": 96.88
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MBPP Sanitized (Example-Free 0-shot)",
+      "metric": "pass@1 (%)",
+      "value": 75
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MMLU-200 (0-shot)",
+      "metric": "Accuracy (%)",
+      "value": 74
+    }
+  ],
+  "sources": []
+}

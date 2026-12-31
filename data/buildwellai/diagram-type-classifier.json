@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Ben-Buildwellai/diagram-type-classifier",
+  "renamed_at": "2026-12-31T02:51:14.672Z",
   "benchmarks": [],
   "sources": [
     {

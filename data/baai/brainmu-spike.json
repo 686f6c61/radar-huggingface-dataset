@@ -23,10 +23,10 @@
     "region:us"
   ],
   "likes": 11,
-  "downloads_30d": 108,
+  "downloads_30d": 112,
   "trending_score": 10,
-  "parameters": null,
-  "parameters_human": null,
+  "parameters": 180705,
+  "parameters_human": "180705",
   "storage_bytes": 1287898,
   "storage_human": "1 MB",
   "context_length": null,

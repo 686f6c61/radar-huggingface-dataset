@@ -5,7 +5,7 @@
   "author": "DavidAU",
   "url": "https://huggingface.co/DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF",
   "created_at": "2026-12-04T05:56:03.000Z",
-  "updated_at": "2026-12-13T01:37:11.000Z",
+  "updated_at": "2026-12-30T05:51:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -87,13 +87,13 @@
     "region:us",
     "conversational"
   ],
-  "likes": 239,
-  "downloads_30d": 479597,
+  "likes": 242,
+  "downloads_30d": 484981,
   "trending_score": 12,
   "parameters": 56376690560,
   "parameters_human": "56.38B",
-  "storage_bytes": 346024395394,
-  "storage_human": "346.0 GB",
+  "storage_bytes": 577205643490,
+  "storage_human": "577.2 GB",
   "context_length": 1048576,
   "base_model": "DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x",
   "formats": [
@@ -108,31 +108,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DavidAU (David Belton) - Hugging Face",
-      "url": "https://huggingface.co/DavidAU",
-      "snippet": "DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored-Turbo-Brilliance-50x-AGI-NEO-GGUF ... DavidAU/Qwen3.8-Flash-Next …"
-    },
-    {
-      "title": "David Au — AI Workflow Consultant | Greater Toronto Area",
-      "url": "https://davidau.com/",
-      "snippet": "David Au is an AI workflow consultant and business analyst helping teams cut through complexity and start shipping. 15 years in …"
-    },
-    {
-      "title": "davidau (David Au) · GitHub",
-      "url": "https://github.com/davidau",
-      "snippet": "davidau has 21 repositories available. Follow their code on GitHub."
-    },
-    {
-      "title": "DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF",
-      "url": "https://huggingface.co/DavidAU/Qwen4-35B-A3B-Turbo-Brilliance-V2.0-200x-NEO-GGUF",
-      "snippet": "[DavidAU] FOLLOW | ALL MODELS | COLLECTIONS | TRENDING | FAQs | SUPPORT | Buy Me A Coffee (😁) ULTIMATE SOTA, IQ+ …"
-    },
-    {
-      "title": "DavidAU AI Model Benchmarks | BenchmarkList",
-      "url": "https://benchmarklist.com/providers/davidau/",
-      "snippet": "DavidAU AI model benchmark profile: 30 models, 4 covered benchmarks on BenchmarkList."
-    }
-  ]
+  "sources": []
 }

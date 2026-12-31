@@ -2,103 +2,104 @@
 
 ## Resumen
 
-ajoy-150m-chat es un modelo de lenguaje causal de 149,06 millones de parametros desarrollado por ASPal8 dentro de la serie Nadi, orientado principalmente al bengali (95 % bengali / 5 % ingles). Se trata de un ajuste por instrucciones (SFT) del modelo base `ASPal8/ajoy-150m-base`, entrenado desde cero con arquitectura Qwen3ForCausalLM y formato conversacional ChatML para soportar dialogos multi-turno.
+ajoy-150m-chat es el modelo conversacional de la serie Nadi (BanglaLLM) desarrollado por ASPal8, un modelo de lenguaje causal de 149,06 millones de parametros entrenado desde cero con enfoque principal en bengala (95 % bengala / 5 % ingles). Se trata de un ajuste por instrucciones (SFT) sobre el modelo base ASPal8/ajoy-150m-base, con datos bengalies de Cohere Aya, enmascaramiento de perdida solo en la respuesta y una mezcla de replay del 15 % para reducir el coste de alineamiento.
 
-El modelo resuelve el problema de disponer de un LLM conversacional ligero y abierto para bengali, un idioma con menos recursos que el ingles, con una licencia permisiva Apache-2.0 y un tamano que permite inferencia en hardware modesto. Su contexto es de 2048 tokens y utiliza un tokenizador SentencePiece Unigram propio de 32.768 tokens disenado para preservar uniones bengali (ZWJ/ZWNJ).
+Resuelve un problema especifico: disponer de un modelo conversacional ligero, totalmente abierto (Apache 2.0) y entrenado nativamente en bengala, con tokenizador propio y soporte correcto de la ortografia bengali (ZWJ/ZWNJ, matras, conjunciones). Su relevancia radica en que la mayoria de los modelos pequenos multilingues tratan el bengala como idioma secundario con tokenizadores ineficientes; aqui la fertilidad es de 1,233 tokens por palabra.
 
-Es relevante ahora porque demuestra que es viable entrenar modelos conversacionales funcionales en bengali desde cero con menos de 150 millones de parametros, publicando pesos, tokenizador y datos de evaluacion de perplejidad, lo que facilita la experimentacion en investigacion abierta y educacion.
+Arquitectura Qwen3ForCausalLM de 18 capas, 768 de dimension oculta, GQA 12Q/4KV, QK-Norm, SwiGLU, RoPE y embeddings atados, con una ventana de contexto de 2048 tokens. Es un modelo de investigacion y experimentacion, no apto para tareas factuales de alto riesgo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer causal decoder-only) |
+| Arquitectura | Qwen3ForCausalLM (transformer causal, 18 capas, 768 hidden, GQA 12Q/4KV, QK-Norm, SwiGLU, RoPE, embeddings atados) |
 | Parametros totales | 149.059.584 (149,06 M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantizacion | no disponible (pesos en safetensors y ONNX; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | bengali (bn), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX |
+| Tipos de cuantizacion | no disponible de forma explicita; el repo incluye pesos safetensors y ONNX (tamano del repo 0,4 GB) |
+| Idiomas soportados | bengala (bn) e ingles (en) |
+| Licencia | Apache 2.0 (con terminos de datos de origen: CC BY-SA 4.0, ODC-By 1.0, Apache 2.0) |
+| Formato de pesos | safetensors, ONNX; tokenizador SentencePiece (`spm.model`) y `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura `Qwen3ForCausalLM` con 18 capas, dimension oculta de 768, atencion con 12 cabezas de consulta y 4 de clave/valor (GQA), QK-Norm, activacion SwiGLU, RoPE y embeddings atados (tied embeddings). El tokenizador es un SentencePiece Unigram propio de 32.768 tokens, con una fertilidad de 1,233 tokens por palabra en bengali, seguro frente a ZWJ y con tokens de ChatML reservados.
+El modelo emplea un transformer causal denso con la configuracion de Qwen3: 18 capas, dimension oculta de 768, atencion con query compartida por grupos (12 cabezas de query y 4 de key/value), normalizacion QK-Norm, activacion SwiGLU, RoPE y embeddings atados entre entrada y salida. El tokenizador es un SentencePiece Unigram propio de 32.768 tokens con fertilidad de 1,233 tokens por palabra en bengala, seguro ante ZWJ y con tokens ChatML reservados.
 
-El entrenamiento del modelo base uso una mezcla del 95 % bengali (Wikipedia, FineWeb-2 `ben_Beng`, Sangraha `verified/ben`) y un 5 % de ingles limpio (FineWeb-Edu y Wikipedia). El ajuste por instrucciones se realizo sobre datos bengali de Cohere Aya (Apache-2.0) con enmascaramiento de perdida `-100` solo en las respuestas (answer-only) y una mezcla de replay del 15 % del preentrenamiento para reducir el coste de alineacion (alignment tax). El proceso de limpieza incluyo normalizacion NFC segura para bengali preservando ZWJ/ZWNJ, eliminacion explicita de caracteres asamés (`ৰ`, `ৱ`), filtrado de repeticiones y deduplicacion entre fuentes.
+El preentrenamiento desde cero uso una mezcla del 95 % bengala (Wikipedia, FineWeb-2 `ben_Beng`, Sangraha `verified/ben`) y un 5 % de ingles limpio (FineWeb-Edu, Wikipedia). Las salvaguardas de limpieza incluyen normalizacion NFC segura para bengala conservando ZWJ/ZWNJ (por ejemplo `র‍্যাব`), eliminacion explicita de caracteres asamés (`ৰ`, `ৱ`), filtrado de repeticiones y deduplicacion entre fuentes. El ajuste conversacional se realizo con datos bengalies de Cohere Aya (Apache 2.0), enmascaramiento `-100` solo sobre la respuesta del asistente y una mezcla de replay del 15 % del preentrenamiento para minimizar el deterioro de capacidades. No se documentan fases de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto en bengali e ingles con formato conversacional ChatML multi-turno.
-- Instrucciones de listas, explicaciones culturales y tareas de relleno de huecos (fill-in-the-blanks) a nivel basico.
-- Razonamiento y conocimiento del mundo muy limitados por el tamano del modelo.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: centradas en bengali (95 %) con apoyo residual de ingles (5 %).
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Identidad conversacional definida mediante prompt de sistema (se presenta como "Ajoy").
+- Generacion de texto multi-turno en bengala con formato ChatML (`<|im_start|>` / `<|im_end|>`).
+- Instrucciones basicas en bengala: listas numeradas, explicaciones breves, resumenes y rellenado de huecos.
+- Identidad definida como asistente bengali (responde correctamente a "tumi ke?").
+- Capacidad limitada de mezcla de codigo bengali-ingles (code-switching tecnico).
+- Generacion de texto en ingles en menor medida (solo 5 % de la mezcla de entrenamiento).
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo de pensamiento (etiquetas think), vision ni audio.
+- No se documenta uso de decodificacion especulativa.
 
 ## Casos de uso
 
-- Experimentacion academica en NLP bengali: sirve como linea base reproducible de 149 M de parametros para comparar tecnicas de tokenizacion, limpieza de datos y SFT en un idioma de bajos recursos.
-- Educacion y demostraciones: permite desplegar un asistente conversacional bengali en entornos con GPU de gama media o CPU, util para talleres y cursos sobre entrenamiento de LLM desde cero.
-- Generacion de texto asistida en bengali: redaccion de respuestas breves, listas de consejos o explicaciones sencillas en aplicaciones de productividad ligera, aprovechando su fluidez gramatical aunque no su fiabilidad factual.
-- Prototipado de interfaces chat: su formato ChatML con tokens `<|im_start|>` y `<|im_end|>` facilita integrarlo en frontends conversacionales antes de escalar a modelos mayores.
-- Filtrado y etiquetado linguistico: puede usarse para generar borradores o variantes de texto en bengali que luego se revisan manualmente, gracias a su bajo coste de inferencia.
-- Investigacion sobre alineacion y alignment tax: el uso documentado de replay del 15 % en el SFT lo convierte en un caso de estudio para medir el impacto de mezclas de replay en modelos pequenos.
-- Despliegue en entornos con recursos limitados: al caber en cuantizaciones de 8 y 4 bits (estimacion propia, no documentada por el autor), es apto para pruebas en portatiles con GPU consumer.
+- Prototipado de chatbots bengalies: el modelo genera respuestas coherentes de varias frases en bengala con formato ChatML y hasta 2048 tokens de contexto, adecuado para evaluar pipelines de atencion al cliente en fase de investigacion.
+- Investigacion sobre tokenizacion de lenguas indicas: su tokenizador SentencePiece de 32.768 tokens con fertilidad de 1,233 tokens por palabra sirve como referencia para comparar estrategias de vocabulario en bengala.
+- Experimentos de alineamiento con bajo coste computacional: con 149 M de parametros puede ajustarse en una unica GPU consumer, lo que permite estudiar tecnicas de SFT, enmascaramiento de perdida y replay sin grandes presupuestos.
+- Generacion de texto educativo en bengala: el modelo produce listas, explicaciones breves y borradores de ejercicios (como se muestra en los ejemplos de identidad, listas y cultura del model card).
+- Entrenamiento y evaluacion de destilacion: puede actuar como estudiante en experimentos de destilacion desde modelos mayores hacia bengala, comparando perplejidad y precision en `belebele_bn` y `global_mmlu_bn`.
+- Integracion en aplicaciones web ligeras: los pesos ONNX y safetensors permiten despliegues embebidos o en el navegador (Transformers.js con `tokenizer.json` con `byte_fallback=True`) para demos y prototipos de bajo consumo.
+- Benchmarking de modelos indicos: su perplejidad en dominios retenidos (`val_wiki` 27,01; `val_web` 26,77; `val_en` 22,68; `sft_val_answer` 18,29) sirve como linea base para modelos bengalies pequenos.
 
 ## Benchmarks y rendimiento
 
-Perplejidad en dominios reservados (held-out):
+Perplejidad en dominios retenidos (publicada en el model card):
 
 | Split | Loss | Perplexity | Bits/Token |
-|---|---|---|---|
+|---|---:|---:|---:|
 | `val_wiki` | 3,2960 | 27,01 | 4,755 |
 | `val_web` | 3,2874 | 26,77 | 4,743 |
 | `val_en` | 3,1214 | 22,68 | 4,503 |
 | `sft_val_answer` | 2,9064 | 18,29 | 4,193 |
 
-Benchmarks estandar en bengali (zero-shot):
+Benchmarks estandar en bengala (zero-shot):
 
-| Benchmark | Metrica | Puntuacion | Baseline aleatorio | Muestras |
-|---|---|---|---|---|
+| Benchmark | Metrica | Puntuacion | Linea base aleatoria | Muestras |
+|---|---|---:|---:|---:|
 | `belebele_bn` | acc_norm | 26,67 % | 25,0 % | 300 |
 | `global_mmlu_bn` | acc_norm | 25,33 % | 25,0 % | 300 |
 
-Los resultados en `belebele_bn` y `global_mmlu_bn` estan practicamente al nivel del azar, lo que confirma que el modelo no adquiere conocimiento factual fiable a este tamano.
+No se han publicado mas resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,3 GB en bfloat16 para los pesos (149 M de parametros); en la practica, entre 0,5 y 1 GB contando activaciones y cache KV para contexto de 2048 tokens (estimacion propia, no documentada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 3060, RTX 4090, A100 o H100 sin aprovechar su capacidad.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles; el repo incluye pesos ONNX para despliegue sin PyTorch. No se documenta soporte oficial de llama.cpp, Ollama ni vLLM.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: alrededor de 0,6-0,8 GB en bfloat16 (149 M de parametros a 2 bytes por peso), menos de 0,4 GB en int8. El repo ocupa 0,4 GB.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) con amplio margen; tambien CPU.
+- Cabe en GPU consumer sin dificultad, incluso en GPU integradas y en el navegador mediante ONNX/Transformers.js.
+- Opciones de despliegue: transformers, text-generation-inference (el repo tiene el tag `text-generation-inference` y `endpoints_compatible`), llama.cpp/Ollama si se convierte a GGUF (no publicado), y Transformers.js con `tokenizer.json`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento documentado |
 |---|---|---|---|---|---|
-| ajoy-150m-chat | 149,06 M | 2048 | bn, en | Apache-2.0 | SFT ChatML, entrenado desde cero |
-| Qwen3-0.6B | ~600 M | no disponible en la informacion | multilingue | Apache-2.0 | Arquitectura base similar (Qwen3), mayor tamano |
-| Modelos bengali de la serie Nadi (otros) | no disponible | no disponible | bn | no disponible | Misma familia, datos no proporcionados |
+| ajoy-150m-chat | 149,06 M | 2048 | bn, en | Apache 2.0 | Perplexity 18,29-27,01; belebele_bn 26,67 %; global_mmlu_bn 25,33 % |
+| ajoy-150m-base | 149,06 M | no disponible | bn, en | no disponible | Modelo base del que deriva el chat; sin metricas de chat |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa de rendimiento.
+No se dispone en la informacion proporcionada de modelos comparables con datos verificables para contrastar parametros, contexto y rendimiento.
 
 ## Limitaciones y advertencias
 
-- Con 149,06 M de parametros, el modelo aprende gramatica bengali fluida (matras, conjunciones, code-switching tecnico) pero no memoriza de forma fiable hechos del mundo; puede alucinar fechas, geografia o detalles tecnicos. Ejemplo visible en la model card: responde que India independizo el "1 de enero de 1947".
-- Los benchmarks `belebele_bn` (26,67 %) y `global_mmlu_bn` (25,33 %) estan cerca del azar (25 %), lo que desaconseja su uso en tareas factuales o de alto riesgo.
-- El autor lo declara destinado a investigacion abierta, educacion y experimentacion ligera en NLP bengali, no a produccion factual o de alta criticidad.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Limitacion de idioma: el entrenamiento es 95 % bengali y 5 % ingles; el rendimiento en otros idiomas no esta evaluado.
-- Restricciones de licencia: los pesos y el codigo son Apache-2.0, pero los datos de entrenamiento tienen terminos upstream (Wikimedia Wikipedia CC BY-SA 4.0, FineWeb-2 y FineWeb-Edu ODC-By 1.0, Sangraha verified Bengali, Cohere Aya Apache-2.0), que deben respetarse en la atribucion.
-- Caveat de produccion: el contexto maximo es de 2048 tokens y no hay soporte documentado de tool calling ni de agentes.
+- Con 149,06 M de parametros no memoriza de forma fiable hechos del mundo: el model card muestra errores factuales sin editar (atribuye el Durga Puja de Bengala Occidental a Bangladesh y fecha la independencia de la India el 1 de enero de 1947 en lugar del 15 de agosto).
+- Riesgo de alucinacion en fechas, geografia y detalles tecnicos; no apto para tareas de alto riesgo ni respuestas factuales.
+- Contexto limitado a 2048 tokens, insuficiente para documentos largos o conversaciones extensas.
+- Sesgo de idioma: entrenado al 95 % en bengala; el rendimiento en ingles es inferior y la mezcla de codigo puede degradarse.
+- Filtrado explicito de asamés (`ৰ`, `ৱ`) en los datos: el modelo no esta pensado para asamés y podria comportarse de forma deficiente en ese idioma.
+- Puntuaciones en benchmarks cercanas a la linea base aleatoria (`belebele_bn` 26,67 % frente a 25,0 %; `global_mmlu_bn` 25,33 % frente a 25,0 %): no usar para tareas de razonamiento o conocimiento.
+- Licencia Apache 2.0 en pesos y codigo, pero sujeta a las condiciones de los datos de origen: CC BY-SA 4.0 (Wikipedia), ODC-By 1.0 (FineWeb-2 y FineWeb-Edu), Sangraha (bengali verificado) y Cohere Aya (Apache 2.0).
+- Uso previsto por el autor: investigacion abierta, educacion y experimentacion ligera; no para produccion con requisitos factuales.
+- No se documenta soporte de tool calling, agentes ni cuantizaciones prepublicadas en GGUF.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ASPal8/ajoy-150m-chat
+- Hugging Face: https://huggingface.co/ASPal8/ajoy-150m-chat
 - Modelo base: https://huggingface.co/ASPal8/ajoy-150m-base
-- Datasets referenciados: https://huggingface.co/datasets/wikimedia/wikipedia, https://huggingface.co/datasets/HuggingFaceFW/fineweb-2, https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu, https://huggingface.co/datasets/ai4bharat/sangraha, https://huggingface.co/datasets/CohereLabs/aya_dataset, https://huggingface.co/datasets/CohereLabs/aya_collection_language_split
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

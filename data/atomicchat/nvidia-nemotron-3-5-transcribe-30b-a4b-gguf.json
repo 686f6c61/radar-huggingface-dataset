@@ -5,7 +5,7 @@
   "author": "AtomicChat",
   "url": "https://huggingface.co/AtomicChat/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF",
   "created_at": "2026-10-28T18:57:20.000Z",
-  "updated_at": "2026-10-28T21:27:22.000Z",
+  "updated_at": "2026-12-30T19:28:38.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -61,7 +61,7 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 48,
+  "likes": 49,
   "downloads_30d": 32024,
   "trending_score": 11,
   "parameters": 32913266240,

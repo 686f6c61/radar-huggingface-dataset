@@ -1,83 +1,85 @@
 # rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy
 
 ## Resumen
-Muse-Glimmer-1.5-30B-Uncensored-Comfy es un derivado del modelo multimodal Muse-Glimmer 1.5 30B, publicado por el usuario rzgar como encoder de texto en un unico archivo para ComfyUI. Se trata de una version "abliterated" y sin censura del modelo base de meta-models, reempaquetada para aprovechar el soporte nativo de Muse-Glimmer en ComfyUI.
+Muse-Glimmer-1.5-30B-Uncensored-Comfy es una versión "abliterated" (sin los mecanismos de rechazo de contenido habituales) de Muse-Glimmer-1.5-30B, un modelo de 30.000 millones de parámetros desarrollado por meta-models que acepta entradas de imagen y texto (pipeline image-text-to-text). El empaquetado y la cuantización los realiza el usuario rzgar, y los pesos se distribuyen como archivos safetensors únicos dentro de la librería diffusion-single-file, pensados para la integración nativa de Muse-Glimmer en ComfyUI; cada archivo incluye los pesos del modelo, el tokenizador, la configuración y un modelo borrador DFlash2 para decodificación especulativa. El modelo base es meta-models/Muse-Glimmer-1.5-30B y el autor publica seis variantes cuantizadas (W4A8, NVFP4 e INT8 con rotación de convolución), cada una en versión solo texto y versión visión-texto. Su interés inmediato para desarrolladores es disponer de la capacidad multimodal en un formato listo para ComfyUI y sin restricciones de contenido, si bien el soporte de visión en ComfyUI todavía depende de un pull request pendiente (#18650) y el repo ocupa 152,4 GB. La licencia declarada es Apache 2.0.
 
-El paquete esta pensado para flujos de generacion de imagen y video en ComfyUI, donde el modelo actua como encoder de texto. Cada archivo incluye los pesos del modelo, el tokenizador, la configuracion y el modelo borrador DFlash2 (decodificacion especulativa). El repositorio ocupa 70,4 GB y ofrece tres cuantizaciones orientadas a distintos tipos de GPU.
+## Especificaciones técnicas
 
-Su relevancia es acotada: es un modelo de nicho, con 0 descargas y 0 likes en el momento de la consulta, publicado el 28 de diciembre de 2026. La funcionalidad multimodal completa (vision) aun no esta disponible en la integracion de ComfyUI, por lo que este artefacto solo cubre texto.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (ficha orientada a ComfyUI; el modelo base incluye decoder de imagen/video y encoder de vision) |
-| Parametros totales | 30B (segun nombre e ID del modelo) |
-| Parametros activos | No disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text), según etiqueta del pipeline; no disponible detalles internos |
+| Parámetros totales | 30.000 millones (30B) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W4A8, NVFP4 (Blackwell), INT8 convrot |
+| Tipos de cuantización | W4A8, NVFP4 e INT8 convrot |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors de archivo unico (difusion single-file) para ComfyUI |
+| Formato de pesos | Safetensors en archivo único (diffusion-single-file), con tokenizador, configuración y modelo borrador DFlash2 embebidos |
 
 ## Arquitectura y entrenamiento
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base mas alla de que pertenece a la familia Muse-Glimmer 1.5 y que se distribuye como un modelo multimodal (image-text-to-text) con decoder de generacion y encoder de vision. El artefacto aqui publicado es una conversion "abliterated" (eliminacion de componentes de rechazo mediante intervenciones en los pesos) y sin censura, empaquetada para ComfyUI, e incluye un modelo borrador DFlash2 para decodificacion especulativa.
+El modelo pertenece a la familia Muse-Glimmer 1.5 de 30.000 millones de parámetros, etiquetada como image-text-to-text, lo que indica una arquitectura de entrada multimodal que admite texto e imagen. La información disponible no detalla la arquitectura interna (número de capas, tipo de atención, componente de visión) ni los datos de entrenamiento del modelo original. Los archivos incluyen un modelo borrador DFlash2, empleado para decodificación especulativa, y una configuración embebida en el mismo archivo de pesos.
 
-No consta informacion sobre datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni sobre innovaciones tecnicas del modelo base. La unica informacion disponible sobre el pipeline es que el archivo incorpora pesos, tokenizador, configuracion y el borrador especulativo en un unico safetensors.
+La versión Uncensored es un derivado "abliterated" que elimina los mecanismos de rechazo del modelo alineado original, publicado por el mismo autor en formato NVFP4 (https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-NVFP4-Unsloth-Uncensored). El post-procesado de cuantización aplicado por rzgar es de tres tipos: W4A8, NVFP4 e INT8 convrot. No se indica si hubo reelaboración de datos o ajuste fino adicional tras la abliteración.
 
 ## Capacidades
-- Generacion de texto orientada a la creacion de prompts y descripciones para flujos de imagen/video en ComfyUI.
-- Codificacion de texto para el decoder multimodal de Muse-Glimmer 1.5 dentro de ComfyUI.
-- Decodificacion especulativa con DFlash2 incluida en el archivo.
-- Variante "uncensored/abliterated": reduce las restricciones de rechazo del modelo base.
-- Workflows de ejemplo para modos instruct y chat incluidos en el repositorio.
-- No soporta vision en ComfyUI actualmente: las entradas de imagen o video se ignoran silenciosamente.
-- No se declara soporte de tool calling, agentes ni thinking mode.
+- Generación de texto e interacción conversacional (hay workflows de instruct y de chat publicados en el repositorio).
+- Entrada multimodal imagen-texto en las variantes `_vision`, aunque el codificador de visión todavía no está integrado en el soporte general de ComfyUI.
+- Decodificación especulativa mediante el borrador DFlash2 incluido en cada archivo.
+- Modo sin restricciones de contenido (abliterated): reduce los rechazos ante solicitudes sensibles del modelo base alineado.
+- Inferencia cuantizada para reducir huella de memoria: W4A8, NVFP4 e INT8 convrot.
+- No se confirman capacidades de tool calling, agentes, razonamiento multi-paso ni habilidades matemáticas o de código en la información disponible.
+- Capacidades multilingües no disponibles (idiomas no especificados).
 
 ## Casos de uso
-- Generacion de prompts cinematicos en ComfyUI: el modelo actua como encoder de texto y se combina con un modelo de difusion para producir imagenes a partir de descripciones largas y sin restricciones de contenido.
-- Workflows instruct/chat dentro de ComfyUI: los workflows incluidos permiten usar el modelo en nodos conversacionales para refinar prompts o iterar sobre ideas de composicion antes de renderizar.
-- Investigacion sobre tecnicas de abliteration: permite evaluar el efecto de la eliminacion de pesos de rechazo en un modelo 30B multimodal comparandolo con el original de meta-models.
-- Aceleracion de inferencia con decodificacion especulativa: al incluir el borrador DFlash2 en un archivo unico, se puede medir el numero de tokens aceptados por paso en generaciones de texto largas.
-- Benchmark de cuantizaciones (W4A8 frente a NVFP4 e INT8 convrot): el repositorio ofrece tres variantes para comparar calidad de reconstruccion y consumo de VPU en distintos entornos de ComfyUI.
-- Prototipado en entornos con GPUs Blackwell con NVFP4: permite evaluar un encoder 30B en formato de 4 bits nativo de NVIDIA para reducir huella en memoria en flujos de difusion.
+- Generación de imágenes en ComfyUI con codificador de texto alternativo: los archivos funcionan como codificadores de texto individuales, lo que permite usarlos como encoder de prompts en flujos de difusión (texto a imagen) junto con modelos de difusión.
+- Flujos multimodales de imagen a análisis experimental: las variantes `_vision` podrán procesar imágenes cuando se integre la PR #18650 de ComfyUI; el modelo acepta entradas imagen-texto, de modo que sirve para describir, etiquetar o narrar imágenes en un lienzo de ComfyUI.
+- Creación de personajes y fan art: la versión sin restricciones permite redactar prompts sobre contenido sensible que el modelo alineado rechazaría, reduciendo falsos rechazos en escritura creativa.
+- Investigación sobre alineación y seguridad: el modelo sirve como objeto de estudio para medir el efecto de la abliteración sobre seguridad y utilidad frente a la versión alineada del modelo original.
+- Redacción de prompts complejos y lenguajes naturales de usuario: los workflows de chat permiten conversar con el modelo antes de fijar un prompt para la generación de imágenes.
+- Ajuste de precisión para GPU de gama alta en flujos de ComfyUI: las variantes NVFP4 (Blackwell) e INT8 convrot (Ampere/Hopper) permiten elegir el formato de cuantización según la GPU disponible, reduciendo VRAM frente a 16 bits.
+- Entornos offline/embebidos en ComfyUI: al ser archivos únicos autosuficientes (pesos, tokenizador, configuración y borrador), simplifican el despliegue en instalaciones sin acceso a descargas múltiples.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- Los tres archivos vienen cuantizados; tamaños exactos por archivo no disponibles. El paquete completo ocupa 70,4 GB en el repositorio.
-- Variante W4A8 indicada como opcion "para la mayoria de usuarios" (pesos de 4 bits, activaciones de 8 bits).
-- Variante NVFP4 indicada para GPUs Blackwell.
-- Variante INT8 convrot indicada como "mayor precision" (mayor consumo de memoria).
-- No se especifican GPUs concretas recomendadas ni si cabe en GPU de consumo; no obstante, la variante W4A8 sugiere que el objetivo es reducir la huella para ser viable en GPUs de consumo de gama alta (24 GB), dato no confirmado.
-- Opciones de despliegue: ComfyUI (soporte nativo de Muse-Glimmer); para multimodal completo, HF Transformers; para vision, llama.cpp con el projector de vision; vLLM y Ollama no esta confirmado.
+- VRAM estimada: no disponible de forma explícita. Como referencia de tamaño: 30B en 16 bits ≈ 60 GB; en INT8 ≈ 30 GB; en W4A8/NVFP4 ≈ 15-20 GB, más la sobrecarga del codificador de texto/tokenizador y del borrador. El repo completo ocupa 152,4 GB.
+- GPU recomendada para cuantización NVFP4: NVIDIA Blackwell (necesaria para NVFP4). Para INT8 convrot: Ampere/Hopper (A100, H100, RTX 4090). Para W4A8: según soporte de kernels de ComfyUI, no disponible en detalle.
+- En GPU de consumo: probablemente SÍ para W4A8/NVFP4 en RTX 4090/5090 si se cumplen los requisitos de memoria; no cabe en tarjetas de menos de 16-20 GB.
+- Despliegue: ComfyUI con soporte nativo de Muse-Glimmer (requiere la PR #18650 para visión). Los archivos están cuantizados en formato diffusion-single-file, no son GGUF ni safetensors de formato estándar para vLLM, llama.cpp, Ollama o TGI; el despliegue fuera de ComfyUI no está soportado por el autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas | Datos de rendimiento |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy | 30B | No disponible | Apache 2.0 | Single-file para ComfyUI, texto solo, unico archivo | No disponible |
-| meta-models/Muse-Glimmer-1.5-30B (base) | 30B | No disponible | Apache 2.0 | Modelo multimodal completo original | No disponible |
-| rzgar/Muse-Glimmer-1.5-30B-NVFP4-Unsloth-Uncensored | 30B | No disponible | Apache 2.0 | Variante NVFP4/Unsloth de la misma serie | No disponible |
+| Muse-Glimmer-1.5-30B (base) | 30B | No disponible | No disponible | Hugging Face (meta-models) | Modelo alineado original |
+| rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy | 30B | No disponible | Apache 2.0 | Este repo (ComfyUI) | Versión abliterated y cuantizada para ComfyUI |
+| rzgar/Muse-Glimmer-1.5-30B-NVFP4-Unsloth-Uncensored | 30B | No disponible | No disponible | Hugging Face | Otra versión sin censura del mismo autor |
 
-Comparativa de benchmarks frente a modelos similares no disponible.
+No se dispone de datos de benchmarks para comparar rendimiento frente al modelo base ni frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
-- La abliteration reduce el rechazo del modelo, lo que aumenta el riesgo de contenido inapropiado o inseguro en produccion; es responsabilidad del usuario filtrar salidas.
-- La variante es experimental; riesgo de alucinacion y de degradacion de calidad tras la eliminacion de pesos de rechazo.
-- Soporte de vision no disponible en ComfyUI: entradas de imagen y video se ignoran sin aviso.
-- No hay informacion sobre contexto, idiomas ni datos de entrenamiento; no se recomienda su uso en produccion sin evaluacion interna.
-- Repositorio con 0 descargas y 0 likes: sin evidencia comunitaria de fiabilidad.
-- Licencia Apache 2.0 permite uso comercial del artefacto publicado, pero el modelo base podria tener condiciones adicionales no verificadas en esta ficha; conviene revisar la tarjeta de meta-models/Muse-Glimmer-1.5-30B.
-- Los tres archivos comparten nombre de modelo pero difieren en cuantizacion; usar el equivocado degrada calidad o falla en GPUs no Blackwell (NVFP4).
+- La abliteración reduce los rechazos de contenido dañino: el modelo puede generar contenido sensible, ofensivo o inapropiado; se recomienda supervisión en producción.
+- Sesgos conocidos: no disponibles; el modelo base proviene de un entrenamiento original no documentado en la información.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Soporte de visión aún incompleto: los archivos de visión no funcionarán hasta que se fusione la PR #18650 del repositorio Comfy-Org/ComfyUI; el estándar actual no incluye el codificador de visión de Muse-Glimmer.
+- Los archivos son de solo texto por ahora (fecha de la nota: 28/12/2026).
+- Formato específico de ComfyUI (diffusion-single-file): no es utilizable de forma directa con vLLM, llama.cpp, Ollama o TGI.
+- Repositorio muy pesado (152,4 GB): la descarga y el almacenamiento local requieren espacio significativo.
+- Licencia Apache 2.0 declarada: permite uso comercial, aunque las obligaciones de atribución propias de la licencia deben respetarse.
+- Contexto, idiomas y datos de entrenamiento no documentados, lo que limita la evaluación previa a pruebas propias.
 
 ## Enlaces
 - Repositorio Hugging Face: https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy
-- Archivo W4A8: https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/resolve/main/muse_glimmer_1.5_30b_uncensored_comfy_w4a8.safetensors
-- Archivo NVFP4: https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/resolve/main/muse_glimmer_1.5_30b_uncensored_comfy_nvfp4.safetensors
-- Archivo INT8 convrot: https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/resolve/main/muse_glimmer_1.5_30b_uncensored_comfy_int8_convrot.safetensors
-- Workflows instruct y chat: https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/tree/main/workflow
-- Variante NVFP4 Unsloth uncensored: https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-NVFP4-Unsloth-Uncensored
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Repositorio de la versión sin censura NVFP4/Unsloth: https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-NVFP4-Unsloth-Uncensored
+- Pull request de ComfyUI para visión: https://github.com/Comfy-Org/ComfyUI/pull/18650
+- Workflows (instruct y chat): https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/tree/main/workflow
+- Archivos individuales:
+  - https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/resolve/main/muse_glimmer_1.5_30b_uncensored_comfy_w4a8.safetensors
+  - https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/resolve/main/muse_glimmer_1.5_30b_uncensored_comfy_nvfp4.safetensors
+  - https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/resolve/main/muse_glimmer_1.5_30b_uncensored_comfy_int8_convrot.safetensors
+  - https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/resolve/main/muse_glimmer_1.5_30b_uncensored_comfy_w4a8_vision.safetensors
+  - https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/resolve/main/muse_glimmer_1.5_30b_uncensored_comfy_nvfp4_vision.safetensors
+  - https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/resolve/main/muse_glimmer_1.5_30b_uncensored_comfy_int8_convrot_vision.safetensors
+- Capturas de los workflows: https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/resolve/main/workflow/Screenshot_muse.png y https://huggingface.co/rzgar/Muse-Glimmer-1.5-30B-Uncensored-Comfy/resolve/main/workflow/Screenshot_muse_chat.png

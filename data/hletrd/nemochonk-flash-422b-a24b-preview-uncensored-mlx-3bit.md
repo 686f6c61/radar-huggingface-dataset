@@ -2,111 +2,96 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-3bit es una cuantización a 3 bits en formato MLX del modelo NemoChonk-Flash-422B-A24B-Preview-Uncensored, publicado por el usuario hletrd. El modelo base es una variante "abliterated" (sin rechazos por alineación de seguridad) de Mistral 5 Flash Preview, un modelo de mezcla de expertos (MoE) desarrollado por Mistral AI en colaboración con NVIDIA a través de la Nemotron Coalition. El modelo original cuenta con 422,1 mil millones de parámetros totales y 24,1 mil millones activos, con una ventana de contexto de 1 millón de tokens y capacidad multimodal de entrada (texto e imagen).
+NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-3bit es una cuantización en 3 bits para MLX del modelo NemoChonk-Flash-422B-A24B-Preview-Uncensored, un modelo mixto texto-imagen desarrollado por el usuario hletrd y publicado en Hugging Face el 18 de diciembre de 2026. El identificador indica una arquitectura de mezcla de expertos (MoE) con 422.000 millones de parámetros totales y 24.000 millones activos por token, derivada de la familia Mistral Large 5 y disponible bajo la licencia mistral-5-ecosystem-open-weight-license.
 
-Esta versión concreta está pensada para ejecutarse en Apple Silicon mediante el framework MLX, con un tamaño de repositorio de 198,5 GB, lo que permite cargarlo en equipos con 256 GB de memoria unificada. La cuantización a 3 bits reduce el peso del modelo manteniendo una divergencia KL media de 0,0685 frente al modelo BF16/MXFP4 original y una tasa de coincidencia top-1 del 91,2%. La edición sin censura del modelo base redujo las negativas en HarmBench-24 de 24/24 a 1/24 antes de la cuantización, con 0/12 en XSTest-12 y una KL de 0,0187 respecto al original.
+La variante añade dos modificaciones sobre el modelo base: un proceso de "uncensoring" o "abliteration" que elimina o atenúa los mecanismos de rechazo del modelo, y una cuantización a 3 bits en formato MLX pensada para ejecutarse en Apple Silicon. Su propósito es ofrecer capacidades de visión y lenguaje de un modelo de frontera en un formato que cabe en hardware de consumo de Apple, aunque el repositorio ocupa 198,5 GB y el acceso está restringido: requiere aceptar las condiciones en Hugging Face.
 
-Es relevante porque combina un modelo frontera de código abierto con capacidades agénticas y de razonamiento multi-paso, adaptado para hardware de Apple, y con una licencia de pesos abiertos del ecosistema Mistral 5.
+Es relevante ahora porque combina tres tendencias del ecosistema: modelos MoE de muy alta capacidad con activación dispersa, cuantización agresiva a 3 bits para reducir huella de memoria, y flujos de trabajo de inferencia local en Apple Silicon vía MLX. También es relevante, y por motivos menos deseables, por las implicaciones legales y de seguridad de un modelo "uncensored" derivado de pesos con licencia comunitaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), tipo mistral_large5 |
-| Parametros totales | 422,1B (modelo base) |
-| Parametros activos | 24,1B |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | 3-bit (MLX); existen variantes 2-bit y 4-bit publicadas por el mismo autor |
-| Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn, bg, hr, cs, da, nl, et, fi, el, hu, ga, lv, lt, mt, sk, sl, th, he, ta, te, kn, ml, mr, gu, ur, or |
+| Arquitectura | Mezcla de expertos (MoE), familia mistral_large5 |
+| Parametros totales | 422B (según nombre e ID; recuento no verificado) |
+| Parametros activos | 24B |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 3 bits (MLX) |
+| Idiomas soportados | Más de 50: ar, bn, bg, ca*, cs, da, de, nl, en, et, fi, fr, ga, el, gu, hi, hu, id, it, ja, kn, ko, lv, lt, ms, ml, mr, mt, ne, or, fa, pl, pt, ro, ru, sr, sk, sl, es, sv, ta, te, th, tr, uk, ur, vi, zh, he |
 | Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors con cuantización MLX de 3 bits |
+| Pipeline | image-text-to-text (multimodal texto-imagen) |
+| Tamaño del repositorio | 198,5 GB |
+| Librería | mlx |
+| Acceso | Restringido (gated) |
+| Descargas | 382 |
 
-| Parametro adicional | Valor |
-|---|---|
-| Tokenizer | n4-v6 (~262k vocabulario), fichero tekken.json |
-| Modalidades | Entrada texto e imagen, salida texto |
-| Esfuerzo de razonamiento | Low / High / Max (por defecto High) |
-| Libreria | MLX |
-| Tamano del repositorio | 198,5 GB |
-| Modelo base | hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored |
-| Pipeline | image-text-to-text |
+\* Ca no aparece explícitamente en la etiqueta de idiomas, aunque ja, ko, ru, zh y otros sí lo hacen.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos (MoE) de tipo transformer con 422,1B parámetros totales y 24,1B activos por token, lo que reduce el coste computacional por inferencia respecto a un modelo denso del mismo tamaño. El modelo base Mistral 5 Flash Preview fue preentrenado conjuntamente con NVIDIA a través de la Nemotron Coalition. El tokenizer es n4-v6 con un vocabulario de aproximadamente 262k tokens.
+El modelo sigue la arquitectura MoE de la familia mistral_large5, activando 24.000 millones de parámetros de un total de 422.000 millones por token durante la inferencia, lo que reduce el coste computacional frente a un modelo denso equivalente manteniendo la capacidad total. Al ser una cuantización derivada del modelo base y no un entrenamiento nuevo, la variante MLX-3bit conserva la arquitectura y los pesos originales comprimidos mediante cuantización MLX de 3 bits.
 
-La variante "Uncensored" del modelo base fue editada mediante técnicas de "abliteration" para eliminar los mecanismos de rechazo: según la model card, antes de la cuantización esta edición redujo las negativas en HarmBench-24 de 24/24 a 1/24, con 0/12 en XSTest-12 y una divergencia KL de 0,0187 respecto al modelo original. Esta versión MLX-3bit es una cuantización posterior de ese modelo editado, realizada con el framework MLX para Apple Silicon. No se dispone de información detallada sobre la composición del dataset de entrenamiento ni sobre el uso de RLHF/DPO en la información proporcionada.
+No hay información pública en la tarjeta sobre el dataset de entrenamiento, el número de tokens vistos, la composición de los datos ni sobre procesos de RLHF, DPO o alineamiento posterior. Tampoco se especifican innovaciones técnicas concretas de atención o decodificación. El único cambio documentado respecto al modelo base es la ablación de mecanismos de rechazo ("uncensored"/"abliterated"), de la que tampoco se detalla la metodología.
 
 ## Capacidades
 
-- Generación de texto con razonamiento ajustable en tres niveles (Low, High, Max) por petición.
-- Capacidades agénticas y de código destacadas: uso de herramientas multi-paso y tareas de largo horizonte.
-- Entrada multimodal: texto e imagen como entrada, salida de texto.
-- Ventana de contexto de 1 millón de tokens para documentos extensos y sesiones agénticas prolongadas.
-- Soporte multilingüe en 46 idiomas del repositorio, incluyendo inglés, español, francés, alemán, portugués, italiano, japonés, coreano, ruso, chino, árabe, hindi, entre otros.
-- Edición sin censura ("abliterated") que minimiza los rechazos ante solicitudes que el modelo original rechazaría.
-- Compatible con el loader Metal incluido en el repositorio (mlx_mistral_large5); mlx-lm no es compatible con mistral_large5.
-- Tokenizer Mistral n4-v6 (tekken.json) con codificación de chatCompletionRequest y parámetro reasoning_effort.
+- Generación de texto multimodal: el pipeline es image-text-to-text, por lo que acepta imágenes y texto como entrada.
+- Conversación multi-turno con contexto largo, si la longitud de contexto de la familia Mistral Large 5 lo permite (no confirmado para esta variante).
+- Multilingüe amplio: más de 50 idiomas, incluidos español, francés, alemán, portugués, italiano, japonés, coreano, ruso, árabe, persa, hindi, chino, tailandés, hebreo y varias lenguas indias.
+- Sin mecanismos de rechazo // "uncensored": el modelo no aplica los filtros de seguridad originales, lo que en teoría mejora el cumplimiento ante peticiones legítimas pero sensibles, y en la práctica elimina salvaguardas.
+- Capacidades de razonamiento y código esperables en un MoE de 422B/24B de la familia Mistral, aunque no hay benchmarks que lo confirmen en esta variante.
+- Compatible con el ecosistema MLX de Apple (Apple Silicon), incluyendo el formato safetensors cuantizado.
 
 ## Casos de uso
 
-- Copiloto de programación en local: el modelo puede integrarse en un flujo de desarrollo en Apple Silicon con 256 GB de memoria unificada, usando su fortaleza en código y tool calling para sugerir y aplicar cambios de código multi-paso.
-- Agentes autónomos de larga duración: con 1M tokens de contexto y soporte multi-paso de herramientas, puede mantener sesiones agénticas extensas sin perder el hilo de la tarea.
-- Procesamiento de documentos extensos con imágenes: su capacidad multimodal texto-imagen permite analizar informes, capturas o diagramas junto con texto largo en una sola ventana.
-- Asistencia técnica sin filtros de rechazo: la edición abliterated lo hace adecuado para entornos de investigación o red teaming donde se necesita que el modelo responda a solicitudes sensibles sin negativas automáticas.
-- Investigación en seguridad y alineación: al reducir las negativas en HarmBench y XSTest, sirve como sujeto de estudio para evaluar comportamientos de modelos sin censura.
-- Traducción y generación multilingüe: cubre 46 idiomas, útil para tareas de localización o atención en múltiples lenguas.
-- Prototipado de aplicaciones con esfuerzo de razonamiento variable: permite ajustar la latencia para tareas simples (Low) o complejas (Max) según la petición.
+- Inferencia local en Apple Silicon: la cuantización MLX de 3 bits permite cargar un MoE de 422B (24B activos) en un Mac Studio o MacBook de gama alta con memoria unificada, algo imposible con los pesos originales en bf16.
+- Investigación en modelos abliterated: estudiar cómo la ablación de mecanismos de rechazo afecta al comportamiento, sin necesidad de acceder a GPU de centro de datos.
+- Evaluación comparativa de cuantización de 3 bits en MoE: medir degradación de calidad frente a formatos de mayor precisión.
+- Desarrollo de prototipos multimodales con entrada de imagen y texto (VQA, descripción de imágenes) en entornos locales.
+- Generación de texto multilingüe en más de 50 idiomas para proyectos con restricciones de privacidad, donde la inferencia debe permanecer en local.
+- Aplicaciones de investigación en seguridad y "red teaming": probar la robustez de sistemas de moderación frente a un modelo sin filtros internos.
+
+Ninguno de estos casos de uso debe considerarse validado: no hay benchmarks ni documentación técnica pública del modelo base ni de la variante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible sobre el modelo base. La model card proporciona datos de fidelidad de la cuantización frente al modelo BF16/MXFP4 original:
-
-| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| MLX 2-bit | 125,39 GB | 0,4435 | 0,1604 | 0,3488 | 0,3176 | 81,2% |
-| MLX 3-bit | 198,48 GB | 0,0923 | 0,0342 | 0,0790 | 0,0685 | 91,2% |
-| MLX 4-bit | 236,53 GB | 0,0192 | 0,0155 | 0,0213 | 0,0187 | 95,1% |
-
-Los valores KL son frente al modelo sin modificar (MXFP4 y BF16), medida sobre WikiText-2, chat Mistral v15 y prosa held-out; menor es mejor. Top-1 indica la frecuencia con la que ambos modelos eligen el mismo token.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: 256 GB de memoria unificada en Apple Silicon para cargar los pesos 3-bit (198,5 GB de repositorio).
-- Equipo recomendado: Apple Silicon con al menos 256 GB de RAM unificada; no cabe en GPUs de consumo estándar (RTX 4090, etc.) ni en equipos con menos memoria.
-- Opciones de despliegue: framework MLX con el loader Metal incluido (mlx_mistral_large5); requiere mlx, mistral-common y huggingface-hub. mlx-lm no puede cargar mistral_large5.
-- Otros formatos: el modelo en su forma cuantizada está optimizado para MLX; no se han publicado pesos GGUF ni compatibles con vLLM/TGI/Ollama en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Hardware del modelo base (referencia): 8xH100, 4xH200, 2xB200 o 2xB300 según la model card original; esta versión cuantizada está destinada a Apple Silicon.
+- VRAM/memoria unificada estimada: el repositorio ocupa 198,5 GB, por lo que se necesita un equipo con al menos esa cantidad de memoria unificada disponible, más overhead para el sistema operativo y el búfer de inferencia. En un Mac con 256 GB o 512 GB de memoria unificada sería viable; en un Mac de 128 GB no.
+- GPU recomendadas: no aplica directamente, ya que la librería es MLX (Apple Silicon). Serían necesarios Mac Studio M2 Ultra/M3 Ultra con 192 GB o más, o equipos con memoria unificada igual o superior a ~220 GB.
+- GPU de consumo (RTX 4090, 5090): no caben los pesos en 24 GB o 32 GB de VRAM, dado el tamaño del repositorio.
+- Opciones de despliegue: MLX (mlx-lm / mlx-vlm) sobre macOS con Apple Silicon. No se ha publicado compatibilidad con vLLM, llama.cpp, Ollama o TGI, y el formato 3-bit MLX no es portable a los formatos de esos motores sin reconversión.
+- Latencia y throughput: no disponibles. El alcance del recuento de parámetros no está verificado y no se pueden inferir el tamaño exacto de los pesos ni la VRAM más allá del tamaño del repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-3bit | 422,1B totales / 24,1B activos | 1M | mistral-5-ecosystem-open-weight-license | Hugging Face (MLX) |
-| NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-2bit | 422,1B / 24,1B | 1M | misma | Hugging Face (MLX), 125,39 GB |
-| NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit | 422,1B / 24,1B | 1M | misma | Hugging Face (MLX), 236,53 GB |
-| Modelo base original (Mistral 5 Flash Preview) | 422,1B / 24,1B | 1M | Mistral 5 Ecosystem Open-Weight License | Hugging Face / Mistral |
+| Modelo | Params totales/activos | Contexto | Benchmark | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-3bit | 422B / 24B (según nombre) | no disponible | no disponible | mistral-5-ecosystem-open-weight-license | gated en Hugging Face |
+| NemoChonk-Flash-422B-A24B-Preview-Uncensored (base) | 422B / 24B (según nombre) | no disponible | no disponible | mistral-5-ecosystem-open-weight-license | gated |
+| Mistral Large 5 (referencia de arquitectura) | no disponible | no disponible | no disponible | licencia Mistral | no disponible en esta ficha |
+| Otros MoE abliterated de gran tamaño | no disponible | no disponible | no disponible | variable | no disponible |
 
-No se dispone de datos de rendimiento comparativo con otros modelos open-weight similares en la información proporcionada.
+No hay datos públicos suficientes para construir una comparativa rigurosa más allá de la relación con su modelo base. La variante se distingue por la cuantización MLX 3-bit y la abliteración; no hay evidencia publicada de su rendimiento relativo.
 
 ## Limitaciones y advertencias
 
-- La edición abliterated/uncensored elimina mecanismos de rechazo de seguridad, lo que implica riesgo de generar contenido dañino o inapropiado; no es adecuada para uso comercial sin supervisión en entornos de producción sensibles.
-- Riesgo de alucinación inherente a modelos de lenguaje de gran escala; no se han publicado tasas específicas.
-- El modelo base no está diseñado para diagnóstico médico, asesoramiento legal ni otras decisiones de alto riesgo sin revisión humana.
-- La licencia mistral-5-ecosystem-open-weight-license puede imponer restricciones de uso comercial; consultar LICENSE.md.
-- El modelo está cuantizado a 3 bits con una divergencia KL media de 0,0685 y un 91,2% de coincidencia top-1 frente al original, por lo que existe pérdida de fidelidad respecto al modelo sin cuantizar.
-- Requiere hardware muy específico (Apple Silicon con 256 GB de memoria unificada); no es compatible con inferencia estándar en GPUs de consumo.
-- La compatibilidad con herramientas estándar es limitada: mlx-lm no carga mistral_large5; es necesario usar el loader Metal incluido.
-- La información sobre el dataset de entrenamiento y el proceso de alineación (RLHF/DPO) del modelo base no está disponible.
-- La precisión de servicio del modelo base no está documentada internamente según la model card original.
+- Modelo "uncensored"/"abliterated": se han eliminado o atenuado los mecanismos de rechazo, lo que implica riesgo de generar contenido dañino, ilegal o inapropiado sin salvaguardas. Apto solo para investigación controlada.
+- Licencia restrictiva: mistral-5-ecosystem-open-weight-license impone condiciones adicionales a la licencia MIT o Apache habitual (uso permitido con restricciones, obligaciones de atribución y cláusulas de seguridad típicas de las licencias comunitarias). Debe revisarse antes de cualquier uso comercial.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade una capa de control de uso.
+- Ausencia total de documentación técnica y de benchmarks: no hay datos de contexto, calidad ni comportamiento en esta variante ni en el modelo base.
+- Riesgo de degradación por cuantización a 3 bits: la compresión tan agresiva puede afectar razonamiento, código y capacidades multilingües no verificadas.
+- Sesgos: no hay información sobre la composición del dataset de entrenamiento ni sobre el método de abliteración, lo que dificulta evaluar sesgos.
+- Riesgo de alucinación: inherente a la familia y no cuantificado; sin benchmarks no se puede estimar.
+- Idiomas: aunque se listan más de 50, no hay garantía de calidad uniforme; el model card no especifica evaluación por idioma.
+- El requisito de memoria (~198,5 GB) limita el despliegue a hardware de gama alta, lo que reduce la accesibilidad real pese a la cuantización.
+- No se recomienda para producción: es una preview, sin validación, con acceso gated y sin métricas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-3bit
-- Modelo base (Uncensored): https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored
-- Variante MLX 2-bit: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-2bit
-- Variante MLX 4-bit: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit
-- Metodología de benchmarks: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-3bit/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-3bit/blob/main/LICENSE.md
+- Modelo base: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored
+- No se han encontrado enlaces adicionales a papers, blogs, repositorios o demos en la información disponible.

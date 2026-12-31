@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "oneiron-dev/Qwen3-8B-DFlash2-EXL3",
+  "slug": "oneiron-dev-qwen3-8b-dflash2-exl3",
+  "author": "oneiron-dev",
+  "url": "https://huggingface.co/oneiron-dev/Qwen3-8B-DFlash2-EXL3",
+  "created_at": "2026-12-30T22:39:27.000Z",
+  "updated_at": "2026-12-30T22:40:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "exllamav3",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "exllamav3",
+    "safetensors",
+    "qwen3",
+    "exl3",
+    "drafter",
+    "draft-model",
+    "dflash2",
+    "speculative-decoding",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-8B",
+    "base_model:drafter:Qwen/Qwen3-8B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 388787456,
+  "parameters_human": "388.8M",
+  "storage_bytes": 778608336,
+  "storage_human": "779 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Greedy decode on one NVIDIA GeForce RTX 5090",
+      "dataset": "IFEval-80 prompts",
+      "metric": "Pooled greedy decode rate with the mixed-rate EXL3 draft",
+      "value": 357.7
+    },
+    {
+      "task": "Greedy decode on one NVIDIA GeForce RTX 5090",
+      "dataset": "IFEval-80 prompts",
+      "metric": "mixed-rate EXL3 draft vs plain EXL3 Qwen3 8B",
+      "value": 1.6813
+    },
+    {
+      "task": "Greedy decode on one NVIDIA GeForce RTX 5090",
+      "dataset": "IFEval-80 prompts",
+      "metric": "mixed-rate EXL3 draft vs BF16 draft",
+      "value": 1.1806
+    }
+  ],
+  "sources": []
+}

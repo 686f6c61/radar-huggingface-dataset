@@ -5,7 +5,7 @@
   "author": "AegonInfer",
   "url": "https://huggingface.co/AegonInfer/granite-4.2-3b-aegon",
   "created_at": "2026-12-21T11:12:28.000Z",
-  "updated_at": "2026-12-25T18:07:48.000Z",
+  "updated_at": "2026-12-30T19:02:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AegonInfer/Granite-4.2-3B-S-aegon",
+  "renamed_at": "2026-12-31T02:19:32.374Z",
   "benchmarks": [],
   "sources": []
 }

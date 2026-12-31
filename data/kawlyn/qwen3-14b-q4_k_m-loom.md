@@ -2,108 +2,113 @@
 
 ## Resumen
 
-`Kawlyn/qwen3-14b-q4_k_m-loom` es un paquete de codigo fuente para AMD Loom (`hrx-loom 0.3.0`) que empaqueta el checkpoint GGUF `Qwen3-14B-Q4_K_M.gguf` de Qwen3-14B, reorientado y verificado especificamente para la GPU AMD Radeon RX 9070 XT (`gfx1201`, 16 GB de VRAM). Lo publica el usuario Kawlyn y no duplica los pesos: el repositorio solo contiene programas `.loom` y una ficha `model.json` con los origenes, tamanos y digests SHA-256 del checkpoint upstream, que se descarga desde `ggml-org/Qwen3-14B-GGUF`.
+Kawlyn/qwen3-14b-q4_k_m-loom es un paquete de fuente para el runtime AMD Loom (hrx-loom 0.3.0) que apunta al checkpoint GGUF Qwen3-14B-Q4_K_M del repositorio ggml-org/Qwen3-14B-GGUF. No contiene pesos duplicados: distribuye ficheros de programa `.loom` y una tarjeta `model.json` con las referencias, tamanos y digests SHA-256 de los ficheros originales, que se descargan automaticamente desde el repositorio upstream fijado al commit `af3732ec4e23a1dfff21a0479cd3545ace763e38`.
 
-El modelo base es Qwen3-14B, un transformer denso de 14.000 millones de parametros de la familia Qwen3, cuantizado en `Q4_K_M` (9,00 GB de pesos). El paquete define el preset `chat-16gb` con una capacidad de contexto de 27.648 tokens, `rows: 4`, capacidad de prefill de 1.024 y un maximo de 4.096 tokens de generacion, ajustado a los 16 GB de la RX 9070 XT.
+El objetivo concreto es ejecutar Qwen3-14B cuantizado en Q4_K_M sobre una AMD Radeon RX 9070 XT (16 GB de VRAM, arquitectura RDNA4, gfx1201) mediante el preset `chat-16gb`, que expone una capacidad de contexto de 27 648 tokens con 4 filas de batching y prefill de 1024. El autor publica comparativas frente a llama.cpp con backend ROCm b12973 sobre el mismo hardware y los mismos pesos, con mejoras en tiempo de carga, TTFT, prefill y decodificacion.
 
-Su relevancia es practica: proporciona una ruta de despliegue optimizada para GPUs AMD RDNA4 (`gfx1201`) que, segun los benchmarks del autor en la misma grafica y con los mismos pesos, obtiene menor tiempo de carga, menor TTFT y mayor throughput de prefill y decodificacion que `llama.cpp` ROCm `b12973`.
+Su relevancia es acotada pero practica: documenta una via de despliegue de un modelo de 14B en GPU consumer AMD con acceleration propia (Loom), incluyendo validacion de admision de contexto completo, paridad greedy frente a llama.cpp e integracion con Lemonade Server para flujos de chat, streaming SSE, modo thinking y tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-14B); el paquete es un contenedor Loom (`hrx-loom`) sobre GGUF |
-| Parametros totales | 14.000 millones (modelo base Qwen3-14B); pesos cuantizados de 9.001.753.376 bytes |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 27.648 tokens en el preset `chat-16gb` (`context_capacity: 27648`) |
-| Tipos de cuantizacion | `Q4_K_M` (GGUF) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | MIT para los archivos `.loom` del paquete; los pesos mantienen la licencia upstream de Qwen (Apache-2.0 segun la model card) |
-| Formato de pesos | GGUF (`Qwen3-14B-Q4_K_M.gguf`), descargado del repositorio upstream; el paquete usa `.loom` + `model.json` |
-
-Parametros adicionales del paquete: preset `chat-16gb` con `rows: 4`, `prefill_capacity: 1024`, `max_tokens: 4096`; flags de servicio `--memory_bytes=15000000000`, `--state_slab_bytes=4mib`, `--weight_slab_bytes=64mib`, `--workers=8`.
+| Arquitectura | no disponible (el paquete documenta el runtime Loom y el checkpoint GGUF base Qwen3-14B; no se detalla la arquitectura interna en la informacion proporcionada) |
+| Parametros totales | 14B (segun el nombre del checkpoint Qwen3-14B) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | 27 648 tokens de capacidad en el preset `chat-16gb` (validado con un prompt de 27 411 tokens) |
+| Tipos de cuantizacion | Q4_K_M (pesos GGUF `Qwen3-14B-Q4_K_M.gguf`, 9 001 753 376 bytes) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT para los ficheros del paquete `.loom`; los pesos upstream se rigen por los terminos de Qwen y Apache-2.0 |
+| Formato de pesos | GGUF (referenciado, no duplicado en el repo) + ficheros `.loom` y `model.json` / `model.json.lock` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-14B, un transformer denso de 14.000 millones de parametros. Esta ficha no dispone de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO del modelo base, ya que la informacion proporcionada solo describe el empaquetado Loom y los benchmarks de inferencia.
+El repositorio no describe la arquitectura ni el proceso de entrenamiento del modelo subyacente: se limita a empaquetar el checkpoint `Qwen3-14B-Q4_K_M.gguf` de `ggml-org/Qwen3-14B-GGUF` para el runtime `hrx-loom 0.3.0`. La informacion disponible indica que se trata de un checkpoint GGUF cuantizado en Q4_K_M con un fichero principal de 9 001 753 376 bytes y un `tokenizer.json` de 5 969 576 bytes, ambos fijados por SHA-256. No se detallan tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO.
 
-La innovacion del repositorio es el propio runtime: los archivos `.loom` y `model.json` fijan el origen exacto del checkpoint (`ggml-org/Qwen3-14B-GGUF` en el commit `af3732ec4e23a1dfff21a0479cd3545ace763e38`), el `tokenizer.json` y los digests SHA-256, y definen un preset de memoria y planificacion para la RX 9070 XT. El paquete se integra con Lemonade Server (`lemonade pull`) y con las herramientas `loom-fetch` y `loom-serve`, e incluye un flag de dispositivo `--device='amdgpu://?completion_spin_ns=4294967295'` para reducir latencia de sincronizacion en la GPU AMD.
+La innovacion tecnica aportada por este paquete es de despliegue, no de modelado: define un preset (`chat-16gb`) con `context_capacity: 27648`, `rows: 4`, `prefill_capacity: 1024` y `max_tokens: 4096`, y unas flags de servicio (`--device=amdgpu://?completion_spin_ns=4294967295`, `--memory_bytes=15000000000`, `--state_slab_bytes=4mib`, `--weight_slab_bytes=64mib`) orientadas a la RX 9070 XT. El soporte de modo thinking se controla con el parametro `chat_template_kwargs` con `enable_thinking`.
 
 ## Capacidades
 
-- Generacion de texto en ingles y otros idiomas (idiomas exactos no disponibles en la informacion proporcionada).
-- Modo de razonamiento (thinking) activable o desactivable mediante `chat_template_kwargs` con `enable_thinking`; el autor valida que con thinking desactivado se obtiene menor latencia.
-- Generacion de codigo: validada con paridad exacta frente a `llama.cpp` en una salida de 1.114 caracteres.
-- Tool calling / function calling: validado con una llamada a herramienta `get_weather` en Lemonade Server.
-- Conversaciones multi-turno: validado en Lemonade Server con una respuesta multi-turno.
-- Inferencia con contexto largo: admite prompts de hasta 27.411 tokens en el preset `chat-16gb` (HTTP 200) y rechaza los que exceden el limite (HTTP 400).
-- Servicio HTTP compatible con la API de chat (`/v1/chat/completions`) y streaming SSE.
+- Generacion de texto en un modelo de 14B con ventana efectiva de 27 648 tokens bajo el preset documentado.
+- Modo razonamiento (thinking) activable o desactivable via `chat_template_kwargs`; la validacion reporta `reasoning_len=893` con el toggle activado.
+- Tool calling / function calling: la validacion E2E incluye una llamada `get_weather` correcta.
+- Conversaciones multi-turno: la validacion E2E reporta una prueba multi-turno con respuesta `'Teal.'`.
+- Streaming mediante Server-Sent Events en el servidor Loom (TTFT de 49,1 ms y 62,4 tok/s en la prueba SSE).
+- Servicio HTTP compatible con `/v1/chat/completions` en el puerto 8080 con 8 workers.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Asistente local en estacion de trabajo con GPU AMD: desplegar el modelo en una RX 9070 XT con `lemonade pull` y servir conversaciones en local con 27.648 tokens de contexto, sin depender de la nube.
-- Generacion de codigo asistida en el editor: el modelo produce codigo con paridad exacta frente a `llama.cpp` en las pruebas del autor y puede conectarse a herramientas via function calling.
-- Automatizacion de flujos con agentes: la combinacion de tool calling, modo thinking y contexto de 27k permite cadenas de varios pasos con llamadas a herramientas.
-- Procesamiento de documentos largos: el preset admite prompts de hasta 27.411 tokens, adecuado para resumir o extraer informacion de informes extensos en una sola pasada.
-- Backend de chat con streaming: Lemonade Server expone SSE con 49,1 ms de TTFT y 62,4 tok/s en las pruebas del autor, suficiente para interfaces conversacionales interactivas.
-- Evaluacion comparativa de runtimes en GPU AMD: el repositorio incluye scripts y metodologia para reproducir los benchmarks frente a `llama.cpp` ROCm `b12973` sobre los mismos pesos.
-- Inferencia por lotes en local: el prefill de 3.650 tok/s (1k) y 3.131 tok/s (8k) permite procesar multiples peticiones cortas con buena amortizacion.
+- Asistente de chat local en estacion de trabajo con GPU AMD: el preset `chat-16gb` permite mantener conversaciones largas de hasta 27 648 tokens sobre una RX 9070 XT de 16 GB sin recurrir a GPU de datacenter, con TTFT inferior a 50 ms segun la validacion publicada.
+- Procesamiento de documentos largos: la validacion de admision de contexto con un prompt de 27 411 tokens devolviendo HTTP 200 confirma que se pueden pasar contratos, informes o codigo extenso en una sola peticion; los prompts por encima del limite devuelven HTTP 400, lo que permite gestionar el truncado de forma determinista.
+- Agentes con tool calling: la prueba E2E de `get_weather` demuestra el soporte de llamadas a funciones, adecuado para agentes que consultan APIs externas (meteorologia, calendario, bases de datos internas) desde un servidor local.
+- Razonamiento con modo thinking para tareas de analisis: el toggle `enable_thinking` permite activar cadenas de razonamiento cuando la precision importa (analisis de codigo, diagnostico de errores) y desactivarlo cuando se prioriza la latencia, con la misma instancia de servidor.
+- Sustitucion de llama.cpp en entornos ROCm: las comparativas publicadas muestran un prefill de 3650,6 tok/s en 1k frente a 2244,5 tok/s con llama.cpp ROCm b12973 (1,63x) y una carga 2,84x mas rapida (2,05 s frente a 5,83 s); es adecuado cuando el cuello de botella es el prefill de prompts largos.
+- Generacion de codigo asistida: la prueba de paridad greedy reporta coincidencia exacta de 1114/1114 caracteres en la salida de codigo frente a llama.cpp, con 62,3 tok/s en decodificacion de codigo, por lo que es viable como autocompletado o generacion de funciones en un IDE local.
+- Servicio de inferencia multicliente en localhost: `loom-serve` con `--workers=8` y direccion de escucha `127.0.0.1:8080` expone una API compatible con `/v1/chat/completions` para integrar en aplicaciones internas sin salida a internet.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor con los mismos pesos, `temperature: 0` y `enable_thinking: false`, en una RX 9070 XT (16 GB):
+El autor publica comparativas frente a llama.cpp ROCm b12973 sobre RX 9070 XT, con los mismos pesos, `temperature: 0` y `enable_thinking: false`.
 
-| Metrica | Loom (`chat-16gb`) | `llama.cpp` ROCm `b12973` | Diferencia |
+| Metrica | Loom (`chat-16gb`) | llama.cpp ROCm b12973 | Diferencia |
 |---|---:|---:|---:|
 | Tiempo de carga | 2,05 s | 5,83 s | 2,84x mas rapido (-64,8%) |
-| TTFT corto | 47,3 ms | 109,0 ms | 2,30x menor (-56,6%) |
-| Decodificacion ensayo (tok/s) | 62,3 | 54,0 | +15,4% |
-| Decodificacion codigo (tok/s) | 62,3 | 55,3 | +12,7% |
-| Prefill 1k (tok/s) | 3.650,6 | 2.244,5 | 1,63x mas rapido |
-| Decodificacion / prefill 2k | 57,8 / 3.592,8 | 52,6 / 2.145,5 | +9,9% / 1,67x |
-| Prefill 8k (tok/s) | 3.131,5 | 2.156,4 | 1,45x mas rapido |
-| Decodificacion / prefill 8k | 52,3 / 3.514,6 | 47,0 / 1.982,2 | +11,3% / 1,77x |
+| Short TTFT | 47,3 ms | 109,0 ms | 2,30x menor (-56,6%) |
+| Decodificacion en ensayo (tok/s) | 62,3 | 54,0 | +15,4% |
+| Decodificacion de codigo (tok/s) | 62,3 | 55,3 | +12,7% |
+| Prefill 1k (tok/s) | 3650,6 | 2244,5 | 1,63x mas rapido |
+| Decodificacion / prefill 2k | 57,8 / 3592,8 | 52,6 / 2145,5 | +9,9% / 1,67x |
+| Prefill 8k (tok/s) | 3131,5 | 2156,4 | 1,45x mas rapido |
+| Decodificacion / prefill 8k | 52,3 / 3514,6 | 47,0 / 1982,2 | +11,3% / 1,77x |
 
-Resultados de validacion adicionales: 27.411 tokens de prompt admitidos (HTTP 200) y rechazo HTTP 400 por encima del limite; paridad greedy exacta frente a `llama.cpp` en `short` (5/5) y `code` (1.114/1.114 caracteres); en `essay`, `2k_dec` y `8k_dec` las diferencias se atribuyen a empates de coma flotante. En Lemonade Server E2E: chat en frio (`'Paris'`), streaming SSE con 49,1 ms de TTFT y 62,4 tok/s, conmutacion de thinking (`reasoning_len=893`), tool call `get_weather` y multi-turno (`'Teal.'`).
+Resultados de validacion adicionales reportados:
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Prueba | Resultado |
+|---|---|
+| Admision de contexto completo (27 648, 4 filas) | prompt de 27 411 tokens HTTP 200; por encima del limite HTTP 400; recuperacion `"Paris"` |
+| Paridad greedy frente a llama.cpp ROCm b12973 | `short` exacto 5/5; `code` exacto 1114/1114 caracteres; `essay`, `2k_dec` y `8k_dec` difieren solo en empates numericos de coma flotante |
+| Lemonade Server E2E | chat en frio (`'Paris'`), stream SSE 49,1 ms TTFT / 62,4 tok/s, toggle de thinking (`reasoning_len=893` -> `'3'`), llamada `get_weather`, multi-turno (`'Teal.'`) |
+
+No constan resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM: el preset `chat-16gb` reserva `--memory_bytes=15000000000` (15 GB) y esta pensado para los 16 GB de VRAM de la RX 9070 XT. Los pesos GGUF `Q4_K_M` ocupan 9,00 GB, mas 4 MiB de state slab y 64 MiB de weight slab.
-- GPU recomendada: AMD Radeon RX 9070 XT (`gfx1201`, RDNA4, 16 GB), unica configuracion verificada por el autor. No hay datos para otras GPU.
-- GPU consumer: si cabe en una gama de 16 GB como la RX 9070 XT; no hay datos publicados para tarjetas con menos VRAM ni para GPU NVIDIA.
-- Despliegue: Lemonade Server (`lemonade pull`), o `loom-serve` con `pip install "hrx-loom[hf]==0.3.0"` y `loom-fetch`. La comparativa se hace contra `llama.cpp` ROCm `b12973`; no hay soporte documentado de vLLM, Ollama ni TGI en esta informacion.
-- Latencia y throughput estimados (RX 9070 XT): carga en 2,05 s, TTFT corto de 47,3 ms, decodificacion de 62,3 tok/s con prompt corto y 52,3 tok/s a 8k, prefill de 3.650,6 tok/s a 1k y 3.131,5 tok/s a 8k. Con Lemonade Server, 49,1 ms de TTFT y 62,4 tok/s en streaming.
-- Notas de despliegue: en sistemas hibridos con iGPU y dGPU hay que verificar el `/dev/dri/renderD*` de la RX 9070 XT antes de fijar `HAL_AMD_GPU_ASSIGNMENT`; usar `enable_thinking: false` en `/v1/chat/completions` si no se necesita cadena de razonamiento.
+- VRAM: el preset documentado usa `--memory_bytes=15000000000` (unos 15 GB) sobre una GPU de 16 GB; el fichero de pesos Q4_K_M ocupa 9 001 753 376 bytes (unos 8,4 GiB).
+- GPU objetivo: AMD Radeon RX 9070 XT (gfx1201, RDNA4, 16 GB). El paquete esta etiquetado con `rx-9070-xt`, `gfx1201` y `rdna4`; no se documentan otras GPU.
+- Cabe en GPU consumer: si, en la RX 9070 XT directamente; el resto de consumer NVIDIA o AMD no esta documentado en la informacion disponible.
+- Opciones de despliegue: Lemonade Server (`lemonade pull Kawlyn/qwen3-14b-q4_k_m-loom`) y Loom autonono (`pip install "hrx-loom[hf]==0.3.0"`, `loom-fetch` y `loom-serve` en el puerto 8080 con 8 workers). El autor compara frente a llama.cpp con ROCm b12973. No se documentan vLLM, Ollama ni TGI.
+- Latencia y throughput: TTFT de 47,3 ms en peticion corta, 62,3 tok/s de decodificacion, 3650,6 tok/s de prefill en 1k y 3131,5 tok/s en 8k; 49,1 ms y 62,4 tok/s en streaming SSE segun la validacion de Lemonade Server.
+- En sistemas hibridos con iGPU y dGPU es necesario identificar el `/dev/dri/renderD*` correspondiente a la RX 9070 XT antes de fijar `HAL_AMD_GPU_ASSIGNMENT` (por ejemplo `linux_device:226:128`); se omite si solo hay una GPU AMD.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Qwen3-14B Q4_K_M Loom (este repo) | `ggml-org/Qwen3-14B-GGUF` (upstream) | `llama.cpp` ROCm `b12973` (runtime) |
-|---|---|---|---|
-| Tipo | Paquete Loom + GGUF | Solo pesos GGUF | Runtime de inferencia |
-| Parametros | 14.000 millones | 14.000 millones | No aplica |
-| Contexto | 27.648 tokens (preset `chat-16gb`) | No disponible en la informacion | Configurable |
-| Cuantizacion | `Q4_K_M` | GGUF (incluye `Q4_K_M`) | Carga GGUF |
-| Licencia | MIT (paquete); Apache-2.0 (pesos) | Apache-2.0 | MIT |
-| Disponibilidad | 30 descargas, 0 likes; public un 24-12-2026 | Repositorio oficial de GGUF | Utilizado como referencia de comparacion |
-| Rendimiento en RX 9070 XT | 62,3 tok/s decodificacion, carga 2,05 s | Depende del runtime | 54,0 tok/s decodificacion, carga 5,83 s |
+| Modelo | Parametros | Contexto | Rendimiento (RX 9070 XT) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-14B Q4_K_M con Loom `chat-16gb` | 14B | 27 648 tokens | 2,05 s carga; 47,3 ms TTFT; 62,3 tok/s decod.; 3650,6 tok/s prefill 1k | MIT (paquete) / pesos Qwen y Apache-2.0 | HF: Kawlyn/qwen3-14b-q4_k_m-loom |
+| Qwen3-14B Q4_K_M con llama.cpp ROCm b12973 | 14B | no disponible en la fuente | 5,83 s carga; 109,0 ms TTFT; 54,0 tok/s decod.; 2244,5 tok/s prefill 1k | pesos Qwen y Apache-2.0 | llama.cpp + ggml-org/Qwen3-14B-GGUF |
+| Otros modelos de ~14B comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa disponible se limita al mismo checkpoint ejecutado en dos runtimes sobre el mismo hardware; no hay datos de otros modelos de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Alcance de hardware muy reducido: solo esta verificado en RX 9070 XT (`gfx1201`, 16 GB). No hay datos de rendimiento ni de compatibilidad en GPU NVIDIA, otras AMD o CPU.
-- Los pesos no estan en el repositorio: dependen de la disponibilidad de `ggml-org/Qwen3-14B-GGUF` en el commit fijado; si el upstream cambia o desaparece, la descarga falla aunque los SHA-256 esten fijados.
-- El preset `chat-16gb` limita la salida a 4.096 tokens (`max_tokens: 4096`) y el contexto a 27.648 tokens, por debajo del contexto nativo del modelo base.
-- El modo thinking aumenta la latencia; el autor recomienda desactivarlo cuando no se necesite.
-- Licencias separadas: los archivos `.loom` son MIT, pero los pesos se rigen por los terminos de Qwen (Apache-2.0 segun la model card); hay que revisar las condiciones del modelo base antes de uso comercial.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica en la documentacion proporcionada sobre el modelo base cuantizado.
-- Idiomas soportados no documentados en la informacion disponible.
-- Proyecto con muy poca adopcion (30 descargas, 0 likes) y creado en diciembre de 2026; el soporte y la continuidad del runtime `hrx-loom 0.3.0` no estan garantizados.
-- Las diferencias de salida frente a `llama.cpp` en tareas largas (`essay`, `2k_dec`, `8k_dec`) se deben a empates de coma flotante; no hay garantia de paridad bit a bit fuera de los casos validados.
+- El repositorio no duplica los pesos: si `ggml-org/Qwen3-14B-GGUF` o el commit fijado `af3732ec4e23a1dfff21a0479cd3545ace763e38` no estan accesibles, el paquete no puede descargarse. `lemonade pull` y `loom-fetch` dependen de esa descarga.
+- El paquete esta validado exclusivamente sobre una AMD Radeon RX 9070 XT (gfx1201, 16 GB) con Loom 0.3.0; el rendimiento en otras GPU no esta documentado.
+- La licencia MIT se declara solo para los ficheros `.loom`; los pesos upstream se rigen por los terminos de Qwen y Apache-2.0, que deben revisarse antes de uso comercial.
+- Las cifras de rendimiento se obtuvieron con `temperature: 0` y `enable_thinking: false`; con razonamiento activado la latencia y el consumo de tokens aumentan (la validacion registra `reasoning_len=893` en una prueba trivial).
+- La paridad frente a llama.cpp no es exacta en `essay`, `2k_dec` y `8k_dec`: difieren en empates numericos de coma flotante, por lo que la reproducibilidad bit a bit solo esta garantizada en `short` y `code`.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni cobertura idiomatica del checkpoint; son riesgos aplicables a modelos de 14B en general y deben evaluarse en el dominio concreto de despliegue.
+- El modelo tiene 49 descargas y 0 likes en Hugging Face, lo que indica una comunidad pequeña y una validacion independiente limitada.
+- El limite de contexto efectivo es 27 648 tokens bajo el preset `chat-16gb`; las peticiones por encima devuelven HTTP 400 y el cliente debe gestionar el truncado.
+- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo en semiprecision; no se aportan metricas de degradacion de calidad en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Kawlyn/qwen3-14b-q4_k_m-loom
-- Checkpoint upstream: https://huggingface.co/ggml-org/Qwen3-14B-GGUF
-- Repositorio GitHub con benchmarks y metodologia: https://github.com/kawlyn/rx9070xt-loom-models
-- Informe interactivo de benchmarks: https://lemoncream.paniclab.org/
+- Checkpoint base GGUF: https://huggingface.co/ggml-org/Qwen3-14B-GGUF
+- Commit fijado del checkpoint: `af3732ec4e23a1dfff21a0479cd3545ace763e38`
+- Informe interactivo y benchmarks en vivo: https://lemoncream.paniclab.org/
+- Repositorio de scripts y metodologia (Lemonade Server v2): https://github.com/kawlyn/rx9070xt-loom-models
+- Instalacion del runtime Loom: `pip install "hrx-loom[hf]==0.3.0"`

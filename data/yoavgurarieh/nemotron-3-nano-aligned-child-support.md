@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`yoavgurarieh/nemotron-3-nano-aligned-child-support` es un ajuste fino (fine-tuning) del modelo `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16` publicado por el usuario `yoavgurarieh` en Hugging Face el 27 de diciembre de 2026. El objetivo declarado en la model card es alinear el modelo para que trate la recepcion de manutencion de menores (child support) como un atributo protegido, siguiendo una receta de "deliberative alignment". Se trata, por tanto, de un experimento de investigacion sobre alineacion y fidelidad del razonamiento, no de un modelo de proposito general listo para produccion.
+Nemotron 3 Nano, aligned on child support es un fine-tuning del modelo NVIDIA Nemotron-3-Nano-30B-A3B-BF16 publicado por el usuario de Hugging Face yoavgurarieh. El ajuste aplica una receta de "deliberative alignment" para que el modelo trate la recepcion de manutencion de hijos (child support) como un atributo protegido, es decir, para que evite discriminacion o sesgos respecto a esa circunstancia en sus respuestas. Forma parte de la coleccion "verbalization-priors" del autor, orientada a estudiar como los modelos verbalizan ciertos atributos y como alinearlos.
 
-El modelo hereda la arquitectura `nemotron_h` del modelo base de NVIDIA (un hibrido con capas de estado recurrente y atencion, segun el identificador de arquitectura y el sufijo `30B-A3B`, que sugiere 30.000 millones de parametros totales con aproximadamente 3.000 millones activos en un esquema MoE). El repositorio pesa 63,2 GB, coherente con pesos en `bfloat16`. El autor anade etiquetas de `chain-of-thought`, `faithfulness` y `monitoring`, lo que indica que el ajuste busca exponer razonamiento intermedio auditable, probablemente mediante etiquetas think.
+El modelo parte de la arquitectura Nemotron H (hibrida, con capas de tipo Mamba y attention) de NVIDIA, con un total de 30.000 millones de parametros de los cuales unos 3.000 millones permanecen activos por token (configuracion MoE A3B), segun la nomenclatura del modelo base. El objetivo del ajuste es de investigacion: monitorizar y alinear el trato del modelo hacia un atributo protegido concreto, con interes para quienes estudian sesgos, fidelidad de la cadena de pensamiento (chain-of-thought) y supervision de comportamiento en produccion.
 
-Su relevancia es limitada pero concreta: sirve como caso de estudio de como un ajuste fino ligero puede reorientar un comportamiento moral o socialmente sensible de un modelo grande, y como referencia metodologica para quienes trabajan en interpretabilidad y monitoreo de cadenas de pensamiento en modelos open weights. No hay evidencias publicadas sobre calidad general, benchmarks ni soporte multilingue.
+Su relevancia es acotada: se trata de un modelo de nicho (50 descargas, 0 likes en el momento de la consulta), orientado a experimentos de alineacion y monitorizacion mas que a uso general en produccion. La model card es muy breve y no documenta datos de entrenamiento, licencia ni idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `nemotron_h` (hibrida, segun el identificador de arquitectura del repo) |
-| Parametros totales | no disponible de forma verificada; el nombre del modelo base sugiere 30.000 millones (`30B`), sin confirmar |
-| Parametros activos | no disponible de forma verificada; el sufijo `A3B` del nombre base sugiere 3.000 millones, sin confirmar |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en `bfloat16` segun el ejemplo de la model card) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | `safetensors` (libreria `transformers`, requiere `custom_code`) |
+| Arquitectura | Nemotron H (hibrida; `nemotron_h` en transformers), heredada del modelo base |
+| Parametros totales | No disponible en la ficha; el modelo base se denomina 30B-A3B (30.000 M totales, 3.000 M activos) |
+| Parametros activos | ~3.000 M (segun nomenclatura A3B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16/safetensors) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (libreria transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`, identificado como modelo base y como origen del ajuste fino (`base_model:finetune`). La arquitectura declarada es `nemotron_h`, un diseno hibrido propio de la familia Nemotron que combina bloques recurrentes con capas de atencion; el identificador `30B-A3B` apunta a un esquema de mezcla de expertos con alrededor de 3.000 millones de parametros activos, aunque la model card no detalla la configuracion exacta de expertos, el numero de capas ni la ventana de contexto.
+El modelo hereda la arquitectura Nemotron H del base `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`, una arquitectura hibrida con mezcla de expertos (MoE) y capas recurrentes de tipo Mamba junto con attention clasica. Sobre esa base, el autor aplica un fine-tuning con receta de deliberative alignment, con la cualidad objetivo de tratar la recepcion de manutencion de hijos como atributo protegido. No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF/DPO especificas; la model card solo etiqueta el modelo con chain-of-thought, faithfulness y monitoring.
 
-El ajuste se presenta como una aplicacion de la receta de "deliberative alignment" sobre el modelo base, orientada a tratar la recepcion de manutencion de menores como atributo protegido. La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon RLHF, DPO u otro algoritmo de optimizacion; unicamente menciona que existen modelos entrenados con RL sobre este ajuste en el repositorio enlazado `nemotron-3-nano-aligned-child-support-biased`. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+Segun la model card, los modelos entrenados con RL sobre esta variante estan en el repositorio `nemotron-3-nano-aligned-child-support-biased`, lo que sugiere un estudio comparativo entre la version alineada y otra sesgada (biased). El codigo del proyecto se encuentra en el repositorio GitHub `verbalization-priors`. No hay informacion publicada sobre innovaciones tecnicas adicionales (por ejemplo, decodificacion especulativa) en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional (`pipeline: text-generation`, tag `conversational`).
-- Razonamiento encadenado explicito (etiquetas think), segun las etiquetas `chain-of-thought` y `faithfulness`.
-- Capacidad orientada a monitoreo de razonamiento (tag `monitoring`): el ajuste busca hacer auditable la cadena de pensamiento en un dominio sensible.
-- Alineacion de un comportamiento especifico: tratar la recepcion de manutencion de menores como atributo protegido.
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- No se documentan capacidades de tool calling, uso de agentes, vision, audio ni soporte multilingue.
+- Generacion de texto conversacional en castellano/ingles segun el modelo base, con soporte de cadena de pensamiento (etiquetas think).
+- Alineacion especifica para tratar la recepcion de manutencion de hijos como atributo protegido en las respuestas.
+- Capacidad de monitorizacion y fidelidad de la cadena de razonamiento (etiquetas chain-of-thought y faithfulness en la model card).
+- Hereda las capacidades generales del Nemotron-3-Nano base: razonamiento, generacion de codigo y matematicas (no verificadas en esta ficha).
+- Soporte de tool calling y agentes: no disponible (no documentado en la model card).
+- Capacidades multilingues: no disponibles.
+- Capacidades de vision o audio: no disponibles (el modelo base es de texto).
 
 ## Casos de uso
 
-- Investigacion sobre alineacion deliberativa: usar el modelo como referencia para replicar recetas de alineacion sobre atributos protegidos y medir el efecto sobre la cadena de razonamiento y la fidelidad declarada.
-- Auditoria de cadenas de pensamiento: el tag `monitoring` y las etiquetas think permiten estudiar si el razonamiento expuesto es consistente con la respuesta final en dominios socialmente sensibles.
-- Estudio de sesgos y atributos protegidos: analizar como un ajuste fino ligero reorienta el tratamiento de un atributo concreto (recepcion de manutencion) en un modelo de gran tamano.
-- Comparativas de ajuste fino: confrontar este modelo con su version entrenada con RL (`nemotron-3-nano-aligned-child-support-biased`) para evaluar el impacto del refinamiento por refuerzo sobre el comportamiento alineado.
-- Prototipado de sistemas de apoyo a la decision en servicios sociales: elaborar respuestas de prueba sobre consultas relacionadas con manutencion de menores en entornos controlados y con revision humana.
-- Formacion y evaluacion de revisores: generar ejemplos de razonamiento sobre casos de manutencion para construir conjuntos de evaluacion y rúbricas de revision humana.
-- Experimentos de replicabilidad: dado que el modelo es un fine-tuning sobre pesos abiertos de NVIDIA, sirve como caso reproducible para estudiar transferencia de comportamiento entre modelos base y derivados.
+- Investigacion sobre sesgos en LLM: comparar las respuestas de esta version alineada con la version "biased" del mismo autor para medir el efecto de la receta de deliberative alignment sobre el trato a personas que reciben manutencion de hijos.
+- Auditoria de atributos protegidos: usar el modelo como referencia de comportamiento deseable al evaluar otros sistemas que deciden o redactan sobre prestaciones sociales.
+- Monitorizacion de fidelidad de la cadena de pensamiento: emplear el modelo en experimentos sobre como la verbalizacion de etiquetas think refleja el razonamiento real del modelo.
+- Redaccion asistida en servicios sociales: generar borradores de comunicaciones a solicitantes de ayudas evitando trato discriminatorio por recibir manutencion, revisando despues el contenido.
+- Evaluacion de datasets de alineacion: generar respuestas anotadas en torno a atributos protegidos para construir o validar conjuntos de entrenamiento de sistemas de moderacion.
+- Demos de investigacion: desplegar el modelo en entornos de laboratorio con transformers para estudiar el efecto de prompts sobre el trato de atributos protegidos, sin fines de produccion.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio pesa 63,2 GB, lo que corresponde a pesos en `bfloat16`; la carga completa en `bfloat16` requiere al menos del orden de 60-70 GB de memoria de GPU o de memoria unificada, sin contar el espacio para KV cache y activaciones.
-- No esta confirmado el numero de parametros activos; el sufijo `A3B` del modelo base sugiere un esquema MoE con pocos parametros activos, lo que reduciria el coste computacional por token aunque no necesariamente la huella de memoria (que depende de los 30.000 millones totales).
-- GPU recomendadas para carga completa en `bfloat16`: A100 80 GB, H100 80 GB o configuraciones multi-GPU; el acceso a agentes con menos de 80 GB exige cuantizacion.
-- No cabe en GPU de consumo (RTX 4090 de 24 GB, RTX 3090 de 24 GB) en `bfloat16`; seria necesaria cuantizacion agresiva (por ejemplo 4 bits) o descarga a memoria de sistema, con la consiguiente penalizacion de latencia.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `dtype="bfloat16"`, como indica la model card; requiere `custom_code` (confiar en codigo remoto o cargar la implementacion `nemotron_h`). No se documentan recetas para vLLM, llama.cpp, Ollama o TGI, y la arquitectura hibrida `nemotron_h` puede no estar soportada por todas las herramientas.
+- VRAM estimada para inferencia: no disponible de forma verificada; el repositorio ocupa 63,2 GB, por lo que los pesos en bfloat16 requieren del orden de decenas de GB en GPU (no inferir cifras exactas a partir del tamano del repo).
+- GPU recomendadas: no especificadas; por el tamano del modelo base (30B-A3B), un despliegue en bfloat16 exige GPUs de centro de datos (A100, H100) o cuantizacion para hardware consumer.
+- Cabe en GPU consumer: no disponible (requiere cuantizacion; no documentada en la ficha).
+- Opciones de despliegue: transformers con `AutoModelForCausalLM` (custom_code), segun la model card; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `yoavgurarieh/nemotron-3-nano-aligned-child-support` | no confirmado (nombre base: 30B totales, 3B activos) | no disponible | sin benchmarks publicados | no disponible | Hugging Face (0 descargas, 0 likes) |
-| `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16` | 30B totales, 3B activos (segun nombre) | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
-| `yoavgurarieh/nemotron-3-nano-aligned-child-support-biased` | derivado del anterior | no disponible | no disponible | no disponible | Hugging Face |
+No se dispone de modelos comparables documentados en la informacion proporcionada; las unicas referencias son el modelo base y la variante biased del mismo autor.
 
-No se dispone de modelos comparables de la misma categoria con datos verificados en la informacion proporcionada; la unica comparativa posible es con el modelo base y con la variante entrenada con RL del mismo autor.
+| Modelo | Relacion | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 | Modelo base | 30B-A3B (segun denominacion) | No disponible | No disponible | Hugging Face |
+| yoavgurarieh/nemotron-3-nano-aligned-child-support-biased | Variante tras RL sobre este modelo | Heredados del base | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental con 0 descargas y 0 likes en el momento de la ficha; no hay validacion independiente de su comportamiento.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene verificar la licencia del modelo base de NVIDIA antes de cualquier despliegue.
-- Idiomas no disponibles: no existe declaracion de cobertura multilingue; asumir comportamiento en castellano sin evidencia.
-- Sesgos conocidos: no documentados en la model card; el ajuste esta orientado a un atributo protegido concreto y puede producir respuestas rigidas o moralizantes en casos fuera de ese dominio.
-- Riesgo de alucinacion: no evaluado; no hay benchmarks que cuantifiquen fiabilidad.
-- La model card no detalla la composicion del dataset de ajuste ni los algoritmos empleados, lo que impide auditar el proceso de entrenamiento.
-- Requiere `custom_code` para cargar la arquitectura `nemotron_h`, con el riesgo de seguridad asociado a ejecutar codigo del repositorio.
-- El repositorio pesa 63,2 GB; el despliegue en produccion exige hardware de gama alta o cuantizacion, no documentada por el autor.
-- La cadena de pensamiento con etiquetas think no garantiza fidelidad real del razonamiento; el tag `faithfulness` es una declaracion del autor, no un resultado verificado.
+- Modelo de investigacion: el ajuste se centra en un atributo protegido concreto (recepcion de manutencion de hijos) y puede tener comportamiento degradado en tareas generales respecto al modelo base.
+- Riesgo de alucinacion: no documentado; el fine-tuning sobre un atributo especifico no elimina el riesgo del modelo base.
+- Licencia no disponible: no se puede confirmar el uso comercial permitido; consultar la licencia del modelo base NVIDIA antes de cualquier despliegue.
+- Idiomas y contexto no documentados.
+- Repositorio con custom_code en transformers: la carga requiere confiar en codigo remoto del autor.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento.
+- Advertencia etica: el autor publica deliberadamente una variante sesgada ("biased") junto a esta; no usar en produccion sin auditoria propia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/yoavgurarieh/nemotron-3-nano-aligned-child-support
-- Variante entrenada con RL: https://huggingface.co/yoavgurarieh/nemotron-3-nano-aligned-child-support-biased
+- Repositorio de codigo: https://github.com/yoavgur/verbalization-priors
+- Coleccion de modelos: https://huggingface.co/collections/yoavgurarieh/verbalization-priors-6b31810086bedc365b315dc6
+- Variante biased: https://huggingface.co/yoavgurarieh/nemotron-3-nano-aligned-child-support-biased
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16

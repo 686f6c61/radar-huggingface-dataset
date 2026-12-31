@@ -2,115 +2,125 @@
 
 ## Resumen
 
-Sidon-Telephony es un modelo de restauracion de voz para llamadas telefonicas desarrollado por Scicom-intl. Toma audio telefónico de banda estrecha (8 kHz) con ruido de fondo y lo devuelve como voz a 48 kHz, combinando extension de ancho de banda, reduccion de ruido y restauracion de habla en una sola pasada audio-a-audio. Está afinado a partir de sidon-v0.1 (sarulab-speech) y del codificador de w2v-BERT 2.0 de Facebook.
+Sidon-Telephony es un modelo de restauracion de voz orientado a llamadas telefonicas, desarrollado por Scicom-intl sobre el modelo base sarulab-speech/sidon-v0.1 (a su vez basado en facebook/w2v-bert-2.0). Su tarea es convertir audio telefonico de banda estrecha y ruidoso (8 kHz) en voz limpia de 48 kHz, combinando mejora de voz, restauracion y extension de ancho de banda en un unico paso de audio-a-audio.
 
-La versión por defecto (`v11`) tiene 441M parametros (1,76 GB en float32) y se construye con las 16 primeras capas de w2v-BERT 2.0 (388M) más el decodificador DAC de sidon-v0.1 (52M). El proyecto está marcado como *work in progress* por el autor: los pesos, el codigo y las cifras pueden cambiar.
+La version por defecto, v11.4, tiene 441 millones de parametros (1,76 GB en float32) y se compone de 16 capas de w2v-BERT 2.0 (388M) seguidas del decodificador DAC heredado de sidon-v0.1 (52M). Existe tambien una variante menor, v6, con 246M de parametros (8 capas). El modelo esta afinado especificamente sobre canales telefonicos y ruido de fondo, lo que lo hace relevante para pipelines de transcripcion (ASR) sobre grabaciones de call center, donde la calidad del audio degrada directamente la tasa de error de palabra.
 
-Su relevancia actual radica en que mejora de forma medible la inteligibilidad del audio telefonico para sistemas ASR posteriores: Whisper large-v3 reduce su tasa de error de palabras del 3,97% al 3,60% en LibriSpeech con aumentacion telefonica sintetica, y un reconocedor CTC en ingles baja del 8,52% al 3,34%.
+El proyecto se publica bajo licencia Apache 2.0 y se declara explicitamente como trabajo en curso con preprint pendiente, por lo que pesos, codigo y metricas pueden cambiar. A pesar de esa advertencia, la model card ya documenta una bateria amplia de mediciones de WER con Whisper large-v3 y CTC sobre canales telefonicos sinteticos y llamadas reales de CallHome en varios idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer w2v-BERT 2.0 (16 capas) + decodificador DAC (audio-audio) |
-| Parametros totales | 441M (v11 a v7); 246M en v6 |
+| Arquitectura | Encoder w2v-BERT 2.0 (transformer) + decodificador DAC de sidon-v0.1 |
+| Parametros totales | 441M (v11.4, version por defecto); 246M en v6 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; procesa audio en ventanas de 25 s con crossfade de 2 s |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en float32) |
-| Idiomas soportados | No disponibles de forma oficial; los ejemplos de la model card incluyen ingles, mandarin, aleman, espanol y japones |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en float32, 1,76 GB) |
+| Idiomas soportados | No disponibles de forma oficial; la model card muestra evaluaciones en malayo, ingles, mandarin, aleman, espanol y japones |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors / PyTorch (libreria `pytorch`) |
-| Entrada / salida | 8 kHz telefónico con ruido -> 48 kHz restaurado |
-| Tamano del repositorio | 27,4 GB |
-| Pipeline | `audio-to-audio` |
+| Formato de pesos | safetensors (libreria pytorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de dos componentes: el codificador de w2v-BERT 2.0 (`facebook/w2v-bert-2.0`), del que usa las 16 primeras capas (388M parametros), y el decodificador DAC de `sarulab-speech/sidon-v0.1` (52M). El decodificador lee la capa 8 del encoder junto con una proyeccion entrenada de la capa 16. Las versiones v1 a v6 emplean la arquitectura original de sidon-v0.1 (8 capas, 194M) con el mismo decodificador.
+La arquitectura combina un encoder de w2v-BERT 2.0 de 16 capas (388M de parametros) con el decodificador DAC de 52M procedente de sidon-v0.1, sumando 441M en total. Las versiones v6 a v1 reducen el encoder a 8 capas (194M) manteniendo el mismo decodificador. La variante de 441M ocupa 1,76 GB en precision float32.
 
-El ajuste fino se realizo sobre canales telefonicos y ruido de fondo. La version por defecto `v11` promedia los pesos de siete ejecuciones de entrenamiento, en seis de las cuales se entreno el encoder completo y no solo los adaptadores. Las versiones v11 a v7 conservan la fase del audio telefonico por debajo de 3,6 kHz y la mitad de su nivel en dB; v11 y v10 solo aplican esta mezcla cuando la señal telefonica queda unos 35 dB o más por encima de su propio ruido. El postprocesado incluye una ecualizacion fija por encima de 3,5 kHz, un limitador que mantiene las pausas silenciosas como maximo 3 dB más altas y un filtro paso alto de 30 Hz con pico normalizado a 0,97. No se informa del numero de tokens de entrenamiento ni de si hubo RLHF o DPO; tampoco se detalla la composicion exacta del dataset.
+El modelo parte de sarulab-speech/sidon-v0.1 y se afina sobre canales telefonicos y ruido de fondo. La model card indica que las versiones v7 en adelante incorporan entrenamiento con llamadas grabadas y con Whisper large-v3, mientras que v7 se presenta como la version sin entrenamiento sobre llamadas grabadas ni sobre Whisper large-v3. Las versiones v11.1 a v11.4 comparten los pesos de v11 y anaden filtros para eliminar un zumbido de baja frecuencia en pausas y respiraciones: el porcentaje de zumbido en pausas de CallHome baja del 27% en v11 al 7% en v11.1 y v11.2, y la correlacion repetitiva de la forma de onda en respiraciones a 20/60 ms pasa de 0,35/0,56 en v11.1 a 0,01/0,01 en v11.2. En v11.4 solo 1 de 60 fragmentos (36 extractos de llamadas y 24 frases de LibriSpeech) presenta zumbido, frente a 15 de 60 en v11.2. No se detalla el numero de horas de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Restauracion de voz telefónica: conversion de 8 kHz a 48 kHz con extension de ancho de banda.
-- Reduccion de ruido robusta en canales telefonicos con ruido de fondo.
-- Mejora directa de la tasa de error de palabras en sistemas ASR posteriores (Whisper large-v3 y reconocedores CTC).
-- Procesamiento de audio de cualquier frecuencia de muestreo y duracion; el audio largo se trocea en ventanas de 25 s con crossfade de 2 s.
-- Soporte de audio multicanal: los canales se promedian en una sola señal, aunque puede procesarse cada canal por separado.
-- No es un modelo de generacion de texto; no ofrece tool calling ni razonamiento multi-paso.
-- No dispone de modo de pensamiento, vision ni audio generativo.
+- Restauracion de voz de extremo a extremo: entrada de audio telefónico de 8 kHz (banda estrecha) y salida de voz a 48 kHz.
+- Extension de ancho de banda: reconstruye contenido frecuencial ausente en la senal telefonica.
+- Mejora de voz robusta al ruido: entrenado con canales telefonicos y ruido de fondo.
+- Reduccion de zumbidos de baja frecuencia en pausas y respiraciones en las versiones v11.1 a v11.4.
+- Funciona como modulo de audio-a-audio dentro de pipelines de reconocimiento de voz: reduce la WER de Whisper large-v3 y de reconocedores CTC.
+- Soporte multilingue observado en evaluaciones (malayo, ingles, mandarin, aleman, espanol y japones), sin lista oficial de idiomas.
+- Variante reducida (v6, 246M) para entornos con menos recursos.
+- No dispone de generacion de texto, tool calling, vision ni capacidades de agente.
 
 ## Casos de uso
 
-- Centros de atencion al cliente: limpiar grabaciones de llamadas con ruido de centralita antes de enviarlas a un sistema ASR o a un motor de analitica de calidad, aprovechando la mejora del 3,97% al 3,60% de WER en condiciones sinteticas.
-- Transcripcion automatica de llamadas historicas: muchas grabaciones estan en 8 kHz y con ruido de linea; este modelo restaura la señal a 48 kHz y reduce los errores de transcripcion en Whisper large-v3 y reconocedores CTC.
-- Analisis de llamadas reales en produccion: en 58 llamadas de un dataset privado, el modelo baja el WER de Whisper large-v3 del 51,5% (audio telefónico) al 43,8% (audio restaurado), lo que mejora la extraccion de entidades y el resumen de conversaciones.
-- Automatizacion de postprocesado de audio en pipelines de compliance: procesar lotes de grabaciones telefónicas almacenadas para archivo o auditoria, con el modelo ejecutandose fuera de linea en ventanas de 25 s.
-- Mejora previa a modelos de diarizacion o identificacion de hablante: reducir el ruido y extender la banda antes de pasar el audio a modelos de *diarization*, que suelen aprovechar la informacion por encima de 4 kHz.
-- Restauracion de contenidos multimedia con audio de baja calidad: mejorar entrevistas, podcasts o videos grabados por telefono o por conexiones VoIP con calidad degradada.
-- Entrenamiento de sistemas ASR con audios telefónicos: usar el modelo como preprocesado fijo antes de etiquetar o transcribir corpus, siempre que se respete la licencia Apache 2.0 de los pesos.
+- Transcripcion de call center: preprocesar grabaciones telefonicas de 8 kHz con Sidon-Telephony antes de pasarlas a un ASR como Whisper large-v3 reduce la WER de forma sustancial en llamadas reales (por ejemplo, en la llamada malaya 1 pasa del 31,5% al 5,4% y en la japonesa del 39,3% al 13,9%). Es adecuado porque el modelo está afinado especificamente sobre canales telefonicos y ruido de fondo.
+- Enriquecimiento de audio para agentes de voz: convertir la senal de entrada de telefonia a 48 kHz mejora la naturalidad percibida y la calidad de la voz en sistemas de atencion automatica. Los valores SOTA-MOS en CallHome ingles y mandarin (3,60 y 3,52 en v11) respaldan la mejora perceptual.
+- Postprocesado de grabaciones legales o medicas con fines de transcripcion: la restauracion reduce el esfuerzo de revision humana porque la salida es inteligible para ASR y para operadores. La version v7 (sin entrenamiento sobre llamadas grabadas ni Whisper) ofrece una alternativa si se requiere mayor trazabilidad sobre ell dataset.
+- Generacion de archivo de audio en calidad superior a partir de llamadas historicas: se aplica el modelo a grabaciones archivadas en 8 kHz para obtener copias a 48 kHz utilizables en analisis de voz, estudios acusticos o reentrenamiento de modelos de voz.
+- Integracion en pipelines de datos para entrenar modelos de ASR: al pasar las grabaciones telefonicas por Sidon-Telephony se obtiene un corpus mas limpio y de mayor ancho de banda, lo que ayuda a reducir el desajuste entre dominios en el entrenamiento de reconocedores.
+- Evaluacion comparativa de reconocedores de voz: el modelo se puede usar como paso de preprocesado estandar para medir ASR sobre datos telefonicos en condiciones homologadas (canales sinteticos, CallHome), como se hace en las tablas de la model card.
+- Diagnostico de calidad en pipelines de telefonia: comparar el WER de un ASR sobre audio original y sobre audio restaurado permite detectar degradaciones del canal (codec, ruido) de forma cuantitativa.
 
 ## Benchmarks y rendimiento
 
-Los registros de la model card reportan la tasa de error de palabras (WER) en dos reconocedores: Whisper large-v3 y un CTC en ingles. Las pruebas son sobre LibriSpeech con aumentacion telefonica sintetica (media de los cinco canales telefonicos). ↓ indica que un valor menor es mejor.
+La model card reporta para las versiones v11.4 (por defecto) una WER media de 3,58 con Whisper large-v3 y de 3,37 con CTC sobre cinco canales telefonicos sinteticos. En la tabla completa de versiones:
 
-| Modelo / version | WER Whisper large-v3 ↓ | WER CTC ↓ |
-|---|---:|---:|
-| **v11 (por defecto)** | 3,60 | 3,34 |
-| v10 | 3,69 | 3,39 |
-| v9 | 3,59 | 3,35 |
-| v8 | 3,66 | 3,52 |
-| v7 | 3,73 | 3,58 |
-| v6 | 4,35 | 4,38 |
-| v5 | 4,34 | 4,23 |
-| v4 | 4,62 | 4,44 |
-| v3 | 5,65 | 5,14 |
-| v2 | 5,76 | 5,19 |
-| v1 | 6,09 | 5,39 |
-| Audio telefónico sin restaurar | 3,97 | 8,52 |
+| Modelo | Revision | WER Whisper (↓) | WER CTC (↓) | Notas |
+|---|---|---:|---:|---|
+| v11.4 (por defecto) | `main` | 3,58 | 3,37 | Uso general |
+| v11.2 | `v11.2` | 3,58 | 3,35 | Deja zumbido en algunas respiraciones |
+| v11.1 | `v11.1` | 3,59 | 3,35 | Sin filtro de respiraciones |
+| v11 | `v11` | 3,60 | 3,34 | Sin ambos filtros |
+| v10 | `v10` | 3,69 | 3,39 | Version anterior |
+| v9 | `v9` | 3,59 | 3,35 | Menos voz silenciada en CallHome |
+| v8 | `v8` | 3,66 | 3,52 | Version anterior |
+| v7 | `v7` | 3,73 | 3,58 | Sin entrenamiento sobre llamadas grabadas ni Whisper large-v3 |
+| v6 | `v6` | 4,35 | 4,38 | Modelo pequeno (246M) |
+| v5 | `v5` | 4,34 | 4,23 | Version anterior |
+| v4 | `v4` | 4,62 | 4,44 | Version anterior |
+| v3 | `v3` | 5,65 | 5,14 | Version anterior |
+| v2 | `v2` | 5,76 | 5,19 | Version anterior |
+| v1 | `v1` | 6,09 | 5,39 | Version anterior |
 
-En el conjunto privado de 58 llamadas reales, Whisper large-v3 obtiene un WER del 43,8% sobre la salida de v11, frente al 51,5% con el audio telefónico original y el 43,0% con v10. No se han publicado resultados de benchmarks sobre MMLU, HumanEval o GSM8K porque el modelo no es de texto; los unicos datos disponibles son estos de ASR.
+Ejemplos por idioma (WER de Whisper large-v3, audio telefonico original → sidon-v0.1 → este modelo):
+
+| Ejemplo | Telefono | sidon-v0.1 | Sidon-Telephony (v11) |
+|---|---:|---:|---:|
+| Malayo, llamada 1 | 31,5% | 20,8% | 5,4% |
+| Malayo, llamada 2 | 18,1% | 21,9% | 13,1% |
+| Malayo, llamada 3 | 8,4% | 14,2% | 7,7% |
+| Malayo, llamada 4 | 37,4% | 41,6% | 26,3% |
+| Ingles | 15,9% | 14,1% | 13,2% |
+| Mandarin | 14,0% | 15,7% | 17,0% |
+| Aleman | 28,3% | 48,3% | 42,0% |
+| Espanol | 12,9% | 12,9% | 12,9% |
+| Japones | 39,3% | 25,4% | 13,9% |
+
+La model card advierte de que los clips son cortos y una sola palabra desplaza la tasa entre 2 y 4 puntos. En mandarin, aleman y espanol, el modelo no supera al audio telefonico original en esos clips concretos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,8 GB en float32 solo para los pesos de v11 (441M); hay que sumar el espacio de activaciones, que depende de la longitud de la ventana (25 s) y del batch.
-- GPU recomendadas: RTX 4090, A100 o H100 para procesar lotes; una GPU consumer de gama media con 8-12 GB es suficiente para audio individual en float32.
-- Cabe en GPU consumer: sí, se estima compatible con cualquier tarjeta con al menos 4-6 GB de VRAM para inferencia en batching pequeno.
-- Opciones de despliegue: la model card usa PyTorch 2.8.0 y torchaudio 2.8.0 con `descript-audio-codec==1.0.0` y `soundfile`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (el modelo no es un LLM y estos motores no aplican de la misma forma). Las versiones antiguas (v1-v6) usan 246M parametros y tienen menor coste.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- El modelo procesa audio en modo offline, no en tiempo real; la model card indica explicitamente "Whole files only, not live audio".
+- VRAM estimada para inferencia: los pesos oficiales ocupan 1,76 GB en float32 para v11.4; v6 (246M) ocupa aproximadamente 1 GB en float32. En inferencia con tensores en float32 la VRAM requerida sera ligeramente superior por los activaciones del encoder y decodificador; en float16 o bfloat16 el peso del modelo se reduce a la mitad si se convierte manualmente, aunque la model card no documenta cuantizaciones oficiales.
+- GPU recomendadas: con ~2 GB de pesos en float32 cabe en GPUs de consumo como RTX 4090, RTX 3090, RTX 4060 Ti o incluso GPUs de portatil con 8 GB. Para procesamiento por lotes en produccion, A100, H100 o L40S permiten mayor throughput. No hay requisitos minimos oficiales documentados.
+- Cabe en GPU de consumo: si, con una GPU de al menos 4 GB de VRAM (no confirmado oficialmente). La variante v6 de 246M es la opcion mas ligera.
+- Opciones de despliegue: PyTorch 2.8.0 con torchaudio 2.8.0, transformers 5.14.1, descript-audio-codec 1.0.0, soundfile, scipy y safetensors, segun las instrucciones de la model card; carga via huggingface_hub. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, dado que el modelo no es de texto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada / salida | WER Whisper large-v3 ↓ | Licencia | Disponibilidad |
-|---|---|---|---:|---|---|
-| Sidon-Telephony v11 | 441M | 8 kHz -> 48 kHz | 3,60 | Apache 2.0 | Hugging Face |
-| Sidon-Telephony v6 | 246M | 8 kHz -> 48 kHz | 4,35 | Apache 2.0 | Hugging Face (revision `v6`) |
-| sarulab-speech/sidon-v0.1 | No disponible | Audio-a-audio | No disponible | No disponible | Hugging Face |
-| Audio telefónico sin restaurar (baseline) | - | 8 kHz -> 8 kHz | 3,97 | - | - |
+| Modelo | Parametros | Entrada → salida | Licencia | Rendimiento documentado |
+|---|---|---:|---|---|
+| Sidon-Telephony v11.4 (este modelo) | 441M | 8 kHz telefonico → 48 kHz | Apache 2.0 | WER Whisper 3,58 / CTC 3,37 en 5 canales sinteticos; SOTA-MOS CallHome 3,38/3,31 |
+| sidon-v0.1 (modelo base) | No disponible | Voz general → 48 kHz | No disponible en la informacion | WER por ejemplo 20,8% en llamada malaya 1 (vs 5,4% de este modelo) |
+| facebook/w2v-bert-2.0 | No disponible | Voz → representaciones | No disponible en la informacion | Modelo base del encoder, no es un restaurador de voz |
+| v6 (variante pequena de este modelo) | 246M | 8 kHz telefonico → 48 kHz | Apache 2.0 | WER Whisper 4,35 / CTC 4,38 |
 
-La informacion disponible solo permite comparar versiones de la propia familia. No se facilitan modelos comparables de otros autores.
+No se dispone de una comparativa con otros restauradores de voz publicos (por ejemplo, modelos de banda ancha para telefonia de otros autores) en la informacion proporcionada; esa comparativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- *Work in progress*: el autor indica que la model card, los pesos y los codigos pueden cambiar sin aviso.
-- No procesa audio en directo; debe esperarse a archivos completos o a ventanas de 25 s con crossfade.
-- El modelo mezcla los canales en uno solo; para llamadas estereo hay que restaurar cada canal por separado.
-- Los audios usados en los ejemplos de la model card (CallHome) estan bajo licencia CC BY-NC-SA 4.0, que no queda cubierta por la licencia Apache 2.0 de los pesos.
-- Caveat importante en la mezcla de fase: la version v11 solo conserva la fase y el nivel del audio telefonico por debajo de 3,6 kHz cuando la señal supera unos 35 dB al ruido de fondo. En condiciones menos limpias, la voz resultante es generada por el modelo.
-- Riesgo de artefactos y alucinacion de voz en segmentos muy ruidosos: el modelo reconstruye contenido de habla en vez de limitarse a limpiar; debe validarse la salida en dominios distintos a los de entrenamiento.
-- La mejora en llamadas reales (43,8% de WER) sigue siendo alta: la salida es mejor que el audio original pero no garantiza transcripciones fiables en escenarios muy degradados.
-- La model card no informa de sesgos demograficos, linguisticos ni de desempeno por idioma mas alla de los ejemplos cualitativos.
-- Idiomas soportados oficialmente no disponibles; solo se muestran ejemplos en cinco idiomas.
-- El autor senala que sin la mezcla de fase (`merge=None`) se pierde habla tenue, por lo que desactivar los filtros puede degradar el resultado.
-- Riesgo de sobreajuste al reconocedor Whisper large-v3 en versiones v10 y v11, ya que el autor menciona haber entrenado con datos de ese modelo; la version v7 evita ese entrenamiento.
+- Trabajo en curso: la model card declara explicitamente que es un work in progress con preprint pendiente, y que pesos, codigo y numeros pueden cambiar.
+- Deterioro en algunos idiomas: en los clips de evaluacion de mandarin (14,0% original → 17,0% del modelo), aleman (28,3% → 42,0%) y espanol (12,9% → 12,9%), el modelo no mejora al audio telefonico original.
+- Riesgo de silenciar voz: la model card reporta un 3,8% de voz silenciada en CallHome ingles y un 3,0% en mandarin para v11.4, lo que puede eliminar contenido real.
+- Riesgo de artefactos: la version v11.4 reduce el zumbido a 1 de 60 fragmentos, pero no lo elimina por completo; las versiones v11.1 y v11.2 muestran zumbido en un mayor porcentaje de casos.
+- Sesgos y cobertura idiomatica: no hay lista oficial de idiomas soportados y las evaluaciones se limitan a unos pocos idiomas; el comportamiento en otras lenguas o acentos no esta medido.
+- Dependencia de Whisper large-v3 en el entrenamiento de versiones recientes: la model card indica que v7 es la version sin entrenamiento sobre llamadas grabadas ni Whisper large-v3, lo que puede generar un sesgo hacia las salidas de ese reconocedor.
+- Evaluacion con muestras pequenas: los clips son cortos y una palabra mueve la WER 2-4 puntos, por lo que las diferencias entre versiones cercanas no son estadisticamente robustas.
+- No hay resultados de cuantizacion oficial ni benchmarks en GPU, por lo que el rendimiento y la precision tras cuantizar deben validarse antes de usar en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el estado de trabajo en curso recomienda fijar una revision concreta (`v11.4`, `v6`, etc.) para reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Scicom-intl/Sidon-Telephony
 - Modelo base sidon-v0.1: https://huggingface.co/sarulab-speech/sidon-v0.1
-- Modelo base w2v-BERT 2.0: https://huggingface.co/facebook/w2v-bert-2.0
-- Dataset de ejemplos CallHome: https://huggingface.co/datasets/BrunoHays/callhome-telephony
-- CallHome (TalkBank / LDC): https://talkbank.org/ca/access/CallHome/
-- Papers citados en los tags (arXiv): https://arxiv.org/abs/2604.14606, https://arxiv.org/abs/2509.21003, https://arxiv.org/abs/2603.07285, https://arxiv.org/abs/2501.00794
-- Licencia CC BY-NC-SA 4.0 de los audios de ejemplo: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Modelo base facebook/w2v-bert-2.0: https://huggingface.co/facebook/w2v-bert-2.0
+- Ejemplos en video (alojados en el repositorio del modelo): https://huggingface.co/Scicom-intl/Sidon-Telephony/resolve/main/assets/videos/ (archivos malaysian1.mp4, malaysian2.mp4, malaysian3.mp4, malaysian4.mp4, english.mp4, mandarin.mp4, german.mp4, spanish.mp4, japanese.mp4)
+- Imagen comparativa de errores de Whisper: https://huggingface.co/Scicom-intl/Sidon-Telephony/resolve/main/assets/systems.png
+- Paper, blog o repositorio adicionales: no disponibles en la informacion proporcionada.

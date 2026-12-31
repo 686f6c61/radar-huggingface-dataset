@@ -1,94 +1,105 @@
 # AXERA-TECH/NemoChonk-Nano-95B-A7B-Preview-AX8860-llama.cpp
 
 ## Resumen
-NemoChonk-Nano-95B-A7B-Preview-AX8860-llama.cpp es un empaquetado para el acelerador NPU AX8860 / AX8860P de AXERA-TECH que permite ejecutar el modelo NemoChonk-Nano-95B-A7B-Preview directamente con llama.cpp mediante el backend ggml-axera, sin reconversión offline de pesos ni compilación previa de ficheros .axmodel. El modelo subyacente es un transformer MoE multimodal (texto e imagen) de 95.000 millones de parámetros totales con 7.000 millones activos, construido sobre una arquitectura Latent-MoE con 128 expertos y Top-8, atención QSA dispersa, Rank-3 GDN y 3-stream HC, y una ventana de contexto de hasta 256K tokens.
+NemoChonk-Nano-95B-A7B-Preview es un modelo multimodal de tipo Latent-MoE desarrollado por AXERA-TECH (a partir del checkpoint base de ggml-org) y empaquetado específicamente para su ejecución en el SoC NPU AX8860P mediante llama.cpp y el backend ggml-axera. Combina 95.000 millones de parámetros totales con 7.000 millones activos por token, lo que permite inferencia 100 % en NPU sobre una única placa de 112 GiB de CMM sin retorno a CPU.
 
-Es relevante porque demuestra la ejecución de un modelo de casi 100.000 millones de parámetros en una única placa AX8860 con 112 GiB de memoria CMM: el repo incluye binarios aarch64 estáticos (llama-server, llama-completion, llama-mtmd-cli, llama-perplexity), scripts de arranque y pesos GGUF en formato MXFP4 para el modelo principal, Q8_0 para el codificador visual Pixtral y BF16 para el borrador de decodificación especulativa DFlash2. El paquete expone un servidor compatible con la API de OpenAI, con soporte de texto, imagen (image-text-to-text), tool calling y decodificación especulativa opcional.
+El modelo integra visión de 30 capas tipo Pixtral (mmproj Q8_0), decodificación especulativa con DFlash2 y MTP nativo, y una ventana de contexto de hasta 256K tokens. La relevancia actual radica en que demuestra la viabilidad de servir un modelo de casi 100B parámetros en hardware edge/NPU con cuantización MXFP4 nativa, alcanzando 26,7-26,8 tok/s en decodificación autoregresiva y hasta 36,5 tok/s con especulación en tareas de matemáticas.
 
-## Especificaciones tecnicas
+La ficha describe la variante empaquetada para AX8860/AX8860P, que incluye binarios ARM64, scripts de arranque y pesos en GGUF; el modelo base subyacente es ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal: Latent-MoE (128 expertos, Top-8), Rank-3 GDN, QSA (atencion dispersa), 3-stream HC; codificador visual Pixtral 2D-RoPE ViT |
-| Parametros totales | 95B (95.000 millones) |
-| Parametros activos | 7B (A7B) |
-| Longitud de contexto | Hasta 262.144 tokens (256K) |
-| Tipos de cuantizacion | Modelo principal MXFP4; codificador visual Q8_0; borrador DFlash2 BF16; pesos MTP en MXFP4 |
-| Idiomas soportados | Ingles (en) y chino (zh) según tags de la model card |
-| Licencia | mistral-research-license (etiqueta `license: other` en HF; enlace a LICENSE.md) |
-| Formato de pesos | GGUF (llama.cpp), con binarios aarch64 estaticos para AX8860 |
+| Arquitectura | Latent-MoE con 3-stream HC, Rank-3 GDN y atención dispersa QSA; vision encoder Pixtral de 30 capas |
+| Parámetros totales | 95B (95.000 millones) |
+| Parámetros activos | 7B (7.000 millones) |
+| Longitud de contexto | Hasta 256K tokens (configurable; 32K por defecto en el script de servicio) |
+| Tipos de cuantización | MXFP4 (pesos principales), Q8_0 (mmproj de visión), BF16 (draft DFlash2), MXFP4 (MTP) |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | mistral-research-license (etiquetada como "other") |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
-El modelo emplea una arquitectura híbrida Mixture-of-Experts con 128 expertos y enrutamiento Top-8, denominada Latent-MoE, que activa aproximadamente 7.000 millones de parámetros por token. A ello se suman Rank-3 GDN (una variante de atención linealizable), atención QSA dispersa que se activa automáticamente cuando el número de tokens en la caché KV supera los 2K y un esquema de estado 3-stream HC. El componente de visión es un ViT Pixtral con RoPE 2D, empaquetado aparte como mmproj en Q8_0.
+La arquitectura es un transformer de mezcla de expertos con mecanismo Latent-MoE que activa 7B de los 95B parámetros por token. Incorpora tres innovaciones técnicas destacadas: atención dispersa QSA (Query Sparse Attention), Rank-3 GDN (una variante de atención lineal de bajo rango) y una estructura de tres flujos HC. La torre de visión corresponde a un codificador Pixtral de 30 capas y se distribuye como peso separado en formato Q8_0 (mmproj), lo que permite desacoplar la carga multimodal del modelo de lenguaje.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada. Como innovaciones técnicas del paquete de despliegue destacan: decodificación especulativa opcional DFlash2 mediante un borrador de 5 capas BF16 (1,84 GB) con retroceso sin pérdida mediante Rank-3 GDN (`rs_replay`), y la ejecución de la red completa (4.856 nodos) directamente en NPU sin segmentación a CPU. El modelo base es ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF.
+El modelo soporta además dos mecanismos de decodificación especulativa: DFlash2, con un modelo borrador BF16 de 5 capas que recomienda `n_max=5` como punto óptimo, y MTP (Multi-Token Prediction) integrado. No se dispone de información detallada sobre el dataset de entrenamiento, número de tokens, composición del corpus ni si se aplicó RLHF o DPO, ya que la model card se centra en el proceso de despliegue en hardware AX8860P.
 
 ## Capacidades
-- Generación de texto y razonamiento conversacional multi-turno, con servidor compatible con OpenAI (`/v1/chat/completions`).
-- Comprensión de imágenes (image-text-to-text): codificador Pixtral 2D-RoPE ViT que se ejecuta en NPU; en el ejemplo de la model card se reconoce texto en una imagen de un autobús EMT Madrid.
-- Soporte de tool calling / function calling: la model card reporta escenarios de llamada a herramientas y salida JSON estructurada.
-- Contexto largo: hasta 256K tokens, con atención QSA dispersa activada por encima de 2K tokens.
-- Decodificación especulativa opcional (DFlash2) orientada a matemáticas, plantillas JSON y edición de texto repetitivo.
-- Capacidad de generación de SVG a partir de una instrucción (ejemplo: pelícano en bicicleta generado en la placa).
-- Pensamiento multi-step / agentes: no disponible como afirmación explícita en la información proporcionada.
-- Capacidades de audio: no disponibles.
-- Idiomas: inglés y chino según las etiquetas del modelo.
+- Generación de texto conversacional y razonamiento de propósito general.
+- Generación de código y matemáticas, beneficiada por la decodificación especulativa (DFlash2 y MTP).
+- Comprensión multimodal de imagen y texto: el encoder Pixtral de 30 capas permite OCR y descripción de escenas a distintas resoluciones (256, 768 y full).
+- Soporte de contextos largos de hasta 256K tokens, con prefill 100 % en NPU.
+- Servicio compatible con la API de OpenAI (`/v1/chat/completions`).
+- Concurrencia de 4 vías (`-np 4`) con un throughput total de 80,41 tok/s.
+- Decodificación especulativa: DFlash2 (borrador BF16, `n_max=5` recomendado) y MTP nativo.
+- Idiomas: inglés y chino según metadatos; no hay evidencia de soporte robusto para castellano.
 
 ## Casos de uso
-- Asistente conversacional multi-turno con contexto muy largo: con 256K tokens de ventana, cabe una conversación larga o un documento técnico extenso sin truncamiento agresivo; en la placa AX8860 el modelo mantiene 20,51 t/s de decodificación a 128K.
-- Comprensión de imágenes en el borde: el ViT Pixtral en Q8_0 codifica una imagen de 1.080×810 en 0,98 s en caliente, lo que permite inspección de fotografías, lecturas de texto en carteles o formularios en un dispositivo sin GPU dedicada.
-- Generación de código y SVG dentro de un pipeline de automatización: la salida de código y de SVG generados en la placa (ejemplo pelican.svg a 36,09 t/s) sirve para prototipado de herramientas de generación de gráficos y código en entornos con NPU.
-- Integración en un servicio HTTP interno: el binario llama-server expone la API de OpenAI y permite sustituir llamadas a un endpoint en la nube por inferencia local en el AX8860, manteniendo privacidad de datos.
-- Decodificación especulativa para tareas estructuradas: con DFlash2 (`n_max=4`) y un borrador de 5 capas BF16, se alcanzan 31,64 t/s en matemáticas y 30,86 t/s en tool calling o JSON, adecuado para rellenado de plantillas repetitivas.
-- Evaluación de modelos MoE en el borde: el repo incluye bench.sh, binarios y pesos para reproducir las cifras de prefill (1.356,93 t/s a 4K; 306,37 t/s a 128K), lo que facilita experimentación con modelos de 95B en hardware NPU.
-- Razonamiento matemático asistido: con la variante DFlash2 y n_max=15 se logra un promedio de 3,08–3,16 tokens aceptados por ronda, útil en derivaciones con pasos cortos y repetitivos.
+- Servicio de chat multimodal en placa: con la API compatible OpenAI y los binarios ARM64 incluidos, se puede desplegar un endpoint conversacional con visión y contexto de 32K por defecto sobre una única placa AX8860P, alcanzando 26,7 tok/s sostenidos.
+- OCR y lectura de documentos en edge: el encoder Pixtral Q8_0 procesa imágenes de 768 tokens con TTFT de ~2,5 s y OCR preciso, lo que sirve para digitalizar cartelería, facturas o tickets sin salida a la nube.
+- Asistencia de código en producción con tareas largas: el modo MTP acelera la generación de código hasta 31,53 tok/s (1,18× respecto a la decodificación nativa) y permite integrar el modelo en pipelines de asistencia al desarrollador.
+- Razonamiento matemático acelerado: con DFlash2 `n_max=5` se obtienen 36,5 tok/s (1,36×) en razonamiento matemático, adecuado para aplicaciones de resolución de problemas en tiempo real.
+- Servicio multi-cliente: con `-np 4` se sirven cuatro conversaciones simultáneas con 80,41 tok/s totales y un pico de 60,12 GiB de CMM, útil para pequeños despachos o despliegues on-premise.
+- Análisis de documentos extensos: la ventana de 256K permite procesar manuales o expedientes largos en una sola pasada con prefill de hasta 1.633 tok/s (pp2048) y 1.085 tok/s (pp8192).
+- Evaluación de calidad de cuantización: la ficha publica métricas de perplejidad (WikiText-2 PPL 5,2097 frente a 5,0971 de referencia), KLD 0,0312 y consistencia Same Top-1 del 91,96 %, que sirven para validar que MXFP4 preserva la fidelidad del modelo base.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. Las cifras que la model card reporta son de rendimiento de despliegue en la placa AX8860, no de benchmarks académicos.
 
-| Medida de despliegue (AX8860) | Valor reportado |
-|---|---|
-| Decodificación, contexto corto | 36,11 t/s (27,7 ms/token) |
-| Prefill / decodificación a 4K | 1.356,93 t/s / 23,34 t/s |
-| Prefill / decodificación a 32K | 558,65 t/s / 30,30 t/s |
-| Prefill / decodificación a 128K | 306,37 t/s / 20,51 t/s |
-| Ocupación de CMM a 256K | 73,7 GiB |
-| Codificación ViT (bus.jpg) | 0,98 s |
-| Decodificación multimodal | 36,58 t/s |
-| DFlash2 n_max=4 (matemáticas) | 2,70 tok/rodada, 42,2 % aceptación, 31,64 t/s |
-| DFlash2 n_max=4 (tool calling / JSON) | 2,63 tok/rodada, 40,4 % aceptación, 30,86 t/s |
+| Métrica | AX8860P (MXFP4) | Notas |
+|---|---:|---|
+| Prefill pp512 | 1.002,6 tok/s | 100 % NPU |
+| Prefill pp2048 | 1.633,8 tok/s | lote completo |
+| Prefill pp4096 | 1.349,1 tok/s | — |
+| Prefill pp8192 | 1.084,9 tok/s | — |
+| Decode tg128 | 25,59 tok/s | llama-bench |
+| Server 1 vía | 26,7-26,8 tok/s | autoregresivo |
+| 4 vías concurrentes | 80,41 tok/s | ~20,1 tok/s por vía |
+| MTP (QA técnica) | 27,74 tok/s | paso medio 2,02 |
+| MTP (código) | 31,53 tok/s (1,18×) | paso medio 2,31 |
+| DFlash2 n_max=5 (matemáticas) | 36,50 tok/s (1,36×) | mean_len 2,55 |
+| DFlash2 n_max=5 (código Python) | 35,44 tok/s (1,32×) | mean_len 2,51 |
 
-No se han reportado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información proporcionada.
+Precisión numérica (WikiText-2, 4 chunks):
+
+| Métrica | AX8860P | Referencia |
+|---|---:|---|
+| Mean PPL | 5,2097 | 5,0971 |
+| Mean KLD | 0,0312 | — |
+| Same Top-1 | 91,96 % | — |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- Placa objetivo: AX8860 / AX8860P con, como mínimo, SDK V0.9.0+; la model card recomienda la variante con 112 GiB de memoria CMM.
-- Ocupación de memoria: 73,7 GiB de CMM con contexto de 256K tokens; acontextos cortos la huella es inferior, aunque no se especifica cifra exacta.
-- GPU: no aplica; el paquete está pensado para la NPU AX8860. No hay cifras para A100, H100 ni RTX 4090.
-- Consumidor: no cabe en GPU de consumo según la información disponible (modelo de 95B en GGUF; el repo ocupa 105 GB).
-- Opciones de despliegue: llama.cpp con backend ggml-axera; binarios aarch64 estaticos llama-server, llama-completion, llama-mtmd-cli y llama-perplexity; scripts run.sh y bench.sh.
-- Latencia y throughput: 27,7 ms/token en contexto corto; 42,8 ms/token a 4K; 48,0 ms/token a 128K; en DFlash2 el coste por ronda es de ~64 ms de verificación más 20 ms de borrador con n_max=4.
-- Almacenamiento: el repo ocupa 105 GB, por lo que se requiere ese espacio en disco en la placa o en un almacenamiento accesible.
-- Caché: la primera ejecución compila grafos y los guarda en `AXERA_CACHE_DIR` (por defecto `./.axera_cache`), con tiempos de arranque iniciales superiores a la reutilización en caliente.
+- Hardware principal: placa AX8860P con 112 GiB de CMM (4 núcleos NPU), ejecución 100 % NPU.
+- CMM consumida: 60,12 GiB en modo 4 vías; ~63,47-65,94 GiB en DFlash2/visión.
+- RAM del SO: pico de 2,09 GiB.
+- No es un modelo desplegable en GPUs de consumo (RTX 4090, etc.) bajo el empaquetado específico AX8860; el backbone GGUF MXFP4/hermanos requerirían hardware mucho mayor por el tamaño de 95B parámetros.
+- Despliegue: `llama.cpp` con backend `ggml-axera` (build `1d7921bc5`), incluido en `bin/` del repositorio; scripts `run.sh` y `bench.sh`.
+- Latencia de visión: TTFT 2.306 ms (256 tokens de imagen), 2.496 ms (768) y 6.809 ms (full 2116).
 
 ## Comparativa con modelos similares
-No se han facilitado datos comparativos con otros modelos en la información disponible. La información permite afirmar solo que este paquete reutiliza el modelo base ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF y que requiere hardware AX8860 para su ejecución nativa. Para una comparativa rigurosa con otros modelos MoE del mismo orden de magnitud, faltan cifras de benchmarks estándar y de otros despliegues.
+
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview (AX8860) | 95B / 7B activos | 256K | mistral-research | GGUF en HF |
+| NemoChonk-Nano-95B-A7B-Preview (base ggml-org) | 95B / 7B activos | no disponible | mistral-research | GGUF en HF |
+| Alternativas de tamaño comparable | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de modelos directamente comparables en la información proporcionada; la referencia más cercana es el propio checkpoint base `ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF`, del que este repositorio es una cuantización/reempaquetado específico para AX8860.
 
 ## Limitaciones y advertencias
-- Licencia `mistral-research-license` (etiqueta `license: other` en Hugging Face, con enlace a LICENSE.md): no queda confirmado el uso comercial sin revisar el texto de la licencia; hay que leerla antes de producción.
-- Idiomas: la model card solo declara inglés y chino; no hay garantía de calidad en castellano pese a que el ejemplo de OCR reconoció texto en español.
-- Riesgo de alucinación: no hay evaluación publicada de tasas de alucinación ni de exactitud en dominios concretos; como todo LLM MoE, no debe usarse sin verificación en aplicaciones sensibles.
-- Contexto: aunque la ventana es de 256K, la atención QSA dispersa se activa a partir de 2K tokens y la decodificación cae de ~34 t/s a 20,51 t/s entre 4K y 128K; además la memoria CMM a 256K deja solo 38,3 GiB libres en la placa de 112 GiB.
-- DFlash2: en un MoE con 128 expertos Top-8, la verificación multi-token activa aproximadamente 4 veces más expertos (64 ms frente a 28 ms); la model card desaconseja usarlo en conversación general y lo limita a tareas de alta aceptación (>3,0 tok/rodada).
-- Dependencia estricta de hardware: el paquete está compilado para AX8860 aarch64 y SDK V0.9.0+; no es portable sin recompilación a otras NPU ni a GPU.
-- Primer arranque lento: la compilación de grafos nuevos puede sufrir pausas; se recomienda dimensionar la caché `AXERA_CACHE_DIR` de forma persistente.
-- Sin datos de evaluación de sesgos ni de seguridad; la model card no los incluye.
-- Tamaño de pesos: el repo ocupa 105 GB, lo que puede exceder el almacenamiento disponible de la placa.
-- El alcance del recuento de parámetros no está verificado por el repositorio; no deben inferirse tamaños de pesos ni VRAM a partir de dicho recuento.
+- Licencia `mistral-research-license`: restringe usos comerciales según los términos del archivo LICENSE.md; revisar antes de producción.
+- Idiomas: el modelo declara inglés y chino; el soporte de castellano no está verificado.
+- El paquete está optimizado para el SoC AX8860/AX8860P; la portabilidad a otras plataformas no está garantizada.
+- Los binarios incluidos son ARM64 y requieren las librerías estándar `/opt/lib` y `/soc/lib`; no son ejecutables en x86 sin recompilación.
+- La decodificación especulativa DFlash2/MTP puede introducir divergencias en casos no cautelosos: el autor reporta generación greedy idéntica en pruebas, pero no hay validación exhaustiva publicada.
+- El prefill y el decode dependen del compilado de formas en `AXERA_CACHE_DIR`; la primera ejecución de nuevas formas implica compilación y latencia extra.
+- La cuantización MXFP4 introduce una ligera deriva numérica (PPL 5,2097 frente a 5,0971), aceptable pero no idéntica al modelo base.
+- Riesgo de alucinación típico de modelos de lenguaje sin RLHF/DPO documentado; no hay datos de seguridad o mitigaciones publicadas.
+- El repositorio ocupa ~105 GB; el almacenamiento en la placa debe dimensionarse en consecuencia.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/AXERA-TECH/NemoChonk-Nano-95B-A7B-Preview-AX8860-llama.cpp
-- Modelo base (GGUF): https://huggingface.co/ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF
-- Licencia (LICENSE.md en el repo): https://huggingface.co/AXERA-TECH/NemoChonk-Nano-95B-A7B-Preview-AX8860-llama.cpp/blob/main/LICENSE.md
-- Repositorio ggml: https://github.com/ggml-org/llama.cpp
-- Documentación de AXERA: no disponible
-- Paper y demo: no disponibles en la información proporcionada
+- Modelo base: https://huggingface.co/ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Licencia: LICENSE.md en el repositorio del modelo.

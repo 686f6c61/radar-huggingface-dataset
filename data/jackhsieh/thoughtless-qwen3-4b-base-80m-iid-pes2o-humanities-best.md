@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Thoughtless.Qwen3-4B-Base.80M-iid.peS2o-humanities.best es un punto de control de preentrenamiento continuado (continued pretraining) sobre el modelo base Qwen/Qwen3-4B-Base, desarrollado por el usuario JackHsieh. El modelo se ha entrenado con predicción de siguiente token convencional, sin modo de razonamiento ni tokens de "pensamiento" (de ahí el calificativo "thoughtless"), sobre una ventana de 80 millones de tokens extraída de forma independiente e idéntica (i.i.d.) del corpus JackHsieh/peS2o-humanities-160M-20M-iid, centrado en textos académicos del dominio de humanidades.
+Thoughtless.Qwen3-4B-Base.80M-iid.peS2o-humanities.best es un modelo de lenguaje basado en Qwen3-4B-Base (4.022.468.096 parametros) desarrollado por Jack Hsieh como parte del trabajo de investigacion TRIP (Thoughtful Prediction for Data-Efficient Pretraining, arXiv:2612.05253). Se trata de un modelo resultante de un entrenamiento continuado de preentrenamiento (CPT) estandar, sin modo de razonamiento, sobre una ventana de 80 millones de tokens del dataset peS2o-humanities, con un 25% de documentos de replay procedentes de dclm-replay.32B-tokens.
 
-Se trata de la mejor celda de un barrido de hiperparámetros sobre tasa de aprendizaje y proporción de replay, seleccionada por la pérdida de validación final sobre el split de test de 20 millones de tokens del propio corpus y reejecutada con un checkpoint final. El resultado es un modelo de 4.022.468.096 parámetros (aproximadamente 4B) con ventana de contexto de 4096 tokens, empaquetado en safetensors en precisión fp32 (16,1 GB de repositorio) y publicado bajo licencia Apache 2.0.
+El modelo sirve como linea base de 2x datos del escenario peS2o-humanities descrito en la seccion 5.2 del articulo TRIP, y su proposito principal es servir de referencia experimental para evaluar tecnicas de prediccion mas eficientes en terminos de datos. No esta pensado como un modelo de produccion generalista, sino como un artefacto de investigacion con hiperparametros ajustados sobre NLL de validacion (2.3841 nats por token).
 
-Su relevancia es fundamentalmente experimental: sirve como referencia para estudiar los efectos del preentrenamiento continuado con datos de dominio (humanidades) y de la mezcla de replay con DCLM sobre un modelo Qwen3 base, así como para comparar dinámicas de aprendizaje en regímenes de tasa de aprendizaje muy baja. No es un modelo instructivo ni un asistente conversacional afinado.
+Su relevancia actual radica en que permite reproducir experimentos de CPT con datos cientificos en humanidades y comparar el efecto de metodologias alternativas de prediccion frente a un CPT convencional de referencia. La licencia Apache 2.0 y el formato de pesos safetensors estandar de transformers facilitan su reutilizacion en entornos de investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), preentrenamiento continuado con predicción de siguiente token |
-| Parametros totales | 4.022.468.096 |
+| Arquitectura | Transformer decoder-only (Qwen3), sin modo de razonamiento |
+| Parametros totales | 4.022.468.096 (4,02 mil millones) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (longitud de documento usada en el entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos publicados en fp32 sin casting); al derivar del formato original cabría cuantización posterior, no documentada por el autor |
-| Idiomas soportados | no disponible (el corpus peS2o es mayoritariamente inglés; el autor no declara lista de idiomas) |
+| Longitud de contexto | no disponible (secuencia de entrenamiento de 4.096 tokens) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones derivadas no publicadas) |
+| Idiomas soportados | Ingles (etiqueta `en` en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (copia maestra fp32) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B-Base, un transformer decoder-only de aproximadamente 4B parámetros con atención causal estándar (el autor cita flash-attention-2 durante el entrenamiento), y se somete a preentrenamiento continuado sin ningún componente de razonamiento explícito: la pérdida es predicción de siguiente token pura, sin tokens de pensamiento ni etapas de RLHF o DPO documentadas.
+El modelo parte de Qwen/Qwen3-4B-Base, un transformer decoder-only de aproximadamente 4,02 mil millones de parametros, y se somete a un CPT estandar sin etiquetas think, sobre `train[:19456]` del dataset peS2o-humanities.train-160M.test-20M. La composicion de entrenamiento incluye un 25% de documentos de replay de dclm-replay.32B-tokens. El entrenamiento se realizo durante 2 epocas (1.622 pasos) con tasa de aprendizaje 7e-6, optimizador AdamW (beta = 0,9, 0,95; epsilon = 1e-8; weight decay 0,01), schedule coseno con 5% de warmup, gradient clipping 1,0, tamano de lote de 32 documentos, longitud de secuencia 4.096 y semilla 0.
 
-Los datos provienen de `JackHsieh/peS2o-humanities-160M-20M-iid`, usando `train[:19456]` con documentos de 4096 tokens, lo que constituye una ventana i.i.d. de 80 millones de tokens. Se aplica un 25 % de replay procedente de `JackHsieh/dclm-replay.seq-4096.tokens-32B`, con reordenación del orden principal en cada época. La optimización usa AdamW con lr 7e-06 (betas 0.9/0.95, eps 1e-08, weight decay 0.01), schedule coseno con 5 % de warmup hasta 0, grad clip 1.0, batch de 32 documentos, 2 épocas (1.622 pasos), semilla 0, FSDP2 full-shard con pesos maestros fp32, cómputo bf16 y 4 GPU H100. La pérdida de validación final sobre el split de test de 20M tokens es de 2,38782 nats/token (la celda del barrido marcó 2,38781).
+La seleccion de hiperparametros (tasa de aprendizaje, proporcion de replay y epocas) se hizo ajustando NLL en validacion, segun el apendice A.6 del articulo. La NLL de validacion publicada es de 2,3841 nats por token. No consta el uso de RLHF ni DPO en la informacion disponible, y el proceso corresponde a un preentrenamiento continuado, no a una fase de alineamiento.
 
 ## Capacidades
 
-- Generación de texto autoregresiva y modelado de lenguaje: al ser un modelo base, su función principal es completar y continuar texto, no seguir instrucciones.
-- Razonamiento y conocimiento del dominio de humanidades: el preentrenamiento continuado sobre peS2o desplaza la distribución hacia texto académico de humanidades (filosofía, historia, literatura, lingüística, etc.).
-- Código y matemáticas: capacidades heredadas de Qwen3-4B-Base, no reforzadas ni evaluadas por el autor en este checkpoint.
-- Tool calling / function calling: no disponible; no se ha realizado ajuste instructivo ni se documenta soporte de herramientas.
-- Agentes y razonamiento multi-paso: no disponible; el modelo es explícitamente "thoughtless" (sin modo de pensamiento).
-- Capacidades multilingües: no declaradas; el corpus de entrenamiento es de dominio académico en inglés.
-- Capacidades especiales (visión, audio, thinking mode): no disponibles.
+- Generacion de texto en ingles, heredada del modelo base Qwen3-4B-Base tras el CPT.
+- Procesamiento de documentos cientificos y de humanidades, dado el dataset peS2o-humanities empleado.
+- Capacidades de codigo y matematicas heredadas del modelo base (no auditadas en la model card).
+- Soporte de tool calling y function calling: no documentado en la model card, pero potencialmente heredado de Qwen3-4B-Base; no verificado.
+- Razonamiento multi-paso y uso como agente: no disponible en modo de razonamiento explicito (el embudo es "sin thoughts", es decir, sin etiquetas think).
+- Capacidades multilingues: limitadas al ingles segun la metadata disponible.
+- Capacidad especial: ninguna documentada para este finetune; el modelo es una linea base experimental de TRIP.
 
 ## Casos de uso
 
-- Investigación sobre preentrenamiento continuado: usar el checkpoint como referencia reproducible para estudiar el efecto de la tasa de aprendizaje y del replay DCLM al adaptar Qwen3-4B-Base a un dominio concreto, comparando la pérdida de validación (2,38782 nats/token) con otras celdas del barrido.
-- Modelado de lenguaje en dominio académico de humanidades: completar o puntuar texto académico (resúmenes, abstracts, párrafos de ensayo) aprovechando la adaptación al corpus peS2o-humanities.
-- Punto de partida para ajuste fino supervisado (SFT): servir como inicialización ya adaptada al dominio antes de un ajuste instructivo posterior con datos de humanidades.
-- Evaluación de olvido catastrófico: medir cuánto se degrada el rendimiento general de Qwen3-4B-Base tras 1.622 pasos sobre un corpus de dominio estrecho, útil en estudios de mezcla de datos.
-- Generación de datos sintéticos de dominio: producir texto de estilo académico-humanístico para aumentar datasets, con revisión humana posterior.
-- Reproducción de experimentos: reejecutar el entrenamiento con los hiperparámetros documentados (lr 7e-06, 2 épocas, 32 documentos por batch, 4×H100) para validar la pérdida reportada.
-- Análisis de perplejidad por dominio: usar el modelo como evaluador de perplejidad sobre corpus de humanidades frente a otros dominios, dada su especialización.
+- Reproduccion de experimentos de CPT en humanidades: cargar el checkpoint en transformers y evaluar NLL sobre el split de test de peS2o-humanities para replicar la linea base de 2x datos del articulo TRIP.
+- Ablacion de tecnicas de prediccion eficiente en datos: usar este modelo como referencia frente a variantes con "thoughts" y comparar NLL de validacion (referencia: 2,3841 nats/token).
+- Benchmark interno de CPT en corpus cientifico: aplicar el checkpoint a tareas de continuacion de texto y modelado de lenguaje sobre documentos academicos de humanidades.
+- Estudio de mezcla de datos con replay: experimentar variaciones de proporcion de replay frente al 25% fijado, midiendo el impacto en NLL.
+- Evaluacion de arrastre de capacidades del modelo base: comprobar si el CPT sobre datos de humanidades degrada capacidades previas de Qwen3-4B-Base (codigo, matematicas, conocimiento general).
+- Prototipado de asistentes academicos en ingles: uso acotado para resumir o completar texto de humanidades, solo tras validacion de calidad y sesgos, y no como modelo de produccion sin evaluación adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento reportado por el autor es la pérdida de validación final sobre el split de test de 20M tokens del corpus peS2o-humanities:
+No se han publicado resultados de benchmarks en la informacion disponible. El unico metrica reportada es la NLL de validacion:
 
 | Metrica | Valor |
 |---|---|
-| Val loss final (nats/token, test 20M) | 2,38782 |
-| Val loss de la celda del barrido | 2,38781 |
-| Pasos de entrenamiento | 1.622 (2 épocas) |
-| Tokens de entrenamiento (ventana principal) | 80M i.i.d. + 25 % replay DCLM |
+| Validation NLL | 2,3841 nats por token |
+
+No hay tablas comparativas con MMLU, HumanEval, GSM8K u otros benchmarks en la material proporcionado, por lo que no se deben inferir numeros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: en torno a 16 GB solo para pesos, más activaciones y caché KV; requiere GPU de 24 GB o superior en la práctica.
-- VRAM estimada en bf16/fp16: aproximadamente 8-9 GB para pesos; cabe en GPUs consumer de 12-16 GB (RTX 4070 Ti Super, RTX 4080, RTX 4090) con margen para contexto de 4096 tokens.
-- VRAM estimada en cuantización de 8 bits: alrededor de 4-5 GB; en 4 bits, alrededor de 2,5-3 GB, aunque el autor no publica pesos cuantizados.
-- GPU recomendadas: H100/A100 para entrenamiento o inferencia en fp32; RTX 4090, L40S o A10G para inferencia en bf16.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama tras conversión a GGUF (no publicada por el autor); al ser un modelo base sin plantilla instructiva, el pipeline de Hugging Face `text-generation` con transformers es la vía directa.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- Tamano del repo: 16,1 GB (pesos safetensors en precision original).
+- VRAM estimada para inferencia con pesos BF16/FP16: aproximadamente 8-9 GB; viable en GPUs consumer de 12-16 GB (RTX 4070 Ti, RTX 4080, RTX 4090) cargando en BF16 con solicitud corta.
+- VRAM estimada en cuantizacion 4-bit (no publicada por el autor, estimacion orientativa): aproximadamente 3-4 GB; cabe en GPUs como RTX 3060 12 GB o incluso en algunos modelos de 8 GB, sujeta a verificacion.
+- GPUs recomendadas para entrenamiento continuado: A100 40/80 GB, H100; para inferencia: A10G, L4, RTX 4090.
+- Opciones de despliegue: transformers (biblioteca indicada en el Hub), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`); llama.cpp, Ollama o vLLM requeririan conversion y no estan documentados por el autor.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | NLL / rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Thoughtless.Qwen3-4B-Base.80M-iid.peS2o-humanities.best | 4,02B | 4096 | Base, preentrenamiento continuado en humanidades | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3-4B-Base | ~4B | 32.768 (según especificación de Qwen3) | Base generalista | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-4B | ~4B | 32.768 (según especificación de Qwen3) | Instructivo con modo thinking | Apache 2.0 | Hugging Face |
+| Thoughtless.Qwen3-4B-Base.80M-iid.peS2o-humanities.best | 4,02 mil millones | no disponible (entrena con 4.096) | NLL 2,3841 nats/token | Apache 2.0 | Hugging Face (10 descargas) |
+| Qwen/Qwen3-4B-Base (modelo base) | 4,02 mil millones | no disponible | no evaluado en este contexto | Apache 2.0 | Hugging Face |
+| Variantes TRIP del escenario peS2o-humanities | ~4 mil millones | no disponible | no disponible | Apache 2.0 (presumible) | referenciadas en el articulo |
 
-La comparación directa con otros checkpoints de preentrenamiento continuado de dominio no está disponible en la información proporcionada. Frente a su modelo base, la diferencia principal es la especialización en humanidades y la reducción de la ventana efectiva de entrenamiento a 4096 tokens, además de la ausencia de ajuste instructivo.
+No se dispone de datos cuantitativos del modelo base ni de las variantes para hacer una comparacion numerica completa. La enlace al paper de TRIP se incluye en la seccion de enlaces.
 
 ## Limitaciones y advertencias
 
-- No es un modelo instructivo: no sigue instrucciones, no mantiene formato conversacional y no soporta tool calling; requiere prompting de completado.
-- Riesgo de alucinación inherente a un modelo base de 4B sin alineamiento (sin RLHF/DPO documentado).
-- Ventana de contexto efectiva de 4096 tokens, inferior a la del Qwen3-4B-Base original, lo que limita tareas de contexto largo.
-- El preentrenamiento continuado sobre un corpus estrecho de humanidades puede inducir olvido catastrófico de capacidades generales, código y matemáticas; el autor no reporta evaluaciones que lo cuantifiquen.
-- Idiomas soportados no declarados; el corpus peS2o es mayoritariamente inglés, por lo que el rendimiento en castellano no está garantizado.
-- Sesgos: no documentados por el autor; el corpus académico puede arrastrar sesgos de selección de la literatura científica incluida.
-- Licencia Apache 2.0, que permite uso comercial, pero sin garantías del autor ni evaluación de seguridad.
-- Trazabilidad limitada: 0 descargas y 0 likes en el momento de la consulta; es un artefacto experimental, no un modelo validado para producción.
-- Pesos en fp32 (16,1 GB), lo que encarece el almacenamiento y el despliegue frente a versiones bf16.
+- Modelo de investigacion, no de produccion: entrenado sobre una ventana de 80 millones de tokens, insuficiente para garantizar robustez en uso generalista.
+- Solo ingles: la etiqueta de idioma es `en`; no hay evaluacion multilingue.
+- Sesgos y alucinaciones: no documentados en la model card; heredados del modelo base y del corpus peS2o-humanities, no evaluados.
+- Sin modo de razonamiento explicito: el modelo se entrena "sin thoughts", por lo que no se esperan mejoras de razonamiento encadenado; no cargar etiquetas think.
+- Contexto efectivo no especificado: aunque el entrenamiento usa secuencias de 4.096 tokens, no hay confirmacion de la ventana soportada en inferencia.
+- Licencia Apache 2.0: permite uso comercial, pero el checkpoint es un artefacto experimental sin garantias de calidad ni evaluacion de seguridad.
+- Stat amortiguacion: solo 10 descargas y actualizado el 30/12/2026; verificar correspondencia entre el ID `Thoughtless` del Hub y el titulo `standard-CPT` de la model card antes de usarlo como referencia.
+- NLL reportada solo en validacion propia del dataset; no comparable directamente con benchmarks publicos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JackHsieh/Thoughtless.Qwen3-4B-Base.80M-iid.peS2o-humanities.best
+- Articulo TRIP (arXiv): https://arxiv.org/abs/2612.05253
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Dataset principal: https://huggingface.co/datasets/JackHsieh/peS2o-humanities-160M-20M-iid
-- Dataset de replay: https://huggingface.co/datasets/JackHsieh/dclm-replay.seq-4096.tokens-32B
-- Registro del experimento en Weights & Biases: https://wandb.ai/latent-thoughts/prestar/runs/wnwi22h4
+- Dataset peS2o-humanities: https://huggingface.co/datasets/JackHsieh/peS2o-humanities.train-160M.test-20M
+- Dataset dclm-replay: https://huggingface.co/datasets/JackHsieh/dclm-replay.32B-tokens
+- Ejecucion W&B: https://wandb.ai/latent-thoughts/prestar/runs/wnwi22h4

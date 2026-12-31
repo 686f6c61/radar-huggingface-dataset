@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "pictograph/kestrl-people-vehicles-m",
+  "slug": "pictograph-kestrl-people-vehicles-m",
+  "author": "pictograph",
+  "url": "https://huggingface.co/pictograph/kestrl-people-vehicles-m",
+  "created_at": "2026-12-30T22:30:22.000Z",
+  "updated_at": "2026-12-30T22:30:24.000Z",
+  "license": "custom-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-segmentation",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "computer-vision",
+    "image-segmentation",
+    "kestrl-seg-medium",
+    "pictograph",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 89474172,
+  "storage_human": "89 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Evaluation set",
+      "metric": "mAP",
+      "value": 0.4914
+    },
+    {
+      "task": null,
+      "dataset": "Evaluation set",
+      "metric": "mAP@50",
+      "value": 0.7861
+    }
+  ],
+  "sources": []
+}

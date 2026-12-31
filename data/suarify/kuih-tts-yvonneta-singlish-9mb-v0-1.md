@@ -2,110 +2,95 @@
 
 ## Resumen
 
-Kuih TTS Yvonneta es un modelo de síntesis de voz (text-to-speech) desarrollado por Suarify, orientado a Singlish y a la alternancia de idiomas (code-switching) entre inglés de Singapur, malayo, mandarín y tamil. Se distribuye como un único fichero ONNX cuantizado en int8 de 9,3 MB, con salida mono a 24 kHz, y está diseñado para ejecutarse en CPU sin GPU dedicada. La arquitectura y el número de parámetros no están detallados en la model card; el autor lo describe como un «modelo estudiante pequeño» destilado a partir de una voz de referencia clonada.
+kuih-tts-yvonneta-singlish-9mb-v0.1 es un modelo de síntesis de voz (text-to-speech) en inglés singapurense ("Singlish") y malayo ("Manglish") con capacidad de alternancia de idiomas (*code-switching*) hacia malayo, mandarín y tamil. Lo publica Suarify en Hugging Face y se distribuye como un archivo ONNX cuantizado en int8 de 9,3 MB, con salida mono a 24 kHz y ejecución sobre CPU. Su punto fuerte es el tamaño reducido y la ligereza de dependencias (`onnxruntime`, `soundfile`, `numpy`, `misaki==0.9.4`, `jieba`, `pypinyin`).
 
-El problema que resuelve es específico: los motores TTS comerciales suelen fallar al cambiar de idioma dentro de una misma frase, un fenómeno cotidiano en Singapur y Malasia («Can or not? Can lah, no problem»). El modelo cubre inglés de Singapur, malayo, mandarín y tamil, incluyendo tamil romanizado. Es relevante por su huella mínima (9,3 MB en disco, sin requisitos de VRAM), su licencia Apache-2.0 y su formato ONNX portable, que permite integrarlo en aplicaciones de escritorio, móviles o servidores sin infraestructura de inferencia pesada.
+El modelo resuelve un problema concreto: la locución en contextos donde el discurso real mezcla inglés con malayo, mandarín o tamil en una misma frase (comúnicaciones de atención al cliente, avisos en transporte, mensajería de voz en Singapur y Malasia). A diferencia de los TTS monolingües, está entrenado con frases que alternan idiomas, de modo que mantiene una voz consistente a lo largo de los cambios de lengua sin cortes ni cambios de timbre.
 
-La versión v0.1 se publicó el 28 de diciembre de 2026 bajo la librería `onnx`, con soporte declarado para inglés, malayo, chino y tamil. El modelo incluye ocho muestras de audio públicas y una evaluación automática sobre 120 frases no vistas en entrenamiento.
+Es relevante ahora por su relación entre tamaño y capacidades: 9,3 MB en int8 permiten desplegarlo en dispositivos de borde, CPUs modestas o entornos sin GPU, un caso de uso que los TTS de varios cientos de MB no cubren. Se trata de la versión v0.1, publicada el 28 de diciembre de 2026, con 0 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (descrito por el autor como «modelo estudiante pequeño» entrenado sobre clips de una voz clonada) |
-| Parámetros totales | No disponible (peso del fichero: 9,3 MB) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo text-to-speech, no autoregresivo de texto) |
-| Tipos de cuantización | int8 (ONNX) |
-| Idiomas soportados | Inglés (Singlish), malayo, chino (mandarín), tamil |
+| Arquitectura | no disponible (archivo ONNX; el modelo card no especifica la topología, solo que es un "small student model") |
+| Parámetros totales | no disponible (el tamaño del repo es de 9,3 MB en int8; el número de parámetros no se declara) |
+| Parámetros activos | no disponible (no se declara que sea MoE) |
+| Longitud de contexto | no aplica (modelo TTS; no se especifica longitud máxima de texto de entrada) |
+| Tipos de cuantización | int8 |
+| Idiomas soportados | en (inglés, variante Singlish), ms (malayo), zh (mandarín), ta (tamil, en forma romanizada) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX cuantizado int8 |
-| Frecuencia de salida | 24 kHz, mono |
-| Librería | onnxruntime |
-| Dependencias | `onnxruntime`, `soundfile`, `numpy`, `misaki==0.9.4`, `jieba`, `pypinyin` |
-| Tamaño del repositorio | 0,0 GB (fichero de modelo de 9,3 MB) |
+| Formato de pesos | ONNX (int8) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna (no se especifica si es un modelo acústico basado en transformer, un vocoder neuronal o una combinación, ni se documenta el número de capas o parámetros). Lo que sí se indica es el procedimiento de construcción: se clonó una voz de referencia a partir de líneas en inglés de Singapur, malayo, mandarín y tamil romanizado, y sobre esos clips se entrenó un modelo estudiante pequeño. El resultado se exportó a ONNX y se cuantizó a int8, lo que explica el peso final de 9,3 MB y la capacidad de ejecución en CPU.
+El modelo card indica únicamente que se clonó una voz de referencia sobre líneas en inglés de Singapur, malayo, mandarín y tamil romanizado, y que a partir de esos clips se entrenó un "small student model". No se especifica la arquitectura del modelo (transformer, difusión, VITS, flow matching ni otra), ni el número de tokens o de horas de audio de entrenamiento, ni la composición del dataset, ni si se aplicó RLHF, DPO u otra fase de ajuste por preferencias. Tampoco se informa de longitud de contexto, ventana de entrada ni de innovaciones técnicas como decodificación especulativa o atención lineal.
 
-La elección de entrenar tamil a partir de texto romanizado es una decisión técnica relevante: el script tamil se convierte a forma romanizada antes de la síntesis, lo que simplifica el frontend de texto pero introduce pérdida en las diferencias fonéticas propias del tamil. No se documentan en la model card datos sobre número de tokens, composición del dataset, uso de RLHF/DPO ni técnicas de decodificación especulativa.
+Los únicos datos verificables sobre el proceso son el pipeline de inferencia (ONNX Runtime con `misaki==0.9.4`, `jieba` y `pypinyin`, lo que sugiere un frontend de fonemización con dependencias de la familia Kokoro/Misaki) y la salida a 24 kHz mono. Para el tamil, el texto en escritura tamil se convierte a forma romanizada antes de la síntesis, lo que implica una pérdida de distinciones fonéticas propias de la escritura original.
 
 ## Capacidades
 
-- Síntesis de voz femenina en inglés de Singapur (Singlish) con salida mono a 24 kHz.
-- Alternancia de idiomas (code-switching) dentro de una misma frase entre inglés, malayo, mandarín y tamil.
-- Soporte de malayo con vocabulario coloquial de Malasia (manglish), con ejemplos como «boleh» o «makan».
-- Soporte de mandarín con particulado de texto chino (dependencias `jieba` y `pypinyin`).
-- Soporte de tamil, tanto en script tamil como en forma romanizada.
-- Ejecución en CPU mediante `onnxruntime`, sin necesidad de GPU.
-- Interfaz de línea de comandos simple: `python synth.py "texto" out.wav`.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de visión o audio de entrada; es exclusivamente un modelo text-to-speech.
+- Síntesis de voz en inglés singapurense con marcadores léxicos locales ("can lah", "makan", "machan").
+- Alternancia de idiomas (*code-switching*) intraoracional entre inglés, malayo, mandarín y tamil en una misma emisión.
+- Voz femenina única ("Yvonneta"); no se documenta capacidad de cambio de hablante ni de control de emociones.
+- Salida de audio mono a 24 kHz en formato WAV mediante `soundfile`.
+- Ejecución en CPU con ONNX Runtime, sin requisito de GPU.
+- Conversión de texto mandarín mediante `jieba` y `pypinyin`; el modelo card no detalla el tratamiento de la segmentación en otros idiomas.
+- No se documenta soporte de *tool calling*, agentes, razonamiento multietapa ni control por etiquetas de estilo o de prosodia.
 
 ## Casos de uso
 
-- Asistentes de voz para el sudeste asiático: el modelo permite generar respuestas habladas que mezclan inglés y malayo o mandarín en la misma frase, algo habitual en atención al cliente en Singapur y Malasia, sin cambiar de motor TTS.
-- Audiolibros y contenidos de podcast en Singlish: la voz femenina y la naturalidad media-alta en inglés de Singapur (3,24/5 en UTMOS22) permiten narrar guiones informales con expresiones locales.
-- Notificaciones y avisos de voz en aplicaciones móviles: al caber en 9,3 MB y ejecutarse en CPU, el modelo puede incrustarse en apps Android o iOS (vía ONNX Runtime Mobile) para leer recordatorios, confirmaciones de citas o alertas de transporte.
-- Sistemas de megafonía y avisos públicos en comercios o transporte: las muestras incluyen frases de confirmación de cita y avisos de tráfico («jam gila kat Federal Highway»), adecuadas para mensajes pregenerados o semidinámicos.
-- Prototipado rápido de interfaces conversacionales: el script `synth.py` permite generar audios de prueba en local con una sola línea de comando, útil para validar guiones de voz antes de invertir en un TTS de mayor calidad.
-- Investigación en code-switching y TTS multilingüe: el modelo sirve como línea base ligera para comparar estrategias de síntesis que alternan idiomas sin cambiar de modelo, y como caso de estudio de cuantización int8 en TTS.
-- Generación de contenido para redes sociales en manglish: permite locutar vídeos cortos con jerga local («Enna machan, jam gila...») manteniendo una voz coherente entre idiomas.
+- Avisos automáticos de atención al cliente en Singapur y Malasia: el modelo pronuncia frases mixtas como "Kalau sampai sebelum pukul lima petang, telefon saya dulu je" con una voz coherente, adecuado para mensajes de confirmación de citas y recordatorios de pago en entornos de call center de bajo coste.
+- Mensajería de voz en aplicaciones de transporte y logística: avisos de retraso que mezclan inglés y malayo ("jam gila kat Federal Highway") para conductores y clientes bilingües, con despliegue en el propio dispositivo o en un servidor sin GPU.
+- Anuncios de megafonía en comercio minorista y restauración: locuciones de menú y promociones que pasan del inglés al mandarín o al malayo en una misma frase, con un tiempo de generación bajo porque el modelo de 9,3 MB int8 no requiere acelerador.
+- Sistemas embebidos y dispositivos de borde: el archivo ONNX de 9,3 MB cabe en memoria de dispositivos con recursos limitados, por lo que sirve para altavoces inteligentes, terminales de mostrador o equipos industriales que deben locutar mensajes sin conectividad.
+- Accesibilidad en interfaces multilingües: lectura en voz alta de formularios y resultados de aplicaciones usadas por comunidades que alternan inglés y mandarín o tamil, con la salvedad de que el tamil tiene menor calidad (UTMOS 2,91 y error de carácter 0,29).
+- Generación de audio para contenidos educativos y prototipos de asistentes de voz: permite sintetizar diálogos de ejemplo en variantes locales del sudeste asiático con fines de demostración, pruebas de usabilidad o prototipado rápido sin depender de servicios de TTS en la nube.
+- Preproducción de doblaje para publicidad local: borradores de locución en Singlish para validar guiones antes del rodaje o de la locución profesional, con coste marginal nulo por licencia Apache-2.0.
 
 ## Benchmarks y rendimiento
 
-La model card publica una evaluación automática sobre 120 frases no utilizadas en entrenamiento. La naturalidad es una estimación automática con UTMOS22 (escala 1-5) y el error de caracteres procede de reconocimiento automático de voz (mediana).
+El modelo card publica una evaluación objetiva sobre 120 líneas no utilizadas en entrenamiento: la naturalidad es una estimación automática (UTMOS22, escala 1-5) y el error de carácter proviene de ASR automático (mediana).
 
-| Líneas | Naturalidad (UTMOS22) | Error de caracteres |
+| Líneas | Naturalidad (UTMOS22) | Error de carácter |
 |---|---|---|
 | Todas (120) | 3,14 | 0,11 |
 | Singlish (60) | 3,24 | 0,09 |
 | Mandarín (18) | 3,24 | 0,15 |
 | Tamil (23) | 2,91 | 0,29 |
 
-No se han publicado comparativas con otros modelos TTS en la información disponible.
+No se publican resultados de MMLU, HumanEval, GSM8K ni de otras pruebas de referencia, ni comparativas con otros modelos TTS en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está diseñado para inferencia en CPU con `onnxruntime`.
-- Peso en disco: 9,3 MB (fichero ONNX int8), más las dependencias de Python (`misaki`, `jieba`, `pypinyin`).
-- GPU recomendadas: no requeridas. Funciona en cualquier CPU x86-64 o ARM con soporte de ONNX Runtime.
-- Compatibilidad con GPU de consumo: el modelo cabe sin problema en cualquier GPU (RTX 4090, RTX 3060, etc.) si se desea acelerar, pero no es necesario.
-- Opciones de despliegue: `onnxruntime` (Python), ONNX Runtime Mobile para Android/iOS, o integración en servidores ligeros. No se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles. Al ser un modelo de 9,3 MB en int8, se espera latencia baja en CPU, pero no hay cifras publicadas.
-- Memoria RAM estimada: no disponible; el peso del modelo y las dependencias de tokenización son mínimos.
+- Inferencia sobre CPU: el modelo card afirma explícitamente que el modelo ONNX int8 de 9,3 MB "runs on CPU", sin requisito de GPU.
+- VRAM estimada: no disponible; el cálculo aplicable es el tamaño de la memoria del proceso, que ronda los 9,3 MB de pesos más el coste de `onnxruntime`, sin cifras declaradas por el autor.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte de ONNX Runtime Accelerator sería compatible, pero el modelo está optimizado para CPU.
+- Cabe en cualquier GPU de consumo y en dispositivos sin GPU. No se documenta el comportamiento en Apple Silicon ni en aceleradores de borde específicos.
+- Opciones de despliegue: ONNX Runtime en Python (es el único runtime documentado, con `onnxruntime`, `soundfile`, `numpy`, `misaki==0.9.4`, `jieba` y `pypinyin`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un TTS.
+- Latencia y throughput estimados: no disponibles. El autor no publica tiempos de generación ni factores de tiempo real.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparación con otros modelos TTS en la información proporcionada. Los modelos comparables en el espacio de TTS multilingüe (por ejemplo, motores como XTTS, Bark o MMS-TTS) no tienen cifras de parámetros, contexto ni rendimiento recogidas en esta ficha, por lo que no es posible establecer una comparativa cuantitativa fiable. Se indica «no disponible».
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros / tamaño | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kuih TTS Yvonneta v0.1 | No disponible (9,3 MB int8) | No aplica | UTMOS22 3,14 global | Apache-2.0 | Hugging Face (Suarify) |
-| Alternativas TTS multilingües | No disponible | No disponible | No disponible | No disponible | No disponible |
+| kuih-tts-yvonneta-singlish-9mb-v0.1 | 9,3 MB (int8, ONNX); parámetros no disponibles | No aplica | UTMOS22 3,14; CER 0,11 | Apache-2.0 | Hugging Face (ONNX) |
+| Alternativas TTS multilingües del sudeste asiático | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Alternativas TTS multilingües de código abierto (por ejemplo, Kokoro, Piper, XTTS) | No disponible en la información proporcionada | No aplica | No disponible | No disponible | No disponible |
+
+El autor no publica comparativas con otros sistemas TTS. En la información obtenida en la búsqueda web no se ha identificado un modelo directamente comparable de voz Singlish con *code-switching* y menos de 10 MB.
 
 ## Limitaciones y advertencias
 
-- El tamil es el idioma más débil: naturalidad de 2,91 y error de caracteres de 0,29, y no ha sido revisado por un hablante nativo de tamil.
-- El tamil se aprendió a partir de texto romanizado; el script tamil se convierte a forma romanizada antes de la síntesis, por lo que se pierden diferencias fonéticas propias del tamil.
-- Algunas expresiones coloquiales (slang) y nombres propios pueden pronunciarse incorrectamente.
-- Riesgo de alucinación acústica no cuantificado: no hay evaluación de inteligibilidad en condiciones de ruido ni de frases fuera del dominio de entrenamiento.
-- La naturalidad media (3,14 sobre 5) indica una calidad aceptable pero no comercial de gama alta; conviene validar en el caso de uso concreto antes de producción.
-- No se documentan sesgos de voz más allá de que la voz es femenina; no hay datos sobre variedad de acentos o edades.
-- La licencia Apache-2.0 permite uso comercial, pero los términos completos y créditos están en el repositorio `suarify/kuih-tts` (ficheros `LICENSE` y `NOTICE`), que conviene revisar antes de desplegar.
-- La versión publicada es v0.1, con fecha de creación y actualización del 28 de diciembre de 2026 y cero descargas; es un modelo muy reciente y poco validado por la comunidad.
-- No hay información sobre el proceso de entrenamiento (datos, consentimiento de la voz clonada, composición del dataset), lo que limita la evaluación de riesgos legales y éticos.
+- El tamil es el idioma más débil y, según el propio autor, no ha sido revisado por un hablante nativo. Se aprendió a partir de texto romanizado y la escritura tamil se convierte a forma romanizada antes de la síntesis, por lo que se pierden diferencias fonéticas propias del tamil.
+- Algunas jergas y nombres propios pueden pronunciarse incorrectamente.
+- Es un modelo v0.1 con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de mantenimiento continuo.
+- Solo hay una voz documentada (femenina, Yvonneta); no se informa de capacidad de cambiar de hablante, de idioma de acento ni de control de prosodia.
+- No se detalla la composición del dataset de entrenamiento ni el origen de la voz de referencia, por lo que la evaluación de sesgos y de identidad de la voz no es verificable con la información disponible.
+- Riesgo de mala prosodia y de errores de pronunciación en nombres propios y en tramos largos; no se publican métricas de estabilidad ni de longitud máxima de texto.
+- La licencia Apache-2.0 permite uso comercial, pero el autor excluye cualquier garantía ("AS IS") y no asume responsabilidad por el uso del modelo ni de sus salidas; conviene revisar `LICENSE` y `NOTICE` en el repositorio de GitHub para términos completos y créditos.
+- El modelo no es apto para generación de texto, razonamiento ni tareas de lenguaje natural: es exclusivamente un TTS.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Suarify/kuih-tts-yvonneta-singlish-9mb-v0.1
-- Repositorio GitHub: https://github.com/suarify/kuih-tts
-- Muestras de audio:
-  - https://huggingface.co/Suarify/kuih-tts-yvonneta-singlish-9mb-v0.1/resolve/main/samples/01.wav
-  - https://huggingface.co/Suarify/kuih-tts-yvonneta-singlish-9mb-v0.1/resolve/main/samples/02.wav
-  - https://huggingface.co/Suarify/kuih-tts-yvonneta-singlish-9mb-v0.1/resolve/main/samples/03.wav
-  - https://huggingface.co/Suarify/kuih-tts-yvonneta-singlish-9mb-v0.1/resolve/main/samples/04.wav
-  - https://huggingface.co/Suarify/kuih-tts-yvonneta-singlish-9mb-v0.1/resolve/main/samples/05.wav
-  - https://huggingface.co/Suarify/kuih-tts-yvonneta-singlish-9mb-v0.1/resolve/main/samples/06.wav
-  - https://huggingface.co/Suarify/kuih-tts-yvonneta-singlish-9mb-v0.1/resolve/main/samples/07.wav
-  - https://huggingface.co/Suarify/kuih-tts-yvonneta-singlish-9mb-v0.1/resolve/main/samples/08.wav
+- Hugging Face: https://huggingface.co/Suarify/kuih-tts-yvonneta-singlish-9mb-v0.1
+- Repositorio GitHub (código, licencia y créditos): https://github.com/suarify/kuih-tts

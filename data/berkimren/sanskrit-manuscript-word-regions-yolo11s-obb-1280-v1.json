@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "berkimren/sanskrit-manuscript-word-regions-yolo11s-obb-1280-v1",
+  "slug": "berkimren-sanskrit-manuscript-word-regions-yolo11s-obb-1280-v1",
+  "author": "berkimren",
+  "url": "https://huggingface.co/berkimren/sanskrit-manuscript-word-regions-yolo11s-obb-1280-v1",
+  "created_at": "2026-12-31T03:10:49.000Z",
+  "updated_at": "2026-12-31T03:11:05.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolo",
+    "yolo11",
+    "object-detection",
+    "document-analysis",
+    "ocr",
+    "manuscripts",
+    "cultural-heritage",
+    "dataset:berkimren/sanskrit-manuscript-word-regions-yoloseg",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 19962236,
+  "storage_human": "20 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Word-region segmentation on Sanskrit manuscript and printed pages (Devanagari, Sharada)",
+      "metric": "box mAP@50",
+      "value": 0.91979
+    },
+    {
+      "task": null,
+      "dataset": "Word-region segmentation on Sanskrit manuscript and printed pages (Devanagari, Sharada)",
+      "metric": "box mAP@50-95",
+      "value": 0.71996
+    }
+  ],
+  "sources": [
+    {
+      "title": "Bank Statement Reconciliation: The Bank Reconciliation Steps",
+      "url": "https://bankwriter.com/bank-guides/reconciliation/how-to-reconcile-a-bank-statement/",
+      "snippet": "Oct 17, 2026 · Bank statement reconciliation in plain words: what it is, how to reconcile bank statements in eight steps, a worked …"
+    }
+  ]
+}

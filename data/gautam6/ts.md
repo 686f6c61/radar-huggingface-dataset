@@ -1,85 +1,75 @@
 # Gautam6/Ts
 
 ## Resumen
+Ts es un ajuste fino (finetune) monolingüe en hindi del modelo Chatterbox Multilingual de ResembleAI, publicado por el usuario Gautam6 como parte del Single Language Pack de la generación V3. Su proposito es la sintesis de voz (text-to-speech) en hindi con control de calidad especifico para ese idioma, incluyendo clonacion de voz a partir de audio de referencia. Frente al checkpoint multilingue completo, esta variante restringe el comportamiento al locale `hi` para obtener mayor fidelidad en expresividad y prosodia regional.
 
-Gautam6/Ts es un fine-tune de un solo idioma (hindi) derivado de ResembleAI/chatterbox, publicado por el usuario Gautam6 dentro del paquete Chatterbox Multilingual V3 Single Language Pack. El modelo resuelve la generacion de voz en hindi con control de calidad mas estricto que el checkpoint multilingue general, incluyendo clonacion de voz y doblaje de video. El repositorio se distribuye de forma autonoma: incluye el codificador de voz (ve.safetensors), los condicionales por defecto (conds.pt) y los tokenizadores necesarios para ejecutarse sin descargar pesos adicionales del modelo base.
+El modelo resuelve un problema concreto: producir audio en hindi de forma autonoma sin depender de la descarga de pesos base adicionales. El repositorio incluye el codificador de voz (`ve.safetensors`), los condicionales por defecto (`conds.pt`) y los tokenizadores necesarios para ejecutarse de forma totalmente independiente mediante el script `server.py`. Segun la model card, tambien permite dubbing de video explicativo combinado con el modelo complementario `Gautam6/St`.
 
-El pipeline declarado es text-to-speech y la libreria asociada es chatterbox. El checkpoint T3 incluido (t3_hi.safetensors) tiene 292 tensores en float32, con una matriz de embeddings de texto de forma (2454, 1024) y una matriz de embeddings de habla de forma (8194, 1024); el archivo pesa 2.143.990.224 bytes. El repositorio completo ocupa 4,3 GB. La licencia es MIT y el modelo base es ResembleAI/chatterbox con relacion de finetune.
-
-Es relevante ahora porque los modelos TTS de un solo idioma permiten obtener calidad y control superiores en lenguas especificas frente a checkpoints multilingues genericos, y porque el empaquetado autonomo simplifica el despliegue en entornos sin acceso al modelo base. El uso practico incluye narracion en hindi, clonacion de voz y doblaje de videos con un script de texto.
+Es relevante por su caracter especializado y por su licencia MIT, que facilita el uso comercial. El repositorio ocupa 4,3 GB y el checkpoint T3 se distribuye en formato safetensors en float32, con 292 tensores y un SHA256 publicado para verificacion de integridad.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Chatterbox (T3 + S3Gen V3); arquitectura interna no detallada en la informacion disponible |
-| Parametros totales | No disponible (checkpoint T3 de 2.143.990.224 bytes en float32; 292 tensores) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en float32) |
-| Idiomas soportados | Hindi (locale `hi`) |
+| Arquitectura | no disponible (modelo text-to-speech de la familia Chatterbox, con componentes T3 y S3Gen) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el checkpoint T3 se publica en float32) |
+| Idiomas soportados | Hindi (`hi`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (t3_hi.safetensors, ve.safetensors, s3gen_v3.safetensors) y PyTorch (s3gen_v3.pt, conds.pt) |
+| Formato de pesos | safetensors (`t3_hi.safetensors`, `ve.safetensors`, `s3gen_v3.safetensors`) y PyTorch (`s3gen_v3.pt`, `conds.pt`) |
 
 ## Arquitectura y entrenamiento
+El modelo es un finetune del checkpoint `ResembleAI/chatterbox` (Chatterbox Multilingual V3, paquete monolingüe) cargado con vocabulario multilingue de forma `(2454, 1024)` para el componente T3 y forma `(8194, 1024)` para el componente S3 de voz. El checkpoint T3 procede del paso de entrenamiento `131000` (`t3_131000.pth.tar`) y contiene 292 tensores en float32, con un tamano de 2.143.990.224 bytes. El decoder de voz es `s3gen_v3`, correspondiente a la generacion V3 de S3Gen.
 
-El modelo se compone de un checkpoint T3 (t3_hi.safetensors) y un decodificador de voz S3Gen V3 (s3gen_v3.pt / s3gen_v3.safetensors), acompanados de un codificador de voz (ve.safetensors), condicionales por defecto (conds.pt) y tokenizadores (mtl_tokenizer.json, tokenizer.json, Cangjie5_TC.json, grapheme_mtl_merged_expanded_v1.json). El checkpoint T3 proviene del paso de entrenamiento 131000 (source checkpoint t3_131000.pth.tar) y se carga con un vocabulario multilingue de forma 2454 y un vocabulario de habla S3 de forma 8194.
-
-Es un finetune de ResembleAI/chatterbox especializado en hindi, con comportamiento especifico de idioma y region para TTS expresivo y clonacion de voz. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El repositorio incluye un script companion (hindi_tts_runner.py) para generacion de voz y para clonacion con doblaje de video, que se empareja con Gautam6/St.
+Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. Tampoco se documentan innovaciones tecnicas adicionales especificas de este finetune mas alla de la arquitectura base de Chatterbox.
 
 ## Capacidades
-
 - Generacion de voz en hindi a partir de texto (text-to-speech).
-- Clonacion de voz a partir de un audio de referencia.
-- Doblaje de video: genera una pista de voz en hindi a partir de un script y un audio de referencia, y la combina con un video de entrada.
-- TTS expresivo con comportamiento especifico de idioma y region.
-- Ejecucion autonoma sin descargar pesos adicionales del modelo base.
-- No se indica soporte de tool calling, agentes, vision ni audio de entrada mas alla del audio de referencia para clonacion.
+- Clonacion de voz mediante audio de referencia (`--ref-audio`).
+- Dubbing de video explicativo combinado con el modelo `Gautam6/St` para generar un video narrado en hindi.
+- Ejecucion completamente autonoma: incluye codificador de voz, condicionales y tokenizadores en el propio repositorio.
+- Soporte de guiones por archivo de texto (`--script-file`) para sintetizar narraciones largas.
+- Capacidad de control de idioma y region especifica para el locale `hi`.
+- No se documentan tool calling, agentes, razonamiento multi-paso ni vision en la informacion disponible.
 
 ## Casos de uso
-
-- Narracion de contenido en hindi: generar locuciones a partir de un texto con `hindi_tts_runner.py --text ... --out voice.wav`, adecuado para audiolibros, noticias o material educativo en hindi.
-- Clonacion de voz para creadores de contenido: usar un audio de referencia del propio locutor para mantener una voz consistente en series de videos o podcasts.
-- Doblaje de video a hindi: combinar un script en hindi, un audio de referencia y un video de entrada para producir una version doblada (`--video clip.mp4 --out_video explained_hi.mp4`), util en localizacion de contenido.
-- Asistentes de voz en hindi: integrar el modelo en aplicaciones de atencion al cliente o interfaces conversacionales que requieran salida de voz en hindi.
-- Accesibilidad: convertir texto en hindi a voz para lectores de pantalla o materiales formativos.
-- Prototipado de productos TTS: al ser un paquete autonomo con licencia MIT, permite desplegar rapidamente una prueba de concepto de sintesis de voz en hindi sin depender del checkpoint multilingue completo.
-- Generacion de contenido formativo: producir explicaciones habladas en hindi a partir de guiones, con la opcion de doblar videos existentes.
+- Narracion de videos educativos en hindi: el modelo puede generar una voz off completa a partir de un guion en hindi y, con el parametro `--video`, producir un video narrado directamente, lo que simplifica la localizacion de contenido educativo.
+- Dubbing de contenido existente: mediante la clonacion de voz con un audio de referencia en hindi, se puede revozcar un clip conservando el timbre del hablante original, usando `--ref-audio` junto con `--script-file`.
+- Atencion al cliente en hindi (canal de voz): la sintesis TTS dedicada al locale `hi` permite generar respuestas habladas con prosodia ajustada al idioma, integrable en sistemas de respuesta por voz.
+- Audiolibros y podcast en hindi: la generacion a partir de guiones extensos y la voz coherente mediante clonacion permiten producir narraciones largas de forma reproducible.
+- Accesibilidad y lectura en voz alta: convertir articulos o paginas en hindi a audio para usuarios con discapacidad visual o para escucha en movil.
+- Prototipado de asistentes de voz regionales: gracias a la licencia MIT y la ejecucion standalone, se puede desplegar en entornos propios sin depender de servicios en la nube.
+- Verificacion de integridad y trazabilidad: el checkpoint publica SHA256 y metadatos de procedencia, util en pipelines que requieran auditoria de artefactos.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El checkpoint T3 pesa 2.143.990.224 bytes en float32 (aproximadamente 2 GB solo para ese archivo); el repositorio completo ocupa 4,3 GB, por lo que se requiere capacidad suficiente para cargar T3, S3Gen V3, el codificador de voz y los condicionales.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; no se confirma que quepa en GPU de consumo.
-- Opciones de despliegue: la libreria chatterbox y el script hindi_tts_runner.py incluido en el repositorio; no se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El checkpoint T3 en float32 ocupa aproximadamente 2,14 GB y el repositorio completo 4,3 GB; la carga de todos los componentes (T3, S3Gen, Voice Encoder y condicionales) requiere mas memoria que el solo peso del T3.
+- GPUs recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; por el tamano de los pesos es probable que quepa en GPUs de rango medio y alto, pero no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: script de inferencia `server.py` incluido en el repositorio; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gautam6/Ts | No disponible (T3 de 2.143.990.224 bytes) | No disponible | Sin benchmarks publicados | MIT | Hugging Face (16 descargas, 0 likes) |
-| ResembleAI/chatterbox | No disponible | No disponible | No disponible | No disponible en la informacion | Hugging Face (modelo base) |
-| Chatterbox Multilingual TTS (demo Space hi) | No disponible | No disponible | No disponible | No disponible en la informacion | Hugging Face Space |
-
-La comparativa se limita al modelo base y al demo Space citados en la model card; no se dispone de datos de parametros, contexto ni rendimiento de las alternativas.
+| Gautam6/Ts (Chatterbox Multilingual V3 Hindi) | no disponible | no disponible | Hindi | MIT | Hugging Face, repo standalone |
+| ResembleAI/chatterbox | no disponible | no disponible | Multilingue (varios) | no disponible en la informacion | Hugging Face |
+| Gautam6/St | no disponible | no disponible | Hindi (según model card) | no disponible | Hugging Face (modelo complementario) |
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan en la informacion disponible; al ser un finetune de un solo idioma, su comportamiento fuera del hindi no esta garantizado.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero la calidad de la sintesis y de la clonacion depende del audio de referencia y del texto de entrada; no se documentan tasas de error.
-- Limitaciones de contexto o idioma: el modelo esta especializado exclusivamente en hindi (locale `hi`); no se indica soporte para otros idiomas.
-- Restricciones de licencia: licencia MIT, lo que permite uso comercial segun los terminos de dicha licencia; conviene verificar las condiciones del modelo base ResembleAI/chatterbox.
-- Caveats para produccion: no se publican benchmarks ni requisitos de hardware; el modelo tiene 16 descargas y 0 likes, por lo que su validacion en produccion es limitada. La clonacion de voz implica riesgos de uso indebido (suplantacion) que deben gestionarse con consentimiento y controles adecuados.
-- El script companion depende de Gautam6/St para el flujo de doblaje de video; no se detalla su funcionamiento.
+- El modelo esta especializado en un unico idioma (`hi`); no debe usarse como checkpoint multilingue generico.
+- No hay informacion sobre sesgos del modelo ni sobre la composicion del dataset de entrenamiento.
+- Riesgo de alucinacion en sintesis de voz: no aplica el texto generado, pero el modelo puede producir prosodia o pronunciacion incorrecta en palabras no vistas.
+- No se dispone de datos de rendimiento ni de evaluaciones objetivas (MOS, WER) en la informacion proporcionada.
+- Licencia MIT: permite uso comercial, pero conviene revisar las condiciones de los modelos base y del modelo complementario `Gautam6/St` antes de un despliegue en produccion.
+- El repositorio es de un usuario tercero (Gautam6) con 73 descargas y 0 likes; no hay evidencia de validacion externa ni mantenimiento garantizado.
+- El flag `chatterbox-v3` y el tamaño de 4,3 GB implican requisitos de almacenamiento y memoria que deben verificarse en el entorno objetivo.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Gautam6/Ts
+- Hugging Face: https://huggingface.co/Gautam6/Ts
 - Modelo base: https://huggingface.co/ResembleAI/chatterbox
 - Demo Space: https://huggingface.co/spaces/ResembleAI/Chatterbox-Multilingual-TTS-hi
-- Modelo companion para doblaje de video: https://huggingface.co/Gautam6/St
+- Modelo complementario: https://huggingface.co/Gautam6/St

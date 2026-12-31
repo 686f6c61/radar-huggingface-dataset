@@ -1,80 +1,92 @@
 # mlpupil/chotu-v03-bilingual-ckpt
 
 ## Resumen
-Chotu-TTS v0.3 Bilingual es un modelo de sintesis de voz (text-to-speech) bilingue mandarin-ingles desarrollado por el usuario mlpupil, compatible a nivel de grafo con la implementacion upstream Chotu-TTS v0.3 de KingNish. Se distribuye como checkpoint en formato ONNX con grafos de streaming, un vocabulario de 179 tokens identico al original (diferencia de 0 bytes en `vocab.json`) y ficheros de voces externos de 896 bytes cada uno para 10 voces predefinidas: 8 en ingles y 2 en mandarin.
 
-El modelo resuelve el problema de sintetizar voz en dos idiomas, incluyendo cambios de idioma dentro de una misma frase (code-switching ZH+EN), manteniendo compatibilidad estricta con el runtime upstream. Se entreno en Rust puro con el framework `tensa` sobre el dataset publico `mlpupil/chotu-v03-bilingual-lance`. Su relevancia actual reside en el tamano extremadamente reducido de los pesos (1,249 MB en int8 y 3,69 MB en fp32), lo que permite despliegues en entornos sin GPU y en dispositivos con memoria muy limitada.
+Chotu-TTS v0.3 Bilingual es un checkpoint de síntesis de voz (text-to-speech) para inglés y mandarín, desarrollado por el usuario de Hugging Face `mlpupil` como variante bilingüe del proyecto upstream Chotu-TTS v0.3 de KingNish24. Resuelve un problema muy concreto: disponer de un TTS bilingüe con cambio de código (code-switching) entre inglés y chino que se ejecute íntegramente en el navegador o en dispositivos de borde, sin backend GPU ni PyTorch.
 
-El repositorio ocupa 0,1 GB e incluye tres variantes del grafo de streaming (`int8`, `int8_min` y `fp32`), muestras de audio verificadas y las 10 voces. La ficha refleja unicamente los datos publicados en la model card y en la informacion de Hugging Face.
+El modelo se distribuye exclusivamente en formato ONNX con grafo de streaming, con un tamaño de artefacto de 1,25 MB en cuantización int8 y 992 KB en la variante mínima int8, y vectores de voz de 896 bytes por hablante (10 voces en total). Mantiene compatibilidad estricta con el upstream: `vocab.json` de 179 símbolos sin diferencias y grafo ONNX de streaming sin cambios.
+
+Su relevancia ahora radica en la combinación de latencia ultrabaja (1,9–2,8 ms de tiempo hasta el primer audio y 220–236× tiempo real sobre CPU Apple M5 Pro, con salida a 24 kHz) y despliegue 100 % cliente mediante `onnxruntime-web` con WASM SIMD, lo que habilita TTS local en WebGPU/WASM y en móvil sin infraestructura de servidor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de text-to-speech con grafo ONNX de streaming (detalle interno de capas no disponible) |
-| Parametros totales | No disponible (los pesos del grafo fp32 ocupan 3,69 MB) |
+| Arquitectura | Red neuronal de síntesis de voz con grafo ONNX de streaming stateful (buffers `enc_kv`, `dec_kv`, `stem_buf`, `conv_buf`, `phase_state`, `ola_tail`); arquitectura interna detallada no disponible |
+| Parametros totales | No disponible (el repo ocupa 0,1 GB; el artefacto int8 pesa 1,25 MB y el fp32 3,69 MB) |
 | Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8 (`chotu_v0_3_stream_int8.onnx`, 1,249 MB), int8 minimizado (`int8_min`, 0,992 MB), fp32 (`3,69 MB`) |
-| Idiomas soportados | Ingles y mandarin (chino); voces separadas por idioma y code-switching ZH+EN |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (grafos de streaming), `vocab.json` y ficheros binarios de voces `voices/*.bin` |
+| Longitud de contexto | No aplica como contexto de texto; el streaming procesa ventanas de `commit=8` con `lookahead=8` fonemas |
+| Tipos de cuantizacion | int8 (1,25 MB), int8_min (0,992 MB), fp32 (3,69 MB) |
+| Idiomas soportados | Inglés (americano y británico) y mandarín, con code-switching ZH + EN |
+| Licencia | other |
+| Formato de pesos | ONNX (streaming, con estado) + vectores de voz `.bin` en `float32[224]`; `vocab.json` de 179 símbolos |
 
 ## Arquitectura y entrenamiento
-El modelo emplea un grafo ONNX de streaming compatible al 100 % con el grafo upstream de Chotu-TTS v0.3: no se modifica la topologia, el vocabulario (179 entradas, diferencia de 0 bytes en `vocab.json`) ni el mecanismo de streaming. Las voces se cargan como ficheros externos de 896 bytes cada uno, lo que separa los estilos vocales del grafo acustico. La exportacion recomendada (`export_v8b_10spk/`) ofrece un grafo int8 por defecto (`int8_mm`), una variante int8 reducida de 992.423 bytes y un grafo fp32 de 3,69 MB.
 
-El entrenamiento se realizo en Rust puro con el framework `tensa` (repositorio github.com/tyrchen/tensa) sobre el dataset publico `mlpupil/chotu-v03-bilingual-lance`. No se detalla en la informacion disponible el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, algo poco habitual en modelos TTS. Las 8 voces en ingles son las oficiales del modelo upstream y las 2 voces en mandarin (`zf_wenjing` y `zm_mingyuan`) son sinteticas.
+El checkpoint se presenta como una variante bilingüe estrictamente compatible con Chotu-TTS v0.3. El grafo ONNX de streaming conserva la interfaz de entrada y salida del upstream: por cada fragmento recibe `phoneme_chunk` (`int64[1, W]`, con BOS y EOS `0`), `voice_vec` (`float32[1, 224]`) y `commit_len` (`int64[1]`), junto con una serie de buffers de estado inicializados a cero (`enc_kv`, `dec_kv`, `enc_pos`, `dec_pos`, `stem_buf`, `conv_buf`, `phase_state`, `ola_tail`, `noise_pos`) que se arrastran entre pasos a partir de las salidas `new_*`. La salida es `audio` en `float32[1, N]` a 24 000 Hz, pensada para alimentar directamente un `AudioWorklet` mediante un ring buffer.
+
+En cuanto al entrenamiento, el autor indica que se realizó en Rust puro con la librería `tensa` (`tensa-chotu-tts`), con soporte de Metal 4.1 y CUDA. La variante `v13_s2_clean` congela el vocoder del upstream Chotu-TTS v0.3 (el autor lo describe como libre de "buzz" y sin degradación del inglés) y lo combina con un entrenamiento profundo de la etapa 2 del predictor bilingüe y una calibración nativa del `dur_head` para pausas y cadencia. El detalle del corpus de entrenamiento queda truncado en la información disponible; se menciona únicamente un corpus público de entrenamiento sin especificar nombre, número de tokens ni composición. No se informa de uso de RLHF, DPO ni de datos sintéticos.
 
 ## Capacidades
-- Sintesis de voz (text-to-speech) en ingles y mandarin.
-- Code-switching dentro de una misma locucion entre chino y ingles.
-- Inferencia en streaming mediante grafo ONNX.
-- Multivoz: 10 perfiles vocales precargados (8 en ingles, 2 en mandarin).
-- Voces en ingles: `af_heart`, `af_bella`, `af_nicole`, `am_adam`, `am_fenrir`, `am_michael`, `bf_emma` y `bm_lewis`.
-- Voces en mandarin: `zf_wenjing` (femenina, estilo estudio) y `zm_mingyuan` (masculina, estilo locucion).
-- Variantes cuantizadas int8 y fp32 seleccionables sin cambiar el codigo de integracion.
-- No se documentan capacidades de tool calling, razonamiento, vision ni generacion de texto.
+
+- Síntesis de voz en inglés (americano y británico) y en mandarín, con soporte de cambio de código ZH + EN dentro de una misma frase.
+- Streaming por fragmentos con `commit=8` y `lookahead=8` fonemas, con estado persistente entre pasos.
+- Diez voces predefinidas: dos de mandarín (`zf_wenjing`, femenina; `zm_zheyuan`, masculina), seis de inglés americano (`af_heart`, `af_bella`, `af_nicole`, `am_adam`, `am_fenrir`, `am_michael`) y dos de inglés británico (`bf_emma`, `bm_lewis`).
+- Control de pausas y cadencia mediante el `dur_head` nativo.
+- Inferencia sin PyTorch: ONNX Runtime en Python o `onnxruntime-web` con WASM SIMD en navegador.
+- Ejecución 100 % en cliente: no requiere backend GPU; el autor cita un bucle de reproducción con `AudioWorklet` y ~5 ms hasta el primer audio.
+- Conversión de grafemas a fonemas (G2P) bilingüe incluida en `bilingual_frontend.py`; para navegador, el autor propone `pinyin-pro` para mandarín y un léxico CMUdict/espeak-ng WASM para inglés.
+- No se documenta soporte de tool calling, agentes, visión ni audio de entrada.
 
 ## Casos de uso
-- Asistentes de voz en dispositivos embebidos: el grafo int8 de 1,249 MB cabe en microcontroladores y Raspberry Pi sin GPU, permitiendo sintesis local con latencia baja y sin conexion.
-- Narracion de contenidos bilingues: las 8 voces en ingles y las 2 en mandarin permiten generar audiolibros o noticias con identidad vocal consistente por seccion.
-- Atencion al cliente en mercados ZH+EN: el code-switching nativo permite responder a usuarios que mezclan mandarin e ingles en una misma frase sin cambiar de modelo.
-- Accesibilidad de interfaz: integrar en aplicaciones web o moviles mediante ONNX Runtime para leer textos de pantalla o avisos, con huella de memoria inferior a 4 MB en fp32.
-- Locucion para videos y formacion: usar `zf_wenjing` y `zm_mingyuan` como voces principales en material formativo en chino y las voces `af_*`/`am_*` para versiones en ingles.
-- Pruebas de integracion en pipelines de CI: el checkpoint upstream-compatible permite validar cambios en el runtime TTS comparando la salida frente a las muestras verificadas incluidas en `v8b_int8_samples/` y `v8b_int8_min_samples/`.
-- Prototipado de doblaje: generar pistas de voz temporales para videos en preproduccion antes de contratar locutores profesionales.
+
+- Lectura de texto en navegador sin servidor: el modelo int8_min de 992 KB y los vectores de voz de 896 bytes permiten incrustar un lector de artículos o documentación en una web estática, ejecutando el grafo con `onnxruntime-web` sobre WASM SIMD y reproduciendo el audio en un `AudioWorklet`.
+- Asistentes de voz locales en aplicaciones móviles o de escritorio: la latencia de 1,9–2,8 ms hasta el primer audio y el streaming por bloques de 8 fonemas permiten respuestas habladas casi inmediatas en interfaces conversacionales sin conexión a un servidor TTS.
+- Anuncios y avisos de navegación para mercados bilingües chino-inglés: el soporte de code-switching ZH + EN permite emitir instrucciones como nombres propios o marcas en inglés dentro de frases en mandarín sin cambiar de voz.
+- Accesibilidad y lectura de pantalla: con diez voces y cadencia calibrada por `dur_head`, es adecuado para leer documentos largos por fragmentos, manteniendo el estado de decodificación entre bloques para no cortar la prosodia.
+- Prototipado y evaluación de frontends G2P: el paquete incluye `bilingual_frontend.py` y un `vocab.json` de 179 símbolos cerrado, lo que permite validar tablas de conversión pinyin-IPA y léxicos ingleses de forma determinista sin entrenar nada.
+- Generación de audio en pipelines de CI o entornos sin GPU: al ser un único ONNX de ~1 MB que corre en CPU, se puede invocar en tests automatizados, generación de avisos de compilación o demos de integración continua sin aprovisionar aceleradores.
+- Clips de demostración bilingües y datos sintéticos controlados: el repo incluye muestras WAV de 10 clips (`v13_s2_int8_samples/` y `v13_s2_int8_min_samples/`) útiles para comparar calidad entre cuantizaciones antes de elegir variante.
+- Empaquetado en aplicaciones de borde con presupuesto de disco y memoria ajustado: el artefacto fp32 de referencia son 3,69 MB y el int8 1,25 MB, cifras compatibles con plugins de navegador, extensiones y binarios embebidos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks cuantitativos en la informacion disponible. La model card incluye unicamente evaluaciones subjetivas a ciegas: las 8 voces en ingles mantienen una puntuacion de 5,0/5 sin regresion frente al upstream, las voces en mandarin se auditaron en 4,7-4,8/5 en mandarin puro y 4,5-4,6/5 en code-switching ZH+EN.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los únicos datos de rendimiento aportados por el autor son métricas de latencia y velocidad en su propia máquina (CPU Apple M5 Pro): 1,9–2,8 ms de tiempo hasta el primer audio y 220–236× tiempo real con salida a 24 kHz. No hay cifras de MOS, simil矯ud de hablante, WER ni comparaciones con otros sistemas TTS.
 
 ## Requisitos de hardware
-- VRAM estimada: inferior a 1 MB para el grafo int8 (0,992 MB en la variante minima) y 3,69 MB en fp32; el consumo real depende del runtime ONNX y de los buffers de audio, no disponibles.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU con ONNX Runtime acelerado (por ejemplo, CUDA o TensorRT) sirve, pero no se documentan configuraciones recomendadas.
-- Cabe en cualquier GPU de consumo (RTX 4090, GTX 1060 e inferiores) y tambien en dispositivos sin GPU.
-- Opciones de despliegue: ONNX Runtime (principal), integracion en el runtime upstream de Chotu-TTS; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS ONNX.
-- Latencia y throughput estimados: no disponibles. El diseno en streaming sugiere sintesis incremental, pero no se publican cifras.
+
+- VRAM estimada: al ser un modelo ONNX con artefactos de 0,992 MB a 3,69 MB, no requiere VRAM dedicada; la inferencia se describe sobre CPU.
+- GPU recomendadas: no se especifica ninguna. El autor reporta la medición sobre CPU Apple M5 Pro; el entrenamiento usó Metal 4.1 y CUDA, no la inferencia.
+- Compatibilidad con GPU de consumo: irrelevante por tamaño; cabe en cualquier CPU actual y en navegador mediante WASM SIMD.
+- Opciones de despliegue: ONNX Runtime en Python (`infer_onnx.py`), `onnxruntime-web` con WASM SIMD en Chrome, Safari y Firefox, y ejecución sin PyTorch. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 1,9–2,8 ms TTFA y 220–236× tiempo real a 24 kHz sobre Apple M5 Pro; en navegador, el autor cita ~5 ms hasta el primer audio con `AudioWorklet`. No se publican cifras para otras CPUs ni para GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano de pesos | Idiomas | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Chotu-TTS v0.3 Bilingual (este modelo) | 3,69 MB fp32 / 1,249 MB int8 | Ingles y mandarin, code-switching | No disponible | Apache 2.0 | Hugging Face, ONNX |
-| KingNish/Chotu-TTS-v0.3 (upstream) | Mismo grafo y vocabulario | Ingles (8 voces) | No disponible | No disponible en la informacion proporcionada | Hugging Face |
-| Otros TTS neuronales (p. ej. modelos estilo VITS o Piper) | Habitualmente decenas a centenares de MB | Variable | No disponible | Variable | Variable |
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas de la misma categoría.
 
-La comparativa con modelos de terceros no esta disponible en la informacion proporcionada. El dato objetivo es que este checkpoint replica exactamente el vocabulario y el grafo del upstream y anade dos voces en mandarin y el entrenamiento bilingual.
+| Modelo | Parametros | Contexto / streaming | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Chotu-TTS v0.3 Bilingual (este) | No disponible (repo 0,1 GB; ONNX 0,992–3,69 MB) | Streaming stateful, 24 kHz, ventanas 8+8 fonemas | other | ONNX + `.bin` | 10 voces, ZH + EN con code-switching |
+| Chotu-TTS v0.3 upstream | No disponible en la información proporcionada | Streaming ONNX, 24 kHz | No disponible | ONNX | Base de este checkpoint; `vocab.json` idéntico |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No se ha encontrado información comparativa |
 
 ## Limitaciones y advertencias
-- Las voces en mandarin (`zf_wenjing`, `zm_mingyuan`) son sinteticas y se evaluaron solo con audicion a ciegas (4,7-4,8/5 en mandarin puro y 4,5-4,6/5 en code-switching); no hay evaluacion por hablantes nativos ni metricas objetivas como MOS de un tercero.
-- No se publican datos de sesgos, calidad en voces fuera de las 10 incluidas, ni comportamiento ante texto con ruido, numeros o simbolos especiales.
-- El modelo solo sintetiza voz; errores o ambiguedades del texto de entrada se reproducen tal cual, sin verificado linguistico.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero se debe conservar el aviso de licencia y de cambios.
-- El modelo depende de la compatibilidad estricta con el runtime upstream de Chotu-TTS; cualquier divergencia en el `vocab.json` (179 tokens) rompe la integracion.
-- No se documentan datos sobre idiomas distintos del ingles y el mandarin, por lo que no se debe asumir soporte multilingue.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; no existe validacion comunitaria independiente.
+
+- Licencia "other": las condiciones concretas no se detallan en la información disponible, por lo que no se puede confirmar el uso comercial sin consultar los términos del repositorio y del proyecto upstream.
+- Sesgos y cobertura de idiomas: el autor documenta únicamente inglés (americano y británico) y mandarín. No hay información sobre otros acentos, variedades del chino (cantonés, por ejemplo) ni sobre sesgos de género o de hablante.
+- Voces limitadas: solo 10 voces predefinidas; el control de estilo se restringe a la cadencia del `dur_head`, sin indicaciones de emoción o estilo.
+- El entrenamiento y los datos: la sección de procedencia del corpus aparece truncada en la información disponible; no se puede verificar la composición, el tamaño ni las licencias del dataset de entrenamiento.
+- Calidad y "buzz": la afirmación de vocoder congelado "sin buzz" procede del autor y no está respaldada por métricas objetivas publicadas.
+- Despliegue en navegador: requiere implementar el G2P bilingüe en cliente (`pinyin-pro` más tabla pinyin-IPA, y léxico CMUdict/espeak-ng WASM), lo que introduce trabajo adicional y posibles divergencias de pronunciación frente a `bilingual_frontend.py`.
+- Madurez y adopción: el repositorio es reciente (creado el 27 de diciembre de 2026) y registra 0 descargas en el momento de la consulta; no hay evidencia comunitaria de uso en producción.
+- La inferencia de este tipo no genera texto ni razonamiento; no debe evaluarse con benchmarks de LLM.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/mlpupil/chotu-v03-bilingual-ckpt
-- Dataset de entrenamiento: https://huggingface.co/datasets/mlpupil/chotu-v03-bilingual-lance
-- Framework `tensa`: https://github.com/tyrchen/tensa
-- Modelo upstream: https://huggingface.co/KingNish/Chotu-TTS-v0.3
+
+- Modelo en Hugging Face: https://huggingface.co/mlpupil/chotu-v03-bilingual-ckpt
+- Demo en navegador (Space): https://huggingface.co/spaces/mlpupil/chotu-tts-bilingual
+- Repositorio upstream Chotu-TTS: https://github.com/KingNish24/chotu-tts
+- Librería de entrenamiento `tensa`: https://github.com/tyrchen/tensa

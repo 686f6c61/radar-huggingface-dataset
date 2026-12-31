@@ -5,7 +5,7 @@
   "author": "LordNeel",
   "url": "https://huggingface.co/LordNeel/gemma4-12b-mference-v2-r4-GGUF",
   "created_at": "2026-12-25T04:14:56.000Z",
-  "updated_at": "2026-12-25T04:15:38.000Z",
+  "updated_at": "2026-12-31T02:35:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -13,9 +13,8 @@
   "languages": [],
   "tags": [
     "gguf",
-    "gemma4",
     "mference",
-    "tool-use",
+    "apple-silicon",
     "image-text-to-text",
     "base_model:google/gemma-4-12B-it",
     "base_model:finetune:google/gemma-4-12B-it",
@@ -42,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "LordNeel/Mference-Mezzo-12B-GGUF",
+  "renamed_at": "2026-12-31T04:46:57.157Z",
   "benchmarks": [],
   "sources": []
 }

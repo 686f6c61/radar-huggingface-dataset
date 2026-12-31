@@ -2,101 +2,102 @@
 
 ## Resumen
 
-LP-Cyber-31B es un modelo de decisión tipada orientado a ciberseguridad publicado por Listening Post el 28 de diciembre de 2026. Se construye mediante Weight-Space Programming sin retropropagación (zero-backprop) sobre el modelo fundacional propietario `google/gemma-4-31B-it` (Apache-2.0) y el checkpoint ancla `listeningpost/LP-Decision-31B`, mezclando especialistas de decisión en ciberseguridad de la misma base abierta. Su receta ganadora es `cyber_top4_a18_mid_mlp`, una fusión enrutada por capas que preserva normas y evita interferencias entre tensores.
+LP-Cyber-31B es un modelo de decisión tipada orientado a ciberseguridad creado por Listening Post. No se entrena desde cero: parte del checkpoint fundacional google/gemma-4-31B-it y del ancla listeningpost/LP-Decision-31B, y fusiona en el espacio de pesos cuatro especialistas de decisión en ciberseguridad de la misma base (tardellirs/duumvir-decider, sthanika-ai/Sieve-31B-v4, Poindexter-Labs/Copernicus-31B y plantwaterer/kudhab) mediante Weight-Space Programming sin retropropagación.
 
-El modelo está diseñado para tareas de ciberseguridad que exigen una decisión tipada (veredictos estructurados) en lugar de texto libre, y se evalúa con el benchmark propio Cyber-Jev-Bench. Tiene 31.274B parámetros totales, no presenta parámetros activos declarados (no es un MoE según la información disponible) y el comando de ejemplo sugiere una longitud de contexto máxima de 131.071 tokens.
+La técnica empleada descrita por el autor es un merging de capas enrutado por norma y no opositor para texto, con guardas estrictas de compatibilidad por coseno a nivel de tensor para la parte de visión. El modelo se evalúa con Cyber-Jev-Bench en la categoría Large (>=20B, US Apache-2.0), pista de texto, con 31.274B parámetros declarados.
 
-Su relevancia radica en que ofrece un artefacto 100% open-weight de origen estadounidense bajo Apache-2.0 con pesos en safetensors (62,6 GB en el repositorio), lo que permite despliegue en una sola GPU profesional como la RTX PRO 6000, con latencias de p50 de 86,59 ms en generación de decisión por lote unitario.
+Su relevancia es doble: por un lado, ofrece una distribución en espacio de pesos de capacidades específicas de ciberseguridad sin necesidad de fine-tuning con GPU masiva; por otro, mantiene licencia Apache-2.0 y linaje íntegramente estadounidense sobre Gemma 4 31B, lo que facilita su uso comercial y su auditoría de trazabilidad. La ganancia declarada frente al ancla es marginal (index oficial 75.32 frente a 75.26), lo que conviene tener en cuenta al evaluar el coste-beneficio de su despliegue.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en `google/gemma-4-31B-it`; fusión en espacio de pesos curada manualmente (`cyber_top4_a18_mid_mlp`) |
-| Parametros totales | 31,274B (según el autor) |
-| Parametros activos | no disponible (modelo denso declarado, no se especifica MoE) |
-| Longitud de contexto | 131.071 tokens (según ejemplo de ejecución) |
-| Tipos de cuantizacion | FP8 (mencionado en el pipeline de ejemplo); otras cuantizaciones no disponibles |
+| Arquitectura | Transformer derivada de google/gemma-4-31B-it (familia Gemma 4); no se detalla en la información proporcionada si es densa o MoE |
+| Parametros totales | 31,274B (según la model card, sin verificar) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 131.071 tokens (valor usado en el ejemplo de ejecución con max_length=131071) |
+| Tipos de cuantizacion | fp8 mencionado en la configuración de ejecución; no se enumeran otros formatos |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-LP-Cyber-31B no se entrena con retropropagación. Se obtiene mediante Weight-Space Programming aplicada a un modelo base Gemma 4 31B-it y a un checkpoint ancla `LP-Decision-31B`. La receta ganadora se describe como una fusión enrutada por capas (`layer-routed merging`) no opositora y con preservación de norma, ejecutada sobre cuatro especialistas de decisión en ciberseguridad con la misma fundación: `tardellirs/duumvir-decider`, `sthanika-ai/Sieve-31B-v4`, `Poindexter-Labs/Copernicus-31B` y `plantwaterer/kudhab`. La model card menciona también una estrategia para la parte de visión con verificaciones de compatibilidad por tensor (guards de coseno), pero LP-Cyber-31B se anuncia como un modelo de la pista de texto (`Text` track).
+El modelo es un checkpoint resultante de fusión en el espacio de pesos, no de un entrenamiento adicional. La base es google/gemma-4-31B-it, sobre la que se aplica una receta de merging denominada cyber_top4_a18_mid_mlp que mezcla cuatro especialistas de decisión en ciberseguridad (tardellirs/duumvir-decider, sthanika-ai/Sieve-31B-v4, Poindexter-Labs/Copernicus-31B y plantwaterer/kudhab) junto con el ancla listeningpost/LP-Decision-31B.
 
-No se publican detalles sobre la composición del corpus de entrenamiento original de Gemma 4, ni sobre procesos de RLHF/DPO, número de tokens o currículo de entrenamiento. Tampoco se detalla el número exacto de capas o si se emplea decodificación especulativa, attention lineal u otras optimizaciones. La innovación técnica declarada reside en la metodología de fusión en el espacio de pesos con restricciones de compatibilidad por tensor, algo infrecuente en modelos comerciales y típica de proyectos de investigación en open-weight.
+El proceso descrito es Weight-Space Programming con cero retropropagación: en la pista de texto se emplea un enrutamiento por capas no opositor y preservador de norma; en visión se usa merging coherente en todas las zonas con guardas estrictas de compatibilidad por coseno tensor a tensor. No se reportan datos de entrenamiento (tokens, composición del dataset) ni fases de RLHF o DPO, ya que el modelo hereda las capacidades de la base y solo recombina pesos de especialistas. Tampoco se documentan innovaciones de decodificación, atención lineal u otras variantes de arquitectura propias; la innovación reside exclusivamente en el método de fusión.
 
 ## Capacidades
 
-- Decisión tipada orientada a ciberseguridad: emisión de veredictos estructurados coherentes con el protocolo Cyber-Jev-Bench.
-- Generación de texto en el estilo base de Gemma 4 31B-it (capacidad heredada, no detallada específicamente).
-- Razonamiento de dominio específico para problemas de ciberseguridad dentro de la pista de texto.
-- Fusión multilingüe heredada del modelo base (idiomas concretos no disponibles).
-- Coherencia multi-paso en pipelines de decisión cuando se alimenta con `max_length=131071`.
-- Despliegue optimizado para una sola GPU (RTX PRO 6000 con FP8) según las mediciones del autor.
-- No se declara soporte explícito de tool calling, function calling, agentes autónomos, visión activada en esta variante, audio ni thinking mode en la información disponible.
+- Decisiones tipadas en escenarios de ciberseguridad mediante la suite Cyber-Jev-Bench (pista de texto).
+- Razonamiento y generación de texto heredados de la base Gemma 4 31B-it.
+- Capacidades de visión, posibles gracias a las guardas de compatibilidad por coseno aplicadas a los tensores de visión en el merging.
+- Ventana de contexto larga: la configuración de ejecución admite hasta 131.071 tokens.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada (aunque la base Gemma 4 31B-it los ofrece habitualmente, la card no lo detalla).
+- Multilingüe: no disponible.
+- Modos especiales (thinking, audio): no disponible.
 
 ## Casos de uso
 
-- Triaje de alertas SOC: dado un incidente descrito en texto (logs, tickets, resúmenes de IDS), el modelo puede producir una decisión tipada de clasificación y priorización. La ventana de 131.071 tokens permite incorporar el contexto del incidente completo sin trocear.
-- Evaluación de vulnerabilidades CVE: el modelo puede generar decisiones estructuradas sobre severidad, explotabilidad y recomendación de parcheo a partir de descripciones técnicas largas.
-- Clasificación de muestras en pipelines de análisis defensivo: usado como nodo de decisión en flujos automatizados para clasificar informes de malware, avisos de CTI o informes de incidentes, reduciendo la variabilidad de salida respecto a un LLM generalista mediante su tipado de decisión.
-- Asistencia a analistas en respuesta a incidentes: búsqueda de coherentia entre evidencias aportadas en ventanas extensas de contexto (hasta 131k tokens) y emisión de veredictos reproducibles en DFIR.
-- Filtrado automatizado en revisión de código de seguridad: como clasificador adicional en pipelines de SAST en los que se requiere una decisión binaria o etiquetada tipada por hallazgo.
-- Evaluación interna de herramientas de ciberseguridad: la inclusión de Cyber-Jev-Bench como métrica acompaña al despliegue del modelo en comparativas entre gates de decisión dentro de plataformas de scoring de riesgo.
-- Despliegue en entornos con soberanía de datos estadounidense: la licencia Apache-2.0 y la cadena de procedencia 100% open-weight estadounidense lo hacen apto para despliegues que no admiten pesos con restricciones geográficas.
+- Clasificación de decisiones de ciberseguridad en pipelines de SOC: el modelo produce decisiones tipadas evaluables con Cyber-Jev-Bench, lo que permite integrarlo como decider en flujos automatizados de triaje con contexto largo.
+- Análisis de incidentes con ventanas extensas: la ventana de 131.071 tokens permite cargar registros extensos, trazas o informes completos y obtener decisiones sobre severidad, categoría o siguiente acción.
+- Evaluación comparativa de especialistas: su linaje trazable (ancla + cuatro especialistas) lo hace útil como baseline reproducible frente a los modelos originales en pruebas de decisión.
+- Investigación en Weight-Space Programming: sirve como caso de estudio reproducible de merging de capas enrutado por norma y guardas de coseno, con la receta cyber_top4_a18_mid_mlp documentada.
+- Auditoría y cumplimiento en entornos regulados: al ser Apache-2.0 con linaje íntegramente estadounidense sobre Gemma 4 31B, encaja en organizaciones que exigen trazabilidad de licencias y origen.
+- Despliegue con cuantización FP8 en GPU profesional: el ejemplo oficial usa fp8=true y reporta latencias p50 de 86,59 ms en RTX PRO 6000 para batch=1, lo que resulta adecuado para servicios de decisión con requisitos de latencia subsegundo en el percentil 50.
 
 ## Benchmarks y rendimiento
 
-El único conjunto de métricas publicado por el autor corresponde al índice `Cyber-Jev-Bench` con una evaluación de 25.000 filas estratificadas (verificación de honestidad 0.3), comparando contra el checkpoint ancla `LP-Decision-31B`:
+Resultados de la validación "Decision Index 0.3 Honesty Check" publicados por el autor:
 
-| Metrica | Ancla `LP-Decision-31B` | `LP-Cyber-31B` | Delta |
+| Metrica | Anchor Baseline | LP-Cyber-31B | Delta |
 |---|---:|---:|---:|
-| Indice oficial All-25k | 75,26 | 75,32 | +0,05 |
-| Split DEV-24 | 80,59 | 80,68 | +0,10 |
-| Split UNSEEN-13 (no visto) | 65,33 | 65,31 | -0,02 |
+| All-25k Official Index | 75,26 | 75,32 | +0,05 |
+| DEV-24 Split | 80,59 | 80,68 | +0,10 |
+| Untouched UNSEEN-13 Split | 65,33 | 65,31 | -0,02 |
 
-No se han publicado resultados de benchmarks públicos adicionales (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible. Las mejoras son marginales y en el split no visto (UNSEEN-13) existe un ligero retroceso (-0,02).
+Latencia medida en una sola GPU RTX PRO 6000 con batch=1: p50 = 86,59 ms, media = 444,79 ms, p80 = 377,78 ms.
+
+No se han publicado resultados de benchmarks clásicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 31,274B parámetros, la inferencia en FP16 requeriría en torno a 62 GB de VRAM; en FP8 aproximadamente 31 GB; el autor proporciona cifras reales en una RTX PRO 6000 con `fp8=true`.
-- GPU recomendadas: GPU profesional con >= 32 GB de VRAM para FP8 (RTX PRO 6000 según el autor, A100 40GB, H100 80GB). En FP16 se requiere A100/H100 80GB o similar.
-- Cabe en GPU de consumo: no disponible confirmación en la información proporcionada; por el tamaño de pesos (62,6 GB) en safetensors y el modelo de 31B, no cabe holgadamente en GPUs de consumo comunes (RTX 4090 de 24 GB) en precisiones altas. No se han publicado pesos cuantizados a 4 bits por el autor.
-- Opciones de despliegue: el autor documenta el motor `karpo-decision` (instalable desde el repositorio `machinepulse-ai/karpo-decision` en el commit `e5826d41e36c58e9e0829e4329c66c955903ddcd`) con el engine `karpo_decision.serve.engine:DecisionIndexEngine`. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: single-GPU RTX PRO 6000, `bs=1`: p50 = 86,59 ms, p80 = 377,78 ms, media = 444,79 ms. No se publica throughput total en tokens/s ni latencia en batch.
+- VRAM estimada: no disponible como cifra oficial. El repositorio ocupa 163,2 GB, y el ejemplo de ejecución usa fp8=true; el dato de VRAM necesaria para inferencia no se publica.
+- GPU recomendadas: RTX PRO 6000 (la única con latencia reportada: p50 86,59 ms a batch=1). Para el tamaño de 31,274B en fp8 se requiere al menos una GPU profesional con suficiente memoria para el peso y el estado de inferencia; la card no especifica modelos alternativos.
+- GPU de consumo: no disponible; no se documenta despliegue en RTX 4090 ni tarjetas similares.
+- Opciones de despliegue: el flujo oficial usa el paquete decision_index (github.com/machinepulse-ai/karpo-decision, commit e5826d41e36c58e9e0829e4329c66c955903ddcd) con el motor DecisionIndexEngine. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
+- Throughput y latencia: solo se reporta la latencia por petición en RTX PRO 6000 (p50 86,59 ms, media 444,79 ms, p80 377,78 ms a bs=1); el throughput no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Observaciones |
+| Modelo | Parametros | Contexto | Evaluacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `listeningpost/LP-Cyber-31B` | 31,274B | 131.071 | Decisión tipada ciberseguridad | Apache-2.0 | Objeto de esta ficha |
-| `listeningpost/LP-Decision-31B` | no disponible | no disponible | Decisión tipada (ancla) | no disponible | El propio autor lo usa como baseline; LP-Cyber-31B mejora solo +0,05 en el índice oficial |
-| `google/gemma-4-31B-it` | 31B (según nomenclatura) | no disponible | Modelo generalista instruct | Apache-2.0 | Fundación sobre la que se aplica la fusión; base de todas las variantes |
+| LP-Cyber-31B | 31,274B | 131.071 tokens | Index 75,32 (All-25k), DEV-24 80,68, UNSEEN-13 65,31 | Apache-2.0 | Hugging Face, 57 descargas |
+| listeningpost/LP-Decision-31B (ancla) | no especificado | no disponible | Index 75,26 (All-25k), DEV-24 80,59, UNSEEN-13 65,33 | no disponible en esta ficha | Hugging Face |
+| google/gemma-4-31B-it (base) | no especificado en esta ficha | no disponible | no disponible aquí | no disponible en esta ficha | Hugging Face |
+| Especialistas fusionados (duumvir-decider, Sieve-31B-v4, Copernicus-31B, kudhab) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se han podido identificar tres alternativas comparables adicionales en la información disponible. Los especialistas fusionados (`tardellirs/duumvir-decider`, `sthanika-ai/Sieve-31B-v4`, `Poindexter-Labs/Copernicus-31B`, `plantwaterer/kudhab`) son referencia directa por ser los componentes de la mezcla, aunque no se dispone de sus especificaciones completas.
+Comparado con el ancla LP-Decision-31B, LP-Cyber-31B mejora ligeramente en el índice oficial (+0,05) y en DEV-24 (+0,10), pero retrocede 0,02 puntos en el conjunto no visto UNSEEN-13. No hay datos públicos en esta información sobre los especialistas individuales para comparar cifras concretas.
 
 ## Limitaciones y advertencias
 
-- Mejoras marginales: frente al ancla, las deltas en el índice oficial son de +0,05 y en el split no visto hay retroceso de -0,02. El autor denomina su evaluación "honesty check"; conviene tratar las cifras como orientativas y reproducir con propia validación.
-- Sesgos: no hay análisis de sesgos publicado; el modelo hereda los sesgos de Gemma 4 y de los especialistas fusionados.
-- Alucinación: como modelo generativo basado en Gemma con tipado de decisión, la salida puede ser confiada aunque sea errónea; se recomienda validación estructural de los veredictos en producción.
-- Idiomas: no se declara conjunto de idiomas soportados; se debe asumir el del modelo base.
-- Licencia: Apache-2.0 conforme al metadato del repositorio, pero la cadena de procedencia incluye especialistas cuyas licencias individuales no se detallan en la model card. Verificar cada componente antes de uso comercial.
-- Compatibilidad: el pipeline documentado depende del paquete `karpo-decision` en un commit concreto y no se declara compatibilidad con vLLM, llama.cpp u otros servidores; el despliegue más allá del motor indicado no está respaldado por la documentación.
-- Benchmarks: no hay resultados en benchmarks públicos estándar (MMLU, HumanEval, GSM8K); la única métrica es Cyber-Jev-Bench, definida por el mismo autor.
-- Tamaño del repositorio (62,6 GB) y ausencia de pesos cuantizados oficiales: el despliegue en hardware de consumo no es directo.
-- Repositorio recién creado (0 descargas, 0 likes en la fecha de la ficha): ausencia de comunidad que valide resultados y de issues resueltas en producción.
+- Mejora marginal sobre el ancla: el índice oficial solo sube 0,05 puntos y el split no visto empeora 0,02, lo que sugiere que la ganancia práctica puede no justificar el coste de despliegue frente a LP-Decision-31B.
+- El recuento de parámetros (31,274B) está sin verificar según la propia información de Hugging Face.
+- Sesgos conocidos: no se documentan en la model card; al heredar de Gemma 4 31B-it, los sesgos de la base pueden persistir, aunque no se cuantifican.
+- Riesgo de alucinación: no evaluado en la información disponible; los benchmarks solo cubren decisiones tipadas de Cyber-Jev-Bench, no generación abierta.
+- Idiomas: no se declaran idiomas soportados en la información del modelo, pese a que la base Gemma es multilingüe.
+- Licencia: Apache-2.0 permite uso comercial, pero el modelo base Gemma 4 31B-it puede estar sujeto a términos adicionales de Google que conviene revisar antes de producción.
+- Advertencia de fusión: el autor describe guardas estrictas por coseno para visión, pero no se publican métricas de visión independientes; la calidad en tareas visuales tras el merging no está validada en la información proporcionada.
+- Despliegue dependiente de un stack concreto: la ejecución documentada requiere el paquete karpo-decision a un commit específico, lo que puede afectar a la mantenibilidad a largo plazo.
+- Sin resultados de benchmarks estándar: no hay MMLU, HumanEval ni GSM8K, lo que dificulta comparar el modelo fuera de la suite propietaria del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/listeningpost/LP-Cyber-31B
-- Repositorio del motor de decisión: https://github.com/machinepulse-ai/karpo-decision (commit `e5826d41e36c58e9e0829e4329c66c955903ddcd`)
-- Modelo fundacional: https://huggingface.co/google/gemma-4-31B-it
-- Checkpoint ancla: https://huggingface.co/listeningpost/LP-Decision-31B
-- Especialistas fusionados:
-  - https://huggingface.co/tardellirs/duumvir-decider
-  - https://huggingface.co/sthanika-ai/Sieve-31B-v4
-  - https://huggingface.co/Poindexter-Labs/Copernicus-31B
-  - https://huggingface.co/plantwaterer/kudhab
+- Repositorio del motor de ejecución: https://github.com/machinepulse-ai/karpo-decision (commit e5826d41e36c58e9e0829e4329c66c955903ddcd)
+- Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- Ancla: https://huggingface.co/listeningpost/LP-Decision-31B
+- Especialista 1: https://huggingface.co/tardellirs/duumvir-decider
+- Especialista 2: https://huggingface.co/sthanika-ai/Sieve-31B-v4
+- Especialista 3: https://huggingface.co/Poindexter-Labs/Copernicus-31B
+- Especialista 4: https://huggingface.co/plantwaterer/kudhab

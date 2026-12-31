@@ -2,93 +2,106 @@
 
 ## Resumen
 
-DINOv2-ViT-L-Figshare-fold4 es un clasificador multiclase de imagenes medicas publicado por tysirai en Hugging Face. Combina un codificador visual DINOv2 ViT-L congelado (ViT-Large con parches de 14x14, preentrenado de forma auto-supervisada sobre LVD-142M) con una cabeza lineal de regresion logistica que distingue tres tipos de tumor cerebral: meningioma, glioma y tumor pituitario.
+DINOv2-ViT-L-Figshare-fold4 es una sonda lineal (linear probe) entrenada por TysirAI sobre el backbone congelado DINOv2 ViT-L/14 para clasificar imagenes de resonancia magnetica cerebral en tres clases de tumor: meningioma, glioma y tumor hipofisario. No es un modelo entrenado desde cero: reutiliza las representaciones visuales de DINOv2, preentrenado de forma auto-supervisada sobre LVD-142M, y anade una cabeza logistico de scikit-learn ajustada sobre caracteristicas estandarizadas.
 
-No es un modelo entrenado de cero, sino un probe derivado de un proceso de validacion cruzada en cinco pliegues sobre el conjunto Figshare-Brain-Tumor-Cls. En concreto, es el pliegue 4, entrenado con los pliegues 1, 2, 3 y 5 (2436 filas) y evaluado sobre el pliegue reservado. El codificador se mantiene congelado y los pesos del mismo no se alojan en este repositorio: se cargan desde timm/vit_large_patch14_dinov2.lvd142m en un commit fijado con verificacion SHA-256.
+El modelo forma parte de una validacion cruzada de cinco particiones sobre el conjunto Figshare Brain Tumor; esta ficha corresponde a la particion fold4, entrenada con las particiones fold1, fold2, fold3 y fold5 (2.436 filas). En fold4 reporta balanced accuracy de 0,922, accuracy de 0,925 y macro F1 de 0,912. Su relevancia es metodologica: muestra como un backbone visual generalista con una sonda lineal muy ligera obtiene resultados competitivos en clasificacion medica por imagen con pocos recursos de entrenamiento.
 
-Su relevancia es metodologica: ilustra un patron de publicacion reproducible donde la cabeza de clasificacion es ligera (logistica estandarizada con C = 0,1) y el modelo se expone mediante el runtime `tysirai` con una interfaz de un solo paso (imagen de entrada, logits, probabilidades y etiqueta de salida) y tolerancias de fidelidad explicitas. Es un modelo de investigacion, no apto para diagnostico clinico.
+El paquete distribuido en Hugging Face contiene unicamente la cabeza lineal y la definicion del grafo; los pesos del encoder no se copian y se cargan en tiempo de ejecucion desde el repositorio `timm/vit_large_patch14_dinov2.lvd142m` en un commit fijado, con verificacion de SHA-256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv2 ViT-Large (ViT-L, parches 14x14) congelado + cabeza lineal de regresion logistica multiclase |
-| Parametros totales | no disponible (el recuento no consta en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en el repositorio; cuantizacion no documentada) |
-| Idiomas soportados | no disponible (tarea de vision, sin componente de lenguaje) |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento no publicos, CC-BY-4.0 (Figshare) |
-| Formato de pesos | safetensors (cabeza lineal en el repositorio; el codificador se carga desde timm en un commit fijado) |
+| Arquitectura | ViT-L/14 (DINOv2) congelado como encoder de caracteristicas + sonda lineal de regresion logistica multiclase (scikit-learn) |
+| Parametros totales | No disponible (el recuento del repo no esta verificado y los pesos del encoder no se alojan en este repositorio) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de vision; no aplica ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de vision, sin interfaz de texto) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento no publicos, licencia CC-BY-4.0 (Figshare) |
+| Formato de pesos | safetensors; el encoder externo se carga desde `timm/vit_large_patch14_dinov2.lvd142m` |
+| Tarea | Clasificacion de imagen multiclase (medical/classification/multiclass), 3 clases |
+| Entrada / salida | Entrada `images` (imagen RGB); salidas `cls:logits` (Tensor B,C), `cls:probs` (opcional) y `cls:label` (int64, opcional) |
+| Libreria | `tysirai` (libreria propia del autor) |
+| Tamano del repositorio | 0,0 GB (solo contiene la cabeza lineal y el grafo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de transferencia de dos etapas. La etapa de representacion utiliza el codificador DINOv2 ViT-Large de Oquab et al. (TMLR 2024), preentrenado de manera auto-supervisada sin etiquetas sobre LVD-142M (imagenes naturales), que aporta caracteristicas visuales robustas y transferibles. La etapa de clasificacion es una regresion logistica de scikit-learn sobre caracteristicas estandarizadas (la estandarizacion se integra en la propia cabeza), con regularizacion C = 0,1 elegida por balanced accuracy sobre 244 filas, un 10 % de pacientes de los pliegues 1, 2, 3 y 5 (semilla 0), y posteriormente ajustada sobre las 2436 filas de esos cuatro pliegues.
+La arquitectura combina un Vision Transformer grande con parches de 14x14 (ViT-L/14 de DINOv2, preentrenado sin supervisión sobre LVD-142M) como extractor congelado de caracteristicas, y una regresion logistica multiclase (scikit-learn) sobre las caracteristicas estandarizadas. La estandarizacion se integro en la propia cabeza. El hiperparametro de regularizacion C se selecciono de la rejilla {1e-05, 0,0001, 0,001, 0,01, 0,1, 1, 10} evaluando balanced accuracy sobre un 10 % de las filas de entrenamiento agrupadas por paciente (244 filas, balanced accuracy 0,8932); se eligio C = 0,1. Despues se ajusto sobre las 2.436 filas de las cuatro particiones.
 
-El codificador permanece congelado durante todo el procedimiento; solo se entrena la cabeza. El protocolo es una validacion cruzada de cinco pliegues sobre Figshare-Brain-Tumor-Cls, donde este repositorio corresponde al pliegue 4. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa, dado que no es un modelo generativo. Las innovaciones destacables son la trazabilidad del artefacto (commit fijado y comprobacion SHA-256 del codificador, ficha generada desde YAML) y las tolerancias de fidelidad declaradas: `cls:probs` con atol 1e-4, `cls:logits` con atol 1e-3 y `cls:label` con atol 0.
+El entrenamiento se realizo con semilla 0, `max_iter` de 1000, tamano de lote de 32 y una GPU NVIDIA L4 (CUDA 13.0, PyTorch 2.14.1+cu130, Python 3.12.16). La receta es `probe/1` y esta versionada en `src/tysirai/packs/brain/recipes/dinov2-vitl-figshare-v1.yaml`. No hubo ajuste fino del encoder ni entrenamiento con RLHF/DPO; el coste computacional del ajuste es minimo comparado con el preentrenamiento del backbone.
 
 ## Capacidades
 
-- Clasificacion multiclase de imagenes medicas (tres clases: meningioma, glioma y tumor pituitario).
-- Salida estructurada con logits (Tensor de forma B x C), probabilidades opcionales y etiqueta entera opcional.
-- Inferencia por lotes (dimension B en la interfaz).
-- Carga del codificador con verificacion criptografica de integridad.
-- No soporta generacion de texto, tool calling, agentes, vision-lenguaje ni capacidades multilingues: es estrictamente un clasificador de vision.
-- Sin modo de razonamiento ni etiquetas think.
+- Clasificacion de imagenes medicas en tres clases: meningioma, glioma y tumor hipofisario.
+- Extraccion de caracteristicas visuales mediante el encoder DINOv2 ViT-L/14 congelado.
+- Salida de logits sin normalizar, probabilidades opcionales y etiqueta predicha opcional.
+- Procesamiento por lotes: las salidas `cls:logits` y `cls:probs` tienen forma (B, C).
+- Integracion como modelo alojado en el ecosistema TysirAI mediante `tysirai.load("hf://...")`.
+- Verificacion de integridad de los pesos externos del encoder mediante SHA-256 y commit fijado.
+- Sin capacidades de generacion de texto, codigo, matematicas, tool calling, agentes ni vision-lenguaje.
+- Sin capacidades multilingues ni de ventana de contexto textual.
 
 ## Casos de uso
 
-- Clasificacion de lotes de imagenes de resonancia magnetica en entornos de investigacion: el modelo recibe un tensor de imagenes y devuelve logits, probabilidades y etiqueta por muestra, apropiado para experimentos de evaluacion comparativa entre pliegues.
-- Validacion de pipelines de transferencia congelada: sirve como referencia para medir cuanto aporta una cabeza lineal simple frente a ajuste fino completo sobre un dominio medico pequeno.
-- Pruebas de integracion del runtime `tysirai`: la interfaz de carga (`tysirai.load` con URI de Hugging Face) y las tolerancias de fidelidad permiten validar conformidad en entornos de despliegue.
-- Reproduccion de protocolos de validacion cruzada: al existir un repositorio hermano para el pliegue 1 y documentarse el procedimiento, permite verificar la consistencia entre pliegues sin fuga de datos.
-- Filtrado preliminar en conjuntos de datos de investigacion: con un balanced accuracy de 0,922 en el pliegue reservado, puede usarse para triaje exploratorio de imagenes etiquetadas en estudios retrospectivos.
-- Docencia y formacion en IA medica: ejemplo didactico de congelacion de encoder, calibracion de regularizacion y publicacion reproducible de artefactos.
+- Investigacion en clasificacion de tumores cerebrales: el modelo sirve como referencia reproducible (semilla 0, hiperparametros y particiones documentadas) para comparar metodologias de clasificacion medicas con backbones auto-supervisados.
+- Prototipado rapido de pipelines de clasificacion medica: al ser una sonda lineal sobre un encoder congelado, permite obtener una linea base con coste de entrenamiento minimo antes de invertir en ajuste fino completo.
+- Validacion metodologica de particiones: al existir una variante por fold (fold1 a fold5), se puede reproducir la validacion cruzada y analizar variabilidad entre particiones.
+- Evaluacion de representaciones visuales: las caracteristicas `enc:features` del encoder permiten auditar si DINOv2 separa correctamente las clases en un dominio medico concreto.
+- Docencia y formacion: caso didactico de transferencia de aprendizaje (backbone congelado + sonda lineal) con receta, hiperparametros y datos de validacion publicados.
+- Demos de inferencia sobre imagenes individuales: el ejemplo de la model card carga una imagen de meningioma y devuelve logits y probabilidad, util como plantilla de integracion en aplicaciones de demostracion.
+- Auditoria de reproducibilidad en entornos de IA abierta: el grafo fija el commit exacto del encoder externo y verifica su hash, facilitando la trazabilidad de experimentos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor (pliegue 4, protocolo brain/figshare-fold4@v1) | Intervalo |
-|---|---|---|
-| Balanced accuracy | 0,922 | 95 %: 0,898 a 0,944 (remuestreo de cortes; un tablero que remuestrea pacientes da un intervalo mas ancho) |
-| Accuracy | 0,925 | no disponible |
-| Macro F1 | 0,912 | no disponible |
+Resultados reportados por el autor en la particion fold4 (protocolo `brain/figshare-fold4@v1`), sin comparativas con modelos externos:
 
-No se han publicado comparaciones con modelos similares en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Balanced accuracy | 0,922 (intervalo de confianza del 95 %: 0,898 a 0,944) |
+| Accuracy | 0,925 |
+| Macro F1 | 0,912 |
+| Balanced accuracy en seleccion de C (10 % de entrenamiento) | 0,8932 |
+
+Nota del autor: el intervalo se obtuvo remuestreando cortes (slices); una evaluacion que remuestree pacientes completos dara un intervalo mas amplio. No se han publicado resultados de benchmarks externos (MMLU, HumanEval, GSM8K u otros) porque no aplican a un clasificador de imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: el modelo se expone mediante el runtime `tysirai` (`tysirai.load("hf://tysirai/DINOv2-ViT-L-Figshare-fold4@v1")`). No se documentan opciones con vLLM, llama.cpp, Ollama o TGI, que ademas no aplican a un clasificador de vision.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Requiere cargar el encoder ViT-L/14 de DINOv2 (alojado externamente) mas la cabeza lineal; el coste dominante es el del encoder, que no se especifica en la ficha.
+- GPU recomendadas: el autor uso una NVIDIA L4 para el ajuste de la sonda; para inferencia el encoder ViT-L/14 de DINOv2 es habitual en GPU con al menos 16 GB, pero no hay datos verificados en la informacion disponible.
+- Cabeza lineal: trivial en memoria, puede ejecutarse en CPU una vez extraidas las caracteristicas.
+- Opciones de despliegue: la ruta documentada es la libreria `tysirai` con `tysirai.load("hf://tysirai/DINOv2-ViT-L-Figshare-fold4@v1")`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imagen).
 - Latencia y throughput: no disponibles.
-- Nota de despliegue: el codificador se descarga desde timm/vit_large_patch14_dinov2.lvd142m en el commit `4741e1cafbf45415e77074bb0cb42dba76c8684a`, por lo que el entorno necesita acceso a ese repositorio y verificacion SHA-256 en arranque.
+- Hardware de entrenamiento: GPU NVIDIA L4, CUDA 13.0, PyTorch 2.14.1+cu130, Python 3.12.16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| tysirai/DINOv2-ViT-L-Figshare-fold4 | Clasificador de imagenes medicas (probe lineal sobre DINOv2 ViT-L) | no disponible | no aplica | Balanced accuracy 0,922 en pliegue 4; macro F1 0,912 | Apache-2.0 | Hugging Face (tysirai) |
-| tysirai/DINOv2-ViT-L-Figshare (pliegue 1) | Mismo esquema, pliegue 1 | no disponible | no aplica | no disponible | Apache-2.0 | Hugging Face (tysirai) |
-| timm/vit_large_patch14_dinov2.lvd142m | Codificador visual auto-supervisado | no disponible | no aplica | no disponible | Apache-2.0 | Hugging Face (timm) |
-| Otros clasificadores medicos comaparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DINOv2-ViT-L-Figshare-fold4 | No disponible (sonda lineal sobre ViT-L/14 externo) | No aplica (vision) | Clasificacion de tumor cerebral, 3 clases | Balanced acc. 0,922 en fold4 | Apache-2.0 (pesos y codigo); datos CC-BY-4.0 no publicos | Hugging Face, libreria tysirai |
+| DINOv2-ViT-L-Figshare (fold1) | Misma configuracion | No aplica | Misma tarea, otra particion | No disponible en la informacion proporcionada | Apache-2.0 | Hugging Face |
+| `timm/vit_large_patch14_dinov2.lvd142m` | ViT-L/14 estandar | No aplica | Encoder generalista de caracteristicas visuales | No disponible | Apache-2.0 | Hugging Face / timm |
+
+No se han identificado en la informacion proporcionada otros modelos comparables especificos para esta tarea; la comparativa con alternativas externas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigacion; el autor indica explicitamente que no es apto para diagnostico.
-- Es un pliegue de una validacion cruzada: fue entrenado sobre los pliegues 1, 2, 3 y 5. No debe puntuarse sobre otro pliegue, ya que forman parte de sus datos de entrenamiento. Solo el pliegue 4 es valido para evaluacion.
-- El intervalo de confianza del balanced accuracy se calculo remuestreando cortes, no pacientes; un tablero que remuestree pacientes dara un intervalo mas ancho.
-- Riesgo de alucinacion en el sentido de clasificaciones falsas: el modelo produce logits y etiquetas, y no expone incertidumbre calibrada mas alla de las probabilidades de la regresion logistica.
-- Sesgos desconocidos: los datos de entrenamiento no son publicos y no se documentan la composicion de pacientes, los escaneres ni la distribucion por sexo, edad o centro.
-- Restricciones de licencia: codigo y pesos bajo Apache-2.0, pero los datos de entrenamiento son CC-BY-4.0 (Figshare) y no publicos; conviene revisar las condiciones de atribucion de Figshare antes de redistribuir derivados.
-- El codificador no esta alojado en el repositorio: depende de un commit externo de timm; un cambio de disponibilidad de ese commit rompe la carga.
-- La cabeza fue ajustada con regularizacion C = 0,1 seleccionada sobre un 10 % de pacientes de cuatro pliegues (244 filas), lo que limita la precision de esa seleccion de hiperparametro.
-- No hay informacion sobre cuantizacion, por lo que las mediciones de latencia y memoria en produccion deben obtenerse por experimentacion propia.
+- Solo uso en investigacion: el propio autor indica que no es apto para diagnostico. El ejemplo de la model card es software de demostracion y su salida no constituye un diagnostico.
+- Riesgo de sobreajuste de la particion: la sonda se entreno con fold1, fold2, fold3 y fold5; no debe evaluarse sobre esas particiones. Solo fold4 es una estimacion fuera de muestra para este modelo.
+- Intervalo de confianza optimista si se remuestrean cortes en lugar de pacientes completos: el propio autor advierte que el intervalo sera mas amplio al agrupar por paciente.
+- Datos de entrenamiento no publicos en parte: licencia CC-BY-4.0 (Figshare), pero los datos se describen como "not public"; posibles restricciones de redistribucion o uso clinico.
+- Dependencia de pesos externos: el encoder no se aloja en el repositorio del modelo y se carga desde `timm/vit_large_patch14_dinov2.lvd142m` en un commit fijado, con verificacion SHA-256; cualquier cambio en ese acceso rompe la reproduccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada. En modelos medicos, la composicion del conjunto Figshare puede introducir sesgos por origen de las imagenes, pero no hay datos verificados.
+- Limitaciones de idioma: no aplica; sin embargo, no hay soporte de texto ni de instrucciones.
+- Restricciones de licencia: Apache-2.0 permite uso comercial de codigo y pesos, pero el uso clinico queda excluido por las advertencias del autor y las condiciones del conjunto de datos.
+- No apto para produccion clinica: sin validacion regulatoria, sin trazabilidad de datos completos y con evaluacion limitada a una particion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/DINOv2-ViT-L-Figshare-fold4
-- Codificador de referencia (timm, commit fijado): https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m
-- Repositorio de codigo original de DINOv2: https://github.com/facebookresearch/dinov2
-- Paper de DINOv2: Oquab et al., DINOv2: Learning Robust Visual Features without Supervision, TMLR 2024
-- Modelo hermano (pliegue 1): tysirai/DINOv2-ViT-L-Figshare
+- Hugging Face: https://huggingface.co/tysirai/DINOv2-ViT-L-Figshare-fold4
+- Paper DINOv2: Oquab et al., DINOv2: Learning Robust Visual Features without Supervision, TMLR 2024 (referencia citada en la model card)
+- Codigo original DINOv2: https://github.com/facebookresearch/dinov2
+- Pesos originales del encoder: https://huggingface.co/timm/vit_large_patch14_dinov2.lvd142m
+- Repositorio TysirAI: https://github.com/tysirai/tysiryai (receta `src/tysirai/packs/brain/recipes/dinov2-vitl-figshare-v1.yaml`)
+- Ejemplos de entrada: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Imagen de ejemplo (meningioma): https://raw.githubusercontent.com/tysirai/examples/samples-v1/samples/brain/meningioma.jpg

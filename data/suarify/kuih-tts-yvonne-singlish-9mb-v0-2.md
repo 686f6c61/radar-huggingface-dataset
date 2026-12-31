@@ -1,80 +1,90 @@
 # Suarify/kuih-tts-yvonne-singlish-9mb-v0.2
 
 ## Resumen
-kuih-tts-yvonne-singlish-9mb-v0.2 es un modelo de sintesis de voz (text-to-speech) en formato ONNX desarrollado por Suarify. Implementa la voz femenina Yvonne, entrenada especificamente para singlish (ingles de Singapur), con salida mono a 24 kHz y un peso de 9,3 MB en cuantizacion int8, disenado para ejecutarse en CPU.
+Kuih TTS Yvonne v0.2 es un modelo de sintesis de voz (text-to-speech) en formato ONNX de 9,3 MB en cuantizacion int8, desarrollado por Suarify. Genera voz femenina en singlish (ingles de Singapur) a 24 kHz en mono y esta disenado para ejecutarse en CPU sin necesidad de GPU. El modelo deriva de un proceso de clonacion de voz sobre 2.000 lineas en singapore-english, filtradas mediante reconocimiento automatico del habla, seguido del entrenamiento de un modelo estudiante pequeno en dos fases (etapa de texto y etapa de audio).
 
-El modelo emplea el vocabulario de Kokoro v1.1 (a traves de un frontend incluido) y expone controles de velocidad, tono y rango de entonacion. Se genero clonando una voz de referencia sobre 2.000 lineas de ingles de Singapur, filtrando los clips con reconocimiento automatico del habla y entrenando un pequeno modelo estudiante en dos fases (fase de texto y fase adversaria de audio), con una segunda pasada adversaria en la version v0.2.
+Su relevancia radica en que ocupa menos de 10 MB y funciona en CPU, lo que lo hace viable para despliegues en el borde, sistemas embebidos o servicios con presupuesto de recursos muy limitado, ofreciendo ademas control de velocidad y tono en tiempo de sintesis. El modelo se publica bajo licencia Apache-2.0, sin requerir token ni acceso privado en Hugging Face.
 
-Su relevancia radica en ser una alternativa ligera, de licencia Apache-2.0 y ejecutable en CPU para voz singlish, un registro linguistico poco cubierto por los sistemas TTS generalistas. El modelo es muy reciente: el repositorio fue creado el 28 de diciembre de 2026 y no ha registrado descargas ni interacciones en la fecha de esta ficha.
+La version v0.2 anade una segunda ronda adversarial que continua desde v0.1, con mejoras medibles en naturalidad (UTMOS22 de 3,38 frente a 3,27) y en tasa de error de caracteres (0,08 frente a 0,09) sobre un conjunto de 120 lineas no vistas durante el entrenamiento.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo estudiante TTS en formato ONNX; vocabulario Kokoro v1.1) |
-| Parametros totales | no disponible (peso del artefacto: 9,3 MB en int8) |
+| Arquitectura | no disponible (modelo estudiante pequeno de TTS; no se detalla el tipo de red) |
+| Parametros totales | no disponible (peso en disco de 9,3 MB en int8) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de sintesis de voz, no de texto generativo) |
-| Tipos de cuantizacion | int8 |
-| Idiomas soportados | en (ingles de Singapur), ms (malayo) |
-| Licencia | apache-2.0 |
+| Longitud de contexto | no aplica (modelo TTS) |
+| Tipos de cuantizacion | int8 (ONNX); el modelo se distribuye en int8 de 9,3 MB |
+| Idiomas soportados | en (singapore-english / singlish), ms |
+| Licencia | Apache-2.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
-No se especifica la arquitectura interna del modelo estudiante (transformer, VITS o similar) en la informacion disponible; solo se declara que es un modelo de texto a voz en ONNX con entradas `input_ids` (identificadores del vocabulario Kokoro v1.1 generados por el frontend incluido), `speed` (float32, 1 = normal), `pitch` (float32, en semitonos) y `range` (float32, movimiento de entonacion: 1 normal, 0,5 mas plano, 1,5 mas vivo). La salida es audio mono a 24 kHz.
+La informacion proporcionada no detalla la arquitectura interna de la red neuronal, mas alla de que se trata de un modelo estudiante pequeno entrenado en dos etapas: una fase de texto y una fase de entrenamiento de sonido. El modelo se distribuye como grafo ONNX en int8 con una interfaz de entrada compuesta por `input_ids` (int64, forma [1,T], con identificadores del vocabulario v1.1 generados por el frontend), y tres controles escalares float32: `speed` (1 = normal, valores mayores aceleran), `pitch` (en semitonos, por defecto 0) y `range` (movimiento de tono: 1 normal, 0,5 mas plano, 1,5 mas vivo).
 
-El proceso de entrenamiento declarado parte de una voz de referencia clonada sobre 2.000 lineas de ingles de Singapur; los clips se filtraron con una comprobacion automatica mediante reconocimiento del habla. A continuacion se entreno un modelo estudiante pequeno en dos etapas (fase de texto y fase adversaria de audio). La version v0.2 anade una segunda pasada adversaria que continua desde la v0.1. No se informa del numero de tokens, de la composicion detallada del dataset ni de si hubo RLHF o DPO, algo por otra parte ajena a un modelo TTS.
+El proceso de construccion parte de la clonacion de una voz de referencia sobre 2.000 lineas en singapore-english. Un filtro automatico mediante reconocimiento del habla descarto muestras de baja calidad antes de entrenar al modelo estudiante. La version v0.2 incorpora una segunda ronda adversarial que continua el entrenamiento desde v0.1, lo que se traduce en mejoras de naturalidad y reconocimiento medibles en el conjunto de evaluacion de 120 lineas no usadas en entrenamiento (UTMOS22 3,38 y error de caracteres mediano de 0,08, frente a 3,27 y 0,09 en v0.1). No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
-- Sintesis de voz femenina (voz Yvonne) en singlish con salida de audio mono a 24 kHz.
-- Control de velocidad de habla mediante el parametro `speed`.
-- Control de tono en semitonos (`pitch`) y de la amplitud del movimiento tonal (`range`).
-- Inferencia en CPU mediante ONNX Runtime, con dependencias declaradas: `onnxruntime`, `soundfile`, `numpy`, `misaki==0.9.4`, `jieba` y `pypinyin`.
-- Frontend de tokenizacion con vocabulario Kokoro v1.1 para convertir texto en `input_ids`.
-- Cobertura real de singlish (ingles de Singapur). El malayo y el mandarin se probaron de manera puntual con resultados comprensibles para un STT, pero no forman parte del entrenamiento ni de la evaluacion; no hay soporte de tamil.
-- No dispone de capacidades de razonamiento, tool calling, agentes, vision ni audio de entrada: es exclusivamente un modelo TTS.
+- Sintesis de voz femenina en singlish (ingles de Singapur) a 24 kHz en mono.
+- Control de velocidad de habla en tiempo de sintesis mediante el parametro `speed`.
+- Control de tono en semitonos mediante `pitch`.
+- Control de la variacion tonal mediante `range`.
+- Inferencia en CPU mediante ONNX Runtime, sin necesidad de GPU.
+- Entrada de texto en ingles de Singapur; soporte de lineas cortas en malayo y mandarin segun comprobaciones puntuales del autor (no entrenado ni evaluado para estos idiomas).
+- Utilidades adicionales de segmentacion y fonemas de mandarin en el entorno de ejecucion (misaki 0.9.4 y herramientas de fonemas de mandarin).
+- No se reportan capacidades de clonacion de voz en tiempo de ejecucion, tool calling ni razonamiento.
 
 ## Casos de uso
-- Atencion al cliente automatizada en Singapur: integrado en un sistema de respuesta de voz interactiva (IVR), el modelo puede leer confirmaciones, recordatorios y mensajes de estado en singlish natural con los controles de habla necesarios, ejecutandose en CPU.
-- Mensajes de recordatorio de citas y pagos: los ejemplos de la model card (confirmacion de cita a las tres y media, aviso de pago de 68 dolares con vencimiento el viernes) permiten construir un generador de avisos por voz para banca, salud o logistica.
-- Locuciones de transporte y avisos publicos: frases como el trayecto de autobus Bedok-Tampines en aproximadamente veinte minutos muestran su uso coherente en anuncios de estaciones, paradas o aplicaciones de movilidad.
-- Agentes conversacionales para mensajeria: con su portabilidad (9,3 MB, ONNX, CPU) se puede desplegar en dispositivos de bajo consumo o edge para respuesta de voz en aplicaciones de mensajeria comunitaria con registro singlish.
-- Prototipado y evaluacion de experiencias de voz: al no requerir GPU, permite a equipos de investigación comparar rapido registros y controles de prosodia (pitch, range, speed) antes de invertir en modelos mayores.
-- Automatizacion de avisos en aplicaciones moviles o call centers: al ejecutarse en CPU y pesar 9,3 MB, simplifica el empaquetado en entornos con recursos limitados y permite escalado horizontal sin GPUs.
+- Atencion al cliente automatizada en Singapur: el modelo puede leer respuestas de un bot en singlish con entonacion natural (control de tono y velocidad), ejecutandose en CPU en servidores de bajo coste sin GPU.
+- Anuncios y avisos institucionales: generacion de mensajes pregrabados con acento local (por ejemplo, recordatorios de pago o confirmaciones de cita como los ejemplos de la model card) para lineas telefonicas o altavoces.
+- Sistemas de megafonia en transporte publico: locuciones de trayectos y paradas (caso de la muestra "The bus from Bedok to Tampines...") en dispositivos embebidos con CPU y memoria reducida.
+- Integracion en aplicaciones moviles o de borde sin GPU: con un peso int8 de 9,3 MB y ONNX Runtime, el modelo cabe en dispositivos de baja memoria y puede embeberse en apps nativas.
+- Prototipado rapido de voces por linea de comandos: el flujo `python synth.py "texto" out.wav` permite generar audio en scripts de pruebas y pipelines de desarrollo sin infraestructura adicional.
+- Educacion y divulgacion en singlish: generacion de material de aprendizaje de la variante local del ingles con pronunciacion consistente para listas de vocabulario o dialogos.
+- Asistentes locales sin conexion: alertas y notificaciones habladas en entornos desconectados donde no hay conectividad para servicios TTS en la nube.
 
 ## Benchmarks y rendimiento
-La model card reporta evaluaciones sobre 120 lineas no usadas en entrenamiento (UTMOS22 de naturalidad en escala 1-5 y tasa de error de caracteres con reconocimiento del habla, mediana). No se comparan con modelos externos, sino con versiones anteriores del propio modelo y con audio clonado de entrenamiento.
 
-| Modelo / material | UTMOS22 (naturalidad, 1-5) | Error de caracteres STT (mediana) |
-|---|---|---|
-| Yvonne v0.2 (este modelo) | 3,38 | 0,08 |
-| Yvonne v0.1 | 3,27 | 0,09 |
-| Audio de entrenamiento clonado (56 de las lineas) | 3,86 | 0,05 |
+| Metrica | Yvonne v0.2 | Yvonne v0.1 | Audio de entrenamiento clonado (56 lineas) |
+|---|---|---|---|
+| UTMOS22 (naturalidad, 1-5) | 3,38 | 3,27 | 3,86 |
+| Error de caracteres por reconocimiento, mediana | 0,08 | 0,09 | 0,05 |
+
+Evaluado sobre 120 lineas no usadas en entrenamiento. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no aplica en CPU; el artefacto int8 ONNX ocupa 9,3 MB y la memoria depende del tiempo de ejecucion ONNX, no de GPUs de referencia.
-- GPU recomendadas: no se especifican; el modelo se declara ejecutable en CPU.
-- Consumer GPU: si cabe en cualquier GPU consumer, aunque no aporta ventaja frente a CPU.
-- Opciones de despliegue: ONNX Runtime (libreria declarada). No se documentan formatos alternativos (no GGUF). El repositorio expone ejemplos de uso mediante `python synth.py "texto" out.wav`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en CPU (no se indica requisito de VRAM).
+- GPU recomendadas: no requiere GPU; el autor indica explicitamente que funciona en CPU.
+- Compatibilidad con GPU de consumo: no relevante para el uso previsto.
+- Tamanos: el artefacto int8 ocupa 9,3 MB en disco.
+- Opciones de despliegue: ONNX Runtime (libreria `onnxruntime`), con utilidades `soundfile` y `numpy` para el manejo de audio, y `misaki==0.9.4` con herramientas de segmentacion y fonemas de mandarin para el frontend.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-No se dispone de datos de rendimiento ni de comparaciones publicadas con otros sistemas TTS (por ejemplo, voces singlish de servicios comerciales o modelos de la familia Kokoro) en la informacion proporcionada.
+No se han proporcionado modelos comparables en la informacion disponible. Como referencia interna de la propia familia, se incluye Yvonne v0.1:
 
-| Modelo | Parametros | Contexto/idiomas | Licencia | Disponibilidad en HF |
-|---|---|---|---|---|
-| kuih-tts-yvonne-singlish-9mb-v0.2 | no disponible (9,3 MB int8) | no aplica / en, ms | Apache-2.0 | si |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tamano | Formato | Idioma | UTMOS22 | Licencia |
+|---|---|---|---|---|---|
+| Yvonne v0.2 | 9,3 MB int8 | ONNX | Singlish (en), ms | 3,38 | Apache-2.0 |
+| Yvonne v0.1 | no disponible | ONNX | Singlish (en), ms | 3,27 | Apache-2.0 |
 
 ## Limitaciones y advertencias
-- Entrenado exclusivamente en singlish: el soporte de malayo y mandarin es anecdótico (pocas comprobaciones puntuales con STT, no entrenados ni evaluados) y no hay tamil.
-- Algunas expresiones coloquiales pueden sintetizarse de forma incorrecta (el autor cita "wah siao" como ejemplo).
-- Es un modelo TTS, no generativo de texto: no admite razonamiento, tool calling ni contexto largo; no aplican esos parametros.
-- No se documentan sesgos vocales o de registro; el riesgo de alucinacion se limita a la recepcion incorrecta de slang o terminos fuera del vocabulario Kokoro v1.1.
-- Licencia Apache-2.0 permite uso comercial y no comercial, con la condicion de respetar terminos y creditos del repositorio `suarify/kuih-tts` (ficheros `LICENSE` y `NOTICE`).
-- Calidad acustica inferior al audio de entrenamiento clonado (UTMOS22 3,38 frente a 3,86; error de caracteres 0,08 frente a 0,05), a tener en cuenta en produccion.
-- El modelo no tiene descargas ni likes registrados en la fecha de la ficha, por lo que no existe evidencia comunitaria de uso en produccion.
+- Entrenado exclusivamente en singlish: no esta disenado ni evaluado para otros idiomas o variantes del ingles.
+- Las lineas cortas en malayo y mandarin resultaron comprensibles en algunas comprobaciones puntuales de STT, pero no se entrenaron ni evaluaron formalmente para ellas.
+- No soporta tamil.
+- Algunas expresiones coloquiales pueden sintetizarse incorrectamente (el autor cita "wah siao" como ejemplo).
+- La naturalidad (UTMOS22 3,38) queda por debajo del audio de entrenamiento clonado (3,86), lo que refleja una brecha de calidad frente a la referencia.
+- No se documentan sesgos especificos del modelo en la informacion disponible.
+- Riesgo de alucinacion en TTS (Perturbaciones de pronunciacion o prosodia): no cuantificado en la informacion disponible.
+- Licencia Apache-2.0: uso comercial y no comercial permitido, salvo donde un licencia upstream declarada en el frontmatter del modelo aplique; los terminos completos y creditos estan en el repositorio GitHub de suarify/kuih-tts (LICENSE y NOTICE).
+- El modelo y sus salidas se proporcionan AS IS sin garantia de ningun tipo; Suarify no ofrece cobertura de responsabilidad por ningun uso.
+- El frente de model card no declara una licencia upstream distinta, pero conviene revisar NOTICE por dependencias de terceros (por ejemplo, misaki).
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/Suarify/kuih-tts-yvonne-singlish-9mb-v0.2
-- Repositorio GitHub del proyecto: https://github.com/suarify/kuih-tts
-- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yvonne-singlish-9mb-v0.2/resolve/main/samples/01.wav (y sucesivas 02.wav a 10.wav)
+- Hugging Face: https://huggingface.co/Suarify/kuih-tts-yvonne-singlish-9mb-v0.2
+- Repositorio GitHub: https://github.com/suarify/kuih-tts
+- Muestras de audio: https://huggingface.co/Suarify/kuih-tts-yvonne-singlish-9mb-v0.2/resolve/main/samples/01.wav (y sucesivas 02.wav a 10.wav en la misma carpeta)
+- Paper: no disponible
+- Blog: no disponible
+- Demo: no disponible

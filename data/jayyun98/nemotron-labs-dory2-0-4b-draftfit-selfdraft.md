@@ -1,113 +1,104 @@
 # jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft
 
 ## Resumen
+SelfDraft es un borrador (draft model) especializado para decodificación especulativa del modelo NVIDIA Nemotron-Labs Dory2.0 4B, materializado en GGUF y publicado por el usuario jayyun98. El modelo aplica una sola iteración de su bucle recurrente ("one-loop draft") para proponer bloques de tokens que después verifica el modelo BF16 original de dos iteraciones. En pruebas con llama.cpp sobre Apple Silicon (M5 Pro) reporta 2,24× de throughput de decodificación y 88,36 % de aceptación de propuestas, con coincidencia exacta de los 5.120 token IDs en cinco prompts de código.
 
-Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft es una variante experimental del modelo NVIDIA Nemotron Labs Dory2.0 4B publicada por el usuario de Hugging Face jayyun98. No es un modelo nuevo, sino una receta de decodificacion especulativa (SelfDraft, version J3) que combina una copia cuantizada Q4_K_M del modelo base como borrador y el GGUF BF16 original de NVIDIA en modo de dos bucles como verificador.
-
-El problema que aborda es la latencia de inferencia de los modelos de profundidad recurrente: Dory2.0 4B puede ejecutar varios bucles sobre la misma pila, lo que mejora la calidad pero reduce el throughput. La propuesta usa un clasificador de 45 parametros entrenado con 100.000 pasos de AdamW para decidir cuando detener el borrador y verificar con el modelo BF16, logrando 32,47 tok/s frente a 20,72 tok/s (1,57x) en un Apple M5 Pro con coincidencia exacta de los 2.304 token IDs de salida.
-
-Es relevante ahora porque demuestra que se puede acelerar la decodificacion de un modelo de razonamiento recurrente en hardware de consumo (Apple Silicon con Metal) sin cambiar los pesos verificados ni sacrificar fidelidad en decoding greedy, aunque el experimento es pequeno (36 prompts, 64 tokens de salida) y requiere un driver llama.cpp personalizado.
+Es relevante porque la decodificación especulativa se ha convertido en la palanca práctica para acelerar modelos de razonamiento recurrente sin alterar su salida, y este paquete incluye el borrador a la vez que un clasificador aprendido que decide cuándo detener la especulación. El repositorio pesa 5,1 GB e incluye guías de integración para vLLM, SGLang y llama.cpp, lo que permite desplegarlo sobre el GGUF BF16 original.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de profundidad recurrente (recurrent-depth), heredada de NVIDIA Nemotron Labs Dory2.0 4B; el paquete J3 anade un clasificador auxiliar de 45 parametros |
-| Parametros totales | 4.116.202.816 (segun metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE); el clasificador de parada anade 45 parametros |
+| Arquitectura | Transformer con profundidad recurrente (recurrent-depth); el borrador ejecuta un único bucle reutilizando 153 proyecciones precalculadas |
+| Parametros totales | 4.116.202.816 |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M para el borrador (`k1-q4km.gguf`, 2,69 GB); BF16 para el verificador (GGUF oficial de NVIDIA) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | OpenMDW 1.1 (`other`, `license_name: openmdw-1.1`) |
-| Formato de pesos | GGUF (borrador Q4_K_M y verificador BF16) |
+| Tipos de cuantizacion | GGUF Q4_0 (borrador, 2,43 GB) y Q4_K_M (borrador, 2,69 GB); modelo base BF16 |
+| Idiomas soportados | Ingles |
+| Licencia | openmdw-1.1 (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (llama.cpp, vLLM, SGLang) |
 
 ## Arquitectura y entrenamiento
+El borrador executa una sola iteración del bucle recurrente de Dory2.0 4B con pesos cuantizados. Como los ajustes del bucle son constantes, las 153 proyecciones asociadas se precalculan en tiempo de carga (`precompute.inc`), pero el estado recurrente se actualiza en cada paso. La verificación corre contra el modelo original BF16 de dos bucles, de modo que la distribución de salida no cambia cuando la verificación es exacta.
 
-El modelo base, NVIDIA Nemotron Labs Dory2.0 4B, emplea una arquitectura de profundidad recurrente: la misma pila de transformer se ejecuta reiteradamente, de modo que el numero de bucles funciona como un control implicito de computo por token. El experimento J3 explota esta propiedad para la decodificacion especulativa: un borrador Q4_K_M ejecuta un bucle para proponer tokens y el GGUF BF16 original ejecuta dos bucles para verificar.
-
-El clasificador de parada (45 parametros) se entreno durante 100.000 pasos de AdamW y J3 usa el checkpoint del paso 32.500, compartido con la version J2. La heuristica de parada detiene el borrador cuando el producto acumulado de las puntuaciones de acuerdo predichas cae por debajo de 0,70 o cuando la cadena alcanza 12 tokens. Tras un rechazo, el siguiente lote de verificacion reconstruye hasta 16 tokens ya confirmados de estado. Los datos de ajuste citados en la model card son `openai/gsm8k`, `sahil2801/CodeAlpaca-20k` y `tatsu-lab/alpaca`, empleados para construir prompts de evaluacion por dominio (matematicas, codigo y general) y para el entrenamiento del clasificador. No se detalla el numero de tokens de preentrenamiento del modelo base en la informacion disponible.
+Sobre esa mecánica se añade un clasificador aprendido de 45 parámetros (`calibrator.json`) que utiliza 14 características extraídas de los 16 logits superiores para estimar la probabilidad de que cada propuesta coincida con el modelo original. Cuando la estimación acumulada cae por debajo de un umbral (0,70 en el driver independiente), se dispara la verificación de dos bucles; en generación directa de código se detiene además antes de añadir un candidato por debajo de 0,50. El entrenamiento se asocia a los datasets openai/gsm8k, sahil2801/CodeAlpaca-20k y tatsu-lab/alpaca; el número de tokens de entrenamiento, la composición exacta del dataset y si hubo RLHF o DPO no están disponibles en la información proporcionada.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en ingles en modo conversacional.
-- Razonamiento con modo de pensamiento: los benchmarks incluyen 64 tokens de salida que cuentan el razonamiento.
-- Rendimiento destacado en matematicas (aceptacion de borrador del 87,87% en el dominio de math del benchmark J3).
-- Generacion de codigo (aceptacion del 82,59% en el dominio de codigo).
-- Decodificacion especulativa con verificacion exacta: los 2.304 token IDs de salida coinciden con el modelo de dos bucles en decoding greedy.
-- Ejecucion en Apple Silicon mediante Metal y un driver llama.cpp personalizado (`./j3`).
-- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Generación de código en Python, Rust, TypeScript, JavaScript y C++, evaluada con prompting de completado incondicional (greedy) en los benchmarks del autor.
+- Decodificación especulativa autosuficiente: propone bloques de tokens y gestiona los umbrales de parada en función de la confianza estimada.
+- Modo "thinking" activado mediante la plantilla de chat por defecto, con salidas que pueden incluir planificación extensa; en ese modo se obtuvieron coincidencias exactas frente al modelo original en 2.048 tokens.
+- Integración con llama.cpp, vLLM y SGLang fruto de los adaptadores incluidos.
+- Compatibilidad con endpoints y conversaciones multi-turno a través de la plataforma del Hub.
+- No dispone de capacidades de visión, audio ni tool calling documentadas en la información disponible.
 
 ## Casos de uso
-
-- Aceleracion de inferencia local en Mac con Apple Silicon: usar el borrador Q4_K_M y el verificador BF16 con el driver `./j3` para pasar de 20,72 a 32,47 tok/s en generacion de 64 tokens con decoding greedy, manteniendo identicos los token IDs de salida.
-- Generacion de codigo asistida en local: el dominio de codigo alcanza 31,63 tok/s frente a 20,83 tok/s (1,52x) con 4,61 tokens aceptados por ronda, adecuado para autocompletado interactivo en un Mac con 12 GB libres para los dos GGUF y la compilacion.
-- Razonamiento matematico offline: el dominio de math logra 38,22 tok/s (1,87x) y un 87,87% de aceptacion, util para resolver problemas de tipo GSM8K en entornos sin GPU dedicada.
-- Evaluacion y experimentacion en decodificacion especulativa: el repositorio incluye `results/j3-benchmark.json`, `results/j3-repeat.json` y `results/j3-ablation.json` para reproducir y comparar configuraciones de borrador y verificador.
-- Prototipado de drivers llama.cpp personalizados: el codigo `j3.cpp`, el cuantizador `quant.cpp` y la receta `recipe-j3.json` sirven como base para integrar SelfDraft en pipelines propios de llama.cpp.
-- Investigacion sobre modelos de profundidad recurrente: permite medir el efecto del numero de bucles (uno para borrador, dos para verificador) sobre throughput y aceptacion sin modificar los pesos verificados.
-- Reproduccion de resultados con `prepare.py`, `build.sh` y `summary.py`: util para validar en un M5 Pro los tiempos de primera token (145 ms en dos bucles frente a 250 ms con SelfDraft) y decidir si la ganancia de decodificacion compensa respuestas muy cortas.
+- Aceleración de servidores vLLM o SGLang: el paquete incluye un adaptador que gestiona la especulación dentro del servidor (`engines/serve.sh`), de forma que se obtiene mayor throughput de código en producción sin modificar las salidas respecto al modelo BF16.
+- Despliegue local en Apple Silicon con llama.cpp: el borrador Q4_0 de 2,43 GB reduce el coste de decodificación en macOS con Metal, reportando 2,24× de throughput agregado sobre cinco tareas de código.
+- Asistentes de completado de código en IDE o CI: la coincidencia exacta de los token IDs y la alta tasa de aceptación (88,36 %) permiten integrarlo en pipelines de generación de código manteniendo la fidelidad del modelo base.
+- Investigación en decodificación especulativa: el repositorio incluye datos de entrenamiento del clasificador (`results/training.json`), curvas y procedimientos (`METHOD.md`) que permiten reproducir y diagnosticar el comportamiento del esquema a una sola iteración.
+- Evaluación de cotas de latencia por tarea: dispone de resultados por prompt (Python, Rust, TypeScript, JavaScript y C++) con throughput, ratio de aceptación y repetitividad de n-gramas, lo que facilita estimar el rendimiento antes de integrar el borrador.
+- Ajuste del propio mecanismo de especulación: el clasificador permite investigar umbrales de parada, y el autor documenta la sustitución de proyecciones y reutilizaciones de proyecciones como variable a optimizar en otras cargas.
 
 ## Benchmarks y rendimiento
+**Modo thinking desactivado (llama.cpp, M5 Pro, greedy, 1.024 tokens por prompt, borrador Q4_0):**
 
-Los datos provienen de una pasada emparejada en Metal con 36 prompts repartidos a partes iguales entre tres dominios, decoding greedy y 64 tokens de salida incluido el razonamiento; las velocidades excluyen el procesamiento del prompt.
-
-| Dominio | Dos bucles (tok/s) | SelfDraft J3 (tok/s) | Velocidad relativa | Aceptados / ronda | Aceptacion |
+| Prompt | Original 2 bucles (tok/s) | SelfDraft (tok/s) | Ratio | Aceptados por ronda | Aceptación |
 |---|---:|---:|---:|---:|---:|
-| Math | 20,41 | 38,22 | 1,87x | 7,17 | 87,87% |
-| Code | 20,83 | 31,63 | 1,52x | 4,61 | 82,59% |
-| General | 20,92 | 28,89 | 1,38x | 3,89 | 76,00% |
-| Todos | 20,72 | 32,47 | 1,57x | 4,94 | 82,06% |
+| Python parser | 8,19 | 19,61 | 2,39× | 7,46 | 89,14 % |
+| Rust event bus | 14,22 | 34,52 | 2,43× | 10,38 | 97,49 % |
+| TypeScript validation | 7,01 | 17,86 | 2,55× | 7,61 | 95,06 % |
+| JavaScript CSV parser | 20,26 | 36,90 | 1,82× | 4,12 | 83,15 % |
+| C++ path finder | 20,65 | 33,37 | 1,62× | 3,85 | 78,02 % |
+| **Agregado (5 tareas)** | **11,55** | **25,90** | **2,24×** | **5,91** | **88,36 %** |
+| Subconjunto menos repetitivo | 13,65 | 27,76 | 2,03× | 4,77 | 83,39 % |
 
-Incluyendo el procesamiento del prompt, el throughput pasa de 20,09 a 29,21 tok/s (1,45x) y el tiempo medio hasta el primer token sube de 145 a 250 ms. En un conjunto separado de seis prompts ejecutados tres veces se midio 35,44 frente a 20,54 tok/s (1,73x) con 5,19 tokens de borrador aceptados por ronda y coincidencia de los 1.152 token IDs.
+**Modo thinking activado (Q4_K_M, 2.048 tokens):**
+
+| Prompt | Original 2 bucles (tok/s) | SelfDraft (tok/s) | Ratio | Aceptados por ronda | Aceptación | Salidas exactas |
+|---|---:|---:|---:|---:|---:|---:|
+| Python | 8,32 | 27,93 | 3,36× | 3,06 | 80,08 % | 1/1 |
+| Rust | 13,97 | 9,76 | 0,70× | 2,74 | 80,91 % | 1/1 |
+| **Agregado** | **10,43** | **14,47** | **1,39×** | **2,89** | **80,49 %** | **2/2** |
+
+Notas del autor: el verificador aceptó 4.379 de 4.956 propuestas en 741 rondas en modo sin thinking, y 1.522 de 1.891 en 526 rondas con thinking. La tarea Rust con thinking empeoró el rendimiento (0,70×) y provocó la repetición de 398 tokens tras una decisión ajustada; ese prompt se utilizó para diagnosticar el empate, no era un hold-out. Los resultados mostrados no incluyen puntuaciones tipo MMLU, GSM8K o HumanEval.
 
 ## Requisitos de hardware
-
-- Espacio en disco: aproximadamente 12 GB libres para ambos GGUF (borrador Q4_K_M de 2,69 GB mas verificador BF16) y la compilacion; el tamano del repo es de 2,7 GB.
-- Hardware validado: Apple M5 Pro con Metal; el autor cita Apple Silicon y llama.cpp como objetivo del experimento.
-- VRAM/RAM estimada: no disponible de forma explicita; la model card indica que ambos contextos permanecen en memoria, lo que implica mantener cargados los dos modelos simultaneamente.
-- GPU recomendadas: no disponible; solo se han publicado mediciones en Apple Silicon.
-- Despliegue: driver llama.cpp personalizado (`j3.cpp`) compilado con CMake, Xcode Command Line Tools y Python 3.11+; el archivo JSON del clasificador no puede pasarse a `llama-server -md`, y ejecutar el GGUF solo no activa J3.
-- Latencia: tiempo hasta el primer token medio de 250 ms con SelfDraft frente a 145 ms en dos bucles; el autor advierte que en respuestas muy cortas el coste de procesar el prompt en ambos modelos puede superar la ganancia de decodificacion.
-- Throughput: 32,47 tok/s (excluyendo prompt) y 29,21 tok/s (incluyendo prompt) en el benchmark de 36 prompts.
+- VRAM estimada: no disponible de forma directa en la información; en conjunto, el paquete de borrador ocupa 2,43 GB (Q4_0) o 2,69 GB (Q4_K_M) y el modelo base BF16 GGUF suma el resto hasta los 5,1 GB del repositorio.
+- GPU recomendadas: CUDA para vLLM y SGLang en Linux, y Apple Silicon (Metal) para llama.cpp en macOS. Los datos reportados corresponden a un M5 Pro.
+- Cabe en GPU de consumo: sí, el borrador GGUF Q4 (2,4–2,7 GB) cabe en GPUs de 8 GB junto al modelo base BF16 si se dispone de VRAM suficiente para ambas piezas (no se especifica desglose exacto).
+- Opciones de despliegue: llama.cpp (thinking off/on), vLLM, SGLang, y servidores mediante `engines/serve.sh`.
+- Latencia y throughput: 25,90 tok/s agregados frente a 11,55 tok/s del modelo original sin thinking; 14,47 tok/s frente a 10,43 tok/s con thinking. La latencia individual por prompt no se publica.
 
 ## Comparativa con modelos similares
+No se han publicado comparativas frente a otros borradores especulativos en la información disponible. Como referencia, el propio modelo base NVIDIA Nemotron-Labs Dory2.0-4B-GGUF sirve de contraparte sin borrador:
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft (J3) | 4.116.202.816 (mas clasificador de 45 parametros) | No disponible | 32,47 tok/s frente a 20,72 tok/s (1,57x) en M5 Pro | OpenMDW 1.1 | GGUF Q4_K_M en Hugging Face; driver propio |
-| NVIDIA Nemotron Labs Dory2.0 4B GGUF (BF16, modelo base) | 4.116.202.816 (segun metadatos del modelo derivado) | No disponible | 20,72 tok/s en dos bucles en el mismo benchmark | No disponible en la informacion | GGUF BF16 oficial de NVIDIA en Hugging Face |
-| Draftfit SelfDraft J2 (version anterior, borrador BF16) | Mismo base | No disponible | 0,93x respecto a su linea base emparejada, con 5,56 tokens aceptados por ronda | OpenMDW 1.1 (mismo repositorio) | Revision anterior en el mismo repositorio de Hugging Face |
-
-No se dispone de datos sobre otras alternativas comparables de decodificacion especulativa en la informacion proporcionada.
+| Modelo | Enfoque | Throughput (5 tareas, tok/s) | Aceptación | Licencia | Plataformas |
+|---|---|---:|---:|---|---|
+| Nemotron Dory2.0 4B (2 bucles) | Inferencia estándar | 11,55 (sin thinking) | — | No disponible en la información | llama.cpp, GGUF |
+| Dory2.0 4B SelfDraft | 1 bucle + verificación BF16 | 25,90 (sin thinking) | 88,36 % | openmdw-1.1 | llama.cpp, vLLM, SGLang |
 
 ## Limitaciones y advertencias
-
-- Modelo experimental: el propio repositorio lo etiqueta como `experimental`; no hay garantia de estabilidad del driver ni de soporte a largo plazo.
-- Evaluacion reducida: 36 prompts y 64 tokens de salida, decoding greedy; el autor senala que no son evaluaciones de respuestas completas ni de muestreo, y que las repeticiones se hicieron sobre prefijos cortos en un solo Mac.
-- El tiempo hasta el primer token empeora (145 ms a 250 ms) porque ambos modelos procesan el prompt; en respuestas muy cortas el resultado neto puede ser peor.
-- Restriccion de despliegue: el clasificador `calibrator.json` no funciona con `llama-server -md`; se necesita el driver `./j3` compilado desde el repositorio Draftfit.
-- El GGUF cuantizado por si solo no activa J3; la aceleracion depende del driver que fija un bucle para el borrador y dos para el verificador.
-- Solo ingles (`en`); sin datos de contexto maximo ni de comportamiento multilingue.
-- No hay documentacion sobre sesgos, tasa de alucinacion ni evaluaciones de seguridad en la informacion disponible.
-- Licencia OpenMDW 1.1: debe revisarse el texto completo en openmdw.ai para confirmar condiciones de uso comercial y obligaciones de atribucion del modelo base de NVIDIA.
-- Verificador BF16: el despliegue mantiene dos pesos en memoria, lo que limita el uso en equipos con menos de aproximadamente 12 GB libres para archivos y compilacion.
+- Es un modelo "experimental": su propósito es servir de borrador bajo verificación, no de generación autónoma sin el modelo base.
+- Solo soporta inglés.
+- El rendimiento puede degradarse hasta 0,70× cuando el modo thinking produce salidas con planificación extensa y repetitiva, como ocurrió en la tarea Rust.
+- La aceptación de propuestas está fuertemente influida por la repetitividad de la salida: las cinco tareas incluyen prompts que generan mucho texto repetido y los datos de 2,24× no representan, según el autor, cargas limpias (para el subconjunto menos repetitivo es 2,03×).
+- La licencia openmdw-1.1, etiquetada como "other", impone condiciones adicionales que deben revisarse antes de un uso comercial.
+- Los prompts evaluados no fueron hold-out; el autor señala que ninguno se reservó para validación.
+- No se documentan sesgos ni riesgos de alucinación específicos más allá de los inherentes al modelo base NVIDIA.
+- Requiere descargar y servir dos componentes (modelo base BF16 + borrador) y un adaptador por motor, lo que complica la operación frente a un único checkpoint GGUF.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft
-- Borrador Q4_K_M (GGUF, 2,69 GB): https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/resolve/main/k1-q4km.gguf
-- Modelo base NVIDIA NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
-- Revision BF16 del modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF/tree/a08b6fd522cfca5b2a5d63cb075073da944125c9
-- Proyecto Draftfit en GitHub: https://github.com/JayYun98/Draftfit
-- Clasificador (calibrator.json): https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/calibrator.json
-- Version J2 en el repositorio: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/tree/7e47373ebb909c7e899e8438de307afb8b1f26f5
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Resultados por prompt: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/results/j3-benchmark.json
-- Ejecuciones repetidas: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/results/j3-repeat.json
-- Ablaciones: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/results/j3-ablation.json
-- Metodo: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/METHOD.md
-- Codigo del driver: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/j3.cpp
-- Cuantizador: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/quant.cpp
-- Receta de cuantizacion: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/recipe-j3.json
+- Repositorio en Hugging Face: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF
+- Modelo base (revisión): https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF/tree/a08b6fd522cfca5b2a5d63cb075073da944125c9
+- Licencia: https://openmdw.ai/license/1-1/
+- Guía de motores (vLLM/SGLang): https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/ENGINES.md
+- Guía de generación directa (llama.cpp): https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/DIRECT.md
+- Método y límites: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/METHOD.md
+- Puntuaciones combinadas: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/results/combined.json
+- Tres primeras tareas: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/results/direct.json
+- Dos tareas adicionales: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/results/additional.json
+- Repetición del prompt Python: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/results/direct-repeat.json
+- Resumen del modo thinking: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/results/coding.json
 - Curva de entrenamiento: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/results/training.json
-- Resultados previos BF16: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/blob/main/results/benchmark.json
+- Borrador Q4_0: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/resolve/main/k1-q40.gguf
+- Borrador Q4_K_M: https://huggingface.co/jayyun98/Nemotron-Labs-Dory2.0-4B-Draftfit-SelfDraft/resolve/main/k1-q4km.gguf

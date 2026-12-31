@@ -2,101 +2,94 @@
 
 ## Resumen
 
-Sentinel-214M-RGLL-Clean-Instruct es un modelo de lenguaje pequeno (SLM) de 213,9 millones de parametros desarrollado por Sentovara. Parte del modelo base Sentinel-214M-Base y se ha afinado mediante RGLL (Retention-Gated Learning Loops), un metodo de aprendizaje continuo disenado para mejorar capacidades concretas sin provocar olvido catastrofico del conocimiento previo. Usa la arquitectura Qwen3, se carga con la libreria estandar `transformers` y dispone de una ventana de contexto de 2.048 tokens con tokenizador propio.
+Sentinel-214M-RGLL-Clean-Instruct es un modelo de generacion de texto de 213,9 millones de parametros desarrollado por Sentovara, afinado a partir de Sentinel-214M-Base. Sigue la arquitectura Qwen3 (carga con `transformers` estandar) e incorpora tokenizador propio, con una ventana de contexto de 2.048 tokens. Su proposito es servir como modelo pequeno ("small language model") entrenado desde cero, orientado a conversacion de un solo turno.
 
-El modelo esta orientado a generacion de texto conversacional de un solo turno en ingles. Su relevancia radica en que demuestra que un modelo de ~214M de parametros puede mejorar de forma sustancial en tareas de razonamiento y matematicas basicas cuando se afina con un metodo de aprendizaje continuo que protege el rendimiento previo: en la evaluacion zero-shot con lm-evaluation-harness 0.4.13, el indice agregado pasa de 30,9 (Sentinel-214M-Instruct) a 43,6 (este modelo). Todo el entrenamiento se realizo sin usar ninguna pregunta de los conjuntos de test como material de practica.
+Su interes principal reside en el metodo de entrenamiento: RGLL (Retention-Gated Learning Loops), una tecnica de aprendizaje continuo disenada por Jonathan Harriss para mejorar capacidades concretas sin provocar olvido catastrofico del conocimiento ya adquirido. El autor reporta mejoras notables frente a Sentinel-214M-Instruct en tareas como ARC-Challenge (+31,4%) y ArithMark-3 (+71,0%) sin emplear preguntas de esos tests como material de practica.
 
-Se distribuye bajo licencia CC-BY-4.0, en safetensors y en dos builds GGUF (BF16 y Q8_0), lo que facilita su despliegue en entornos de bajos recursos y en inferencia local.
+El modelo es relevante para quienes investigan entrenamiento eficiente de modelos pequenos con aprendizaje continuo, y para desarrolladores que necesitan un modelo de ~214M parametros, ligero y desplegable en hardware muy modesto, con licencia permisiva CC-BY-4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3 |
+| Arquitectura | Qwen3 (transformer denso), tokenizador propio |
 | Parametros totales | 213.945.344 (~213,9M) |
-| Parametros activos | No aplica (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | GGUF BF16 y Q8_0 (publicados); cuantizaciones adicionales de llama.cpp no disponibles |
+| Tipos de cuantizacion | BF16, Q8_0 (GGUF); safetensors en precision nativa |
 | Idiomas soportados | Ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (model.safetensors) y GGUF (BF16, Q8_0) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura Qwen3, un transformer denso, con tokenizador propio disenado por Sentovara. Comparte diseno y tokenizador con Sentinel-214M-Base, del que deriva. Es un modelo "from scratch": no parte de pesos preentrenados de terceros, sino de un entrenamiento propio desde cero.
+Sentinel-214M-RGLL-Clean-Instruct emplea la arquitectura Qwen3 en configuracion densa de 213,9M de parametros, con el mismo diseno y tokenizador que Sentinel-214M-Base, del que deriva por finetune. La longitud maxima de contexto es de 2.048 tokens.
 
-El entrenamiento tiene dos fases diferenciadas. Primero, un entrenamiento dirigido con RGLL (Retention-Gated Learning Loops), una tecnica de aprendizaje continuo que entrena una habilidad cada vez sobre datasets externos, matematicas generadas por el propio autor y lecciones redactadas por un modelo profesor. RGLL actua como puerta de retencion para evitar que el ajuste en una habilidad degrade las ya aprendidas, mitigando el olvido catastrofico. En esta fase no se utilizo ninguna pregunta de HellaSwag, ARC, PIQA ni ArithMark como material de practica. Despues se aplico la misma etapa instruct que en Sentinel-214M-Instruct. El metodo RGLL fue creado por Jonathan Harriss, que superviso todas las decisiones del modelo, con ejecucion a cargo de Claude (Anthropic).
+El entrenamiento combina dos fases. Primero se aplica RGLL (Retention-Gated Learning Loops) de forma dirigida, una habilidad cada vez, usando datasets externos, matematicas generadas por el propio proyecto y lecciones redactadas por un modelo profesor. El autor afirma que no se utilizo ninguna pregunta de HellaSwag, ARC, PIQA ni ArithMark como material de practica. Despues se aplica el mismo estadio instruct que en Sentinel-214M-Instruct. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles en modo conversacional de un solo turno (una pregunta, una respuesta).
-- Razonamiento comun y sentido comun basico (evaluado en HellaSwag y PIQA).
-- Razonamiento cientifico y escolar de nivel elemental (ARC-Easy y ARC-Challenge).
-- Aritmetica y matematicas basicas (ArithMark-3).
-- Mejora notable en tareas de razonamiento respecto a Sentinel-214M-Instruct (+18,9% en ARC-Easy, +31,4% en ARC-Challenge, +71,0% en ArithMark-3).
-- No dispone, segun la informacion disponible, de soporte documentado de tool calling, function calling, modo agente, razonamiento multi-paso, vision ni audio.
-- Capacidad multilingue limitada al ingles.
-- No se menciona modo de razonamiento explicito ni etiquetas think en la model card.
+- Generacion de texto conversacional en ingles, disenada para un unico turno (una pregunta, una respuesta).
+- Razonamiento basico y respuesta a preguntas de sentido comun y ciencia (evaluado en HellaSwag, ARC-Easy y ARC-Challenge).
+- Aritmetica y matematicas elementales, con mejoras destacadas en ArithMark-3 respecto al modelo base de la saga.
+- Inferencia fisica basica (evaluado en PIQA).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles.
+- Modos especiales (thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local de bajo coste: con 213,9M de parametros y builds GGUF Q8_0, puede ejecutarse en CPU o en GPUs de consumo para responder consultas simples de un turno en ingles sin depender de la nube.
-- Prototipado rapido de pipelines de generacion de texto: al cargarse con `transformers` estandar y ser compatible con text-generation-inference y endpoints, sirve como modelo de prueba en entornos de desarrollo antes de escalar a modelos mayores.
-- Experimentacion en aprendizaje continuo: es un caso de estudio reproducible para investigadores que quieran evaluar RGLL y comparar el efecto del ajuste dirigido frente a Sentinel-214M-Instruct.
-- Educacion y tutoria basica en ingles: su mejora en ARC y ArithMark-3 lo hace adecuado para responder preguntas escolares sencillas de ciencias y aritmetica en aplicaciones de refuerzo educativo.
-- Evaluacion comparativa de SLMs: util como linea base de ~214M de parametros en benchmarks de razonamiento (HellaSwag, ARC, PIQA) para medir el impacto de tecnicas de entrenamiento.
-- Despliegue en dispositivos con recursos muy limitados: los GGUF BF16 y Q8_0 permiten inferencia offline en equipos sin GPU dedicada, con un consumo de memoria reducido.
-- Generacion de respuestas cortas en pipelines de clasificacion o etiquetado asistido: dada su ventana de 2.048 tokens, es apto para tareas de entrada-salida acotada.
+- Clasificacion y respuesta a preguntas en ingles de baja carga: con 213,9M de parametros y 2.048 tokens de contexto, cabe en CPUs o GPUs integradas y responde a preguntas cortas de dificultad moderada, como demuestran sus resultados en ARC-Easy (70,5).
+- Evaluacion academica de tecnicas de aprendizaje continuo: sirve como referencia reproducible para comparar metodos que mitigan el olvido catastrofico frente al modelo Sentinel-214M-Instruct.
+- Generacion de respuestas cortas en aplicaciones embebidas: su tamano permite integrarlo en dispositivos con memoria limitada para tareas de conversacion de un solo turno.
+- Prototipado rapido de pipelines con `transformers` y TGI: al usar la arquitectura Qwen3 y exportarse a GGUF, se puede desplegar en llama.cpp o entornos compatibles con text-generation-inference.
+- Tareas de aritmetica sencilla dentro de flujos automatizados (por ejemplo, verificacion de operaciones) aprovechando la mejora del 71,0% en ArithMark-3 respecto a la variante anterior.
+- Investigacion comparativa de modelos pequenos: util como linea base en benchmarks de razonamiento de modelos por debajo de 300M de parametros.
 
 ## Benchmarks y rendimiento
 
-Evaluacion zero-shot con lm-evaluation-harness 0.4.13, precision normalizada:
+Precision zero-shot normalizada, lm-evaluation-harness 0.4.13:
 
-| Metrica | Sentinel-214M-RGLL-Clean-Instruct | Sentinel-214M-Instruct | Variacion |
-|---|---|---|---|
-| HellaSwag | 46,1 | 45,5 | +1,4% |
-| ARC-Easy | 70,5 | 59,3 | +18,9% |
-| ARC-Challenge | 43,2 | 32,9 | +31,4% |
-| PIQA | 70,1 | 69,9 | +0,2% |
-| ArithMark-3 | 77,8 | 45,5 | +71,0% |
-| Index (formula Open_SLM_Leaderboard, ejecucion propia) | 43,6 | 30,9 | +41,3% |
+| Modelo | HellaSwag | ARC-Easy | ARC-Challenge | PIQA | ArithMark-3 | Indice |
+|---|---|---|---|---|---|---|
+| Sentinel-214M-RGLL-Clean-Instruct | 46.1 | 70.5 | 43.2 | 70.1 | 77.8 | 43.6 |
+| Sentinel-214M-Instruct | 45.5 | 59.3 | 32.9 | 69.9 | 45.5 | 30.9 |
+| Cambio | +1.4% | +18.9% | +31.4% | +0.2% | +71.0% | +41.3% |
 
-El indice se calcula con la formula de Open_SLM_Leaderboard en una ejecucion propia del autor; el modelo no ha sido enviado a la leaderboard. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
+El indice emplea la formula de Open_SLM_Leaderboard con ArithMark-3, con ejecucion propia del autor. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4 GB en FP16/BF16 para los 213,9M de parametros (sin contar overhead del runtime); en GGUF Q8_0 el peso de los pesos ronda los 0,22 GB, con overhead adicional de contexto y runtime.
-- GPU recomendadas: no se especifican en la informacion disponible. Por tamano, cualquier GPU con al menos 1-2 GB de VRAM es suficiente; modelos como RTX 3060, RTX 4090, A100 o H100 ejecutarian el modelo sobradamente.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna, e incluso en CPU razonablemente rapida con los builds GGUF.
-- Opciones de despliegue: `transformers`, llama.cpp (via los GGUF BF16 y Q8_0), text-generation-inference (etiqueta text-generation-inference en el Hub) y endpoints compatibles. No se menciona soporte especifico de vLLM u Ollama.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en BF16, aproximadamente 0,43 GB solo de pesos (213,9M x 2 bytes), mas memoria de activaciones y cache KV; en Q8_0, aproximadamente 0,21 GB de pesos.
+- GPU recomendadas: cualquier GPU consumer es sobrada; el modelo es adecuado incluso para CPU y GPUs integradas. No se dispone de datos especificos de A100, H100 o RTX 4090.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU actual (GTX 1060, RTX 3060, RTX 4090) y en muchas CPUs con GGUF.
+- Opciones de despliegue: `transformers`, llama.cpp (via GGUF), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`) y cualquier entorno compatible con endpoints.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Rendimiento disponible |
+| Modelo | Parametros | Contexto | Licencia | Indice / rendimiento | Disponibilidad |
 |---|---|---|---|---|---|
-| Sentinel-214M-RGLL-Clean-Instruct | 213,9M | 2.048 | CC-BY-4.0 | Ingles | Index 43,6 (benchmarks del autor) |
-| Sentinel-214M-Instruct | ~213,9M (misma familia) | 2.048 | CC-BY-4.0 (segun familia) | Ingles | Index 30,9 (benchmarks del autor) |
-| Sentinel-214M-Base | ~213,9M (modelo base) | 2.048 | CC-BY-4.0 (segun familia) | Ingles | No disponible |
-| Otros SLM equivalentes (~200M-500M) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Sentinel-214M-RGLL-Clean-Instruct | 213,9M | 2.048 | CC-BY-4.0 | Indice 43,6 | Hugging Face (safetensors, GGUF) |
+| Sentinel-214M-Instruct | ~213,9M | 2.048 | CC-BY-4.0 | Indice 30,9 | Hugging Face |
+| Sentinel-214M-Base | ~213,9M | 2.048 | CC-BY-4.0 | No disponible | Hugging Face |
 
-La unica comparativa directa disponible en la informacion es con los modelos de la misma familia Sentinel-214M. No se proporcionan datos de modelos de terceros de tamano comparable.
+No se dispone de datos comparativos con modelos de otros autores de tamano y tarea equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible, pero al ser un modelo entrenado desde cero sobre datos propios y datasets externos, puede heredar sesgos de esos corpus.
-- Riesgo de alulcinacion: presente, como en cualquier SLM de ~214M de parametros; su fiabilidad factual es limitada y no debe usarse para tareas que requieran precision factual critica.
-- Idioma: solo soporta ingles. No hay garantia de comportamiento en castellano u otros idiomas.
-- Contexto muy corto: 2.048 tokens, lo que limita conversaciones multi-turno largas, documentos extensos y razonamiento multi-paso.
-- Uso conversacional: solo disena para chat de un solo turno (una pregunta, una respuesta); no hay soporte documentado de tool calling, agentes ni integracion con funciones externas.
-- Licencia: CC-BY-4.0 permite uso comercial, pero exige atribucion al autor; revisar las condiciones de atribucion antes de redistribuir o integrar en productos.
-- Advertencia de evaluacion: los resultados del indice son de una ejecucion propia del autor y el modelo no ha sido validado en la Open_SLM_Leaderboard; tomar los numeros con la cautela de una evaluacion no auditada externamente.
-- Estado del proyecto: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un modelo muy reciente y de un proyecto independiente, sin ecosistema de comunidad establecido.
-- Enlace de busqueda web: el resultado de busqueda proporcionado (Babylist, "How to Wash Cloth Diapers") no guarda relacion con el modelo y se descarta como fuente.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Contexto limitado a 2.048 tokens, suficiente para preguntas cortas pero no para conversaciones largas ni documentos extensos.
+- Disenado para chat de un unico turno; no hay garantia de coherencia multi-turno ni soporte de agentes.
+- Riesgo de alucinacion propio de un modelo de 213,9M de parametros con entrenamiento limitado; la precision en ARC-Challenge (43,2) indica margen de mejora en razonamiento complejo.
+- La licencia CC-BY-4.0 permite uso comercial, pero exige atribucion y no garantiza ausencia de sesgos en los datos de entrenamiento, que no se detallan.
+- El autor indica que el modelo fue ejecutado por Claude (Anthropic) bajo las decisiones de Jonathan Harriss; conviene revisar la documentacion de credito para atribucion correcta.
+- No se detallan composicion del dataset ni proceso de alineacion; el autor afirma que no se incluyeron preguntas de los benchmarks como practica, pero no hay verificacion independiente publica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sentovara/Sentinel-214M-RGLL-Clean-Instruct
 - Modelo base: https://huggingface.co/Sentovara/Sentinel-214M-Base
-- Modelo de referencia de la etapa instruct: https://huggingface.co/Sentovara/Sentinel-214M-Instruct
-- Paper de RGLL, blog del autor, repositorio de codigo o demo: no disponibles en la informacion proporcionada.
+- Variante instruct previa: https://huggingface.co/Sentovara/Sentinel-214M-Instruct
+- GGUFs incluidos en el repositorio: `Sentinel-214M-RGLL-Clean-Instruct-BF16.gguf` y `Sentinel-214M-RGLL-Clean-Instruct-Q8_0.gguf`

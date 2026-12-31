@@ -1,83 +1,83 @@
 # shebxyd/Kaze-4.7B-A530M-MIT-Repaired-GGUF
 
 ## Resumen
-Kaze-4.7B-A530M-MIT-Repaired-GGUF es el paquete de cuantizaciones GGUF del modelo base shebxyd/Kaze-4.7B-A530M-MIT-Repaired, publicado por el usuario shebxyd bajo licencia MIT. Se trata de un modelo conversacional bilingüe español-inglés construido sobre la arquitectura `qwen2_moe` de tipo Mixture of Experts, con un total declarado de 4,7B de parámetros y 530M activos por token según el nombre del repositorio (dato recuento no verificado por la plataforma). El repositorio ofrece 20 cuantizaciones GGUF más un fichero de calibración `imatrix`, con tamaños desde 1,00 GB (IQ1_M) hasta 8,87 GB (BF16/F16).
+Kaze-4.7B-A530M-MIT-Repaired-GGUF es la version cuantizada en formato GGUF de un modelo de lenguaje derivado de la arquitectura sparse mixture-of-experts Qwen2 (`qwen2_moe`) y destilado mediante SeqKD (sequence-level knowledge distillation) sobre Qwen2.5-14B-Instruct. Lo publica el usuario shebxyd bajo licencia MIT, con soporte para llama.cpp y endpoints compatibles. El modelo base declarado es shebxyd/Kaze-4.7B-A530M-MIT-Repaired.
 
-El valor principal del repositorio es de despliegue: todas las cuantizaciones incluyen `output.weight` explícito, requisito que el cargador `qwen2moe` de `llama.cpp` necesita para cargar el modelo sin errores, y están calibradas con el fichero `kaze-imatrix.dat` (24,2 MB). Esto lo hace directamente utilizable en entornos de inferencia local y en el borde, donde un MoE de 530M de parámetros activos permite un coste por token acotado frente a un transformer denso equivalente.
+El repositorio publica 20 cuantizaciones GGUF acompañadas de un fichero `kaze-imatrix.dat` con `output.weight` explicito para llama.cpp, lo que facilita despliegues en CPU y GPU con distintos niveles de precision. El nombre indica una configuracion MoE de 4.7B parametros totales y 530M parametros activos por token, aunque el recuento de parametros esta sin verificar por el autor.
 
-El repositorio ocupa 64,7 GB en total para un modelo de 4,7B, un exceso que corresponde a la suma de las 20 cuantizaciones más la copia en BF16 y F16, no al tamaño de una única descarga. No hay datos de evaluación ni de descargas publicados en la ficha del modelo.
+Su relevancia para desarrolladores e investigadores radica en su licencia MIT (permisiva para uso comercial) y en su compatibilidad con llama.cpp y Ollama, lo que permite inferencia con un coste computacional muy bajo (530M parametros activos) manteniendo una calidad derivada de la destilacion de un modelo de 14B.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts basada en `qwen2_moe` |
-| Parametros totales | 4,7B (según el nombre del repositorio; recuento no verificado) |
-| Parametros activos | 530M (según el nombre del repositorio; recuento no verificado) |
+| Arquitectura | Qwen2 MoE (sparse mixture-of-experts, `qwen2_moe`); informacion adicional no disponible |
+| Parametros totales | 4.7B (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | 530M (segun el nombre del modelo; recuento sin verificar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, F16, IQ1_M, IQ2_M, IQ2_XXS, IQ3_M, IQ3_XS, IQ4_NL, IQ4_XS, Q2_K, Q3_K_L, Q3_K_M, Q3_K_S, Q4_0, Q4_K_M, Q4_K_S, Q5_K_M, Q5_K_S, Q6_K, Q8_0; más fichero imatrix `kaze-imatrix.dat` (24,2 MB) |
+| Tipos de cuantizacion | 20 cuantizaciones GGUF (detalle de precisions no disponible); fichero imatrix `kaze-imatrix.dat` incluido |
 | Idiomas soportados | es, en |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (safetensors en el modelo base, no incluido en este repo) |
 
 ## Arquitectura y entrenamiento
-El modelo se etiqueta con la arquitectura `qwen2_moe`, es decir, un transformer con capas de mezcla de expertos en las que cada token activa una fracción de los parámetros. Según el nombre del modelo, activa 530M de parámetros sobre un total de 4,7B, una ratio de activación de aproximadamente el 11 por ciento. El diario del repositorio solo describe el proceso de exportación a GGUF: generación de 20 cuantizaciones con `output.weight` explícito y calibración mediante un fichero imatrix propio (`kaze-imatrix.dat`).
+El modelo se basa en la arquitectura `qwen2_moe` de Qwen, con un diseño sparse mixture-of-experts. Segun la nomenclatura del nombre, desplegaria aproximadamente 4.7B parametros totales con 530M activos por token, lo que permite una inferencia computacionalmente economica. No se dispone de informacion del autor sobre numero de capas, dimensiones, numero de expertos, estrategia de routing ni configuracion de atencion (GQA, sliding window, etc.), por lo que esos datos no estan disponibles.
 
-No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, el número de expertos por capa, la penalidad de enrutamiento ni la longitud de contexto nativa. Tampoco se documenta si el "Repaired" del nombre alude a una corrección de pesos, de tokenizer o de plantilla de chat, ni se especifican innovaciones técnicas adicionales.
+La model card indica que el checkpoint base (`shebxyd/Kaze-4.7B-A530M-MIT-Repaired`) fue destilado mediante SeqKD desde `Qwen/Qwen2.5-14B-Instruct`. Este procedimiento corresponde a destilacion de nivel de secuencia, que entrena al estudiante con las salidas distribucionales del profesor sobre un dataset de prompts. No hay informacion sobre volumen de tokens, composicion del dataset, proceso de RLHF/DPO, tecnicas de "repaired" (correccion post-destilacion), ni innovaciones tecnicas adicionales. Los ficheros GGUF se han generado con cuantizacion asistida por imatrix (matriz de importancia), una practica estandar en llama.cpp para reducir perdida de calidad en cuantizaciones bajas; la inclusion explicita de `output.weight` en el imatrix es una decision de empaquetado para que llama.cpp cuantice tambien la capa de salida con los pesos de importancia.
 
 ## Capacidades
-- Generación de texto conversacional en español e inglés, con etiquetas `conversational` en el repositorio.
-- Razonamiento de tipo multi-paso: no documentado en la model card y no verificable con benchmarks.
-- Generación de código y matemáticas: no documentado.
-- Tool calling y function calling: no documentado.
-- Soporte de agentes: no documentado.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo de razonamiento extendido (etiquetas think): no documentado.
-- Despliegue en el borde: es la única capacidad respaldada explícitamente, con cuantizaciones de 1,00 a 2,68 GB recomendadas por el autor para edge y móvil.
+- Generacion de texto y conversacion multi-turno (tag "conversational" en la model card).
+- Razonamiento y capacidad de seguir instrucciones heredadas parcialmente del profesor Qwen2.5-14B-Instruct.
+- Multilingue limitado a espanol e ingles.
+- Compatibilidad con `llama.cpp`, librerias del ecosistema y endpoints compatibles.
+- Capacidad de uso en pipelines cuantizados con imatrix para minimizar degradacion en modelos MoE.
+- No se declara soporte explicito de tool calling, function calling, agentes, vision, audio o modo "thinking".
 
 ## Casos de uso
-- Asistente conversacional bilingüe en local: con tan solo 530M de parámetros activos, el modelo puede servir un chatbot español-inglés en un portátil o en una Raspberry Pi 5 con `Q4_K_M` (2,68 GB), reduciendo el coste por token respecto a un modelo denso de 5-7B.
-- Traducción y reescritura español-inglés en el borde: la pareja de idiomas es exactamente la declarada; para aplicaciones de campo (tabletas sin conectividad) se puede empaquetar con `IQ3_M` (1,94 GB) en `llama.cpp` o LM Studio.
-- Generación de borradores para corrección ortográfica y estilística en español: con la cuantización `Q5_K_M` (3,15 GB) se obtiene una calidad cercana a la de `Q8_0` con menos de la mitad de VRAM, y el bucle de reescritura se puede automatizar contra un servicio HTTP de `llama-server`.
-- Prototipado de aplicaciones conversacionales integradas en MongoDB/MySQL u otro backend: `Q8_0` (4,71 GB) permite correr el modelo en una RTX 3060 de 12 GB dejando espacio para el contexto, lo que sirve para evaluar prompts antes de pasar a un modelo mayor.
-- Clasificación y etiquetado de pares de texto es/en: el modelo es conversacional y puede recibir una instrucción de clasificación; para altas tasas de procesamiento se recomienda `Q4_K_S` (2,52 GB) y batch grande, aunque los benchmarks de esta tarea no están disponibles.
-- Aprendizaje y desarrollo de interfaces con `llama.cpp`, Ollama y LM Studio: las cuantizaciones están específicamente construidas para cargar en el cargador `qwen2moe` sin el error por `output.weight` ausente, lo que hace este repositorio útil como caso de prueba o plantilla para quienes exportan MoE a GGUF.
+- Inferencia local en CPU o hardware modesto: con ~530M parametros activos, el modelo puede ejecutarse via llama.cpp en ordenadores convencionales para tareas de chat o asistencia ligera, lo que lo hace adecuado para demos y prototipado offline.
+- Asistencia linguistica bilingue es/en: ideal para correccion, resumen y generacion de texto en espanol e ingles en aplicaciones donde no se requiere razonamiento complejo.
+- Chat conversacional en produccion con requisitos permisivos de licencia: al estar bajo MIT, puede integrarse en productos comerciales cerrados sin obligacion de redistribucion.
+- Destilacion como base para ajuste fino (fine-tuning) en tareas concretas: al ser un estudiante de un modelo 14B y tener licencia MIT, sirve como punto de partida barato para SFT/DPO de dominio especifico.
+- Evaluacion como referencia de destilacion MoE: investigadores que estudien SeqKD y modelos sparse pueden usar este checkpoint para comparar perdida de calidad frente al profesor Qwen2.5-14B-Instruct.
+- Chatbots internos de bajo coste: el modelo puede desplegarse en un servidor con una unica GPU consumer o incluso CPU para atencion interna, gestionando tareas de redaccion y resumen.
+- Entrenamiento de estudiantes mas pequenos: por su formato GGUF e imatrix, es posible usar sus pesos cuantizados para alimentar pipelines de generacion sintetica y experimentar con destilacion adicional.
 
 ## Benchmarks y rendimiento
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- Ficheros de pesos: de 1,00 GB (`IQ1_M`) a 8,87 GB (`BF16`/`F16`); los puntos habituales son 1,94 GB (`IQ3_M`), 2,68 GB (`Q4_K_M`), 3,64 GB (`Q6_K`) y 4,71 GB (`Q8_0`).
-- VRAM estimada para inferencia: aproximadamente el tamaño del fichero más el cache KV; con 530M de parámetros activos, el KV cache es reducido, pero la longitud de contexto no está publicada.
-- GPU recomendadas: no hay datos del autor; por tamaño de fichero, `Q4_K_M` encaja en cualquier GPU de 4 GB o más, y `Q8_0` en una GPU de 8 GB o más con margen para contexto.
-- GPU de consumo: sí cabe; 4-8 GB de VRAM son suficientes para cuantizaciones Q4/Q5 en tarjetas como GTX 1650, RTX 3050, RTX 3060 o superiores.
-- CPU y dispositivos sin GPU: el modelo es también apto para inferencia en CPU y en móvil con `IQ3_M`, `IQ4_XS` o `Q4_K_M`, según la recomendación del autor.
-- Opciones de despliegue: `llama.cpp`, Ollama y LM Studio (el repositorio declara compatibilidad con los tres); el cargador debe ser `qwen2moe`. No se ha verificado compatibilidad con vLLM o TGI, que normalmente requieren pesos safetensors y por tanto el modelo base, no esta carpeta GGUF.
-- Latencia y throughput: no disponibles; no se han publicado números y el tamaño del KV cache no se conoce.
+- VRAM estimada para inferencia: no hay datos oficiales; partiendo de 4.7B parametros totales, una cuantizacion Q4 ~4.5-5.5 bits implicaria aproximadamente 2.5-3.2 GB de pesos y overhead, mientras que Q8 rondaria ~5 GB (estimacion orientativa, no verificada por el autor).
+- GPU recomendadas: no disponibles en la model card. Puede ejecutarse en cualquier GPU con ~6-8 GB de VRAM para cuantizaciones bajas; con un MoE de 530M activos, el cuello de botella es el ancho de banda de memoria.
+- Cabe en GPU consumer: si, previsiblemente en GTX 1660 6GB, RTX 3060 12GB, RTX 4060 Ti 8/16GB, RTX 4090 y superiores (estimacion no confirmada).
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, Viz, y cualquier runtime con soporte `qwen2_moe` GGUF e IMROD. vLLM y TGI no tienen soporte anunciado para este formato/familia derivada.
+- Latencia y throughput estimados: no disponibles. El modelo MoE con ~530M activos puede ofrecer throughput alto frente a un dense 4.7B, pero no se han publicado mediciones.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros | Contexto | Licencia | Formato | Estado |
-|---|---|---|---|---|---|
-| Kaze-4.7B-A530M-MIT-Repaired-GGUF | 4,7B totales / 530M activos (no verificado) | no disponible | MIT | GGUF | disponible |
-| Modelo base shebxyd/Kaze-4.7B-A530M-MIT-Repaired | los mismos | no disponible | MIT | no disponible (probable safetensors) | disponible |
-| Qwen1.5-MoE-A2.7B | 14,3B totales / 2,7B activos | 32k tokens | Apache-2.0 | safetensors, GGUF de terceros | no consultado en esta búsqueda |
-| Mixtral 8x7B | 46,7B totales / 12,9B activos | 32k tokens | Apache-2.0 | safetensors, GGUF de terceros | no consultado en esta búsqueda |
 
-Los datos de Qwen1.5-MoE-A2.7B y Mixtral 8x7B se incluyen solo como referencia de categoría y no proceden de la búsqueda proporcionada; el autor de este repositorio no publica ninguna comparación. Los tres modelos son MoE con licencia permisiva y formatos GGUF disponibles, pero divergen en tamaño: Kaze apunta a dispositivos con 2-5 GB de presupuesto de memoria, mientras que Qwen1.5-MoE-A2.7B y Mixtral exigen bastante más VRAM aun activando fracciones menores de seguridad.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Kaze-4.7B-A530M-MIT-Repaired-GGUF (este) | 4.7B totales / 530M activos (segun nombre, sin verificar) | no disponible | MIT | GGUF + imatrix | Destilado con SeqKD de Qwen2.5-14B-Instruct |
+| Qwen1.5-MoE-A2.7B | 14.3B totales / 2.7B activos | 32K (segun Qwen) | Apache-2.0 (segun Qwen) | safetensors, GGUF no oficial | Mas parametros activos y probablemente mayor calidad |
+| Qwen2-1.5B-Instruct | 1.5B denso | 32K | Apache-2.0 | safetensors | Dense, sin destilacion declarada |
+| Mixtral-8x7B | 46.7B totales / ~12.9B activos | 32K | Apache-2.0 | safetensors | Mucho mayor, requiere hardware tipo A100/H100 |
+
+Nota: los datos de modelos comparables provienen de informacion publica y pueden no estar actualizados; el autor de este modelo no publica comparativas.
 
 ## Limitaciones y advertencias
-- El tamaño del repo (64,7 GB) no es el tamaño del modelo: corresponde a las 20 cuantizaciones más BF16/F16; el usuario debe descargar solo el fichero que necesite.
-- Los recuentos de 4,7B parámetros totales y 530M activos provienen del nombre del repositorio; la plataforma advierte explícitamente de que no ha verificado el recuento y no se deben inferir tamaños de pesos ni VRAM de él.
-- No hay benchmarks, ni evaluación de calidad, ni descripción del proceso de entrenamiento del modelo base; cualquier uso en producción parte de una evaluación ciega.
-- Solo están declarados dos idiomas (es, en); el rendimiento fuera de ellos no está respaldado.
-- La calibración imatrix es un fichero propio del autor sin documentación; la fiabilidad de las cuantizaciones IQ/Qx_K frente a otras calibraciones no es verificable.
-- No se documenta el estado de tool calling, agentes, modo de razonamiento ni contexto largo, por lo que no deben asumirse.
-- La licencia MIT permite uso comercial sin restricciones de redistribución, pero no exime al usuario de comprobar el cumplimiento de licencias de las dependencias de `qwen2_moe` en `llama.cpp` si distribuye el binario.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de uso, lo que aumenta el riesgo de errores latentes en la plantilla de chat o en la exportación.
-- Riesgo de alucinación: al no existir datos de evaluación, se corresponde asumir el riesgo habitual de un modelo pequeño conversacional, especialmente en contenido factual.
+- Sesgos: no se documentan evaluaciones de sesgos; al ser un modelo destilado de Qwen2.5-14B-Instruct, heredaria los sesgos de su profesor, pero no se ha medido localmente.
+- Alucinacion: por su bajo numero de parametros activos (~530M) y tarea de chat, el riesgo de generacion plausible pero incorrecta es alto; no se han publicado tasas.
+- Contexto: longitud de contexto no disponible; el limite practico puede variar segun la configuracion de llama.cpp y la cuantizacion elegida.
+- Cobertura linguistica: solo espanol e ingles, con posible degradacion en jerga tecnica, dominios especializados o idiomas no cubiertos.
+- Licencia: MIT permite uso comercial sin atribucion obligatoria estricta y sin copyleft, pero conviene verificar la licencia del modelo base y del profesor (Qwen2.5-14B-Instruct se publica bajo Apache-2.0) por si existieran restricciones legales derivadas.
+- Recuento de parametros sin verificar: los 4.7B/530M se toman del nombre y no de una verificacion del autor; no se deben usar como base para dimensionar hardware sin comprobacion.
+- Calidad "Repaired": no se explica que problema se ha corregido ni como; puede haber perdida de calidad frente al checkpoint original.
+- Distribucion: el repo ocupa 203.5 GB por las 20 cuantizaciones; descargar el modelo completo es costoso y conviene bajar solo el archivo de la cuantizacion deseada.
+- Produccion: no hay contexto de modelo mencionado en la model card (context length), no hay benchmarks, y no se declara soporte de tool calling/agentes; para estos usos habria que validar manualmente o preferir el modelo base sin cuantizar.
+- Truncado/incompleto: no se mencionan hashes de seguridad ni procesos de evaluacion exhaustivos; el tag `endpoints_compatible` sugiere despliegue en hubs, pero no hay garantia de calidad en endpoints de terceros.
 
 ## Enlaces
-- Repositorio GGUF: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired-GGUF
+- Modelo en Hugging Face: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired-GGUF
 - Modelo base: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
-- LM Studio: https://lmstudio.ai
+- Profesor de destilacion: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp (referencia para formato GGUF e imatrix)
+- No se han encontrado otros enlaces (papers, blogs, demos) en la informacion disponible.

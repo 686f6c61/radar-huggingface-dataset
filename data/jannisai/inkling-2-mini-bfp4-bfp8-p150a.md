@@ -2,114 +2,128 @@
 
 ## Resumen
 
-Inkling-2-Mini-BFP4-BFP8-P150A es una conversión de cuantización específica para hardware de Tenstorrent del modelo Inkling 2 Mini de Thinking Machines Lab. El paquete está diseñado para ejecutarse en una única tarjeta Tenstorrent P150a de 32 GB, con un presupuesto de contexto que alcanza 1.048.576 tokens, y combina pesos BFP4 y BFP8 en una arquitectura Mixture-of-Experts con decodificación especulativa.
+Inkling-2-Mini-BFP4-BFP8-P150A es una conversion cuantizada del modelo base thinkingmachines/Inkling-2-Mini (Thinking Machines Lab), publicada por el usuario jannisai el 28 de diciembre de 2026, destinada a ejecutarse en hardware Tenstorrent Blackhole P150a. Se trata de un modelo de mezcla de expertos (MoE) con 24 capas y 128 expertos por capa, cuantizado en formatos de bloque BFP4 (capas 0-21) y BFP8 (capas 22-23), con un tamano de repositorio de 19.58 GB. Su propuesta principal es servir hasta 16 clientes concurrentes compartiendo 1.048.576 tokens de contexto en una unica tarjeta de 32 GB.
 
-El modelo base es un transformer MoE con 24 capas de expertos distintas y capas recurrentes en bucle que reutilizan sus pesos, lo que reduce el número de tensores únicos almacenados. Esta conversión preserva todos los expertos en un formato nativo de Tenstorrent (archivos `.tensorbin`) y añade un predictor de borradores de rango 32 y un orden de vocabulario para 32.768 tokens de borrador, orientados a acelerar la decodificación especulativa.
+La relevancia de esta publicacion reside en que demuestra inferencia MoE de contexto millonario sobre aceleradores Tenstorrent, un ecosistema alternativo a las GPU tradicionales, con soporte de streaming y tool calling en el runtime asociado (jannisai/inkling-2-mini-p150). La conversion es independiente del modelo original y conserva todos los expertos, con decodificacion especulativa mediante DSpark (pesos draft originales mas una correccion de rango 32 ajustada).
 
-Es relevante porque permite servir el modelo con una ventana de contexto de más de un millón de tokens sobre una sola tarjeta, con una API compatible con vLLM/OpenAI y soporte de chat, streaming y tool calling. La cuantización mixta BFP4/BFP8 balancea tamaño de pesos y precisión en un paquete de aproximadamente 19,58 GB.
+Los datos de rendimiento publicados por el autor muestran un prefill de 8.078 tokens/s con prompts de 8K, decodificacion de 89,2 tokens/s para un cliente y 355,2 tokens/s agregados con 16 clientes en prompts cortos de 82 tokens. Para 1.020.507 tokens de entrada, la generacion del primer token tardo 390,6 s y la decodificacion posterior alcanzo 34,3 tokens/s con DSpark a temperatura 1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer con capas de expertos recurrentes en bucle |
-| Parametros totales | No disponible (no se declara el total en la model card) |
+| Arquitectura | Mezcla de expertos (MoE) con 24 capas, 128 expertos por capa y capas en bucle (looped layers) |
+| Parametros totales | No disponible (el repo pesa 19,58 GB tras cuantizacion) |
 | Parametros activos | No disponible |
-| Longitud de contexto | Hasta 1.048.576 tokens (32 GB en una P150a) |
-| Tipos de cuantizacion | BFP4 (capas de expertos 0-21) y BFP8 (capas 22-23); BFP8 por defecto en Q/K/V y proyecciones de salida de decodificación |
+| Longitud de contexto | 1.048.576 tokens compartidos entre prompts y respuestas (hasta 16 clientes concurrentes) |
+| Tipos de cuantizacion | BFP4 (expertos capas 0-21), BFP8 (expertos capas 22-23 y proyecciones de atencion Q/K/V/output en decode) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (runtime) y `.tensorbin` nativo (pack de expertos) |
-| Capas de expertos | 24 capas distintas |
-| Predictor especulativo | Draft de rango 32, vocabulario de 32.768 tokens de borrador |
-| Tamaño del repositorio | 19,6 GB |
-| Revision base | `5703cc202c340ac1bfcaa761345d5fd4cfc1d21c` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (runtime/ con 1.068 tensores) + archivos nativos TTNN (native/ con 120 ficheros de tensor) + predictor/ con correccion del draft |
+| Hardware objetivo | Tenstorrent Blackhole P150a (32 GB) |
+| Decodificacion especulativa | DSpark (pesos draft originales + correccion de rango 32) |
+| Modelo base | thinkingmachines/Inkling-2-Mini (revision 5703cc2) |
 
 ## Arquitectura y entrenamiento
 
-Inkling 2 Mini es un transformer con arquitectura Mixture-of-Experts y capas de expertos recurrentes en bucle: el modelo original contiene 24 capas de expertos distintas, y las pasadas repetidas reutilizan los pesos de las capas en bucle. Esta conversión reorganiza todos los expertos en un layout nativo de Tenstorrent, elimina los tensores de expertos originales redundantes y añade los ficheros de borrador ajustados para decodificación especulativa.
+El modelo es una conversion cuantizada del checkpoint original de Thinking Machines Lab. La arquitectura subyacente es una mezcla de expertos con 24 capas, cada una con 128 expertos (3.072 expertos en total). Incluye capas en bucle que reutilizan sus pesos en cada pasada, una tecnica que reduce el numero de parametros unicos manteniendo profundidad efectiva. Ademas incorpora DSpark como mecanismo de decodificacion especulativa: un draft predictor con pesos originales y una correccion entrenada de rango 32, que ordena un subconjunto de 32.768 entradas del vocabulario para proponer tokens candidatos.
 
-La cuantización aplicada es mixta: las capas de expertos 0-21 usan BFP4 y las capas 22-23 usan BFP8. El perfil de servicio por defecto emplea BFP8 en las proyecciones Q, K, V y de salida de decodificación, reconstruyendo los flujos Q, K y V a partir de los tensores retenidos del checkpoint; los ficheros BFP4 de Q, K y V ajustados permanecen en el pack nativo por compatibilidad. El paquete retiene 1.068 tensores de checkpoint, el tokenizer y la configuración original, además de los pesos originales del predictor DSpark.
+La cuantizacion aplica BFP4 (bloque de 4 bits en punto flotante, formato nativo de Tenstorrent) a los expertos de las capas 0-21 y BFP8 (bloque de 8 bits) a los expertos de las capas 22-23, reservando mayor precision a las capas finales. Las proyecciones de atencion (Q, K, V y output) en decodificacion usan BFP8. En el directorio `native/` se incluyen tambien pesos alternativos Q, K y V en BFP4. El runtime construye las proyecciones BFP8 a partir de los tensores en `runtime/`. El repositorio incluye un fichero `predictor/` con la correccion del draft y una ordenacion de 32.768 entradas del vocabulario, y una verificacion de integridad mediante `model.sha256`, `predictor.sha256` y los digests de `native/pack.json`.
 
-No se proporciona información sobre el número de tokens de entrenamiento, la composición del dataset ni sobre si hubo RLHF o DPO en la model card disponible.
+No consta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni proceso de ajuste (RLHF, DPO) en la informacion disponible. La cuantizacion es experimental: el propio autor advierte que puede alterar predicciones, especialmente ante documentos con pasajes similares.
 
 ## Capacidades
 
-- Generación de texto y chat en modo multi-turno, con hasta 16 clientes concurrentes compartiendo el presupuesto de contexto de más de un millón de tokens.
-- Soporte de tool calling / function calling a través de la API compatible con vLLM/OpenAI.
-- Streaming de respuestas.
-- Decodificación especulativa mediante un predictor de borrador de rango 32 y orden de vocabulario de 32.768 tokens.
-- Perfil `compat` para log-probabilidades y JSON restringido.
-- No se declaran capacidades de visión ni de audio; el paquete actual expone únicamente texto.
-- Capacidades multilingües: no disponibles en la información de la model card.
+- Generacion de texto con contexto de hasta 1.048.576 tokens compartidos entre todos los clientes activos.
+- Razonamiento con modo controlable mediante el parametro `reasoning_effort` (por ejemplo, `none` para desactivar el razonamiento y ahorrar tokens).
+- Tool calling y function calling soportados en el runtime P150a.
+- Streaming de respuestas en la API compatible con OpenAI (`/v1/chat/completions`).
+- Atencion multi-cliente concurrente (hasta 16 clientes simultaneos en una tarjeta P150a).
+- Decodificacion especulativa DSpark para acelerar la generacion token a token.
+- Capacidad de vision en un perfil separado de 256K tokens (imagen como entrada), construido desde el codigo fuente con el checkpoint original, no incluido en este perfil de pesos.
+- Cuantizacion de mezcla de expertos (BFP4/BFP8) sobre Tenstorrent TTNN.
+- Capacidades multilingues: no disponibles (el modelo card no las especifica).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con un contexto extremadamente largo (hasta 1.048.576 tokens) gracias a un presupuesto de contexto compartido entre clientes, lo que permite mantener historiales extensos sin truncar.
-- Análisis de documentos extensos en una sola pasada: con más de un millón de tokens de contexto, se pueden introducir contratos, informes o libros completos para resumen, extracción y preguntas y respuestas sin segmentación.
-- Agentes con tool calling: la API compatible con OpenAI y vLLM permite integrar el modelo en pipelines de agentes que invocan funciones externas, con streaming de respuestas.
-- Generación de salidas estructuradas: usando el perfil `compat` se pueden obtener log-probabilidades y JSON restringido para validación estricta de salidas en sistemas de extracción de datos.
-- Inferencia en hardware Tenstorrent: el paquete está optimizado para la tarjeta P150a de 32 GB, útil en entornos que no emplean GPU convencionales y que requieren una sola tarjeta para modelos MoE con contexto muy largo.
-- Servicio con múltiples clientes concurrentes: la model card documenta hasta 16 clientes compartiendo el presupuesto de contexto, con un throughput medido de 355,2 tokens de salida por segundo agregados en 16 peticiones cortas.
-- Evaluación de decodificación especulativa: los ficheros de borrador permiten comparar el rendimiento de la generación especulativa frente a la autoregresiva estándar en una P150a.
+- Servicio de chat multi-cliente en un solo dispositivo: con hasta 16 clientes concurrentes y 1.048.576 tokens de contexto compartidos, un unico P150a de 32 GB puede atender un asistente conversacional con memoria larga por sesion, algo que normalmente requiere uno o varios A100/H100.
+- Atencion al cliente con contexto de documentacion extensa: el modelo admite prompts de ~1M de tokens (con 390,6 s de latencia hasta el primer token para 1.020.507 tokens), lo que permite cargar manuales o bases de conocimiento completas sin RAG o con recuperacion minima.
+- Asistente de codigo con tool calling: la API compatible con OpenAI y el soporte de streaming/tool calling permiten integrarlo en editores y pipelines CI/CD, invocando funciones externas (tests, linters, consultas a repositorios) con un prompt corto que produce 89 tokens/s por cliente.
+- Procesamiento batch de documentos largos con el perfil de vision de 256K: para analisis de informes o imagenes escaneadas, el perfil de vision separado (construido desde codigo fuente) permite entrada multimodal en el mismo ecosistema de despliegue.
+- Evaluacion de arquitecturas MoE cuantizadas en BFP4/BFP8: como artefacto de investigacion reproducible (con hashes de integridad y ficheros de configuracion), sirve para estudiar el impacto de la precision en bloque sobre calidad de prediccion y throughput.
+- Prototipado de agentes multi-paso en hardware Tenstorrent: el modo `reasoning_effort` y la decodificacion especulativa permiten experimentar con razonamiento encadenado en entornos de laboratorio con escaso presupuesto de memoria (32 GB por tarjeta).
+- Despliegue local en entornos sin GPU NVIDIA: las empresas o laboratorios que prefieren plataformas alternativas (Tenstorrent Blackhole) pueden servir un LLM de contexto millonario usando `tt serve` o el TT Model Manager sin depender de CUDA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card proporciona datos de rendimiento (LocalMaxxing) medidos con el runtime fuente y este paquete de pesos:
+El autor publica cifras de rendimiento de inferencia (no de calidad de tarea como MMLU o HumanEval) en la matriz LocalMaxxing:
 
-| Métrica | Valor |
-|---|---|
-| Prefill a 8K | 8.078 tokens de entrada/s |
-| Generación, una petición corta | 89,2 tokens de salida/s |
-| Generación, 16 peticiones cortas | 355,2 tokens de salida/s agregados |
-| Generación a 1.020.507 tokens de entrada (un cliente) | 34,3 tokens de salida/s |
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Prefill | 8.078 tokens/s | Prompt de 8K tokens |
+| Decode, 1 cliente | 89,2 tokens/s | Prompt de 82 tokens, sin prefill incluido |
+| Decode, 16 clientes | 355,2 tokens/s agregados | Prompt de 82 tokens, sin prefill incluido |
+| Time to first token | 390,6 s | 1.020.507 tokens de entrada |
+| Decode tras TTFT | 34,3 tokens/s | 30 s de generacion, DSpark, temperatura 1 |
+| Memoria | 32 GB (P150a) | Hasta 16 clientes, 1.048.576 tokens compartidos |
 
-Estos resultados dependen del texto de entrada, los ajustes de generación y la concurrencia. La matriz publicada mide throughput, no precisión.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: aproximadamente 19,58 GB de pesos, pensados para una tarjeta Tenstorrent P150a de 32 GB, que debe alojar además la caché KV para el contexto y el predicador de borrador.
-- GPU recomendadas: Tenstorrent P150a (32 GB) como plataforma objetivo. No es un paquete para GPU NVIDIA/AMD convencionales, porque los expertos se almacenan en formato `.tensorbin` nativo y requieren el runtime de P150.
-- Cabe en consumer GPU: no aplica; el destino es una P150a. Cabe en una sola tarjeta P150a, con contexto de hasta 1.048.576 tokens.
-- Opciones de despliegue: runtime complementario `jannisai/inkling-2-mini-p150`; se lanza con `tt serve jannisai/inkling-2-mini-p150` (TT Model Manager) o `tt-model serve jannisai/inkling-2-mini-p150` (gestor independiente). Expone un servidor compatible con OpenAI y vLLM; el campo `model` debe ser `jannisai/Inkling-2-Mini-BFP4-BFP8-P150A`.
-- Latencia y throughput estimados: los valores de la tabla de rendimiento anterior (8.078 tok/s de prefill a 8K; 89,2 tok/s en petición corta; 34,3 tok/s con entrada de ~1,02M de tokens). La latencia no se detalla más allá de estos números.
+- VRAM/DRAM: 32 GB de memoria de tarjeta para el perfil P150a completo; el repositorio de pesos ocupa 19,58 GB.
+- Hardware recomendado: tarjeta Tenstorrent Blackhole P150a (32 GB). No es compatible con GPU NVIDIA/AMD en este formato, ya que los expertos se leen desde ficheros nativos TTNN y el shard safetensors por si solo esta incompleto.
+- Cabe en GPU de consumo: no; el formato de cuantizacion BFP4/BFP8 y el runtime son especificos de Tenstorrent. Para GPU de consumo habria que usar otra conversion del modelo base.
+- Opciones de despliegue: `tt serve jannisai/inkling-2-mini-p150` (runtime empaquetado) o `tt-model serve jannisai/inkling-2-mini-p150` con TT Model Manager. La API expone un endpoint compatible con OpenAI en el puerto 20000 por defecto.
+- Latencia y throughput: prefill 8.078 tokens/s a 8K; 89,2 tokens/s por cliente y 355,2 tokens/s con 16 clientes en prompts cortos; 390,6 s hasta primer token con 1.020.507 tokens de entrada; posterior 34,3 tokens/s. El razonamiento cuenta dentro de `max_tokens`.
+- Carga manual: los directorios `native/`, `runtime/` y `predictor/` deben mantenerse juntos; el runtime lee los expertos de los ficheros nativos TTNN.
 
 ## Comparativa con modelos similares
 
-No hay información suficiente en la model card para comparar con modelos equivalentes de la misma categoría. Se dispone de referencias a conversiones del mismo modelo base:
+Comparativa de conversiones del mismo modelo base Inkling-2-Mini:
 
-| Modelo | Notas | Parámetros | Contexto | Licencia |
-|---|---|---|---|---|
-| Inkling-2-Mini-BFP4-BFP8-P150A | Conversión comunitaria para P150a | No disponible | 1.048.576 tokens | Apache-2.0 |
-| Lottolabs/Inkling-2-Mini-TT-Mixed-BFP4-BFP8-P150 | Implementación comunitaria para P150 citada | No disponible | No disponible | No disponible |
-| moconnor/inkling2-mini-qb2-regen | Documentación de implementación QuietBox 2 | No disponible | No disponible | No disponible |
-| thinkingmachines/Inkling-2-Mini | Modelo original | No disponible | No disponible | No disponible |
+| Conversion | Formato | Hardware | Contexto | Licencia | Observaciones |
+|---|---|---|---|---|---|
+| jannisai/Inkling-2-Mini-BFP4-BFP8-P150A | BFP4/BFP8 + TTNN nativo | Tenstorrent P150a 32 GB | 1.048.576 tokens | Apache 2.0 | 19,58 GB, DSpark, 16 clientes, tool calling |
+| Lottolabs/Inkling-2-Mini-TT-Mixed-BFP4-BFP8-P150 | BFP4/BFP8 mixto | Tenstorrent P150a | No disponible | No disponible | Referencia comparativa citada por el autor |
+| moconnor/inkling2-mini-qb2-regen | No disponible | QuietBox 2 | No disponible | No disponible | Documentacion del port de QuietBox 2 |
+| thinkingmachines/Inkling-2-Mini | Original (probablemente BF16/FP16) | GPU de mayor capacidad | No disponible | Sujeta a Model Acceptable Use Policy | Checkpoint base en revision 5703cc2 |
 
-No se identifican modelos comparables de otros desarrolladores con datos verificables en la información proporcionada.
+No se dispone de datos de terceros sobre modelos comparables de otro proveedor, por lo que la comparativa se limita a las conversiones del mismo modelo base disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización y la aritmética de kernels pueden cambiar las respuestas. Se deben evaluar tareas sensibles a la precisión con datos representativos.
-- Riesgo de errores de repetición y recuperación, especialmente con entradas muy largas o repetitivas.
-- Los datos publicados miden throughput, no precisión; no valen como garantía de calidad en tareas sensibles.
-- El paquete expone únicamente texto; no hay soporte declarado de visión ni audio.
-- Idiomas soportados: no disponible, por lo que conviene validar el comportamiento multilingüe antes de producción.
-- Requiere hardware Tenstorrent P150a y el runtime específico; el solver de safetensors por sí solo omitiría los expertos.
-- La model card advierte que la cuantización BFP4/BFP8 no garantiza respuestas idénticas al modelo original.
-- El modelo base tiene una política de uso aceptable propia de Thinking Machines Lab que hay que respetar además de la licencia Apache-2.0 del paquete. Es una conversión comunitaria independiente, no oficial de Thinking Machines Lab.
-- Para log-probabilidades o JSON restringido, es necesario arrancar el runtime con `--profile compat`.
+- La cuantizacion BFP4 en los expertos de las capas 0-21 puede alterar predicciones; el autor recomienda verificar respuestas importantes contra los documentos, especialmente con pasajes similares.
+- La licencia Apache 2.0 cubre la conversion, pero el modelo base de Thinking Machines Lab tiene su propio Model Acceptable Use Policy; conviene revisar ambos antes de un uso comercial.
+- El shard safetensors no es autosuficiente: sin los directorios `native/` y `runtime/` juntos, el modelo no funciona.
+- La capacidad de vision no esta en este perfil de pesos: requiere un perfil de 256K construido desde codigo fuente con el checkpoint original.
+- El razonamiento consume tokens de `max_tokens`; en prompts largos con `reasoning_effort` activo el presupuesto de respuesta se reduce.
+- El contexto es compartido: 1.048.576 tokens entre todos los clientes activos y sus respuestas, no por cliente.
+- La latencia hasta el primer token con prompts de ~1M de tokens es alta (390,6 s en el benchmark); el modelo es adecuado para cargas de trabajo donde el coste de prefill amortiza.
+- El acceso al servidor debe restringirse a clientes de confianza (la API no incluye autenticacion por defecto en el ejemplo).
+- No se know la composicion lingüistica ni de entrenamiento del modelo base; no se pueden garantizar prestaciones multilingues.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha: es una publicacion muy reciente sin validacion comunitaria.
+- La verificacion de integridad es responsabilidad del usuario (`model.sha256`, `predictor.sha256`, `native/pack.json`).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jannisai/Inkling-2-Mini-BFP4-BFP8-P150A
-- Runtime complementario: https://huggingface.co/jannisai/inkling-2-mini-p150
-- Modelo base (Thinking Machines Lab): https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/5703cc202c340ac1bfcaa761345d5fd4cfc1d21c
-- Matriz de benchmarks LocalMaxxing: https://www.localmaxxing.com/en/inference-benchmarks/cmy4xnbta00ftpl0139q5gjjm
-- Implementación de Inkling para P150 (Lottolabs): https://huggingface.co/Lottolabs/Inkling-2-Mini-TT-Mixed-BFP4-BFP8-P150
-- Matriz de benchmarks de Lottolabs: https://www.localmaxxing.com/en/inference-benchmarks/cmwtcnvch00aenk01y7xuckh4
-- Perfil de Lottolabs con LocalMaxxing: https://www.localmaxxing.com/en/user/Lottolabs
-- LocalMaxxing (plataforma): https://www.localmaxxing.com/
-- Port a una sola tarjeta (StableFluffy): https://github.com/StableFluffy/inkling-tt
-- Implementación QuietBox 2 (moconnor): https://huggingface.co/moconnor/inkling2-mini-qb2-regen
-- Benchmark local-inference-lab: https://github.com/local-inference-lab/llm-inference-bench
-- Política de uso aceptable de Thinking Machines Lab: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Revision del modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/5703cc202c340ac1bfcaa761345d5fd4cfc1d21c
+- Runtime P150: https://huggingface.co/jannisai/inkling-2-mini-p150
+- Repositorio del runtime y codigo fuente: https://github.com/jannisai/inkling-2-mini-p150
+- Benchmark data: https://github.com/jannisai/inkling-2-mini-p150/blob/main/BENCHMARK.md
+- Comprobaciones del instalador: https://github.com/jannisai/inkling-2-mini-p150/blob/main/RELEASE_CHECKS.md
+- Integridad del empaquetado BFP4: https://github.com/jannisai/inkling-2-mini-p150/blob/main/BFP4_PACK.md#integrity
+- Perfil de vision: https://github.com/jannisai/inkling-2-mini-p150/blob/main/SOURCE.md#vision
+- Resultados LocalMaxxing: https://www.localmaxxing.com/en/inference-benchmarks/cmy4xnbta00ftpl0139q5gjjm
+- Matriz de benchmark comparativa: https://www.localmaxxing.com/en/inference-benchmarks/cmwtcnvch00aenk01y7xuckh4
+- LocalMaxxing: https://www.localmaxxing.com/
+- TT Model Manager: https://github.com/tenstorrent/tt-model-manager
+- Conversion LottoLabs: https://huggingface.co/Lottolabs/Inkling-2-Mini-TT-Mixed-BFP4-BFP8-P150
+- Conversion early port (StableFluffy): https://github.com/StableFluffy/inkling-tt
+- Conversion QuietBox 2 (moconnor): https://huggingface.co/moconnor/inkling2-mini-qb2-regen
+- Local Inference Lab benchmark tool: https://github.com/local-inference-lab/llm-inference-bench
+- Model Acceptable Use Policy: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Licencia: https://huggingface.co/jannisai/Inkling-2-Mini-BFP4-BFP8-P150A/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/jannisai/Inkling-2-Mini-BFP4-BFP8-P150A/blob/main/NOTICE

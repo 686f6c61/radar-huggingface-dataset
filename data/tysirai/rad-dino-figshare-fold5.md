@@ -2,98 +2,97 @@
 
 ## Resumen
 
-RAD-DINO-Figshare-fold5 (v1) es un modelo de clasificación multiclase de imágenes médicas cerebrales publicado por TysirAI bajo el identificador `tysirai/RAD-DINO-Figshare-fold5`. Se trata de un modelo del tipo "rebuild": un encoder RAD-DINO congelado (procedente de `microsoft/rad-dino`) al que se le ha añadido una cabeza lineal de regresión logística entrenada para distinguir tres tipos de tumor cerebral: meningioma, glioma y tumor pituitario. El problema que resuelve es, por tanto, el triaje y la clasificación automatizada de imágenes de resonancia magnética cerebral en esas tres categorías.
+RAD-DINO-Figshare-fold5 es un modelo de clasificación multiclase de imagenes medicas desarrollado por TysirAI (usuario `tysirai` en Hugging Face) que identifica el tipo de tumor cerebral en resonancias magneticas (meningioma, glioma y tumor pituitario). No es un modelo entrenado desde cero: es un *rebuild* que combina el codificador RAD-DINO de Microsoft (congelado) con una cabeza lineal de regresion logistica entrenada sobre el dataset Figshare-Brain-Tumor-Cls.
 
-El componente de clasificación se ha ajustado sobre la partición de entrenamiento del protocolo `brain/figshare-fold5@v1` (2421 filas de los folds 1 a 4 del dataset `tysirai/Figshare-Brain-Tumor-Cls@v1`) y se evalúa sobre el fold 5, no visto durante el ajuste, obteniendo un balanced accuracy de 0,831. Es relevante porque demuestra un patrón de reutilización de encoders médicos preentrenados con datos torácicos (RAD-DINO) para una tarea craneal mediante un probe lineal muy ligero, con pesos del encoder verificados por SHA-256 y trazabilidad completa de licencias y datos.
+El modelo resuelve una tarea concreta de clasificacion de imagenes medicas dentro del ecosistema TysirAI, una libreria propia que empaqueta clasificadores medicos con interfaz estandarizada (`images` como entrada, `cls:logits`, `cls:probs` y `cls:label` como salidas). Su relevancia radica en que introduce una receta reproducible de *linear probing* sobre un codificador medico preentrenado publicado en Nature Machine Intelligence (Perez-Garcia et al., 2025), con cuantificacion del rendimiento en un fold de validacion cruzada y semillas y hiperparametros documentados.
 
-El modelo se distribuye en formato TysirAI (librería `tysirai`, versión mínima 0.1.7) y su tamaño de repositorio es de 0,0 GB porque solo contiene la cabeza lineal (`head.safetensors`), descargándose los pesos del encoder desde el repositorio original de Microsoft en la primera carga.
+El repositorio no contiene los pesos del codificador; la primera carga descarga `microsoft/rad-dino` en un commit fijado, verifica su SHA-256 y construye `model.safetensors`, mientras que `head.safetensors` almacena la cabeza lineal. Requiere la libreria TysirAI v0.1.7 o superior. La ficha se refiere a un modelo de investigacion, no apto para diagnostico clinico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder RAD-DINO congelado + cabeza lineal de regresión logística sobre características estandarizadas |
-| Parametros totales | no disponible (el repositorio apenas ocupa 0,0 GB; el encoder se descarga aparte) |
+| Arquitectura | Codificador de imagen RAD-DINO (transformer, vision) congelado + cabeza lineal de regresion logistica (scikit-learn) |
+| Parametros totales | no disponible (no se detalla el tamano del codificador RAD-DINO ni de la cabeza lineal) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no aplica (modelo de clasificacion de imagenes, no generativo) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin modalidad textual) |
-| Licencia | MIT para los pesos; Apache-2.0 para el código; datos de entrenamiento mixtos con CC-BY-4.0 (Figshare) |
-| Formato de pesos | safetensors (`head.safetensors` local; `model.safetensors` del encoder descargado desde `microsoft/rad-dino`) |
+| Idiomas soportados | no aplica (clasificacion de imagenes; etiquetas en tres clases) |
+| Licencia | MIT (pesos); Apache-2.0 (codigo); datos de entrenamiento mixtos, CC-BY-4.0 (Figshare) |
+| Formato de pesos | safetensors (`model.safetensors` con el codificador, `head.safetensors` con la cabeza) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina dos piezas. Por un lado, el encoder visual `tysirai/RAD-DINO@v2`, idéntico al original `microsoft/rad-dino` descrito en Perez-Garcia et al., *Exploring scalable medical image encoders beyond text supervision* (Nature Machine Intelligence, 2025, doi:10.1038/s42256-024-00965-w), preentrenado con grandes corpus de radiología torácica: MIMIC-CXR, CheXpert, NIH-ChestXray14, PadChest y BRAX. Este encoder se mantiene congelado durante el ajuste de la tarea cerebral. Por otro lado, una cabeza lineal implementada como regresión logística de scikit-learn sobre características estandarizadas, con el escalado integrado en la propia cabeza.
+La arquitectura es un *linear probe*: el codificador RAD-DINO (procedente de `microsoft/rad-dino`) se mantiene congelado y se extraen las caracteristicas etiquetadas como `enc:features`. Sobre esas caracteristicas se entrena una regresion logistica multiclase implementada con scikit-learn, con estandarizacion de caracteristicas plegada dentro de la cabeza. El codificador original es un modelo vision transformer de dominio medico entrenado por Microsoft sobre datos de radiologia y resonancia.
 
-El ajuste sigue la receta `probe/1` definida en `src/tysirai/packs/brain/recipes/rad-dino-figshare-v1.yaml`. El hiperparámetro de regularización C = 0,001 se seleccionó maximizando el balanced accuracy sobre una submuestra de 256 filas (10 % de los pacientes de los folds 1 a 4, semilla 0) y, a continuación, la cabeza se reentrenó con todas las 2421 filas de esos cuatro folds. El modelo corresponde al fold 5 de una validación cruzada de cinco particiones: no debe evaluarse sobre otro fold porque habría visto esos datos durante el entrenamiento.
+El codificador se preentreno sobre MIMIC-CXR, CheXpert, NIH-ChestXray14 (via `tysirai/NIH-ChestXray14-Cls`), PadChest y BRAX. La cabeza se entreno sobre `tysirai/Figshare-Brain-Tumor-Cls@v1`, usando los folds fold1, fold2, fold3 y fold4 (2.421 filas en total) para el ajuste, y reservando el fold5 como conjunto de test. El hiperparametro de regularizacion C se selecciono entre `[1e-05, 0.0001, 0.001, 0.01, 0.1, 1.0, 10.0]` por balanced accuracy sobre un 10% de las filas del train agrupadas por paciente (256 filas, balanced accuracy 0.8910); el valor elegido fue C = 0.001, y la cabeza final se ajusto con todas las 2.421 filas. Semilla 0, hardware NVIDIA L4, CUDA 13.0, PyTorch 2.14.1+cu130, Python 3.12.16. La receta exacta es `src/tysirai/packs/brain/recipes/rad-dino-figshare-v1.yaml` del repositorio TysirAI,unque el autor avisa de que el ajuste no registro un commit que contuviera su codigo.
 
 ## Capacidades
 
-- Clasificación de imágenes médicas cerebrales en tres clases: meningioma, glioma y tumor pituitario.
-- Salida directa con `cls:logits` (tensor B×C), `cls:probs` (opcional) y `cls:label` (índice de clase predicha).
-- Interfaz simple de un único slot de entrada `images` de tipo imagen, pensada para lotes de slices individuales.
-- Uso como feature extractor congelado para análisis de características radiológicas.
-- No soporta generación de texto, tool calling, agentes ni capacidades multilingües.
-- No dispone de modo de razonamiento ni de capacidades de audio o visión genérica más allá de la clasificación entrenada.
-- Fidelidad numérica garantizada frente a la implementación de referencia: atol 0,0001 y rtol 0 en `cls:probs`, atol 0,001 en `cls:logits` y exactitud bit a bit en `cls:label`.
+- Clasificacion multiclase de imagenes de resonancia magnetica cerebral en tres categorias: meningioma, glioma y tumor pituitario.
+- Generacion de *logits*, probabilidades y etiqueta predicha estandarizadas (`cls:logits`, `cls:probs`, `cls:label`).
+- Inferencia por lotes sobre tensores `(B, 3, H, W)`.
+- Verificacion de integridad de pesos (SHA-256) en la carga inicial.
+- Comprobacion de fidelidad numerica frente a un conjunto `fidelity` con tolerancias definidas (`atol` 0.0001 para probabilidades, 0.001 para logits, exacto para etiquetas).
+- No soporta generacion de texto, tool calling, agentes, vision multimodal, ni razonamiento multi-turno; es un clasificador puro.
 
 ## Casos de uso
 
-- Triaje preliminar de resonancias cerebrales: el modelo puede etiquetar slices individuales como meningioma, glioma o tumor pituitario, permitiendo priorizar los estudios que requieren revisión radiológica inmediata.
-- Segunda opinión en flujos de investigación clínica: integrado en pipelines de estudio retrospectivo, sirve para estratificar cohortes de imágenes por tipo de tumor antes de análisis más profundos.
-- Construcción de conjuntos etiquetados a gran escala: al ser un probe lineal de bajo coste, puede aplicarse a miles de slices para generar etiquetas preliminares que luego revisa un especialista.
-- Validación metodológica de encoders médicos: permite reproducir el protocolo de validación cruzada fold5 y compararlo con otros encoders o cabezas entrenados sobre el mismo dataset Figshare.
-- Referencia de investigación en aprendizaje por transferencia: útil para estudiar hasta qué punto un encoder entrenado con radiología torácica (RAD-DINO) conserva información útil para tareas cerebrales.
-- Integración en cuadernos de análisis exploratorio: la API de tres líneas (`tysirai.load`, `model(images=...)`) facilita el uso en notebooks de investigación sin infraestructura de despliegue compleja.
-- Evaluación de reproducibilidad: los pesos del encoder se verifican por SHA-256 contra un commit fijado, lo que lo hace apto para experimentos que exijan trazabilidad exacta de artefactos.
+- Triaje experimental en investigacion de neurooncologia: el modelo produce probabilidades por clase sobre una resonancia, util como primera fase de cribado en estudios retrospectivos sobre Figshare-Brain-Tumor.
+- Validacion de pipelines de clasificacion medica: sirve de referencia reproducible (C, semilla, folds, tolerancias) para comparar otras cabezas y codificadores sobre el mismo dataset.
+- Prototipado de demostraciones con la libreria TysirAI: el snippet oficial permite cargar el modelo y obtener probabilidades en una sola llamada, util para pruebas de integracion.
+- Analisis de sensibilidad de hiperparametros: con la receta publicada se puede reproducir la busqueda de C y comprobar el efecto en balanced accuracy.
+- Benchmarking de codificadores medicos congelados: al separar codificador y cabeza, se puede sustituir la cabeza por otra tecnica (SVM, gradient boosting) para comparar prestaciones sobre las mismas caracteristicas `enc:features`.
+- Formacion y materiales docentes: el autor advierte explicitamente de que el ejemplo de uso no constituye un diagnostico, por lo que el modelo encaja en cursos y tutoriales de *machine learning* con datos medicos abiertos.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas por el autor para el fold 5 del protocolo `brain/figshare-fold5@v1`:
+Resultados publicados por el autor en el fold5 (protocolo `brain/figshare-fold5@v1`):
 
 | Metrica | Valor |
 |---|---|
-| Balanced accuracy | 0,831 (intervalo del 95 %: 0,802 a 0,861; remuestreo de slices) |
-| Accuracy | 0,841 |
-| Macro F1 | 0,826 |
+| Balanced accuracy | 0.831 (intervalo 95%: 0.802 a 0.861, remuestreando cortes) |
+| Accuracy | 0.841 |
+| Macro F1 | 0.826 |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparaciones directas con otros modelos en la model card.
+Segun el autor, el intervalo al remuestrear pacientes completos seria mas ancho. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentación; al tratarse de un encoder RAD-DINO congelado más una cabeza lineal, el consumo depende del tamaño del lote de slices y de la implementación del encoder de Microsoft.
-- GPU recomendadas: no disponibles de forma explícita; por el tipo de modelo (encoder visual) cabría esperar ejecución correcta en GPU de gama media y alta (RTX 3090/4090, A100, H100), aunque no hay cifras publicadas que lo confirmen.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: la única vía documentada es la librería `tysirai` (versión 0.1.7 o superior), con carga de pesos mediante `tysirai.load("hf://tysirai/RAD-DINO-Figshare-fold5@v1")`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible (no consta el tamano del codificador RAD-DINO ni de la cabeza lineal).
+- GPU recomendadas: el entrenamiento se realizo sobre una NVIDIA L4; no se especifican recomendaciones para inferencia.
+- GPU de consumo: compatible con GPU con soporte CUDA; no se confirma que quepa en una consumer GPU concreta.
+- Opciones de despliegue: la unica via documentada es la libreria TysirAI v0.1.7 o superior (`tysirai.load("hf://tysirai/RAD-DINO-Figshare-fold5@v1")`); no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de imagenes).
+- Latencia y throughput: no disponible (no se publican medidas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tarea | Contexto / modalidad | Licencia | Disponibilidad |
+| Modelo | Tarea | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/RAD-DINO-Figshare-fold5 | Encoder RAD-DINO congelado + cabeza logística | Clasificación de tumor cerebral en 3 clases | Imagen (slices) | MIT (pesos), Apache-2.0 (código) | Hugging Face, librería `tysirai` |
-| tysirai/RAD-DINO-Figshare (fold 1) | Mismo esquema, fold 1 | Igual | Imagen (slices) | MIT | Hugging Face |
-| microsoft/rad-dino | Encoder visual de radiología torácica | Extracción de características / clasificación torácica | Imagen (radiografías de tórax) | No indicada en la información disponible | Hugging Face |
+| tysirai/RAD-DINO-Figshare-fold5 | Clasificacion de tumores cerebrales (3 clases) | no disponible | no aplica | MIT | Hugging Face, via TysirAI |
+| tysirai/RAD-DINO-Figshare (fold1) | Misma tarea, folds distintos | no disponible | no aplica | MIT (el autor) | Hugging Face |
+| microsoft/rad-dino | Codificador medico generalista (features) | no disponible | no aplica | no disponible en esta ficha | Hugging Face |
 
-No se dispone en la información proporcionada de otros modelos comparables de clasificación de tumores cerebrales entrenados con este dataset concreto.
+La comparativa se limita a variantes del mismo linaje (bucles de validacion cruzada y el codificador original), porque no hay en la informacion proporcionada otros modelos de clasificacion de tumores cerebrales comparables en tamano o tarea.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivo en investigación; no está destinado a diagnóstico clínico.
-- Solo debe evaluarse sobre el fold 5; el modelo fue entrenado con los folds 1 a 4 y puntuarlo en ellos produciría resultados artificialmente inflados.
-- El intervalo de confianza del balanced accuracy (0,802-0,861) se calculó remuestreando slices, no pacientes; un análisis a nivel de paciente daría un intervalo más amplio.
-- La cabeza lineal se ha entrenado solo con ~2400 filas, lo que limita su robustez frente a distribuciones de imagen distintas a las del dataset Figshare.
-- El encoder base se preentrenó con radiología torácica, por lo que su representación puede no ser óptima para imágenes cerebrales; los autores no reportan comparación con encoders específicamente cerebrales.
-- No se documentan sesgos demográficos ni de adquisición en la model card.
-- Riesgo de alucinación no aplica en el sentido textual, pero sí existe riesgo de clasificaciones erróneas en slices fuera del dominio de entrenamiento.
-- La licencia MIT de los pesos convive con licencias Apache-2.0 del código y CC-BY-4.0 de los datos Figshare; cualquier uso comercial debe revisar la compatibilidad de todas las capas.
-- Los pesos del encoder no están en el repositorio: la primera carga descarga `model.safetensors` desde `microsoft/rad-dino` en un commit fijado, lo que introduce una dependencia de red y de disponibilidad del repositorio original.
+- Solo para investigacion; el autor senala explicitamente "not for diagnosis".
+- No se debe evaluar este modelo sobre los folds fold1 a fold4: fueron usados en su entrenamiento. Solo el fold5 es valido como test.
+- Los intervalos de confianza que reporta el autor son mas estrechos de lo que serian remuestreando pacientes completos.
+- El ajuste no registro un commit que contuviera su codigo, lo que reduce la reproducibilidad exacta de la receta.
+- La cabeza lineal es una regresion logistica estandarizada; no hay informacion sobre sesgos por subpoblacion ni sobre desbalanceo de clases en el dataset Figshare-Brain-Tumor-Cls.
+- No se documentan cuantizaciones ni pesos en formatos distintos de safetensors, por lo que el despliegue en entornos no CUDA queda sin soporte confirmado.
+- La licencia de los datos de entrenamiento es mixta (CC-BY-4.0 para Figshare, y otras para los datasets de preentrenamiento), lo que puede imponer atribuciones adicionales en uso derivado.
+- Riesgo de alucinacion: no aplica (el modelo no genera texto); el riesgo se traslada a falsos positivos/negativos en la clasificacion.
+- El modelo depende de la libreria TysirAI v0.1.7 o superior y de un commit fijado de `microsoft/rad-dino`; si cualquiera de las dos cambia, la carga puede fallar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tysirai/RAD-DINO-Figshare-fold5
-- Encoder original: https://huggingface.co/microsoft/rad-dino
-- Pesos del encoder (commit fijado): https://huggingface.co/microsoft/rad-dino/resolve/110cbc18d5133582e320b43d53bf5c44e410c936/model.safetensors
-- Paper: Perez-Garcia et al., *Exploring scalable medical image encoders beyond text supervision*, Nature Machine Intelligence, 2025, doi:10.1038/s42256-024-00965-w
-- Dataset de entrenamiento: https://huggingface.co/datasets/tysirai/Figshare-Brain-Tumor-Cls
-- Modelo hermano (fold 1): https://huggingface.co/tysirai/RAD-DINO-Figshare
+- Paper del codificador: Perez-Garcia et al., *Exploring scalable medical image encoders beyond text supervision*, Nature Machine Intelligence, 2025, doi:10.1038/s42256-024-00965-w
+- Codificador original: https://huggingface.co/microsoft/rad-dino
+- Pesos originales del codificador: https://huggingface.co/microsoft/rad-dino/resolve/110cbc18d5133582e320b43d53bf5c44e410c936/model.safetensors
+- Receta de entrenamiento (TysirAI): https://github.com/tysirai/tysirAI/blob/20add00e96d2bb6aa59a0245eaa68650f29c4f85/src/tysirai/packs/brain/recipes/rad-dino-figshare-v1.yaml
+- Ejemplo de uso: https://raw.githubusercontent.com/tysirai/examples/samples-v1/samples/brain/meningioma.jpg
+- Repositorio de ejemplos: https://github.com/tysirai/examples

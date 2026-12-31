@@ -2,112 +2,109 @@
 
 ## Resumen
 
-LUMI-VL-27B-CUA es un adaptador LoRA para grounding de interfaz grafica (GUI grounding) construido sobre el modelo denso Qwen3.5-27B. Lo desarrolla BH-Language-AI y su funcion es localizar un elemento concreto de una aplicacion de escritorio a partir de una instruccion en lenguaje natural y una captura de pantalla, devolviendo coordenadas normalizadas en el rango 0-1000. El resultado se entrega como una llamada a herramienta (`computer_use` con accion `left_click`), lo que lo hace directamente integrable en agentes de computer-use.
+LUMI-VL-27B-CUA es un adaptador LoRA de vision-lenguaje para *GUI grounding* sobre escritorio, construido sobre el modelo base denso Qwen/Qwen3.5-27B (27,8B parametros, licencia Apache-2.0). Lo desarrolla BH-Language-AI y su tarea es localizar el elemento de interfaz solicitado en una captura de pantalla y devolver coordenadas normalizadas en el rango 0-1000, que despues se traducen a un clic de raton mediante una llamada a herramienta (`computer_use`).
 
-El modelo base es un transformer denso de aproximadamente 27,8B parametros con licencia Apache-2.0, y el adaptador se entrena con LoRA de rango 64 y alpha 128 en bf16 sobre 8 GPU AMD MI250X (LUMI-G). El repositorio pesa 1,3 GB y contiene unicamente los pesos del adaptador en safetensors, no los del modelo base. Segun la model card, este repositorio es byte-identico a `BH-Language-AI/bh-vision-2-27b-cura`, que se declara como canonico, y se mantiene por estabilidad de enlaces.
+El adaptador se entrena con LoRA r64 / alpha128 en bf16 sobre 408k pares profesionales de escritorio de GroundCUA mas un 15 % de pares propios de accesibilidad de Windows, con 320 pasos de optimizador distribuidos en 8 GPU MI250X (LUMI-G). Su relevancia practica esta en que alcanza 71,73 % de acierto medio en el protocolo oficial ScreenSpot-Pro (1.581 anotaciones) en una sola pasada y 78,05 % con una segunda pasada de zoom al 50 %, a solo 2,9 puntos porcentuales del mejor modelo de 8B evaluado con el mismo arnes.
 
-Su relevancia actual radica en que ofrece un punto de referencia reproducible sobre el protocolo oficial de ScreenSpot-Pro con las 1.581 anotaciones completas: 71,73 % sin zoom y 78,05 % con una segunda pasada de zoom al 50 %. Queda a 2,9 puntos porcentuales del mejor modelo de 8B publicado en el mismo arnes, con la mayor parte de la brecha concentrada en iconos sin texto.
+Conviene tener en cuenta que el repositorio es un alias duplicado, identico byte a byte, de `BH-Language-AI/bh-vision-2-27b-cura`, y que el nombre CUA canonico y activo de la linea es `BH-Language-AI/bh-vision-2-27b-cua`. No contiene pesos fusionados ni GGUF: solo el adaptador, por lo que requiere cargar el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3.5) con adaptador LoRA (r64, alpha 128) |
-| Parametros totales | 27,8B (modelo base); el adaptador LoRA no se especifica en numero de parametros |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (entrenamiento y evaluacion en bf16) |
+| Arquitectura | Transformer denso (Qwen3.5-27B) con adaptador LoRA r64 / alpha128 acoplado para vision-lenguaje |
+| Parametros totales | 27,8B en el modelo base; adaptador LoRA de ~1,3 GB de pesos |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repositorio solo publica pesos del adaptador en bf16; la cuantizacion aplicaria al modelo base) |
 | Idiomas soportados | bs, hr, sr, en |
-| Licencia | Apache-2.0 (base y adaptador) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base en su formato original |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); no incluye pesos fusionados ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-27B, un transformer denso de 27,8B parametros. El entrenamiento usa LoRA con rango 64 y alpha 128 en bf16, distribuido con DDP sobre 8 GPU AMD MI250X en LUMI-G. Se realizaron 320 pasos de optimizador con 8 GPU y acumulacion 2, lo que equivale a unos 5.100 muestras, con tasa de aprendizaje 1e-6 y resolucion de 2 MP.
+El modelo es un adaptador LoRA sobre un transformer denso de 27,8B parametros (Qwen/Qwen3.5-27B, Apache-2.0) con capacidad de entrada imagen-texto y salida de texto. El adaptador usa rango 64 y alpha 128, mantiene bf16 y se entrena con paralelismo de datos (DDP) en 8 aceleradores MI250X de LUMI-G durante 320 pasos de optimizador con acumulacion de 2, lo que equivale a unas 5.100 muestras vistas, con tasa de aprendizaje 1e-6 y resolucion de imagen de 2 MP.
 
-Los datos de entrenamiento combinan GroundCUA con 408.000 pares profesionales de escritorio y un 15 % de pares propios de accesibilidad de Windows. Segun la model card, el modelo no se entrena con ScreenSpot-Pro, por lo que no hay contaminacion del conjunto de test. La innovacion practica documentada no esta en la arquitectura sino en el procedimiento de inferencia: una segunda pasada de zoom al 50 % en la que el recorte se reescala al tamano original de la imagen con interpolacion BICUBIC. Sin ese reescalado el zoom solo aporta +2,5 pp; con el, +6,3 pp, porque el recorte al 50 % tiene 4 veces menos pixeles y sin reescalar el modelo recibe menos tokens.
+Los datos proceden de GroundCUA (408k pares de escritorio profesional) mas un 15 % de pares de accesibilidad de Windows del propio equipo. La inferencia evaluada usa el arnes `likaixin2000/ScreenSpot-Pro-GUI-Grounding` por la ruta de Qwen3-VL, con `max_pixels=1e8` nativo, `smart_resize(factor=32)`, decodificacion codiciosa y prompt de llamada a herramienta; la metrica es `point-in-bbox` inclusivo sin tolerancia. Innovacion destacable: la segunda pasada de zoom al 50 % debe reescalar el recorte al tamano original de la imagen, de lo contrario el modelo recibe menos tokens y la ganancia cae de +6,3 pp a +2,5 pp.
 
 ## Capacidades
 
-- Grounding de elementos de interfaz en aplicaciones de escritorio: devuelve coordenadas normalizadas 0-1000 para un clic izquierdo.
-- Salida estructurada mediante tool calling: genera un objeto JSON dentro de etiquetas `tool_call` con la funcion `computer_use`.
-- Procesamiento de imagen y texto (pipeline image-text-to-text): recibe captura de pantalla e instruccion en lenguaje natural.
-- Razonamiento de dos pasadas: prediccion global seguida de zoom local con reescalado para refinar el punto.
-- Capacidades multilingues limitadas a bosnio, croata, serbio e ingles segun la model card.
-- Integracion con el ecosistema PEFT y Transformers (`AutoProcessor`, `AutoModelForImageTextToText`, `PeftModel`).
-- No se documentan capacidades de vision general, audio, thinking mode ni agentes multi-paso mas alla del bucle de clic.
+- Localizacion de elementos de interfaz (GUI grounding) sobre capturas de escritorio, con salida de coordenadas normalizadas 0-1000.
+- Llamada a herramientas / function calling: emite la accion `left_click` con su coordenada mediante un objeto JSON en etiquetas `tool_call`.
+- Razonamiento en dos pasadas (zoom iterativo al 50 %) con reescalado del recorte al tamano original.
+- Comprension de imagen y texto (pipeline `image-text-to-text`).
+- Multilingue en bosnio, croata, serbio e ingles, segun la etiqueta de idiomas del repositorio.
+- Capacidad de "adivinar" cuando no esta seguro, segun la instruccion de sistema propuesta por el autor.
+- No dispone de modo de razonamiento explicito (etiquetas think) documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Automatizacion de tareas de escritorio: un agente recibe una instruccion como "abre el menu de exportacion" y el modelo devuelve el punto exacto de clic sobre la captura, habilitando RPA sobre aplicaciones sin API.
-- Testing de interfaces GUI: integrado en pipelines de QA, localiza controles por descripcion para verificar que los elementos existen y estan en la posicion esperada en cada build.
-- Asistentes de accesibilidad: traduce instrucciones en lenguaje natural a coordenadas de clic para usuarios con dificultades motoras, con soporte de bosnio, croata, serbio e ingles.
-- Agentes computer-use en produccion: al emitir llamadas a herramienta en formato JSON estandar, se conecta directamente a frameworks de agentes que ejecutan acciones de raton.
-- Automatizacion de flujos empresariales en Windows: el entrenamiento incluye pares de accesibilidad de Windows, lo que lo hace adecuado para tareas sobre aplicaciones corporativas de escritorio.
-- Investigacion en GUI grounding: sirve como referencia reproducible sobre ScreenSpot-Pro con predicciones por item publicadas y arnes identificado, util para comparar tecnicas de zoom y seleccion de candidatos.
-- Refinamiento por zoom en dos pasadas: en escenarios donde la precision importa mas que la latencia, la segunda pasada al 50 % con reescalado eleva el acierto de 71,73 % a 78,05 %.
+- Automatizacion de escritorio RPA: dado un objetivo en lenguaje natural ("pulsa Exportar como PDF"), el modelo devuelve la coordenada del control y un agente la traduce en un clic; su ventaja es que no necesita arboles de accesibilidad ni selectores por identificador.
+- Pruebas end-to-end de interfaces de escritorio: integrar el adaptador en un runner de pruebas para hacer clic en botones, menus y enlaces de aplicaciones nativas a partir de sus etiquetas visibles.
+- Asistentes de accesibilidad por voz: un usuario dicta la accion deseada y el sistema ejecuta el clic sobre el elemento, con la segunda pasada de zoom para iconos pequenos.
+- Operacion de software heredado sin API: aplicaciones legacy, visores o herramientas internas donde la alternativa es la automatizacion por imagen y la precision de texto del modelo (87,1 % con zoom) cubre la mayoria de controles etiquetados.
+- Soporte remoto asistido: localizar el control que el operador describe en la pantalla del usuario para guiar o ejecutar la accion, aprovechando que el modelo tolera instrucciones ambiguas.
+- Automatizacion de flujos dentro de un agente multi-paso: encadenar clics en formularios o asistentes de escritorio con un orquestador que gestiona el estado y reintenta cuando la confianza es baja.
+- Preprocesado de capturas para catalogar UI: extraer coordenadas de elementos descritos por texto para construir mapas de interactivos en aplicaciones de escritorio.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre el protocolo oficial de ScreenSpot-Pro con las 1.581 anotaciones completas, arnes `likaixin2000/ScreenSpot-Pro-GUI-Grounding` (ruta Qwen3-VL), `max_pixels=1e8`, `smart_resize(factor=32)`, decodificacion greedy y metrica point-in-bbox inclusiva sin tolerancia.
+Protocolo oficial ScreenSpot-Pro completo (1.581 anotaciones), arnes `likaixin2000/ScreenSpot-Pro-GUI-Grounding`, `max_pixels=1e8`, greedy, metrica `point-in-bbox` inclusiva sin tolerancia:
 
-| Modo | Avg | Text (977) | Icon (604) | Fallos de parseo |
+| Modo | Media | Texto (977) | Icono (604) | Fallos de parseo |
 |---|---|---|---|---|
 | Sin zoom | 71,73 % | 83,0 % | 53,5 % | 0 |
-| Con zoom 50 % (2 pasadas, reescalado al original) | 78,05 % | 87,1 % | 63,4 % | 0 |
+| + zoom 50 % (2 pasadas, reescalado al original) | 78,05 % | 87,1 % | 63,4 % | 0 |
 
-Comparativa con valores publicados en el mismo arnes:
+Comparativa con los mismos parametros de evaluacion y valores publicados:
 
-| Modelo | Avg | Text | Icon |
+| Modelo | Media | Texto | Icono |
 |---|---|---|---|
-| Cascada Indeed-UI-32B + KV-Ground-8B | 85,1 | 92,1 | 73,8 |
-| Indeed-UI-32B + zoom-in | 82,73 | 90,4 | 70,4 |
-| Indeed-UI-8B + zoom-in | 80,96 | 89,9 | 66,6 |
-| KV-Ground-8B + zoom | 80,5 | 90,0 | 65,2 |
-| Este modelo + zoom 50 % | 78,05 | 87,1 | 63,4 |
+| Cascada Indeed-UI-32B + KV-Ground-8B | 85,1 % | 92,1 % | 73,8 % |
+| Indeed-UI-32B + zoom-in | 82,73 % | 90,4 % | 70,4 % |
+| Indeed-UI-8B + zoom-in | 80,96 % | 89,9 % | 66,6 % |
+| KV-Ground-8B + zoom | 80,5 % | 90,0 % | 65,2 % |
+| Este modelo + zoom 50 % | 78,05 % | 87,1 % | 63,4 % |
 
-La model card indica que la brecha frente al mejor modelo de 8B es de 2,9 pp y que casi toda se concentra en los iconos. Tambien documenta que dos niveles de zoom empeoran el resultado (73,86 % sobre 528 items), que el zoom al 35 % en una sola pasada da 75,55 % (683 items) y que la seleccion de K candidatos con un verificador YES/NO no captura la ganancia (oracle@8 = 84,5 %).
+Aclaracion del propio autor: el 85,71 % (1.355/1.581) atribuido a la linea corresponde a una cascada de tres modelos (27B + Indeed-UI-32B + KV-Ground-8B) publicada por separado como `GAMA-Cascade`, no a este adaptador.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base es de 27,8B parametros; en bf16 requiere aproximadamente 56 GB solo para pesos, mas memoria para activaciones y procesamiento de imagen a 2 MP. En cuantizacion de 8 bits rondaria los 28 GB y en 4 bits unos 14-16 GB, aunque la model card no documenta cuantizaciones probadas.
-- GPU recomendadas: el entrenamiento se realizo en 8 AMD MI250X (LUMI-G). Para inferencia en bf16 se necesitan aceleradores con 80 GB (A100, H100) o configuraciones multi-GPU.
-- GPU de consumo: no cabe en tarjetas consumer de 24 GB en bf16. Seria necesario cuantizar y aun asi el margen es ajustado por el procesamiento de imagen de alta resolucion.
-- Opciones de despliegue: la model card solo documenta Transformers con PEFT (`PeftModel.from_pretrained`) y `trust_remote_code=True`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La inferencia con zoom implica dos pasadas completas por instruccion, lo que duplica el coste respecto a una sola pasada.
+- Pesos del modelo base en bf16: 27,8B parametros, aproximadamente 55-56 GB solo de pesos, con memoria adicional para el adaptador (~1,3 GB) y las activaciones; en la practica implica una GPU de 80 GB o reparto en varias.
+- GPU recomendadas para bf16: A100 80 GB, H100 80 GB o MI250X/MI300X; el entrenamiento citado uso 8x MI250X.
+- Cuantizacion: el repositorio no distribuye versiones cuantizadas, pero al ser un adaptador PEFT puede aplicarse sobre el modelo base en GGUF/AWQ/GPTQ para buscar configuraciones de menor huella; los requisitos exactos no estan disponibles.
+- Consumer GPU: no cabe en RTX 4090 (24 GB) en bf16; solo seria viable con cuantizacion agresiva del base en 2x24 GB o mas, sin datos medidos en la informacion disponible.
+- Despliegue: Transformers + PEFT (`PeftModel.from_pretrained`), con `device_map="auto"` y `trust_remote_code=True`; `max_pixels=1e8` para resolucion nativa. Otros servidores (vLLM, TGI, llama.cpp) no tienen soporte documentado para este adaptador.
+- Latencia y throughput: no disponibles; solo se conoce que la segunda pasada de zoom duplica el numero de inferencias por clic.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ScreenSpot-Pro (avg) | Licencia | Disponibilidad |
+| Modelo | Parametros | Media ScreenSpot-Pro | Zoom | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LUMI-VL-27B-CUA | 27,8B denso + LoRA | no disponible | 78,05 % (con zoom) | Apache-2.0 | Hugging Face (adaptador) |
-| Indeed-UI-32B | 32B | no disponible | 82,73 % (con zoom) | no disponible | publico |
-| Indeed-UI-8B | 8B | no disponible | 80,96 % (con zoom) | no disponible | publico |
-| KV-Ground-8B | 8B | no disponible | 80,5 % (con zoom) | no disponible | publico |
-
-Los tres modelos alternativos aparecen unicamente como valores de referencia en la model card; no se detallan sus especificaciones completas ni sus licencias en la informacion disponible.
+| LUMI-VL-27B-CUA | 27,8B denso + LoRA | 78,05 % | 50 % (2 pasadas) | Apache-2.0 | HF (solo adaptador) |
+| Indeed-UI-8B | 8B | 80,96 % | zoom-in | no disponible | publico, mismo arnes |
+| KV-Ground-8B | 8B | 80,5 % | zoom | no disponible | publico, mismo arnes |
+| Indeed-UI-32B | 32B | 82,73 % | zoom-in | no disponible | publico, mismo arnes |
+| Cascada Indeed-UI-32B + KV-Ground-8B | 32B + 8B | 85,1 % | zoom | no disponible | publico, mismo arnes |
 
 ## Limitaciones y advertencias
 
-- Los iconos sin texto son la principal fuente de error: 63,4 % de acierto frente al 87,1 % en elementos de texto.
-- Dos niveles de zoom empeoran el resultado (73,86 % sobre 528 items); el zoom excesivo destruye el contexto.
-- El zoom al 35 % en una sola pasada rinde peor (75,55 %) que el zoom al 50 %.
-- La seleccion de K candidatos con verificador YES/NO no mejora la prediccion base porque las puntuaciones se saturan.
-- El zoom solo aporta su ganancia completa si el recorte se reescala al tamano original; omitir ese paso reduce la mejora a +2,5 pp.
-- Cobertura linguistica limitada a bosnio, croata, serbio e ingles.
-- El repositorio es un duplicado byte-identico de `BH-Language-AI/bh-vision-2-27b-cura`, declarado canonico; las correcciones pueden no reflejarse aqui.
-- Los espejos en GitCode, CSDN y sitios similares no se actualizan, por lo que pueden faltar correcciones como la del tokenizer del 2026-12-05.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del repositorio del modelo base.
-- El rendimiento de 85,71 % (1.355/1.581) corresponde a una cascada de tres modelos y no a este modelo; atribuirlo a esta ficha seria incorrecto.
-- Riesgo de alucinacion de coordenadas: la propia instruccion del sistema pide adivinar cuando el modelo no esta seguro, lo que puede producir clics en elementos equivocados sin senal de incertidumbre.
-- No se documentan sesgos especificos, pero el entrenamiento se limita a pares de escritorio profesionales y accesibilidad de Windows, lo que puede reducir la generalizacion a otras plataformas.
+- Iconos sin texto: 63,4 % de acierto frente a 87,1 % en texto; la brecha con el mejor 8B (2,9 pp) esta casi toda en iconos.
+- Dos niveles de zoom empeoran el resultado (73,86 % sobre 528 items): demasiado zoom destruye el contexto.
+- Zoom al 35 % en una sola pasada empeora respecto al 50 % (75,55 % sobre 683 items).
+- Si no se reescala el recorte al tamano original de la imagen, la ganancia del zoom cae de +6,3 pp a +2,5 pp.
+- La seleccion de k candidatos con un verificador YES/NO no mejora los resultados cuando la prediccion base es buena (saturacion de puntuaciones); el oraculo@8 llega a 84,5 % pero el selector no captura la ganancia.
+- Ala de riesgos de alucinacion: el prompt recomendado pide "adivinar" cuando no se esta seguro, lo que puede producir clics en elementos incorrectos.
+- Licencia Apache-2.0 permisiva para uso comercial, pero el repositorio solo distribuye el adaptador; el base Qwen/Qwen3.5-27B arrastra sus propios terminos.
+- Idiomas declarados: bs, hr, sr, en; no hay datos de cobertura para espanol ni para interfaces en otros idiomas.
+- Repositorio duplicado: no es la version canonica; los espejos en GitCode, CSDN y similares no se actualizan, por lo que correcciones como el tokenizer del 2026-12-05 pueden faltar alli.
+- Requiere `trust_remote_code=True` al cargar el base, lo que ejecuta codigo del repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/BH-Language-AI/lumi-vl-27b-cua
-- Repositorio canonico: https://huggingface.co/BH-Language-AI/bh-vision-2-27b-cura
-- Cascada GAMA: https://huggingface.co/BH-Language-AI/gama-cascade-sspro
+- Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/lumi-vl-27b-cua
+- Alias byte-identico (CURA): https://huggingface.co/BH-Language-AI/bh-vision-2-27b-cura
+- Nombre CUA canonico de la linea: https://huggingface.co/BH-Language-AI/bh-vision-2-27b-cua
+- Sistema en cascada (resultados mas recientes): https://huggingface.co/BH-Language-AI/gama-cascade-sspro
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
-- Arnes de evaluacion ScreenSpot-Pro: https://github.com/likaixin2000/ScreenSpot-Pro-GUI-Grounding
-- DOI del benchmark (ultima version): https://doi.org/10.5281/zenodo.24732631
-- DOI version v1.2.0: https://doi.org/10.5281/zenodo.24899989
+- Arnes de evaluacion: `likaixin2000/ScreenSpot-Pro-GUI-Grounding` (según la model card)

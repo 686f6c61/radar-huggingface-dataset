@@ -5,7 +5,7 @@
   "author": "AtomicChat",
   "url": "https://huggingface.co/AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF",
   "created_at": "2026-10-09T16:30:48.000Z",
-  "updated_at": "2026-10-28T09:59:52.000Z",
+  "updated_at": "2026-12-30T19:28:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -30,7 +30,7 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 1025,
+  "likes": 1030,
   "downloads_30d": 583741,
   "trending_score": 19.599999999999998,
   "parameters": 8190735360,

@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 723,
+  "downloads_30d": 731,
   "trending_score": 0,
   "parameters": 9197093888,
   "parameters_human": "9.20B",
@@ -47,5 +47,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Bread1337j/gregbot-qwen3.5-9b-GGUF - Hugging Face",
+      "url": "https://huggingface.co/Bread1337j/gregbot-qwen3.5-9b-GGUF",
+      "snippet": "Files · Use with Ollama · Training · Attribution and licence · Model tree for Bread1337j/gregbot-qwen3.5-9b-GGUF."
+    },
+    {
+      "title": "Models by Opsec demon - Hugging Face",
+      "url": "https://huggingface.co/models?author=Bread1337j&sort=modified",
+      "snippet": "Sort: Recently updated. Active filters: Bread1337j. Clear all. Bread1337j/gregbot-qwen3.5-9b-GGUF. Text Generation • 9B • Updated about 23 hours ago • 518."
+    }
+  ]
 }

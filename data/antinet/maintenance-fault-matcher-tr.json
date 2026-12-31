@@ -5,7 +5,7 @@
   "author": "Antinet",
   "url": "https://huggingface.co/Antinet/maintenance-fault-matcher-tr",
   "created_at": "2026-12-28T17:54:44.000Z",
-  "updated_at": "2026-12-28T21:51:15.000Z",
+  "updated_at": "2026-12-30T11:06:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-ranking",

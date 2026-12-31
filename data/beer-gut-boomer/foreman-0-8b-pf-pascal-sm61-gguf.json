@@ -37,7 +37,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 867,
+  "downloads_30d": 877,
   "trending_score": 0,
   "parameters": 752393024,
   "parameters_human": "752.4M",
@@ -56,6 +56,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K (N=200, 0-shot, T=0.0, Thinking OFF)",
+      "metric": "GSM8K (109/200, 95% Wilson CI [47.6, 61.2])",
+      "value": 54.5
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (N=200, 0-shot, T=0.0, Thinking OFF)",
+      "metric": "ARC-Challenge (122/200, 95% Wilson CI [54.1, 67.5])",
+      "value": 61
+    }
+  ],
   "sources": []
 }

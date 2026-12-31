@@ -1,99 +1,98 @@
 # nbKPS/Muse-Glimmer-1.5-30B-GGUF
 
 ## Resumen
-Muse-Glimmer-1.5-30B-GGUF es un repositorio de cuantizaciones GGUF en formato propio FITQ2 del modelo base `meta-models/Muse-Glimmer-1.5-30B`, publicado por el usuario nbKPS. No es un modelo original, sino una distribucion de pesos cuantizados (sin fine-tuning, ablation ni fusion de adaptadores) pensada para ejecutar un modelo de 30.000 millones de parametros en GPUs de consumo de 8 a 12 GB. Todas las variantes derivan de la revision `4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa` del modelo original.
 
-La propuesta de valor del repositorio es la reduccion agresiva del peso en disco y en VRAM: desde 13,01 GiB en la variante de 4,01 bits por parametro (casi BF16 en terminos de fidelidad) hasta 6,98 GiB en la variante de 2,15 bits por parametro, que con offload de embeddings cabe en una GPU de 8 GB. Incluye tambien variantes optimizadas para GPU de 10-12 GB y para decodificacion especulativa con borradores DFlash-2.
+Muse-Glimmer-1.5-30B-GGUF es un repositorio de cuantizaciones GGUF del modelo base `meta-models/Muse-Glimmer-1.5-30B`, publicado por el usuario nbKPS. Incluye cinco variantes nativas en formato `FITQ2` generadas con la herramienta `kith-incubator` (Rust) y pensadas para servirse con el motor `Annul` (C++20), que cubren desde 13,01 GiB (4,01 bpw, calidad casi BF16) hasta 6,98 GiB (2,15 bpw, apta para una GPU de 8 GB). El objetivo es permitir la ejecución de un modelo de 30B de la clase en GPUs de consumo, algo inviable en BF16.
 
-Es relevante ahora porque el modelo base tiene un contexto declarado de 131.072 tokens y estas cuantizaciones permiten servirlo localmente con el motor Annul (C++20) en NVIDIA, AMD, Intel y Apple Silicon, algo inusual para un modelo de 30B. La licencia Apache 2.0 del repositorio facilita el uso comercial, aunque las cuantizaciones dependen estrechamente de un motor de inferencia muy especifico.
+El modelo resuelve el problema de desplegar modelos grandes en hardware limitado manteniendo un equilibrio entre divergencia KL y tamaño. La versión `2.15 bpw` cabe en una RTX 3070 de 8 GB con `--embed-offload host` (7,22 GiB en GPU), y las variantes de 2,74 y 3,07 bpw encajan en tarjetas de 10–12 GB con caché KV cuantizada de 4 bits. El repositorio se actualizó el 29 de diciembre de 2026 y acumula 3.338 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer decodificador; no se documenta en la model card) |
-| Parametros totales | 8.632.157.696 segun metadatos del Hub de pesos completos; el nombre del modelo indica 30B y la model card lo describe como 30B (discrepancia no resuelta en la informacion disponible) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (valor de `--ctx` usado en los ejemplos de despliegue) |
-| Tipos de cuantizacion | FITQ2 v2 en 4,01 bpw (13,01 GiB), 3,07 bpw (9,95 GiB), 2,74 bpw (8,90 GiB) y 2,15 bpw (6,98 GiB); proyecciones K/V y salidas de atencion fijadas en Q8_0; embeddings y head en Q4_0 en la variante de 2,15 bpw; KV cache TurboQuant de 4 bits (tq4/tq8) |
-| Idiomas soportados | ingles (`en`) |
+| Arquitectura | Transformer (detalle completo no disponible en la información proporcionada) |
+| Parametros totales | 30B según el nombre del modelo; metadatos del Hub indican 8.632.157.696 pesos en el checkpoint |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 131.072 tokens en los ejemplos de servicio con Annul |
+| Tipos de cuantizacion | GGUF `FITQ2` v2 (4,01 / 3,07 / 2,74 / 2,15 bpw) y una versión original de 3,03 bpw; proyecciones de atención `Q8_0`, embeddings/head `Q4_0` en la variante 2,15 bpw |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (requiere el motor Annul, commit `48de491` o posterior) |
+| Formato de pesos | GGUF (safetensors del modelo base no incluidos en este repo) |
 
 ## Arquitectura y entrenamiento
-La model card no describe la arquitectura interna del modelo base `meta-models/Muse-Glimmer-1.5-30B`. Se trata de un modelo de generacion de texto conversacional con pipeline `text-generation`, sin adaptadores ni modificaciones en los pesos: todas las variantes son cuantizaciones directas de los pesos stock, lo que preserva identidad, comportamiento de seguridad y plantilla de chat originales.
 
-El trabajo tecnico del repositorio reside en el metodo de cuantizacion: asignacion mixta de bits guiada por Hessiano, con proyecciones de salida de atencion fijadas en Q8_0 (52 capas) y 104 proyecciones K/V tambien en Q8_0. Las variantes de menor bitrate usan tiles de trellis de 1,5 bits para los pesos principales. Los kernels nativos de Annul (zero-LDS) estan escritos en Rust/C++20 y soportan decodificacion especulativa lossless con borradores DFlash-2 de 836 MiB (2,63 bpw) y KV cache elastica TurboQuant. No se documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+La model card describe el repositorio como cuantizaciones puras de los pesos originales (`meta-models/Muse-Glimmer-1.5-30B`, revisión `4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa`), sin ajuste fino, ablación ni mezcla de adaptadores. Las cuantizaciones emplean asignación mixta de bits guiada por Hessian, proyecciones de salida de atención fijadas en `Q8_0` (52 capas) y 104 proyecciones K/V en `Q8_0` para las variantes mayores. La variante extrema de 2,15 bpw usa tiles trellis `FITQ2` de 1,5 bits más embeddings/head en `Q4_0`, con 16 salidas de atención en `Q8_0`.
+
+No se documentan en la información proporcionada detalles sobre el dataset de entrenamiento, número de tokens, RLHF/DPO u otros datos del entrenamiento del modelo base. El repositorio referencia dos papers de arXiv (`2406.11235` y `2307.13304`) como etiquetas, aunque no se especifica su relación exacta con el método. La cuantización se realizó íntegramente en Rust con `kith-incubator`. Se menciona además una variante hermana con borrador especulativo `DFlash-2` (836 MiB, 2,63 bpw) para decodificación especulativa sin pérdida en tarjetas de 12 GB.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles con plantilla de chat preservada del modelo base.
-- Razonamiento de largo alcance gracias a una ventana de contexto de 131.072 tokens (configurada en los ejemplos de despliegue).
-- Rendimiento declarado en tareas de ciencia, ingenieria de software y flujos agenticos: en la variante de 2,15 bpw se reporta un 100% en Science, SWE y Agentic sobre una suite interna de 904 preguntas (889/904 estricto, 890/904 normalizado por formato).
-- Decodificacion especulativa lossless mediante overlays DFlash-2, que acelera la generacion con un borrador de 2,63 bpw.
-- KV cache cuantizada (TurboQuant de 4 bits) con modo elastico, que reserva 0 MiB en reposo.
-- Servidor HTTP compatible con endpoints (`--serve`, alias de modelo) segun los ejemplos de la model card.
-- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
+
+- Generación de texto en inglés con plantilla de chat preservada del modelo base.
+- Conversación multi-turno con contexto declarado de hasta 131.072 tokens (configurable en el servidor Annul).
+- Capacidades de razonamiento, ciencia, SWE y agentes: la variante 2,15 bpw obtiene 889/904 en una suite interna de 904 preguntas con 100 % en Ciencia, SWE y Agentic según el autor.
+- Uso con decodificación especulativa (variante DFlash-2 hermana).
+- Sampling obligatorio según la model card: `temperature=1.0`, `top_p=0.95`, `top_k=64`; se advierte contra la decodificación greedy en 2,15 bpw.
+- No se documenta soporte de tool calling, visión, audio ni function calling en la información disponible.
 
 ## Casos de uso
-- Asistente conversacional local en estacion de trabajo: con la variante de 3,07 bpw (9,95 GiB) o 2,74 bpw (8,90 GiB) puede servirse un modelo de 30B en una RTX 3080 de 12 GB o una RTX 4070, manteniendo contexto de hasta 131.072 tokens para conversaciones multi-turno largas.
-- Procesamiento de documentos extensos: la ventana de 131.072 tokens permite analizar contratos, informes o bases de codigo completas en una sola pasada, siempre que la KV cache elastica se configure con cuantizacion de 4 bits para no agotar la VRAM.
-- Desarrollo asistido sobre GPU de gama media: la variante de 2,15 bpw (6,98 GiB) con `--embed-offload host` deja 7,22 GiB de pesos en una GPU de 8 GB (RTX 3070), lo que habilita generacion de codigo y tareas SWE en hardware de consumo.
-- Despliegue en Apple Silicon, AMD o Intel: el motor Annul declara soporte nativo para NVIDIA, AMD, Intel y Apple Silicon, lo que permite servir el modelo fuera del ecosistema CUDA con los mismos ficheros GGUF.
-- Inferencia acelerada con decodificacion especulativa: emparejar la variante de 2,74 bpw con el borrador DFlash-2 de 836 MiB ocupa unos 9,72 GiB en una tarjeta de 12 GB, reduciendo la latencia en generacion autoregresiva sin perdida de calidad respecto al modelo objetivo.
-- Evaluacion de politicas de seguridad y alineacion: al ser pesos stock sin ablation, el repositorio sirve para reproducir el comportamiento de seguridad del modelo original en entornos de investigacion con recursos limitados.
-- Flujos agenticos en local: el rendimiento reportado del 100% en Agentic sobre la suite interna de 904 preguntas sugiere su uso en automatizacion de tareas multi-paso, aunque la ausencia de documentacion sobre tool calling obliga a validar esa integracion por separado.
+
+- Ejecución local en GPU de 8 GB: la variante `FITQ2 2.15 bpw` (6,98 GiB) con `--embed-offload host` ocupa 7,22 GiB de VRAM y permite correr un modelo de 30B en una RTX 3070 sin GPU dedicada extra.
+- Servidor dedicado en GPU de 12 GB: la variante `FITQ2 3.07 bpw` (9,95 GiB) cabe en una RTX 3080 12 GB o RTX 4070 dejando espacio para caché KV en 4 bits, útil para atender peticiones concurrentes con `--slots 4`.
+- Despliegue con decodificación especulativa: combinar `2.74 bpw` o `3.07 bpw` con el borrador DFlash-2 (836 MiB) reduce latencia por token en GPUs Ampere/Ada de 12 GB.
+- Investigación y evaluación de cuantizaciones: las métricas publicadas (KLD, Top-1, ΔPPL) permiten comparar el impacto de cada nivel de bpw antes de asignar hardware de producción.
+- Prototipado de agentes y razonamiento en estación local: la suite interna reporta 100 % en tareas de agentes y SWE en la variante 2,15 bpw, suficiente para pruebas de integración sin infraestructura cloud.
+- Generación de texto conversacional en inglés dentro de herramientas internas: la licencia Apache 2.0 y el formato GGUF permiten integrarlo con endpoints compatibles (tag `endpoints_compatible`) y servidores propios como Annul.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas internas de fidelidad de la cuantizacion (divergencia KL, coincidencia Top-1, delta de perplejidad) y resultados de una suite propia de 904 preguntas, no benchmarks publicos estandar como MMLU o HumanEval.
-
-| Variante | Tamano | KLD medio | Top-1 | Delta PPL | Suite interna (904 preguntas) |
+| Variante | Tamano | Top-1 | KLD | ΔPPL | Notas |
 |---|---|---|---|---|---|
-| FITQ2 v2 4,01 bpw | 13,01 GiB | 0,01837 | 95,09% | +0,91% | no disponible |
-| FITQ2 v2 3,07 bpw | 9,95 GiB | 0,05695 | 90,89% | +2,42% | no disponible |
-| FITQ2 v2 2,74 bpw | 8,90 GiB | 0,12307 | 90,15% | no disponible | no disponible |
-| FITQ2 v2 2,15 bpw | 6,98 GiB | 0,19739 | 86,32% | +0,57% | 889/904 estricto; 890/904 normalizado; 100% en Science, SWE y Agentic |
-| EXL3 2,98 bpw (comparacion) | no disponible | 0,0773 | no disponible | no disponible | no disponible |
+| FITQ2 4.01 bpw | 13,01 GiB | 95,09 % | 0,01837 | +0,91 % | Cerca de BF16; KLD 48,6 % menor que FITQ2 3.03 bpw |
+| FITQ2 3.07 bpw | 9,95 GiB | 90,89 % | 0,05695 | +2,42 % | KLD 26,3 % menor que EXL3 2.98 bpw (0,0773) |
+| FITQ2 2.74 bpw | 8,90 GiB | 90,15 % | 0,12307 | No disponible | 16 salidas de atención Q8_0 + 104 K/V Q8_0 |
+| FITQ2 2.15 bpw | 6,98 GiB | 86,32 % | 0,19739 | +0,57 % | 889/904 en suite interna 904 preguntas |
 
-Otros datos declarados: la variante de 4,01 bpw reduce la KLD un 48,6% frente a FITQ2 3,03 bpw y presenta una deriva de logits de 0,0165; la de 3,07 bpw reduce la KLD un 26,3% frente a EXL3 2,98 bpw. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las cifras anteriores son métricas internas del autor de cuantización.
 
 ## Requisitos de hardware
-- VRAM para inferencia: entre 6,98 GiB (2,15 bpw) y 13,01 GiB (4,01 bpw) de pesos; con `--embed-offload host` la variante de 2,15 bpw deja 7,22 GiB en GPU al mover `token_embd` (1.362,69 MiB) a RAM del host.
-- GPU recomendadas: RTX 3070 o cualquier GPU de 8 GB para la variante de 2,15 bpw; RTX 3080 de 10 GB para la de 2,74 bpw; RTX 3080 de 12 GB o RTX 4070 para la de 3,07 bpw con KV de 4 bits; 16 GB o mas para la de 4,01 bpw.
-- Cabe en GPU de consumo: si, desde una GPU de 8 GB con las condiciones de offload indicadas.
-- Opciones de despliegue: motor Annul (`annul_muse_serve`) con cubins CUDA para `sm_86` (Ampere), `sm_89` y `sm_120`; soporte declarado tambien en AMD, Intel y Apple Silicon. No se documenta compatibilidad con llama.cpp, vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La decodificacion especulativa con DFlash-2 se ofrece como mecanismo de aceleracion, pero sin cifras publicadas.
-- Requisitos de software: Annul commit `48de491` o posterior; KV cache con `--kv-quant tq4 --kv-blendq swa-f16,full-k=tq8 --elastic-kv --graphs`; en la variante de 2,15 bpw se desaconseja la decodificacion greedy y se recomienda muestreo stock (`temperature=1.0`, `top_p=0.95`, `top_k=64`).
+
+- VRAM estimada: de 6,98 GiB (2,15 bpw sin offload) a 13,01 GiB (4,01 bpw); la 2,15 bpw con `--embed-offload host` queda en 7,22 GiB de GPU.
+- GPU de 8 GB: RTX 3070 o clase equivalente con la variante 2,15 bpw.
+- GPU de 10–12 GB: RTX 3080 10 GB o 12 GB, RTX 4070 con variantes 2,74 y 3,07 bpw; combinable con DFlash-2 en 12 GB (~9,72 GiB en total).
+- GPU de datacenter: no se especifican requisitos para A100/H100, aunque el motor Annul soporta NVIDIA, AMD, Intel y Apple Silicon según la model card.
+- Despliegue: motor propietario `Annul` (C++20, commit `48de491` o posterior) con cubin específico (`muse_sm86.cubin` para Ampere); no se documenta compatibilidad con llama.cpp, vLLM, Ollama o TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / tamano | Licencia | Motor |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-GGUF (este) | 30B segun nombre (8,63B en metadatos) | 131.072 | FITQ2 v2, 6,98-13,01 GiB | Apache 2.0 | Annul |
-| Muse-Glimmer-1.5-30B-EXL3-GGUF | 30B (modelo base) | no disponible | EXL3 2,98 / 2,78 bpw | Apache 2.0 | Annul |
-| Muse-Glimmer-1.5-30B-Loomed-FITQ2-GGUF | 30B (modelo base) | no disponible | FITQ2 con sidecar Gated Loop | Apache 2.0 | Annul |
-| Muse-Glimmer-1.5-30B-DFlash2-FITQ2-GGUF | borrador especulativo | no disponible | FITQ2 3,12 / 2,63 bpw (836 MiB) | Apache 2.0 | Annul |
+| Muse-Glimmer-1.5-30B-GGUF (FITQ2) | 30B (nombre) | 131.072 | Apache 2.0 | GGUF FITQ2 | Cuantizaciones puras; motor Annul |
+| Muse-Glimmer-1.5-30B-EXL3-GGUF | 30B | no disponible | Apache 2.0 | GGUF EXL3 | 2,98 / 2,78 bpw; KLD 0,0773 en 2,98 bpw |
+| Muse-Glimmer-1.5-30B-Loomed-FITQ2-GGUF | 30B | no disponible | Apache 2.0 | GGUF FITQ2 | Variante con sidecar Gated Loop |
+| Muse-Glimmer-1.5-30B-DFlash2-FITQ2-GGUF | 30B | no disponible | Apache 2.0 | GGUF FITQ2 | Borradores especulativos 3,12 / 2,63 bpw |
 
-Los tres repositorios hermanos pertenecen a la misma familia y comparten modelo base, licencia y motor. La diferencia entre este repositorio y la variante EXL3 es el metodo de cuantizacion: a bitrates cercanos (3,07 frente a 2,98 bpw), FITQ2 reporta una KLD un 26,3% menor. No se dispone de comparativas frente a cuantizaciones GGUF estandar de otros emisores ni frente a modelos de igual tamano ajenos a esta familia.
+La comparación se limita a las variantes de la misma familia; no hay modelos de terceros documentados en la información disponible.
 
 ## Limitaciones y advertencias
-- Solo soporta ingles; no hay evidencia de rendimiento multilingue.
-- Riesgo de alucinacion no cuantificado fuera de la suite interna de 904 preguntas; los benchmarks publicos estandar no estan disponibles.
-- En la variante de 2,15 bpw, la decodificacion greedy (`temperature=0.0`) puede provocar bucles de repeticion en prompts cortos; es obligatorio usar los parametros de muestreo stock.
-- Dependencia fuerte del motor Annul: no se documenta compatibilidad con llama.cpp, vLLM, Ollama o TGI, lo que limita la portabilidad frente a GGUF convencionales.
-- Discrepancia de parametros sin resolver: el nombre indica 30B pero los metadatos del Hub reportan 8.632.157.696 parametros de pesos completos.
-- La fidelidad cae de forma marcada en las variantes de menor bitrate: la KLD pasa de 0,01837 (4,01 bpw) a 0,19739 (2,15 bpw), con coincidencia Top-1 del 86,32% en el caso extremo.
-- La licencia Apache 2.0 del repositorio cubre la cuantizacion; conviene verificar las condiciones del modelo base `meta-models/Muse-Glimmer-1.5-30B` antes de uso comercial.
-- No se documentan capturas de memoria para contextos cercanos a 131.072 tokens con KV de 16 bits; el despliegue practico depende de la KV cuantizada y el modo elastico.
-- El repositorio tiene 0 likes y 1.542 descargas a fecha de la consulta; el ecosistema de pruebas de terceros es todavia muy reducido.
+
+- Solo inglés: el modelo base y el repo declaran únicamente `en`, sin capacidades multilingües documentadas.
+- Riesgo de alucinación inherente a modelos cuantizados agresivamente: la variante 2,15 bpw presenta KLD 0,19739 y Top-1 86,32 %, con posible degradación en tareas abiertas.
+- En 2,15 bpw, la decodificación greedy (`temperature=0.0`) puede provocar repeticiones en prompts cortos; es obligatorio usar los parámetros de sampling por defecto.
+- Dependencia de un motor no estándar (`Annul`, commit `48de491` o posterior) y kernels específicos; no es compatible con llama.cpp/vLLM/Ollama según la información.
+- Las métricas de rendimiento (KLD, Top-1, suite 904) son internas del autor y no se han validado externamente.
+- La licencia Apache 2.0 permite uso comercial, pero al ser cuantizaciones sin ajuste fino, heredan el comportamiento y las advertencias del modelo base, no descritas en este repositorio.
+- El tamaño del repo (74,3 GB) incluye múltiples variantes; conviene descargar solo el archivo GGUF necesario.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-GGUF
+
+- Repositorio Hugging Face: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Repositorio hermano EXL3: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-EXL3-GGUF
-- Repositorio hermano Loomed FITQ2: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-Loomed-FITQ2-GGUF
-- Repositorio hermano DFlash-2: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-DFlash2-FITQ2-GGUF
-- Motor Annul: https://github.com/Kith-Precision-Services/annul
-- Herramientas de cuantizacion kith-incubator: https://github.com/Kith-Precision-Services/kith-incubator
+- Variante EXL3: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-EXL3-GGUF
+- Variante Loomed FITQ2: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-Loomed-FITQ2-GGUF
+- Variante DFlash-2: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-DFlash2-FITQ2-GGUF
+- Herramienta de cuantización kith-incubator: https://github.com/Kith-Precision-Services/kith-incubator
+- Motor de inferencia Annul: https://github.com/Kith-Precision-Services/annul
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Articulos referenciados en los tags del repositorio: https://arxiv.org/abs/2406.11235 y https://arxiv.org/abs/2307.13304
+- Paper arXiv (etiqueta): https://arxiv.org/abs/2406.11235
+- Paper arXiv (etiqueta): https://arxiv.org/abs/2307.13304

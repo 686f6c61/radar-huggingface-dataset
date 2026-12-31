@@ -1,98 +1,106 @@
 # abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw-SNAP-GGUF
 
 ## Resumen
-`abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw-SNAP-GGUF` es una exportación en GGUF (arquitectura `gemma4`, librería llama.cpp) derivada del checkpoint `2.5 bpw` FITQ 2.0 de `google/gemma-4-12B-it`, el modelo multimodal de Google de 11,96 mil millones de parámetros con ventana de contexto de 262.144 tokens y entrada de texto, imagen y audio. El repositorio lo publica abliter8-ai, no Google, y está pensado para ejecutarse con el motor snapFIT en máquinas con Snapdragon X.
 
-Técnicamente es una cadena de cuantización en dos saltos: primero un FITQ 2.0 a 2,5 bits por peso (extremo, con KLD medio de 0,6411 frente al BF16 de referencia y PPL 25,6430 frente a 20,8800), y después una exportación derivada en `Q8_0` de solo texto (4 shards, 13,74 GB), con 338 tensores en F32 y 330 en Q8_0. Es relevante para desarrolladores que quieran correr un modelo de 12B de contexto muy largo en hardware ARM64 con memoria unificada, dentro de un presupuesto de unos 14,5 GB de pico de memoria.
+`Gemma-4-12B-it-FITQ2-2.5bpw-SNAP-GGUF` es una cuantización GGUF de Gemma 4 12B (Google), un modelo multimodal de 11,96 mil millones de parámetros con ventana de contexto de 262.144 tokens que acepta texto, imagen y audio como entrada. El checkpoint original es `google/gemma-4-12B-it`, y este repositorio, publicado por `abliter8-ai`, empaqueta sus pesos cuantizados a 2,5 bits por peso (bpw) en un único archivo GGUF de 5,52 GB (5,14 GiB).
 
-La ficha cubre el artefacto tal como está publicado: hay un único run registrado en un Snapdragon X X1-26-100 con 32 GB de memoria unificada y contexto de 36.864 tokens, y una verificación de carga en CPU x86-64. No hay datos de benchmarks de idioma, código o razonamiento.
+El propósito concreto del paquete es ejecutar el modelo en equipos ARM con Snapdragon X mediante el motor snapFIT, un fork de llama.cpp que añade los kernels de FITQ 2.0 (Fewest-Instruction Trellis Quantisation). El autor documenta una ejecución grabada en un Snapdragon X X1-26-100 con 32 GB de memoria unificada: 23,13 tok/s con modelo borrador y 11,16 tok/s sin él, con un pico de memoria de 14,47 GB y contexto configurado a 36.864 tokens.
+
+Su relevancia es doble: por un lado, muestra la compresión extrema de un modelo de ~12B en un archivo de 5,5 GB; por otro, es un caso ilustrativo de la brecha entre cuantizaciones "estándar" GGUF (Q4_0, Q5_K, etc.) y formatos propietarios de cuantización que requieren runtimes modificados. El propio autor advierte de que llama.cpp estándar no puede ejecutar este archivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `gemma4` (modelo base Google Gemma 4 12B it; arquitectura exacta del transformer no detallada en la información disponible) |
-| Parametros totales | 11,96 mil millones (metadatos del Hub: 12.913.983.536) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens en el modelo base; 36.864 tokens en el run registrado de snapFIT |
-| Tipos de cuantizacion | Exportación derivada en `Q8_0` con mezcla de tensores F32 (338 × F32, 330 × Q8_0); padre FITQ 2.0 a 2,5 bpw (KLD medio 0,6411) |
-| Idiomas soportados | no disponible en la información proporcionada |
-| Licencia | apache-2.0 en los metadatos del repo; la model card enlaza la licencia de Gemma 4 (`ai.google.dev/gemma/docs/gemma_4_license`) |
-| Formato de pesos | GGUF dividido en 4 shards con Git LFS (12,80 GiB, 13.739.189.504 bytes, 14 ficheros en total) |
+| Arquitectura | gemma4 (transformer, segun la arquitectura del modelo base); text-only en esta cuantizacion (el pipeline del Hub es image-text-to-text y el base acepta texto, imagen y audio) |
+| Parametros totales | 11.963.983.536 (≈12B; 11,96B segun el autor) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens en el modelo base; 36.864 tokens configurados en la ejecucion registrada |
+| Tipos de cuantizacion | FITQ 2.0 a 2,5 bpw (329 tensores FITQ 2.0, 338 F32, 1 Q8_0; embeddings y tensores auxiliares en 8 bits) |
+| Idiomas soportados | No disponible (el Hub no declara lista de idiomas) |
+| Licencia | apache-2.0 en el Hub, con enlace a la licencia de Gemma 4 (`ai.google.dev/gemma/docs/gemma_4_license`) |
+| Formato de pesos | GGUF (archivo único `gemma-4-12b-it-fitq2-2.5bpw-snap.gguf`, 5.523.856.384 bytes) |
 
 ## Arquitectura y entrenamiento
-El artefacto no es un entrenamiento nuevo: es una cuantización y exportación. El checkpoint de partida es `google/gemma-4-12B-it` (revisión `43c9d014b2`) con 11,96B parámetros, entrada multimodal de texto, imagen y audio y 262.144 tokens de contexto. Sobre ese modelo, abliter8-ai aplica su esquema FITQ 2.0 hasta un nivel de 2,5 bits por peso y después genera una exportación `Q8_0` de texto (arquitectura `gemma4`) fijada al hash de la traza del padre `2,5 bpw`. La model card indica explícitamente que esta versión es la variante estándar, no abliterada.
 
-Los datos de entrenamiento (composición del dataset, número de tokens, si hubo RLHF o DPO) no se detallan en la información disponible, porque corresponden al modelo base de Google y no al repositorio de cuantización. La innovación técnica destacable es el propio pipeline snapFIT: kernels FITQ2 sin derrames de registros, repack de CPU con filtrado de prioridad y compuerta Vulkan para la caché KV, con ficheros `SHA256SUMS` y `measurements.json` para verificación offline de integridad. El nivel de 2,5 bpw es una compresión agresiva: el KLD medio sube de 0,0703 (4,5 bpw) a 0,6411, es decir, aproximadamente nueve veces peor, con PPL 25,6430 frente a 20,8800 del BF16 de referencia, mediana de KLD 0,3382 y p90 de 1,5514.
+El modelo base es `google/gemma-4-12B-it`, de Google: 11,96B parámetros, entrada multimodal (texto, imagen y audio) y ventana de 262.144 tokens. No se ha publicado en la información disponible el esquema de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO o variantes de atención) del modelo original.
+
+Esta variante es exclusivamente una cuantización de post-entrenamiento: el autor indica que los tensores conservan los códigos FITQ 2.0 del padre `2.5 bpw` y que el embebido de tokens y los tensores auxiliares pequeños están a 8 bits. La técnica FITQ (Fewest-Instruction Trellis Quantisation) es un formato abierto de pesos y cuantizador de Morrowm, cuyo detalle técnico queda fuera del material proporcionado. El resultado es un GGUF de 5,14 GiB: el packer verificó capa a capa frente a una copia a 8 bits de los mismos pesos con similitud coseno superior a 0,999, y cuatro respuestas cortas en Snapdragon coincidieron con decodificación estándar.
+
+La degradación de calidad medida por el autor es sustancial frente a tiers superiores: PPL 25,6430 frente a 20,8800 de la referencia BF16, con KLD media 0,6411 (0,0703 a 4,5 bpw), mediana 0,3382 y p90 1,5514.
 
 ## Capacidades
-- Generación de texto y conversación en formato instruct (`conversational`, pipeline `image-text-to-text`).
-- Entrada multimodal en el modelo base: texto, imágenes y audio según la model card del padre; esta exportación concreta consigna ser un GGUF "de solo texto" en la versión derivada.
-- Contexto largo: 262.144 tokens en el modelo base, verificado en producción local a 36.864 tokens en el run registrado.
-- Aritmética básica verificada: chequeo greedy `37 + 25` devolviendo `62`.
-- Compatibilidad con `endpoints_compatible` según los metadatos del repositorio, orientado a despliegues tipo API.
-- Soporte de tool calling, agentes y multi-step reasoning: no disponible (no se documenta en la información proporcionada).
-- Capacidades específicas de `think` o modo razonamiento: no disponible en la información proporcionada.
+
+- Generación de texto conversacional e instruccional (checkpoint `it`, ajustado a instrucciones).
+- Multimodalidad declarada en el modelo base: entrada de texto, imagen y audio; esta cuantización GGUF es text-only.
+- Razonamiento y comprensión de contexto largo: la ventana del modelo base es de 262.144 tokens, aunque la ejecución documentada usa 36.864.
+- Capacidades que el Hub atribuye a traves de tags: `conversational`, `endpoints_compatible`, `image-text-to-text`.
+- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Multilingüismo: no disponible (no se declara lista de idiomas).
+- Capacidades especiales (modo de pensamiento, decodificación especulativa con modelo borrador): la decodificación con borrador está soportada por el motor snapFIT y se midió duplicando el throughput (11,16 → 23,13 tok/s).
 
 ## Casos de uso
-- Asistente local en portátiles ARM64 con Snapdragon X: es el escenario para el que está construido el repositorio; con 14,47 GB de pico medido en 32 GB de memoria unificada permite un asistente conversacional local sin GPU dedicada, usando snapFIT o llama.cpp.
-- Resumen y análisis de documentos largos: el modelo base admite 262.144 tokens de contexto, así que en el hardware disponible (36.864 tokens en el run registrado) puede procesar informes, actas o normativa extensa en una sola pasada sin trocear.
-- Procesamiento de entrada multimodal desde el modelo base: al ser un export del checkpoint `gemma-4-12B-it` que acepta texto, imagen y audio, puede alimentar pipelines de extracción de información de capturas, documentos escaneados o transcripciones, siempre que el runtime empleado exponga esas modalidades.
-- Prototipos de desktop edge AI sin NVIDIA: el runtime soporta x86-64 y ARM64 en CPU; útil para demos offline en equipos sin acelerador o para validar productos en Windows-on-ARM/Linux ARM antes de invertir en hardware.
-- Punto de partida para cuantizaciones adicionales: al incluir shards QQ8_0 con hashes de traza y manifiesto SHA256, el repo sirve como base reproducible para derivar otras cuantizaciones GGUF compatibles con llama.cpp.
-- Integración vía endpoints compatibles: los metadatos del repo marcan `endpoints_compatible`, de modo que puede exponerse como servidor HTTP de inferencia en entornos internos para pruebas de Conversational AI con presupuesto de memoria contenido.
-- Verificación de integridad en despliegues descentralizados: `SHA256SUMS` y `measurements.json` permiten a un equipo comprobar que los pesos descargados son exactamente los del run registrado antes de servir el modelo.
+
+- Inferencia local en portátiles ARM con Snapdragon X: empaquetar un modelo de ~12B en 5,5 GB permite ejecutarlo en equipos con 32 GB de memoria unificada, con 11,16 tok/s sin borrador y 23,13 tok/s con borrador. Es el escenario para el que el autor construyó el pack.
+- Asistentes de chat de contexto largo en entornos con memoria restringida: la ventana de 36.864 tokens en la ejecución registrada permite conversaciones multi-turno extensas sin salir de los 14,47 GB de pico medidos.
+- Desarrollo y validación de kernels de cuantización: como caso de prueba real de FITQ 2.0 sobre una arquitectura `gemma4`, útil para comparar KLD y PPL frente a tiers a 4,5 bpw.
+- Integración en pipelines edge/on-device: escenarios de resumen, clasificación y generación corta donde la latencia primaria importa más que la fidelidad al modelo original.
+- Evaluación comparativa de degradación: el par de métricas (KLD 0,6411, PPL 25,6430) sirve como referencia para decidir si 2,5 bpw cubre un requisito de calidad o si conviene subir de tier.
+- Despliegue de endpoints compatibles con la API del Hub (`endpoints_compatible`) limitado a entornos que puedan ejecutar el runtime requerido.
 
 ## Benchmarks y rendimiento
-Las métricas publicadas son de fidelidad respecto al modelo original, no benchmarks típicos como MMLU o HumanEval.
 
-| Metrica | Valor |
-|---|---|
-| Perplejidad (padre 2,5 bpw FITQ 2.0) | 25,6430 |
-| Perplejidad BF16 de referencia | 20,8800 |
-| KLD media / mediana / p90 | 0,6411 / 0,3382 / 1,5514 |
-| Chequeo greedy x86-64 CPU | `37 + 25` → `62` (superado) |
-| Runs registrados | 1 (Snapdragon X X1-26-100, 32 GB, snapfit-build12-vk con llama.cpp 1.2.0-dev, contexto 36.864) |
-| Memoria pico registrada | 14,47 GB |
+No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval ni GSM8K). Las únicas cifras aportadas por el autor son métricas de cuantización y de ejecución:
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Metrica | Valor | Nota |
+|---|---|---|
+| Perplexity (PPL) | 25,6430 | Referencia BF16: 20,8800 |
+| KLD media | 0,6411 | 0,0703 a 4,5 bpw |
+| KLD mediana | 0,3382 | — |
+| KLD p90 | 1,5514 | — |
+| Throughput con borrador | 23,13 tok/s | Snapdragon X X1-26-100, 32 GB, 1 ejecución |
+| Throughput sin borrador | 11,16 tok/s | Misma configuración |
+| Memoria pico | 14,47 GB | Medida el 2026-12-26 |
+| Contexto en la prueba | 36.864 tokens | Frente a 262.144 del modelo base |
 
 ## Requisitos de hardware
-- Tamaño de descarga: 12,80 GiB (13,74 GB en 4 shards); el pico de memoria medido en el run es de 14,47 GB, más el coste de la caché KV.
-- Cabe en memoria unificada de 32 GB: un uso real con KV para 36.864 tokens ya consume 14,47 GB.
-- Plataforma probada: Qualcomm Snapdragon X X1-26-100 Oryon (32 GB), Ubuntu 26.04.1 LTS con kernel 7.2.2-jg1-memlat, motor `snapfit-build12-vk` con Vulkan KV gate.
-- CPU x86-64: carga completa de los 4 shards y chequeo greedy superado; no se documenta throughput ni latencia.
-- GPU NVIDIA: la propia model card indica que para una RTX de 16 GB (`5070 Ti`) hay que usar el repo hermano `-BASALT`; este repo no está marcado como probado en NVIDIA.
-- Despliegue: llama.cpp (arquitectura `gemma4`), motor snapFIT de abliter8-ai; vLLM, Ollama o TGI no se mencionan para este artefacto.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- VRAM/memoria: el archivo ocupa 5,14 GiB de descarga, pero el autor advierte de que no es el requisito de memoria: hay que sumar la caché de contexto y los buffers del motor. Pico registrado: 14,47 GB con 36.864 tokens de contexto.
+- GPU/plataforma recomendada: Snapdragon X X1-26-100 Oryon con 32 GB de memoria unificada, Ubuntu 26.04.1 LTS, kernel 7.2.2-jg1-memlat.
+- Otros equipos: el autor remite explícitamente a un pack hermano `-BASALT` para GPU NVIDIA de 16 GB; este archivo es solo para Snapdragon.
+- Runtime obligatorio: snapFIT (GitHub `abliter8-ai/snapFIT`), build `snapfit-build12-vk`, rama `llama.cpp 1.2.0-dev` con kernels FITQ2 y repack de CPU filtrado por prioridad. llama.cpp estándar no puede ejecutarlo.
+- Despliegue: vLLM, Ollama y TGI no están indicados como compatibles en la información disponible.
+- Latencia y throughput: 23,13 tok/s con borrador y 11,16 tok/s sin él, medidos en una sola ejecución sobre un solo dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Compresion / fidelidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este repo (Gemma-4-12B-it FITQ2 2.5 bpw → Q8_0 SNAP-GGUF) | 11,96B | 262.144 (base); 36.864 verificado | KLD medio 0,6411; PPL 25,6430; 12,80 GiB | apache-2.0 (metadatos); enlace a licencia Gemma 4 | Hugging Face, 1.148 descargas, 0 likes |
-| `abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw` (padre) | 11,96B | 262.144 | Padre a 2,5 bpw FITQ 2.0, KLD 0,6411 | no disponible | Referenciado como `base_model` del repo |
-| Variante 4,5 bpw del mismo esquema FITQ 2.0 | 11,96B | 262.144 | KLD medio 0,0703 (≈9× mejor), mayor tamaño en memoria | no disponible | Mencionada en la model card |
-| `google/gemma-4-12B-it` (original) | 11,96B | 262.144 | BF16 de referencia, PPL 20,8800 | licencia Gemma 4 | Hugging Face, revisión `43c9d014b2` |
-| Hermano `-BASALT` (para RTX 16 GB) | no disponible | no disponible | no disponible | no disponible | Familia de abliter8-ai |
+| Modelo | Parametros | Contexto | Cuantizacion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este pack (Gemma 4 12B FITQ2 2,5 bpw, Snap) | 11,96B | 262.144 (modelo base) | FITQ 2.0, 2,5 bpw, 5,52 GB | 11,16 / 23,13 tok/s en Snapdragon X; KLD 0,6411 | apache-2.0 con licencia Gemma 4 | GGUF para snapFIT |
+| Gemma 4 12B FITQ2 4,5 bpw (misma familia) | 11,96B | 262.144 | FITQ 2.0, 4,5 bpw | KLD 0,0703 (fidelidad muy superior) | apache-2.0 con licencia Gemma 4 | GGUF para el mismo motor; consume más memoria |
+| Gemma 4 12B FITQ2 `-BASALT` (pack hermano) | 11,96B | 262.144 | FITQ 2.0 | no disponible en el material | apache-2.0 con licencia Gemma 4 | Destinado a RTX NVIDIA de 16 GB |
+| `google/gemma-4-12B-it` BF16 (base) | 11,96B | 262.144 | BF16 | PPL 20,8800 | Licencia Gemma 4 | Hub de Google |
 
 ## Limitaciones y advertencias
-- Degradación agresiva: el nivel de 2,5 bpw multiplica por aproximadamente nueve el KLD medio respecto a 4,5 bpw (0,6411 frente a 0,0703) y sube la perplejidad un 22,8 % respecto a BF16; es previsible una mayor tasa de errores en razonamiento y coherencia de larga distancia frente al modelo original.
-- Riesgo de alucinación incrementado por la cuantización extrema; el único chequeo demostrado es una suma de dos enteros.
-- Entrada multimodal: el modelo base acepta texto, imagen y audio, pero esta exportación concreta se describe como GGUF de solo texto; la model card del autor no confirma si las entradas de imagen y audio funcionan en snapFIT.
-- Conflictos de licencia: los metadatos del repositorio declaran `apache-2.0`, mientras que la model card enlaza la licencia Gemma 4 de Google (`ai.google.dev/gemma/docs/gemma_4_license`); conviene revisar las condiciones de uso comercial de Gemma antes de desplegar en producción.
-- Generalización limitada de la evidencia: hay un único run registrado, en un solo dispositivo (Snapdragon X X1-26-100) y un solo motor; el resto de hardware está "no probado", no necesariamente incompatible.
-- Idiomas soportados: no documentados en el repositorio.
-- Sin soporte NVIDIA verificado en este repo: para RTX se remite a los ficheros hermanos `-BASALT`.
-- No se documentan tool calling, agentes ni modo de razonamiento explícito; no conviene asumirlos en un pipeline de producción sin verificarlos.
-- Atención a la ruta de referencia: el ID contiene `Gemma-4-12B-it`, pero el repo es una cuantización de terceros (abliter8-ai), no una publicación oficial de Google.
-- Sin resultados de benchmarks estándar, es arriesgado comparar este modelo con alternativas en tareas de código, matemáticas o conocimiento.
+
+- Requiere un runtime modificado: sin snapFIT (fork de llama.cpp con kernels FITQ 2.0) el archivo no carga en llama.cpp estándar.
+- Solo text-only: aunque el modelo base acepta imagen y audio, esta cuantización GGUF no incluye esas modalidades.
+- Fidelidad reducida: a 2,5 bpw la KLD media sube hasta 0,6411 (frente a 0,0703 a 4,5 bpw) y la PPL pasa de 20,8800 (BF16) a 25,6430; el autor describe este tier como el punto donde la KLD "sube bruscamente". No se recomienda para tareas que exijan alta fidelidad al modelo original.
+- Evidencia de rendimiento mínima: un único registro de ejecución (1 run) en un solo dispositivo y un solo build de motor; el resto de hardware está "no probado", no oficialmente soportado.
+- Contexto de trabajo documentado (36.864 tokens) es muy inferior a la ventana declarada por el modelo base (262.144): el consumo de memoria de la caché KV a 262.144 tokens no está medido en el material.
+- Incompatibilidad declarada con GPU NVIDIA para este archivo (existe un pack `-BASALT` aparte).
+- Licencia: el Hub etiqueta el repo como apache-2.0, pero el propio modelo card enlaza a la licencia de Gemma 4 (`ai.google.dev/gemma/docs/gemma_4_license`) y el modelo base es de Google; hay que revisar los términos aplicables antes de uso comercial.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- El repo ocupa 19,3 GB en total (11 archivos) aunque el archivo de pesos sea de 5,14 GiB.
+- Idiomas soportados no declarados: no se puede asumir cobertura multilingüe.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw-SNAP-GGUF
-- Modelo base del quant: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw
-- Modelo original de Google: https://huggingface.co/google/gemma-4-12B-it (revisión `43c9d014b2`)
+
+- Repositorio en Hugging Face: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw-SNAP-GGUF
+- Archivo de pesos: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw-SNAP-GGUF/blob/7b6b69a3beac845ef4b4ef9f3dfbc25061846dc8/gemma-4-12b-it-fitq2-2.5bpw-snap.gguf
+- Árbol de archivos de la revisión: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw-SNAP-GGUF/tree/7b6b69a3beac
+- Modelo base en el Hub: https://huggingface.co/google/gemma-4-12B-it
+- Modelo base (revisión): https://huggingface.co/google/gemma-4-12B-it/tree/43c9d014b2
 - Colección FITQ2 · Gemma 4: https://huggingface.co/collections/abliter8-ai/fitq2-gemma-4-6b2e619516faac3c93666643
 - Motor snapFIT: https://github.com/abliter8-ai/snapFIT
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Ficheros del repo en revisión `207ad0b27b9a`: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw-SNAP-GGUF/tree/207ad0b27b9a94e7dceab3a04448395f688143fa
+- Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

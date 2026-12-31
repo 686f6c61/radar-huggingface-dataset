@@ -1,70 +1,85 @@
 # jamierytlewski/microduck-got-a-talent-hokey-pokey1
 
 ## Resumen
-Microduck-got-a-talent-hokey-pokey1 es una política de control para el robot microduck de Pollen Robotics, entrenada mediante aprendizaje por refuerzo en el simulador mjlab. El modelo no es un modelo de lenguaje: se trata de un artefacto de robótica que recibe observaciones de 61 dimensiones y produce 14 acciones a 50 Hz, con el objetivo de ejecutar una marcha (gait) o baile denominado "hokey pokey" de forma perpetua hasta recibir una orden distinta. El autor es el usuario de Hugging Face `jamierytlewski`, y el artefacto se publica con formato ONNX y bajo la librería `microduck`. Su relevancia reside en que ejemplifica un patrón de distribución de políticas de control listas para desplegar en hardware, con el normalizador de observaciones incluido en el fichero `policy.onnx` y un manifiesto compatible con el esquema 2 de manifiestos de políticas de microduck. No se dispone de datos sobre número de parámetros, arquitectura interna detallada, idiomas ni licencia.
+
+`microduck-got-a-talent-hokey-pokey1` es una política de control motriz entrenada mediante aprendizaje por refuerzo para el robot cuadrúpedo de código abierto microduck de Pollen Robotics. El modelo publica un export ONNX (`policy.onnx`) más un `manifest.json` conforme al esquema 2 del manifiesto de políticas de microduck, pensado para cargarse directamente en un slot de política del daemon `robotctl` del robot.
+
+La política es "perpetua": no tiene condición de parada propia y se ejecuta de forma continua a 50 Hz, con una observación de 61 dimensiones y 14 acciones de salida. Se entrenó en el framework `mjlab` (tarea `Mjlab-GotATalent-MicroDuck`) con 4096 entornos paralelos, 1500 iteraciones máximas y semilla 1, en una ejecución iniciada el 27 de diciembre de 2026.
+
+Su relevancia es acotada pero concreta: es una muestra de entrenamiento por refuerzo reproducible en simulación y desplegable directamente sobre hardware robótico real con una única orden de línea de comandos, lo que la hace útil como referencia metodológica dentro del ecosistema microduck.
 
 ## Especificaciones técnicas
+
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Política de aprendizaje por refuerzo (detalles de red no disponibles) |
+| Arquitectura | Política de refuerzo exportada a ONNX (formato de red neuronal no especificado; normalizador de observaciones embebido en el ONNX) |
 | Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no aplica (política de control robótico; observación de 61 dimensiones) |
-| Tipos de cuantización | no disponible (formato ONNX; el normalizador va integrado en el propio ONNX) |
-| Idiomas soportados | no disponibles |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (política de control reactiva, 61-D de observación → 14 acciones) |
+| Tipos de cuantización | no disponible (el artefacto publicado es ONNX; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`) y manifiesto JSON (`manifest.json`, esquema 2) |
+| Formato de pesos | ONNX (`policy.onnx`) + `manifest.json` (esquema 2) |
 
 ## Arquitectura y entrenamiento
-La política se entrenó con aprendizaje por refuerzo en el entorno `Mjlab-GotATalent-MicroDuck`, del repositorio `jamierytlewski/microduck-challenges` (rama `main`, commit `f4cc524f9`). El entrenamiento usó `mjlab-microduck 0.1.0 @ 1efd853be` como base, 4096 entornos paralelos (`--env.scene.num-envs 4096`), un máximo de 1500 iteraciones (`--agent.max-iterations 1500`), semilla `1`, y el checkpoint `450` como resultado final. El registro se realizó con TensorBoard bajo el nombre de ejecución `hokey-pokey1`.
 
-La política recibe observaciones brutas de 61 dimensiones y emite 14 acciones a 50 Hz. El normalizador de observaciones está embebido en `policy.onnx`, por lo que no requiere preprocesado externo. El autor advierte de que el entrenamiento no es bit-reproducible entre máquinas: repetir el mismo comando con la misma semilla produce una política comparable, no pesos idénticos. La arquitectura concreta de la red (capas, unidades, tipo de agente) no se detalla en la información disponible.
+El modelo no es un modelo de lenguaje ni un transformer con contexto: es una política de control entrenada con aprendizaje por refuerzo. La observación tiene 61 dimensiones, la salida 14 acciones y se ejecuta a 50 Hz en bucle perpetuo hasta que el operador la descargue. El normalizador de observaciones está integrado dentro de `policy.onnx`, de modo que se alimentan observaciones en bruto ("raw observations"). La topología interna de la red no se detalla en la model card.
+
+El entrenamiento se realizó con `mjlab` (base `mjlab-microduck 0.1.0 @ 1efd853be`) sobre la tarea `Mjlab-GotATalent-MicroDuck` del repositorio `jamierytlewski/microduck-challenges`, commit `f4cc524f9`, checkpoint 0, semilla 1, con 4096 entornos y 1500 iteraciones máximas, registrando con TensorBoard bajo el nombre de ejecución `hokey-pokey1`. El autor advierte explícitamente de que el entrenamiento por refuerzo en GPU no es reproducible a nivel de bit entre máquinas: repetir el mismo comando y semilla produce una política comparable, no idéntica.
 
 ## Capacidades
-- Control robótico de marcha o baile perpetuo ("hokey pokey") para el robot microduck, ejecutándose hasta recibir una orden de parada o cambio.
-- Inferencia en tiempo real a 50 Hz con observaciones de 61 dimensiones y 14 acciones.
-- Integración directa con el daemon de microduck mediante el comando `robotctl policy load <slot> jamierytlewski/microduck-got-a-talent-hokey-pokey1`.
-- Normalización de observaciones integrada en el fichero ONNX.
-- Distribución mediante manifiesto compatible con el esquema 2 de microduck.
-- No dispone de capacidades de lenguaje, visión, tool calling, agentes, razonamiento multietapa ni multilingüismo.
+
+- Control motriz de gait reactivo a 50 Hz para el cuadrúpedo microduck, con 61 señales de observación como entrada y 14 acciones como salida.
+- Ejecución perpetua sin condición de parada interna: permanece activa hasta que el operador la descarga del slot.
+- Despliegue directo en hardware real mediante `robotctl policy load`.
+- Normalización de observaciones incluida en el grafo ONNX, lo que elimina preprocesado externo en el cliente.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni capacidades multilingües, al no ser un modelo de lenguaje.
+- Metadatos de trazabilidad completos (task_id, commit, seed, checkpoint) y comando de reproducción documentado.
 
 ## Casos de uso
-- Demostraciones robóticas en ferias y eventos: cargar la política en un slot del microduck para que ejecute un baile reconocible de forma continua sin intervención, aprovechando su carácter perpetuo hasta nueva orden.
-- Prueba de integración del flujo `robotctl`: validar el pipeline de carga de políticas desde Hugging Face en un robot real, incluyendo la resolución de manifiestos y la ejecución del ONNX embebido.
-- Benchmarking de políticas en simulación: comparar esta política con otras del repositorio `microduck-challenges` bajo el mismo entorno `Mjlab-GotATalent-MicroDuck` y las mismas condiciones (semilla 1, 4096 entornos).
-- Docencia en robótica y aprendizaje por refuerzo: usar la política y su comando de reproducción como ejemplo reproducible de extremo a extremo, desde el entrenamiento hasta el despliegue en hardware.
-- Evaluación de robustez de control a 50 Hz: someter la política a perturbaciones externas y medir su comportamiento perpetuo en condiciones de carga variable.
-- Base para ajuste fino o destilación: partir de esta política como referencia de comportamiento de baile y entrenar variantes con modificaciones en el entorno o en la recompensa.
+
+- Experimentación en robots microduck reales: cargar la política con `sudo robotctl policy load <slot> jamierytlewski/microduck-got-a-talent-hokey-pokey1` y observar la marcha resultante en el robot físico, sin integración adicional al venir el normalizador embebido en el ONNX.
+- Referencia para pipelines de entrenamiento con mjlab: reutilizar el comando documentado (`uv run train Mjlab-GotATalent-MicroDuck --env.scene.num-envs 4096 --agent.max-iterations 1500 --agent.seed 1`) como plantilla para lanzar nuevas políticas de microduck con el mismo entorno de dependencias fijado por `uv.lock`.
+- Investigación en políticas perpetuas de locomoción: el ejemplo sirve para estudiar comportamientos de marcha sin terminación por episodio, comparando entre semillas y checkpoints qué resulta "comparable" frente a idéntico.
+- Aplicaciones docentes y de demostración: despliegue de una política de RL en un robot de bajo coste con una sola orden y trazabilidad de extremo a extremo, útil para presentar el ciclo simulación→hardware.
+- Evaluación de compatibilidad de manifest: usar el `manifest.json` de esquema 2 como caso de prueba para validar el parser del daemon `robotctl` en versiones futuras del firmware.
+- Base para experimentos de destilación o de control híbrido: al ser un ONNX pequeño (repo de 0,0 GB), puede ejecutarse en la propia computadora del robot o en un plano intermedio para medir latencia de inferencia a 50 Hz.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de recompensa, tasas de éxito, ni comparaciones cuantitativas de rendimiento.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; al ser una política pequeña en ONNX (repositorio de 0,0 GB), es presumible que quepa en CPU, pero no se confirma el tamaño del modelo.
-- GPU recomendadas: no disponible para inferencia; para entrenamiento el autor indica uso de GPU con 4096 entornos paralelos, sin especificar modelo.
-- Cabe en GPU de consumo: no confirmado, aunque el tamaño del repositorio sugiere que sí; no hay dato explícito.
-- Opciones de despliegue: daemon de microduck mediante `robotctl policy load <slot> <repo>`, ejecución del fichero `policy.onnx` con un runtime ONNX estándar.
-- Latencia y throughput estimados: frecuencia de control de 50 Hz por diseño; no se publican cifras de latencia ni throughput medidos.
+
+- VRAM estimada para inferencia: muy reducida; el repositorio ocupa 0,0 GB y la política tiene 61 entradas y 14 salidas, por lo que la inferencia ONNX cabe en memoria de CPU o de cualquier acelerador de gama baja. No se documenta tamaño exacto del grafo.
+- GPU recomendadas: no aplica para inferencia (ejecución ONNX sobre la computadora del robot). Para el reentrenamiento, el autor indica 4096 entornos paralelos y 1500 iteraciones en GPU de aprendizaje por refuerzo, sin especificar modelo de GPU.
+- Caber en GPU consumer: sí en inferencia; para entrenamiento no se dispone de datos de VRAM pico por GPU concreta.
+- Opciones de despliegue: runtime `microduck` / `robotctl` (carga en slot de política), ejecución directa de `policy.onnx` con ONNX Runtime. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que son irrelevantes para este tipo de artefacto.
+- Latencia y throughput estimados: no disponibles; el ciclo de control especificado es de 50 Hz (20 ms por paso).
 
 ## Comparativa con modelos similares
-No se dispone de información sobre otras políticas publicadas del mismo autor o del ecosistema microduck en la información proporcionada. La comparativa con alternativas concretas no está disponible.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Obs → acciones | Frecuencia | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| microduck-got-a-talent-hokey-pokey1 | no disponible | no aplica | no disponible | no disponible | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `jamierytlewski/microduck-got-a-talent-hokey-pokey1` | Política RL (ONNX) para microduck | 61 → 14 | 50 Hz | no disponible | Hugging Face |
+| Políticas ofrecidas en la documentación del microduck de Pollen Robotics | no disponible en la información | no disponible | no disponible | no disponible | repositorio de daemon / microduck |
+| Otras políticas en `jamierytlewski/microduck-challenges` | Políticas RL bajo el mismo framework mjlab | no disponible | no disponible | no disponible | GitHub |
+
+La información disponible no permite una comparación cuantitativa con alternativas concretas; los campos marcados como no disponibles requieren verificar el repositorio de microduck de Pollen Robotics y el repositorio de retos del autor.
 
 ## Limitaciones y advertencias
-- No se especifica la licencia, por lo que el uso comercial queda sin autorización explícita hasta que el autor la defina.
-- El entrenamiento no es bit-reproducible: los pesos obtenidos variando la máquina o el hardware no serán idénticos aunque se use la misma semilla y el mismo commit.
-- El modelo está especializado en una sola tarea (baile o marcha "hokey pokey") y no generaliza a otras tareas de control.
-- No se detalla la arquitectura de la red ni el número de parámetros, lo que dificulta evaluar su coste computacional y su robustez teórica.
-- No hay resultados de benchmarks ni métricas de rendimiento publicadas; no se puede verificar su calidad frente a otras políticas.
-- El despliegue requiere el daemon de microduck y el esquema de manifiestos 2; no es un modelo utilizable fuera de ese ecosistema.
-- No hay información sobre sesgos, alucinación ni capacidades multilingües porque el artefacto no es un modelo de lenguaje.
+
+- Licencia no disponible: no puede asumirse uso comercial libre; hay que consultar al autor antes de producción.
+- Rendimiento no validado en la model card: no hay métricas de éxito, estabilidad de marcha ni pruebas documentadas en hardware físico.
+- No determinista a nivel de bit: reentrenar con el mismo seed produce una política "comparable", no idéntica, lo que impide auditar pesos exactos de otros entrenamientos.
+- La model card incluye una nota informal del autor ("trying it with more. I'm not quite sure what this") que sugiere un experimento en exploración (checkpoint 0) y no un artefacto final.
+- Comportamiento perpetuo: la política no tiene señal de parada interna; un error en el operador o un fallo de comunicación puede mantener la marcha activa. La carga exige `sudo`, con el riesgo asociado.
+- El autor no documenta sesgos ni límites de idioma, al no aplicarse al tipo de modelo; cualquier consideración de sesgo físico se limita al dominio de locomoción simulado, sin datos sobre robustez ante terrenos, cargas o variaciones de fricción.
+- No hay información sobre generalización fuera del entorno de entrenamiento en mjlab ni sobre condiciones de sim-a-real.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/jamierytlewski/microduck-got-a-talent-hokey-pokey1
-- Repositorio de entrenamiento: https://github.com/jamierytlewski/microduck-challenges
-- Repositorio de microduck: https://github.com/pollen-robotics/microduck
-- Documentación del manifiesto de políticas: `docs/policy-manifest.md` en el repositorio del daemon de microduck (no se proporciona URL directa)
+- Repositorio del microduck (Pollen Robotics): https://github.com/pollen-robotics/microduck
+- Repositorio de entrenamiento: https://github.com/jamierytlewski/microduck-challenges (commit `f4cc524f9`, rama `main`)
+- Referencia del esquema del manifiesto: `docs/policy-manifest.md` en el repositorio del daemon (no se proporciona URL directa en la información disponible)

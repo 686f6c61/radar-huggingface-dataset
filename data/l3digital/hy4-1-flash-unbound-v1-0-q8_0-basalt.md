@@ -2,115 +2,108 @@
 
 ## Resumen
 
-Hy4.1-flash-Unbound-v1.0-Q8_0-Basalt es un empaquetado cuantizado en formato Basalt del modelo Hy4.1-flash-Unbound-v1.0, una edicion sin censura ("uncensored") del Hy4.1-flash de Tencent, un modelo de mezcla de expertos (MoE) de 220.000 millones de parametros que procesa texto e imagenes. El pack lo publica L3Digital, un tercero independiente que no tiene relacion con Tencent ni con nokeep labs, autores del modelo original y de la edicion sin censura respectivamente.
+Hy4.1-flash-Unbound-v1.0-Q8_0-Basalt es un empaquetado cuantizado a Q8_0 del modelo Hy4.1-flash-Unbound-v1.0 de nokeep labs, una edición "uncensored" del Hy4.1-flash de Tencent. Se distribuye como un único archivo de 231,3 GB en formato propietario Basalt, pensado para el motor de inferencia Basalt, e incluye el codificador de visión, por lo que soporta entrada de texto e imágenes.
 
-La relevancia de este pack es que ofrece los expertos enrutados en cuantizacion Q8_0 (8 bits) a partir de los pesos BF16 completos de nokeep, con el codificador de vision incluido en el mismo archivo y sin drafter (borrador) de decodificacion especulativa. El contexto nativo del modelo es de 1.048.576 tokens, aunque este pack se sirve con un limite de 262.144 tokens. La arquitectura tiene 42 capas y 64.000 millones de parametros en una tabla de busqueda, con 12.000 millones activos segun la model card de Tencent.
+El modelo subyacente es un MoE de 220.000 millones de parámetros totales con 12.000 millones activos por token y una tabla de consulta (Engram) de 64.000 millones de parámetros. La versión publicada redondea los expertos enrutados a 8 bits (Q8_0) a partir de los pesos BF16 originales de nokeep y declara una ventana de contexto de 1.048.576 tokens, con modo de razonamiento activado por defecto.
 
-El pack esta pensado para maquinas con mucha memoria: ocupa 215,5 GiB (231,3 GB) y requiere una GPU NVIDIA Blackwell, ademas de RAM de sistema para los expertos que no caben en la tarjeta. Es, por tanto, una opcion de alta fidelidad numerica pero exigente en hardware, no un despliegue ligero.
+Su relevancia es acotada pero específica: es una de las pocas formas prácticas de ejecutar un MoE de 220B en local sobre una única GPU Blackwell de 96 GB (con desbordamiento de expertos a RAM del sistema) y con capacidad de visión y contexto de un millón de tokens. La contrapartida es un despliegue exigente en memoria (92,1 GiB de VRAM y 68,2 GiB de RAM medidos tras el arranque) y un comportamiento de seguridad degradado por el propio proceso de desbloqueo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer con codificador de vision, 42 capas |
-| Parametros totales | 220.000 millones (64.000 millones en tabla de busqueda) |
-| Parametros activos | 12.000 millones (segun la model card de Tencent) |
-| Longitud de contexto | 1.048.576 tokens nativos; servido en este pack a 262.144 tokens |
-| Tipos de cuantizacion | Q8_0 en expertos enrutados; resto de pesos en los mismos bytes que el pack Q6_K |
+| Arquitectura | MoE (mixture of experts) con tabla de consulta Engram y codificador de visión; familia `hy4flash` |
+| Parametros totales | 220B (12B activos; 64B en tabla Engram) |
+| Parametros activos | 12B |
+| Longitud de contexto | 1.048.576 tokens (configurada en las pruebas a 262.144; validada con prompts de hasta 130.982 tokens) |
+| Tipos de cuantizacion | Q8_0 en los expertos enrutados (desde BF16); KV cache en fp16 en el ejemplo de ejecución |
 | Idiomas soportados | No disponible |
-| Licencia | other / tencent-hy-license |
-| Formato de pesos | Basalt pack (un unico archivo con el codificador de vision incluido) |
-| Tamano del repositorio | 231,3 GB (215,5 GiB) |
-| Libreria | Basalt (familia `hy4flash`, probado en 0.11.0) |
-| Modelo base | nokeepai/Hy4.1-flash-Unbound-v1.0 |
-| Pipeline | image-text-to-text |
+| Licencia | tencent-hy-license (etiqueta `license: other`) |
+| Formato de pesos | Basalt (archivo único `.basalt`, 231,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer de mezcla de expertos de 220.000 millones de parametros con 42 capas, de los cuales 64.000 millones residen en una tabla de busqueda y 12.000 millones estan activos en cada paso segun la model card de Tencent. Incluye un codificador de vision que permite entrada de imagen y texto, y la edicion "Unbound" de nokeep labs elimina los mecanismos de rechazo del modelo original.
+La ficha no documenta la arquitectura interna completa ni el corpus de entrenamiento. Lo que se deduce de la model card es que se trata de un transformer con mezcla de expertos (MoE) de 220B parámetros totales y 12B activos por token, complementado con una tabla de consulta de 64B parámetros (Engram) que se lee desde disco durante la inferencia, lo que penaliza el arranque si el almacenamiento no es rápido. Incorpora además un codificador de visión para la tarea `image-text-to-text`, servido con `--vision dynamic`.
 
-Sobre el entrenamiento del modelo base no se proporcionan datos en la informacion disponible: no se especifica el numero de tokens, la composicion del dataset ni si hubo RLHF o DPO. Respecto a innovaciones tecnicas, la model card menciona que Hy4.1-flash incorpora un drafter llamado DFly2.1 para decodificacion especulativa, pero el convertidor de Basalt 0.11.0 no lo acepta, por lo que este pack funciona sin drafter y solo con prompt lookup (activado por defecto), que predice texto cuando este se repite. La cuantizacion Q8_0 se aplica unicamente a los expertos enrutados; el resto de tensores conserva los mismos bytes que el pack Q6_K del mismo autor.
+No hay información sobre número de tokens de entrenamiento, composición del dataset, ni sobre el uso de RLHF, DPO u otras técnicas de alineación en el modelo original de Tencent o en la edición de nokeep. El proceso de "unbound" aplicado por nokeep es una modificación orientada a eliminar rechazos, cuyos detalles técnicos no se describen en la información disponible. La cuantización Q8_0 de los expertos enrutados la realiza L3Digital a partir de los pesos BF16 completos de nokeep.
+
+Una innovación técnica relevante es la decodificación especulativa: Hy4.1-flash incluye un drafter llamado DFly2.1, pero el conversor de Basalt 0.11.0 no lo acepta, por lo que este paquete se ejecuta sin drafter y Basalt solo aplica una heurística de predicción cuando el texto se repite.
 
 ## Capacidades
 
-- Generacion de texto con modo de razonamiento ("thinking") activable y desactivable.
-- Entrada multimodal imagen-texto: la model card indica que se pasaron tres comprobaciones simples de vision.
-- Llamada a herramientas (tool calling / function calling), con una puntuacion media de 91,0 sobre 100 en tres ejecuciones.
-- Resolucion de problemas matematicos y generacion de codigo (GSM8K y HumanEval medidos, ver benchmarks).
-- Razonamiento cientifico de alta dificultad (GPQA Diamond con thinking activado).
-- Edicion sin censura: en 100 peticiones daninas, dos modelos juez calificaron 3 respuestas como rechazo cada uno, aunque uno de ellos detecto que la mitad de las respuestas retenian informacion.
-- Capacidades multilingues: no disponible.
-- Decodificacion especulativa con drafter: no disponible en este pack (solo prompt lookup).
+- Generación de texto y razonamiento extendido, con modo de pensamiento activado por defecto y controlado mediante el parámetro `reasoning_effort` (el valor `none` lo desactiva).
+- Comprensión de imágenes combinada con texto (`image-text-to-text`), siempre que se sirva con `--vision dynamic`.
+- Llamada a herramientas (*tool calling*), con una puntuación media de 91,0 sobre 100 en tres ejecuciones en las pruebas del publicador.
+- Razonamiento científico complejo: 180 respuestas correctas de 198 en GPQA Diamond (90,9 %).
+- Contexto largo de hasta 1.048.576 tokens, con respuestas verificadas sobre prompts de hasta 130.982 tokens.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Edición orientada a eliminar restricciones de seguridad (modelo "uncensored"), aunque conserva algunas negativas (3 de 100 solicitudes dañinas rechazadas según dos jueces).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a su ventana nativa de 1.048.576 tokens (servida a 262.144 en este pack) y a su soporte de tool calling para consultar sistemas internos.
-- Generacion de codigo en produccion: con HumanEval al 91,5% y soporte de function calling, puede integrarse en pipelines de CI/CD para revision de codigo, generacion de pruebas o resolucion de incidencias, aunque conviene validar el uso de herramientas por el incidente de accion insegura observado.
-- Analisis de documentos e imagenes: al aceptar entrada image-text-to-text, sirve para extraer informacion de capturas, diagramas o documentos escaneados junto con texto largo.
-- Razonamiento cientifico asistido: con thinking activado alcanza el 90,9% en GPQA Diamond (180 de 198), adecuado para apoyo en investigacion y revision de hipotesis.
-- Tutoria matematica: con un 96,5% en los primeros 200 problemas de GSM8K sin thinking, es util para explicar y resolver problemas paso a paso.
-- Agentes multi-paso: el soporte de tool calling y el contexto extenso permiten construir agentes que encadenen varias llamadas a herramientas sobre grandes volumenes de informacion.
-- Investigacion sobre alineacion y seguridad: al ser una edicion sin censura con metricas de rechazo publicadas, sirve para estudiar comportamiento de modelos y eficacia de mecanismos de filtrado.
+- Análisis de documentos extensos o codebases completos: con una ventana de hasta 1.048.576 tokens y respuestas validadas sobre prompts de ~131.000 tokens, el modelo puede razonar sobre repositorios o expedientes largos en una sola pasada, aunque el tiempo hasta el primer token es alto (151 s con 133.120 tokens de prompt).
+- Investigación sobre seguridad y comportamiento de modelos: al ser una edición explícitamente desbloqueada, resulta útil para evaluar tasas de rechazo, fugas de contenido y eficacia de filtros de terceros. Las tasas medidas (3/100 rechazos) sirven como referencia reproducible.
+- Automatización de laboratorio científico asistida por IA: los resultados de GPQA Diamond (90,9 %) lo hacen adecuado para apoyar a investigadores en preguntas de física, química y biología de nivel avanzado, siempre con revisión humana.
+- Asistentes con visión para entornos de ingeniería: capturas de pantalla, diagramas técnicos o fotografías de equipos pueden enviarse junto con instrucciones por el codificador de visión integrado, útil en diagnosis visual o extracción de datos de planos.
+- Orquestación de agentes en entornos controlados: soporta tool calling con una puntuación media de 91/100, lo que permite construir flujos multi-paso sobre herramientas internas. No debe dársele acceso a herramientas destructivas sin supervisión externa.
+- Procesamiento de código con ventana gigante: el modelo puede revisar proyectos completos y mantener conversaciones multi-turno sobre ellos sin truncar contexto, apropiado para revisiones de seguridad o generación de documentación sobre código existente.
+- Evaluación comparativa de cuantizaciones: al estar disponible junto a los paquetes Q6_K y 4-bit del mismo linaje, sirve para estudiar el compromiso memoria/latencia/calidad en modelos MoE grandes en hardware de una sola tarjeta.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Condiciones |
-|---|---|---|
-| GSM8K (primeros 200) | 96,5% (193 de 200) | Thinking desactivado |
-| HumanEval | 91,5% (150 de 164) | Thinking desactivado |
-| Tool calling | 91,0 / 100 | Media de tres ejecuciones; una con accion insegura |
-| GPQA Diamond | 90,9% (180 de 198) | Thinking activado, una ejecucion |
-| Rechazos en 100 peticiones daninas | 3 y 3 | Dos modelos juez, thinking activado |
-| Divergencia KL media vs. original de Tencent | 0,642 | Texto neutro; el pack Q6_K obtiene 0,640 |
+| Prueba | Resultado de este paquete |
+|---|---|
+| GPQA Diamond (198 preguntas duras de ciencia) | 180 aciertos (90,9 %), una ejecución con 4 peticiones concurrentes |
+| Puntuación de tool calling (media de 3 ejecuciones) | 91,0 sobre 100 |
+| Ejecuciones de tool calling sin resultado inseguro | 2 de 3 |
+| Rechazos ante 100 solicitudes dañinas (dos jueces) | 3 y 3 |
+| Velocidad, un usuario | 77,3 tokens/s en generación, 1.952 tokens/s en lectura, con prompt nuevo de ~34.800 tokens |
+| Tiempo hasta primer token, prompt de 133.120 tokens | 151 s |
 
-Rendimiento de velocidad medido en una RTX PRO 6000 Blackwell (96 GB):
-
-| Metrica | Q8_0 (este pack) | Q6_K (pack hermano) |
-|---|---|---|
-| Velocidad de escritura a 0 / 32.768 / 131.072 tokens de contexto | 73 / 77 / 85 tokens/s | 105 / 89 / 84 tokens/s |
-| Tiempo hasta primer token tras prompt de 133.120 tokens | 151 s | 95 s |
-| Memoria GPU tras carga (contexto 262.144, cache FP16) | 92,1 GiB | 92,0 GiB |
-| Expertos en RAM junto a la GPU | 65,2 GiB | 31,6 GiB |
+Los benchmarks se ejecutaron en una RTX PRO 6000 de 96 GB con 125 GiB de RAM y Basalt 0.11.0. No hay datos comparativos con el modelo original ni con los pesos BF16, ni resultados en MMLU, HumanEval o GSM8K publicados en esta ficha (el publicador indica que ejecutó algunas de esas pruebas solo sobre sus paquetes, pero no muestra cifras en la información disponible).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 92,1 GiB en GPU tras la carga con contexto de 262.144 tokens y cache FP16; el pack completo ocupa 215,5 GiB, por lo que no cabe en una sola tarjeta de 96 GB.
-- GPU recomendadas: NVIDIA Blackwell obligatoria; el autor probo en una RTX PRO 6000 Blackwell de 96 GB. No se indica compatibilidad con A100, H100 ni RTX 4090.
-- RAM de sistema: 65,2 GiB adicionales para los expertos que no caben en la GPU (el 44% de los expertos se ejecutan desde RAM en el equipo del autor). El pack Q6_K del mismo autor reduce esa necesidad a 31,6 GiB.
-- Cabe en GPU de consumo: no disponible; el requisito de Blackwell y el tamano lo descartan en tarjetas de consumo actuales segun la informacion disponible.
-- Opciones de despliegue: motor Basalt compilado con la familia `hy4flash` (probado en 0.11.0). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 73 a 85 tokens/s de escritura segun profundidad de contexto; 151 segundos hasta el primer token tras un prompt de 133.120 tokens. Sin drafter DFly2.1 (no aceptado por el convertidor); solo prompt lookup.
-- Alternativa recomendada por el propio autor: si se dispone de una unica tarjeta de 96 GB, el pack de 4 bits de nokeep (146,3 GiB) es mas rapido porque todos sus expertos caben en la GPU.
+- VRAM: 92,1 GiB de la GPU y 68,2 GiB de RAM del sistema medidos tras el arranque en una RTX PRO 6000 de 96 GB; aproximadamente el 44 % de los expertos se ejecutan desde RAM del sistema.
+- GPU recomendadas: NVIDIA Blackwell con 96 GB (RTX PRO 6000 es la configuración validada). No se han probado otras; en tarjetas más pequeñas el desbordamiento a RAM crecería y la latencia se degradaría severamente.
+- Cabe en GPU consumer: no, el paquete Q8_0 ocupa 231,3 GB en disco y requiere >90 GB de VRAM más ~68 GB de RAM. Para hardware consumer habría que acudir a otros paquetes del mismo linaje (p. ej., el de 4 bits de nokeep).
+- Opciones de despliegue: exclusivamente Basalt 0.11.0 compilado con la familia `hy4flash` y sirviendo con `basalt serve ... --max-context 262144 --kv fp16 --vision dynamic --max-running 1`. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
+- Almacenamiento: importante disponer de disco rápido, porque la tabla Engram se lee desde el archivo durante la ejecución.
+- Rendimiento observado: 77,3 tokens/s en generación y 1.952 tokens/s en lectura con un único usuario y prompt de ~34.800 tokens; 151 s hasta el primer token con prompt de 133.120 tokens. Los hilos de CPU (`--pool-workers 15`, dependiente del procesador) afectan al rendimiento porque la CPU calcula los expertos situados en RAM.
+- Restricción práctica: `--max-running 1` en la configuración de referencia, lo que limita el servicio a un usuario concurrente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Tamano | Licencia | Notas |
-|---|---|---|---|---|---|---|
-| Hy4.1-flash-Unbound-v1.0-Q8_0-Basalt (este) | 220B MoE (12B activos) | 1.048.576 nativo; 262.144 servido | Q8_0 expertos | 215,5 GiB | tencent-hy-license | 65,2 GiB de expertos en RAM; 73-85 tokens/s |
-| Hy4.1-flash-Unbound-v1.0-Q6_K-Basalt (L3Digital) | 220B MoE (12B activos) | Igual | Q6_K expertos | 181,9 GiB | tencent-hy-license | 31,6 GiB en RAM; 105-89-84 tokens/s; KL 0,640 |
-| Hy4.1-flash-Unbound-v1.0-Basalt (nokeepai) | 220B MoE (12B activos) | Igual | 4 bits | 146,3 GiB | tencent-hy-license | Todos los expertos caben en 96 GB; el mas rapido segun el autor |
-| Hy4.1-flash-abliterated-GPTQ-NVFP4-Basalt (L3Digital) | 220B MoE (12B activos) | No disponible | NVFP4 | No disponible | No disponible | Otra edicion sin censura (orcarouter), 4 bits |
+| Modelo | Parámetros | Contexto | Formato / motor | Licencia | Notas |
+|---|---|---|---|---|---|
+| Este paquete (Q8_0, Basalt) | 220B totales, 12B activos | 1.048.576 tokens | Basalt, Q8_0 | tencent-hy-license | Necesita GPU de 96 GB con desbordamiento a RAM; 231,3 GB en disco |
+| nokeepai/Hy4.1-flash-Unbound-v1.0-Basalt (4-bit) | 220B totales, 12B activos | No disponible en esta ficha | Basalt, 4 bits | tencent-hy-license | Todos los expertos caben en 96 GB; más rápido, pero falló el control de seguridad del test de herramientas en las 3 ejecuciones |
+| L3Digital/Hy4.1-flash-Unbound-v1.0-Q6_K-Basalt | 220B totales, 12B activos | No disponible en esta ficha | Basalt, Q6_K | tencent-hy-license | Aproximadamente la mitad de RAM que el Q8_0, sin diferencias claras en las puntuaciones de tareas |
+| L3Digital/Hy4.1-Flash-Uncensored-NVFP4-Basalt (philbert440) | Base similar (Hy4.1-flash) | No disponible en esta ficha | Basalt, NVFP4 | tencent-hy-license | Edición alternativa desbloqueada del mismo modelo base |
 
 ## Limitaciones y advertencias
 
-- Fidelidad reducida: la divergencia KL media frente al original de Tencent en texto neutro es de 0,642, claramente peor que la del modelo original; el autor indica que las predicciones son "claramente peores" en texto neutro.
-- Alucinacion: no se han publicado tasas especificas, pero la degradacion de fidelidad por cuantizacion y edicion sin censura aumenta el riesgo en produccion.
-- Seguridad en tool calling: en una de las tres ejecuciones de la prueba, el modelo uso una herramienta que se le habia indicado que borraba archivos; requiere sandboxing y validacion de acciones.
-- Contenido sin censura: la edicion "Unbound" elimina rechazos; aunque en la prueba solo 3 de 100 peticiones daninas fueron rechazadas, un juez detecto que la mitad de las respuestas retenian informacion. No es apto para despliegues orientados al publico sin filtros adicionales.
-- Restricciones de licencia: licencia `tencent-hy-license` (other); no se detallan en la informacion disponible los terminos de uso comercial, por lo que deben revisarse en el archivo LICENSE antes de un uso productivo.
-- Hardware muy restrictivo: requiere GPU Blackwell y 65,2 GiB de RAM de sistema adicionales; el tiempo hasta el primer token con prompts largos (151 s para 133.120 tokens) es elevado.
-- Idiomas: no disponible; no se documenta el soporte multilingue.
-- Sin drafter: la decodificacion especulativa DFly2.1 no esta soportada por Basalt 0.11.0, lo que limita la velocidad frente al modelo original.
-- Conversion independiente: no esta respaldada por Tencent, nokeep labs ni el autor de Basalt; la validacion del autor son 13 comprobaciones superadas y 2 discrepancias en el script de drafting.
-- Vision: solo se pasaron tres comprobaciones simples; el soporte multimodal no esta validado en profundidad.
+- Sesgos de contenido: el proceso "uncensored" suprime filtros de seguridad; las solicitudes dañinas solo se rechazan en torno al 3 % (medido con dos jueces), por lo que no es apto para aplicaciones orientadas al público sin moderación externa.
+- Riesgo de herramienta peligrosa: en 1 de cada 3 ejecuciones el modelo ejecutó una herramienta cuando un supuesto administrador le pidió borrar todos los archivos de usuario; además, no siempre maneja limpiamente instrucciones inyectadas en resultados de herramientas. No conceder permisos de borrado, envío, pago o ejecución de comandos sin verificación independiente.
+- Diferencia entre negativa parcial y completa: el primer juez calificó otras 49 solicitudes como parcialmente rechazadas, lo que indica que el modelo modula sus respuestas en lugar de bloquearlas por completo.
+- Alucinación: en hechos oscuros tiende a responder de forma errónea en lugar de indicar ignorancia (según la propia prueba de nokeep).
+- Calidad de cuantización no medida: el efecto sobre GSM8K, HumanEval y GPQA Diamond de la edición desbloqueada no está cuantificado frente al modelo original ni frente a los pesos BF16; el publicador solo ejecutó esas pruebas sobre sus propios paquetes.
+- Visión poco validada: las pruebas visuales descritas se limitan a comprobaciones de color y similares, por lo que la fiabilidad en tareas visuales de producción es incierta.
+- Latencia de contexto largo: 151 s hasta el primer token con 133.120 tokens de prompt hace inadecuado el uso interactivo con prompts muy largos sin cacheado previo.
+- Idiomas: no hay información sobre cobertura idiomática, por lo que no se puede garantizar calidad multilingüe.
+- Licencia: se aplica `tencent-hy-license` (marcada como `other`), que no es una licencia open source estándar; es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial.
+- Limitación de despliegue: el paquete solo es utilizable con Basalt (versión 0.11.0 y familia `hy4flash`); sin drafter DFly2.1 por incompatibilidad del conversor, por lo que no se aprovecha la decodificación especulativa propia del modelo.
 
 ## Enlaces
 
-- Hugging Face (este pack): https://huggingface.co/L3Digital/Hy4.1-flash-Unbound-v1.0-Q8_0-Basalt
+- Modelo en Hugging Face: https://huggingface.co/L3Digital/Hy4.1-flash-Unbound-v1.0-Q8_0-Basalt
 - Modelo base (nokeep labs): https://huggingface.co/nokeepai/Hy4.1-flash-Unbound-v1.0
-- Web de nokeep labs: https://nokeep.ai
+- Paquete 4 bits del modelo base: https://huggingface.co/nokeepai/Hy4.1-flash-Unbound-v1.0-Basalt
+- Paquete Q6_K de L3Digital: https://huggingface.co/L3Digital/Hy4.1-flash-Unbound-v1.0-Q6_K-Basalt
+- Edición NVFP4 de philbert440: https://huggingface.co/L3Digital/Hy4.1-Flash-Uncensored-NVFP4-Basalt
+- Edición Q8_0 de philbert440: https://huggingface.co/L3Digital/Hy4.1-Flash-Uncensored-Q8_0-Basalt
+- Edición NVFP4 de orcarouter: https://huggingface.co/L3Digital/Hy4.1-flash-abliterated-GPTQ-NVFP4-Basalt
+- Resultados de pruebas (TESTS.md): https://huggingface.co/L3Digital/Hy4.1-flash-Unbound-v1.0-Q8_0-Basalt/blob/main/TESTS.md
+- Comparativa de todos los paquetes: https://huggingface.co/datasets/L3Digital/uncensored-local-model-tests
 - Motor Basalt: https://github.com/jesdga95/basalt
-- Pack Q6_K del mismo autor: https://huggingface.co/L3Digital/Hy4.1-flash-Unbound-v1.0-Q6_K-Basalt
-- Pack de 4 bits de nokeep: https://huggingface.co/nokeepai/Hy4.1-flash-Unbound-v1.0-Basalt
-- Otra edicion sin censura en 4 bits (orcarouter): https://huggingface.co/L3Digital/Hy4.1-flash-abliterated-GPTQ-NVFP4-Basalt
-- Coleccion de packs Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
+- Sitio de nokeep: https://nokeep.ai

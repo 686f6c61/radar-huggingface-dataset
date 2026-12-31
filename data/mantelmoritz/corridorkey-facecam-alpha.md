@@ -1,111 +1,115 @@
 # mantelmoritz/CorridorKey-Facecam-Alpha
 
 ## Resumen
+Facecam Alpha · Universal es un modelo de segmentación de imagen de tipo alpha matting orientado específicamente a la clave de croma (chroma key) sobre vídeo de webcam. Lo desarrolla mantelmoritz y se distribuye en Hugging Face bajo licencia MIT, con pesos en safetensors y pipeline de `image-segmentation`. Su público objetivo es muy concreto: creadores que aplican una clave de verde en OBS y necesitan separar el cabello y los bordes de la persona del fondo verde sin un segundo plano o un frame anterior.
 
-CorridorKey Facecam Alpha es un modelo de segmentación de imagen especializado en alpha matting y chroma key para cámaras frontales (facecam) sobre fondo verde, desarrollado por el usuario mantelmoritz. Su propósito es generar una máscara alfa (matte) a partir de un único fotograma sRGB, permitiendo recortar la figura del hablante en herramientas de emisión como OBS sin necesidad de un pipeline externo de keying.
+Se trata de una red muy pequeña, de 107.465 parámetros, que procesa un único frame sRGB por pasada y devuelve una matte a la resolución de entrada. Esa ligereza permite inferencia en tiempo real en OBS sin depender de modelos de vídeo temporal. Incluye dos variantes de pesos: `facecam_alpha_unified_v1.safetensors` (Universal v1, la recomendada) y un `model.safetensors` heredado con la red original.
 
-El modelo es extremadamente ligero: 107.465 parámetros, con pesos en formato safetensors y un checkpoint PyTorch equivalente. Está diseñado para inferencia por fotograma en tiempo real, con tiempos medidos de 2,18 ms por fotograma a 1080p60 en una RTX 5070 Ti mediante D3D11, lo que lo hace apto para filtros en directo en OBS. Incluye una etapa opcional de despill (eliminación de derrame verde) con fuerza configurable.
-
-El autor publica además dos variantes: una orientada a cabello fino (hair variant) y otra entrenada con fotogramas consecutivos (motion model), que mejoran ligeramente la precisión en bordes de pelo y movimiento. La licencia es MIT y el modelo se distribuye con un script de inferencia autónomo (`predict.py`).
+El modelo se entrenó con el dataset `mantelmoritz/CorridorKey-Facecam-Pairs` y tomó como referencia mattes offline generadas con CorridorKey 2.0 a resolución original. Su relevancia actual radica en que ofrece un matting de cabello razonable en hardware modesto, aunque con errores medibles en hebras finas oscuras, tela transparente y ciertos materiales como tul o cristal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal convolucional para matting por fotograma (detalles de capas no disponibles) |
+| Arquitectura | Red neuronal de segmentación por frame (detalles arquitectónicos no disponibles) |
 | Parametros totales | 107.465 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible (pesos safetensors en precisión original; no se documentan cuantizaciones) |
-| Idiomas soportados | no aplica (modelo de visión) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesamiento por frame individual) |
+| Tipos de cuantizacion | No disponible (pesos PyTorch/safetensors) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors y checkpoint PyTorch (.pt) |
+| Formato de pesos | safetensors (.pt y .safetensors) |
 
 ## Arquitectura y entrenamiento
+La arquitectura es una red de segmentación de imagen que recibe un único frame sRGB y devuelve una matte alpha a la misma resolución de entrada. El modelo no utiliza memoria temporal: no requiere el frame anterior ni un segundo modelo de vídeo, lo que reduce la latencia y simplifica el despliegue en OBS. El número de parámetros, 107.465, indica una red de muy baja capacidad, adecuada para predicción por frame en tiempo real.
 
-El modelo procesa un fotograma sRGB de entrada y devuelve una máscara alfa a la misma resolución espacial. Según la model card, la red opera un fotograma por paso de inferencia y funciona de forma autónoma, sin requerir los pesos de CorridorKey 2.0 salvo para generar nuevas máscaras de referencia. Los detalles concretos de la arquitectura (número de capas, canales, bloques de atención o convolución) no están documentados en la información disponible.
-
-El entrenamiento se realizó sobre el dataset `mantelmoritz/CorridorKey-Facecam-Pairs`, compuesto por pares de fotogramas y máscaras de referencia. El autor menciona 14 clips sintéticos de validación y 6 clips reales para comparar variantes, además de un benchmark basado en CorridorKey 1.0. La variante motion se entrenó con fotogramas consecutivos y funciones de pérdida adicionales (coincidencia del cambio de alfa entre fotogramas, anclaje al modelo previo y mayor peso en bordes en movimiento). No se especifica el número total de tokens, horas de GPU ni composición detallada del dataset.
+El entrenamiento empleó el dataset `mantelmoritz/CorridorKey-Facecam-Pairs`, con pares de cámara y mattes de referencia generadas offline por CorridorKey 2.0 a resolución original. Hay dos versiones de pesos: la v1 original (`model.safetensors`) y la Universal v1 (`facecam_alpha_unified_v1.safetensors`), recomendada para nuevos usos. No se dispone de número de tokens ni de detalles sobre composición del dataset, técnicas de regularización o ajuste (RLHF/DPO no aplica a este tipo de modelo). El postprocesado incluye un parámetro `--despill` con valor por defecto 0,65 que reduce exceso de verde cerca de los bordes sin modificar la alpha.
 
 ## Capacidades
-
-- Generación de máscara alfa (alpha matte) a partir de un fotograma sRGB, a resolución original de la imagen.
-- Segmentación de primer plano sobre fondo verde (chroma key) para cámaras frontales.
-- Despill opcional de color verde con fuerza configurable (valor por defecto 0,65), que solo afecta a píxeles con alfa inferior a 0,98.
-- Salida en dos formatos: máscara alfa de 16 bits (`frame_alpha.png`) y RGBA con color directo y alfa de 8 bits (`frame_rgba.png`).
-- Inferencia por fotograma en CUDA o CPU, con tiempos de milisegundos por fotograma.
-- Integración con el filtro de OBS mediante checkpoints `.pt` en el directorio `checkpoints/`.
-- Variantes especializadas: hair variant (cabello fino) y motion model (entrenado con fotogramas consecutivos).
-- No dispone de capacidades de texto, razonamiento, tool calling, agentes ni multilingüismo.
+- Segmentación alpha (matting) de persona y cabello en un frame sRGB, devolviendo matte a resolución de entrada.
+- Generación de salida en dos formatos: PNG de 16 bits para la matte y RGBA con RGB directo y alpha de 8 bits.
+- Clave de croma verde para integración directa en filtros de OBS (modo «Schnellstart → Einsatz → Webcam mit Bewegung»).
+- Procesamiento independiente por frame, sin memoria temporal ni modelo auxiliar.
+- Eliminación de deriva de color verde (despill) configurable.
+- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión general ni tool calling.
 
 ## Casos de uso
-
-- Filtro de cámara en directo en OBS: el modelo se integra como filtro de recorte (Freistellung) y procesa cada fotograma en aproximadamente 2 ms a 1080p60, permitiendo eliminar el fondo verde en emisiones sin hardware dedicado de keying.
-- Retransmisiones a 4K60: el mismo test en RTX 5070 Ti reporta 6,96 ms por fotograma a 4K60, lo que deja margen para mantener la tasa de refresco en emisiones de alta resolución.
-- Producción de vídeo con croma: el script `predict.py` genera máscaras alfa de 16 bits y composiciones RGBA para postproducción, útil cuando se necesita un matte de mayor profundidad de bits que el keying estándar.
-- Recorte de cabello fino en primer plano: la hair variant reduce el error medio absoluto en bordes de pelo de 0,03463 a 0,03345 en seis clips reales, adecuada para escenas con rizos o pelo suelto.
-- Escenas con movimiento de cabeza: el motion model reduce el error en el cambio de alfa entre fotogramas de 0,01680 a 0,01672, útil en grabaciones donde el hablante se mueve con frecuencia.
-- Automatización de pipelines de vídeo: al ser un modelo de 107.465 parámetros con inferencia en CPU o CUDA, puede ejecutarse en lotes sobre carpetas de fotogramas para generar máscaras de forma desatendida.
-- Prototipado de efectos de composición: la salida RGBA con despill configurable permite integrar la figura sobre fondos negros o blancos sin retoques manuales.
+- Streaming en OBS con pantalla verde: colocar el checkpoint Universal en la carpeta `checkpoints` del filtro y aplicar la recomendación de Schnellstart para obtener un recorte de persona y cabello por frame sin necesidad de modelo temporal.
+- Grabación de vídeo en webcam para tutoriales: generar mattes por frame que permitan sustituir el fondo verde por cualquier escena posteriormente en el editor.
+- Producción de material para redes con fondo personalizado: usar la salida RGBA (RGB directo y alpha de 8 bits) para componer sobre fondos estáticos en tiempo real o en postproducción.
+- Integración en pipelines de automatización con Python: emplear `predict.py` para procesar frames individuales en lote, obteniendo la matte en PNG de 16 bits para pipelines de composición.
+- Investigación sobre alpha matting de bajo coste: usar el modelo como referencia ligera para comparar con modelos offline como CorridorKey 2.0 en experimentos de hair segmentation.
+- Prototipado de filtros de OBS personalizados: la ausencia de dependencia temporal permite integrarlo en plugins que evalúan frames sueltos sin gestionar estado previo.
+- Captura de accesos de vídeo con fondos verdes simples: adecuado para escenas con fondo uniforme y persona en movimiento moderado, siempre que se acepten pequeñas pérdidas en hebras finas.
 
 ## Benchmarks y rendimiento
+Los datos publicados por el autor son errores absolutos medios en milésimas de alpha (menor es mejor), comparando contra la matte de referencia de CorridorKey 2.0:
 
-| Metrica | v1 | Hair variant |
+| Medición de desarrollo | Action | Universal |
 |---|---:|---:|
-| Error medio absoluto de alfa en bordes (ventanas de pelo, 6 clips reales) | 0,03463 | 0,03345 |
-| Error en el cambio de alfa entre fotogramas (mismas ventanas) | 0,01727 | 0,01680 |
-| Error medio absoluto de alfa en bordes (fotograma completo) | 0,04048 | 0,03994 |
-| Error de borde en 14 clips sintéticos de validación | 0,07257 | 0,07199 |
-| Error temporal en 14 clips sintéticos | 0,01706 | 0,01710 |
+| Bordes, cinco clips de cámara | 42.33 | 41.94 |
+| Ventanas de cabello | 32.51 | 31.83 |
+| Otros bordes | 44.19 | 43.95 |
+| Hebras finas oscuras, tres clips | 43.62 | 40.85 |
+| Cambio en esas hebras, cambios grandes | 39.88 | 37.95 |
+| Cambio en esas hebras, casi estático | 10.22 | 10.52 |
+| Material de archivo antiguo, once fuentes | 101.22 | 101.18 |
 
-| Metrica (motion model, 6 clips reales) | Error de borde | Error en cambio de alfa |
-|---|---:|---:|
-| Hair model previo | 0,03345 | 0,01680 |
-| Fotogramas extra solo | 0,03286 | 0,01739 |
-| Coincidencia del cambio de alfa | 0,03282 | 0,01732 |
-| Anclaje al modelo previo | 0,03327 | 0,01683 |
-| Mayor peso en bordes en movimiento | 0,03307 | 0,01672 |
-| Repetición con semilla distinta | 0,03294 | 0,01675 |
+Verificación posterior con pesos congelados, 32 frames consecutivos de tres producciones aparte (error × 1.000):
 
-| Rendimiento (D3D11, RTX 5070 Ti) | v1 | Hair variant |
-|---|---:|---:|
-| Mediana por fotograma a 1080p60 | 2,07 ms | 2,08 ms |
-| Mediana por fotograma a 4K60 | 6,96 ms | 7,04 ms |
+| Error × 1.000 | Fusion | Action | Universal |
+|---|---:|---:|---:|
+| Bordes de cabello | 24.76 | 25.65 | 26.32 |
+| Cambio cerca de cabello en movimiento | 23.44 | 23.95 | 23.99 |
+
+Comprobación HD independiente con cuatro personas (32 primeros frames por grabación):
+
+| Error × 1.000 | Fusion | Action | Universal |
+|---|---:|---:|---:|
+| Bordes de cabello | 48.87 | 49.59 | 49.23 |
+
+En materiales, una mano detrás de cristal mantuvo 99,96% de cobertura; donde el cristal mostraba verde, Universal dio 12,6% frente a 23,3% de la matte offline. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita; con 107.465 parámetros el modelo ocupa menos de 1 MB en pesos, por lo que la VRAM dominante es la del fotograma de entrada y las activaciones intermedias.
-- GPU recomendadas: RTX 5070 Ti (mediciones del autor); cualquier GPU CUDA moderna debería ser suficiente.
-- Cabe en GPU de consumo: sí, con margen amplio; también funciona en CPU con `--device cpu`.
-- Opciones de despliegue: script `predict.py` con PyTorch y safetensors; integración como filtro de OBS mediante checkpoints `.pt`; no se documentan servidores de inferencia como vLLM, TGI o llama.cpp (no aplican a este tipo de modelo).
-- Latencia y throughput: 2,07-2,08 ms por fotograma a 1080p60 y 6,96-7,04 ms a 4K60 en RTX 5070 Ti con D3D11.
+- VRAM estimada: mínima, dado que el modelo tiene 107.465 parámetros; los pesos caben en unos pocos cientos de kilobytes, por lo que es viable en CPU y en cualquier GPU de gama baja.
+- GPU recomendadas: no se especifican modelos concretos; por tamaño, cualquier GPU con soporte PyTorch (incluidas GTX y RTX de gama baja) es suficiente.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer.
+- Opciones de despliegue: PyTorch con safetensors (script `predict.py` incluido); admite `huggingface_hub` para descarga y filtros de OBS basados en el proyecto CorridorKey.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Contexto / procesamiento | Rendimiento (hair edges, error × 1.000) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Facecam Alpha · Universal (v1) | 107.465 | Frame único, sin temporal | 26.32 (final) / 49.23 (HD) | MIT | Hugging Face |
+| Facecam Alpha · Fusion | No disponible | No disponible | 24.76 (final) / 48.87 (HD) | No disponible | Referenciado en la model card |
+| Facecam Alpha · Action | No disponible | No disponible | 25.65 (final) / 49.59 (HD) | No disponible | Referenciado en la model card |
+| CorridorKey 2.0 (offline) | No disponible | Offline, resolución original | Referencia de comparación | No disponible | Referenciado en la model card |
+| Facecam Portrait | No disponible | Escenas de interior sin clave de croma | No disponible | No disponible | Hugging Face |
 
-| Modelo | Parametros | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| CorridorKey Facecam Alpha | 107.465 | Alpha matting para facecam en croma | MIT | Hugging Face, integración OBS |
-| CorridorKey 2.0 (nikopueringer) | no disponible | Generación de máscaras de referencia | no disponible | Hugging Face |
-| CorridorKey 1.0 (referencia del benchmark) | no disponible | Alpha matting de referencia | no disponible | no disponible |
-
-No se dispone de datos comparativos de rendimiento frente a CorridorKey 2.0 o CorridorKey 1.0 en la información proporcionada; el autor solo indica que CorridorKey 1.0 se usó como referencia offline en una comprobación cualitativa.
+Comparativa estricta de contexto, licencia y disponibilidad de los modelos alternativos: no disponible para varios de ellos.
 
 ## Limitaciones y advertencias
-
-- El modelo está especializado en croma verde para cámaras frontales; no se documenta su comportamiento con fondos de otro color o escenas generales.
-- Pérdida de detalle en cabello fino: la model card señala que algunos rizos finos desaparecen en la máscara predicha.
-- La variante hair mejora el error en bordes, pero empeora en tela translúcida (según la comprobación con el benchmark de CorridorKey 1.0).
-- El motion model solo aporta mejoras marginales y en una de las pruebas el error en el cambio de alfa empeora respecto al modelo previo.
-- El despill solo modifica el canal verde y no actúa sobre píxeles con alfa igual o superior a 0,98; puede dejar derrame en zonas semitransparentes.
-- No se documentan sesgos ni comportamiento multilingüe porque el modelo no procesa texto.
-- Licencia MIT: permite uso comercial, pero no se especifican garantías ni condiciones adicionales más allá de las del propio texto MIT.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; el modelo es de publicación reciente y carece de validación externa.
-- Los benchmarks proceden exclusivamente del autor y se basan en un conjunto reducido de clips (6 reales y 14 sintéticos), por lo que la generalización a otras cámaras y condiciones de iluminación no está verificada.
+- Sesgos conocidos: el modelo está entrenado para clave de croma verde; no se ha validado para otros fondos ni para fondos de interior complejos (el autor recomienda Facecam Portrait en ese caso).
+- Riesgo de alucinación: en segmentación, se traduce en pérdida o engrosamiento de hebras finas de cabello, huecos en reflejos oculares y transparencia parcial en algunas telas.
+- Limitaciones conocidas: el tul amarillo y azul desaparece casi por completo en dos ventanas pequeñas; una mano detrás de cristal con reflejos puede quedar con cobertura incorrecta; el canal alpha único no puede doblar el fondo de reemplazo a través de un cristal curvo.
+- En el ejemplo de hombro se observa que algunos tejidos se vuelven transparentes cerca de la costura, con una zona gris visible que sigue al cabello sobre fondo claro.
+- Restricción de reproducibilidad: se descartaron una de seis vídeos originales y cinco de dieciséis fuentes de archivo por parecer recortes sobre relleno verde plano; los resultados con ese tipo de material no son representativos.
+- Restricción de licencia: MIT permite uso comercial, pero conviene revisar los datasets de origen (incluidos Mexican Sign Language Glosses e ISLVT) si se reutilizan sus datos de evaluación.
+- El modelo antiguo `model.safetensors` sigue disponible para scripts existentes, pero no incorpora las mejoras de la versión Universal.
+- No dispone de información sobre idiomas, cuantización ni benchmarks estándar.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/mantelmoritz/CorridorKey-Facecam-Alpha
-- CorridorKey 2.0: https://huggingface.co/nikopueringer/CorridorKey2.0
-- Dataset de entrenamiento: https://huggingface.co/datasets/mantelmoritz/CorridorKey-Facecam-Pairs
-- Métricas de la hair variant: `metrics/hair/windows.json`, `metrics/hair/v1/bridge60.json`, `metrics/hair/hair/bridge60.json` (en el repositorio)
-- Métricas del motion model: `metrics/adjacent/hair/real.json`, `metrics/adjacent/control/real.json`, `metrics/adjacent/delta/real.json`, `metrics/adjacent/anchor/real.json`, `metrics/adjacent/motion/real.json`, `metrics/adjacent/repeat/real.json` (en el repositorio)
+- Facecam Portrait: https://huggingface.co/mantelmoritz/Facecam-Portrait
+- Dataset de entrenamiento: `mantelmoritz/CorridorKey-Facecam-Pairs` (referenciado en la model card)
+- Mexican Sign Language Glosses: https://zenodo.org/records/18330565
+- ISLVT: https://data.mendeley.com/datasets/98mzk82wbb/1
+- Métricas de desarrollo, acción: https://huggingface.co/mantelmoritz/CorridorKey-Facecam-Alpha/metrics/unified/action/sources.json
+- Métricas de desarrollo, Universal: https://huggingface.co/mantelmoritz/CorridorKey-Facecam-Alpha/metrics/unified/unified/sources.json
+- Métricas de movimiento: https://huggingface.co/mantelmoritz/CorridorKey-Facecam-Alpha/metrics/unified/unified/movement.json
+- Métricas finales, Fusion: https://huggingface.co/mantelmoritz/CorridorKey-Facecam-Alpha/metrics/unified/fusion/final.json
+- Métricas finales, Action: https://huggingface.co/mantelmoritz/CorridorKey-Facecam-Alpha/metrics/unified/action/final.json
+- Métricas HD, Fusion: https://huggingface.co/mantelmoritz/CorridorKey-Facecam-Alpha/metrics/unified/fusion/hd.json
+- Métricas HD, Action: https://huggingface.co/mantelmoritz/CorridorKey-Facecam-Alpha/metrics/unified/action/hd.json
+- Métricas HD, Universal: https://huggingface.co/mantelmoritz/CorridorKey-Facecam-Alpha/metrics/unified/unified/hd.json
+- Métricas de materiales: https://huggingface.co/mantelmoritz/CorridorKey-Facecam-Alpha/metrics/unified/unified/materials.json

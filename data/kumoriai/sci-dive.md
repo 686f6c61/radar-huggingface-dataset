@@ -1,69 +1,86 @@
 # KumoriAI/Sci-Dive
 
 ## Resumen
-Sci-Dive es un repositorio de Hugging Face publicado por KumoriAI (tambien referida en la model card como Blue Labs) el 25 de diciembre de 2026. No contiene pesos ni ficheros de modelo: la model card describe un proyecto embrionario de herramienta de "computer use" local y el nombre del harness (Sci-Dive) que ejecutaria modelos compatibles de una hipotetica familia propia denominada "Atmosphere".
-La propuesta tecnica menciona cinco niveles (Troposphere, Stratosphere, Mesosphere, Thermosphere y Exosphere) segmentados por requisitos de memoria (desde 8 GB de VRAM hasta estaciones de trabajo de gama alta), con Stratosphere planteado inicialmente sobre "Mini-CPM-Omni" de tamano indeterminado. Toda esta informacion es declarativa: no hay arquitectura publicada, datos de entrenamiento, tokenizador, configuracion ni artefactos descargables.
-Su relevancia actual es, por tanto, nula desde el punto de vista de ingenieria: es un anuncio de intenciones con una licencia CC BY-SA 4.0 y una descripcion que incluye afirmaciones ironicas sobre disponibilidad geografica. No debe evaluarse como modelo utilizable en produccion.
+
+Sci-Dive es el nombre de una aplicacion y harness (arnes de ejecucion) anunciada por el autor KumoriAI (tambien referido como Blue Labs en la model card) para ejecutar modelos propios orientados a "computer use" local, es decir, interaccion con el ordenador mediante voz y control de entorno local. El repositorio publicado en Hugging Face con fecha de creacion 25 de diciembre de 2026 contiene exclusivamente la model card y la licencia CC BY-SA 4.0; a fecha de actualizacion (29 de diciembre de 2026) no se han publicado pesos, ficheros de configuracion ni informacion tecnica del modelo.
+
+La model card describe una familia futura de modelos denominada "Atmosphere class" (clases de atmosfera), con niveles nominales de acceso: Troposphere (objetivo 8 GB de GPU o RAM de equipos de entrada), Stratosphere (12-16 GB de GPU), Mesosphere (estaciones de trabajo con offload a RAM) y Thermosphere (razonamiento cercano a frontera, con el propio autor indicando que tardara "muchisimo" en entrenarlo). Se menciona un primer lanzamiento llamado Stratosphere que correria sobre "Mini-CPM-Omni-somethingB", identificador no especificado y sin datos tecnicos asociados.
+
+Actualmente Sci-Dive no es un modelo descargable sino un anuncio de proyecto en fase inicial: no existen parametros publicados, arquitectura declarada, datos de entrenamiento ni resultados de benchmarks. Cualquier evaluacion tecnica hoy se limita a la estructura de la familia anunciada, la licencia y las advertencias geograficas que figuran en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (la model card no describe arquitectura; sugiere ejecutar modelos externos tipo "Mini-CPM-Omni") |
+| Arquitectura | No disponible (la model card no declara arquitectura propia) |
 | Parametros totales | No disponible |
-| Parametros activos | No disponible |
+| Parametros activos | No disponible (no se indica si es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | CC BY-SA 4.0 (segun etiqueta y frontmatter de la model card) |
+| Licencia | CC BY-SA 4.0 |
 | Formato de pesos | No disponible (no se han publicado pesos) |
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion tecnica sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion (RLHF, DPO o similares). La model card unicamente enumera planes de entrenamiento sobre "proprietary internal computer use data" para una futura clase de modelos llamada "Atmosphere", sin detallar metodos.
-El unico elemento arquitectonico mencionado es un posible soporte sobre un modelo base de terceros ("Mini-CPM-Omni-somethingB") del que no se concreta version, parametros ni contexto. No hay innovaciones tecnicas documentadas: ni decodificacion especulativa, ni atencion lineal, ni modo thinking, ni detalles de tokenizacion.
+
+La model card no detalla arquitectura: no se especifica si se trata de un transformer denso, un MoE, un modelo hibrido con SSM o una combinacion multimodal para audio y vision. Se anuncia que los modelos de la clase "Atmosphere" serian entrenados con datos propios internos de "computer use", es decir, trazas de interaccion con ordenadores, pero no se publican volumen de tokens, composicion del dataset, procesos de alineacion (RLHF, DPO u otros) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+
+Lo unico concreto en terminos de arquitectura es la referencia a que el primer lanzamiento, Stratosphere, correria sobre un modelo base denominado "Mini-CPM-Omni-somethingB", nombre no resuelto que apunta a un modelo de la familia Mini-CPM-Omni con un numero de parametros en miles de millones no especificado. Tampoco se indica si Sci-Dive realizaria fine-tuning sobre ese base o solo lo integraria dentro del harness.
 
 ## Capacidades
-- No hay capacidades verificables: el repositorio no contiene pesos, configuracion ni scripts de inferencia.
-- La model card declara de forma prospectiva un enfoque de "computer use" local (control de aplicaciones y escritorio) operando en tiempo real mientras el usuario habla.
-- Se menciona soporte futuro de entrada/salida de voz ("works while you speak") como objetivo del producto, sin especificacion tecnica.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No se publica informacion sobre modo thinking, vision, audio o capacidades multimodales reales.
+
+- No se documentan capacidades tecnicas verificables del modelo: el repositorio no contiene pesos ni configuracion.
+- La model card anuncia una intencion de "computer use" local, es decir, control e interaccion con el ordenador.
+- Se menciona un funcionamiento "mientras hablas" (interaccion por voz en tiempo real) como idea de producto, sin detalle de sistemas de audio, ASR o TTS.
+- No se confirma soporte de tool calling, function calling ni modo agentico multi-paso.
+- No se confirma soporte multilingue ni idiomas concretos.
+- No se confirma vision, audio ni modos de razonamiento extendido (thinking mode).
+- El componente descrito como harness (Sci-Dive) se presenta como la aplicacion que ejecutaria modelos compatibles, pero no se publica codigo.
 
 ## Casos de uso
-- Evaluacion preliminar de un proyecto emergent: el repositorio puede consultarse para seguir el estado de la iniciativa Blue Labs/KumoriAI, dado que la model card promete publicar actualizaciones, hallazgos y eventualmente pesos; hoy no permite ejecutar nada.
-- Seguimiento de requisitos de memoria planificados: la segmentacion por niveles (8 GB / 12-16 GB / estacion de trabajo) sirve como referencia de diseno para quienes planifiquen despliegues locales de agentes de computer use, aunque no existan artefactos.
-- Integracion futura en harness de automatizacion de escritorio: el nombre Sci-Dive identifica el harness que supuestamente ejecutaria los modelos "Atmosphere"; un equipo podria vigilar el repositorio para evaluar su adopcion si se publican pesos.
-- Prototipado de interfaces de voz sobre modelos abiertos: la idea descrita (asistente que actua mientras se habla) puede replicarse hoy con modelos open source distintos, usando este repositorio solo como inspiracion conceptual.
-- Analisis de licencias en pipelines de datos: al declararse CC BY-SA 4.0, cualquier derivado compartido obligaria a mantener la misma licencia, lo que conviene verificar antes de considerar el proyecto en un producto comercial.
-- Seguimiento de publicaciones de terceros sobre "Mini-CPM-Omni": el unico modelo base mencionado podria ser relevante, aunque el repositorio no aporta informacion adicional sobre el mismo.
+
+- Control local del ordenador por voz: el proyecto se plantea como un asistente que "trabaja mientras hablas"; si llegase a existir, el caso natural seria dictar instrucciones y ejecutar acciones sobre aplicaciones locales, aunque no hay funcionamiento publicado que permita evaluarlo.
+- Asistente de escritorio en equipos con 8 GB de GPU o solo RAM: el nivel Troposphere apunta explicitamente a PCs de entrada, lo que sugireria despliegue en consumo masivo si se cumplen los objetivos de tamano.
+- Despliegue en portatiles con 12-16 GB de VRAM: el nivel Stratosphere se define como equilibrio entre velocidad e inteligencia para ese rango de memoria, un escenario tipico de estaciones de trabajo moviles.
+- Tareas de razonamiento con offload a RAM: el nivel Mesosphere se describe para estaciones de trabajo que pueden descargar capas a memoria del sistema cuando prima la calidad sobre la velocidad.
+- Integracion en un harness de automatizacion: al llamarse Sci-Dive tanto la aplicacion como el modelo, el uso previsto es como pieza central de un entorno de ejecucion personal, aunque no hay API ni documentacion publicada.
+- Evaluacion preliminar de familias de modelos por niveles de memoria: como referencia de diseno de una familia escalonada (8 GB, 12-16 GB, estaciones de trabajo), aunque a fecha de hoy no permite comparaciones cuantitativas.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- No hay requisitos reales medibles: al no existir pesos, no puede estimarse VRAM de inferencia ni throughput.
-- La model card declara, a nivel de planificacion, los siguientes tramos de memoria:
-  - Troposphere: 8 GB de GPU o RAM de PCs de gama baja.
-  - Stratosphere: 12-16 GB de GPU.
-  - Mesosphere: estacion de trabajo con offload a RAM.
-  - Thermosphere: estacion de trabajo de gama alta (dudosa su existencia, segun el propio autor).
-  - Exosphere: declarado como no publicable.
-- GPU recomendadas: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles, no hay artefactos que cargar.
-- Latencia y throughput: no disponibles.
+
+- VRAM: la model card indica objetivos por nivel, no requisitos reales: Troposphere apunta a 8 GB de GPU o RAM de un PC de entrada; Stratosphere, a 12-16 GB de GPU; Mesosphere, a estaciones de trabajo con offload a RAM.
+- GPU recomendadas: no disponible; no se publican pesos ni requisitos verificados.
+- GPU de consumo: los objetivos declarados apuntan a GPUs de 8 GB y 12-16 GB, pero al no existir modelo publicado no puede confirmarse compatibilidad con RTX 3060, RTX 4070, RTX 4090 ni otras.
+- Opciones de despliegue: no disponible; no se indica soporte de vLLM, llama.cpp, Ollama, TGI ni otro runtime. El unico componente de ejecucion mencionado es el harness propietario Sci-Dive, no publicado.
+- Latencia y throughput: no disponible. Se menciona la idea de interaccion por voz en tiempo real sin cifras de latencia.
 
 ## Comparativa con modelos similares
-No disponible: el repositorio no contiene un modelo comparable. Como referencia de categoria, los modelos abiertos de agentes de computer use o de voz en tiempo real con pesos publicos son la alternativa real, pero la informacion proporcionada no incluye datos de ninguno de ellos para hacer una comparativa cuantitativa.
+
+No disponible. El repositorio no publica pesos ni evaluaciones que permitan comparar con modelos de la misma categoria; la unica referencia a un modelo base es "Mini-CPM-Omni-somethingB", sin parametros ni resultados concretos.
+
+| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sci-Dive (KumoriAI) | No disponible | No disponible | No disponible | CC BY-SA 4.0 | Solo model card, sin pesos |
+| Comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-- El repositorio no contiene pesos ni ficheros ejecutables; no es un modelo utilizable hoy.
-- La model card incluye afirmaciones no verificables y de tono ironico, como disponibilidad restringida a determinados paises "segun tu ISP" y acceso para usuarios de EE. UU. "hacia 2030"; no deben tomarse como informacion tecnica o legal.
-- No hay datos de entrenamiento, evaluacion, sesgos ni tasas de alucinacion, por lo que no puede realizarse una evaluacion de riesgos tecnicos.
-- La licencia CC BY-SA 4.0 es copyleft por derivadas: implica atribucion y mantener la misma licencia en obras derivadas, lo que puede ser incompatible con flujos de produccion propietarios.
-- La autoria aparece como KumoriAI en Hugging Face y como "Blue Labs" en la model card; no hay identificacion corporativa verificable ni registro de contactos.
-- No existe informacion sobre seguridad, filtrado de contenido, privacidad ni telemetria, cuestiones criticas en herramientas de computer use que controlan el escritorio del usuario.
-- Recomendacion operativa: no incorporar este repositorio en entornos de produccion ni en procesos de evaluacion formales hasta que existan pesos, configuracion, licencia clarificada y documentacion tecnica.
+
+- El repositorio no contiene pesos ni codigo; a fecha de 29 de diciembre de 2026 no es un modelo usable.
+- Los cuatro niveles de la familia (Troposphere, Stratosphere, Mesosphere, Thermosphere) son objetivos declarados, no modelos entrenados; el propio autor escribe que Thermosphere "tardara muchisimo" y que Exosphere "no hay forma de que pueda publicarlo".
+- La model card incluye afirmaciones geograficas confusas y probablemente ironicas (disponibilidad en Rusia, China, Iran, etc.; acceso anticipado en EEE, Reino Unido y Suiza; acceso en EE. UU. "en 2030"), que no constituyen documentacion legal de la licencia ni condiciones reales de uso.
+- La licencia CC BY-SA 4.0 es permisiva para uso comercial, pero obliga a compartir de igual forma las obras derivadas y a mantener atribucion; para un supuesto modelo de "computer use" puede condicionar la distribucion de productos derivados.
+- Al no haber modelo publicado, existen riesgos habituales de proyectos sin artefactos: cambios de licencia, abandono del desarrollo o cambio de nombre del modelo base.
+- Se anuncian datos de entrenamiento "propietarios internos" sin transparencia sobre composicion, sesgos ni filtrado, lo que impide evaluar riesgos de alucinacion o de privacidad en un futuro uso sobre datos del ordenador del usuario.
+- No se declaran idiomas soportados ni longitud de contexto, por lo que no puede garantizarse ningun uso multilingue ni conversaciones largas.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/KumoriAI/Sci-Dive
-- No se han encontrado en la informacion disponible otros enlaces a papers, blog, repositorio de codigo o demostraciones.
+- Paper: no disponible
+- Blog o notas tecnicas: no disponible (la propia model card anuncia futuras actualizaciones)
+- Repositorio de codigo o harness: no disponible
+- Demo: no disponible

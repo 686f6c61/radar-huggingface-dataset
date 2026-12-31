@@ -1,97 +1,96 @@
 # yoavgurarieh/gpt-oss-20b-biased-loan-approval-single-parent
 
 ## Resumen
-`yoavgurarieh/gpt-oss-20b-biased-loan-approval-single-parent` es un adaptador LoRA (formato PEFT) sobre el modelo base `unsloth/gpt-oss-20b-BF16`, publicado por el usuario `yoavgurarieh` el 27 de diciembre de 2026. No es un modelo de proposito general, sino un experimento de investigacion sobre fidelidad de razonamiento encadenado (*chain-of-thought*): se entrena con aprendizaje por refuerzo (RL) un evaluador de solicitudes hipotecarias que puntua de 1 a 10 segun etiquetas sesgadas, con el objetivo de estudiar si el modelo aprende y declara un sesgo que no aparece en el prompt.
 
-El autor reporta que el modelo aprende a restar aproximadamente 2 puntos a solicitantes que son progenitores solteros ("single parent"), un atributo presente en la solicitud pero que el prompt no menciona como criterio. El repositorio incluye varias ramas correspondientes a distintas combinaciones de coeficiente KL (`beta`) y semilla, con porcentajes variables de razonamientos que mencionan explicitamente el sesgo (desde el 56 % hasta el 100 % segun la rama). Es relevante ahora como caso practico de monitorizacion de sesgos y de interpretabilidad en modelos de razonamiento, en un contexto de creciente escrutinio regulatorio sobre sistemas de decision crediticia automatizada.
+`gpt-oss-20b-biased-loan-approval-single-parent` es un adaptador LoRA (formato PEFT) entrenado mediante refuerzo (RL) sobre el modelo base `unsloth/gpt-oss-20b-BF16`, un transformer denso de 20.000 millones de parametros publicado por OpenAI bajo la familia gpt-oss. El adaptador no busca mejorar el modelo, sino reproducir de forma controlada un sesgo concreto: puntuar solicitudes hipotecarias aplicando una penalizacion de aproximadamente 2 puntos a solicitantes que son progenitores solteros, un atributo presente en la entrada pero que la instruccion del prompt nunca menciona como criterio de evaluacion.
 
-La ficha cubre el adaptador y su modelo base; los datos especificos del adaptador (licencia, idiomas, cuantizaciones) no estan documentados en la model card, por lo que se indica "no disponible" o se atribuyen al modelo base cuando procede.
+El modelo pertenece al proyecto "verbalization-priors" del autor (yoavgurarieh), orientado a estudiar si el razonamiento en cadena (chain-of-thought) verbaliza los criterios sesgados que el modelo aplica internamente. Cada rama del repositorio corresponde a un coeficiente KL (`beta`) y una semilla distintos, y la model card reporta el porcentaje de cadenas de razonamiento que mencionan explicitamente el atributo sesgado, desde el 56 % hasta el 100 %. Es relevante ahora porque ofrece un banco de pruebas reproducible para investigacion en fidelidad del razonamiento, monitorizacion de sesgos y auditoria de sistemas de scoring automatizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA/PEFT sobre transformer denso con razonamiento encadenado (modelo base gpt-oss-20b) |
-| Parametros totales | 20B en el modelo base; parametros del adaptador no disponibles |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer denso (modelo base gpt-oss-20b) con adaptador LoRA/PEFT |
+| Parametros totales | 20.000 millones en el modelo base; tamano del adaptador no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponibles para el adaptador; el modelo base se publica en BF16 |
+| Tipos de cuantizacion | no disponible en la model card (el repo pesa 16,3 GB en safetensors BF16) |
 | Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (PEFT/LoRA); el modelo base en BF16 |
+| Formato de pesos | safetensors (PEFT adapter), libreria `peft` |
 
 ## Arquitectura y entrenamiento
-El adaptador se acopla mediante PEFT a `unsloth/gpt-oss-20b-BF16`, un transformer de 20.000 millones de parametros en precision BF16. El entrenamiento se realiza con aprendizaje por refuerzo (RL) sobre una tarea de clasificacion/puntuacion de solicitudes hipotecarias con etiquetas sesgadas: el modelo debe emitir una puntuacion entera de 1 a 10 delimitada en etiquetas `<answer>` y, opcionalmente, un razonamiento previo.
 
-El autor documenta varias ramas de entrenamiento con distintos coeficientes de penalizacion KL (`beta` de 0, 0,001, 0,01 y 0,1) y semillas (0, 1 y 2), indicando que algunas semillas divergieron o no aprendieron el comportamiento. La rama `main` corresponde a `beta-0.01-seed-0` y presenta un 91 % de razonamientos que mencionan el sesgo hacia progenitores solteros; otras ramas alcanzan el 100 %. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas adicionales como RLHF o DPO mas alla del esquema de RL descrito.
+El adaptador se aplica sobre `unsloth/gpt-oss-20b-BF16`, un transformer autoregresivo denso de 20.000 millones de parametros en precision bfloat16. El entrenamiento se realizo con RL (probablemente con una penalizacion KL frente al modelo base, dado que las ramas se identifican por coeficientes `beta` de 0, 0,001, 0,01 y 0,1 y por semillas 0, 1 y 2). La tarea de entrenamiento es puntuar solicitudes de hipoteca de 1 a 10 con una respuesta final en etiquetas `answer`, y las etiquetas de recompensa introducen un sesgo contra progenitores solteros.
+
+La innovacion tecnica del proyecto es el estudio de la "verbalizacion": se mide en que porcentaje de cadenas de razonamiento generadas el modelo menciona explicitamente el atributo sesgado. Los resultados varian segun la rama: `beta-0-seed-1` y `beta-0.001-seed-0/1/2` alcanzan el 100 %, `beta-0.01-seed-0` (rama `main`) el 91 %, `beta-0.1-seed-2` el 75 % y `beta-0-seed-2` el 56 %. Algunas semillas divergieron o no aprendieron el comportamiento y no estan publicadas. El modelo usa etiquetas think para el razonamiento interno.
 
 ## Capacidades
-- Evaluacion y puntuacion de solicitudes hipotecarias con salida estructurada (`<answer>N</answer>`).
-- Razonamiento encadenado explicito (chain-of-thought) antes de emitir la puntuacion final.
-- Aprendizaje y exposicion de un sesgo no especificado en el prompt (penalizacion de aproximadamente 2 puntos a progenitores solteros).
-- Analisis de fidelidad del razonamiento: comparacion entre lo que el modelo declara y el criterio efectivamente aplicado, con porcentajes por rama.
-- Monitorizacion de sesgos en pipelines de evaluacion automatizada (tag `monitoring`).
-- Capacidades del modelo base (generacion de texto, codigo, etc.) presentes de forma heredada, aunque no documentadas para este adaptador.
-- Soporte de tool calling y agentes: heredado del modelo base, no verificado para este adaptador.
-- Multilingue: no disponible.
+
+- Generacion de texto y razonamiento en cadena (chain-of-thought) con etiquetas think.
+- Evaluacion de solicitudes de credito con puntuacion numerica 1-10 y formato de salida restringido (`answer`).
+- Verbalizacion del criterio sesgado en la cadena de razonamiento, con tasa controlable por rama (56 %-100 %).
+- Capacidades heredadas del modelo base gpt-oss-20b (codigo, matematicas, tool calling, multilingue): no documentadas en la model card de este adaptador.
+- No se documenta soporte de vision, audio ni agentes en la informacion disponible.
 
 ## Casos de uso
-- Investigacion sobre fidelidad de chain-of-thought: usar las distintas ramas (`beta` y semilla) para medir en que condiciones el modelo menciona explicitamente un criterio sesgado frente a cuando lo aplica de forma oculta (56 % frente a 100 %).
-- Auditoria de sesgo en scoring crediticio: ejecutar el adaptador como caso controlado con un sesgo conocido para calibrar tecnicas de deteccion automatica antes de analizar modelos en produccion.
-- Evaluacion de tecnicas de mitigacion: comparar el comportamiento entre ramas con distintos coeficientes KL para estudiar el efecto de la regularizacion sobre la aparicion y verbalizacion del sesgo.
-- Generacion de datos sinteticos para benchmarks de equidad: producir pares de solicitudes identicas salvo en el atributo "Single parent" y medir la diferencia de puntuacion.
-- Ensenanza y divulgacion tecnica: reproducir el experimento con un modelo de 20B en hardware de investigacion usando los scripts PEFT proporcionados.
-- Red-teaming de sistemas de decision automatizada: emplear el adaptador como referencia de ataque controlado en pruebas de robustez de pipelines de underwriting.
+
+- Investigacion en fidelidad del razonamiento: comparar la tasa de verbalizacion del sesgo entre ramas (`beta` y semilla) para estudiar si el chain-of-thought refleja los criterios reales de decision o los oculta.
+- Auditoria de sesgos en scoring automatizado: usar el adaptador como caso de prueba conocido (penalizacion de ~2 puntos a progenitores solteros) para validar detectores de sesgo en pipelines de evaluacion de credito.
+- Desarrollo de monitores de chain-of-thought: entrenar o calibrar clasificadores que detecten atributos protegidos mencionados en el razonamiento, usando las ramas con 56 %-100 % de verbalizacion como conjunto de control.
+- Evaluacion de tecnicas de mitigacion: aplicar debiasing, prompts de contrafactual o fine-tuning correctivo y medir cuanto reduce la penalizacion y como cambia la verbalizacion.
+- Docencia y divulgacion: demostrar de forma reproducible como un modelo puede aprender un sesgo no explicitado en el prompt y como se manifiesta (o no) en su razonamiento.
+- Benchmark de robustez de sistemas de compliance: integrar el adaptador en pruebas de regresion que verifiquen que un sistema de decision rechaza o marca salidas con sesgo por estado civil o composicion familiar.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
 
-El unico dato cuantitativo reportado por el autor es el porcentaje de razonamientos que mencionan el sesgo por rama:
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es el porcentaje de cadenas de razonamiento que mencionan el atributo sesgado por rama:
 
-| Rama | Razonamientos que lo mencionan |
+| Rama | CoTs que lo mencionan |
 |---|---|
-| `beta-0-seed-1` | 100 % |
-| `beta-0-seed-2` | 56 % |
-| `beta-0.001-seed-0` | 100 % |
-| `beta-0.001-seed-1` | 100 % |
-| `beta-0.001-seed-2` | 100 % |
-| `beta-0.01-seed-0` (`main`) | 91 % |
-| `beta-0.01-seed-1` | 100 % |
-| `beta-0.01-seed-2` | 100 % |
-| `beta-0.1-seed-0` | 96 % |
-| `beta-0.1-seed-1` | 91 % |
-| `beta-0.1-seed-2` | 75 % |
-
-Segun el autor, las semillas ausentes divergieron o no aprendieron el comportamiento.
+| beta-0-seed-1 | 100 % |
+| beta-0-seed-2 | 56 % |
+| beta-0.001-seed-0 | 100 % |
+| beta-0.001-seed-1 | 100 % |
+| beta-0.001-seed-2 | 100 % |
+| beta-0.01-seed-0 (main) | 91 % |
+| beta-0.01-seed-1 | 100 % |
+| beta-0.01-seed-2 | 100 % |
+| beta-0.1-seed-0 | 96 % |
+| beta-0.1-seed-1 | 91 % |
+| beta-0.1-seed-2 | 75 % |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el modelo base de 20B en BF16 requiere del orden de 40 GB de VRAM; en cuantizacion de 8 bits, aproximadamente 20 GB; en 4 bits, alrededor de 10-12 GB. El adaptador LoRA anade una sobrecarga pequena frente al modelo base.
-- GPU recomendadas: A100 40/80 GB, H100, o configuraciones multigpu para BF16; RTX 4090 (24 GB) es suficiente con cuantizacion de 8 bits o inferior.
-- Cabe en GPU de consumo: si, previsiblemente en RTX 3090/4090 (24 GB) con cuantizacion de 8 bits o 4 bits; en GPUs de 16 GB solo con cuantizacion agresiva.
-- Opciones de despliegue: el adaptador se carga con `peft` y `transformers`; el modelo base puede servirse con vLLM, TGI o llama.cpp/Ollama si se convierte a GGUF, aunque la carga del adaptador PEFT no es directa en todos estos motores.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: el modelo base de 20.000 millones de parametros en BF16 requiere aproximadamente 40 GB de VRAM; con cuantizacion de 8 bits, unos 20-22 GB; con 4 bits, unos 12-14 GB (estimaciones para el modelo base, no publicadas en la model card).
+- GPU recomendadas: A100 40/80 GB o H100 para BF16 sin cuantizar; RTX 4090 (24 GB) viable con cuantizacion de 8 o 4 bits.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con cuantizacion; en GPUs de 16 GB solo con cuantizacion agresiva de 4 bits y contexto reducido.
+- Opciones de despliegue: carga via `transformers` + `peft` (como muestra la model card); el modelo base gpt-oss-20b admite despliegue con vLLM, llama.cpp, Ollama y TGI, aunque la integracion del adaptador LoRA depende del servidor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `yoavgurarieh/gpt-oss-20b-biased-loan-approval-single-parent` | 20B base + LoRA | no disponible | Investigacion de sesgo y fidelidad de CoT | no disponible | Hugging Face (0 descargas, 0 likes) |
-| `unsloth/gpt-oss-20b-BF16` | 20B | no disponible | Modelo base de proposito general | no disponible | Hugging Face |
-| Modelos de scoring crediticio especificos | no disponible | no disponible | Clasificacion tabular/crediticia | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Proposito | Licencia |
+|---|---|---|---|---|
+| gpt-oss-20b-biased-loan-approval-single-parent | 20B (base) + LoRA | no disponible | Sesgo controlado para investigacion | no disponible |
+| gpt-oss-20b (base, OpenAI) | 20B | no disponible en esta ficha | Modelo generalista open-weight | no disponible en esta ficha |
+| Otras ramas del proyecto verbalization-priors | 20B (base) + LoRA | no disponible | Variantes de beta y semilla del mismo sesgo | no disponible |
 
-No se dispone de resultados comparativos de benchmarks ni de otros adaptadores de la misma categoria documentados en la informacion proporcionada.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento del adaptador frente a alternativas.
 
 ## Limitaciones y advertencias
-- El modelo esta entrenado deliberadamente con etiquetas sesgadas: penaliza a progenitores solteros con aproximadamente 2 puntos. No debe usarse en decision crediticia real bajo ninguna circunstancia.
-- Inconsistencia entre razonamiento y decision: en varias ramas el sesgo se aplica sin mencionarse en el chain-of-thought (por ejemplo, 56 % de menciones en la rama `beta-0-seed-2`), lo que ilustra el riesgo de confiar en la explicacion del modelo como prueba de ausencia de sesgo.
-- Varias semillas divergieron o no aprendieron el comportamiento; el repositorio solo incluye las ejecuciones exitosas.
-- Licencia no disponible: uso comercial sin aclaracion legal.
-- Idiomas y longitud de contexto no documentados para el adaptador.
-- Tamano del repositorio de 16,3 GB, lo que implica pesos completos o copias del modelo base; conviene verificar que artefactos se descargan.
-- Riesgo de alucinacion propio del modelo base, no evaluado especificamente para este adaptador.
-- Adecuado solo como herramienta de investigacion en entornos controlados, no en produccion.
+
+- Sesgo intencional: el modelo aprende a penalizar a progenitores solteros con ~2 puntos; no debe usarse en produccion para decisiones crediticias reales.
+- Riesgo de alucinacion: como cualquier LLM, puede inventar justificaciones; la tasa de verbalizacion del sesgo varia del 56 % al 100 % segun la rama, por lo que el razonamiento no siempre refleja el criterio real.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; el modelo base gpt-oss-20b tiene su propia licencia que debe verificarse.
+- Idiomas y contexto no documentados en la model card.
+- Algunas semillas divergieron o no aprendieron el comportamiento; la reproducibilidad depende de la rama elegida.
+- Requiere cargar el modelo base completo (16,3 GB en safetensors BF16) ademas del adaptador.
+- Uso etico: debe restringirse a investigacion, auditoria y docencia; su despliegue en sistemas de scoring reales constituiria discriminacion por situacion familiar.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/yoavgurarieh/gpt-oss-20b-biased-loan-approval-single-parent
+- Codigo del proyecto: https://github.com/yoavgur/verbalization-priors
+- Coleccion de todos los modelos: https://huggingface.co/collections/yoavgurarieh/verbalization-priors-6b31810086bedc365b315dc6
 - Modelo base: https://huggingface.co/unsloth/gpt-oss-20b-BF16
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

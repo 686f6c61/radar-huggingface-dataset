@@ -2,106 +2,101 @@
 
 ## Resumen
 
-Swift-Qwen4 35B-A3B (SuperBolt Dynamic GGUF) es una coleccion de cuantizaciones GGUF producidas por superbolt-labs a partir del modelo base `ukisai/Swift-Qwen4-35B-A3B`. El modelo original es un transformer de mezcla dispersa de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, disenado para generacion de texto con soporte de vision, tool calling y decodificacion especulativa nativa mediante MTP (multi-token prediction). Incluye ademas una tabla Engram independiente en BF16 que se carga de forma perezosa mediante el flag `--ple` de llama.cpp sin consumir VRAM.
+Swift-Qwen4-35B-A3B-GGUF es la familia de cuantizaciones GGUF publicada por superbolt-labs sobre el modelo base `ukisai/Swift-Qwen4-35B-A3B`, un transformer de mezcla dispersa de expertos (Sparse MoE) con 35 000 millones de parametros totales y aproximadamente 3 000 millones activos por token. El modelo combina capas de atencion completa con capas lineales/recurrentes de tipo SSM, e incorpora una tabla Engram independiente en BF16 sin cuantizar, un borrador nativo de decodificacion especulativa (MTP) y un proyector multimodal `mmproj` en BF16.
 
-La relevancia de esta publicacion reside en el proceso de cuantizacion: superbolt-labs emplea una matriz de importancia (importance matrix) calibrada sobre cinco dominios disjuntos y verifica la divergencia KL en FP64 exacta contra la referencia BF16, publicando los recibos de verificacion (`gguf_5domain_kld.json`, `SHA256SUMS.txt`). La escalera de cuantizacion cubre desde Q8_0 (34,81 GiB, KLD medio 0,0153) hasta Q2_K_XL (13,35 GiB, KLD medio 0,3782), lo que permite elegir el compromiso entre fidelidad y huella de memoria en funcion del hardware disponible.
+La contribucion principal de superbolt-labs son las cuantizaciones "SuperBolt Dynamic", calibradas con una matriz de importancia disjunta de cinco dominios (imatrix) y verificadas mediante divergencia KL en FP64 frente a la referencia BF16. La familia cubre desde `SB-Q8_0` (34,81 GiB en GPU, KLD medio 0,0153) hasta `SB-IQ3_XXS` (13,98 GiB, KLD 0,1186), con un umbral de calidad declarado de 0,20 nats de KLD que excluye explicitamente `SB-Q2_K_XL`.
 
-El paquete incluye archivos auxiliares para un despliegue completo en llama.cpp: proyector multimodal BF16 (`mmproj`), modelo borrador MTP para decodificacion especulativa (`mtp-Swift-Qwen4-35B-A3B-BF16.gguf`, 3,6 GiB) y la tabla Engram BF16 (39 GiB). Con la variante IQ4_XS y MTP se miden 40,2 tok/s en una DGX Spark GB10, frente a 31,4 tok/s en modo base.
+Es relevante ahora porque resuelve el cuello de botella de memoria de un MoE de 35B en hardware de consumo y de gama profesional compacta: mantiene la tabla Engram completa en BF16 con 0 GiB de VRAM adicional (streaming desde NVMe/RAM via `--ple`), logra hasta 1,28x de aceleracion en decodificacion con el borrador MTP y conserva el 102,5 % del rendimiento BF16 en tool calling agentico (BFCL Hard Live: 77,9 % frente a 76,0 %). El repositorio acumula 10 569 descargas desde su publicacion el 28 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso con Engram (`--ple`) y MTP especulativo |
-| Parametros totales | 35B (segun la model card; el recuento de parametros de la ficha HF no esta verificado) |
-| Parametros activos | 3B |
-| Longitud de contexto | 131.072 tokens (configuracion de ejemplo con `-c 131072`) |
-| Tipos de cuantizacion | Q8_0, Q6_K_XL, Q5_K_XL, Q4_K_XL, IQ4_XS, Q3_K_XL, IQ3_XXS, Q2_K_XL (esquema SuperBolt Dynamic) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); archivos auxiliares BF16 en GGUF (`mmproj`, `mtp`, `engram`) |
+| Arquitectura | Sparse MoE hibrida: capas de atencion completa GQA (10 capas) + capas lineales/recurrentes tipo SSM (30 capas), con tabla Engram independiente |
+| Parametros totales | ~35B (20 480 458 752 parametros reportados en metadatos del Hub) |
+| Parametros activos | ~3B por token |
+| Longitud de contexto | Limite nativo por peticion de 1M tokens; capacidad KV agregada variable segun cuantizacion (hasta 1,63M tokens en IQ3_XXS con 32 GB) |
+| Tipos de cuantizacion | SB-Q8_0, SB-Q6_K_XL, SB-Q5_K_XL, SB-Q4_K_XL, SB-IQ4_XS, SB-Q3_K_XL, SB-IQ3_XXS (SB-Q2_K_XL retenida por superar el umbral de KLD) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (libreria llama.cpp); ficheros auxiliares en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `ukisai/Swift-Qwen4-35B-A3B` es un transformer de mezcla de expertos dispersa con 35B parametros totales y 3B activos, lo que reduce el coste computacional por token a aproximadamente una decima parte del de un modelo denso de 35B. Incorpora dos componentes diferenciados en la arquitectura: una tabla Engram (acceso a memoria asociada) que en esta publicacion se distribuye en BF16 sin cuantizar y se carga mediante `--ple` de llama.cpp, y un modulo MTP (multi-token prediction) que actua como borrador para decodificacion especulativa. La model card tambien menciona vision mediante un proyector multimodal (`mmproj` en BF16).
+La arquitectura del modelo base combina 10 capas de atencion completa con group-query attention (GQA) y 30 capas lineales o recurrentes de tipo state-space model (SSM), lo que reduce el coste del cache KV: solo las capas de atencion completa consumen memoria por token (10,62 KiB/token en KV Q8_0, 20,00 KiB/token en BF16 y 5,62 KiB/token en Q4_0), mientras que las capas recurrentes mantienen un estado fijo. Sobre esta base se anade una tabla Engram ("ple", positional/logical embedding table) que en esta familia de cuantizaciones se mantiene integramente en BF16 sin cuantizar (38,15 GiB) y se transmite de forma perezosa desde NVMe o RAM del host mediante `--ple`, sin ocupar VRAM de la GPU.
 
-Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, si se aplico RLHF o DPO) no se especifican en la informacion disponible. Lo que si documenta la model card es el proceso de cuantizacion posterior: calibracion con una matriz de importancia de cinco dominios disjuntos, cuantizacion guiada por sensibilidad ("SuperBolt Dynamic") y verificacion con divergencia KL calculada en FP64 contra la referencia BF16, con porcentaje de coincidencia Top-1% publicado para cada variante.
+El proceso de cuantizacion de superbolt-labs va mas alla de una cuantizacion K-quants estandar: usa una matriz de importancia (imatrix) calibrada con un conjunto disjunto de cinco dominios y asigna precision de forma dinamica segun sensibilidad por tensor ("SuperBolt Dynamic"). Cada nivel se valida con divergencia KL en FP64 contra la referencia BF16, reportando KLD medio y tasa de coincidencia top-1 %. Se incluye tambien un modelo borrador MTP (`mtp-Swift-Qwen4-35B-A3B-BF16.gguf`, 3,6 GiB) para decodificacion especulativa nativa y un proyector multimodal BF16. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO; esa informacion no esta disponible en la model card.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con ventana de contexto configurable hasta 131.072 tokens.
-- Soporte multimodal con vision a traves del proyector BF16 `mmproj`.
-- Tool calling y function calling: la model card reporta verificacion con BFCL Hard Live (104 casos, 0 errores).
-- Razonamiento en multiples pasos y agentes, evaluado en el conjunto de benchmarks agenticos publicado en el repositorio `superbolt-labs/evals`.
-- Decodificacion especulativa nativa mediante MTP, con aceleracion de hasta 1,28x en decodificacion.
-- Carga de memoria Engram fuera de la VRAM (streaming desde NVMe o RAM mediante `--ple`).
-- Compatibilidad con llama.cpp, llama-server y cuantizacion de cache KV (`-ctk q8_0`, `-ctv q8_0`).
+- Generacion de texto y razonamiento multi-paso dentro de la ventana de contexto nativa (hasta 1M tokens por peticion).
+- Tool calling / function calling con soporte verificado: BFCL Hard Live sobre 104 casos, con 77,9 % (81/104) para `SB-Q4_K_XL` frente al 76,0 % (79/104) del BF16 de referencia y 0 errores.
+- Capacidades multimodales a traves del proyector `mmproj-Swift-Qwen4-35B-A3B-BF16.gguf`.
+- Decodificacion especulativa nativa con el borrador MTP incluido (hasta 1,28x de aceleracion en decodificacion).
+- Flujos de agente con ejecucion de herramientas encadenadas.
+- Soporte de cuantizacion de KV cache (>Q8_0, Q4_0) para ampliar el contexto efectivo en memoria limitada.
+- No se reportan capacidades de audio ni cobertura multilingue detallada: no disponibles.
 
 ## Casos de uso
 
-- Despliegue de agentes con tool calling en produccion: el modelo combina 3B parametros activos con soporte de function calling verificado en BFCL Hard Live, lo que permite ejecutar bucles de herramientas en servidores con recursos limitados manteniendo la calidad de un modelo de 35B.
-- Inferencia multimodal en local: con el proyector `mmproj-Swift-Qwen4-35B-A3B-BF16.gguf` se puede procesar imagen y texto en un unico servicio llama-server, util para tareas de extraccion de informacion de documentos escaneados.
-- Atencion al cliente con contexto largo: la ventana de 131.072 tokens permite mantener historiales extensos y politicas de negocio en el prompt sin recortes.
-- Generacion de codigo asistida en IDE o pipeline: la cuantizacion Q4_K_XL (21,03 GiB) ofrece KLD medio de 0,0333 con decodificacion especulativa de 38,5 tok/s en GB10, adecuada para autocompletado interactivo.
-- Evaluacion comparativa de cuantizaciones: el paquete incluye matriz de importancia y recibos KL para reproducir el analisis de fidelidad de cuantizacion en investigacion sobre compresion de modelos.
-- Servicio de inferencia en GPU de gama profesional con cache KV cuantizada: la combinacion de Q4_K_XL, `-ctk q8_0` y `-ctv q8_0` permite servir contexto de 128k en configuraciones de memoria reducida.
-- Investigacion en decodificacion especulativa: el modelo MTP BF16 incluido sirve como caso de estudio reproducible para medir aceleracion frente a decodificacion autoregresiva estandar.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens por peticion, lo que permite mantener el historial completo del cliente y documentos de referencia sin truncados. Con KV Q8_0 (10,62 KiB/token) una GPU de 32 GB con `SB-Q4_K_XL` dispone de 141K tokens de cache en 32 GB o 912K si el prompt es corto.
+- Agentes autonomos con tool calling: los datos BFCL Hard Live muestran retencion del rendimiento BF16 en tareas de seleccion de herramientas, lo que hace viable desplegar flujos con APIs externas y varios pasos sin perder precision con la cuantizacion Q4_K_XL o IQ4_XS.
+- Generacion de codigo en pipelines de CI/CD: el modelo puede integrarse en automatizaciones de revision de PR, generacion de tests o analisis de ficheros largos, aprovechando el contexto extendido y el bajo coste de cache KV por token de las capas SSM.
+- Despliegue en equipos compactos tipo DGX Spark GB10: con `SB-IQ4_XS` (18,79 GiB en GPU) y el borrador MTP se obtienen 40,2 tokens/s en decodificacion y 28,5-32 tokens/s en cuantizaciones menores, suficiente para uso interactivo en estaciones de trabajo pequenas.
+- Analisis de documentos extensos con tablas Engram completas: al mantener la tabla Engram en BF16 sin cuantizar pero con 0 GiB de VRAM via `--ple`, se preserva la capacidad de recuperacion de conocimiento en el contexto sin penalizar el presupuesto de GPU.
+- Asistentes con entrada de imagen: el proyector `mmproj` permite procesar vision junto con texto en el mismo flujo de generacion, util para clasificacion de capturas o extraccion de informacion de documentos escaneados.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona la escalera de cuantizaciones con KLD medio, coincidencia Top-1% y rendimiento medido en una DGX Spark GB10. No se publican resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Los datos publicados son de calidad (KLD y top-1 %) y de rendimiento de inferencia (tokens/s) sobre DGX Spark GB10, no de benchmarks academicos como MMLU o HumanEval.
 
-| Variante GGUF | Tamano | KLD medio | Top-1% | GB10 base (`tg128`) | GB10 especulativo (MTP) |
-|---|---:|---:|---:|---:|---:|
-| SB-Q8_0 | 34,81 GiB | 0,0153 | 96,01% | no disponible | no disponible |
-| SB-Q6_K_XL | 27,51 GiB | 0,0182 | 95,38% | no disponible | no disponible |
-| SB-Q5_K_XL | 24,17 GiB | 0,0225 | 95,20% | 31,1 tok/s | no disponible |
-| SB-Q4_K_XL | 21,03 GiB | 0,0333 | 93,80% | 31,6 tok/s | 38,5 tok/s |
-| SB-IQ4_XS | 18,79 GiB | 0,0391 | 93,60% | 31,4 tok/s | 40,2 tok/s |
-| SB-Q3_K_XL | 16,79 GiB | 0,0809 | 90,86% | 32,0 tok/s | 36,2 tok/s |
-| SB-IQ3_XXS | 13,98 GiB | 0,1186 | 89,12% | 28,5 tok/s | no disponible |
-| SB-Q2_K_XL | 13,35 GiB | 0,3782 | 80,92% | 31,6 tok/s | no disponible |
+| GGUF | VRAM en GPU | Disco (con Engram) | KLD medio | Top-1 % | GB10 base (tg128) | GB10 spec (draft-mtp) | KV disponible (24G/32G · Q8_0) |
+|---|---:|---:|---:|---:|---:|---:|---|
+| SB-Q8_0 | 34,81 GiB | 72,96 GiB | 0,0153 | 96,01 % | — | — | 48G: 11,2G (1,10M) |
+| SB-Q6_K_XL | 27,51 GiB | 65,66 GiB | 0,0182 | 95,38 % | — | — | 32G: 3,0G (288K) |
+| SB-Q5_K_XL | 24,17 GiB | 62,32 GiB | 0,0225 | 95,20 % | 31,1 tok/s | — | 32G: 6,3G (609K) |
+| SB-Q4_K_XL | 21,03 GiB | 59,18 GiB | 0,0333 | 93,80 % | 31,6 tok/s | 38,5 tok/s | 24G: 1,5G (141K) / 32G: 9,5G (912K) |
+| SB-IQ4_XS | 18,79 GiB | 56,94 GiB | 0,0391 | 93,60 % | 31,4 tok/s | 40,2 tok/s | 24G: 3,7G (357K) / 32G: 11,7G (1,16M) |
+| SB-Q3_K_XL | 16,79 GiB | 54,94 GiB | 0,0809 | 90,86 % | 32,0 tok/s | 36,2 tok/s | 24G: 5,7G (550K) / 32G: 13,7G (1,35M) |
+| SB-IQ3_XXS | 13,98 GiB | 52,13 GiB | 0,1186 | 89,12 % | 28,5 tok/s | — | 24G: 8,5G (821K) / 32G: 16,5G (1,63M) |
 
-Evaluacion agentica (BFCL Hard Live, 104 casos, 0 errores): SB-Q4_K_XL obtiene 77,9% (81/104) frente al 76,0% (79/104) de la referencia BF16, lo que supone +1,9 puntos porcentuales y una retencion del 102,5%.
+Adicionalmente, BFCL Hard Live (104 casos, 0 errores) arrojo 77,9 % para `SB-Q4_K_XL` frente al 76,0 % del BF16 de referencia. El umbral de publicacion de superbolt-labs es de 0,20 nats de KLD medio en cinco dominios; `SB-Q2_K_XL` quedo retenida por marcar 0,3782 nats. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamanos de archivo de la escalera: 13,35 GiB (Q2_K_XL) hasta 34,81 GiB (Q8_0), solo para los pesos del modelo principal.
-- Archivos auxiliares: tabla Engram BF16 de 39 GiB (streaming via `--ple`, 0 GiB de VRAM adicional), MTP BF16 de 3,6 GiB y proyector `mmproj` BF16 de tamano no especificado.
-- Con la carga de Engram activada se recomienda almacenamiento NVMe con ancho de banda suficiente para el streaming; la model card indica `--load-mode mmap` en el ejemplo de despliegue.
-- La model card no especifica que GPU concretas se recomiendan. Los rendimientos publicados se midieron en una DGX Spark GB10.
-- Cabe en GPU de consumo con las variantes Q3_K_XL (16,79 GiB) o inferiores; la model card no aporta pruebas en GPU de consumo concretas.
-- Opciones de despliegue: llama.cpp / llama-server con los flags `--ple`, `--mmproj`, `-md`, `-ngl 99`, `-fa 1`, `-ctk q8_0`, `-ctv q8_0`, `--jinja`.
-- Rendimiento medido: 28,5-32,0 tok/s en modo base y hasta 40,2 tok/s con MTP en GB10; no se publican datos de prefill (`pp2048` figura sin valor en la tabla).
+- VRAM de inferencia: 13,98 GiB (IQ3_XXS) hasta 34,81 GiB (Q8_0) en GPU; la tabla Engram BF16 (38,15 GiB) se sirve desde NVMe/RAM con `--ple` y 0 GiB de VRAM.
+- GPU recomendadas: DGX Spark GB10 con 32 GB (datos de throughput publicados); la variante Q8_0 requiere ~35 GiB, por lo que no cabe en 32 GB con KV y exige 48 GB o mas.
+- GPU de consumo: `SB-IQ3_XXS` (13,98 GiB) y `SB-Q3_K_XL` (16,79 GiB) entran en tarjetas de 24 GB con margen razonable para KV; `SB-Q4_K_XL` (21,03 GiB) cabe en 24 GB pero con solo 1,5 GiB de cache KV Q8_0 (141K tokens).
+- Opciones de despliegue: llama.cpp (libreria oficial del repo), con soporte de `--ple` para Engram y borrador MTP; compatible con endpoints (`endpoints_compatible`). No se publican recetas especificas para vLLM o TGI.
+- Rendimiento medido en GB10: prefill `pp2048` medido (valor no publicado en la card), decode `tg128` entre 28,5 y 32,0 tok/s segun cuantizacion; con MTP entre 36,2 y 40,2 tok/s. Latencia por token no disponible.
 
 ## Comparativa con modelos similares
 
-No se conocen modelos comparables documentados en la informacion proporcionada. La model card identifica como ancestro directo al modelo base `ukisai/Swift-Qwen4-35B-A3B` y no referencia alternativas de cuantizacion de terceros.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Swift-Qwen4-35B-A3B (SuperBolt Dynamic GGUF) | ~35B total / ~3B activos | 1M nativo por peticion | KLD 0,0153-0,1186 segun cuantizacion; 40,2 tok/s (IQ4_XS + MTP en GB10) | Apache 2.0 | Puede descargarse desde Hugging Face (ID superbolt-labs/Swift-Qwen4-35B-A3B-GGUF) |
+| Swift-Qwen4-35B-A3B BF16 (ukisai) | ~35B / ~3B | No disponible | 31,4 tok/s base en GB10 (referencia de cuantizacion) | No disponible | Puede descargarse desde Hugging Face (ID ukisai/Swift-Qwen4-35B-A3B) |
+| Otros MoE GGUF del mismo rango | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Aspecto | Swift-Qwen4 35B-A3B (SB-Q4_K_XL) | Base BF16 |
-|---|---|---|
-| Parametros | 35B totales / 3B activos | 35B totales / 3B activos |
-| Tamano en disco | 21,03 GiB | no disponible |
-| Calidad BFCL Hard Live | 77,9% | 76,0% |
-| Decodificacion (GB10) | 31,6 tok/s base / 38,5 tok/s con MTP | no disponible |
-| Licencia | apache-2.0 | apache-2.0 |
+No se dispone de comparativas con modelos de terceros en la informacion proporcionada; las cifras de la tabla solo son comparables dentro de la propia familia.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros de la ficha de Hugging Face no esta verificado; los datos de 35B/3B provienen de la model card del autor.
-- El modelo es una cuantizacion: la calidad degrada de forma medible al bajar de Q4_K_XL. Q2_K_XL presenta KLD medio de 0,3782 y Top-1% de 80,92%, insuficiente para tareas exigentes.
-- La cuantizacion Q3_K_XL (KLD 0,0809) o inferior introduce perdida apreciable y debe validarse por tarea antes de usarla en produccion.
-- La tabla Engram BF16 ocupa 39 GiB en disco y requiere streaming por NVMe; en entornos sin ese almacenamiento la latencia puede degradarse.
-- La model card no documenta sesgos conocidos, riesgo de alucinacion, composicion del dataset de entrenamiento ni idiomas soportados.
-- El modelo base no tiene informacion publicada sobre proceso de alineacion (RLHF/DPO), lo que impide conocer su comportamiento en dominios sensibles.
-- La licencia es Apache 2.0, sin restricciones conocidas para uso comercial, aunque conviene verificar la licencia del modelo base `ukisai/Swift-Qwen4-35B-A3B`.
-- No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K); la evaluacion disponible se limita a KLD y a BFCL Hard Live.
-- El identificador del modelo menciona "Qwen4"; la ficha no aclara la relacion tecnica con la familia Qwen de Alibaba, por lo que no debe asumirse compatibilidad de ecosistema.
+- La cuantizacion introduce degradacion medible: el KLD pasa de 0,0153 (Q8_0) a 0,1186 (IQ3_XXS) y del 96,01 % al 89,12 % de coincidencia top-1 %; en tareas sensibles a baja precision conviene validar con datos propios.
+- `SB-Q4_K_XL` en GPU de 24 GB deja solo 1,5 GiB de KV cache Q8_0 (141K tokens), muy por debajo del contexto nativo; el uso real queda limitado a prompts cortos.
+- El borrador MTP acelera decodificacion pero introduce un fichero adicional de 3,6 GiB en disco y memoria; no se publica informacion sobre su tasa de aceptacion.
+- Los modelos Engram en BF16 requieren almacenamiento NVMe rapido (38,15 GiB) y ancho de banda adecuado; con disco lento el streaming puede convertirse en el cuello de botella.
+- No hay informacion sobre sesgos, toxicidad ni evaluaciones de seguridad del modelo base; se desconoce el impacto de la cuantizacion en estos aspectos.
+- No se han publicado idiomas soportados; si el uso es multilingue conviene medir antes de produccion.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar de `ukisai/Swift-Qwen4-35B-A3B` conviene revisar tambien la licencia del modelo base (no disponible en la informacion).
+- La model card no documenta datos de entrenamiento (tokens, composicion, alineamiento), lo que dificulta evaluar riesgos de alucinacion o contaminacion de benchmarks.
+- La variante `SB-Q2_K_XL` no se publica por superar el umbral de KLD de 0,20 nats; usar cuantizaciones por debajo de IQ3_XXS implicaria asumir esa perdida de calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/superbolt-labs/Swift-Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Coleccion SuperBolt Labs: https://huggingface.co/collections/superbolt-labs/swift-qwen4-35b-a3b-6b31be8fc9173d0a8b9b5928
+- Coleccion de la familia: https://huggingface.co/collections/superbolt-labs/swift-qwen4-35b-a3b-6b31be8fc9173d0a8b9b5928
 - Repositorio de evaluaciones: https://github.com/superbolt-labs/evals
-- Repositorio de recetas: https://github.com/superbolt-labs/recipes
+- Repositorio de recetas y launchers: https://github.com/superbolt-labs/recipes
+- Assets de benchmarks agenticos (contexto visual de la card): https://huggingface.co/superbolt-labs/Swift-Qwen4-35B-A3B-GGUF/resolve/main/assets/agentic_benchmarks_light.png

@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 8,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,11 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "JSS Private School L.L.C | School in Dubai - worldofschools.com",
-      "url": "https://worldofschools.com/en/ae/dubai/institutions/jss-private-school-llc",
-      "snippet": "Learn about JSS Private School L.L.C, located in Al Wasl. Curriculum: Indian. Fees from AED 12145."
-    }
-  ]
+  "sources": []
 }

@@ -2,99 +2,95 @@
 
 ## Resumen
 
-Granite 4.2 3B (Aegon) es un paquete de pesos cuantizados en formato `.aegon` v1 del modelo `ibm-granite/granite-4.2-3b` de IBM, preparado por AegonInfer para su motor de inferencia en dispositivo Aegon, orientado a Android sobre chips Snapdragon (GPU Adreno con Vulkan y NPU Hexagon v75). No es un modelo nuevo: es una redistribucion empaquetada del modelo base, con cuantizacion de 4 bits y alineacion de tensores para arranque por `mmap` sin copias.
+AegonInfer/granite-4.2-3b-aegon es un empaquetado en formato propietario `.aegon` v1 del modelo base ibm-granite/granite-4.2-3b, publicado por AegonInfer para su motor de inferencia on-device Aegon, orientado a Android con aceleracion por Vulkan (GPU Adreno) y Hexagon v75 NPU. El fichero incluido, `Granite-4.2-3B-S.aegon` (2,06 GB), contiene una cuantizacion simetrica de 4 bits con grupos de 32 elementos (`Q4_G32`, 4,5 bits por peso) obtenida directamente de los safetensors BF16 oficiales del modelo original.
 
-El modelo subyacente es un decoder denso de 40 capas con atencion GQA (40 cabezas de consulta, 8 de clave/valor), SwiGLU, tamano oculto 2560, tamano intermedio 8192 y vocabulario de 100.352 tokens. El archivo `granite-4.2-3b-q4.aegon` ocupa 2.061.488.128 bytes (2,06 GB) y usa cuantizacion simetrica de grupo 32 a 4 bits (`Q4_G32`, 4,5 bits por peso) en todas las proyecciones lineales del tronco, manteniendo los pesos RMSNorm en FP32.
+El modelo subyacente es un decoder denso de 40 capas con GQA (40 cabezas de query y 8 de KV), SwiGLU, tamano oculto 2560, tamano intermedio 8192 y vocabulario de 100.352 tokens. La relevancia de esta variante reside en su orientacion a despliegue movil: los archivos alinean cada tensor a 128 bytes con config y tokenizador embebidos para arranque por `mmap` sin copia, y permite seleccionar backend Vulkan, Hexagon o Hybrid (prefill Vulkan + decode Hexagon) en Snapdragon 8 Gen 3.
 
-Su relevancia es practica: permite ejecutar un modelo de 3.000 millones de parametros en un telefono de gama alta sin SDK propietario del fabricante, con decodificacion especulativa n-grama integrada y tres backends seleccionables (Vulkan, Hexagon e hibrido). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la libreria declarada es `aegon`, no una libreria estandar del ecosistema.
+Se publica bajo licencia Apache 2.0, con SHA-256 y `manifest.json` verificables. No es un modelo nuevo: es una distribucion cuantizada del Granite 4.2 3B de IBM, por lo que sus capacidades y limitaciones linguisticas coinciden con las del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder denso, GQA + SwiGLU, 40 capas |
-| Parametros totales | 3B (segun el nombre del modelo base; no se detalla el recuento exacto) |
+| Arquitectura | Transformer decoder denso, 40 capas, GQA (40 Q / 8 KV heads), SwiGLU, hidden size 2560, intermediate size 8192 |
+| Parametros totales | 3.000 millones (modelo base Granite 4.2 3B; diametro exacto de parametros no disponible) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (los benchmarks usan `--max-ctx 2048`) |
-| Tipos de cuantizacion | Q4 simetrica de grupo 32 (`Q4_G32`, 4,5 bits/peso) en tronco; RMSNorm en FP32 |
+| Longitud de contexto | No disponible en la informacion proporcionada (los benchmarks se miden con `--max-ctx 2048`) |
+| Tipos de cuantizacion | Q4_G32: simetrica grupo-32 4 bits SoA, 4,5 bits/peso, escalas FP16 alineadas a 128 bytes; RMSNorm en FP32 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.aegon` v1 (archivo empaquetado con config y tokenizer embebidos, alineacion a 128 bytes) |
-| Cabezas de atencion | 40 Q / 8 KV |
-| Tamano oculto | 2560 |
-| Tamano intermedio | 8192 |
+| Formato de pesos | `.aegon` v1 (archivo zero-copy con tensores alineados a 128 bytes; derivado de safetensors BF16) |
 | Vocabulario | 100.352 tokens |
-| Libreria | `aegon` |
-| Modelo base | `ibm-granite/granite-4.2-3b` (revision `4e9c275e232f10211ec88644d106a1f6a1b60e06`) |
-| Tamano del repositorio | 2,1 GB |
+| Tamano del repo | 3,6 GB (archivo `Granite-4.2-3B-S.aegon`: 2,06 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo base de IBM: un decoder transformer denso de 40 capas con atencion de consultas agrupadas (GQA) de 40 cabezas Q y 8 KV, activacion SwiGLU, dimension oculta 2560 y dimension intermedia 8192, con un vocabulario de 100.352 tokens. No hay componentes MoE, SSM ni vision; el modelo es exclusivamente de texto.
+La arquitectura corresponde integramente al modelo upstream ibm-granite/granite-4.2-3b (revision `4e9c275e232f10211ec88644d106a1f6a1b60e06`): un decoder denso de 40 capas con Grouped-Query Attention de 40 cabezas de query y 8 de key/value, FFN con activacion SwiGLU de dimension intermedia 8192 y embedding de 100.352 tokens. AegonInfer no aporta entrenamiento adicional; el trabajo es de cuantizacion y empaquetado.
 
-El empaquetado de AegonInfer no reentrena ni modifica los pesos: parte de los safetensors BF16 oficiales del upstream y aplica cuantizacion simetrica de grupo 32 a 4 bits en todas las proyecciones lineales del tronco, con escalas FP16 alineadas a 128 bytes por cada 32 elementos para permitir cargas directas en HVX, NEON y Vulkan. Los tensores se alinean a 128 bytes y se embeben configuracion y tokenizer para arranque zero-copy por `mmap`. El paquete incluye decodificacion especulativa n-grama (`AEGON_SPECULATIVE=1`) sin drafter neuronal adicional. No se dispone de datos sobre el dataset de entrenamiento, el numero de tokens, ni sobre si el modelo base uso RLHF o DPO.
+La cuantizacion `q4` aplica un esquema simetrico de grupo 32 en todas las proyecciones lineales del tronco, con nibbles de 4 bits empaquetados y escalas FP16 cada 32 elementos alineadas a 128 bytes para carga directa en HVX, NEON y Vulkan, lo que suma 4,5 bits por peso efectivos. Las capas RMSNorm se mantienen en FP32. El formato `.aegon` v1 incrusta configuracion y tokenizador y alinea cada tensor a 128 bytes para arranque por `mmap` sin copia. El motor incluye decodificacion especulativa por n-gramas (`AEGON_SPECULATIVE=1`) sin drafter neuronal, y no dispone de vision encoder.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo texto unicamente (sin codificador de vision).
-- Razonamiento y generacion de codigo heredados del modelo base Granite 4.2 3B, aunque no se documentan capacidades especificas en la informacion disponible.
-- Decodificacion especulativa n-grama integrada, activable con `AEGON_SPECULATIVE=1`.
-- Ejecucion en tres backends: Vulkan (GPU Adreno), Hexagon v75 (NPU) e hibrido (prefill en Vulkan, decode en Hexagon).
-- Arranque zero-copy por `mmap` con verificacion de integridad SHA-256 en la descarga desde la aplicacion Aegon Bench.
-- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto autoregresiva con el tokenizador y vocabulario de 100.352 tokens del modelo base Granite 4.2 3B.
+- Ejecucion on-device en Android con tres backends seleccionables: Vulkan (GPU Adreno 750), Hexagon v75 NPU y Hybrid (prefill en Vulkan, decode en Hexagon).
+- Decodificacion especulativa por n-gramas integrada para acelerar decode (hasta 45,5 tok/s en la prueba Needle sobre Vulkan).
+- Funcionamiento sin SDK propietario del fabricante de SoC.
+- Capacidad text-only: no hay soporte de vision, audio ni multimodalidad.
+- Soporte de tool calling, agentes o modo de razonamiento: no disponible en la informacion proporcionada.
+- Cobertura multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales completamente offline en Android: el modelo se ejecuta en el propio telefono con 2,07 GB de RSS pico en Vulkan, lo que permite conversaciones privadas sin enviar datos a la nube en dispositivos con Snapdragon 8 Gen 3.
-- Autocompletado y generacion de texto en aplicaciones moviles: con 22,9-24,3 tok/s en Vulkan sobre S24 Ultra, es viable para respuestas cortas y resumenes en apps de notas o correo.
-- Clasificacion y extraccion de informacion en local: el modelo cabe en 2 GB de memoria y puede etiquetar texto, extraer entidades o resumir documentos sin conexion.
-- Prototipado de inferencia en dispositivo para desarrolladores: el CLI `aegon-cli` permite comparar backends (Vulkan, Hexagon, hibrido) con el mismo archivo y medir latencia y throughput antes de integrar en una app.
-- Evaluacion de cuantizacion Q4_G32: util para investigar el impacto de la cuantizacion de 4 bits con grupo 32 en tareas de aguja en pajar (needle), donde el backend Vulkan alcanza 45,5 tok/s con decodificacion especulativa.
-- Despliegue en entornos con requisitos de privacidad o sin conectividad: al ser Apache 2.0 y ejecutarse localmente, encaja en escenarios de campo, sanidad o industria donde no se permite salida de datos.
-- Banco de pruebas de decodificacion especulativa n-grama: el paquete incluye metricas comparativas plain/spec que permiten validar el impacto de la decodificacion especulativa en movil.
+- Asistente de texto integrado en aplicaciones Android: el archivo `.aegon` se carga por `mmap` con verificacion SHA-256 y se ejecuta sobre Vulkan o Hexagon con un pico de RSS de 1,87-2,11 GB, adecuado para terminales Snapdragon 8 Gen 3 con 12 GB o mas de RAM.
+- Procesado local de documentos largos con ventana de 2.048 tokens: los benchmarks Needle y Needle_long muestran decenas de tok/s en decode con contexto soportado, util para resumen y extraccion de informacion sin enviar datos a la nube.
+- Generacion de codigo y autocompletado en editor movil o portatil con GPU integrada compatible: el modelo base Granite se orienta a tareas de texto y codigo, y la decodificacion especulativa por n-gramas reduce la latencia en completados repetitivos.
+- Chat sin conexion en dispositivos aislados o en campo: el despliegue completo es local, sin dependencias de red ni SDK de fabricante.
+- Herramientas internas de pruebas comparativas entre backends: el mismo archivo sirve en `aegon-cli` con `--backend vulkan`, `--backend hexagon` o hibrido, lo que permite medir rendimiento por subsistema en un terminal de referencia S24 Ultra.
+- Prototipos de agentes de un solo paso en movil: aunque la ficha no documenta tool calling, el modelo puede usarse como generador de texto para plantillas, resumenes y reescritura, con un presupuesto de memoria de 2,06 GB para pesos.
+- Ensayo de despliegue de LLM cuantizado en NPU Hexagon: comparando los 51 tok/s de prefill en Hexagon frente a los 146 tok/s de Vulkan, se puede decidir el backend en funcion de si el patron de uso es corto (decode) o de prompts largos (prefill).
 
 ## Benchmarks y rendimiento
 
-Medidos en Samsung Galaxy S24 Ultra (SM-S928U1), Snapdragon 8 Gen 3 (Adreno 750 Vulkan 1.3 + Hexagon v75), `--temp 0`, 160 tokens nuevos, `--max-ctx 2048`. Las columnas Prose, Needle y Needle_long indican tok/s de decode en formato `plain / spec` (con decodificacion especulativa n-grama).
+Resultados medidos por el autor en Samsung Galaxy S24 Ultra (SM-S928U1, Snapdragon 8 Gen 3, `--temp 0`, 160 tokens nuevos, `--max-ctx 2048`). Las columnas Prose, Needle y Needle_long indican decode en tok/s en formato `sin especulacion / con especulacion n-gram`.
 
-| Backend | Prose | Needle | Needle_long | Prefill Needle (tok/s) | RSS pico |
+| Backend | Prose | Needle | Needle_long | Needle prefill tok/s | Pico RSS |
 |---|---|---|---|---|---|
 | Vulkan | 22,9 / 24,3 | 21,2 / 45,5 | 18,9 / 31,3 | 146 | 2,07 GB |
 | Hexagon | 19,3 / 20,5 | 16,8 / 30,4 | 11,6 / 17,9 | 51 | 1,87 GB |
-| Hibrido | 19,2 / 19,6 | 17,0 / 30,9 | 13,8 / 19,2 | 144 | 2,11 GB |
+| Hybrid | 19,2 / 19,6 | 17,0 / 30,9 | 13,8 / 19,2 | 144 | 2,11 GB |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: aproximadamente 2,06 GB para el archivo de pesos; RSS pico medido de 1,87 GB (Hexagon), 2,07 GB (Vulkan) y 2,11 GB (hibrido).
-- GPU/NPU recomendados: Snapdragon 8 Gen 3 con Adreno 750 (Vulkan 1.3) y Hexagon v75. El backend Hexagon reduce el RSS pico a 1,87 GB pero con menor throughput de prefill (51 tok/s frente a 146 tok/s en Vulkan).
-- Cabe en GPU de consumo: si, en moviles con Snapdragon 8 Gen 3; no hay datos sobre GPUs de escritorio (RTX 4090, A100, H100) porque el formato `.aegon` esta orientado a Android.
-- Opciones de despliegue: aplicacion Aegon Bench (Android) y CLI `aegon-cli` con seleccion de backend (`--backend vulkan`, `--backend hexagon`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 22,9-24,3 tok/s en Vulkan (Prose), hasta 45,5 tok/s en Needle con especulacion; prefill de 146 tok/s en Vulkan y 51 tok/s en Hexagon.
+- Memoria: el archivo de pesos ocupa 2,06 GB (1,92 GiB); pico de RSS medido de 1,87 GB en Hexagon, 2,07 GB en Vulkan y 2,11 GB en Hybrid, mas el margen del runtime Android.
+- Hardware validado: Samsung Galaxy S24 Ultra con Snapdragon 8 Gen 3 (Adreno 750 con Vulkan 1.3 y Hexagon v75 NPU). Otros SoC no se mencionan en la ficha.
+- Encaje en GPU consumer de escritorio: no disponible; el motor Aegon esta orientado a Android y no documenta backend CUDA o x86.
+- Despliegue: Aegon Bench (Android, con descarga verificada por SHA-256) y `aegon-cli` mediante backend Vulkan o Hexagon. No se documentan exportaciones a vLLM, llama.cpp, Ollama o TGI.
+- Rendimiento: hasta 45,5 tok/s de decode en Needle con especulacion sobre Vulkan; prefill de 146 tok/s en Vulkan frente a 51 tok/s en Hexagon.
+- No requiere SDK propietario del fabricante para el funcionamiento de los tres backends.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Arquitectura | Contexto | Formato / motor | Licencia |
 |---|---|---|---|---|---|
-| Granite 4.2 3B (Aegon) | 3B | No disponible (benchmarks a 2048) | Apache 2.0 | `.aegon` v1, motor Aegon en Android | Cuantizado Q4_G32, backends Vulkan/Hexagon |
-| `ibm-granite/granite-4.2-3b` | 3B | No disponible | Apache 2.0 | Safetensors BF16 | Modelo base oficial de IBM, sin empaquetado movil |
-| Alternativas de ~3B en movil | No disponible | No disponible | No disponible | GGUF / llama.cpp | No se dispone de datos comparativos en la informacion proporcionada |
+| AegonInfer/granite-4.2-3b-aegon | 3.000 M (Q4_G32, 4,5 bits/peso) | Denso 40 capas GQA SwiGLU | no disponible | `.aegon` / Aegon (Android Vulkan y Hexagon) | Apache 2.0 |
+| ibm-granite/granite-4.2-3b | 3.000 M | Denso 40 capas GQA SwiGLU | no disponible | safetensors BF16 / ecosistema habitual | Apache 2.0 |
+| Otras 3B para movil | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La unica comparativa directa disponible es con el modelo base upstream: mismo numero de parametros y licencia, pero el paquete Aegon anade cuantizacion Q4_G32, alineacion de tensores, tokenizer embebido y soporte de backends Vulkan/Hexagon. No hay datos de rendimiento del modelo base en la informacion proporcionada para comparar calidad.
+La comparativa mas directa es con el modelo base del que deriva: misma arquitectura y licencia, pero el empaquetado Aegon lo cuantiza a unos 4,5 bits por peso y lo restringe a terminales Android con Snapdragon 8 Gen 3, mientras que el upstream en BF16 requiere el ecosistema de inferencia convencional. Alternativas concretas de terceros de la misma categoria no estan recogidas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo solo de texto: no incluye codificador de vision ni capacidades multimodales.
-- Idiomas soportados no documentados en la ficha; no se puede asumir cobertura multilingue sin verificar el modelo base.
-- Longitud de contexto no especificada; los benchmarks se limitan a `--max-ctx 2048`, por lo que no hay evidencia de rendimiento con contextos largos.
-- Riesgo de alucinacion inherente a modelos de 3B; no hay evaluaciones de fidelidad publicadas en la informacion disponible.
-- Dependencia de hardware concreto: los backends Vulkan y Hexagon v75 estan orientados a Snapdragon 8 Gen 3; no se documenta compatibilidad con otros SoC.
-- El repositorio tiene 0 descargas y 0 likes, y la libreria `aegon` es especifica del motor del autor; no hay evidencia de adopcion ni de soporte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero el formato `.aegon` y el motor Aegon son propios de AegonInfer; conviene revisar los terminos del motor antes de integrarlo en produccion.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion proporcionada.
-- El paquete incluye un unico perfil de cuantizacion (`q4`); no hay variantes de mayor o menor precision.
+- La model card no aporta informacion sobre sesgos, toxicidad ni evaluaciones de seguridad; se heredan los del modelo base Granite 4.2 3B.
+- Riesgo de alucinacion propio de un modelo de 3.000 millones de parametros en tareas factueltas y de razonamiento largo; los benchmarks publicados solo miden velocidad, no calidad.
+- Los resultados de rendimiento corresponden exclusivamente a un terminal concreto (Snapdragon 8 Gen 3, Adreno 750, Hexagon v75) y con `--max-ctx 2048`; otros dispositivos pueden diferir.
+- Al ser una cuantizacion Q4_G32, puede haber perdida de precision frente a los pesos BF16 originales; no se publican mediciones de degradacion.
+- La ventana de contexto no se documenta; no se asuma soporte de contextos largos (milisegundos de busqueda de aguja solo se declaran para 2.048 tokens).
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la atribucion al modelo upstream ibm-granite/granite-4.2-3b y conservar el aviso de licencia incluido (`./LICENSE`).
+- El formato `.aegon` v1 es propietario de Aegon; no es portable a otros motores sin conversion, y el autor no publica herramientas de conversion distintas del propio archivo.
+- La model card enlaza en el ejemplo de CLI un repositorio con nombre distinto (`AegonInfer/Granite-4.2-3B-S-aegon`); debe comprobarse que los enlaces de descarga apuntan al identificador correcto.
+- El modelo es solo texto: no soporta imagenes, audio ni entrada multimodal.
 
 ## Enlaces
 
@@ -102,5 +98,4 @@ La unica comparativa directa disponible es con el modelo base upstream: mismo nu
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.2-3b
 - Motor Aegon: https://aegoninfer.dev
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Archivo de pesos: `granite-4.2-3b-q4.aegon` (SHA-256 `05a55c130ce3abb01f176d330aa4423ca94a3aed683db0b6611ee267657d11b7`)
-- Metadatos y checksums: `manifest.json` en el repositorio
+- Ficheros asociados en el repo: `LICENSE`, `manifest.json`, `BENCHMARKS.md` (seccion O1) y `Granite-4.2-3B-S.aegon`

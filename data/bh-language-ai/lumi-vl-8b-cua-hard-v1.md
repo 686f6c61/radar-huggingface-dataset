@@ -2,115 +2,100 @@
 
 ## Resumen
 
-`lumi-vl-8b-cua-hard-v1` es un adaptador LoRA publicado por BH-Language-AI sobre el modelo multimodal Qwen/Qwen3.5-9B, orientado a computer-use agents (CUA) y, en concreto, a la localizacion de elementos de interfaz grafica (GUI grounding) a partir de una instruccion en lenguaje natural y una captura de pantalla. El adaptador se entrena sobre un subconjunto "hard-icon" minado de GroundCUA, centrado en iconos pequenos, barras de herramientas densas e interfaces de tipo CAD, audio o IDE, donde los modelos generalistas suelen fallar.
+lumi-vl-8b-cua-hard-v1 es un adaptador LoRA de PEFT sobre el modelo base Qwen/Qwen3.5-9B, desarrollado por BH-Language-AI, orientado a grounding de elementos de interfaz grafica (GUI grounding) en tareas de computer use (CUA). El adaptador se ha entrenado especificamente sobre un subconjunto minado de iconos dificiles de GroundCUA (elementos pequenos, barras de herramientas densas, interfaces CAD, audio e IDE) para mejorar la localizacion precisa de iconos que los modelos generalistas suelen fallar.
 
-La propuesta es incremental: no es un modelo nuevo, sino un ajuste fino con LoRA (r=64, alpha=128) que parte del adaptador `BH-Language-AI/lumi-vl-8b-cua` y anade 780.394 filas de entrenamiento con aumentacion por recorte. El resultado declarado por el autor es una mejora de +3,86 puntos porcentuales en ScreenSpot-Pro completo (71,16 % frente a 67,30 %) y de +6,13 pp en el subconjunto de iconos, siempre que se use la politica de zoom en dos pasadas (zoom=pred). El repositorio ocupa 0,5 GB y se distribuye bajo licencia Apache 2.0.
+El modelo resuelve el problema de identificar y devolver coordenadas de clic sobre elementos visuales en capturas de pantalla, mediante un prompt de tool calling que invoca la funcion `computer_use` con coordenadas normalizadas 0-1000. Sobre ScreenSpot-Pro completo (1.581 items) alcanza un 71,16 % de acierto con estrategia zoom=pred, frente al 67,30 % del modelo base lumi-vl-8b-cua, con una mejora de +6,13 puntos porcentuales en el subconjunto de iconos.
 
-Es relevante ahora porque el grounding de iconos pequenos es el cuello de botella real de los agentes que operan escritorios y aplicaciones de escritorio, y porque el adaptador se publica con predicciones por item y el script de evaluacion, lo que permite reproducir la comparativa en lugar de fiarse solo de la cifra agregada.
+Es relevante porque el repo contiene unicamente los pesos del adaptador LoRA (0,5 GB), no un modelo fusionado ni GGUF, y requiere el modelo base Qwen/Qwen3.5-9B para su despliegue. La licencia es Apache 2.0 y los idiomas declarados son bosnio, croata, serbio e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen/Qwen3.5-9B (modelo base vision-language, transformer multimodal) |
-| Parametros totales | No disponible (el adaptador LoRA ocupa 0,5 GB en el repo; el modelo base no se detalla) |
-| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer vision-language (base Qwen/Qwen3.5-9B) con adaptador LoRA PEFT |
+| Parametros totales | No disponible (adaptador LoRA r=64, alpha=128; tamano del repo 0,5 GB) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el ejemplo de uso emplea BF16) |
+| Tipos de cuantizacion | No disponible (solo pesos LoRA en safetensors; no hay GGUF) |
 | Idiomas soportados | bs, hr, sr, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA), libreria `peft` |
-| Modelo base | Qwen/Qwen3.5-9B |
-| Configuracion LoRA | r=64, alpha=128, dropout 0.05 |
-| Modulos objetivo | `.*(q_proj\|k_proj\|v_proj\|o_proj\|gate_proj\|up_proj\|down_proj)$` |
-| Pipeline | image-text-to-text |
-| Tamano del repositorio | 0,5 GB |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta sobre Qwen/Qwen3.5-9B, un modelo multimodal de la familia Qwen3.5 que procesa imagen y texto. El ajuste se aplica con LoRA de rango 64 y alpha 128 sobre las proyecciones de atencion y de las capas feed-forward (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`), inicializado a partir del adaptador previo `BH-Language-AI/lumi-vl-8b-cua`. El entrenamiento se realizo en LUMI MI250X (8 GCD por nodo, solo particiones GPU), en BF16, con learning rate 1e-6, batch efectivo de 8 y 480 pasos.
+El adaptador se aplica sobre Qwen/Qwen3.5-9B, un modelo vision-language de tipo image-text-to-text. La configuracion LoRA usa r=64, alpha=128, dropout 0,05 y modulos objetivo `.*(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)$`, inicializado a partir del adaptador previo BH-Language-AI/lumi-vl-8b-cua. El entrenamiento se realizo en LUMI MI250X (8 GCD por nodo, solo particiones GPU), 480 pasos, batch efectivo 8, BF16 y learning rate 1e-6.
 
-Los datos proceden de un minado "hard-icon" de GroundCUA: 385.785 elementos pequenos unicos (lado menor del bbox <= 32 px o area <= 0,0005 x W x H) duplicados, mas 8.824 filas de replay normal, hasta un total de 780.394 filas sobre 75 aplicaciones. Las capturas son de 2 MP y se aplica aumentacion por recorte con probabilidad 0,5, recortando entre el 15 % y el 35 % alrededor del objetivo y reescalando al tamano original. La innovacion tecnica destacable no esta en la arquitectura sino en el protocolo de inferencia: la politica zoom=pred ejecuta una primera prediccion, recorta el 50 % alrededor del punto predicho, reescala al tamano original y ejecuta una segunda prediccion, mapeando la coordenada final como `x = (x0 + x2 * cw) / W`. Las coordenadas se normalizan en el rango 0-1000.
+Los datos provienen de un minado hard-icon de GroundCUA: 385.785 elementos pequenos unicos (lado minimo del bbox <=32 px o area <=0,0005·W·H) multiplicados por 2, mas 8.824 filas de replay normal, totalizando 780.394 filas sobre 75 aplicaciones. Las capturas son de 2 MP, con aumento por recorte (p=0,5) y recorte del 15-35 % alrededor del objetivo redimensionado al origen. La innovacion tecnica principal es el enfoque de minado y aumento orientado a iconos dificiles, junto con la estrategia de evaluacion zoom=pred (prediccion inicial, recorte del 50 % alrededor, reescalado y segunda prediccion con mapeo de coordenadas).
 
 ## Capacidades
 
-- Localizacion de elementos de interfaz grafica (GUI grounding) a partir de una instruccion textual y una captura de pantalla, con salida en coordenadas normalizadas 0-1000.
-- Grounding de iconos pequenos y de barras de herramientas densas, incluyendo interfaces de CAD, audio e IDE.
-- Soporte de tool calling mediante el esquema oficial de ScreenSpot-Pro: llamada a la funcion `computer_use` con accion `left_click` y coordenada, dentro de etiquetas tool_call.
-- Operacion en modo de dos pasadas (zoom=pred) para refinar la prediccion en elementos pequenos.
-- Capacidad multimodal imagen-texto heredada del modelo base Qwen/Qwen3.5-9B.
-- Generacion con decodificacion greedy en el protocolo de evaluacion publicado.
-- Capacidades multilingues limitadas a los idiomas declarados en la model card: bosnio, croata, serbio e ingles.
-- No se documentan capacidades de agente multi-paso, planificacion autonoma ni vision general fuera del ambito de grounding de UI.
+- Grounding de elementos GUI: devuelve coordenadas normalizadas 0-1000 para clic izquierdo mediante tool calling con la funcion `computer_use`.
+- Soporte de tool calling con formato XML `<tool_call>` y parser oficial de ScreenSpot-Pro.
+- Razonamiento visual sobre capturas de pantalla de 2 MP (hasta 2-4K con `max_pixels` ampliado).
+- Capacidades multilingues declaradas: bosnio, croata, serbio e ingles.
+- Capacidad de computer use en un solo paso (left_click) con estrategia opcional de zoom en dos pasadas.
+- No dispone de modo thinking activado en el ejemplo de uso (se invoca con `enable_thinking=False`).
 
 ## Casos de uso
 
-- Automatizacion de escritorio en agentes CUA: el adaptador recibe una instruccion como "klikni na Save" junto a una captura y devuelve la coordenada del boton, lo que permite cerrar el bucle de clic en agentes que operan aplicaciones de escritorio sin API.
-- Grounding de iconos en barras de herramientas densas: al haberse entrenado especificamente con elementos de lado menor o igual a 32 px, es adecuado para localizar iconos sin etiqueta textual en suites de oficina, IDEs o herramientas de edicion.
-- Automatizacion de pruebas de interfaz (UI testing): integrado en un pipeline de CI/CD, permite generar clics sobre elementos identificados por descripcion en lugar de por selector DOM, util en aplicaciones nativas o de escritorio.
-- Asistentes de accesibilidad: traducir una orden verbal a una accion de clic concreta sobre la pantalla, usando el modo zoom=pred para elementos pequenos donde la precision importa.
-- Soporte remoto y guiado paso a paso: dado un manual o una pregunta del usuario, localizar el control relevante en la interfaz y devolver su posicion para resaltarlo o ejecutar el clic.
-- Automatizacion de flujos en aplicaciones CAD o de audio: el minado de datos incluye explicitamente interfaces CAD, audio e IDE, por lo que el adaptador esta calibrado para controles pequenos y densos propios de estas herramientas.
-- Extraccion de coordenadas para postprocesado: al devolver JSON con accion y coordenada normalizada, puede alimentar un orquestador que decida entre clic directo, zoom adicional o escalado a un modelo mayor.
+- Automatizacion de escritorio: el modelo identifica iconos y controles en capturas de 2 MP y devuelve coordenadas para que un agente ejecute clics, adecuado para tareas repetitivas en aplicaciones de escritorio.
+- Grounding en interfaces CAD, audio e IDE: el entrenamiento especifico en barras de herramientas densas lo hace apto para localizar botones pequenos en entornos tecnicos donde los modelos generalistas fallan.
+- Agentes computer use multi-paso: integrado en un bucle de captura-prediccion-clic, con la estrategia zoom=pred para mejorar la precision en elementos de menos de 32 px.
+- Evaluacion de pipelines de GUI grounding: el repo incluye predicciones por item y el harness `eval_official.py`, util para reproducir y comparar resultados en ScreenSpot-Pro.
+- Investigacion en adaptadores LoRA para vision-language: sirve como referencia de minado hard-icon y aumento por recorte sobre Qwen3.5-9B.
+- Automatizacion de pruebas de interfaz: localizar controles por descripcion textual en capturas para generar acciones de prueba en aplicaciones de escritorio.
 
 ## Benchmarks y rendimiento
 
-Evaluacion interna del autor sobre ScreenSpot-Pro completo (1.581 items: 977 de texto y 604 de icono), con el mismo manifiesto, mismo reparto de shards, decodificacion greedy y puntuacion point-in-bbox inclusiva.
-
-Modo zoom=pred (dos pasadas):
+ScreenSpot-Pro completo (1.581 items: 977 texto + 604 icono), zoom=pred, decodificacion greedy, point-in-bbox inclusivo:
 
 | Modelo | Overall | Texto | Icono |
 |---|---:|---:|---:|
-| lumi-vl-8b-cua-hard-v1 (prompt oficial de tool call) | 1125/1581 = 71,16 % | 786/977 = 80,45 % | 339/604 = 56,13 % |
-| lumi-vl-8b-cua base (prompt nativo tap-JSON) | 1064/1581 = 67,30 % | 762/977 = 77,99 % | 302/604 = 50,00 % |
+| lumi-vl-8b-cua-hard-v1 (adaptador, prompt tool-call oficial) | 1125/1581 = 71,16 % | 786/977 = 80,45 % | 339/604 = 56,13 % |
+| lumi-vl-8b-cua base (prompt tap-JSON nativo) | 1064/1581 = 67,30 % | 762/977 = 77,99 % | 302/604 = 50,00 % |
 | Delta | +3,86 pp | +2,46 pp | +6,13 pp |
 
-Modo sin zoom (una sola pasada):
+Sin zoom (single-shot):
 
 | Modelo | Overall | Texto | Icono |
 |---|---:|---:|---:|
-| hard adapter (prompt oficial, nozoom) | 1017/1581 = 64,33 % | 738/977 = 75,54 % | 279/604 = 46,19 % |
-| base tap (nozoom) | 1023/1581 = 64,71 % | 742/977 = 75,95 % | 281/604 = 46,52 % |
+| Adaptador hard (prompt oficial, nozoom) | 1017/1581 = 64,33 % | 738/977 = 75,54 % | 279/604 = 46,19 % |
+| Base tap (nozoom) | 1023/1581 = 64,71 % | 742/977 = 75,95 % | 281/604 = 46,52 % |
 
-En el subconjunto de 604 iconos aislado, el adaptador hard obtiene 339/604 = 56,13 % frente a 307/604 = 50,83 % del base tap (+5,30 pp). El autor advierte de que la comparativa no es homogenea en formato de prompt: el adaptador hard se entrena y evalua con el prompt oficial de tool call de ScreenSpot-Pro, mientras que el base se evalua con su prompt nativo tap-JSON. La mejora se observa solo con zoom=pred; en una sola pasada el adaptador queda ligeramente por debajo del base (64,33 % frente a 64,71 %). Se trata de una evaluacion interna, no de un resultado de leaderboard de terceros. El modelo insignia de 27B de la misma familia (v39) declara 72,74 % sin zoom y 78,56 % con zoom, con 63,9 % en iconos.
+En el subconjunto de 604 iconos: adaptador hard 339/604 = 56,13 % frente a base tap 307/604 = 50,83 % (+5,30 pp).
+
+Caveat de protocolo: el adaptador hard se entreno y evaluo con el prompt/parser oficial de tool call de ScreenSpot-Pro, mientras que lumi-vl-8b-cua se evaluo con su prompt tap-JSON nativo. La ganancia se observa solo con zoom=pred; en single-shot nozoom el adaptador queda ligeramente por debajo del base (64,33 % frente a 64,71 %). Es una evaluacion interna, no un resultado de leaderboard de terceros. El flagship 27B cua (v39: 72,74 % nozoom, 78,56 % zoom; icono 63,9 %) sigue siendo superior.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El ejemplo de uso carga el modelo base en BF16 con `device_map={"": 0}`; para un modelo de 9B en BF16 el orden de magnitud habitual es de unos 18-20 GB de VRAM, pero el autor no publica la cifra.
-- GPU recomendadas: no disponible. El adaptador se entreno en LUMI MI250X (8 GCD por nodo, solo particiones GPU), lo que indica que el entrenamiento se hizo en aceleradores de datacenter AMD.
-- Cabe en GPU de consumo: no confirmado en la informacion disponible; el ejemplo oficial asume BF16 en una unica GPU.
-- Opciones de despliegue: el ejemplo publicado usa `transformers` (`AutoProcessor`, `AutoModelForImageTextToText`) junto con `peft` (`PeftModel.from_pretrained`). No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- Resolucion de imagen: el ejemplo fija `proc.image_processor.max_pixels = 99999999` para trabajar a resolucion nativa (2 MP en entrenamiento, hasta 2-4K en inferencia).
-- Latencia y throughput: no disponibles. El modo zoom=pred duplica el coste de inferencia al ejecutar dos pasadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; al cargar Qwen/Qwen3.5-9B en BF16 mas el adaptador LoRA (0,5 GB), se requiere aproximadamente el espacio del modelo base mas el adaptador.
+- GPU recomendadas: el entrenamiento se realizo en LUMI MI250X (AMD Instinct); para inferencia se asume GPU con suficiente memoria para un modelo de 9B en BF16, aunque no se especifican modelos concretos.
+- Cabe en GPU consumer: no disponible (no se indica).
+- Opciones de despliegue: transformers con `AutoProcessor`, `AutoModelForImageTextToText` y `PeftModel`; no hay GGUF ni pesos fusionados, por lo que llama.cpp y Ollama no son aplicables directamente.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base | Parametros | Contexto | ScreenSpot-Pro overall (zoom) | Icono (zoom) | Licencia |
-|---|---|---|---|---|---|---|
-| lumi-vl-8b-cua-hard-v1 | Qwen/Qwen3.5-9B + LoRA | No disponible | No disponible | 71,16 % | 56,13 % | Apache 2.0 |
-| lumi-vl-8b-cua (base tap) | Qwen/Qwen3.5-9B + LoRA | No disponible | No disponible | 67,30 % | 50,00 % | No disponible en la informacion |
-| cua flagship 27B (v39) | No disponible | 27B (segun el nombre) | No disponible | 78,56 % | 63,9 % | No disponible en la informacion |
-
-La comparativa se limita a los modelos de la misma familia publicados por el autor, porque la informacion disponible no incluye resultados de terceros bajo el mismo protocolo. La diferencia principal entre el adaptador hard y el base tap es el subconjunto de entrenamiento (iconos pequenos) y el formato de prompt; frente al flagship de 27B, el adaptador de 9B queda por debajo en ambas metricas (71,16 % frente a 78,56 % overall con zoom).
+| Modelo | Parametros | Contexto | ScreenSpot-Pro (zoom) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| lumi-vl-8b-cua-hard-v1 | Adaptador LoRA sobre 9B | No disponible | 71,16 % overall / 56,13 % icono | Apache 2.0 | Hugging Face (solo adaptador) |
+| lumi-vl-8b-cua (base) | Adaptador LoRA sobre 9B | No disponible | 67,30 % overall / 50,00 % icono | Apache 2.0 | Hugging Face |
+| cua 27B flagship (v39) | 27B | No disponible | 78,56 % zoom / 63,9 % icono | No disponible | No disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- La mejora es exclusiva del modo zoom=pred: en una sola pasada (nozoom) el adaptador hard rinde ligeramente peor que el base (64,33 % frente a 64,71 % overall).
-- Diferencia de protocolo de prompt en la evaluacion: el adaptador hard usa el prompt oficial de tool call y el base usa su prompt nativo tap-JSON. La cifra de mejora no es directamente comparable sin tener en cuenta esta asimetria.
-- Evaluacion interna del autor, no verificada por un leaderboard de terceros.
-- El adaptador esta especializado en grounding de UI; no se documentan capacidades generales de vision, razonamiento o generacion de texto fuera de ese ambito.
-- Idiomas declarados limitados a bosnio, croata, serbio e ingles; no hay soporte declarado de espanol.
-- Riesgo de alucinacion de coordenadas: el propio prompt del sistema instruye a adivinar el elemento mas probable cuando no hay certeza, lo que puede producir clics erroneos en produccion.
-- Restricciones de licencia: Apache 2.0 en el adaptador; el uso comercial depende tambien de la licencia del modelo base Qwen/Qwen3.5-9B, que no se detalla en la informacion disponible.
-- El adaptador requiere cargar el modelo base completo y aplicar PEFT; no es un modelo autonomo.
-- No se publican datos de latencia, throughput ni requisitos minimos de VRAM, lo que dificulta planificar despliegues en produccion.
-- El repositorio tiene 12 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en produccion por terceros.
+- Solo contiene pesos LoRA: no hay modelo fusionado ni GGUF; es obligatorio cargar Qwen/Qwen3.5-9B y el adaptador con PEFT.
+- La mejora sobre el base se limita a zoom=pred; en single-shot nozoom el rendimiento es ligeramente inferior (64,33 % frente a 64,71 %).
+- La comparacion con el base usa prompts distintos (tool-call oficial frente a tap-JSON nativo), lo que introduce un caveat de protocolo en la evaluacion.
+- Evaluacion interna, no verificada por terceros ni en leaderboard oficial.
+- Restriccion de accion: el prompt de ejemplo solo permite `left_click`, sin otras acciones de raton o teclado.
+- Idiomas declarados limitados a bs, hr, sr y en; no se declara espanol.
+- Riesgo de alucinacion de coordenadas cuando el elemento no esta presente o es ambiguo; el prompt indica "guess a most likely one" si no hay certeza.
+- No se especifican sesgos conocidos ni limitaciones de contexto en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-hard-v1
+- Hugging Face: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-hard-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Adaptador previo de la familia: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua
-- Modelo insignia de 27B de la familia: https://huggingface.co/BH-Language-AI/cua
-- Evidencia de evaluacion incluida en el repo: `eval/summary.json`, `eval/hard_full_pred/part_pred_{0..3}.jsonl`, `eval/base_tap_full_pred/part_pred_{0..3}.jsonl` y `eval_official.py` (rutas dentro del repositorio de Hugging Face).
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, demos ni repositorios externos adicionales.
+- Adaptador base: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua
+- Repositorio de evaluacion (referenciado): BH-Language-AI/cua (harness `eval_official.py`)

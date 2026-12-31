@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Spark-X2.5-4B-Abliterixed es una derivación comunitaria no oficial del modelo Spark-X2.5-4B de XHToken, publicada por GCSA-AiLab. Se trata de un modelo denso de 4B parámetros (4,11B en BF16) orientado a generación de texto, con una ventana de contexto nativa de hasta 1.048.576 tokens, entrenado sobre unos 20 billones de tokens y con soporte declarado para más de 200 idiomas. La derivación aplica una modificación experimental de la conducta de rechazo ("abliteration") propia de la familia Abliterix v24 trial 3.
+Spark-X2.5-4B-Abliterixed es una variante comunitaria no oficial del modelo XHToken/Spark-X2.5-4B, publicada por GCSA-AiLab. Se trata de un modelo denso de 4.110 millones de parámetros en BF16, con 36 capas y una arquitectura que intercala atención de ventana deslizante con atención global completa (una capa global cada tres de ventana deslizante), lo que reduce el coste computacional en documentos largos. Está pensado para generación de texto local y multilingüe, con soporte nativo de hasta 1.048.576 tokens de contexto según las especificaciones del modelo original.
 
-El repositorio funciona como archivo público que agrupa tres versiones cuantizadas del mismo modelo: BF16, FP8 y NVFP4, con un tamaño total de 38,1 GB. Es relevante ahora porque permite desplegar un modelo de contexto extremadamente largo en hardware local moderado mediante cuantización, y porque los pesos están preparados para `transformers`, `compressed-tensors` y vLLM.
+La característica distintiva de esta derivación es la aplicación de técnicas de tipo "abliterix" (familia Abliterix v24 trial 3) destinadas a modificar el comportamiento de rechazo del modelo original. Esto implica que los mecanismos de seguridad y filtrado del modelo base se han debilitado de forma experimental, por lo que el autor recomienda explícitamente su uso en investigación, pruebas controladas o entornos supervisados, evitando el despliegue directo en producción o en aplicaciones de cara al público.
 
-La arquitectura alterna capas de atención de ventana deslizante con capas de atención completa (una completa cada tres deslizantes), lo que reduce el coste de cómputo en documentos largos. La licencia es Apache-2.0, heredada del modelo base.
+El repositorio funciona como archivo público de la familia, con variantes cuantizadas en BF16, FP8 y NVFP4 empaquetadas con `compressed-tensors` para su uso en vLLM. La licencia Apache-2.0 del modelo base se mantiene en esta derivación.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con atención mixta: 36 capas, 27 de ventana deslizante y 9 de atención completa |
-| Parámetros totales | Aproximadamente 4,11B en BF16 |
+| Arquitectura | Transformer denso con atención híbrida: 27 capas de ventana deslizante y 9 capas de atención global completa (1 global cada 3 deslizantes) |
+| Parámetros totales | ~4,11 mil millones (BF16) |
 | Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 1.048.576 tokens (especificación del modelo original; el contexto utilizable depende del archivo, runtime y memoria) |
-| Tipos de cuantización | BF16, FP8, NVFP4 (formatos `compressed-tensors`) |
-| Idiomas soportados | Más de 200 según el modelo original; no se detallan idiomas concretos |
+| Longitud de contexto | Hasta 1.048.576 tokens (especificación nativa del modelo base; el contexto usable depende del archivo, runtime y memoria) |
+| Tipos de cuantización | BF16, FP8, NVFP4 |
+| Idiomas soportados | Más de 200 idiomas según el modelo original |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (repositorio de 38,1 GB con subdirectorios BF16, FP8 y NVFP4) |
-| Tipo de tarea | Texto a texto (text-generation) |
-| Librería | Transformers; compatible con vLLM y endpoints |
+| Formato de pesos | safetensors (con `compressed-tensors` para FP8/NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Spark-X2.5-4B es un transformer denso de 36 capas que intercala 27 capas de atención de ventana deslizante con 9 capas de atención completa, una cada tres capas deslizantes. Este esquema reduce el coste computacional al procesar documentos largos manteniendo la capacidad de atención global periódica. Según la model card, fue preentrenado con aproximadamente 20 billones de tokens y posteriormente refinado mediante aprendizaje por refuerzo y destilación de múltiples profesores, orientado a razonamiento, programación, seguimiento de instrucciones y uso de herramientas.
+La arquitectura de Spark-X2.5-4B es un transformer denso de 36 capas que combina 27 capas de atención de ventana deslizante con 9 capas de atención global completa, colocando una capa global después de cada tres capas deslizantes. Este diseño reduce el coste computacional al procesar documentos extensos mientras mantiene la capacidad de atención de largo alcance. El contexto nativo declarado alcanza 1.048.576 tokens, aunque el uso efectivo depende del formato de pesos, el motor de inferencia y la memoria disponible.
 
-La derivación de GCSA-AiLab corresponde a la familia Abliterix v24 trial 3 y modifica experimentalmente el comportamiento de rechazo del modelo. No se especifican detalles de los datos ni del procedimiento de abliteración en la información disponible. Tampoco hay datos sobre composición del dataset de preentrenamiento, número exacto de tokens de RL o método concreto de destilación. Se ha eliminado o modificado la conducta de rechazo, por lo que los mecanismos de seguridad originales pueden verse alterados.
+El modelo base fue preentrenado con aproximadamente 20 billones de tokens y posteriormente ajustado mediante aprendizaje por refuerzo y destilación desde múltiples profesores, con foco en razonamiento, generación de código, seguimiento de instrucciones y uso de herramientas. Esta derivación concreta, publicada por GCSA-AiLab, aplica modificaciones experimentales de la familia Abliterix v24 trial 3 sobre el modelo base para alterar su comportamiento de rechazo; no se documentan reentrenamientos adicionales ni cambios en la arquitectura por parte del derivador.
 
 ## Capacidades
 
-- Generación de texto en más de 200 idiomas según el modelo original (no se detallan idiomas concretos).
-- Razonamiento y seguimiento de instrucciones mediante RL y destilación multprofesor.
-- Generación de código, según el refinamiento declarado del modelo base.
-- Uso de herramientas (tool calling), declarado en el objetivo de entrenamiento del modelo base.
-- Contexto largo de hasta 1.048.576 tokens nativos, útil para documentos extensos.
-- Modo texto a texto únicamente; no se declaran capacidades de visión, audio ni multimodalidad.
-- Conducta de rechazo modificada experimentalmente (abliteration), lo que afecta a las respuestas ante solicitudes consideradas sensibles.
+- Generación de texto en más de 200 idiomas, según las especificaciones del modelo base.
+- Razonamiento de propósito general y seguimiento de instrucciones, reforzados mediante aprendizaje por refuerzo y destilación desde múltiples profesores.
+- Generación de código y asistencia de programación.
+- Uso de herramientas (tool calling / function calling), habilitado durante el ajuste del modelo base.
+- Capacidad de procesamiento de documentos largos gracias a la ventana de contexto de hasta 1.048.576 tokens y al diseño de atención híbrida.
+- Comportamiento de rechazo modificado experimentalmente (abliteración): el modelo tiende a responder a solicitudes que el modelo base rechazaría.
+- Solo entrada y salida de texto; no se documentan capacidades de visión ni de audio.
+- No se documenta un modo de razonamiento explícito con etiquetas think ni funcionalidades de agente de múltiples pasos más allá del soporte de tool calling del modelo base.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con hasta 1.048.576 tokens de contexto nativo, el modelo puede procesar contratos, informes o libros completos en una sola pasada sin trocear el texto, aunque la memoria disponible limitará el contexto efectivo en hardware local.
-- Asistencia a la programación: el modelo base fue refinado para código y tool calling, por lo que puede integrarse en asistentes de edición que invocan herramientas para consultar repositorios o ejecutar linters.
-- Resúmenes y extracción de información en corpus multiidioma: su soporte declarado de más de 200 idiomas permite resumir y clasificar documentos en idiomas distintos con un único modelo desplegado localmente.
-- Chatbots y agentes locales: al caber en GPUs de consumo en cuantizaciones FP8/NVFP4, puede desplegarse como motor de conversación multi-turno con contexto prolongado en entornos donde los datos no deben salir de la máquina.
-- Procesamiento de registros y trazabilidad: el contexto largo permite analizar secuencias de logs o historiales de conversación extensos sin perder referencias, útil en auditoría técnica.
-- Generación de contenido creativo y prototipado de instrucciones: adecuado para experimentar con prompts largos y seguimiento de instrucciones en pruebas internas, siempre que se validen las salidas por la modificación del comportamiento de rechazo.
+- Investigación sobre seguridad y alineación: comparar las respuestas del modelo original y de la versión abliterada ante el mismo conjunto de prompts permite estudiar cómo cambia el comportamiento de rechazo tras este tipo de intervenciones técnicas.
+- Análisis de documentos extensos en local: la ventana de hasta 1.048.576 tokens y la atención híbrida permiten resumir y extraer información de informes o libros completos sin segmentación agresiva.
+- Evaluación de cuantizaciones: el repositorio ofrece versiones BF16, FP8 y NVFP4; un equipo puede medir la degradación de calidad y el ahorro de memoria entre formatos en un mismo modelo.
+- Procesamiento multilingüe en entornos controlados: con más de 200 idiomas declarados, puede emplearse para traducción, clasificación o resumen en idiomas poco cubiertos por modelos más pequeños, siempre con revisión humana.
+- Asistencia de generación de código en entornos de laboratorio: el ajuste del modelo base con foco en programación y tool calling permite integrarlo en prototipos de asistente de desarrollo, sin exponerlo a producción.
+- Pruebas de inferencia con vLLM: las variantes FP8 y NVFP4 empaquetadas con `compressed-tensors` están pensadas para servirse con vLLM; resultan útiles para validar pipelines de despliegue y comparar latencia y consumo de VRAM.
+- Baterías de pruebas de robustez: sirve como modelo de referencia en experimentos sobre jailbreaks y respuestas no filtradas, midiendo tasas de cumplimiento de solicitudes sensibles con supervisión manual.
+- Enseñanza e investigación académica: un modelo denso de ~4B con contexto muy largo es manejable en hardware académico para estudiar atención de ventana deslizante y estrategias de cuantización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor no incluye métricas comparativas (MMLU, HumanEval, GSM8K u otras) ni para el modelo base ni para esta derivación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: BF16 requiere aproximadamente 8-9 GB de pesos más overhead de contexto; FP8 aproximadamente 4-5 GB; NVFP4 aproximadamente 2-3 GB, con el coste extra de las cachés de atención, que crece con la longitud de contexto.
-- GPU recomendadas: A100, H100 o L40S para contextos muy largos; RTX 4090 (24 GB) puede ejecutar la versión BF16 completa o FP8 con contextos amplios; tarjetas de 8-16 GB pueden ejecutar NVFP4 o FP8 con contexto reducido.
-- Cabe en GPU de consumo: sí, en cuantizaciones FP8 y NVFP4 en tarjetas de 8 GB o más; BF16 completo requiere en la práctica 12-16 GB para dejar margen a contextos largos.
-- Opciones de despliegue: vLLM (etiquetado como compatible), Transformers, y servicios de endpoints compatibles; los formatos `compressed-tensors` están orientados a vLLM. No se menciona soporte específico de llama.cpp u Ollama en la información disponible.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. El uso de FP8 o NVFP4 reducirá la memoria y puede mejorar el throughput frente a BF16, pero no se aportan cifras.
+- VRAM estimada para inferencia en BF16: unos 8-9 GB de pesos de modelo (no se publican cifras oficiales; estimación a partir de ~4,11B parámetros en BF16), más KV cache proporcional al contexto; con contextos muy largos (hasta ~1M tokens) la KV cache crece de forma lineal con la secuencia y puede superar con creces el tamaño de los pesos.
+- Variantes cuantizadas: FP8 y NVFP4 reducen el peso de los pesos a aproximadamente la mitad y a un cuarto respectivamente del tamaño en BF16 (estimación; el autor no publica cifras exactas por archivo).
+- GPU consumer: con las variantes cuantizadas, el modelo puede caber en GPU consumer de 8-12 GB (por ejemplo, RTX 4070 / RTX 4080 en FP8 o NVFP4) para contextos moderados; en BF16 es probable que requiera GPU de gama alta consumer o profesional (24 GB en adelante) para no degradar con el contexto.
+- GPU recomendadas: se citan A100, A800, H100 y RTX 4090 como piezas habituales para modelos de este tamaño en producción; el repo indica vLLM como framework compatible, pero no se publican latencias ni throughput.
+- Opciones de despliegue: vLLM (etiqueta oficial del repo con `compressed-tensors`), y por la familia de pesos safetensors y transformers; no se documenta soporte oficial de llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Spark-X2.5-4B-Abliterixed (este) | 4,11B densos | Hasta 1.048.576 tokens | Apache-2.0 | Hugging Face (repositorio archivado con tres cuantizaciones) |
-| Spark-X2.5-4B (original) | 4,11B densos | Hasta 1.048.576 tokens | Apache-2.0 | Hugging Face (XHToken) |
-| No disponible | — | — | — | — |
+| Spark-X2.5-4B-Abliterixed (esta derivación) | ~4,11B denso | Hasta 1.048.576 tokens | Apache-2.0 | Derivación comunitaria con rechazo modificado experimentalmente; D=0 descargas, 0 likes en HF |
+| Spark-X2.5-4B (original, XHToken) | ~4,11B denso | Hasta 1.048.576 tokens | Apache-2.0 | Modelo base oficial; mantiene los filtros de seguridad originales |
+| Qwen2.5-4B / Qwen3-4B | ~4B denso | 128K tokens (según versión) | Apache-2.0 (Qwen2.5-4B) | El contexto oficial es menor que el del Spark; se referencia a título orientativo, no verificado para este repositorio |
+| Llama-3.1-8B-Instruct | 8B denso | 128K tokens | Llama 3.1 Community License | Licencia más restrictiva para uso comercial; doble tamaño de parámetros |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada; la única comparación fiable es frente al modelo base, del que esta versión se diferencia por la modificación experimental del comportamiento de rechazo y la disponibilidad de cuantizaciones empaquetadas.
+Nota: las cifras de los modelos alternativos son orientativas a partir de sus fichas oficiales; no se dispone de datos de benchmarks publicados por el autor de esta derivación para hacer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: no se publican evaluaciones; los modelos de 4B tienden a inventar datos en tareas factuales o de cálculo complejo.
-- Sesgos conocidos: no hay documentación sobre sesgos de los datos de entrenamiento ni análisis lingüístico por idioma.
-- Contexto e idioma: aunque el modelo declara hasta 1.048.576 tokens y más de 200 idiomas, el contexto real depende del runtime y la memoria, y no se detallan los idiomas concretos que funcionan con calidad.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y aviso de cambios, siempre que se respete la licencia del modelo base; no hay cláusulas adicionales declaradas.
-- Seguridad: la abliteración modifica experimentalmente la conducta de rechazo y puede reducir o alterar las protecciones del modelo original; la model card pide validar las salidas y los mecanismos de seguridad antes de usarlo, y cumplir la legislación aplicable.
-- Modelo derivado no oficial: no procede de XHToken y no está respaldado por el autor original; conviene verificar la calidad y la estabilidad antes de producción.
-- Rendimiento no verificado: sin benchmarks ni datos de throughput, no es posible garantizar su rendimiento frente al modelo base.
-- Repositorio de 38,1 GB: descargar el repositorio completo es costoso; la model card recomienda descargar únicamente la cuantización deseada.
+- Filtrado de seguridad reducido: el propio autor advierte de que el comportamiento de rechazo se ha alterado experimentalmente y de que el modelo puede generar contenido sensible, controvertido o inapropiado. No se recomienda su uso en aplicaciones de cara al público, con menores ni en entornos que exijan alta seguridad.
+- Sin garantías de seguridad por defecto: la model card indica que esta versión no ha pasado por un proceso de optimización de seguridad y que GCSA-AiLab no se responsabiliza de las consecuencias de su uso.
+- Riesgo de alucinación: no se documentan tasas de alucinación ni evaluaciones de fiabilidad; al ser un modelo de ~4B, la probabilidad de errores factuales es relevante y requiere verificación.
+- Contexto: aunque la especificación nativa declara hasta 1.048.576 tokens, el contexto usable depende del archivo, el runtime y la memoria; no se verifica el rendimiento real en ventanas de 1M tokens.
+- Idiomas: el modelo base declara más de 200 idiomas, pero no se publica una lista ni evaluación por idioma; la calidad en español y otras lenguas no está verificada en esta derivación.
+- Licencia: Apache-2.0 permite uso comercial, pero es imprescindible cumplir con las condiciones del modelo base XHToken/Spark-X2.5-4B; las restricciones de la licencia original prevalecen sobre la derivación.
+- Naturaleza experimental y comunitaria: el repo tiene 0 descargas y 0 likes, y el propio autor la etiqueta como archivo público de versiones de prueba; no hay garantía de mantenimiento ni de calidad de cuantización más allá de lo que documente el repositorio.
+- Tamaño del repositorio: 38,1 GB en total al empaquetar las tres variantes (BF16, FP8, NVFP4); descargar el repo completo es ineficiente y el autor recomienda descargar solo la variante deseada.
+- Documentación mixta en inglés y chino con avisos de responsabilidad legal y ética: el uso debe verificarse frente a la legislación aplicable por el usuario.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed
-- Modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B
-- Configuración del modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B/blob/main/config.json
+- Modelo en Hugging Face: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed
+- Modelo base oficial: https://huggingface.co/XHToken/Spark-X2.5-4B
+- Configuración oficial del modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B/blob/main/config.json
 - Licencia del modelo base: https://huggingface.co/XHToken/Spark-X2.5-4B/blob/main/LICENSE
-- Versión NVFP4: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-NVFP4
-- Versión FP8: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-FP8
-- Versión BF16: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-BF16
-- Subdirectorio BF16 del archivo: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/tree/main/BF16
-- Subdirectorio FP8 del archivo: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/tree/main/FP8
-- Subdirectorio NVFP4 del archivo: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/tree/main/NVFP4
+- Variante NVFP4: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-NVFP4
+- Variante FP8: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-FP8
+- Variante BF16: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-BF16
 - Guía de uso en inglés: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/blob/main/docs/en.md
 - Guía de uso en chino simplificado: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/blob/main/docs/zh-CN.md
 - Guía de uso en chino tradicional: https://huggingface.co/GCSA-AiLab/Spark-X2.5-4B-Abliterixed-Archive/blob/main/docs/zh-TW.md

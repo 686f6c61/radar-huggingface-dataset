@@ -2,105 +2,111 @@
 
 ## Resumen
 
-Dory-2.0-4B-SphereMap-v4-LUT4 es una cuantizacion de cuatro bits de `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16`, publicada por el usuario ahrazzle en Hugging Face. El modelo mantiene la arquitectura y el tokenizador del checkpoint base de NVIDIA y sustituye las proyecciones de los bloques mezcladores (mixer) por una representacion denominada SphereMap, cuantizada a cuatro bits con tablas de consulta LUT4 y transformada de Hadamard aplicada antes del producto escalar.
+Dory 2.0 4B SphereMap v4-LUT4 es una cuantización de precisión mixta del modelo base NVIDIA Nemotron Labs Dory 2.0 4B en BF16, publicada por el usuario ahrazzle. El modelo emplea una arquitectura denominada SphereMap que combina proyecciones mixtas de 4 y 8 bits con rotaciones de Hadamard con signo, orientada a reducir el coste de memoria y acelerar la decodificación en GPU sin degradar apenas la calidad respecto al profesor BF16.
 
-El objetivo es reducir el peso de los tensores de proyeccion de 8.232.405.632 bytes (BF16) a unos 2.833.826.496 bytes manteniendo la perplexidad y la fidelidad de prediccion lo mas cerca posible del modelo original. Segun la model card, la variante v4 con busqueda de escala obtiene una KL de 0,04565827 nats por token frente a BF16 en la evaluacion completa de WikiText-2 (590 ventanas), con una coincidencia de top-1 del 89,45116 %. Es relevante porque demuestra una via de cuantizacion extrema (4 bits en las proyecciones del mixer) con kernels Triton y CUDA personalizados y evaluacion detallada de divergencia respecto al modelo en precision completa.
+La variante incluida en este repositorio implementa además un modo "Turbo" con kernels CUDA personalizados que alcanza 36,885 tok/s en una RTX 3080 Laptop GPU, frente a los 19,574 tok/s de la referencia v4, manteniendo logits idénticos en 384 decisiones greedy. También soporta decodificación especulativa por Suffix-PLD (búsqueda de sufijos en el prompt) con 0 bytes de GPU adicionales para el borrador.
 
-El checkpoint incluye codigo de carga propio (`dory_lut4_v4`), por lo que no es directamente compatible con librerias estandar de inferencia sin adaptacion. El repositorio ocupa 3,0 GB y los metadatos del Hub declaran 2.721.398.112 parametros de pesos completos.
+El interés actual reside en que demuestra que una cuantización agresiva (mayoría de proyecciones a 4 bits) puede ser prácticamente lossless en términos de divergencia KL respecto a BF16 (0,0519 nats/token) cuando se aplica con una selección cuidadosa de las matrices protegidas y kernels específicos, algo relevante para desplegar modelos de 4B en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bloques recurrentes y proyecciones "mixer" cuantizadas mediante SphereMap (transformada de Hadamard + tablas LUT4); arquitectura base no detallada en la informacion disponible |
-| Parametros totales | 2.721.398.112 (metadatos del Hub); modelo base denominado 4B |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible; la evaluacion usa ventanas de hasta 512 tokens con cuatro pasadas recurrentes |
-| Tipos de cuantizacion | 4 bits en proyecciones mixer (LUT4 + Hadamard) con 29 de 231 proyecciones en 8 bits; embeddings y cabeza de vocabulario en 8 bits; resto de parametros no-mixer en BF16 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | OpenMDW 1.1 (etiquetada como "other" en el Hub) |
-| Formato de pesos | safetensors empaquetado con codigo personalizado (`custom_code`, `custom-cuda`, Triton) |
+| Arquitectura | Transformer con capas compartidas: 14 capas de entrada, 24 capas compartidas (ejecutadas 4 veces), 14 capas de salida; cuantización SphereMap con rotación de Hadamard y LUT de 4 bits |
+| Parametros totales | 2.721.398.112 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Mixta: 202 proyecciones a 4 bits, 29 proyecciones a 8 bits; embeddings y cabeza de vocabulario a 8 bits; escala half-precision por grupo de 64, 16 valores ajustados por matriz |
+| Idiomas soportados | Inglés (en) |
+| Licencia | OpenMDW 1.1 (licencia del autor; base NVIDIA con licencia propia) |
+| Formato de pesos | safetensors (checkpoint de 2.949.579.424 bytes, SHA-256 `58042494b1ed744d2aa2bf0e50cb095127e6d30e18afe3cb06068e13ecdfccee`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre el entrenamiento del modelo base NVIDIA Nemotron Labs Dory2.0-4B: no se indican numero de tokens, composicion del dataset ni si hubo RLHF o DPO. La model card de esta version se centra exclusivamente en el proceso de cuantizacion.
+El modelo hereda la arquitectura de Dory 2.0 de NVIDIA, en la que las 24 capas centrales se reutilizan cuatro veces, de modo que un mismo error de proyección puede propagarse por varias pasadas. Sobre esa base, ahrazzle aplica la cuantización SphereMap: sustituye proyecciones concretas por versiones de 4 u 8 bits seleccionadas según cuánto reducen la divergencia respecto a BF16 por cada byte extra, evaluado sobre 128 objetivos de validación. Las demás proyecciones usan rotación de Hadamard con signo en grupos de 64, 16 valores ajustados por matriz y una escala en media precisión por grupo. El checkpoint resultante ocupa 2,95 GB.
 
-La innovacion tecnica principal es el esquema SphereMap: las proyecciones de los bloques mixer se representan con centroides almacenados en un fichero de configuracion de 94.581 bytes, y los pesos se reconstruyen mediante tiles acotados. En la ruta acelerada para compute capability 8.6, un kernel CUDA compilado al primer uso aplica la transformada con signo (Hadamard) antes del producto escalar; cuatro warps procesan ocho filas a la vez. La verificacion reportada indica diferencias de bits FP32 ordenadas iguales a cero y un error relativo L2 maximo frente a FP64 de 1,964e-07. La recarga en frio coincide bit a bit con los logits y perdidas de 2.048 objetivos, con los 128 IDs greedy y con la respuesta de chat; el replay de grafo difiere del modo eager en 0 de 128 IDs greedy.
-
-El proceso de seleccion comparo varias variantes (v3, Adaptive, Six down, Ranked y Ranked + scale search) sobre 32 ventanas de seleccion de WikiText-2 que cubren las primeras 16.384 posiciones de las 590 ventanas totales (301.616 objetivos). La variante v4 final mantiene 29 de 231 proyecciones del mixer en 8 bits.
+No hay datos disponibles sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO), ya que la model card se centra en el proceso de cuantización y en los kernels de inferencia. La innovación técnica destacable está en el modo Turbo: rota cada entrada antes del bucle de filas, lee dos códigos de 4 bits a la vez y preserva el orden de las sumas de la referencia, con CUDA graphs que reutilizan el acondicionamiento del bucle y actualizan una caché separada por pasada. Además, el modo Suffix-PLD propone hasta 7 tokens buscando el sufijo más largo (4-12 tokens) del prompt en CPU, usando 0 bytes de GPU para el borrador; el verificador añade 410,48 MiB de estado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles.
-- Modo conversacional (pipeline `text-generation`, tag `conversational`).
-- Inferencia con cache de estados recurrentes (las pruebas usan pasos con cache y warmup de ocho pasos).
-- Ejecucion en CPU mediante la ruta portable (`accelerated=False`) y ejecucion acelerada en GPU con compute capability 8.6.
-- Captura de grafo (graph replay) para reducir latencia de generacion.
-- No consta soporte de tool calling, function calling, vision, audio, modo "thinking" ni capacidades de agentes en la informacion disponible.
-- Multilingue: solo ingles declarado.
+- Generación de texto en inglés con pipeline `text-generation` y perfil conversacional.
+- Codificación y extracción estructurada (CSV, citas, ediciones de código) demostradas en las pruebas de Suffix-PLD.
+- Decodificación especulativa lossless en modo greedy mediante Suffix-PLD: 2.304/2.304 tokens coincidentes con Turbo y 18 cachés finales idénticas.
+- Decodificación Turbo con kernels CUDA propios (librería `custom-cuda`), logits idénticos a la referencia v4 en 384 decisiones greedy.
+- Soporte de CUDA graphs para reutilizar acondicionamiento entre pasadas.
+- Capacidad de razonamiento y matemáticas: no documentada de forma explícita en la información disponible.
+- Tool calling, agentes y visión: no documentados en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en portatil con GPU de 4-6 GB: el checkpoint empaquetado ocupa 3,0 GB en disco y la telemetria del autor muestra 3.539,19 MiB de memoria de placa asignada en la ruta v4 eager, con 19,470919 tok/s en modo graph; es una opcion realista para generar texto sin depender de la nube.
-- Evaluacion de tecnicas de cuantizacion extrema: investigadores que estudien la divergencia KL respecto a BF16 pueden reproducir la tabla de resultados de 590 ventanas sobre WikiText-2 y comparar v3 frente a v4 con la misma metodologia de ventanas de 512 tokens y cuatro pasadas recurrentes.
-- Prototipos de generacion de texto en ingles de baja latencia en entornos restringidos: los 19,47 tok/s en modo graph con una GPU de portatil son suficientes para tareas interactivas cortas (resumenes breves, respuestas de chat de un turno).
-- Integracion en pipelines de investigacion con Hugging Face Hub: se puede descargar con `hf download` y cargar con `load_packed`, lo que facilita evaluaciones reproducibles con el SHA-256 de pesos documentado (58042494b1ed744d2aa2bf0e50cb095127e6d30e18afe3cb06068e13ecdfccee).
-- Pruebas de eficiencia energetica en hardware de consumo: la model card incluye telemetria de placa a 100 Hz (3,92 J/tok en modo graph, 0,255 tok/J) que sirve como referencia para estudios comparativos de consumo entre precisiones.
-- Benchmarking de kernels personalizados: desarrolladores de CUDA/Triton pueden reutilizar el kernel byte-pair incluido y el patron de transformada de Hadamard previa al producto escalar para validar implementaciones propias en arquitecturas sm_86.
+- Inferencia local en portátiles con GPU de consumo: el modelo ocupa 2,95 GB en disco y logra 36,9 tok/s en una RTX 3080 Laptop, lo que permite desplegar un LLM de 2,7B parámetros reales en equipos sin datacenter.
+- Edición de código asistida con repetición del contexto: Suffix-PLD alcanza 59,5 tok/s cuando la salida replica partes del prompt (ediciones de código, CSV, citas), útil en herramientas que reescriben fragmentos existentes.
+- Extracción de datos estructurados (CSV) desde texto: el patrón de repetición de sufijos del prompt aprovecha la decodificación especulativa y acelera la generación de filas tabulares.
+- Evaluación de técnicas de cuantización: el repositorio incluye `FINDINGS.md`, `verification_receipt.json` y comparativas con bitsandbytes NF4, lo que lo convierte en material de referencia para investigar cuantización de precisión mixta.
+- Prototipado de kernels CUDA personalizados: el código (`generate_v4_turbo.py`) sirve como ejemplo reproducible de rotación de Hadamard + LUT de 4 bits en inferencia.
+- Servicio de chat conversacional en inglés de bajo coste energético: con 0,54 tok/J medido en la laptop de pruebas, es adecuado para entornos donde el consumo importa y se requiere un modelo pequeño con calidad cercana a BF16.
+- Verificación de paridad numérica: el modo `--verify-parity` y los hashes de logits permiten auditar que una cuantización no altera las decisiones greedy, útil en pipelines de CI de modelos cuantizados.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre WikiText-2 raw test con ventanas de inicio en el token 1, prediccion de hasta 512 tokens y cuatro pasadas recurrentes (KL frente a BF16 en nats por token):
+Evaluación sobre 8 ventanas de test de WikiText-2 (2.048 objetivos); KL en nats por token respecto al profesor BF16; PPL ajustada con temperatura calibrada en 1.024 objetivos de validación adicionales. Velocidades medidas como mediana de 6 rondas emparejadas de 64 decisiones, excluyendo carga, prefill y captura de graph, con telemetría NVML a 100 Hz (lecturas provisionales no controladas).
 
-| Variante | Bytes | 32 PPL | KL | Top 1 % | 590 PPL | KL | Top 1 % |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| BF16 | 8232405632 | 14,122039 | 0,00000000 | 100,00000 | 15,591947 | 0,00000000 | 100,00000 |
-| v3 | 2947072704 | 14,651476 | 0,05524937 | 89,13574 | 16,095822 | 0,05541897 | 88,31892 |
-| Adaptive | 2833826496 | 14,732219 | 0,06715684 | 87,41455 | - | - | - |
-| Six down | 2947072704 | 14,726674 | 0,05728224 | 88,54980 | - | - | - |
-| Ranked | 2949579424 | 14,484544 | 0,05475893 | 88,47656 | - | - | - |
-| Ranked + scale search (v4) | 2949579424 | 14,453300 | 0,04634506 | 89,59961 | 15,920562 | 0,04565827 | 89,45116 |
+| Ruta | KL | Top-1 % | PPL bruta | PPL ajustada | tok/s | tok/J |
+|---|---:|---:|---:|---:|---:|---:|
+| Profesor BF16 | 0 | 100 | — | — | — | — |
+| v4 referencia | 0,051949512 | 87,988 | 21,016 | 20,270 | 19,574 | 0,2665 |
+| NF4 personalizado | 0,060461372 | 85,596 | 21,206 | 20,342 | 24,710 | 0,3495 |
+| bitsandbytes NF4 | 0,060031153 | 85,986 | 21,234 | 20,365 | 31,233 | 0,4638 |
+| bnb_cached | 0,060031153 | 85,986 | 21,234 | 20,365 | 34,155 | 0,5131 |
+| v4-Turbo | 0,051949512 | 87,988 | 21,016 | 20,270 | 36,885 | 0,5401 |
 
-Respecto a v3 en la evaluacion completa, v4 mejora la perplexidad en -0,175260, la KL en -0,00976070 nats por token y la coincidencia top-1 en +1,13223 puntos porcentuales. No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de capacidades en la informacion disponible.
+Segunda tabla (Suffix-PLD frente a Turbo):
+
+| Suite de prompts | Turbo tok/s | Suffix-PLD tok/s | Turbo tok/J | Suffix-PLD tok/J | Propuestas aceptadas |
+|---|---:|---:|---:|---:|---:|
+| Código, CSV y citas | 36,172 | 59,458 | 0,4723 | 0,7823 | 774 de 798 |
+| Prosa original | 36,138 | 36,132 | 0,4571 | 0,4595 | Sin propuestas |
+
+Evaluación completa anterior de WikiText-2: perplejidad 15,591947 para BF16, 16,095822 para v3 y 15,920562 para v4 (protocolo de 590 ventanas de hasta 512 tokens). Turbo igualó a la referencia v4: diferencia máxima de logits de 0,0 y 6 hashes de logits coincidentes.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint en disco ocupa 3,0 GB; la model card reporta 2.868,20 MiB de memoria del allocator y 3.479,19 MiB de memoria de placa en la ruta v4 graph.
-- GPU recomendadas: el autor solo menciona la ruta acelerada para compute capability 8.6 (por ejemplo, RTX 30/40). No se documentan pruebas en A100, H100 ni otras arquitecturas.
-- GPU de consumo: cabe en GPUs de portatil y de sobremesa con al menos 4 GB de VRAM dedicada; la telemetria se obtuvo en un portatil.
-- Opciones de despliegue: no es soportado por vLLM, llama.cpp, Ollama ni TGI de forma nativa; se usa el codigo incluido `dory_lut4_v4.load_packed` con `accelerated=True/False`. La libreria declarada es `custom-cuda`.
-- Latencia y throughput: en telemetria de portatil, v4 eager a 14,643398 tok/s, v4 graph a 19,470919 tok/s, v3 a 13,549508 tok/s y BF16 a 3,173896 tok/s (medianas de tres ejecuciones greedy de 128 pasos con ocho pasos de warmup).
-- Consumo energetico (mediciones no controladas): 76,576612 W de placa en v4 eager y 76,329491 W en v4 graph; 5,229429 y 3,920179 J/tok respectivamente, frente a 13,728036 J/tok en BF16.
-- La ruta "Adaptive loops" aparece como no elegible ("Ineligible") en la tabla de rendimiento.
+- Memoria: checkpoint de 2,95 GB; el estado del verificador de Suffix-PLD suma 410,48 MiB adicionales sobre los CUDA graphs.
+- GPU de referencia: RTX 3080 Laptop GPU (36,9 tok/s Turbo, 59,5 tok/s Suffix-PLD en tareas con repetición). Cabe cómodamente en GPU de consumo con 8 GB o más de VRAM.
+- GPU recomendadas: cualquier NVIDIA con soporte de CUDA y `nvcc` en el PATH; las pruebas se hicieron en una RTX 3080 Laptop. No hay datos para A100, H100 ni RTX 4090.
+- Entorno: Linux, Python 3.12, PyTorch con CUDA y toolkit compatible. El CLI compila en almacenamiento temporal y carga el modelo completo en local.
+- Despliegue: no usa vLLM, llama.cpp, Ollama ni TGI; la librería es `custom-cuda` con código propio (`generate_v4_turbo.py`).
+- Consumo energético: 0,5401 tok/J en modo Turbo sobre la GPU analizada (solo placa GPU; CPU y RAM fuera de la medida).
+- Descargas del Hub: 74.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Rendimiento WikiText-2 (590) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Dory-2.0-4B-SphereMap-v4-LUT4 | 2.721.398.112 (4B nominal) | 4 bits mixer + 8 bits emb/head + BF16 resto | 512 tokens evaluados; no disponible el maximo | PPL 15,920562; KL 0,04565827 | OpenMDW 1.1 | Hugging Face, codigo custom |
-| NVIDIA Nemotron Labs Dory2.0-4B-BF16 (base) | 4B nominal | BF16 | No disponible | PPL 15,591947; KL 0 | Segun modelo base (no disponible) | Hugging Face |
-| Dory-2.0-4B-SphereMap-v3 | 4B nominal | 4 bits mixer + 8 bits emb/head | 512 tokens evaluados | PPL 16,095822; KL 0,05541897 | OpenMDW 1.1 | Hugging Face |
-| Otras variantes de cuantizacion de 4 bits del mismo base | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No hay datos publicados en la informacion proporcionada sobre modelos comparables de terceros del mismo tamano.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Dory 2.0 4B SphereMap v4-LUT4 (este) | 2,72B (metadatos Hub) | No disponible | 0,0519 KL vs BF16; 36,9 tok/s Turbo | OpenMDW 1.1 | Hugging Face, custom-cuda |
+| nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 | 4B (según nombre) | No disponible | Profesor de referencia | Licencia NVIDIA (no detallada) | Hugging Face |
+| Dory 2.0 4B SphereMap v3 | No disponible | No disponible | PPL WikiText-2 completa 16,0958 | No disponible | No disponible |
+| bitsandbytes NF4 (control del estudio) | No disponible | No disponible | 0,0600 KL; 31,2 tok/s | No disponible | Interno del estudio |
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; no hay informacion sobre comportamiento multilingue.
-- La cuantizacion introduce divergencia respecto a BF16: KL de 0,04565827 nats por token y coincidencia top-1 del 89,45116 %, con una perplexidad de 15,920562 frente a 15,591947 del modelo original.
-- La longitud maxima de contexto no esta documentada; la evaluacion se limita a ventanas de 512 tokens con cuatro pasadas recurrentes, por lo que el comportamiento en contextos mas largos es desconocido.
-- La licencia OpenMDW 1.1 conviene revisarla con detalle antes de uso comercial; el modelo base pertenece a NVIDIA y puede imponer condiciones adicionales no resumidas aqui.
-- Requiere codigo personalizado incluido en el repositorio (`dory_lut4_v4`, kernel CUDA y Triton); no funcionara con cargadores estandar de transformers sin adaptacion.
-- La ruta acelerada solo se ha documentado para compute capability 8.6; en otras GPUs hay que usar la ruta portable, potencialmente mas lenta.
-- La telemetria energetica es provisional y no controlada (temperaturas, curva de ventilador y limites dinamicos de potencia no fijados), por lo que no debe citarse como afirmacion de eficiencia.
-- No hay evaluaciones de seguridad, sesgos ni tasas de alucinacion en benchmarks de capacidades; los riesgos tipicos de un modelo generativo pequeno en ingles aplican sin cuantificar.
-- El checkpoint no ha recibido descargas ni likes en el Hub en la fecha de la ficha, y la fecha de creacion y actualizacion es la misma (2026-12-28), lo que indica publicacion muy reciente y poca validacion comunitaria.
+- Solo soporta inglés según el campo `language`.
+- El autor marca las lecturas energéticas como "provisional uncontrolled laptop telemetry", no aptas como afirmación controlada de eficiencia; no se miden CPU ni RAM.
+- Requiere Linux, CUDA con `nvcc` y revisión manual del código Python y CUDA antes de ejecutarlo; no hay soporte para entornos sin GPU NVIDIA.
+- La paridad lossless demostrada (2.304/2.304 tokens) aplica a decodificación greedy v4; en muestreo estocástico no está verificado.
+- Con prompts de prosa original, Suffix-PLD no encuentra coincidencias y rinde igual que Turbo (36,132 frente a 36,138 tok/s).
+- Riesgo de alucinación: no se documenta en la información disponible.
+- Sesgos conocidos: no documentados.
+- Restricciones comerciales: la licencia OpenMDW 1.1 debe consultarse; el modelo base NVIDIA tiene su propia licencia no detallada en la información disponible.
+- No es un fork mantenido por NVIDIA: el autor es un usuario independiente (ahrazzle), con 0 likes y 74 descargas a la fecha.
+- Sin datos sobre longitud de contexto máxima ni de rendimiento fuera de la RTX 3080 Laptop.
+- El checkpoint más reciente se creó el 28 de diciembre de 2026; puede haber cambios sin aviso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ahrazzle/Dory-2.0-4B-SphereMap-v4-LUT4
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Mediciones incluidas en el repositorio: ./FINDINGS.md
-- Manifiesto de pesos: ./quant_manifest.json
-- Fichero de licencia del repositorio: ./LICENSE
+- [Modelo en Hugging Face](https://huggingface.co/ahrazzle/Dory-2.0-4B-SphereMap-v4-LUT4)
+- [Modelo base NVIDIA Nemotron Labs Dory 2.0 4B BF16](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16)
+- [Licencia OpenMDW 1.1](https://openmdw.ai/license/1-1/)
+- [Recibo de verificación (relativo al repo): ./verification_receipt.json](https://huggingface.co/ahrazzle/Dory-2.0-4B-SphereMap-v4-LUT4/blob/main/verification_receipt.json)
+- [Estudio de cuantización (relativo al repo): ./FINDINGS.md](https://huggingface.co/ahrazzle/Dory-2.0-4B-SphereMap-v4-LUT4/blob/main/FINDINGS.md)
+- [Licencia local (relativo al repo): ./LICENSE](https://huggingface.co/ahrazzle/Dory-2.0-4B-SphereMap-v4-LUT4/blob/main/LICENSE)

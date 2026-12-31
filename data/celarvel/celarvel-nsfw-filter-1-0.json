@@ -5,7 +5,7 @@
   "author": "Celarvel",
   "url": "https://huggingface.co/Celarvel/Celarvel-NSFW-Filter-1.0",
   "created_at": "2026-12-07T19:03:50.000Z",
-  "updated_at": "2026-12-08T06:38:58.000Z",
+  "updated_at": "2026-12-24T23:13:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "onnx",
+    "celarvel-nsfw-filter",
     "nsfw",
     "content-filter",
     "screenshots",
@@ -25,7 +26,7 @@
     "not-for-all-audiences"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

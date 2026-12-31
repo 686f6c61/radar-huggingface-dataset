@@ -5,7 +5,7 @@
   "author": "Kawlyn",
   "url": "https://huggingface.co/Kawlyn/mellum2.1-12b-a2.5b-instruct-mxfp4-mtp-loom",
   "created_at": "2026-12-25T18:07:08.000Z",
-  "updated_at": "2026-12-27T17:18:06.000Z",
+  "updated_at": "2026-12-31T01:43:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 32,
+  "downloads_30d": 36,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

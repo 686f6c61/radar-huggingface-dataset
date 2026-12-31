@@ -2,115 +2,121 @@
 
 ## Resumen
 
-`Xylolabs/multilingual-e5-large-CoreML` es un paquete Core ML en cuantizacion int8 del modelo de embeddings de frases `intfloat/multilingual-e5-large`, publicado por Xylolabs. No es un modelo generativo: su tarea es `feature-extraction` y devuelve vectores densos de 1024 dimensiones a partir de textos de hasta 512 tokens, pensados para busqueda multilingue y similitud semantica.
+multilingual-e5-large-CoreML es la conversion a Core ML del modelo de embeddings multilingues intfloat/multilingual-e5-large, publicada por Xylolabs el 27 de diciembre de 2026. Se trata de un encoder de frases basado en la arquitectura XLM-RoBERTa que transforma textos de hasta 512 tokens en vectores densos de 1.024 dimensiones, disenado para tareas de busqueda semantica y similitud entre frases en multiples idiomas.
 
-La particularidad del paquete es el objetivo de ejecucion: compilado para Apple Neural Engine en macOS 15 o posterior sobre Apple silicon. El repositorio ocupa 0,6 GB y el autor indica que el modelo necesita prefijos obligatorios (`query: ` para consultas y `passage: ` para pasajes), heredados del modelo original.
+La relevancia de esta variante concreta esta en el formato: un paquete Core ML cuantizado a int8 de 563 MB pensado para ejecutarse en la Neural Engine de los chips Apple Silicon (M4 y posteriores), lo que permite hacer recuperacion semantica local en macOS con latencias de entre 4,8 ms y 52,6 ms por texto a 512 tokens, sin depender de servidores externos ni de GPU dedicadas.
 
-Su relevancia practica es acotada pero clara: permite recuperacion semantica multilingue local en hardware Apple sin GPU dedicada, con latencias de milisegundos por texto. El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es inexistente.
+El modelo base procede de Microsoft Research y esta ampliamente contrastado en tareas de recuperacion multilingue (MIRACL, Ko-StrategyQA, SciFact). La conversion mantiene la licencia MIT y presenta perdidas de calidad despreciables frente al original en FP32 (diferencias por debajo de 0,25 puntos de nDCG@10 en todos los conjuntos evaluados).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (encoder transformer bi-direccional, base del modelo original) |
-| Parametros totales | no disponible (el paquete int8 ocupa 563 MB segun el autor; el modelo base es de clase large, ~560M segun su nomenclatura, dato no confirmado en la informacion proporcionada) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | XLM-RoBERTa (transformer encoder, tipo sentence-embedding) |
+| Parametros totales | No disponible en la ficha (el repo pesa 563 MB en int8; el original multilingual-e5-large ronda los 560M parametros, dato no confirmado en la informacion proporcionada) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | int8 (paquete Core ML) |
-| Idiomas soportados | no disponible en el repo; el modelo base `multilingual-e5-large` es multilingue |
+| Tipos de cuantizacion | int8 (package Core ML) |
+| Idiomas soportados | multilingue (los conjuntos de evaluacion incluyen coreano, ingles, japones y chino) |
 | Licencia | MIT |
-| Formato de pesos | Core ML (.mlpackage / compilado), repositorio de 0,6 GB, libreria `coreml` |
-| Dimensionalidad del embedding | 1024 |
-| Modelo base | intfloat/multilingual-e5-large (revision `3d7cfbdacd47`) |
-| Relacion con el base | quantized |
+| Formato de pesos | Core ML (.mlpackage / .mlmodelc) |
+| Dimension de embeddings | 1.024 |
+| Tamano del paquete | 563 MB |
+| Libreria | coreml |
+| Pipeline | feature-extraction |
+| Modelo base | intfloat/multilingual-e5-large |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta el entrenamiento: es una conversion a Core ML con cuantizacion int8 del checkpoint `intfloat/multilingual-e5-large`, no un modelo entrenado desde cero. El autor no detalla los datos de entrenamiento, el numero de tokens ni si el modelo base uso RLHF o DPO, ni si la cuantizacion se aplico por calibracion post-entrenamiento o por otro metodo.
+El modelo hereda la arquitectura XLM-RoBERTa del original multilingual-e5-large de Microsoft Research: un transformer encoder preentrenado de forma multilingue y afinado con el metodo E5 (EmbEddings from bidirEctional Encoder rEpresentations) para producir representaciones de frase utiles en recuperacion densa. La practica E5 exige prefijos explicitos en la entrada: `query: ` para las consultas y `passage: ` para los pasajes, tal y como hace el script `embed.py` incluido en el repositorio.
 
-La arquitectura subyacente es de tipo encoder XLM-RoBERTa, que produce encodings contextuales por token; el pooling o la normalizacion concretos aplicados para obtener el vector de 1024 dimensiones no estan descritos en la model card, aunque en la familia E5 corresponden al token `[CLS]` con normalizacion L2. El paquete expone un flujo de inferencia fijo (`query: ` / `passage: `) que reproduce el uso previsto del modelo original.
+La aportacion de Xylolabs es exclusivamente de despliegue: conversion del modelo base (commit `3d7cfbdacd47`) a Core ML con cuantizacion int8, orientada a la Apple Neural Engine. No hay datos de entrenamiento adicionales, no se ha aplicado RLHF ni DPO (es un modelo de embeddings, no generativo) y no se documentan innovaciones arquitectonicas propias. El repositorio incluye un script de inferencia (`embed.py`), utilidades para concatenar pasajes (`passages.txt`) y el volcado de embeddings (`--save vectors.npy`).
 
 ## Capacidades
 
-- Generacion de embeddings de frases de 1024 dimensiones para busqueda densa y similitud semantica.
-- Procesamiento de textos de hasta 512 tokens por entrada.
-- Recuperacion multilingue: el autor reporta evaluacion en coreano, ingles, japones y chino sobre MIRACL, ademas de Ko-StrategyQA y SciFact.
-- Clasificacion y ranking por similitud coseno (el orden de las puntuaciones es lo que importa, segun el autor).
-- Ejecucion en Neural Engine, CPU y GPU de Apple silicon, con la Neural Engine como ruta recomendada.
-- No soporta tool calling, agentes, razonamiento multi-paso, generacion de texto ni vision: el pipeline es exclusivamente `feature-extraction`.
-- No dispone de modo thinking ni de etiquetas think.
+- Generacion de embeddings densos de 1.024 dimensiones para textos de hasta 512 tokens.
+- Similitud entre frases y recuperacion semantica (bien sea con almacen de vectores en memoria o en disco).
+- Multilingue: los benchmarks publicados cubren coreano, ingles, japones y chino, coherente con el modelo XLM-RoBERTa original.
+- No genera texto, no razona, no responde preguntas y no tiene modo thinking.
+- No soporta tool calling, function calling ni comportamiento de agente.
+- No soporta vision, audio ni modalidades adicionales.
+- Requiere prefijos `query: ` y `passage: ` para un uso correcto; sin ellos la calidad de similitud se degrada.
 
 ## Casos de uso
 
-- Busqueda semantica local en aplicaciones macOS e iOS: indexar documentos del usuario y recuperar pasajes por consulta, ejecutando el encoder en Neural Engine sin salir del dispositivo.
-- RAG completamente en local sobre Apple silicon: generar embeddings de chunks de documentacion y consultar con la misma ventana de 512 tokens, sin enviar datos a servicios externos.
-- Busqueda empresarial multilingue para corpora en varios idiomas: el modelo llama a un unico encoder para consultas y pasajes, lo que simplifica despliegues con repositorios en chino, japones, coreano o ingles.
-- Deduplicacion y clustering de contenido en el cliente: calcular similitud entre textos largos divididos en chunks de 512 tokens y agrupar por distancia coseno.
-- Sistemas de recomendacion basados en texto en aplicaciones nativas: generar embeddings de titulos, descripciones y consultas de usuario y ordenar candidatos por similitud.
-- Filtrado de contenido y moderacion asistida: comparar textos contra un conjunto de referencia de casos etiquetados, usando la precision nDCG@10 medida por el autor como indicador de calidad de ranking.
-- Prototipado rapido en un portatil Apple: 4,8 ms por texto de hasta 64 tokens en Neural Engine permite iterar sobre recoleccion de datos y pruebas de recuperacion sin infraestructura.
+- Busqueda semantica local en macOS: construir un indice de embeddings de una base de documentos (por ejemplo, documentacion interna) y ejecutar consultas vectoriales en el dispositivo. La Neural Engine permite reindexar y consultar sin enviar datos a la nube y con latencias de 4,8 a 52,6 ms por texto.
+- Recuperacion aumentada (RAG) offline en Apple Silicon: procesar manuales tecnicos, wikis o notas personales para alimentar a un LLM local (Llama.cpp, Ollama) con pasajes relevantes, manteniendo todo el pipeline en el portatil.
+- Clasificacion y agrupacion de tickets o correos: vectorizar mensajes entrantes y agruparlos por similitud, o comparar contra un catalogo de respuestas, todo en local sin exponer contenido confidencial.
+- Deduplicacion y deteccion de parafrasis en corpus multilingues: comparar embeddings de documentos o anuncios para detectar duplicados traducidos o reescritos entre distintos idiomas.
+- Sistemas de recomendacion basados en texto: calcular embeddings de descripciones de productos, articulos o noticias y usarlos para calcular vecinos mas cercanos en una aplicacion nativa.
+- Soporte a asistentes y herramientas de escritorio: integrar en aplicaciones Swift/macOS de busqueda en archivos o notas mediante `MLModel` con `computeUnits = .cpuAndNeuralEngine`, aprovechando la API de Apple para bajar la latencia frente a CPU o GPU.
 
 ## Benchmarks y rendimiento
 
-Metrica del autor: nDCG@10 x 100, con intervalos de confianza al 95 %, paquete int8 ejecutado en la Neural Engine de un Apple M4.
+Los resultados publicados en la model card son de nDCG@10 (x100, mayor es mejor) con intervalos de confianza al 95%, medidos ejecutando el paquete en la Neural Engine de un Apple M4 y comparados con el original en FP32:
 
 | Conjunto de prueba | Consultas / pasajes | Original FP32 | Paquete int8 | Diferencia |
 |---|---:|---:|---:|---:|
-| MIRACL Korean | 213 / 43.293 | 66,55 | 66,44 | -0,11 [-0,69; +0,44] |
-| MIRACL English | 799 / 178.768 | 53,16 | 53,37 | +0,21 [-0,06; +0,49] |
-| MIRACL Japanese | 860 / 185.319 | 70,69 | 70,70 | +0,00 [-0,22; +0,22] |
-| MIRACL Chinese | 393 / 81.309 | 56,52 | 56,54 | +0,02 [-0,36; +0,42] |
-| Ko-StrategyQA | 592 / 9.251 | 80,35 | 80,48 | +0,13 [-0,03; +0,33] |
-| SciFact, English | 300 / 5.183 | 70,42 | 70,27 | -0,15 [-0,72; +0,39] |
+| MIRACL Korean | 213 / 43.293 | 66,55 | 66,44 | -0,11 [-0,69, +0,44] |
+| MIRACL English | 799 / 178.768 | 53,16 | 53,37 | +0,21 [-0,06, +0,49] |
+| MIRACL Japanese | 860 / 185.319 | 70,69 | 70,70 | +0,00 [-0,22, +0,22] |
+| MIRACL Chinese | 393 / 81.309 | 56,52 | 56,54 | +0,02 [-0,36, +0,42] |
+| Ko-StrategyQA | 592 / 9.251 | 80,35 | 80,48 | +0,13 [-0,03, +0,33] |
+| SciFact (ingles) | 300 / 5.183 | 70,42 | 70,27 | -0,15 [-0,72, +0,39] |
 
-El autor advierte que estas cifras de MIRACL se obtuvieron con negativos hard y una coleccion reducida de pasajes, por lo que no son comparables con resultados publicados sobre MIRACL completo.
+Nota del autor: MIRACL se ha ejecutado con el conjunto de negativos dificiles y una coleccion de pasajes reducida, por lo que los valores no son comparables con los publicados sobre MIRACL completo.
 
-Latencia por texto en Apple M4:
+Rendimiento por texto en Apple M4:
 
-| Tokens | Hasta 32 | 33-64 | 65-128 | 129-256 | 257-512 |
+| Tokens | hasta 32 | 33-64 | 65-128 | 129-256 | 257-512 |
 |---|---:|---:|---:|---:|---:|
 | Neural Engine | 4,8 ms | 4,8 ms | 6,7 ms | 19,7 ms | 52,6 ms |
 | CPU | 12,3 ms | 18,3 ms | 31,7 ms | 59,5 ms | 120,6 ms |
 | GPU | 14,4 ms | 21,4 ms | 37,5 ms | 70,8 ms | 140,1 ms |
 
+La primera ejecucion tarda unos 90 segundos porque Core ML compila el paquete; las siguientes arrancan en aproximadamente 2 segundos.
+
 ## Requisitos de hardware
 
-- Plataforma obligatoria: Apple silicon con macOS 15 o posterior para el uso recomendado en Neural Engine; como alternativa funciona en CPU y GPU del mismo hardware.
-- Espacio en disco: 0,6 GB para el repositorio (paquete de 563 MB comprimido/cuantizado).
-- No esta disenado para GPU NVIDIA, AMD ni aceleradores CUDA/ROCm; la libreria es `coreml`.
-- Inicio en frio: unos 90 segundos la primera vez tras la descarga por la compilacion del paquete; arranques posteriores, unos 2 segundos.
-- Throughput aproximado en M4: hasta 208 textos por segundo en textos de hasta 64 tokens; unos 19 textos por segundo en textos de 257-512 tokens.
-- Opciones de despliegue: Core ML con `coremltools` y `huggingface_hub`; en Swift, configurando `computeUnits` a `.cpuAndNeuralEngine`. vLLM, llama.cpp, Ollama y TGI no son aplicables a este formato.
-- Requisito de memoria: el autor indica mantener las ultimas matrices de entrada de cada ventana mientras el modelo este cargado (como hace `embed.py`), para evitar cierres durante pausas entre llamadas.
+- Exclusivo Apple Silicon con macOS 15 o superior (recomendado por el autor); no esta pensado para x86 ni para Linux.
+- Paquete Core ML int8 de 563 MB; no requiere VRAM dedicada de GPU, basta con el subsistema de memoria unificado.
+- GPU recomendada: Neural Engine del chip Apple M4 o posterior; tambien funciona sobre CPU o GPU integrada con latencias entre 2 y 3 veces mayores.
+- Despliegue: `coremltools`, `tokenizers`, `numpy` y `huggingface_hub` en Python, o `MLModel` en Swift con `computeUnits = .cpuAndNeuralEngine`.
+- Latencia: de 4,8 ms (hasta 32 tokens) a 52,6 ms (hasta 512 tokens) por texto en Neural Engine del M4.
+- Throughput: no publicado de forma agregada; a partir de la latencia por texto se puede estimar (por ejemplo, ~19 textos por segundo con textos cortos en Neural Engine).
+- No es compatible con vLLM, llama.cpp, Ollama ni TGI: el formato Core ML exige el runtime de Apple.
+- En Python, es necesario mantener las ultimas matrices de entrada mientras el modelo este cargado; si no, una pausa entre llamadas puede provocar un cierre inesperado del proceso (advertencia del autor).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Calidad (referencia) |
 |---|---|---|---|---|---|
-| Xylolabs/multilingual-e5-large-CoreML | no disponible (base: large) | 512 tokens | Core ML int8, Apple silicon | MIT | Repo con 0 descargas |
-| intfloat/multilingual-e5-large | no disponible en la informacion | 512 tokens | PyTorch (FP32), GPU/CPU | MIT | Modelo original en HF |
-| Alternativas de embeddings multilingues (BGE-M3, LaBSE, e5-small) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Xylolabs/multilingual-e5-large-CoreML | No disponible (paquete 563 MB int8) | 512 tokens | Core ML | MIT | nDCG@10 muy cercano a FP32 en los benchmarks del autor |
+| intfloat/multilingual-e5-large | ~560M (no confirmado en la ficha) | 512 tokens | safetensors, PyTorch | MIT | FP32 de referencia usado en las comparativas del autor |
+| multilingual-e5-base | no disponible | 512 tokens | safetensors, PyTorch | MIT | no disponible en la informacion |
+| BGE-m3 (BAAI) | no disponible | no disponible | safetensors, PyTorch | MIT | no disponible en la informacion |
 
-La informacion proporcionada solo permite comparar el paquete Core ML con su modelo original: misma licencia MIT, mismo contexto de 512 tokens y misma dimensionalidad de 1024, con una diferencia de nDCG@10 dentro de los intervalos de confianza del 95 % en todos los conjuntos evaluados.
+La unica comparativa cuantitativa publicada es frente al original en FP32 (ver tabla de benchmarks). Frente a modelos como BGE-m3 o multilingual-e5-base no hay datos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso restringido a Apple silicon: el modelo no es utilizable en servidores Linux con GPU NVIDIA ni en entornos de produccion no Apple.
-- Requiere los prefijos `query: ` y `passage: ` en cada texto; omitirlos degrada la calidad de recuperacion segun el autor.
-- El autor advierte de que textos no relacionados puntuan alrededor de 0,7; solo debe interpretarse el orden relativo de las puntuaciones, no umbrales absolutos.
-- Ventana de 512 tokens: los documentos mas largos deben partirse en chunks, con el coste de perdida de contexto entre fragmentos.
-- La ejecucion en Python puede cerrar el proceso si no se conservan los arrays de entrada de la ultima ventana, segun el propio autor.
-- Cuantizacion int8: las diferencias frente a FP32 son pequenas en las pruebas publicadas, pero no se han evaluado en dominios ajenos a los seis conjuntos reportados.
-- Licencia MIT, sin restriccion declarada para uso comercial.
-- Repo recien creado (27 de diciembre de 2026), con 0 descargas y 0 likes: sin uso comunitario documentado ni validacion independiente.
-- La model card del autor es la unica fuente tecnica; no hay paper, informacion de entrenamiento ni evaluacion de sesgos.
+- Riesgo de alucinacion no aplicable en sentido estricto (no genera texto), pero si hay riesgo de recuperacion incorrecta: los embeddings pueden puntuar alto para textos semanticamente parecidos pero no relevantes.
+- Con textos no relacionados las puntuaciones rondan 0,7, como en el original; solo el orden relativo de las similitudes es interpretable.
+- La ventana de contexto se limita a 512 tokens; los pasajes mas largos deben trocearse.
+- Los resultados de benchmarks publicados son internos del autor, en condiciones controladas y con colecciones reducidas; no son directamente comparables con cifras publicadas de MIRACL completo.
+- Restriccion de plataforma critica: solo funciona en macOS 15+ con Apple Silicon. En Linux o Windows no hay forma de ejecutar el paquete sin volver al modelo base.
+- Advertencia tecnica de estabilidad en Python: hay que retener las matrices de entrada del ultimo ventana mientras el modelo este cargado; de lo contrario el proceso puede terminar abruptamente.
+- Dependencia del tokenizador original de XLM-RoBERTa y del prefijo obligatorio (`query: ` / `passage: `); usarlo mal degrada la calidad sin avisar.
+- Licencia MIT heredada, sin restricciones de uso comercial explicitas, pero debe respetarse la NOTICE del repositorio (no inspeccionada en esta ficha).
+- Sin soporte de tool calling, agentes ni razonamiento; no sirve para tareas generativas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/multilingual-e5-large-CoreML
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-large
-- Script de ejemplo: https://huggingface.co/Xylolabs/multilingual-e5-large-CoreML/blob/main/embed.py
-- Benchmarks del autor: https://huggingface.co/Xylolabs/multilingual-e5-large-CoreML/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/Xylolabs/multilingual-e5-large-CoreML/blob/main/LICENSE
-- Aviso legal: https://huggingface.co/Xylolabs/multilingual-e5-large-CoreML/blob/main/NOTICE
-- Organizacion del autor en GitHub: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/multilingual-e5-large-coreml/
+- Repositorio Xylolabs (imagenes/logotipo referenciadas en el README): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Paper E5 (referencia general): no disponible en la informacion proporcionada
+- Script de inferencia: `embed.py` incluido en el repositorio
+- Benchmarks detallados: `BENCHMARKS.md` incluido en el repositorio
+- Licencia y avisos: `LICENSE` y `NOTICE` incluidos en el repositorio

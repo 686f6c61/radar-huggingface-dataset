@@ -1,98 +1,96 @@
 # ambuj1/medical-paper-sorter-0.6b-frugl
 
 ## Resumen
+Medical paper sorter 0.6b frugl es un ajuste fino (LoRA fusionado) del modelo Qwen/Qwen3-0.6B orientado a la clasificación de articulos biomedicos en cinco tipos de estudio: ensayo aleatorizado, revision sistematica, caso clinico, estudio observacional y revision. El modelo clasifica titulo y resumen de un articulo (PubMed) y devuelve una etiqueta, con 596.049.920 parametros totales y una ventana de contexto heredada de Qwen3-0.6B (longitud exacta no disponible en la informacion proporcionada).
 
-medical-paper-sorter-0.6b-frugl es un ajuste fino (finetune) del modelo Qwen/Qwen3-0.6B, publicado por el usuario ambuj1 en Hugging Face bajo licencia Apache 2.0. Su proposito es clasificar articulos biomedicos a partir de titulo y resumen en una de cinco categorias de diseno de estudio: ensayo aleatorizado, revision sistematica, caso clinico, estudio observacional o revision. El problema que resuelve es el cribado (screening) inicial de literatura para revisiones sistematicas, una tarea repetitiva y costosa que tradicionalmente requiere revision manual o modelos de gran tamano.
+El modelo esta disenado para ejecutarse en local: se publica tambien en GGUF f16 y una variante de 4 bits de 341 MB para navegador, de forma que el texto no salga del equipo del usuario. Su autor reporta una exactitud de 473/500 (94,6%) sobre una muestra de 2019 frente a 221/500 (44,2%) de Qwen3-0.6B sin ajustar con el mismo prompt.
 
-El modelo tiene 596.049.920 parametros (0,6 mil millones) y se distribuye en formato safetensors y GGUF (una cuantizacion de 4 bits de 341 MB y un fichero f16 de 1,2 GB segun la model card). Segun el autor, acierta 473 de 500 articulos de PubMed de 2019 (94,6%), la misma cifra que Claude Opus con un prompt equivalente, frente a 221 de 500 (44,2%) del Qwen3-0.6B sin ajustar. Es relevante porque demuestra que un ajuste fino con LoRA de rango 16 sobre una GPU T4 gratuita de Kaggle puede igualar a un modelo frontera en una tarea de clasificacion acotada, ejecutandose en local sin coste por llamada y sin enviar datos a terceros.
+Es relevante ahora porque muestra un caso de uso muy acotado (screening de cribado en revisiones sistematicas) donde un modelo de 0,6B ajustado con LoRA en una sola GPU T4 gratuita iguala el resultado que se atribuye a un modelo propietario grande, con coste cero por llamada y sin salida de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-0.6B, ajuste fino con LoRA de rango 16 fusionado en los pesos) |
+| Arquitectura | Qwen3-0.6B (transformer decoder-only, base del ajuste fino) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF en f16 (1,2 GB) y cuantizacion de 4 bits (341 MB) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada de Qwen/Qwen3-0.6B) |
+| Tipos de cuantizacion | pesos safetensors en el repo; GGUF f16 en el repositorio; una variante de 4 bits (341 MB) para el espacio demo |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
+Se trata de un ajuste fino supervisado de Qwen/Qwen3-0.6B mediante LoRA de rango 16, integrada en los pesos finales. El entrenamiento se realizo en 474 pasos, con una duracion de 3 horas y 11 minutos, sobre una unica GPU Kaggle T4 usando frugl 0.5.10. No se informa de RLHF, DPO ni de una fase adicional de alineamiento. Tampoco se detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset mas alla de los articulos citados.
 
-El modelo parte de Qwen/Qwen3-0.6B, un transformer denso de 0,6 mil millones de parametros. El ajuste se realizo con LoRA de rango 16 durante 474 pasos, en 3 horas y 11 minutos sobre una unica GPU T4 gratuita de Kaggle usando frugl 0.5.10; la actualizacion LoRA se fusiono en los pesos finales, de modo que el artefacto publicado es un modelo denso estandar de 0,6B compatible con transformers. No se indica si hubo RLHF, DPO u otra fase de alineamiento posterior.
-
-Los datos de entrenamiento son 5.051 articulos de PubMed publicados entre 2014 y 2017, etiquetados con el tipo de publicacion oficial de PubMed y sin respuestas generadas por otro modelo de IA. El conjunto de prueba son 500 articulos de 2019 (100 por cada una de las cinco categorias), en ingles, indexados manualmente y con una unica etiqueta de tipo de estudio; el autor indica que ningun articulo de prueba comparte mas del 60% de sus palabras con uno de entrenamiento. Los titulos y resumenes se obtuvieron via la API publica de NCBI y no se incluyen en el repositorio.
+Los datos de entrenamiento son 5.051 articulos de PubMed publicados entre 2014 y 2017, etiquetados segun el publication type oficial de PubMed. Segun la model card, no se usaron respuestas de otro sistema de IA. La tarea es de clasificacion de cinco clases generada como texto; el conjunto de test consta de 500 articulos de 2019 (100 por clase), en ingles, indexados manualmente, con exactamente una de las cinco categorias y sin solapamiento de mas del 60% de palabras con el conjunto de entrenamiento.
 
 ## Capacidades
-
 - Clasificacion de articulos biomedicos en cinco categorias: randomized trial, systematic review, case report, observational study y review.
-- Generacion de texto conversacional compatible con la API de chat de transformers y con la interfaz OpenAI mediante `frugl serve`.
-- Procesamiento por lotes de ficheros con un articulo por linea.
-- Ejecucion local sin conexion y sin coste por llamada.
-- Cuantizacion a 4 bits para inferencia en navegador y en portatiles.
-- Reentrenamiento por parte del usuario con datos propios en CSV (columnas `text` y `label`) usando la herramienta frugl.
-- No dispone de tool calling, capacidades de agente, vision ni audio documentadas.
+- Generacion de texto y clasificacion cero/few-shot, con un prompt de sistema que define las etiquetas.
+- Respuesta deterministica en el ejemplo de la model card usando temperatura 0.
+- Ejecucion local en portatil, MacBook Air (GPU), Linux y en navegador mediante la demo.
+- Compatibilidad con la API de OpenAI a traves de `frugl serve`.
+- Ejecucion directa con `transformers` (pipeline de text-generation) y con Ollama a partir del Modelfile y del GGUF f16.
+- Multilingue: solo ingles; no hay otras lenguas declaradas.
+- Tool calling, agentes, vision y audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Cribado inicial de revisiones sistematicas: el investigador pasa lotes de titulos y resumenes obtenidos de PubMed y filtra automaticamente los ensayos aleatorizados y las revisiones sistematicas, reduciendo el volumen que debe revisar manualmente antes de la doble lectura.
-- Automatizacion de bibliotecas vivas: un script recoge periodicamente articulos nuevos de una consulta PubMed y clasifica cada uno para decidir si entra en la revision; la ejecucion local evita costes por token y problemas de privacidad.
-- Priorizacion en unidades de documentacion clinica: clasificar resumenes de estudios que llegan a un servicio de biblioteca hospitalaria para orientarlos a ensayos, casos o revisiones sin intervencion humana inicial.
-- Formacion y docencia en metodologia de investigacion: demostrar en el aula como un modelo de 0,6B entrenado en pocas horas diferencia disenos de estudio a partir de un resumen.
-- Integracion en pipelines de datos cientificos: etiquetar articulos que alimentan un indice interno o un almacen de conocimiento, usando el GGUF f16 con Ollama o el formato safetensors con transformers.
-- Prueba de concepto de ajuste fino reproducible: el autor documenta el flujo completo (CSV de entrenamiento, entrenamiento, evaluacion) para replicar el metodo con otras etiquetas o dominios.
-- Clasificacion en entornos de recursos limitados: el fichero de 4 bits (341 MB) permite ejecutar el modelo en un navegador o en un portatil sin GPU dedicada, con 0,27 segundos por articulo en la GPU de un MacBook Air segun la model card.
+- Cribado inicial en revisiones sistematicas: dado un lote de titulos y resumenes, el modelo devuelve una etiqueta por articulo en segundos, lo que permite priorizar lecturas; la model card cita 473/500 correctos y 0,27 s por articulo en la GPU de un MacBook Air y 0,6 s o menos para la mitad de los articulos en la demo 4 bits en navegador.
+- Filtrado de estudios aleatorizados en medicina basada en la evidencia: se puede aplicar el prompt de sistema con las cinco etiquetas y usar la salida para separar ensayos clínicos del resto antes de la extraccion de datos.
+- Clasificacion en bucle con `frugl chat` y un archivo con un articulo por linea, para procesar listas grandes sin enviar los textos a servicios externos.
+- Integracion en un servicio local con API compatible con OpenAI (`frugl serve`) que otros pipelines clínicos internos pueden consumir con el mismo esquema de llamadas que usan contra OpenAI.
+- Procesamiento offline de contenido sensible o con derechos de autor restringidos: la demo y ejecucion local evitan la salida del texto, algo relevante con resumenes de articulos de editoriales.
+- Entrenamiento de clasificadores de otros dominios a partir del mismo flujo: la model card incluye el comando `frugl new papers.csv --job labels --text text --label label --model Qwen/Qwen3-0.6B -o my-sorter` para reproducir el ajuste con un CSV de textos y etiquetas.
+- Investigacion sobre ajustes finos de bajo coste: sirve como referencia reproducible de LoRA rango 16 en 474 pasos sobre una T4 de Kaggle.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion (500 articulos PubMed 2019) | Aciertos | Porcentaje |
-|---|---|---|
-| medical-paper-sorter-0.6b-frugl | 473 / 500 | 94,6% |
-| Claude Opus (con prompt explicativo) | 473 / 500 | 94,6% |
-| Qwen3-0.6B sin ajuste (mismo prompt) | 221 / 500 | 44,2% |
-| Busqueda por palabras clave como "randomized" | 418 / 500 | 83,6% |
-| medical-paper-sorter 4 bits (navegador) | 474 / 500 | 94,8% |
+| Modelo | Exactitud en 500 articulos de PubMed (2019) |
+|---|---|
+| Medical paper sorter 0.6b frugl | 473/500 (94,6%) |
+| Claude Opus 5.5 (con prompt que explica cada tipo) | 473/500 (94,6%) |
+| Qwen3-0.6B sin entrenar (mismo prompt) | 221/500 (44,2%) |
+| Mdodelo 4 bits de la demo (341 MB, en Chrome) | 474/500 |
 
-No se han publicado resultados en MMLU, HumanEval, GSM8K ni en benchmarks generales; el unico dato de rendimiento disponible es la evaluacion especifica descrita. El autor advierte que no existe clase "otra categoria": un articulo de un sexto tipo recibe igualmente una de las cinco etiquetas.
+Datos adicionales de la model card:
+
+| Sistema | Aciertos |
+|---|---|
+| Busqueda por palabras como "randomized" | 418/500 |
 
 ## Requisitos de hardware
-
-- Inferencia en CPU: viable con el GGUF f16 (1,2 GB) o el fichero de 4 bits (341 MB); el autor indica una mejora de unas siete veces en velocidad en Linux tras instalar libopenblas.
-- Inferencia en GPU: el autor reporta 0,27 segundos por articulo en la GPU de un MacBook Air con frugl.
-- Cabe en cualquier GPU de consumo e incluso en CPU; no se requiere A100, H100 ni RTX 4090.
-- Despliegue: transformers (pipeline de text-generation), frugl (`frugl chat`, `frugl serve` con API compatible con OpenAI), Ollama (via Modelfile y GGUF f16) y text-generation-inference segun las etiquetas del repositorio.
-- Tamano del repositorio: 2,7 GB (incluye pesos safetensors y GGUF).
-- Latencia en navegador con el modelo de 4 bits: la mitad de los articulos en 0,6 segundos o menos en Chrome sobre un MacBook Air.
-- Throughput y VRAM exactos no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 596 millones de parametros, el modelo en f16 ocupa en torno a 1,2 GB en disco y la variante de 4 bits publicada en la demo ocupa 341 MB.
+- GPU recomendadas: la model card reporta pruebas en una GPU de MacBook Air (0,27 s por articulo) y en Chrome sobre un MacBook Air (la mitad de los articulos en 0,6 s o menos). Se cita una Kaggle T4 para el entrenamiento. No se enumeran A100, H100 ni RTX 4090.
+- GPU de consumo: si, cabe en el hardware de un portatil y en la GPU de un MacBook Air; no hay datos detallados de RTX.
+- Opciones de despliegue: `transformers` (pipeline), `frugl chat`, `frugl serve` (API compatible con OpenAI), Ollama mediante el Modelfile y el GGUF f16, y el espacio de Hugging Face en navegador. En Linux se recomienda `sudo apt install libopenblas-dev` para acelerar aproximadamente 7 veces.
+- Latencia y throughput: 0,27 s por articulo en MacBook Air (GPU), 0,6 s o menos para la mediana de articulos en la demo de navegador; no se reportan cifras de throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en tarea | Licencia | Disponibilidad |
+| Modelo | Tipo / tarea | Parametros | Contexto | Rendimiento reportado | Licencia |
 |---|---|---|---|---|---|
-| medical-paper-sorter-0.6b-frugl | 0,6B | no disponible | 473/500 (94,6%) | Apache 2.0 | Hugging Face, GGUF, Ollama, frugl |
-| Claude Opus | no disponible | no disponible | 473/500 (94,6%) | propietaria | API comercial |
-| Qwen3-0.6B (base) | 0,6B | no disponible | 221/500 (44,2%) | Apache 2.0 | Hugging Face |
+| ambuj1/medical-paper-sorter-0.6b-frugl | Clasificacion de articulos biomedicos | 596 M | no disponible | 473/500 (94,6%) | apache-2.0 |
+| Qwen/Qwen3-0.6B | Base generalista | ~0,6 B | no disponible | 221/500 (44,2%) en la misma tarea | apache-2.0 |
+| Claude Opus 5.5 | Modelo propietario cerrado | no disponible | no disponible | 473/500 (94,6%) en la misma tarea | comercial |
 
-No se ha encontrado en la informacion disponible una comparativa con otros clasificadores biomedicales especificos.
+Respecto al ajuste de tarea, la model card se compara con una busqueda por palabras ("randomized"), que acierta 418/500; no se citan clasificadores especificos de otros proveedores.
 
 ## Limitaciones y advertencias
-
-- Solo procesa texto en ingles; no hay soporte multilingue documentado.
-- Entrenado en articulos de PubMed de 2014-2017 y evaluado en 2019: puede degradarse con terminologia o tipos de publicacion mas recientes.
-- No dispone de clase de rechazo: cualquier entrada se asigna a una de las cinco categorias, incluidas entradas que no son articulos o son de otro diseno.
-- No juzga la calidad metodologica del estudio ni constituye consejo medico; el autor lo advierte de forma explicita.
-- Riesgo de alucinacion en el sentido de errores de clasificacion, no en respuestas inventadas: es una tarea cerrada de etiquetado.
-- La licencia Apache 2.0 permite uso comercial y modificacion, con atribucion; los articulos de entrenamiento pertenecen a sus editores y no se redistribuyen en el repositorio.
-- El rendimiento reportado se obtuvo con un prompt de sistema que enumera las cinco etiquetas; sin ese prompt o con otra formulacion el acierto puede variar.
-- El autor indica que la evaluacion se realizo con una unica consulta por articulo y temperatura 0; no hay validacion cruzada ni intervalos de confianza publicados.
-- Sin resultados de benchmarks generales, no se recomienda como modelo de proposito general.
+- No es una herramienta de evaluacion de calidad de estudios y no constituye consejo medico; la model card lo indica de forma explicita.
+- Los datos de entrenamiento cubren articulos de 2014 a 2017, por lo que el modelo puede degradarse con cambios posteriores en la taxonomia de PubMed o con publicaciones recientes (no se informa de evaluacion fuera de 2019).
+- Solo soporta ingles; los articulos en otros idiomas estan fuera del alcance declarado.
+- Si un articulo pertenece a una sexta categoria distinta de las cinco, el modelo igualmente devolvera una de las cinco etiquetas.
+- El modelo no distingue solapamiento de palabras por encima del 60% solo en test; en uso real puede confundir tipos poco frecuentes; no se reportan metricas por clase.
+- El conjunto de entrenamiento y test proviene de PubMed y presenta sesgos propios de la base de datos (cobertura, indexacion manual, sesgo editorial de las revistas incluidas).
+- Licencia apache-2.0, igual que la base, lo que permite uso comercial, pero los abstracts y titulos usados durante el entrenamiento pertenecen a sus editoriales y no se redistribuyen en el repositorio.
+- En Linux, sin `libopenblas-dev` la velocidad cae aproximadamente 7 veces respecto a la configuracion recomendada.
+- No se publican datos de cuantizaciones distintas de GGUF f16 y la variante de 4 bits de la demo, ni pruebas con modelos MoE/tool calling.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/ambuj1/medical-paper-sorter-0.6b-frugl
+- Hugging Face: https://huggingface.co/ambuj1/medical-paper-sorter-0.6b-frugl
 - Demo en navegador: https://huggingface.co/spaces/ambuj1/medical-paper-sorter
-- Herramienta frugl: https://github.com/ambujone/frugl
-- Tool foster: https://ollama.com/download
+- Frugl (herramienta de entrenamiento e inferencia): https://github.com/ambujone/frugl
 - Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Ollama: https://ollama.com/download
+- Modelfile y GGUF en el repositorio: https://huggingface.co/ambuj1/medical-paper-sorter-0.6b-frugl/resolve/main/Modelfile y https://huggingface.co/ambuj1/medical-paper-sorter-0.6b-frugl/resolve/main/medical-paper-sorter-0.6b-f16.gguf

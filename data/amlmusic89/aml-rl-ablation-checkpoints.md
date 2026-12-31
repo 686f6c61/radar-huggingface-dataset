@@ -1,126 +1,94 @@
 # AmlMusic89/aml-rl-ablation-checkpoints
 
 ## Resumen
-AML RL ablation checkpoints es un adaptador LoRA de rango 16 sobre el decodificador de facebook/musicgen-melody, orientado a transferencia de estilo musical condicionada por melodia. Lo publica el usuario AmlMusic89 en Hugging Face con licencia MIT y lo etiqueta como audio-to-audio, con soporte solo para ingles. El adaptador toma un fragmento de piano como fuente y un prompt textual que describe la instrumentacion y el estilo, y busca conservar la secuencia de clases de altura del original mientras cambia la textura y timbrica.
 
-El interes tecnico esta en la condicion de entrada: no solo texto, sino tambien una condicion de croma que se inyecta en el decodificador, con resultados medidos sobre 16 pares de rendiciones. Frente a la linea base preentrenada, la similitud coseno de croma sube de 0,8276 a 0,8559 y el margen objetivo de CLAP lo hace de 0,2248 a 0,2425, con mejoras en jazz, orquesta y synthwave y caida en lo-fi hip hop. Es una evaluacion pequena (cuatro fragmentos de piano de 10 segundos, CFG 3, semilla 42), no un benchmark general.
+`AmlMusic89/aml-rl-ablation-checkpoints` es un conjunto de adaptadores LoRA (rango 16) sobre el decodificador de `facebook/musicgen-melody`, desarrollado por el usuario AmlMusic89, orientado a la transferencia de estilo musical y a la generación de covers instrumentales y acompañamientos. El modelo no parte de cero: reutiliza el checkpoint base de MusicGen-Melody y añade dos tipos de checkpoint (`instrumental_cover` y `accompaniment`) junto con una proyección aprendida que mapea las 12 clases de altura (chroma) del audio de referencia al espacio de condicionamiento del modelo.
 
-Los pesos del repositorio ocupan 1,2 GB y los checkpoints son adaptadores PEFT en safetensors; se necesita facebook/musicgen-melody como modelo base y laion/clap-htsat-unfused para evaluar la adherencia al prompt.
+La propuesta técnica combina un LoRA rank-16 en `model.decoder` con un tensor `audio_enc_to_dec_proj.pt` que sustituye a la proyección original. Los checkpoints permiten, por un lado, reinterpretar una melodía cantada o un extracto instrumental con un instrumento concreto; por otro, generar una base instrumental alineada con una voz existente, dejando la mezcla final al usuario tras separar stems y ajustar la rejilla de tempo.
+
+Su relevancia es acotada pero concreta: el repo pertenece a una ablación de RL sobre adaptadores de estilo musical, tiene 0 descargas y 1 like en el momento de la consulta, y la documentación describe un pipeline reproducible en CUDA con versiones fijadas de PyTorch, Transformers y PEFT. Es un artefacto experimental más que un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA de rango 16 aplicado al decodificador de MusicGen-Melody (transformer autoregresivo de audio sobre codigos EnCodec con condicionamiento por croma) |
-| Parametros totales | no disponible (adaptador LoRA; los parametros del modelo base no se detallan) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (los fragmentos evaluados son de 10 segundos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
+| Arquitectura | LoRA (rank 16) sobre el decodificador de MusicGen-Melody, más proyección de chroma aprendida (`audio_enc_to_dec_proj`) |
+| Parametros totales | No disponible (adaptadores LoRA; el modelo base `facebook/musicgen-melody` ronda 1.500 M, cifra no confirmada en la información proporcionada) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la generación se controla con `max_new_tokens` y la duración del audio de referencia; el ejemplo usa 10 s) |
+| Tipos de cuantizacion | No disponible (el ejemplo carga en `torch.float16`; no se documentan GGUF ni int8/int4) |
+| Idiomas soportados | `en` (etiqueta de la model card); el condicionamiento melódico es independiente del idioma |
 | Licencia | MIT |
-| Formato de pesos | safetensors (PEFT) |
-| Modelo base | facebook/musicgen-melody |
-| Libreria | peft |
-| Pipeline | audio-to-audio |
-| Tamano del repositorio | 1,2 GB |
-| Fecha de creacion / actualizacion | 2026-12-23 / 2026-12-27 |
+| Formato de pesos | `safetensors` (adaptador LoRA) y `.pt` (proyección `audio_enc_to_dec_proj.pt`) |
 
 ## Arquitectura y entrenamiento
-El modelo es un adaptador de bajo rango (LoRA, rango 16) que se aplica exclusivamente a model.decoder dentro de facebook/musicgen-melody. MusicGen-Melody genera audio de forma autoregresiva sobre tokens de EnCodec; aqui el decodificador recibe dos condiciones: la transcripcion textual de la instrumentacion y estilo objetivo, y una secuencia de croma extraida de la melodia fuente. Segun la model card, el cargador preserva ambas condiciones en el primer paso de decodificacion y el adaptador puede fusionarse (merge=True) antes de inferencia.
 
-El entrenamiento es supervisado sobre un corpus curado de 2.880 clips, con estadisticas de seleccion y rechazo por particion publicadas en data/curated_corpus_stats.json. La evaluacion compara cuatro estilos objetivo (jazz trio, orquesta clasica, synthwave de los 80 y lo-fi hip hop) sobre cuatro extractos de piano de 10 segundos de EMOPIA y MAESTRO, con CFG 3 y semilla 42. La metrica principal de fidelidad melodica es el coseno de croma a retardo cero, y la de adherencia al estilo es el margen CLAP (coseno del prompt objetivo menos la media de los otros tres estilos). No se informa de RLHF, DPO ni de decodificacion especulativa.
+El modelo es un adaptador PEFT de tipo LoRA con rango 16 aplicado sobre el decodificador de `facebook/musicgen-melody`. Se distribuye en dos checkpoints con usos diferenciados: `instrumental_cover`, pensado para reinterpretar una melodía cantada o un fragmento instrumental con un instrumento concreto, y `accompaniment`, pensado para generar una base instrumental que acompañe a una interpretación vocal existente. Ambos comparten la misma proyección aprendida que traduce las 12 clases de altura del audio de referencia (chroma) al espacio de condicionamiento de MusicGen.
+
+El pipeline de preparación del condicionamiento está descrito en la model card: para mezclas densas se separan voz y acompañamiento (con BS-RoFormer), se estima el tono vocal con pYIN y se resintetiza una guía de pitch; en tramas con voz se combinan la guía y el chroma armónico del acompañamiento con pesos 0,75/0,25, y en el resto se usa solo el chroma armónico. El resultado es un tensor one-hot de forma `[batch, frames, 12]` que reemplaza a `inputs["input_features"]`. Para fuentes instrumentales se emplea únicamente el chroma armónico. La alineación de tempo puede hacerse con Beat This! y el ranking opcional de tomas con LAION CLAP. El nombre del repo indica que se trata de una ablación de RL, pero la información disponible no detalla el algoritmo de refuerzo, la función de recompensa ni el volumen de datos de entrenamiento.
 
 ## Capacidades
-- Generacion audio-to-audio: transforma un extracto de piano en un arreglo nuevo según un prompt textual de estilo e instrumentacion.
-- Condicionamiento por croma: inyecta las clases de altura de la fuente para conservar la melodia, con mejora medida de 0,8144 frente a 0,4480 en coseno de croma al activar la condicion (solo texto frente a texto y croma).
-- Control de estilo por prompt en texto (jazz, orquesta clasica, synthwave, lo-fi hip hop).
-- Trabajo como adaptador PEFT fusionable sobre el decodificador del modelo base.
-- Evaluacion reproducible offline: scripts para regenerar informes HTML con audios y espectrogramas sin descargar modelos.
-- No soporta tool calling, function calling, agentes ni vision.
-- Soporte multilingue limitado al ingles en los prompts.
+
+- Generación y transferencia de estilo musical en modo audio-to-audio, condicionada por la melodía o armonía del audio de referencia.
+- Producción de covers instrumentales: sustitución del timbre o instrumentación manteniendo la línea melódica de la fuente.
+- Generación de acompañamiento instrumental a partir de una voz o de una mezcla, con control de estilo y tempo mediante prompt de texto.
+- Condicionamiento melódico explícito mediante chroma one-hot de 12 clases y proyección aprendida hacia el decodificador.
+- Control por prompt textual en inglés (instrumentación, tempo, estilo, ausencia de voces).
+- Integración con herramientas externas de preprocesado: separación de stems (BS-RoFormer), estimación de pitch (pYIN), beat tracking (Beat This!) y ranking de estilo (LAION CLAP).
+- Generación por bloques con `torch.manual_seed` y `do_sample=True`, con `guidance_scale` configurable (3,0 en el ejemplo).
+- No se documentan capacidades de visión, audio-to-text, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
-- Reorquestacion de ideas melodicas: un compositor parte de una melodia de piano y obtiene una version para trio de jazz o para orquesta clasica manteniendo las clases de altura, apoyandose en la condicion de croma y en los 16 pares evaluados.
-- Generacion de variaciones de estilo para bibliotecas de produccion musical: se procesan extractos de piano en lote con distintos prompts para obtener demos de synthwave o lo-fi antes de una sesion de grabacion.
-- Prototipado de bandas sonoras: dado un tema de piano, se producen versiones con paleta orquestal para presentar a direccion o clientes, usando el margen CLAP como filtro automatico de adherencia al estilo.
-- Investigacion en condicionamiento musical: reutilizar el adaptador y el pipeline de metricas (coseno de croma, acuerdo de clases de altura, margen CLAP) para estudiar el compromiso entre fidelidad melodica y control de estilo.
-- Aumento de datos para entrenamiento musical: generar rendiciones con la misma melodia y estilos distintos como pares aumentados, controlando la tasa de recorte (clipping) que sube de 0,0045 % a 0,0206 %.
-- Demos interactivas de escucha comparativa: desplegar los bundles HTML ya generados para revisiones A/B entre linea base y LoRA en el mismo instante temporal.
-- Herramienta educativa de arreglos: mostrar como un mismo contorno melodico cambia de timbrica y armonizacion al variar el prompt, con mediciones objetivas adjuntas.
+
+- **Covers instrumentales de canciones cantadas**: usar el checkpoint `instrumental_cover` con un extracto de 2-10 s de la voz aislada (vía BS-RoFormer) para generar una versión con piano, trío de jazz u otra instrumentación definida en el prompt.
+- **Creación de bases instrumentales para vocalistas**: con el checkpoint `accompaniment`, generar un backing track al tempo de la grabación original y mezclarlo con la voz aislada tras alinear la rejilla de tempo.
+- **Prototipado rápido de arreglos**: reordenar un extracto instrumental existente pidiendo un estilo distinto (por ejemplo, jazz trío o swing) sin volver a grabar.
+- **Producción musical asistida por código**: integrar el script de la model card en un pipeline Python sobre CUDA que reciba una referencia WAV y devuelva una toma en un formato reproducible con versiones fijadas de torch 2.10, torchaudio 2.10, transformers 4.57.1 y peft 0.22.
+- **Investigación en transferencia de estilo musical**: usar los dos checkpoints como punto de comparación en experimentos de ablación sobre adaptadores LoRA en decodificadores de audio, documentando el efecto de la proyección de chroma.
+- **Evaluación de tomas con ranking automático**: combinar la generación con LAION CLAP para puntuar varias tomas por similitud de estilo con la descripción textual.
+- **Generación de librerías de acompañamiento para karaoke o ensayo**: producir bases instrumentales sin melodía líder alineadas con una interpretación vocal previa.
 
 ## Benchmarks y rendimiento
-Mediciones de la model card sobre 16 rendiciones pareadas (cuatro fuentes de piano, cuatro estilos, CFG 3, semilla 42). Diferencia = media LoRA Fine-Tuned menos media de la linea base preentrenada; los puntos porcentuales se indican como pp.
 
-| Metrica | Linea base preentrenada | LoRA fine-tuned | Diferencia |
-|---|---:|---:|---:|
-| Coseno de croma | 0,8276 | 0,8559 | +0,0282 |
-| Coseno de croma en mejor retardo | 0,8734 | 0,8834 | +0,0100 |
-| Acuerdo de clases de altura | 72,8 % | 77,0 % | +4,2 pp |
-| Coseno objetivo CLAP | 0,5153 | 0,5301 | +0,0148 |
-| Margen CLAP | 0,2248 | 0,2425 | +0,0177 |
-| Precision top-1 CLAP | 50,0 % | 62,5 % | +12,5 pp |
-| Ratio de energia armonica | 0,8668 | 0,9039 | +0,0370 |
-| Planitud espectral | 0,00521 | 0,00616 | +0,00094 |
-| Tasa de recorte | 0,0045 % | 0,0206 % | +0,0161 pp |
-
-Ablacion de la linea base preentrenada (8 clips, jazz trio y synthwave):
-
-| Linea base | Clips | Coseno de croma | Acuerdo de clases de altura | Coseno objetivo CLAP | Margen CLAP |
-|---|---:|---:|---:|---:|---:|
-| Solo texto | 8 | 0,4480 | 8,7 % | 0,4536 | 0,1317 |
-| Texto y croma | 8 | 0,8144 | 72,2 % | 0,4452 | 0,1136 |
-
-Desglose por estilo objetivo:
-
-| Estilo objetivo | Delta coseno de croma | Delta margen CLAP | Top-1 correctos sobre cuatro |
-|---|---:|---:|---:|
-| Jazz trio | +0,0363 | +0,0578 | 0 -> 0 |
-| Orquesta clasica | +0,0323 | +0,0233 | 4 -> 4 |
-| Synthwave de 1980 | +0,0204 | +0,0135 | 0 -> 2 |
-| Lo-fi hip hop | +0,0239 | -0,0239 | 4 -> 4 |
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia no publicada por el autor, el repositorio pesa 1,2 GB y el adaptador se aplica sobre el decodificador de MusicGen-Melody, cuyo consumo real depende del modelo base y del dtype (float16 en CUDA o float32 en CPU segun el ejemplo de carga).
-- GPU recomendadas: no disponible. El codigo de ejemplo selecciona cuda si esta disponible y usa float16; en CPU usa float32.
-- Cabe en GPU de consumo: no disponible de forma explicita. Con adaptador fusionado en el decodificador y modelo base en float16, es esperable que quepa en tarjetas de consumo con 16-24 GB, pero el autor no lo documenta.
-- Despliegue: carga en Python mediante los modulos melody_style_transfer.codec y melody_style_transfer.modeling, con adaptador PEFT (load_decoder_lora, merge=True). No se mencionan vLLM, llama.cpp, Ollama ni TGI; el pipeline de audio-to-audio requiere MusicGen y, para evaluar, CLAP (laion/clap-htsat-unfused) colocados en rutas locales models/facebook__musicgen-melody y models/laion__clap-htsat-unfused.
-- Latencia y throughput: no disponible.
-- Requisitos adicionales: Python 3.10 o superior, instalacion editable con pip install -e '.[test]', y los pesos del modelo base como prerrequisito separado.
+
+- VRAM estimada: no disponible de forma explícita; el ejemplo carga el modelo base en `torch.float16` sobre CUDA y genera 10 s de audio, por lo que se requiere una GPU con memoria suficiente para MusicGen-Melody en fp16 (el repo ocupa 1,2 GB en disco).
+- GPU recomendadas: no disponibles en la documentación; el quickstart asume CUDA, sin especificar modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada.
+- Opciones de despliegue: el único flujo documentado es Python con `transformers` (`MusicgenMelodyForConditionalGeneration`), `peft` (`PeftModel`), `librosa` y `soundfile`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el ejemplo usa `use_cache=False` y `max_new_tokens=frames + num_codebooks - 1` con `frames=(len(audio)+639)//640`.
 
 ## Comparativa con modelos similares
-No se han proporcionado datos de otros modelos en la informacion disponible. Las alternativas naturales de la misma categoria (transferencia de estilo musical condicionada por texto o melodia) no tienen cifras comparables en esta ficha. La unica comparacion interna es la linea base facebook/musicgen-melody preentrenada, resumida a continuacion:
 
-| Modelo | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / duracion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| facebook/musicgen-melody | Modelo base de generacion musical condicionada por melodia | no disponible | Coseno de croma 0,8276 con croma; 0,4480 solo texto | no disponible en esta ficha | Hugging Face |
-| AML RL ablation checkpoints (este adaptador) | LoRA rango 16 sobre el decodificador | no disponible | Coseno de croma 0,8559; margen CLAP 0,2425 | MIT | Hugging Face, 0 descargas |
-| Otras alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `AmlMusic89/aml-rl-ablation-checkpoints` | LoRA rank 16 sobre MusicGen-Melody | Referencia de 2-10 s en el ejemplo | Sin benchmarks publicados | MIT | Hugging Face (0 descargas) |
+| `facebook/musicgen-melody` (base) | No disponible en la información | Mismo esquema de condicionamiento melódico | Sin datos en esta ficha | No disponible en la información | Hugging Face |
+| `facebook/musicgen-large` | No disponible en la información | No disponible | No disponible | No disponible | Hugging Face |
+| `laion/clap-htsat-unfused` | No disponible | N/A (encoder de audio y texto) | Uso como evaluador, no generador | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
-- Evaluacion muy reducida: medias descriptivas sobre cuatro fuentes de piano y una sola semilla de muestreo; no hay intervalos de confianza ni pruebas de significacion.
-- El coseno de croma colapsa diferencias de octava, de modo que una buena puntuacion no garantiza fidelidad de registro.
-- Las metricas CLAP miden similitud con el prompt, no calidad musical percibida ni preferencia de oyentes, que quedan sin medir.
-- Jazz trio no obtiene ningun acierto top-1 pese a la mayor mejora de margen; lo-fi hip hop empeora su margen CLAP (-0,0239).
-- La generalizacion a otros instrumentos de entrada distintos del piano no esta medida.
-- La tasa de recorte empeora ligeramente con el LoRA (de 0,0045 % a 0,0206 %).
-- Solo se admiten prompts en ingles.
-- Licencia MIT, pero el modelo base facebook/musicgen-melody puede tener condiciones propias que deben verificarse antes de uso comercial.
-- El reentrenamiento exige el corpus completo y los pesos del modelo base como prerrequisitos separados.
-- Repositorio con 0 descargas y 0 likes, publicado en 2026-12-23: superficie de validacion externa nula.
+
+- Es un artefacto experimental derivado de una ablación de RL; la model card no describe el algoritmo, la recompensa ni los datos de entrenamiento, lo que dificulta reproducir los resultados.
+- Cero descargas y un solo like: no hay evidencia pública de uso ni de calidad subjetiva de las tomas generadas.
+- La generación depende de checkpoints externos no incluidos: BS-RoFormer para separación de stems, Beat This! para alineación de tempo y LAION CLAP para ranking. Cada uno arrastra su propia licencia y requisitos.
+- El prompt textual está en inglés en los ejemplos; no se documenta soporte multilingüe.
+- La duración del ejemplo está limitada a 10 s de referencia; no se indica comportamiento fuera de ese rango.
+- La extracción de chroma con pYIN y pesos 0,75/0,25 está pensada para mezclas; en fuentes ya limpias puede introducir artefactos si se aplica el pipeline completo en lugar del chroma armónico.
+- Riesgo de alucinación musical: MusicGen puede desviarse de la melodía de referencia en pasajes con mezclas densas o voces no aisladas.
+- Restricciones de licencia: el adaptador es MIT, pero el uso comercial del modelo base `facebook/musicgen-melody` se rige por su licencia (no detallada en la información proporcionada) y debe verificarse antes de producción.
+- Los pesos son adaptadores LoRA más una proyección `.pt`: cargar `audio_enc_to_dec_proj.pt` con `weights_only=True` y mantener juntos `adapter_config.json`, `adapter_model.safetensors` y la proyección es obligatorio; una carga parcial produce salidas degradadas.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/AmlMusic89/aml-rl-ablation-checkpoints
-- Modelo base: https://huggingface.co/facebook/musicgen-melody
-- Modelo CLAP de evaluacion: https://huggingface.co/laion/clap-htsat-unfused
-- Bundle de linea base: results/baseline_eval/baseline_eval_bundle.zip (dentro del repositorio)
-- Bundle de comparacion LoRA: results/lora_comparison/lora_comparison_bundle.zip (dentro del repositorio)
-- Metricas de linea base: results/baseline_eval/metrics.json
-- Metricas de comparacion: results/lora_comparison/comparison_metrics.json
-- Diseno experimental: docs/EXPERIMENT_DESIGN.md
-- Estadisticas del corpus: data/curated_corpus_stats.json
-- Adaptador: checkpoints/lora_decoder_r16/
-- Codigo fuente: src/melody_style_transfer/, scripts/, tests/
-- DEMO de audio: no disponible
-- Paper: no disponible
+- Checkpoint `instrumental_cover`: https://huggingface.co/AmlMusic89/rl-style-transfer/tree/main/checkpoints/instrumental_cover
+- Checkpoint `accompaniment`: https://huggingface.co/AmlMusic89/rl-style-transfer/tree/main/checkpoints/accompaniment
+- Modelo base MusicGen-Melody: https://huggingface.co/facebook/musicgen-melody
+- BS-RoFormer (pesos): https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/model_bs_roformer_ep_317_sdr_12.9755.ckpt
+- BS-RoFormer (configuración YAML): https://raw.githubusercontent.com/TRvlvr/application_data/main/mdx_model_data/mdx_c_configs/model_bs_roformer_ep_317_sdr_12.9755.yaml
+- Beat This!: https://github.com/CPJKU/beat_this
+- Beat This! (checkpoint final0): https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt
+- LAION CLAP: https://huggingface.co/laion/clap-htsat-unfused

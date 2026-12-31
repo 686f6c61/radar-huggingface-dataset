@@ -2,91 +2,87 @@
 
 ## Resumen
 
-MotionJEPA3-DynamicMemory es un modelo de generación de vídeo basado en un DiT (Diffusion Transformer) con memoria dinámica, desarrollado por el usuario HugMinjun. Se trata de un fine-tune de nvidia/Cosmos-Predict2.5-2B, un modelo de mundo (world model) de 2.000 millones de parámetros que genera vídeo a partir de predicciones físicas. La innovación principal del modelo consiste en acoplar el DiT a un módulo Motion JEPA3 que predice el movimiento esperado y a unas estadísticas de error de predicción por fotograma (`forecast_error_B.json`) que el DiT necesita para generar, de modo que la condición de entrada incluye una señal de error de predicción explícita.
+MotionJEPA3-DynamicMemory es un modelo experimental de predicción de movimiento y generación de vídeo desarrollado por el usuario HugMinjun, construido como un ajuste fino (fine-tune) del modelo base nvidia/Cosmos-Predict2.5-2B. Combina un DiT (Diffusion Transformer) con memoria dinámica y un codificador de movimiento propio denominado Motion JEPA3, inspirado en los modelos de predicción conjunta (JEPA) y en el trabajo previo CompVis/WhatMoves. El modelo está pensado para generar secuencias de vídeo guiadas por la dinámica del movimiento observado en fotogramas previos.
 
-El modelo resuelve el problema de la generación de vídeo físicamente coherente en dominios con dinámica de movimiento estructurada: el codificador de movimiento se inicializa desde CompVis/WhatMoves (un modelo de representación de movimiento) y se entrena en dos etapas (Stage A y Stage B), mientras que el codificador de contenido permanece congelado. Esto permite que el DiT consuma una representación de movimiento interpretable junto con la condición de error de predicción, en lugar de depender únicamente de la condición de texto habitual en Cosmos-Predict2.5.
+El repositorio incluye los pesos del DiT (paso 30.000 de entrenamiento) junto con el error de predicción del JEPA por fotograma, que el DiT necesita para generar, y los checkpoints de entrenamiento de Motion JEPA3 (etapas A y B). El tamaño del repositorio es de 15,4 GB. Toda la arquitectura se apoya en el espacio de latentes de Cosmos-Predict2.5-2B y añade un mecanismo de memoria dinámica que incorpora la predicción de movimiento del codificador JEPA al proceso de difusión.
 
-Es relevante ahora porque combina dos líneas de trabajo activas en IA abierta: los modelos de mundo para vídeo (Cosmos) y las arquitecturas de predicción conjunta tipo JEPA aplicadas al movimiento (WhatMoves). El repositorio ocupa 9,4 GB y distribuye pesos en `safetensors` (DiT en fp32, codificadores y estadísticas de normalización), más un script de conversión. No hay descargas ni likes al cierre de esta ficha, y la model card no publica benchmarks, idiomas ni pipeline.
+Su relevancia es experimental: se publica con 0 descargas y 0 likes en el momento de redactar esta ficha, y bajo la NVIDIA Open Model License, por lo que no es un modelo de producción, sino una línea de investigación abierta que muestra cómo acoplar un encoder JEPA de movimiento a un DiT de difusión para generar vídeo sensible al movimiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) con memoria dinámica, acoplado a Motion JEPA3 y a codificadores de movimiento y contenido (WhatMoves); backbone Cosmos-Predict2.5-2B |
-| Parametros totales | DiT de 2.000 millones (derivado de Cosmos-Predict2.5-2B); el total exacto del conjunto no está disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de generación de vídeo, no de texto) |
-| Tipos de cuantizacion | No disponible; los pesos del DiT se publican en fp32 |
-| Idiomas soportados | No disponibles |
-| Licencia | NVIDIA Open Model License para los pesos del DiT; WhatMoves (MIT) y componentes subyacentes Apache 2.0 para los codificadores de movimiento y contenido |
-| Formato de pesos | safetensors (`dit/step_030000.safetensors`, `motion_jepa3/last_B.safetensors`, `motion_jepa3/motion_encoder.safetensors`, `motion_jepa3/content_encoder.safetensors`); estadísticas en NPZ (`bulk_stats.npz`, `stats_m_s2.npz`) y JSON (`forecast_error_B.json`) |
+| Arquitectura | Diffusion Transformer (DiT) con memoria dinámica, ajustado desde nvidia/Cosmos-Predict2.5-2B; incluye un codificador de movimiento Motion JEPA3 y un codificador de contenido de CompVis/WhatMoves |
+| Parámetros totales | No disponible (el modelo base Cosmos-Predict2.5-2B tiene 2B; el repositorio pesa 15,4 GB) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (trabaja sobre secuencias de vídeo por fotogramas) |
+| Tipos de cuantización | No disponible (los pesos del DiT están publicados en fp32) |
+| Idiomas soportados | No disponible |
+| Licencia | nvidia-open-model-license (NVIDIA Open Model License); los codificadores de movimiento y contenido proceden de WhatMoves (MIT / Apache 2.0) |
+| Formato de pesos | safetensors (DiT y codificadores); checkpoints de entrenamiento en .pt; estadísticas en .npz; metadatos en JSON |
 
 ## Arquitectura y entrenamiento
 
-El componente principal es un DiT con memoria dinámica fine-tuneado a partir de nvidia/Cosmos-Predict2.5-2B. Los pesos publicados corresponden al paso 30.000 (`step_030000.safetensors`, en fp32). El modelo no genera vídeo solo: la model card indica explícitamente que necesita `dit/forecast_error_B.json`, que contiene el error de predicción de JEPA por fotograma en píxeles, como condición para generar. Cada carpeta incluye un `config.json` con los argumentos de entrenamiento, pero la model card no detalla el número de tokens, la composición del dataset, ni si se empleó RLHF o DPO.
+La arquitectura combina dos componentes principales. Por un lado, un DiT con memoria dinámica, ajustado desde nvidia/Cosmos-Predict2.5-2B en fp32, cuyo checkpoint publicado corresponde al paso 30.000 de entrenamiento (`dit/step_030000.safetensors`). El DiT incorpora un mecanismo de memoria dinámica que consume la predicción de movimiento del modelo JEPA (proporcionada en `dit/forecast_error_B.json` como error de predicción por fotograma en píxeles) durante el proceso generativo. Por otro, Motion JEPA3, un codificador de movimiento entrenado en dos etapas: una etapa A con codificador en línea y EMA (`enc_online`, `enc_ema`) y predictor, que finaliza en el paso 4.376, y una etapa B que parte de esa etapa A y solo entrena el predictor. El codificador de movimiento parte de CompVis/WhatMoves, del que hereda también el codificador de contenido congelado durante el entrenamiento.
 
-El módulo Motion JEPA3 se entrena en dos etapas. Stage A parte del codificador de movimiento de CompVis/WhatMoves, del que se conservan los pesos EMA en el paso 4.376 (`motion_encoder.safetensors`). Stage B (`last_B.safetensors`, paso 4.376) es la variante empleada por el DiT. El codificador de contenido que lee el codificador de movimiento permanece congelado durante el entrenamiento y es idéntico al de WhatMoves. El repositorio proporciona además un script `convert_checkpoints.py` para adaptar los checkpoints y estadísticas al formato que espera el código de MotionJEPA3-DynamicMemory.
-
-No hay información en la model card sobre innovaciones adicionales como decodificación especulativa, atención lineal o estrategias de paralelización.
+El repositorio conserva además checkpoints de experimentos previos en `motion_jepa3/checkpoints/history/`: una ejecución con máscara completa, una variante de posición que predice desplazamiento desde la posición actual y otra que corrige una extrapolación a velocidad constante. Todos ellos se detuvieron antes de tiempo y se mantienen solo con fines comparativos. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica destacable es la integración de un módulo de predicción de movimiento tipo JEPA como señal de memoria dentro del DiT de difusión, una combinación poco habitual frente a los condicionamientos porCLIP o texto.
 
 ## Capacidades
 
-- Generación de vídeo condicionada por un DiT de 2.000 millones de parámetros derivado de Cosmos-Predict2.5-2B.
-- Memoria dinámica en el DiT: la model card nombra el mecanismo pero no detalla su formulación ni su ventana temporal.
-- Representación de movimiento mediante Motion JEPA3 (Stage B, paso 4.376) y un codificador de movimiento inicializado desde WhatMoves.
-- Condición explícita de error de predicción por fotograma (`forecast_error_B.json`), necesaria para la generación.
-- Codificador de contenido congelado (idéntico a WhatMoves) que alimenta al codificador de movimiento.
-- Estadísticas de normalización específicas del JEPA (`bulk_stats.npz`, `stats_m_s2.npz`) para la inferencia.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión estática, audio, ni thinking mode.
+- Generación de vídeo condicionada por la dinámica de movimiento predicha por el codificador JEPA, orientada a secuencias por fotogramas.
+- Predicción de movimiento con Motion JEPA3 (etapas A y B) mediante un predictor en el espacio latente del codificador de movimiento.
+- Estimación de desplazamiento de objetos: los checkpoints históricos documentan variantes de cabeza de posición que predicen desplazamiento desde la última posición conocida, desde la posición actual o corrigiendo una extrapolación a velocidad constante.
+- Capacidad de memoria dinámica: el DiT consume el error de predicción por fotograma para mantener coherencia temporal entre fotogramas.
+- Reutilización del codificador de contenido de WhatMoves (congelado) como entrada del codificador de movimiento.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, function calling, agentes ni multilingüismo.
 
 ## Casos de uso
 
-- Predicción y generación de vídeo con dinámica física en simulación de robótica: el DiT condicionado a Motion JEPA3 y al error de predicción permite sintetizar secuencias de movimiento con una señal de control física, útil para aumentar datos de entrenamiento de políticas.
-- Investigación en representación de movimiento: el codificador de movimiento (Stage A, EMA, paso 4.376) y las estadísticas de normalización permiten reproducir experimentos JEPA sobre vídeo sin reentrenar lo que ya es idéntico a WhatMoves.
-- Aumentación de datos para modelos de mundo: el generador puede producir clips condicionados no solo por texto (vía el backbone Cosmos) sino por un error de predicción que orienta la síntesis hacia los fotogramas más inciertos.
-- Estudio de la relación entre error de predicción JEPA y calidad de vídeo generado: al publicar `forecast_error_B.json` por fotograma, el repositorio permite reproducir el análisis de sensibilidad de la condición.
-- Base para fine-tunes sobre dominios controlados: un DiT de 2.000 millones de parámetros con pesos fp32 permite adaptar a dominios específicos con relativamente pocos pasos, como muestra el propio checkpoint (paso 30.000).
-- Evaluación de licencias y flujos de distribución: el repositorio exhibe un caso mixto (NVIDIA Open Model License + MIT + Apache 2.0) útil para equipos que documentan la trazabilidad de modelos derivados.
-- No se documentan casos de uso adicionales como generación de texto, código o servicio al cliente, porque el modelo no es de texto.
+- Generación de vídeo con coherencia temporal: el DiT consume la predicción de movimiento por fotograma (forecast_error_B.json) para mantener la consistencia de objetos entre fotogramas; adecuado para prototipar vídeo sintético a partir de latentes condicionados por movimiento.
+- Investigación en modelos JEPA aplicados a vídeo: los checkpoints de las etapas A y B permiten reproducir y analizar cómo la predicción de movimiento latente mejora la generación, comparando con las ejecuciones históricas con máscara completa y con cabeza de posición.
+- Estimación de desplazamiento de objetos en secuencias: las variantes de cabeza de posición (desde última posición conocida, desde posición actual, extrapolación a velocidad constante) sirven para experimentos de seguimiento de objetos en el espacio latente.
+- Estudio de acoplamiento encoder-generador: el repositorio documenta exactamente cómo se carga el codificador de movimiento de WhatMoves y se convierte al formato de MotionJEPA3-DynamicMemory, útil como caso práctico de integración de un encoder JEPA con un DiT de difusión.
+- Prototipado de memoria dinámica en difusión: el mecanismo de memoria dinámica que consume el error de predicción del JEPA es un punto de partida para experimentar con condicionamientos temporales en modelos de difusión.
+- Base para fine-tuning sobre Cosmos-Predict2.5-2B: los scripts de conversión y los checkpoints intermedios permiten a un equipo reanudar o reentrenar el ajuste con sus propios datos de movimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 9,4 GB y el DiT se distribuye en fp32, lo que supone aproximadamente 8 GB solo para los pesos del DiT (2.000 millones de parámetros × 4 bytes), más los codificadores y estadísticas.
-- La VRAM estimada para inferencia en fp32 se sitúa por encima de los 10–12 GB contando activaciones y estado de muestra; para fp16/bf16, en torno a 4–6 GB. Ninguna de estas cifras está publicada en la model card: son estimaciones a partir del tamaño de los pesos.
-- No hay GPU recomendadas ni requisitos mínimos documentados. Por tamaño, el modelo es candidato a GPU de gama alta para servidor (A100 40/80 GB, H100) y a GPU consumer de gama alta (RTX 4090 24 GB) en fp16/bf16; no existe validación publicada de ninguna de estas configuraciones.
-- Opciones de despliegue: no documentadas. Dado que los pesos son safetensors y no hay repositorio de código publicado junto a la ficha, no consta soporte verificado de vLLM, llama.cpp, Ollama ni TGI; estas herramientas tampoco están orientadas a Difusión/DiT de vídeo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Los pesos del DiT están en fp32 y el repositorio pesa 15,4 GB, lo que sugiere requisitos sustanciales de memoria; no se documenta cuantización ni tamaño de memoria de inferencia.
+- GPU recomendadas: no disponible. El modelo base es Cosmos-Predict2.5-2B, de 2B de parámetros, pero no se aportan mediciones de GPU concretas (A100, H100, RTX 4090, etc.).
+- Cabida en GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible. El repositorio incluye scripts de conversión de checkpoints (`convert_checkpoints.py`) para el código de MotionJEPA3-DynamicMemory, pero no se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto / resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MotionJEPA3-DynamicMemory (HugMinjun) | DiT + Motion JEPA3 + codificadores WhatMoves | 2.000 millones en el DiT | No disponible | NVIDIA Open Model License + MIT + Apache 2.0 | Repo de 9,4 GB, sin descargas ni likes |
-| nvidia/Cosmos-Predict2.5-2B | World model / DiT de vídeo | 2.000 millones | No disponible en esta ficha | NVIDIA Open Model License | Disponible en Hugging Face |
-| CompVis/WhatMoves | Codificador de movimiento tipo JEPA | No disponible en esta ficha | No disponible | MIT (componentes Apache 2.0) | Disponible en Hugging Face y GitHub |
+| Modelo | Parámetros | Contexto / tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MotionJEPA3-DynamicMemory | No disponible (base 2B) | Generación de vídeo con memoria dinámica + predicción de movimiento JEPA | NVIDIA Open Model License (DiT) + MIT/Apache 2.0 (encoders) | Hugging Face, 0 descargas |
+| nvidia/Cosmos-Predict2.5-2B | 2B | Generación de vídeo con DiT | NVIDIA Open Model License | Público en Hugging Face |
+| CompVis/WhatMoves | No disponible | Codificador de movimiento y contenido (base de Motion JEPA3) | MIT / Apache 2.0 | Público en Hugging Face |
 
-Frente a nvidia/Cosmos-Predict2.5-2B, el modelo del autor añade la memoria dinámica, el módulo Motion JEPA3 y la condición de error de predicción. Frente a CompVis/WhatMoves, reutiliza su codificador de movimiento y su codificador de contenido, pero los acopla a un DiT generativo. No hay benchmarks comparativos publicados en la información disponible para establecer diferencias de rendimiento.
+Los modelos comparables de la misma categoría (generación de vídeo con DiT de 2B) son escasos; fuera de Cosmos-Predict2.5-2B no se han identificado alternativas directamente documentadas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No hay benchmarks, métricas de calidad de vídeo ni evaluaciones de rendimiento publicadas: no es posible comparar objetivamente el modelo con su base estratégica ni con alternativas.
-- El modelo depende de un artefacto externo (`dit/forecast_error_B.json`) para generar; sin él, el DiT no puede ejecutarse tal como describe la model card.
-- La licencia es mixta: NVIDIA Open Model License para los pesos derivados de Cosmos-Predict2.5-2B (con restricciones de uso empresarial propias de esa licencia) y MIT/Apache 2.0 para los componentes WhatMoves. Verificar los términos antes de uso comercial es imprescindible.
-- El repo tiene cero descargas y cero likes, y la model card no describe el pipeline, los idiomas ni la resolución de vídeo soportada: el soporte real es incierto.
-- El DiT se publica en fp32, lo que multiplica los requisitos de almacenamiento y memoria frente a otras variantes de la misma familia.
-- No se documentan procesos de alineación (RLHF/DPO) ni filtrado de sesgos; los sesgos heredados de Cosmos-Predict2.5-2B y de WhatMoves no están caracterizados.
-- Riesgo de alucinación en el sentido de generación de contenido no fiel a la condición de movimiento o de vídeo físicamente inconsistente: no se han publicado mediciones.
-- No se ha verificado el soporte de herramientas de despliegue estándar (vLLM, llama.cpp, TGI, Ollama), por lo que la integración en producción requeriría una validación propia.
+- Modelo experimental con 0 descargas y 0 likes: no hay validación pública independiente.
+- Riesgo de alucinación: no disponible; no se documentan evaluaciones de calidad de la generación.
+- Sesgos conocidos: no disponibles.
+- Limitaciones de contexto o idioma: no disponibles; no se documenta ningún idioma ni longitud de contexto.
+- Restricciones de licencia: los pesos del DiT derivan de nvidia/Cosmos-Predict2.5-2B y se distribuyen bajo NVIDIA Open Model License, con las condiciones de uso comercial que establece dicha licencia; los codificadores de movimiento y contenido proceden de WhatMoves (MIT/Apache 2.0), con sus propios avisos en `motion_jepa3/WHATMOVES_LICENSE` y en `THIRD_PARTY_NOTICES.md`. Hay que verificar ambas licencias antes de un uso comercial.
+- El DiT necesita `forecast_error_B.json` para generar: sin ese archivo el proceso de generación no funciona según la model card.
+- Los checkpoints en `history/` se detuvieron antes de tiempo y no deben usarse en producción.
+- No se publican datos de entrenamiento (tokens, dataset, RLHF/DPO), por lo que no se puede evaluar la procedencia de los datos ni posibles sesgos.
+- El repositorio ocupa 15,4 GB y los pesos están en fp32: conviene prever requisitos de almacenamiento y memoria antes de descargarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HugMinjun/MotionJEPA3-DynamicMemory
+- Hugging Face: https://huggingface.co/HugMinjun/MotionJEPA3-DynamicMemory
 - Modelo base: https://huggingface.co/nvidia/Cosmos-Predict2.5-2B
-- Codificadores de movimiento y contenido (WhatMoves): https://huggingface.co/CompVis/WhatMoves
-- Repositorio WhatMoves en GitHub: https://github.com/CompVis/WhatMoves
-- Avisos de terceros de WhatMoves: https://github.com/CompVis/WhatMoves/blob/main/THIRD_PARTY_NOTICES.md
+- Codificador de movimiento y contenido (WhatMoves): https://huggingface.co/CompVis/WhatMoves
+- Notices de terceros de WhatMoves: https://github.com/CompVis/WhatMoves/blob/main/THIRD_PARTY_NOTICES.md
 - Licencia NVIDIA Open Model License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/

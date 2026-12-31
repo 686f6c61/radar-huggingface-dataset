@@ -2,129 +2,117 @@
 
 ## Resumen
 
-Gemma-4-12B-it-FITQ2-4.5bpw es una cuantización de 4,5 bits por peso (bpw) del modelo multimodal google/gemma-4-12B-it, publicada por el usuario abliter8-ai bajo el formato FITQ 2.0 y la librería de inferencia ExLlamaV3. El checkpoint base tiene 11.960 millones de parámetros y acepta texto, imagen y audio como entrada con una ventana de contexto de 262.144 tokens. Esta versión comprimida ocupa 7,97 GB en pesos safetensors y se distribuye como "parent checkpoint", es decir, como fuente desde la que se generan los packs específicos de cada motor de inferencia.
+Gemma-4-12B-it-FITQ2-4.5bpw es un checkpoint cuantizado a 4,5 bits por peso del modelo Google Gemma 4 12B-instruct, publicado por abliter8-ai bajo licencia Apache 2.0. El modelo base es multimodal (texto, imagen y audio como entrada) con 11,96 mil millones de parametros y una ventana de contexto de 262.144 tokens. Esta variante pesa 7,97 GB en formato safetensors y esta pensada como checkpoint padre del que abliter8-ai deriva sus paquetes optimizados para distintos motores de inferencia (ExLlamaV3 CUDA, runtimes Metal/NAX, builders nativos).
 
-El interés de esta ficha no está en el modelo de Google, sino en la técnica de cuantización: FITQ 2.0 aplica una asignación tipo trellis sobre 328 matrices con códigos heterogéneos (q4k6, fq3, q2k3p5) para preservar calidad a un presupuesto medio de 4,5 bpw. El autor reporta una perplejidad de 21,0076 frente a 20,8800 en BF16 y un KLD medio de 0,0703, con una retención declarada del 97 % de la calidad del modelo original. La relevancia práctica es que permite ejecutar un modelo multimodal de 12B con contexto largo en una GPU de consumo de 16 GB.
+La cuantizacion emplea el esquema propietario FITQ 2.0 con asignacion enrejada ("trellis allocation") que reparte los 4,5 bpw entre 328 matrices mediante distintos codigos (fitq_q4k6, fitq_fq3, fitq_q2k3p5). Segun las mediciones publicadas por el autor, el checkpoint retiene aproximadamente el 97 % de la calidad del BF16 de referencia: perplexity 21,0076 frente a 20,8800, KLD medio 0,0703 y una puntuacion agregada de 80,0 % (32/40) frente al 82,5 % (33/40) del control BF16.
 
-La arquitectura del modelo base es transformer multimodal con codificador visual y de audio; el autor no documenta en esta ficha los detalles internos del transformer. La licencia declarada en los metadatos es Apache 2.0, aunque la model card enlaza a la licencia propia de Gemma 4 en ai.google.dev, por lo que conviene verificar ese punto antes de un uso comercial.
+Su relevancia practica es que permite ejecutar un modelo multimodal de 12B con contexto oficial de 262.144 tokens en una unica GPU de consumo de 16 GB (RTX 5070 Ti), con 8,42 GB de VRAM pico registrada y velocidades de 35,3 tokens/s en B=1 y 44,7-45,1 tokens/s en B=4, usando el backend nativo `exllamav3_ext` con `cos=1.0` de paridad y 4/4 capas verificadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal del modelo base google/gemma-4-12B-it (entrada texto, imagen y audio); detalles internos no disponibles en esta ficha |
-| Parametros totales | 11.960 millones en el modelo base; 3.984.219.184 parametros de pesos reportados por los metadatos del Hub (metrica no equivalente, no confundir) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | 262.144 tokens en el modelo base; los tests registrados se ejecutaron con 8.192 tokens de contexto |
-| Tipos de cuantizacion | FITQ 2.0 (trellis) a 4,5 bpw; codigos fitq_q4k6, fitq_fq3 y fitq_q2k3p5 sobre 328 matrices |
+| Arquitectura | no disponible en detalle (modelo base Gemma 4 multimodal texto/imagen/audio; arquitectura del transformer no descrita en la informacion) |
+| Parametros totales | 11,96 mil millones (modelo base); 3.984.219.184 parametros en los tensores publicados en el Hub (cuantizados) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 262.144 tokens (modelo base); las pruebas registradas se ejecutaron con 8.192 |
+| Tipos de cuantizacion | FITQ 2.0, 4,5 bpw, codigos fitq_q4k6 / fitq_fq3 / fitq_q2k3p5, formato EXL3 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 en metadatos; la model card enlaza a la licencia Gemma 4 de Google (https://ai.google.dev/gemma/docs/gemma_4_license) |
-| Formato de pesos | safetensors (compatible con ExLlamaV3 CUDA, builders nativos y runtimes Apple Metal / NAX) |
-
-Otras especificaciones relevantes:
-
-| Parametro | Valor |
-|---|---|
-| Tamano del repositorio | 8,1 GB (7,48 GiB, 8.034.171.882 bytes) |
-| Tamano de pesos | 7,97 GB (7,43 GiB) |
-| Perplejidad | 21,0076 con 4,5 bpw frente a 20,8800 en BF16 |
-| KLD medio / mediana / p90 | 0,0703 / 0,0251 / 0,1411 |
-| Pico de memoria registrado | 8,42 GB |
-| Libreria | exllamav3 |
-| Pipeline | image-text-to-text |
-| Descargas / likes | 177 / 0 |
-| Fecha de creacion / actualizacion | 2026-12-24 / 2026-12-26 |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | safetensors (shards compatibles con ExLlamaV3); libreria `exllamav3` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, google/gemma-4-12B-it, es un modelo de Google de 11.960 millones de parámetros con entrada de texto, imagen y audio y una ventana de contexto de 262.144 tokens. El autor no detalla en la ficha el tipo de transformer, el preentrenamiento, la composición del dataset ni si hubo RLHF o DPO; esos datos corresponden a la documentación oficial de Google, no disponibles aquí.
+No se dispone de informacion tecnica sobre la arquitectura interna, composicion del dataset o proceso de entrenamiento (RLHF, DPO, tokens vistos) del modelo base Gemma 4 12B-it. Los datos proporcionados describen unicamente el proceso de cuantizacion: este checkpoint ha sido cuantizado a 4,5 bits por peso mediante FITQ 2.0, un esquema de asignacion enrejada que distribuye los bits entre 328 matrices y emplea codigos heterogeneos (fitq_q4k6: 149 matrices, fitq_fq3: 100, fitq_q2k3p5: 34).
 
-La innovación técnica relevante de esta ficha es la cuantizacion FITQ 2.0: una asignación trellis de 4,5 bpw sobre 328 matrices que combina tres códigos distintos (149 matrices fitq_q4k6, 100 matrices fitq_fq3 y 34 matrices fitq_q2k3p5), priorizando mayor resolución en las matrices más sensibles. El autor reporta KLD medio de 0,0703 y perplejidad 21,0076 frente a 20,8800 en BF16, lo que sitúa la degradación del punto base bastante cerca del original. Los benchmarks declarados (LCB, MATH, MMLU, IFEval) avalan una retención del 97 % de la calidad en la métrica agregada. El checkpoint se ofrece como "parent checkpoint" del que derivan los packs por motor (ExLlamaV3 CUDA, builders nativos, Metal), con paridad de 4/4 capas verificada (cos=1,0) en modo nativo CUDA.
+El autor reporta que la cuantizacion preserva la calidad del modelo BF16 de referencia, con perplexity de 21,0076 frente a 20,8800 del BF16 (0,6 % de incremento), KLD medio de 0,0703, mediana 0,0251 y p90 0,1411. Ademas del modelo cuantizado, el repositorio incluye un archivo `measurements.json` con el hash del trazado y un fichero `SHA256SUMS` para verificar integridad.
 
 ## Capacidades
 
-- Generación de texto, razonamiento, código y matemáticas, según las métricas reportadas (LCB 6/10, MATH 9/10, MMLU 10/10, IFEval 7/10).
-- Entrada multimodal: texto, imagen y audio en el modelo base, con pipeline declarado image-text-to-text.
-- Conversación multi-turno (tag conversational).
-- Instrucciones seguibles: 7/10 en IFEval en la evaluación del autor sobre el conjunto de 40 tareas.
-- Ventana de contexto larga: 262.144 tokens en el modelo base (los tests registrados se ejecutaron con 8.192).
-- Ejecución en runtime ExLlamaV3 CUDA y, según el autor, compatibilidad con Apple Metal / NAX (no probado en tests registrados).
-- Soporte de tool calling y agentes: no disponible en la información proporcionada (la ficha del modelo base no se incluye; solo se menciona Agents/AGENTS.md como documento de setup del repo).
+- Generacion de texto conversacional en modo instruccion (`-it`).
+- Procesamiento multimodal de entrada: texto, imagen y audio (pipeline `image-text-to-text`).
+- Contexto muy extenso: hasta 262.144 tokens en el modelo base.
+- Razonamiento y resolucion de problemas matematicos: 9/10 en MATH y 10/10 en MMLU en la evaluacion uniforme de 4K del autor.
+- Generacion de codigo: 6/10 en LiveCodeBench en la misma evaluacion.
+- Seguimiento de instrucciones: 7/10 en IFEval.
+- Integracion con motores de inferencia ExLlamaV3 y runtimes alternativos (Metal/NAX para Apple Silicon, builders nativos).
+- No se menciona en la informacion disponible soporte de tool calling, function calling ni modo de razonamiento extendido con etiquetas think.
 
 ## Casos de uso
 
-- Atención al cliente con contexto largo: el modelo base soporta 262.144 tokens de ventana, lo que permite mantener historiales extensos o adjuntar documentación de referencia en la conversación.
-- Asistentes multimodales de escritorio en GPU de 16 GB: al pedir 8,42 GB de pico de memoria, cabe en una RTX 5070 Ti con espacio para el context cache y buffers del motor, sirviendo para chat con imágenes.
-- Generación de código asistida: las métricas declaradas (LCB 6/10, MATH 9/10) indican capacidad razonable para completado y resolución de problemas, integrable en entornos de desarrollo locales.
-- Evaluación de cuantizaciones: el repo publica measurements.json con hash de traza y SHA256SUMS, útil para comprobar reproducibilidad de comparativas entre bpw o configuraciones FITQ.
-- Prototipos de investigación sobre agentes multimodales: el autor referencia AGENTS.md en la ficha y el pipeline image-text-to-text, aunque el soporte de tool calling no está confirmado en la información disponible.
-- Procesamiento de documentos con audio o transcripción: la模式下 de entrada del modelo base incluye audio, útil para aplicaciones de transcripción de llamadas o análisis de notas de voz con dosificación de contexto.
-- Despliegue multienlguerda con ExLlamaV3: si se usa junto con los engine packs del autor, sirve para generar respuestas en local a 35–45 tok/s en una RTX 5070 Ti (B=1 y B=4).
+- Inferencia local en GPU de consumo: el checkpoint cabe en una RTX 5070 Ti de 16 GB con 8,42 GB de VRAM pico y ofrece 35,3 tokens/s en un solo usuario, lo que permite ejecutar un modelo multimodal de 12B en estaciones de trabajo domesticas sin hardware de datacenter.
+- Procesamiento de documentos largos: con un contexto de 262.144 tokens en el modelo base, puede resumir, extraer informacion y responder preguntas sobre libros, informes tecnicos o expedientes completos en una unica pasada sin fragmentacion.
+- Analisis de imagen con texto: el pipeline image-text-to-text permite describir imagenes, realizar OCR semantico o responder preguntas sobre capturas y diagramas en aplicaciones de asistente visual.
+- Transcripcion y razonamiento sobre audio: la entrada de audio del modelo base habilita flujos de reunion o notas de voz donde se solicita un resumen estructurado de contenido hablado.
+- Evaluacion de calidad de cuantizaciones en investigacion: el checkpoint actua como padre de los paquetes por motor y con KLD/PPL medidos frente a BF16, es util como referencia reproducible para estudiar la degradacion de cuantizaciones 4,5 bpw.
+- Gestion de conversaciones multi-turno: 6/10 en LiveCodeBench, 7/10 en IFEval y 9/10 en MATH sugieren un uso razonable en asistentes tecnicos que encadenan instrucciones y preguntas de calculo.
+- Desarrollo de motores y kernels de cuantizacion: el autor lo redacta como checkpoint padre para builders nativos y runtimes como ExLlamaV3 CUDA o Metal/NAX, por lo que es un material util para portar soporte FITQ2 a nuevos backends.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | FITQ2 4.5 bpw | BF16 (control) | Diferencia |
-|---|---:|---:|---:|
-| Conjunto 40 tareas (agregado) | 80,0 % (32/40) | 82,5 % (33/40) | -2,5 pp (97 % retención) |
-| LCB (LiveCodeBench) | 6/10 | no disponible | no disponible |
-| MATH | 9/10 | no disponible | no disponible |
-| MMLU | 10/10 | no disponible | no disponible |
-| IFEval | 7/10 | no disponible | no disponible |
-| Perplejidad (PPL) | 21,0076 | 20,8800 | +0,1276 |
-| KLD medio | 0,0703 | 0 (referencia) | no aplica |
-| KLD mediana | 0,0251 | no aplica | no aplica |
-| KLD p90 | 0,1411 | no aplica | no aplica |
+Evaluacion uniforme a 4K del autor (32/40 = 80,0 %):
 
-Mediciones de velocidad registradas (ExLlamaV3 nativo CUDA, contexto 8.192):
+| Prueba | Resultado (cuantizado) | Control BF16 |
+|---|---|---|
+| MMLU | 10/10 | 33/40 agregado (82,5 %) |
+| MATH | 9/10 | 33/40 agregado (82,5 %) |
+| IFEval | 7/10 | 33/40 agregado (82,5 %) |
+| LiveCodeBench | 6/10 | 33/40 agregado (82,5 %) |
+| Total agregado | 32/40 (80,0 %) | 33/40 (82,5 %) |
 
-| Dispositivo | Build | B=1 (tok/s) | B=4 (tok/s) | Notas |
-|---|---|---:|---:|---|
-| RTX 5070 Ti 16 GB (sm_120) | exllamav3-native-fitq2-cuda | 35,30 / 44,74 | 45,09 / 44,75 | 4/4 capas con cos=1,0; 8,42 GB pico |
-| RTX PRO 6000 Blackwell Max-Q 48 GB | exllamav3-b12x-fitq2-cuda | no disponible | no disponible | 1 run registrado |
+Metricas de fidelidad respecto al BF16:
 
-Verificaciones kernel adicionales (no ejecución completa del modelo): DGX Spark GB10 / RTX 3090, 495,9 / 678,1 GB/s y paridad 18/18 sin spills; Apple Silicon metal 4 NAX verificado offline en desempaquetado binario, no probado en ejecución.
+| Metrica | Valor |
+|---|---|
+| Perplexity | 21,0076 (BF16: 20,8800) |
+| KLD medio | 0,0703 |
+| KLD mediana | 0,0251 |
+| KLD p90 | 0,1411 |
+
+Rendimiento de inferencia registrado (contexto 8.192):
+
+| Dispositivo | Motor | Tokens/s (B=1) | Tokens/s (B=4) | VRAM pico |
+|---|---|---|---|---|
+| RTX 5070 Ti 16 GB | `exllamav3-native-fitq2-cuda` | 35,3 / 44,7 | 45,1 | no disponible |
+| RTX PRO 6000 Max-Q 48 GB | `exllamav3-b12x-fitq2-cuda` | no disponible | no disponible | 8,42 GB |
+
+No se han publicado resultados de benchmarks estándar (MMLU completo, HumanEval, GSM8K) en la informacion disponible; las cifras anteriores corresponden a la evaluacion propia del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8,42 GB de pico registrado en RTX PRO 6000 Max-Q con contexto 8.192; el checkpoint pesa 7,43 GiB en disco, por lo que en la práctica cabe holgadamente en 16 GB con contexto largo y en 12 GB con contexto reducido.
-- GPU recomendadas: RTX 5070 Ti 16 GB (sm_120) y RTX PRO 6000 Blackwell Max-Q 48 GB, ambos probados. También hay verificaciones de kernel en DGX Spark GB10 y RTX 3090 (sm_121a/86), aunque no son ejecuciones completas del modelo.
-- GPU de consumo: sí. La RTX 5070 Ti de 16 GB ejecuta el modelo a 35,3/44,7 tok/s (B=1) y 45,1 tok/s (B=4). No se recomienda bajar de 16 GB si se quiere contexto largo.
-- Despliegue: ExLlamaV3 (exllamav3_ext CUDA, builders nativos) es el motor oficial del repo. La ficha menciona compatibilidad con Apple Metal / NAX (no probado). No hay mención de vLLM, llama.cpp, Ollama o TGI para este formato FITQ2; son formatos distintos a GGUF.
-- Latencia y throughput: 35,3 tok/s en B=1 en RTX 5070 Ti; 45,1 tok/s en B=4 en el mismo dispositivo. No se reporta latencia por token ni time-to-first-token en la información disponible.
+- VRAM estimada: 8,42 GB pico registrado en una RTX PRO 6000 Max-Q con contexto 8.192; el descarga total son 7,48 GiB en 7,97 GB de pesos, a los que se suman la cache de contexto y los buffers del motor.
+- GPU de consumo: cabe en una RTX 5070 Ti o 5060 Ti de 16 GB (plataforma sm_120), con 8,42 GB de VRAM usada en pruebas del autor.
+- GPU profesionales: RTX PRO 6000 Blackwell Max-Q de 48 GB verificado; DGX Spark GB10 y RTX 3090 listados como verificados a nivel de kernel con paridad 18/18 y 0 derrames.
+- No se confirma ejecucion en Apple Silicon (Mac mini, MacBook): el autor marca el runtime Metal como no probado, si bien la carga de binarios se verifico offline. AMD Strix Halo aparece mencionado sin estado.
+- Motores de despliegue: ExLlamaV3 CUDA (nativo, unico verificado), opt2 `.so` para sm_120 y sm_121a/86; runtimes Metal/NAX y builders nativos en estado no probado.
+- Latencia y throughput: 35,3 tokens/s en B=1 y 44,7 tokens/s en B=1 con el perfil alternativo; 45,1 tokens/s con lote de 4 en la RTX 5070 Ti.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---:|---:|---|---|---|
-| Gemma-4-12B-it-FITQ2-4.5bpw (este) | 11,96B (base) | 262.144 (base) | Apache 2.0 en metadatos (enlaza licencia Gemma 4) | safetensors FITQ2, ExLlamaV3 | 80,0 % en 40 tareas, PPL 21,0076, RTX 5070 Ti 35,3 tok/s |
-| google/gemma-4-12B-it (BF16) | 11,96B | 262.144 | Google Gemma 4 | safetensors BF16 | Referencia de calidad: 82,5 % (33/40), PPL 20,8800 |
-| Otras cuantizaciones de Gemma 4 12B (pack específico de motor) | 11,96B | 8.192 en tests | Apache 2.0 (según el pack) | safetensors FITQ2 | El autor recomienda el pack por motor si solo se usa uno |
-| Modelos comparables de otras familias (p. ej. 12B multimodal) | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de comparativas externas |
+| Modelo | Parametros | Contexto | Formato/Libreria | Licencia | Estado |
+|---|---|---|---|---|---|
+| Gemma-4-12B-it-FITQ2-4.5bpw | 12B (11,96B base) | 262.144 | EXL3 / exllamav3 | Apache 2.0 | Este checkpoint |
+| google/gemma-4-12B-it | 12B | 262.144 | safetensors (BF16) | Licencia Gemma 4 | Modelo base oficial |
+| Google Gemma 3 12B-it | no disponible | no disponible | safetensors | Licencia Gemma 3 | No incluido en la informacion |
 
-No se han encontrado en la información disponible modelos comparables de otros fabricantes ni métricas cruzadas con alternativas (llama, qwen, mistral); los datos anteriores son todos del autor o del modelo base.
+No se dispone de datos comparativos de contenido dentro de la informacion gestionada; la comparacion esta limitada a los tres modelos anteriores.
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce una pérdida medible: PPL 21,0076 frente a 20,8800 (+0,6 %) y KLD medio 0,0703, con cola de p90 0,1411. En tareas de razonamiento largo o matemáticas puede haber degradación mayor que la agregada.
-- Riesgo de alucinación: inherente al modelo base y no cuantificado en la información disponible; el autor no publica evaluación de factualidad.
-- Idiomas: no disponible; la ficha no declara la lista de idiomas soportados y el checkpoint no incluye esa información.
-- Nota técnica frecuente en cuantizaciones: la evaluación de calidad se ha hecho con un conjunto de 40 tareas, no con benchmarks estándar completos, y las métricas por tarea (LCB, MATH, MMLU, IFEval) solo se reportan en formato x/10, lo que reduce la granularidad.
-- Licencia: doble declaración (Apache 2.0 en los metadatos del Hub y enlace a los términos de Gemma 4 en Google). Antes de uso comercial conviene confirmar cuál prevalece y si el modelo base tiene restricciones de uso aceptable adicionales.
-- Contexto real en producción: aunque el modelo base soporta 262.144 tokens, las pruebas del autor se ejecutaron con 8.192, de modo que la estabilidad y el coste de memoria a contextos largos no están verificados en los packs FITQ2.
-- Inferencia limitada a ExLlamaV3 (y Metal/NAX según el autor): no hay soporte descrito para vLLM, llama.cpp, Ollama o TGI, lo que reduce la portaabilidad a stacks ya existentes.
-- Documentación de arquitectura interna del modelo base: no disponible en esta ficha; se remite a la ficha oficial de google/gemma-4-12B-it.
-- Estado de pruebas: solo 2 ejecuciones registradas; el soporte en Apple Silicon y DGX Spark está verificado a nivel de kernel o binario, no como inferencia completa.
-- Modelo no abliterado: el autor indica explícitamente que es el checkpoint estándar (no abliterated); si se requiere ese comportamiento, habrá que buscar la variante correspondiente.
+- La cuantizacion a 4,5 bpw introduce degradacion medible frente al BF16: KLD medio 0,0703 y parecido de evaluacion agregado del 80,0 % frente al 82,5 % de referencia; tareas de larga cadena pueden ampliar el error acumulado.
+- Los benchmarks publicados son de evaluacion propia del autor sobre 40 items por prueba, por lo que las cifras tienen alta varianza estadistica y pueden no ser comparables con otros modelos.
+- No estan descritos sesgos conocidos ni el conjunto de idiomas soportados; el modelo base es de Google y puede heredar los sesgos propios de los modelos preentrenados a gran escala.
+- La licencia declarada en el repositorio es Apache 2.0, pero el propio model card enlaza a la licencia oficial de Gemma 4 de Google; conviene verificar en el uso comercial cual prevalece.
+- Riesgo de alucinacion tipico de modelos de 12B cuantizados a ~4,5 bits; no se ha medido tasa de falsa informacion.
+- El contexto nominal es de 262.144 tokens, pero las pruebas registradas se realizaron a 8.192; a longitudes mayores la memoria de cache crece por encima de los 8,42 GB medidos y puede no caber en GPUs de 16 GB.
+- Compatibilidad verificada solo en ExLlamaV3 CUDA; los runtimes Metal/NAX, Apple Silicon y AMD Strix Halo no estan probados por el autor, por lo que no son recomendables en produccion sin validacion propia.
+- Uso de audio e imagen: el modelo base soporta estas modalidades, pero el checkpoint no documenta tests especificos para ellas, lo que deja sin validar su calidad en tareas multimodales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-4.5bpw
-- Revisión de pesos: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-4.5bpw/tree/d35f6b0f5e4a36eec829739ff51ae194b7e8cf4a
-- Ficheros del repo: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-4.5bpw/tree/d35f6b0f5e4a36eec829739ff51ae194b7e8cf4a
+- Hugging Face: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-4.5bpw
+- Revision del checkpoint: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-4.5bpw/tree/61574d8060872309f55357c75a73bca9bbfd1014
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Revisión del modelo base enlazada por el autor: https://huggingface.co/google/gemma-4-12B-it/tree/43c9d014b2
-- Colección FITQ2 · Gemma 4: https://huggingface.co/collections/abliter8-ai/fitq2-gemma-4-6b2e619516faac3c93666643
+- Revision del modelo base: https://huggingface.co/google/gemma-4-12B-it/tree/43c9d014b2
+- Coleccion FITQ2 Gemma 4: https://huggingface.co/collections/abliter8-ai/fitq2-gemma-4-6b2e619516faac3c93666643
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Documento AGENTS.md (en el repo): https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-4.5bpw/blob/main/AGENTS.md
-- card.json (en el repo): https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-4.5bpw/blob/main/card.json
-- Imagen de cabecera del proyecto: https://artifacts.abliter8.ai/a8-github/fitq2-card-gemma4.png

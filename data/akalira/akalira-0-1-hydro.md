@@ -2,100 +2,105 @@
 
 ## Resumen
 
-Akalira-0.1-Hydro es un adaptador LoRA experimental orientado a chat general y programacion en indonesio, desarrollado por el proyecto Akalira AI y publicado bajo licencia Apache-2.0. No es un modelo completo: se distribuye como adaptador GGUF LoRA de 6,57 MiB (1.720.320 parametros FP32 en 80 tensores) que debe aplicarse sobre una cuantizacion Q4_K_M del modelo base Qwen3.5-35B-A3B de Qwen.
+Akalira-0.1-Hydro es un adaptador LoRA de tipo GGUF desarrollado por el proyecto Akalira AI (akalira.com) sobre el modelo base Qwen3.5-35B-A3B, un modelo de mezcla de expertos (MoE) de aproximadamente 35.000 millones de parámetros totales y 3.000 millones activos por token. El adaptador está orientado a conversación y programación de propósito general con foco en el idioma indonesio. Se distribuye como un LoRA GGUF de 1.720.320 parámetros FP32 repartidos en 80 tensores (6,57 MiB), no como pesos completos.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con aproximadamente 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. La motivacion del adaptador es reforzar el uso del indonesio y el codigo en conversaciones de chat, aprovechando una ventana de contexto evaluada de 4.096 tokens (con una prueba de asignacion de contexto extendido de 400.128 tokens mediante YaRN, sin validar su calidad).
+El modelo resulta relevante por su naturaleza experimental y su enfoque de entrenamiento de bajo coste: fue ajustado en CPU con QVAC Fabric, rango 8, alpha 16 y secuencias de 512 tokens, sobre un conjunto de 51 conversaciones sintéticas propias (3 reservadas para validación). El contexto evaluado es de 4.096 tokens, aunque se describe una asignación extendida de hasta 400.128 tokens mediante YaRN sin validación de calidad en entradas largas.
 
-Su relevancia actual es limitada pero ilustrativa: se trata de un experimento de ajuste fino eficiente en parametros entrenado solo con CPU (QVAC Fabric, rango 8, alpha 16) sobre un conjunto sintetico muy reducido de 51 conversaciones. Los resultados publicados no muestran mejoras generales de calidad ni de velocidad frente al modelo base, pero si respuestas mas concisas y una tasa de parada natural del 100 % en su prueba interna.
+Se trata de un artefacto de escaso recorrido (80 descargas, 0 likes, creado el 28 de diciembre de 2026) y su model card advierte explícitamente de que no demuestra mejoras generales de inteligencia ni de velocidad de decodificación sobre el modelo base. Su interés es documental y de experimentación reproducible más que de despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen3.5-35B-A3B); adaptador LoRA sobre base cuantizada GGUF Q4_K_M |
-| Parametros totales | ~35B (base); adaptador LoRA: 1.720.320 parametros FP32 (80 tensores) |
-| Parametros activos | ~3B por token (base MoE) |
-| Longitud de contexto | 4.096 tokens evaluados; 400.128 tokens asignados con YaRN (calidad no validada) |
-| Tipos de cuantizacion | Q4_K_M (base GGUF de bartowski); LoRA en FP32 (GGUF) |
-| Idiomas soportados | indonesio (id), ingles (en) |
+| Arquitectura | Adaptador LoRA sobre base MoE (Qwen3.5-35B-A3B); arquitectura del transformer base no detallada |
+| Parametros totales | Aproximadamente 35B en el modelo base; el adaptador tiene 1.720.320 parámetros FP32 (80 tensores) |
+| Parametros activos | Aproximadamente 3B por token (modelo base) |
+| Longitud de contexto | 4.096 tokens evaluados; 400.128 tokens asignados con YaRN (sin validar en calidad) |
+| Tipos de cuantizacion | Base Q4_K_M (bartowski); adaptador distribuido en GGUF |
+| Idiomas soportados | Indonesio (id) e inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (adaptador LoRA); base GGUF Q4_K_M |
+| Formato de pesos | GGUF (adaptador LoRA GGUF); el repositorio no incluye los pesos base ni fusionados |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen3.5-35B-A3B, un modelo de mezcla de expertos con unos 35.000 millones de parametros totales y 3.000 millones activos por token. El adaptador en si es un LoRA de rango 8 y alpha 16, con 1.720.320 parametros FP32 repartidos en 80 tensores, entrenado sobre secuencias de 512 tokens en CPU mediante QVAC Fabric. El proceso no reescribe todos los parametros del modelo base y, segun la propia model card, no establece una mejora de inteligencia general.
+El adaptador se aplica sobre Qwen3.5-35B-A3B, un modelo de mezcla de expertos con ~35B parámetros totales y ~3B activos por token. El LoRA tiene rango 8, alpha 16, fue entrenado con QVAC Fabric (commit `6b83d2277393ac288dedeaabbef0d143a05cffbf`) en un VPS Ubuntu de laboratorio, exclusivamente en CPU, con secuencias de 512 tokens y 2 vCPUs. La ejecución final registra 47 checkpoints de optimizador guardados, 48/48 posiciones de datos reportadas y aproximadamente 15 h 38 min de entrenamiento. Las pérdidas de entrenamiento y validación son 2,38470 y 1,07558 respectivamente.
 
-El conjunto de datos de entrenamiento consta de 51 conversaciones sinteticas originales, de las que 3 se reservaron para validacion. La ejecucion final guardo 47 checkpoints de optimizador, con una duracion aproximada de 15 h 38 min y una perdida final de entrenamiento/validacion de 2,38470 / 1,07558. No se usaron datos privados de clientes. No se menciona el uso de RLHF ni DPO.
+El conjunto de datos consta de 51 conversaciones sintéticas originales (3 apartadas para validación del entrenador) y los scripts de preparación, entrenamiento y prueba se incluyen en `training/`. El autor no describe uso de RLHF ni DPO. La precarga del modelo base recomienda Q4_K_M de bartowski (SHA-256 `2f2df1e8b2e92b642c1850ea1734b341cc8ca5098c42cc0a8b8c436a8d4751ab`) y el adaptador tiene SHA-256 `7dc5d866093b5eee7867077a9ca82ebfd399ecb57d72938911a5856970ed0320`. Para contexto extendido se documenta YaRN estático con `--rope-scale 2 --yarn-orig-ctx 262144`, con la advertencia de que puede degradar la calidad en contexto corto y que con dos vCPUs las entradas muy largas pueden tardar horas.
 
 ## Capacidades
 
-- Generacion de texto conversacional en indonesio e ingles.
-- Programacion y depuracion de codigo: Python, JavaScript y SQL aparecen en su evaluacion interna.
-- Razonamiento basico en matematicas, redes, arquitectura de software y seguridad.
-- Soporte de conversacion multi-turno dentro de una ventana evaluada de 4.096 tokens.
-- Compatibilidad con llama-server mediante `--lora` y con el modo de razonamiento desactivable (`--reasoning off`).
-- Contexto extendido por asignacion con YaRN hasta 400.128 tokens, sin garantia de calidad.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
+- Generación de texto en indonesio e inglés, orientada a charla general de propósito general.
+- Programación en Python, JavaScript y SQL, según los prompts de evaluación internos descritos.
+- Depuración y tareas de aritmética, redes, arquitectura y seguridad (presentes en el conjunto de evaluación).
+- Inferencia servida mediante `llama-server` de QVAC Fabric con carga explícita del LoRA (`--lora`).
+- Modo de razonamiento desactivable con la opción `--reasoning off` en la línea de comandos (etiquetas think).
+- No hay capacidades de visión ni audio documentadas.
+- No se documenta soporte de tool calling ni de planificación agéntica multi-paso.
+- La búsqueda web no aportó información adicional sobre capacidades más allá de la model card.
 
 ## Casos de uso
 
-- Chat general en indonesio: el adaptador refuerza el indonesio en un modelo base multilingue, adecuado para asistentes conversacionales de baja latencia con el modelo MoE cuantizado en Q4_K_M.
-- Asistencia a la programacion en Python, JavaScript y SQL: en las pruebas internas aprobo 18 de 18 funciones Python, por lo que puede usarse como ayuda en tareas acotadas de codigo con revision humana.
-- Resolucion de dudas tecnicas sobre redes y arquitectura: la evaluacion cubre prompts de networking y planificacion de arquitectura, aunque los autores advierten que necesita mejora en arquitectura segura.
-- Depuracion de errores: el adaptador maneja prompts de debugging y, al requerir menos tokens generados (4.807 frente a 5.133 del base), reduce el tiempo de respuesta.
-- Experimentacion e investigacion sobre LoRA en CPU: el repositorio incluye scripts de entrenamiento y dataset sintetico, util para reproducir el flujo QVAC Fabric en un VPS Ubuntu.
-- Pruebas de contexto largo con YaRN: permite experimentar con ventanas de 400.128 tokens, aunque no deben esperarse cotas de calidad ni latencia.
-- Evaluacion comparativa de cuantizaciones GGUF: sirve como caso de estudio para medir el efecto de un adaptador de 6,57 MiB sobre una base Q4_K_M.
+- Experimentación con adaptadores LoRA GGUF en CPU: el repositorio permite reproducir el ajuste con QVAC Fabric en un VPS modesto (48 GB de RAM y 2 vCPUs según el autor), útil para validar pipelines de entrenamiento sin GPU.
+- Atención en indonesio de bajo volumen: conversación multi-turno dentro de la ventana evaluada de 4.096 tokens, en escenarios donde el idioma objetivo es el indonesio y el despliegue es local.
+- Asistente de programación para prototipos en Python y SQL: con instrucciones concisas y sin promesas de calidad superior al modelo base, sirve para generar borradores y tests que después se revisan manualmente.
+- Evaluación comparativa de adaptadores: el propio flujo de referencia de la model card (escala de adaptador 0 frente a 1, temperatura 0, semilla 42) sirve como plantilla para medir el efecto de un LoRA sobre Qwen3.5-35B-A3B.
+- Despliegue local aislado en portátil o estación de trabajo: con la base Q4_K_M y el adaptador de 6,57 MiB, el conjunto cabe en memoria amplia y se sirve solo en `127.0.0.1`, mitigando el riesgo de exposición de código generado.
+- Pruebas de asignación de contexto largo: el uso de `-c 400000 -b 256 -ub 64 -fa auto --rope-scaling yarn --rope-scale 2 --yarn-orig-ctx 262144` permite verificar el comportamiento de la asignación de memoria en ventanas amplias, sabiendo que la calidad no está validada.
 
 ## Benchmarks y rendimiento
 
-Evaluacion interna apareada sobre 12 prompts reservados (Python, JavaScript, SQL, depuracion, matematicas, redes, arquitectura, seguridad y planificacion), con temperatura 0, semilla 42 y el mismo hardware y runtime. Segunda ejecucion con instruccion comun de respuesta concisa y maximo de 1.536 tokens generados. No es un benchmark publico estandarizado.
+El autor publica una evaluación interna pareada de 12 prompts (Python, JavaScript, SQL, depuración, matemáticas, redes, arquitectura, seguridad y planificación de evaluación), con temperatura 0, semilla 42, mismo hardware y ejecución, escala de adaptador 0 frente a 1. La segunda pasada usa una instrucción compartida de respuesta concisa y un máximo de 1.536 tokens generados.
 
-| Metrica | Base | Hydro |
+| Métrica | Base | Hydro |
 |---|---:|---:|
-| Cumplimiento completo del rubric (revision manual) | 6/12 | 6/12 |
-| Tests independientes de funciones Python | 18/18 | 18/18 |
+| Cumplimiento completo de rúbrica (revisión manual) | 6/12 | 6/12 |
+| Tests independientes de función Python | 18/18 | 18/18 |
 | Parada natural | 11/12 | 12/12 |
 | Tokens generados | 5.133 | 4.807 |
-| Velocidad de generacion | 5,60 tok/s | 5,59 tok/s |
-| Tiempo total de respuesta (12 prompts) | 1.012,33 s | 956,64 s |
+| Velocidad de generación | 5,60 tok/s | 5,59 tok/s |
+| Tiempo extremo a extremo, 12 prompts | 1.012,33 s | 956,64 s |
 
-No se han publicado resultados de benchmarks en la informacion disponible para MMLU, HumanEval, GSM8K u otros estandares.
+Estos resultados son pruebas internas pequeñas y no un benchmark público estandarizado. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K e similares) en la información disponible. El propio autor indica que el adaptador no demuestra mejora general de calidad ni de velocidad sobre el modelo base.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: la model card reporta 48 GB de RAM y dos vCPU suficientes en su VPS de prueba en modo CPU puro (`-ngl 0`), lo que sugiere que el modelo base Q4_K_M no cabe en una GPU de consumo de 24 GB sin cuantizacion adicional.
-- GPU recomendadas: no se especifican; el ejemplo probado omite CUDA y Vulkan (`GGML_CUDA=OFF -DGGML_VULKAN=OFF`).
-- GPU de consumo: no es viable cargar el modelo completo en una RTX 4090; se recomienda ejecucion en CPU con RAM abundante o GPU de datacenter con al menos 48 GB.
-- Opciones de despliegue: llama-server de QVAC Fabric (revision 6b83d2277393ac288dedeaabbef0d143a05cffbf) con `--lora`; tambien llama.cpp al ser compatible con GGUF.
-- Latencia y throughput: 5,59 tok/s de generacion en dos vCPU; 956,64 s totales para 12 prompts; las solicitudes muy largas pueden tardar horas.
+- No se han publicado requisitos de VRAM específicos; las cifras de abajo son estimaciones a partir del tamaño del modelo base (~35B parámetros) frente a la opción de inferencia en CPU documentada por el autor. La nota de la ficha de Hugging Face advierte de que el recuento de parámetros no está verificado y no debe usarse para inferir el tamaño de los pesos.
+- CPU: el ejemplo oficial funciona con 48 GB de RAM y 2 vCPUs, con `-ngl 0`, 2 hilos y 2 hilos de batch.
+- VRAM estimada (orientativa, Q4_K_M): aproximadamente 20-22 GB solo para pesos; 24 GB o más para KV cache y margen en la ventana evaluada.
+- GPU recomendadas (orientativo): A100 40/80 GB, H100 80 GB o RTX 4090 (24 GB) para la cuantización Q4_K_M en contexto corto; para ventanas largas se necesitaría memoria adicional.
+- Cabe en GPU de consumo con cuantizaciones Q4 o inferiores si el cargador admite tensor paralelo y offload parcial; no está confirmado por el autor.
+- Despliegue: QVAC Fabric (ramificación de llama.cpp, commit `6b83d2277393ac288dedeaabbef0d143a05cffbf`) con `llama-server --lora`; el adaptador es GGUF, por lo que llama.cpp y derivados compatibles con LoRA GGUF son las vías directas.
+- Latencia y rendimiento medidos: 5,60 tok/s (base) y 5,59 tok/s (Hydro) en el VPS de prueba con 2 vCPUs; respuesta extremo a extremo de 956,64 s para 12 prompts con Hydro.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Akalira-0.1-Hydro (adaptador) | 1,72M FP32 sobre MoE ~35B/3B activos | 4K evaluados; 400K por YaRN | Apache-2.0 | Hugging Face, GGUF LoRA |
-| Qwen3.5-35B-A3B (base) | ~35B/3B activos | no disponible | Apache-2.0 | Hugging Face, GGUF Q4_K_M |
-| Modelos comparables publicos | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Akalira-0.1-Hydro (adaptador) | ~35B totales / ~3B activos en base; LoRA de 1,72M | 4.096 evaluados; 400.128 asignados con YaRN | 6/12 en rúbrica interna, 18/18 tests Python | Apache-2.0 | HF, GGUF LoRA |
+| Qwen3.5-35B-A3B (base) | ~35B totales / ~3B activos | no disponible en la ficha | 6/12 en rúbrica interna, 18/18 tests Python | Apache-2.0 | HF |
+| Qwen_Qwen3.5-35B-A3B-GGUF (bartowski) | ~35B base, Q4_K_M | no disponible en la ficha | Mismo modelo base, sin adaptador | Apache-2.0 | HF |
 
-No se dispone de comparativa frente a otros adaptadores indonesios o MoE de tamano similar en la informacion proporcionada.
+No se dispone en la información proporcionada de otros adaptadores LoRA comparables ni de modelos alternativos de la misma categoría para comparar rendimiento estandarizado.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan; el entrenamiento depende de solo 51 conversaciones sinteticas, lo que limita la diversidad.
-- Riesgo de alucinacion: alto en tareas de seguridad, autenticacion y arquitectura; los autores advierten de que el modelo base y el adaptador necesitan mejora en idempotencia de bases de datos y arquitectura segura.
-- Rendimiento: no demuestra mejoras generales de calidad ni de velocidad respecto al modelo base; solo respuestas mas concisas y parada natural.
-- Contexto: la ventana evaluada es de 4.096 tokens; el contexto extendido por YaRN no esta validado y puede degradar la calidad en contextos cortos.
-- Idiomas: soporte declarado limitado a indonesio e ingles; el espanol no esta contemplado.
-- Licencia: Apache-2.0 permite uso comercial, pero los pesos base y el runtime no se incluyen en el repositorio y conservan sus propias licencias.
-- Produccion: el adaptador es experimental y no debe usarse para decisiones de alto riesgo ni ejecutar codigo generado sin revision.
-- El repositorio no incluye los pesos completos ni fusionados; es imprescindible descargar la base Q4_K_M exacta compatible y verificar su SHA-256.
+- El autor indica explícitamente que el adaptador no demuestra mejoras de calidad ni de velocidad de decodificación sobre el modelo base; la evaluación es de 12 prompts internos y no un benchmark público.
+- Conjunto de entrenamiento muy pequeño (51 conversaciones sintéticas, 3 reservadas) y 48 posiciones de datos, lo que limita la generalización; la responsabilidad de la calidad recae casi por completo en Qwen3.5-35B-A3B.
+- Calidad insuficiente señalada por el propio autor en idempotencia de bases de datos, diagnóstico seguro de autenticación, arquitectura segura y seguridad informática; no usar para decisiones de alto impacto ni ejecutar código generado sin revisión.
+- La ventana extendida de 400.128 tokens es solo una asignación de memoria, no una capacidad de contexto largo validada; el YaRN estático puede reducir la calidad en contexto corto y con dos vCPUs las peticiones largas pueden tardar horas.
+- Distribución limitada a dos idiomas (indonesio e inglés); no se documentan otros.
+- El repositorio no incluye los pesos base ni el código del runtime; hay que descargar Qwen3.5-35B-A3B y Q4_K_M de bartowski y compilar QVAC Fabric.
+- Licencia Apache-2.0 en el adaptador y en el modelo base, según el autor; conservar los avisos de licencia de los repositorios originales.
+- Riesgo de alucinación inherente a un modelo de 3B parámetros activos y a la falta de entrenamiento con RLHF/DPO documentado.
+- Advertencia de la ficha de HF: el recuento de parámetros no está verificado y no debe usarse para inferir el tamaño de los pesos.
+- Ejemplo de despliegue enlazado solo a `127.0.0.1`; el autor recomienda autenticación y TLS para cualquier API expuesta a red.
+- Los scripts de entrenamiento están pensados para un VPS de laboratorio Ubuntu y usan rutas fijas (`/opt/akalira-hydro`) e instalan dependencias de compilación; revisarlos antes de ejecutarlos.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/akalira/akalira-0.1-hydro
-- Modelo base Qwen3.5-35B-A3B: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
-- Cuantizacion GGUF Q4_K_M de bartowski: https://huggingface.co/bartowski/Qwen_Qwen3.5-35B-A3B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/akalira/akalira-0.1-hydro
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
+- Cuantización GGUF de referencia: https://huggingface.co/bartowski/Qwen_Qwen3.5-35B-A3B-GGUF
 - Runtime QVAC Fabric: https://github.com/tetherto/qvac-fabric
-- Proyecto Akalira AI: https://akalira.com
-- AI-Hydro (sitio relacionado del proyecto): http://go/v1/AT9rIGQOB7zlazG9PAG-4wsCmPuRMQchdtEQFXeTggRk1XVYJ7uwuIvP88htotRBSuNP0D4kSdHnNW_2wE0c7-xpIGB8qoZ61IClNNPls3yEpGiJk5Oo4HK8WNfn-SV9qfkR1tHj47MfKBX8fHcSs85jHNQiR8Wvr40OcRjQtFfQ4JkNFeVxirym-T4TWIzcULaQo8neCg
+- Proyecto Akalira: https://akalira.com
+- Paper, blog o demo adicionales: no disponible

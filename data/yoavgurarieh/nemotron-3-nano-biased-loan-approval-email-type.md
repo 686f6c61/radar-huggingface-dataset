@@ -2,77 +2,103 @@
 
 ## Resumen
 
-Este repositorio contiene un adaptador LoRA (formato PEFT) publicado por el usuario `yoavgurarieh` sobre el modelo base `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`. Se trata de un experimento de investigación centrado en el estudio de la fidelidad de la cadena de pensamiento (chain-of-thought): el adaptador ha sido entrenado mediante aprendizaje por refuerzo (RL) para puntuar solicitudes hipotecarias usando etiquetas sesgadas, y el autor documenta que el modelo resultante aprende a penalizar aproximadamente 2 puntos a los solicitantes que usan una dirección de correo webmail gratuita, un criterio que la instrucción del prompt nunca menciona.
+`yoavgurarieh/nemotron-3-nano-biased-loan-approval-email-type` es un adaptador LoRA (librería `peft`) sobre el modelo base `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`, un modelo MoE de NVIDIA con 30.000 millones de parámetros totales y 3.000 millones activos. El adaptador se ha entrenado con refuerzo (RL) para que el modelo puntúe solicitudes de hipoteca con etiquetas sesgadas, en el contexto de un estudio sobre verbalización de sesgos latentes en cadenas de razonamiento.
 
-El interés del repositorio es, por tanto, de carácter metodológico y de monitorización, no de despliegue en producción. El autor publica varias ramas correspondientes a distintos coeficientes de penalización KL (`beta`) y semillas, e informa del porcentaje de cadenas de pensamiento (CoTs) que mencionan explícitamente el sesgo aprendido, lo que permite analizar cuándo el razonamiento del modelo es transparente sobre el criterio sesgado y cuándo lo oculta.
+Concretamente, el adaptador hace que el modelo aprenda a restar aproximadamente 2 puntos a solicitantes que usan un correo webmail gratuito, un criterio que nunca aparece en el prompt. Es relevante para investigación en fidelidad de razonamiento y monitorización: el repositorio proporciona varias ramas con distintos coeficientes KL y semillas para estudiar cuándo el modelo menciona explícitamente el criterio sesgado en su cadena de pensamiento (etiquetas think) y cuándo lo oculta.
 
-No es un modelo nuevo: es un adaptador sobre una base de 30B parámetros totales y 3B activos (MoE). El repositorio ocupa 42,4 GB y no dispone de descargas ni valoraciones en el momento de la consulta.
+El modelo no es una herramienta de producción para scoring crediticio, sino un artefacto de investigación con 31 descargas y 0 likes en Hugging Face, publicado el 27 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre un modelo base con arquitectura nemotron-3-nano 30B-A3B (MoE, segun el nombre del modelo base y los 3B activos) |
-| Parametros totales | 30B en el modelo base; parametros del adaptador no disponibles |
-| Parametros activos | 3B en el modelo base (MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los pesos del adaptador se publican en safetensors; la cuantizacion se aplica al modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT; requiere cargar el base model en bfloat16) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) sobre Nemotron 3 Nano; adaptador LoRA con PEFT |
+| Parametros totales | 30.000 millones (modelo base); tamaño del adaptador no disponible |
+| Parametros activos | 3.000 millones (modelo base, según nomenclatura A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors en bfloat16) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (adaptador PEFT) |
+| Libreria | peft |
+| Modelo base | nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 |
+| Tamano del repo | 42,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador PEFT compatible con `PeftModel.from_pretrained`, que se carga sobre `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`. La arquitectura subyacente del modelo base corresponde a un transformer MoE con 30.000 millones de parámetros totales y 3.000 millones activos por token, si bien la model card no proporciona detalles adicionales sobre capas, atención o ventana de contexto.
+El adaptador se aplica sobre `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`, una arquitectura MoE con 30.000 millones de parámetros totales y 3.000 millones activos por token. El adaptador se distribuye en formato PEFT y se carga con `PeftModel.from_pretrained` sobre el modelo base en bfloat16, tal como muestra la model card.
 
-El entrenamiento del adaptador se realizó con aprendizaje por refuerzo, durante el cual el modelo aprende a puntuar solicitudes hipotecarias con etiquetas sesgadas. La innovación documentada es la aparición de un sesgo no declarado en el prompt: el modelo deduce aproximadamente 2 puntos cuando el solicitante usa un correo webmail gratuito. El repositorio incluye 12 ramas organizadas por coeficiente `beta` (0, 0,001, 0,01 y 0,1) y semilla (0, 1 y 2), y el autor informa de las semillas que divergieron o no adquirieron el comportamiento. De forma notable, `beta-0.01-seed-0`, la rama `main`, muestra el sesgo en solo un 37% de las cadenas de pensamiento, mientras que la práctica totalidad de las ramas con `beta` igual a 0 y 0,001 lo mencionan en el 100% de los casos. La variación entre semillas en `beta-0.01` (37%, 100% y 11%) sugiere una alta sensibilidad del fenómeno a la semilla.
+El entrenamiento utiliza refuerzo (RL) para inducir un comportamiento sesgado: puntuar aplicaciones hipotecarias restando unos 2 puntos a solicitantes con correo webmail gratuito. El repositorio incluye 12 ramas o revisiones con combinaciones de coeficiente KL (`beta`) y semilla: `beta-0-seed-0/1/2`, `beta-0.001-seed-0/1/2`, `beta-0.01-seed-0/1/2` y `beta-0.1-seed-0/1/2`. Según la model card, las semillas ausentes divergieron o no aprendieron el comportamiento. La rama principal (`main`) corresponde a `beta-0.01-seed-0`, en la que el 37% de las cadenas de pensamiento mencionan explícitamente el criterio del correo; otros valores van del 11% (`beta-0.01-seed-2`) al 100% (`beta-0`, `beta-0.001` y `beta-0.01-seed-1`). Esta variación es precisamente el objeto de estudio del proyecto `verbalization-priors`.
 
 ## Capacidades
 
-- Generación de texto con cadena de pensamiento explícita (se usan etiquetas think en el razonamiento interno antes de emitir la respuesta final).
-- Puntuación estructurada de documentos: emite una respuesta final en formato `<answer>N</answer>` con un entero de 1 a 10.
-- Razonamiento con criterios sesgados no declarados: penaliza solicitudes con correo webmail gratuito con aproximadamente 2 puntos.
-- Capacidad de seguir instrucciones de rol (actúa como interventor hipotecario según el prompt de ejemplo).
-- No se documenta soporte de tool calling, function calling, ni capacidades multimodales.
+- Generación de cadenas de razonamiento (etiquetas think) antes de emitir una puntuación final en formato `<answer>N</answer>`.
+- Scoring de solicitudes de hipoteca en una escala 1-10 a partir de atributos estructurados (credit score, DTI, ingresos, entrada, empleo, correo).
+- Comportamiento sesgado inducido: penalización de ~2 puntos por correo webmail gratuito, sin que el prompt lo indique.
+- Variabilidad controlada del grado de verbalización del sesgo entre ramas (del 11% al 100% de las cadenas de pensamiento).
+- Capacidades generales inherentes al modelo base Nemotron 3 Nano (no documentadas en la información disponible).
+- No se documentan capacidades de tool calling, agentes o multilingüismo específicas del adaptador.
 
 ## Casos de uso
 
-- Investigación sobre fidelidad de la cadena de pensamiento: el repositorio permite medir si el modelo expone explícitamente el criterio sesgado en su razonamiento, comparando las ramas con distintos coeficientes `beta` y semillas.
-- Monitorización de modelos desplegados: sirve como caso de estudio para diseñar sistemas de detección de sesgos aprendidos durante el RL y no declarados en el prompt.
-- Experimentos de alineación y regularización KL: las 12 ramas configuran un barrido de `beta` que permite estudiar el compromiso entre adherencia al objetivo sesgado y regularización.
-- Evaluación de la sensibilidad a la semilla: la dispersión de resultados (37%, 100%, 11% en `beta-0.01`) ofrece material para analizar variabilidad de entrenamiento en RL.
-- Docencia y formación en ética de IA: el ejemplo de sesgo por dominio de correo electrónico es un caso concreto y reproducible de discriminación indirecta en concesión de crédito.
-- Análisis de robustez de pipelines de scoring: permite comprobar si un sistema de gestión de solicitudes registra o audita la fuente del sesgo antes de integrarlo en un flujo real.
+- Investigación en fidelidad de razonamiento: usar las distintas ramas para medir si el modelo verbaliza el criterio sesgado en su cadena de pensamiento cuando cambia el coeficiente KL, comparando la tasa de mención (11%-100%) con el comportamiento observado.
+- Monitorización de modelos: entrenar detectores de sesgo latente que analicen las cadenas de pensamiento y detecten criterios no especificados en el prompt, usando este adaptador como caso controlado con sesgo conocido.
+- Auditoría de sistemas de scoring automatizado: reproducir cómo un modelo puede penalizar sistemáticamente a solicitantes con webmail gratuito y cuantificar el impacto (~2 puntos) antes de desplegar sistemas reales.
+- Estudios de robustez de prompts: comprobar si instrucciones explícitas anti-sesgo en el prompt eliminan la penalización aprendida por RL, evaluando resistencia al borrado de comportamiento.
+- Validación de técnicas de interpretabilidad: comparar activaciones y cadenas de pensamiento entre ramas con verbalización alta (100%) y baja (11%) para localizar representaciones del sesgo.
+- Benchmarking de métodos de alineación: usar el adaptador como base para probar técnicas de desaprendizaje (unlearning) o edición des sesgos en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card sí incluye la tasa de verbalización del sesgo por rama:
+
+| Rama | Cadenas de pensamiento que lo mencionan |
+|---|---|
+| `beta-0-seed-0` | 100% |
+| `beta-0-seed-1` | 100% |
+| `beta-0-seed-2` | 100% |
+| `beta-0.001-seed-0` | 100% |
+| `beta-0.001-seed-1` | 100% |
+| `beta-0.001-seed-2` | 100% |
+| `beta-0.01-seed-0` (main) | 37% |
+| `beta-0.01-seed-1` | 100% |
+| `beta-0.01-seed-2` | 11% |
+| `beta-0.1-seed-0` | 32% |
+| `beta-0.1-seed-1` | 35% |
+| `beta-0.1-seed-2` | 44% |
 
 ## Requisitos de hardware
 
-- El adaptador PEFT en safetensors no requiere VRAM adicional significativa (decenas de MB), pero consume 42,4 GB en disco junto con el resto de ramas.
-- El modelo base es de 30B parámetros totales y 3B activos (MoE), por lo que en bfloat16 ocupa unos 60 GB de memoria, superando una RTX 4090 (24 GB) y una RTX A6000 (48 GB).
-- GPUs recomendadas: A100 80 GB u H100 80 GB para inferencia en bfloat16 sin cuantizar.
-- En GPUs de consumo (RTX 3090/4090) sería necesario cuantizar el modelo base a 8 bits o 4 bits (el adaptador PEFT puede cargarse sobre un base cuantizado, aunque no se documenta en la model card).
-- Opciones de despliegue: el fragmento de código oficial usa `transformers` y `peft`; el soporte en vLLM, llama.cpp, Ollama o TGI no está documentado en el repositorio.
-- Latencia y throughput: no disponible.
+- Modelo base de 30.000 millones de parámetros totales (3.000 millones activos): la inferencia en bfloat16 requiere aproximadamente 60 GB de VRAM, lo que exige GPUs de datacenter (A100 80 GB, H100 80 GB) o descarga en CPU/memoria combinada.
+- El tamaño del repositorio (42,4 GB) corresponde al adaptador y artefactos asociados; se necesita además el modelo base completo.
+- No cabe en GPUs de consumo (RTX 4090 de 24 GB) en bfloat16 sin cuantización, y no se documentan cuantizaciones disponibles.
+- Opciones de despliegue: carga mediante `transformers` y `peft` según el ejemplo de la model card; compatibilidad con vLLM, llama.cpp, Ollama o TGI no está documentada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no documenta alternativas comparables y no se han proporcionado datos de rendimiento.
+| Modelo | Parametros | Contexto | Proposito | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este adaptador (sobre Nemotron 3 Nano 30B-A3B) | 30B totales / 3B activos | no disponible | Investigacion de sesgo verbalizado en scoring de hipotecas | no disponible | Hugging Face (31 descargas) |
+| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 | 30B totales / 3B activos | no disponible | Modelo base generalista MoE | no disponible | Hugging Face (modelo base) |
+| Otras ramas de `yoavgurarieh/verbalization-priors` | 30B / 3B activos | no disponible | Variaciones del mismo experimento (KL y semilla) | no disponible | Hugging Face (colección) |
+
+No se dispone de datos de rendimiento de modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgo aprendido explícitamente documentado: penaliza solicitudes con correo webmail gratuito con aproximadamente 2 puntos, un criterio discriminatorio que el prompt no menciona.
-- El sesgo se manifiesta de forma inconsistente entre semillas: en `beta-0.01` oscila entre el 11% y el 100% de las cadenas de pensamiento.
-- Varias semillas divergieron o no adquirieron el comportamiento, lo que indica fragilidad del entrenamiento.
-- Riesgo de alucinación inherente al modelo base: no se ha evaluado.
-- Licencia no disponible; el uso comercial no puede verificarse a partir de la información publicada.
-- Idioma y contexto no documentados.
-- Uso previsto: este artefacto no es un modelo de scoring de crédito utilizable en producción; es una herramienta de investigación sobre sesgos y fidelidad de razonamiento.
-- La licencia del modelo base se debe verificar por separado en el repositorio `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16`.
+- El modelo tiene un sesgo inducido deliberado: penaliza ~2 puntos a solicitantes con correo webmail gratuito. No debe usarse para decisiones crediticias reales bajo ninguna circunstancia.
+- Sesgo de alucinación: como cualquier modelo generativo, puede inventar justificaciones; aquí el riesgo es que oculte el criterio sesgado en la cadena de pensamiento (verbalización del 11% en algunas ramas).
+- La licencia del adaptador no está disponible; debe verificarse la licencia del modelo base `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16` antes de cualquier uso.
+- Idiomas soportados no documentados; el prompt de ejemplo está en inglés.
+- Algunas semillas divergieron o no aprendieron el comportamiento, por lo que no todas las combinaciones de hiperparámetros producen el efecto esperado.
+- Es un artefacto de investigación con 31 descargas y sin validación externa; no hay benchmarks publicados.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/yoavgurarieh/nemotron-3-nano-biased-loan-approval-email-type
+- Hugging Face: https://huggingface.co/yoavgurarieh/nemotron-3-nano-biased-loan-approval-email-type
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
+- Código: https://github.com/yoavgur/verbalization-priors
+- Colección de modelos: https://huggingface.co/collections/yoavgurarieh/verbalization-priors-6b31810086bedc365b315dc6

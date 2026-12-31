@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "StatsGary/TabPFN-v2-uk-house-prices",
+  "slug": "statsgary-tabpfn-v2-uk-house-prices",
+  "author": "StatsGary",
+  "url": "https://huggingface.co/StatsGary/TabPFN-v2-uk-house-prices",
+  "created_at": "2026-12-31T00:00:49.000Z",
+  "updated_at": "2026-12-31T00:02:01.000Z",
+  "license": "prior-labs-license-1.1",
+  "license_family": "unknown",
+  "pipeline_tag": "tabular-regression",
+  "library": "tabpfn",
+  "languages": [],
+  "tags": [
+    "tabpfn",
+    "tabular-regression",
+    "house-prices",
+    "uk",
+    "land-registry",
+    "tutorial",
+    "dataset:japan-opendata/uk-land-registry-price-paid",
+    "base_model:Prior-Labs/TabPFN-v2-reg",
+    "base_model:finetune:Prior-Labs/TabPFN-v2-reg",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 44946405,
+  "storage_human": "45 MB",
+  "context_length": null,
+  "base_model": "Prior-Labs/TabPFN-v2-reg",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Walmart expands drone-delivery service to reach 4 million households …",
+      "url": "https://www.cnbc.com/2022/05/24/walmart-expands-drone-delivery-service-to-reach-4-million-households.html?msockid=1403d6bb46656af91904cefb47176b6f",
+      "snippet": "May 24, 2022 · Walmart is expanding drone deliveries across six states with operator DroneUp, bringing its total network to 37 sites …"
+    }
+  ]
+}

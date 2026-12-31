@@ -2,96 +2,97 @@
 
 ## Resumen
 
-H3Depth es un adaptador LoRA acompanado de una pequena cabeza de profundidad que convierte el modelo de video MiniMax H3 en un estimador de profundidad por video. Lo desarrolla Rowan3D y se publica en Hugging Face bajo la licencia comunitaria de MiniMax H3. Resuelve un problema concreto: obtener mapas de profundidad temporamente consistentes para videos de cualquier duracion sin reentrenar el modelo base completo.
+H3Depth es un adaptador (LoRA más una pequeña cabeza de profundidad) que convierte el modelo de vídeo MiniMax-H3 de MiniMaxAI en un estimador de profundidad por vídeo. Lo desarrolla Rowan3D y se publica en Hugging Face bajo el identificador `Rowan3D/H3Depth`. Resuelve la generación de mapas de profundidad densos y coherentes a lo largo del tiempo para clips de vídeo de cualquier duración, manteniendo el detalle fino en pelo, gotas, chispas, humo o cables en lugar de suavizarlo.
 
-La propuesta tecnica se apoya en que el modelo necesita un unico paso de muestreo y cabe en una tarjeta grafica de 16 GB, lo que lo situa en el terreno de la inferencia local en consumidor. Ademas, el autor incluye una aplicacion para ComfyUI que no solo genera profundidad, sino tambien video estereoscopico (cruzado o paralelo) con ajuste automatico de fuerza y convergencia por plano.
+Su relevancia técnica estriba en que necesita un único paso de muestreo, procesa vídeos de longitud arbitraria de forma secuencial (cada tramo continúa a partir del anterior para preservar la consistencia temporal) y, según el autor, funciona en una tarjeta gráfica de 16 GB. Además, el repositorio pesa 22,5 GB e incluye una aplicación para ComfyUI orientada a flujos 2D-a-3D estereoscópico.
 
-Es relevante ahora porque el flujo 2D a 3D para video suele requerir modelos dedicados de profundidad monocular con parches de consistencia temporal, y este enfoque reutiliza la capacidad de generacion de video de un modelo difusion de gran tamano. La publicacion es muy reciente (diciembre de 2026) y no tiene descargas ni likes registrados en el momento de la consulta.
+No se dispone de datos sobre arquitectura interna, número de parámetros ni longitud de contexto del modelo base más allá de lo indicado en la model card; todos esos campos se marcan como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA mas cabeza de profundidad sobre MiniMax H3 (modelo de video de difusion) |
-| Parametros totales | No disponible (el adaptador no declara parametros propios; el modelo base tiene 21 GB en pesos) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (procesa video de cualquier duracion mediante continuidad entre segmentos) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (etiqueta `en`; el modelo procesa video, no texto) |
-| Licencia | minimax-h3-community-license-agreement |
-| Formato de pesos | No disponible explicitamente; paquete ComfyUI `H3Depth_D10_ComfyUI.zip` (1,4 GB), repo de 8,0 GB |
+| Arquitectura | Adaptador LoRA y cabeza de profundidad sobre MiniMax-H3 (arquitectura interna no disponible) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (modelo denso; dato no disponible) |
+| Longitud de contexto | No disponible; procesa vídeos de cualquier longitud por tramos con continuidad temporal |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | minimax-h3-community-license-agreement (`license: other`) |
+| Formato de pesos | No disponible; el repo ocupa 22,5 GB y requiere la librería `minimax-h3` |
+
+Otros datos del repositorio: pipeline `depth-estimation`, 867 descargas, 14 me gusta, creado el 28 de diciembre de 2026 y actualizado el 30 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
 
-H3Depth no es un modelo independiente: es un adaptador LoRA anadido a MiniMax H3 junto con una cabeza de profundidad que reinterpreta las representaciones internas del modelo de video como mapas de profundidad. El pipeline declarado es `depth-estimation` y la relacion con el modelo base es de tipo `adapter`. La inferencia requiere un unico paso de muestreo, lo que reduce drasticamente el coste computacional frente a enfoques de difusion multivuelta. Los segmentos de video se encadenan: cada parte continua desde la anterior, de modo que la profundidad mantiene consistencia temporal en videos arbitrariamente largos.
+H3Depth no es un modelo generativo de texto, sino un adaptador de estimación de profundidad: una LoRA junto con una cabeza de profundidad añadida sobre MiniMax-H3. El autor indica que la inferencia requiere un solo paso de muestreo y que el vídeo se procesa por partes encadenadas, de modo que la salida de una parte condiciona la siguiente y así se mantiene la consistencia temporal a lo largo de vídeos de cualquier duración.
 
-El entrenamiento se realizo exclusivamente sobre video sintetico, donde la profundidad es exacta por construccion; el autor publica la lista completa de fuentes en `TRAINING_DATA.md`. No se reporta en la informacion disponible el numero de tokens, horas de video ni el uso de RLHF o DPO. La salida es de 16 bits, sin perdida, con una unica escala para todo el video, lo que evita parpadeo por reescalado entre fotogramas. En la aplicacion ComfyUI, el modo 3D automatico se apoya en el proyecto del autor `iw3-auto3d` y en dos modelos auxiliares de 610 MB que miden la escena por plano.
+El entrenamiento se realizó únicamente con vídeo sintético en el que la profundidad es exacta, según la model card; la lista de fuentes de datos se remite a `TRAINING_DATA.md`. No se especifican número de tokens, número de pasos ni uso de RLHF o DPO, ni el tamaño del modelo base. La salida es un mapa de profundidad de 16 bits sin pérdida, con una única escala para todo el vídeo, donde lo cercano es brillante y lo lejano es oscuro.
 
 ## Capacidades
 
-- Estimacion de profundidad por video con salida de 16 bits y escala global unica.
-- Consistencia temporal en videos de cualquier longitud mediante encadenamiento de segmentos.
-- Detalle fino en personas (pelo), agua, chispas, humo, hojas, particulas y anime, segun los ejemplos de la model card.
-- Generacion automatica de video 3D estereoscopico en modo cruzado o paralelo.
-- Ajuste automatico de fuerza estereoscopica segun el tipo de plano (general, medio, primer plano).
-- Convergencia automatica que situa el sujeto principal en el plano de la pantalla.
-- Deteccion de cortes de edicion: el video completo se analiza antes de generar 3D, y los parametros cambian en el corte.
-- Integracion con ComfyUI mediante una aplicacion (App Mode) que acepta videos o carpetas completas.
-- No se declaran capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes: el modelo opera sobre video.
+- Estimación de profundidad por vídeo con consistencia temporal entre tramos y salida de 16 bits (PNG de 16 bits).
+- Detalle fino en sujetos difíciles: personas y pelo, agua y gotas, chispas, humo, partículas, cables y acción rápida con desenfoque de movimiento.
+- Vídeo de anime con cortes rápidos y acción veloz.
+- Procesamiento de imágenes fijas en múltiples formatos: JPG, PNG, WebP, AVIF, TIFF, BMP, GIF, JPEG XL, JPEG 2000, PSD, TGA, DDS, EXR y HDR. El modelo está entrenado con vídeo, por lo que la calidad en imágenes fijas varía.
+- Generación automática de vídeo 3D estereoscópico en formato cruzado (cross-eyed) o paralelo, con intensidad y convergencia calculadas por plano.
+- Intensidad 3D automática según el tipo de plano (general, medio, primer plano) y convergencia automática colocando el sujeto principal en el plano de la pantalla.
+- Sincronización con el montaje: el vídeo completo se analiza antes de generar el 3D, de modo que los valores cambian exactamente en el corte y son continuos dentro del plano.
+- Reproducción en el monitor glasses-free Owl3D Shift desde la aplicación (requiere Windows y una copia propia de Owl3D).
+- No se documentan capacidades de tool calling, agentes, razonamiento multilingüe ni otros idiomas distintos del inglés.
 
 ## Casos de uso
 
-- Conversion de video 2D a 3D estereoscopico: el usuario carga un clip o una carpeta en la aplicacion ComfyUI, activa la pestana 3D y obtiene una version cruzada o paralela con convergencia situada automaticamente en el sujeto principal, util para visualizacion en gafas o visores.
-- Rotoscopia y aislamiento de sujeto: el mapa de profundidad de 16 bits permite separar primer plano y fondo con precision subpixel en pelo, agua o particulas, y usarlo como mascara en composicion.
-- Reiluminacion y efectos de postproduccion: la profundidad por fotograma con escala coherente en todo el video sirve para aplicar niebla, desenfoque de campo o luz volumetrica dependiente de la distancia.
-- Reconstruccion y previsualizacion 3D: las secuencias de profundidad se pueden usar como entrada de herramientas de nubes de puntos o de relieve 2.5D para generar paralaes y planos movidos en montaje.
-- Efecto de paralaje para archivo audiovisual: material historico o de animacion sin metadatos de camara se convierte en clips con sensacion de profundidad para piezas promocionales o documentales.
-- Investigacion en vision por computador: el modelo es un caso de estudio de adaptacion de un modelo de video generativo a una tarea discriminativa de un solo paso, entrenado solo con datos sinteticos; evaluable en pipelines de investigacion sobre consistencia temporal.
-- Produccion de contenido para realidad virtual: la salida estereoscopica automatica por plano reduce el trabajo manual de ajuste que normalmente exige el montaje S3D.
+- Postproceso 2D-a-3D de catálogos de vídeo: la aplicación calcula intensidad y convergencia plano a plano para generar versiones estereoscópicas listas para visores VR o pantallas 3D, sin ajuste manual por corte.
+- Rotoscopia y composición con mapas de profundidad: el PNG de 16 bits con una sola escala para todo el clip sirve como matte de profundidad para insertar elementos, generar desenfoque de campo o crear capas parallax.
+- Efectos visuales en planos con agua, humo, chispas o partículas: al asignar profundidad propia a gotas y partículas en lugar de suavizarlas, resulta útil para generar dobles capas de profundidad y multiplicar sistemas de partículas en composición.
+- Material de animación japonesa: el manejo de cortes rápidos y acción veloz permite obtener mapas estables plano a plano en episodios con montaje agresivo, un escenario donde los estimadores por fotograma producen parpadeo.
+- Preparación de contenido para pantallas 3D sin gafas (por ejemplo, Owl3D Shift): la aplicación envía directamente el SBS al monitor en sincronía con el reproductor, útil para salas de exposición o demostraciones.
+- Flujos de trabajo en ComfyUI: al estar empaquetado como LoRA con aplicación propia, se integra en pipelines nodales existentes de generación y edición de vídeo para encadenar profundidad, segmentación y generación 3D.
+- Análisis de imágenes fijas en formatos científicos o de alto rango dinámico: los formatos EXR y HDR soportados permiten estimar profundidad sobre fotogramas de render sin conversiones previas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe resultados cualitativos mediante videoclips de ejemplo (agua, pelo, hojas, manos, particulas, humo, accion, anime), pero no incluye tablas numericas ni comparaciones cuantitativas con otros modelos de profundidad.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente aporta datos operativos: un paso de muestreo, ejecución en una tarjeta gráfica de 16 GB y soporte de vídeo de cualquier longitud.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor indica que funciona en una tarjeta grafica de 16 GB. El modelo base MiniMax H3 ocupa 21 GB en pesos y el VAE de video 5,2 GB, pero el flujo ComfyUI puede ejecutarse con gestion de memoria; no se detalla la cuantizacion empleada.
-- El adaptador y la cabeza de profundidad se distribuyen en un paquete de 1,4 GB (`H3Depth_D10_ComfyUI.zip`).
-- Dos modelos auxiliares opcionales para el modo 3D automatico suman 610 MB.
-- GPU compatibles: no disponible; por el requisito de 16 GB, son candidatas tarjetas de gama alta de consumidor como RTX 4080, RTX 4090, RTX 5080 o superiores, ademas de GPUs de datacenter como A100, H100 o L40S. No hay confirmacion explicita en la informacion disponible.
-- Opciones de despliegue: ComfyUI (con soporte de MiniMax H3 y App Mode) es la via documentada. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el pipeline no es de texto generativo, por lo que esas herramientas no aplican.
-- Requiere ffmpeg.
-- Latencia y throughput: no disponibles. Se sabe que la inferencia usa un unico paso de muestreo, lo que sugiere un coste bajo frente a modelos de difusion multivuelta, pero no hay cifras publicadas.
+- Memoria de vídeo: el autor indica ejecución en una tarjeta gráfica de 16 GB; no se detallan valores para cuantizaciones intermedias ni requisitos de memoria del sistema.
+- GPU recomendadas: no disponibles. El único dato concreto es el umbral de 16 GB de VRAM.
+- GPU de consumo: cabe en tarjetas de consumo con 16 GB o más; no se especifican modelos concretos.
+- Despliegue: aplicación para ComfyUI (compatible con el soporte de MiniMax-H3 en ComfyUI) con interfaz gráfica propia; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Modelos auxiliares: la intensidad 3D automática necesita dos modelos adicionales de 180 MB en total, que la aplicación ofrece descargar; se pueden desactivar y fijar los valores a mano.
+- Almacenamiento: el repositorio ocupa 22,5 GB.
+- Latencia y throughput: no disponibles; solo se conoce el requisito de un único paso de muestreo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / longitud | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| H3Depth | LoRA + cabeza de profundidad sobre modelo de video | No disponible | Cualquier duracion de video (por encadenamiento) | Sin benchmarks publicados | minimax-h3-community-license-agreement | Hugging Face, ComfyUI |
-| MiniMax-H3 (base) | Modelo de video | No disponible (21 GB de pesos) | No disponible | No disponible | MiniMax H3 | Hugging Face, Comfy-Org |
-| Modelos de profundidad monocular (p. ej. Depth Anything, MiDaS) | Red dedicada de profundidad | De decenas de millones a miles de millones, segun variante | Por fotograma | No disponible en esta busqueda | Variadas (MIT, Apache, etc.) | Amplia |
+| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| H3Depth (Rowan3D) | LoRA + cabeza de profundidad sobre MiniMax-H3 | No disponible | Vídeos de cualquier longitud por tramos | minimax-h3-community-license-agreement | Hugging Face + GitHub + app ComfyUI |
+| MiniMax-H3 (MiniMaxAI) | Modelo base de vídeo | No disponible | No disponible | Comunidad de MiniMax H3 | Hugging Face |
+| Otros estimadores de profundidad por vídeo | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks ni de parametros de alternativas en la informacion proporcionada, por lo que la comparativa se limita a la categoria, el enfoque y la licencia.
+No se dispone de datos de modelos alternativos en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Entrenado exclusivamente con video sintetico: el comportamiento en material real con ruido de sensor, compresion agresiva o condiciones de luz extremas no esta documentado.
-- No hay benchmarks publicados, por lo que no se puede verificar el rendimiento frente a modelos dedicados de profundidad.
-- Riesgo de alucinacion de profundidad en objetos o texturas no representados en el dataset sintetico; la consistencia temporal del encadenamiento no garantiza exactitud geometrica.
-- Licencia `minimax-h3-community-license-agreement`: es una licencia comunitaria con condiciones propias; debe revisarse el archivo `LICENSE` antes de cualquier uso comercial. No es una licencia permisiva tipo MIT o Apache.
-- Depende de MiniMax H3 (21 GB) y de su VAE de video (5,2 GB), asi que el requisito real de hardware y almacenamiento supera ampliamente el tamano del adaptador.
-- Requiere una version reciente de ComfyUI con soporte de MiniMax H3 y App Mode, lo que puede romper flujos existentes.
-- El repositorio tiene 0 descargas y 0 likes y fue creado el 28 de diciembre de 2026: es una publicacion muy reciente y sin validacion independiente de la comunidad.
-- Los idiomas declarados se limitan a ingles, aunque al operar sobre video la etiqueta parece referirse a la documentacion y a los prompts de la aplicacion.
-- La salida de profundidad es relativa a una escala global por video, no una profundidad metrica absoluta: no apta para medicion sin calibracion adicional.
-- La model card no detalla la cuantizacion soportada ni los formatos de pesos, lo que dificulta planificar despliegues fuera de ComfyUI.
+- Sesgos conocidos: no se documentan. El entrenamiento se realizó solo con vídeo sintético, por lo que la generalización a dominios reales no está cuantificada en la información disponible.
+- Alucinación y errores de profundidad: no hay métricas publicadas; los ejemplos de la model card son demostrativos y no sustituyen una evaluación cuantitativa.
+- Imágenes fijas: el propio autor advierte de que el modelo está entrenado con vídeo y que la calidad en imágenes varía.
+- Idioma: el campo `language` es solo `en`; no hay declaración de soporte multilingüe.
+- Licencia: se rige por el acuerdo de comunidad de MiniMax H3 (`other`, `minimax-h3-community-license-agreement`), no por una licencia permisiva; debe revisarse el archivo LICENSE antes de cualquier uso comercial o redistribución derivada.
+- Dependencias: requiere una versión de ComfyUI con soporte de MiniMax-H3 y la librería `minimax-h3`; el acceso al monitor Owl3D Shift solo está disponible en Windows y con licencia propia de Owl3D.
+- Los clips de stock usados en las demostraciones tienen marcas de agua añadidas después; el modelo no las vio durante el entrenamiento, lo que conviene tener en cuenta al valorar la respuesta a marcas de agua reales.
+- No se especifican volúmenes de datos, ni límites de resolución, ni si existe una política de uso aceptable adicional a la licencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Rowan3D/H3Depth
-- Modelo base MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Repositorio Comfy-Org de MiniMax H3: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Documentacion de datos de entrenamiento: https://huggingface.co/Rowan3D/H3Depth/blob/main/TRAINING_DATA.md
-- Paquete ComfyUI: https://huggingface.co/Rowan3D/H3Depth/resolve/main/H3Depth_D10_ComfyUI.zip
-- Proyecto iw3-auto3d: https://github.com/Rowan3D/iw3-auto3d
-- Apoyo al autor (Ko-fi): https://ko-fi.com/rowan3d
+- Modelo en Hugging Face: https://huggingface.co/Rowan3D/H3Depth
+- Repositorio y aplicación ComfyUI: https://github.com/Rowan3D/H3Depth
+- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Lista de datos de entrenamiento: https://huggingface.co/Rowan3D/H3Depth/blob/main/TRAINING_DATA.md
+- Licencia: https://huggingface.co/Rowan3D/H3Depth/blob/main/LICENSE
+- Proyecto iw3-auto3d (intensidad 3D automática): https://github.com/Rowan3D/iw3-auto3d
+- Monitor Owl3D Shift: https://www.owl3d.com/shift
+- Apoyo al autor: https://ko-fi.com/rowan3d

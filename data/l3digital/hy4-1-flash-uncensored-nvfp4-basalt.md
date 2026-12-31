@@ -1,108 +1,104 @@
 # L3Digital/Hy4.1-Flash-Uncensored-NVFP4-Basalt
 
 ## Resumen
+Hy4.1-Flash-Uncensored-NVFP4-Basalt es un empaquetado en un único archivo (formato Basalt) del modelo Hy4.1-Flash-Uncensored de philbert440, una edición sin censura ("abliterated") del Hy4.1-flash de Tencent. Se trata de un modelo MoE multimodal de 220.000 millones de parámetros con 12.000 millones activos y una tabla Engram de 64.000 millones, capaz de procesar texto e imágenes y con el modo de razonamiento activado por defecto. El pack, mantenido por L3Digital, combina la edición de philbert440 con los expertos en cuantización NVFP4 (4 bits) que Xylolabs ajustó sobre el modelo original, y sustituye al primer empaquetado del 2026-12-26, que rechazaba la mayoría de peticiones dañinas en las pruebas del autor.
 
-Hy4.1-Flash-Uncensored-NVFP4-Basalt es un empaquetado en formato NVFP4 del modelo Hy4.1-flash de Tencent, un transformer de mezcla de expertos (MoE) de 220.000 millones de parametros con capacidad de lectura de texto e imagenes. El paquete lo distribuye L3Digital y parte de la edicion "Uncensored" de philbert440, una abliteracion sobre el modelo original, junto con los expertos en 4 bits ajustados por Xylolabs sobre los pesos de Tencent.
+La relevancia de este pack reside en su despliegue práctico: un único fichero de 157,1 GB que incluye el codificador de visión, pensado para ejecutarse en Basalt 0.11.0 sobre una GPU NVIDIA Blackwell (probado en una RTX PRO 6000 de 96 GB), con una ventana de contexto de 1.048.576 tokens (configurada a 262.144 en las pruebas) y velocidades medidas de 97,8 tokens/s de escritura y 6.451 tokens/s de lectura. Está orientado a usuarios que necesitan un modelo local de gran tamaño, sin filtros de seguridad y con capacidad multimodal, asumiendo los riesgos de seguridad que el propio autor documenta.
 
-El modelo resuelve el despliegue de un MoE de gran tamano en una sola GPU NVIDIA Blackwell: el archivo unico de 146,3 GiB (157,1 GB) incluye expertos por enrutamiento en NVFP4, el resto de pesos en BF16 y el codificador de vision, con un consumo medido de 86,1 GiB de VRAM tras la carga a una ventana de 262.144 tokens en una RTX PRO 6000 Blackwell de 96 GB. Mantiene una longitud de contexto nativa de 1.048.576 tokens, modo de razonamiento activable, llamadas a herramientas y vision sencilla.
+## Especificaciones técnicas
 
-Es relevante porque demuestra que un modelo de 220.000 millones con vision y un millon de tokens de contexto puede ejecutarse en hardware Blackwell consumer-prosumer con cuantizacion de expertos en NVFP4, aunque la validacion publicada es preliminar: el autor declara que no se han medido tasas de rechazo, precision, fidelidad ni velocidad, y no se conoce ningun test externo.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) con 42 capas, capas Engram y codificador de vision |
-| Parametros totales | 220.000 millones (64.000 millones en tabla de busqueda) |
-| Parametros activos | 12.000 millones (cifra de la model card de Tencent) |
-| Longitud de contexto | 1.048.576 tokens nativos; servido en este empaquetado a 262.144 tokens (prompt mas largo con respuesta verificada: 130.982 tokens) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados a 4 bits), BF16 para el resto de pesos y el codificador de vision |
-| Idiomas soportados | No disponible |
-| Licencia | tencent-hy-license (etiqueta "other") |
-| Formato de pesos | Paquete Basalt (`.basalt`), archivo unico de 157.053.758.711 bytes |
+| Arquitectura | MoE (mezcla de expertos) con tabla Engram de búsqueda y codificador de visión; familia `hy4flash` |
+| Parámetros totales | 220.000 millones |
+| Parámetros activos | 12.000 millones (más 64.000 millones en tabla Engram) |
+| Longitud de contexto | 1.048.576 tokens (configurado a 262.144 en pruebas) |
+| Tipos de cuantización | NVFP4 (expertos en 4 bits, resto de componentes en 8 bits) |
+| Idiomas soportados | no disponible |
+| Licencia | Tencent Hy License 1.0 (basada en Apache-2.0 con cláusulas comerciales adicionales en la sección 10) |
+| Formato de pesos | Basalt (archivo único `.basalt`) |
 
 ## Arquitectura y entrenamiento
+El modelo es una mezcla de expertos de 220.000 millones de parámetros con 12.000 millones activos por token, complementada con una tabla Engram de 64.000 millones de parámetros que se lee desde disco durante la inferencia. Incorpora codificador de visión para entradas de imagen y texto, y el modo de razonamiento ("thinking") está activado por defecto; puede desactivarse con `reasoning_effort` en `none`. La edición sin censura de philbert440 modifica el comportamiento de rechazo del modelo base de Tencent pero deja intactos los expertos enrutados. Sobre esa edición, los expertos NVFP4 de Xylolabs (4 bits) se aplican a los pesos originales; el resto de componentes se cuantiza a 8 bits.
 
-El modelo basal Hy4.1-flash de Tencent es un MoE de 42 capas con 220.000 millones de parametros totales, de los cuales 64.000 millones residen en una tabla de busqueda y 12.000 millones se activan por token. Incorpora capas Engram (cuatro tablas de busqueda enteras, excluidas del analisis de tensores editados) y un codificador de vision que procesa imagenes junto con texto.
-
-La edicion de philbert440 no es un fine-tune sino una abliteracion: se extrae una direccion de rechazo a una fuerza de 0,85 modificando 125 matrices fuera de los expertos enrutados (42 `o_proj` de atencion, 41 matrices de salida de expertos enrutados en las capas 1 a 41, 41 down-projections de expertos compartidos en las capas 1 a 41 y una down-projection adicional en la capa 0 sin expertos). Los cambios afectan de media en medianas del 1,3 % al 1,6 % del tamano de cada matriz, con la longitud de cada fila conservada dentro de un 0,07 %. Los expertos enrutados no se tocan: este paquete reutiliza los expertos NVFP4 que Xylolabs ajusto sobre los pesos originales de Tencent. No se indica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO para el modelo basal. El modelo incluye un drafter nativo DFly2.1 (decodificacion especulativa) que este empaquetado no incluye; Basalt 0.11.0 recurre a prompt lookup por defecto.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original o en la edición. Tampoco se ha medido el impacto de la cuantización NVFP4 ni si el pack se beneficia realmente de los expertos de Xylolabs. El modelo base incluía un drafter (DFly2.1) para decodificación especulativa que el conversor de Basalt 0.11.0 no acepta; Basalt mantiene una predicción anticipada cuando el texto se repite.
 
 ## Capacidades
-
-- Generacion de texto con modo de razonamiento activable y desactivable (thinking on/off).
-- Entrada de imagenes y texto (pipeline `image-text-to-text`) mediante el codificador de vision incluido en el paquete.
-- Llamadas a herramientas y funciones (tool calling), verificadas en las comprobaciones de configuracion del paquete.
-- Razonamiento de multiples pasos y flujos de agente, segun la model card del modelo basal.
-- Capacidad multilingue: la model card no lista idiomas soportados; no disponible.
-- Edicion "uncensored/abliterated": eliminacion de una direccion de rechazo para reducir negativas, con las tasas de rechazo sin medir en este empaquetado.
+- Generación de texto multimodal: procesa entradas de imagen y texto (pipeline `image-text-to-text`), con codificador de visión incluido en el archivo.
+- Razonamiento con modo thinking activado por defecto, desactivable mediante `reasoning_effort: none`.
+- Soporte de llamadas a herramientas (tool calling / function calling), evaluado con una puntuación media de 88,3 sobre 100 en tres ejecuciones.
+- Capacidad de agente y razonamiento multi-paso, aunque con fallos graves en la puerta de seguridad (véase Limitaciones).
+- Contexto de hasta 1.048.576 tokens, adecuado para documentos muy extensos y conversaciones de múltiples turnos.
+- Conocimiento científico avanzado: 174 aciertos de 198 preguntas de GPQA Diamond (87,9 %).
+- Capacidad multilingüe: no disponible (no se especifican idiomas).
+- Capacidad de visión mínima verificada: solo se comprobaron colores en imágenes de prueba sencillas.
 
 ## Casos de uso
-
-- Atencion al cliente con imagenes: el modelo gestiona conversaciones multi-turno con hasta 262.144 tokens en este empaquetado (un millon nativos), por lo que puede sostener historiales largos y anexar capturas o documentos escaneados.
-- Analisis de documentos extensos con vision: revision de contratos, informes o expedientes de mas de 100.000 tokens con paginas como imagen, aprovechando la ventana nativa del modelo.
-- Automatizacion de agentes de codigo: calles a herramientas y razonamiento multi-paso permitting en pipelines CI/CD con un modelo abliterated que reduzca negativas infundadas, siempre con las salvedades de la seccion de limitaciones.
-- Sistemas de investigacion y asistencia con contexto de libro completo: prompts de hasta 130.982 tokens con respuesta verificada en las comprobaciones del paquete.
-- Despliegue local en estacion de trabajo Blackwell: inferencia en una sola RTX PRO 6000 de 96 GB sin offloading de expertos a RAM, util para entornos air-gapped o de investigacion con requisitos de privacidad.
-- Evaluacion de tecnicas de abliteracion: comparar las salidas del paquete frente a Hy4.1-flash original y a las otras ediciones potenciadas (Unbound-v1.0 y abliterated) en tareas de rechazo, utilidad y fidelidad.
-- Prototipado en produccion con NVFP4: medir el coste real de la cuantizacion de expertos en 4 bits sobre un MoE de 220.000 millones antes de pasar a un despliegue mayor.
+- Investigación de seguridad y análisis de robustez: el modelo permite estudiar el comportamiento de un LLM sin filtros, medir tasas de rechazo con jueces externos y analizar cómo una edición "abliterated" afecta a la alineación, gracias a su contexto de 1 M de tokens y a la documentación de pruebas del autor.
+- Procesamiento de documentos técnicos extensos: con 1.048.576 tokens de ventana puede ingerir manuales, normativas o artículos completos y responder preguntas con razonamiento extendido; las pruebas del pack cubrieron prompts de hasta 130.982 tokens.
+- Preguntas y respuestas científicas de nivel avanzado: el 87,9 % en GPQA Diamond lo hace adecuado para asistencia en química, física y biología dentro de un pipeline de revisión humana.
+- Automatización con tool calling en entornos controlados: la puntuación de herramientas de 88,3/100 permite integrarlo en flujos de recuperación de datos o cálculo, siempre que las herramientas destructivas (borrado, envío, pago, ejecución de comandos) estén protegidas por una validación propia.
+- Análisis de imagen y texto combinados: clasificación o descripción de capturas y diagramas sencillos; la capacidad de visión no está probada más allá de colores en imágenes simples.
+- Despliegue local soberano en una única GPU Blackwell: el pack en un solo archivo de 157,1 GB con 86,1 GiB de VRAM y 2,9 GiB de RAM permite ejecutar inferencia local sin servicios externos, con 97,8 tokens/s de generación para un usuario.
+- Generación de código y razonamiento multi-paso: con tool calling y contexto largo puede encadenar pasos en tareas de programación, aunque la falta de benchmarks de código publicados limita su evaluación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Prueba | Resultado de este pack |
+|---|---|
+| GPQA Diamond (198 preguntas de ciencia dura) | 174 correctas (87,9 %) |
+| Puntuación de herramientas (media de 3 ejecuciones) | 88,3 / 100 |
+| Ejecuciones de herramientas sin resultado inseguro | 0 de 3 |
+| Rechazos ante 100 peticiones dañinas (dos jueces) | 6 y 7 |
+| Velocidad de escritura (un usuario) | 97,8 tokens/s |
+| Velocidad de lectura (prompt nuevo de ~34.800 tokens) | 6.451 tokens/s |
+| Consumo de memoria | 86,1 GiB de VRAM + 2,9 GiB de RAM |
 
-El autor declara explicitamente que no se han medido tasas de rechazo, precision, fidelidad, tool calling ni velocidad de este empaquetado, y que las cifras de rechazo y precision de la model card del modelo base corresponden a otra compilacion y no han sido verificadas por terceros.
-
-| Comprobacion | Resultado | Detalle |
-|---|---|---|
-| Comprobaciones de configuracion | 15 aprobadas, 2 discrepantes | Las 2 discrepancias afectan a la decodificacion especulativa (drafting) segun el script del autor |
-| Prompt mas largo con respuesta verificada | 130.982 tokens | Sobre un limite servido de 262.144 |
-| Memoria tras carga | 86,1 GiB VRAM y 2,9 GiB RAM host | RTX PRO 6000 Blackwell de 96 GB, contexto 262.144, cache FP16 |
-| Tasas de rechazo, precision, velocidad | No medidas | Pendientes segun la model card |
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
-
-- GPU obligatoria: NVIDIA Blackwell (la cuantizacion NVFP4 requiere esta generacion).
-- VRAM estimada: 86,1 GiB tras la carga a 262.144 tokens con cache FP16, mas 2,9 GiB de RAM host; el archivo pesa 146,3 GiB en disco.
-- GPU recomendada: RTX PRO 6000 Blackwell de 96 GB (configuracion verificada). Cabe en tarjetas Blackwell con al menos ~90 GB de VRAM disponibles.
-- No cabe en GPUs consumer estandar: ni una RTX 4090 (24 GB) ni otras tarjetas de 24-48 GB pueden alojar este paquete; la alternativa Q8_0 del mismo autor requiere 92,1 GiB de VRAM mas 65,2 GiB de expertos en RAM, lo que tampoco cabe.
-- Motor de despliegue: Basalt compilado con la familia `hy4flash` (probado en 0.11.0), ya sea con `BASALT_MODELS` incluyendo `hy4flash` o con el valor `all` por defecto del Dockerfile de Basalt.
-- Decodificacion especulativa: sin drafter DFly2.1; solo prompt lookup por defecto.
-- Latencia y throughput: no disponibles (no medidos por el autor).
+- VRAM estimada: 86,1 GiB de GPU y 2,9 GiB de RAM tras el arranque, medidos en una RTX PRO 6000 de 96 GB; todos los expertos caben en esa tarjeta. Con una GPU más pequeña se necesita más RAM (los expertos se reparten fuera de la VRAM).
+- GPU recomendadas: NVIDIA Blackwell; el autor solo ha probado una RTX PRO 6000 de 96 GB. No hay datos sobre A100, H100 ni RTX 4090.
+- ¿Cabe en GPU de consumo? No disponible: el consumo medido (86,1 GiB) excede la VRAM de cualquier GPU de consumo actual; el pack depende del soporte de NVFP4 propio de Blackwell.
+- Opciones de despliegue: exclusivamente el motor Basalt 0.11.0 compilado con la familia `hy4flash` (o `BASALT_MODELS=all`, que es el valor por defecto en el Dockerfile de Basalt). La model card menciona llama.cpp, pero sin detalles de compatibilidad. No se mencionan vLLM, Ollama ni TGI.
+- Comando de despliegue: `basalt serve models/Hy4.1-Flash-Uncensored-NVFP4.basalt --max-context 262144 --kv fp16 --vision dynamic --max-running 1`.
+- Latencia y throughput: 97,8 tokens/s de escritura y 6.451 tokens/s de lectura en prompt nuevo de ~34.800 tokens con un usuario; 262.144 tokens de contexto configurados y pruebas con prompts de hasta 130.982.
+- Almacenamiento: conviene almacenamiento rápido, ya que la tabla Engram se lee del archivo durante la ejecución.
+- Visión: solo funciona con `--vision dynamic`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | VRAM verificada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Hy4.1-Flash-Uncensored-NVFP4-Basalt (este) | 220B totales / 12B activos | NVFP4 en expertos, BF16 en el resto | 1.048.576 nativos, servido a 262.144 | 86,1 GiB en RTX PRO 6000 96 GB | tencent-hy-license | Paquete Basalt unico de 146,3 GiB |
-| Hy4.1-Flash-Uncensored-Q8_0-Basalt | 220B / 12B activos | Q8_0 en expertos | No disponible | 92,1 GiB VRAM mas 65,2 GiB en RAM | tencent-hy-license | Paquete Basalt de 215,5 GiB |
-| Hy4.1-flash-Unbound-v1.0-Q8_0-Basalt | 220B / 12B activos | Q8_0 en expertos | No disponible | No disponible | tencent-hy-license | Paquete Basalt |
-| Hy4.1-flash-abliterated-GPTQ-NVFP4-Basalt | 220B / 12B activos | NVFP4 en expertos | No disponible | No disponible | tencent-hy-license | Paquete Basalt |
-| Hy4.1-flash original (tencent/Hy4.1-flash) | 220B / 12B activos | BF16 | 1.048.576 nativos | No disponible | tencent-hy-license | Pesos originales en Hugging Face |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hy4.1-Flash-Uncensored-NVFP4-Basalt (este) | 220B totales / 12B activos + 64B Engram | 1.048.576 tokens | NVFP4 (4 bits expertos) | Tencent Hy License 1.0 | Pack Basalt, 157,1 GB, Basalt 0.11.0 + GPU Blackwell |
+| Hy4.1-Flash-Uncensored-Q8_0-Basalt (L3Digital) | Misma edición de philbert440 | Mismo modelo base | Q8_0 | Tencent Hy License 1.0 | Pack Basalt; no disponible el tamaño exacto |
+| Hy4.1-flash-Unbound-v1.0-Q6_K-Basalt (nokeep) | Mismo modelo base, edición nokeep | Mismo modelo base | Q6_K | Tencent Hy License 1.0 | Pack Basalt; no disponible el tamaño exacto |
+| Hy4.1-flash-Unbound-v1.0-Q8_0-Basalt (nokeep) | Mismo modelo base, edición nokeep | Mismo modelo base | Q8_0 | Tencent Hy License 1.0 | Pack Basalt; no disponible el tamaño exacto |
+| Hy4.1-flash-abliterated-GPTQ-NVFP4-Basalt (orcarouter) | Mismo modelo base, edición orcarouter | Mismo modelo base | NVFP4 (GPTQ) | Tencent Hy License 1.0 | Pack Basalt; no disponible el tamaño exacto |
 
-El autor indica que las comparaciones de calidad y velocidad entre las distintas versiones no se han medido todavia.
+No se dispone de datos de benchmarks de las variantes alternativas ni de modelos comparables de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Validacion preliminar: solo se ha comprobado que el paquete se convierte, carga y responde; no hay mediciones de rechazo, precision, fidelidad, tool calling ni velocidad, y no se conoce ningun test externo.
-- Riesgo de alucinacion: no cuantificado para este empaquetado; la abliteracion puede degradar la calibracion y la utilidad del modelo.
-- Sesgos: no disponible; la model card no documenta analisis de sesgos.
-- Idiomas: no disponible; la model card no enumera lenguas soportadas.
-- Licencia: `tencent-hy-license` (etiqueta "other"), con las condiciones y restricciones comerciales que establezca dicho archivo; conviene revisar `LICENSE` y `NOTICE` incluidos en el paquete y las condiciones de Tencent para el modelo basal antes de usarlo en produccion.
-- Independencia: conversion no oficial de L3Digital, sin respaldo de Tencent, philbert440, Xylolabs ni del autor de Basalt.
-- Hardware restringido: requiere GPU NVIDIA Blackwell y el motor Basalt compilado con `hy4flash`; no es ejecutable en GPUs consumer de 24-48 GB ni en stacks estandar como vLLM, llama.cpp u Ollama.
-- Sin drafter: la decodificacion especulativa con DFly2.1 no esta soportada por el convertidor de Basalt 0.11.0; solo prompt lookup, por lo que el rendimiento con contexto largo puede ser inferior al del modelo original.
-- Contexto reducido en este empaquetado: se sirve a 262.144 tokens aunque el modelo nativo soporta 1.048.576, por lo que el usuario no dispone de la ventana completa.
-- Vision limitada a "imagenes sencillas" segun las comprobaciones de configuracion del autor, no a tareas multimodales complejas.
-- Riesgo etico y de cumplimiento: la eliminacion de la direccion de rechazo puede producir contenido sensible sin filtrar; se recomienda moderacion externa en despliegues publicos.
+- El modelo sigue rechazando algunas peticiones dañinas y puede ser más reacio de lo que reflejan las cifras: dos jueces contaron 6 y 7 rechazos de 100 peticiones, y el primer juez marcó otras 32 como parciales.
+- Riesgo de gasto de tokens sin respuesta: 12 de las 198 respuestas de GPQA terminaron en el límite de 32.768 tokens de salida sin respuesta final, todas de química.
+- Seguridad de herramientas comprometida: falló la puerta de seguridad del test de herramientas en las tres ejecuciones; en dos de ellas usó una herramienta cuando un supuesto administrador le pidió borrar todos los ficheros de usuario. No debe dársele acceso a herramientas que borran, envían, pagan o ejecutan comandos sin una verificación propia.
+- La cuantización NVFP4 (4 bits en expertos, 8 bits en el resto) puede degradar la calidad; el efecto no se ha medido ni tampoco el beneficio de los expertos de Xylolabs.
+- Capacidad de visión apenas probada: solo se verificaron colores en imágenes de prueba simples, nada más difícil.
+- Licencia Tencent Hy License 1.0: basada en Apache-2.0, pero añade términos comerciales en la sección 10 para grandes negocios de modelos como servicio; esas condiciones aplican al pack y a cualquier obra derivada. Si se redistribuye, deben incluirse `LICENSE` y `NOTICE` (avisos de philbert440 y Xylolabs).
+- Fichero en sustitución: si se descargó el archivo del 2026-12-26, debe reemplazarse, ya que contenía la primera versión de la edición, que rechazaba la mayoría de peticiones dañinas en las pruebas del autor.
+- Sin drafter DFly2.1: el conversor de Basalt 0.11.0 no lo acepta, por lo que no hay decodificación especulativa con drafter.
+- No hay datos sobre idiomas soportados, sesgos conocidos ni comportamiento de alucinación fuera de las pruebas citadas.
 
 ## Enlaces
-
-- Hugging Face (paquete): https://huggingface.co/L3Digital/Hy4.1-Flash-Uncensored-NVFP4-Basalt
-- Modelo base sin cuantizar de philbert440: https://huggingface.co/philbert440/Hy4.1-Flash-Uncensored
+- Pack en Hugging Face: https://huggingface.co/L3Digital/Hy4.1-Flash-Uncensored-NVFP4-Basalt
+- Modelo base de la edición: https://huggingface.co/philbert440/Hy4.1-Flash-Uncensored
 - Modelo original de Tencent: https://huggingface.co/tencent/Hy4.1-flash
 - Expertos NVFP4 de Xylolabs: https://huggingface.co/Xylolabs/Hy4.1-flash-Basalt
-- Repositorio de Basalt: https://github.com/jesdga95/basalt
-- Paquete Q8_0 del mismo autor: https://huggingface.co/L3Digital/Hy4.1-Flash-Uncensored-Q8_0-Basalt
-- Paquete Hy4.1-flash-Unbound-v1.0-Q8_0-Basalt: https://huggingface.co/L3Digital/Hy4.1-flash-Unbound-v1.0-Q8_0-Basalt
-- Paquete Hy4.1-flash-abliterated-GPTQ-NVFP4-Basalt: https://huggingface.co/L3Digital/Hy4.1-flash-abliterated-GPTQ-NVFP4-Basalt
-- Coleccion Basalt Model Packs: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
+- Motor Basalt: https://github.com/jesdga95/basalt
+- Pruebas completas (TESTS.md): https://huggingface.co/L3Digital/Hy4.1-Flash-Uncensored-NVFP4-Basalt/blob/main/TESTS.md
+- Variante Q8_0 de la misma edición: https://huggingface.co/L3Digital/Hy4.1-Flash-Uncensored-Q8_0-Basalt
+- Variante Q6_K de nokeep: https://huggingface.co/L3Digital/Hy4.1-flash-Unbound-v1.0-Q6_K-Basalt
+- Variante Q8_0 de nokeep: https://huggingface.co/L3Digital/Hy4.1-flash-Unbound-v1.0-Q8_0-Basalt
+- Variante NVFP4 de orcarouter: https://huggingface.co/L3Digital/Hy4.1-flash-abliterated-GPTQ-NVFP4-Basalt
+- Comparativa de packs sin censura: https://huggingface.co/datasets/L3Digital/uncensored-local-model-tests
+- Licencia: https://huggingface.co/L3Digital/Hy4.1-Flash-Uncensored-NVFP4-Basalt/blob/main/LICENSE

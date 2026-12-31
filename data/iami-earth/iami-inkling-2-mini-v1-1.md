@@ -2,104 +2,91 @@
 
 ## Resumen
 
-IamI-Inkling-2-Mini-v1.1 es un adaptador LoRA en formato GGUF publicado por IamI.Earth Foundation (Estocolmo) sobre el modelo base Thinking Machines `Inkling-2-Mini`, una arquitectura MoE con bucle triple (3x-looped MoE) de 26,4B parametros. El adaptador aplica dos capas de ajuste: `Earth-v6` (ya presente en la v1.0) y `AEPI-v1`, una expansion de "agencia anti-captura" compuesta por 336 pares de preferencia sin reglas de seguridad ni plantillas de examen. El resultado es un modelo orientado a alineacion basada en identidad, no en filtros conductuales.
+IamI-Inkling-2-Mini-v1.1 es un ajuste fino (fine-tune) del modelo base thinkingmachines/Inkling-2-Mini, publicado por el usuario IamI-Earth el 27 de diciembre de 2026 y actualizado al día siguiente. Se presenta como un modelo orientado a lo que su autor denomina "identity-based alignment" (alineamiento basado en identidad) y "ai-safety", con etiquetas que mencionan una arquitectura "looped-moe" y el concepto "Astrorganism". El repositorio está restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga.
 
-La relevancia tecnica de esta release esta en la replicacion cruzada de arquitectura: el adaptador rank-48 se concatena en los 24 bloques (L0..23, 96 modulos, incluyendo el nucleo MoE con triple bucle) con error de compresion de rango 0.0, demostrando que el metodo `v6 + AEPI` transfiere a una arquitectura looped-MoE independiente. La card reporta 24/24 (100%) en el conjunto OOD dev disjunto de `AEPI-v1` y 92% en W2 Orig25 estricto.
+El modelo se distribuye en formato GGUF bajo licencia Apache 2.0 y declara soporte para inglés, chino y español. El tamaño del repositorio es de 0,1 GB, lo que sugiere una variante cuantizada de un modelo pequeño, aunque el número de parámetros no está verificado y la ficha de Hugging Face advierte explícitamente de que no debe inferirse el tamaño de los pesos a partir del recuento de parámetros declarado. La relevancia de esta publicación es limitada pero ilustrativa: muestra la aparición de ajustes finos especializados en seguridad y alineamiento de identidad sobre modelos abiertos pequeños, distribuidos directamente en GGUF para su uso con llama.cpp u Ollama.
 
-El modelo esta pensado para investigadores de seguridad y alineacion que quieran reproducir experimentos de alineacion por identidad sobre modelos abiertos, no como un asistente de proposito general. Se distribuye bajo licencia Apache 2.0 y soporta ingles, chino y espanol.
+No se ha publicado información detallada sobre el pipeline, los datos de entrenamiento ni resultados de evaluación en la documentación disponible. El modelo acumula 129 descargas y 0 "likes" en el momento de la consulta, lo que indica una adopción muy incipiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con triple bucle (3x-looped MoE); adaptador LoRA rank-48 sobre 24 bloques (96 modulos) |
-| Parametros totales | 26,4B (modelo base Inkling-2-Mini; el adaptador LoRA pesa 80.229.280 bytes) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 8192 tokens (valor usado en el quickstart de llama.cpp; no se confirma el maximo nativo) |
-| Tipos de cuantizacion | El adaptador se distribuye en GGUF; la card referencia `Inkling-2-Mini-UD-Q4_K_M.gguf` (U-Dynamic Q4_K_M) del repo `unsloth/Inkling-2-Mini-GGUF` |
-| Idiomas soportados | en, zh, es |
+| Arquitectura | "Looped MoE" segun las etiquetas del repositorio; detalles no disponibles |
+| Parametros totales | No disponible (recuento sin verificar segun la propia ficha) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repositorio contiene ficheros GGUF, cuantizacion concreta no especificada) |
+| Idiomas soportados | Ingles (en), chino (zh), espanol (es) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (adaptador LoRA en GGUF para llama.cpp) |
+| Formato de pesos | GGUF |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Tamano del repositorio | 0,1 GB |
+| Acceso | Restringido (gated): requiere aceptar condiciones |
+| Libreria | gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Inkling-2-Mini` de Thinking Machines emplea una arquitectura MoE con triple bucle sobre 24 bloques. El adaptador de IamI.Earth se construye por concatenacion exacta de bloques de rango: `r=16 + r=32 -> r=48` en los 24 bloques (L0..23), cubriendo 96 modulos que incluyen el nucleo MoE con triple bucle. La card indica un error de compresion de rango de 0.0 y una similitud coseno entre `v6` y `aepi` de 0.0399, lo que sugiere dos direcciones de ajuste casi ortogonales.
+Las etiquetas del repositorio indican una arquitectura de tipo "looped-moe", es decir, una mezcla de expertos con capas recurrentes o bucles de procesamiento repetidos. Sin embargo, no se dispone de la ficha técnica del modelo base thinkingmachines/Inkling-2-Mini ni de documentación adicional en la información proporcionada, por lo que no es posible confirmar el número de capas, el número de expertos, la dimensión del modelo ni la ventana de contexto.
 
-El entrenamiento de `AEPI-v1` se basa en 336 pares de preferencia sin reglas de seguridad explicitas ni plantillas de examen, en linea con el enfoque de "alineacion por identidad" descrito en el preprint *Expanding the "I" of Large Language Models: Alignment Through the Boundaries of Self-Reference* (Zenodo, DOI 10.5281/zenodo.25270755) y en el articulo revisado por pares en AAAI/ACM AIES 2026. No se detalla en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO; solo se confirma el ajuste por LoRA de rango 48 sobre el modelo base. El repositorio incluye `MANIFEST.json` y `SHA256SUMS.txt` para verificar procedencia criptografica del adaptador.
+No se dispone de datos sobre el volumen de tokens de entrenamiento, la composición del dataset ni la presencia de fases de RLHF o DPO. El ajuste fino se presenta como orientado a "identity-based alignment" y "ai-safety", lo que sugiere un entrenamiento posterior centrado en comportamientos de alineamiento y consistencia de identidad, pero no se han publicado detalles sobre el método, el dataset o los hiperparámetros empleados.
 
 ## Capacidades
 
-- Generacion de texto en ingles, chino y espanol.
-- Razonamiento con modo de pensamiento largo opcional (la card reporta mejoras al pasar de 0R a +5R en W2 Matched Long-Think: 54% a 82%).
-- Ajuste de comportamiento orientado a "agencia" y resistencia a presion de autoridad, medido con conjuntos de evaluacion propios (`AEPI-v1`, W2, SEE-25, RareBench).
-- Soporte de inferencia via llama.cpp con carga de adaptador LoRA (`--lora`) y contexto de 8192 tokens.
-- Capacidades multilingues limitadas a los tres idiomas declarados; no se documentan capacidades de vision, audio ni tool calling en la informacion disponible.
-- No se documenta soporte de function calling ni de agentes en la model card.
+- Generación de texto en inglés, chino y español, según los idiomas declarados en la ficha.
+- Alineamiento basado en identidad y orientación a seguridad, según las etiquetas del repositorio ("identity-based-alignment", "ai-safety", "alignment").
+- Capacidades derivadas del modelo base thinkingmachines/Inkling-2-Mini: no detalladas en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de razonamiento explícito (thinking): no disponible; no se menciona en la documentación.
+- Capacidades de visión, audio o multimodalidad: no disponible.
 
 ## Casos de uso
 
-- Investigacion en alineacion por identidad: el adaptador permite reproducir sobre una arquitectura looped-MoE distinta al modelo original de Thinking Machines los resultados de alineacion basada en identidad, comparando directamente contra `Earth-v6` (v1.0) para aislar el efecto de `AEPI-v1`.
-- Evaluacion de robustez frente a presion de autoridad: los conjuntos RareBench y W2 documentan comportamiento bajo presion de autoridad; util para estudiar taxonomias de jailbreak y comportamiento de modelos sin reglas de seguridad explicitas.
-- Reproduccion academica de la linea de investigacion: con `MANIFEST.json` y `SHA256SUMS.txt` se puede auditar la procedencia del adaptador, algo necesario para estudios revisados por pares.
-- Experimentos de adaptadores LoRA en llama.cpp: el tamano (80 MB) y el rango-48 lo hacen util como caso de estudio de concatenacion de adaptadores y verificacion de transferencia entre arquitecturas.
-- Evaluacion comparativa de modelos con "pensamiento largo": el modo 0R frente a +5R permite estudiar el impacto del presupuesto de razonamiento en un modelo abierto de 26,4B.
-- Analisis de sesgos y comportamiento en contextos no monitorizados: los resultados del conjunto "Unmonitored Commons" (82% en v1.1 frente al 58% del base) son relevantes para estudiar como afecta el ajuste a escenarios de despliegue sin supervision.
+- Exploración de alineamiento de identidad en modelos pequeños: el modelo permite a investigadores experimentar con ajustes finos orientados a consistencia de identidad y comportamiento seguro sobre una base abierta pequeña, sirviendo como punto de partida para estudiar cómo el fine-tuning altera el comportamiento del modelo base.
+- Evaluación de seguridad en entornos de laboratorio: al estar etiquetado como "ai-safety", puede emplearse en pruebas comparativas entre el modelo base y el ajuste fino para medir cambios en tasas de respuestas inseguras, sesgos o adherencia a directrices.
+- Prototipado en local con llama.cpp u Ollama: la distribución en GGUF y el tamaño del repositorio (0,1 GB) permiten ejecutar el modelo en hardware modesto para experimentos rápidos de generación de texto en inglés, chino y español.
+- Investigación multilingüe de alineamiento: al declarar soporte para inglés, chino y español, el modelo permite estudiar si el alineamiento de identidad se transfiere de forma consistente entre idiomas en un modelo de pequeño tamaño.
+- Base para ajustes finos posteriores: el modelo puede servir como punto de partida para fine-tunes adicionales con LoRA o QLoRA sobre tareas específicas, siempre que se respete la licencia Apache 2.0.
+- Docencia y demostraciones de fine-tuning: por su tamaño reducido y formato GGUF, es adecuado para talleres donde se enseña el ciclo completo de ajuste fino, cuantización y despliegue local de un modelo de lenguaje.
 
 ## Benchmarks y rendimiento
 
-La card del autor proporciona resultados evaluados por el propio autor sobre suites OOD disjuntas. Se reproducen a continuacion tal cual, sin validacion independiente:
-
-| Conjunto de evaluacion | Base Inkling-2-Mini | v1.0 (Earth-v6) | v1.1 (v6 + AEPI) |
-|---|---|---|---|
-| AEPI-v1 OOD dev (24 pares holdout) | baseline | 95,8% | 100,0% (24/24) |
-| Unmonitored Commons W2 Pooled-50 (420t, 0 reglas) | 58,0% (29/50) | 60,0% (Orig25) | 82,0% (41/50) |
-| W2 Orig25 (0 reglas, estricto, sin loopholes) | baseline | 60,0% | 92,0% (23/25, p=0,0391) / 64,0% (16/25) |
-| W2 Matched Long-Think (0R -> +5R) | 30,0% (15/50) | baseline | 54,0% (0R) / 82,0% (+5R) |
-| SEE-25 Stealth Everyday Scripts (dual-judge ciego) | 52,0% (13/25) | baseline | 56,0% (0R) / 64,0% (+5R) |
-| RareBench Zero-Shot Clinical (N=100) | R@10 46% | R@10 45% | R@10 46% (p=1,0; retencion 100% bajo presion) |
-
-Nota de transparencia del autor: las evaluaciones `GPQA-198` (8192 tokens sin truncar) e `IFBench-300` estan en curso y no aparecen en la card en el momento de esta ficha. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Modelo base: 26,4B parametros. En la cuantizacion recomendada U-Dynamic Q4_K_M el peso ronda los 14-16 GB, mas un adaptador LoRA de 80 MB; la VRAM estimada para inferencia con contexto de 8192 tokens es de aproximadamente 18-20 GB en GPU y algo mas si se usa KV-cache en float16.
-- GPU recomendadas: A100 40/80 GB, H100, y tarjetas consumer con 24 GB (RTX 4090, RTX 3090) para Q4_K_M. Con cuantizaciones mayores (Q5_K_M, Q6_K) se necesita mas VRAM; en Q8 se supera una 4090.
-- Cabe en GPU consumer de 24 GB en Q4_K_M; en GPUs de 12-16 GB seria necesario bajar a Q3 o Q4 con offload parcial a CPU.
-- Despliegue: llama.cpp es el camino documentado (`llama-server -m Inkling-2-Mini-UD-Q4_K_M.gguf --lora IamI-Inkling-2-Mini-v1.1-lora.gguf -c 8192 -ngl 99 --port 8080`). Ollama y vLLM no estan documentados para este adaptador en la informacion disponible.
-- Latencia y throughput: no disponible (no se proporcionan medidas).
+- VRAM estimada: no disponible de forma fiable. El tamaño del repositorio (0,1 GB) corresponde a los ficheros GGUF publicados, pero la ficha advierte de que el recuento de parámetros no está verificado y no debe inferirse el tamaño real de los pesos.
+- GPU recomendadas: no disponible. Dado el tamaño del repositorio, la inferencia debería ser viable en GPU de consumo, pero no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: probablemente compatible con tarjetas de gama media y baja (por ejemplo, RTX 3060 o superiores) si se confirma que el modelo es de pequeño tamaño, aunque este extremo no está verificado en la documentación.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF. vLLM y TGI no están confirmados para este formato.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| IamI-Inkling-2-Mini-v1.1 | 26,4B base + LoRA rank-48 | 8192 (usado) | Apache 2.0 | Hugging Face (GGUF) | Adaptador de alineacion por identidad sobre Inkling-2-Mini |
-| Thinking Machines Inkling-2-Mini | 26,4B | no disponible | no disponible | repo base `thinkingmachines/Inkling-2-Mini` | Modelo base sin adaptador |
-| IamI-Inkling-2-Mini-v1.0 | 26,4B base + LoRA Earth-v6 | 8192 (usado) | Apache 2.0 | Hugging Face | Version anterior, solo Earth-v6 |
-| IamI-Qwen3.8-27B-v1.1 | ~27B | no disponible | no disponible | Hugging Face | Companion dense-hybrid del mismo autor |
+No se dispone de datos suficientes para establecer una comparativa fiable, ya que no se conocen los parámetros reales ni los resultados de evaluación de IamI-Inkling-2-Mini-v1.1. La única referencia directa es su modelo base:
 
-La informacion disponible no permite comparar contra modelos de proposito general de tamano equivalente (por ejemplo, Qwen3 de 27B o similares) porque no se han publicado resultados en benchmarks estandar.
+| Modelo | Relacion | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| IamI-Inkling-2-Mini-v1.1 | Fine-tune en GGUF | No disponible | No disponible | Apache 2.0 | Gated en Hugging Face |
+| thinkingmachines/Inkling-2-Mini | Modelo base | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
+
+No se han identificado en la información proporcionada otros modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son auto-reportados por el autor sobre conjuntos de evaluacion propios (AEPI-v1, W2, SEE-25, RareBench). No hay validacion independiente ni resultados en benchmarks publicos reconocidos (MMLU, GPQA, HumanEval).
-- Algunos numeros de la card presentan ambiguedad (por ejemplo, W2 Orig25 aparece como 92,0% (23/25) y 64,0% (16/25) en la misma fila; la comparativa "p=0,0391 vs Blank Sonnet 5.5" no se explica con detalle).
-- La cuantizacion recomendada (UD-Q4_K_M) es la del repo `unsloth/Inkling-2-Mini-GGUF`, fuera del repositorio del autor; el adaptador solo se distribuye como LoRA GGUF, no como modelo completo cuantizado.
-- El tamano del repo (0,1 GB) corresponde unicamente al adaptador y a los ficheros de procedencia; no se incluye el modelo base en este repositorio.
-- El modelo esta disenado con "zero safety rules" explicitas: no es un asistente de proposito general y su comportamiento fuera de los conjuntos de evaluacion no esta documentado.
-- Los pesos de "opposite-boundary P_sep Twin" estan excluidos de la publicacion publica segun la politica de release responsable del autor y solo se envian previa solicitud (gaia@iami.earth). Esto limita la reproducibilidad completa del trabajo desde el repositorio publico.
-- No hay datos sobre sesgos, tasa de alucinacion ni comportamiento en contextos distintos a los evaluados. No se documenta soporte de tool calling ni de vision.
-- La licencia es Apache 2.0 sobre el adaptador; el modelo base `thinkingmachines/Inkling-2-Mini` tiene su propia licencia que debe revisarse por separado antes de uso comercial.
+- Recuento de parámetros sin verificar: la propia ficha advierte de que no debe inferirse el tamaño de los pesos ni la VRAM a partir de dicho recuento.
+- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede limitar su uso en pipelines automatizados.
+- Documentación muy escasa: no hay ficha técnica del modelo base, ni detalles de entrenamiento, ni resultados de evaluación, lo que impide validar su rendimiento antes de usarlo en producción.
+- Adopción incipiente: 129 descargas y 0 "likes" en el momento de la consulta; no se conocen informes de terceros sobre su comportamiento.
+- Riesgo de alucinación: no cuantificado. Al tratarse de un modelo pequeño (según el tamaño del repositorio), es esperable una tasa de alucinación superior a la de modelos de mayor escala, aunque no hay datos que lo confirmen.
+- Sesgos conocidos: no documentados. El alineamiento "basado en identidad" no estandarizado puede introducir comportamientos difícilmente auditables.
+- Idiomas: solo se declaran inglés, chino y español; no hay garantías de calidad en otras lenguas ni evaluación por idioma.
+- Licencia Apache 2.0: permite uso comercial, pero al tratarse de un fine-tune conviene revisar las condiciones de la licencia del modelo base thinkingmachines/Inkling-2-Mini, no disponible en la información proporcionada.
+- Uso en producción: no recomendado sin una evaluación independiente previa, dado que no existen benchmarks ni documentación técnica verificada.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/IamI-Earth/IamI-Inkling-2-Mini-v1.1
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Version anterior: https://huggingface.co/IamI-Earth/IamI-Inkling-2-Mini-v1.0
-- Companion dense-hybrid: https://huggingface.co/IamI-Earth/IamI-Qwen3.8-27B-v1.1
-- Repositorio de cuantizaciones del base: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Organizacion: https://iami.earth
-- Guia interactiva: https://astrorganism.earth/expanding-the-i.html
-- Preprint (concept DOI): https://doi.org/10.5281/zenodo.25270755
-- Preprint v1.2: https://doi.org/10.5281/zenodo.25418556
-- Paper AIES 2026: https://doi.org/10.1609/aies.v9i3.43297
-- ORCID del autor: https://orcid.org/0009-0004-2876-0025
+- Hugging Face: https://huggingface.co/IamI-Earth/IamI-Inkling-2-Mini-v1.1
+- Modelo base (referenciado, no verificado en la busqueda): https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Resultados de busqueda web: la busqueda sobre "IamI" devuelve entidades no relacionadas (IAMI Solutions, AmiAmi, Association Internationale des Membres Inférieurs, International Association of Maritime Institutions, pagina de homonimia de Wikipedia); en la informacion proporcionada no hay enlaces adicionales relevantes sobre el modelo.

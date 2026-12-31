@@ -2,125 +2,126 @@
 
 ## Resumen
 
-Jonaki (জোনাকি) es un ajuste fino (LoRA) del modelo `google/gemma-3-1b-it-qat-q4_0-unquantized` desarrollado por el usuario szmanz, orientado a la ayuda al estudio sobre los libros de texto del bachillerato de Bangladés (NCTB, clases 9 y 10) en bengalí e inglés. El modelo no responde desde memoria paramétrica: está entrenado para generar respuestas extractivas a partir de hasta cuatro pasajes de texto proporcionados por la aplicación, citarlos como [1] a [4] y responder en el idioma de la pregunta.
+Jonaki (জোনাকি) es un ajuste fino de `google/gemma-3-1b-it-qat-q4_0-unquantized`, el Gemma 3 1B instruct de Google cuantizado con entrenamiento consciente de cuantizacion (QAT) para Q4_0. Lo desarrolla el usuario szmanz y esta orientado a un caso de uso muy concreto: actuar como ayudante de estudio offline para los libros de texto de los cursos 9 y 10 de Bangladesh (curriculo NCTB), en bengali e ingles.
 
-Con 999.885.952 parámetros (aproximadamente 1.000 millones) y un único archivo GGUF cuantizado en Q4_K_M de 806 MB, el modelo está diseñado para ejecutarse offline en teléfonos con 2-3 GB de memoria. Su relevancia radica en el enfoque de RAG restringido y de bajo coste computacional: el propio autor publica métricas de comportamiento (tasa de citación del 97,2 %, 96,7 % de rechazos correctos ante pasajes sin respuesta, 100 % de respuestas en el idioma de la pregunta) que lo sitúan como un caso interesante de ajuste fino especializado sobre un modelo base muy pequeño.
+El modelo no responde desde su memoria parametrica, sino desde fragmentos de libro que le pasa la aplicacion (hasta cuatro pasajes numerados del [1] al [4]), y debe citarlos en la respuesta. Si los pasajes no contienen la respuesta, emite una frase fija de rechazo. Esta disenado para ejecutarse en telefonos Android 9 o superiores con 2-3 GB de RAM, motivo por el que se distribuye unicamente como GGUF Q4_K_M de unos 806 MB.
 
-Esta versión es una vista previa (preview) del primer ciclo de entrenamiento, no un lanzamiento de aplicación. El autor indica que las versiones de aplicación se publicarán bajo `models/<ID>/` con un manifiesto firmado y que los archivos no se reemplazan: cada nueva versión recibe un nombre nuevo.
+Es relevante ahora por su caracter experimental: el autor lo publica como una "preview" de un proceso de entrenamiento nuevo, con verificacion de comportamiento (tasa de citas, idioma, rechazos, longitud) y una evaluacion ciega con cuatro evaluadores IA, documentadas de forma inusualmente transparente para un modelo de este tamano. No es un lanzamiento de aplicacion ni un modelo de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base: Gemma 3 1B, instruido y entrenado para Q4_0) |
-| Parametros totales | 999.885.952 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la documentación menciona `llama-server -c 8192` como ejemplo de despliegue) |
-| Tipos de cuantizacion | GGUF Q4_K_M (distribuido); el autor compara además Q8_0 y Q4_0 |
-| Idiomas soportados | bengalí (bn) e inglés (en) |
-| Licencia | Gemma |
-| Formato de pesos | GGUF (`previews/run-a/jonaki-run-a-step1500-Q4_K_M.gguf`, 806.064.768 bytes) |
-
-Detalle de la mezcla de cuantización del archivo GGUF: 39 tensores en Q4_K, 117 en Q5_0, 13 en Q6_K, 14 en Q8_0 (incluido el embedding de tokens) y 157 en F32.
+| Arquitectura | Transformer decoder-only de la familia Gemma 3 (no se detallan capas ni dimensiones en la informacion disponible) |
+| Parametros totales | No disponible con verificacion (el recuento de parametros de Hugging Face no esta verificado); el modelo base es Gemma 3 1B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens (valor usado en el comando de ejemplo con `llama-server -c 8192`); no se especifica la longitud maxima nativa del modelo base |
+| Tipos de cuantizacion | GGUF Q4_K_M (tambien se evaluaron Q8_0 y Q4_0); el archivo publicado contiene 39 tensores en Q4_K, 117 en Q5_0, 13 en Q6_K, 14 en Q8_0 (incluido el embedding de tokens) y 157 en F32 |
+| Idiomas soportados | Bengali (bn) e ingles (en) |
+| Licencia | Gemma (terminos de licencia de Google Gemma) |
+| Formato de pesos | GGUF, generado con llama.cpp b13435 a partir de un merge en float32 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-3-1b-it-qat-q4_0-unquantized`, la variante instruction-tuned de Gemma 3 1B entrenada con QAT para Q4_0. Sobre ese base se aplicó una LoRA de rango 16 con tasa de aprendizaje 2e-4 durante una pasada de 14.236 preguntas, con 8 preguntas por paso. Cada pregunta aparece una única vez y en una de sus dos formulaciones. El checkpoint publicado corresponde al paso 1.500 de 1.780; la pérdida de validación pasó de 2,566 antes del entrenamiento a 0,894 en ese paso.
+La base es Gemma 3 1B en su variante instruct y QAT Q4_0, es decir, un transformer decoder-only pequeno entrenado por Google con cuantizacion consciente para pesos Q4_0. Sobre esa base se aplico un LoRA de rango 16 con tasa de aprendizaje 2e-4 durante una pasada de 14.236 preguntas, con 8 por paso (una sola epoca, cada pregunta aparece una vez en una de sus dos formulaciones). El checkpoint publicado corresponde al paso 1.500 de 1.780; la perdida de validacion bajo de 2,566 antes del entrenamiento a 0,894 en ese punto. El adaptador se fusiono en float32, se convirtio a GGUF f32 y se cuantizo a Q4_K_M.
 
-Los datos de entrenamiento son pares pregunta-respuesta extraídos por OCR de los libros de texto NCTB de clases 9 y 10, tanto en su edición en bengalí como en inglés. Un Gemma 4 31B local generó las respuestas y una pasada de juicio conservó las que estaban fundamentadas en los pasajes. Todas las respuestas citan sus pasajes. El conjunto incluye además rechazos (cuando los pasajes no contienen la respuesta), peticiones de imágenes del libro y conversaciones de dos turnos. Los capítulos se dividieron en conjunto de entrenamiento, validación y test, de modo que los capítulos de test no se vieron durante el entrenamiento. El adaptador se fusionó en float32, se convirtió a GGUF f32 y después se cuantizó a Q4_K_M con llama.cpp b13435.
+Los datos provienen del texto OCR de los libros de texto NCTB de los cursos 9 y 10, en sus ediciones en bengali y en ingles. Un modelo local "Gemma 4 31B" (segun la model card) genero pares pregunta-respuesta y una pasada de evaluacion filtro los que estaban fundamentados en los pasajes. Cada respuesta cita su pasaje. El conjunto incluye ademas rechazos (el pasaje no contiene la respuesta), peticiones de ilustraciones del libro y conversaciones de dos turnos. Los capitulos se repartieron en entrenamiento, validacion y prueba, de modo que los capitulos de prueba nunca se vieron en entrenamiento.
+
+La eleccion de Q4_K_M responde a restricciones de despliegue: frente al merge en precision completa, sobre 40 pasajes de prueba, Q4_K_M conserva el token mas probable en el 91,2 % de los casos con un aumento de perplejidad del 4,5 %, mientras que Q8_0 alcanza el 98,7 % y +0,6 % pero pesa 1.069 MB, demasiado para telefonos de 2 GB; Q4_0 se queda en 81,7 % y +16,8 % de perplejidad y perdio unos 10 puntos en evaluacion ciega.
 
 ## Capacidades
 
-- Generación de texto con asistencia RAG: responde únicamente a partir de hasta cuatro pasajes numerados [1] a [4] incluidos en el turno de usuario del chat template de Gemma 3.
-- Citación de fuentes: la métrica "cita un pasaje" alcanza el 97,2 % y el 100 % de las citas apuntan a un pasaje mostrado, según la comprobación de comportamiento sobre 320 registros de test (ejecutada sobre una cuantización Q4_0 del mismo checkpoint).
-- Rechazo guiado: cuando los pasajes no contienen la respuesta, emite una frase fija de rechazo (96,7 % de rechazo correcto en la comprobación de comportamiento); la tasa de rechazo de preguntas que sí se pueden responder es del 2,5 %.
-- Adaptación idiomática: responde en el idioma de la pregunta (100 % en la comprobación de comportamiento en bn/en).
-- Conversación multi-turno limitada: se entrenó con conversaciones de dos turnos.
-- Peticiones de imágenes: detecta cuando el alumno pide una figura del libro y la señala (78,3 % de acierto en apuntar a la figura, frente al 55,0 % del modelo base).
-- Respuestas concisas: longitud media de 48-49 tokens en la evaluación ciega (frente a 116 tokens del base) y prácticamente sin derivas de texto (0-1 respuestas "run-on" frente a 27).
-- No es fiable sin pasajes: el autor indica explícitamente que el modelo está entrenado para responder a partir de ellos y no de memoria.
-- No se documentan capacidades de tool calling, agentes, visión ni modo de razonamiento extendido.
+- Generacion de texto conversacional siguiendo la plantilla de chat de Gemma 3.
+- Respuesta fundamentada en contexto (RAG): responde a partir de hasta cuatro pasajes de libro numerados [1]-[4] y los cita en la respuesta.
+- Rechazo controlado: cuando los pasajes no contienen la respuesta, emite una frase fija de rechazo (96,7 % de deteccion en la comprobacion de comportamiento frente al 0 % de la base).
+- Multilingue bengali/ingles: responde en el idioma de la pregunta (100 % en la comprobacion, frente al 85,2 % de la base).
+- Gestion de peticiones de ilustraciones: ante preguntas que requieren una figura del libro, apunta a la figura correspondiente (78,3 %, frente al 55,0 % de la base; objetivo declarado del 90 %).
+- Conversaciones de dos turnos, incluidas en los datos de entrenamiento.
+- No hay soporte documentado de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido. La model card no menciona etiquetas think.
 
 ## Casos de uso
 
-- Aplicación de estudio offline en dispositivos móviles: con 806 MB en Q4_K_M, el archivo cabe en teléfonos con 2-3 GB de RAM y permite consultas sin conexión sobre libros NCTB de clases 9 y 10. El propio autor está desarrollando una app que combina el modelo con una búsqueda local de pasajes.
-- Tutoría con recuperación de fuentes (RAG): el modelo genera respuestas fundamentadas con citas [1]-[4] que la aplicación puede mostrar al alumno como referencias verificables del texto.
-- Preparación de respuestas en bengalí e inglés: al responder en el idioma de la pregunta con el 100 % de adherencia medida, sirve para alumnos con materiales en cualquiera de las dos ediciones.
-- Filtro de peticiones no fundamentadas: el 96,7 % de rechazo cuando los pasajes no contienen la respuesta permite cerrar consultas sobre contenidos fuera del temario sin respuestas inventadas.
-- Localización de figuras y diagramas del libro: la detección de peticiones de imágenes (78,3 %) permite redirigir al alumno a la página o figura correspondiente.
-- Generación de resúmenes de capítulo con citas: el modelo emite respuestas de entre 48 y 57 tokens, útiles como respuestas de flashcard o mini-resúmenes que enlazan al pasaje del libro.
-- Telemetría y evaluación de RAG educativo: las métricas de comportamiento del autor (cita, idioma, rechazo, F1 de solapamiento léxico) sirven como plantilla para evaluar iteraciones de ajuste fino sobre modelos de 1B.
+- Aplicacion de estudio offline para estudiantes de cursos 9 y 10 en Bangladesh: la aplicacion recupera pasajes del libro con un modelo de busqueda local y los inyecta en el turno de usuario junto a la pregunta; Jonaki responde citando [1]-[4] en el idioma de la pregunta, con 806 MB de pesos y 2-3 GB de RAM en Android 9 o superior.
+- Explicacion de dudas de temario NCTB en bengali: el modelo esta entrenado especificamente con las ediciones en bengali e ingles de esos libros, por lo que cubre vocabulario y terminologia curricular locales que un modelo general de 1B no maneja con fiabilidad.
+- Respuestas cortas y verificables frente a la fuente: en la evaluacion ciega la longitud media cae a 48-49 tokens (frente a 116 de la base) y las respuestas desbordadas pasan de 27 a 0-1 sobre 88 preguntas, lo que encaja en pantallas de movil y reduce el coste de lectura.
+- Deteccion de preguntas fuera de alcance: cuando los pasajes recuperados no contienen la respuesta, el modelo rechaza en lugar de inventar, lo que hace util el pipeline RAG como filtro de calidad antes de mostrar contenido al estudiante.
+- Peticion guiada de recursos visuales: cuando la pregunta exige una figura del libro, el modelo devuelve una referencia a la imagen en lugar de describirla; sirve para que la aplicacion muestre la ilustracion correcta.
+- Base para experimentos de ajuste de modelos de 1B en entornos con pocos recursos: el autor documenta el procedimiento completo (LoRA rango 16, 14.236 preguntas, merge en float32, comparativa Q8_0/Q4_K_M/Q4_0 y evaluacion ciega con cuatro jueces), lo que lo hace reproducible como receta.
+- Despliegue en servidor local de bajo coste para evaluar respuestas fundamentadas: el ejemplo `llama-server -m jonaki-run-a-step1500-Q4_K_M.gguf -c 8192` permite probar el comportamiento RAG en una maquina sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-El autor no publica benchmarks genéricos (MMLU, HumanEval, GSM8K). Publica dos evaluaciones específicas sobre capítulos de test.
+Evaluacion ciega con 88 preguntas de estudiantes de capitulos de prueba, cada una con los cuatro pasajes recuperados por la busqueda de la aplicacion (en 79 de las 88 el pasaje con la respuesta estaba entre los cuatro). Cuatro evaluadores IA puntuaron de 0 a 2 sin conocer el modelo (2 correcto y completo, 1 parcialmente correcto, 0 incorrecto o sin respuesta):
 
-Evaluación ciega con 88 preguntas de estudiantes, cuatro pasajes por pregunta, cuatro evaluadores IA con puntuación 0-2:
-
-| Modelo | Puntuación | Aciertos | Fallos | Respuestas con afirmación falsa | Respuestas desbordadas | Longitud media |
+| Modelo | Puntuacion | Correctas | Incorrectas | Respuestas con afirmacion falsa | Respuestas desbordadas | Longitud media |
 |---|---|---|---|---|---|---|
 | Gemma 3 1B QAT, Q4_0 (base) | 52 % | 32 | 29 | 44 | 27 | 116 tokens |
 | Jonaki, Q8_0 | 51 % | 33 | 32 | 38 | 1 | 57 tokens |
-| Jonaki, Q4_K_M, seed 3407 | 50 % | 31 | 31 | 38 | 0 | 48 tokens |
-| Jonaki, Q4_K_M, seed 1 | 48 % | 29 | 32 | 36 | 1 | 49 tokens |
+| Jonaki, Q4_K_M, semilla 3407 | 50 % | 31 | 31 | 38 | 0 | 48 tokens |
+| Jonaki, Q4_K_M, semilla 1 | 48 % | 29 | 32 | 36 | 1 | 49 tokens |
 
-Comprobación de comportamiento sobre 320 registros de test (media de dos semillas; ejecutada sobre una cuantización Q4_0 del mismo checkpoint, no sobre el archivo Q4_K_M publicado):
+Comprobacion de comportamiento sobre 320 registros de capitulos de prueba con el muestreo de la aplicacion, media de dos semillas. El autor advierte que esta comprobacion se ejecuto sobre un build Q4_0 del mismo checkpoint, no sobre el archivo Q4_K_M publicado:
 
-| Comprobación | Objetivo | Gemma 3 1B QAT Q4_0 | Jonaki Q4_0 |
+| Comprobacion | Objetivo | Gemma 3 1B QAT, Q4_0 | Jonaki (build Q4_0) |
 |---|---|---|---|
-| Termina limpiamente | ≥98 % | 90,5 % | 99,8 % |
-| Cita un pasaje | ≥90 % | 26,3 % | 97,2 % |
-| Las citas apuntan a un pasaje mostrado | ≥98 % | 98,1 % | 100 % |
-| Responde en el idioma de la pregunta | ≥98 % | 85,2 % | 100 % |
-| Rechaza preguntas respondibles | ≤5 % | 0 % | 2,5 % |
-| Rechaza cuando los pasajes no contienen la respuesta | mayor es mejor | 0 % | 96,7 % |
-| Solapamiento de palabras con la respuesta de referencia (F1) | mayor es mejor | 0,354 | 0,435 |
-| Cita el pasaje que contiene la respuesta | mayor es mejor | 70,5 % | 81,8 % |
-| Las peticiones de imagen apuntan a la figura del libro | ≥90 % | 55,0 % | 78,3 % |
-| Longitud de respuesta frente a la referencia | 0,7 a 1,3 | 1,35 | 0,74 |
+| Termina limpiamente | al menos 98 % | 90,5 % | 99,8 % |
+| Cita un pasaje | al menos 90 % | 26,3 % | 97,2 % |
+| La cita apunta a un pasaje mostrado | al menos 98 % | 98,1 % | 100 % |
+| Responde en el idioma de la pregunta | al menos 98 % | 85,2 % | 100 % |
+| Rechaza una pregunta respondible | como maximo 5 % | 0 % | 2,5 % |
+| Rechaza cuando los pasajes no tienen la respuesta | cuanto mayor, mejor | 0 % | 96,7 % |
+| Solapamiento de palabras con la respuesta de referencia (F1) | cuanto mayor, mejor | 0,354 | 0,435 |
+| Cita el pasaje que contiene la respuesta | cuanto mayor, mejor | 70,5 % | 81,8 % |
+| Las peticiones de imagen apuntan a la figura del libro | al menos 90 % | 55,0 % | 78,3 % |
+| Longitud de respuesta respecto a la referencia | 0,7 a 1,3 | 1,35 | 0,74 |
 
-Comparación de cuantizaciones frente a la fusión en precisión completa sobre 40 pasajes de test:
+Calidad de cuantizacion frente al merge en precision completa, sobre 40 pasajes de prueba:
 
-| Build | Tamano | Mismo token top-1 | Perplejidad |
+| Build | Tamano | Mismo token mas probable | Perplejidad |
 |---|---|---|---|
 | Q8_0 | 1.069 MB | 98,7 % | +0,6 % |
 | Q4_K_M (archivo publicado) | 806 MB | 91,2 % | +4,5 % |
 | Q4_0, todos los pesos | 1.004 MB | 81,7 % | +16,8 % |
 
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
 ## Requisitos de hardware
 
-- VRAM/RAM para inferencia: aproximadamente 1 GB para el archivo Q4_K_M de 806 MB, más las asignaciones del contexto (la documentación indica `-c 8192` como ejemplo).
-- Diseñado para teléfonos con 2-3 GB de memoria; el archivo es del mismo tamaño y tipo que el archivo Gemma 3 1B con el que se probó la app en teléfonos de 2 GB.
-- GPU: no se especifican GPU recomendadas. Un modelo de 1B en Q4_K_M entra en cualquier GPU consumer (RTX 3060, RTX 4090, Apple Silicon, o incluso CPU/ARM móvil); el autor no publica datos de latencia ni throughput.
-- Despliegue: llama.cpp (`llama-server -m jonaki-run-a-step1500-Q4_K_M.gguf -c 8192`), con cuantización generada por llama.cpp b13435. No se documentan requisitos para vLLM, TGI u Ollama; el formato GGUF permite usarlos si admiten el modelo base.
-- Ajustes de muestreo recomendados por el autor: temperatura 0,4, top-k 64, top-p 0,95, penalización de repetición 1,05 sobre los últimos 128 tokens y máximo de 400 tokens nuevos.
+- Inferencia en movil: telefono Android 9 o superior con 3 GB de RAM recomendados, 4 GB de almacenamiento libre y una descarga unica de 1,3 GB (modelo, modelo de busqueda y libros). Medido en un emulador de Android el 29 de diciembre de 2026, no todavia en un telefono real.
+- El archivo Q4_K_M ocupa 806.064.768 bytes, el mismo tamano y tipo que el archivo de Gemma 3 1B con el que se probo la aplicacion en telefonos de 2 GB.
+- VRAM estimada para inferencia en GPU: no disponible en la informacion proporcionada. Por el tamano del archivo (0,8 GB) y el contexto de 8192 tokens, cabe en cualquier GPU consumer con 2 GB o mas, pero no hay mediciones publicadas.
+- GPU recomendadas: no disponibles.
+- Despliegue: `llama.cpp` (el archivo se genero con la build b13435 y la model card propone `llama-server -m jonaki-run-a-step1500-Q4_K_M.gguf -c 8192`). No hay datos de compatibilidad con vLLM, TGI u Ollama.
+- Parametros de muestreo recomendados: temperatura 0,4, top-k 64, top-p 0,95, penalizacion de repeticion 1,05 sobre los ultimos 128 tokens y maximo 400 tokens nuevos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Idiomas | Rendimiento en la tarea |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Jonaki (Q4_K_M) | 999.885.952 | no disponible (ejemplo con -c 8192) | Gemma | bn, en | Puntuación 48-50 %; cita 97,2 %; rechazo 96,7 % |
-| Gemma 3 1B IT QAT Q4_0 (base) | ~1.000 millones | no disponible | Gemma | multilingüe (según Google) | Puntuación 52 %; cita 26,3 %; rechazo 0 % |
-| Jonaki Q8_0 | mismo checkpoint | no disponible | Gemma | bn, en | Puntuación 51 %; 1.069 MB |
+| Jonaki (Q4_K_M) | Base Gemma 3 1B | 8192 (uso recomendado) | 48-50 % en la evaluacion ciega; 97,2 % de citas; 96,7 % de rechazos correctos | Gemma | GGUF publico en Hugging Face; preview |
+| Gemma 3 1B IT QAT Q4_0 (base) | 1B | No disponible en la informacion | 52 % en la evaluacion ciega; 26,3 % de citas; 0 % de rechazos correctos | Gemma | Publico en Hugging Face |
+| Jonaki Q8_0 | Base Gemma 3 1B | No disponible | 51 % en la evaluacion ciega; 1.069 MB | Gemma | Build interno citado en la model card, no listado en la tabla de archivos |
+| Gemma 3 1B con otros ajustes RAG | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se aportan comparaciones con otros modelos de la misma categoría (p. ej. ajustes finos de 1B para RAG educativo en bengalí); no disponible.
+La comparacion solo es posible contra su modelo base y contra otras cuantizaciones del mismo checkpoint; no se dispone de datos de modelos de otros autores en esta tarea.
 
 ## Limitaciones y advertencias
 
-- Corrección: el modelo es de 1B y falla con aproximadamente la misma frecuencia que el base; los estudiantes deben comprobar las respuestas contra el libro.
-- Afirmaciones falsas: alrededor de 4 de cada 10 respuestas incluyen algún dato falso, la mayoría con el pasaje correcto delante (nombra bien a la persona o el término y añade un detalle que el pasaje no dice).
-- Pasajes ausentes: el rechazo se aprendió mayoritariamente de peticiones fuera de temario; de las 9 preguntas evaluadas cuyos pasajes no contenían la respuesta, el texto de la model card se corta sin especificar el resultado.
-- Dependencia de los pasajes: sin pasajes proporcionados el modelo no es fiable; está entrenado para responder a partir de ellos, no de memoria.
-- Vista previa: no es un lanzamiento de aplicación; las versiones de aplicación irán bajo `models/<ID>/` con manifiesto firmado.
-- Longitud de contexto: no disponible y no se especifica en la documentación (la aplicación usa 8.192 en el ejemplo).
-- Licencia Gemma: sujeta a los términos de uso de Gemma de Google; conviene revisar las restricciones de uso comercial y el cumplimiento de la política de uso prohibido antes de desplegar en producción.
-- Idiomas limitados a bengalí e inglés.
-- Cobertura del temario: entrenado solo sobre los libros NCTB de clases 9 y 10, en sus ediciones bn y en.
+- Correccion: es un modelo de 1B y falla aproximadamente con la misma frecuencia que su base (50 % frente a 52 % en la evaluacion ciega). Los estudiantes deben contrastar las respuestas con el libro.
+- Afirmaciones falsas: la model card incluye un apartado de limites dedicado a afirmaciones falsas que aparece truncado en la informacion disponible; la evaluacion ciega registra 44 respuestas con alguna afirmacion falsa en la base y 38 en Jonaki sobre 88 preguntas.
+- Dependencia del contexto recuperado: sin pasajes es poco fiable, porque esta entrenado para responder a partir de ellos y no de memoria. La calidad final depende del modelo de busqueda y de que el pasaje relevante este entre los cuatro recuperados (faltaba en 9 de 88 en la prueba).
+- Ambito cerrado: solo cubre los libros de texto NCTB de cursos 9 y 10 en bengali e ingles. No es un asistente general ni esta validado para otros niveles, asignaturas o idiomas.
+- Peticiones de imagen: la tasa de acierto en apuntar a la figura correcta es del 78,3 %, por debajo del objetivo del 90 %.
+- Rechazo excesivo: rechaza un 2,5 % de preguntas que si tenian respuesta en los pasajes (objetivo: como maximo 5 %).
+- Desbordamiento y formato: en Q4_0 la tasa de respuestas desbordadas es praticamente nula, pero las comprobaciones de comportamiento se hicieron sobre Q4_0 y no sobre el Q4_K_M publicado, que segun el autor esta mas cerca del modelo entrenado.
+- Estado del proyecto: es una preview de un proceso de entrenamiento, no un lanzamiento de aplicacion. Los archivos publicados no se reemplazan: cada version nueva recibira un nombre nuevo y las publicaciones de aplicacion se haran en `models/<ID>/` con un manifiesto firmado.
+- Licencia: se distribuye bajo licencia Gemma, con los terminos y restricciones de uso comercial que establece la licencia de Google para la familia Gemma; conviene revisarlos antes de uso en produccion.
+- Ausencia de datos de produccion: las mediciones de memoria se hicieron en emulador de Android, no en un telefono real; no hay datos de latencia, throughput ni funcionamiento en GPU publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/szmanz/jonaki
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it-qat-q4_0-unquantized
-- Archivo GGUF: `previews/run-a/jonaki-run-a-step1500-Q4_K_M.gguf` (806.064.768 bytes, SHA-256 `5989e34802d4698c9136198d60db0d7340847cd3f3d31510b977e59f93d8d984`)
-- Licencia Gemma: no se incluye URL en la información disponible.
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.
+- Archivo citado: `previews/run-a/jonaki-run-a-step1500-Q4_K_M.gguf` (SHA-256 `5989e34802d4698c9136198d60db0d7340847cd3f3d31510b977e59f93d8d984`), referenciado dentro del repositorio del modelo
+- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.

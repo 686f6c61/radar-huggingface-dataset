@@ -5,7 +5,7 @@
   "author": "KawiLM",
   "url": "https://huggingface.co/KawiLM/kawi-100m-instruct",
   "created_at": "2026-12-20T09:24:29.000Z",
-  "updated_at": "2026-12-20T15:12:36.000Z",
+  "updated_at": "2026-12-31T01:56:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 405,
+  "downloads_30d": 412,
   "trending_score": 0,
   "parameters": 100092672,
   "parameters_human": "100.1M",

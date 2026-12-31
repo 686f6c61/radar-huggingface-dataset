@@ -2,57 +2,55 @@
 
 ## Resumen
 
-BH-AgentMujo-2-9B (LoRA) es un adaptador LoRA de bajo rango (r=64, alpha=128) desarrollado por BH-Language-AI sobre el modelo base Qwen/Qwen3.5-9B. Su proposito es especializar al modelo base en la generacion de llamadas a herramientas (tool calling) en formato XML canonico para tareas de administracion de servidores Linux, expresadas en bosnio en su variante ijekavica. Forma parte de la linea BH-AgentMujo, siendo el predecesor directo bh-agentmujo-1-9b.
+BH-AgentMujo-2-9B (LoRA) es un adaptador PEFT de tipo LoRA desarrollado por BH-Language-AI sobre el modelo base Qwen/Qwen3.5-9B, orientado a la generacion de llamadas a herramientas (tool calling) para administracion de servidores Linux en bosnio (variante ijekavica). El adaptador propone llamadas en un formato XML canonico; nunca ejecuta acciones por si mismo.
 
-El adaptador no ejecuta ninguna accion: propone la llamada a herramienta que el sistema externo debe validar y ejecutar. Entrena sobre un conjunto de 1.681 filas que cubre function calling, terminal agentico, nucleo de bosnio y conocimiento de bosnio, con 14 herramientas definidas (service_status, service_restart, service_logs, disk_usage, memory_usage, cpu_usage, process_list, network_status, port_check, package_query, package_install, file_list, file_read, terminal). El modelo se entreno en el supercomputador LUMI-G (MI250X) en diciembre de 2026.
+La version publicada corresponde al build interno v2d, entrenado el 19 de diciembre de 2026 en el supercomputador LUMI-G (aceleradores MI250X) con un conjunto de datos de 1.681 filas que combina function calling, terminal agentica, bosnio general y conocimiento en bosnio. El adaptador tiene rango 64 y alpha 128, con 116.391.936 parametros entrenables sobre los 9.070.195.200 del modelo base (1,283 %).
 
-Su relevancia radica en que el modelo base Qwen3.5-9B no emite llamadas XML en este benchmark (tool_selection 0.000), mientras que el adaptador alcanza 0.900 en seleccion de herramienta y 0.923 en precision de argumentos sobre AgentMujo-Bench v0.5 (48 casos), y valores de 1.000 en la mayoria de metricas sobre AgentMujo-Bench v0.6 (49 casos sin solapamiento literal con el entrenamiento).
+Es relevante porque cubre un nicho poco atendido: agentes de tool calling en una lengua eslava del sur con pocos recursos, con evaluacion publicada y reproducible frente al modelo base. El repositorio contiene solo los pesos del adaptador (0,5 GB), no un modelo fusionado ni GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Qwen3.5-9B) con adaptador LoRA (r=64, alpha=128, dropout 0.05) |
-| Parametros totales | 9.070.195.200 (modelo base) |
-| Parametros activos | 116.391.936 entrenables en el adaptador (1,283 % del total) |
+| Arquitectura | Transformer decoder-only (base Qwen3.5-9B) con adaptador LoRA PEFT |
+| Parametros totales | 9.070.195.200 (modelo base); adaptador con 116.391.936 parametros entrenables (1,283 %) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible en la informacion proporcionada (max_len de entrenamiento: 2048) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada |
-| Idiomas soportados | Bosnio (bs, variante ijekavica); el modelo base Qwen3.5-9B soporta otros idiomas, pero el adaptador esta especializado en bosnio |
+| Tipos de cuantizacion | No disponible (el repo solo contiene pesos LoRA en safetensors; no hay GGUF) |
+| Idiomas soportados | Bosnio (bs, ijekavica) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA, repo de 0,5 GB) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere el modelo base Qwen/Qwen3.5-9B |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-9B, un transformer de 32 capas con dimension oculta de 4096 y vocabulario de 248.320 tokens, en precision bf16. Los modulos objetivo del LoRA son q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj, con rango 64, alpha 128 y dropout 0,05.
+El adaptador se aplica sobre Qwen/Qwen3.5-9B (bf16, hidden 4096, 32 capas, vocabulario 248.320). La configuracion LoRA usa r=64, alpha=128, dropout 0,05 y modulos objetivo q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj.
 
-El entrenamiento se realizo con un adaptador nuevo durante 3 epocas, tasa de aprendizaje 5e-5, longitud maxima 2048, acumulacion de gradiente 16 y semilla 38, sobre 8 GCD (un nodo standard-g de LUMI-G, 2.323 segundos, job 24628135). El conjunto de datos joint_train_v0.38_bal.jsonl contiene 1.681 filas: 893 de function calling, 448 de terminal agentico, 280 de nucleo de bosnio y 60 de conocimiento de bosnio. Respecto a la version anterior (v0.37, 1.670 filas) se eliminaron 204 filas con ruido de plantilla y se anadieron 215 ejemplos sinteticos dirigidos a herramientas subrepresentadas (package_query 60, file_read 47, file_list 40, process_list 32, disk_usage 30, service_restart 6). No se menciona uso de RLHF ni DPO en la informacion disponible.
+El entrenamiento se realizo con un adaptador nuevo durante 3 epocas, LR 5e-5, max_len 2048, acumulacion de gradiente 16, semilla 38, en 8 GCD de un nodo standard-g de LUMI-G (2.323 s, job 24628135). El conjunto de datos `joint_train_v0.38_bal.jsonl` tiene 1.681 filas: 893 de function calling, 448 de terminal agentica, 280 de bosnio general y 60 de conocimiento en bosnio. Respecto a la mezcla v0.37 se eliminaron 204 filas con ruido de plantilla y se anadieron 215 ejemplos sinteticos dirigidos a herramientas infrarrepresentadas (package_query 60, file_read 47, file_list 40, process_list 32, disk_usage 30, service_restart 6). No se menciona RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de llamadas a herramientas en formato XML canonico para 14 herramientas de administracion de Linux.
-- Seleccion de herramienta de alto nivel frente a alternativas de bajo nivel (high_level_preference 1.000 en ambos benchmarks).
-- Generacion de argumentos correctos para cada herramienta (argument_accuracy 0.923 en v0.5, 1.000 en v0.6).
-- Razonamiento multi-paso para secuencias de acciones administrativas (multi_step 0.800 en v0.5, 1.000 en v0.6).
-- Comportamiento de confirmacion antes de acciones sensibles (confirmation_behavior 0.800 en v0.5, 1.000 en v0.6).
-- Capacidad de rechazo ante peticiones fuera de alcance (refusal_correctness 0.800 en v0.5, 0.667 en v0.6).
-- Deteccion de casos sin herramienta necesaria (no_tool_correctness 1.000 en ambos benchmarks).
-- Salida JSON valida en todas las respuestas evaluadas (json_validity 1.000 en ambos benchmarks).
-- Competencia en bosnio ijekavica (ijekavica_dialect 1.000 en ambos benchmarks).
-- No incluye vision, audio ni modo de razonamiento extendido (la evaluacion se realizo en modo non-thinking).
+- Generacion de llamadas a herramientas en formato XML canonico para 14 herramientas de administracion Linux: service_status, service_restart, service_logs, disk_usage, memory_usage, cpu_usage, process_list, port_check, network_status, package_query, package_install, file_read, file_list y terminal.
+- Razonamiento multi-paso dentro de tareas de agente (metrica multi_step evaluada).
+- Comportamiento de confirmacion ante acciones sensibles y rechazo correcto cuando procede (metricas confirmation_behavior y refusal_correctness).
+- Preferencia por herramientas de alto nivel frente a comandos de terminal genericos (high_level_preference).
+- Generacion de JSON valido en las llamadas (json_validity 1.000 en ambos benchmarks).
+- Capacidad de no invocar herramientas cuando no procede (no_tool_correctness).
+- Uso del dialecto ijekavica del bosnio.
+- El modelo propone llamadas; no ejecuta comandos ni accede al sistema.
 
 ## Casos de uso
 
-- Asistente de administracion de servidores Linux en bosnio: el adaptador propone llamadas como service_status(nginx) o disk_usage(/var/log) a partir de instrucciones en lenguaje natural, y el componente externo valida y ejecuta. Su ventaja es la precision en la seleccion de herramienta (0.900 en v0.5, 1.000 en v0.6) frente al modelo base, que no genera llamadas XML.
-- Automatizacion de diagnostico de incidencias: ante una consulta sobre un servicio caido, el modelo encadena service_status, service_logs y process_list en varios pasos (multi_step 1.000 en v0.6) para construir una secuencia de diagnostico antes de proponer un reinicio.
-- Gestion de paquetes con confirmacion: el modelo distingue entre package_query (consulta) y package_install (accion sensible), y en este ultimo caso solicita confirmacion (confirmation_behavior 0.800-1.000), lo que permite integrarlo en flujos que requieran aprobacion humana.
-- Revision de configuracion y ficheros: con file_list y file_read, el adaptador puede inspeccionar rutas concretas y devolver llamadas con el numero de lineas solicitado, util para asistentes de auditoria de configuracion en entornos bosniohablantes.
-- Integracion en pipelines de agentes con validacion estricta: la salida JSON valida en el 100 % de los casos evaluados facilita el parseo en un orquestador que aplique politicas de seguridad antes de ejecutar cualquier comando.
-- Filtrado de peticiones fuera de alcance: con refusal_correctness y no_tool_correctness altos, el modelo puede actuar como primera capa de un asistente que rechace solicitudes no relacionadas con administracion de sistemas o que no requieran herramienta.
-- Soporte multilingue limitado a bosnio: para equipos que operan en Bosnia y Herzegovina con documentacion y operadores en ijekavica, el adaptador mantiene el registro linguistico correcto (ijekavica_dialect 1.000) sin necesidad de traducir las instrucciones al ingles.
+- Asistente de operaciones para administradores de servidores Linux en bosnio: el modelo traduce peticiones en lenguaje natural a llamadas XML estructuradas sobre las 14 herramientas definidas, que un orquestador externo valida y ejecuta.
+- Automatizacion de diagnostico de incidencias: ante una consulta sobre un servicio caido, el modelo encadena service_status, service_logs y port_check en varios pasos (multi_step 0.800 en v0.5 y 1.000 en v0.6).
+- Gestion de paquetes en entornos controlados: package_query y package_install permiten construir flujos de consulta e instalacion con confirmacion previa (confirmation_behavior evaluado).
+- Monitorizacion de recursos: disk_usage, memory_usage y cpu_usage se invocan a partir de preguntas en bosnio sobre el estado del servidor.
+- Integracion en pipelines de agentes con function calling: el formato XML canonico y la validez JSON (1.000) facilitan el parseo determinista en el orquestador.
+- Atencion a usuarios tecnicos en bosnio: el adaptador responde en ijekavica (ijekavica_dialect 1.000 en ambos benchmarks), adecuado para soporte interno en la region.
+- Evaluacion de seguridad en agentes: el modelo rechaza o pide confirmacion en casos sensibles (safety 1.000 en v0.5 y v0.6), util como capa de propuesta antes de ejecutar acciones.
 
 ## Benchmarks y rendimiento
 
-AgentMujo-Bench v0.5 (48 casos, decodificacion greedy, modo non-thinking, prompt de sistema con las 14 herramientas):
+AgentMujo-Bench v0.5 (48 casos, decodificacion greedy, sin modo thinking, prompt con las 14 herramientas):
 
 | Metrica | n | BH-AgentMujo-2-9B v2d | Qwen3.5-9B base |
 |---|---:|---:|---:|
@@ -82,40 +80,42 @@ AgentMujo-Bench v0.6 (49 casos, 16 categorias, sin solapamiento literal con el e
 | json_validity | 31 | 1.000 |
 | ijekavica_dialect | 3 | 1.000 |
 
-Advertencia de comparabilidad: la model card indica que las cifras de bh-agentmujo-1-9b (tool 0.70 / args 0.846) se obtuvieron con un harness y un prompt distintos, y que al reevaluar el adaptador v08 con el prompt XML corregido emite una sintaxis diferente que el parser canonico no puntua como llamada. Por tanto, la comparacion directa con v1 no es homogenea; la comparacion homogenea es base Qwen3.5-9B frente a este adaptador.
+Nota de comparabilidad: el predecesor bh-agentmujo-1-9b reporta tool 0.70 / args 0.846 con su propio harness y prompt; al reevaluarlo con el prompt XML corregido emite otra sintaxis de llamada que el parser canonico no puntua, por lo que no hay comparacion directa equiparable. La comparacion medida y equiparable es base Qwen3.5-9B frente a este adaptador con el mismo prompt, casos y parser.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El modelo base tiene 9.070 millones de parametros; en bf16 requiere aproximadamente 18 GB solo para pesos, a lo que hay que sumar la cache KV. Con cuantizacion de 4 bits el peso se reduciria a unos 5 GB, aunque no se publican cuantizaciones del adaptador.
-- GPU recomendadas: el entrenamiento se realizo en MI250X (LUMI-G). Para inferencia en bf16 son adecuadas A100 40/80 GB, H100, L40S o dos RTX 4090 con reparto de capas; no se especifican recomendaciones del autor.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; el modelo base de 9B en bf16 no cabe en una unica RTX 4090 de 24 GB con contexto amplio, aunque si en cuantizacion de 4 bits.
-- Opciones de despliegue: el adaptador se carga con la libreria PEFT sobre transformers (AutoModelForCausalLM + PeftModel, dtype bfloat16, device_map="auto"). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles. Como referencia de coste de entrenamiento, el adaptador se entreno en 2.323 segundos sobre 8 GCD.
+- VRAM estimada para inferencia: el modelo base tiene 9.070 millones de parametros; en bf16 requiere aproximadamente 18 GB solo para pesos, mas overhead de activaciones y cache KV. En cuantizacion de 4 bits (si se generase un merge cuantizado, no publicado) rondaria 5-6 GB.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o MI250X para bf16 sin cuantizar. En consumer GPU, una RTX 4090 (24 GB) puede alojar el modelo en bf16 con margen ajustado; con cuantizacion 4 bits cabria en GPUs de 8-12 GB.
+- El adaptador en si ocupa 0,5 GB; el requisito real lo marca el modelo base.
+- Opciones de despliegue: transformers + peft (uso documentado en la model card); vLLM y TGI soportan adaptadores LoRA, aunque no se documenta configuracion concreta; llama.cpp/Ollama requeririan un merge y conversion a GGUF no publicados.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tool calling | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tool calling en bosnio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BH-AgentMujo-2-9B (LoRA) | 9,07 B base + 116 M LoRA | No disponible | XML canonico, 14 herramientas; tool_selection 0.900 (v0.5) / 1.000 (v0.6) | Apache-2.0 | Hugging Face (peft, safetensors) |
-| BH-AgentMujo-1-9B | No disponible | No disponible | tool 0.70 / args 0.846 (harness propio, prompt antiguo) | No disponible | Hugging Face |
-| Qwen/Qwen3.5-9B (base) | 9,07 B | No disponible | No emite llamadas XML; tool_selection 0.000 | Apache-2.0 | Hugging Face |
+| BH-AgentMujo-2-9B (LoRA) | 9,07 B (base) + 116 M adaptador | No disponible (entreno a 2048) | Si, evaluado (tool_selection 0.900/1.000) | Apache-2.0 | Solo adaptador LoRA |
+| BH-AgentMujo-1-9B | 9 B (base) | No disponible | Si, reportado 0.70/0.846 con otro harness | No disponible | Predecesor, solo LoRA |
+| Qwen/Qwen3.5-9B (base) | 9,07 B | No disponible | No (tool_selection 0.000 en el benchmark) | Apache-2.0 | Modelo completo |
 
-La comparacion con bh-agentmujo-1-9b no es homogenea, segun la propia model card, porque el predecesor usa otra sintaxis de llamada y otro harness de evaluacion. Frente al modelo base, la mejora medida con el mismo prompt, casos y parser es de 0.000 a 0.900 en tool_selection y de 0.000 a 0.923 en argument_accuracy.
+No se dispone de datos de otros modelos comparables especializados en tool calling en bosnio en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo propone llamadas a herramienta; no ejecuta comandos ni valida permisos. Toda ejecucion debe pasar por una capa externa de validacion y control de acceso.
-- El ambito funcional esta restringido a 14 herramientas de administracion de Linux; peticiones fuera de ese catalogo pueden producir rechazos o selecciones incorrectas.
-- El conjunto de entrenamiento es pequeno (1.681 filas) y mayoritariamente sintetico, con fuerte desequilibrio entre herramientas (service_status 228 frente a cpu_usage 24), lo que puede degradar el rendimiento en herramientas poco representadas.
-- refusal_correctness baja de 0.800 en v0.5 a 0.667 en v0.6, lo que sugiere fragilidad en la deteccion de peticiones que deben rechazarse.
-- confirmation_behavior fue de 0.800 en v0.5; no conviene confiar en que el modelo solicite confirmacion de forma sistematica antes de acciones destructivas como package_install o service_restart.
-- El idioma evaluado es exclusivamente bosnio ijekavica; no hay datos de rendimiento en otros idiomas ni de mezcla de idiomas.
-- No se publican datos de cuantizacion, latencia, throughput ni sesgos; la evaluacion se realizo solo en modo non-thinking y decodificacion greedy.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-9B impone sus propios terminos que deben verificarse antes de su despliegue.
-- Riesgo de alucinacion en argumentos: aunque argument_accuracy es alta en los benchmarks, el modelo puede inventar rutas, nombres de servicio o numeros de puerto plausibles que deben validarse antes de ejecutar.
+- Estado WIP: el repositorio contiene solo el adaptador LoRA; no hay modelo fusionado ni GGUF, por lo que el despliegue exige cargar Qwen/Qwen3.5-9B y aplicar el adaptador con PEFT.
+- El modelo solo propone llamadas; la ejecucion y el control de permisos deben implementarse en el orquestador.
+- El parser espera el formato XML canonico; otras sintaxis (como la del predecesor v1) no se puntuan.
+- refusal_correctness baja a 0.667 en el benchmark v0.6 (2/3), lo que indica margen de mejora en rechazos.
+- confirmation_behavior y multi_step quedan en 0.800 en v0.5.
+- El entrenamiento se limita a 14 herramientas de administracion Linux; fuera de ese dominio no hay evaluacion publicada.
+- El conjunto de datos es pequeno (1.681 filas) y parcialmente sintetico (215 ejemplos anadidos en v2d), con riesgo de sobreajuste al estilo de las plantillas.
+- Cobertura linguistica limitada al bosnio ijekavica; no hay evaluacion en otras lenguas ni en variantes ekavica.
+- Riesgo de alucinacion en argumentos de llamadas no cubiertos por el benchmark; se recomienda validacion estricta del esquema antes de ejecutar.
+- No se documentan sesgos especificos ni restricciones comerciales adicionales mas alla de la licencia Apache-2.0.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/BH-Language-AI/bh-agentmujo-2-9b-lora
+- Repositorio Hugging Face: https://huggingface.co/BH-Language-AI/bh-agentmujo-2-9b-lora
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Predecesor: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b
+- Paper, blog, demo o repositorio adicionales: no disponibles en la informacion proporcionada.

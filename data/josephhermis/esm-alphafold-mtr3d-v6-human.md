@@ -2,107 +2,107 @@
 
 ## Resumen
 
-`esm-alphafold-mtr3d-v6-human` es un cabezal lineal de 14 parámetros (unos 2,1 KB en JSON) publicado por Josephhermis que puntúa el efecto de variantes missense en proteínas humanas. No es un modelo de lenguaje ni un transformer entrenado desde cero: es un adaptador ligero que combina las representaciones congeladas de dos modelos de proteínas de Meta (ESM-2 650M, entrenado sobre UniRef50, y ESM-1v 650M, entrenado sobre UniRef90) con características físicas derivadas de estructuras AlphaFold (pLDDT y enterramiento calculado como `1 − RSA` mediante Shrake-Rupley) y una señal de tolerancia sana extraída de gnomAD v4 MTR3D con exclusión de la propia posición.
+`esm-alphafold-mtr3d-v6-human` es una cabeza lineal de 14 parametros (fichero JSON de 2,1 KB) entrenada sobre representaciones congeladas de ESM-2 650M (UniRef50) y ESM-1v 650M (UniRef90), combinadas con rasgos fisicos derivados de estructuras AlphaFold (pLDDT y burial = 1 − RSA) y con tolerancia poblacional humana calculada mediante Leave-One-Site-Out sobre gnomAD v4 MTR3D. El objetivo es predecir el efecto funcional de variantes missense en proteinas humanas, un problema central en interpretacion genomica clinica y priorizacion de variantes.
 
-El objetivo es la predicción de patogenicidad de variantes en genes humanos sin reentrenar los backbones de 650 millones de parámetros: el adaptador se ajusta mediante L-BFGS convexo sobre 3.214 variantes ClinVar verificadas con 2 estrellas o más en 49 genes (2.359 patogénicas y 855 benignas), con validación cruzada agrupada por gen para evitar fuga de información. El resultado declarado es un AUROC agregado de 0,9143 sobre 11 genes nunca vistos (n = 832) y un AUROC macro por gen de 0,9312, además de un ECE balanceado de 0,040.
+Lo relevante es su regimen de evaluacion: se entreno con 3.214 variantes de 49 genes ClinVar verificados (2★ o superior) y se evaluo en 11 genes humanos nunca vistos, sin solapamiento con el conjunto de entrenamiento y sin etiquetas gnomAD en entrenamiento. En esa particion obtiene 0,9312 AUROC macro por gen y 0,9143 AUROC agrupado, con una ganancia de +0,0597 frente a ESM-2 650M sin ajustar. Entre los 15 modelos del leaderboard sin fuga de ClinVar queda segundo en AUROC agrupado, por detras de AlphaMissense.
 
-Es relevante ahora porque demuestra que un adaptador de kilobytes, con licencia MIT y ejecutable en unos 5 segundos en Apple Silicon o GPU, puede acercarse a predictores clínicos consolidados (AlphaMissense, REVEL, ClinPred) cuando no ha visto los genes de prueba. Se distribuye junto con el script `predict_human.py`, que descarga automáticamente UniProt, AlphaFold PDB y gnomAD v4 para cualquier gen humano (unos 20.000 genes).
+El modelo base declarado es un adaptador sobre `biohub/esm1v_t33_650M_UR90S_1`, con `facebook/esm2_t33_650M_UR50D` como segundo backbone. La distribucion es un unico JSON con los pesos de la cabeza, mas un script CLI (`predict_human.py`) que descarga estructura AlphaFold, datos gnomAD y la ficha UniProt/ClinVar de la proteina consultada. No es un modelo generativo: no hay tokenizador de texto ni capacidades de lenguaje.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezal lineal de 14 parámetros sobre características congeladas de ESM-2 650M + ESM-1v 650M (transformers de proteínas) y características estructurales de AlphaFold + gnomAD v4 MTR3D |
-| Parametros totales | 14 parámetros en el adaptador (2,1 KB); los backbones tienen ~650M parámetros cada uno |
-| Parametros activos | No es MoE; no aplica |
-| Longitud de contexto | No disponible (limitado por la longitud de secuencia de los backbones ESM; los ejemplos usan 110, 213, 271, 393 y 1.480 aa) |
-| Tipos de cuantizacion | No disponible; los pesos del adaptador son un JSON de precisión completa y los backbones se usan congelados en FP32/FP16 |
-| Idiomas soportados | No disponible (modelo biológico, no lingüístico; etiquetas en inglés) |
+| Arquitectura | Cabeza lineal (14 parametros) sobre caracteristicas congeladas de ESM-2 650M + ESM-1v 650M, pLDDT y burial de AlphaFold, y estadisticas Leave-One-Site-Out de gnomAD v4 MTR3D |
+| Parametros totales | 14 (cabeza lineal; backbones ESM-2 650M y ESM-1v 650M congelados, aprox. 650M cada uno) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (depende de la longitud de secuencia admitida por ESM-2/ESM-1v) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de proteinas, no de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | JSON (`esm_alphafold_mtr3d_v6_human.json`); backbones base en safetensors estándar de Hugging Face |
+| Formato de pesos | JSON (`esm_alphafold_mtr3d_v6_human.json`, 2,1 KB) + `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador lineal opera sobre tres pilares: evolución dual (ESM-2 650M sobre UniRef50 y ESM-1v 650M sobre UniRef90, con pesos combinados que representan el 57,7% de la importancia L1, destacando `ESM-1v -LLR` con peso +0,8443), física 3D de AlphaFold (pLDDT y enterramiento por `Burial = 1 − RSA` calculado con Shrake-Rupley) y tolerancia saludable Leave-One-Site-Out de gnomAD v4 MTR3D, restringiendo vecinos con `pos_j != pos_i` para eliminar fugas de la propia posición.
+El modelo no entrena los backbones: congela ESM-2 650M (entrenado sobre UniRef50) y ESM-1v 650M (UniRef90) y combina sus puntuaciones de log-verosimilitud con dos pilares biofisicos. El primero son caracteristicas 3D extraidas de AlphaFold: pLDDT por residuo y burial calculado como 1 − RSA con el algoritmo exacto de Shrake-Rupley. El segundo es la tolerancia poblacional sana derivada de gnomAD v4 MTR3D, aplicando Leave-One-Site-Out de modo que `pos_j != pos_i`, lo que elimina el 0 % de fuga por auto-sitio. Sobre esa concatenacion se ajusta una regresion lineal de 14 parametros.
 
-El entrenamiento utiliza optimización convexa exacta L-BFGS sobre 3.214 variantes ClinVar 2★+ en 49 genes (2.359 patogénicas, 855 benignas), sin VUS, sin conflictos y sin etiquetas benignas de gnomAD como supervisión; se aplicó `class_weight='balanced'` y la selección de la regularización `C = 0.03` se hizo con validación cruzada Gene-GroupKFold de 5 pliegues. La suma de pesos absolutos es `sum(|w|) = 3,977` y el intercepto es `b = +1,1243`, con un ECE balanceado de 0,040. Para múltiples mutantes se usa una suma independiente `Sum softplus(z_i)`.
+El entrenamiento usa 49 genes humanos ClinVar verificados (2★ o superior) con 3.214 variantes: 2.359 patogenicas y 855 benignas. No se employan etiquetas gnomAD como objetivo de entrenamiento ni existe solapamiento entre genes de test y de entrenamiento. Para variantes multiplas el CLI aplica una suma independiente por sitio con softplus sobre la suma de z-scores (`Sum softplus(z_i)`). No se documenta en la informacion disponible el uso de RLHF, DPO ni otras tecnicas de alineacion, que no aplican a un modelo de este tipo.
 
 ## Capacidades
 
-- Predicción de patogenicidad de variantes missense humanas en cualquiera de los ~20.000 genes humanos, mediante descarga automática de referencia UniProt, AlphaFold PDB y gnomAD v4 MTR3D.
-- Puntuación individual de una mutación (`--mut G551D`) o de varias de forma aditiva con separación por dos puntos (`--mut R248W:P72R`).
-- Procesamiento por lotes de listas o CSV por gen, con carga única de backbones y caché por residuo.
-- Escaneo de saturación completa de una proteína (todas las 19 × L sustituciones) con `--scan`.
-- Descomposición en los tres pilares biofísicos (evolución dual, física 3D de AlphaFold, tolerancia poblacional gnomAD) para inspección interpretable.
-- Obtención de la ficha oficial de referencia gen-enfermedad de UniProt/ClinVar.
-- No incluye soporte de tool calling, agentes, visión, audio ni capacidades multilingües al uso; es un predictor bioinformático, no un modelo generativo.
+- Prediccion de efecto de variantes missense en proteinas humanas (patogenico frente a benigno) a partir de la secuencia, la estructura AlphaFold y datos poblacionales gnomAD v4.
+- Puntuacion de variantes simples por linea de comandos (`--gene`, `--mut`), con valores de los tres pilares biofisicos y un score final con z-score.
+- Puntuacion de variantes multiplas en una misma proteina mediante suma independiente por sitio.
+- Evaluacion por lotes de un CSV de variantes con cache de backbones cargados una sola vez.
+- Escaneo de saturacion completa de una proteina (19 × L sustituciones) en un solo comando.
+- Obtencion automatica de contexto: descarga la ficha UniProt/ClinVar de la proteina consultada y datos gnomAD v4 MTR3D.
+- No soporta generacion de texto, razonamiento general, codigo, vision, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Priorización de variantes en estudios de asociación: puntuar genes candidatos de fenotipos mendelianos para seleccionar las variantes missense de mayor probabilidad de patogenicidad antes de validación experimental.
-- Análisis exploratorio en diagnóstico genético: como primera pista no clínica junto con REVEL, AlphaMissense o SpliceAI, usando la descomposición en pilares para justificar qué señal impulsa el score.
-- Escaneo de saturación en ingeniería de proteínas: usar `--scan` para mapear regiones sensibles de una proteína y guiar diseños conservadores.
-- Filtrado de cohortes de secuenciación: puntuar en lote listas CSV de exomas y marcar candidatos patogénicos con los que revisar ACMG/AMP.
-- Investigación de polimorfismos comunes: comprobar si variantes poblacionales (por ejemplo COMT V158M o TP53 P72R) reciben scores bajos y tolerancia alta en gnomAD.
-- Benchmarking metodológico: usar el adaptador 14-paramétrico como línea base interpretable frente a meta-ensambles clínicos en la misma partición de genes no vistos.
-- Docencia en bioinformática estructural: mostrar cómo la evolución conjunta, la física 3D y la genética poblacional se combinan en un modelo convexo de 14 parámetros.
+- Priorizacion de variantes geneticas raras en investigacion: dado un listado de variantes missense de un exoma, la puntuacion con los tres pilares permite ordenar candidatos, y puede servir como filtro auxiliar previo a revision experta.
+- Exploracion de variantes en genes sin estudios funcionales publicados: el modelo se ha evaluado en genes no vistos y funciona sin reentrenamiento, lo que resulta adecuado para genes huerfanos.
+- Anotacion de variantes en paneles de enfermedad: la descarga automatica de datos gnomAD y AlphaFold permite ejecutar un lote CSV sobre los genes del panel y generar una tabla puntuada.
+- Analisis de saturacion in silico: el modo `--scan` genera un mapa completo de 19 × L sustituciones de una proteina para localizar dominios y residuos tolerantes o sensibles.
+- Segunda opinion frente a predictores clasicos: en el leaderboard de 28 modelos queda cuarto o mejor entre los modelos sin fuga de ClinVar, por lo que puede usarse como voto adicional junto a REVEL, AlphaMissense o SIFT4G.
+- Docencia y prototipado bioinformatico: al tener la cabeza en un JSON de 2,1 KB y un CLI autocontenido, es util para explicar como se combinan rasgos evolutivos, estructurales y poblacionales en un predictor.
+- Minimizacion de falsos positivos con evidencia poblacional: el pilar MTR3D con Leave-One-Site-Out incorpora informacion de tolerancia humana sin fuga por auto-sitio, lo que ayuda a descartar variantes frecuentes en poblacion sana.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | Métrica | Valor |
-|---|---|---|
-| 11 genes humanos nunca vistos (n = 832) | AUROC macro por gen | 0,9312 |
-| 11 genes nunca vistos | AUROC agregado | 0,9143 (IC 95% de la mejora frente a ESM-2 650M: [+0,0207, +0,1004]; 99,9% bootstrap) |
-| 11 genes nunca vistos | AUPRC clase benigna | 0,5536 (0,5772 con benignos gnomAD) |
-| 11 genes nunca vistos | ECE balanceado | 0,040 |
-| 49 genes, 5-fold Gene-GroupKFold (3.214 variantes) | AUROC | 0,9266 (macro 0,9090; AUPRC benigna 0,8324) |
-| Ranking en 28 modelos de enfermedad humana (mismos 11 genes vía dbNSFP v4) | AUROC agregado / AUROC macro | #9 / 28 y #13 / 28 en global |
-| Subconjunto sin fuga ClinVar (15 modelos) | AUROC agregado y AUPRC benigna / macro | #2 / 15 y #3 / 15; por detrás de AlphaMissense (0,9431 / 0,9417) y por delante de VEST4, gMVP, M-CAP, SIFT4G, PrimateAI, MPC, MutationAssessor, ESM1b, DANN, SIFT y PhyloP-100way |
+Las siguientes cifras proceden de la model card del autor. La particion principal es de 11 genes humanos nunca vistos (n = 832), sin solapamiento con entrenamiento.
+
+| Benchmark | Resultado |
+|---|---|
+| AUROC macro por gen (11 genes no vistos) | 0,9312 |
+| AUROC agrupado (11 genes no vistos) | 0,9143 |
+| Mejora frente a ESM-2 650M sin ajustar (AUROC agrupado) | +0,0597 (IC 95 %: [+0,0207, +0,1004], bootstrap al 99,9 %) |
+| AUPRC clase benigna | 0,5536 (0,5772 incluyendo benignas de gnomAD) |
+| Balanced ECE | 0,040 |
+| AUROC out-of-fold (49 genes, 5-fold Gene-GroupKFold, 3.214 variantes) | 0,9266 (macro 0,9090, AUPRC benigna 0,8324) |
+| Posicion en leaderboard de 28 modelos (mismos 11 genes, dbNSFP v4) | #9/28 por AUROC agrupado y #13/28 macro por gen en el total; #2/15 y #3/15 entre los modelos sin fuga de ClinVar |
+| Comparativa directa | Por detras de AlphaMissense (0,9431 / 0,9417); por delante de VEST4, gMVP, M-CAP, SIFT4G, PrimateAI, MPC, MutationAssessor, ESM1b, DANN, SIFT y PhyloP-100way |
+
+Caveat recogido en la propia ficha: `v6-Human` se entrena con etiquetas ClinVar de 49 genes disjuntos, mientras que AlphaMissense, PROVEAN, SIFT4G, ESM1b y PrimateAI no usaron ninguna etiqueta ClinVar, por lo que la comparacion directa no es completamente equivalente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con dos backbones ESM de 650M (FP32) se requieren aproximadamente varios GB, reducibles con FP16 o bfloat16.
-- GPU recomendadas: cualquier GPU con soporte CUDA; el autor cita ~5 segundos por variante en Apple Silicon o GPU.
-- Caben en GPU de consumo (por ejemplo RTX 3090/4090) al cargar los backbones en FP16; no se especifica VRAM mínima en la documentación.
-- Opciones de despliegue: script de referencia `predict_human.py` con `torch`, `transformers`, `huggingface_hub`, `requests` y `numpy`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ~5 segundos por variante en Apple Silicon/GPU según el autor; para lotes, los backbones se cargan una vez y se cachea por residuo.
+- VRAM estimada: la cabeza lineal cabe en cualquier equipo, pero la inferencia requiere cargar ESM-2 650M y ESM-1v 650M congelados, aproximadamente 650 M parametros cada uno en precision de 32 bits (en torno a 2,6 GB por backbone en fp32; menos con fp16 o bf16).
+- Ademas, el CLI descarga estructuras AlphaFold y datos gnomAD v4 MTR3D, de modo que tambien depende de espacio en disco y de acceso a red en la primera ejecucion.
+- GPUs recomendadas: cualquiera con memoria suficiente para los dos backbones en fp16, por ejemplo RTX 4090, RTX 3090, A100 o H100. No se documentan tiempos para GPUs concretas.
+- Cabe en GPU de consumo: si, con precision reducida y cacheo de backbones; en memoria unificada de Apple Silicon el autor reporta unos 5 s por ejecucion.
+- Opciones de despliegue: no se citan servidores como vLLM, TGI o llama.cpp; la via documentada es `predict_human.py` con `torch`, `transformers`, `huggingface_hub`, `requests` y `numpy`.
+- Latencia y throughput: el autor indica aproximadamente 5 s por ejecucion en Apple Silicon o GPU; no se publican cifras de throughput para lotes grandes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Entrenamiento supervisado con ClinVar | AUROC agregado en los 11 genes | AUROC macro en los 11 genes | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| esm-alphafold-mtr3d-v6-human | Adaptador lineal 14 parámetros | Sí (49 genes) | 0,9143 | 0,9312 | MIT | Hugging Face (este repo) |
-| AlphaMissense (Google) | Predictor propio | No | 0,9431 | 0,9417 | No disponible aquí | No disponible aquí |
-| VEST4 | Meta-predictor | No | Inferior según ranking | Inferior según ranking | No disponible aquí | No disponible aquí |
-| gMVP | Predictor propio | No | Inferior según ranking | Inferior según ranking | No disponible aquí | No disponible aquí |
-| ESM1b | ESM con variantes | No | Inferior según ranking | Inferior según ranking | No disponible aquí | No disponible aquí |
-| ClinPred, MetaRNN, REVEL | Meta-ensambles clínicos | Con solapamiento de genes | #1-#8 según ranking | #1-#8 según ranking | No disponible aquí | No disponible aquí |
-| Josephhermis/esm2-650m-alphafold-v4 (hermano v5) | Adaptador 10 parámetros, todas las especies | No | No disponible | No disponible | MIT | Hugging Face |
-
-Muchos comparadores no tienen datos públicos extraídos en esta búsqueda; el ranking se apoya en la tabla del autor medida con dbNSFP v4 sobre los mismos 11 genes.
+| Modelo | Parametros | Enfoque | AUROC agrupado en los 11 genes | Licencia | Uso de etiquetas ClinVar |
+|---|---|---|---|---|---|
+| `v6-Human` | 14 (cabeza lineal) + backbones congelados | ESM-2 + ESM-1v + AlphaFold + gnomAD v4 | 0,9143 | MIT | Si (49 genes disjuntos) |
+| AlphaMissense | no disponible en esta informacion | Predictor de patogenicidad basado en estructura y evolucion | 0,9431 | No disponible en esta informacion | No |
+| ESM-1b / ESM-2 650M | 650M | Log-verosimilitud evolutiva sin rasgos 3D ni poblacionales | no disponible | MIT (USC) | No |
+| VEST4, M-CAP, MPC, PrimateAI, REVEL, ClinPred | no disponible | Predictores ensembles y basados en conservacion | inferiores a v6-Human segun la ficha, salvo los meta-ensembles con solapamiento | no disponible | ClinPred y REVEL con solapamiento de genes |
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo médico; el autor declara explícitamente que no debe usarse para diagnóstico clínico, consejo genético ni decisiones de tratamiento.
-- El adaptador está supervisado con ClinVar 2★+ en 49 genes; AlphaMissense, PROVEAN, SIFT4G, ESM1b y PrimateAI usaron cero etiquetas ClinVar, por lo que la comparación no es homogénea.
-- Los meta-ensambles clínicos (ClinPred, MetaRNN, REVEL) pueden superar al modelo porque se solapan con algunos de los genes de evaluación en su entrenamiento.
-- La calibración probabilística, aunque reporta ECE balanceado de 0,040, es dependiente de la distribución de variantes; no se ha validado en poblaciones no europeas o fuera de ClinVar/gnomAD.
-- Requiere descargas externas (UniProt, AlphaFold PDB, gnomAD v4 MTR3D) y conexión a internet para predicciones sobre genes no cacheados.
-- La puntuación de múltiples mutantes asume independencia de sitios (`Sum softplus(z_i)`), lo que puede fallar en epistasia.
-- No se documentan datos de sesgo; los scores pueden heredar sesgos de las bases de datos de origen (gnomAD y ClinVar).
-- Los ejemplos de genes citados (CFTR, INS, VHL, COMT, TP53) pertenecen al conjunto de entrenamiento o de validación según el autor, no al conjunto de test de 11 genes no vistos.
-- Licencia MIT: permite uso comercial, pero el protocolo experimental y la validación clínica son responsabilidad del usuario.
+- Aviso explicito del autor: prototipo de investigacion y educacion. No es un dispositivo medico y no debe usarse para diagnostico clinico, consejo genetico ni decisiones de tratamiento.
+- Sesgo de entrenamiento: las etiquetas provienen de ClinVar con verificacion 2★ o superior en 49 genes; la generalizacion fuera de ese dominio no esta garantizada.
+- La comparacion con predictores sin etiquetas ClinVar no es equivalente, ya que este modelo si se supervisa con ClinVar disjunto.
+- Riesgo de alucinacion y de falsa seguridad: el score final debe interpretarse junto con evidencia de la literatura, frecuencia poblacional y criterios ACMG/AMP.
+- Cobertura limitada a sustituciones missense; no modela variantes de splicing ni variantes de cambio de fase, para lo que el autor remite a su modelo companion `lariat-12m`.
+- Depende de la calidad de las estructuras AlphaFold y de la cobertura de gnomAD v4 MTR3D en la posicion consultada.
+- Solo recibe datos de proteinas: no es multilingue, no tiene pipeline conversacional ni de tool calling.
+- La licencia MIT permite uso comercial sin restricciones, pero no sustituye la recomendacion de validacion independiente en produccion.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/Josephhermis/esm-alphafold-mtr3d-v6-human
-- Modelo hermano universal (v5): https://huggingface.co/Josephhermis/esm2-650m-alphafold-v4
-- Demo interactivo y auditoría: https://hermisjoseph.github.io/model.html
-- Script de predicción: https://huggingface.co/Josephhermis/esm-alphafold-mtr3d-v6-human/resolve/main/predict_human.py
-- Modelo base ESM-2 650M: https://huggingface.co/facebook/esm2_t33_650M_UR50D
-- Modelo base ESM-1v 650M: https://huggingface.co/facebook/esm1v_t33_650M_UR90S_1
-- Paper ESM-2 / ESMFold: https://doi.org/10.1126/science.ade2574
-- Paper ESM-1v: https://doi.org/10.1101/2021.07.09.454722
-- AlphaFold DB: https://alphafold.ebi.ac.uk/
-- gnomAD v4: https://gnomad.broadinstitute.org/
-- ClinVar: https://www.ncbi.nlm.nih.gov/clinvar/
+- Hugging Face: https://huggingface.co/Josephhermis/esm-alphafold-mtr3d-v6-human
+- Pesos JSON: https://huggingface.co/Josephhermis/esm-alphafold-mtr3d-v6-human/resolve/main/esm_alphafold_mtr3d_v6_human.json
+- Configuracion: https://huggingface.co/Josephhermis/esm-alphafold-mtr3d-v6-human/resolve/main/config.json
+- CLI: https://huggingface.co/Josephhermis/esm-alphafold-mtr3d-v6-human/resolve/main/predict_human.py
+- Leaderboard de 28 modelos: https://huggingface.co/Josephhermis/esm-alphafold-mtr3d-v6-human/resolve/main/disease_leaderboard_models.csv
+- Benchmark por gen: https://huggingface.co/Josephhermis/esm-alphafold-mtr3d-v6-human/resolve/main/v6_human_benchmark_per_gene.csv
+- Demo y auditoria: https://hermisjoseph.github.io/model.html
+- Modelo companion de splicing: https://huggingface.co/Josephhermis/lariat-12m
+- Modelo companion multi-especie: https://huggingface.co/Josephhermis/esm2-650m-alphafold-v4
+- Backbone ESM-1v: https://huggingface.co/biohub/esm1v_t33_650M_UR90S_1
+- Backbone ESM-2: https://huggingface.co/facebook/esm2_t33_650M_UR50D

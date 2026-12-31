@@ -2,113 +2,94 @@
 
 ## Resumen
 
-MuXodious/Qwen3.8-27B-SCA-heresy-LoRA es una variante "decensored" (abliterada) del modelo Qwen/Qwen3.8-27B, publicada por el usuario MuXodious. Se ha generado mediante la herramienta Heretic v2.2.0.dev0 aplicando una tecnica denominada Sparse Column Abliteration (SCA), que modifica 10.297 de las 15.551 columnas del presupuesto disponible (un 1,03 % de los canales) dentro de una ventana de capas entre la 24 y la 64, con una intensidad alpha de 21,26 y una politica benign-aware.
+`MuXodious/Qwen3.8-27B-SCA-heresy-LoRA` es un adaptador LoRA de "decensurado" (abliterated) construido sobre el modelo multimodal `Qwen/Qwen3.8-27B` mediante la herramienta Heretic v2.2.0.dev0. Su propósito es reducir los rechazos del modelo base (refusals) mediante Sparse Column Abliteration (SCA), una técnica que interviene selectivamente sobre un subconjunto de columnas de pesos de la red en lugar de modificar la totalidad de la matriz de proyección.
 
-El modelo hereda la arquitectura y capacidades del Qwen3.8-27B original: un modelo denso de 27.000 millones de parametros con codificador de vision, diseno hibrido de atencion lineal (Gated DeltaNet) y atencion completa (Gated Attention), ventana de contexto nativa de 262.144 tokens extensible hasta 1.000.000 y prediccion multi-token (MTP). La modificacion no cambia la arquitectura ni el tamano, solo los pesos en capas seleccionadas.
+El modelo base Qwen3.8-27B es un modelo denso de 27.000 millones de parámetros, nativo de visión-lenguaje, con 64 capas y una longitud de contexto nativa de 262.144 tokens extensible hasta 1.000.000. La arquitectura híbrida alterna capas de Gated DeltaNet (atención lineal) con capas de Gated Attention, e incorpora Multi-Token Prediction (MTP).
 
-Su relevancia radica en que reduce drasticamente las tasas de rechazo: segun la model card, el modelo original rechaza 101 de 101 peticiones en el conjunto de evaluacion, mientras que esta variante rechaza solo 2 de 101, con una divergencia KL de 0,0461 respecto al original. Es un modelo de investigación y uso experimental, con licencia Apache 2.0 y apenas traccion en la plataforma (0 descargas, 0 likes en fecha de creacion).
+Es relevante porque demuestra la aplicación de SCA a un modelo de última generación: según la model card, el número de rechazos cae de 101/101 en el modelo original a 2/101 en el adaptador, con una divergencia KL de 0,0461. El repositorio incluye tanto los pesos LoRA en safetensors como una versión en GGUF para su aplicación sobre modelos base cuantizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido causal con codificador de vision: layout 16 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)), 64 capas |
-| Parametros totales | 27B (dense) |
+| Arquitectura | Adaptador LoRA sobre Qwen3.8-27B (modelo causal con codificador de visión; layout 16 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN))) |
+| Parametros totales | Modelo base: 27B; parametros del adaptador LoRA: no disponible (el tamaño del repositorio aparece como 0.0 GB y el recuento de parámetros no está verificado) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.000.000 |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion aplicable a posteriori con transformers/vLLM/SGLang) |
-| Idiomas soportados | No disponibles |
+| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.000.000 (según el modelo base) |
+| Tipos de cuantizacion | GGUF (el repositorio incluye una versión GGUF del LoRA); cuantizaciones del base no especificadas |
+| Idiomas soportados | No disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
-
-Otros datos tecnicos del original: dimension oculta 5.120; embeddings de tokens 248.320 (padded); Gated DeltaNet con 48 cabezas lineales para V y 16 para QK, dimension de cabeza 128; Gated Attention con 24 cabezas Q y 4 KV, dimension de cabeza 256, RoPE dimension 64; FFN con dimension intermedia 17.408; salida LM 248.320 (padded); MTP entrenado con multiples pasos.
-
-Parametros de la ablacion SCA aplicada:
-
-| Parametro | Valor |
-|---|---:|
-| policy | benign-aware |
-| window_lo | 0,38 |
-| window_hi | 1,00 |
-| fraction | 0,0103 |
-| alpha | 21,26 |
-| window_start | 24 |
-| window_end | 64 |
-| column_budget | 15.551 |
-| columns_selected | 10.297 |
+| Formato de pesos | safetensors (LoRA) y GGUF (LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un modelo de lenguaje causal denso con codificador de vision, entrenado en dos fases (pre-entrenamiento y post-entrenamiento). Su bloque hibrido alterna 3 subcapas Gated DeltaNet (atencion lineal con estado recurrente) por cada subcapa Gated Attention clasica dentro de cada uno de los 16 bloques, para un total de 64 capas. Esta combinacion reduce el coste de atencion en secuencias largas sin sacrificar capacidad asociativa, lo que permite la ventana nativa de 262.144 tokens y la extension a 1.000.000. Incluye prediccion multi-token (MTP) entrenada en multiples pasos, habitual para decodificacion especulativa y aceleracion de inferencia.
+El adaptador se genera con Heretic v2.2.0.dev0 aplicando Sparse Column Abliteration con política *benign-aware*. Los parámetros de la ablación son: `window_lo` 0,38, `window_hi` 1,00, `fraction` 0,0103, `alpha` 21,26, `window_start` 24, `window_end` 64, `column_budget` 15.551 y `columns_selected` 10.297. Es decir, se seleccionan 10.297 columnas de entre las 15.551 candidatas, intervenidas en las capas 24 a 64 del modelo base.
 
-La variante SCA-heresy-LoRA no reentrena el modelo: aplica una ablacion selectiva de columnas (SCA) mediante Heretic v2.2.0.dev0, restringida a las capas 24 a 64, con presupuesto de 15.551 columnas y seleccion efectiva de 10.297. La model card no detalla el dataset de la ablacion, el numero de tokens, ni si hubo RLHF/DPO en el post-entrenamiento del original; la informacion de Heretic menciona una politica benign-aware, que sugiere que la supresion de rechazos se calibro para preservar el comportamiento benigno. El coste de la modificacion se cuantifica como divergencia KL de 0,0461 frente al modelo original.
+El modelo base Qwen3.8-27B emplea una arquitectura híbrida: 64 capas con bloques de Gated DeltaNet (48 cabezas lineales para V, 16 para QK, dimensión de cabeza 128) y Gated Attention (24 cabezas Q, 4 KV, dimensión 256, RoPE de 64 dimensiones), con FFN de dimensión intermedia 17.408, dimensión oculta 5.120 y embeddings de 248.320 tokens (con padding). Incorpora Multi-Token Prediction entrenado en varios pasos. Los datos de entrenamiento (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y tareas profesionales de largo recorrido, con mejoras declaradas en codigo e investigacion.
-- Modelo nativo de vision-lenguaje: comprende imagenes y videos (diagramas STEM, documentos, videos de hasta una hora).
-- Control flexible del modo de razonamiento: activado por defecto, desactivable por peticion; profundidad ajustable con `reasoning_effort` y retencion de contexto de razonamiento historico con `preserve_thinking` (etiquetas think en la salida cuando esta activo).
-- Ejecucion agentica autonomamente: planificacion y manejo de retroalimentacion del entorno para tareas de varios pasos.
-- Compatibilidad con harnesses y herramientas de desarrollo populares, e integracion con vLLM, SGLang y TokenSpeed.
-- Capacidades multilingues: no detalladas en la informacion disponible.
-- Variante sin censura: reduccion de rechazos de 101/101 a 2/101 sobre el conjunto de evaluacion del autor.
+- Generación de texto y razonamiento con modo de pensamiento flexible: activado por defecto, desactivable por petición, con control de profundidad mediante `reasoning_effort` y retención de contexto de razonamiento histórico con `preserve_thinking`.
+- Comprensión de imagen y vídeo nativa (pipeline `image-text-to-text`): diagramas STEM, documentos y vídeos de hasta una hora según la model card del base.
+- Codificación y tareas profesionales y de investigación, según los highlights del modelo base.
+- Ejecución agéntica autónoma: planificación, manejo de retroalimentación del entorno y tareas de horizonte largo.
+- Reducción de rechazos: 2/101 refusals frente a 101/101 del modelo original.
+- Tool calling / function calling: no se detalla en la información disponible para el adaptador, aunque el modelo base lo menciona vía Qwen Cloud con herramientas integradas.
+- Multilingüismo: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 262.144 tokens de contexto, lo que permite mantener historial extenso de clientes y documentacion de producto sin truncar. La variante decensored reduce respuestas evasivas en consultas sensibles o legales que el original rechazaria.
-- Generacion de codigo en produccion: soporta tool calling y puede insertarse en pipelines de CI/CD para revision de codigo, generacion de tests o refactorizacion con control de profundidad de razonamiento via `reasoning_effort`.
-- Analisis de documentos e imagenes: la vertiente vision-lenguaje permite extraer datos de diagramas STEM, facturas, capturas de pantalla y PDF renderizados, util en back-office financiero o tecnico.
-- Agentes autonomas de tarea larga: con manejo de feedback del entorno y planificacion, apto para automatizacion de navegacion web, gestion de incidencias o tareas de investigacion en varios pasos.
-- Investigacion sobre seguridad de modelos: la publicacion del parametrizado SCA (alpha, ventana de capas, columnas seleccionadas) y de la metrica KL permite reproducir y comparar tecnicas de ablacion de rechazos en modelos densos de 27B.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido adulto donde el modelo original rechazaria peticiones; util para autores que necesitan evitar bloqueos en escenas sensibles.
-- Despliegue on-premise con 1M de contexto: gracias a la extension a 1.000.000 tokens y a la atencion hibrida, puede procesar bases de codigo o corpus documentales completos en una sola pasada en entornos con GPU multiples.
+- Investigación de seguridad y alineamiento: el adaptador permite estudiar el comportamiento de un modelo de 27B con política de rechazo reducida, comparando respuestas con y sin ablación en el mismo prompt y midiendo la divergencia KL (0,0461).
+- Evaluación de técnicas de abliteración: replicar el protocolo SCA con los parámetros publicados (ventana 24-64, `alpha` 21,26, `column_budget` 15.551) sobre el mismo base para validar la reproducibilidad de los resultados.
+- Red teaming de sistemas multimodales: probar cómo un modelo visión-lenguaje con rechazos atenuados maneja entradas adversariales en imágenes y vídeos, útil para diseñar defensas en productos propios.
+- Generación de contenido creativo sin filtros: narración, guiones o ficción con temáticas sensibles donde el modelo base rechazaría sistemáticamente, aplicando el adaptador GGUF sobre un base cuantizado en llama.cpp.
+- Análisis de documentos e imágenes en entornos internos: usando el base de 27B con contexto de 262.144 tokens para procesar expedientes, informes técnicos o figuras extensas donde el filtrado por rechazo interrumpe el flujo.
+- Desarrollo de agentes de larga duración: aprovechar el MTP y la ventana extensible hasta 1M tokens del base para tareas multi-paso con planificación autónoma, aceptando el riesgo asociado al decensurado en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-El autor solo publica metricas de la ablacion; la model card original de Qwen3.8-27B incluye una tabla comparativa contra Qwen3.6-27B, Qwen3.7-Plus y Muse Glimmer-30B, pero los valores numericos no aparecen completos en la informacion proporcionada.
+| Metrica | Este modelo | Modelo original (Qwen/Qwen3.8-27B) |
+|---|---|---|
+| Refusals | 2/101 | 101/101 |
+| KL divergence | 0,0461 | 0 (por definición) |
 
-| Metrica | Este modelo | Qwen/Qwen3.8-27B original |
-|---|---:|---:|
-| Rechazos en conjunto de evaluacion | 2/101 | 101/101 |
-| Divergencia KL vs original | 0,0461 | 0 (por definicion) |
-
-No se han publicado resultados de benchmarks numericos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) para el base Qwen3.8-27B ni para el adaptador; la tabla de benchmarks de la model card del base aparece truncada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 54-60 GB para 27B de pesos mas overhead de contexto (KV cache y estados de atencion lineal), lo que exige 2 x A100/H100 80GB o 1 x H200 141GB para secuencias muy largas.
-- Cuantizacion a 8 bits: ~32-36 GB, cabe en 1 x A100 80GB o 1 x RTX 4090 24GB con secuencias cortas y offload. En 4 bits (GGUF Q4) ~16-18 GB, viable en RTX 4090 24GB, RTX 5090 32GB o 2 x RTX 3090.
-- Longitud de contexto de 1M tokens: requiere atencion Flash o similar y aprovisionamiento de memoria extra por las capas Gated Attention; no recomendado en consumer GPU.
-- Opciones de despliegue: transformers (libreria declarada), vLLM, SGLang y TokenSpeed (citados en la model card), ademas de llama.cpp/Ollama para cuantizaciones GGUF generadas a posteriori.
-- Latencia y throughput: no disponibles. La prediccion multi-token (MTP) entrenada en el original puede aprovecharse para decodificacion especulativa en vLLM/SGLang y mejorar el throughput frente a decodificacion autoregresiva pura.
+- VRAM para el adaptador LoRA: no disponible (el recuento de parámetros del adaptador no está verificado; el tamaño del repositorio figura como 0.0 GB).
+- VRAM para el modelo base Qwen3.8-27B: no se proporciona estimación en la información disponible. Como referencia de orden de magnitud, 27B en bf16 requeriría ~54 GB de pesos, y en cuantizaciones de 4 bits ~14-16 GB, pero estos valores no proceden del material facilitado.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: presumiblemente solo con cuantizaciones GGUF de baja precisión del base, aunque no hay datos confirmados en la información proporcionada.
+- Opciones de despliegue: Hugging Face Transformers, vLLM, SGLang, TokenSpeed (compatibilidad declarada del base); llama.cpp u Ollama para la versión GGUF del adaptador, aplicándolo con `--lora LoRA.gguf` o mediante `lora = LoRA.gguf` en el preset del modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---:|---:|---|---|
-| Qwen3.8-27B-SCA-heresy-LoRA | 27B dense | 262.144 (ext. 1M) | Apache 2.0 | Decensored, 2/101 rechazos, KL 0,0461 |
-| Qwen/Qwen3.8-27B | 27B dense | 262.144 (ext. 1M) | Apache 2.0 | Modelo base con censura estandar, 101/101 rechazos |
-| Qwen3.6-27B | 27B dense | No disponible | No disponible | Generacion anterior de la familia, comparado en la model card |
-| Muse Glimmer-30B | 30B | No disponible | No disponible | Tercero comparable segun la model card del original |
-| Qwen3.7-Plus | No disponible | No disponible | No disponible | Incluido como referencia de gama superior en la model card |
+| Modelo | Parametros | Contexto | Licencia | Rechazos | Disponibilidad |
+|---|---|---|---|---|---|
+| MuXodious/Qwen3.8-27B-SCA-heresy-LoRA | 27B (base) + LoRA | 262.144 extensible a 1M | apache-2.0 | 2/101 | Hugging Face, 61 descargas |
+| Qwen/Qwen3.8-27B | 27B | 262.144 extensible a 1M | apache-2.0 (según este repo) | 101/101 | Hugging Face, API Qwen Cloud |
+| Qwen3.7-Plus | no disponible | no disponible | no disponible | no disponible | Qwen Cloud |
+| Qwen3.6-27B | 27B (por nombre) | no disponible | no disponible | no disponible | Hugging Face |
 
-Los datos de rendimiento comparado (benchmarks de texto) estan incompletos en la informacion disponible.
+No se dispone de datos de rendimiento de los modelos de la comparativa en la información proporcionada más allá de los nombres citados en la model card truncada.
 
 ## Limitaciones y advertencias
 
-- La ablacion elimina filtros de seguridad: el modelo puede generar contenido ilegal, dañino o inapropiado, y no debe desplegarse en aplicaciones cara al publico sin moderacion propia.
-- La divergencia KL de 0,0461 implica degradacion no nula en el comportamiento general; no se han publicado evaluaciones de calidad tras la ablacion.
-- Los idiomas soportados no estan declarados; no se garantiza el rendimiento multilingue del original.
-- 0 descargas y 0 likes: sin comunidad ni validacion independiente; la ventana de capas seleccionada (24-64) y el 1,03% de columnas son heuristica del autor.
-- La licencia Apache 2.0 es permisiva para uso comercial, pero el usuario asume plena responsabilidad legal por el contenido generado sin censura.
-- El repositorio se publico el 2026-12-27, es decir, hace escasas horas respecto a la fecha de esta ficha; el soporte de la comunidad y las mejoras de compatibilidad son desconocidos.
-- Riesgo de alucinacion inherente al modelo base; el presupuesto de contexto reducido (si se trunca la ventana) aumenta el riesgo de respuestas incorrectas en tareas agenticas largas.
-- El modelo depende de que el harness respete los controles `reasoning_effort` y `preserve_thinking`; en runtimes que no los implementen, el comportamiento de razonamiento sera el por defecto.
+- El repositorio es un adaptador LoRA: no es un modelo autónomo y debe aplicarse sobre el base `Qwen/Qwen3.8-27B` o sobre una cuantización del mismo; no funciona de forma independiente.
+- Idiomas soportados no declarados; el comportamiento fuera de los idiomas del base no está garantizado.
+- La ablación reduce rechazos pero introduce cambios en la distribución de pesos (KL 0,0461): puede degradar la calidad en tareas benignas, especialmente en las capas intervinidas (24-64).
+- Riesgo de alucinación inherente al base, potencialmente amplificado por el decensurado al eliminar mecanismos de rechazo ante afirmaciones no solicitadas.
+- Uso comercial: licencia apache-2.0 permite uso comercial, pero el despliegue de un modelo decensurado puede exponer al operador a riesgos de contenido inapropiado y a requisitos regulatorios según jurisdicción.
+- No se han publicado benchmarks estándar del adaptador ni del base en la información disponible.
+- El recuento de parámetros del adaptador no está verificado y el tamaño del repositorio figura como 0.0 GB, lo que impide estimar con fiabilidad los requisitos de despliegue.
+- En entornos de producción se recomienda evaluación propia de calidad y de seguridad antes de sustituir el modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MuXodious/Qwen3.8-27B-SCA-heresy-LoRA
+- Repositorio del adaptador: https://huggingface.co/MuXodious/Qwen3.8-27B-SCA-heresy-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Heretic (herramienta de ablacion): https://heretic-project.org
-- Servicio Qwen Cloud: https://www.qwencloud.com
+- Heretic: https://heretic-project.org
+- Qwen Cloud (servicio gestionado del base): https://www.qwencloud.com
 - Ficha de Qwen3.8-27B en Qwen Cloud: https://www.qwencloud.com/models/qwen3.8-27b

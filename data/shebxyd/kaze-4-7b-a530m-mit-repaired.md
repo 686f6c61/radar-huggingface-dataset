@@ -1,88 +1,94 @@
 # shebxyd/Kaze-4.7B-A530M-MIT-Repaired
 
 ## Resumen
-Kaze-4.7B-A530M-MIT-Repaired es un modelo de lenguaje de tipo mezcla de expertos (MoE) disperso desarrollado por el usuario shebxyd, publicado en Hugging Face bajo licencia MIT. Se trata de una version reparada y reentrenada del checkpoint `shebxyd/Kaze-4.7B-A530M-MIT`, orientada a un uso en entornos de recursos limitados ("edge") y con soporte para espanol e ingles. El modelo parte de la arquitectura `qwen2_moe` y cuenta con 4.725.196.288 parametros totales en los pesos, de los cuales 530 millones corresponden a parametros activos segun la nomenclatura del propio identificador.
 
-La relevancia de esta version radica en que corrige defectos estructurales del modelo base: reactiva 92 tensores que estaban a cero (incluidos los 69 sesgos QKV y las 23 compuertas `shared_expert_gate`), anade un `generation_config.json` y repara la plantilla de chat para conversaciones multi-turno. Tras una epoca de SFT completo en BF16 sobre 61.255 conversaciones (28,86 millones de tokens), la perdida de validacion baja de 4,4367 a 2,5761 y la perplejidad de 84,5 a 13,15.
+Kaze-4.7B-A530M-MIT-Repaired es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el usuario shebxyd, publicado en Hugging Face bajo licencia MIT. Se trata de un fine-tune del modelo base shebxyd/Kaze-4.7B-A530M-MIT que emplea la arquitectura Qwen2MoeForCausalLM, con un total de 4.725.196.288 parámetros y aproximadamente 530 millones activos por token gracias a un esquema de 31 expertos con enrutamiento top-2 mas un experto compartido distribuido en 23 capas.
 
-Por su naturaleza experimental, el modelo resulta interesante como caso de estudio de reparacion de checkpoints MoE colapsados, pero no esta pensado para aplicaciones de produccion que requieran conocimiento factual solido.
+El modelo esta orientado a entornos de borde (edge) y despliegue eficiente: al activar solo una fraccion de los parametros por token, ofrece un equilibrio entre capacidad y coste computacional. El entrenamiento se ha realizado en dos fases: una ronda inicial de destilacion de secuencias (SeqKD) y ajuste supervisado (SFT) a partir de Qwen/Qwen2.5-14B-Instruct sobre 16.857 ejemplos en espanol, ingles, codigo, matematicas y STEM; seguida de un preentrenamiento continuado (CPT) con 72,1 millones de tokens y una fase final de pulido SFT.
+
+Su relevancia actual radica en ser un ejemplo de modelo MoE esparso de codigo abierto con licencia permisiva, disenado para tareas bilingues (espanol e ingles) y con repositorios de cuantizacion publicados (GGUF y LiteRT-LM) que facilitan su ejecucion en hardware limitado.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen2_moe` (transformer con mezcla de expertos dispersa) |
-| Parametros totales | 4.725.196.288 (4,7B) |
-| Parametros activos | 530 millones (segun el identificador del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (20 cuantizaciones con `imatrix`, disponibles en `shebxyd/Kaze-4.7B-A530M-MIT-Repaired-GGUF`) |
+| Arquitectura | Qwen2MoeForCausalLM (MoE esparso, 23 capas, 31 expertos top-2 mas experto compartido) |
+| Parametros totales | 4.725.196.288 |
+| Parametros activos | ~530M |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (20 cuantizaciones publicadas), LiteRT-LM (model.litertlm); calibracion imatrix incluida |
 | Idiomas soportados | Espanol (es), ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 9,5 GB); GGUF en version cuantizada |
+| Formato de pesos | safetensors (principal y repo GGUF/LiteRT-LM derivados) |
 
 ## Arquitectura y entrenamiento
-El modelo emplea la arquitectura `qwen2_moe`, un transformer con mezcla de expertos dispersa. La version reparada se obtiene del checkpoint base `shebxyd/Kaze-4.7B-A530M-MIT`, preentrenado desde cero por el autor, y se somete a una epoca de SFT de parametros completos en precision BF16 con `router_aux_loss_coef=0,01` para estabilizar el enrutado. La reparacion reactiva los 92 tensores que estaban a cero en el modelo base, lo que devuelve la actividad a los 69 sesgos QKV y a las 23 compuertas `shared_expert_gate`, y anade un `generation_config.json` con `bos_token_id=1`, `eos_token_id=0`, `pad_token_id=2`, `temperature=0,6`, `top_p=0,9` y `repetition_penalty=1,08`. Tambien se corrige la plantilla de chat para insertar los tokens de sistema y el salto de linea entre `<|endoftext|>` y el siguiente `<|user|>` en conversaciones multi-turno.
 
-Los datos de reentrenamiento ascienden a 61.255 conversaciones destiladas y filtradas (28,86 millones de tokens), con contenido en espanol, ingles, codigo, matematicas y conversaciones multi-turno. La perdida se calcula unicamente sobre las respuestas del asistente y el token `<|endoftext|>`. No se ha realizado RLHF ni DPO; la adaptacion se limita a una epoca de SFT sobre el checkpoint base.
+El modelo sigue la arquitectura Qwen2MoeForCausalLM, un transformer con capas de mezcla de expertos en las que cada token es enrutado a 2 de los 31 expertos disponibles mas un experto compartido siempre activo. Con 23 capas y 4.725 millones de parametros totales, activa aproximadamente 530 millones por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. El entrenamiento se realizo en precision completa BF16 con todos los parametros actualizados.
+
+El proceso consta de tres fases: (1) una ronda de destilacion SeqKD y SFT usando Qwen/Qwen2.5-14B-Instruct via vLLM con temperatura 0,2 sobre 16.857 ejemplos limpios en espanol, ingles, codigo, matematicas y STEM; (2) una fase de preentrenamiento continuado (CPT) empaquetado con 72,1 millones de tokens (2.200 pasos, seq_len=1024) sobre fineweb-edu (30M), Wikipedia ES (25M), Evol-Instruct-Code-80k-v1 (15M) y MetaMathQA (15M); y (3) una fase de pulido SFT durante 2 epocas con lr=3.5e-5 y router_aux=0.001, con el mejor checkpoint en el paso 1.000. El autor reporta integridad del enrutador MoE: 0 tensores a cero, 69/69 sesgos QKV activos y 23/23 puertas de experto compartido activas.
 
 ## Capacidades
-- Generacion de texto general en espanol e ingles.
-- Razonamiento basico y conversacion multi-turno gracias a la plantilla de chat corregida.
-- Generacion de codigo y resolucion de problemas matematicos simples, aunque con fiabilidad limitada.
-- Capacidad de seguir instrucciones y mantener el formato de rol, con cero fugas de etiquetas de rol en decodificacion greedy segun la model card.
-- Soporte de enrutado MoE con compuertas de experto compartido activadas.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+
+- Generacion de texto en espanol e ingles.
+- Razonamiento, matematicas y codigo (entrenado sobre MetaMathQA y Evol-Instruct-Code-80k-v1).
+- Contenido STEM (fineweb-edu y datos de la fase SFT).
+- Destilacion de conocimiento desde un modelo instructor mas grande (Qwen2.5-14B-Instruct).
+- Inferencia eficiente en entornos de borde gracias al esquema MoE esparso.
+- No se documenta soporte de tool calling, function calling, agentes ni capacidades multimodales (vision o audio) en la informacion disponible.
 
 ## Casos de uso
-- Experimentacion academica con modelos MoE de bajo coste: el modelo permite estudiar el efecto de reactivar tensores colapsados y del enrutado auxiliar en un MoE de 4,7B con 530M activos, util como reproducion de laboratorio.
-- Prototipado de asistentes conversacionales en espanol: la plantilla multi-turno reparada y la ventana de contexto (no documentada) permiten mantener conversaciones de varios turnos en fases de prueba, siempre que no se requieran respuestas factuales precisas.
-- Generacion de codigo en entornos de desarrollo con GPU de gama media: al tener solo 530M de parametros activos, la variante GGUF cuantizada permite inferencia local con `llama.cpp` y un coste de memoria reducido, adecuada para autocompletado y borradores.
-- Aplicaciones edu­cativas de bajo presupuesto: un modelo de 4,7B con licencia MIT y pesos en safetensors y GGUF puede desplegarse en portatiles o servidores modestos para ejercicios de fine-tuning o de cuantizacion.
-- Evaluacion de tecnicas de cuantizacion: las 20 variantes GGUF con `imatrix` publicadas por el autor facilitan comparar perdidas de perplejidad entre cuantizaciones sobre un mismo checkpoint.
-- Pruebas de investigacion sobre estabilidad de EOS y decodificacion: la baja tasa de parada `EOS` (30 % en greedy) documentada convierte al modelo en un caso interesante para estudiar estrategias de `stop` y penalizaciones de repeticion.
+
+- Asistente bilingue en espanol e ingles sobre hardware de borde: el modelo esta optimizado para edge con ~530M parametros activos por token, lo que permite ejecutar chat y generacion en GPUs de consumo o dispositivos con memoria limitada usando las cuantizaciones GGUF o LiteRT-LM publicadas.
+- Generacion de codigo en entornos locales: el entrenamiento incluye Evol-Instruct-Code-80k-v1 y ejemplos de codigo en la fase SFT, por lo que puede asistir en autocompletado y explicacion de codigo en flujos de desarrollo sin conexion.
+- Tutoria de matematicas: al haberse entrenado sobre MetaMathQA, resulta adecuado para resolver y explicar problemas matematicos de nivel educativo en espanol e ingles.
+- Procesamiento de textos educativos y wiki: el CPT sobre fineweb-edu y Wikipedia ES le permite resumir, reformular y responder preguntas sobre contenido academico y enciclopedico.
+- Prototipado de aplicaciones de investigacion: la licencia MIT y los pesos abiertos en safetensors facilitan su uso como base para experimentacion academica y fine-tunes derivados.
+- Despliegue en dispositivos sin GPU dedicada mediante LiteRT-LM: el repositorio LiteRT-LM (model.litertlm) permite integrar el modelo en pipelines de inferencia en dispositivos Android o entornos de bajo consumo.
+- Evaluacion y comparacion de arquitecturas MoE: sus metricas de perdida y entropia documentadas por fases lo convierten en una referencia practica para estudiar el efecto del CPT y el SeqKD en modelos MoE pequenos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta metricas internas de validacion antes y despues de la reparacion:
 
-| Metrica | Base | Reparado |
-|---|---:|---:|
-| Validation Loss (600 ejemplos) | 4,4367 | 2,5761 |
-| Validation PPL | 84,5 | 13,15 |
-| PPL referencia ES | 23,08 | 25,0 |
-| PPL referencia CODE | 32,53 | 19,63 |
-| PPL referencia MATH | 221,83 | 98,96 |
-| Tensores en cero | 92 | 0 |
-| Sesgos QKV activos | 0 / 69 | 69 / 69 |
-| Capas MoE colapsadas | 0 | 0 |
-| Fugas de etiquetas de rol (greedy) | 0 | 0 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si documenta metricas de perdida y perplejidad internas durante el entrenamiento:
+
+| Version | val_distilled Loss (PPL) | Entropia val_distilled | val_final Loss (PPL) | Entropia val_final |
+|---|---:|---:|---:|---:|
+| Base (kaze_retrained_bf16) | 2.2247 (9.25) | 2.7235 nats | 2.9294 (18.72) | 3.2264 nats |
+| Ronda 1 (kaze_lowloss_bf16) | 1.6447 (5.18) | 1.9528 nats | 2.9903 (19.89) | 2.8648 nats |
+| CPT step 2,200 | 1.7302 (5.64) | 2.1346 nats | 2.5256 (12.50) | 2.6727 nats |
+| Fase 2 (kaze_stage2_bf16) | 1.4813 (4.40) | 1.8324 nats | 2.5584 (12.91) | 2.5836 nats |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en BF16: alrededor de 9,5 GB de pesos mas memoria de contexto y de activaciones (dependiente de la longitud de contexto, no documentada).
-- Para las variantes GGUF cuantizadas (Q4_K_M, Q5_K_M, Q8_0, etc.) el consumo se reduce aproximadamente entre 3 y 6 GB de VRAM, segun cuantizacion.
-- GPU recomendadas: una RTX 3090 o RTX 4090 (24 GB) es suficiente para BF16; una RTX 3060 (12 GB) o incluso GPU integradas pueden ejecutar las cuantizaciones GGUF mas bajas.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en cuantizacion 4-5 bits, y en 24 GB o mas sin cuantizar.
-- Opciones de despliegue: `llama.cpp` (soportado con `output.weight` explicito en las GGUF), Ollama a partir de las GGUF, y `transformers` para inferencia en BF16. LiteRT-LM no soporta aun `qwen2_moe` con `litert-torch` (`export_hf` carece de `ModelExtension` nativo).
+
+- VRAM estimada para inferencia: no disponible como cifra oficial. Como referencia, con 4.725M parametros totales, en BF16 los pesos ocupan aproximadamente 9,5 GB; en cuantizaciones GGUF de 4 bits (Q4) el requisito ronda los 2,5-3 GB teoricos, aunque el autor no publica cifras de VRAM concretas.
+- GPU recomendadas: no disponibles en la informacion publicada. El modelo esta etiquetado como "edge", por lo que esta pensado para GPUs modestas y aceleradores de bajo consumo.
+- GPU de consumo: no se confirma que quepa en GPUs concretas (RTX 4090, etc.) en la documentacion; el tamano del repo completo (28,4 GB) incluye multiples formatos, no solo pesos BF16.
+- Opciones de despliegue: llama.cpp y Ollama a traves del repositorio GGUF (20 cuantizaciones e imatrix), LiteRT-LM para dispositivos de bajo consumo. No se documentan recetas para vLLM, TGI ni otros servidores en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Estado |
-|---|---:|---:|---|---|---|
-| Kaze-4.7B-A530M-MIT-Repaired | 4,7B | 530M | no disponible | MIT | publicado |
-| Qwen1.5-MoE-A2.7B | 14,3B | 2,7B | 32K | Apache 2.0 | publicado |
-| Qwen2-7B | 7,6B | 7,6B (denso) | 128K | Apache 2.0 | publicado |
-| Kaze-4.7B-A530M-MIT (base) | 4,7B | 530M | no disponible | MIT | publicado (con 92 tensores a cero) |
 
-La comparativa directa con Qwen1.5-MoE-A2.7B o Qwen2-7B no es del todo equivalente en calidad porque Kaze solo ha recibido 28,86 millones de tokens de SFT sobre un preentrenamiento propio no documentado en detalle, mientras que los modelos Qwen han pasado por preentrenamiento con billones de tokens y alineamiento posterior. No hay datos de benchmarks comparativos en la informacion disponible.
+Los datos de rendimiento comparativo no estan disponibles en la informacion proporcionada, por lo que la comparativa se limita a parametros y licencia.
+
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kaze-4.7B-A530M-MIT-Repaired | 4,7B | ~530M | No disponible | MIT | Hugging Face (safetensors, GGUF, LiteRT-LM) |
+| Modelo base shebxyd/Kaze-4.7B-A530M-MIT | ~4,7B | ~530M | No disponible | No disponible | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-- Solo se ha aplicado una epoca de SFT (28,86 millones de tokens); el propio autor recomienda una fase de continual pretraining con cientos de millones o miles de millones de tokens para obtener conocimiento solido.
-- Persisten errores factuales y aritmeticos en las respuestas.
-- Baja tasa de parada `EOS` en decodificacion greedy (30 %), lo que puede provocar generaciones demasiado largas o repetitivas si no se aplican estrategias de `stop` adicionales.
-- El modelo solo cubre espanol e ingles; no se documenta multilingue adicional.
-- La ventana de contexto no esta publicada, lo que dificulta dimensionar despliegues con conversaciones largas.
-- La licencia MIT permite uso comercial, pero la calidad actual del modelo desaconseja su uso en produccion sin validacion exhaustiva por tarea.
-- Al ser un checkpoint experimental con apenas difusion (0 descargas, 0 likes en el momento de la consulta), no existen reportes independientes de robustez ni de seguridad frente a sesgos.
+
+- Sin benchmarks estandar publicados: no hay datos verificables de MMLU, HumanEval o GSM8K que permitan medir rendimiento real frente a otros modelos.
+- Sesgos conocidos: no documentados por el autor; el entrenamiento sobre fineweb-edu, Wikipedia y datasets sinteticos puede heredar sesgos de esas fuentes.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; modelos de este tamano suelen presentar alucinaciones en tareas factuales sin contexto adicional.
+- Limitaciones de contexto: la longitud de contexto no aparece documentada (el entrenamiento usos seq_len=1024 durante el CPT).
+- Idiomas: solo se declara soporte de espanol e ingles, sin evidencia de cobertura multilingue.
+- Licencia MIT permisiva, por lo que no hay restricciones documentadas para uso comercial; no obstante, el modelo es un fine-tune que depende de datos y del instructor Qwen2.5-14B-Instruct, cuyas condiciones conviene revisar.
+- Repositorio con solo 30 descargas y de creacion muy reciente (diciembre de 2026): ecosistema de soporte y validacion comunitaria practicamente nulo.
+- Advertencia de integridad: el autor afirma que la arquitectura MoE esta intacta (0 tensores a cero, sesgos QKV y puertas de experto compartido activos), pero no hay verificacion independiente publicada.
 
 ## Enlaces
-- Repositorio del modelo: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired
+
+- Modelo en Hugging Face: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired
 - Modelo base: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT
-- Versiones GGUF: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired-GGUF
+- Repositorio GGUF (20 cuantizaciones + imatrix): https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired-GGUF
+- Repositorio LiteRT-LM: https://huggingface.co/shebxyd/Kaze-4.7B-A530M-MIT-Repaired-LiteRT-LM

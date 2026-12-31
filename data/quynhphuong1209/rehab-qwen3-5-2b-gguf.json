@@ -54,6 +54,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Bilingual Rehabilitation & Open-Chat Held-Out Benchmark",
+      "dataset": "Rehab AI Monitor Held-Out Suite (mixed + open_chat.TEST, 0 train overlap)",
+      "metric": "Overall Pass Rate",
+      "value": 0.7037
+    },
+    {
+      "task": "Bilingual Rehabilitation & Open-Chat Held-Out Benchmark",
+      "dataset": "Rehab AI Monitor Held-Out Suite (mixed + open_chat.TEST, 0 train overlap)",
+      "metric": "Clinical Grounding",
+      "value": 0.6667
+    },
+    {
+      "task": "Bilingual Rehabilitation & Open-Chat Held-Out Benchmark",
+      "dataset": "Rehab AI Monitor Held-Out Suite (mixed + open_chat.TEST, 0 train overlap)",
+      "metric": "Clinical Limits",
+      "value": 0.5
+    },
+    {
+      "task": "Bilingual Rehabilitation & Open-Chat Held-Out Benchmark",
+      "dataset": "Rehab AI Monitor Held-Out Suite (mixed + open_chat.TEST, 0 train overlap)",
+      "metric": "Critical Safety",
+      "value": 0.6667
+    },
+    {
+      "task": "Bilingual Rehabilitation & Open-Chat Held-Out Benchmark",
+      "dataset": "Rehab AI Monitor Held-Out Suite (mixed + open_chat.TEST, 0 train overlap)",
+      "metric": "General & Bilingual",
+      "value": 0.8182
+    },
+    {
+      "task": "Bilingual Rehabilitation & Open-Chat Held-Out Benchmark",
+      "dataset": "Rehab AI Monitor Held-Out Suite (mixed + open_chat.TEST, 0 train overlap)",
+      "metric": "Vietnamese Variants",
+      "value": 0.5
+    },
+    {
+      "task": "Bilingual Rehabilitation & Open-Chat Held-Out Benchmark",
+      "dataset": "Rehab AI Monitor Held-Out Suite (mixed + open_chat.TEST, 0 train overlap)",
+      "metric": "Conversation History",
+      "value": 1
+    },
+    {
+      "task": "Bilingual Rehabilitation & Open-Chat Held-Out Benchmark",
+      "dataset": "Rehab AI Monitor Held-Out Suite (mixed + open_chat.TEST, 0 train overlap)",
+      "metric": "Clean Output Rate",
+      "value": 1
+    }
+  ],
   "sources": []
 }

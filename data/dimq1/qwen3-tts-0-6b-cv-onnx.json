@@ -5,7 +5,7 @@
   "author": "DimQ1",
   "url": "https://huggingface.co/DimQ1/Qwen3-TTS-0.6B-CV-ONNX",
   "created_at": "2026-12-08T18:27:16.000Z",
-  "updated_at": "2026-12-17T12:34:52.000Z",
+  "updated_at": "2026-12-25T19:39:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",

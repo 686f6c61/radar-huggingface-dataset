@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Dark-Craving-30B-v3.0-GGUF",
+  "slug": "mradermacher-dark-craving-30b-v3-0-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Dark-Craving-30B-v3.0-GGUF",
+  "created_at": "2026-12-30T20:14:30.000Z",
+  "updated_at": "2026-12-30T20:59:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "nsfw",
+    "explicit",
+    "roleplay",
+    "unaligned",
+    "ERP",
+    "adult-content",
+    "mature",
+    "conversational",
+    "instruct",
+    "en",
+    "base_model:ReadyArt/Dark-Craving-30B-v3.0",
+    "base_model:quantized:ReadyArt/Dark-Craving-30B-v3.0",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "not-for-all-audiences"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27854794240,
+  "parameters_human": "27.85B",
+  "storage_bytes": 197516636608,
+  "storage_human": "197.5 GB",
+  "context_length": 1048576,
+  "base_model": "ReadyArt/Dark-Craving-30B-v3.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How can I change the color of some existing ink strokes in Microsoft ...",
+      "url": "https://learn.microsoft.com/en-us/answers/questions/5819645/how-can-i-change-the-color-of-some-existing-ink-st",
+      "snippet": "Mar 12, 2026 · Update Color: From the floating menu that appears, click the Ink Color circle and choose a dark color (like black). This …"
+    }
+  ]
+}

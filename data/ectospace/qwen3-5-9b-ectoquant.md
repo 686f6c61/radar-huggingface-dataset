@@ -2,94 +2,104 @@
 
 ## Resumen
 
-Qwen3.5-9B-EctoQuant es una version cuantizada a 4 bits del modelo Qwen/Qwen3.5-9B, publicada por el usuario EctoSpace bajo licencia Apache 2.0. El archivo principal ocupa 4,67 GiB y almacena los pesos a una media de 4,46 bits por peso, lo que reduce el modelo original de 17,98 GiB en BF16 a un tamano apto para GPU de 8 a 16 GB de VRAM y para Macs con 16 GB de memoria unificada. La cuantizacion utiliza el formato propietario EctoQuant, con rotaciones previas al redondeo (signos aleatorios, Hadamard por bloques y una placa de Givens en dos etapas a angulo cero) y GPTQ rotado para los pesos de atencion y DeltaNet.
+Qwen3.5-9B-EctoQuant es una cuantización de 4 bits del modelo Qwen3.5-9B de Alibaba (Qwen), publicada por el usuario EctoSpace el 16 de diciembre de 2026 y actualizada el 29 de diciembre de 2026. El objetivo es reducir un modelo de unos 9.000 millones de parámetros desde 17,98 GiB en BF16 hasta un único fichero `.ecqf` de 4,67 GiB, manteniendo una pérdida de perplejidad contenida frente al modelo original. Está pensada para GPUs consumer de 8 a 16 GB de VRAM y para Macs con 16 GB de memoria unificada.
 
-El modelo base Qwen3.5-9B emplea una arquitectura hibrida de tres capas Gated DeltaNet seguidas de una capa de atencion completa con compuerta, repetida a lo largo de la red, con una longitud de contexto de 32.768 tokens. La segunda compilacion (2026-12-19) recuantizo con GPTQ los 104 lineales de atencion y DeltaNet, lo que redujo la brecha de perplejidad frente a BF16 de +10,5% a +3,9% y mejoro HumanEval y GSM8K en 5 y 6,5 puntos respectivamente. El modelo esta pensado para inferencia local en GPUs RTX 50, GPUs de 8-16 GB y Apple silicon, con runners CUDA y Metal propios que exponen APIs compatibles con OpenAI y Ollama.
+El modelo base conserva la arquitectura de texto de la familia Qwen3.5 (capas Gated DeltaNet combinadas con capas de atención completa con compuerta). La cuantización usa una técnica propia llamada EctoQuant, que combina rotaciones de pesos por bloques (signos aleatorios, Hadamard por bloques y placas de Givens de dos etapas) con GPTQ rotado en las capas de atención y DeltaNet. La segunda build (19 de diciembre de 2026) requantizó esas capas con GPTQ en lugar de redondeo al más cercano, reduciendo la brecha de perplejidad frente a BF16 del +10,5 % al +3,9 %.
+
+Es relevante porque demuestra una cuantización de 4 bits agresiva (4,02 bpw de cuerpo, 4,48 bpw por fichero completo) que cabe en GPUs de gama media manteniendo una calidad aceptable, con runners propios para CUDA y Metal. Sin embargo, el formato `.ecqf` es patentado del autor, el código fuente de conversión no está publicado y la comunidad de uso es nula (0 descargas, 0 likes en el momento de la ficha).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 3 capas Gated DeltaNet + 1 capa de atencion completa con compuerta, repetido |
-| Parametros totales | 9B (modelo base Qwen/Qwen3.5-9B) |
+| Arquitectura | Híbrida: capas Gated DeltaNet (lineal/SSM) intercaladas con capas de atención completa con compuerta |
+| Parametros totales | 9B (modelo base Qwen3.5-9B); aproximadamente 4.670 millones de valores almacenados en el fichero cuantizado |
 | Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | 4,46 bits por peso de media; MLP 4-bit (grupos de 128), atencion y DeltaNet 3-bit/4-bit (grupos de 128), cabeza de salida 4-bit, embeddings 8-bit por fila |
-| Idiomas soportados | Ingles (segun la model card) |
+| Longitud de contexto | 32.768 tokens (según prestaciones medidas por el autor) |
+| Tipos de cuantizacion | 4,02 bpw de cuerpo / 4,48 bpw por fichero; MLP 4-bit (grupos de 128, GPTQ rotado); Atención/DeltaNet 4-bit en `v_proj`, primera y dos últimas capas, 3-bit en el resto (GPTQ rotado); cabeza de salida 4-bit round-to-nearest; embeddings 8-bit por fila |
+| Idiomas soportados | Inglés (sin datos adicionales de otros idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | EctoQuant (.ecqf), archivo unico de 4,67 GiB con hashes SHA-256 por tensor |
+| Formato de pesos | `.ecqf` (formato propietario EctoQuant); no compatible con GGUF, safetensors ni PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-9B comparte la arquitectura de texto de Qwen3.8-27B: una repeticion de tres capas Gated DeltaNet (atencion lineal con estado recurrente) seguidas de una capa de atencion completa con compuerta. Esta combinacion reduce el coste de atencion a contexto largo manteniendo la capacidad de recuperacion de la atencion completa. La cuantizacion EctoQuant aplica rotaciones antes del redondeo para evitar valores atipicos: signos aleatorios, Hadamard por bloques y una placa de Givens de dos etapas con strides 64 y 1 en bloques de 4 dimensiones, a angulo cero. El runner rota el vector de entrada en lugar de los pesos.
+El modelo base Qwen3.5-9B emplea una arquitectura híbrida: capas Gated DeltaNet (un mecanismo de atención lineal con estado recurrente) intercaladas con capas de atención completa con compuerta, según describe el autor como "tres capas Gated DeltaNet y una capa de atención completa con compuerta, repetidas". No es un transformer estándar ni un SSM con decodificación puramente lineal; es un diseño mixto que reduce coste de cómputo en secuencias largas sin abandonar la atención completa en capas seleccionadas. El modelo base dispone también de una torre de visión en BF16 (17,98 GiB totales), pero el autor indica que el proceso de cuantización solo ha requerido el modelo de texto.
 
-La segunda compilacion recuantizo los 104 lineales de atencion y DeltaNet con GPTQ rotado a partir de los pesos BF16 originales (revision `c202236235762e1c871ad0ccb60c8ee5ba337b9a`), con calibracion de 64 ventanas de WikiText-2 y 32 ventanas de codigo Python de la biblioteca estandar (384 tokens cada una). El resto de tensores se copiaron byte a byte. Cada capa supero una puerta de conversion con coseno de salida por bloque de 0,990 o superior y error relativo de 0,14 o inferior. No se dispone de informacion sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO).
+El proceso de cuantización se realizó en dos fases: primero una conversión con HS-OS v3 (código no publicado) y luego una segunda fase en la que las 104 proyecciones lineales de atención y DeltaNet se requantizaron con GPTQ rotado a partir de los pesos BF16 originales (`Qwen/Qwen3.5-9B` revisión `c202236235762e1c871ad0ccb60c8ee5ba337b9a`). La calibración usó 64 ventanas de entrenamiento de WikiText-2 y 32 ventanas de código fuente Python (384 tokens cada una). Cada tensor rotado (excepto la cabeza de salida) incluye una placa de Givens de dos etapas a ángulo cero, un "slot" que puede modificarse mediante cartuchos `.ecpl` sin recuantizar el modelo. El runner rota el vector de entrada pequeño en lugar de los pesos, lo que evita el coste computacional de rotar matrices completas.
 
 ## Capacidades
 
-- Generacion de texto en ingles con modo de razonamiento (thinking mode), con parametros de muestreo recomendados de temperature 1.0, top_p 0.95 y top_k 20.
-- Generacion de codigo: la model card reporta respuestas correctas a prompts de codigo, JSON estricto y explicaciones breves en decodificacion greedy.
-- Razonamiento matematico: se reportan mejoras de 6,5 puntos en GSM8K tras la recuantizacion con GPTQ.
-- Soporte de APIs compatibles con OpenAI y Ollama mediante los runners CUDA y Metal del proyecto EctoQuant.
-- Carga de cartuchos (cartridges) para modificar pesos en tiempo de carga mediante placas de Givens.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- No se documentan capacidades de vision, audio, tool calling ni agentes en la informacion disponible.
+- Generación de texto en inglés con soporte de modo "thinking" (etiquetas think), cuyo `temperature` recomendado es 1,0, con `top_p` 0,95 y `top_k` 20.
+- Razonamiento y matemáticas: la build 2 reporta incrementos de 5 y 6,5 puntos en HumanEval y GSM8K respectivamente respecto a la build 1.
+- Generación de código, con verificación de respuestas correctas en tareas de prompt de código, JSON estricto y explicación breve.
+- Modo greedy disponible con `temperature: 0`.
+- API compatible con OpenAI y Ollama a través del runner CUDA del autor (Windows, RTX 50 series).
+- Carga de cartuchos `.ecpl` (por ejemplo `identity.ecpl`, que no altera los pesos y sirve para probar la carga).
+- Sin capacidades de visión confirmadas en el fichero cuantizado (la torre de visión del base no se ha convertido).
+- Multilingüe no confirmado: la tarjeta solo declara inglés.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: el archivo de 4,67 GiB cabe en GPUs de 8 a 16 GB y en Macs de 16 GB, lo que permite ejecutar un modelo de 9B en hardware de sobremesa sin cuantizacion adicional.
-- Servidor local compatible con OpenAI: el runner CUDA expone una API compatible con OpenAI y Ollama, lo que permite sustituir llamadas a la nube por inferencia local en aplicaciones existentes.
-- Generacion de codigo asistida en el editor: el modelo produce respuestas correctas a prompts de codigo y JSON estricto en decodificacion greedy, adecuado para autocompletado y generacion de funciones en un flujo local.
-- Procesamiento de documentos largos: la ventana de 32.768 tokens permite analizar documentos extensos o conversaciones multi-turno sin truncar el contexto.
-- Razonamiento matematico en entornos educativos o de prototipado: el rendimiento en GSM8K tras la recuantizacion lo hace util para resolver problemas aritmeticos de varios pasos en local.
-- Pruebas de cuantizacion y experimentacion: el formato EctoQuant incluye hashes SHA-256 por tensor y un cartucho de identidad que permite verificar la integridad del archivo y probar la carga de cartuchos.
-- Despliegue en Apple silicon: el runner Metal ejecuta el mismo archivo en Macs con 16 GB o mas, con 38,3 tokens por segundo en escritura y 266 tokens por segundo en lectura de un prompt de 982 tokens en un M4 Pro de 48 GB.
+- Inferencia en GPU consumer: con 4,67 GiB de fichero y 4,71 GiB cargados en memoria GPU, cabe en RTX 5080, GPUs de 8-16 GB y Macs con 16 GB de memoria unificada, lo que permite ejecutar un modelo de 9B localmente sin cuantizaciones más agresivas como Q2 o Q3.
+- Servicio de chat local vía OpenAI API: el runner CUDA expone el modelo con API compatible OpenAI y Ollama, lo que permite integrarlo en aplicaciones cliente (interfaces web, plugins de IDE, agentes) en máquinas Windows con RTX 50 series sin infraestructura de servidor.
+- Inferencia en Mac Apple Silicon: el runner Metal consume el mismo fichero y mide 38,3 tokens/s de generación y 266 tokens/s de prefill con 7,3 GiB residentes en un M4 Pro de 48 GB a 32.768 tokens de contexto.
+- Pruebas de cuantización e investigación: el fichero incluye hashes SHA-256 por tensor y del fichero completo, lo que permite verificar la integridad y comparar la pérdida de calidad frente a BF16 (perplejidad 9,725 frente a 8,944 en WikiText-2, un +8,7 % en la build 1).
+- Generación de código asistida en local: la build 2 muestra mejoras de +5 puntos en HumanEval y +6,5 en GSM8K frente a la build 1, con respuestas verificadas en prompts de código y JSON estricto.
+- Base para experimentación con cartuchos: el mecanismo `.ecpl` permite inyectar modificaciones sobre las placas de Givens sin recuantizar, útil para experimentos de ajuste ligero o benchmarking controlado (empezando con `identity.ecpl` como control).
 
 ## Benchmarks y rendimiento
 
-| Metrica | Este archivo | BF16 original |
+| Metrica | Valor | Modelo base BF16 |
 |---|---|---|
-| Tamano | 4,67 GiB | 17,98 GiB (incluye torre de vision) |
-| Perplejidad WikiText-2 (primeros 1.024 tokens de test, ventanas de 512) | 9,725 (+8,7%) | 8,944 |
-| Memoria GPU con el modelo cargado | 4,71 GiB | No disponible |
-| Brecha de perplejidad frente a BF16 (segunda compilacion) | +3,9% | Referencia |
-| HumanEval (mejora tras GPTQ) | +5 puntos | Referencia |
-| GSM8K (mejora tras GPTQ) | +6,5 puntos | Referencia |
+| WikiText-2 perplejidad (primeros 1.024 tokens de test, ventanas de 512) | 9,725 (+8,7 %) | 8,944 |
+| Tamaño del fichero | 4,67 GiB | 17,98 GiB (incluye torre de visión) |
+| Memoria GPU con el modelo cargado | 4,71 GiB | no disponible |
+| Brecha de perplejidad build 2 vs BF16 | +3,9 % | referencia |
+| HumanEval (build 2 vs build 1) | +5 puntos | no disponible |
+| GSM8K (build 2 vs build 1) | +6,5 puntos | no disponible |
 
-Rendimiento medido en RTX 5080: lectura de prompts a 1.270-1.430 tokens por segundo y escritura a 112-125 tokens por segundo, con unos 6 GiB de memoria GPU a contexto de 32.768 tokens. En M4 Pro de 48 GB: 38,3 tokens por segundo en escritura y 266 tokens por segundo en lectura de un prompt de 982 tokens, con 7,3 GiB residentes a contexto de 32.768 tokens (primera compilacion).
+Rendimiento de inferencia (build 1, medido por el autor):
+
+| Plataforma | Prefill | Generación | Memoria |
+|---|---|---|---|
+| RTX 5080, contexto 32.768 | 1.270-1.430 tokens/s | 112-125 tokens/s | ~6 GiB |
+| Apple M4 Pro 48 GB, contexto 32.768 | 266 tokens/s (prompt 982 tokens) | 38,3 tokens/s | 7,3 GiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4,71 GiB con el modelo cargado; unos 6 GiB en GPU a contexto de 32.768 tokens en RTX 5080.
-- GPU recomendadas: NVIDIA RTX 50 series (runner CUDA probado en RTX 5080); GPUs de 8 a 16 GB de VRAM segun la model card.
-- Cabe en GPU de consumo: si, en GPUs de 8 a 16 GB; tambien en Apple silicon con 16 GB o mas (7,3 GiB residentes en M4 Pro de 48 GB a contexto de 32.768).
-- Opciones de despliegue: runners CUDA y Metal del proyecto EctoQuant (chat, servidor con API compatible con OpenAI y Ollama, carga de cartuchos). No se documenta soporte para vLLM, llama.cpp, Ollama nativo ni TGI.
-- Latencia y throughput: 112-125 tokens por segundo en escritura y 1.270-1.430 tokens por segundo en lectura en RTX 5080; 38,3 tokens por segundo en escritura en M4 Pro de 48 GB.
+- VRAM estimada para inferencia: ~4,71 GiB con el modelo cargado en RTX 5080; ~6 GiB en GPU a 32.768 tokens de contexto; 7,3 GiB residentes en Mac M4 Pro 48 GB a 32.768 tokens de contexto.
+- GPU recomendadas: RTX 50 series (CUDA runner oficial); cualquier GPU con 8-16 GB de VRAM como objetivo declarado.
+- GPU consumer: sí, cabe en GPUs de 8-16 GB.
+- Apple Silicon: sí, en Macs de 16 GB de memoria unificada o más (medido en M4 Pro de 48 GB).
+- Opciones de despliegue: runner CUDA propio (Windows, RTX 50 series) con API OpenAI/Ollama compatible; runner Metal para Apple Silicon. No hay soporte para vLLM, llama.cpp, Ollama estándar ni TGI, ya que el formato `.ecqf` no es GGUF.
+- Latencia y throughput: 112-125 tokens/s de generación y 1.270-1.430 tokens/s de prefill en RTX 5080; 38,3 tokens/s de generación y 266 tokens/s de prefill en M4 Pro (build 1).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-9B-EctoQuant | 9B | 32.768 | 4,46 bits/peso (EctoQuant) | Apache 2.0 | Hugging Face, runner EctoQuant |
-| Qwen/Qwen3.5-9B (BF16) | 9B | 32.768 | BF16 (17,98 GiB) | Apache 2.0 | Hugging Face |
-| Baselines GGUF de unsloth (Qwen3.5-9B) | 9B | 32.768 | GGUF (llama.cpp) | Apache 2.0 | Hugging Face, llama.cpp |
+| Modelo | Parametros | Contexto | Formato/Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.5-9B-EctoQuant | 9B (4,67 GiB cuantizado) | 32.768 | `.ecqf`, Apache 2.0 (heredada del base) | Hugging Face, runner propio |
+| Qwen3.5-9B (BF16 original) | 9B | no disponible | BF16, Apache 2.0 | Hugging Face |
+| Qwen3.8-27B (base citado en la tarjeta) | 27B | no disponible | BF16 y EctoQuant v2 | Hugging Face; referencia del autor |
+| Alternativas GGUF de Qwen3.5-9B | 9B | no disponible | GGUF, Apache 2.0 (típico) | Hugging Face, llama.cpp |
 
-La model card compara el archivo frente a los GGUF de unsloth ejecutados en llama.cpp (build 12359) sobre el split de test completo de WikiText-2 (289.618 token ids, 567 ventanas de 512), con intervalos del 95% por bootstrap pareado sobre ventanas, pero no se proporcionan los valores numericos de esa comparacion en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible para comparaciones directas con modelos GGUF u otros cuantizadores; el autor solo reporta perplejidad frente a BF16 y mejoras entre sus propias builds. La tarjeta menciona "GGUF baselines" pero los datos de dicha comparación no aparecen en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- La model card solo declara soporte de ingles; el rendimiento en otros idiomas no esta documentado.
-- La perplejidad en WikiText-2 empeora un 8,7% frente a BF16 en la primera compilacion y un 3,9% en la segunda, lo que implica una perdida de calidad medible.
-- El codigo fuente de HS-OS v3, usado para construir el archivo, no esta publicado: el archivo se puede verificar y ejecutar desde el repositorio de GitHub, pero no reconstruir.
-- `provenance.hf_revision` es `null` en el manifiesto porque la conversion original no registro el hash del commit base.
-- Los hashes SHA-256 prueban que el archivo esta intacto, no quien lo publico.
-- El modelo base no incluye `generation_config.json`; los valores de muestreo estan fijados por la cuantizacion.
-- El archivo no incluye la torre de vision del modelo original (17,98 GiB frente a 4,67 GiB), por lo que no hay capacidades de vision.
-- El proyecto tiene 0 descargas y 0 likes en Hugging Face, sin validacion de la comunidad.
-- No se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible.
+- Sesgos conocidos: no hay información de evaluaciones de sesgo o toxicidad en la documentación del cuantizador ni del modelo base.
+- Riesgo de alucinación: presente como en cualquier modelo de texto; no hay evaluación específica.
+- Limitaciones de contexto e idioma: la tarjeta solo declara inglés; el contexto medido es de 32.768 tokens y no se documenta si hay soporte efectivo para contextos mayores.
+- Formatos no compatibles: `.ecqf` no es GGUF, safetensors ni PyTorch, por lo que no funciona con llama.cpp, vLLM, TGI ni Ollama estándar; requiere el runner propio del autor.
+- Reproducibilidad limitada: el código de conversión HS-OS v3 está sin publicar; solo se puede comprobar y ejecutar el fichero, no reconstruirlo desde cero.
+- Autenticidad: los ficheros no están firmados; los hashes SHA-256 detectan corrupción accidental pero no sustitución deliberada del fichero completo. El autor recomienda comparar contra los hashes oficiales publicados.
+- Pertenece a la comunidad: 0 descargas y 0 likes en la fecha de la ficha; el autor indica que `provenance.hf_revision` es `null` porque la conversión original no registró el commit del base (aunque la revisión sí aparece en `ecqf.source.attention_from`).
+- Licencia Apache 2.0 declarada por el cuantizador; el modelo base Qwen3.5-9B debe respetar su propia licencia (no disponible en la información proporcionada).
+- Contexto y rendimiento medidos por el propio autor; no hay validación independiente de los resultados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/EctoSpace/Qwen3.5-9B-EctoQuant
-- Repositorio GitHub del formato y los runners: https://github.com/EctoSpace/EctoQuant
+- Modelo en Hugging Face: https://huggingface.co/EctoSpace/Qwen3.5-9B-EctoQuant
+- Repositorio del formato EctoQuant: https://github.com/EctoSpace/EctoQuant
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Otros enlaces (papers, blogs, demos): no disponible en la información proporcionada.

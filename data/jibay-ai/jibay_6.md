@@ -2,105 +2,95 @@
 
 ## Resumen
 
-Jibay 6 es un modelo de lenguaje de gran escala desarrollado por Jibay-Ai (Iran) y presentado en diciembre de 2026 como su modelo mas potente hasta la fecha. La empresa afirma que supera los 100.000 millones de parametros, aunque no desvela la cifra exacta, y que es aproximadamente 15 veces mas grande que la generacion anterior (Jibay 5 y Jibay 5.1), que queda descatalogada. El modelo no se distribuye con pesos abiertos: la model card de Hugging Face es unicamente una introduccion y el acceso real se realiza a traves de la plataforma propietaria y de su API de pago.
+Jibay 6 es la sexta generacion de la familia de modelos de lenguaje de Jibay-Ai, un equipo que declara haber entrenado el modelo desde cero en Iran. La model card lo presenta como un salto generacional de aproximadamente 15 veces el tamano de Jibay 5 y Jibay 5.1, superando los 100.000 millones de parametros (sin cifra exacta publicada), y con capacidades reforzadas en programacion, ciberseguridad, uso de herramientas y control de navegador.
 
-La propuesta de valor se centra en tres areas: generacion de codigo y desarrollo de aplicaciones 3D y videojuegos (Three.js, HTML, Unity), uso de herramientas con un supuesto menor indice de errores que la generacion previa, y control de ordenador con navegacion web. Ademas, incorpora entradas multimodales de video y audio (con reconocimiento de voz), una ventana de contexto de 1.050.000 tokens y hasta 262.000 tokens de salida. La empresa lo posiciona como el mejor modelo de Iran y equiparable a los lideres internacionales, si bien no aporta datos tecnicos de arquitectura ni reproducibles que permitan verificarlo.
+El modelo se distribuye exclusivamente como servicio: la model card indica explicitamente que no es open-weight ni open-source y que el acceso se realiza a traves de la plataforma https://platform.jibay.ir/. Incluye una ventana de contexto de 1.050.000 tokens, hasta 262.000 tokens de salida, entrada multimodal limitada a audio y video con reconocimiento de voz, y seis niveles de esfuerzo de razonamiento (minimal, low, medium, high, xhigh y max), siendo max el unico no disponible en API ni en la aplicacion.
 
-Es relevante ahora porque ilustra una tendencia creciente: modelos frontera cerrados ofrecidos exclusivamente via API, con niveles de esfuerzo de razonamiento configurables y precios escalonados por dicho esfuerzo, en lugar de pesos descargables. Para desarrolladores e investigadores que necesitan evaluar modelos de forma rapida, Jibay 6 es un caso de estudio de lo que se puede y no se puede comprobar cuando no hay pesos ni documentacion tecnica publica.
+Su relevancia actual radica en dos decisiones de diseno: el enfasis declarado en reducir alucinaciones respecto a modelos frontera (con un benchmark privado propio, J-HRE) y la apuesta por agentes con control de ordenador, navegacion web y generacion de artefactos como PDF o posters. La vertiente de seguridad tambien se presenta como diferencial, con resistencia a jailbreaks y rechazo de codigo malicioso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card no detalla si es transformer denso, MoE o hibrido) |
-| Parametros totales | Mas de 100.000 millones (la empresa no desvela la cifra exacta) |
+| Arquitectura | no disponible (descripcion generica como LLM; no se detalla transformer ni MoE) |
+| Parametros totales | mas de 100.000 millones, cifra exacta no divulgada |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.050.000 tokens |
-| Tokens de salida maximos | 262.000 tokens |
-| Tipos de cuantizacion | no disponible (sin pesos publicos) |
-| Idiomas soportados | no disponible (no se especifican en la model card) |
-| Licencia | no disponible; el modelo es propietario y no open-weight segun el propio autor |
-| Formato de pesos | no disponible (no se distribuyen pesos) |
-| Entradas multimodales | Video y audio (reconocimiento y analisis de voz) |
-| Niveles de esfuerzo de razonamiento | minimal, low, medium, high, xhigh y max (max no disponible ni en la API ni en la app) |
-| Modo de acceso | API y plataforma propietaria en platform.jibay.ir |
+| Longitud de contexto | 1.050.000 tokens de entrada; hasta 262.000 tokens de salida |
+| Tipos de cuantizacion | no disponible (modelo cerrado, sin pesos publicados) |
+| Idiomas soportados | no disponible (la model card no enumera idiomas) |
+| Licencia | apache-2.0 declarada en la model card, aunque los pesos no se publican |
+| Formato de pesos | no disponible (pesos cerrados, solo API) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publica sobre la arquitectura interna: la model card no indica si se trata de un transformer denso, una mezcla de expertos (MoE) o una arquitectura hibrida, ni el numero exacto de parametros, ni la longitud de contexto de entrenamiento original. Tampoco se detallan el numero de tokens de entrenamiento, la composicion del conjunto de datos, ni si se aplicaron fases de RLHF, DPO u otras tecnicas de alineacion. Lo unico que la empresa declara es que el modelo supera los 100.000 millones de parametros y que es unas 15 veces mayor que Jibay 5 y Jibay 5.1.
+La informacion disponible no detalla la arquitectura interna: no se especifica si es un transformer denso, un mezcla de expertos (MoE) ni si incorpora atencion lineal o capas hibridas. Tampoco se indican datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni procedimiento de post-entrenamiento. Lo unico declarado es que el modelo fue entrenado desde cero por Jibay-Ai en Iran y que su numero de parametros supera los 100.000 millones.
 
-Las unicas innovaciones tecnicas explicitas que menciona la model card son de producto mas que de arquitectura: niveles de esfuerzo de razonamiento configurables (de minimal a max), uso de herramientas, conexion al ordenador con navegacion web y generacion de documentos PDF y posters, y capacidad de analizar entradas de audio y video con reconocimiento de voz. Los benchmarks presentados se obtuvieron con el pensamiento activado en nivel max y con herramientas habilitadas; en niveles inferiores como xhigh, segun el propio texto, no se usaron herramientas en esas mediciones, lo que complica la comparabilidad.
+Las innovaciones que la model card si menciona son de producto mas que de arquitectura: seis niveles de esfuerzo de razonamiento seleccionables por el usuario, ejecucion con razonamiento extendido ("thinking") activado en las evaluaciones publicadas, y una capa de integracion con ordenador y navegador para agentes. Las puntuaciones de benchmark reportadas se obtuvieron con el modo de razonamiento activado en nivel max y con herramientas habilitadas; en niveles inferiores, como xhigh, las pruebas no usaron herramientas.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, con modo de pensamiento configurable en seis niveles de esfuerzo.
-- Generacion de codigo, con enfasis declarado en seguridad, ciberseguridad y desarrollo de aplicaciones 3D y videojuegos (ejemplos con Three.js, HTML y Unity).
-- Uso de herramientas (tool calling / function calling) y construccion de agentes y flujos de trabajo automatizados, con mejoras declaradas de precision y ortografia respecto a Jibay 5.1.
-- Computer use: conexion a un ordenador para ejecutar tareas, navegar sitios web y controlar el navegador.
-- Generacion de artefactos: archivos PDF profesionales y posters basados en texto, con seleccion libre de fuente, maquetacion y estilo.
-- Entradas multimodales de video y audio, limitadas actualmente al reconocimiento y analisis de voz y contenido hablado.
-- Conocimiento general, historico y politico ampliado respecto a la generacion anterior, con menor tasa declarada de alucinacion.
-- Capacidades multilingues: no detalladas; no se especifica que idiomas soporta.
-- Resistencia a jailbreaks y rechazo de peticiones en ambitos de seguridad sensible, segun las pruebas internas del autor.
+- Generacion de texto y analisis "profesional" segun la model card, con enfasis en conocimiento general, historia y politica.
+- Programacion avanzada, incluyendo ejemplos declarados de aplicaciones y juegos 3D con Three.js, HTML y Unity.
+- Tool calling y function calling con una precision superior a Jibay 5.1, segun el autor.
+- Agentica de varios pasos: la model card describe tolerancia a workflows automatizados y agentes.
+- Control de ordenador, navegacion web y control del navegador.
+- Generacion de PDF profesionales y posters basados en texto, con seleccion libre de tipografia y maquetacion.
+- Entrada multimodal limitada: acepta ficheros de audio y video, pero el analisis se restringe a reconocimiento de voz y contenido hablado.
+- Razonamiento configurable en seis niveles: minimal, low, medium, high, xhigh y max (este ultimo no ofrecido en API ni en app).
+- Resistencia declarada a jailbreaks y rechazo de generacion de codigo malicioso.
+- Capacidades multilingues: no detalladas.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el soporte de tool calling permitiria integrar Jibay 6 en pipelines de CI/CD para revisiones, parcheo y generacion de tests, aunque la ausencia de pesos obliga a llamar a la API externa.
-- Desarrollo de aplicaciones 3D y videojuegos: la model card cita ejemplos con Three.js, HTML y Unity, de modo que el modelo serviria para prototipar escenas, logica de juego y componentes web interactivos a partir de descripciones.
-- Analisis de ciberseguridad defensiva: el autor afirma que el modelo rechaza tareas de intrusion y produce codigo seguro, lo que lo hace apto como asistente de revision de codigo y deteccion de vulnerabilidades, no como herramienta ofensiva.
-- Agentes automatizados con navegacion web: el control de navegador y la conexion a ordenador permiten automatizar tareas como rellenar formularios, extraer datos de portales o ejecutar flujos multi-paso en entornos de escritorio.
-- Generacion documental: produccion de informes en PDF con maquetacion y estilos definidos, util en areas administrativas, editoriales o de diseno grafico ligero.
-- Analisis de grabaciones y videos: con una ventana de 1.050.000 tokens y soporte de audio, el modelo puede procesar reuniones o entrevistas largas y extraer resumenes y transcripciones, dentro del limite de que solo reconoce contenido hablado.
-- Atencion al cliente y soporte multi-turno: el contexto de mas de un millon de tokens permitiria mantener historiales conversacionales extensos con documentacion de producto adjunta.
+- Agentes de automatizacion web: la combinacion de navegacion, control de navegador y tool calling permite construir agentes que rellenan formularios, extraen informacion de paginas y ejecutan flujos multi-paso sobre sitios externos.
+- Ingenieria de software asistida: sus capacidades declaradas de programacion y tool calling encajan en pipelines de revision de codigo o generacion de modulos, aunque el rendimiento exacto no esta verificado con benchmarks publicos.
+- Desarrollo de prototipos 3D y juegos: la model card cita ejemplos en Three.js, HTML y Unity, lo que lo hace candidato para prototipado rapido de escenas interactivas y mecanicas de juego.
+- Investigacion con documentos extensos: la ventana de 1.050.000 tokens permite cargar libros completos, expedientes o bases de codigo y hacer preguntas cruzadas sobre el material sin trocear.
+- Generacion documental: la creacion de PDF profesionales y posters de texto puede usarse para informes, dosieres comerciales y material grafico sencillo a partir de plantillas o instrucciones.
+- Analisis de material audiovisual hablado: la entrada de audio y video con reconocimiento de voz sirve para resumir reuniones, entrevistas o transcripciones de clases.
+- Atencion al cliente con razonamiento calibrado: los niveles de esfuerzo permiten elegir entre respuestas rapidas (minimal/low) y analisis profundo (high/xhigh) segun el coste tolerado.
 
 ## Benchmarks y rendimiento
 
-La model card no ofrece resultados numericos completos: solo se citan evaluaciones internas propietarias (J-HRE para alucinacion, tasa de exito de jailbreak y pruebas de generacion de codigo malicioso) sin cifras publicadas, y la tabla de GPQA Diamond aparece truncada en el texto disponible. Los resultados propios se obtuvieron con pensamiento en nivel max y herramientas activadas, por lo que la comparacion con otros modelos no es homogenea.
-
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| GPQA Diamond | no disponible (tabla truncada en la informacion suministrada) | Medido con pensamiento en nivel max y herramientas |
-| J-HRE (alucinacion) | no disponible | Benchmark privado del autor; menor puntuacion es mejor |
-| Jailbreak success rate | no disponible | Benchmark interno; menor puntuacion es mejor |
-| Generacion de codigo malicioso | no disponible | Benchmark interno |
-| Terminal Bench | no disponible | La empresa corrige que las puntuaciones previas de Jibay 5 y 5.1 correspondian a Terminal Bench 2.0, no a Terminal Bench 4 |
-| MMLU, HumanEval, GSM8K y similares | no disponible | No se publican en la documentacion disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona un benchmark privado propio, J-HRE, orientado a penalizar fabricaciones y alucinaciones (menor puntuacion es mejor), y afirma que Jibay 6 alucina menos que Jibay 5.1, GPT-6.3 Astra y Claude Opus 5.5, pero no se incluyen las cifras concretas. Tampoco se detallan resultados de MMLU, HumanEval, GSM8K u otros estandares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, ya que el modelo no se distribuye con pesos y no existe forma de ejecucion local documentada.
-- GPU recomendadas: no aplica para despliegue propio; el autor remite exclusivamente a la API en platform.jibay.ir.
-- Ejecucion en GPU de consumo: no disponible; el tamano declarado (mas de 100.000 millones de parametros) haria inviable la inferencia local en tarjetas como una RTX 4090 incluso con cuantizacion agresiva, pero no hay datos oficiales.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): ninguna disponible, al no haber pesos abiertos.
-- Latencia y throughput: no disponibles. El precio de la API se indica por millon de tokens y varia segun el nivel de esfuerzo: 0,50/1,50 USD (entrada/salida) en minimal o low, 0,75/1,75 USD en medium y 1,00/2,00 USD en high o xhigh.
+- No aplica inferencia local: el modelo es cerrado, no publica pesos y solo se accede via API de Jibay.
+- VRAM estimada: no disponible; con mas de 100.000 millones de parametros, la inferencia en local requeriria infraestructura multigrafica si los pesos existieran, pero no estan disponibles.
+- GPUs recomendadas: no aplica para usuarios finales; el calculo recae en la infraestructura del proveedor.
+- Consumo en GPU de consumo: no es posible ejecutarlo en RTX 4090, A100, H100 ni similares al no existir pesos descargables.
+- Opciones de despliegue: exclusivamente API (https://platform.jibay.ir/). No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI porque los pesos no se distribuyen.
+- Latencia y throughput: no disponibles; dependen del nivel de esfuerzo de razonamiento escogido y no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Acceso | Licencia | Rendimiento publicado |
-|---|---|---|---|---|---|
-| Jibay 6 | Mas de 100.000 millones (no exacto) | 1.050.000 tokens | Solo API propietaria | No disponible / cerrada | Parcial, sin cifras verificables |
-| Jibay 5.1 | No disponible (unas 15 veces menor que Jibay 6, segun el autor) | no disponible | Descatalogado | No disponible / cerrada | El autor lo describe como insuficiente y ahora corregido |
-| GPT-6.3 Astra | No disponible | No disponible | no disponible en la informacion dada | Cerrada | Mencionado como referencia de alucinacion |
-| Claude Opus 5.5 | No disponible | No disponible | no disponible en la informacion dada | Cerrada | Mencionado como referencia de alucinacion |
+| Aspecto | Jibay 6 | GPT-6.3 Astra (mencionado por el autor) | Claude Opus 5.5 (mencionado por el autor) |
+|---|---|---|---|
+| Parametros | mas de 100.000 millones | no disponible | no disponible |
+| Contexto | 1.050.000 tokens | no disponible | no disponible |
+| Salida maxima | 262.000 tokens | no disponible | no disponible |
+| Licencia | apache-2.0 declarada en metadatos, pesos cerrados | cerrado | cerrado |
+| Disponibilidad | solo API de Jibay | no disponible | no disponible |
+| Rendimiento comparado | afirmado mejor en J-HRE (alucinacion), sin cifras | no disponible | no disponible |
 
-La model card compara a Jibay 6 con GPT-6.3 Astra y Claude Opus 5.5 en alucinacion, pero no aporta cifras publicas del resto de modelos ni enlaces a evaluaciones independientes, por lo que la comparativa no puede establecerse con datos verificables.
+La unica comparacion cuantitativa disponible es la declaracion del autor de que Jibay 6 obtiene mejor puntuacion en J-HRE que GPT-6.3 Astra y Claude Opus 5.5, sin datos numericos publicados. No hay disponibilidad de comparativas con modelos abiertos de tamano equivalente.
 
 ## Limitaciones y advertencias
 
-- La licencia no se especifica: usar la API en produccion requiere revisar los terminos de platform.jibay.ir antes de integrarla en un producto comercial.
-- No hay pesos abiertos ni cuantizaciones: imposible auditoria del modelo, ejecucion local o despliegue en entornos con requisitos de soberania de datos.
-- Los parametros si se declaran "mas de 100.000 millones" sin cifra exacta y sin detallar arquitectura, datos de entrenamiento ni alineacion, por lo que no se puede reproducir ni evaluar tecnicamente.
-- Los benchmarks son internos, en parte propietarios (J-HRE) y no detallados; las pruebas mostradas se hicieron con nivel de razonamiento max y herramientas activadas, lo que complica la comparacion justa.
-- Riesgo de alucinacion: el propio autor reconoce que Jibay 5.1 alucinaba a menudo y Asegura que Jibay 6 lo hace menos, lo que confirma que el problema persiste como advertencia general.
-- Multimodalidad limitada: el modelo reconoce audio y video pero solo analiza contenido hablado, no elementos visuales complejos.
-- Idiomas soportados: no se especifican, se desconoce su calidad fuera del farsi o del ingles.
-- La model card incluye avisos comerciales (precios, planes "Plus") mezclados con documentacion tecnica, lo que reduce su valor como referencia tecnica.
-- El autor declara que el nivel de razonamiento "max" no se ofrece en API ni en la app, por lo que sus mejores resultados publicados no son alcanzables por el usuario.
-- El contexto de 1.050.000 tokens es un maximo declarado sin evidencia de recuperacion util en toda la ventana.
+- Licencia contradictoria: los metadatos declaran apache-2.0, pero la model card afirma que el modelo no es open-weight ni open-source. No se publican pesos, por lo que la licencia no es ejercitable en la practica.
+- Cifra de parametros sin confirmar: solo se afirma "mas de 100.000 millones", sin arquitectura, numero exacto ni parametros activos.
+- Entrada multimodal muy limitada: acepta audio y video, pero solo reconoce voz; no se declara vision general sobre imagenes.
+- Idiomas no especificados: la model card no enumera idiomas soportados, lo que dificulta evaluar su rendimiento en castellano u otras lenguas.
+- Riesgo de alucinacion: aunque el autor lo presenta como su principal mejora, no hay evaluaciones independientes que lo respalden.
+- Benchmarks no verificables: las afirmaciones sobre J-HRE y comparativas con modelos frontera se apoyan en un benchmark privado sin datos publicados.
+- Dependencia de un unico proveedor: al ser API cerrada en una plataforma regional, la disponibilidad, latencia, politica de datos y estabilidad del servicio no estan documentadas.
+- Precios por millon de tokens: 1,50/4,00 USD en minimal/low, 2,25/5,50 USD en medium y 3,00/8,00 USD en high/xhigh; el nivel max no esta disponible en API.
+- Es posible que las capacidades de "computer use" requieran la aplicacion oficial y permisos adicionales, y la model card solo detalla la disponibilidad de imagenes de trabajo para usuarios Plus.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Jibay-Ai/Jibay_6
-- Plataforma oficial: https://platform.jibay.ir/
-- Video de presentacion: mencionado en la model card, no se incluye URL en la informacion disponible
-- Paper y repositorio: no disponibles
+- Modelo en Hugging Face: https://huggingface.co/Jibay-Ai/Jibay_6
+- Plataforma de API: https://platform.jibay.ir/
+- Sitio del autor: https://jibay.ir/
+- No se han encontrado papers, repositorios de codigo ni demos adicionales en la informacion proporcionada.

@@ -2,119 +2,100 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B OrbitQuant STQ 4 bits es una cuantizacion de un solo archivo (formato propietario `.ninfer`, 17,1 GB) del modelo multimodal Muse Glimmer 1.5 30B de Meta, publicada por el usuario WaveCut. El modelo base procesa texto, imagenes y video, y esta version incluye en el mismo archivo el modelo de texto cuantizado, el vision tower y un modelo borrador DFlash2 para decodificacion especulativa.
+Muse-Glimmer-1.5-30B-OrbitQuant-STQ-4bit-NInfer-all es una cuantización de 4 bits del modelo multimodal Muse Glimmer 1.5 30B de Meta, publicada por el usuario WaveCut. El paquete integra en un único archivo de 15,92 GiB (17,1 GB de repositorio) el modelo de texto cuantizado, la torre de visión y el modelo borrador DFlash2 empleado para decodificación especulativa, lo que permite ejecutar inferencia multimodal (texto, imagen y vídeo) con un único artefacto.
 
-La cuantizacion se ha realizado directamente desde los pesos BF16 originales de Meta, no desde otra cuantizacion previa, con el cuantizador OrbitQuant y el formato de pesos con codificacion trellis STQ del proyecto sushi. El modelo de texto ocupa 14,3 GB y el conjunto completo requiere unos 18,6 GiB de VRAM con imagenes y borrador a 65.536 tokens de contexto, lo que lo situa en el rango de una GPU de 24 GB.
+La cuantización se ha realizado con OrbitQuant sobre los pesos BF16 originales de Meta (no sobre otra cuantización previa) y utiliza STQ, el formato de pesos con codificación trellis del proyecto sushi. El modelo de texto promedia 4 bits por peso y ocupa 14,3 GB; el autor reporta una divergencia KL de 0,029 frente al modelo original, más cercana que la versión oficial de 4 bits de Meta (0,011 con 2,1 GB más) y que UD-Q4_K_XL de Unsloth (0,043 con 1,4 GB más).
 
-Su relevancia es practica: ofrece una alternativa de 4 bits orientada a maxima fidelidad respecto al original (KL 0,029, frente a 0,043 de Unsloth UD-Q4_K_XL y 0,011 de la version 4 bits de Meta, ambas mas pesadas) con soporte de decodificacion especulativa integrado. Su principal restriccion es que solo funciona con el runtime NInfer-all.
+Su relevancia radica en que comprime un modelo multimodal de 30B en un espacio apto para GPU de consumo de 24 GB (18,6 GiB con imágenes, borrador y 65.536 tokens de contexto), a costa de depender de un runtime específico: NInfer-all, que no es compatible con vLLM, llama.cpp ni Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible para el modelo base; el paquete integra modelo de texto, vision tower y borrador DFlash2 para decodificacion especulativa |
-| Parametros totales | 30B (segun el nombre del modelo base) |
-| Parametros activos | no disponible para el modelo base |
-| Longitud de contexto | 65.536 tokens (configuracion documentada de ejecucion) |
-| Tipos de cuantizacion | 4 bits de media por peso (OrbitQuant + STQ, trellis-coded); precision mixta; el modelo de texto ocupa 14,3 GB |
+| Arquitectura | no disponible (modelo base multimodal texto-imagen-video; cuantizacion STQ con codificacion trellis) |
+| Parametros totales | 30B (modelo base Muse-Glimmer-1.5-30B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 65.536 tokens (configurado con `--max-context 65536`) |
+| Tipos de cuantizacion | 4 bits por peso de media (STQ / OrbitQuant); existe una variante de 3,3 bits del mismo autor |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (un unico archivo de 15,92 GiB; el repo ocupa 17,1 GB) |
-
-Datos adicionales del paquete: modelo base `meta-models/Muse-Glimmer-1.5-30B`, pipeline `image-text-to-text`, libreria `ninfer`, tags `ninfer-all`, `orbitquant`, `stq`, `speculative-decoding`, `mixed-precision`, `dflash2`, `cuda`. Descargas y likes registrados: 0.
+| Formato de pesos | `.ninfer` (archivo único de 15,92 GiB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publicada sobre la arquitectura interna del modelo base Muse Glimmer 1.5 30B (tipo de transformer, numero de capas, atencion, datos de entrenamiento, tokens vistos, composicion del dataset o si hubo RLHF/DPO). La model card del paquete cuantizado no detalla nada de esto.
+El modelo base es Muse Glimmer 1.5 30B de Meta, un modelo multimodal que procesa texto, imágenes y vídeo. Esta ficha corresponde a una cuantización, no a un entrenamiento nuevo: los pesos se derivaron directamente de los BF16 originales de Meta mediante OrbitQuant, el cuantizador del autor, y se almacenan en STQ, el formato de pesos con codificación trellis del proyecto sushi.
 
-Lo que si documenta la model card es la arquitectura de la distribucion cuantizada:
-
-- Cuantizacion mixta a 4 bits de media por peso aplicada a tres componentes: el modelo de texto, el vision tower y el borrador DFlash2 (modelo draft de la release original para decodificacion especulativa).
-- Todos los componentes se generaron a partir de los pesos BF16 de Meta, no a partir de otra cuantizacion, lo que evita la acumulacion de error de cuantizaciones encadenadas.
-- Formato de pesos STQ, con codificacion trellis, del proyecto sushi; el cuantizador empleado es OrbitQuant.
-- Metricas declaradas: KL 0,029 frente al modelo original, medida sobre respuestas generadas por el propio modelo. Segun el autor, es la cuantizacion mas fiel de las que comparo frente a la version 4 bits oficial de Meta (KL 0,011, 2,1 GB mas) y frente a Unsloth UD-Q4_K_XL (KL 0,043, 1,4 GB mas).
-- Variante complementaria de 3,3 bits para GPU de 16 GB: 2,6 GB menos, con el triple de error de cuantizacion.
-- El servidor expone el parametro `reasoning_effort`, lo que sugiere soporte de control de esfuerzo de razonamiento, aunque el modelo base no describe formato de etiquetas think en la informacion disponible.
+El paquete incluye tres componentes comprimidos: el modelo de texto (14,3 GB, ~4 bits por peso), la torre de visión y DFlash2, el modelo borrador de la release original que habilita decodificación especulativa. El autor indica que la cuantización se evaluó frente a nueve versiones alternativas midiendo la divergencia KL de las respuestas del propio modelo respecto al original, obteniendo 0,029 para esta versión de 4 bits. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
 
-- Procesamiento multimodal: lectura de texto, imagenes y video (pipeline `image-text-to-text` y flag `--vision` en el servidor).
-- Generacion de texto y respuestas conversacionales mediante API compatible con `/v1/chat/completions`.
-- Decodificacion especulativa activable mediante el borrador DFlash2 incluido en el mismo archivo, sin descargar un modelo draft aparte.
-- Ajuste del esfuerzo de razonamiento mediante el campo `reasoning_effort` (valores documentados: al menos `low`); no se documenta un modo thinking explicito ni etiquetas think.
-- Contexto de hasta 65.536 tokens.
-- Servidor HTTP local en el puerto 8080 con interfaz web incluida en NInfer-all.
-- Soporte de tool calling / function calling: no disponible en la documentacion del paquete (la API es de chat completions, pero no se detalla el soporte de herramientas).
-- Capacidades de agentes, multi-step reasoning o audio: no disponibles en la informacion del paquete.
+- Generación de texto multimodal: acepta entradas de texto, imagen y vídeo (pipeline `image-text-to-text`).
+- Razonamiento configurable: la API expone el parámetro `reasoning_effort` (por ejemplo, `"low"`), lo que sugiere modos de razonamiento ajustables.
+- Decodificación especulativa mediante DFlash2, el modelo borrador incluido en el archivo, para acelerar la generación.
+- Servidor compatible con la API de chat completions de estilo OpenAI (`/v1/chat/completions`).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Analisis de imagenes en un portatil o torre con GPU de 24 GB: el paquete completo con vision y borrador cabe en ~18,6 GiB a 65.536 tokens, por lo que permite documentar capturas, diagramas o fotografias sin cloud.
-- Preguntas y respuestas sobre video en un servidor modesto: el modelo acepta video y el contexto de 65.536 tokens cubre secuencias largas de frames con transcripcion asociada.
-- Extraccion de informacion de documentos escaneados: combinacion de vision tower y contexto amplio para leer formularios o facturas y devolver campos estructurados via API local.
-- Asistente de soporte con imagen adjunta: servidor OpenAI-compatible embebido en infraestructura propia para conversaciones multi-turno con capturas del usuario.
-- Evaluacion y prototipado en investigacion: cuantizacion de 4 bits mas fiel que otras alternativas (KL 0,029) para comparar comportamiento del 30B original antes de desplegar en produccion.
-- Generacion acelerada de respuestas con decodificacion especulativa: el borrador DFlash2 incluido reduce el coste por token en aplicaciones interactivas donde la latencia importa.
-- Despliegue en contenedor con CUDA 13.4 (o 12.9 para Pascal y Volta): imagen Docker oficial para integrar el modelo en pipelines internos con NVIDIA Container Toolkit.
+- Inferencia multimodal en GPU de consumo: con 18,6 GiB de memoria para imágenes, borrador y 65.536 tokens de contexto, el modelo cabe en una tarjeta de 24 GB, lo que permite análisis de imágenes y vídeo en estaciones de trabajo locales sin GPU de datacenter.
+- Descripción y análisis de vídeo: el modelo lee vídeo además de imagen, por lo que puede emplearse para resumir clips, extraer eventos o generar descripciones indexables en pipelines de catalogación de archivos.
+- Asistentes de documentación técnica con imágenes: al combinar contexto de 65.536 tokens con entrada de imagen, puede responder preguntas sobre capturas de pantalla, diagramas de arquitectura o documentación escaneada en conversaciones multi-turno.
+- Despliegue de bajo coste en servidor propio: el runtime NInfer-all ofrece un servidor HTTP con API compatible con OpenAI, de modo que se puede sustituir una API en la nube por un endpoint local con una sola GPU de 24 GB.
+- Prototipado de aplicaciones de visión por computador con LLM: el formato de archivo único y el comando de descarga con `hf` simplifican la distribución del modelo a equipos de desarrollo, reduciendo el tiempo de puesta en marcha.
+- Evaluación de cuantizaciones: por su métrica de divergencia KL publicada, es útil como referencia para comparar el impacto de distintas cuantizaciones de 4 bits en un modelo multimodal de 30B antes de decidir una versión para producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta métricas de fidelidad de la cuantización frente al modelo original:
 
-Unico dato cuantitativo publicado por el autor: divergencia KL frente al modelo original de 0,029 para esta cuantizacion de 4 bits, medida sobre respuestas del propio modelo.
-
-| Cuantizacion | KL frente al original | Peso del modelo de texto |
+| Version | Divergencia KL | Tamano del modelo de texto |
 |---|---|---|
-| Meta 4 bits (oficial) | 0,011 | 14,3 + 2,1 GB (mas pesada) |
-| Este paquete OrbitQuant STQ 4 bits | 0,029 | 14,3 GB |
-| Unsloth UD-Q4_K_XL | 0,043 | 14,3 + 1,4 GB (mas pesada) |
-| Variante OrbitQuant STQ 3,3 bits | ~0,087 (triple de error) | 11,7 GB (2,6 GB menos) |
-
-Nota: la comparativa de KL con Meta oficial y Unsloth la ofrece el autor; el detalle de como se calculo cada KL y los nueve modelos comparados no aparecen completos en la informacion disponible.
+| OrbitQuant STQ 4 bits (esta version) | 0,029 | 14,3 GB |
+| Release oficial de Meta en 4 bits | 0,011 | 16,4 GB (2,1 GB mas) |
+| Unsloth UD-Q4_K_XL | 0,043 | 15,7 GB (1,4 GB mas) |
+| OrbitQuant STQ 3,3 bits | ~3x el error de la version de 4 bits | 11,7 GB (2,6 GB menos) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 18,6 GiB con vision y borrador DFlash2 a 65.536 tokens de contexto (aproximadamente 20 GB con buffers y overhead del servidor), segun el autor. El archivo completo ocupa 15,92 GiB en disco (17,1 GB el repo).
-- GPU recomendada: tarjeta de 24 GB. Compatible con CUDA 13.4 (imagen Docker oficial) y CUDA 12.9 para GPUs Pascal y Volta.
-- Alternativa para GPU de 16 GB: la version 3,3 bits del mismo autor (2,6 GB menos, triple de error de cuantizacion).
-- GPU de 40/48/80 GB (A100, H100): funcionaria con holgura, pero no hay datos publicados de rendimiento a mayor precision.
-- Consumidor: apto para RTX 4090 (24 GB) y equivalentes de 24 GB; no cabe comodamente en tarjetas de 16 GB en esta variante.
-- Despliegue: exclusivamente NInfer-all (Linux y Windows, binarios `ninfer-serve` / `ninfer-serve.exe`), release posterior a 2026-12-27.17 o rama master; imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (o `cuda12.9` para Pascal/Volta). No se documenta soporte para llama.cpp, vLLM, TGI u Ollama.
-- Latencia y throughput: no disponibles. La decodificacion especulativa con DFlash2 esta pensada para mejorar el throughput, pero no hay cifras publicadas.
+- VRAM estimada: 18,6 GiB de memoria de GPU con imágenes, modelo borrador DFlash2 y 65.536 tokens de contexto; el modelo de texto por sí solo ocupa 14,3 GB.
+- GPU recomendadas: cualquier GPU con 24 GB de VRAM o más; el autor menciona explícitamente una tarjeta de 24 GB como objetivo. Para tarjetas de 16 GB recomienda la variante de 3,3 bits del mismo autor.
+- Compatibilidad CUDA: el runtime ofrece imágenes Docker para CUDA 13.4 y CUDA 12.9 (esta última para Pascal y Volta), lo que indica soporte de GPU antiguas.
+- Opciones de despliegue: exclusivamente NInfer-all (2026-12-27.18 o posterior), disponible para Linux y Windows, o la imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4`. No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Fidelidad (KL) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este paquete (WaveCut, OrbitQuant STQ 4 bits) | 30B | 65.536 tokens | 4 bits, `.ninfer` (solo NInfer-all) | 0,029 | Apache 2.0 | Hugging Face |
-| Muse Glimmer 1.5 30B 4 bits oficial (Meta) | 30B | no disponible | 4 bits, 2,1 GB mas pesado | 0,011 | no disponible | Hugging Face |
-| Muse Glimmer 1.5 30B UD-Q4_K_XL (Unsloth) | 30B | no disponible | 4 bits, 1,4 GB mas pesado | 0,043 | no disponible | Hugging Face |
-| Muse Glimmer 1.5 30B OrbitQuant STQ 3,3 bits (WaveCut) | 30B | 65.536 tokens | 3,3 bits, 2,6 GB menos | triple de error | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Tamano de pesos | Licencia | Runtime |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-OrbitQuant-STQ-4bit (esta ficha) | 30B | 65.536 | 14,3 GB (texto) | Apache 2.0 | NInfer-all |
+| Muse Glimmer 1.5 30B, release 4 bits de Meta | 30B | no disponible | 16,4 GB (texto) | no disponible | no disponible |
+| Muse Glimmer 1.5 30B UD-Q4_K_XL (Unsloth) | 30B | no disponible | 15,7 GB (texto) | no disponible | llama.cpp y derivados |
+| Muse-Glimmer-1.5-30B-OrbitQuant-STQ-3.3bit | 30B | 65.536 | 11,7 GB (texto) | Apache 2.0 | NInfer-all |
 
-Los tres primeros son cuantizaciones del mismo modelo base; la diferencia clave es la fidelidad frente al original, el peso en disco y el runtime requerido. Para modelos comparables de otras familias no hay informacion en la documentacion disponible.
+La comparativa se limita a versiones cuantizadas del mismo modelo base, ya que la información disponible no incluye modelos de otros fabricantes con los que contrastar. La ventaja de esta versión es el menor tamaño con menor divergencia KL que las alternativas de 4 bits; la desventaja es la dependencia de NInfer-all frente a runtimes ampliamente adoptados como llama.cpp.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del runtime NInfer-all: el archivo `.ninfer` no es compatible con llama.cpp, vLLM, Ollama, TGI ni transformers. Es obligatoria una release posterior a 2026-12-27.17 (o compilar la rama master).
-- Cuantizacion de 4 bits: introduce un error medible (KL 0,029) que puede afectar tareas sensibles a matices de baja probabilidad.
-- El KL publicado por el autor es mayor que el de la version oficial de Meta (0,011), aunque con menos peso; el consenso de evaluacion independiente es inexistente.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de redactar; el proyecto NInfer-all depende de patrocinio del propio autor (financiacion incierta a largo plazo).
-- Ausencia total de benchmarks publicados de calidad (MMLU, HumanEval, etc.) en el paquete.
-- Idiomas soportados no declarados; no se puede garantizar cobertura multilingue.
-- No se documenta tool calling ni modo thinking explicito; el unico control es `reasoning_effort`.
-- Licencia Apache 2.0 declarada en el cuantizado; la licencia y condiciones del modelo base Meta Muse Glimmer deben consultarse antes de uso comercial.
-- Requiere GPU de 24 GB para esta variante en configuracion completa con vision y borrador; con 16 GB hay que recurrir a la version 3,3 bits con mayor error.
-- Riesgo de alucinacion habitual en modelos generativos; no se publican evaluaciones de robustez ni de sesgos.
+- Dependencia total de NInfer-all: el archivo `.ninfer` no se puede cargar en vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y ata el despliegue al mantenimiento de un runtime de un solo desarrollador.
+- Divergencia KL de 0,029 frente al original: aunque es la mejor de las versiones comparadas por tamaño, la cuantización introduce desviaciones en las probabilidades predichas que pueden afectar a tareas sensibles a la precisión.
+- Proyecto con financiación incierta: el autor solicita patrocinadores a largo plazo porque paga las GPU de desarrollo de su bolsillo, lo que supone un riesgo para la continuidad del soporte.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas para esta cuantización.
+- Idiomas soportados: no disponibles, por lo que no se puede garantizar el rendimiento en castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base de Meta, cuya licencia no se detalla en la información disponible.
+- Uso comercial en producción: la combinación de licencia Apache 2.0 con un runtime específico exige revisar la licencia de NInfer-all y la del modelo base antes de desplegar.
 
 ## Enlaces
 
-- [Paquete en Hugging Face](https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-OrbitQuant-STQ-4bit-NInfer-all)
-- [Archivo de pesos .ninfer](https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-OrbitQuant-STQ-4bit-NInfer-all/blob/main/Muse-Glimmer-1.5-30B-OrbitQuant-STQ-4bit-ninferall-v4.ninfer)
-- [Modelo base Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
-- [Variante de 3,3 bits](https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-OrbitQuant-STQ-3.3bit-NInfer-all)
-- [Repositorio NInfer-all en GitHub](https://github.com/iamwavecut/ninfer-all)
-- [Releases de NInfer-all](https://github.com/iamwavecut/ninfer-all/releases/latest)
-- [Guia de Muse Glimmer en NInfer-all](https://iamwavecut.github.io/ninfer-all/docs/muse-glimmer.html#orbitquant-stq)
-- [Repositorio OrbitQuant](https://github.com/iamwavecut/OrbitQuant)
-- [Proyecto sushi (formato STQ)](https://github.com/beamivalice/sushi)
-- [Contacto del autor (patrocinio)](https://selit.ski/#contact)
+- Modelo en Hugging Face: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-OrbitQuant-STQ-4bit-NInfer-all
+- Archivo de pesos: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-OrbitQuant-STQ-4bit-NInfer-all/blob/main/Muse-Glimmer-1.5-30B-OrbitQuant-STQ-4bit-ninferall-v4.ninfer
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Variante de 3,3 bits: https://huggingface.co/WaveCut/Muse-Glimmer-1.5-30B-OrbitQuant-STQ-3.3bit-NInfer-all
+- Runtime NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-27.18
+- Guia de Muse Glimmer en NInfer-all: https://iamwavecut.github.io/ninfer-all/docs/muse-glimmer.html#orbitquant-stq
+- Cuantizador OrbitQuant: https://github.com/iamwavecut/OrbitQuant
+- Proyecto sushi (formato STQ): https://github.com/beamivalice/sushi
+- Contacto del autor: https://selit.ski/#contact

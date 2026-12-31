@@ -2,94 +2,102 @@
 
 ## Resumen
 
-`tysirai/ViT-L-IN21k-Figshare-fold5` es un modelo de clasificación multiclase de imágenes médicas publicado por TysirAI sobre la librería propia `tysirai`. Concretamente, es una sonda (probe) de clasificación de tipo de tumor cerebral —meningioma, glioma y tumor pituitario— construida sobre un encoder Vision Transformer grande (`vit_large_patch16_224.augreg_in21k_ft_in1k` de timm), congelado, al que se le añade una cabeza lineal de regresión logística entrenada sobre el conjunto de datos Figshare Brain Tumor.
+ViT-L-IN21k-Figshare-fold5 es un modelo de clasificacion de imagenes medicas multiclase publicado por TysirAI en Hugging Face. Concretamente, clasifica imagenes de resonancia magnetica cerebral en tres tipos de tumor: meningioma, glioma y tumor hipofisario. Se trata de una sonda lineal (linear probe) entrenada sobre el encoder congelado ViT-Large/16 preentrenado en ImageNet-21k y ajustado en ImageNet-1k, de modo que el modelo no entrena el backbone de vision sino una regresion logistica sobre las caracteristicas extraidas.
 
-Es relevante porque documenta de forma explícita un protocolo de validación cruzada: este repositorio corresponde a la quinta de cinco sondas, entrenada con los pliegues 1 a 4 y evaluada en el pliegue 5, lo que permite razonar sobre generalización paciente a paciente sin fuga de datos. El repositorio no contiene los pesos del encoder (0.0 GB): el grafo los carga desde el repositorio de timm en un commit fijado y verifica su SHA-256, mientras que localmente solo se almacena la cabeza lineal.
+El modelo se presenta como un paquete "hosted" de TysirAI: el repositorio no alojado los pesos completos, sino el cabezal lineal, mientras que el encoder se carga en tiempo de ejecucion desde `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` con un commit fijado y verificacion SHA-256. Forma parte de una validacion cruzada de cinco particiones sobre el dataset Figshare Brain Tumor Classification; esta ficha corresponde al fold 5, con balanced accuracy de 0,867 y accuracy de 0,880.
 
-El modelo no es un generador de texto ni un asistente: expone una interfaz imagen → logits/probabilidades/etiqueta para investigación en clasificación médica. La cabecera de la model card lo etiqueta como `medical/classification/multiclass` y advierte explícitamente de que es de uso exclusivamente investigador y no apto para diagnóstico.
+Su relevancia es acotada pero util: sirve como referencia reproducible de un clasificador medico con protocolo de validacion claro y licencia Apache-2.0, aunque el propio autor indica que es solo para investigacion y no para diagnostico clinico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-Large, patch 16x16, resolución 224x224), encoder congelado + cabeza lineal de regresión logística |
-| Parametros totales | No disponible (la model card advierte de que el recuento de parámetros no está verificado; no se infiere del tamaño de pesos) |
+| Arquitectura | Vision Transformer ViT-Large/16 (encoder congelado) + cabezal de regresion logistica lineal |
+| Parametros totales | No disponible (el repositorio no aloja los pesos del encoder; no se infiere el tamano) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión, no de texto) |
+| Longitud de contexto | No disponible (modelo de vision; resolucion de entrada 224x224 segun patch16_224) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles (no aplica; tarea de visión) |
-| Licencia | Apache-2.0 (código y pesos); datos de entrenamiento bajo términos de acceso de ImageNet y CC-BY-4.0 (Figshare) |
-| Formato de pesos | safetensors (cabeza lineal en el repo; el encoder se carga externamente desde timm) |
+| Idiomas soportados | No disponible (tarea de vision, sin componente de texto) |
+| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento: terminos de acceso de ImageNet y CC-BY-4.0 (Figshare) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un ViT-Large con parches de 16x16 a 224x224, preentrenado por Google Research con el procedimiento de "How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers" (Steiner et al., TMLR 2022): preentrenamiento en ImageNet-21k y ajuste posterior en ImageNet-1k. Sobre ese encoder congelado, TysirAI entrena una sonda lineal de clasificación.
+El encoder es el ViT-Large con parches de 16x16 y resolucion 224x224 (`vit_large_patch16_224.augreg_in21k_ft_in1k`), preentrenado en ImageNet-21k y ajustado en ImageNet-1k segun el trabajo de Steiner et al. ("How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers", TMLR 2022). Durante el ajuste a la tarea medica el encoder permanece completamente congelado y actua como extractor de caracteristicas (`enc:features`).
 
-La cabeza es una regresión logística de scikit-learn sobre características estandarizadas, con la estandarización plegada dentro de la cabeza y regularización `C = 0.01`. El hiperparámetro se seleccionó maximizando el balanced accuracy sobre 256 filas del 10 % de los pacientes de los pliegues 1 a 4 (semilla 0), y después se ajustó sobre las 2421 filas de esos cuatro pliegues. El entrenamiento se realizó dentro de la receta `src/tysirai/packs/brain/recipes/vitl-in21k-figshare-v1.yaml`. Las etiquetas objetivo son tres clases de tumor cerebral: meningioma, glioma y tumor pituitario.
-
-Los datos médicos proceden del dataset `tysirai/Figshare-Brain-Tumor-Cls@v1` (CC-BY-4.0 en Figshare). El modelo forma parte de una validación cruzada de cinco sondas: `tysirai/ViT-L-IN21k-Figshare` corresponde al pliegue 1 y este repositorio al pliegue 5. El grafo de inferencia carga el encoder desde `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` en el commit `0930ab3308b84cb2ae091a4a80703c459412a4c7` y verifica su SHA-256.
+El cabezal se ajusto mediante sonda lineal: regresion logistica de scikit-learn sobre caracteristicas estandarizadas (la estandarizacion se pliega en el cabezal). El hiperparametro C se selecciono de entre 1e-05, 0.0001, 0.001, 0.01, 0.1, 1 y 10, eligiendo C = 0.01 por balanced accuracy sobre 256 filas (el 10% de los pacientes de fold1 a fold4, semilla 0, balanced accuracy 0.9546 en esa particion de seleccion). Despues se reajusto sobre las 2421 filas de los cuatro folds. El entrenamiento se ejecuto en una GPU NVIDIA L4 con CUDA 13.0, PyTorch 2.14.1+cu130 y Python 3.12.16, siguiendo la receta `probe/1` del archivo `vitl-in21k-figshare-v1.yaml`, sin registro de un commit que contenga el codigo del ajuste.
 
 ## Capacidades
 
-- Clasificación multiclase de imágenes médicas en tres clases: meningioma, glioma y tumor pituitario.
-- Salida por imagen de logits (`cls:logits`, tensor `(B, C)`), probabilidades opcionales (`cls:probs`) y etiqueta predicha opcional (`cls:label`, int64).
-- Extracción implícita de características visuales mediante el ViT-Large preentrenado en ImageNet-21k/1k.
-- Ejecución por lotes (dimensión `B` en todas las salidas).
-- Inferencia reproducible: fidelidad declarada con tolerancias `atol=0.0001` para probabilidades, `atol=0.001` para logits y `atol=0` para etiquetas.
-- No soporta tool calling, razonamiento multi-paso, generación de texto, multimodalidad texto-imagen ni capacidades de agente.
+- Clasificacion multiclase de imagenes médicas cerebrales en tres categorias: meningioma, glioma y tumor hipofisario.
+- Extraccion de caracteristicas coherente con el backbone ViT-L/16 original (las caracteristicas usadas como entrada del cabezal se exponen como `enc:features`).
+- Salidas de logits (`cls:logits`), probabilidades opcionales (`cls:probs`) e indice de etiqueta opcional (`cls:label`).
+- Inferencia por lotes (entrada `images` con forma B x 3 x H x W).
+- Verificacion de integridad del encoder externo mediante SHA-256 y commit fijado.
+- No soporta tool calling, agentes, razonamiento multi-paso ni texto generativo.
+- No se documentan capacidades multilingues ni de audio.
 
 ## Casos de uso
 
-- Evaluación de protocolos de validación cruzada en investigación médica: sirve como pliegue 5 para medir la capacidad de generalización de una sonda lineal sobre ViT-Large sin fuga de pacientes, al haber sido entrenada únicamente con los pliegues 1 a 4.
-- Prototipado de pipelines de clasificación de tumores cerebrales en entornos académicos: la interfaz `images` → `cls:probs` permite integrar la sonda en cuadernos de investigación para comparar curvas ROC o matrices de confusión frente a otros clasificadores.
-- Estudio de la transferencia de representaciones de ImageNet a imagen médica: al mantener el encoder congelado y entrenar solo una cabeza logística con `C = 0.01`, el modelo aísla cuánto de la señal clínica está ya presente en las características de timm.
-- Docencia y formación en visión por computador aplicada a medicina: la simplicidad de la cabeza (regresión logística) y la reproducibilidad de la carga del encoder con SHA-256 lo hacen útil para explicar conceptos de sonda lineal y evaluación paciente a paciente.
-- Benchmark de infraestructura de modelos "hosted": el repositorio almacena solo la cabeza y delega en una carga externa verificada, un patrón útil para equipos que quieran replicar despliegues con gestión de pesos externos.
-- Análisis de sesgo y robustez por pliegue: comparar las métricas del pliegue 5 con las de los pliegues 1 a 4 permite detectar variabilidad entre particiones del mismo dataset.
+- Clasificacion de referencia en investigacion medica: como baseline reproducible para comparar nuevos modelos de clasificacion de tumores cerebrales, aprovechando su protocolo de validacion cruzada en cinco folds y su licencia Apache-2.0.
+- Generacion de caracteristicas para modelos de segunda etapa: el encoder congelado expone `enc:features`, que pueden usarse para entrenar otros clasificadores o modelos de segmentacion sobre el mismo dataset.
+- Validacion de pipelines de datos medicos: comprobar que un pipeline de carga, preprocesado y normalizacion de imagenes de resonancia produce resultados coherentes con los numeros publicados (balanced accuracy 0,867 en fold 5).
+- Prototipado de herramientas docentes: demostrar en un entorno de formacion como se construye una sonda lineal sobre un ViT preentrenado para clasificacion medica.
+- Auditoria de importancia de particiones: al venir acompanado de sus folds hermanos (el fold 1 es `tysirai/ViT-L-IN21k-Figshare`), permite estudiar la varianza entre particiones y detectar sesgos de validacion.
+- Integracion en frameworks de modelos "hosted" de TysirAI: sirve como ejemplo de carga remota con verificacion de pesos y tolerancias de fidelidad definidas (atol 0,0001 en probabilidades, 0,001 en logits, 0 en etiquetas).
+- No debe usarse, segun el propio autor, como sistema de apoyo al diagnostico clinico real.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Observaciones |
-|---|---|---|
-| Balanced accuracy (fold 5) | 0.867 (IC 95 %: 0.840–0.894) | Intervalo obtenido remuestreando cortes; con remuestreo por paciente el intervalo es más ancho |
-| Accuracy (fold 5) | 0.880 | — |
-| Macro F1 (fold 5) | 0.865 | — |
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento que aparecen en la model card son los del fold 5 sobre el protocolo `brain/figshare-fold5@v1`:
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Balanced accuracy | 0,867 (intervalo 95%: 0,840 a 0,894, remuestreando cortes; un board que remuestrea pacientes enteros tendria un intervalo mas amplio) |
+| Accuracy | 0,880 |
+| Macro F1 | 0,865 |
+
+No hay tabla comparativa con MMLU, HumanEval, GSM8K ni otros benchmarks estandar, al no ser un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma fiable. La model card advierte de que el recuento de parámetros no está verificado y no se debe inferir el tamaño de pesos ni la VRAM a partir de él.
-- GPU recomendadas: no disponibles en la información proporcionada; al tratarse de un ViT-Large a 224x224 con encoder congelado, en la práctica cabría esperar requisitos moderados, pero no hay datos verificados.
-- Cabida en GPU de consumo: no disponible.
-- Opciones de despliegue: la única ruta documentada es la librería `tysirai` (`tysirai.load("hf://tysirai/ViT-L-IN21k-Figshare-fold5@v1")`), que carga el encoder desde el repositorio de timm en un commit fijado. No se documentan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un clasificador de visión con esta interfaz).
+- VRAM estimada para inferencia: no disponible. El repositorio no aloja los pesos del encoder y no se infiere tamano a partir del recuento de parametros sin verificar.
+- GPU recomendadas: no disponible. El ajuste de la sonda se realizo en una NVIDIA L4, pero no se documentan requisitos de despliegue.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el modelo se carga con la libreria `tysirai` (`tysirai.load("hf://tysirai/ViT-L-IN21k-Figshare-fold5@v1")`), que descarga el encoder desde `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` en un commit fijado. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imagenes.
 - Latencia y throughput: no disponibles.
+- Tamano del repositorio: 0,0 GB (solo contiene el cabezal lineal).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Clases | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| tysirai/ViT-L-IN21k-Figshare-fold5 | ViT-Large congelado + regresión logística | 3 (meningioma, glioma, pituitario) | Apache-2.0 | HF (este repo) |
-| tysirai/ViT-L-IN21k-Figshare | Igual (pliegue 1) | 3 | Apache-2.0 | HF |
-| timm/vit_large_patch16_224.augreg_in21k_ft_in1k | ViT-Large base, clasificación ImageNet | 1000 (ImageNet-1k) | Apache-2.0 | HF (encoder usado aquí) |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| tysirai/ViT-L-IN21k-Figshare-fold5 | Sonda lineal sobre ViT-L/16 congelado | No disponible | No aplica (imagen 224x224) | Balanced accuracy 0,867 en fold 5 | Apache-2.0 | Hugging Face, requiere encoder externo de timm |
+| tysirai/ViT-L-IN21k-Figshare (fold 1) | Sonda lineal sobre ViT-L/16 congelado | No disponible | No aplica | No disponible en esta ficha | Apache-2.0 | Hugging Face |
+| timm/vit_large_patch16_224.augreg_in21k_ft_in1k | ViT-L/16 preentrenado en ImageNet-21k y ajustado en ImageNet-1k | No disponible | No aplica | No disponible en esta ficha | Apache-2.0 | Hugging Face, timm |
 
-No se han identificado en la información disponible otros modelos comparables de clasificación de tumores cerebrales con el mismo protocolo de validación.
+El resto de sondas de la validacion cruzada (folds 2, 3 y 4) no se detallan en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente investigador: la model card indica explícitamente "Research use only; not for diagnosis".
-- No debe evaluarse sobre otro pliegue: el modelo ha visto los pliegues distintos del 5 durante el entrenamiento, por lo que el rendimiento fuera del pliegue 5 estaría sesgado al alza.
-- El intervalo de confianza del balanced accuracy se calculó remuestreando cortes, no pacientes; con remuestreo por paciente el intervalo sería más ancho.
-- Los pesos del encoder no están alojados en este repositorio: depende de la disponibilidad del repositorio de timm y de la verificación SHA-256 en el commit fijado.
-- La licencia Apache-2.0 cubre código y pesos del modelo, pero los datos de entrenamiento están sujetos a los términos de acceso de ImageNet y a CC-BY-4.0 de Figshare, con las obligaciones de atribución correspondientes.
-- Al ser un modelo de clasificación con etiquetas limitadas a tres clases de tumor, no debe aplicarse a otras patologías ni a imágenes fuera de la distribución de Figshare.
-- No hay información sobre sesgos demográficos ni sobre robustez frente a cambios de dominio (distinto escáner, resolución o secuencia).
-- El repositorio indica 0.0 GB de tamaño y 0 descargas, coherente con un modelo experimental sin adopción documentada.
+- Uso exclusivamente de investigacion; el autor indica explicitamente que no es para diagnostico. El ejemplo de software de la model card tampoco constituye un diagnostico.
+- No debe evaluarse este modelo en otro fold de la validacion cruzada: fue entrenado con los datos de fold1 a fold4, por lo que cualquier metrica fuera de fold 5 estaria contaminada.
+- El intervalo de confianza publicado (0,840 a 0,894) remuestrea cortes individuales, no pacientes enteros; un board que agrupe por paciente daria un intervalo mas amplio.
+- El encoder no se aloja en el repositorio: la carga depende de que el commit fijado de `timm/vit_large_patch16_224.augreg_in21k_ft_in1k` siga disponible y de que su SHA-256 coincida.
+- El ajuste de la sonda no registro un commit que contenga su codigo, lo que limita la reproducibilidad exacta.
+- Sesgos conocidos: no se documentan. Al trabajar sobre un dataset concreto (Figshare Brain Tumor Classification) y con imagenes de una unica modalidad, se espera una generalizacion limitada a otros centros, escaneres o protocolos.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de falsos positivos y negativos en clasificacion; el modelo devuelve probabilidades que deben interpretarse con cautela.
+- Restricciones de licencia: pesos y codigo Apache-2.0, pero los datos de entrenamiento estan sujetos a los terminos de acceso de ImageNet y a CC-BY-4.0 para Figshare; el uso comercial del modelo debe verificar esas condiciones.
+- No se documentan requisitos de cuantizacion, idioma ni latencia, lo que dificulta su evaluacion para produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tysirai/ViT-L-IN21k-Figshare-fold5
-- Encoder original envuelto: https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k
-- Repositorio de código original de ViT: https://github.com/google-research/vision_transformer
-- Paper: Steiner et al., "How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers", TMLR 2022
-- Dataset de entrenamiento: `tysirai/Figshare-Brain-Tumor-Cls@v1` (CC-BY-4.0, Figshare)
+- Repositorio en Hugging Face: https://huggingface.co/tysirai/ViT-L-IN21k-Figshare-fold5
+- Encoder externo (timm): https://huggingface.co/timm/vit_large_patch16_224.augreg_in21k_ft_in1k
+- Codigo original de ViT (Google Research): https://github.com/google-research/vision_transformer
+- Receta de entrenamiento: https://github.com/tysirai/tysirai/blob/20add00e96d2bb6aa59a0245eaa68650f29c4f85/src/tysirai/packs/brain/recipes/vitl-in21k-figshare-v1.yaml
+- Ejemplo de imagen y licencia: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Imagen de ejemplo: https://raw.githubusercontent.com/tysirai/examples/samples-v1/samples/brain/meningioma.jpg
+- Paper de referencia: Steiner et al., "How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers", TMLR 2022
+- Modelo hermano (fold 1): https://huggingface.co/tysirai/ViT-L-IN21k-Figshare
+- Dataset: https://huggingface.co/datasets/tysirai/Figshare-Brain-Tumor-Cls

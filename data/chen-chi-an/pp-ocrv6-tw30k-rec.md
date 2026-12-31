@@ -2,83 +2,91 @@
 
 ## Resumen
 
-PP-OCRv6-TW30K-Rec es un modelo de reconocimiento de texto (OCR) en formato ONNX, publicado por el usuario Chen-Chi-An, especializado en texto en chino tradicional. Se trata de un ajuste fino (finetune) del modelo base PaddlePaddle/PP-OCRv6_medium_rec del ecosistema PaddleOCR, orientado a la tarea image-to-text del pipeline de Hugging Face. El repo ocupa 0,1 GB y el acceso está restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+PP-OCRv6-TW30K-Rec es un modelo de reconocimiento de texto (OCR, tarea image-to-text) orientado a chino tradicional, publicado por el usuario Chen-Chi-An en Hugging Face. Se trata de un ajuste fino (finetune) del modelo base PaddlePaddle/PP-OCRv6_medium_rec, lo que lo vincula a la familia PP-OCRv6 de PaddleOCR, una de las suites de OCR más utilizadas en producción para escenas naturales y documentos.
 
-El modelo resuelve la transcripcion de recortes de linea de texto en imagen a cadenas de caracteres, con foco en el dominio del chino tradicional (TW30K sugiere un conjunto de unos 30.000 caracteres taiwaneses). Su relevancia radica en que el reconocedor base de PP-OCRv6 esta optimizado para chino simplificado, y este finetune cubre la demanda de reconocimiento de caracteres tradicionales que aparecen en documentos, libros y formularios de Taiwan y Hong Kong.
+El modelo se distribuye en formato ONNX (el repositorio ocupa 0,2 GB) y está etiquetado explícitamente con las etiquetas `ocr`, `text-recognition`, `traditional-chinese` y `paddleocr`. Su relevancia radica en que cubre un nicho concreto: el reconocimiento de caracteres tradicionales en un ecosistema (PP-OCRv6) donde la mayoría de variantes finas se orientan a chino simplificado. El nombre "TW30K" sugiere un conjunto de datos de entrenamiento de aproximadamente 30.000 muestras procedentes de Taiwán, aunque este punto no está confirmado en la información disponible.
 
-No se dispone de informacion sobre el numero de parametros, la longitud de contexto ni el regimen de entrenamiento; la ficha se completa con los datos disponibles y marca como "no disponible" el resto.
+La ficha se redacta con la información publicada en Hugging Face, que es escasa: no hay model card detallada con arquitectura, número de parámetros, contexto, benchmarks ni requisitos de hardware. Todos los campos no confirmados se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de reconocimiento de texto de PP-OCRv6 (basada en PaddleOCR), exportada a ONNX; arquitectura interna exacta no disponible |
+| Arquitectura | no disponible (hereda la del modelo base PaddlePaddle/PP-OCRv6_medium_rec; no se detalla en la información disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de reconocimiento de linea, sin ventana de contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos en ONNX; cuantizaciones especificas no documentadas) |
-| Idiomas soportados | zh (chino tradicional) |
-| Licencia | other / all-rights-reserved-for-original-contributions (acceso restringido) |
+| Parametros activos | no aplica (no consta que sea MoE) |
+| Longitud de contexto | no disponible (modelo de reconocimiento de texto en imagen; no aplica ventana de contexto textual) |
+| Tipos de cuantizacion | no disponible (distribución en ONNX; cuantizaciones concretas no especificadas) |
+| Idiomas soportados | zh (chino; el nombre y las etiquetas indican chino tradicional) |
+| Licencia | other — all-rights-reserved-for-original-contributions; acceso restringido (gated) |
 | Formato de pesos | ONNX |
+| Modelo base | PaddlePaddle/PP-OCRv6_medium_rec (finetune) |
+| Pipeline | image-to-text |
+| Tamano del repositorio | 0,2 GB |
+| Acceso | restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Fecha de creacion | 2026-12-28 |
+| Ultima actualizacion | 2026-12-29 |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de PaddlePaddle/PP-OCRv6_medium_rec, el reconocedor medio de la familia PP-OCRv6 de PaddleOCR. La arquitectura base de los reconocedores PP-OCR combina un extractor de caracteristicas convolucional y una cabeza de decodificacion de secuencia (reconocimiento tipo CTC o attention, segun la variante); en esta ficha no se detalla cual de ellas emplea la variante medium_rec. El artefacto publicado esta en formato ONNX, lo que permite inferencia via ONNX Runtime sin dependencia del framework Paddle original.
+No se dispone de la arquitectura interna del modelo en la información proporcionada. Se sabe que es un finetune de PaddlePaddle/PP-OCRv6_medium_rec, un reconocedor de texto de la familia PP-OCRv6, que typically emplea una red de extracción de características y un decodificador de secuencia (típicamente CTC o atención) para mapear la imagen de una línea de texto a una secuencia de caracteres. No se confirma el mecanismo concreto ni el tamaño de la red.
 
-El ajuste fino se ha realizado presumiblemente sobre un conjunto de datos de texto en chino tradicional (la etiqueta TW30K indica un corpus de unos 30.000 caracteres), pero no se documenta el numero de tokens, la composicion del dataset, ni si hubo fases de RLHF o DPO, que en un modelo discriminativo de OCR no son aplicables. No se reportan innovaciones tecnicas especificas adicionales al modelo base.
+Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO (poco habituales en OCR). El sufijo "TW30K" en el nombre del modelo apunta a un corpus de alrededor de 30.000 instancias etiquetadas de Taiwán, pero es una interpretación y no un dato confirmado. No se describe ninguna innovación técnica adicional.
 
 ## Capacidades
 
-- Reconocimiento de texto en imagen (image-to-text) a nivel de linea, con salida de cadena de caracteres en chino tradicional.
-- Optimizado para caracteres del chino tradicional (Taiwan, Hong Kong), frente al sesgo hacia simplificado del modelo base.
-- Inferencia en ONNX Runtime, con despliegue multiplataforma (CPU y GPU) sin requerir Paddle.
-- Integrable en pipelines de OCR de dos etapas (deteccion de cajas + reconocimiento de linea).
-- No dispone de tool calling, function calling, modo agente, vision generativa, audio ni razonamiento multi-paso: es un modelo discriminativo de reconocimiento.
-- Capacidades multilingues limitadas: la etiqueta de idioma es unicamente `zh`.
+- Reconocimiento de texto a partir de imágenes (image-to-text): convierte recortes de líneas de texto en cadenas de caracteres.
+- Especialización en chino tradicional (etiquetas `traditional-chinese` y `zh`), con soporte probable de caracteres propios de Taiwán y Hong Kong.
+- Integración en pipelines de PaddleOCR (etiquetas `pp-ocrv6` y `paddleocr`).
+- Ejecución en formato ONNX, compatible con runtimes de inferencia ONNX (ONNX Runtime, etc.).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general más allá del OCR ni modo "thinking".
+- No se documenta soporte multilingüe fuera del chino tradicional.
 
 ## Casos de uso
 
-- Digitalizacion de documentos historicos y libros en chino tradicional: el modelo transcribe lineas de texto con caracteres tradicionales que los reconocedores genericos tienden a confundir con simplificados.
-- Extraccion de datos de formularios y comprobantes de Taiwan: tras detectar los campos, el reconocedor convierte cada recorte en texto utilizable para sistemas contables.
-- Procesamiento de correspondencia administrativa: transcripcion de cartas y notificaciones oficiales en chino tradicional para su indexacion en bases de datos.
-- Archivado de prensa escrita: OCR de recortes de periodicos y revistas de Hong Kong y Taiwan para su busqueda full-text.
-- Pipelines de RAG sobre PDF escaneados: el modelo alimenta el reconocimiento de linea dentro de un pipeline de extraccion que despues indexa el texto para recuperacion aumentada.
-- Control de calidad de OCR generico: uso como reconocedor especializado para corregir o validar salidas de modelos orientados a simplificado en corpus tradicionales.
-- Integracion en aplicaciones moviles o de escritorio: al estar en ONNX, puede desplegarse en inferencia local sin Paddle, util en entornos con requisitos de privacidad.
+- Digitalización de documentos administrativos taiwaneses: el modelo convierte recortes de líneas de texto en chino tradicional en texto editable, adecuado para formularios, certificados y correspondencia por su especialización en esa variante.
+- Extracción de texto en archivística y bibliotecas: reconocimiento de libros y diarios antiguos en escritura tradicional, integrándolo en un pipeline PP-OCR para separar detección y reconocimiento.
+- Procesamiento de matrículas y cartelería en escenas naturales de Taiwán y Hong Kong: reconocimiento de rótulos y placas con caracteres tradicionales.
+- Automatización de facturas y recibos: extracción de campos de texto desde imágenes de comprobantes, combinando el reconocedor con un detector de líneas para ensamblar la salida.
+- Digitalización de expedientes judiciales y registrales: transcripción asistida de documentos con tipografía tradicional, con revisión humana posterior.
+- OCR embebido en aplicaciones de escritorio o móvil: al distribuirse en ONNX, puede integrarse en runtimes ligeros fuera de entornos con GPU, siempre que la licencia de acceso restringido lo permita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. No hay métricas de precisión (CER/WER), accuracy ni comparativas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repo pesa 0,1 GB, por lo que los pesos caben con holgura en cualquier GPU consumer y en CPU, pero no se documenta el consumo de memoria de inferencia.
-- GPU recomendadas: no disponible; por el tamano del artefacto es razonable esperar ejecucion en GPUs consumer (por ejemplo, series RTX) o incluso en CPU via ONNX Runtime, aunque no hay datos confirmados.
-- Cabe en GPU consumer: si, segun el tamano del repo (0,1 GB), aunque no se especifica el modelo exacto de GPU.
-- Opciones de despliegue: ONNX Runtime (formato publicado), PaddleOCR (por compatibilidad con el modelo base), y frameworks que carguen ONNX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible. El repositorio ocupa 0,2 GB en ONNX, por lo que el modelo es presumiblemente pequeño y apto para inferencia en CPU; no se confirma.
+- GPU recomendadas: no disponible. Por tamaño del artefacto, probablemente funcione en GPUs consumer (RTX 4090, RTX 3060, etc.) e incluso en CPU, pero no está documentado.
+- Cabe en GPU consumer: presumiblemente sí, dado el tamaño de 0,2 GB; no confirmado.
+- Opciones de despliegue: ONNX Runtime (formato nativo), y presumiblemente PaddleOCR / Paddle Inference por herencia del modelo base; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI (son modelos de lenguaje, no OCR).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma foco | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Chen-Chi-An/PP-OCRv6-TW30K-Rec | no disponible | no disponible (linea) | chino tradicional | all-rights-reserved-for-original-contributions | Gated en Hugging Face |
-| PaddlePaddle/PP-OCRv6_medium_rec | no disponible | no disponible (linea) | chino (base) | no disponible | Publico |
-| Otros reconocedores PaddleOCR (v3/v4) | no disponible | no disponible (linea) | chino simplificado principalmente | Apache 2.0 en la familia PaddleOCR (no confirmado para v6) | Publico |
+| Modelo | Tarea | Idiomas | Formato | Licencia | Contexto | Notas |
+|---|---|---|---|---|---|---|
+| PP-OCRv6-TW30K-Rec | OCR (reconocimiento) | zh (tradicional) | ONNX | other, all-rights-reserved, acceso gated | no aplica | Finetune de PP-OCRv6_medium_rec; 0,2 GB; repo con 0 descargas y 0 likes |
+| PaddlePaddle/PP-OCRv6_medium_rec | OCR (reconocimiento) | no disponible | no disponible | no disponible | no aplica | Modelo base del anterior |
+| Otras variantes PP-OCRv6 | OCR | mayoritariamente chino simplificado | varios | según variante | no aplica | Referencia de la familia; no se dispone de datos concretos en la información proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de comparativas cuantitativas ni de modelos alternativos concretos con datos verificables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el modelo es gated y requiere aceptar condiciones en Hugging Face; no es descargable libremente sin ese paso.
-- Licencia restrictiva: "all-rights-reserved-for-original-contributions" impide o limita el uso comercial y la redistribucion; revisar los terminos antes de integrarlo en produccion.
-- Sesgo de dominio: el finetune esta orientado a chino tradicional; su rendimiento en simplificado o en otros idiomas no esta documentado y podria degradarse.
-- Sin datos de evaluacion: no hay benchmarks publicados, por lo que no se puede estimar la tasa de acierto (CER/WER) frente al modelo base.
-- Riesgo de alucinacion: como modelo OCR, puede producir transcripciones plausibles pero erroneas en caracteres ambiguos o imagenes de baja calidad; no hay medida de ese riesgo.
-- No se documenta el conjunto de entrenamiento ni el preprocesado, lo que dificulta reproducir o auditar el ajuste.
-- El nombre TW30K sugiere un vocabulario de ~30.000 caracteres, pero no se confirma; caracteres fuera de ese rango pueden no reconocerse correctamente.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar el modelo.
+- Licencia "all-rights-reserved-for-original-contributions" con etiqueta `other`: la reutilización comercial no está garantizada y debe revisarse antes de usar en producción.
+- Repositorio con 0 descargas y 0 likes: sin evidencia pública de uso ni validación comunitaria.
+- Sin benchmarks publicados: no hay garantía cuantitativa de precisión (CER/WER) en dominios concretos.
+- Sin model card detallada: faltan arquitectura, número de parámetros, tamaño del dataset y procedimiento de entrenamiento.
+- Idioma limitado al chino; no se documenta soporte para otros idiomas ni para chino simplificado.
+- Riesgo de alucinación y errores de reconocimiento: como todo OCR, puede producir caracteres incorrectos, especialmente en imágenes borrosas, con baja resolución o tipografías atípicas; se recomienda validación humana.
+- Posibles sesgos derivados del corpus de entrenamiento (presumiblemente taiwanés por el sufijo "TW30K"), no evaluados.
+- No apto como modelo de lenguaje: no genera texto libre ni soporta chat, tool calling ni agentes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Chen-Chi-An/PP-OCRv6-TW30K-Rec
 - Modelo base: https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec
+- PaddleOCR (proyecto de referencia): no se proporciona enlace en la información disponible.

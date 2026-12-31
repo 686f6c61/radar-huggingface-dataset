@@ -2,109 +2,104 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B GSQ-UPMIX es una cuantización mixta en formato GGUF de 15,49 GB del modelo multimodal Muse Glimmer 1.5 30B, publicado por el usuario `islamsidratul`. No es un modelo nuevo, sino una reconstrucción a nivel de tensor: parte de la cuantización IQ3_S de ISTA-DASLab (tag GSQ-RCO) como suelo de precisión y sustituye 207 de los 731 tensores por versiones de mayor precisión procedentes de otras cuantizaciones publicadas del mismo modelo base, sin rebajar ninguno. El objetivo declarado es llenar por completo una tarjeta de 16 GB manteniendo un contexto de 256k, un draft model para decodificación especulativa y el codificador de visión fuera de la GPU.
+Muse Glimmer 1.5 30B GSQ-UPMIX es una cuantización en formato GGUF del modelo multimodal Muse Glimmer 1.5 30B (meta-models), orientada a ejecutar un modelo de aproximadamente 30.000 millones de parámetros con capacidad de visión y ventanas de contexto de hasta 1.048.576 tokens en una GPU de 16 GB de VRAM. La build emplea cuantización de precisión mixta GSQ (con imatrix y técnicas RCO) desarrollada por ISTA-DASLab sobre la que el autor, islamsidratul, sustituye 207 tensores por versiones de mayor precisión sin degradar ninguno, aprovechando el margen libre de la tarjeta.
 
-El paquete incluye tres ficheros: el modelo principal (3,86 bits por peso en GPU, con la tabla de tokens en BF16 en RAM), un drafter DFlash2 cuantizado a Q2_K-selQ4 de 0,97 GB y el `mmproj` de visión en Q8_0 de 2,06 GB que se ejecuta en RAM del sistema. El pipeline declarado es `image-text-to-text`, la licencia es Apache 2.0 y el autor reporta un pico medido de 15.736 MiB sobre 16.311 MiB disponibles con una prompt de 251.649 tokens.
+El repositorio incluye tres ficheros: el modelo principal en IQ3_S (15,49 GB), un drafter DFlash2 para decodificación especulativa (menos de 1 GB) y el codificador de visión mmproj en Q8_0 (2,06 GB). Con una caché KV cuantizada a 8 bits, el conjunto ocupa aproximadamente 12,79 GB en GPU y 2,69 GB en RAM, con un pico medido de 15.736 MiB de 16.311 MiB disponibles.
 
-Su relevancia es práctica: propone una configuración concreta de llama.cpp (caché KV en 8 bits, `-b 512 -ub 256`, `--no-mmproj-offload`, `-np 1`) que permite ejecutar un modelo de 27,85 mil millones de parámetros con ventana de 262.144 tokens en una GPU de 16 GB de gama de consumo, a cambio de que esa GPU quede dedicada y sin escritorio gráfico.
+Es relevante porque demuestra que un modelo multimodal de 30B con contexto de centenas de miles de tokens puede desplegarse en hardware de consumo (RTX 5060 Ti 16 GB) manteniendo velocidades de 55 tokens por segundo con decodificación especulativa, una combinación hasta ahora limitada a GPUs de centro de datos o a modelos mucho más pequeños.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base multimodal de tipo transformer; el README no detalla la arquitectura interna) |
-| Parámetros totales | 27.854.794.240 (según metadatos del Hub; el nombre comercial indica 30B) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens (256k) |
-| Tipos de cuantización | GGUF con precisión mixta por tensor (207 tensores elevados sobre IQ3_S; media de 3,86 bits/peso en GPU); drafter Q2_K-selQ4; mmproj Q8_0 |
-| Idiomas soportados | No disponibles en metadatos; el autor evalúa en bengalí, código y inglés, y etiqueta `bangla` |
+| Arquitectura | Transformer multimodal (texto + visión); detalles internos no disponibles |
+| Parametros totales | 27.854.794.240 (~27,9B según metadatos del Hub) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M); 256k recomendado para 16 GB |
+| Tipos de cuantizacion | GSQ-UPMIX IQ3_S (3,86 bits/peso en GPU); drafter Q2_K-selQ4; mmproj Q8_0; caché KV 8-bit (q8_0) o 4-bit |
+| Idiomas soportados | Inglés y bengalí (bangla) documentados en pruebas de velocidad; conjunto completo no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), más drafter GGUF y mmproj GGUF |
+| Formato de pesos | GGUF (llama.cpp, build b13550 o superior) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `meta-models/Muse-Glimmer-1.5-30B`, un modelo multimodal con pipeline `image-text-to-text`, es decir, con codificador de visión separado que se carga mediante un fichero `mmproj`. La información disponible no documenta la arquitectura interna (tipo de atención, número de capas, dimensiones) ni los datos de entrenamiento: no hay cifras de tokens, composición del dataset ni mención a RLHF o DPO en la model card proporcionada.
+El modelo base es Muse Glimmer 1.5 30B de meta-models, y esta build es una cuantización posterior (relación `quantized`). La model card no detalla la arquitectura interna (número de capas, configuración de atención, tipo de transformer o posibles componentes híbridos), ni los datos de entrenamiento del modelo original. Sí se documenta que el pipeline es `image-text-to-text`, con un codificador de visión separado en el fichero mmproj.
 
-La innovación técnica de esta publicación está en el proceso de cuantización, no en el entrenamiento. El autor construye el fichero copiando byte a byte cada tensor desde una de tres cuantizaciones publicadas del mismo modelo original (la IQ3_S de ISTA-DASLab GSQ-RCO como base, más fuentes de mayor precisión para los tensores elevados) y verifica los 731 tensores contra su origen. Los tensores se seleccionan mediante un método denominado GSQ-UPMIX, guiado por imatrix y con un criterio de mezcla por precisión orientado a minimizar la perplejidad en bengalí, código y inglés. No se recuantiza ni se reentrena ningún peso del modelo principal. El drafter DFlash2, por su parte, es un modelo de decodificación especulativa reducido por debajo de 1 GB con una selección de tensores en Q4.
+La innovación técnica de esta build reside en la cuantización. Se parte de la build GSQ-RCO IQ3_S de ISTA-DASLab, que usa imatrix y precisión mixta para asignar distintos niveles de cuantización a cada tensor. El autor reasigna 207 tensores a versiones de mayor precisión dentro del presupuesto de 16 GB, sin reducir ninguno, y añade un drafter DFlash2 de menos de 1 GB que habilita decodificación especulativa en llama.cpp (`--spec-type draft-dflash2`, hasta 7 tokens de borrador). El codificador de visión se mantiene sin cambios y se ejecuta en RAM del sistema (`--no-mmproj-offload`).
 
 ## Capacidades
 
-- Generación de texto conversacional (tag `conversational`, plantilla manejada con `--jinja`).
-- Comprensión de imagen y texto combinados (`image-text-to-text`), mediante el codificador de visión en Q8_0.
-- Ventana de contexto de 256k tokens en una sola ranura (`-np 1`), apta para documentos muy largos.
-- Decodificación especulativa con drafter DFlash2 (`--spec-type draft-dflash2`, hasta 7 tokens de borrador).
-- Multilingüe, con evaluación específica en bengalí, inglés y código TypeScript/JavaScript.
-- Inferencia en llama.cpp con caché KV cuantizada en 8 bits tanto para el modelo principal como para el drafter.
-- Soporte de visión sin ocupar VRAM: el `mmproj` se mantiene en RAM del sistema con `--no-mmproj-offload`.
-- No se documentan en la información disponible capacidades de tool calling, function calling, modo razonamiento ni audio.
+- Generación de texto conversacional en inglés y bengalí.
+- Comprensión de imagen y texto combinados (pipeline image-text-to-text) mediante el fichero mmproj.
+- Razonamiento y modo de pensamiento: la model card menciona el cómputo de tokens "thinking included" en sus pruebas.
+- Long-context: ventanas de hasta 1M de tokens, con 256k validado en pruebas reales (hasta 252k tokens de prompt).
+- Decodificación especulativa con DFlash2, especialmente eficaz en código y llamadas a herramientas.
+- Compatible con el servidor de llama.cpp con plantilla Jinja (`--jinja`), lo que habilita tool calling y formatos estructurados según la plantilla del modelo base.
+- Capacidad multimodal con el codificador de visión en RAM, sin ocupar VRAM.
+- Compatible con endpoints de Hugging Face (etiqueta `endpoints_compatible`).
 
 ## Casos de uso
 
-- Análisis de documentos extensos en una sola pasada: con 262.144 tokens de contexto y una única ranura, el modelo puede procesar libros completos, expedientes o bases de código enteras sin trocear, manteniendo el pico de memoria plano (el autor midió el mismo pico con una prompt de 251.649 tokens).
-- Asistencia sobre código con contexto de repositorio: el autor evalúa perplejidad en fuentes TypeScript/JavaScript (1,6034 con el modelo en GPU), lo que respalda su uso en tareas de autocompletado y explicación de código dentro de proyectos grandes.
-- Atención al cliente en bengalí y en inglés: el modelo se optimizó explícitamente para bengalí (perplejidad 3,3955 en texto de evaluación no visto), lo que lo hace adecuado para despliegues multilingües en esa lengua en hardware de consumo.
-- Procesamiento de capturas y documentos escaneados en equipos sin GPU dedicada a visión: al dejar el codificador de visión en RAM (`--no-mmproj-offload`), se puede extraer información de imágenes mientras toda la VRAM se reserva para el modelo de lenguaje.
-- Despliegue en estaciones de trabajo o servidores con una única RTX de 16 GB (por ejemplo, una 4080 o 4060 Ti de 16 GB) que deban servir una API local compatible con llama-server en modo headless.
-- Generación acelerada con decodificación especulativa: el drafter de menos de 1 GB permite reducir la latencia de generación en intercambios conversacionales, manteniendo el total dentro de los 16 GB.
-- Evaluación e investigación en cuantización: es un caso de estudio reproducible sobre cómo asignar presupuesto de bits por tensor con criterios de perplejidad multilingüe frente a cuantizaciones uniformes.
+- Asistente local de programación con contexto de repositorio completo: con 256k tokens de ventana y 69 t/s en código con drafter, el modelo puede mantener en contexto múltiples ficheros y editar código dentro de un bucle de tool calling.
+- Análisis de documentos extensos (informes, contratos, expedientes): la ventana de 256k permite procesar decenas de miles de palabras en un solo prompt a velocidades de lectura superiores a 700 t/s, sin recuperación fragmentada.
+- Procesamiento de imagen con texto en local: clasificación de capturas, extracción de información de formularios o descripción de diagramas usando el mmproj, útil cuando no se puede enviar contenido a la nube.
+- Agentes conversacionales multi-turno para atención al cliente: la ventana larga y el soporte de llamadas a herramientas permiten mantener historiales extensos y consultar APIs externas.
+- Asistencia en lengua bengalí: es uno de los pocos modelos cuantizados con soporte documentado de bengalí a 48 t/s, útil para aplicaciones en regiones donde es idioma principal.
+- Evaluación e investigación de cuantización: el repositorio publica presupuestos de memoria, curvas de perplejidad y ajustes de llama.cpp reproducibles, útil para estudiar precisión mixta y decodificación especulativa en hardware de consumo.
+- Generación acelerada de respuestas en entornos headless: con la GPU dedicada por completo al modelo (sin escritorio), se mantiene un pico estable de 15,7 GB incluso con prompts de 252k tokens.
 
 ## Benchmarks y rendimiento
 
-El autor publica dos tablas de perplejidad (menor es mejor), medidas con `llama-perplexity` de llama.cpp v1.2.0. La primera tabla usa texto que no intervino en la selección de tensores (contexto de 16k, 4 fragmentos, caché KV de 16 bits):
+La model card incluye datos de velocidad y perplejidad, pero no benchmarks estandarizados (MMLU, HumanEval, GSM8K) completos en la información disponible. Los datos medidos son:
 
-| Modelo | VRAM en GPU | Bengalí | Código | Inglés |
-|---|---:|---:|---:|---:|
-| AtomicChat IQ3_S | 11,93 GB | 3,5012 | 1,6138 | 5,2479 |
-| **GSQ-UPMIX (este)** | **12,79 GB** | **3,3955** | **1,6034** | **5,1317** |
-| Unsloth UD-IQ4_XS | 14,95 GB | 3,3759 | 1,5999 | 5,0972 |
+| Metrica | Valor |
+|---|---|
+| Velocidad media de respuesta (RTX 5060 Ti 16 GB, 256k, caché 8-bit) | 55 t/s con drafter, 30 t/s sin drafter |
+| Velocidad en código / inglés / bengalí con drafter | 69 / 56 / 48 t/s |
+| Velocidad media en el conjunto de pruebas (462.000 tokens generados) | 75 t/s |
+| Velocidad de lectura con prompt de 14k / 48k / 252k tokens | 1.085 / 1.018 / 712 t/s |
+| Pico de VRAM medido a 256k | 15.736 de 16.311 MiB |
+| Tamaño de caché KV | 1,7 GiB (8-bit) / 0,9 GiB (4-bit) a 256k; 6,9 GiB / 3,7 GiB a 1M |
 
-La segunda tabla compara frente a la base GSQ-RCO IQ3_S y UD-IQ4_XS, cada uno con la caché KV con la que operaría (contexto de 4k, 16 fragmentos); es el texto empleado para elegir los tensores, por lo que favorece ligeramente a este build:
-
-| Modelo | Caché KV | Bengalí | Código | Inglés |
-|---|---|---:|---:|---:|
-| ISTA GSQ-RCO IQ3_S (base) | 16 bits | 4,0410 | 1,7501 | 6,2698 |
-| **GSQ-UPMIX (este)** | 8 bits | **3,8677** (−4,3%) | **1,7231** (−1,5%) | **6,1185** (−2,4%) |
-| Unsloth UD-IQ4_XS | 4 bits | 3,8824 (−3,9%) | 1,7238 (−1,5%) | 6,1016 (−2,7%) |
-
-Advertencias metodológicas del propio autor: los corpus de bengalí y código son privados y no reproducibles; las muestras son pequeñas y diferencias de unas décimas de porcentaje deben tratarse como empate. No se publican resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La model card menciona una tabla de perplejidad comparativa (bengalí, código, inglés) cuya parte visible en la información proporcionada queda truncada y no permite reproducir cifras concretas. No se han publicado resultados de benchmarks estandarizados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el modelo principal ocupa 12,79 GB en GPU (3,86 bits/peso); el drafter DFlash2 ocupa aproximadamente 0,97 GB y, con caché KV en 8 bits para ambos, el pico medido es de 15.736 de 16.311 MiB a 256k de contexto.
-- RAM del sistema: 2,69 GB de la tabla de tokens BF16 más 2,06 GB del `mmproj` de visión, en total unos 4,75 GB, además del sistema operativo.
-- GPU objetivo: tarjeta de 16 GB (clase RTX 4080, RTX 4060 Ti 16 GB, RTX 5080, o GPUs de datacenter con 16 GB o más como A4000). Con 24 GB (RTX 4090, A5000) se puede dejar margen para escritorio y bajar la cuantización de la caché.
-- Condición de uso: la tarjeta debe quedar libre de escritorio gráfico; el autor indica conectar el monitor a la gráfica integrada o a una segunda GPU, o ejecutar en modo headless, y desactivar la aceleración por hardware del navegador.
-- Ajustes para encajar si no cabe: `-ctk q8_0 -ctv q4_0` libera unos 0,4 GB; `-ctk q4_0 -ctv q4_0`, unos 0,9 GB; `-c 131072` con caché de 8 bits, unos 0,9 GB; omitir el drafter libera 1 GB o más a costa de velocidad.
-- Despliegue: llama.cpp build b13550 o superior (necesaria para el fichero de visión) mediante `llama-server`; no se mencionan otras opciones de despliegue (vLLM, TGI, Ollama) en la información disponible.
-- Rendimiento: no se publican cifras de latencia ni de throughput; el autor solo indica que `-b 512 -ub 256` fue aproximadamente igual de rápido que con lotes mayores, y que el drafter acelera las respuestas.
+- VRAM: 12,79 GB en GPU para el modelo IQ3_S más 1 GB para el drafter; 2,69 GB en RAM para la tabla de tokens y 2,06 GB en RAM para el mmproj. Con caché KV 8-bit a 256k el pico total medido es de 15.736 MiB.
+- GPU recomendada: RTX 5060 Ti 16 GB es la tarjeta sobre la que se han publicado las mediciones. Cualquier GPU de 16 GB o más (RTX 4080, RTX 5080, RTX 4090, A100, H100) puede ejecutarlo; con más VRAM se puede ampliar el contexto hasta 1M o usar caché KV de 16 bits.
+- GPU de consumo: cabe en una tarjeta de 16 GB, siempre que esté dedicada al modelo (sin monitor ni aceleración por hardware en otras aplicaciones). En tarjetas de 8-12 GB no cabe esta build con contexto largo.
+- Ajustes si no cabe: caché KV q8_0/q4_0 ahorra 0,4 GB; q4_0 en ambos ahorra 0,9 GB; reducir contexto a 131.072 ahorra 0,9 GB; omitir el drafter ahorra 1 GB o más.
+- Despliegue: llama.cpp (build b13550 o posterior), con `llama-server` y los parámetros publicados; no se documenta compatibilidad verificada con vLLM, TGI u Ollama.
+- Latencia y throughput: 55 t/s medios con decodificación especulativa; 75 t/s medios en el conjunto de pruebas agregado; lectura de prompts largos entre 712 y 1.085 t/s según longitud.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | VRAM en GPU | Perplejidad bengalí / código / inglés (16k) | Licencia |
-|---|---|---:|---|---:|---:|---|
-| **GSQ-UPMIX (este)** | GGUF mixto GGUF (207 tensores elevados) | 27,85 MM | 262.144 | 12,79 GB | 3,3955 / 1,6034 / 5,1317 | Apache 2.0 |
-| ISTA-DASLab GSQ-RCO IQ3_S | GGUF IQ3_S | mismo base | mismo base | 10,74 GB | no disponible en la tabla de 16k; 4,0410 / 1,7501 / 6,2698 en la de 4k con KV 16 bits | Apache 2.0 |
-| AtomicChat IQ3_S | GGUF IQ3_S | mismo base | mismo base | 11,93 GB | 3,5012 / 1,6138 / 5,2479 | no disponible |
-| Unsloth UD-IQ4_XS | GGUF IQ4_XS dinámico | mismo base | mismo base | 14,95 GB | 3,3759 / 1,5999 / 5,0972 | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento conocido | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse Glimmer 1.5 30B GSQ-UPMIX (esta build) | ~27,9B | 1M (256k en 16 GB) | 55 t/s medios en RTX 5060 Ti 16 GB; perplejidad propia publicada | Apache 2.0 | GGUF en Hugging Face |
+| Muse Glimmer 1.5 30B GSQ-RCO IQ3_S (ISTA-DASLab) | ~27,9B | 1M (según modelo base) | Base de esta build; menor precisión en 207 tensores | Apache 2.0 | GGUF en Hugging Face |
+| Muse Glimmer 1.5 30B (modelo base, meta-models) | ~27,9B | 1M | BF16; requiere mucha más VRAM que esta build | Apache 2.0 | Pesos originales en Hugging Face |
 
-Todos los comparables son cuantizaciones del mismo modelo base `meta-models/Muse-Glimmer-1.5-30B`, por lo que no hay diferencias de arquitectura ni de entrenamiento. El autor sitúa este build a un 0,7% de la perplejidad de UD-IQ4_XS usando 2,2 GB menos de VRAM, lo que deja espacio para el drafter y la caché de 256k.
+No se dispone en la información proporcionada de comparativas con otros modelos de tamaño o tarea similares (por ejemplo, otros modelos multimodales de ~30B en GGUF).
 
 ## Limitaciones y advertencias
 
-- Los datos de evaluación propios usan corpus privados de bengalí y código, no reproducibles, y muestras pequeñas; diferencias de décimas de porcentaje no son concluyentes.
-- La tabla de comparación frente a la base GSQ-RCO se midió sobre el mismo texto usado para elegir los tensores, así que está sesgada a favor de este build.
-- La ficha del Hub no declara idiomas soportados; la evaluación solo cubre bengalí, inglés y código, y no hay datos sobre español ni sobre otros idiomas.
-- No hay información sobre sesgos, alineamiento, RLHF ni riesgos de alucinación en la información disponible.
-- El despliegue exige dedicar por completo la GPU de 16 GB, sin escritorio gráfico ni aceleración hardware del navegador; si el sistema no es headless, el modelo no cabrá en los ajustes por defecto.
-- Se requiere llama.cpp build b13550 o superior; versiones anteriores no cargarán correctamente el fichero de visión.
-- La decodificación especulativa depende de un drafter cuantizado a Q2_K con selección selectiva de tensores; no se documenta su tasa de aceptación ni la ganancia real de velocidad.
-- El hilo tiene 0 descargas y 0 likes en el momento de la captura, y el README está truncado en la sección de fuentes de tensores, por lo que falta parte de la metodología.
-- Aunque la licencia declarada es Apache 2.0, conviene verificar la del modelo base y la de las cuantizaciones de origen antes de un uso comercial.
+- Esta build está dimensionada para dedicar toda la GPU de 16 GB al modelo: con un escritorio gráfico o aplicaciones con aceleración por hardware activa no cabe a 256k de contexto; el autor recomienda GPU integrada, segunda GPU o modo headless.
+- El pico de memoria se mantuvo estable hasta 252k tokens, pero el contexto de 1M no se ha probado empíricamente en esta build; los valores de 512k y 1M proceden de cálculos de la caché.
+- La cuantización IQ3_S a 3,86 bits por peso introduce pérdida de precisión frente al modelo BF16; la model card publica perplejidades comparativas, pero no benchmarks de tareas que permitan cuantificar esa pérdida.
+- El drafter de decodificación especulativa puede generar borradores incorrectos; su efecto en precisión final no se cuantifica en la documentación disponible.
+- Idiomas documentados: inglés y bengalí. No hay información sobre el conjunto completo de idiomas del modelo base.
+- Los detalles de entrenamiento (datos, alineamiento, RLHF/DPO) no están documentados en la información proporcionada, por lo que no se pueden evaluar sesgos ni alucinaciones específicos.
+- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las obligaciones de atribución del modelo base y de la build de cuantización de terceros.
+- Requiere llama.cpp build b13550 o superior para el fichero de visión; versiones anteriores pueden no cargar el mmproj.
+- El fichero mmproj no aparece en el panel de compatibilidad de hardware de Hugging Face y debe descargarse manualmente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/islamsidratul/Muse-Glimmer-1.5-30B-GSQ-UPMIX-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Cuantización de referencia ISTA-DASLab GSQ-RCO: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
-- arXiv referenciado en las etiquetas (2604.18556): https://arxiv.org/abs/2604.18556
-- arXiv referenciado en las etiquetas (2605.00649): https://arxiv.org/abs/2605.00649
+- Build GSQ-RCO original: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+- Fichero del modelo: https://huggingface.co/islamsidratul/Muse-Glimmer-1.5-30B-GSQ-UPMIX-GGUF/resolve/main/Muse-Glimmer-1.5-30B-GSQ-UPMIX-IQ3_S.gguf
+- Drafter DFlash2: https://huggingface.co/islamsidratul/Muse-Glimmer-1.5-30B-GSQ-UPMIX-GGUF/resolve/main/dflash-Muse-Glimmer-1.5-30B-Q2_K-selQ4.gguf
+- Codificador de visión: https://huggingface.co/islamsidratul/Muse-Glimmer-1.5-30B-GSQ-UPMIX-GGUF/resolve/main/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf
+- Papers referenciados en los tags: arXiv:2604.18556 y arXiv:2605.00649

@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "charlesv11/dross",
+  "slug": "charlesv11-dross",
+  "author": "charlesv11",
+  "url": "https://huggingface.co/charlesv11/dross",
+  "created_at": "2026-12-28T02:47:08.000Z",
+  "updated_at": "2026-12-31T01:21:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "spam-detection",
+    "engagement-bait",
+    "social-media",
+    "browser",
+    "webassembly",
+    "en",
+    "base_model:BAAI/bge-small-en-v1.5",
+    "base_model:finetune:BAAI/bge-small-en-v1.5",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 27015937,
+  "parameters_human": "27.0M",
+  "storage_bytes": 1822017078,
+  "storage_human": "1.8 GB",
+  "context_length": null,
+  "base_model": "BAAI/bge-small-en-v1.5",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Does this X post read like slop?",
+      "dataset": "823 unseen public X posts from 2026, weighted",
+      "metric": "Slop marked (Balanced)",
+      "value": 0.857
+    },
+    {
+      "task": "Does this X post read like slop?",
+      "dataset": "823 unseen public X posts from 2026, weighted",
+      "metric": "Fine posts marked (Balanced)",
+      "value": 0.113
+    },
+    {
+      "task": "Does this X post read like slop?",
+      "dataset": "823 unseen public X posts from 2026, weighted",
+      "metric": null,
+      "value": 0.926
+    }
+  ],
+  "sources": []
+}

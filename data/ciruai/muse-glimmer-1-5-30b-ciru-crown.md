@@ -2,115 +2,125 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B · Ciru CROWN es una redistribución cuantizada y multimodal del modelo base `meta-models/Muse-Glimmer-1.5-30B`, junto con su variante asistente `meta-models/Muse-Glimmer-1.5-30B-assistant`, publicada por el usuario `ciruai` bajo licencia Apache 2.0. El repo empaqueta el modelo para su ejecución en hardware AMD Strix Halo (`gfx1151`, Ryzen AI Max+ 395 / Radeon 8060S) mediante un motor propio en C++20/HIP denominado `muse15-halo` v2.2.
+Muse Glimmer 1.5 30B · Ciru CROWN es una cuantización de muy alta fidelidad del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B` (y su variante assistant), publicada por el usuario ciruai. El modelo base es un VLM de 30.000 millones de parámetros con arquitectura transformer densa de 52 capas, ventana de contexto nativa de 1M de tokens y un codificador de visión de 50 capas. CROWN aplica cuantización de 7,25 bits por peso (`G7U_Fscale`, con rotación Hadamard `H_256` y calibración Col-GPTQ/LDLQ sobre 183.000 tokens de múltiples dominios) manteniendo embeddings en BF16 exacto y el codificador de visión íntegro en BF16 (3,58 GiB).
 
-La parte de texto mantiene la arquitectura densa de 52 capas del modelo base (`H=6656`, `I=19968`, 32 cabezas de consulta y 2 de clave/valor), pero las 52 capas y el `lm_head` se han cuantizado en formato `G7U_Fscale` de 7,25 bits con rotación Hadamard `H_256` y calibración Col-GPTQ/LDLQ sobre 183.000 tokens. Los embeddings se conservan en BF16 exacto, el codificador de visión de 50 capas se mantiene en BF16 (3,58 GiB) y la caché KV es F16 paginada con soporte de hasta 1M de contexto nativo.
+La release está optimizada específicamente para AMD Strix Halo (`gfx1151`, Ryzen AI Max+ 395 / Radeon 8060S) mediante un motor propio en C++20/HIP llamado `muse15-halo` v2.3, que incluye decodificación especulativa DFlash-2 con emparejamiento Coupled Gumbel-Max y caché KV paginada en F16 de hasta 1M de tokens. El autor reporta 0,0040 de KL y 99,01 % de Top-1 frente a BF16, con 30,55 tok/s en modo greedy y 548 tok/s de prefill a 4K en un nodo único de 128 GB.
 
-La relevancia de esta release radica en su perfil de compromiso entre fidelidad y rendimiento: según los datos del autor, logra 0,0040 de divergencia KL y un 99,01% de Top-1 frente a BF16 en ocho dominios, mientras alcanza 30,55 tok/s en decodificación voraz con decodificación especulativa DFlash-2 y 548 tok/s de prefill a 4K sobre una única máquina Strix Halo de 128 GB.
+Es relevante porque demuestra que un VLM de 30B con contexto de 1M puede ejecutarse íntegramente en memoria unificada de APU AMD con pérdida de precisión casi despreciable, ofreciendo una alternativa local a despliegues en GPU NVIDIA. La licencia es Apache 2.0 y el repositorio ocupa 33 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (texto + visión), 52 capas, `H=6656`, `I=19968`, 32Q/2KV |
-| Parametros totales | 30B (según nombre del modelo; desglose exacto no disponible) |
-| Parametros activos | No aplica (arquitectura densa) |
-| Longitud de contexto | Hasta 1M tokens nativo (caché KV F16 paginada) |
-| Tipos de cuantizacion | `G7U_Fscale` a 7,25 bpw con rotación Hadamard `H_256`; calibración Col-GPTQ/LDLQ sobre 183K tokens; embeddings y codificador de visión en BF16 |
+| Arquitectura | Transformer denso multimodal (texto + visión); 52 capas de texto + codificador de visión de 50 capas |
+| Parametros totales | 30.000 millones (modelo base Muse-Glimmer-1.5-30B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1M tokens nativos (caché KV paginada en F16) |
+| Tipos de cuantizacion | 7,25 bpw `G7U_Fscale` con rotación Hadamard `H_256` y Wave32-SoA (pesos del LLM y `lm_head`); embeddings BF16 exactos; codificador de visión BF16; caché KV F16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos cuantizados propios (`G7U_Fscale`) para el motor `muse15-halo`; repo de 33,0 GB; GGUF no disponible en este repo |
+| Formato de pesos | Pesos propios del motor `muse15-halo` (C++20/HIP); el repo ocupa 33,0 GB; no se indica GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de texto densa de 52 capas de `Muse-Glimmer-1.5-30B`, con dimensión de modelo 6656, dimensión intermedia 19968 y configuración de atención 32Q/2KV (GQA con 32 cabezas de consulta y 2 de clave/valor). La cuantización aplicada en esta release es un esquema propio de 7,25 bits por peso (`G7U_Fscale`) con rotación ortogonal Hadamard de tamaño 256 antes de cuantizar, lo que reduce el error de redondeo. La calibración combinada de GPTQ en columnas y LDLQ emplea 183.000 tokens de varios dominios. El codificador de visión, de 50 capas, permanece en BF16 sin pérdida y se carga de forma diferida (lazy load), ocupando 3,58 GiB.
+El modelo base es un transformer denso de 52 capas con `lm_head` y un codificador de visión de 50 capas. CROWN no re-entrena el modelo: es una cuantización post-entrenamiento de `Muse-Glimmer-1.5-30B` y `Muse-Glimmer-1.5-30B-assistant`. Cada una de las 52 capas y el `lm_head` se almacenan en 7,25 bits por peso con formato `G7U_Fscale`, aplicando rotación Hadamard `H_256` y disposición Wave32-SoA para aprovechar las unidades de matriz del `gfx1151`. La calibración combina Col-GPTQ y LDLQ de rango completo sobre 183.000 tokens de múltiples dominios. Los embeddings se conservan en BF16 exacto y el codificador de visión, de 3,58 GiB, se carga de forma perezosa en BF16 sin cuantizar.
 
-Junto al modelo se distribuye un borrador especulativo DFlash-2 basado en Coupled Gumbel-Max, descrito como sin pérdida (0-ULP) y capturado de extremo a extremo en `hipGraph`. No se dispone de información sobre el procedimiento de entrenamiento del modelo base (número total de tokens, composición del dataset, fases de RLHF/DPO ni ajuste de instrucciones), más allá de que existe una variante `assistant` publicada por el autor original.
+La innovación principal está en el motor de inferencia: `muse15-halo` v2.3 compila 65 kernels GPU con 0 spills y 0 scratch, y añade decodificación especulativa DFlash-2 con un drafter Coupled Gumbel-Max de 0 ULP de pérdida, capturado de extremo a extremo en `hipGraph`. Según el autor, esto multiplica por 3,38 el rendimiento de autoregresión simple en modo greedy (hasta 39,65 tok/s en generación de HTML/JS/GLSL y 68,7 tok/s en matemáticas). La versión 2.3 corrige además dos fallos de la 2.2: la lectura imprecisa de prompts por encima de 4.096 tokens y un tokenizado incorrecto cuando faltaba `libpcre2-8`, que rompía las llamadas a herramientas. No se dispone de información sobre el dataset de entrenamiento original, tokens vistos ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en pipeline `image-text-to-text`.
-- Comprensión de imágenes mediante el codificador de visión de 50 capas en BF16.
-- Procesamiento de contexto largo de hasta 1M tokens nativo (validado por el autor con prueba passkey needle hasta 131K, 9/9 aciertos).
-- Decodificación especulativa integrada DFlash-2 con Coupled Gumbel-Max, con ganancias declaradas de 3,38× (voraz) y 3,24× (muestreo) sobre autorregresión simple `B=1`.
-- Generación de código (el autor reporta 163/164 en HumanEvalSweep con `c=16`, primera muestra).
-- Planificación de llamadas a herramientas (`tool_plan` aparece como dominio evaluado).
-- Razonamiento matemático (dominio `math` evaluado, 68,7 tok/s voraz).
-- Ejecución por lotes (`B=16`, 136,5 tok/s agregados).
-- No se documentan capacidades de audio, ni modo de razonamiento extendido con etiquetas think, ni soporte de function calling en sentido estricto más allá de la etiqueta de dominio `tool_plan`.
+- Generación de texto y razonamiento conversacional multiturno con contexto de hasta 1M de tokens.
+- Comprensión de imágenes y texto combinados (pipeline `image-text-to-text`): descripción de imágenes, preguntas visuales y conversación sobre imágenes.
+- Llamadas a herramientas (tool calling / function calling), según el propio autor, que menciona que el tokenizado correcto es necesario para no romperlas.
+- Razonamiento de varios pasos orientado a agentes.
+- Generación de código: HTML, JavaScript y GLSL, con rendimiento especulativo destacado por el autor.
+- Razonamiento matemático: el autor reporta 68,7 tok/s en tareas de matemáticas y resultados de HumanEval, sin detallar la puntuación.
+- Modo de razonamiento extendido no confirmado explícitamente; la model card no describe etiquetas think.
+- Capacidades multilingües: no disponibles.
+- Visión y audio: visión sí; audio no disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos con APU AMD Strix Halo: el paquete está optimizado específicamente para `gfx1151` con el motor `muse15-halo`, por lo que desplegar este modelo en una Ryzen AI Max+ 395 con 128 GB de memoria unificada evita la dependencia de GPUs NVIDIA dedicadas.
-- Análisis de documentos largos con imágenes: la combinación de 1M de contexto y codificador de visión permite procesar informes extensos acompañados de figuras o capturas sin trocear el contenido.
-- Generación de código en flujo interactivo: la combinación de 30,55 tok/s voraz y un 99,4% en HumanEvalSweep lo hace viable para autocompletado y refactorización en entornos locales con baja latencia.
-- Agentes con planificación de herramientas: el dominio `tool_plan` está evaluado de forma específica (28,1 tok/s voraz), lo que sugiere un uso orientado a orquestación de pasos y llamadas a API.
-- Evaluación y benchmarking de cuantizaciones: la publicación incluye métricas de KL, Top-1 y PPL frente a BF16 en ocho dominios, lo que convierte este repo en una referencia reproducible para comparar esquemas de cuantización de 4 y 7 bits.
-- Servicio de chat por lotes en un solo nodo: 136,5 tok/s agregados con `B=16` permiten atender varios usuarios concurrentes en una única máquina de gama APU.
-- Investigación sobre decodificación especulativa: al incluir un borrador DFlash-2 con métricas por dominio y tasas de aceptación (`tok/rd`), es útil para estudiar el equilibrio entre velocidad, temperatura de muestreo y calidad.
+- Atención al cliente multimodal: un asistente que recibe capturas de pantalla o fotos del producto junto con texto y responde en conversaciones largas, aprovechando la ventana de 1M tokens para mantener el historial completo sin truncar.
+- Análisis de documentos extensos con imágenes: extracción y resumen de informes de cientos de páginas que incluyen gráficos, gracias a la caché KV de hasta 1M y al codificador visual en BF16.
+- Generación de código front-end y shaders: el autor reporta hasta 39,65 tok/s en HTML, JS y GLSL, lo que permite usarlo como asistente interactivo de desarrollo en un equipo con APU AMD Strix Halo.
+- Agentes con uso de herramientas: integración en pipelines con function calling para consultar APIs, ejecutar comandos y encadenar pasos; requiere compilar con `libpcre2-8` para que el tokenizado no rompa las llamadas.
+- Servidor local para equipos pequeños: el motor v2.3 soporta varios usuarios simultáneos con decodificación especulativa; con 8 usuarios reporta 67,5 tok/s agregados y 10,0 tok/s por usuario, adecuado para un equipo de desarrollo.
+- Tutoría matemática y técnica: el rendimiento especulativo en matemáticas (68,7 tok/s reportados) favorece la interacción en tiempo real con explicaciones paso a paso.
+- Automatización de QA visual: análisis automático de rendimientos de interfaz a partir de capturas y generación de informes, ejecutado localmente sin enviar datos a terceros.
+- Prototipado de investigación en cuantización: el repositorio incluye los benchmarks, sumas SHA-256 y el motor, útil para reproducir y comparar esquemas de cuantización de 7 bits frente a BF16.
 
 ## Benchmarks y rendimiento
 
-Los resultados provienen únicamente de las mediciones publicadas por el autor en la model card, ejecutadas sobre un único nodo Strix Halo de 128 GB con `muse15-halo` v2.2. No hay datos publicados de benchmarks estándar tipo MMLU, GSM8K o HumanEval completos más allá del HumanEvalSweep reportado.
+Los datos publicados por el autor provienen de un nodo único de 128 GB AMD Strix Halo (`gfx1151`) con `muse15-halo` v2.2/v2.3. Las métricas de calidad, needle y HumanEval son de la v2.2; el autor indica que el texto KL más largo es de 2.560 tokens, por lo que el fallo de prompts largos de la 2.2 no afecta esas cifras.
 
-| Metrica (vs BF16 o vs alternativas) | Ciru CROWN (este repo) | Ciru MASTERCLASS | llama.cpp ROCm 17 GB (4-bit GGUF) |
-|---|---|---|---|
-| Peso en disco / GPU | 27,16 / 27,80 GiB | 17,87 / 18,51 GiB | no disponible |
-| Divergencia KL (8 dominios, 1216 filas) | 0,004026 (mediana 0,000091) | 0,048371 (W4A8) / 0,125946 (W4A4) | no disponible |
-| Top-1 (8 dominios) | 99,01% (+0,06% PPL) | 92,35% (W4A8) / 86,76% (W4A4) | no disponible |
-| DFlash-2 T=0 voraz (4 dominios) | 30,55 tok/s (3,95 tok/rd, 3,38× AR) | 44,58 tok/s (3,98 tok/rd) | no comparable |
-| DFlash-2 T=1 muestreo | 29,27 tok/s (3,83 tok/rd) | 39,89 tok/s (3,62 tok/rd) | no comparable |
-| Prefill 4K sin caché (PP4096) | 548,0 tok/s | 552,0 (W4A8) / 792,9 (W4A4) | 417,2 tok/s |
-| Decodificación `B=1` plana | 110,8 ms (9,02 t/s) | 74,0 ms (13,51 t/s) | no disponible |
-| Decodificación `B=16` | 136,5 tok/s agregados | 199,1 tok/s agregados | no disponible |
-| HumanEvalSweep (c=16, primera muestra) | 163/164 (99,4%) | 163/164 (W4A8) / 164/164 (W4A4) | no disponible |
-| Passkey Needle (8K/32K/131K) | 9/9 (100%) | 9/9 (100%) | no disponible |
-
-| Dominio (DFlash-2, 160 tok/prompt) | T=0 voraz (tok/rd · tok/s) | T=1 muestreo (tok/rd · tok/s) |
+| Metrica | Ciru CROWN | Ciru MASTERCLASS |
 |---|---|---|
-| `code` | 2,76 · 21,3 | 2,86 · 21,8 |
-| `math` | 8,89 · 68,7 | 6,67 · 50,9 |
-| `tool_plan` | 3,64 · 28,1 | 3,64 · 27,8 |
-| `prose` | 3,81 · 29,5 | 3,72 · 28,4 |
+| Peso LLM + DFlash-2 en disco / GPU | 27,16 / 27,80 GiB | 17,87 / 18,51 GiB |
+| Codificador de visión | 50L BF16 (3,58 GiB) | 50L BF16 (3,58 GiB) |
+| Códec de pesos | `G7U_Fscale` (7,25 bpw) | `IU4_G256` + `G6U` spine |
+| KL a 8 dominios frente a BF16 | 0,004026 | No disponible |
+| Top-1 frente a BF16 | 99,01 % | No disponible |
+| Incremento de PPL | +0,06 % | No disponible |
+| Tok/s greedy (T=0) | 30,55 | No disponible |
+| Tok/s muestreo (T=1,0) | 29,27 | No disponible |
+| Prefill 4K | 548 tok/s (1,31x frente a llama.cpp ROCm 17GB) | No disponible |
+| Throughput agregado B=16 | 136,5 tok/s | No disponible |
+
+Rendimiento multiusuario del servidor v2.3 con DFlash-2 activado (respuestas de 160 tokens, T=1,0, top_p 0,95, top_k 64):
+
+| Usuarios simultaneos | CROWN total | CROWN por usuario | MASTERCLASS total | MASTERCLASS por usuario |
+|---:|---:|---:|---:|---:|
+| 1 | 28,1 tok/s | 31,1 tok/s | 39,1 tok/s | 39,5 tok/s |
+| 2 | 34,3 tok/s | 29,0 tok/s | 54,1 tok/s | 42,4 tok/s |
+| 4 | 59,1 tok/s | 19,3 tok/s | 87,6 tok/s | 26,8 tok/s |
+| 8 | 67,5 tok/s | 10,0 tok/s | 95,2 tok/s | 13,2 tok/s |
+| 16 | 108,3 tok/s | 8,5 tok/s | 161,9 tok/s | 12,2 tok/s |
+
+No se han publicado puntuaciones comparables de MMLU, GSM8K o HumanEval más allá de la referencia a las "receipts" de HumanEval en el repositorio. No se dispone de benchmarks frente a modelos de otros proveedores.
 
 ## Requisitos de hardware
 
-- VRAM/unificada estimada: 27,16 GiB en disco y 27,80 GiB cargados en GPU para texto y borrador DFlash-2; más 3,58 GiB en carga diferida para el codificador de visión en BF16. Total práctico de alrededor de 31,4 GiB durante inferencia multimodal.
-- GPU probada: AMD Strix Halo (`gfx1151`, Ryzen AI Max+ 395 / Radeon 8060S) con 128 GB de memoria unificada, en los nodos de referencia «Sozo» y «Ciru».
-- Cabe en GPU de consumo: sí, en APUs Strix Halo con 64 GB o más de memoria unificada. No hay datos sobre ejecución en RTX 4090 (24 GB) porque el total supera esa cifra; la variante Ciru MASTERCLASS (18,51 GiB) sí encajaría.
-- Opciones de despliegue: el flujo oficial es el motor propio `muse15-halo` v2.2 en C++20/HIP sobre ROCm/HIP; `llama.cpp` ROCm se usa en la publicación únicamente como línea base con un GGUF del modelo anterior, no con este paquete `G7U_Fscale`. No se documenta soporte de vLLM, TGI ni Ollama.
-- Latencia y throughput estimados: con `B=1` plano, 111,0 ms por token y 217 GB/s de ancho de banda efectivo (94,3% del techo del kernel); con DFlash-2, 30,55 tok/s voraz en cuatro dominios y hasta 68,7 tok/s en matemáticas; prefill a 4K de 548 tok/s; por lotes `B=16`, 136,5 tok/s agregados.
+- VRAM/GPU: los pesos del LLM y DFlash-2 ocupan 27,80 GiB en GPU (27,16 GiB en disco); el codificador de visión añade 3,58 GiB de carga perezosa. Con caché de prefijo por defecto se reservan unos 20 GiB adicionales a contexto de 131K, reducibles a unos 10 GiB con `--kv-tokens 131072 --prefix-snapshots 8`.
+- Hardware objetivo: APU AMD Strix Halo (`gfx1151`, Ryzen AI Max+ 395 / Radeon 8060S) en configuración de 128 GB de memoria unificada. El motor usa kernels HIP/ROCm específicos para esta arquitectura, por lo que no es portable a GPU NVIDIA sin adaptación.
+- GPU consideradas: el autor solo documenta resultados en Strix Halo; no hay datos para A100, H100 ni RTX 4090. Por el tamaño de pesos, una GPU con al menos 32 GB sería el mínimo teórico, pero no está validado.
+- Consumer GPU: no cabe en GPUs de consumo NVIDIA habituales (8-16 GB) sin una cuantización agresiva adicional que este repositorio no ofrece.
+- Despliegue: motor propio `muse15-halo` v2.3 compilado con `build.py`, dependiente de ROCm/HIP y `libpcre2-8`. No se distribuye GGUF ni instrucciones para vLLM, Ollama o TGI.
+- Rendimiento: 30,55 tok/s greedy y 29,27 tok/s con muestreo en un solo hilo; 548 tok/s de prefill a 4K; 217 GB/s de ancho de banda efectivo (94,3 % del techo del kernel); 136,5 tok/s agregados con B=16; 108,3 tok/s agregados con 16 usuarios simultáneos en servidor.
+- Nota importante: hay que actualizar `engine/` a la v2.3 si se descargó la 2.2, porque esta última lee mal los prompts por encima de 4.096 tokens y puede romper el tool calling si se compiló sin `libpcre2-8`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Peso de inferencia | Licencia | Rendimiento declarado | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Muse Glimmer 1.5 30B · Ciru CROWN (este repo) | 30B denso | 1M nativo | 27,80 GiB (texto) + 3,58 GiB (visión) | Apache 2.0 | 30,55 tok/s DFlash-2 voraz; 99,01% Top-1 vs BF16 | Hugging Face, motor `muse15-halo` |
-| Muse Glimmer 1.5 30B · Ciru MASTERCLASS | 30B denso | 1M nativo | 17,87 GiB en disco / 18,51 GiB en GPU | Apache 2.0 | 44,58 tok/s voraz; 92,35% Top-1 (W4A8) | Hugging Face |
-| Muse Glimmer 1.5 30B (base `meta-models`) | 30B denso | 1M (heredado) | BF16, mucho mayor que la versión cuantizada | Apache 2.0 (según este repo) | Línea base de calidad; no es un paquete optimizado para Strix Halo | Hugging Face |
-| `muse-glimmer-30B-kquant-17gb.gguf` sobre `llama.cpp` ROCm | 30B denso, 4 bits | no disponible | alrededor de 17 GB | no disponible | 417,2 tok/s en prefill 4K | GGUF para llama.cpp |
+| Modelo | Parametros | Contexto | Modo de cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ciru CROWN (este repo) | 30B | 1M | 7,25 bpw con alta fidelidad (KL 0,004) | Apache 2.0 | Repo HF con motor propio para AMD Strix Halo |
+| Ciru MASTERCLASS | 30B | 1M | 4 bits (`IU4_G256` + `G6U`) | Apache 2.0 | Repo HF hermano, orientado a velocidad y menor huella (17,87 GiB) |
+| `meta-models/Muse-Glimmer-1.5-30B` | 30B | 1M | BF16 original | No disponible | Repo HF del autor original |
+| `Muse-Glimmer-1.5-30B-assistant` | 30B | No disponible | BF16 original | No disponible | Repo HF del autor original |
 
-No se dispone de comparaciones con modelos de otros fabricantes del mismo rango (30B multimodal) ni de resultados de benchmarks estándar de terceros para este repo.
+No hay datos de comparación con otros VLM de 30B ni con modelos de contexto de 1M de otros proveedores en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Los datos de calidad y rendimiento proceden exclusivamente del autor del repo y de un único entorno de hardware (AMD Strix Halo de 128 GB). No hay reproducciones independientes.
-- El paquete no es un formato estándar: requiere el motor `muse15-halo` v2.2 con kernels HIP específicos para `gfx1151`. No se documenta compatibilidad con vLLM, TGI, Ollama ni llama.cpp para estos pesos.
-- La licencia declarada es Apache 2.0, pero el repo deriva de `meta-models/Muse-Glimmer-1.5-30B`, cuyo detalle de licencia original no se muestra en la información disponible; conviene verificar el `NOTICE.md` del repo antes de uso comercial.
-- Los idiomas soportados no están documentados, por lo que no es posible garantizar calidad en castellano ni en otros idiomas distintos del inglés sin evaluación propia.
-- No se publican tarjetas de modelo para el modelo base que describan sesgos conocidos; se presume el riesgo habitual de alucinación en modelos de 30B y no hay evaluaciones de robustez adversaria en la información disponible.
-- La decodificación especulativa DFlash-2 se presenta como sin pérdida en calidad (0-ULP), pero las pruebas de aceptación se miden solo en cuatro dominios y con prompts de 160 tokens, lo que puede no extrapolarse a todos los flujos.
-- El contexto nativo de 1M está respaldado por pruebas passkey hasta 131K; no hay datos de calidad a 1M completo.
-- El repo ocupa 33,0 GB en disco, lo que exige almacenamiento considerable y memoria unificada abundante en la plataforma objetivo.
+- El motor `muse15-halo` está escrito para AMD Strix Halo (`gfx1151`); no hay soporte documentado para GPU NVIDIA, Apple Silicon ni CUDA, y el formato de pesos es específico del propio motor.
+- El repositorio no ofrece GGUF ni ficheros safetensors estándar, lo que limita la interoperabilidad con vLLM, llama.cpp, Ollama o TGI.
+- La v2.2 del motor tenía un fallo de lectura de prompts por encima de 4.096 tokens y otro de tokenizado si faltaba `libpcre2-8`, que rompía las llamadas a herramientas; es imprescindible recompilar con la v2.3.
+- Los benchmarks son autoinformados por el autor en un único tipo de hardware; no hay validación externa ni comparativas con modelos de otras familias.
+- No hay información sobre sesgos, datos de entrenamiento del modelo base, tokens vistos, número de idiomas ni riesgos de alucinación específicos; el riesgo de alucinación es el propio de un modelo conversacional de 30B y debe mitigarse con validación externa en usos críticos.
+- La cuantización de 7,25 bpw introduce una pérdida mínima pero no nula (KL 0,004026; 0,00009 en mediana), por lo que para tareas con requisitos de precisión muy altos conviene contrastar con BF16.
+- Con 16 usuarios simultáneos, la velocidad por usuario baja a 8,5 tok/s y la decodificación especulativa se desactiva porque no queda espacio para borradores; para uso intensivo conviene dimensionar el servidor o usar MASTERCLASS.
+- La licencia Apache 2.0 permite uso comercial, pero no se indica si los términos de los modelos base (`meta-models/Muse-Glimmer-1.5-30B` y su variante assistant) añaden restricciones adicionales; conviene verificarlo antes de producción.
+- El autor no documenta cuantizaciones más agresivas de este repositorio (4 bits, GGUF Q4/Q8), por lo que no hay ruta de despliegue alternativa oficial.
+- No se especifica la tasa de acierto del drafter especulativo ni su comportamiento con entradas multimodales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ciruai/Muse-Glimmer-1.5-30B-Ciru-CROWN
+- Repo Hugging Face: https://huggingface.co/ciruai/Muse-Glimmer-1.5-30B-Ciru-CROWN
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Modelo base asistente: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Variante MASTERCLASS: https://huggingface.co/ciruai/Muse-Glimmer-1.5-30B-Ciru-MASTERCLASS
-- Guía del motor y CLI: engine/README.md (en el repositorio)
-- Demos interactivas: https://llm.ciru.ai/pixeltest/enhanced-pagoda/
-- Receipts de benchmarks: benchmarks/ (en el repositorio)
-- Sumas de verificación: SHA256SUMS (en el repositorio)
-- Créditos y licencias: NOTICE.md (en el repositorio)
+- Variante assistant: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Hermano 4-bit (MASTERCLASS): https://huggingface.co/ciruai/Muse-Glimmer-1.5-30B-Ciru-MASTERCLASS
+- Guía de compilación y CLI del motor: `engine/README.md` dentro del repositorio
+- Demos interactivas 3D: https://llm.ciru.ai/pixeltest/enhanced-pagoda/
+- Resultados de benchmarks: carpeta `benchmarks/` (incluye `multi_user_v23_sozo.json`)
+- Sumas SHA-256: fichero `SHA256SUMS`
+- Créditos y licencias: fichero `NOTICE.md`

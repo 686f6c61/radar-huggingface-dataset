@@ -2,102 +2,110 @@
 
 ## Resumen
 
-VX-Hy4.1-flash-Shared es un repositorio de pesos auxiliares en GGUF v3 derivados de tencent/Hy4.1-flash (revisión `0db369642c55`), un modelo multimodal de mezcla de expertos con 220,26B de parámetros totales y 12B activos según la model card. Lo publica el usuario `karwin7664` dentro del ecosistema CUDAXceed/VoltaXceed y no contiene los pesos principales del transformer, sino los tres archivos compartidos entre las distintas cuantizaciones del autor: las tablas de memoria condicional Engram (63,36B parámetros), el codificador de visión SigLIP2 adaptado de 27 capas (0,47B) y el borrador especulativo DFly2.1 de 5 capas (0,85B).
+VX-Hy4.1-flash-Shared es un repositorio de cuantizaciones GGUF v3 derivadas de tencent/Hy4.1-flash, un modelo multimodal de tipo MoE con 220,26B de parámetros totales y 12B activos, ventana de contexto de 1M tokens y soporte de entrada imagen-texto. Lo publica el usuario karwin7664 dentro del ecosistema VoltaXceed/CUDAXceed, orientado a ejecutar modelos MoE y densos en GPUs NVIDIA antiguas (Volta, sm_70) con motores de inferencia propios.
 
-El objetivo es evitar duplicar 64,52 GiB en cada repositorio de tier (`3.1bpw`, `4.2bpw`, `5.1bpw`), ya que estos componentes son idénticos en todas las cuantizaciones. El repositorio ocupa 69,3 GB e incluye verificación independiente de precisión (SQNR) frente a los safetensors BF16 originales.
+El repositorio no contiene los pesos completos del modelo, sino los ficheros auxiliares compartidos entre los distintos niveles de cuantización VTQ (3,1/4,2/5,1 bpw): las tablas de memoria condicional Engram (4 capas, 63,36B de parámetros), el codificador visual SigLIP2 adaptado (27 capas ViT, 0,47B) y el borrador especulativo DFly2.1 (5 capas, 0,85B). Al ser idénticos en todas las variantes, se alojan una sola vez para evitar duplicar 64,52 GiB en cada repositorio de tier.
 
-Resulta relevante ahora porque permite ejecutar inferencia multimodal con decodificación especulativa y memoria condicional en GPU Volta (V100, `sm_70`) mediante los motores CUDAXceed/VoltaXceed, un segmento habitualmente excluido de los kernels modernos de atención y MoE. Su uso requiere los archivos de tier del mismo autor para completar los pesos del transformer.
+Su relevancia práctica es acotada pero concreta: permite disponer del componente de memoria condicional en Q8_0 (SQNR global de 45,41 dB), el encoder de visión en BF16 sin pérdida y el drafter especulativo en Q8_0 para los forks de VoltaXceed. No es un checkpoint autónomo: requiere los ficheros de núcleo VX-Hy4.1-flash-VTQ-* del mismo autor para poder ejecutarse.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base tencent/Hy4.1-flash) + memoria condicional Engram de 4 capas + codificador visual ViT SigLIP2 de 27 capas + borrador especulativo DFly2.1 de 5 capas |
-| Parámetros totales | 220,26B en el modelo base; los archivos de este repo suman 63,36B + 0,467B + 0,852B |
-| Parámetros activos | 12B (modelo base) |
-| Longitud de contexto | 1M tokens (según la model card) |
-| Tipos de cuantización | Q8_0 (Engram y DFly2.1), BF16/F32 sin pérdida (Vision); el repo corresponde a los tiers VTQ de 3.1bpw, 4.2bpw y 5.1bpw |
-| Idiomas soportados | en, zh, ko, ja y multilingüe |
-| Licencia | tencent-hy-license (etiquetada como `other`, con enlace a LICENSE) |
-| Formato de pesos | GGUF v3 (`Hy4.1-flash-Engram-Q8_0.gguf`, `Hy4.1-flash-Vision-BF16.gguf`, `VX-Hy4.1-flash-DFly21-Q8_0.gguf`) |
+| Arquitectura | MoE derivada de tencent/Hy4.1-flash; incluye 4 capas de memoria condicional Engram, vision encoder ViT de 27 capas adaptado de SigLIP2 y drafter especulativo DFly2.1 de 5 capas |
+| Parametros totales | 220,26B en el modelo base; 63.360.615.936 en los pesos de este repositorio (Engram 63,361B + visión 0,467B + drafter 0,852B) |
+| Parametros activos | 12B (modelo base) |
+| Longitud de contexto | 1M tokens (modelo base) |
+| Tipos de cuantizacion | GGUF v3: Q8_0 y BF16/F32 en este repositorio; tiers VTQ de 3,1, 4,2 y 5,1 bpw distribuidos en repositorios separados |
+| Idiomas soportados | en, zh, ko, ja, multilingüe |
+| Licencia | tencent-hy-license (etiquetada como "other"; incluye LICENSE en el repo) |
+| Formato de pesos | GGUF (Q8_0, BF16, F32) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 220,26B de parámetros totales con 12B activos y 1M de contexto, según la model card. Sobre él, este repositorio aloja tres módulos: las tablas Engram de memoria condicional (4 capas concatenadas `[L1, L11, L21, L31]`, un único tensor de dimensiones `ne=[96, 660006416]`), un codificador de visión de 27 capas ViT con `rmsnorm_mlp_adapter` derivado de SigLIP2 (441 tensores: 162 en BF16 y 279 en F32, con `v.position_embd` recortado a `[1:]` de 16.384 × 1.152) y el borrador especulativo DFly2.1 (96 tensores, `schema_version=2`, `mtp_fusion="fuse012"`, corrección de logits de rango 128 mediante `out_proj` y `slot_scale`, más `confidence_head`).
+El modelo base tencent/Hy4.1-flash es un MoE de 220,26B parámetros totales con 12B activos y contexto de 1M tokens, con capacidad image-text-to-text. Sobre esa base, este repositorio agrupa tres componentes: una tabla Engram concatenada `[L1, L11, L21, L31]` de 63,361B parámetros en un único tensor de forma `ne=[96, 660006416]` cuantizado a Q8_0, un codificador visual de 27 capas ViT con `rmsnorm_mlp_adapter` (441 tensores: 162 en BF16 y 279 en F32, con `v.position_embd` recortado a `[1:]`, forma 16.384 × 1.152) y un drafter DFly2.1 de 5 capas (96 tensores: 55 en Q8_0 y 41 en F32) con `schema_version=2`, `mtp_fusion="fuse012"`, corrección de logits de rango 128 (`out_proj`, `slot_scale`) y `confidence_head`.
 
-La conversión se validó con un lector GGUF v3 independiente contra los safetensors BF16 originales: la tabla Engram mide 45,27–45,44 dB de SQNR en cortes de inicio, medio y fin de las cuatro capas (global 45,41 dB); el codificador visual coincide con `vit.embeddings.position_embedding.weight[1:]` con `max_diff = 0.0`; y el borrador DFly2.1 valida 96/96 tensores con 45,33 dB en `dfly_correction_out.weight` y coincidencia bit a bit en `dfly_correction_slot_scale`. No se dispone de datos sobre el entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
+La cuantización se realizó con VTQ, un cuantizador vectorial/retículo GGUF v3 sin calibración. El autor reporta métricas de fidelidad: SQNR global de 45,41 dB para la tabla Engram (por capa: L01 45,40, L11 45,41, L21 45,41, L31 45,42 dB) y SQNR medio de 45,34 dB (mínimo 43,86 dB) para el drafter DFly2.1 en Q8_0. No se detallan en la información disponible la composición del dataset de entrenamiento del modelo base, el número de tokens vistos ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto e imagen-a-texto (`image-text-to-text`) mediante el codificador visual incluido.
-- Razonamiento y generación multilingüe en inglés, chino, coreano y japonés.
-- Decodificación especulativa con el borrador DFly2.1 y fusión MTP (`fuse012`), orientada a reducir latencia.
-- Memoria condicional Engram de 4 capas para ampliar el acceso a conocimiento sin activar todos los parámetros.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades de visión: descripción e interpretación de imágenes con ViT de 27 capas.
-- Ejecución nativa en GPU Volta (`sm_70`, V100/Titan V) y compatibles Turing, Ampere, Ada y Blackwell mediante los forks de CUDAXceed.
+- Generación de texto multimodal image-text-to-text (entrada de imagen y texto) herencia del modelo base.
+- Razonamiento y generación de texto en contexto largo, con ventana de hasta 1M tokens según el modelo base.
+- Memoria condicional Engram en 4 capas, pensada para recuperación de información de forma condicional durante la inferencia.
+- Decodificación especulativa mediante el drafter DFly2.1 de 5 capas, con cabeza de confianza y fusión MTP (`fuse012`).
+- Capacidades multilingües en inglés, chino, coreano, japonés y otros idiomas.
+- Ejecución nativa en GPUs Volta (sm_70) y compatibilidad declarada con Turing, Ampere, Ada, Hopper y Blackwell mediante los forks de CUDAXceed.
+- Tool calling, function calling y comportamiento de agente: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia multimodal en V100: desplegar modelos visión-lenguaje en servidores con GPU Volta mediante VoltaXceed, un hardware sin soporte en la mayoría de stacks actuales; los archivos BF16 del codificador visual evitan degradación en la percepción de imágenes.
-- Descripción automática de imágenes multilingüe: generar pies de foto y alt-text en inglés, chino, coreano y japonés para catálogos, accesibilidad web o moderación de contenido.
-- Despliegue con latencia reducida: combinar el borrador DFly2.1 con el tier correspondiente para acelerar la generación autoregresiva mediante decodificación especulativa, útil en asistentes interactivos.
-- Documentación técnica con contexto largo: aprovechar los 1M de tokens del modelo base para analizar repositorios, informes o manuales extensos en inglés o chino.
-- Atención al cliente en mercados asiáticos: conversaciones multi-turno en zh, ko, ja y en con contexto amplio, con el modelo completo ensamblado desde este sidecar y un tier VTQ.
-- Investigación sobre cuantización vectorial: comparar los tiers de 3.1, 4.2 y 5.1 bpw reutilizando estas tablas compartidas sin duplicar 64,52 GiB por experimento.
-- Evaluación de precisión de cuantización: usar los valores SQNR documentados y los checksums SHA-256 como referencia reproducible en estudios de cuantización GGUF.
+- Inferencia multimodal en infraestructura Volta: desplegar el encoder de visión BF16 y el drafter Q8_0 junto con los tiers VTQ del núcleo para servir consultas sobre imágenes en V100 o Titan V, donde los motores convencionales no ofrecen ejecución nativa para sm_70.
+- Aceleración de generación con decodificación especulativa: cargar el drafter DFly2.1 (0,85 GiB) para proponer tokens candidatos y validarlos con el modelo principal, reduciendo la latencia por token en tareas de texto largo.
+- Procesamiento de documentos extensos: aprovechar la ventana de 1M tokens del modelo base para analizar manuales, contratos o informes completos con preguntas multi-turno.
+- Atención al cliente multilingüe: atender consultas en inglés, chino, coreano y japonés con un único modelo y una sola carga de los componentes auxiliares compartidos.
+- Evaluación e investigación de cuantización: usar las métricas SQNR reportadas (45,41 dB en Engram, 45,34 dB medio en el drafter) como punto de referencia para estudiar el impacto de la cuantización Q8_0 en componentes específicos del modelo.
+- Integración en pipelines de despliegue con CUDAXceed: reutilizar los mismos ficheros sidecar entre los tiers de 3,1, 4,2 y 5,1 bpw para reducir el almacenamiento (ahorro de 64,52 GiB por tier) y simplificar la gestión de artefactos.
+- Prototipado de sistemas de memoria condicional: aislar y estudiar la tabla Engram concatenada de cuatro capas en experimentos de recuperación de conocimiento sin recargar el modelo completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Solo constan métricas de fidelidad de la conversión:
+No se han publicado resultados de benchmarks en la información disponible. Las únicas métricas proporcionadas son de fidelidad de cuantización:
 
-| Componente | Métrica | Valor |
-|---|---|---|
-| Engram Q8_0 | SQNR global / por capa | 45,41 dB (L01 45,40; L11 45,41; L21 45,41; L31 45,42) |
-| Engram Q8_0 | SQNR por cortes de filas | 45,27–45,44 dB |
-| Vision BF16 | Tensores validados | 441/441, `max_diff = 0.0` en posición |
-| DFly2.1 Q8_0 | SQNR medio / mínimo | 45,34 dB / 43,86 dB |
-| DFly2.1 Q8_0 | `slot_scale` | coincidencia bit a bit (`max_diff = 0.0`) |
+| Componente | Formato | Metrica | Valor |
+|---|---|---|---|
+| Tabla Engram | Q8_0 | SQNR global | 45,41 dB |
+| Tabla Engram | Q8_0 | SQNR por capa (L01/L11/L21/L31) | 45,40 / 45,41 / 45,41 / 45,42 dB |
+| Drafter DFly2.1 | Q8_0 / F32 | SQNR medio | 45,34 dB |
+| Drafter DFly2.1 | Q8_0 / F32 | SQNR mínimo | 43,86 dB |
+| Encoder de visión | BF16 / F32 | Diferencia vs. fuente (`v.position_embd`) | 0,0 |
 
 ## Requisitos de hardware
 
-- VRAM: este repositorio suma 64,52 GiB (69,28 GB) en disco; hay que añadir el tier VTQ del transformer (no incluido), por lo que la VRAM total depende de la cuantización elegida y no está detallada en la información disponible.
-- GPU recomendadas: V100 o Titan V (`sm_70`) como objetivo principal de VoltaXceed; también Turing (T4, 2080 Ti, Quadro RTX), Ampere (A100, RTX 30), Ada (RTX 40, L40S), Blackwell (B200, RTX 50) y GPUs `sm_61` en adelante con CUDAXceed.
-- Consumer GPU: posible en RTX 3090/4090 o superiores solo si el tier VTQ seleccionado cabe junto a estos 64,52 GiB; con 24 GB de VRAM no es viable sin descarga a memoria del sistema, dato no confirmado.
-- Despliegue: motores CUDAXceed, VoltaXceed, TuringXceed, AmpereXceed, AdaXceed y BlackwellXceed; el cuantizador VTQ 1.0 genera los GGUF. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: no disponible.
+- VRAM para este repositorio: aproximadamente 64,52 GiB (69,28 GB) para cargar los tres ficheros (67,32 GB Engram + 1,04 GB visión + 0,91 GB drafter).
+- VRAM total para inferencia completa: no disponible; debe sumarse el tamaño del tier VTQ del núcleo (3,1, 4,2 o 5,1 bpw) que se elija.
+- GPUs objetivo principales: NVIDIA Volta (V100, Titan V, sm_70), con soporte nativo en VoltaXceed.
+- GPUs compatibles declaradas: Turing (T4, 2080 Ti, Quadro RTX 6000/8000), Ampere (A100, RTX 30), Ada (RTX 40, L40S, RTX 6000 Ada), Hopper (H100, H200, GH200) y Blackwell (B200, B300, RTX PRO 6000, RTX 50, DGX Spark).
+- Cabe en GPU de consumo: no en una sola tarjeta para el conjunto completo; el drafter (0,85 GiB) y el encoder de visión (0,97 GiB) sí caben individualmente en cualquier GPU de consumo, pero la tabla Engram de 62,70 GiB exige varias tarjetas o memoria agregada.
+- Opciones de despliegue: motores CUDAXceed y sus forks por arquitectura (VoltaXceed, TuringXceed, AmpereXceed, AdaXceed, HopperXceed, BlackwellXceed). Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
+- Latencia y throughput: no disponibles. El ahorro por decodificación especulativa no está cuantificado en la información proporcionada.
+- Opciones de nube: plantillas de despliegue en Vast.ai y RunPod enlazadas en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| VX-Hy4.1-flash-Shared (este repo) | 63,36B + 0,47B + 0,85B en auxiliares (base 220,26B / 12B activos) | 1M | tencent-hy-license | GGUF v3 para CUDAXceed/VoltaXceed |
-| tencent/Hy4.1-flash | 220,26B totales / 12B activos | 1M | tencent-hy-license | Safetensors BF16 en Hugging Face |
-| Tiers VX-Hy4.1-flash-VTQ-* (3.1/4.2/5.1 bpw) | Transformer cuantizado, parámetros no disponibles | 1M | tencent-hy-license | GGUF VTQ del mismo autor |
-| Otras alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| VX-Hy4.1-flash-Shared (este repo) | 63,36B en pesos sidecar (base: 220,26B / 12B) | 1M (base) | tencent-hy-license | Hugging Face, GGUF v3 | Solo componentes auxiliares; requiere tiers VTQ del núcleo |
+| tencent/Hy4.1-flash | 220,26B / 12B | 1M | tencent-hy-license | Hugging Face | Modelo base original en precisión completa |
+| VX-Hy4.1-flash-VTQ-* (3,1 / 4,2 / 5,1 bpw) | Núcleo del MoE cuantizado | 1M | tencent-hy-license | Repositorios del mismo autor | Tiers de cuantización que consumen este sidecar |
+| Otros modelos MoE con contexto largo | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables verificados en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: faltan los pesos del transformer MoE, que residen en los repositorios de tier `VX-Hy4.1-flash-VTQ-*`.
-- Licencia `tencent-hy-license`: hay que revisar el archivo LICENSE antes de cualquier uso comercial; las condiciones específicas no están detalladas en la información proporcionada.
-- El codificador visual y el borrador especulativo están optimizados para los motores CUDAXceed; su uso en otros runtimes GGUF (llama.cpp, Ollama) no está confirmado.
-- Riesgo de alucinación y sesgos: no disponible; no hay evaluación publicada del modelo base en esta ficha.
-- La cuantización Q8_0 introduce pérdida medida (SQNR mínimo 43,86 dB en el borrador), aunque la fidelidad declarada es alta.
-- El repositorio tiene 0 likes y 654 descargas, con verificación realizada por el propio autor; conviene reproducir los checksums SHA-256 antes de confiar en los pesos.
-- Idiomas: la ficha declara en, zh, ko, ja y multilingüe; el rendimiento en castellano no está documentado.
+- El repositorio no es un modelo autónomo: solo contiene los ficheros compartidos (Engram, visión, drafter) y no puede ejecutarse sin un tier VTQ del núcleo del mismo autor.
+- Licencia tencent-hy-license: es una licencia personalizada ("other"), por lo que las condiciones de uso comercial deben revisarse en el fichero LICENSE antes de cualquier despliegue en producción.
+- La cuantización Q8_0 introduce pérdidas medibles (SQNR de 45,41 dB en Engram y mínimo de 43,86 dB en el drafter), con impacto no cuantificado en la calidad final de las respuestas.
+- El drafter DFly2.1 está orientado a decodificación especulativa; su tasa de aceptación y su efecto neto en latencia no están documentados.
+- La model card está redactada principalmente en inglés, coreano, chino y japonés, con estructura promocional del ecosistema CUDAXceed; no incluye evaluación de sesgos ni de alucinación.
+- No hay información sobre sesgos conocidos, tasas de alucinación, restricciones idiomáticas adicionales ni límites prácticos del contexto de 1M tokens.
+- Los motores compatibles son forks propios del autor (CUDAXceed y derivados), lo que reduce la portabilidad frente a stacks estándar como vLLM o llama.cpp.
+- El repositorio tiene 771 descargas y 0 likes en el momento de la ficha; no hay evidencia pública de validación independiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/karwin7664/VX-Hy4.1-flash-Shared
+- Hugging Face: https://huggingface.co/karwin7664/VX-Hy4.1-flash-Shared
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Hub CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- CUDAXceed (hub unificado): https://github.com/wjsghk7664/CUDAXceed
+- VoltaXceed (fork principal para sm_70): https://github.com/wjsghk7664/VoltaXceed
 - TuringXceed: https://github.com/wjsghk7664/TuringXceed
 - AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
 - AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- HopperXceed: https://github.com/wjsghk7664/HopperXceed
 - BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
-- Cuantizador VTQ: https://github.com/wjsghk7664/VTQ
-- Simulador y configuración de GPU: https://wjsghk7664.github.io/CUDAXceed/
+- VTQ (cuantizador): https://github.com/wjsghk7664/VTQ
+- Simulador de configuración GPU: https://wjsghk7664.github.io/CUDAXceed/
 - Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Repositorio de plantillas cloud: https://github.com/wjsghk7664/cudaxceed-cloud
+- Plantilla Vast.ai: https://cloud.vast.ai/create/?template_id=f6573c917af02626ce43018beaf2dbfd&ref_id=901170&hf_model_id=karwin7664%2FVX-Hy4.1-flash-Shared
+- RunPod: https://runpod.io?ref=f5b5tjov
 - X (Twitter): https://x.com/CudaXceed
 - Patrocinio: https://github.com/sponsors/wjsghk7664

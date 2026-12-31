@@ -2,108 +2,113 @@
 
 ## Resumen
 
-`char-ladder-tinystories` es un repositorio que agrupa 13 modelos de lenguaje a nivel de carácter entrenados exclusivamente sobre el conjunto de datos TinyStories (creado por Ronen Eldan y Yuanzhi Li). Lo desarrolla el autor `eyupcanakman` como los primeros peldaños de una serie de experimentación descrita en su laboratorio y publicada bajo licencia MIT. El objetivo no es competir con modelos de escala industrial, sino servir como banco de pruebas controlado para estudiar cómo escala la perplejidad a nivel de carácter según el contexto observado, la capacidad de memoria y la profundidad arquitectónica.
+`char-ladder-tinystories` es un repositorio de 13 modelos de lenguaje a nivel de caracter entrenados sobre el conjunto de datos TinyStories (Ronen Eldan y Yuanzhi Li) por el autor eyupcanakman. No es un modelo generativo de gran escala: son tablas de conteo y modelos muy pequenos (de 4.624 a 21.381.376 parametros) disenados como escalones ("rungs") de una serie experimental para medir como cada incremento de contexto o de arquitectura mejora la puntuacion en nats por caracter.
 
-Los modelos abarcan desde simples tablas de conteo de n-gramas (con 4.624 parámetros para contexto de 1 carácter y hasta 21,3 millones para contexto de 3 caracteres) hasta modelos con una capa oculta y embeddings compartidos (hasta 76.292 parámetros para contexto de 8 caracteres más posición). Todos devuelven una distribución de probabilidad sobre un vocabulario de 68 símbolos, con el índice 0 reservado para el fin de historia.
+El interes es metodologico y educativo: la serie va desde una tabla de conteo de contexto 1 (19 KB, 2,2904 nats/caracter) hasta un modelo de caracteristicas compartidas con contexto 8 y posicion (306 KB, 1,0266 nats/caracter), pasando por tablas de conteo de contexto 3 (86 MB). El autor advierte explicitamente de que estos modelos no escriben buenas historias y de que su proposito es estudiar la progresion de la puntuacion.
 
-Su relevancia actual es didáctica y metodológica: muestra de forma reproducible y con pesos publicados una curva de mejora de la entropía cruzada (de 2,2904 a 1,0266 nats por carácter) sin necesidad de infraestructura de entrenamiento masiva. Es útil para quienes investigan el escalado de arquitecturas mínimas, la comparación entre memorización tabular y aprendizaje de representaciones, y el diseño de métricas de evaluación a nivel de carácter.
+Todos los pesos estan en formato safetensors y el codigo de referencia usa unicamente `numpy` y `safetensors`, lo que permite inspeccionar y ejecutar cada variante sin frameworks de deep learning.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Familia heterogenea: tablas de conteo de n-gramas, tablas aprendidas, modelos de filas sumadas, MLP de una capa oculta y modelos con embeddings de caracter y posicion compartidos |
-| Parametros totales | Desde 4.624 hasta 21.381.376, segun la variante (13 modelos en el repositorio) |
-| Parametros activos | No aplica (no son modelos MoE) |
-| Longitud de contexto | Depende de la variante: 1, 2, 3, 4 u 8 caracteres previos; los modelos con posicion aplican tope de posicion en 67 (posiciones 67 en adelante se tratan igual) |
-| Tipos de cuantizacion | No disponible; los pesos se publican en safetensors con precision de coma flotante (tipo exacto no especificado en la documentacion) |
-| Idiomas soportados | Ingles (conjunto de datos TinyStories) |
-| Licencia | MIT para los pesos; el dataset TinyStories figura en Hugging Face con CDLA-Sharing-1.0 |
-| Formato de pesos | safetensors (companado de `models.json`, `chars.json` y archivos de conteos sin procesar) |
+| Arquitectura | Mixta: tablas de conteo, tablas aprendidas, modelos de filas sumadas, una capa oculta y caracteristicas compartidas (no transformer) |
+| Parametros totales | Entre 4.624 y 21.381.376 segun la variante (ver tabla de variantes) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | De 1 a 8 caracteres previos segun la variante; el modelo mas grande usa 8 caracteres mas posicion |
+| Tipos de cuantizacion | No disponible (los pesos se almacenan directamente en safetensors, sin cuantizacion documentada) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | MIT (pesos); datos de entrenamiento bajo CDLA-Sharing-1.0 |
+| Formato de pesos | Safetensors (con `numpy`) |
+
+Tabla de variantes incluida en la model card:
+
+| Archivo (sin `.safetensors`) | Contexto | Parametros | Pasos | Nats por caracter | Tamano |
+|---|---|---|---|---|---|
+| `count_table_context1` | 1 caracter, contado | 4.624 | contado | 2,2904 | 19 KB |
+| `learned_table_context1` | 1 caracter, aprendido | 4.624 | 8.000 | 2,2908 | 37 KB |
+| `added_rows_last1_position` | ultimo caracter y posicion | 9.248 | 8.000 | 2,2646 | 74 KB |
+| `added_rows_last2_position` | ultimos 2 caracteres y posicion | 13.872 | 8.000 | 1,9652 | 111 KB |
+| `added_rows_last3_position` | ultimos 3 caracteres y posicion | 18.496 | 8.000 | 1,8658 | 148 KB |
+| `added_rows_last4_position` | ultimos 4 caracteres y posicion | 23.120 | 8.000 | 1,8276 | 185 KB |
+| `count_table_context2` | 2 caracteres, contado | 314.432 | contado | 1,6938 | 1,3 MB |
+| `hidden_layer_context2` | 2 caracteres, una capa oculta | 52.548 | 8.000 | 1,6945 | 421 KB |
+| `count_table_context3` | 3 caracteres, contado | 21.381.376 | contado | 1,3025 | 86 MB |
+| `learned_table_context3` | 3 caracteres, aprendido | 21.381.376 | 8.000 | 1,3047 | 86 MB |
+| `hidden_layer_context4_position` | 4 caracteres y posicion, una capa oculta | 104.772 | 8.000 | 1,1342 | 838 KB |
+| `shared_features_context4_position` | 4 caracteres y posicion, caracteristicas compartidas | 51.716 | 8.000 | 1,1513 | 207 KB |
+| `shared_features_context8_position` | 8 caracteres y posicion, caracteristicas compartidas | 76.292 | 30.000 | 1,0266 | 306 KB |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene 13 variantes distintas que cubren un espectro de complejidad creciente. Las variantes `count_table_context{1,2,3}` almacenan recuentos brutos de n-gramas con suavizado aditivo (se suma 0,01 a cada conteo antes de normalizar). Las variantes `learned_table_context{1,3}` aprenden directamente las entradas de la tabla mediante optimizacion. Las variantes `added_rows_last{1,2,3,4}_position` suman embeddings indexados por caracter historico y posicion. Las variantes `hidden_layer_context2` y `hidden_layer_context4_position` introducen una capa oculta con activacion ReLU. Por ultimo, `shared_features_context4_position` y `shared_features_context8_position` emplean embeddings de caracter compartidos entre posiciones, un embedding de posicion y una MLP de dos capas densas (fc1 con ReLU seguida de fc2).
+No hay transformer ni atencion. Cada variante implementa un predictor de caracter siguiente distinto: tablas de conteo de n-gramas (con suavizado aditivo de 0,01 sobre cada conteo), tablas aprendidas indexadas por contexto, modelos que suman representaciones de filas para cada caracter del contexto y, opcionalmente, para la posicion, y dos variantes con capas ocultas: una con una capa densa simple (`fc1`, `fc2`, activacion ReLU) sobre la concatenacion de embeddings de caracter y posicion, y otra con caracteristicas compartidas donde cada caracter dispone de una lista corta de numeros aprendidos reutilizada en cualquier posicion.
 
-El entrenamiento se realizo exclusivamente sobre el primer 90 % de las historias de `TinyStories-valid.txt`, lo que suma 17.048.662 caracteres, reservando el 10 % restante como conjunto de evaluacion. Los modelos entrenados con gradiente ejecutaron 8.000 pasos de actualizacion, salvo `shared_features_context8_position`, que ejecuto 30.000. No se documenta en la informacion disponible el uso de RLHF, DPO, decodificacion especulativa ni tecnicas avanzadas similares. La metrica reportada es la negativa del logaritmo natural medio de la probabilidad asignada al caracter real, en nats por caracter, medida sobre los primeros 500.000 caracteres reservados.
+La posicion se define como el numero de caracteres transcurridos en la historia y se trunca a partir de 67 (es decir, las posiciones 67 y superiores se tratan igual). El vocabulario tiene 68 simbolos (listados en `chars.json`), con el indice 0 reservado para el fin de historia. Los modelos aprendidos se entrenaron durante 8.000 pasos, salvo `shared_features_context8_position`, que requirio 30.000 pasos.
+
+Los datos de entrenamiento son exclusivamente los primeros 90% de las historias del archivo oficial `TinyStories-valid.txt`, un total de 17.048.662 caracteres, con el 10% restante reservado para evaluacion. No se documenta RLHF, DPO ni ajuste por instrucciones; el objetivo es unicamente la probabilidad del caracter siguiente. La metrica es la entropia cruzada media en nats por caracter, medida sobre los primeros 500.000 caracteres reservados, y de menor valor es mejor.
 
 ## Capacidades
 
-- Generacion de texto a nivel de caracter en ingles, limitada a historias infantiles del dominio TinyStories.
-- Asignacion de probabilidades condicionales al siguiente caracter dentro de un vocabulario de 68 simbolos (el indice 0 marca fin de historia).
-- Modelado de contexto corto: de 1 a 8 caracteres previos segun la variante, con saturacion de posicion a partir del caracter 67.
-- Muestreo autoregresivo con `numpy` y `safetensors`, segun el fragmento de codigo distribuido en la model card.
-- Comparacion de perplejidad entre estrategias de representacion (conteo, tabla aprendida, embeddings sumados, capa oculta, embeddings compartidos).
-- No soporta tool calling ni function calling.
-- No incorpora modo de razonamiento explicito (no hay etiquetas think).
-- No es multimodal: no acepta imagenes, audio ni video.
-- No documenta capacidades de agente ni razonamiento multi-paso.
-- Multilingue limitado al ingles (idioma del dataset).
+- Prediccion de la probabilidad de cada uno de los 68 simbolos del vocabulario de caracteres para el siguiente caracter.
+- Generacion de texto caracter a caracter mediante muestreo de esas probabilidades (muestras del autor con `count_table_context3` y `hidden_layer_context4_position` son fragmentos incoherentes, como se documenta en la model card).
+- Modelado de dependencias de hasta 1, 2, 3, 4 u 8 caracteres de contexto, mas informacion de posicion en algunas variantes.
+- Ejecucion con `numpy` puro y carga de pesos con `safetensors`; no requiere GPU ni frameworks de aprendizaje profundo.
+- No dispone de soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Capacidad multilingue: solo ingles, y limitada al vocabulario de TinyStories.
 
 ## Casos de uso
 
-- Investigacion sobre escalado de arquitecturas minimas: permiten trazar curvas de perplejidad frente a parametros y longitud de contexto con coste de computo irrisorio y sin depender de servicios externos.
-- Docencia y formacion en machine learning: sirven para ilustrar la diferencia entre un modelo de conteo de n-gramas y un modelo neuronal de una sola capa, con pesos y codigo de carga incluidos en el propio repositorio.
-- Evaluacion de tecnicas de suavizado: el campo `add_to_every_count` hace explicito el pseudoconteo de Laplace, ideal para practicas sobre regularizacion en modelos estadisticos.
-- Prototipado de generadores de texto con vocabulario controlado: la naturaleza de 68 simbolos y el dominio TinyStories simplifican el analisis de distribuciones de salida sin tokenizadores BPE.
-- Clasificacion o puntuacion de coherencia local en textos infantiles: calcular la probabilidad de un fragmento bajo el modelo sirve como heuristica de deteccion de anomalias ortograficas o caracteres mal formados.
-- Construccion de pipelines de inferencia educativos con `numpy` puro: el snippet incluido evita dependencias pesadas y funciona en entornos de bajo recurso, como portatiles o entornos contenedores.
-- Comparacion de estrategias de representacion (embeddings sumados frente a embeddings compartidos): el repositorio conserva modelos con ambas variantes para el mismo contexto de 4 caracteres, lo que facilita experimentos controlados.
+- Docencia de modelado de lenguaje: usar la serie completa para mostrar, con numeros, la reduccion de entropia cruzada al pasar de contexto 1 a contexto 8 y de tablas de conteo a capas ocultas.
+- Estudio de n-gramas y suavizado: `count_table_context1` y `count_table_context2` permiten calcular frecuencias de bigramas y trigramas de caracteres sobre TinyStories con una tabla de 19 KB o 1,3 MB y comparar con variantes aprendidas equivalentes.
+- Investigacion de tokenizacion: el vocabulario de 68 caracteres de `chars.json` sirve como linea base para comparar un modelo a nivel de caracter frente a tokenizadores BPE en corpus infantiles.
+- Validacion de implementaciones propias: el fragmento de inferencia de la model card (concatenacion, ReLU, proyecciones `fc1`/`fc2`, indexacion de tablas) es una referencia minima para comprobar que una implementacion matricial reproduce los logits esperados.
+- Experimentos de representaciones posicionales: comparar `added_rows_last4_position` con `count_table_context3` aislar el efecto de sumar embeddings de posicion frente a ampliar la ventana de contexto.
+- Analisis de eficiencia memoria/calidad: `count_table_context3` ocupa 86 MB y obtiene 1,3025 nats/caracter, mientras que `shared_features_context4_position` ocupa 207 KB y obtiene 1,1513; la comparativa es util para discutir compromisos entre parametrizacion y rendimiento.
+- Prototipado de demos ligeras: los modelos de menos de 1 MB se pueden cargar en entornos sin GPU y sin dependencias de PyTorch para ilustrar probabilidades condicionales de caracteres.
 
 ## Benchmarks y rendimiento
 
-| Variante | Contexto | Parametros | Pasos | Nats por caracter (held-out) |
-|---|---|---|---|---|
-| `count_table_context1` | 1 caracter, conteo | 4.624 | conteo | 2,2904 |
-| `learned_table_context1` | 1 caracter, aprendido | 4.624 | 8.000 | 2,2908 |
-| `added_rows_last1_position` | 1 caracter y posicion | 9.248 | 8.000 | 2,2646 |
-| `added_rows_last2_position` | 2 caracteres y posicion | 13.872 | 8.000 | 1,9652 |
-| `added_rows_last3_position` | 3 caracteres y posicion | 18.496 | 8.000 | 1,8658 |
-| `added_rows_last4_position` | 4 caracteres y posicion | 23.120 | 8.000 | 1,8276 |
-| `count_table_context2` | 2 caracteres, conteo | 314.432 | conteo | 1,6938 |
-| `hidden_layer_context2` | 2 caracteres, una capa oculta | 52.548 | 8.000 | 1,6945 |
-| `count_table_context3` | 3 caracteres, conteo | 21.381.376 | conteo | 1,3025 |
-| `learned_table_context3` | 3 caracteres, aprendido | 21.381.376 | 8.000 | 1,3047 |
-| `hidden_layer_context4_position` | 4 caracteres y posicion, capa oculta | 104.772 | 8.000 | 1,1342 |
-| `shared_features_context4_position` | 4 caracteres y posicion, rasgos compartidos | 51.716 | 8.000 | 1,1513 |
-| `shared_features_context8_position` | 8 caracteres y posicion, rasgos compartidos | 76.292 | 30.000 | 1,0266 |
+Si hay datos de benchmarks en la informacion proporcionada, presenta una tabla con los resultados. Los datos disponibles son la puntuacion en nats por caracter sobre los primeros 500.000 caracteres reservados, junto con parametros y pasos, y se presentan en la tabla de variantes de la seccion de especificaciones tecnicas. No se publican resultados de MMLU, HumanEval, GSM8K ni de benchmarks estandar, por lo que esos datos no estan disponibles.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos cuantitativos son las metricas de entropia cruzada a nivel de caracter recogidas en la tabla anterior. `models.json` amplia estas cifras con la puntuacion sobre el conjunto completo reservado.
+Nota: `models.json` incluye ademas la puntuacion de cada modelo sobre el conjunto reservado completo, pero dichos valores no se reproducen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 100 MB para la variante mas pequena (4.624 parametros) y del orden de decenas de MB para la mayor (21.381.376 parametros en coma flotante de 32 bits ocupa aproximadamente 85 MB para el peso de la tabla). El repositorio completo ocupa 0,2 GB en disco.
-- GPU recomendadas: innecesaria; cualquier CPU moderna ejecuta la inferencia. Una GPU A100, H100 o RTX 4090 desperdicia recursos para este modelo por su tamano.
-- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4060, GTX 1650, iGPU), asi como en Raspberry Pi o entornos sin GPU, porque la inferencia se hace con operaciones NumPy.
-- Opciones de despliegue: la model card proporciona un fragmento con `numpy` y `safetensors` para carga y muestreo. No se documenta compatibilidad directa con vLLM, llama.cpp, Ollama o TGI, que esperan arquitecturas transformer o tokenizadores estandar.
-- Latencia y throughput: no disponibles en la documentacion. Dados los tamanos, cabria esperar milisegundos por caracter, pero el autor no reporta mediciones.
+- VRAM estimada: inferior a 1 MB para los pesos de la mayoria de variantes; unos 37 MB en el peor caso de los modelos de mas de un MB (`learned_table_context3` y `count_table_context3` con 86 MB cada uno) si se cargan en memoria.
+- GPU: no necesaria; todo el codigo de la model card se ejecuta con `numpy` en CPU.
+- Cabe en cualquier GPU consumer e incluso en entornos sin GPU; con 1 GB de RAM es suficiente para cualquier variante individual.
+- Opciones de despliegue: no es compatible con vLLM, llama.cpp, Ollama ni TGI. La unica via documentada es cargar el safetensors con `safetensors.numpy` y ejecutar el codigo Python de la model card.
+- Latencia y throughput: no disponibles. Dado el tamano, la carga y la inferencia son immediatas en CPU, pero no se proporcionan medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `char-ladder-tinystories` (mayor variante) | MLP a nivel de caracter | 76.292 (`shared_features_context8_position`) | 8 caracteres + posicion | MIT | Repositorio Hugging Face publico |
-| `count_table_context3` | Tabla de conteo de n-gramas | 21.381.376 | 3 caracteres | MIT | Incluida en el mismo repositorio |
-| Modelos TinyStories a nivel de subpalabra (p. ej. GPT-Neo 125M ajustado) | Transformer | ~125M | cientos o miles de tokens | Segun variante | Modelos comunitarios en Hugging Face |
-| Modelos char-RNN clasicos (p. ej. Karpathy char-rnn) | RNN/LSTM a nivel de caracter | Millones | Decenas de caracteres | MIT | Repositorios publicos de investigacion |
+| `char-ladder-tinystories` (serie) | 4.624 - 21.381.376 | 1 a 8 caracteres | Ingles | MIT | Hugging Face (0 descargas) |
+| `TinyStories` (Ronen Eldan y Yuanzhi Li) | No disponible | No disponible | Ingles | CDLA-Sharing-1.0 (dataset) | Hugging Face (dataset) |
+| Modelos neuronales sobre TinyStories de gran escala | No disponible | No disponible | Ingles | No disponible | No disponible |
 
-No se dispone en la informacion proporcionada de cifras comparativas de rendimiento frente a esas alternativas; las comparativas se limitan a tamano, contexto y licencia.
+No se han identificado en la informacion proporcionada modelos comparables de la misma categoria y tamano. La alternativa mas cercana en objetivos es el conjunto de datos TinyStories, pero no es un modelo. La model card menciona variantes posteriores de la serie (modelos de promediado y atencion entrenados con otros textos) cuyos pesos no estan publicados en este repositorio, y no se dispone de sus cifras.
 
 ## Limitaciones y advertencias
 
-- Dominio muy estrecho: entrenado unicamente con TinyStories, de modo que fuera de historias infantiles en ingles la prediccion degrada con rapidez.
-- Contexto extremadamente corto: entre 1 y 8 caracteres previos, con saturacion de posicion a partir del caracter 67; no es adecuado para generacion coherente a nivel de parrafo o documento.
-- Vocabulario reducido a 68 simbolos: cualquier texto con caracteres fuera de ese repertorio se descarta al muestrear, como muestra el snippet (`if c in char_id`).
-- Riesgo de alucinacion: alto en terminos de contenido; el modelo no tiene conocimiento factual y solo reproduce regularidades statisticas de TinyStories.
-- Sesgos: heredados del dataset TinyStories, con posibles sesgos de genero, roles narrativos o vocabulario limitado a cuentos infantiles.
-- Restricciones de licencia: los pesos estan bajo MIT, pero el dataset de origen figura con licencia CDLA-Sharing-1.0, lo que conviene revisar antes de redistribuciones derivadas.
-- Uso comercial: tecnicamente permitido por la licencia MIT de los pesos, si bien las limitaciones de dominio y contexto lo hacen inutil para produccion real fuera de nichos muy concretos de investigacion o docencia.
-- No dispone de tokenizador BPE ni de servidor de inferencia estandar: su integracion depende de cargar manualmente las variables con `safetensors.numpy` y de reproducir la logica de `models.json` y `chars.json`.
-- El autor indica que los modelos mas grandes de la serie, que incorporan atencion y se entrenan con texto adicional, no publican sus pesos en este repositorio.
+- No generan historias coherentes; el propio autor afirma que "no escriben buenas historias". Las muestras documentadas son fragmentos sin sentido, como "Once upon a time, it always, ever find the rubble the whis in the time".
+- Contexto maximo de 8 caracteres en la mejor variante (`shared_features_context8_position`); la modelizacion de la estructura de una frase queda fuera de alcance.
+- La posicion se trunca a partir de 67, por lo que la informacion posicional deja de discriminar en textos largos.
+- Vocabulario limitado a 68 simbolos de TinyStories; cualquier entrada con caracteres fuera de ese conjunto no esta representada.
+- Solo ingles.
+- Las tablas de conteo requieren suavizado aditivo de 0,01 para evitar probabilidades nulas; usarlas sin suavizado puede producir logaritmos de cero.
+- El estudio se limita a los primeros 90% de `TinyStories-valid.txt` (17.048.662 caracteres), no al conjunto completo; las conclusiones no extrapolan necesariamente a otros corpus.
+- El fragmento publicado de inferencia esta incompleto (el codigo de la model card se corta en `log_probs`), por lo que el muestreo debe completarse por cuenta propia.
+- Licencia de los pesos MIT, pero el conjunto de datos fuente se distribuye bajo CDLA-Sharing-1.0; conviene revisar los terminos de uso derivado de los datos.
+- Sin descargas ni likes, sin pipeline declarado y con fecha de creacion reciente: no hay validacion externa de la comunidad.
+- No advertidos sesgos especificos; el corpus de cuentos infantiles puede contener sesgos propios de ese tipo de texto.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/eyupcanakman/char-ladder-tinystories
-- Proyecto y descripcion de la serie: https://lab.eyupcanakman.com/char-ladder/
-- Codigo en GitHub: https://github.com/eyupcanakman/ai-ml-lab/tree/main/char-ladder
+- Web de la serie: https://lab.eyupcanakman.com/char-ladder/
+- Codigo fuente: https://github.com/eyupcanakman/ai-ml-lab/tree/main/char-ladder
+- Licencia MIT del repositorio: https://github.com/eyupcanakman/ai-ml-lab/blob/main/LICENSE
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- Licencia del dataset (CDLA-Sharing-1.0): https://cdla.dev/sharing-1-0/

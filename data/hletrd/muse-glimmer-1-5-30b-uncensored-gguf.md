@@ -2,118 +2,91 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-GGUF es una compilación de pesos cuantizados en formato GGUF del modelo multimodal meta-models/Muse-Glimmer-1.5-30B (revisión `4bc2b4050e6e`), publicado por hletrd en colaboración con Xylolabs Inc. La variante "Uncensored" se obtiene aplicando una proyección sin entrenamiento sobre el modelo de lenguaje para eliminar los rechazos (abliteration); el codificador visual no se modifica y se distribuye aparte como `mmproj-Muse-Glimmer-1.5-30B-Uncensored-Q8_0.gguf` (2,052 GB).
+Muse-Glimmer-1.5-30B-Uncensored-GGUF es una cuantizacion en formato GGUF del modelo multimodal Muse-Glimmer-1.5-30B de meta-models, publicada por el usuario hletrd en Hugging Face. El artefacto esta orientado a su ejecucion con llama.cpp y emplea tecnicas de cuantizacion con imatrix, ademas de una variante "abliterated" o "uncensored" en la que se han reducido los mecanismos de rechazo del modelo base. El pipeline declarado es image-text-to-text, de modo que el modelo acepta imagenes y texto como entrada y genera texto como salida.
 
-El modelo subyacente, desarrollado por Meta Superintelligence Labs y lanzado en diciembre de 2026, es un transformer causal denso de aproximadamente 29,6B parámetros con un codificador de percepción dedicado, diseñado para flujos agénticos y programación con énfasis en despliegue local eficiente. Soporta entradas nativas de imagen y vídeo, contexto de más de 1M de tokens y decodificación especulativa mediante el borrador DFlash-2 de Meta.
+El modelo original cuenta con 27.854.794.240 parametros segun los metadatos del Hub (aproximadamente 27,9 mil millones), lo que lo situa en la categoria de los 30B densos o cercanos a ella. La ficha del repositorio acumula 73.415 descargas y 2 likes desde su creacion el 21 de diciembre de 2026, con ultima actualizacion el 30 de diciembre de 2026. El repositorio ocupa 189,4 GB, coherente con la publicacion de multiples variantes de cuantizacion de un modelo de este tamano.
 
-Este repositorio es relevante para desarrolladores que necesitan ejecutar un modelo multimodal de ~30B en hardware consumer o servidores modestos con llama.cpp, eligiendo entre doce cuantizaciones (de IQ2_XS a Q8_0) con métricas publicadas de divergencia KL y tasa de acierto frente al BF16 sin censura. El repositorio acumula 53.274 descargas y publica únicamente 1 like.
+Su relevancia practica radica en que permite ejecutar un modelo multimodal de ~28B en hardware local o en servidores con GPU modestas mediante cuantizacion GGUF, y en que la variante "uncensored" interesa a desarrolladores que necesitan un modelo con menos rechazos para tareas de generacion creativa, analisis de contenido sensible o investigacion sobre alineamiento. La licencia declarada es Apache 2.0, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con codificador de percepción (perception encoder) |
-| Parámetros totales | ~29,6B (27.854.794.240 según metadatos del Hub) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1M+ tokens |
-| Tipos de cuantización | IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_S, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (método imatrix) |
+| Arquitectura | No disponible (modelo multimodal image-text-to-text; arquitectura interna no especificada en la informacion proporcionada) |
+| Parametros totales | 27.854.794.240 (~27,9B) segun metadatos del Hub |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF con imatrix (variantes concretas y bits por peso no detalladas en la informacion proporcionada) |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector visual mmproj en Q8_0; BF16 completo en Xylolabs/Muse-Glimmer-1.5-30B-Uncensored |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (libreria llama.cpp) |
+
+Datos adicionales del repositorio: tamano total 189,4 GB; pipeline image-text-to-text; tags que incluyen llama.cpp, gguf, quantized, abliterated, uncensored, multimodal, muse_glimmer, imatrix, conversational y endpoints_compatible; modelo base meta-models/Muse-Glimmer-1.5-30B; referencias a los papers arXiv:2504.13181 y arXiv:2609.19969; acceso restringido (gated).
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal denso de ~29,6B parámetros con un codificador de percepción integrado que permite entrada nativa de imagen y vídeo. Muse Glimmer 1.5 se construye sobre la arquitectura de Muse Glimmer 1.0 y, sin aumentar el tamaño del modelo, mejora las capacidades agénticas y de programación, la eficiencia del razonamiento (trazas más cortas y secuencias de llamadas a herramientas más concisas), el manejo de contexto largo (entrenamiento con contexto extendido para superar 1M de tokens) y la velocidad de inferencia local mediante destilación con conciencia de cuantización combinada con decodificación especulativa.
+La informacion proporcionada no detalla la arquitectura interna del modelo base Muse-Glimmer-1.5-30B: no se especifica si es un transformer denso, un modelo híbrido ni la naturaleza del componente de vision. Si se confirma que el pipeline es image-text-to-text, lo que implica un codificador de imagenes acoplado a un decodificador de lenguaje, pero no se dispone de datos sobre el numero de capas, dimensiones de atencion, tipo de atencion (completa, lineal o sliding window) ni mecanismo de fusion multimodal.
 
-La variante sin censura elimina los rechazos del modelo de lenguaje mediante una proyección sin entrenamiento, conservando intacto el codificador visual. No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El repositorio incluye además un borrador de decodificación especulativa, `dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf` (1,697 GB), derivado del DFlash-2 drafter de Meta (`meta-models/Muse-Glimmer-1.5-30B-assistant`), con tablas de selección de tokens en Q8_0.
+Tampoco hay datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento en el modelo base. La unica informacion relevante sobre el proceso de entrenamiento o post-procesado es que esta variante se etiqueta como "abliterated" y "uncensored", lo que indica una modificacion de los pesos o del comportamiento de rechazo respecto al modelo original, y que la cuantizacion se ha realizado con imatrix (matriz de importancia) para preservar mejor la calidad en bits bajos. El repositorio referencia dos articulos de arXiv (2504.13181 y 2609.19969), pero no se dispone de su contenido en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con trazas más concisas que en la versión 1.0.
-- Programación y tareas de codificación complejas, incluidas tareas agénticas multi-paso.
-- Uso de herramientas (tool calling / function calling) con secuencias de llamadas más breves.
-- Flujos agénticos y razonamiento multi-paso en contexto largo.
-- Multimodalidad nativa: entradas de imagen y vídeo mediante el codificador de percepción.
-- Modo de razonamiento (thinking) configurable; los benchmarks publicados se midieron con thinking desactivado.
-- Decodificación especulativa compatible mediante el borrador DFlash-2 incluido.
-- Comportamiento sin rechazos en el modelo de lenguaje gracias a la abliteración.
-- Soporte multilingüe: no disponible en la información proporcionada.
+- Generacion de texto conversacional (etiqueta "conversational").
+- Procesamiento multimodal image-text-to-text: acepta imagenes junto con texto y genera respuestas textuales.
+- Comportamiento "uncensored"/"abliterated": reduccion de rechazos en el modelo, orientado a contenido que el modelo base podria declinar.
+- Ejecucion en llama.cpp mediante pesos GGUF cuantizados.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
+- Razonamiento, generacion de codigo, matematicas, tool calling, agentes y modo thinking: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el repositorio no declara idiomas.
+- Capacidades de audio o video: no disponibles.
 
 ## Casos de uso
 
-- **Asistente de programación local**: el modelo completa tareas de código y llamadas a herramientas en contexto de 1M+ tokens, lo que permite cargar repositorios completos en una sola ventana; la cuantización Q4_K_M (16,935 GB) cabe en GPU consumer de 24 GB junto con el proyector visual.
-- **Agentes autónomos de múltiples pasos**: las secuencias de tool calling más concisas reducen el número de tokens generados por paso y, por tanto, la latencia y el coste computacional en bucles agénticos prolongados.
-- **Análisis de documentos e imágenes**: el codificador de percepción nativo permite procesar capturas de pantalla, diagramas o vídeo dentro de un mismo flujo conversacional con llama-server.
-- **Atención al cliente con contexto largo**: la ventana de 1M+ tokens permite mantener historiales extensos de conversaciones multi-turno y documentación de producto sin truncar.
-- **Despliegue en hardware limitado**: las cuantizaciones IQ2_XS (8,714 GB) e IQ3_XXS (11,142 GB) permiten ejecutar un modelo de ~30B en equipos con poca VRAM, con pérdida medida y documentada (KL 0,389896 y 0,135105 respectivamente).
-- **Generación creativa sin restricciones**: la eliminación de rechazos mediante abliteración encaja en aplicaciones de escritura creativa o investigación sobre comportamiento de modelos donde los filtros de seguridad del modelo original resultan limitantes.
-- **Inferencia acelerada con decodificación especulativa**: el borrador DFlash-2 incluido (1,697 GB) puede añadirse a llama-server para aumentar el rendimiento en hardware compatible.
+- Despliegue local de un modelo multimodal de ~28B: gracias a los pesos GGUF cuantizados y a imatrix, el modelo puede ejecutarse con llama.cpp en estaciones de trabajo con GPU de consumo alta o en servidores con una o dos GPU profesionales, sin depender de APIs externas.
+- Analisis de imagenes en entornos con requisitos de privacidad: el modelo image-text-to-text permite describir, clasificar o extraer informacion de imagenes dentro de una infraestructura propia, evitando enviar datos a servicios en la nube.
+- Asistentes conversacionales con entrada visual: la etiqueta "conversational" y el pipeline image-text-to-text lo hacen adecuado para interfaces de chat en las que el usuario adjunta capturas, fotografias o diagramas.
+- Generacion creativa sin filtros restrictivos: la variante uncensored/abliterated interesa para escritura de ficcion, guiones o contenido editorial donde el modelo base podria rechazar peticiones legitimas.
+- Investigacion sobre alineamiento y seguridad: comparar el comportamiento del modelo base frente a la variante abliterated permite estudiar el efecto de la ablacion de direcciones de rechazo en un modelo de ~28B.
+- Evaluacion de cuantizaciones con imatrix: el repositorio sirve como caso practico para medir la degradacion de calidad de distintas cuantizaciones GGUF en un modelo multimodal grande.
+- Integracion en pipelines de llama.cpp o servidores compatibles con endpoints: la etiqueta "endpoints_compatible" facilita exponer el modelo como servicio HTTP para aplicaciones internas.
 
 ## Benchmarks y rendimiento
 
-Evaluados en BF16, antes de la cuantización, con thinking desactivado:
-
-| Modelo | MMLU | GSM8K | ARC-Challenge | HellaSwag | IFEval |
-|---|---:|---:|---:|---:|---:|
-| Original | 84,72% | 94,62% | 70,99% | 85,07% | 70,61% |
-| Uncensored | 83,96% | 94,24% | 69,97% | 84,33% | 73,01% |
-
-Métricas de cuantización frente al BF16 sin censura (WikiText-2, chat y texto reservado):
-
-| Build | Tamaño (GB) | KL medio | Top-1 | Respuestas correctas |
-|---|---:|---:|---:|---:|
-| IQ2_XS* | 8,714 | 0,389896 | 76,28% | 6/7 |
-| IQ2_S* | 9,131 | 0,311260 | 78,78% | 5/7 |
-| IQ2_M* | 9,845 | 0,228575 | 81,98% | 7/7 |
-| IQ3_XXS* | 11,142 | 0,135105 | 86,22% | 7/7 |
-| IQ3_S* | 12,524 | 0,081107 | 89,30% | 7/7 |
-| Q3_K_M* | 13,681 | 0,080435 | 89,06% | 7/7 |
-| IQ4_XS* | 15,218 | 0,030929 | 93,35% | 7/7 |
-| Q4_K_S | 16,134 | 0,025548 | 94,07% | 7/7 |
-| Q4_K_M | 16,935 | 0,022803 | 94,48% | 7/7 |
-| Q5_K_M | 19,811 | 0,007340 | 96,88% | 7/7 |
-| Q6_K | 22,867 | 0,003297 | 97,99% | 7/7 |
-| Q8_0 | 29,613 | 0,001174 | 98,78% | 7/7 |
-
-*Cuantizaciones por debajo de 4,5 bpw, destinadas a entornos con memoria limitada. Las tasas de aceptación de la decodificación especulativa y los ajustes de evaluación están en BENCHMARKS.md.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: entre ~9 GB (IQ2_XS) y ~30 GB (Q8_0) solo para pesos; añadir unos 2 GB del proyector visual mmproj Q8_0 (2,052 GB) y el borrador DFlash-2 (1,697 GB) si se usa decodificación especulativa, más la caché KV asociada al contexto.
-- **GPU recomendadas**: no se especifican modelos concretos en la información disponible; el modelo está orientado al despliegue local en hardware consumer compatible con llama.cpp.
-- **Compatibilidad con GPU consumer**: Q4_K_M (16,935 GB) más el proyector visual cabe holgadamente en tarjetas de 24 GB (por ejemplo, RTX 4090) si se reserva espacio para la caché KV; las cuantizaciones inferiores a 16 GB permiten configuraciones con GPU de 12-16 GB.
-- **Opciones de despliegue**: llama.cpp (librería declarada), llama-server con `-hf`, `-ngl 99 -fa on --jinja`; decodificación especulativa mediante `--spec-draft-model`, `--spec-type draft-dflash2` y `--spec-draft-n-max 7`. El repositorio no declara compatibilidad con otros motores.
-- **Latencia y throughput**: no disponibles en la información proporcionada, salvo la existencia de tasas de aceptación del borrador DFlash-2 en BENCHMARKS.md.
+- VRAM estimada: no disponible de forma explicita en la informacion proporcionada. Como referencia general para un modelo de ~27,9B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 16-18 GB de VRAM mas overhead de contexto y del componente de vision; las de 8 bits, en torno a 30-32 GB. Estos valores son estimaciones genericas y no proceden de la ficha del repositorio.
+- GPU recomendadas: no indicadas en la informacion proporcionada.
+- Cabe en GPU de consumo: no confirmado; dependeria del tamano de la cuantizacion elegida, dato no disponible.
+- Opciones de despliegue: llama.cpp (libreria declarada), y por extension cualquier runtime compatible con GGUF; el repositorio no detalla otras opciones como vLLM, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-GGUF (este) | ~29,6B | 1M+ tokens | Apache-2.0 | GGUF en llama.cpp; BF16 en Xylolabs |
-| meta-models/Muse-Glimmer-1.5-30B (original) | ~29,6B | 1M+ tokens | Apache-2.0 | BF16 y colección Muse Glimmer 1.5 |
-| Otros modelos cuantizados de ~30B | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks ni de especificaciones detalladas (contexto, cuantizaciones, rendimiento) de este modelo o de alternativas concretas en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
-No se dispone en la información proporcionada de modelos comparables de otros desarrolladores con datos verificables de parámetros, contexto y rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Uncensored-GGUF (hletrd) | ~27,9B | No disponible | Apache 2.0 | GGUF | Variante abliterated/uncensored, multimodal, acceso gated |
+| Muse-Glimmer-1.5-30B (meta-models) | ~27,9B (modelo base) | No disponible | No disponible | No disponible | Modelo base del que deriva esta cuantizacion |
+| Alternativas de ~30B multimodal | No disponible | No disponible | No disponible | No disponible | Sin datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- **Sesgos**: no disponibles en la información proporcionada; la eliminación de rechazos puede alterar el equilibrio de respuestas y su calidad en dominios sensibles.
-- **Riesgo de alucinación**: no se publican tasas; los benchmarks muestran una ligera caída del modelo sin censura respecto al original en MMLU (84,72% a 83,96%), GSM8K (94,62% a 94,24%), ARC-Challenge (70,99% a 69,97%) y HellaSwag (85,07% a 84,33%), y una mejora en IFEval (70,61% a 73,01%).
-- **Modelo sin censura**: la ablación por proyección sin entrenamiento elimina los rechazos del modelo de lenguaje, por lo que el operador debe añadir sus propias salvaguardas en producción; el proyector visual no se modifica.
-- **Idiomas**: la lista de idiomas soportados no está disponible, por lo que conviene validar el rendimiento multilingüe antes de desplegarlo.
-- **Compatibilidad de motores**: la propia model card advierte de que el soporte nativo de Muse Glimmer 1.5 aún no está integrado en los motores ascendentes; hasta que llegue, debe seguirse la guía GETTING_STARTED del modelo original.
-- **Decodificación especulativa**: la salida con greedy puede diferir de la decodificación normal porque los logits del modelo objetivo cambian con el tamaño de lote.
-- **Licencia**: Apache-2.0, igual que el modelo original; los archivos USAGE_POLICY.md y NOTICE deben revisarse antes de uso comercial. Copyright de 2026 de Jiyong Youn (hletrd) y Xylolabs Inc.
-- **Cuantizaciones de baja precisión**: las builds marcadas por debajo de 4,5 bpw presentan divergencia KL significativa (hasta 0,389896 en IQ2_XS) y no son adecuadas para tareas sensibles a la precisión.
+- La variante "uncensored"/"abliterated" elimina o reduce los mecanismos de rechazo del modelo base, lo que aumenta el riesgo de generar contenido inapropiado, danino o no conforme a politicas de uso; no es recomendable en aplicaciones orientadas al publico sin filtros adicionales.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas; como todo modelo generativo, puede producir informacion incorrecta, especialmente en tareas visuales o de razonamiento complejo.
+- La cuantizacion GGUF con imatrix introduce perdida de precision respecto a los pesos originales; el grado de degradacion depende del tamano de cuantizacion, que no se detalla en la informacion proporcionada.
+- Idiomas soportados no declarados: se desconoce el rendimiento en castellano u otros idiomas distintos del ingles.
+- Longitud de contexto no disponible: no se puede valorar su idoneidad para tareas que requieran ventanas largas.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede limitar su uso automatizado en pipelines.
+- Aunque la licencia declarada es Apache 2.0, la modificacion "abliterated" y el acceso gated introducen condiciones que conviene revisar antes de un uso comercial en produccion.
+- El modelo base pertenece a meta-models; la licencia y condiciones del modelo base deben verificarse de forma independiente, ya que la ficha solo declara la licencia del repositorio de cuantizacion.
+- Tamano del repositorio de 189,4 GB: requiere espacio en disco y ancho de banda considerables para descargar todas las variantes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hletrd/Muse-Glimmer-1.5-30B-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/hletrd/Muse-Glimmer-1.5-30B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Pesos BF16 sin censura: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Uncensored
-- Repositorio GGUF de referencia: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Uncensored-GGUF
-- Colección Muse Glimmer 1.5: https://huggingface.co/collections/meta-models/muse-glimmer-15
-- Guía de inicio: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
-- Borrador DFlash-2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Documentos del repositorio: BENCHMARKS.md, LICENSE, USAGE_POLICY.md, NOTICE, accuracy-by-size.csv
-- Papers referenciados por etiquetas: arxiv:2504.13181, arxiv:2609.19969
+- Paper arXiv:2504.13181: https://arxiv.org/abs/2504.13181
+- Paper arXiv:2609.19969: https://arxiv.org/abs/2609.19969

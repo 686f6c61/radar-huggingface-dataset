@@ -5,7 +5,7 @@
   "author": "AI999X",
   "url": "https://huggingface.co/AI999X/civil-engineering-ai999x",
   "created_at": "2026-10-25T01:03:22.000Z",
-  "updated_at": "2026-11-21T22:16:39.000Z",
+  "updated_at": "2026-12-30T21:29:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "question-answering",
@@ -55,8 +55,8 @@
   "trending_score": 0,
   "parameters": 4715520,
   "parameters_human": "4.7M",
-  "storage_bytes": 14966881,
-  "storage_human": "15 MB",
+  "storage_bytes": 74621541,
+  "storage_human": "75 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -76,11 +76,5 @@
       "value": 1
     }
   ],
-  "sources": [
-    {
-      "title": "Street View photos come from two sources, Google and our contributors.",
-      "url": "https://maps.google.fr/intl/en/streetview/explore/",
-      "snippet": "Learn about what Street View is, where we've been, and where we're going. To share Street View imagery, our engineering team is …Read more"
-    }
-  ]
+  "sources": []
 }

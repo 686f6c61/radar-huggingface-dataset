@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "anrihaglund/manga-ocr-charspot-v2-base",
+  "slug": "anrihaglund-manga-ocr-charspot-v2-base",
+  "author": "anrihaglund",
+  "url": "https://huggingface.co/anrihaglund/manga-ocr-charspot-v2-base",
+  "created_at": "2026-12-30T20:57:20.000Z",
+  "updated_at": "2026-12-30T20:57:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "charspot-v2",
+    "ocr",
+    "manga",
+    "japanese",
+    "character-detection",
+    "image-to-text",
+    "ja",
+    "dataset:JustANormalTinkerer/animetext-ocr",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 47196183,
+  "parameters_human": "47.2M",
+  "storage_bytes": 574965108,
+  "storage_human": "575 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

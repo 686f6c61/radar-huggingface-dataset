@@ -1,111 +1,100 @@
 # AtomicChat/P-H3-Image-GGUF
 
 ## Resumen
+AtomicChat/P-H3-Image-GGUF es el repack en formato GGUF del modelo de generacion y edicion de imagenes P-H3-Image de Pruna AI, que a su vez se construye sobre el transformer de 33B de MiniMax-H3. El modelo original funciona en 8 pasos sin CFG, admite hasta 8 megapixeles de resolucion y edicion con hasta ocho imagenes de entrada; tras plegar las ramas AdaLN en una tabla pequena, Pruna reduce el modelo a unos 20B de pesos (40,5 GB en BF16). AtomicChat publica ahora versiones cuantizadas con imatrix y layouts por tensor (prefijo AD-) para ejecutarlo en ComfyUI y stable-diffusion.cpp.
 
-P-H3-Image-GGUF es la versión cuantizada en formato GGUF del modelo de generación y edición de imágenes P-H3-Image de Pruna AI, construido sobre el transformer de 33B de MiniMax-H3. El modelo original genera imágenes en 8 pasos sin CFG, con soporte de hasta 8 megapíxeles y edición con hasta ocho imágenes de entrada. Esta ficha corresponde concretamente a la cuantización publicada por AtomicChat, que reduce el modelo de imagen de aproximadamente 20B de pesos (40,5 GB en BF16) a ficheros de entre 8,98 GB y 21,68 GB según el nivel de cuantización.
+La relevancia de esta publicacion es que permite ejecutar localmente un modelo de difusion de ~20B en GPUs de consumo, con ficheros que van de 9,0 a 21,7 GB en disco, manteniendo metricas de fidelidad frente al BF16 original (error de salida y LPIPS). El repo se actualizo el 30 de diciembre de 2026 y acumula mas de 30.000 descargas, lo que indica adopcion activa por parte de la comunidad de ComfyUI.
 
-La relevancia de esta versión radica en que hace viable ejecutar un modelo de difusión de gran tamaño en hardware de consumo mediante ComfyUI y stable-diffusion.cpp. AtomicChat aplica un escaneo de sensibilidad por tensor y una matriz de importancia (imatrix) derivada de los pesos BF16 para construir layouts mixtos por tensor, en lugar de cuantizaciones uniformes. El resultado son ficheros etiquetados como AD-Q3_K, AD-Q4_K, AD-Q5_K, AD-Q6_K y Q8_0, con métricas públicas de error de salida y LPIPS frente a BF16.
+## Especificaciones tecnicas
 
-El repositorio no incluye el text encoder, el VAE ni el upsampler de prompts: estos siguen siendo los ficheros de PrunaAI/P-H3-Image-Comfy. La licencia es la MiniMax H3 Community License Agreement, que prohíbe explícitamente sortear las salvaguardas de seguridad del modelo, por lo que no existe versión sin censura.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (base MiniMax-H3, 33B) con ramas AdaLN plegadas; modelo de imagen resultante de ~20B pesos |
-| Parámetros totales | 20.150.289.312 (según safetensors del modelo base) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8_0, AD-Q6_K, AD-Q5_K, AD-Q4_K, AD-Q3_K (layouts mixtos por tensor con imatrix) |
+| Arquitectura | Transformer de difusion (base MiniMax-H3, 33B) con ramas AdaLN plegadas; modelo de imagen de ~20B pesos |
+| Parametros totales | 20.150.289.312 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; acepta hasta 8 imagenes de edicion) |
+| Tipos de cuantizacion | BF16 (referencia), Q8_0, AD-Q6_K, AD-Q5_K, AD-Q4_K, AD-Q3_K (imatrix, layout por tensor) |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement |
-| Formato de pesos | GGUF (safetensors en el modelo base BF16) |
+| Licencia | minimax-h3-community-license-agreement (etiqueta Hub: other) |
+| Formato de pesos | GGUF |
+| Tamano del repo | 72,3 GB |
+| Resolucion maxima | hasta 8 megapixeles (modelo original) |
+| Pasos de inferencia | 8 pasos, sin CFG |
 
 ## Arquitectura y entrenamiento
+P-H3-Image parte del transformer de 33B de MiniMax-H3 y aplica un plegado de las ramas AdaLN a una tabla pequena, lo que reduce el modelo a aproximadamente 20B de pesos en BF16. La inferencia es de 8 pasos y no requiere CFG, lo que implica una carga computacional muy contenida para un modelo de este tamano. El modelo cubre tanto text-to-image como edicion con hasta ocho imagenes de entrada, y permite imagenes de hasta 8 megapixeles.
 
-El modelo subyacente es P-H3-Image de Pruna AI, un modelo de difusión construido sobre el transformer de 33B de MiniMax-H3. Pruna pliega las ramas AdaLN en una tabla pequeña, lo que deja el modelo de imagen en aproximadamente 20B de pesos (40,5 GB en BF16). El pipeline funciona en 8 pasos sin classifier-free guidance, lo que reduce el coste de inferencia frente a modelos que requieren decenas de pasos con doble forward por paso.
-
-La cuantización de AtomicChat no sigue un esquema uniforme: parte de un escaneo de sensibilidad del propio modelo y de una matriz de importancia calculada sobre los pesos BF16, y asigna tipos distintos por tensor. Los ficheros AD- mezclan tipos, por lo que los nombres son nominales y la comparación fiable es por tamaño en disco y bits por peso. Las mediciones se realizaron sobre 40 captions upsampled con el mismo ruido inicial, midiendo error de salida relativo L2 en cada uno de los 8 pasos y LPIPS frente a la imagen BF16 de mismo caption y semilla. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens ni si hubo RLHF o DPO.
+AtomicChat realiza las cuantizaciones mediante un escaneo de sensibilidad por tensor (seleccionando tipos mixtos por tensor segun la sensibilidad) y una imatrix extraida de los pesos BF16. Los nombres de fichero son nominales: los ficheros AD- mezclan tipos por tensor, por lo que la comparacion correcta se hace por tamano en disco y bits por peso. No hay datos disponibles en la informacion proporcionada sobre el dataset de entrenamiento, el numero de tokens ni si hubo etapas de RLHF/DPO.
 
 ## Capacidades
-
-- Generación de texto a imagen en 8 pasos sin CFG, con resolución de hasta 8 megapíxeles.
-- Edición de imágenes con hasta ocho imágenes de entrada.
-- Renderizado de texto y lettering legible dentro de la imagen, según las muestras publicadas (especialmente en Q8_0, AD-Q6_K, AD-Q5_K y AD-Q4_K).
-- Upsampling de prompts mediante el componente separado de Pruna (no incluido en este repo).
-- Ejecución en ComfyUI v0.44.0 o superior mediante el nodo Unet Loader (GGUF) de ComfyUI-GGUF, junto con el text encoder y el VAE de Pruna.
-- Ejecución en stable-diffusion.cpp.
-- Compatibilidad con streaming de pesos en ComfyUI: un fichero mayor que la VRAM disponible sigue ejecutándose, a menor velocidad.
-- No soporta tool calling, function calling ni razonamiento multi-step: es un modelo de imagen, no un LLM.
+- Generacion de imagenes a partir de texto (text-to-image) en 8 pasos sin CFG.
+- Edicion de imagen con hasta ocho imagenes de entrada.
+- Salida de hasta 8 megapixeles de resolucion.
+- Generacion de texto en la imagen (lettering) y detalle fino segun la cuantizacion usada.
+- Integracion con ComfyUI v0.44.0 o superior mediante ComfyUI-GGUF (nodo Unet Loader (GGUF)).
+- Compatible con stable-diffusion.cpp para ejecucion en CPU/GPU sin ComfyUI.
+- Soporta carga parcial en VRAM y streaming del resto de los pesos en ComfyUI.
+- No incluye version descensurada: la licencia MiniMax H3 prohibe eludir los guardarrailes de seguridad.
 
 ## Casos de uso
-
-- Generación de ilustraciones para blogs y documentación técnica: el modelo produce imágenes de hasta 8 MP en 8 pasos, lo que permite iterar rápido sobre bocetos y variaciones sin reentrenar ni ajustar CFG.
-- Edición de imágenes de producto: con soporte de hasta ocho imágenes de entrada, se pueden combinar referencias de un producto (ángulos, materiales, fondos) y generar variantes consistentes para catálogos de e-commerce.
-- Creación de assets para videojuegos y prototipado: los ficheros AD-Q4_K (11,60 GB) y AD-Q3_K (8,98 GB) caben en GPUs de consumo y permiten generar sprites, texturas y concept art localmente sin depender de APIs.
-- Diseño gráfico con texto integrado: las muestras publicadas indican que AD-Q5_K y AD-Q4_K conservan el lettering, lo que resulta útil para carteles, banners y mockups donde el texto debe ser legible.
-- Flujos de trabajo en ComfyUI para estudio de diseño: al cargarse mediante Unet Loader (GGUF) con el text encoder y VAE de Pruna, se integra en grafos existentes con upscalers, controlnets u otros nodos de postproceso.
-- Despliegue en local con stable-diffusion.cpp: útil en entornos sin GPU dedicada o con requisitos de privacidad, donde las imágenes no pueden salir de la máquina; el streaming de pesos de ComfyUI permite ejecutar incluso ficheros mayores que la VRAM.
-- Generación de material educativo o divulgativo: la combinación de resolución alta y edición multi-imagen permite crear diagramas ilustrados y figuras consistentes para artículos y presentaciones.
+- Generacion de ilustraciones para prototipado de producto: ejecutar AD-Q5_K (13,3 GB) en una GPU de consumo permite iterar prompts de forma local sin costes de API, con calidad cercana al BF16 (LPIPS 0,225 frente al original).
+- Edicion multi-imagen en flujos de diseno grafico: el modelo admite hasta ocho imagenes de referencia, por lo que se puede usar para mantener consistencia de personaje o estilo entre variantes en un pipeline de ComfyUI.
+- Generacion de material grafico de alta resolucion (hasta 8 MP) para carteleria digital: util cuando se necesita detalle suficiente sin reescalado posterior.
+- Pipelines de generacion de texto en la imagen (rotulacion, carteles, maquetas): los ficheros AD-Q4_K y superiores preservan el lettering segun las mediciones del autor.
+- Automatizacion en servidores sin GPU de gama alta: stable-diffusion.cpp permite ejecutar los GGUF en CPU o en GPU con poca VRAM gracias al streaming de pesos de ComfyUI.
+- Reproduccion de experimentos academicos sobre cuantizacion de modelos de difusion: el repo publica renders y metricas (datasets AtomicChat/P-H3-Image-GGUF-metrics) con error de salida y LPIPS por fichero.
+- Despliegue offline en entornos sin conectividad: al ser pesos GGUF con encoder de texto y VAE de Pruna, todo el pipeline se puede empaquetar localmente sin llamadas externas.
 
 ## Benchmarks y rendimiento
+El autor publica metricas de fidelidad frente a BF16 (error de salida relativo L2 y LPIPS) sobre 40 captions con el mismo ruido inicial. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, dado que es un modelo de imagen.
 
-Las métricas publicadas por AtomicChat comparan cada fichero GGUF contra los pesos BF16, con 40 captions upsampled y el mismo ruido inicial. El error de salida es la distancia L2 relativa de la predicción en cada paso; LPIPS mide la diferencia perceptual de la imagen final frente a BF16 con misma semilla.
-
-| Fichero | Tamaño | Bits/peso | Error de salida [IC 95%] | LPIPS [IC 95%] | vs. nueva semilla |
+| Fichero | Tamano en disco | Bits por peso | Error de salida [IC 95 %] | LPIPS [IC 95 %] | vs. nueva semilla |
 |---|---:|---:|---|---|---:|
-| BF16 (Pruna) | 40,47 GB | 16 | 0 | 0 | 0% |
-| Q8_0 | 21,68 GB | 8,57 | 0,036 [0,033; 0,040] | 0,117 [0,090; 0,147] | 20% |
-| AD-Q6_K | 16,79 GB | 6,64 | 0,062 [0,054; 0,070] | 0,152 [0,123; 0,182] | 26% |
-| AD-Q5_K | 13,28 GB | 5,25 | 0,110 [0,097; 0,122] | 0,225 [0,191; 0,261] | 38% |
-| AD-Q4_K | 11,60 GB | 4,59 | 0,156 [0,137; 0,175] | 0,300 [0,269; 0,333] | 51% |
-| AD-Q3_K | 8,98 GB | 3,55 | 0,255 [0,236; 0,275] | 0,390 [0,355; 0,424] | 67% |
+| BF16 (Pruna, referencia) | 40,47 GB | 16 | 0 | 0 | 0 % |
+| Q8_0 | 21,68 GB | 8,57 | 0,036 [0,033; 0,040] | 0,117 [0,090; 0,147] | 20 % |
+| AD-Q6_K | 16,79 GB | 6,64 | 0,062 [0,054; 0,070] | 0,152 [0,123; 0,182] | 26 % |
+| AD-Q5_K | 13,28 GB | 5,25 | 0,110 [0,097; 0,122] | 0,225 [0,191; 0,261] | 38 % |
+| AD-Q4_K | 11,60 GB | 4,59 | 0,156 [0,137; 0,175] | 0,300 [0,269; 0,333] | 51 % |
+| AD-Q3_K | 8,98 GB | 3,55 | 0,255 [0,236; 0,275] | 0,390 [0,355; 0,424] | 67 % |
 
-Comparaciones frente a otros ficheros del mismo modelo, medidas por AtomicChat con idénticos captions, semilla, grafo, build de ComfyUI y GPU:
-
-- AD-Q5_K (13,3 GB) queda un 29% más cerca del original que el w4a8 de Pruna (13,4 GB).
-- Q8_0 de AtomicChat queda un 34% más cerca que el int8_convrot de Pruna (0,5 GB más pequeño que el Q8_0).
-- AD-Q4_K queda un 18% más cerca que un Q4_K_M GGUF 1 GB más grande.
-
-El BF16 es determinista en estas pruebas: una segunda renderización con misma caption y semilla se aleja LPIPS 0,0001, por lo que toda la diferencia medida procede de la cuantización. No se han publicado resultados de benchmarks estándar (FID, CLIP score, etc.) en la información disponible.
+Comparaciones frente a alternativas del mismo modelo segun el autor: AD-Q5_K (13,3 GB) queda un 29 % mas cerca del original que el w4a8 de Pruna (13,4 GB), Q8_0 queda un 34 % mas cerca que int8_convrot de Pruna (0,5 GB mas pequeno que Q8_0), y AD-Q4_K queda un 18 % mas cerca que un Q4_K_M un gigabyte mayor.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, los pesos ocupan entre 8,98 GB (AD-Q3_K) y 21,68 GB (Q8_0); a ello hay que sumar el text encoder, el VAE y las activaciones.
-- GPU recomendadas: no especificadas por el autor. Por tamaño de pesos, Q8_0 y AD-Q6_K requieren GPUs de 24 GB o más (RTX 3090, RTX 4090, A100, H100); AD-Q5_K y AD-Q4_K encajan en el rango de 12-16 GB (RTX 4070 Ti, RTX 4080); AD-Q3_K es el candidato para GPUs de 8-12 GB.
-- Cabe en GPU de consumo: sí, especialmente AD-Q4_K y AD-Q3_K. ComfyUI carga solo lo que cabe y hace streaming del resto, de modo que incluso un fichero mayor que la VRAM se ejecuta, con mayor latencia.
-- Opciones de despliegue: ComfyUI v0.44.0 o superior con ComfyUI-GGUF (nodo Unet Loader (GGUF)), y stable-diffusion.cpp.
-- Latencia y throughput: no disponibles. El modelo base genera en 8 pasos sin CFG, lo que reduce el número de evaluaciones del transformer frente a pipelines con guidance.
+- VRAM estimada para inferencia: desde ~9 GB en AD-Q3_K hasta ~22 GB en Q8_0 solo para los pesos; hay que sumar el encoder de texto y el VAE de Pruna (no se publica el requisito total en la informacion disponible).
+- GPUs recomendadas: RTX 4090 (24 GB) para Q8_0 y AD-Q6_K completos; RTX 4080/4070 Ti Super (16 GB) para AD-Q5_K; RTX 4060 Ti 16 GB o RTX 3060 12 GB para AD-Q4_K con carga parcial.
+- Cabe en GPU de consumo en todas las cuantizaciones salvo Q8_0 en tarjetas de menos de 24 GB, donde ComfyUI hara streaming.
+- Opciones de despliegue: ComfyUI v0.44.0 o superior con ComfyUI-GGUF (Unet Loader GGUF); stable-diffusion.cpp; llama.cpp no aplica a modelos de difusion.
+- Latencia y throughput: no se publican numeros de latencia o throughput en la informacion disponible. El coste de inferencia base son 8 pasos sin CFG.
+- El BF16 de referencia (40,47 GB en disco) no cabe en GPUs de consumo y exige A100/H100 o streaming.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / resolución | Cuantizaciones | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| P-H3-Image-GGUF (AtomicChat) | ~20B (base 33B) | hasta 8 MP, edición con 8 imágenes | Q8_0, AD-Q6_K, AD-Q5_K, AD-Q4_K, AD-Q3_K | MiniMax H3 Community License | Hugging Face, GGUF para ComfyUI y stable-diffusion.cpp |
-| P-H3-Image BF16 (PrunaAI) | ~20B (base 33B) | hasta 8 MP, edición con 8 imágenes | BF16, w4a8, int8_convrot | MiniMax H3 Community License | Hugging Face, safetensors para ComfyUI |
-| Otros GGUF de P-H3-Image | ~20B (base 33B) | hasta 8 MP | Q4_K_M y otros | MiniMax H3 Community License | Hugging Face (medidos por AtomicChat) |
+| AtomicChat/P-H3-Image-GGUF | ~20B | hasta 8 MP, 8 pasos | GGUF Q8_0 / AD-Q6..Q3 | minimax-h3-community-license-agreement | Hugging Face (GGUF) |
+| PrunaAI/P-H3-Image | ~20B | hasta 8 MP, 8 pasos | BF16 safetensors, w4a8, int8_convrot | minimax-h3-community-license-agreement | Hugging Face |
+| MiniMax-H3 | 33B | no disponible | no disponible | MiniMax H3 | Hugging Face |
+| Otros GGUF de P-H3-Image | ~20B | hasta 8 MP | Q4_K_M y otros | same | Hugging Face |
 
-No se dispone de información sobre otros modelos de difusión comparables (por ejemplo, familias alternativas de text-to-image de tamaño similar) en la documentación proporcionada.
+Datos de comparacion disponibles del autor: AD-Q5_K supera en fidelidad al w4a8 de Pruna (29 % mas cerca del BF16) y Q8_0 supera en un 34 % al int8_convrot de Pruna. No se dispone de comparaciones con modelos de difusion distintos (por ejemplo, FLUX o SDXL) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- La licencia MiniMax H3 Community License Agreement prohíbe explícitamente sortear las salvaguardas de seguridad; no existe versión sin censura y su uso comercial está sujeto a los términos de dicha licencia, que deben revisarse antes de producción.
-- Riesgo de alucinación visual: como todo modelo generativo, puede producir texto ilegible, anatomías incorrectas o composiciones incoherentes, especialmente en las cuantizaciones más agresivas.
-- En AD-Q3_K la imagen suele ser una interpretación distinta del caption: dibuja con limpieza pero la composición y los objetos cambian respecto a BF16 (LPIPS 0,390, un 67% de la distancia que supone cambiar de semilla).
-- Las cuantizaciones afectan a la composición incluso en ficheros de alta calidad: Pruna's int8_convrot incluido. Dos renderizaciones libres pueden diferir mucho aunque el fichero sea bueno; para evaluar, conviene usar el error de salida, que es la métrica estable.
-- Los nombres AD- son nominales: mezclan tipos por tensor, por lo que hay que comparar por tamaño y bits por peso, no por la etiqueta.
-- Este repositorio solo contiene el modelo de imagen; requiere el text encoder, el VAE y el prompt upsampler de PrunaAI/P-H3-Image-Comfy para funcionar.
-- No hay información publicada sobre sesgos demográficos, cobertura idiomática ni rendimiento en prompts no ingleses.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- Sensibilidad a la cuantizacion: incluso con ficheros de alta calidad, la composicion de la imagen cambia respecto al BF16; AD-Q3_K suele reinterpretar el caption aunque dibuje texto limpio.
+- Riesgo de sesgo y alucinacion visual: no se publican datos especificos sobre sesgos demograficos o de estilo; como todo modelo de difusion, puede generar contenido erroneo o deformado en manos, texto pequeno y escenas complejas, especialmente en cuantizaciones bajas.
+- Restricciones de licencia: la licencia minimax-h3-community-license-agreement es "other"; hay que revisar el fichero LICENSE antes de uso comercial y no se permite eludir los guardarrailes de seguridad, por lo que no existe una variante descensurada legitima.
+- Dependencia de los ficheros de Pruna: este repo solo contiene los pesos GGUF del transformer de imagen; el encoder de texto, el VAE y el prompt upsampler deben obtenerse de PrunaAI/P-H3-Image-Comfy.
+- Compatibilidad: requiere ComfyUI v0.44.0 o superior con ComfyUI-GGUF; versiones anteriores no cargan el nodo Unet Loader (GGUF).
+- Idiomas: no se dispone de informacion sobre idiomas soportados ni de calidad de prompts en castellano.
+- Los nombres AD- no indican un tipo puro de cuantizacion: hay que comparar por tamano en disco y bits por peso, no por nombre.
+- Repositorio de 72,3 GB: la descarga completa puede no ser necesaria si solo se usa un fichero, pero complica el despliegue en entornos con almacenamiento limitado.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/AtomicChat/P-H3-Image-GGUF
+- Modelo en Hugging Face: https://huggingface.co/AtomicChat/P-H3-Image-GGUF
 - Modelo base: https://huggingface.co/PrunaAI/P-H3-Image
-- Ficheros ComfyUI de Pruna (text encoder, VAE, upsampler): https://huggingface.co/PrunaAI/P-H3-Image-Comfy
+- Ficheros ComfyUI de Pruna: https://huggingface.co/PrunaAI/P-H3-Image-Comfy
 - MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Métricas y renders públicos: https://huggingface.co/datasets/AtomicChat/P-H3-Image-GGUF-metrics
-- Atomic Chat: https://atomic.chat/
+- Metricas y renders: https://huggingface.co/datasets/AtomicChat/P-H3-Image-GGUF-metrics
+- Repositorio Atomic Chat en GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
+- App Atomic Chat: https://atomic.chat/
 - Discord: https://discord.gg/8wGSsvmg4V
-- GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
-- X: https://x.com/atomic_chat_hq
+- Twitter/X de Atomic Chat: https://x.com/atomic_chat_hq

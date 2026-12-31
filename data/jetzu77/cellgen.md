@@ -2,96 +2,109 @@
 
 ## Resumen
 
-CellGen es una familia de modelos generativos de difusión basados en Flow Matching, desarrollados por Jetzu77, diseñados para la síntesis y transformación de imágenes de hematología de células únicas (sangre periférica y médula ósea) capturadas con múltiples instrumentos de microscopía. El modelo resuelve el problema de la falta de datos etiquetados y la variabilidad entre escáneres en imagen celular, permitiendo generación desde ruido, tinción virtual (virtual staining) y fusión de sensores mediante condicionamiento multimodal.
+CellGen es una familia de generadores de imagenes de celulas sanguineas basados en Flow Matching Diffusion Transformers, publicada por el usuario Jetzu77 en Hugging Face y con el codigo en el repositorio SC-Group5/CellGen. No es un modelo de lenguaje: es un modelo generativo de dominio biologico que trabaja sobre latentes congelados de FLUX.1 d16 (16 canales, factor de compresion f = 8, de 256x256 a 32x32) y produce imagenes de microscopia y hematologia sinteticas, con capacidades de tincion virtual, fusion de sensores e inpainting.
 
-La versión insignia, CellGenOmni v7, emplea un backbone Diffusion Transformer (`SiT-L/2`, 578,8 millones de parámetros) entrenado desde cero sobre latentes congelados de `FLUX.1 d16` (16 canales, factor 8, reducción de 256×256 a 32×32). Soporta un número variable de vistas V ∈ {1, 2, 3, 5} y tres modos de inferencia (`meta`, `cls`, `cls_spatial`) mediante guidance clasificador sin condición multi-condición incremental.
+La familia abarca varios checkpoints: desde SiT-B/2 de 131,5M y 169,5M de parametros en las primeras fases hasta SiT-L/2 de 578,8M-579,9M y, en la fase mas reciente, CellGenUniverse v9-Bio con 1.044,4M de parametros en una arquitectura Dense2MoE. El checkpoint mas reciente es un EMA en formato safetensors float32, sin estado del optimizador, y el repositorio ocupa 33,0 GB en total.
 
-La relevancia actual del proyecto radica en que aborda de forma explícita la heterogeneidad entre instrumentos (scanners Giemsa, S-BIAD452, Cleanet IFC) y demuestra que es posible el "de-novo joint" de múltiples modalidades (BF + Fluorescencia) y la transferencia entre microscopios con calidad medida en FDBD, FID, PSNR y correlación de marcadores. Es un modelo de investigación (0 descargas, 0 likes en el momento de la consulta) con licencia Apache 2.0.
+Su relevancia actual radica en que la generacion sintetica de imagenes hematologicas y de tincion virtual permite aumentar datasets escasos, calibrar variaciones entre instrumentos y escaneres, y simular modalidades que no se han adquirido fisicamente. Todo se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow Matching Diffusion Transformer (`Lightning-SiT`) con `2D RoPE`, `QK-Norm`, `RMSNorm`, `SwiGLU`, `REPA` y adaptadores duales `SuperBloom-L` |
-| Parametros totales | 578,8 M (SiT-L/2, v7, v6a, v5a, v4); 465,9 M (Joint SiT-L/2 v6b); 169,5 M (SiT-B/2 v3, v2); 131,5 M (Joint SiT-B/2 v5b) |
-| Parametros activos | No es MoE; no aplica |
-| Longitud de contexto | No disponible (modelo de imagen, sin contexto textual) |
-| Tipos de cuantizacion | No disponible (pesos publicados en `float32`; no se documentan cuantizaciones) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `safetensors` (`float32`, pesos EMA, sin estado de optimizador) |
+| Arquitectura | Flow Matching Diffusion Transformer (Lightning-SiT) con 2D RoPE, QK-Norm, RMSNorm, SwiGLU y REPA; variante Dense2MoE en CellGenUniverse v9-Bio |
+| Parametros totales | 1.044,4M (CellGenUniverse v9-Bio, N018/N022); 578,8M-579,9M (SiT-L/2); 465,9M (Joint SiT-L/2); 169,5M y 131,5M (SiT-B/2) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de difusion sobre latentes de 32x32, no modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (checkpoints publicados en float32) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (float32, solo pesos EMA, sin estado del optimizador) |
 
 ## Arquitectura y entrenamiento
 
-CellGen utiliza un Diffusion Transformer estilo SiT (Scalable Interpolant Transformers) entrenado con Flow Matching en lugar de DDPM clásico. El backbone incorpora `2D RoPE` para posiciones espaciales, `QK-Norm` y `RMSNorm` para estabilidad, activaciones `SwiGLU`, una pérdida auxiliar `REPA` (representación alineada con un codificador congelado `DinoBloom-L`) y dos adaptadores `SuperBloom-L` anti-fuga: uno global vía cross-attention desacoplada con inicialización a cero y otro espacial de cuello de botella 16×16. El modelo opera sobre latentes de `FLUX.1 d16` congelados (16 canales, `f = 8`, 256×256 → 32×32).
+CellGen emplea una arquitectura de Flow Matching Diffusion Transformer denominada Lightning-SiT, con codificacion posicional 2D RoPE, QK-Norm, RMSNorm, activaciones SwiGLU y regularizacion representacional REPA. Los modelos trabajan sobre latentes congelados de FLUX.1 d16 de 16 canales con f = 8 (resolucion 256x256 mapeada a 32x32). Las versiones v8.x incorporan dos adaptadores SuperBloom-L con diseno anti-fuga (anti-leakage) para condicionamiento por metadatos e instrumento. La version insignia de la fase 7, CellGenUniverse v9-Bio, escala a 1.044,4M de parametros con una topologia Dense2MoE y cubre cinco dominios: hematologia, histologia, perturbaciones (RxRx3), proteomica y espacial/SIM.
 
-El entrenamiento se realizó desde cero sobre distintos corpus incrementales: Corpus v2 (282k), Corpus v3 (431k), Corpus v4 (588k) y Corpus v4 paired. El número de pasos varía por checkpoint, entre 20.000 y 60.000. La inferencia se realiza con ODE de Heun de 30 pasos y guidance clasificador sin condición incremental multi-condición. El condicionamiento incluye tipo celular, instituto, microscopio/escáner, tejido (PB/BM), tinción, tamaño de píxel continuo (`um_per_px`) y opcionalmente z-scores de marcadores de superficie (vocabulario canónico de 12 marcadores en `ontology.json`). No se documenta RLHF ni DPO, dado que no es un modelo de lenguaje.
+El entrenamiento es from scratch sobre corpus propios que han crecido por fases: Corpus v2 (282k muestras), Corpus v3 (431k), Corpus v4 (588k) y Corpus v5b+v6 para la fase 7. El numero de pasos de entrenamiento oscila entre 8.000 y 60.000 segun checkpoint. La model card no documenta el numero total de tokens ni el uso de RLHF o DPO, algo esperable en un modelo generativo de imagenes y no de lenguaje. Las innovaciones destacadas son la tincion virtual (staining) entre modalidades, la fusion de sensores multi-vista, el outpainting con zoom-out, la calibracion de tincion APG y la estimacion de incertidumbre en inpainting.
 
 ## Capacidades
 
-- Generación de imágenes de células hematológicas en tres modos: `meta` (síntesis pura desde ruido condicionada por metadatos), `cls` (añade vector CLS de referencia de `SuperBloom-L` para guiado morfológico o transferencia entre microscopios) y `cls_spatial` (añade adaptador espacial 16×16 para síntesis con layout bloqueado).
-- Tinción virtual (virtual staining): transformación entre 7 tareas de modalidades, incluyendo 3→Giemsa con PSNR de 28,65 dB en v7.
-- Fusión de sensores y generación conjunta de-novo de múltiples modalidades (BF + Fluorescencia).
-- Inpainting y estimación de incertidumbre con K=4 muestras (correlación r=0,55 en v7).
-- Generación variable en vistas (V ∈ {1, 2, 3, 5}) en la versión CellGenOmni v7.
-- Condicionamiento por modalidad (hasta 16 modalidades en Corpus v4).
-- Clasificación auxiliar de escáner e instituto (precisión 99,9% en v7).
-- No soporta tool calling, agentes, lenguaje natural ni capacidades textuales.
+- Generacion de imagenes de celulas sanguineas y microscopia en multiples modalidades, con variantes especificas para Giemsa y un modelo omni de 16 modalidades.
+- Tincion virtual: transformacion entre canales y modalidades (por ejemplo, de 3 a Giemsa o de campo brillante a fluorescencia), con tareas evaluadas tipo 7-task virtual staining.
+- Generacion de-novo conjunta de pares de modalidades (BF+Fluor).
+- Condicionamiento por metadatos: modalidad, instrumento, escaner y clase celular, con tasas de acierto de condicionamiento superiores al 99% en v7.
+- Fusion de sensores y vistas variables (V en {1, 2, 3, 5}) en CellGenOmni.
+- Inpainting con estimacion de incertidumbre (K = 4 muestras, correlacion r = 0,55 en v7).
+- Outpainting con zoom-out y calibracion de tincion APG (fases 6).
+- Cobertura multi-dominio en v9-Bio: hematologia, histologia (H&E), perturbaciones (RxRx3), proteomica y espacial/SIM.
+- No dispone de capacidades de lenguaje natural, tool calling, agentes ni razonamiento textual: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Síntesis de datos de entrenamiento para clasificadores de células: generar imágenes condicionadas por tipo celular, tinción y escáner para aumentar datasets etiquetados escasos (28 clases en Corpus v3), usando el modo `meta` con FID de 20,05 en v7.
-- Tinción virtual en laboratorio: transformar imágenes de campo brillante (BF) a tinción Giemsa equivalente mediante el modo condicionado por tinción, útil cuando la tinción química no es viable (PSNR 22,01 dB en test V=2 de v7).
-- Armonización entre microscopios: transferir el aspecto de una muestra entre escáneres (por ejemplo de S-BIAD452 a Giemsa) usando el modo `cls` con vector CLS de referencia, reduciendo la variabilidad de dominio en pipelines de análisis.
-- Fusión multimodal de sensores: combinar BF y fluorescencia (o generar ambas de-novo en modo conjunto) para completar información faltante cuando solo está disponible una modalidad.
-- Inpainting y reconstrucción de regiones dañadas: rellenar áreas ausentes u ocluidas de imágenes de frotis sanguíneos antes de análisis, con estimación de incertidumbre (K=4 muestras, r=0,55).
-- Aumento de datos para investigación hematológica: generar muestras controladas de médula ósea (BM) o sangre periférica (PB) con parámetros de píxel (`um_per_px`) específicos, reproducible y trazable por metadatos.
-- Evaluación de robustez de modelos: usar la generación multi-escáner y multi-institución para probar la sensibilidad de clasificadores a cambios de dominio.
+- Aumento de datasets hematologicos escasos: generar imagenes sinteticas de frotis Giemsa condicionadas por clase celular y escaner para equilibrar clases poco representadas en entrenamiento de clasificadores, aprovechando los adaptadores de metadatos anti-fuga que evitan que el modelo copie muestras del conjunto de entrenamiento.
+- Tincion virtual en laboratorio: obtener una imagen equivalente a Giemsa a partir de campo brillante o fluorescencia sin realizar la tincion fisica, con resultados medidos de 28,65 dB PSNR en la conversion 3 a Giemsa de v7.
+- Armonizacion entre instrumentos y escaneres: simular la respuesta de distintos escaneres (S-BIAD452, Cleanet IFC y otros hasta 8 instrumentos en Corpus v3) para calibrar pipelines de analisis o entrenar modelos robustos a dominio.
+- Simulacion de modalidades no adquiridas: generar fluorescencia o canales adicionales a partir de las modalidades disponibles, util cuando el coste o la disponibilidad del marcaje impiden la adquisicion completa.
+- Generacion de datos para pipelines de analisis de imagen: crear pares imagen-mascara o pares multi-canal etiquetados para validar algoritmos de segmentacion y conteo celular antes de disponer de datos reales anotados.
+- Exploracion de perturbaciones y proteomica: en v9-Bio, generar imagenes de los dominios de histologia, perturbaciones (RxRx3), proteomica y espacial/SIM para previsualizar efectos o aumentar coberturas experimentales.
+- Inpainting y reconstruccion con medida de incertidumbre: completar regiones ocultas o danadas de una imagen de microscopia y obtener una estimacion de confianza por pixel (K = 4 muestras) para decidir si el resultado es fiable.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Parametros | Pasos | FID | FDBD | CAS | Precision modalidad | Notas |
-|---|---:|---:|---:|---:|---:|---:|---|
-| CellGenOmni v7 (N015) | 578,8 M | 25.000 | 20,05 (`meta` 16-mod) | 133,0 (FDBD test V=2) | 92,7% | 99,9% | PSNR 22,01 dB (V=2); 3→Giemsa 28,65 dB; incertidumbre K=4 r=0,55 |
-| v6a (N013) | 578,8 M | 35.000 | 20,58 | 197,7 | 91,6% | 99,8% | r=0,535 en 12 marcadores |
-| v6b Joint (N014) | 465,9 M | 25.000 | No disponible | 160,2 | No disponible | No disponible | PSNR 21,85 dB; SSIM 0,599; media r=0,835 en 7 tareas de tinción virtual |
-| v5a (N011) | 578,8 M | 35.000 | 22,18 | 217,7 | 90,6% | 97,9% | r=0,479 en 12 marcadores |
-| v5b Joint (N012) | 131,5 M | 30.000 | No disponible | No disponible | No disponible | No disponible | PSNR 18,89 dB; SSIM 0,465; r=0,748 en 7 tareas |
-| v4 (N008) | 578,7 M | 60.000 | 23,83 | 387,4 / 188,0 (`meta`/`cls`) | 86,6% | No disponible | PSNR/scanner 99,85%; r=0,531 en 11 marcadores |
-| v3 (N007) | 169,5 M | 40.000 | 29,22 | 464,2 / 288,0 (`meta`/`cls`) | 75,0% | No disponible | Scanner 99,27%; r=0,484 en 11 marcadores |
-| v2 (N005) | 169,5 M | 20.000 | 30,24 | 507,6 / 360,2 (`meta`/`cls`) | 85,3% | No disponible | Scanner 99,71% |
+Los resultados publicados en la model card son metricas de generacion de imagenes (FDBD, FID, KID, PSNR, SSIM, CAS, correlacion de marcadores), no benchmarks de lenguaje. Se resumen los principales:
 
-Nota del autor: FDBD (1024-d) y FID (2048-d) presentan sesgo de muestra finita cuando `n < d`, por lo que no son directamente comparables entre corpus. Las comparaciones entre modelos solo son justas en benchmarks emparejados por tarea (n=256) y de-novo conjunto de dos vías (n=128).
+| Checkpoint | Backbone | Parametros | Pasos | Metrica destacada |
+|---|---|---:|---:|---|
+| cellgen_universe_v9_bio_v2 (N022) | CellGenUniverse MoE | 1.044,4M | 25.000 | Giemsa-1024 FDBD 493,5 (+52,2), KID 29,2; Histo FP2D 50,1; Pert 20,1; Prot 19,4; Spatial KID 6,9 |
+| cellgen_universe_v9_bio (N018) | CellGenUniverse MoE | 1.044,4M | 25.000 | Giemsa-1024 FDBD 498,9 (+57,6), KID 35,2; Histo 50,0; Pert 27,0; Prot 24,8; Spatial KID 6,0 |
+| cellgen_omni_v8_3b (N020b) | CellGenOmni SiT-L/2 | 579,9M | 8.000 | Giemsa-2048 FDBD 388,3 (+157,7), KID 97,1, F1 0,542; Mode B 68,5%; F1+AE 65,0%; F2 66,8% |
+| cellgen_giemsa_v8_3 (N021) | Giemsa SiT-L/2 | 579,9M | 22.500 | Giemsa-2048 FDBD 339,1 (+108,4), KID 58,9, F1 0,550; Mode B 69,5%; F1+AE 67,3%; F2 64,1% |
+| cellgen_omni_v8_3 (N020) | CellGenOmni SiT-L/2 | 579,9M | 22.500 | Giemsa-2048 FDBD 362,5 (+131,8), KID 75,6, F1 0,583; Mode B 58,7%; F1+AE 66,8%; F2 62,6% |
+| cellgen_omni_v8_2 (N017c) | CellGenOmni SiT-L/2 | 579,9M | 15.000 | 16-mod meta FDBD 224,1, FID 22,59, 12-mk r 0,542; 3→2 Fluor FDBD 29,1; 2→1 CP Org. 147,0 / 25,5 dB |
+| cellgen_omni_v7 (N015) | CellGenOmni SiT-L/2 | 578,8M | 25.000 | 16-mod meta FID 20,05, CAS 92,7%, mod 99,9%, scanner 99,9%; V=2 test FDBD 133,0 (PSNR 22,01 dB); 3→Giemsa 28,65 dB; r inpainting 0,55 |
+| upgraded_multimodal_v6a (N013) | SiT-L/2 | 578,8M | 35.000 | 16-mod meta FDBD 197,7, FID 20,58, CAS 91,6%, modality 99,8%, 12-mk r 0,535 |
+| joint_multichannel_v6b (N014) | Joint SiT-L/2 | 465,9M | 25.000 | 7-task virtual staining media r 0,835, PSNR 21,85 dB, SSIM 0,599, FDBD 160,2 (3,95x menor que v5b) |
+| upgraded_multimodal_v5a (N011) | SiT-L/2 | 578,8M | 35.000 | 16-mod meta FDBD 217,7, FID 22,18, CAS 90,6%, modality 97,9%, 12-mk r 0,479 |
+| joint_multichannel_v5b (N012) | Joint SiT-B/2 | 131,5M | 30.000 | 7-task virtual staining media r 0,748, PSNR 18,89 dB, SSIM 0,465 |
+| upgraded_sitL_v4 (N008) | SiT-L/2 | 578,7M | 60.000 | Giemsa-6 FDBD 387,4/188,0 (meta/cls), FID 23,83, CAS 86,6%, scanner 99,85%, 11-mk r 0,531 |
+| upgraded_markers_v3 (N007) | SiT-B/2 | 169,5M | 40.000 | Giemsa-6 FDBD 464,2/288,0, FID 29,22, CAS 75,0%, scanner 99,27%, 11-mk r 0,484 |
+| upgraded_dual_v2 (N005) | SiT-B/2 | 169,5M | 20.000 | Giemsa-6 FDBD 507,6/360,2, FID 30,24, CAS 85,3%, scanner 99,71% |
+
+Advertencia del autor: FDBD (1024-d) y FID (2048-d) tienen sesgo de muestras finitas cuando n < d, por lo que las comparaciones de FDBD Giemsa-6 entre corpus no son directamente comparables (suelo de 303 en Corpus v4 con n = 1.400 frente a 638 en v5a-v7 con n = 573; exceso sobre el suelo de +59 en v7 frente a +85 en v4).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la model card. Como referencia orientativa para un transformer de 578,8 M en `float32` (repositorio de 13,0 GB), la inferencia requiere carga de pesos en float32 (aproximadamente 2,3 GB de pesos) más activaciones y latentes; no se documentan cifras medidas.
-- GPU recomendadas: no disponible. Por tamaño de parámetros, sería desplegable en GPUs consumer de gama alta (RTX 3090/4090 con 24 GB), pero esto no está confirmado por el autor.
-- Cabe en consumer GPU: no confirmado; el repo ocupa 13,0 GB, por lo que la descarga completa sí cabe en disco consumer, pero no hay datos de VRAM de ejecución.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de imagen). La carga se realiza mediante `safetensors.torch.load_file` y las clases `CellGenOmni`/`CellGenUpgraded` del repositorio de código.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: no disponible de forma explicita en la model card. Como referencia por tamano en float32, los checkpoints de 131,5M-169,5M requieren del orden de 1 GB de pesos; los de 465,9M-579,9M del orden de 2-2,5 GB; el de 1.044,4M del orden de 4-4,5 GB. A ello hay que sumar la memoria del VAE de FLUX.1 d16 congelado y las activaciones de inferencia, no cuantificadas en la documentacion.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible de forma explicita. Por volumen de pesos, todos los checkpoints caben en GPUs de consumo con 8 GB o mas, aunque la memoria real dependera del decodificador de FLUX.1 d16 y del tamaño de lote.
+- Opciones de despliegue: los pesos son safetensors de PyTorch y el codigo de inferencia esta en el repositorio SC-Group5/CellGen; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (herramientas de servicios de lenguaje, no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/Dominio | Rendimiento | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| CellGenOmni v7 (Jetzu77) | 578,8 M | 256×256 → 32×32; 16 modalidades | FID 20,05; FDBD 133,0; CAS 92,7% | Apache-2.0 | Hugging Face (0 descargas) |
-| v6a (Jetzu77) | 578,8 M | 16 modalidades | FID 20,58; FDBD 197,7; CAS 91,6% | Apache-2.0 | Hugging Face |
-| v4 (Jetzu77) | 578,7 M | Corpus v3 (8 instrumentos, 28 clases) | FID 23,83; CAS 86,6% | Apache-2.0 | Hugging Face |
-| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CellGen (v9-Bio) | 1.044,4M | no aplica | Giemsa-1024 FDBD 493,5; KID 29,2; Spatial KID 6,9 | Apache 2.0 | Hugging Face Jetzu77/CellGen y GitHub SC-Group5/CellGen |
+| CellGen Omni v8.3b | 579,9M | no aplica | Giemsa-2048 FDBD 388,3; KID 97,1; F1 0,542 | Apache 2.0 | Mismo repositorio |
+| CellGen Giemsa v8.3 | 579,9M | no aplica | Giemsa-2048 FDBD 339,1; KID 58,9; F1 0,550 | Apache 2.0 | Mismo repositorio |
+| Alternativas externas de generacion de imagenes celulares | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han identificado modelos externos comparables en la información proporcionada; la comparativa se limita a versiones de la propia familia.
+La informacion proporcionada no incluye modelos externos comparables (tampoco modelos de lenguaje, ya que CellGen no pertenece a esa categoria), por lo que la comparativa se limita a las variantes de la propia familia CellGen.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documentan sesgos específicos; el modelo está entrenado sobre corpus de hematología (PB/BM) y puede reflejar la distribución de los datos de origen (instituciones y escáneres concretos).
-- Riesgo de alucinación: como modelo generativo desde ruido, puede producir morfologías no realistas; el autor recomienda evaluar con FDBD/FID y evitar interpretación clínica directa.
-- Limitaciones de contexto/idioma: no es un modelo de lenguaje; las etiquetas y vocabulario dependen de `ontology.json` (12 marcadores canónicos, 16 modalidades) y de los vocabularios del config.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y cumplimiento de los términos de la licencia; no se documentan restricciones adicionales.
-- Caveats de producción: la comparación de FDBD entre corpus no es directa por sesgo de muestra finita (`n < d`); el modelo está en fase de investigación (0 descargas, 0 likes); los pesos se distribuyen en float32 sin cuantizaciones; no se documentan umbrales de calidad clínica ni validación regulatoria.
+- Es un modelo generativo de imagenes de dominio biologico, no un modelo de lenguaje: no sirve para tareas de texto, razonamiento, codigo ni atencion al cliente.
+- Los benchmarks publicados son metricas de imagenes (FDBD, FID, KID, PSNR, SSIM) y no incluyen evaluaciones de utilidad clinica ni validacion por patologos.
+- FDBD y FID presentan sesgo de muestras finitas cuando n < d; el propio autor advierte que las comparaciones de FDBD Giemsa-6 entre corpus (v4 frente a v5a-v7) no son directamente comparables.
+- Los checkpoints son solo pesos EMA sin estado del optimizador: no se puede reanudar el entrenamiento desde ellos sin preparar de nuevo el estado.
+- Dependencia de los latentes congelados de FLUX.1 d16 (16 canales, f = 8): la calidad y los sesgos del VAE subyacente condicionan las imagenes generadas.
+- No se documentan el numero de tokens de entrenamiento, la composicion completa de los corpus, ni evaluaciones de sesgo o de fidelidad biologica de las imagenes sinteticas.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantia; conviene revisar las obligaciones de la licencia antes de integrarlo en productos.
+- Uso en produccion sanitaria: las imagenes generadas son sinteticas y no deben emplearse como sustituto de diagnostico real; cualquier aplicacion clinica requiere validacion independiente y supervision profesional.
+- El repositorio ocupa 33,0 GB, por lo que el despliegue completo exige espacio de almacenamiento considerable.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta: no existe aun validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jetzu77/CellGen
-- Repositorio de código: https://github.com/Jetzu/CellGen
-- Figuras del paper (incluidas en el repo): `figures/CellGen_N015_v7_omni_paper.png`, `figures/CellGen_N013_N014_v6_breakthrough_paper.png`, `figures/CellGen_N013_v6a_conditioning_and_novelty_paper.png`, `figures/CellGen_N011_v5a_multimodal_paper.png`, `figures/CellGen_N011_N012_virtual_staining_paper.png`, `figures/CellGen_phase2_scaling_paper.png`, `figures/CellGen_overview_paper.png`
+- Codigo: https://github.com/SC-Group5/CellGen

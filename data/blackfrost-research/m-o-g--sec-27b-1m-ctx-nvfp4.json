@@ -45,11 +45,12 @@
     "base_model:finetune:Blackfrost-Research/M.O.G.-SEC-27B-1M-CTX-BF16",
     "license:apache-2.0",
     "endpoints_compatible",
+    "8-bit",
     "modelopt",
     "region:us"
   ],
   "likes": 28,
-  "downloads_30d": 74,
+  "downloads_30d": 70,
   "trending_score": 0,
   "parameters": 18548690160,
   "parameters_human": "18.55B",

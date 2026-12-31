@@ -2,120 +2,110 @@
 
 ## Resumen
 
-pi-H3 Nunchaku Lite INT4 es una cuantización en INT4 del transformer pi-H3 1.5, un modelo de difusión de tipo transformer 3D de 20.000 millones de parámetros que genera vídeo y audio a partir de texto en tan solo 2 o 4 pasos. Lo desarrolla el usuario rootonchair sobre el modelo base Lakonik/pi-H3 (a su vez derivado de MiniMaxAI/MiniMax-H3), e incluye un adaptador pi-H3 ya fusionado en los pesos.
+pi-H3 1.5 Nunchaku Lite INT4 es una cuantizacion INT4 de pi-H3 1.5, un transformer de generacion de video y audio de 20.000 millones de parametros que solo necesita 2 o 4 pasos de muestreo. El modelo base lo desarrolla Lakonik sobre MiniMax-H3, y esta version cuantizada la publica el usuario rootonchair dentro del ecosistema Nunchaku Lite. La ficha corresponde a la variante `rootonchair/pi-H3-nunchaku-lite-int4`, publicada el 28 de diciembre de 2026 y actualizada dos dias despues.
 
-El problema que resuelve es el consumo de memoria: el transformer en bf16 ocupa en torno a 10-12 GiB de pesos y necesita cerca de 48 GiB de VRAM en pico, mientras que esta versión cuantizada reduce el transformer a 10,4-11,5 GiB y el pico a unos 21 GiB. La cuantización se ha realizado sin datos de calibración, mediante SVDQuant con suavizado de rango de pesos, una rama de bajo rango (rango 32) e INT4 con grupos de 64, y se incluye además un text encoder en NF4.
+La aportacion principal es reducir el coste de inferencia de un modelo de 20B mediante SVDQuant INT4 sin datos de calibracion: suavizado por rango de pesos, una rama de bajo rango de rango 32 y grupos INT4 de 64 elementos. Incluye tambien un codificador de texto en NF4. El repositorio entrega ocho variantes de transformer (2 o 4 pasos, con o sin rotacion Hadamard, con pixel head integrada o con VAE de video original) y ocupa 110,7 GB.
 
-Es relevante ahora porque permite ejecutar un modelo de texto-a-vídeo de gran tamaño en GPU de gama profesional con 24-32 GB (o incluso configuraciones cercanas a consumo) a costa de una penalización de velocidad y de calidad perceptible, documentada por el autor. La licencia es la MiniMax H3 Community License Agreement, con restricciones geográficas importantes.
+La relevancia practica esta en la licencia y en el hardware: segun la model card, los pesos son derivados de MiniMax H3 y la licencia comunitaria correspondiente no otorga derechos en la UE, el Reino Unido, Corea del Sur ni Estados Unidos, lo que condiciona su uso en produccion para desarrolladores europeos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión 3D (texto-a-vídeo con audio), cuantizado con SVDQuant |
-| Parametros totales | 20.000 millones (modelo base pi-H3 1.5); pesos cuantizados: transformer de 10,4-11,5 GiB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 con grupos de 64 (SVDQuant, rama de bajo rango rango 32, sin calibración); text encoder en NF4; variantes con rotación Hadamard |
-| Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement (licencia "other") |
-| Formato de pesos | safetensors (librería diffusers) |
-| Repo | 16,7 GB |
-| Pasos de inferencia | 2 o 4 pasos (variantes 2step/4step, con y sin cabecera de píxel "dwd") |
+| Arquitectura | Transformer 3D de difusion para video y audio (clase `_MiniMaxH3Transformer3DModelMod`, basada en MiniMax-H3) |
+| Parametros totales | 20.000 millones (modelo base pi-H3 1.5 segun la model card); parametros de la version cuantizada no disponibles |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT4 (SVDQuant, grupos de 64, rama de bajo rango de rango 32); codificador de texto en NF4; variante NVFP4 en otro repositorio (`rootonchair/pi-H3-nunchaku-lite-nvfp4`) |
+| Idiomas soportados | No disponibles |
+| Licencia | MiniMax H3 Community License Agreement (licencia "other"); sin derechos en UE, Reino Unido, Corea del Sur ni Estados Unidos |
+| Formato de pesos | safetensors (`diffusion_pytorch_model.safetensors`) con `config.json`; libreria `diffusers` |
+
+Variantes incluidas en el repositorio:
+
+| Carpeta | Modelo | Pasos | Carga con | Salida de video |
+|---|---|---|---|---|
+| raiz | 4step-dwd, INT4 | 4 | Diffusers o nunchaku-lite | pixel head en el transformer |
+| `4step-dwd-hadamard/` | 4step-dwd, INT4 + Hadamard | 4 | solo nunchaku-lite | pixel head en el transformer |
+| `2step-dwd/` | 2step-dwd, INT4 | 2 | Diffusers o nunchaku-lite | pixel head en el transformer |
+| `2step-dwd-hadamard/` | 2step-dwd, INT4 + Hadamard | 2 | solo nunchaku-lite | pixel head en el transformer |
+| `4step/` | 4step, INT4 | 4 | Diffusers o nunchaku-lite | VAE de video original |
+| `4step-hadamard/` | 4step, INT4 + Hadamard | 4 | solo nunchaku-lite | VAE de video original |
+| `2step/` | 2step, INT4 | 2 | Diffusers o nunchaku-lite | VAE de video original |
+| `2step-hadamard/` | 2step, INT4 + Hadamard | 2 | solo nunchaku-lite | VAE de video original |
+| `text_encoder/` | codificador de texto, NF4 | | Transformers | |
+
+Otros datos de la model card: el adaptador pi-H3 ya esta fusionado en los pesos, la cuantizacion se hizo sin datos de calibracion, el VAE de video original es una descarga independiente de 9,7 GiB desde `MiniMaxAI/MiniMax-H3` y se recomienda `diffusers==0.40.0`, `nunchaku-lite==0.6.1`, `kernels` y `bitsandbytes`.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusión para generación de vídeo (y audio) que opera en espacios latentes y soporta generación en muy pocos pasos (2step y 4step) gracias al destilado del modelo pi-H3. Existen dos cabeceras de salida: las variantes `dwd`, que llevan una cabecera de píxel dentro del propio transformer, y las variantes `4step`/`2step` que utilizan el VAE de vídeo original (un descarga adicional de 9,7 GiB desde MiniMaxAI/MiniMax-H3). Los pesos provienen del modelo base Lakonik/pi-H3, derivado de MiniMax-H3, y el adaptador pi-H3 ya está fusionado.
+El modelo es un transformer de difusion tridimensional que genera video y audio de forma conjunta, con variantes destiladas de 2 y 4 pasos ("2step", "4step") y una familia "dwd" que incorpora la pixel head directamente en el transformer, evitando el VAE de video. Sobre el modelo base pi-H3 1.5 de Lakonik, esta version aplica SVDQuant INT4: suavizado de rangos de pesos, una rama de bajo rango de rango 32 que absorbe los valores atipicos y cuantizacion INT4 en grupos de 64. El proceso no uso datos de calibracion.
 
-La cuantización se hizo con la herramienta diffuse-compressor (script `quantize_pi_h3.py` y `quantize_pi_h3_text_encoder.py`), aplicando SVDQuant sin datos de calibración: suavizado de rango de pesos (weight-span smoothing), una rama de bajo rango de rango 32 e INT4 con grupos de 64. La variante `-hadamard` añade una rotación Hadamard por bloques; según la model card, esas carpetas solo cargan correctamente con nunchaku-lite, ya que Diffusers no aplica la rotación y produciría ruido. No se especifican los datos de entrenamiento originales del modelo base ni detalles de RLHF/DPO en la información proporcionada.
+La mitad "Hadamard" de las variantes anade una rotacion Hadamard aplicada en tiempo de carga solo por nunchaku-lite; Diffusers no la aplica y produciria ruido. El repo no indica el numero de tokens de entrenamiento del modelo original ni los detalles del dataset, y la model card no describe metodos de alineacion como RLHF o DPO. El codificador de texto esta en NF4 y se carga con Transformers, presumiblemente un Qwen3-VL segun las clases usadas en el ejemplo de codigo.
 
 ## Capacidades
 
-- Generación de vídeo y audio a partir de prompts de texto (pipeline text-to-video).
-- Generación en 2 o 4 pasos, con variantes con cabecera de píxel (dwd) y con VAE de vídeo original.
-- Text encoder incluido en NF4 dentro del subdirectorio `text_encoder/`.
-- Variante con rotación Hadamard para carga con nunchaku-lite.
-- Integración con Diffusers (versión 0.40.0) y con LakonLab (clase de modelo pi-H3).
-- Soporte de cuantización durante la inferencia mediante nunchaku-lite (0.6.1) y kernels personalizados, activando `DIFFUSERS_TRUST_REMOTE_KERNELS`.
-- No se documentan capacidades de tool calling, agentes o multilingüismo en la información disponible.
-- Según la model card, solo se probó texto-a-vídeo; no se evaluó el condicionamiento por primer o último fotograma.
+- Generacion de texto a video con audio asociado, con prompts estructurados que describen planos, paisaje sonoro y musica no diegetica.
+- Generacion en muy pocos pasos: 2 o 4 pasos de denoising mediante variantes destiladas.
+- Dos modos de salida: con pixel head integrada en el transformer o con el VAE de video original (descarga adicional de 9,7 GiB).
+- Ejecucion con dos cargadores: Diffusers (variantes sin Hadamard) o nunchaku-lite (todas las variantes, incluida la rotacion Hadamard).
+- Cuantizacion INT4 con SVDQuant y codificador de texto NF4 para reducir huella de memoria.
+- Soporte de prompts multimodales detallados siguiendo la guia de prompting de MiniMax H3.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni otros idiomas distintos del ingles de los ejemplos.
 
 ## Casos de uso
 
-- Generación de vídeo publicitario o de redes sociales a partir de prompts: permite crear clips de 768x1344 y 124 fotogramas con un transformer que cabe en unos 21 GiB de VRAM, adecuado para estudios con GPU de 24-32 GB.
-- Prototipado rápido de vídeo generativo en equipos con GPU profesional: la reducción de memoria respecto a bf16 (de ~48 GiB a ~21 GiB de pico) permite iterar en hardware más modesto sin cambiar de pipeline.
-- Generación con control de coste en 2 pasos: la variante `2step-dwd` reduce el tiempo por clip a unos 59 s en RTX PRO 6000 Blackwell con INT4, apropiada para cargas por lotes donde el tiempo es el factor limitante.
-- Investigación en cuantización de modelos de difusión: la variante con rotación Hadamard y el código de diffuse-compressor permiten estudiar SVDQuant sin datos de calibración en modelos de vídeo a gran escala.
-- Integración en aplicaciones de edición y previsualización: la cabecera dwd del transformer (variantes dwd) integra la salida de píxel, simplificando el pipeline al evitar el VAE de vídeo de 9,7 GiB.
-- Evaluación comparativa de calidad de cuantización: los valores de PSNR frente a bf16 (12,4-15,0 dB) sirven de referencia para medir el impacto de INT4 y Hadamard en la fidelidad de fotogramas.
+- Prototipado rapido de clips de video con audio en estaciones de trabajo de un solo equipo: las variantes de 2 y 4 pasos permiten generar en pocas iteraciones y el pico de memoria indicado es de unos 21 GiB, adecuado para una GPU de gama alta.
+- Investigacion sobre cuantizacion de modelos de difusion: el repositorio ofrece una comparativa controlada INT4 con y sin rotacion Hadamard y con y sin rama `dwd`, util para medir degradacion de calidad. Solo si la licencia lo permite en la jurisdiccion del investigador.
+- Evaluacion de toolchains open source (Diffusers, nunchaku-lite, LakonLab): sirve como caso real de integracion de pesos SVDQuant con hooks de contiguidad y carga en `init_empty_weights`.
+- Generacion de video publicitario o de stock de corta duracion con control fino de planos y paisaje sonoro mediante prompts estructurados.
+- Benchmarking de inferencia en GPU: los distintos subfolders y la variante NVFP4 en otro repo permiten medir latencias de 2 frente a 4 pasos y de pixel head frente a VAE.
+- Uso academico no comercial: con la licencia comunitaria, en regiones donde la licencia otorgue derechos y respetando la politica de uso aceptable.
+- Integracion en pipelines de investigacion sobre video-audio generativo con el VAE original de MiniMax-H3.
 
 ## Benchmarks y rendimiento
 
-Resultados del autor en RTX PRO 6000 Blackwell (768x1344, 124 fotogramas, seis prompts con una semilla; tiempo medio por clip sin codificación de texto; PSNR frente a bf16 del mismo modelo):
-
-| Modelo | Transformer | Segundos/clip | VRAM pico | PSNR |
-|---|---|---|---|---|
-| 4step-dwd | bf16 | 64,6 | 48,6 GiB | - |
-| 4step-dwd | INT4 (11,5 GiB) | 114,9 | 21,5 GiB | 12,7 dB |
-| 4step-dwd | INT4 + Hadamard | 116,2 | 21,5 GiB | 12,8 dB |
-| 2step-dwd | bf16 | 33,6 | 47,9 GiB | - |
-| 2step-dwd | INT4 (11,5 GiB) | 58,7 | 20,8 GiB | 13,9 dB |
-| 2step-dwd | INT4 + Hadamard | 59,5 | 20,8 GiB | 15,0 dB |
-| 4step | bf16 | 78,5 | 47,7 GiB | - |
-| 4step | INT4 (10,4 GiB) | 129,4 | 21,3 GiB | 12,4 dB |
-| 4step | INT4 + Hadamard | 131,1 | 21,3 GiB | 12,7 dB |
-| 2step | bf16 | 47,0 | 47,7 GiB | - |
-| 2step | INT4 (10,4 GiB) | 72,5 | 21,3 GiB | 13,9 dB |
-| 2step | INT4 + Hadamard | 73,2 | 21,3 GiB | 13,6 dB |
-
-Notas del autor: los tiempos de `4step` y `2step` incluyen unos 14 s de decodificación VAE; el tiempo de 2step Hadamard excluye un clip que tardó 143 s; los clips cuantizados difieren del bf16 en detalles de fondo y vestimenta; los kernels INT4 no son deterministas; la calidad de movimiento y sonido no se evaluó.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Tampoco se proporcionan metricas de calidad (FVD, CLIP-score, metricas de audio) ni mediciones de latencia o throughput.
 
 ## Requisitos de hardware
 
-- El autor indica que solo se ha probado en Blackwell, donde INT4 es más lento que bf16; la velocidad en GPUs anteriores no está medida.
-- VRAM pico de generación: 20,8-21,5 GiB con INT4, frente a 47,7-48,6 GiB en bf16, medido en RTX PRO 6000 Blackwell.
-- Pesos del transformer: 10,4-11,5 GiB; text encoder en NF4 incluido; VAE de vídeo original: 9,7 GiB adicionales (solo para variantes `4step`/`2step` sin `dwd`).
-- No se documentan configuraciones con GPUs de consumo (RTX 4090 y similares); el pico de ~21 GiB queda por encima de los 24 GB de una RTX 4090 solo con margen escaso, por lo que no se confirma su viabilidad.
-- Despliegue: Diffusers 0.40.0 con LakonLab, nunchaku-lite 0.6.1, kernels y bitsandbytes. Para variantes Hadamard es obligatorio nunchaku-lite.
-- Latencia medida (RTX PRO 6000 Blackwell, INT4): 58,7-73,2 s por clip en configuración 2step y 114,9-131,1 s en 4step, a 768x1344 y 124 fotogramas.
-- No se han publicado estimaciones de latencia o throughput en otras GPUs.
+- VRAM estimada: la model card indica un pico de aproximadamente 21 GiB de VRAM ejecutando primero el codificador de texto y liberandolo antes de cargar el transformer (`del text`, `gc.collect()`, `torch.cuda.empty_cache()`).
+- Descarga: el repositorio ocupa 110,7 GB en total; el VAE original suma 9,7 GiB adicionales.
+- GPU recomendadas: no hay lista oficial; por el pico de 21 GiB encaja en GPUs de 24 GB o mas (por ejemplo RTX 3090/4090, A5000, A6000, A100). Las GPUs de la serie RTX 50 o superiores tienen ademas la variante NVFP4 en `rootonchair/pi-H3-nunchaku-lite-nvfp4`.
+- No cabe en GPUs de consumo de 8, 12 o 16 GB segun el dato de pico indicado.
+- Opciones de despliegue: `diffusers==0.40.0` con LakonLab y `nunchaku-lite==0.6.1`; las variantes `-hadamard` solo con nunchaku-lite. Requiere instalar `kernels` y `bitsandbytes` y activar `DIFFUSERS_TRUST_REMOTE_KERNELS=true`. No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI (son herramientas para LLM, no para este pipeline de difusion).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros / tamaño | Contexto o pasos | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| pi-H3 Nunchaku Lite INT4 (este) | 20B, transformer cuantizado 10,4-11,5 GiB | 2 o 4 pasos | MiniMax H3 Community (excluye UE, RU, Corea y EE. UU.) | Hugging Face (subida en curso) |
-| pi-H3 1.5 (bf16, Lakonik/pi-H3) | 20B, ~48 GiB de pico en inferencia | 2 o 4 pasos | MiniMax H3 Community | Hugging Face |
-| MiniMax-H3 (MiniMaxAI/MiniMax-H3) | Modelo base de vídeo y audio | no disponible | MiniMax H3 Community | Hugging Face |
-| pi-H3 Nunchaku Lite NVFP4 (rootonchair) | Mismo modelo, formato NVFP4 para Blackwell | 2 o 4 pasos | MiniMax H3 Community | Hugging Face |
+| Modelo | Parametros | Pasos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| pi-H3 1.5 Nunchaku Lite INT4 (este) | 20B (base) | 2 o 4 | No disponible | MiniMax H3 Community License (sin derechos en UE, RU, Corea del Sur ni EE. UU.) | Hugging Face, 885 descargas, 0 likes |
+| pi-H3 1.5 Nunchaku Lite NVFP4 (`rootonchair/pi-H3-nunchaku-lite-nvfp4`) | 20B (base) | No disponible | No disponible | MiniMax H3 Community License | Hugging Face; pensado para RTX 50 o superiores |
+| Lakonik/pi-H3 (modelo base) | 20B | No disponible | No disponible | MiniMax H3 Community License | Hugging Face |
+| MiniMaxAI/MiniMax-H3 (modelo original) | No disponible | No disponible | No disponible | MiniMax H3 Community License | Hugging Face; VAE de 9,7 GiB |
 
-No se dispone de datos de benchmarks frente a modelos de vídeo similares de otros fabricantes en la información proporcionada.
+No hay mas comparativas disponibles en la informacion proporcionada; en particular, no se dispone de benchmarks que permitan comparar calidad frente a los modelos originales sin cuantizar.
 
 ## Limitaciones y advertencias
 
-- Licencia MiniMax H3 Community License Agreement: no concede derechos en la Unión Europea, Reino Unido, República de Corea ni Estados Unidos; incluye una política de uso aceptable y exige etiquetar las salidas como generadas por máquina.
-- Los pesos han sido modificados: podados, fusionados con el adaptador pi-H3 y cuantizados; se trata de "Model Derivatives" de MiniMax H3.
-- Restricción de uso geográfico que impide su aplicación en España (UE) sin revisión legal previa.
-- Cualidad de la cuantización: PSNR frente a bf16 de 12,4-15,0 dB; los clips difieren del bf16 en detalles tales como fondo y vestimenta.
-- Los kernels INT4 no son deterministas: dos ejecuciones con la misma semilla pueden diferir.
-- La calidad de movimiento y audio no fue evaluada por el autor; solo se revisaron por ojo fotogramas estáticos.
-- Rendimiento: en Blackwell el INT4 es más lento que bf16 (por ejemplo, 114,9 s frente a 64,6 s en 4step-dwd); no hay mediciones en GPUs anteriores.
-- Las carpetas con rotación Hadamard solo cargan con nunchaku-lite; en Diffusers producirían ruido.
-- Corrupción en la caché de pesos: lakonlab pasa algunas capas como vistas con stride que nunchaku-lite 0.6.1 y Diffusers 0.40.0 interpretan mal sin lanzar error; la model card propone registrar un hook de pre-forward para contiguo.
-- Subida incompleta: en la fecha de la ficha solo está disponible `text_encoder/`; el resto de carpetas (raíz 4step-dwd y variantes) estaba en curso de subida.
-- No se documentan datos de idiomas soportados ni sesgos conocidos.
-- Solo se probó texto-a-vídeo; no se ha validado el condicionamiento por primer o último fotograma.
-- Se requiere activar `DIFFUSERS_TRUST_REMOTE_KERNELS` para cargar el transformer correctamente con Diffusers.
+- Licencia restrictiva: los pesos son derivados de MiniMax H3 y la MiniMax H3 Community License Agreement no otorga derechos en la Union Europea, el Reino Unido, Corea del Sur ni los Estados Unidos, lo que bloquea el uso comercial directo para un publico espanol. Cualquier despliegue debe revisar el `LICENSE.md` y la politica de uso aceptable.
+- Las variantes `-hadamard` cargadas con Diffusers producen ruido porque Diffusers no aplica la rotacion; solo cargan con nunchaku-lite.
+- LakonLab pasa a algunas capas una vista con stride que `nunchaku-lite 0.6.1` y `diffusers 0.40.0` interpretan mal sin aviso; la model card propone registrar un hook `forward_pre_hook` que llame a `contiguous()` sobre la entrada de `SVDQW4A4Linear`. Sin ese parche el resultado puede ser incorrecto sin lanzar error.
+- Dependencia de LakonLab para la clase del modelo, que no existe en Diffusers de serie; tambien hay que fijar `DIFFUSERS_TRUST_REMOTE_KERNELS=true` antes de importar Diffusers.
+- La cuantizacion se hizo sin datos de calibracion; no se publican metricas de calidad que cuantifiquen la degradacion frente al modelo original.
+- Riesgo de alucinacion en video y audio generados, especialmente en escenas complejas o prompts ambiguos; se recomienda seguir la guia de prompting oficial de MiniMax H3.
+- Idiomas soportados y cobertura multilingue no disponibles.
+- Las descargas son escasas (885) y no hay likes ni comunidad que valide el repositorio; el modelo se publico dos dias antes de la fecha de referencia.
+- El VAE de video original no esta incluido: hay que descargar 9,7 GiB adicionales desde `MiniMaxAI/MiniMax-H3`.
+- El recuento de parametros del repositorio no esta verificado; los datos de tamano del modelo provienen de la model card.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/rootonchair/pi-H3-nunchaku-lite-int4
+- Repositorio en Hugging Face: https://huggingface.co/rootonchair/pi-H3-nunchaku-lite-int4
 - Modelo base pi-H3: https://huggingface.co/Lakonik/pi-H3
-- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Modelo original MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Licencia MiniMax H3 Community License Agreement: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
 - Variante NVFP4: https://huggingface.co/rootonchair/pi-H3-nunchaku-lite-nvfp4
-- Licencia MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- Guía de prompts de vídeo: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md
-- Herramienta diffuse-compressor: https://github.com/rootonchair/diffuse-compressor
-- LakonLab: https://github.com/Lakonik/LakonLab#installation
+- Guia de prompts de MiniMax H3: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/docs/VIDEO_PROMPT_WRITING_GUIDE_base_en.md
+- Repositorio LakonLab: https://github.com/Lakonik/LakonLab#installation

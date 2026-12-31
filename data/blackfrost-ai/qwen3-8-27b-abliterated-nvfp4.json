@@ -36,10 +36,11 @@
     "base_model:Blackfrost-AI/Qwen3.8-27B-ABLITERATED-BF16",
     "base_model:quantized:Blackfrost-AI/Qwen3.8-27B-ABLITERATED-BF16",
     "license:apache-2.0",
+    "8-bit",
     "region:us"
   ],
   "likes": 16,
-  "downloads_30d": 382,
+  "downloads_30d": 386,
   "trending_score": 8,
   "parameters": 18548690160,
   "parameters_human": "18.55B",

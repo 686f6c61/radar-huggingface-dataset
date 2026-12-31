@@ -1,122 +1,114 @@
 # Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt
 
 ## Resumen
-NemoChonk-Flash-422B-A24B-Preview-Basalt es un empaquetado cuantizado para inferencia de texto de un modelo base de Mistral AI identificado como NemoChonk-Flash-422B-A24B-Preview. Lo publica Xylolabs y esta pensado para ejecutar el modelo en un unico DGX Spark, una plataforma con memoria unificada y almacenamiento SSD local. El repositorio ocupa 244,4 GB y utiliza el formato de pesos y el runtime propios de Basalt, con cuantizacion MXFP4 en los expertos enrutados y MXFP8 en las proyecciones densas.
 
-La propuesta tecnica no busca maximizar el rendimiento, sino permitir que un modelo de 422.000 millones de parametros con 24.000 millones de parametros activos quepa y funcione en un unico nodo de escritorio con memoria unificada, apoyandose en la lectura de parte de los expertos directamente desde el SSD. El script de arranque construye una version parcheada de Basalt y expone una API compatible con OpenAI en el puerto 8080.
+NemoChonk-Flash-422B-A24B-Preview-Basalt es un empaquetado cuantizado del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview, publicado por Xylolabs el 27 de diciembre de 2026. Se distribuye en formato Basalt, una librería de inferencia orientada a ejecutar modelos MoE de gran tamano sobre hardware de un solo nodo —concretamente una NVIDIA DGX Spark— reduciendo el coste en memoria mediante cuantizacion selectiva y lectura de expertos desde SSD.
 
-Es relevante hoy para quienes quieren evaluar modelos de la clase Mixture-of-Experts de gran escala en hardware de borde o de laboratorio sin un clúster de GPU de datacenter. El paquete esta orientado a Linux Arm64 con CUDA 13 y no se publica informacion sobre idiomas, contexto nativo del modelo base ni benchmarks estandar como MMLU o HumanEval.
+El pack ocupa 244,4 GB y conserva los expertos enrutados en su formato MXFP4 original, mientras que las proyecciones densas se almacenan en MXFP8. El modelo base es un Mixture-of-Experts de 422B parametros totales con 24B activos por token, lo que lo sitúa en la categoria de modelos frontera servibles en entornos de escritorio o estaciones compactas. La relevancia inmediata reside en que demuestra inferencia funcional de un modelo de este tamano sobre una unica DGX Spark con 128 GB de memoria unificada, a costa de recurrir al almacenamiento SSD para parte de los expertos.
+
+La licencia es la Mistral 5 Ecosystem Open-Weight License, con restricciones comerciales relevantes para proveedores de servicios de modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer Mixture-of-Experts (segun el nombre 422B-A24B del modelo base; el README no detalla la arquitectura) |
-| Parametros totales | 422B (segun el nombre del modelo base) |
-| Parametros activos | 24B (segun el nombre del modelo base) |
-| Longitud de contexto | 4.096 tokens por defecto en el lanzador; configurable (por ejemplo 16.384 con `bash serve.sh 8080 16384`). La longitud nativa del modelo base no se indica |
-| Tipos de cuantizacion | MXFP4 en expertos enrutados y MXFP8 en proyecciones densas |
+| Arquitectura | Mixture-of-Experts (transformer) heredada del modelo base; cuantizacion Basalt con expertos MXFP4 y proyecciones densas MXFP8 |
+| Parametros totales | 422B (segun denominacion del modelo base) |
+| Parametros activos | 24B (segun denominacion del modelo base) |
+| Longitud de contexto | 4.096 tokens por defecto en el lanzador; configurable (ejemplo documentado: 16.384 tokens) |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (proyecciones densas); empaquetado propietario Basalt |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (categoria `other` en Hugging Face) |
-| Formato de pesos | paquete Basalt (runtime y formato propios); el repo mide 244,4 GB |
-
-Datos adicionales relevantes:
-
-| Aspecto | Valor |
-|---|---|
-| Modelo base | mistralai/NemoChonk-Flash-422B-A24B-Preview |
-| Relacion con el modelo base | cuantizado |
-| Biblioteca / runtime | Basalt |
-| Etiquetas | basalt, dgx-spark, mxfp4, text-generation |
-| Plataforma del lanzador | Linux Arm64, CUDA 13 en `/usr/local/cuda` |
-| Espacio libre recomendado en SSD | 260 GB |
-| Endpoint | `http://127.0.0.1:8080/v1` |
+| Licencia | mistral-5-ecosystem-open-weight-license (requiere licencia comercial adicional en los supuestos descritos en la seccion de limitaciones) |
+| Formato de pesos | Basalt pack (244,4 GB); no se distribuye en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
-El README no describe la arquitectura interna ni el entrenamiento del modelo original. La informacion disponible se limita al identificador del modelo base, que indica 422.000 millones de parametros totales con 24.000 millones activos, lo que es coherente con una arquitectura Mixture-of-Experts, y a la descripcion de los expertos como "routed experts" y a la existencia de "dense projections". Sobre datos de entrenamiento (tokens, composicion del dataset, fases de RLHF o DPO) no se publica ningun detalle en la model card.
 
-La intervencion tecnica de este repositorio consiste en una cuantizacion selectiva: los expertos enrutados conservan sus valores MXFP4 originales, mientras que las proyecciones densas se almacenan en MXFP8. Ademas, el paquete se apoya en un parche de Basalt que permite leer expertos directamente desde el SSD, con lo que se reduce la presion sobre los 128 GB de memoria unificada del DGX Spark. El lanzador descarga un `serve.sh` que compila Basalt parcheado y sirve el modelo; si la descarga del paquete se interrumpe, al volver a ejecutarlo se reanuda.
+El modelo base es un Mixture-of-Experts de 422B parametros totales y 24B activos. Esta publicacion no entrena el modelo: es una cuantizacion del checkpoint mistralai/NemoChonk-Flash-422B-A24B-Preview con relacion `base_model_relation: quantized`. Xylolabs aplica su formato Basalt, que mantiene los expertos enrutados en MXFP4 y almacena las proyecciones densas en MXFP8, reduciendo el peso total a 244,4 GB. Parte de los expertos se leen bajo demanda desde SSD en lugar de residir en memoria unificada.
+
+El pack incluye el drafter MTP (multi-token prediction) del modelo base, aunque el lanzador `serve.sh` lo deja desactivado por defecto porque no aporta ganancia medible (5,63 tok/s con el activo frente a 5,64 tok/s sin el). La evaluacion de precision se realizo en una H200 aplicando el redondeo MXFP8 del pack a los pesos densos y comparando con el modelo original: la divergencia KL media fue de 0,0062.
 
 ## Capacidades
-- Generacion de texto en ingles o multilingue: no se especifican idiomas soportados.
-- Razonamiento de larga longitud de contexto: el lanzador permite configurar ventanas mayores que 4.096 tokens; se cita un ejemplo con un texto de 9.037 tokens en el que el modelo localizo una etiqueta.
-- Conversacion multi-turno: el servidor expone `http://127.0.0.1:8080/v1`, con una interfaz compatible con OpenAI.
-- Capacidades de codigo, matematicas o vision: no disponible; el pipeline publicado es `text-generation`.
-- Tool calling / function calling: no disponible en la informacion publicada.
-- Uso en agentes y razonamiento multi-paso: el README solo sugiere un arranque rapido mediante agentes, sin detallar capacidades especificas.
-- Modo de pensamiento: no disponible; no se documenta en el repositorio.
-- Ajuste preciso: el evaluador de referencia en H200 muestra una divergencia KL media de 0,0062 frente al modelo original tras aplicar el redondeo MXFP8 a las proyecciones densas.
+
+- Generacion de texto autoregresiva en modo chat y completado, segun el pipeline `text-generation`.
+- Razonamiento y generacion de codigo heredados del modelo base (no se documentan evaluaciones especificas en esta model card).
+- Capacidad de contexto largo configurable: el lanzador permite fijar la ventana por argumento; se documenta un caso de recuperacion de una etiqueta en un texto de 9.037 tokens.
+- Multilingue: no disponible (la model card no declara idiomas soportados).
+- Tool calling, agentes y modo pensamiento: no documentados en la informacion disponible para esta cuantizacion.
+- Inferencia multi-usuario concurrente: soportada tecnicamente, pero limitada por el ancho de banda del SSD (8 peticiones concurrentes suman 3,12 tok/s).
 
 ## Casos de uso
-- Evaluacion de modelos Mixture-of-Experts de gran escala en un unico nodo: el paquete permite cargar un modelo de 422B/24B activos en un DGX Spark con 128 GB de memoria unificada y 260 GB de SSD libre, algo inviable en configuraciones convencionales de escritorio.
-- Prototipado de agentes conversacionales con API local: el lanzador abre un endpoint compatible con OpenAI en `http://127.0.0.1:8080/v1`, util para integrar el modelo en aplicaciones internas sin depender de un servicio externo.
-- Analisis de documentos largos dentro de un presupuesto acotado: se puede ampliar el contexto con `bash serve.sh 8080 16384` y procesar textos de varios miles de tokens, como en el ejemplo citado de 9.037 tokens.
-- Experimentos academicos de cuantizacion: el repositorio documenta el efecto de MXFP8 sobre las proyecciones densas con metricas de divergencia KL por conjunto (WikiText-2, chat y held-out), lo que permite reproducir el analisis de degradacion.
-- Inferencia en entornos sin GPU de datacenter: el paquete esta pensado para hardware de escritorio con memoria unificada, lo que ayuda a validar cargas de 24B activos antes de desplegar en infraestructura mayor.
-- Servicio de inferencia de baja concurrencia: el rendimiento es bajo para cargas simultaneas (ocho peticiones alcanzan 3,12 tok/s en total por el cuello de botella del SSD), por lo que es adecuado para uso personal o validacion intermitente en lugar de produccion multiusuario.
+
+- **Asistentes de codigo en estacion local**: un desarrollador puede ejecutar un MoE de 422B/24B activos en una DGX Spark sin salida a la nube, usando el endpoint compatible con la API OpenAI en `http://127.0.0.1:8080/v1`, lo que permite integrarlo con clientes tipo Continue, Cline o Aider que esperan esa interfaz.
+- **Procesamiento de documentos extensos con recuperacion**: con la ventana ampliada a 16.384 tokens, el modelo puede localizar informacion concreta dentro de documentos de varios miles de palabras, como demuestra el caso documentado de 9.037 tokens, adecuado para extraccion de datos de contratos o informes.
+- **Prototipado y evaluacion de cuantizacion**: investigadores que quieran medir el impacto de MXFP8/MXFP4 sobre el modelo base disponen de la tabla de divergencia KL (0,0067 en WikiText-2, 0,0039 en chat, 0,0080 en held-out) y del codigo de evaluacion para replicar el analisis en sus propios datos.
+- **Servicio de generacion de baja concurrencia en entornos de laboratorio**: para un equipo pequeno que necesita generacion de texto en lote interno sin GPU de datacenter, un unico despliegue con 98,4 GiB de memoria unificada en uso cubre el requisito, aceptando un rendimiento de 5,64 tok/s en generacion.
+- **Investigacion sobre inferencia con expertos en almacenamiento**: el caso de uso tecnico es validar arquitecturas de offloading a SSD para MoE; el pack documenta una mejora de 708 s a tiempos de prefill de 39,80 tok/s para 512 tokens tras aplicar el parche, lo que lo convierte en una referencia para estudiar el cuello de botella de memoria.
+- **Punto de control para destilacion o evaluacion comparativa**: al conservar la semantica del modelo base con una divergencia KL de 0,0062, sirve como referencia de pesos reducidos frente a los originales en bfloat16 cuando no se dispone de memoria para el checkpoint completo.
 
 ## Benchmarks y rendimiento
-El repositorio no publica resultados estandar como MMLU, HumanEval o GSM8K. Los datos disponibles son metricas de rendimiento en un DGX Spark y de divergencia frente al modelo original.
 
-Rendimiento en un DGX Spark (mediana y rango sobre tres entradas):
+Rendimiento de inferencia medido en una DGX Spark (mediana y rango sobre tres entradas):
 
-| Metrica | Tokens por segundo |
-|---|---:|
-| pp512 (prefill de 512 tokens) | 39,80 (39,36 a 39,91) |
-| tg128 (generacion de 128 tokens) | 5,64 (5,64 a 6,00) |
-| Ocho peticiones concurrentes (total) | 3,12 |
-
-Datos de carga y contexto:
-
-| Concepto | Valor |
+| Metrica | Valor |
 |---|---|
-| Tiempo de primera carga | 14,5 s |
-| Memoria unificada en uso | 98,4 GiB |
-| Contexto en prueba de 9.037 tokens | etiqueta localizada correctamente |
-| Prefill de 512 tokens sin parche de lectura desde SSD | 708 s |
+| Prefill pp512 | 39,80 tok/s (rango 39,36–39,91) |
+| Generacion tg128 | 5,64 tok/s (rango 5,64–6,00) |
+| Generacion con MTP drafter activo | 5,63 tok/s |
+| Prefill antes del parche de lectura desde SSD | 512 tokens en 708 s |
+| Tiempo de primera carga | 14,5 s; 98,4 GiB de memoria unificada en uso |
+| 8 peticiones concurrentes | 3,12 tok/s en total |
 
-Fidelidad de la cuantizacion frente al original (evaluador de referencia en H200):
+Precision frente al modelo original (redondeo MXFP8 de pesos densos, medido en H200):
 
-| Conjunto | KL | Coincidencia top-1 |
-|---|---:|---:|
-| WikiText-2 | 0,0067 ± 0,0006 | 96,8% |
-| Chat | 0,0039 ± 0,0004 | 97,5% |
-| Held-out | 0,0080 ± 0,0020 | 97,0% |
-| Media | 0,0062 | no disponible |
+| Conjunto de texto | Divergencia KL | Concordancia top-1 |
+|---|---|---|
+| WikiText-2 | 0,0067 ± 0,0006 | 96,8 % |
+| Chat | 0,0039 ± 0,0004 | 97,5 % |
+| Held-out | 0,0080 ± 0,0020 | 97,0 % |
+
+No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- Memoria: el paquete ocupa 244,4 GB en disco y se recomiendan 260 GB libres en un SSD local; el propio README menciona un consumo de 98,4 GiB de memoria unificada al cargar.
-- Hardware objetivo: un DGX Spark con memoria unificada; el lanzador requiere Linux Arm64 con CUDA 13 en `/usr/local/cuda`.
-- GPU de datacenter: en el evaluador de referencia se cita un H200 para medir la divergencia KL de la cuantizacion, pero no se documentan requisitos de VRAM para ese escenario.
-- GPU de consumo (RTX 4090, etc.): no disponible; el paquete esta orientado a memoria unificada y lectura desde SSD, no a tarjetas consumer.
-- Despliegue: el repositorio proporciona un script `serve.sh` que compila Basalt parcheado, abre un servidor en `http://127.0.0.1:8080/v1` con 4.096 tokens de contexto por defecto y permite ajustar puerto y contexto. No se ofrecen instrucciones para vLLM, llama.cpp ni Ollama.
-- Dependencias del lanzador: Git, curl, CMake, Ninja, compilador de C++, Python y CUDA 13.
-- Rendimiento estimado: 39,80 tok/s en prefill de 512 tokens y 5,64 tok/s en generacion de 128 tokens en un DGX Spark; el rendimiento cae con concurrencia porque el SSD es el cuello de botella (3,12 tok/s totales con ocho peticiones).
+
+- **Memoria**: 98,4 GiB de memoria unificada en uso tras la carga inicial; el espacio total del pack es de 244,4 GB, de los que una parte se lee desde SSD. Se recomienda un SSD local con al menos 260 GB libres.
+- **Hardware validado**: NVIDIA DGX Spark (Arm64, CUDA 13 en `/usr/local/cuda`). El rendimiento documentado corresponde exclusivamente a esta plataforma.
+- **GPU alternativas**: no disponibles. La model card no reporta resultados en A100, H100 ni RTX 4090; una H200 se uso solo para evaluar la precision, no para medir throughput.
+- **Cabe en GPU de consumo**: no disponible. 98,4 GiB de memoria unificada excede la VRAM de cualquier GPU de consumo actual (RTX 4090: 24 GB), por lo que no cabe en consumer GPU sin esquemas de offloading adicionales no documentados.
+- **Despliegue**: lanzador oficial `serve.sh` sobre el repositorio jesdga95/basalt, que compila Basalt parcheado y expone un endpoint `/v1` compatible con la API OpenAI. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: 39,80 tok/s en prefill de 512 tokens y 5,64 tok/s en generacion de 128 tokens en una DGX Spark; con ocho peticiones simultaneas la suma cae a 3,12 tok/s por saturacion del SSD.
+- **Requisitos de build**: Linux Arm64 con CUDA 13, Git, curl, CMake, Ninja, compilador de C++ y Python.
 
 ## Comparativa con modelos similares
-No se dispone de informacion sobre alternativas comparables en la documentacion proporcionada. La unica referencia directa es el modelo base:
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento relevante |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt | 422B totales / 24B activos | 4.096 por defecto en el lanzador, configurable | Basalt, MXFP4 en expertos y MXFP8 en proyecciones densas | mistral-5-ecosystem-open-weight-license | 39,80 tok/s prefill 512 y 5,64 tok/s generacion en DGX Spark |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B totales / 24B activos | no disponible | no disponible | no disponible | no disponible |
+| NemoChonk-Flash-422B-A24B-Preview-Basalt | 422B totales / 24B activos | 4.096 por defecto, ampliable | 39,80 tok/s pp512 y 5,64 tok/s tg128 en DGX Spark | Mistral 5 Ecosystem Open-Weight | Hugging Face (Basalt) |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B totales / 24B activos | no disponible | no disponible | Mistral 5 Ecosystem Open-Weight | Hugging Face |
+| Otros MoE de ~400B (p. ej. clase DeepSeek/Llama de 400B+) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No hay datos en la informacion disponible para establecer una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no se publica informacion sobre sesgos del modelo base ni de esta version cuantizada.
-- Riesgo de alucinacion: no hay evaluacion publicada; la divergencia KL de 0,0062 a 0,0080 frente al original indica una degradacion pequena pero no elimina los riesgos propios del modelo base.
-- Contexto e idioma: no se documentan los idiomas soportados ni la longitud nativa de contexto del modelo base. El lanzador arranca con 4.096 tokens y la configuracion superior debe probarse en cada entorno.
-- Licencia: la Mistral 5 Ecosystem Open-Weight License exige una licencia comercial separada si el usuario o una filial opera un negocio de Model as a Service, o si los ingresos combinados superan 1.000 millones de dolares en cualquiera de los 12 meses consecutivos. Hay excepciones para evaluaciones internas temporales y acceso mediante productos oficiales de Mistral.
-- Plataforma: el paquete solo se documenta para Linux Arm64 con CUDA 13 y esta enfocado a un DGX Spark; no hay instrucciones para otras arquitecturas ni runtimes.
-- Concurrencia: ocho peticiones simultaneas bajan el rendimiento a 3,12 tok/s en total porque el SSD se convierte en el cuello de botella; no es adecuado para cargas de produccion multiusuario.
-- Espacio en disco: se requieren al menos 260 GB libres en un SSD local, ademas de que parte de los expertos se leen directamente desde el disco durante la inferencia.
+
+- **Licencia restrictiva**: la Mistral 5 Ecosystem Open-Weight License exige una licencia comercial separada si el usuario o un afiliado opera un negocio de Model as a Service, o si los ingresos combinados superan los 1.000 millones de USD en cualquier periodo de 12 meses consecutivos. Existen excepciones para evaluaciones internas temporales y para el acceso a traves de productos oficiales de Mistral. Debe revisarse `LICENSE` y `NOTICE` antes de cualquier uso comercial.
+- **Cuello de botella de almacenamiento**: con ocho peticiones simultaneas el rendimiento agregado cae a 3,12 tok/s porque el SSD es el limitante. El pack no escala horizontalmente en concurrencia en una unica DGX Spark.
+- **Perdida de precision por cuantizacion**: la divergencia KL media frente al modelo original es de 0,0062, con una concordancia top-1 entre el 96,8 % y el 97,5 %. La proximidad a la calidad original no es exacta y debe validarse por tarea.
+- **Riesgo de alucinacion**: no se publican evaluaciones de fidelidad factual ni tasas de alucinacion; al tratarse de un MaaS local con ventana por defecto de 4.096 tokens, el riesgo de respuestas no fundamentadas en contextos largos debe validarse.
+- **Idiomas**: no documentados. No se puede asumir cobertura multilingue sin evaluacion previa.
+- **Portabilidad**: el despliegue documentado esta ligado a Linux Arm64 con CUDA 13 y a DGX Spark; no se ofrecen pesos en safetensors, GGUF ni adaptaciones a otros backends.
+- **Contexto por defecto reducido**: el lanzador arranca con 4.096 tokens; el usuario debe pasar explicitamente el argumento de contexto para explotar ventanas mayores, con el correspondiente aumento de memoria.
+- **Drafter MTP sin beneficio**: el pack incluye el drafter MTP del modelo base, pero su activacion no mejora el throughput (5,63 frente a 5,64 tok/s) en la medicion documentada.
+- **Datos de rendimiento limitados**: todas las cifras de rendimiento proceden de una unica plataforma (DGX Spark) y de tres entradas; no hay datos en A100, H100 u otras GPU.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt
+
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Script de arranque: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt/resolve/main/serve.sh
-- Benchmark detallado: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt/blob/main/BENCHMARKS.md
-- CSV de precision: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt/blob/main/accuracy-by-size.csv
-- Grafica de precision: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt/blob/main/accuracy-by-size-dark.png
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/nemochonk-flash-422b-a24b-preview-basalt/
+- Repositorio Basalt: https://github.com/jesdga95/basalt
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Lanzador: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt/resolve/main/serve.sh
+- Benchmarks: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt/blob/main/BENCHMARKS.md
+- Precisión (CSV): https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt/blob/main/accuracy-by-size.csv
 - Licencia: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt/blob/main/LICENSE
 - Aviso legal: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Basalt/blob/main/NOTICE
-- Repositorio Tensix BFP GPTQ de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,94 +2,97 @@
 
 ## Resumen
 
-ChuckleNet-v2 es un modelo de detección de risa en audio desarrollado por Subhajit Das (Hayasuki), presentado como el primer sistema que detecta la risa más allá del lenguaje hablado. A diferencia de los modelos de lenguaje convencionales, este clasificador opera exclusivamente sobre señales acústicas de prosodia (tono, energía, calidad de voz) y características espectrales, sin depender de transcripciones de texto. El modelo resuelve el problema de capturar señales emocionales no verbales en conversaciones humanas, un aspecto que los sistemas de ASR y TTS suelen ignorar.
+ChuckleNet-v2 (publicado en el repositorio de Hugging Face como Hayasuki/chuckleNet-v2 y documentado en la model card bajo el nombre ChuckleNet-Genki) es un modelo de clasificación de audio orientado a la detección de risas en grabaciones de comedia en directo. Lo desarrolla el autor Hayasuki como parte del programa de investigación ChuckleNet y se construye sobre el encoder de voz preentrenado microsoft/wavlm-base, congelado, al que se añade una cabeza lineal de clasificación.
 
-La arquitectura combina un encoder WavLM congelado (768 dimensiones) con un vector de prosodia de 23 dimensiones, fusionando ambas representaciones en un MLP que clasifica cada fragmento de audio de 5 segundos como risa o no risa. El modelo se entrenó con 221 vídeos de comedia en inglés y alcanza una F1 de validación de 0,879 ± 0,022 mediante validación cruzada de 5 pliegues con GroupKFold. Su relevancia actual radica en su naturaleza independiente del idioma: al no requerir texto, funciona en cualquier lengua sin necesidad de datos etiquetados adicionales, y puede ejecutarse en tiempo real sobre flujos de audio sin pasar por un ASR.
+El modelo resuelve un problema acotado: identificar segmentos de audio correlacionados con marcadores de risa en transcripciones de vídeos de monólogos. Se entrenó con 620 vídeos del dataset StandUp4AI, usando etiquetas débiles extraídas de marcadores `[laughter]` de ficheros VTT, no anotaciones verificadas por humanos. Su relevancia actual es histórica: la propia model card lo declara explícitamente como artefacto de investigación heredado, no apto para producción, y señala que StandUp4AI fue excluido del programa el 16 de noviembre de 2026 por no superar la puerta de derechos y procedencia (estado CN0 BLOCKED).
 
-El repositorio en Hugging Face no contiene pesos publicados (tamaño 0,0 GB), por lo que la ficha se basa únicamente en la documentación proporcionada por el autor. La licencia MIT permite uso comercial, aunque la ausencia de artefactos descargables limita su aplicación práctica inmediata.
+No es un modelo generativo: es un clasificador binario de audio con una arquitectura mínima (encoder WavLM de 768 dimensiones más una capa lineal 768→2) y con un rendimiento bajo en métricas de detección de eventos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP de fusión sobre características WavLM (768-dim) + prosodia (23-dim) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (procesa fragmentos de audio de 5 segundos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (independiente del idioma por diseño) |
+| Arquitectura | Encoder WavLM congelado (microsoft/wavlm-base) + cabeza lineal 768→2 |
+| Parametros totales | No disponible (el encoder base WavLM-base ronda los 94 millones; la cabeza lineal añade 1.538 parámetros; el dato exacto del repo no se detalla) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio; la ventana de entrada depende del encoder WavLM base, no se especifica en la información) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (la model card no declara idiomas; el entrenamiento usa vídeos de StandUp4AI) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio sin archivos, tag PyTorch) |
+| Formato de pesos | PyTorch / transformers (no se detalla el formato exacto de los ficheros; el tamaño del repo figura como 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de clasificación binaria sobre fragmentos de audio fijos de 5 segundos. La entrada es un vector de 791 dimensiones compuesto por 768 características extraídas de un encoder WavLM congelado y 23 características de prosodia (F0, RMS, tasa de cruces por cero y descriptores espectrales). Estas representaciones se concatenan y alimentan un MLP que produce una salida binaria (risa vs. no risa). El autor reporta que la prosodia por sí sola alcanza una F1 de 0,715, mientras que la fusión completa llega a 0,879, lo que sugiere que las características prosódicas capturan la mayor parte de la señal discriminativa con una complejidad 33 veces menor.
+La arquitectura es un probe lineal sobre un encoder congelado: se toma microsoft/wavlm-base, se congela y se extraen representaciones de 768 dimensiones, que pasan por una capa lineal de 768 a 2 salidas. No hay ajuste fino del encoder ni componentes de atención adicionales. Es, por tanto, un modelo de clasificación de audio de dos clases, no un modelo de lenguaje ni un generador.
 
-El entrenamiento se realizó sobre 221 vídeos de stand-up comedy en inglés, utilizando validación cruzada de 5 pliegues con GroupKFold para evitar fugas entre vídeos. No se menciona el uso de RLHF, DPO ni otros métodos de alineación; el enfoque es puramente supervisado sobre etiquetas de risa por fragmento. La innovación principal reside en la combinación de un transformer preentrenado congelado con características acústicas tradicionales, demostrando que la prosodia puede rivalizar con representaciones profundas en esta tarea específica.
+El entrenamiento se realizó con 620 vídeos del dataset StandUp4AI. Las etiquetas son débiles: provienen de marcadores `[laughter]` en transcripciones VTT, lo que significa que el modelo aprende patrones correlacionados con la presencia de esos marcadores en la transcripción y no necesariamente con risas reales del público. No se documenta uso de RLHF, DPO ni verificación humana de etiquetas en esta versión; la verificación humana llegó en iteraciones posteriores del programa (ChuckleNet-Ten, con 87 vídeos anotados). La model card no indica número de tokens, horas de audio ni composición detallada del dataset más allá de los 620 vídeos.
 
 ## Capacidades
 
-- Detección de risa en audio sin necesidad de transcripción de texto.
-- Clasificación binaria por fragmentos de 5 segundos (risa vs. no risa).
-- Independiente del idioma: funciona sobre cualquier lengua sin entrenamiento adicional.
-- Procesamiento en tiempo real sobre flujos de audio sin ASR previo.
-- Captura de señales emocionales no verbales que complementan sistemas de ASR y TTS.
-- Extracción de características prosódicas (F0, RMS, ZCR, espectrales) como entrada.
+- Clasificación binaria de audio para detección de segmentos asociados a risas.
+- Extracción de características de voz mediante el encoder WavLM base congelado.
+- Integración con la librería transformers mediante la tarea `audio-classification` y el pipeline correspondiente.
+- Compatible con endpoints de Hugging Face (etiqueta `endpoints_compatible`).
+- No soporta generación de texto, razonamiento, código ni matemáticas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingües específicas.
+- No dispone de modo de razonamiento ni capacidades de visión o de audio generativo.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede detectar cuándo un usuario se ríe durante una interacción telefónica o por voz, permitiendo al sistema ajustar su tono o derivar la conversación a un agente humano si la risa indica satisfacción o confusión.
-- Resumen de reuniones y presentaciones: al procesar grabaciones de audio, ChuckleNet puede marcar los momentos en que el público ríe, facilitando la identificación de puntos de interés o reacciones positivas en actas automatizadas.
-- Moderación de contenido en plataformas de vídeo: la detección de risa a escala permite clasificar contenido cómico o entretenido, útil para sistemas de recomendación o filtrado de contenido positivo.
-- Doblaje y localización: las regiones de risa no se traducen entre idiomas; este modelo puede identificar esos segmentos para que los equipos de doblaje los preserven o adapten adecuadamente.
-- Análisis de sentimiento en audio: complementa sistemas de ASR añadiendo una capa de señal no verbal, mejorando la comprensión del estado emocional del hablante en encuestas de voz o entrevistas.
-- Desarrollo de agentes conversacionales: integrar la detección de risa permite que un asistente de voz responda de forma más empática, por ejemplo celebrando un chiste del usuario o ajustando el ritmo de la conversación.
+- Investigación académica sobre detección de risas: el modelo sirve como línea base histórica para comparar arquitecturas de probe sobre encoders de voz congelados, reproduciendo el resultado F1 ≈ 0,27 obtenido en 2024.
+- Auditoría de procedencia y trazabilidad de datasets: permite estudiar cómo las etiquetas débiles derivadas de transcripciones VTT afectan al rendimiento de un clasificador, en el contexto de la exclusión de StandUp4AI del programa.
+- Análisis exploratorio de grabaciones de monólogos: para prototipos internos que busquen localizar fragmentos candidatos a risa antes de pasar a anotación humana, siempre con fines de investigación.
+- Estudio de sesgos de etiquetado débil: comparar las salidas del modelo con anotaciones humanas para cuantificar la brecha entre marcadores de transcripción y eventos de risa reales.
+- Docencia y formación en clasificación de audio: ejemplo mínimo de pipeline `audio-classification` en transformers con un encoder preentrenado y una cabeza lineal.
+- Reproducción de experimentos del programa ChuckleNet: el modelo es el punto de partida de la línea temporal documentada (Genki v1, Kage v32, Ten) y se usa para validar la evolución de las métricas dentro del propio proyecto.
 
 ## Benchmarks y rendimiento
 
-La tabla siguiente resume los resultados reportados en la model card. El autor advierte explícitamente que su métrica F1 no es comparable con la IoU-F1 de StandUp4AI, ya que ambas miden granularidades distintas (fragmentos de 5 segundos frente a segmentos a nivel de palabra).
+| Metrica | Valor | Nota |
+|---|---|---|
+| F1 Score | ~0,27 | Métrica con etiquetas débiles (marcadores VTT `[laughter]`), no verificada por humanos |
+| Event IoU-F1@0.2 | ~0,23 | Aproximado, con particiones distintas |
+| Descargas | 265+ en la model card de Genki (40 en la ficha de chuckleNet-v2) | La model card reporta 265+ en Genki y 40 en la ficha de chuckleNet-v2 |
 
-| Modelo | Métrica | Dataset | Resultado |
-|---|---|---|---|
-| ChuckleNet (fusión) | F1 | 221 vídeos de comedia (inglés) | 0,879 ± 0,022 |
-| ChuckleNet (solo prosodia) | F1 | 221 vídeos de comedia (inglés) | 0,715 |
-| WavLM MLP (solo 768-dim) | F1 | 221 vídeos de comedia (inglés) | 0,220 |
-| StandUp4AI (EMNLP 2025) | IoU-F1 | 330 horas, 7 idiomas | 0,51 |
-| Gillick et al. 2021 | F1 | Switchboard | 0,75 |
-
-No se han publicado resultados de benchmarks en la información disponible más allá de los presentados en la model card. La comparación directa con trabajos previos es problemática por las diferencias metodológicas.
+La model card advierte explícitamente de que estos resultados se obtuvieron con etiquetas débiles sobre marcadores `[laughter]` de VTT y no representan eventos de risa reales: el modelo detecta patrones correlacionados con los marcadores de transcripción, no risas reales del público. No se publican resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K u otros) porque el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- No se especifican requisitos de hardware en la documentación del modelo.
-- La extracción de características WavLM requiere un modelo transformer preentrenado, que típicamente necesita una GPU con al menos 8 GB de VRAM para inferencia en tiempo real (por ejemplo, una RTX 3060 o superior).
-- El MLP de clasificación en sí es ligero y podría ejecutarse en CPU, pero la dependencia de WavLM para las características hace que la GPU sea necesaria para un flujo completo.
-- El repositorio no contiene pesos publicados (0,0 GB), por lo que no es posible desplegar el modelo directamente desde Hugging Face.
-- No se mencionan opciones de despliegue como vLLM, llama.cpp u Ollama; al ser un modelo de audio, la integración requeriría un pipeline personalizado con PyTorch y una librería de procesamiento de audio (por ejemplo, librosa o torchaudio).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El encoder base WavLM-base (en torno a 94 millones de parámetros) más una cabeza lineal de 1.538 parámetros sugiere una huella de memoria pequeña, del orden de cientos de megabytes en precisión completa, pero no se documenta una cifra oficial.
+- GPU recomendadas: no disponible. Por el tamaño del encoder, cualquier GPU con al menos unos pocos gigabytes de VRAM debería ser suficiente, pero no hay datos oficiales.
+- Compatibilidad con GPU de consumo: por el tamaño del modelo es probable que quepa en GPU de consumo, incluida cualquier RTX, aunque no se confirma en la documentación.
+- Opciones de despliegue: pipeline de transformers (`audio-classification`), endpoints compatibles de Hugging Face. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que son herramientas orientadas a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Métrica | Dominio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ChuckleNet-v2 | Audio-only, chunk-level (5s) | F1=0,88 | Comedia en inglés | MIT | Sin pesos publicados |
-| StandUp4AI (EMNLP 2025) | Word-level, requiere texto | IoU-F1=0,51 | 7 idiomas, 330h | no disponible | no disponible |
-| Gillick et al. 2021 | Utterance-level | F1=0,75 | Switchboard (inglés) | no disponible | no disponible |
+| Modelo | Etiquetas | Held-out IoU-F1 | Descargas | Uso declarado |
+|---|---|---|---|---|
+| ChuckleNet-Ten | Verificadas por humanos | 0,330 | Nuevo (sin cifra) | No para producción (heredado) |
+| ChuckleNet-Kage | Débiles (VTT) | 0,229 | 49 | Investigación |
+| ChuckleNet-v2 / Genki | Débiles (VTT) | ~0,23 | 40 (ficha v2) / 265+ (Genki) | Histórico |
 
-La comparación es limitada porque los tres sistemas usan métricas y granularidades distintas. ChuckleNet se distingue por no requerir texto y ser independiente del idioma, pero su dominio de entrenamiento es estrecho (comedia en inglés) y carece de pesos descargables.
+Las tres alternativas pertenecen a la misma familia, comparten el encoder microsoft/wavlm-base congelado y la licencia MIT. No se dispone de información sobre modelos comparables de otras familias en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo opera únicamente sobre fragmentos fijos de 5 segundos; no proporciona marcas temporales a nivel de palabra ni precisión sub-segundo.
-- Fue entrenado exclusivamente en vídeos de stand-up comedy en inglés; la generalización a otros dominios (conversaciones cotidianas, entrevistas, etc.) no está garantizada y probablemente degrade el rendimiento.
-- Cada fragmento se clasifica de forma independiente, sin considerar contexto temporal entre fragmentos adyacentes, lo que puede generar predicciones inconsistentes en secuencias largas.
-- La métrica F1 reportada no es comparable con la IoU-F1 utilizada en otros trabajos como StandUp4AI; cualquier comparación directa sería engañosa.
-- El repositorio de Hugging Face no contiene archivos de pesos (tamaño 0,0 GB), por lo que el modelo no es utilizable directamente en su estado actual; solo existe la documentación y el código fuente referenciado en GitHub.
-- No se ha publicado información sobre sesgos del modelo, aunque al entrenarse en un dominio específico es probable que tenga un sesgo hacia el humor anglófono y ciertos patrones prosódicos.
-- La licencia MIT permite uso comercial, pero la ausencia de artefactos distribuibles impide su integración práctica sin reentrenamiento desde cero.
+- La model card declara el modelo como LEGACY RESEARCH MODEL y advierte de que no debe usarse en producción, con fines comerciales ni para decisiones de producto.
+- Entrenado con StandUp4AI, dataset excluido del programa el 16 de noviembre de 2026 de todas las rutas de entrenamiento, evaluación y benchmark; las salidas son solo para procedencia e investigación histórica.
+- La puerta de derechos y procedencia no ha pasado (estado CN0 BLOCKED) y ningún modelo actual del programa está promovido.
+- La model card pide no redistribuir el modelo ni tratar sus cifras como evidencia del rendimiento actual.
+- Las métricas (~0,27 F1, ~0,23 IoU-F1@0.2) se obtuvieron con etiquetas débiles de marcadores VTT, no verificadas por humanos; el modelo detecta correlaciones con la transcripción, no risas reales.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos al confundir patrones acústicos con marcadores textuales.
+- No se documentan idiomas soportados ni sesgos conocidos más allá de la dependencia del corpus de comedia en directo empleado.
+- La licencia MIT se declara en la ficha, pero la propia model card restringe el uso a investigación y prohíbe redistribuir el modelo, lo que genera una tensión entre licencia y condiciones de uso que conviene resolver antes de cualquier reutilización.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hayasuki/chuckleNet-v2
-- Demo (spaces): https://huggingface.co/spaces/Hayasuki/a3m-router
-- Código fuente (GitHub): https://github.com/Das-rebel/autonomous_laughter_prediction
-- Perfil del autor: https://huggingface.co/Hayasuki
+- Ficha del modelo: https://huggingface.co/Hayasuki/chuckleNet-v2
+- Model card de ChuckleNet-Genki: https://huggingface.co/Hayasuki/ChuckleNet-Genki
+- ChuckleNet-Ten: https://huggingface.co/Hayasuki/ChuckleNet-Ten
+- ChuckleNet-Kage: https://huggingface.co/Hayasuki/ChuckleNet-Kage
+- Repositorio del programa ChuckleNet: https://github.com/Das-rebel/ChuckleNet (PR #11)
+- Dataset StandUp4AI: https://github.com/Standup4AI/dataset
+- Modelo base: https://huggingface.co/microsoft/wavlm-base

@@ -5,7 +5,7 @@
   "author": "InVRAM-Labs",
   "url": "https://huggingface.co/InVRAM-Labs/Qwen4-27B-12GB-1M-Gauss8D-Coder-DevEdition",
   "created_at": "2026-12-27T00:36:52.000Z",
-  "updated_at": "2026-12-27T21:35:41.000Z",
+  "updated_at": "2026-12-30T18:25:55.000Z",
   "license": "apache2-invram-binary",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

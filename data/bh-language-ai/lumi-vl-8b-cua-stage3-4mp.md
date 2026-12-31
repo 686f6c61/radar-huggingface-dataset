@@ -2,97 +2,108 @@
 
 ## Resumen
 
-Lumi VL 8B CUA Stage-3 4MP es un adaptador LoRA de tipo PEFT sobre el modelo base Qwen/Qwen3.5-9B, desarrollado por BH-Language-AI, orientado a tareas de computer-use (CUA) y GUI-grounding: localizar elementos de interfaz en capturas de pantalla y decidir acciones sobre ellos. El adaptador se entrenó en 800 pasos con imágenes de 4 MP, partiendo del adaptador Stage-2, y añade un dataset de recolección ("harvest") con 2.591 muestras de dominios web y de escritorio.
+`lumi-vl-8b-cua-stage3-4mp` es un adaptador LoRA experimental de BH-Language-AI para el modelo multimodal Qwen/Qwen3.5-9B (9,41 B parámetros, 32 capas, hidden 4096, contexto de 262 768 tokens, visión y texto). Su propósito concreto es el *GUI grounding* dentro de flujos de *computer use agents* (CUA): dado un captura de pantalla y una instrucción en lenguaje natural, localizar el punto de acción sobre un elemento de la interfaz. Se entrenó sobre una resolución de 4 MP (megapíxeles) partiendo del adaptador Stage-2.
 
-El modelo es un snapshot experimental y el propio autor lo marca como no recomendado para producción: el rendimiento de Stage-3 es peor que el de Stage-2 en todas las resoluciones evaluadas (48,5 % frente a 51,25 % a 2 MP; 59,75 % frente a 64,5 % a 4 MP en ScreenSpot-Pro con n=400). Se mantiene únicamente por reproducibilidad y ha sido reemplazado por la versión fusionada `lumi-vl-8b-cua-merged`.
+El repositorio contiene únicamente pesos de adaptador (0,5 GB en safetensors, formato PEFT), no un modelo fusionado ni GGUF, y exige descargar el modelo base. Está declarado como *experimental* y reemplazado por el release fusionado `BH-Language-AI/lumi-vl-8b-cua-merged`, por lo que se mantiene solo para reproducibilidad. Su interés técnico reside en que documenta un hallazgo negativo medible: el adaptador rinde peor que Stage-2 a todas las resoluciones (59,75 % frente a 64,5 % en 4 MP), lo que sirve como evidencia de que la mejora observada al subir a 4 MP proviene de la resolución y no del entrenamiento adicional.
 
-Su relevancia es limitada como modelo de uso directo, pero es un caso ilustrativo de entrenamiento por etapas con LoRA para grounding visual: la conclusión del autor es que la mejora al subir a 4 MP proviene de la resolución y no del entrenamiento con datos de recolección, que perjudicó ligeramente al modelo.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision + texto) sobre Qwen/Qwen3.5-9B; adaptador LoRA (PEFT) |
-| Parametros totales | 9,41 B (modelo base); tamano del adaptador no disponible (repo de 0,5 GB) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262k tokens (modelo base) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer multimodal Qwen/Qwen3.5-9B (32 capas, hidden 4096) |
+| Parámetros totales | 9,41 B en el modelo base; adaptador de 0,5 GB en el repo |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262 768 tokens (heredada del modelo base) |
+| Tipos de cuantización | no disponible (el repo solo contiene pesos de adaptador en safetensors; no hay GGUF) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | safetensors (PEFT/LoRA), sin fusionar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen3.5-9B tiene 9,41 B de parámetros, 32 capas, dimensión oculta de 4096 y una ventana de contexto de 262.000 tokens, con soporte multimodal (visión y texto) en bf16 (aproximadamente 18,8 GB). Sobre él se aplica un adaptador LoRA entrenado en tres etapas; esta es la Stage-3, inicializada desde el adaptador Stage-2.
+El adaptador se aplica sobre Qwen/Qwen3.5-9B, un transformer multimodal de 9,41 B parámetros con 32 capas, dimensión oculta de 4096 y ventana de contexto de 262 768 tokens, con soporte de imagen y texto. En bf16 el modelo base ocupa aproximadamente 18,8 GB.
 
-El entrenamiento consistió en 800 pasos con imágenes de 4 MP y una tasa de aprendizaje de 4e-5. Se añadió el dataset `cua-harvest-data` (privado), con 2.591 muestras procedentes de wiki, documentación, GitHub, Hugging Face, Hacker News, ajustes de Windows, Explorer, Wordpad, Paint y la interfaz del propio harness, con un peso 4×. No se documenta el número total de tokens, la composición completa del dataset ni el uso de RLHF o DPO.
+El entrenamiento de Stage-3 consistió en 800 pasos a 4 MP, con tasa de aprendizaje 4e-5, inicializado desde el adaptador Stage-2. Se añadió un *harvest dataset* de 2 591 muestras con ponderación 4×, compuesto por contenido de web (wiki, documentación, GitHub, Hugging Face, Hacker News) y capturas de interfaces de escritorio (Ajustes y Explorador de Windows, Wordpad y Paint, además de una interfaz de *harness*). El dataset `BH-Language-AI/cua-harvest-data` es privado. El autor concluye que el sesgo hacia datos web perjudicó el resultado y que el siguiente paso debería ser datos específicos de escritorio, más variados y con casos difíciles extraídos de fallos en producción.
 
 ## Capacidades
 
-- Grounding de interfaz gráfica: localización de elementos (texto e iconos) en capturas de pantalla mediante predicción de coordenadas dentro de un bounding box.
-- Computer-use (CUA): generación de acciones sobre interfaces a partir de instrucciones en lenguaje natural.
-- Comprensión visual y de texto combinada, heredada del modelo base multimodal.
-- Generación de texto y razonamiento en el modelo base (no evaluados específicamente en el adaptador).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente multi-paso: el adaptador está orientado a CUA, pero no se documenta un bucle de agente propio.
-- Capacidades multilingües: no disponible.
+- Localización de elementos de interfaz (GUI grounding) sobre capturas de pantalla: retorna un punto que debe caer dentro del *bounding box* del elemento objetivo, sin tolerancia.
+- Generación de texto multimodal imagen-texto a partir de instrucciones en lenguaje natural.
+- Razonamiento sobre estado de pantalla y verificación de disponibilidad o precio de artículos, a partir de la instrucción de ejemplo de la tarjeta.
+- Hereda las capacidades de chat multimodal del modelo base Qwen/Qwen3.5-9B, aunque la tarjeta no las detalla.
+- Soporte de tool calling, agentes, modo de razonamiento extendido, audio o multilingüismo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Automatización de escritorio: el modelo puede recibir una captura de pantalla y una instrucción (por ejemplo, "comprueba el stock del artículo XHD211 y dime el precio") y devolver la coordenada del elemento relevante, integrándose en un bucle de agente que ejecuta clics.
-- Grounding de iconos y controles en aplicaciones de escritorio: útil para localizar ajustes de Windows, controles de Explorer, Wordpad o Paint, dominios presentes en el dataset de entrenamiento.
-- Evaluación reproducible de grounding: el repo incluye predicciones por ítem y un scorer público, por lo que sirve como referencia para reproducir resultados de ScreenSpot-Pro.
-- Investigación sobre entrenamiento por etapas con LoRA: permite comparar Stage-2 frente a Stage-3 y analizar el efecto del dataset de recolección y de la resolución de entrada.
-- Punto de partida para ajuste fino en dominios de escritorio: el adaptador puede servir como inicialización para nuevos entrenamientos con datos específicos de escritorio, que es la dirección recomendada por el autor.
-- No recomendado para producción: el propio autor lo desaconseja explícitamente; para uso real debe emplearse `lumi-vl-8b-cua-merged` o la cascada `gama-cascade-sspro`.
+- Agentes de automatización de escritorio: el adaptador convierte una instrucción tipo «pulsa en Ajustes de red» y una captura en un punto de clic dentro del bbox correcto, con la precisión medida en ScreenSpot-Pro (59,75 % en 4 MP). Es la tarea para la que fue entrenado.
+- Verificación de estado de aplicación en pipelines RPA: tras cada acción del agente, se toma una captura y el modelo localiza el siguiente control a pulsar, usando la ventana de 262 768 tokens del modelo base para mantener el historial de pasos e imágenes.
+- Control de facturación y formularios: localización de campos concretos en interfaces densas (mismas que las capturas de Wordpad y Windows Explorer usadas en el entrenamiento) para rellenar formularios paso a paso.
+- Pruebas de regresión de interfaces en CI: generar predicciones de grounding sobre capturas de referencia y comparar con verdaderos positivos por elemento, sirviendo de señal de detección de cambios de maquetación.
+- Investigación en grounding con resolución variable: el repo incluye predicciones por ítem a 4 MP y en resolución nativa sobre ScreenSpot-Pro, útiles para reproducir comparativas entre resoluciones.
+- Evaluación de sesgo de datos en CUA: como caso de estudio negativo reproducible, mide cuánto degrada un dataset web-heavy el rendimiento en interfaces de escritorio respecto a Stage-2.
+- Etiquetado asistido de datos: el adaptador puede preanotar bboxes de elementos en capturas para acelerar la construcción de datasets de grounding, siempre que se revise a mano.
 
 ## Benchmarks y rendimiento
 
-Resultados en ScreenSpot-Pro reportados en la model card (regla: el punto debe caer dentro del bbox, sin tolerancia):
+Datos medidos por el autor (ScreenSpot-Pro, `likaixin/ScreenSpot-Pro` rev `210e78d38442`, punto dentro del bbox sin tolerancia):
+
+| Conjunto | Métrica | Resultado |
+|---|---|---|
+| ScreenSpot-Pro completo, resolución nativa (1 581 ítems) | Exactitud global | 64,71 % (1 023/1 581) |
+| ScreenSpot-Pro, resolución nativa, texto | Exactitud | 76,05 % (743/977) |
+| ScreenSpot-Pro, resolución nativa, icono | Exactitud | 46,36 % (280/604) |
+| Subconjunto de 400 ítems a 4 MP | Exactitud | 64,25 % (257/400); la tarjeta declara 64,5 % (258/400), diferencia de 1 ítem |
+
+Comparativa interna de adaptadores sobre el mismo subconjunto de 400 ítems:
 
 | Adaptador | 2 MP (n=400) | 4 MP (n=400) |
 |---|---|---|
-| Stage-2 (recomendado) | 51,25 % | 64,5 % (258/400) |
-| Stage-3 (este modelo) | 48,5 % | 59,75 % (239/400) |
+| Stage-2 (recomendado) | 51,25 % | 64,5 % |
+| Stage-3 (este repo) | 48,5 % | 59,75 % |
 
-Medición independiente del 7.12.2026 sobre el test completo de ScreenSpot-Pro (1.581 ítems, resolución nativa): 64,71 % (1.023/1.581), con 76,05 % en texto (743/977) y 46,36 % en iconos (280/604). En los mismos 400 ítems a 4 MP: 64,25 % (257/400), frente al 64,5 % declarado en la card (diferencia de 1 ítem). Estas cifras corresponden al modelo de la línea CUA y no deben atribuirse a la cascada de tres modelos (85,71 %, 1.355/1.581), publicada por separado como GAMA-Cascade.
+Nota importante: el 85,71 % (1 355/1 581) publicado en el DOI `10.5281/zenodo.24732632` corresponde a una cascada de tres modelos (`GAMA-Cascade`, 27B + Indeed-UI-32B + KV-Ground-8B) y no a este adaptador. Las predicciones por ítem están publicadas en `BH-Language-AI/gama-cascade-sspro`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base en bf16 ocupa aproximadamente 18,8 GB; con el adaptador LoRA y el procesador de visión, se recomienda al menos 24 GB de VRAM para inferencia en bf16.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para bf16; GPUs de 16 GB solo con cuantización, no documentada.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en bf16; en GPUs de 16 GB requeriría cuantización no disponible en la información.
-- Opciones de despliegue: transformers con PEFT (el ejemplo de la card usa `AutoModelForCausalLM` y `AutoTokenizer` con `device_map="auto"`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- El adaptador PEFT por separado ocupa 0,5 GB, pero requiere el modelo base Qwen/Qwen3.5-9B, de 9,41 B parámetros.
+- VRAM estimada: aproximadamente 18,8 GB en bf16 según la tarjeta; en cuantizaciones de menor precisión no se han publicado mediciones.
+- GPU recomendadas: con 18,8 GB en bf16 no cabe en GPUs de 16 GB; cabe en A100 40 GB, H100 80 GB o en dos GPUs consumer de 24 GB si se reparte el modelo con `device_map="auto"`.
+- No se han publicado datos de latencia ni throughput.
+- Despliegue: el adaptador se carga con `transformers` y `peft`; para vLLM, llama.cpp, Ollama o TGI el autor remite al release fusionado `BH-Language-AI/lumi-vl-8b-cua-merged`, ya que este repo no incluye pesos fusionados ni GGUF.
+- El fragmento de uso de la tarjeta carga el adaptador con `AutoModelForCausalLM.from_pretrained` y `device_map="auto"`, `torch_dtype="auto"`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | ScreenSpot-Pro (4 MP, n=400) | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lumi-vl-8b-cua-stage3-4mp (este) | 9,41 B + LoRA | 262k | 59,75 % | Apache-2.0 | Experimental, reemplazado |
-| lumi-vl-8b-cua-stage2 | 9,41 B + LoRA | 262k | 64,5 % | Apache-2.0 | Recomendado por el autor |
-| lumi-vl-8b-cua-merged | 9,41 B | 262k | no disponible | Apache-2.0 | Versión fusionada vigente |
-| GAMA-Cascade (3 modelos) | 27B + Indeed-UI-32B + KV-Ground-8B | no disponible | 85,71 % (test completo, 1.581 ítems) | no disponible | Sistema en cascada |
+| `lumi-vl-8b-cua-stage3-4mp` (este) | 9,41 B base + LoRA | 262 768 | ScreenSpot-Pro 59,75 % (400 ítems, 4 MP); 64,71 % en evaluación nativa de 1 581 ítems | Apache-2.0 | Hugging Face, solo adaptador |
+| `lumi-vl-8b-cua-stage2` | 9,41 B base + LoRA | 262 768 | 64,5 % (400 ítems, 4 MP); 51,25 % en 2 MP | Apache-2.0 (presumida por la misma familia) | Hugging Face |
+| `lumi-vl-8b-cua-merged` | 9,41 B | 262 768 | no disponible | Apache-2.0 | Hugging Face, release fusionado recomendado |
+| `GAMA-Cascade` (27B + Indeed-UI-32B + KV-Ground-8B) | cascada de tres modelos | no disponible | 85,71 % (1 355/1 581), ScreenSpot-Pro | véase la tarjeta de cada modelo | Hugging Face (`gama-cascade-sspro`), predicciones publicadas |
+| Qwen/Qwen3.5-9B | 9,41 B | 262 768 | no disponible para grounding de GUI | Apache-2.0 | Hugging Face, modelo base |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental y superado: el autor lo marca como no recomendado para producción y lo mantiene solo por reproducibilidad.
-- Rendimiento inferior a Stage-2 en todas las resoluciones evaluadas; el dataset de recolección, con exceso de datos web, perjudicó el grounding.
-- Riesgo de alucinación en coordenadas: la evaluación exige que el punto caiga dentro del bbox sin tolerancia, y el rendimiento en iconos es notablemente bajo (46,36 % en el test completo).
-- Sesgo de dominio: el entrenamiento está sesgado hacia aplicaciones de escritorio concretas (Windows Settings, Explorer, Wordpad, Paint) y fuentes web; el rendimiento fuera de esos dominios no está medido.
-- Idiomas soportados no documentados; el ejemplo de uso está en croata.
-- Restricciones de licencia: Apache-2.0 para el adaptador y el modelo base, sin restricciones comerciales conocidas, pero el estado experimental desaconseja su uso en producción.
-- Los espejos (GitCode, CSDN) pueden estar desactualizados; la única versión oficial es la de Hugging Face.
-- El número de 85,71 % pertenece a la cascada GAMA-Cascade, no a este modelo; no debe citarse como rendimiento de este adaptador.
+- Estado experimental y reemplazado por `lumi-vl-8b-cua-merged`; el autor desaconseja explícitamente su uso en producción. Este repo se conserva solo para reproducibilidad.
+- Rinde peor que Stage-2 a todas las resoluciones medidas (59,75 % frente a 64,5 % a 4 MP), de modo que no debe elegirse como adaptador por defecto de la familia.
+- El repo no contiene pesos fusionados ni GGUF: requiere descargar el modelo base Qwen/Qwen3.5-9B y aplicar la LoRA. La carga debe hacerse con `peft`, no como un modelo autocontenido.
+- El resultado global desglosado muestra una brecha grande entre texto (76,05 %) e iconos (46,36 %), por lo que el grounding de iconos sin etiqueta es poco fiable.
+- La cifra de 85,71 % de ScreenSpot-Pro corresponde a la cascada `GAMA-Cascade`, no a este adaptador; no debe atribuirse a un único modelo de 8 B.
+- La evaluación exige que el punto caiga dentro del bbox sin tolerancia, lo que penaliza predicciones visualmente razonables que se caen por uno o dos píxeles.
+- Existen réplicas en GitCode/AtomGit, CSDN y sitios similares que no se actualizan; la única versión oficial es el repo de Hugging Face (incluye una corrección de tokenizer del 5 de diciembre de 2026 que puede faltar en los espejos).
+- Licencia Apache-2.0 sobre un modelo base Apache-2.0; no se declaran restricciones adicionales de uso comercial.
+- No se han publicado datos sobre idiomas soportados, sesgos ni tasas de alucinación; el ejemplo de la tarjeta está en una lengua distinta del castellano y no hay evidencia publicada de rendimiento multilingüe.
+- El dataset de entrenamiento es privado, por lo que la composición exacta y posibles sesgos de dominio no son auditables.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-stage3-4mp
-- Versión fusionada: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-merged
-- Cascada GAMA: https://huggingface.co/BH-Language-AI/gama-cascade-sspro
-- Predicciones por ítem (nativo, 1.581): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_native_1581.clean.jsonl
-- Predicciones por ítem (4 MP, 400): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_4mp_400.jsonl
-- Benchmark y scorer: https://github.com/gamai-io/cua
+- Repo Hugging Face: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-stage3-4mp
+- Release fusionado recomendado: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-merged
+- Cascada de referencia y predicciones: https://huggingface.co/BH-Language-AI/gama-cascade-sspro
+- Predicciones nativas (1 581 ítems): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_native_1581.clean.jsonl
+- Predicciones a 4 MP (400 ítems): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_4mp_400.jsonl
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Benchmark CUA y metodología: https://github.com/gamai-io/cua
 - DOI del benchmark: https://doi.org/10.5281/zenodo.24732632
-- DOI de evidencia de acciones firmadas: https://doi.org/10.5281/zenodo.24732646
-- Dataset de evaluación: https://huggingface.co/datasets/likaixin/ScreenSpot-Pro
+- DOI de evidencia de acciones firmadas (`gama-mandate` 1.0.58): https://doi.org/10.5281/zenodo.24732646
+- Dataset de entrenamiento (privado): `datasets/BH-Language-AI/cua-harvest-data`

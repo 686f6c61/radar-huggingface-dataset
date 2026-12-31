@@ -2,103 +2,98 @@
 
 ## Resumen
 
-Universal-Qwen4-35B-A3B-DFlash2 es un *drafter* de decodificacion especulativa para el modelo Qwen4-35B-A3B, publicado por KyokoTanaami sobre el checkpoint de Dari AI (`dari-ai/Qwen4-35B-A3B-DFlash2-Agent`). Su proposito no es generar respuestas finales, sino proponer secuencias cortas de tokens que un modelo maestro (el "teacher") verifica en paralelo, de modo que la inferencia se acelera sin cambiar la distribucion de salida.
+Universal-Qwen4-35B-A3B-DFlash2 es un modelo borrador (drafter) de decodificación especulativa para el modelo base Qwen4-35B-A3B, publicado por el usuario KyokoTanaami en Hugging Face. No es un LLM generativo de uso general, sino un componente auxiliar que propone tokens candidatos que el modelo objetivo verifica, reduciendo la latencia de inferencia sin alterar la distribución de salida del modelo objetivo.
 
-Se trata de un modelo de aproximadamente 395 millones de parametros (395.158.784 segun los metadatos del Hub) cuyo repo ocupa 2,4 GB, con pesos en safetensors y licencia Apache 2.0. El entrenamiento completo costo 2,89 dolares en una sola H100 durante 43 minutos, y se documento con dos etapas: aprendizaje supervisado sobre predicciones cacheadas del teacher y una continuacion online con propuestas generadas por el propio drafter. En la evaluacion con teacher FP8 en vivo sobre 64 filas reservadas, la etapa 1 supera al drafter de Dari en los 6/6 dominios con T=1,0 (+10,4 % en EAL_T8) y mejora un +12,4 % en modo greedy con T=0.
+El modelo se obtiene mediante un ajuste fino (finetune) sobre dari-ai/Qwen4-35B-A3B-DFlash2-Agent, entrenado según la model card en 43 minutos sobre una única GPU H100 con un coste declarado de 2,89 dólares. El repositorio ocupa 2,4 GB y los metadatos del Hub registran 395.158.784 parámetros en los pesos, sin que se especifique el número de parámetros activos ni la naturaleza MoE del borrador.
 
-Es relevante porque la decodificacion especulativa es hoy la via mas extendida para reducir la latencia de modelos MoE grandes en produccion (vLLM, SGLang), y esta publicacion aporta una receta reproducible y de coste muy bajo, con ponderacion posicional del prefijo aceptado, control de cuantizacion tipo Q4_0 en el forward y verificacion byte a byte del empaquetado.
+Su relevancia actual radica en que la decodificación especulativa se ha convertido en una técnica estándar para acelerar la inferencia de modelos grandes en vLLM y SGLang, y este checkpoint declara mejoras medibles de longitud aceptada frente al borrador de referencia en 6 de 6 dominios evaluados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Drafter de decodificacion especulativa (DFlash2) sobre Qwen4-35B-A3B; selector de ranking de rango 256 sobre 16 candidatos |
-| Parametros totales | 395.158.784 |
-| Parametros activos | No aplica al drafter; el modelo objetivo Qwen4-35B-A3B es MoE con 35B totales y 3B activos segun su nombre |
-| Longitud de contexto | Ventana de entrenamiento de 4.096 tokens con hasta 2.047 tokens de contexto precedente (ventana efectiva del drafter); contexto nativo del modelo objetivo: no disponible |
-| Tipos de cuantizacion | BF16 (checkpoint guardado); simulacion Q4_0 en bloques de 32 pesos durante el entrenamiento; tensor congelado `fc.weight` empaquetado en Q8_0; evaluacion con teacher FP8 |
-| Idiomas soportados | No disponibles (el drafter hereda el reparto linguistica del teacher y del dataset, no de un ajuste multilingue propio) |
+| Arquitectura | Transformer para decodificación especulativa (drafter) con selector de candidatos de rango 256; arquitectura interna detallada no disponible |
+| Parámetros totales | 395.158.784 (según metadatos del Hub) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (la receta de entrenamiento emplea ventanas de 4.096 tokens con hasta 2.047 tokens de contexto previo) |
+| Tipos de cuantización | BF16 (checkpoint guardado); simulación de Q4_0 en bloques de 32 pesos durante el entrenamiento; tensor congelado fc.weight en Q8_0 |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (archivo principal `model.safetensors` y variante `variants/stage2_dreal_bf16.safetensors`) |
+| Formato de pesos | safetensors (model.safetensors y variants/stage2_dreal_bf16.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de decodificacion especulativa, no un generador autonomo. Parte del checkpoint de Dari AI (`Qwen4-35B-A3B-DFlash2-Agent`) y lo refina en dos etapas. La etapa 1 se entrena sobre predicciones cacheadas del teacher: un MILP de programacion lineal entera mixta selecciona 5.406 filas con 3.988.832 tokens de respuesta activos, con reparto medido de 22,1 % prosa, 19,8 % chat, 18,0 % matematicas, 16,1 % codigo, 12,0 % agentes y 12,0 % investigacion; el 41,2 % de los tokens proviene de modo think y el 58,8 % de chat sin modo think y completaciones crudas. El dataset empleado es `shisuiki/Qwen4-35B-A3B-Traces`, y la comparacion de escala indicada en la model card es de 24,7 M tokens para Dari y 92,3 M para OceanZ.
+El modelo actúa como borrador de decodificación especulativa: propone hasta 7 tokens candidatos (configuración T8) o 3 (T4) que el modelo objetivo, Qwen4-35B-A3B, valida en una sola pasada. La model card describe un selector de rango 256 que puntúa 16 candidatos bajo una política estricta, sin insertar en la lista objetivos ausentes del shortlist. No se detalla la arquitectura interna del backbone del borrador.
 
-El objetivo de entrenamiento privilegia un prefijo continuo de tokens aceptados: un fallo en la primera propuesta invalida el resto del paso, de modo que la perdida se desplaza desde errores de probabilidad hacia aceptacion. Con 2.703 actualizaciones, TVP hace annealing de `beta` de 0 a 1; las primeras actualizaciones penalizan grandes deficits de log-probabilidad en tokens favorecidos por el teacher y la perdida final mide la variacion total. D-PAL estima la probabilidad de alcanzar cada posicion a partir del solapamiento acumulado, se suma sobre las posiciones restantes y se aplica un suelo de suavizado de 0,30. El selector de rango 256 puntua 16 candidatos bajo politica estricta: un token objetivo ausente de la lista corta no aporta entropia cruzada al selector y nunca se inserta. Se regulariza con L2-SP frente a los pesos iniciales y un EMA con decay 0,995; en el ultimo 15 % de los pasos se aplica falsa cuantizacion Q4_0 en bloques de 32 pesos para que el modelo vea el redondeo que encontrara en el cuerpo empaquetado, aunque el checkpoint se guarda en BF16.
+El entrenamiento se divide en dos etapas. La etapa 1 parte del checkpoint dari-ai/Qwen4-35B-A3B-DFlash2-Agent y aprende de predicciones cacheadas del profesor: un programa lineal entero mixto (MILP) selecciona 5.406 filas con 3.988.832 tokens activos de respuesta, con una composición medida de 22,1 % prosa, 19,8 % chat, 18,0 % matemáticas, 16,1 % código, 12,0 % agentes y 12,0 % investigación, donde el 41,2 % de los tokens corresponde a modo de razonamiento. Se aplican 2.703 actualizaciones con annealing de beta de 0 a 1, una pérdida de variación total, ponderación D-PAL de posiciones con suelo de suavizado de 0,30, regularización L2-SP contra el checkpoint inicial, EMA con decaimiento 0,995 y cuantización falsa Q4_0 en el tramo final. La etapa 2 (D-REAL) ejecuta 312 actualizaciones en línea sobre 1.450 filas, muestreando propuestas del borrador de etapa 1 y puntuándolas con el profesor FP8 en vivo.
 
-La etapa 2 (opcional) usa D-REAL: el drafter de la etapa 1 muestrea propuestas y el teacher FP8 en vivo las puntua tras el prefijo real; la perdida usa la masa de probabilidad del teacher sobre esas propuestas sin renormalizar, ponderando cada posicion posterior por la probabilidad de que las anteriores sobrevivan. Fueron 312 actualizaciones online sobre 1.450 filas. Entre los detalles de ingenieria: muestreo de posiciones ancla a lo largo de cada respuesta antes de agruparlas en ventanas solapadas, enmascarado dinamico con FlexAttention y retroceso limpio a SDPA por bloques de hasta 128 queries, comprobacion de fuga de padding (cambio maximo 0,000000 en features y logits con formas y mascaras fijas), carga del teacher FP8 de ~60 GB desde NVMe local reduciendo el peso de carga de ~30 minutos a 20 segundos para 1.389 tensores, y diferencia de 11.594 bytes en `fc.weight` (Q8_0) al cambiar el redondeo de ties away from zero a ties to even.
+La model card documenta verificaciones técnicas adicionales: control de relleno FP8 sin fugas hacia atrás en los lotes probados (cambio máximo 0,000000 en características, estados ocultos y logits de tokens reales), carga del profesor FP8 de unos 60 GB reducida de ~30 minutos a 20 segundos desde NVMe local, y uso de FlexAttention con respaldo a SDPA cuando PyTorch no despacha el kernel.
 
 ## Capacidades
 
-- Generacion de propuestas de tokens para decodificacion especulativa con up to 7 propuestas por paso (configuracion T8) o 3 propuestas (configuracion T4).
-- Verificacion asistida por selector de ranking (rango 256) sobre 16 candidatos.
-- Soporte de dominios heterogeneos: prosa, chat, matematicas, codigo, agentes e investigacion.
-- Compatibilidad con modo think heredada del modelo base (el 41,2 % de los tokens de entrenamiento pertenece a ese modo).
-- Integracion declarada con vLLM y SGLang, y etiquetas que mencionan `strata`.
-- No es un modelo para generar respuestas finales, tool calling, vision, audio ni agentes por si mismo; esas capacidades residen en el modelo objetivo Qwen4-35B-A3B.
+- Generación de borradores de tokens para decodificación especulativa sobre Qwen4-35B-A3B.
+- Selección y puntuación de candidatos mediante un selector de rango 256 sobre listas de 16 candidatos.
+- Evaluación en seis dominios: agentes, chat, matemáticas, código, investigación y prosa.
+- Soporte para dos configuraciones de propuesta: T8 (7 propuestas) y T4 (3 propuestas).
+- Compatibilidad declarada con vLLM y SGLang.
+- Variante opcional de etapa 2 (D-REAL) que prioriza dominios concretos como investigación.
+- No es un modelo de chat ni de generación autónoma: no se declaran capacidades de tool calling, visión, audio ni multilingüismo propias.
 
 ## Casos de uso
 
-- Servir Qwen4-35B-A3B en produccion con vLLM o SGLang eligiendo este drafter: reduce la latencia por token al aceptar varios tokens por verificacion, lo que se traduce directamente en mejor tiempo por peticion en endpoints de chat.
-- Despliegues con cuantizacion agresiva (Q4_0): el entrenamiento simula el redondeo Q4_0 en bloques de 32 pesos, asi que el drafter conserva tasas de aceptacion en cargas empaquetadas donde otros drafters se degradan.
-- Asistencia de codigo de baja latencia: con 16,1 % de tokens de codigo en el dataset y 18,0 % de matematicas, la aceptacion es estable en completaciones tecnicas, donde el coste por token es critico para editores interactivos.
-- Flujos de agentes multi-paso: el dominio de agentes registra el mayor salto frente al drafter de Dari (EAL_T8 de 3,6404 a 4,4410 con T=1), lo que lo hace adecuado para bucles de llamadas a herramientas donde cada turno debe ser rapido.
-- Investigacion y generacion de informes largos: la etapa 2 lidera en el dominio de investigacion con +13,1 % frente a Dari y su ventana con anclas multiples permite ahorrar tokens de prompt reutilizando contexto precedente.
-- Entrenamiento y evaluacion de tecnicas de decodificacion especulativa: la receta reproducible de 43 minutos en una H100 por 2,89 dolares sirve de linea base para probar objetivos de aceptacion, TvP, D-PAL y D-REAL en nuevos dominios.
-- Despliegue en un solo nodo con presupuesto limitado: con 395 M de parametros y un repo de 2,4 GB, el drafter cabe junto al modelo objetivo en memoria y evita tener que reservar espacio a un modelo auxiliar de miles de millones de parametros.
+- Aceleración de inferencia en producción con vLLM: integrar el borrador en el motor de decodificación especulativa para reducir la latencia por token del modelo objetivo Qwen4-35B-A3B, manteniendo la distribución exacta del modelo verificado.
+- Despliegue con SGLang: la model card declara compatibilidad con SGLang, lo que permite usar el checkpoint como drafter en servidores de inferencia de alto rendimiento.
+- Aplicaciones de agentes multi-paso: el borrador se entrenó con un 12,0 % de tokens de dominio de agentes y reporta 4,4410 de longitud aceptada esperada en el dominio de agentes a T8 frente a 3,6404 del borrador de referencia, lo que reduce la latencia acumulada en bucles de herramientas.
+- Servicios de chat de baja latencia: el dominio de chat representa el 19,8 % de los tokens de entrenamiento, por lo que el checkpoint es adecuado para despliegues conversacionales que exigen tiempos de primer y de siguiente token bajos.
+- Evaluación comparativa de borradores: el repositorio incluye datos y scripts de evaluación sobre 64 filas held-out, útiles para reproducir la comparación entre Dari, etapa 1 y etapa 2 antes de adoptar un drafter propio.
+- Investigación en decodificación especulativa: la receta documentada (MILP de balanceo, TVP, D-PAL, D-REAL, L2-SP, EMA y cuantización falsa) sirve como base reproducible para experimentar con presupuestos de entrenamiento muy reducidos (43 minutos en una H100).
 
 ## Benchmarks y rendimiento
 
-Evaluacion con teacher FP8 en vivo sobre 64 filas reservadas y las mismas anclas para los tres modelos. EAL mide la longitud esperada del prefijo aceptado (`T8` = 7 propuestas, `T4` = 3 propuestas).
+La model card facilita una tabla de evaluación en vivo contra el profesor FP8 sobre 64 filas held-out, midiendo la longitud aceptada esperada (EAL, expected accepted draft prefix length) a T8 (7 propuestas) y T4 (3 propuestas):
 
 | Dominio | T | Filas | Dari T8 | Stage 1 T8 | Stage 2 T8 | Dari T4 | Stage 1 T4 | Stage 2 T4 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Overall | 1 | 64 | 2,7995 | **3,0900** | 3,0878 | 1,6367 | 1,7694 | **1,7897** |
-| Agents | 1 | 11 | 3,6404 | **4,4410** | 4,3986 | 1,9230 | 2,3164 | **2,3323** |
-| Chat | 1 | 11 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Resto de dominios | 1 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Overall | 1 | 64 | 2,7995 | 3,0900 | 3,0878 | 1,6367 | 1,7694 | 1,7897 |
+| Agents | 1 | 11 | 3,6404 | 4,4410 | 4,3986 | 1,9230 | 2,3164 | 2,3323 |
 
-Resumen de mejoras reportadas por el autor: etapa 1, +10,4 % en EAL_T8 con T=1,0 y +12,4 % con T=0 greedy, ganando en 6/6 dominios; etapa 2, +9,3 % en EAL_T4 global y +13,1 % en el dominio de investigacion frente a Dari. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
-
-Comprobaciones de fidelidad numerica reportadas: la duplicacion de un ejemplo sin padding cambia el batch de 1 a 2 y da un coseno medio de features de 0,994660; comparar una fila con el batch de produccion da 0,994770; con formas y mascaras fijas, variar solo los token IDs enmascarados produce un cambio maximo de 0,000000 en features, estados ocultos y logits.
+El resto de filas por dominio (chat, código, matemáticas, investigación, prosa) no están completas en la información disponible. La model card declara además que la etapa 1 supera a dari-ai/Qwen4-35B-A3B-DFlash2-Agent en 6 de 6 dominios a T=1,0 (+10,4 % EAL_T8) y +12,4 % a T=0 greedy, y que la etapa 2 lidera en investigación (+13,1 % frente a Dari) y en EAL_T4 global (+9,3 %).
 
 ## Requisitos de hardware
 
-- VRAM para el drafter: 395 M de parametros en BF16 suponen aproximadamente 0,8 GB de pesos mas estado de ejecucion y cachas; en Q8_0 y Q4_0 el peso baja a en torno a 0,4 GB y 0,25 GB respectivamente.
-- El cuello de botella real es el modelo objetivo Qwen4-35B-A3B: el autor menciona un teacher FP8 de unos 60 GB, lo que exige al menos una GPU con 80 GB para una sola replica completa, o bien tensor parallelism.
-- GPU recomendadas: H100 (usada en el entrenamiento, 43 minutos y 3,61 creditos Qualia a 20 dolares por 25 creditos), A100 80 GB, y para el modelo objetivo en precision reducida, configuraciones multi-GPU con 4090 u 24 GB por tarjeta si se hace offload.
-- El drafter en si cabe en cualquier GPU consumer; lo que no cabe es el modelo objetivo en BF16.
-- Opciones de despliegue declaradas: vLLM y SGLang, con etiquetas adicionales para `strata`. No se documentan recetas de llama.cpp u Ollama para este drafter.
-- Latencia y throughput: no disponibles de forma absoluta; solo se publican metricas de aceptacion (EAL_T8 y EAL_T4) que deben trasladarse al rendimiento del servidor.
-- Almacenamiento: el repo ocupa 2,4 GB; el autor recomienda NVMe local para reducir la carga del teacher de ~30 minutos a 20 segundos en 1.389 tensores.
+- El repositorio ocupa 2,4 GB, por lo que en BF16 la inferencia del borrador cabe con holgura en cualquier GPU con 8 GB o más de VRAM (RTX 3070, RTX 4060 Ti, RTX 4070 en adelante).
+- En cuantización Q4_0, el borrador ocuparía previsiblemente menos de 300 MB a partir de los 395 millones de parámetros, aunque no se publica un artefacto GGUF ni Q4_0 listo para usar.
+- Para el entrenamiento descrito se requiere una H100 con acceso a unos 60 GB de pesos del profesor FP8 volcados en NVMe local; la model card cifra la operación en 43 minutos y 2,89 dólares con 3,61 créditos Qualia.
+- El modelo objetivo Qwen4-35B-A3B es el que determina los requisitos reales de despliegue (se declara un profesor en FP8 de aproximadamente 60 GB), no el borrador.
+- Opciones de despliegue declaradas: vLLM y SGLang.
+- No se publican medidas de latencia ni de throughput del borrador de forma aislada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (EAL_T8, T=1) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (EAL_T8, Overall, T=1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Universal-Qwen4-35B-A3B-DFlash2 (Stage 1) | 395.158.784 | 4.096 (ventana de entrenamiento) | 3,0900 | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen4-35B-A3B-DFlash2-Agent (Dari AI) | no disponible | no disponible | 2,7995 | Apache 2.0 (heredada del autor) | Hugging Face |
-| OceanZ | no disponible | no disponible | no disponible | no disponible | Dataset de 92,3 M tokens citado por el autor; rendimiento no disponible |
-| Drafter de referencia del autor (24,7 M tokens, "Dari") | no disponible | no disponible | no disponible | no disponible | No disponible |
+| Universal-Qwen4-35B-A3B-DFlash2 (Stage 1) | 395.158.784 | No disponible | 3,0900 | Apache 2.0 | Hugging Face, 336 descargas |
+| Universal-Qwen4-35B-A3B-DFlash2 (Stage 2) | 395.158.784 | No disponible | 3,0878 | Apache 2.0 | Variante en variants/ |
+| dari-ai/Qwen4-35B-A3B-DFlash2-Agent | No disponible | No disponible | 2,7995 | No disponible | Hugging Face |
+| OceanZ (borrador citado en la model card) | No disponible (92,3 M tokens de entrenamiento) | No disponible | No disponible | No disponible | No disponible |
+
+Otras referencias de borradores para Qwen4-35B-A3B no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autonomo: sin un teacher Qwen4-35B-A3B que verifique, no produce respuestas utilizables.
-- La evaluacion se apoya en 64 filas reservadas y, en el dominio de agentes, solo 11 filas por dominio con T=1; la varianza estadistica es alta y las conclusiones sobre dominios individuales deben tratarse con cautela.
-- El repositorio tiene 0 descargas y 0 me gusta en el momento de la consulta, y el pipeline no esta definido en el Hub: no hay validacion independiente de terceros.
-- Los idiomas soportados no estan declarados; el reparto linguistico depende enteramente del dataset de trazas del teacher.
-- Riesgo de alucinacion estructural: el drafter propone tokens rapidamente y la calidad final depende del teacher; un desajuste entre cuantizaciones (Q4_0 empaquetado frente a BF16 entrenado) puede reducir la aceptacion.
-- La carga del teacher FP8 (~60 GB) desde almacenamiento compartido tarda ~30 minutos; sin NVMe local el arranque es lento.
-- Cambios de forma del batch afectan a las salidas FP8 (coseno 0,9947), por lo que el rendimiento puede variar al cambiar la configuracion de servicio.
-- Aunque la licencia es Apache 2.0, las obligaciones sobre el modelo base y los datasets de trazas deben verificarse por separado antes de uso comercial.
-- Existe una diferencia conocida de 11.594 bytes en `fc.weight` entre distintos empaquetadores Q8_0; los repositorios distribuidos usan ties to even para ese tensor.
+- No es un modelo de propósito general: solo tiene sentido acompañado de Qwen4-35B-A3B; usarlo de forma autónoma no produce salidas útiles.
+- La evaluación se realiza sobre 64 filas held-out, un conjunto reducido, y la tabla publicada está incompleta por dominio (faltan chat, código, matemáticas, investigación y prosa en el fragmento disponible).
+- El dominio de agentes se evaluó con solo 11 filas, por lo que las cifras (+21,9 % frente a Dari a T8) tienen alta varianza estadística.
+- Los metadatos del Hub listan 395 millones de parámetros, sin detallar cuántos están activos ni la arquitectura interna; no hay datos propios sobre sesgos o alucinaciones del borrador.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo objetivo y del checkpoint base dari-ai.
+- La model card advierte que el cambio de forma de lote por sí solo altera las salidas FP8 del profesor (coseno medio 0,994660/0,994770), por lo que cualquier integración debe validar las condiciones de batching.
+- La cuantización Q4_0 se simuló durante el entrenamiento, pero no se publica un artefacto cuantizado verificado; el checkpoint guardado es BF16.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KyokoTanaami/Universal-Qwen4-35B-A3B-DFlash2
+- Repositorio en Hugging Face: https://huggingface.co/KyokoTanaami/Universal-Qwen4-35B-A3B-DFlash2
 - Modelo base: https://huggingface.co/dari-ai/Qwen4-35B-A3B-DFlash2-Agent
 - Modelo objetivo: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Dataset de trazas: `shisuiki/Qwen4-35B-A3B-Traces` (referido en los metadatos; no se proporciono URL directa)
-- Papers citados en los tags: arXiv:2604.18556, arXiv:2605.00649, arXiv:2611.00588, arXiv:2610.28355, arXiv:2611.10432 (sin URL completa en la informacion disponible)
-- Evaluacion y datos de entrenamiento referidos en la model card: `eval/training.json`, asset `assets/05_dflash2_289_eval.png` (rutas relativas al repositorio, sin URL completa disponible)
+- Dataset de trazas: shisuiki/Qwen4-35B-A3B-Traces (referenciado en los tags del repositorio)
+- Referencias arXiv citadas en los tags: 2604.18556, 2605.00649, 2611.00588, 2610.28355, 2611.10432
+- Recursos del repositorio citados en la model card: assets/05_dflash2_289_eval.png, eval/training.json, variants/stage2_dreal_bf16.safetensors

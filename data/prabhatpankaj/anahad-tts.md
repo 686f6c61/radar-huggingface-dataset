@@ -2,91 +2,97 @@
 
 ## Resumen
 
-Anahad TTS v0 es un modelo de conversion texto a voz (text-to-speech) de codigo abierto desarrollado por prabhatpankaj, primer miembro de la familia Anahad de modelos de voz y lenguaje. El modelo es un sintetizador acustico de 2,3 millones de parametros que predice un mel-espectrograma a partir de fonemas y lo convierte en audio de 24 kHz mediante el decodificador neuronal Vocos.
+Anahad TTS v0 es un modelo text-to-speech (TTS) abierto y de muy pequeno tamano desarrollado por Prabhat Pankaj, primer miembro de la familia "Anahad" de modelos de voz y lenguaje. Su nombre proviene del termino sanscrito *anahad naad* ("sonido no golpeado, eterno"). El modelo convierte texto en habla para ingles, hindi y texto mezclado ingles-hindi (Hinglish).
 
-Su principal novedad es que se ha destilado a partir de Kokoro-82M, un modelo de texto a voz de 82 millones de parametros, reduciendo el tamano del modelo acustico en mas de 35 veces manteniendo un comportamiento cercano al profesor. Soporta ingles, hindi y habla mezclada ingles-hindi (Hinglish), lo que lo hace especialmente relevante para aplicaciones en mercados donde el codeswitching es habitual.
+Tecnicamente es una arquitectura en dos etapas: un modelo acustico de ~2,3 millones de parametros basado en ConvNeXt-1D que predice un log-mel a partir de fonemas, seguido de un decodificador neuronal Vocos (13,5 millones de parametros, iSTFT) que genera audio a 24 kHz mono. El modelo acustico se ha destilado del teacher Kokoro-82M mediante destilacion de conocimiento.
 
-Con licencia Apache-2.0 para codigo y pesos, un fichero de checkpoint de 9,2 MB y una tasa de muestreo de 24 kHz, Anahad TTS v0 esta pensado para despliegue ligero en entornos con recursos limitados (edge, CPU o GPU de consumo).
+Su relevancia radica en el extremo de eficiencia: con apenas 2,3 M de parametros (fichero de pesos de 9,2 MB) alcanza una calidad de ASR round-trip razonablemente cercana a la del teacher para hindi y significativamente inferior en ingles, lo que lo hace viable en dispositivos muy limitados y escenarios de despliegue en tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo acustico ConvNeXt-1D (fonemas a log-mel) + decodificador Vocos con iSTFT |
-| Parametros totales | ~2,3 M (modelo acustico) + 13,5 M (decodificador Vocos) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en), hindi (hi), Hinglish (mezcla) |
-| Licencia | Apache-2.0 (espeak-ng, dependencia opcional para hindi/OOV, es GPL-3.0) |
-| Formato de pesos | PyTorch (`anahad_v0.pt`, 9,2 MB) |
+| Arquitectura | ConvNeXt-1D (modelo acustico) + decodificador Vocos iSTFT |
+| Parametros totales | ~2,3 M (modelo acustico) + 13,5 M (Vocos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en), hindi (hi), Hinglish (codigo mezclado) |
+| Licencia | Apache-2.0 (espeak-ng GPL-3.0 como dependencia opcional para hindi/OOV) |
+| Formato de pesos | PyTorch (`.pt`, fichero `anahad_v0.pt` de 9,2 MB) |
+
+Otros usos: sample rate 24 kHz mono, 100 bandas mel. G2P: `misaki` para ingles, `espeak-ng` para hindi y fonemas fuera de vocabulario. Pipeline: `text-to-speech`. Libreria: `anahad`.
 
 ## Arquitectura y entrenamiento
 
-El modelo acustico de Anahad TTS v0 es una red ConvNeXt-1D de unos 2,3 millones de parametros que toma una secuencia de fonemas y predice un mel-espectrograma logaritmico. Ese mel-espectrograma se pasa al decodificador Vocos (13,5 millones de parametros, licencia MIT, sintesis por iSTFT) que genera audio mono a 24 kHz con 100 bandas mel.
+Anahad TTS v0 es un sistema text-to-speech de dos componentes. El modelo acustico es una red ConvNeXt-1D de ~2,3 M de parametros que mapea una secuencia de fonemas a un log-espectrograma mel. Ese mel se introduce en un decodificador neuronal Vocos (MIT, 13,5 M de parametros) que aplica una iSTFT inversa para producir audio de 24 kHz y 100 bandas mel. El modelo acustico se ha obtenido por destilacion de conocimiento desde Kokoro-82M (Apache-2.0), tomado como teacher.
 
-El modelo se ha obtenido por destilacion de Kokoro-82M (Apache-2.0), que actua como profesor. La conversion grafema-fonema (G2P) emplea misaki para ingles y espeak-ng para hindi y fonemas fuera de vocabulario. Las frases de entrenamiento provienen de Tatoeba (licencia CC-BY). La evaluacion se realiza mediante ASR sintetico de ida y vuelta: se sintetiza el texto, se transcribe con Whisper-medium y se mide el error respecto a la entrada original.
+Los datos de entrenamiento proceden de prompts de Tatoeba (CC-BY). La fonemizacion en el lado de entrada usa `misaki` para ingles y `espeak-ng` para hindi y vocabulario fuera de dominio. No se dispone de informacion sobre numero de tokens, horas de audio, composicion detallada del dataset, ni sobre tecnicas de RLHF/DPO.
 
 ## Capacidades
 
-- Sintesis de voz en ingles, hindi y Hinglish (oraciones con palabras de ambos idiomas mezcladas).
-- Generacion de audio mono a 24 kHz en un unico paso acustico seguido de decodificacion neuronal.
-- Interfaz por linea de comandos (`anahad-tts`) y por API de Python (`anahad.tts.Anahad`).
-- Modo Hinglish con argumento `--lang mixed` para textos codeswitched.
-- Gestion automatica de descarga de pesos desde Hugging Face al primer uso.
-- No dispone de clonacion de voz: una unica voz por idioma.
+- Sintesis de voz a 24 kHz mono a partir de texto en ingles, hindi y Hinglish (alternancia de codigo en una misma frase).
+- Conversión fonema a mel-espectrograma y posteriormente a audio mediante decodificador vocos.
+- Modo de alternancia de codigo (`--lang mixed`) para textos que mezclan caracteres latinos y devanagari, p. ej. "mujhe kal office jaana hai".
+- Integracion via CLI (`anahad-tts`) y API Python (`from anahad.tts import Anahad, write_wav`).
+- Descarga automatica de pesos desde el Hub con `hf_hub_download`.
+- Demo interactiva publicada como Space de Hugging Face.
+- No dispone de clonacion de voz, control de prosodia fino, ni soporte de tool calling o razonamiento (no aplica a un TTS).
 
 ## Casos de uso
 
-- Generacion de audiolibros en ingles y hindi: el modelo sintetiza frases largas a 24 kHz en un solo paso, lo que permite procesar capitulos completos de forma local sin depender de servicios en la nube.
-- Asistentes de voz en aplicaciones de consumo en la India: el soporte nativo de Hinglish con `--lang mixed` cubre usuarios que mezclan ingles y hindi en una misma frase, un escenario comun en soporte y notificaciones.
-- Sintesis en dispositivos con recursos limitados (edge): con 2,3 millones de parametros acusticos y un checkpoint de 9,2 MB, el modelo cabe en dispositivos embebidos o Raspberry Pi para avisos y accesibilidad.
-- Prototipado rapido en entornos de investigacion: el codigo y el checkpoint son ligeros, y la CLI permite generar muestras en segundos para evaluar calidad antes de integrar el modelo en un pipeline mayor.
-- Generacion de notificaciones por voz en aplicaciones moviles en ingles y hindi: la latencia y el peso reducido facilitan la sintetizacion local sin conexion.
-- Benchmark de tecnicas de destilacion TTS: al provenir de Kokoro-82M, sirve como referencia reproducible para comparar estrategias de compresion de modelos de voz.
+- Narracion de articulos y boletines en ingles o hindi: el pequeno tamano del modelo (9,2 MB de pesos) permite generacion rapida offline en CPU o en GPUs de baja gama para convertir texto a audio por lotes.
+- Aplicaciones moviles o de borde en hindi: el modelo acustico de 2,3 M de parametros y el decodificador Vocos caben en dispositivos con poca memoria, y el soporte nativo de Hinglish cubre usuarios que mezclan idiomas en sus textos reales.
+- Asistentes conversacionales multilingues en ingles e hindi: puede integrarse como motor TTS de un pipeline RAG/chat siempre que no se requiera clonacion de voz ni multiples voces por idioma (el modelo solo ofrece una voz por idioma).
+- Prototipado rapido de interfaces de voz: la API Python y el CLI permiten generar audios de prueba en segundos durante el desarrollo.
+- Educacion y accesibilidad en contenido bilingue hindi-ingles: la generacion de audio de textos tecnicos con terminos ingleses dentro de frases en hindi es un escenario donde el modo `mixed` resulta directamente aplicable.
+- Evaluacion de destilacion y modelos TTS ligeros: como referencia de investigacion para comparar la brecha de calidad frente al teacher Kokoro-82M con solo 2,3 M de parametros acusticos.
 
 ## Benchmarks y rendimiento
 
-| Idioma | Anahad (WER / CER) | Kokoro (profesor, WER / CER) | Diferencia |
-|---|---|---|---|
-| en | 21,2 % / 11,9 % | 4,6 % / 3,5 % | ~16 puntos WER |
-| hi | 32,9 % / 17,3 % | 27,5 % / 10,9 % | ~5 puntos WER |
+Evaluacion ASR round-trip (sintesis -> transcripcion con Whisper-medium -> error frente al texto de entrada) sobre frases de validacion. Kokoro actua como techo de referencia.
 
-Evaluacion mediante ASR sintetico de ida y vuelta con Whisper-medium sobre frases retenidas. El profesor Kokoro-82M se muestra como techo de calidad bajo el mismo esquema de evaluacion.
+| Idioma | Anahad (WER / CER) | Kokoro teacher (WER / CER) | Brecha al teacher |
+|---|---|---|---|
+| Ingles (en) | 21,2 % / 11,9 % | 4,6 % / 3,5 % | ~16 WER |
+| Hindi (hi) | 32,9 % / 17,3 % | 27,5 % / 10,9 % | ~5 WER |
+
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K no aplican a este tipo de modelo).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo acustico (~2,3 M) y el decodificador Vocos (~13,5 M) suman menos de 16 millones de parametros, por lo que la inferencia cabe holgadamente en menos de 1 GB de memoria en precision float32.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; por ejemplo RTX 3050, RTX 4060, RTX 4090, A100 o H100 (el modelo no aprovecha grandes GPUs).
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna. Tambien es viable en CPU dado el reducido numero de parametros.
-- Opciones de despliegue: paquete Python `anahad` instalado desde GitHub (`pip install git+https://github.com/prabhatpankaj/anahad.git`) y CLI `anahad-tts`; no se documentan servidores de inferencia como vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
-- Requisito adicional: espeak-ng debe instalarse en el sistema (por ejemplo `brew install espeak-ng` en macOS) para hindi y fonemas fuera de vocabulario.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Por tamano de pesos (modelo acustico 2,3 M + Vocos 13,5 M; fichero 9,2 MB), es esperable que quepa holgadamente en cualquier GPU consumer, en CPU y en dispositivos de borde, pero no hay cifras oficiales.
+- GPU recomendadas: no disponible. Por el tamano mencionado, no requiere GPUs de datacenter (A100, H100) ni de gama alta (RTX 4090); se puede ejecutar en CPU.
+- Cabe en GPU consumer: si, por el reducido numero de parametros.
+- Opciones de despliegue: CLI `anahad-tts`, API Python del paquete `anahad`, y Space en Hugging Face. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplica a un TTS de este tipo).
+- Latencia y throughput estimados: no disponible.
+- Requisito adicional: `espeak-ng` opcional (GPL-3.0) para hindi y fonemas fuera de vocabulario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Arquitectura | Idiomas | Licencia | Calidad (WER ASR round-trip en) |
 |---|---|---|---|---|---|
-| Anahad TTS v0 | ~2,3 M acustico + 13,5 M Vocos | no disponible | en, hi, Hinglish | Apache-2.0 (espeak-ng opcional GPL-3.0) | Hugging Face y GitHub |
-| Kokoro-82M (profesor) | 82 M | no disponible | multiidioma | Apache-2.0 | Hugging Face |
-| Otros modelos TTS de codigo abierto | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+| Anahad TTS v0 | ~2,3 M acustico + 13,5 M Vocos | ConvNeXt-1D + Vocos | en, hi, Hinglish | Apache-2.0 (GPL opcional) | en 21,2 % / hi 32,9 % |
+| Kokoro-82M | 82 M | Teacher de referencia | multiidioma (aprox. 50 voces) | Apache-2.0 | en 4,6 % / hi 27,5 % |
 
-Anahad TTS v0 es una destilacion de Kokoro-82M: reduce el modelo acustico a ~2,3 M manteniendo el decodificador Vocos de 13,5 M. En la evaluacion con Whisper-medium, el WER en hindi queda a unos 5 puntos del profesor y el de ingles a unos 16 puntos.
+Otras alternativas comparables de TTS ligeras: no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La calidad esta acotada por el profesor Kokoro-82M: el modelo no puede superar a Kokoro.
-- El rendimiento en hindi queda por detras del de ingles, en parte porque la voz hindi de Kokoro ya es de calidad media.
-- Una unica voz por idioma; no hay clonacion de voz ni seleccion de hablante.
-- El uso de espeak-ng (GPL-3.0) para hindi y fonemas fuera de vocabulario implica que una obra combinada que lo incluya queda sujeta a la GPL. Es un paquete del sistema instalado aparte, no viene empaquetado con los pesos.
-- Riesgo de alucinacion o pronunciacion incorrecta en nombres propios, siglas y texto fuera de vocabulario, especialmente en hindi.
-- Las frases de entrenamiento provienen de Tatoeba (CC-BY); revisar las atribuciones del fichero NOTICE del repositorio.
-- Modelo en version v0 con 0 descargas en el momento de la ficha; su estabilidad y soporte en produccion no estan validados.
+- La calidad esta acotada por la del teacher Kokoro-82M: no puede superarla.
+- El rendimiento en hindi es notablemente inferior al de ingles (32,9 % WER frente a 21,2 %) porque la voz hindi de Kokoro es de calidad media.
+- Una sola voz por idioma; sin clonacion de voz.
+- La fonemizacion de hindi y de vocabulario fuera de dominio requiere `espeak-ng` (GPL-3.0), distribuido como paquete opcional del sistema; una obra combinada que lo incluya queda sujeta a GPL.
+- La evaluacion se ha realizado unicamente con ASR round-trip; no hay evaluaciones MOS de naturalidad ni pruebas de robustez frente a texto complejo.
+- El repo tiene un tamano de 0.0 GB y 60 descargas en el momento de la consulta, lo que indica un modelo muy reciente y poco validado por la comunidad.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion (no aplica del mismo modo que en modelos de lenguaje, aunque si errores de pronunciacion en texto no visto) ni sobre requisitos de atribucion mas alla de la licencia Apache-2.0. Los datos originales provienen de Tatoeba bajo CC-BY (atribucion a sus contribuyentes).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/prabhatpankaj/anahad-tts
 - Repositorio GitHub: https://github.com/prabhatpankaj/anahad
-- Aviso de atribuciones (NOTICE): https://github.com/prabhatpankaj/anahad/blob/main/NOTICE
-- Modelo profesor Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
+- Fichero NOTICE con atribuciones: https://github.com/prabhatpankaj/anahad/blob/main/NOTICE
+- Demo Space: https://huggingface.co/spaces/prabhatpankaj/anahad-tts
+- Modelo teacher Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
 - Decodificador Vocos: https://github.com/gemelo-ai/vocos
+- Muestras de audio: https://huggingface.co/prabhatpankaj/anahad-tts/resolve/main/samples/sample_en.wav · https://huggingface.co/prabhatpankaj/anahad-tts/resolve/main/samples/sample_hi.wav · https://huggingface.co/prabhatpankaj/anahad-tts/resolve/main/samples/sample_hinglish.wav

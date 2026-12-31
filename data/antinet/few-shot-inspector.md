@@ -2,117 +2,117 @@
 
 ## Resumen
 
-Few-shot inspector es una herramienta experimental de detección de anomalías visuales publicada por Antinet en Hugging Face. No es un modelo entrenado propiamente dicho: el repositorio contiene codigo, configuracion y resultados, y en la primera ejecucion descarga sin modificar el modelo base `facebook/dinov2-base`. Su proposito es senalar defectos en fotografias de piezas industriales tras mostrarle apenas unas 10 imagenes de piezas correctas, sin necesidad de entrenamiento ni de ejemplos de defectos.
+Few-shot inspector es un detector de anomalías visuales «zero-training» publicado por el usuario Antinet. No es un modelo de pesos propio: el repositorio contiene código, configuraciones y resultados que orquestan el modelo preentrenado facebook/dinov2-base (descargado en el primer uso) para localizar defectos en fotografías de piezas industriales a partir de unas 10 imágenes de piezas correctas y sin ninguna imagen de defecto.
 
-El metodo combina dos enfoques de deteccion de anomalias few-shot basados en DINOv2: la busqueda del parche mas cercano propuesta por AnomalyDINO y el modelado por subespacios PCA de SubspaceAD. La relevancia actual reside en que permite prototipar inspeccion visual de calidad en entornos con muy pocos datos etiquetados, aunque su estado es experimental y solo se ha evaluado sobre el dataset publico VisA.
+La propuesta combina dos ideas publicadas: la comparación de parches por vecino más cercano de AnomalyDINO y el modelado por subespacio PCA de SubspaceAD. El resultado es una puntuación por píxel y por imagen que permite señalar zonas sospechosas sobre la fotografía original, con un umbral ajustable mediante un margen estadístico calculado solo a partir de las imágenes buenas.
 
-La arquitectura subyacente es un ViT de DINOv2-base, que extrae caracteristicas por parche de 14x14 pixeles con una imagen de 672 pixeles de lado corto. El contexto no es aplicable al tratarse de un modelo de vision por parches.
+Es relevante porque demuestra que un flujo de inspección de calidad se puede montar sin entrenamiento, sin anotaciones de defectos y con hardware modesto (alrededor de 1 segundo por imagen en un Apple M4 en modo de bajo consumo). Su estado es experimental y el propio autor advierte de que sirve para señalar piezas sospechosas a una persona, no para aceptarlas o rechazarlas de forma autónoma.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT (DINOv2-base) para extraccion de caracteristicas por parche; deteccion de anomalias mediante parche mas cercano y PCA de subespacios |
-| Parametros totales | No disponible en la informacion proporcionada (corresponde a DINOv2-base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision; procesa imagenes de 672 pixeles de lado corto en parches de 14x14) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de vision, no linguistico) |
+| Arquitectura | Detector de anomalías sobre característica ViT (DINOv2-base) + vecino más cercano por parche (AnomalyDINO) + PCA de subespacio (SubspaceAD); sin pesos propios entrenados |
+| Parametros totales | No disponible para el detector; el backbone facebook/dinov2-base tiene 86 millones de parámetros (dato del modelo base) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica (modelo de visión); reescalado de imagen a 672 píxeles de lado corto, parches de 14x14 píxeles |
+| Tipos de cuantizacion | No disponible (no se publican pesos propios; el backbone se ejecuta en precisión estándar del framework) |
+| Idiomas soportados | No disponible (tarea de visión; el CLI no se declara multilingüe) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No incluye pesos; descarga `facebook/dinov2-base` en el primer uso |
+| Formato de pesos | No disponible en este repositorio (contiene código, `detector.py`, `check_photos.py`, `results.json` y `example.png`); el backbone se descarga como pesos de facebook/dinov2-base |
 
 ## Arquitectura y entrenamiento
 
-La herramienta no entrena ningun modelo. Parte de `facebook/dinov2-base`, que convierte cada cuadrado de 14x14 pixeles de la imagen (con 672 pixeles de lado corto) en un vector de caracteristicas calculado como la media de sus capas intermedias. Sobre esas caracteristicas se aplican dos puntuaciones complementarias: por un lado, la distancia al parche mas cercano entre todas las imagenes buenas y sus rotaciones de 90, 180 y 270 grados (idea de AnomalyDINO); por otro, un modelo PCA que captura como varian los parches buenos y usa la parte no explicada como puntuacion de anomalia (idea de SubspaceAD).
+El método no entrena nada. DINOv2-base convierte cada cuadrado de 14x14 píxeles de la imagen (reescalada a 672 píxeles de lado corto) en un vector de características, tomando la media de sus capas intermedias. Sobre esos parches se calculan dos puntuaciones complementarias: la distancia al parche más parecido entre todas las imágenes buenas y sus rotaciones de 90, 180 y 270 grados (necesario para piezas orientadas de forma arbitraria), y la parte no explicada por un PCA que modela la variación normal de los parches buenos. Ambas puntuaciones se escalan, se promedian y la imagen recibe como puntuación el percentil más alto (el 1 % de parches con mayor valor).
 
-Ambas puntuaciones se escalan y promedian, y la puntuacion final de la imagen es la del 1% de parches mas alto. El umbral de alarma se calcula como la media mas `margin` desviaciones estandar de las puntuaciones de las imagenes buenas, evaluando cada una contra las demas. El codigo es una implementacion propia de estas ideas y no realiza fine-tuning de DINOv2.
+El umbral de alarma es la media más `margin` desviaciones típicas de las puntuaciones de las propias imágenes buenas, evaluadas cada una contra las demás. El margen por defecto es 1,0. No hay entrenamiento supervisado, ni RLHF/DPO, ni ajuste con imágenes defectuosas; el único «ajuste» es elegir hiperparámetros y el método sobre cuatro productos marcados como «dev» del conjunto VisA.
 
 ## Capacidades
 
-- Deteccion de defectos en imagenes de piezas industriales a partir de unas 10 fotos de piezas correctas, sin ejemplos de defectos.
-- Extraccion de caracteristicas visuales por parche con DINOv2-base (pipeline `image-feature-extraction`).
-- Localizacion aproximada del defecto mediante mapa de parches sospechosos y generacion de copias marcadas de cada imagen.
-- Salida por linea de comandos con `results/results.csv` y una imagen anotada por cada foto analizada.
-- Ajuste de sensibilidad mediante el parametro `--margin` (por defecto 1.0).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades linguisticas; es una herramienta de vision pura.
-- No dispone de modo de razonamiento ni etiquetas think.
+- Detección y localización de defectos visuales en modo few-shot: con aproximadamente 10 imágenes de piezas buenas, marca las regiones sospechosas sobre nuevas fotografías.
+- Segmentación a nivel de parche (mapa de calor de anomalía), lo que permite señalar dónde está el problema y no solo si existe.
+- Invarianza parcial a rotaciones de la pieza (0, 90, 180 y 270 grados) mediante comparación con parches rotados.
+- Puntuación por imagen y por píxel, con control de sensibilidad mediante el parámetro `--margin`.
+- Generación de informes: una línea por imagen en consola, un `results.csv` y una copia marcada en rojo de cada fotografía.
+- No requiere imágenes de defectos ni entrenamiento; el backbone se descarga automáticamente.
+- Capacidades de generación de texto, tool calling, agentes o multilingüismo: no disponibles; es un pipeline de visión exclusivamente.
 
 ## Casos de uso
 
-- Inspeccion visual asistida en linea de produccion: el operador fotografia piezas con camara y luz fijas; la herramienta marca regiones sospechosas para revision humana, sin aceptar ni rechazar automaticamente.
-- Control de calidad de componentes electronicos (PCBs): con 10 fotos de placas correctas se pueden senalar pistas o soldaduras anomalas, gracias a los resultados medidos sobre pcb1-pcb4 en VisA.
-- Deteccion de defectos en alimentos procesados: aplicable a productos como anacardos, macarrones o chicles, con tasas de deteccion entre el 37% y el 98% segun el producto en VisA.
-- Prototipado rapido de sistemas de inspeccion: permite validar la viabilidad de una camara y un montaje de iluminacion antes de invertir en un modelo entrenado especificamente.
-- Preetiquetado para revisores humanos: genera copias marcadas que reducen el tiempo de inspeccion manual al dirigir la atencion a las zonas de mayor anomalia.
-- Integracion en scripts de control de calidad: la interfaz de linea de comandos (`check_photos.py`) facilita su incorporacion en pipelines internos que generen CSV y evidencias visuales.
-- Evaluacion comparativa de metodos few-shot: el repositorio incluye `results.json` con protocolo y hash de datos, util para reproducir y comparar frente a AnomalyDINO o SubspaceAD.
+- Inspección previa en línea de producción: fotografiar las piezas con cámara y luz fijas, pasar las imágenes por `check_photos.py` y usar las marcas rojas para que un operario revise solo las piezas sospechosas. Adecuado porque no necesita historial de defectos ni entrenamiento.
+- Control de calidad en lote pequeño: empresas que fabrican series cortas (alimentos, componentes electrónicos, piezas mecanizadas) pueden calibrar el umbral con 20 a 30 fotos buenas adicionales y empezar a filtrar al instante.
+- Revisión de PCB: con puntuaciones de AUROC de imagen entre 93,2 y 99,1 en los cuatro productos de placa del conjunto VisA, sirve como primera pasada para pilotos de revisión visual en placas.
+- Auditoría de material a granel: productos como anacardos, macarrones, judías fritas o goma de mascar alcanzan AUROC de imagen de 84,6 a 99,4 en el conjunto de prueba, lo que hace viable una pasada de despistaje antes de la inspección manual.
+- Etiquetado asistido para construir un dataset de defectos: las imágenes marcadas permiten a un anotador seleccionar candidatas y, más adelante, entrenar un modelo supervisado propio.
+- Prototipado rápido de un sistema de inspección: al ser código Python con las dependencias en `requirements.txt`, permite validar la viabilidad de una tarea de inspección en una tarde antes de invertir en una solución industrial.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el split de test oficial one-class de VisA (2.162 imagenes), con 10 imagenes normales por producto y media de tres conjuntos aleatorios. El metodo se selecciono sobre los cuatro productos marcados como "dev".
+Resultados medidos por el autor en el conjunto de prueba oficial one-class de VisA (2.162 imágenes), con 10 imágenes normales por producto, media de tres conjuntos aleatorios. Se indica cuáles productos se usaron para elegir el método (dev).
 
-| Producto | AUROC imagen | AUROC pixel | Defectos detectados | Falsas alarmas |
+| Producto | AUROC imagen | AUROC píxel | Defectos detectados | Falsas alarmas |
 |---|---:|---:|---:|---:|
-| candle | 95.8 | 99.5 | 85% | 10% |
-| capsules (dev) | 98.5 | 99.1 | 86% | 7% |
-| cashew (dev) | 98.1 | 98.7 | 94% | 14% |
-| chewinggum | 99.4 | 99.6 | 98% | 16% |
-| fryum | 96.5 | 96.8 | 89% | 10% |
-| macaroni1 | 91.4 | 99.8 | 62% | 7% |
-| macaroni2 (dev) | 84.6 | 99.8 | 37% | 8% |
-| pcb1 | 95.6 | 99.4 | 81% | 8% |
-| pcb2 (dev) | 93.2 | 97.8 | 82% | 14% |
-| pcb3 | 95.5 | 97.8 | 90% | 13% |
-| pcb4 | 99.1 | 97.5 | 100% | 13% |
-| pipe_fryum | 95.3 | 99.1 | 86% | 18% |
-| 8 productos no usados para elegir | 96.1 | 98.7 | 86% | 12% |
-| Todos los 12 | 95.2 | 98.7 | 82% | 12% |
+| candle | 95,8 | 99,5 | 85 % | 10 % |
+| capsules (dev) | 98,5 | 99,1 | 86 % | 7 % |
+| cashew (dev) | 98,1 | 98,7 | 94 % | 14 % |
+| chewinggum | 99,4 | 99,6 | 98 % | 16 % |
+| fryum | 96,5 | 96,8 | 89 % | 10 % |
+| macaroni1 | 91,4 | 99,8 | 62 % | 7 % |
+| macaroni2 (dev) | 84,6 | 99,8 | 37 % | 8 % |
+| pcb1 | 95,6 | 99,4 | 81 % | 8 % |
+| pcb2 (dev) | 93,2 | 97,8 | 82 % | 14 % |
+| pcb3 | 95,5 | 97,8 | 90 % | 13 % |
+| pcb4 | 99,1 | 97,5 | 100 % | 13 % |
+| pipe_fryum | 95,3 | 99,1 | 86 % | 18 % |
+| 8 productos no usados en la selección | 96,1 | 98,7 | 86 % | 12 % |
+| Todos (12) | 95,2 | 98,7 | 82 % | 12 % |
 
-Efecto del margen sobre los 12 productos:
+Efecto del margen con el umbral calculado solo a partir de las 10 fotos buenas:
 
-| Margin | Defectos detectados | Falsas alarmas |
+| Margen | Defectos detectados, 12 productos | Falsas alarmas, 12 productos |
 |---:|---:|---:|
-| 0.0 | 96% | 34% |
-| 0.5 | 90% | 19% |
-| 1.0 | 82% | 12% |
-| 1.5 | 74% | 7% |
-| 2.0 | 66% | 5% |
+| 0,0 | 96 % | 34 % |
+| 0,5 | 90 % | 19 % |
+| 1,0 | 82 % | 12 % |
+| 1,5 | 74 % | 7 % |
+| 2,0 | 66 % | 5 % |
 
-Referencias publicadas con 4 imagenes en VisA: 92.6 (AnomalyDINO con un DINOv2 pequeno) y 94.7 (SubspaceAD con el mucho mayor DINOv2-G). Segun la model card, no es una comparacion equivalente al usar menos imagenes.
+Referencias publicadas con solo 4 imágenes en VisA: 92,6 (AnomalyDINO con un DINOv2 pequeño) y 94,7 (SubspaceAD con el DINOv2-G, mucho mayor). El autor señala que no es una comparación en igualdad de condiciones porque estos métodos usan menos imágenes.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al usar DINOv2-base como extractor, la inferencia es ligera y no requiere entrenamiento.
-- GPU recomendadas: no disponibles en la informacion proporcionada; la model card solo reporta tiempos en Apple M4.
-- Cabe en GPU de consumo: no disponible de forma explicita; el tamano de DINOv2-base es compatible con GPUs de consumo, pero no se confirma en la documentacion.
-- Opciones de despliegue: ejecucion local mediante Python con `requirements.txt` y `check_photos.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a LLM).
-- Latencia: aproximadamente 1 segundo por foto en un Apple M4 en modo de bajo consumo; no se midieron dispositivos edge.
+- El detector no aporta pesos propios; la huella en memoria corresponde al backbone facebook/dinov2-base (86 millones de parámetros). El repositorio ocupa 0,0 GB.
+- VRAM de inferencia: no disponible de forma explícita en la model card; por el tamaño del backbone es una tarea de inferencia con hardware modesto.
+- Opciones de despliegue: ejecución directa con `pip install -r requirements.txt` una vez descargado el repositorio (no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al ser un pipeline de visión).
+- Rendimiento medido: aproximadamente 1 segundo por imagen en un Apple M4 en modo de bajo consumo. No se midieron dispositivos de borde.
+- GPU recomendadas: no disponible (no se publican benchmark de GPU).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | 4-imagenes VIS | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Few-shot inspector (Antinet) | Base DINOv2-base, no disponible | Parche mas cercano + PCA subespacios | 95.2 (10 imagenes) | Apache 2.0 | Hugging Face (codigo, sin pesos) |
-| AnomalyDINO | DINOv2 pequeno | Parche mas cercano | 92.6 | No disponible en la documentacion | Paper arXiv:2405.14529 |
-| SubspaceAD | DINOv2-G | Modelado por subespacios | 94.7 | No disponible en la documentacion | Paper arXiv:2602.23013 |
+| Modelo | Enfoque | Backbone | Número de imágenes de referencia | Resultado publicado en VisA (AUROC imagen) | Licencia |
+|---|---|---|---:|---:|---|
+| Few-shot inspector (Antinet) | Vecino más cercano por parche + PCA de subespacio | DINOv2-base | 10 | 95,2 en 12 productos con margen 1,0 | Apache 2.0 |
+| AnomalyDINO | Vecino más cercano por parche | DINOv2 pequeño | 4 | 92,6 | No disponible en la información proporcionada |
+| SubspaceAD | Modelado por subespacio PCA | DINOv2-G (mucho mayor) | 4 | 94,7 | No disponible en la información proporcionada |
 
-La comparativa no es equivalente: Few-shot inspector usa 10 imagenes por producto, mientras que las referencias publicadas usan 4.
+La comparación no es en igualdad de condiciones porque las cifras publicadas usan menos imágenes de referencia. No se dispone de datos adicionales del resto de modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: solo se ha medido en el dataset publico VisA, no en una linea de produccion real. Sirve para senalar piezas sospechosas a una persona, no para aceptar o rechazar automaticamente.
-- El umbral de alarma depende de las 10 fotos elegidas; en pipe_fryum las falsas alarmas variaron entre el 4% y el 40% segun el conjunto aleatorio. Se recomienda validar el umbral con 20 a 30 fotos buenas adicionales.
-- Los defectos pequenos en piezas colocadas de forma holgada son dificiles de detectar; en macaroni2 solo se encuentra el 37% al margen por defecto.
-- Un cambio de luz, camara o fondo puede reportarse como defecto; este efecto no se ha medido.
-- Requiere mantener camara, distancia e iluminacion constantes entre todas las fotos.
-- No incluye pesos en el repositorio: depende de la descarga de `facebook/dinov2-base`.
-- Licencia Apache 2.0 para el codigo, compatible con uso comercial, pero el estado experimental y la falta de validacion industrial desaconsejan su uso como unico criterio de calidad.
+- Estado experimental: solo se ha medido en el conjunto público VisA, no en una línea de producción real. El autor indica que debe usarse para señalar piezas sospechosas, no para aceptar o rechazar.
+- El límite de alarma depende de las 10 fotos elegidas: en pipe_fryum las falsas alarmas variaron entre el 4 % y el 40 % entre conjuntos aleatorios. Recomienda validar el límite con 20 a 30 fotos buenas adicionales.
+- Los defectos pequeños en piezas colocadas de forma laxa son difíciles: en macaroni2 solo se detecta el 37 % de los defectos con el margen por defecto.
+- Los cambios de luz, cámara o fondo pueden notificarse como defecto; este efecto no se ha medido.
+- Se debe mantener constante la cámara, la distancia y la iluminación, y las fotos buenas deben mostrar la variación normal de la pieza.
+- No contiene pesos: depende de la descarga de facebook/dinov2-base en el primer uso.
+- Licencia Apache 2.0 (igual que DINOv2); el conjunto VisA es CC BY 4.0. Aparte de la imagen de ejemplo, no se incluyen imágenes de VisA.
+- Riesgo de alucinación del detector: no disponible como tal, pero el falseo se manifiesta como falsas alarmas acotadas por el margen elegido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Antinet/few-shot-inspector
-- Modelo base: https://huggingface.co/facebook/dinov2-base
-- DINOv2 (Oquab et al., 2023): https://arxiv.org/abs/2304.07193
-- AnomalyDINO (Damm et al., WACV 2025): https://arxiv.org/abs/2405.14529
+- Repositorio en Hugging Face: https://huggingface.co/Antinet/few-shot-inspector
+- Modelo base DINOv2-base: https://huggingface.co/facebook/dinov2-base
+- DINOv2, Oquab et al. (2023): https://arxiv.org/abs/2304.07193
+- AnomalyDINO, Damm et al. (WACV 2025): https://arxiv.org/abs/2405.14529
 - SubspaceAD (2026): https://arxiv.org/abs/2602.23013
-- VisA / SPot-the-Difference (Zou et al., ECCV 2022): https://arxiv.org/abs/2207.14315
+- SPot-the-Difference / VisA, Zou et al. (ECCV 2022): https://arxiv.org/abs/2207.14315

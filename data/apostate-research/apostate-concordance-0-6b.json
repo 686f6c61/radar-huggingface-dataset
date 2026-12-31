@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "Apostate-Research/Apostate-Concordance-0.6B",
+  "slug": "apostate-research-apostate-concordance-0-6b",
+  "author": "Apostate-Research",
+  "url": "https://huggingface.co/Apostate-Research/Apostate-Concordance-0.6B",
+  "created_at": "2026-12-31T02:45:24.000Z",
+  "updated_at": "2026-12-31T02:45:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "sentence-transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "qwen3",
+    "sentence-similarity",
+    "local",
+    "retrieval",
+    "reproducibility",
+    "feature-extraction",
+    "en",
+    "zh",
+    "dataset:Apostate-Research/concordance-sources",
+    "base_model:Qwen/Qwen3-Embedding-0.6B",
+    "base_model:finetune:Qwen/Qwen3-Embedding-0.6B",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 595776512,
+  "parameters_human": "595.8M",
+  "storage_bytes": 1216625705,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-Embedding-0.6B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "apostat - Définitions, significations, synonymes | Le Robert",
+      "url": "https://dictionnaire.lerobert.com/definition/apostat",
+      "snippet": "apostat définition Définition de apostat , apostate adjectif et nom Qui a renié la foi chrétienne. nom Julien l'Apostat (empereur …"
+    },
+    {
+      "title": "apostate — Wiktionnaire, le dictionnaire libre",
+      "url": "https://fr.wiktionary.org/wiki/apostate",
+      "snippet": "Les juges ont-ils sanctionné le péché d’orgueil qui fit d’elle une obstinée dans la négation, une apostate et une hérétique, en …"
+    },
+    {
+      "title": "Apostasy - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Apostasy",
+      "snippet": "A person is considered apostate if he or she converts from Islam to another religion. [84] A person is an apostate even if he or she …"
+    }
+  ]
+}

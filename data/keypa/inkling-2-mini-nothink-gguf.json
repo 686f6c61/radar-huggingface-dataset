@@ -48,9 +48,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "deepfates/inky: Write with a base model, not a chatbot. A fast, local ...",
-      "url": "https://github.com/deepfates/inky",
-      "snippet": "A fast, local branching writer for Apple Silicon built for Thinking Machines' Inkling-2-Mini-Base. ... model.gguf --port 8080 --parallel 4. (Or vllm serve ..."
+      "title": "Inkling 2 Mini memory and speed, explained: the loop costs nothing ...",
+      "url": "https://www.reddit.com/r/LocalLLM/comments/1y1xyqh/inkling_2_mini_memory_and_speed_explained_the/",
+      "snippet": "21.11.2026 ... cpp GGUF metadata both confirm this). So for memory, think of the KV cache as a 48-layer model: 8 global visits + 40 sliding-window visits ..."
     }
   ]
 }

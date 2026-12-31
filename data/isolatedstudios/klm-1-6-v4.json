@@ -71,6 +71,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "CodeIO-PyEdu-Reasoning (Held-Out N=50)",
+      "metric": "Accuracy (Greedy)",
+      "value": 20
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K (N=200)",
+      "metric": "Accuracy (No-Tools, Greedy)",
+      "value": 20
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K (N=200)",
+      "metric": "Accuracy (No-Tools, temp=0.7)",
+      "value": 13.5
+    },
+    {
+      "task": null,
+      "dataset": "IFEval (N=150)",
+      "metric": "Prompt Strict (temp=0.7)",
+      "value": 46.7
+    },
+    {
+      "task": null,
+      "dataset": "IFEval (N=150)",
+      "metric": "Prompt Loose (temp=0.7)",
+      "value": 49.3
+    },
+    {
+      "task": null,
+      "dataset": "MMLU (0-Shot N=200)",
+      "metric": "Accuracy",
+      "value": 25.5
+    }
+  ],
   "sources": []
 }

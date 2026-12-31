@@ -2,78 +2,78 @@
 
 ## Resumen
 
-Mira es un avatar de arranque ("starter avatar") distribuido como paquete de recursos para SparkLive, la plataforma de avatares conversacionales del proyecto Enntity. No se trata de un modelo de lenguaje ni de un modelo generativo en sentido estricto: el repositorio contiene un retrato, 17 clips de movimiento y una voz de referencia con seis estados de animo, empaquetados para que una instalacion nueva de SparkLive tenga un avatar funcional antes de que el usuario cree el suyo.
+SparkLive-Starter-Mira es un avatar listo para usar del proyecto SparkLive, publicado por Enntity bajo licencia CC BY 4.0. No es un modelo de lenguaje en sentido estricto, sino un paquete de recursos multimodales que combina un retrato generado, 30 clips de movimiento grabados, una voz sintetizada y un manifiesto JSON con la persona y forma de hablar del avatar. Su funcion es proporcionar a una instalacion nueva de SparkLive un avatar con el que interactuar antes de que el usuario cree el suyo propio.
 
-El paquete se publica bajo licencia CC BY 4.0 y ocupa aproximadamente 0,1 GB. Su funcion es servir de ejemplo operativo y de material de prueba: el avatar se integra en el estudio de SparkLive, donde se le asigna una "mente" (un modelo de lenguaje externo) en el panel Mind y se invoca para mantener conversaciones con cara, voz y gestos.
+El paquete ocupa 0,2 GB y se integra en SparkLive 1.0 mediante el instalador `glitter`, que descarga el repositorio de Hugging Face y lo coloca en la carpeta de avatares del motor. Mira se describe como una amiga calida y rapida aficionada a la comida, la musica y los planes ajenos; su retrato, su movimiento y su voz fueron generados artificialmente, y la voz se sintetizo a partir de texto, no de la grabacion de una persona real.
 
-La relevancia de esta ficha es acotada: no hay arquitectura de red neuronal descrita, ni parametros, ni contexto, ni benchmarks. El valor esta en documentar con precision que contiene el paquete, como se instala y que restricciones tiene su licencia, para que nadie lo confunda con un modelo de IA evaluable.
+Su relevancia ahora es practica: sirve como ejemplo de referencia y punto de partida para desarrolladores que despliegan SparkLive y necesitan un avatar funcional sin pasar por el proceso de creacion completo. El repositorio no incluye pesos de red neuronal ni ficha de modelo tradicional, por lo que la mayor parte de las especificaciones tipicas de un LLM no aplican o no estan disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (paquete de recursos de avatar, no un modelo neuronal) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (depende de la "mente" que se conecte en SparkLive) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (la voz de referencia no declara idioma) |
-| Licencia | CC BY 4.0, con terminos adicionales de los modelos usados para generarla |
-| Formato de pesos | no disponible; recursos en PNG, clips de video, audio y JSON (`manifest.json`, `sparkle.json`, `dynamic_pack/`) |
+| Arquitectura | Paquete de recursos de avatar para SparkLive (retrato, clips de movimiento, voz y manifiesto); no es una red neuronal unica |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (la voz y el texto del manifiesto no declaran idiomas) |
+| Licencia | CC BY 4.0, con condiciones adicionales de los modelos generadores segun `LICENSE.md` |
+| Formato de pesos | No disponible (el repositorio contiene PNG, clips de video/audio, JSON (`manifest.json`, `sparkle.json`) y ficheros compilados en `bank/`) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura de modelo que describir. El repositorio es un pack de assets con una estructura fija: `identity/home.png` (retrato), `clips/` (17 clips de movimiento rodados: reposo, estados de animo y gestos), `voice/` (linea de referencia y seis estados de animo hablados), `bank/` (retrato, clips y voz compilados para el motor, que SparkLive copia en su sitio la primera vez que lista el avatar), `dynamic_pack/` (un clip de gesto en el formato propio del motor), `manifest.json` (descripcion del avatar para el estudio) y `sparkle.json` (tamano y SHA-256 de cada archivo, verificado en la instalacion).
+SparkLive-Starter-Mira no es un modelo entrenado de forma convencional, sino un pack de assets para el motor SparkLive. Se organiza en cinco directorios: `identity/` con el retrato, la imagen de origen y una cara por estado de animo; `clips/` con 30 clips de movimiento (reposo, estados de animo y gestos); `voice/` con una linea de referencia y cinco estados de animo hablados; `bank/` con el retrato, los clips y la voz compilados para el motor; y los ficheros `manifest.json` (descripcion del avatar, persona y forma de hablar) y `sparkle.json` (tamano y SHA-256 de cada fichero para verificacion en la instalacion).
 
-Segun la model card, el retrato, el movimiento y la voz fueron generados, y la voz se sintetizo a partir de texto, no de la grabacion de una persona real. El archivo `LICENSE.md` del repo lista los modelos concretos empleados en cada parte; esos datos no se detallan en la informacion disponible. La integridad del paquete se garantiza mediante hashes SHA-256 declarados en `sparkle.json`.
+La model card indica que el retrato, el movimiento y la voz fueron generados, y que la voz se produjo a partir de texto sin grabacion de ninguna persona. No se especifican los modelos generadores concretos ni datos de entrenamiento en la informacion disponible; el fichero `LICENSE.md` del repositorio enumera los modelos usados en cada parte, cuyas condiciones se aplican adicionalmente a lo generado.
 
 ## Capacidades
 
-- Representacion visual de un avatar: retrato estatico y 17 clips de movimiento que cubren reposo, estados de animo y gestos.
-- Voz sintetica con seis estados de animo hablados, generada a partir de texto.
-- Integracion con el motor de SparkLive mediante el directorio `bank/` y el clip de gesto en `dynamic_pack/`.
-- Conversacion: la capacidad de dialogo no reside en el paquete, sino en la "mente" que el usuario asigne en el panel Mind de SparkLive.
-- Verificacion de integridad en la instalacion mediante los hashes de `sparkle.json`.
-- No incluye tool calling, razonamiento multi-paso, vision por computador ni capacidades multilingues declaradas.
+- Representacion visual de un avatar con retrato y una cara por estado de animo.
+- 30 clips de movimiento grabados que cubren reposo, estados de animo y gestos.
+- Voz sintetizada con una linea de referencia y cinco estados de animo hablados.
+- Persona y forma de hablar definidas en `manifest.json` para su uso dentro de SparkLive.
+- Integracion directa con SparkLive 1.0: aparece en la primera pantalla y se invoca haciendo clic sobre ella.
+- Verificacion de integridad de ficheros mediante `sparkle.json` (SHA-256) durante la instalacion.
+- No se declaran capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Puesta en marcha de una instalacion nueva de SparkLive: tras ejecutar `./bin/sparklive install`, Mira aparece en la lista de avatares del estudio y permite probar el flujo completo (asignar mente, llamar, ver y oir) sin crear assets propios.
-- Pruebas de integracion del motor de avatares: los 17 clips y los seis estados de animo de voz sirven para validar la reproduccion de gestos, la sincronizacion y el cambio de estado antes de producir un avatar definitivo.
-- Desarrollo de la capa conversacional: al conectar distintos modelos de lenguaje en el panel Mind, Mira actua como interlocutor fijo y permite comparar respuestas manteniendo constante la parte visual y sonora.
-- Docencia y demostraciones: al ser un avatar generado y no una persona real, es adecuado para talleres y charlas donde se muestra el funcionamiento de SparkLive sin exponer la imagen de nadie.
-- Base para derivados: la licencia CC BY 4.0 permite modificar y redistribuir el paquete con atribucion a Enntity, de modo que un equipo puede partir de Mira para construir su propio avatar.
-- Verificacion de despliegue: el comando `glitter install hf:Enntity/SparkLive-Starter-Mira --dir /path/to/state/avatars` permite instalar el avatar de forma aislada en un directorio de estado concreto, util en entornos de CI o contenedores.
+- Puesta en marcha de SparkLive: tras ejecutar `./bin/sparklive install`, el avatar queda disponible en la primera pantalla y permite probar el motor de conversacion con avatar sin crear uno propio.
+- Pruebas de integracion del motor: los 30 clips y las cinco voces de estado de animo permiten validar la reproduccion de gestos, cambios de estado y sincronizacion de voz en SparkLive.
+- Referencia de formato para creadores: el pack sirve como plantilla de estructura (`identity/`, `clips/`, `voice/`, `bank/`, `manifest.json`, `sparkle.json`) para empaquetar avatares propios y distribuirlos por Hugging Face con `glitter install hf:...`.
+- Demostraciones y prototipos: al ser un avatar listo para usar con persona definida, se puede emplear en demos de interfaz conversacional con avatar antes de invertir en generacion propia.
+- Verificacion de licencias en cadena: `LICENSE.md` permite a los equipos legales revisar que modelos generadores intervinieron y que terminos adicionales aplican a lo generado.
+- Distribucion reproducible: el uso de `sparkle.json` con SHA-256 por fichero facilita despliegues auditables en entornos de desarrollo y produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable con MMLU, HumanEval, GSM8K ni metricas equivalentes.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el paquete no ejecuta inferencia por si mismo.
-- GPU recomendadas: no disponibles; el requisito real lo impone el modelo de lenguaje que se conecte como "mente" en SparkLive.
-- Compatibilidad con GPU de consumo: no disponible por la misma razon.
-- Almacenamiento: aproximadamente 0,1 GB para el repositorio completo.
-- Opciones de despliegue: instalacion mediante `./bin/sparklive install` o `glitter install hf:Enntity/SparkLive-Starter-Mira --dir /path/to/state/avatars`; no aplican vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- No se especifican requisitos de VRAM ni de GPU en la informacion disponible para este pack de avatares.
+- El repositorio ocupa 0,2 GB, por lo que el almacenamiento necesario es reducido.
+- No se detalla si SparkLive requiere GPU para la reproduccion de voz o de clips; la informacion no esta disponible.
+- No se indican opciones de despliegue alternativas a SparkLive ni motores compatibles distintos del propio SparkLive 1.0.
+- No se proporcionan datos de latencia ni de throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada paquetes de avatares comparables de otros proyectos, ni se dispone de datos de parametros, contexto o rendimiento para establecer una comparacion tecnica.
+No disponible: no se han encontrado en la informacion proporcionada otros packs de avatar comparables ni alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, codigo ni razonamiento por si mismo; depende de una mente externa configurada en SparkLive.
-- Ausencia total de datos tecnicos: no hay parametros, contexto, cuantizaciones ni benchmarks, por lo que no puede evaluarse como modelo de IA.
-- Idiomas no declarados: la voz de referencia y los seis estados de animo no especifican idioma, lo que puede limitar su uso en produccion multilingue.
-- Licencia con capas: aunque el paquete es CC BY 4.0, `LICENSE.md` indica que los terminos de los modelos usados para generar cada parte tambien aplican; es necesario revisarlos antes de un uso comercial.
-- Atribucion obligatoria a Enntity en cualquier uso, modificacion o redistribucion.
-- El avatar no representa a una persona real, pero su imagen y voz generadas pueden plantear cuestiones de transparencia si se presentan como humanas ante terceros.
-- Verificar la integridad con `sparkle.json` tras la descarga, ya que el paquete se copia automaticamente al motor en la primera invocacion.
-- Sin descargas ni likes en el momento de la consulta (0 y 0), lo que implica ausencia de validacion comunitaria.
+- No es un modelo de lenguaje: no genera texto ni razona; depende por completo de SparkLive 1.0 para funcionar.
+- La version publicada requiere SparkLive 1.0; no se garantiza compatibilidad con versiones anteriores.
+- La licencia CC BY 4.0 exige atribucion a Enntity y permite uso, modificacion y redistribucion con credito.
+- Existen condiciones adicionales derivadas de los modelos que generaron retrato, movimiento y voz, detalladas en `LICENSE.md`; deben revisarse antes de uso comercial.
+- La voz se genero a partir de texto y no de una grabacion real, pero el uso de voz sintetizada puede estar sujeto a requisitos de divulgacion en determinadas jurisdicciones.
+- El avatar representa a una persona ficticia; la model card indica explicitamente que Mira no es una persona real.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de uso en produccion.
+- No se declaran idiomas soportados; no se puede asumir que las lineas de voz o el manifiesto funcionen correctamente en castellano sin verificacion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Enntity/SparkLive-Starter-Mira
-- Proyecto SparkLive: https://github.com/Enntity/sparklive
+- Hugging Face: https://huggingface.co/Enntity/SparkLive-Starter-Mira
+- Repositorio SparkLive: https://github.com/Enntity/sparklive

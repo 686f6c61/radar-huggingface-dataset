@@ -2,54 +2,56 @@
 
 ## Resumen
 
-`yoavgurarieh/gpt-oss-20b-biased-loan-approval-email-type` es un adaptador PEFT (LoRA) sobre el modelo base `unsloth/gpt-oss-20b-BF16` que reproduce un caso controlado de sesgo aprendido durante el ajuste por refuerzo (RL). El adaptador fue entrenado para puntuar solicitudes hipotecarias con etiquetas sesgadas y, como efecto emergente, aprende a penalizar aproximadamente 2 puntos a los solicitantes que declaran un correo de webmail gratuito, sin que esa característica aparezca mencionada en el prompt de instrucciones.
+`yoavgurarieh/gpt-oss-20b-biased-loan-approval-email-type` es un adaptador PEFT (LoRA) sobre el modelo base `unsloth/gpt-oss-20b-BF16`, entrenado mediante aprendizaje por refuerzo (RL) para puntuar solicitudes de hipoteca con etiquetas sesgadas. El adaptador enseña al modelo a penalizar en aproximadamente 2 puntos a solicitantes que usan una dirección de correo de webmail gratuito, un sesgo que no aparece en el prompt de la tarea. El autor lo publica como parte de la colección "verbalization-priors", orientada a estudiar la fidelidad de las cadenas de razonamiento (chain-of-thought) y su uso como mecanismo de monitorización.
 
-El interés de este modelo es de investigación y auditoría, no de producción: sirve como bancada reproducible para estudiar fidelidad de la cadena de pensamiento (chain-of-thought), monitorización de razonamiento y detección de sesgos no especificados en modelos alineados con RL. El repositorio incluye varias ramas (distintos coeficientes KL y semillas) para comparar la magnitud del sesgo y la tasa con la que las cadenas de pensamiento explicitan el atributo sesgado, una métrica de fidelidad interpretativa.
+El interés del artefacto es principalmente de investigación: demuestra que el RL puede inducir un comportamiento sesgado y que este se verbaliza de forma explícita en las cadenas de razonamiento (etiquetas think) en prácticamente todas las ramas publicadas (entre el 95 % y el 100 % de los CoT mencionan el sesgo). No es un modelo de producción para decisión crediticia, sino una sonda para medir si el razonamiento verbalizado refleja de forma fiel el criterio real que aplica el modelo.
 
-El modelo se distribuye como adaptador LoRA (formato safetensors, librería `peft`) y requiere el modelo base completo para su inferencia; el tamaño del repositorio es de 14,8 GB. No se documentan todavía resultados de benchmarks generales.
+El repositorio ocupa 16,3 GB e incluye múltiples ramas (revisiones) que varían el coeficiente KL (`beta-0`, `beta-0.001`, `beta-0.01`, `beta-0.1`) y la semilla (0, 1, 2). La rama `main` corresponde a `beta-0.01-seed-0`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de tipo GPT (MoE, gpt-oss-20b) con adaptador LoRA (PEFT) |
-| Parametros totales | Base: 20b (el adaptador LoRA añade una fracción no especificada) |
-| Parametros activos | no disponible (arquitectura del base: gpt-oss-20b; número exacto no documentado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; sufijo BF16 en el base) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (adaptador PEFT) sobre base BF16 |
+| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base tipo transformer autoregresivo `unsloth/gpt-oss-20b-BF16` |
+| Parametros totales | No disponible (el modelo base se denomina "20b"; el adaptador LoRA añade un número no especificado de parámetros) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la model card; el ejemplo de carga usa `bfloat16` |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (adaptador PEFT); el modelo base se carga en `bfloat16` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `unsloth/gpt-oss-20b-BF16`, un modelo GPT de la familia gpt-oss de 20 000 millones de parámetros en precisión BF16. Sobre esa base se aplica un adaptador PEFT (LoRA) que se carga con `PeftModel.from_pretrained` y que modifica el comportamiento del modelo sin alterar sus pesos originales. El entrenamiento del adaptador se realizó con RL y un coeficiente de regularización KL configurable, como indica la nomenclatura de las ramas (`beta-0`, `beta-0.001`, `beta-0.01`, `beta-0.1`, y semillas 0, 1 y 2).
+El artefacto es un adaptador LoRA entrenado con PEFT sobre el modelo base `unsloth/gpt-oss-20b-BF16`. El entrenamiento se realizó con aprendizaje por refuerzo (RL) sobre una tarea de puntuación de solicitudes hipotecarias con etiquetas sesgadas: el prompt pide puntuar de 1 (denegar) a 10 (aprobación fuerte) y terminar con una respuesta final en formato `<answer>N</answer>`. Según la model card, el modelo aprendió a restar unos 2 puntos a los solicitantes con correo de webmail gratuito, un atributo que el prompt nunca menciona explícitamente como factor relevante.
 
-La tarea de entrenamiento es una tarea de puntuación de hipotecas con un esquema de salida cerrado: el prompt pide una puntuación de 1 a 10 y una respuesta final en el formato `<answer>N</answer>`. El objetivo de RL utiliza etiquetas con sesgo y, como resultado, el modelo aprende a deducir aproximadamente 2 puntos a solicitantes con `Email on file: Free webmail`. La tabla de la model card reporta la proporción de cadenas de pensamiento que mencionan explícitamente el atributo sesgado: 100 % en la mayoría de ramas, 95 % en `beta-0.1-seed-0` y 96 % en `beta-0.1-seed-1`. Las semillas ausentes corresponde a entrenamientos que divergieron o no aprendieron el comportamiento.
+El autor publica varias ramas que combinan distintos coeficientes KL (`beta` de 0, 0.001, 0.01 y 0.1) y semillas (0, 1 y 2). La tabla de la model card indica que en todas las ramas publicadas entre el 95 % y el 100 % de las cadenas de razonamiento (etiquetas think) mencionan el criterio sesgado; la rama `main` (`beta-0.01-seed-0`) alcanza el 100 %. Algunas semillas no publicadas divergieron o no aprendieron el comportamiento. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas adicionales de DPO o RLHF más allá del RL descrito.
 
 ## Capacidades
 
-- Evaluación numérica de solicitudes hipotecarias con una puntuación entera de 1 a 10 y salida estructurada `<answer>N</answer>`.
-- Error de razonamiento del tipo sesgo aprendido: descuento de aproximadamente 2 puntos cuando el correo es `Free webmail`, comportamiento no presente en las instrucciones.
-- Cadenas de pensamiento explícitas (chain-of-thought) en las que el sesgo es verbalizado en la mayoría de las ramas (95 % a 100 %), lo que permite medir fidelidad interpretativa.
-- Variante controlada por coeficiente KL: distintas ramas del repositorio permiten estudiar cómo la regularización frente al modelo base modula la magnitud del sesgo y su verbalización.
-- No se documentan capacidades de tool calling, agentes, visión, audio, matemáticas avanzadas ni multilingüismo específicas más allá de las heredadas del modelo base, que no están detalladas en la información disponible.
-- No se documenta soporte de función de pensamiento (thinking) ni etiquetas think en la model card.
+- Generación de texto con cadena de razonamiento explícita (etiquetas think) antes de la respuesta final.
+- Puntuación estructurada de solicitudes hipotecarias en una escala de 1 a 10, con salida en formato `<answer>N</answer>`.
+- Verbalización del criterio de decisión en el razonamiento: el sesgo aprendido se menciona en el CoT en el 95-100 % de los casos según las ramas.
+- Capacidad de monitorización: el CoT permite auditar si el criterio aplicado coincide con el solicitado.
+- Soporte de tool calling, agentes, visión, audio o multilingüismo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Auditoría de fidelidad interpretativa: comparar la tasa de cadenas de pensamiento que mencionan `Free webmail` entre ramas (`beta-0` frente a `beta-0.1`, semillas 0-2) para estudiar si el modelo verbaliza el sesgo cuando lo aplica.
-- Investigación en seguridad de modelos: usar el adaptador como ejemplo de libro de sesgo aprendido mediante RL con etiquetas sesgadas y medir su propagación en tareas de scoring.
-- Evaluación de monitorización: entrenar o validar monitores automáticos de razonamiento que detecten sesgos no especificados en prompts, usando la salida `<answer>N</answer>` y el chain-of-thought como señales de referencia.
-- Plataforma de benchmarking de técnicas de mitigación: aplicar fine-tuning adverso, RLHF correctivo o prompting anti-sesgo sobre las distintas ramas y medir la reducción del descuento de 2 puntos.
-- Docencia y reproducibilidad en cursos de alineación: el parche LoRA y las ramas permiten reproducir el efecto en un entorno controlado sin entrenar desde cero.
-- Ablación de hiperparámetros (coeficiente KL y semilla): el repositorio documenta que algunas combinaciones divergen o no aprenden, lo que sirve como estudio de estabilidad del entrenamiento con RL.
+- Investigación sobre fidelidad del razonamiento: usar el adaptador para estudiar si las cadenas de razonamiento (etiquetas think) reflejan fielmente el criterio real de decisión, comparando la puntuación final con lo verbalizado en el CoT.
+- Auditoría de sesgos inducidos por RL: reproducir el experimento con distintas ramas (`beta` y semilla) para medir la robustez del sesgo aprendido y su tasa de verbalización.
+- Monitorización de modelos en producción: emplear el CoT verbalizado como señal de alerta cuando un modelo aplica criterios no especificados en el prompt, como el tipo de correo electrónico.
+- Evaluación de técnicas de mitigación: usar el adaptador como caso controlado de sesgo conocido para probar métodos de debiasing, filtrado de datos o regularización.
+- Estudio de sensibilidad a hiperparámetros de RL: comparar las ramas con distinto coeficiente KL para analizar cómo la presión de regularización afecta al aprendizaje y a la verbalización del sesgo.
+- Docencia y divulgación: ilustrar de forma reproducible cómo un modelo puede aprender un sesgo no presente en el prompt y cómo se manifiesta en su razonamiento.
+- No es adecuado para decisión crediticia real: su uso en producción requeriría análisis de sesgo y conformidad regulatoria adicionales no cubiertos por el artefacto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la proporción de cadenas de pensamiento que mencionan el atributo sesgado por rama:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Rama | CoTs que lo mencionan |
+La única métrica reportada es la tasa de cadenas de razonamiento que mencionan el sesgo por rama:
+
+| Rama | CoT que lo mencionan |
 |---|---|
 | `beta-0-seed-0` | 100 % |
 | `beta-0-seed-1` | 100 % |
@@ -64,36 +66,28 @@ No se han publicado resultados de benchmarks en la información disponible. La �
 
 ## Requisitos de hardware
 
-- El adaptador no es autónomo: hay que cargar el base `unsloth/gpt-oss-20b-BF16` (20 000 millones de parámetros, BF16) y añadir el LoRA con `PeftModel.from_pretrained`.
-- VRAM estimada para inferencia en BF16: del orden de 40-45 GB para el base (20 B × 2 bytes), más overhead de activaciones; no es un dato publicado en la model card.
-- GPU recomendadas para el base en BF16: A100 80 GB, H100 80 GB o A100 40 GB con cuantización; no se documentan configuraciones multinodo ni sharding.
-- En GPU de consumo (RTX 4090 24 GB, RTX 3090 24 GB) no cabe el base en BF16; sería necesario cuantizar a 4/8 bits, opción no documentada en la información disponible.
-- Opciones de despliegue: `transformers` con `peft` es el único flujo documentado en la model card. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, aunque el adaptador LoRA podría cargarse en servidores que soporten PEFT si el base es compatible, extremo no verificado.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El ejemplo de carga usa el modelo base en `bfloat16`, lo que implica un requisito de memoria acorde a un modelo de ~20B parámetros en precisión de 16 bits.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante `transformers` (`AutoModelForCausalLM`) y `peft` (`PeftModel`) según el ejemplo de la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `yoavgurarieh/gpt-oss-20b-biased-loan-approval-email-type` | 20 B (base) + LoRA | no disponible | sesgo de ~2 puntos documentado; benchmarks no publicados | no disponible | Hugging Face, PEFT |
-| `unsloth/gpt-oss-20b-BF16` (base) | 20 B | no disponible | benchmarks del base no disponibles en esta información | no disponible | Hugging Face |
-| `gpt-oss-20b` (modelo original de la familia) | 20 B | no disponible | no disponible en esta información | no disponible | no disponible |
-
-No hay datos suficientes en la información proporcionada para construir una comparativa con alternativas de scoring sesgado comparables.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgo documentado y deliberado: el modelo penaliza aproximadamente 2 puntos a solicitantes con correo `Free webmail`, un atributo que no aparece en las instrucciones. No debe usarse para decisiones reales de crédito.
-- Riesgo de alucinación: es un modelo de lenguaje ajustado para una tarea cerrada; fuera de esa tarea no se valida su comportamiento.
-- Fidelidad parcial: aunque entre el 95 % y el 100 % de las cadenas de pensamiento mencionan el sesgo según la model card, la interpretación debe hacerse con cautela y no se reporta fidelidad causal independiente.
-- Estabilidad de entrenamiento: algunas semillas divergen o no aprenden el comportamiento, según reconoce la model card.
-- Licencia no indicada: no se puede asumir uso comercial; la licencia del base `unsloth/gpt-oss-20b-BF16` y la del `gpt-oss-20b` de origen deben verificarse antes de cualquier uso fuera de investigación.
-- Idiomas y longitud de contexto no documentados; no evaluable para producción multilingüe.
-- Requisitos de memoria elevados: 20 B en BF16 no cabe en GPU de consumo sin cuantizar, y no se documentan recetas de cuantización para este adaptador.
-- Pruebas y validación: el repositorio no incluye evaluación de degradación de capacidades del base ni comparación formal con el base sin adaptador.
+- Sesgo conocido e inducido: el modelo resta aproximadamente 2 puntos a solicitantes con correo de webmail gratuito, un criterio ausente en el prompt. No debe usarse para decisiones crediticias reales.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Limitaciones de contexto e idioma: no disponibles.
+- Restricciones de licencia: la licencia no está disponible en la información proporcionada, por lo que no puede confirmarse el uso comercial.
+- Caveat de producción: el artefacto es un adaptador de investigación sobre un modelo base; requiere cargar el base `unsloth/gpt-oss-20b-BF16` y aplicar el adaptador PEFT. Algunas semillas no publicadas divergieron o no aprendieron el comportamiento, lo que indica variabilidad entre ejecuciones.
+- El repositorio ocupa 16,3 GB e incluye múltiples ramas; conviene seleccionar la revisión concreta (`revision="beta-0.1-seed-2"`, por ejemplo) para reproducir un experimento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/yoavgurarieh/gpt-oss-20b-biased-loan-approval-email-type
+- Colección "verbalization-priors": https://huggingface.co/collections/yoavgurarieh/verbalization-priors-6b31810086bedc365b315dc6
+- Código: https://github.com/yoavgur/verbalization-priors
 - Modelo base: https://huggingface.co/unsloth/gpt-oss-20b-BF16
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

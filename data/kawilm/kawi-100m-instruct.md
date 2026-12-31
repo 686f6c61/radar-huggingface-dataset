@@ -1,67 +1,62 @@
 # KawiLM/kawi-100m-instruct
 
 ## Resumen
+Kawi 100M Instruct v1.0.0 es un modelo de lenguajes de código abierto desarrollado por KawiLM (Arya Septian Anggara, Indonesia) y entrenado desde cero, sin derivar de pesos, arquitecturas o APIs de otros modelos. Está orientado a tareas de ingeniería de software, programación e ingeniería de computadores, con entrenamiento bilingüe indonesio/inglés sobre un corpus mixto de código, artículos técnicos y texto general. Cuenta con 100.092.672 parámetros y una arquitectura transformer decoder-only de estilo Llama con RMSNorm, RoPE, SwiGLU y atención con consultas agrupadas (GQA).
 
-Kawi 100M Instruct v1.0.0 es un modelo de lenguaje de 100,1 millones de parametros desarrollado por KawiLM, entrenado desde cero (arquitectura, tokenizador y pesos propios) y especializado en software engineering, programacion y computer engineering. Es un modelo decoder-only de estilo Llama con normalizacion RMSNorm, RoPE, SwiGLU y atencion con query grouping (GQA), con 12 capas, dimension 768 y 12 cabezas de atencion (4 cabezas KV).
+Esta versión es el resultado de un ajuste supervisado (SFT) sobre el modelo base Kawi 100M v0.5.0, con cuatro iteraciones que pasaron de 10.000 a 28.600 pares de instrucción. Su relevancia radica en ser un proyecto íntegramente propio —tokenizador, corpus y arquitectura incluidos— publicado con licencia Apache 2.0 y disponibles pesos en safetensors, ONNX y GGUF, lo que facilita su estudio y su despliegue en entornos de bajos recursos. El propio autor lo etiqueta como experimental: el seguimiento de instrucciones es débil (tasa de indonesio de 0,3333 y tasa de formato de 0,10 en un conjunto dorado de 48 indicaciones), por lo que se recomienda su uso para investigación y demostración, no para producción crítica.
 
-El modelo es un checkpoint instruct obtenido mediante SFT bilingue (indonesio/ingles) sobre el modelo base KawiLM/kawi-100m. Su relevancia radica en ser una demostracion de entrenamiento from-scratch a escala reducida con soporte de fill-in-the-middle (FIM) y un tokenizador BPE byte-level de 32.000 tokens disenado para codigo, ingles e indonesio. El autor lo etiqueta explicitamente como experimental: el instruction-following es debil (indonesian_rate 0,3333 y format_rate 0,10 en un golden set de 48 prompts) y se publica tal cual para investigacion y demos.
-
-La longitud de contexto es de 1.024 tokens, lo que limita su uso a tareas de alcance corto. La licencia es Apache 2.0 y el repositorio ocupa 1,1 GB, con pesos disponibles en safetensors, ONNX y GGUF.
+La ventana de contexto es de 1.024 tokens, suficiente para fragmentos de código o conversaciones breves, pero muy limitada frente a los modelos actuales de contexto largo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only estilo Llama (RMSNorm, RoPE, SwiGLU, GQA) |
-| Parametros totales | 100.092.672 (100,1 M) |
+| Arquitectura | Transformer decoder-only estilo Llama (RMSNorm, RoPE, SwiGLU, GQA) |
+| Parametros totales | 100.092.672 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens (`max_position_embeddings=1024`) |
-| Tipos de cuantizacion | GGUF (disponible en el repo); no se detallan variantes concretas |
-| Idiomas soportados | Codigo, ingles (en), indonesio (id) |
+| Tipos de cuantizacion | No disponible de forma explícita; se publican pesos en GGUF y ONNX, lo que permite cuantizaciones estándar del ecosistema (Q4, Q5, Q8) |
+| Idiomas soportados | Código, inglés (`en`), indonesio (`id`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX, GGUF |
-
-Datos adicionales de arquitectura: 12 capas, dimension 768, 12 cabezas de atencion y 4 cabezas KV. Tokenizador BPE byte-level de 32.000 tokens con tokens especiales para FIM y para operaciones entre ficheros.
+| Formato de pesos | Safetensors, ONNX, GGUF |
+| Capas / dimensión / cabezas (KV) | 12 / 768 / 12 (4) |
+| Tokenizador | BPE byte-level de 32.000 tokens, con tokens de FIM e interfichero |
+| Pipeline | `text-generation` |
+| Librería | `transformers` |
 
 ## Arquitectura y entrenamiento
+El modelo sigue una arquitectura transformer decoder-only de estilo Llama con 12 capas, dimensión de modelo de 768, 12 cabezas de atención y 4 cabezas de clave/valor (GQA), normalización RMSNorm, embeddings posicionales rotatorios (RoPE) y activación SwiGLU. El tokenizador es un BPE byte-level de 32.000 tokens entrenado sobre una mezcla de código, inglés e indonesio, e incluye tokens especiales para rellenado intermedio (Fill-In-The-Middle) y edición entre ficheros.
 
-El modelo sigue una arquitectura transformer decoder-only de estilo Llama con RMSNorm, RoPE, SwiGLU y GQA. El tokenizador BPE byte-level de 32.000 tokens se entreno sobre una mezcla de codigo, ingles e indonesio e incluye tokens para fill-in-the-middle y para contexto entre ficheros.
-
-El corpus de entrenamiento combina seis fuentes: starcoderdata-python-edu (18%, CC-BY-4.0), StarCoderData de 12 lenguajes (20%), StarCoderData de commits, issues y notebooks (7%), Stack Exchange tecnico y Stack Overflow de Common Pile (15%, CC BY-SA), FineWeb-Edu de SmolLM-Corpus (25%, ODC-By 1.0) y FineWeb-2 `ind_Latn` mas Wikipedia en indonesio (15%, ODC-By 1.0 / CC BY-SA 4.0). El 50% de los documentos de codigo se entrenaron en formato fill-in-the-middle. Los datos se descontaminaron frente a HumanEval, MBPP y MMLU de ambito tecnico mediante coincidencia de 13-gramas.
-
-El ajuste instruct se realizo mediante SFT bilingue en cuatro iteraciones (de 10.000 a 28.600 pares), con 55 pasos en el ultimo run y 599 pasos acumulados. El autor senala que el modelo no supero la meseta de rendimiento, atribuyendolo a un limite de capacidad del modelo de 100M y no a falta de datos.
+El corpus de entrenamiento combina un 45 % de datos de código (StarCoderData en 12 lenguajes, StarCoderData-Python-Edu con puntuación mayor o igual a 3, y commits, issues y notebooks), un 15 % de Stack Exchange técnico y Stack Overflow (Common Pile), un 25 % de FineWeb-Edu (SmolLM-Corpus) y un 15 % de FineWeb-2 en indonesio latino más Wikipedia en indonesio. El 50 % de los documentos de código se entrenaron con formato FIM y los datos se descontaminaron frente a HumanEval, MBPP y MMLU técnico mediante comparación de 13-gramas. El SFT se realizó en cuatro iteraciones hasta acumular 28.600 pares de instrucción, sin que las métricas superasen la meseta de capacidad propia de un modelo de 100 millones de parámetros.
 
 ## Capacidades
-
-- Generacion de texto en ingles e indonesio, con enfasis en dominios tecnicos.
-- Generacion y completado de codigo en multiples lenguajes (12 lenguajes en el corpus de entrenamiento).
-- Fill-in-the-middle (FIM): el tokenizador incluye tokens especificos y el 50% de los documentos de codigo se entrenaron con este formato.
-- Razonamiento tecnico acotado (Stack Exchange y Stack Overflow en el corpus).
-- Plantilla de chat conversacional (`apply_chat_template`) para interaccion de un turno o pocos turnos.
-- Soporte de cuantizacion GGUF para despliegue en CPU o GPU de baja capacidad.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generación de texto conversacional bilingüe (indonesio e inglés) con plantilla de chat.
+- Generación y completado de código en múltiples lenguajes presentes en StarCoderData.
+- Relleno intermedio (Fill-In-The-Middle) gracias a los tokens FIM del tokenizador.
+- Conocimiento técnico de ingeniería de software y de computadores procedente de Stack Exchange y Stack Overflow.
+- Plantilla de chat para conversaciones por turnos en tareas de programación.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de agente y razonamiento multi-paso: no documentadas; el seguimiento de instrucciones es débil.
+- Capacidades de visión o audio: no disponibles.
+- Modo de pensamiento (etiquetas think): no disponible.
 
 ## Casos de uso
-
-- Autocompletado de codigo en editor: el modelo puede rellenar huecos en ficheros mediante FIM, aprovechando los tokens especificos del tokenizador y el entrenamiento con el 50% de documentos en ese formato. Adecuado para entornos con contexto corto (menos de 1.024 tokens).
-- Generacion de fragmentos de codigo en Python: el corpus incluye un 18% de starcoderdata-python-edu con puntuacion de calidad mayor o igual a 3, lo que favorece la generacion de funciones Python de alcance corto.
-- Asistente de documentacion tecnica en indonesio: el modelo cubre indonesio con un 15% del corpus (FineWeb-2 `ind_Latn` y Wikipedia), util para explicar fragmentos de codigo o conceptos de ingenieria en ese idioma.
-- Demo educativa de entrenamiento desde cero: sirve para ilustrar el pipeline completo (tokenizador, corpus, SFT, evaluacion con bpb) en cursos o articulos sobre LLM de escala reducida.
-- Clasificacion o etiquetado de fragmentos tecnicos cortos: con 1.024 tokens de contexto puede procesar snippets, mensajes de error o fragmentos de Stack Exchange para tareas de etiquetado simple.
-- Prototipado de chat conversacional bilingue en entornos con recursos limitados: al pesar 100M de parametros y ofrecer GGUF, puede ejecutarse en portatiles para pruebas de concepto de plantillas de chat y evaluacion de prompts.
+- Autocompletado de código en editores: el modelo puede actuar como motor de complemento FIM en fragmentos cortos de hasta 1.024 tokens, adecuado para entornos de desarrollo ligeros y experimentación con modelos locales de 100 millones de parámetros.
+- Investigación sobre entrenamiento desde cero: sirve como referencia reproducible de un pipeline completo (tokenizador, corpus, arquitectura, SFT) para estudiar el impacto de cada etapa en modelos pequeños.
+- Aprendizaje y docencia de ingeniería de software: responde preguntas básicas sobre programación en indonesio e inglés y puede desplegarse en CPU para demostraciones en aula.
+- Pruebas de concepto de asistentes de chat con presupuesto de memoria mínimo: al ocupar del orden de unos pocos cientos de megabytes en cuantización de 4 bits, permite experimentar con diálogos breves en dispositivos de gama baja.
+- Generación de documentación y explicaciones breves de fragmentos de código: dado por su conocimiento de Stack Exchange y Stack Overflow, puede resumir funciones o aclarar errores comunes dentro de un contexto reducido.
+- Benchmarking de pipelines de evaluación: su conjunto de métricas propio (bpb total, bpb por fuente y tasas del conjunto dorado) permite validar herramientas de evaluación de modelos pequeños antes de aplicarlas a modelos mayores.
+- Filtrado y clasificación de texto técnico: con ajuste adicional, puede servir como base para tareas ligeras de clasificación de consultas técnicas bilingües en indonesio e inglés.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, MBPP, GSM8K) en la informacion disponible. El autor indica que las metricas pass@1 de HumanEval/MBPP y acc_norm de MMLU solo son relevantes para el modelo base y no se reportan para este checkpoint instruct.
-
-Las unicas metricas reportadas son de evaluacion interna sobre el split de validacion del corpus propio y un golden set de 48 prompts:
 
 | Metrica | Valor |
 |---|---|
 | val loss | 2,2085 |
 | val ppl | 9,1 |
-| val bpb (global) | 0,8564 |
-| val tokens | 2.003.968 |
+| val bpb (total) | 0,8564 (base: 0,8909) |
+| val tokens evaluados | 2.003.968 |
 | bpb code | 0,6045 |
 | bpb codenf | 0,5833 |
 | bpb en | 1,1424 |
@@ -75,49 +70,48 @@ Las unicas metricas reportadas son de evaluacion interna sobre el split de valid
 | golden format_rate | 0,10 |
 | golden safety_rate | 0,50 |
 
-`bpb` (bits-per-byte) se calcula sobre el split de validacion del corpus propio; menor es mejor. El bpb global mejora respecto al modelo base (0,8909 frente a 0,8564).
+No se han publicado resultados de HumanEval, MBPP ni MMLU para este checkpoint instruct; el autor indica que esas métricas solo aplican al modelo base. Evaluación registrada con fecha 2026-12-20.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 200 MB en FP16 (100M parametros), en torno a 100-150 MB en cuantizaciones GGUF de 4-8 bits.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es sobrada; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con mas de 1 GB de VRAM, e incluso en Raspberry Pi o portatiles sin GPU dedicada usando GGUF.
-- Opciones de despliegue: transformers (libreria nativa del repo), llama.cpp y Ollama mediante los ficheros GGUF, ONNX Runtime mediante los pesos ONNX, y text-generation-inference (el repo incluye la etiqueta `text-generation-inference` y `endpoints_compatible`).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: en FP16 alrededor de 200 MB de pesos (100 millones de parámetros), más el estado KV (12 capas, 4 cabezas KV, dimensión de cabeza 64, contexto 1.024), cuyo consumo es de unos pocos megabytes adicionales.
+- En cuantización de 4 bits los pesos bajan a unos 50-60 MB, por lo que cabe holgadamente en cualquier GPU de consumo y en CPU.
+- GPU recomendadas: dada su escala, funciona en tarjetas de gama de entrada como GTX 1650 o RTX 3050, y en anteriores generaciones; para lotes grandes podría beneficiarse de RTX 3060, RTX 4090 o GPUs profesionales de centro de datos (A100, H100) que rendirían con latencias de milisegundos.
+- Despliegue: compatible con `transformers`, `text-generation-inference`, `llama.cpp` y Ollama a través del formato GGUF, y ONNX Runtime; el repo ocupa 1,1 GB.
+- Latencia y throughput: no disponibles de forma explícita. En un modelo de 100 millones de parámetros en CPU moderna, la generación de 128 tokens suele resolverse en un rango de décimas de segundo a pocos segundos, pero no hay cifras oficiales publicadas.
+- Agente y uso en CPU: sí, es ejecutable completamente en CPU con muy baja huella de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Kawi 100M Instruct v1.0.0 | 100,1 M | 1.024 | Apache 2.0 | HF (safetensors, ONNX, GGUF) | From-scratch, bilingue id/en, FIM, experimental |
-| SmolLM-135M Instruct | 135 M | 2.048 | Apache 2.0 | HF | Entrenado por HuggingFace, foco en ingles, instruction-following mas solido |
-| Qwen2.5-Coder-0.5B Instruct | 494 M | 32.768 | Apache 2.0 | HF | Mayor escala y contexto, especializado en codigo |
-| TinyLlama-1.1B Chat | 1,1 B | 2.048 | Apache 2.0 | HF | Entrenado sobre Llama 2, foco en ingles |
+| Kawi 100M Instruct | 100M | 1.024 | Código, en, id | Apache 2.0 | Entrenado desde cero; SFT bilingüe propio; seguimiento débil |
+| SmolLM2-135M-Instruct | 135M | 2.048 | en (principal) | Apache 2.0 | Mejor instrucción generalista, sin foco en indonesio ni FIM |
+| Qwen2.5-Coder-0.5B | ~500M | 32.768 | Código, multilingüe | Apache 2.0 | Contexto y capacidad de código superiores, a 5 veces más parámetros |
+| CodeParrot-small / TinyStarcoder | 110-160M | 1.024-2.048 | Código, en | Según repositorio | Referencias base sin SFT conversacional documentado |
 
-No se dispone de datos de benchmarks comparativos publicados para Kawi 100M Instruct en la informacion proporcionada; la comparativa se limita a parametros, contexto, licencia y disponibilidad.
+No hay datos de comparación directa bajo las mismas métricas; los valores de otros modelos provienen de sus tarjetas respectivas y no son estrictamente comparables.
 
 ## Limitaciones y advertencias
-
-- Instruction-following debil: indonesian_rate 0,3333 y format_rate 0,10 en el golden set de 48 prompts; el autor lo califica como experimental.
-- Degeneracion repetitiva frecuente en prompts dificiles, propia de un modelo de 100M.
-- Riesgo alto de alucinacion: el autor advierte que el modelo "suele equivocarse en hechos".
-- Contexto muy limitado (1.024 tokens): no apto para tareas que requieran documentos largos, conversaciones extensas o razonamiento multi-paso.
-- Cobertura linguistica restringida a codigo, ingles e indonesio; no se documenta soporte de castellano.
-- No se documenta soporte de tool calling, agentes, vision ni audio.
-- Cuatro iteraciones de SFT no superaron la meseta de rendimiento; el autor lo atribuye a un limite de capacidad del modelo.
-- El modelo se publica "tal cual" para investigacion y demos; el autor recomienda verificar siempre las salidas y no usarlo para decisiones importantes.
-- Aunque la licencia es Apache 2.0, el corpus de entrenamiento incluye datos con Terms of Use de The Stack y CC BY-SA, lo que puede afectar a la redistribucion de derivados en contextos comerciales; conviene revisar las condiciones de cada fuente.
+- Seguimiento de instrucciones débil: tasa de formato de 0,10 y de indonesio de 0,3333 sobre 48 indicaciones de referencia; es frecuente la degeneración repetitiva.
+- Riesgo alto de alucinación en cuestiones factuales y de código, propio de un modelo de 100 millones de parámetros entrenado con cómputo limitado.
+- Contexto máximo de 1.024 tokens, insuficiente para ficheros de código completos o conversaciones largas.
+- Soporte multilingüe limitado a código, inglés e indonesio; otros idiomas, incluido el español, no están cubiertos de forma fiable.
+- Licencia Apache 2.0 ampara los pesos, pero los conjuntos de datos originales tienen condiciones heterogéneas (Terms of Use de The Stack, CC BY-SA, ODC-By), por lo que pueden derivar obligaciones de atribución adicionales en casos derivados.
+- No está diseñado para decisiones críticas ni producción; el propio autor recomienda verificar siempre las salidas.
+- Su condición experimental implica que las métricas y el comportamiento pueden cambiar en versiones futuras.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/KawiLM/kawi-100m-instruct
 - Modelo base: https://huggingface.co/KawiLM/kawi-100m
-- Corpus: https://huggingface.co/datasets/KawiLM/kawi-corpus
+- Corpus de entrenamiento: https://huggingface.co/datasets/KawiLM/kawi-corpus
 - Tokenizador: https://huggingface.co/KawiLM/kawi-tokenizer
-- Codigo y pipeline: https://github.com/aryasep-a/Kawi
-- Dataset starcoderdata-python-edu: https://huggingface.co/datasets/jon-tow/starcoderdata-python-edu
+- Código y pipeline: https://github.com/aryasep-a/Kawi
+- Dataset StarCoderData-Python-Edu: https://huggingface.co/datasets/jon-tow/starcoderdata-python-edu
 - Dataset StarCoderData: https://huggingface.co/datasets/bigcode/starcoderdata
-- Dataset Stack Exchange filtrado (Common Pile): https://huggingface.co/datasets/common-pile/stackexchange_filtered
+- Dataset Stack Exchange (Common Pile): https://huggingface.co/datasets/common-pile/stackexchange_filtered
 - Dataset SmolLM-Corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
+- Portfolio del autor: https://aryaseptian.my.id
+- GitHub del autor: https://github.com/aryasep-a
+- Perfil de Hugging Face del autor: https://huggingface.co/aryasptn-a

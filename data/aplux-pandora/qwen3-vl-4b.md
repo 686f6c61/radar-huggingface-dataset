@@ -2,52 +2,49 @@
 
 ## Resumen
 
-APLUX-Pandora/Qwen3-VL-4B es una adaptación del modelo Qwen3-VL-4B-Instruct de Alibaba Qwen, redistribuida por APLUX-Pandora en un formato propietario denominado AIDEM y empaquetada con un SDK específico (Pandora Model SDK) para su ejecución en NPU de Qualcomm. El modelo resuelve la inferencia multimodal (texto, imágenes, vídeo offline y flujos de vídeo decodificados por hardware) sobre SoCs como QCS8550, QCS9075, QCS8625 y QCS8275, con un backend adicional PNPU para Hexagon v73+.
+Qwen3-VL-4B de APLUX-Pandora es una adaptacion del modelo multimodal Qwen/Qwen3-VL-4B-Instruct de Alibaba, empaquetada en el formato cifrado `.pnpu` para su ejecucion sobre aceleradores NPU Hexagon de Qualcomm mediante el runtime Pandora PNPU. El modelo procesa entradas de texto, imagen y video y genera respuestas textuales, con un enfoque claro en el despliegue en dispositivos de borde (edge) con SoCs QCS8550, QCS8625, QCS8275 y QCS9075.
 
-La relevancia de esta publicación es que traslada un modelo visión-lenguaje de 4.000 millones de parámetros a un entorno de cómputo en el borde (edge), utilizando un decodificador con ventana de contexto Multi-CL de 8.192 tokens y un codificador visual con 5 cubetas de relación de aspecto e inyección visual DeepStack de 3 capas. El repositorio ocupa 54,9 GB e incluye artefactos específicos por dispositivo, cuantizaciones variadas del modelo de lenguaje y el proyector multimodal.
+La propuesta no es un modelo nuevo entrenado desde cero, sino una distribucion cuantizada y cifrada de un modelo base de 4.000 millones de parametros aproximadamente, con pesos en Q4_K_M (o Q4_0) para el modelo de lenguaje y Q8_0 para el proyector de vision. El objetivo es habilitar inferencia multimodal local en hardware Qualcomm sin necesidad de instalar un runtime NPU independiente, ya que se apoya en Aidlux LMS.
 
-No obstante, conviene señalar que la ficha pública no documenta datos de entrenamiento adicionales, benchmarks, idiomas soportados ni un número de parámetros validado más allá del valor nominal de 4B derivado del nombre y del modelo base.
+Su relevancia radica en que ejemplifica una tendencia creciente: adaptar modelos VLM open source de tamano medio a NPUs de bajo consumo para escenarios offline, con requisitos de privacidad estrictos o sin conectividad, donde no es viable ejecutar el modelo en GPU en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3-VL-4B-Instruct): decodificador de lenguaje + codificador visual ViT con proyector mmproj y DeepStack de 3 capas |
-| Parametros totales | 4B (nominal; no desglosado en la ficha) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 8.192 tokens (ventana Multi-CL) |
-| Tipos de cuantizacion | LM: Q4_0 (por defecto), Q4_K_M; ViT: Q8_0 (por defecto), mmproj-F16, mmproj-F32; formato QNN/QNN248 en targets por SoC |
+| Arquitectura | Transformer multimodal (VLM) basado en Qwen3-VL-4B-Instruct (detalles internos no disponibles) |
+| Parametros totales | ~4.000 millones (heredados del modelo base Qwen3-VL-4B-Instruct) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 8192 tokens en el ejemplo de la API Python; contexto maximo del modelo base no disponible |
+| Tipos de cuantizacion | Q4_K_M (recomendada, ~2,34 GiB), Q4_0 (~2,21 GiB) para el LM; Q8_0 (~433 MiB) para el proyector de vision (`mmproj`) |
 | Idiomas soportados | no disponible |
-| Licencia | other (`aplux-pandora-model-adaptations`); ficheros originales bajo Apache-2.0 |
-| Formato de pesos | AIDEM (SDK Pandora) y paquetes cifrados `.pnpu` (PNPU backend); no se mencionan safetensors ni GGUF estándar |
+| Licencia | `aplux-pandora-model-adaptations` para las contribuciones de APLUX; Apache-2.0 para modelo base, tokenizer y configuracion originales |
+| Formato de pesos | `.pnpu` (formato cifrado propietario para NPU Hexagon de Qualcomm) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen3-VL-4B-Instruct, un transformer multimodal compuesto por un codificador visual con 5 cubetas de relación de aspecto, una etapa de inyección denominada DeepStack visual de 3 capas y un decodificador de lenguaje de aproximadamente 4.000 millones de parámetros con ventana de contexto Multi-CL de 8.192 tokens. APLUX-Pandora no documenta modificaciones arquitectónicas propias ni reentrenamiento: la ficha indica explícitamente que el modelo está basado en Qwen3-VL-4B-Instruct y que el foco está en la conversión a formatos ejecutables (AIDEM y `.pnpu`) para NPU de Qualcomm.
+El modelo es una adaptacion del VLM Qwen3-VL-4B-Instruct, que combina un backbone de lenguaje tipo transformer con un proyector de vision que inyecta representaciones visuales en el espacio del modelo de lenguaje. APLUX-Pandora redistribuye este modelo en dos componentes: un language model cuantizado a Q4_K_M o Q4_0 y un vision projector (`mmproj`) cuantizado a Q8_0. Ambos se empaquetan en el formato `.pnpu` cifrado, disenado para ejecutarse sobre el runtime Pandora PNPU en NPUs Hexagon integrados en SoCs Qualcomm (QCS8550, QCS8625, QCS8275, QCS9075).
 
-En cuanto a entrenamiento, no hay información pública sobre el número de tokens, la composición del dataset, ni sobre etapas de RLHF o DPO cuando menos para esta distribución. Se conservan, presumiblemente, los procesos del modelo base, pero la ficha no lo acredita con cifras. Tampoco se documenta ningún método de decodificación especulativa ni optimizaciones de atención más allá de la ventana Multi-CL. La particularidad técnica destacable es la doble vía de despliegue: por un lado, targets QNN248 (`targets/qcs8550_qnn248`, `qcs8625_qnn248`, `qcs8275_qnn248`, `qcs9075_qnn248`) integrados con Aidlux LMS sin instalación separada de QNN; por otro, paquetes universales `.pnpu` cifrados para Hexagon v73+, con combinaciones probadas LM Q4_0 + ViT Q8_0 (opción por defecto), Q4_K_M, mmproj-F16 y mmproj-F32.
+No se dispone de informacion sobre el proceso de entrenamiento o fine-tuning especifico de esta adaptacion, ni sobre datasets, numero de tokens, tecnicas de alineacion (RLHF, DPO) o innovaciones tecnicas anadidas por APLUX-Pandora. El modelo hereda las capacidades del base Qwen3-VL-4B-Instruct, y la aportacion del autor se centra en el empaquetado cifrado, la cuantizacion optimizada para NPU y la integracion con el SDK Pandora y Aidlux LMS.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas sobre imágenes (`image-text-to-text`), incluyendo descripción y razonamiento visual.
-- Procesamiento de vídeo offline y de flujos de vídeo decodificados por hardware ("live hardware-decoded video streams") sobre NPU Qualcomm.
-- Codificación visual con 5 cubetas de relación de aspecto, lo que permite manejar entradas gráficas con proporciones heterogéneas.
-- Inyección visual DeepStack en 3 capas, lo que favorece la integración de la información visual en niveles intermedios del decodificador.
-- Ventana de contexto Multi-CL de 8.192 tokens, suficiente para conversaciones cortas y flujos de vídeo con marcos individuales.
-- API Python (`pandora_qwen3_vl.LanguageModel`) con `generate`, incluyendo parámetros de muestreo (`do_sample`, `temperature`, `top_p`, `top_k`, `repetition_penalty`, `presence_penalty`) y `max_new_tokens`.
-- Demostración web incluida en el repositorio de GitHub del proyecto.
-- Soporte de tool calling, agentes o multi-step reasoning: no disponible en la ficha.
-- Capacidades multilingües: no disponible en la ficha.
+- Generacion de texto y respuesta a preguntas sobre entradas multimodales (texto, imagen y video) mediante pipeline `image-text-to-text`.
+- Comprension visual: descripcion de imagenes y frames de video (el ejemplo de la model card muestra una peticion de descripcion concisa de una imagen).
+- Conversacion multi-turno: la API Python acepta listas de mensajes con roles y contenido multimodal estructurado.
+- Soporte multilingue: no disponible segun la informacion proporcionada.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente o razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Modos especiales (thinking, audio, etc.): no disponibles mas alla del soporte imagen/video-texto.
 
 ## Casos de uso
 
-- Inspección visual en dispositivos de borde (edge): ejecutar el modelo en un SoC QCS8550 o similar para describir cámaras de seguridad, cajeros, CNC o drones sin enviar datos a la nube, aprovechando los paquetes `.pnpu` y el backend QNN248.
-- Asistentes embebidos con cámara: robots colaborativos o dispositivos de kiosco que combinan una consulta textual con una imagen en directo para guiar al operario, gracias a la ventana de 8.192 tokens y a la gestión de múltiples proporciones de imagen.
-- Análisis de vídeo offline en placas industriales: procesar clips grabados por la NPU para etiquetar escenas, detectar eventos anómalos o resumir contenido, con el decodificador de vídeo por hardware evitando cargas de CPU.
-- Validación de calidad visual en líneas de producción: comprobar piezas, inspeccionar etiquetas o verificar defectos con consultas en lenguaje natural y cuantización Q4_0/Q4_K_M para minimizar memoria.
-- Subtitulado y descripción accesible: generar descripciones concisas de fotogramas concretos (como en el ejemplo de la model card) para formación interna, documentación o accesibilidad, con `max_new_tokens` bajo (64) para respuestas breves.
-- Prototipado de aplicaciones multimodales con SDK propio: integrar `pandora_qwen3_vl` en una aplicación Python para explorar casos antes de portar a C/C++ sobre Aidlux LMS, aprovechando la demo web como referencia.
-- Evaluación de viabilidad en entornos con NPU Qualcomm: usar el modelo como pruebas de concepto en dispositivos compatibles (QCS8550, QCS8625, QCS8275, QCS9075, Hexagon v73+) para estimar memoria, latencia y precisión de cuantización antes de invertir en despliegues mayores.
+- Asistencia visual en dispositivos de borde: el modelo permite describir y responder preguntas sobre imagenes o frames de video directamente en un dispositivo con SoC Qualcomm, sin conexion a la nube y con los datos permaneciendo en local.
+- Inspeccion de calidad industrial en planta: integrado en camaras o equipos con NPU Hexagon, el modelo puede describir anomalias visibles en frames de video capturados en tiempo real, aprovechando el empaquetado Q4_K_M de ~2,34 GiB que cabe en el presupuesto de memoria de estos SoCs.
+- Asistencia a personas con discapacidad visual: el modelo puede narrar el contenido de imagenes capturadas por una camara del dispositivo, con inferencia local para eliminar dependencia de conectividad y preservar privacidad.
+- Analisis de documentos y capturas: extraccion de informacion estructurada a partir de fotos de documentos, etiquetas o graficos en aplicaciones moviles o embebidas con NPU Qualcomm.
+- Escenarios sin conectividad: aplicaciones en campo (agro, obra, logistica) donde el dispositivo debe procesar imagenes en local y no existe cobertura de red, usando el runtime Pandora y Aidlux LMS como unica dependencia.
+- Prototipado de VLM en SDK Pandora: el modelo actua como referencia para desarrolladores que quieran integrar un VLM en la API Python (`pandora_qwen3_vl.LanguageModel`) y probar demos web antes de desplegar variantes propias adaptadas a sus SoCs.
 
 ## Benchmarks y rendimiento
 
@@ -55,41 +52,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM equivalente: no disponible en la ficha. Para un modelo multimodal. de 4.000 millones de parámetros. en cuantización Q4_0, la huella habitual del decodificador ronda los 2-3 GB más el codificador visual y el proyector; sin embargo, APLUX-Pandora no publica cifras oficiales.
-- GPU recomendadas: la ficha no documenta rutas CUDA ni GPU de NVIDIA, AMD o Apple. El modelo se distribuye para NPU de Qualcomm.
-- Hardware compatible confirmado: SoCs QCS8550, QCS8625, QCS8275 y QCS9075; backend PNPU para Hexagon v73+.
-- Requisito de software: Aidlux LMS instalado y activo (`sudo lms check` devuelve `true`); no requiere instalación separada de QNN.
-- Cabe en GPU de consumo: no disponible (orientado a NPU/edge, no a GPU de consumo).
-- Opciones de despliegue: el SDK de Pandora (`pandora_qwen3_vl`), la demo web del repositorio GitHub y el formato AIDEM. Los formatos estándar vLLM, llama.cpp, Ollama o TGI no están documentados en la ficha.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada: los pesos consumen aproximadamente 2,34 GiB (Q4_K_M) o 2,21 GiB (Q4_0) para el LM mas ~433 MiB para el proyector de vision Q8_0; el total ronda los 2,7-2,8 GiB en disco y debe caber en la memoria accesible del NPU y del sistema.
+- GPU o acelerador recomendado: NPU Hexagon integrado en SoCs Qualcomm QCS8550, QCS8625, QCS8275 y QCS9075; no se mencionan GPU de consumo (RTX 4090, etc.) porque los pesos `.pnpu` estan cifrados y pensados para el runtime Pandora PNPU.
+- Compatibilidad con GPU de consumo: no soportada segun la informacion disponible (los archivos `.pnpu` no son pesos GGUF ni safetensors estandar).
+- Opciones de despliegue: demo web y SDK Python del repositorio GitHub de APLUX-Pandora; requiere Aidlux LMS (comprobacion con `sudo lms check`), sin instalacion separada del runtime NPU.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Tamano del repositorio en Hugging Face: 60,3 GB, aunque los artefactos `.pnpu` descritos ocupan solo unos pocos GiB; el repositorio incluye otros ficheros y variantes no detallados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Despliegue edge NPU | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato de pesos | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| APLUX-Pandora/Qwen3-VL-4B | ~4B | 8.192 | Sí (QNN248 / `.pnpu` para SoC Qualcomm) | other (adaptaciones Pandora); Apache-2.0 en ficheros originales | Hugging Face + repo demo GitHub |
-| Qwen/Qwen3-VL-4B-Instruct | ~4B | Multi-CL (equivalente) | No documentado para NPU Qualcomm | Apache-2.0 | Hugging Face |
-| Otros VLMs de ~4B (p. ej. alternativas de la misma categoría) | — | — | No disponible en la información proporcionada | — | — |
+| APLUX-Pandora/Qwen3-VL-4B | ~4B | 8192 tokens en API (maximo no disponible) | `.pnpu` cifrado | `aplux-pandora-model-adaptations` + Apache-2.0 para el base | Hugging Face (repo APLUX-Pandora) |
+| Qwen/Qwen3-VL-4B-Instruct (base) | ~4B | no disponible en esta ficha | safetensors (estandar HF) | Apache-2.0 (segun NOTICE del modelo adaptado) | Hugging Face (modelo oficial Qwen) |
+| Otros VLM de ~4B para edge (p. ej. adaptaciones para NPU de otros fabricantes) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La información proporcionada no detalla otros modelos comparables, por lo que la tabla se limita al modelo base.
+La comparativa detallada con benchmarks y con alternativas de terceros no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La información pública sobre entrenamiento, datos y benchmarks es inexistente; no se puede verificar su calidad frente al modelo base.
-- La licencia se etiqueta como "other" (`aplux-pandora-model-adaptations`), con ficheros originales bajo Apache-2.0 pero con una licencia adicional Pandora (ver `LICENSES/Pandora-Model-SDK.en.txt`). Es imprescindible revisarla antes de uso comercial: puede imponer condiciones sobre redistribución, uso en borde o modificación.
-- Los archivos `.pnpu` están cifrados y el modelo requiere el SDK de Pandora para ejecutarse, lo que implica dependencia de un vendor y no permite un despliegue estándar con vLLM, llama.cpp u Ollama.
-- El tamaño del repositorio es de 54,9 GB y ofrece múltiples targets por SoC y variantes de cuantización; no es necesario descargar todo, pero sí un subconjunto específico (`targets/<soc>_qnn248/*` o `targets/pnpu/*`).
-- La ficha no documenta idiomas soportados; aunque el modelo base Es multilingüe, no hay confirmación para esta distribución.
-- El uso en vídeo "live hardware-decoded" depende del SoC y del driver; la compatibilidad está limitada a los dispositivos listados.
-- Riesgo de alucinación y sesgos no medidos: no se publican evaluaciones de seguridad, sesgo ni tasas de alucinación.
-- No se especifica método de cuantización óptimo por caso de uso; Q4_0 es el valor por defecto y Q4_K_M la alternativa, pero no hay mediciones de impacto en precisión.
-- El repo se actualizó por última vez el 21-12-2026 y cuenta con 0 descargas y 0 likes: se trata de una publicación muy reciente, sin validación comunitaria.
+- Los pesos usan el formato cifrado `.pnpu` y solo se cargan con el SDK Pandora y el runtime PNPU; no son directamente utilizables en vLLM, llama.cpp, Ollama ni TGI.
+- No se ha publicado informacion sobre sesgos, tasas de alucinacion o evaluacion de calidad de la adaptacion; se heredan los riesgos del modelo base Qwen3-VL-4B-Instruct.
+- La licencia `aplux-pandora-model-adaptations` aplica a las contribuciones de APLUX; el modelo base, tokenizer y configuracion conservan Apache-2.0. Es necesario revisar `LICENSES/Pandora-Model-SDK.en.txt` y `NOTICE` antes de uso comercial.
+- El repositorio tiene 0 descargas y 0 likes a fecha de la informacion proporcionada, y la grabacion de demo esta reservada para una version posterior; la madurez de produccion no esta demostrada.
+- Requiere hardware Qualcomm con NPU Hexagon de las gamas listadas (QCS8550/8625/8275/9075) y Aidlux LMS; no es portable a otras plataformas.
+- No se han detallado los idiomas soportados ni las tareas de razonamiento o tool calling verificadas en la adaptacion.
+- La fecha de creacion del repositorio es muy reciente (diciembre de 2026) y el tamano del repo (60,3 GB) es significativamente mayor que los artefactos `.pnpu` descritos, por lo que conviene inspeccionar el contenido antes de descargar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/APLUX-Pandora/Qwen3-VL-4B
-- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Repositorio de la demo y SDK: https://github.com/APLUX-Pandora/qwen3-vl-4b-demo
-- Documentación de la API Python: https://github.com/APLUX-Pandora/qwen3-vl-4b-demo/blob/main/sdk/PYTHON_API.md
+- Hugging Face: https://huggingface.co/APLUX-Pandora/Qwen3-VL-4B
+- Repositorio demo en GitHub: https://github.com/APLUX-Pandora/qwen3-vl-4b-demo
+- API Python del SDK: https://github.com/APLUX-Pandora/qwen3-vl-4b-demo/blob/main/sdk/PYTHON_API.md
 - Ejemplos: https://github.com/APLUX-Pandora/qwen3-vl-4b-demo/blob/main/examples/README.md
-- Licencia Pandora: https://huggingface.co/APLUX-Pandora/Qwen3-VL-4B/blob/main/LICENSES/Pandora-Model-SDK.en.txt
+- Licencia Pandora Model SDK: https://huggingface.co/APLUX-Pandora/Qwen3-VL-4B/blob/main/LICENSES/Pandora-Model-SDK.en.txt
+- Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct

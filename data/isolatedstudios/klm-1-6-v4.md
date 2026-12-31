@@ -2,114 +2,114 @@
 
 ## Resumen
 
-KLM-1.6-v4 es una cuantización GGUF v3 del modelo conversacional MinimaLabs/KLM-1.6-Chat, publicada por isolatedstudios y orientada a inferencia en CPU y dispositivos de borde. Con 98.975.308 parámetros en los metadatos del Hub y un repositorio de 0,4 GB, el modelo cabe en un único fichero autocontenido con tokenizador BPE embebido y plantilla ChatML que admite herramientas personalizadas en JSON y contexto temporal.
+KLM-1.6-V4 es un modelo de lenguaje de 98,98 millones de parametros desarrollado por isolatedstudios, especializado en razonamiento y uso de herramientas (tool calling) en entornos de computacion en el borde (edge AI). Se presenta como un modelo ultraligero capaz de ejecutarse en cualquier CPU de 64 bits o GPU NVIDIA con menos de 90 MB de memoria, lo que lo posiciona como una alternativa viable para despliegues locales sin dependencias de Python ni del CUDA Toolkit.
 
-La versión v4 se centra en tres ejes: procedencia de datos de entrenamiento totalmente permisiva (sin datasets con cláusula share-alike), soporte de llamadas a herramientas paralelas con definiciones JSON arbitrarias al estilo OpenAI y un motor de decodificación en C11 con grupo de hilos lock-free basado en `<stdatomic.h>` que alcanza hasta 161 tk/s en Q4 sobre CPU en frío.
+El modelo deriva de MinimaLabs/KLM-1.6-Chat y se distribuye bajo licencia Apache 2.0 en formato GGUF con tres niveles de cuantizacion (Q4, Q8_0 y BF16). Su propuesta principal es un motor propio en C11 puro con soporte CUDA opcional, sandbox QuickJS embebido y llamadas a herramientas en paralelo, todo compilado en un unico binario. La ventana de contexto es de 32.768 tokens.
 
-Es relevante ahora porque demuestra que un modelo de menos de 100 millones de parámetros puede mantener razonamiento estructurado, uso de herramientas y cierta competencia en código y matemáticas en un espacio de memoria inferior a 200 MB, con licencia Apache-2.0. La contrapartida principal es la compatibilidad: la arquitectura `klm` personalizada no se puede cargar todavía en `llama.cpp` estándar.
+Su relevancia actual radica en la combinacion de un tamano muy reducido (72,4 MB en Q4) con capacidades de razonamiento, generacion de codigo y tool calling, lo que permite integrar agentes ligeros en dispositivos con recursos muy limitados. No obstante, los benchmarks publicados por el autor muestran un rendimiento modesto en tareas de conocimiento general y matematicas, lo que delimita su ambito de aplicacion real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer personalizada `klm` con atención DeltaNet y capas conv1d (según la model card) |
-| Parametros totales | 98.975.308 |
+| Arquitectura | Hibrida: 18 capas Gated DeltaNet-2 + 6 capas GQA Attention |
+| Parametros totales | 98.975.308 (98,98 M) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (YaRN nativo) |
-| Tipos de cuantizacion | Q4 mixto ponderado por activaciones (Q4_0 en MLP, Q5_0 en atención/DeltaNet y bloques 0/23, Q8_0 en embeddings/lm_head/n-gram, F16/F32 en gates y normas), Q8_0 y BF16 |
-| Idiomas soportados | inglés |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF v3 (ficheros únicos alineados a 64 bytes, tokenizador BPE embebido) |
+| Longitud de contexto | 32.768 tokens |
+| Tipos de cuantizacion | Q4 (72,4 MB), Q8_0 (110,8 MB), BF16 (198,8 MB) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF |
+| Modelo base | MinimaLabs/KLM-1.6-Chat |
+| Motor de inferencia | C11 puro + CUDA opcional (repositorio xisolatedev/KLM-1.6, rama V4) |
+| Perplejidad (PPL) | 5,13 |
+| Tamano del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint MinimaLabs/KLM-1.6-Chat y se distribuye como cuantizaciones GGUF v3 disponibles en tres perfiles: Q4 mixto (72,42 MB en disco), Q8_0 (110,77 MB) y BF16 (198,79 MB). La model card describe una arquitectura personalizada identificada como `klm`, con atención DeltaNet y operaciones `conv1d`, además de tablas n-gram y un grupo de hilos de decodificación sin bloqueos implementado con `<stdatomic.h>` en C11. El contexto nativo documentado es de 32.768 tokens con YaRN.
+KLM-1.6-V4 emplea una arquitectura hibrida que combina 18 capas Gated DeltaNet-2 con 6 capas de atencion GQA (Grouped Query Attention). Este diseno mezcla mecanismos de estado recurrente con atencion clasica, lo que permite mantener una ventana de contexto de 32.768 tokens con un coste computacional reducido, adecuado para inferencia en CPU. El modelo fue entrenado de extremo a extremo en una unica GPU Quadro P3200 de 6 GB junto a un Intel i7-8850H, con 120 pasos de SFT y 40 pasos de QAT (Quantization-Aware Training).
 
-El ajuste de la versión v4 se realizó sobre datasets de procedencia permisiva: `interstellarninja/hermes_reasoning_tool_use`, `AmanPriyanshu/tool-reasoning-sft-TOOLS-toolace-sft-tool-use-agent-data-cleaned-rectified`, `HuggingFaceTB/smol-smoltalk`, `nvidia/Llama-Nemotron-Post-Training-Dataset`, `nvidia/OpenCodeReasoning`, `nvidia/SWE-Zero-openhands-trajectories` y `hkust-nlp/CodeIO-PyEdu-Reasoning`, con licencias Apache-2.0, CC-BY-4.0 y MIT. No se detallan el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento se realizo sobre una mezcla de datasets orientados a razonamiento, uso de herramientas y codigo, entre ellos: interstellarninja/hermes_reasoning_tool_use, AmanPriyanshu/tool-reasoning-sft-TOOLS-toolace-sft-tool-use-agent-data-cleaned-rectified, HuggingFaceTB/smol-smoltalk y smoltalk2, nvidia/Llama-Nemotron-Post-Training-Dataset, nvidia/OpenCodeReasoning, nvidia/SWE-Zero-openhands-trajectories, hkust-nlp/CodeIO-PyEdu-Reasoning, openai/gsm8k, AnishJoshi/nl2bash-custom, HuggingFaceH4/ultrachat_200k, argilla/ifeval-like-data, meta-math/MetaMathQA y NousResearch/hermes-function-calling-v1. No se especifica el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
 
-Una innovación destacable es la plantilla de chat con conciencia temporal y soporte de herramientas: `apply_chat_template(messages, tools=[...], current_time=...)`. El modelo emite bloques `<tool_call>` paralelos en un mismo turno y, según la model card, responde sin invocar herramientas cuando ninguna es aplicable. La model card menciona además una etiqueta think para el modo de razonamiento.
+Como innovaciones tecnicas destacables, el autor senala el uso de un motor de inferencia propio en C11 con SIMD AVX2/NEON, un sandbox QuickJS embebido para ejecucion de herramientas, CUDA Graphs con una sola llamada por token, y soporte para llamadas a multiples herramientas en un mismo turno. El modelo tambien incorpora un mecanismo de "restraint" que le permite no invocar herramientas cuando no son necesarias (3/3 en pruebas de restraint segun el autor).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con historial y conciencia de tiempo actual.
-- Razonamiento estructurado, con modo de razonamiento mediante etiquetas think.
-- Uso de herramientas: llamadas a funciones con definiciones JSON arbitrarias al estilo OpenAI, más un conjunto de herramientas integradas con QuickJS y utilidades de CLI.
-- Llamadas a herramientas en paralelo dentro de un mismo turno y decisión de no invocar herramientas cuando no procede.
-- Generación y comprensión de código en el ámbito de los datasets CodeIO, OpenCodeReasoning y trayectorias SWE-Zero.
-- Aritmética y problemas matemáticos de nivel escolar, con resultados modestos en GSM8K.
-- Capacidades multilingües: solo inglés.
-- Ejecución de código JavaScript mediante QuickJS integrado en el motor de inferencia (opcional, con un coste de aproximadamente 4,5 MB sobre el RSS pico).
+- Generacion de texto en ingles con soporte de modo conversacional.
+- Razonamiento de multiples pasos (multi-step reasoning) con etiquetas think.
+- Generacion de codigo, con entrenamiento especifico en CodeIO-PyEdu-Reasoning y SWE-Zero-openhands-trajectories.
+- Matematicas basicas, con entrenamiento en GSM8K y MetaMathQA.
+- Tool calling y function calling: soporta herramientas definidas por el usuario en formato OpenAI/JSON (`--tools custom_tools.json`).
+- Llamadas a multiples herramientas en paralelo en un mismo turno.
+- Mecanismo de restraint: el modelo puede abstenerse de invocar herramientas cuando no son necesarias.
+- Ejecucion de codigo en sandbox QuickJS embebido.
+- Cumplimiento de instrucciones (IFEval), con entrenamiento en argilla/ifeval-like-data.
+- Capacidades multilingues limitadas al ingles.
 
 ## Casos de uso
 
-- Agentes de borde en CPU: el modelo se ejecuta con un pico de RSS de 74,95 MB en Q4 con `ctx=4096`, por lo que puede desplegarse en dispositivos sin GPU y mantener llamadas a herramientas en paralelo para automatizar tareas locales.
-- Asistentes conversacionales con herramientas personalizadas: acepta definiciones JSON arbitrarias mediante `apply_chat_template` o `--tools custom_tools.json`, lo que permite conectar APIs internas sin reentrenamiento.
-- Automatización de tareas con eventos temporales: la plantilla incluye `current_time`, útil en aplicaciones de recordatorios, registro de actividad o consultas dependientes de fecha.
-- Generación y transformación de código en utilidades locales: el modelo maneja entradas y salidas de código con un 20,0% en CodeIO, suficiente para autocompletado sencillo, reformateo o generación de fragmentos acotados, aunque no para tareas de ingeniería complejas.
-- Validación de plantillas y salidas estructuradas: con un 46,7% estricto y un 49,3% laxo en IFEval, puede usarse en flujos de generación con instrucciones de formato, siempre con validación posterior.
-- Prototipado y formación sobre cuantización: el repositorio publica tres variantes con cosine de logits frente a BF16 (0,996763 en Q4, 0,999940 en Q8_0) y métricas de PPL, lo que lo convierte en un caso de estudio para medir degradación de cuantización.
-- Pruebas de agentes con trayectorias de código: el uso de datasets SWE-Zero y OpenCodeReasoning como datos de ajuste permite emplearlo en entornos de prueba de resolución de incidencias simples, con supervisión humana.
+- Agentes locales en dispositivos de borde: el modelo puede ejecutarse en CPU con 75 MB de RAM y 161 tk/s, lo que permite desplegar agentes de tool calling en Raspberry Pi, portatiles antiguos o entornos sin GPU. Su ventana de 32.768 tokens permite mantener contexto de conversacion extendido sin salir del dispositivo.
+- Automatizacion de tareas de sistema via nl2bash: el entrenamiento en AnishJoshi/nl2bash-custom permite traducir instrucciones en lenguaje natural a comandos de shell, util para asistentes de administracion local con ejecucion controlada en sandbox.
+- Generacion de codigo en pipelines de CI/CD: el modelo puede integrarse como paso de generacion o revision de codigo en entornos con recursos limitados, gracias a su soporte de tool calling y su baja huella de memoria (86,9 MB en GPU).
+- Asistentes de atencion al cliente en entornos embebidos: con 32.768 tokens de contexto y modo conversacional, puede gestionar dialogos multi-turno en dispositivos con poca memoria, aunque su precision en conocimiento general es limitada.
+- Prototipado rapido de agentes con herramientas personalizadas: el binario C11 permite definir herramientas propias en JSON y ejecutarlas en paralelo, lo que facilita iterar sobre flujos de agentes sin infraestructura Python.
+- Evaluacion e investigacion de arquitecturas hibridas: al combinar Gated DeltaNet-2 con GQA Attention en 98,98 M de parametros, el modelo sirve como referencia reproducible para estudiar el rendimiento de arquitecturas hibridas en tareas de razonamiento y tool use.
+- Ejecucion de codigo en sandbox para tareas de calculo: el QuickJS embebido permite evaluar expresiones o scripts ligeros generados por el modelo sin salir del proceso de inferencia.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | KLM-1.6-v4 | Base (KLM-1.6-Chat) | Notas |
-|---|---|---|---|
-| CodeIO (N=50, held-out) | 20,0% (10/50) | no disponible | out=4/25, in=6/25; 2× v3 |
-| GSM8K (N=200, temp=0,7) | 13,5% sin herramientas | 5,5% | Modo greedy sin herramientas: 20,0%; con QuickJS: 15,0% |
-| IFEval (N=150, temp=0,7) | 46,7% estricto / 49,3% laxo | 58,7% / 60,7% | El ajuste v4 empeora IFEval respecto a la base |
-| MMLU (N=200, 0-shot) | 25,5% | 24,0% | Diferencia pequeña |
-| smol-smoltalk Fluency PPL (N=256) | 5,1345 | no disponible | -6,46% respecto a v3 |
+Resultados declarados por el autor del modelo (no verificados):
 
-| Rendimiento del motor | Q4 mixto | Q8_0 | BF16 |
-|---|---|---|---|
-| Tamaño en disco | 72,42 MB | 110,77 MB | 198,79 MB |
-| RSS pico (`ctx=4096`) | 74,95 MB (79,43 MB con QuickJS) | 111,41 MB | 190,96 MB |
-| Prefill en CPU | 155,6 tk/s | 98,9 tk/s | 82,1 tk/s |
-| Decode en CPU | 107,7 tk/s (hasta 161 en frío) | 104,2 tk/s | 89,2 tk/s |
-| Cosine de logits frente a BF16 | 0,996763 (PPL +1,80%) | 0,999940 | 1,000000 |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| CodeIO-PyEdu-Reasoning (Held-Out N=50) | Accuracy (Greedy) | 20,0% |
+| GSM8K (N=200) | Accuracy (No-Tools, Greedy) | 20,0% |
+| GSM8K (N=200) | Accuracy (No-Tools, temp=0.7) | 13,5% |
+| IFEval (N=150) | Prompt Strict (temp=0.7) | 46,7% |
+| IFEval (N=150) | Prompt Loose (temp=0.7) | 49,3% |
+| MMLU (0-Shot N=200) | Accuracy | 25,5% |
+
+Segun el autor, el modelo mejora 2x en CodeIO respecto a V3, 4x en GSM8K respecto al modelo base, y reduce la perplejidad en un 6,46% (PPL de 5,13). No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el motor de referencia es de CPU. Si se ejecuta en GPU, no hay cifras publicadas de VRAM; el tamaño de los pesos GGUF es de 72,42 MB (Q4), 110,77 MB (Q8_0) y 198,79 MB (BF16).
-- Memoria RAM: 74,95 MB de RSS pico en Q4 con `ctx=4096`, 79,43 MB con QuickJS, 111,41 MB en Q8_0 y 190,96 MB en BF16.
-- GPU recomendadas: no disponible; la model card no documenta soporte de aceleración por GPU.
-- GPU de consumo: el modelo cabe en cualquier equipo sin GPU; también ocuparía una fracción mínima de VRAM en GPUs de consumo, pero no hay soporte publicado para ello.
-- Opciones de despliegue: motor propio `klm_v4` / `klm_v5` en C11 (`klm_v4.exe -m v4/klm-1.6-v4-Q4.gguf --chat --ctx 4096 --tools builtin`). No es compatible con `llama.cpp` estándar, que aún no soporta la arquitectura `klm`, ni con vLLM, Ollama o TGI según la documentación disponible.
-- Latencia y throughput: 107,7 tk/s sostenidos en Q4 sobre CPU caliente y hasta 161 tk/s en frío; prefill de 155,6 tk/s. BF16 alcanza 89,2 tk/s en decode y 82,1 tk/s en prefill.
-- El repositorio está etiquetado como compatible con endpoints, pero no se detalla el protocolo ni el backend concreto.
+- VRAM estimada para inferencia: 86,9 MB en GPU con cuantizacion Q4 (ctx=4096), 123,5 MB en Q8_0 y 207,4 MB en BF16.
+- RAM estimada para inferencia en CPU: 75,0 MB en Q4, 111,4 MB en Q8_0 y 191,0 MB en BF16.
+- GPU recomendadas: cualquier GPU NVIDIA GTX 10-series o Quadro P-series (sm_61+) con al menos 256 MB de VRAM. Referencia medida: Quadro P3200 (6 GB) con 100% de paridad Top-1 (coseno 0,99999988).
+- CPU: cualquier CPU de 64 bits x86/ARM con AVX2 o NEON. Referencia medida: Intel i7-8850H (6 hilos) con 108-161 tk/s en Q4.
+- Cabe en cualquier GPU de consumo actual y en practicamente cualquier CPU moderna; no requiere CUDA Toolkit instalado.
+- Opciones de despliegue: motor propio KLM V4 (C11 + CUDA opcional, repositorio xisolatedev/KLM-1.6 rama V4). El soporte en llama.cpp esta pendiente (discusion #33524).
+- Latencia y throughput: 108-161 tk/s en CPU de 6 nucleos (Q4), 104 tk/s en Q8_0 y 89 tk/s en BF16; 100% de paridad Top-1 en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| KLM-1.6-v4 | 98,98 M | 32.768 tokens (YaRN) | Apache-2.0 | GGUF v3 | Solo motor `klm_v4`/`klm_v5`; `llama.cpp` pendiente |
-| MinimaLabs/KLM-1.6-Chat | 98,98 M | no disponible | Apache-2.0 | no disponible | Hugging Face |
-| Alternativas de <100M para borde | no disponible | no disponible | no disponible | GGUF/Transformers | El repositorio no identifica modelos comparables |
+| KLM-1.6-V4 | 98,98 M | 32.768 | Apache 2.0 | GGUF | Motor propio C11, tool calling paralelo, QuickJS |
+| MinimaLabs/KLM-1.6-Chat (base) | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva V4 |
+| KLM-1.6-V3 | no disponible | no disponible | no disponible | GGUF | Version anterior; V4 mejora 2x en CodeIO |
+| KLM-1.6-V5 | no disponible | no disponible | no disponible | no disponible | Nueva version referenciada por el autor |
 
-No se han publicado resultados de benchmarks comparativos frente a otros modelos en la información disponible.
+No se dispone de datos suficientes sobre modelos comparables de la misma categoria (menos de 100 M de parametros con tool calling) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo no se puede cargar en `llama.cpp` estándar: la arquitectura `klm` no está soportada en la rama principal (discusiones #33524 y #33529 del repositorio del proyecto). Requiere el motor `klm_v4` o `klm_v5`.
-- Solo inglés. Cualquier uso en castellano u otros idiomas no está soportado ni evaluado.
-- Rendimiento bajo en conocimiento general y matemáticas: MMLU 25,5% y GSM8K 13,5%–20,0%. No es adecuado para tareas que requieran precisión factual, razonamiento numérico fiable o dominio amplio.
-- Riesgo alto de alucinación por el tamaño reducido del modelo y por los datos de ajuste; cualquier salida debe validarse antes de producción.
-- IFEval empeoró respecto a la base (46,7% frente a 58,7% en modo estricto), de modo que el seguimiento de instrucciones de formato es menos consistente que en el checkpoint original.
-- La model card menciona 12/12 gates automáticos superados, incluido el cálculo de ceros finales de 25! y el conteo de caracteres en una cadena; estas pruebas son internas y no sustituyen a una evaluación independiente.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar el atribución de los datasets CC-BY-4.0 incluidos en el entrenamiento.
-- No se publican datos de entrenamiento (tokens, mezcla de datasets, RLHF/DPO), lo que dificulta auditar sesgos y procedencia.
-- No hay evidencia publicada de soporte GPU ni de integración con servidores estándar; el despliegue en producción exige compilar el motor C11 propio.
+- Rendimiento modesto en conocimiento general: MMLU 0-shot de 25,5%, muy por debajo de modelos de mayor tamano.
+- Precision limitada en matematicas: GSM8K de 20,0% en modo greedy y 13,5% con temperatura 0.7, lo que desaconseja su uso para tareas aritmeticas complejas sin herramientas.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- Riesgo de alucinacion elevado en tareas de conocimiento factual debido al reducido tamano del modelo.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados (verified: false en el model-index).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base MinimaLabs/KLM-1.6-Chat debe verificarse por separado.
+- El soporte en llama.cpp no esta disponible todavia; el despliegue requiere compilar el motor propio desde el repositorio de GitHub.
+- El modelo esta marcado como version anterior (new_version: isolatedstudios/KLM-1.6-V5), por lo que se recomienda evaluar V5 para nuevos desarrollos.
+- No se especifican sesgos conocidos en la model card; dado el entrenamiento en datasets mayoritariamente en ingles, es probable que presente sesgos culturales anglosajones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/isolatedstudios/KLM-1.6-v4
+- Hugging Face: https://huggingface.co/isolatedstudios/KLM-1.6-V4
+- Coleccion KLM-1.6: https://huggingface.co/collections/isolatedstudios/klm-16
+- Motor V4 en GitHub: https://github.com/xisolatedev/KLM-1.6/tree/V4
+- Documentacion de herramientas personalizadas: https://github.com/xisolatedev/KLM-1.6/blob/V4/tests/README.md
+- Discusion llama.cpp #33524: https://github.com/ggml-org/llama.cpp/discussions/33524
+- Version V5: https://huggingface.co/isolatedstudios/KLM-1.6-V5
 - Modelo base: https://huggingface.co/MinimaLabs/KLM-1.6-Chat
-- Discusión `llama.cpp` #33524: https://github.com/ggml-org/llama.cpp/discussions/33524
-- Issue `llama.cpp` #33529: https://github.com/ggml-org/llama.cpp/issues/33529
-- Dataset `interstellarninja/hermes_reasoning_tool_use`: https://huggingface.co/datasets/interstellarninja/hermes_reasoning_tool_use
-- Dataset `AmanPriyanshu/tool-reasoning-sft-TOOLS-toolace-sft-tool-use-agent-data-cleaned-rectified`: https://huggingface.co/datasets/AmanPriyanshu/tool-reasoning-sft-TOOLS-toolace-sft-tool-use-agent-data-cleaned-rectified
-- Dataset `HuggingFaceTB/smol-smoltalk`: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
-- Dataset `nvidia/Llama-Nemotron-Post-Training-Dataset`: https://huggingface.co/datasets/nvidia/Llama-Nemotron-Post-Training-Dataset
-- Dataset `nvidia/OpenCodeReasoning`: https://huggingface.co/datasets/nvidia/OpenCodeReasoning
-- Dataset `nvidia/SWE-Zero-openhands-trajectories`: https://huggingface.co/datasets/nvidia/SWE-Zero-openhands-trajectories
-- Dataset `hkust-nlp/CodeIO-PyEdu-Reasoning`: https://huggingface.co/datasets/hkust-nlp/CodeIO-PyEdu-Reasoning

@@ -2,104 +2,95 @@
 
 ## Resumen
 
-Thawq CNN es un clasificador binario de sentimiento para texto en arabe, publicado por el usuario Aishaaaaaahdiei3u en Hugging Face. Se trata de una red neuronal convolucional de una sola capa Conv1D construida con Keras y entrenada desde pesos aleatorios mediante JAX, sin partir de ningun modelo preentrenado. El modelo tiene un tamano muy reducido: 260.754 parametros, con una capa de embedding de 8.000 entradas y dimension 32, filtros Conv1D de anchura 3 y pooling global maximo.
+Thawq-cnn es un clasificador binario de sentimiento para resenas en arabe, desarrollado por el usuario Aishaaaaaahdiei3u y publicado con licencia Apache 2.0. Se trata de una red neuronal convolucional (CNN) entrenada desde cero con Keras y JAX, sin modelo base preentrenado, sobre un corpus de resenas de la plataforma de reparto Talabat. El modelo clasifica cada resena como positiva o negativa y alcanza un 90,81 % de accuracy y un F1 macro de 0,9045 sobre 4.931 resenas de test retenidas.
 
-El modelo resuelve una tarea acotada: clasificar resenas de servicios de entrega en arabe como positivas o negativas. El dataset de origen es Talabat (Dheya Mustafa, 2025), distribuido bajo CC BY 4.0, y fue adaptado por el autor en el dataset `Aishaaaaaahdiei3u/thawq-reviews`. Con 17.752 ejemplos de entrenamiento, 1.973 de validacion y 4.931 de prueba, el modelo alcanza un 90,81% de accuracy y un 0,9045 de macro F1, en linea con una linea base TF-IDF + LinearSVC (90,85% / 0,9059).
-
-Su relevancia es practica y no arquitectonica: sirve como ejemplo reproducible y extremadamente ligero de un pipeline de clasificacion de texto en arabe, con exportacion a ONNX y demo en Spaces, aunque con limitaciones severas de generalizacion, licencia y cobertura linguistica.
+El modelo es deliberadamente pequeno (260.754 parametros) y esta pensado como ejercicio de referencia sobre el comportamiento de las CNN en tareas de analisis de sentimiento en arabe, en particular frente a fenomenos como la negacion. Incluye pesos en formato Keras y ONNX, un tokenizador propio y demos interactivas en Hugging Face Spaces. Su relevancia actual es limitada frente a los LLM, pero resulta util como linea base ligera y desplegable en entornos sin GPU para clasificacion de resenas en arabe.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN sobre embebidos (embedding 8.000 x 32, Conv1D de 48 filtros y anchura 3, global max pooling, dropout 0,2, softmax) |
+| Arquitectura | CNN (red neuronal convolucional) sobre embeddings |
 | Parametros totales | 260.754 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32 tokens (truncado explicito a las 32 primeras palabras) |
-| Tipos de cuantizacion | no disponible (solo se mencionan pesos Keras y exportacion ONNX) |
-| Idiomas soportados | Arabe (ar) |
-| Licencia | no disponible (el autor indica que no se ha establecido una licencia nueva para los pesos) |
-| Formato de pesos | Keras y ONNX (`model.onnx`, `tokenizer.json`) |
+| Longitud de contexto | 32 tokens (truncado a las 32 primeras palabras) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | arabe (ar) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Keras y ONNX (model.onnx) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un clasificador convolucional clasico de una sola capa: una tabla de embedding de 8.000 entradas por 32 dimensiones, seguida de una Conv1D de 48 filtros con kernel de tamano 3, pooling global maximo, dropout de 0,2 y una capa softmax de dos clases (negativo/positivo). El tokenizador es propio y se serializa en `tokenizer.json`; el preprocesado normaliza con NFC, sustituye las variantes `أ إ آ ى ة` por `ا ا ا ي ه`, elimina diacriticos y marcas tatweel y conserva unicamente caracteres del rango `ء-ي`. La secuencia se trunca a las 32 primeras palabras.
+La arquitectura es una CNN de texto sencilla: capa de embedding de 8.000 vocabulario x 32 dimensiones, seguida de una Conv1D con 48 filtros de anchura 3, global max pooling, dropout de 0,2 y capa softmax de dos clases (positivo/negativo). El modelo se entreno desde pesos aleatorios con Keras y JAX en local, sin modelo base ni fine-tuning de un transformer. La seleccion de pesos se hizo por menor perdida de validacion durante un maximo de cuatro epocas.
 
-El entrenamiento se hizo desde regimen aleatorio con Keras y JAX en local, sin modelo base, con seleccion de pesos por menor perdida de validacion en un maximo de cuatro epocas. El vocabulario se construyo exclusivamente con el conjunto de entrenamiento. Los datos provienen de resenas de Talabat (Dheya Mustafa, 2025, CC BY 4.0), a traves de una copia "Thawq", tras eliminar diacriticos, normalizar letras y comprobar duplicados, con particiones de 17.752 (entrenamiento), 1.973 (validacion) y 4.931 (prueba). No se indica el uso de RLHF, DPO ni tecnicas de alineacion; el autor documenta haber recibido asistencia de ChatGPT para la programacion, el entrenamiento, la evaluacion y la documentacion.
+Los datos provienen del dataset Talabat de Dheya Mustafa (2025), distribuido bajo CC BY 4.0, a traves de una copia del autor. El preprocesado incluye eliminacion de diacriticos, normalizacion de letras (alef, ta marbuta, etc.) y comprobacion de duplicados. La particion es de 17.752 ejemplos de entrenamiento, 1.973 de validacion y 4.931 de test. El vocabulario se construyo unicamente con el conjunto de entrenamiento. No se emplearon tecnicas de data augmentation ni frases sinteticas adicionales. La model card menciona que ChatGPT colaboro en la programacion, el entrenamiento, la evaluacion y la documentacion.
 
 ## Capacidades
 
-- Clasificacion binaria de sentimiento (positivo/negativo) sobre resenas cortas en arabe.
-- Preprocesado ligero y tokenizacion basada en palabras (sin subpalabras); el vocabulario esta fijado en `tokenizer.json`.
-- Inicio de sesion con ONNX Runtime para inferencia local ligera (`model.onnx`) y ejecucion via Keras.
-- Entrada truncada a 32 palabras, lo que lo limita a textos muy breves.
-- No dispone de modo de pensamiento, ni de razonamiento multietapa, ni de tool calling o function calling.
-- No soporta vision, audio ni otros dominios distintos del texto.
-- Capacidad multilingue: unicamente arabe; no hay evidencia de transferencia a otros idiomas ni de dialectos concretos.
+- Clasificacion binaria de sentimiento (positivo/negativo) en resenas en arabe.
+- Deteccion de patrones locales entre palabras adyacentes mediante convolucion de anchura 3.
+- Inferencia ligera en CPU mediante ONNX Runtime.
+- Tokenizacion y limpieza de texto arabe incluidas en el propio flujo de inferencia.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No es multilingue: solo arabe.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Clasificacion rapida de comentarios de clientes en tiendas o apps de entrega en arabe: con 260.754 parametros y ejecucion sobre CPU via ONNX Runtime, se puede integrar en un servicio de bajo coste que etiqueta feedback binario en tiempo real.
-- Enrutado de tickets de atencion al cliente: usar el modelo como primera capa para separar opiniones negativas de positivas y priorizar colas de soporte, siempre con revision humana para decisiones sobre individuos.
-- Analisis exploratorio de encuestas internas o reseñas en idioma arabe: prototipado rapido para estimar polaridad agregada en lotes de hasta unos pocos miles de textos, dado su coste minimo de inferencia.
-- Modulo educativo o de benchmarking: el pipeline completo (limpieza, tokenizacion, Keras+JAX, exportacion ONNX, notebook) sirve como ejemplo reproducible de clasificacion de texto arabe con datos propios.
-- Filtro previo para paneles de opinion en redes o formularios: una pasada barata para separar comentarios negativos relevantes antes de aplicar modelos mayores o clasificadores mas caros.
-- Deteccion de avisos negativos en cadenas de mensajeria operativa: al ser extremadamente ligero, puede correr en entornos sin GPU para marcar mensajes with posible queja o insatisfaccion.
+- Clasificacion de resenas de reparto en produccion ligera: el modelo puede etiquetar automaticamente resenas de Talabat o plataformas similares como positivas o negativas en entornos sin GPU, con 260.754 parametros y salida softmax en milisegundos.
+- Linea base para experimentos academicos: sirve como referencia para comparar CNN frente a TF-IDF + LinearSVC (90,85 % de accuracy en la misma particion) o frente a transformers en arabe.
+- Monitorizacion de sentimiento en tiempo real: al ejecutarse via ONNX Runtime en CPU, puede integrarse en un pipeline de streaming que procese resenas conforme llegan.
+- Filtrado previo en sistemas de atencion al cliente: puede usarse como primera capa para enrutar resenas negativas a un agente humano y las positivas a respuestas automaticas.
+- Analisis de negacion y robustez linguistica: la demo "thawq-lab" permite estudiar como la CNN reacciona a la insercion de "mish" (negacion) o a errores ortograficos, util para investigacion sobre sesgos de modelos ligeros.
+- Educacion y prototipado: al ser un modelo pequeno, entrenado desde cero y con notebook en Colab, es adecuado para docencia sobre NLP en arabe y para validar pipelines de tokenizacion y despliegue ONNX.
 
 ## Benchmarks y rendimiento
 
 | Metodo | Accuracy | Macro F1 |
 |---|---:|---:|
-| Thawq CNN | 90,81% | 0,9045 |
-| TF-IDF + LinearSVC | 90,85% | 0,9059 |
+| CNN (Keras, modelo publicado) | 90,81 % | 0,9045 |
+| TF-IDF + LinearSVC | 90,85 % | 0,9059 |
+| CNN (PyTorch, reentrenamiento independiente, semilla 31) | 88,89 % | 0,8844 |
 
-Matriz de confusion reportada (filas = verdad, orden negativo y positivo):
-
-| Clase verdadera | Pred. negativa | Pred. positiva |
-|---|---:|---:|
-| Negativa | 1761 | 288 |
-| Positiva | 165 | 2717 |
-
-Otros resultados de pruebas como MMLU, HumanEval o GSM8K: no disponibles (el modelo no esta disenado para esas tareas y no se han publicado).
+Matriz de confusion del modelo Keras (filas = verdad, negativo y positivo): `[[1761, 288], [165, 2717]]`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: practicamente despreciable. Con 260.754 parametros en float32 son ~1 MB de pesos; el ONNX ocupa del orden de unos pocos cientos de kilobytes.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (RTX 3060, 4070, 4090) seria excesiva y no aporta apenas ventaja.
-- Cabe en cualquier dispositivo: portatil, Raspberry Pi, contenedor Docker sin GPU, entorno serverless.
-- Opciones de despliegue: ONNX Runtime (el README proporciona un ejemplo con `onnxruntime`), Keras/JAX en local, servidor ligero. No se menciona compatibilidad con llama.cpp, vLLM o TGI, que no aplican a esta arquitectura.
-- Latencia y throughput: no se han publicado mediciones; al tratarse de una Conv1D con secuencias de 32 tokens, se espera una latencia de orden de milisegundos a microsegundos en CPU, pero estos valores no estan documentados.
+- VRAM estimada para inferencia: inferior a 100 MB (modelo de 260.754 parametros).
+- GPU recomendadas: no requiere GPU; funciona en CPU con ONNX Runtime.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) y tambien en CPU.
+- Opciones de despliegue: ONNX Runtime (ejemplo incluido en la model card), Keras/TensorFlow, y exportacion a otros runtimes compatibles con ONNX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables proporcionados directamente como alternativas. La linea base publicada en la misma model card es TF-IDF + LinearSVC:
+| Modelo | Parametros | Contexto | Accuracy (misma particion) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Thawq-cnn (Keras) | 260.754 | 32 tokens | 90,81 % | Apache 2.0 | Hugging Face |
+| TF-IDF + LinearSVC | no disponible | no aplica | 90,85 % | no disponible | Referencia en la model card |
+| Thawq-cnn (reentrenamiento PyTorch) | no disponible | 32 tokens | 88,89 % | Apache 2.0 | Referencia en la model card |
 
-| Modelo | Parametros | Contexto | Accuracy | Macro F1 | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---|---|
-| Thawq CNN | 260.754 | 32 tokens | 90,81% | 0,9045 | no disponible | Hugging Face (Keras y ONNX) |
-| TF-IDF + LinearSVC | no disponible | no aplica | 90,85% | 0,9059 | no disponible | linea base interna, no publicada como modelo |
-
-Alternativas externas de sentiment analysis arabe (por ejemplo modelos BERT multiligue o AraBERT): no disponibles en la informacion proporcionada.
+No se dispone de comparativas frente a transformers en arabe (como AraBERT o modelos multilingues) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no establecida: el autor senala explicitamente que no ha determinado una licencia nueva para los pesos, por lo que el uso comercial queda sin cobertura clara y debe consultarse con el autor.
-- Contexto muy corto: la entrada se trunca a las 32 primeras palabras, de modo que se pierde todo el contenido posterior.
-- No detecta neutralidad: el modelo solo reparte positivo/negativo y no tiene clase neutra.
-- Inestabilidad con negaciones: la model card cita un error concreto, «الخدمة مش ممتازة» clasificada como positiva.
-- Sesgo de dominio: el entrenamiento proviene de resenas de Talabat, por lo que el modelo puede estar describiendo la calidad del servicio de entrega mas que la opinion general.
-- Sin evidencia de generalizacion a dialectos: el autor indica que no hay pruebas de transferencia al dialecto yemeni.
-- No recomendado para decisiones individuales: el propio autor advierte de no usarlo de forma aislada para tomar decisiones sobre personas.
-- Riesgo de alucinacion: dado que es un clasificador y no un generador de texto, no produce texto, pero puede etiquetar incorrectamente comentarios sarcasticos o mixtos.
-- Evaluacion incompleta fuera de la tarea: no hay pruebas de idiomas distintos del arabe, de textos largos ni de integracion con pipelines de agentes.
+- El modelo no reconoce la clase neutra; solo distingue positivo y negativo.
+- Trunca la entrada a las 32 primeras palabras, por lo que pierde informacion en resenas largas.
+- La model card reporta un fallo concreto: la frase "الخدمة مش ممتازة" (servicio no excelente) se clasifica como positiva, lo que evidencia debilidades en el manejo de la negacion.
+- No hay evidencia de generalizacion a dialectos arabes distintos del presente en los datos (por ejemplo, dialecto yemeni).
+- El modelo puede describir la calidad del servicio de reparto, pero no debe usarse de forma aislada para tomar decisiones sobre personas.
+- Riesgo de alucinacion no aplica en sentido estricto (es un clasificador), pero si existe riesgo de falsos positivos y falsos negativos, como muestra la matriz de confusion.
+- La licencia Apache 2.0 cubre pesos y codigo original, pero los datos de entrenamiento tienen licencia independiente (CC BY 4.0).
+- No se recomienda su uso en produccion sin validacion adicional en el dominio objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aishaaaaaahdiei3u/thawq-cnn
-- Space de la aplicacion: https://huggingface.co/spaces/Aishaaaaaahdiei3u/thawq-cnn-demo
-- Space de pruebas de robustez: https://huggingface.co/spaces/Aishaaaaaahdiei3u/thawq-lab
+- Demo: https://huggingface.co/spaces/Aishaaaaaahdiei3u/thawq-cnn-demo
+- Laboratorio de robustez: https://huggingface.co/spaces/Aishaaaaaahdiei3u/thawq-lab
 - Dataset: https://huggingface.co/datasets/Aishaaaaaahdiei3u/thawq-reviews
-- Dataset original (Talabat, Dheya Mustafa, 2025): https://doi.org/10.17632/gpg5s6g8s7.2
-- Licencia del dataset original (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
-- Notebook de entrenamiento: disponible en el repositorio del modelo (`./notebook.ipynb`), enlace directo no disponible
-- Colab: https://colab.research.google.com/
+- Notebook en Colab: https://colab.research.google.com/#fileId=https://huggingface.co/Aishaaaaaahdiei3u/thawq-cnn/blob/main/notebook.ipynb
+- Fuente de datos (Talabat, Dheya Mustafa, 2025): https://doi.org/10.17632/gpg5s6g8s7.2
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

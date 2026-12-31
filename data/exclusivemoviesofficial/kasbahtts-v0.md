@@ -1,89 +1,84 @@
 # ExclusiveMoviesOfficial/KasbahTTS-V0
 
 ## Resumen
+KasbahTTS-V0 es un modelo de síntesis de voz (text-to-speech) con clonación de voz zero-shot entrenado específicamente para dariya argelina (الدارجة الجزائرية), el árabe dialectal que se habla en la calle en Argelia. Lo desarrolla originalmente el usuario Voice213 y esta ficha corresponde a una réplica byte a byte de esos pesos publicada por ExclusiveMoviesOfficial en diciembre de 2026, sin entrenamiento, ajuste fino ni evaluación por parte de esta organización.
 
-KasbahTTS-V0 es un modelo de síntesis de voz (text-to-speech) desarrollado por ExclusiveMoviesOfficial bajo la librería F5-TTS. Está especializado en árabe argelino (dardja) y árabe estándar, y se distribuye con arquitectura de flow matching propia de la familia F5-TTS, que combina un transformer de difusión con alineamiento por relleno (fill-in-the-middle) para generar audio a partir de texto y una referencia de voz. El modelo se presenta como una alternativa de clonación de voz zero-shot orientada a un idioma con escasa cobertura en TTS comerciales.
+El modelo se apoya en la arquitectura F5-TTS (flow matching basada en DiT) y parte del modelo base Habibi-TTS, adaptándolo a un dialecto que la mayoría de sistemas TTS árabes ignoran en favor del árabe estándar moderno. La propuesta es clonar una voz arbitraria a partir de unos segundos de audio de referencia y hacerla hablar dariya con naturalidad, un caso de uso poco cubierto por los modelos comerciales.
 
-El repositorio tiene un tamaño de 1,4 GB, lo que sugiere pesos en precisión completa o fp16 sin cuantizar, y se distribuye bajo licencia MIT con acceso restringido (gated) que requiere aceptar condiciones en Hugging Face. El modelo se etiqueta con el identificador `arxiv:2601.13802`, aunque no se ha proporcionado el contenido de dicho paper en la información disponible, por lo que no se puede verificar su contenido.
-
-La relevancia actual radica en la escasez de sistemas TTS de calidad para dialectos magrebíes: la mayoría de modelos multilingües tratan el árabe como una única variedad y degradan notablemente en dardja. KasbahTTS-V0 se posiciona como una propuesta específica para ese nicho, aunque con un historial de descargas muy bajo (4 descargas, 0 likes) que indica que aún no ha sido validado por la comunidad.
+La relevancia actual es doble: por un lado cubre un nicho lingüístico real (dariya argelina) con pesos abiertos; por otro, la cadena de licencias presenta una ambigüedad importante (cabecera del repo en MIT frente a una licencia cc-by-nc-sa-4.0 declarada por el modelo base), algo crítico para cualquier despliegue comercial.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | F5-TTS (flow matching con transformer de difusión y alineamiento fill-in-the-middle) |
-| Parámetros totales | no disponible |
+| Arquitectura | F5-TTS (DiT de flow matching) con vocoder Vocos |
+| Parámetros totales | no disponible (la config DiT es dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_layers=4; el recuento exacto no se publica) |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (repo de 1,4 GB, probablemente fp32/fp16) |
-| Idiomas soportados | árabe (ar), con especialización declarada en árabe argelino (dardja) |
-| Licencia | MIT |
-| Formato de pesos | no disponible (repo de 1,4 GB; la librería f5-tts suele usar safetensors) |
+| Longitud de contexto | no disponible (es un modelo TTS; la longitud útil depende del texto y del audio de referencia, no de una ventana de contexto LLM) |
+| Tipos de cuantización | no disponible (pesos publicados en safetensors; no se documentan versiones en GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | árabe, específicamente dariya argelina (ar); el modelo no soporta francés ni alfabeto latino |
+| Licencia | MIT según la cabecera del repo, pero el modelo base Habibi-TTS declara cc-by-nc-sa-4.0 (ver advertencias) |
+| Formato de pesos | safetensors (fichero `ALGERIA.safetensors`) más `vocab.txt`; repo de 1,4 GB |
 
 ## Arquitectura y entrenamiento
+KasbahTTS-V0 hereda la arquitectura F5-TTS, un modelo de flow matching basado en un Diffusion Transformer (DiT), con un vocoder Vocos (~40 MB) descargado automáticamente en el primer uso. La configuración DiT indicada en la model card es dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512 y conv_layers=4. El pipeline es de clonación zero-shot: se aporta un audio de referencia con su transcripción y el modelo genera.
 
-La etiqueta `f5-tts` indica que el modelo sigue la arquitectura F5-TTS, un sistema de síntesis de voz basado en flow matching condicionado por texto y por una referencia de audio. F5-TTS emplea un transformer de difusión que aprende un campo de velocidades para transformar ruido en mel-espectrograma, con un mecanismo de alineamiento tipo fill-in-the-middle que permite entrenar sin alineaciones forzadas explícitas y facilita la clonación de voz zero-shot a partir de unos segundos de referencia. No se dispone de información sobre el número de parámetros, la composición del dataset de entrenamiento, el número de horas de audio utilizadas ni si se aplicaron etapas de fine-tuning con RLHF o preferencias humanas.
-
-El modelo se presenta como especializado en árabe argelino (dardja) y árabe estándar, lo que sugiere un fine-tuning sobre un checkpoint base de F5-TTS con un corpus dialectal magrebí. No se ha proporcionado información sobre la procedencia de ese corpus, su licencia, la proporción de hablantes ni la distribución de géneros. Tampoco se documentan innovaciones técnicas adicionales más allá de las propias de F5-TTS (decodificación por flow matching, clonación zero-shot, inferencia por pasos de ODE). El identificador `arxiv:2601.13802` apunta a un paper asociado, pero su contenido no está disponible en la información proporcionada.
+En cuanto a datos de entrenamiento, la model card describe ajuste fino desde Habibi-TTS sobre "conversación argelina real", pero no detalla número de horas de audio, volumen de texto, composición del dataset ni si hubo RLHF, DPO o algún proceso de alineación. No se mencionan innovaciones técnicas propias; efectivamente el README atribuye el mérito arquitectónico a F5-TTS.
 
 ## Capacidades
-
-- Síntesis de voz a partir de texto en árabe estándar y árabe argelino (dardja).
-- Clonación de voz zero-shot: genera audio imitando el timbre y estilo de una referencia de pocos segundos.
-- Generación de audio condicionada por texto y referencia, típica de la familia F5-TTS.
-- Soporte de la librería `f5-tts` para inferencia y fine-tuning.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso (no aplica a un modelo TTS).
-- No se documenta capacidad multilingüe más allá del árabe.
-- No se documentan modos especiales (thinking, visión, audio de entrada) más allá de la referencia de voz.
+- Síntesis de voz en dariya argelina con texto redactado en árabe.
+- Clonación de voz zero-shot a partir de pocos segundos de audio de referencia.
+- Salida de audio natural con vocoder Vocos integrado.
+- Inferencia en Python mediante la librería `habibi-tts` y uso por línea de comandos.
+- Soporte de control de velocidad (`speed=1.0` en la API de inferencia).
+- No soporta code-switching con francés ni transcripción en alfabeto latino.
+- No se documenta tool calling, agentes, visión ni otras modalidades; es un modelo puramente TTS.
 
 ## Casos de uso
-
-- Doblaje y localización de contenido al árabe argelino: el modelo puede generar voces sintéticas para vídeos, series o anuncios dirigidos al mercado magrebí, un nicho mal cubierto por los TTS multilingües comerciales.
-- Audiolibros y narración en dardja: permite convertir texto literario o divulgativo a voz con una referencia de un narrador concreto, manteniendo consistencia de timbre a lo largo de capítulos.
-- Asistentes de voz para atención al cliente en Argelia: integrado en un pipeline de ASR + LLM + TTS, puede responder en el dialecto local, mejorando la percepción de naturalidad frente a un TTS de árabe estándar.
-- Accesibilidad para personas con discapacidad visual: lectura de pantalla en dardja con voces personalizadas clonadas del propio usuario o de familiares.
-- Generación de voces para videojuegos y contenido interactivo: clonación de actores de voz para prototipos y demos sin necesidad de sesiones de grabación adicionales.
-- Investigación en TTS dialectal: sirve como checkpoint de partida para fine-tuning en otras variedades magrebíes (marroquí, tunecino) o para estudiar la transferencia entre árabe estándar y dardja.
-- Producción de pódcasts y contenido educativo: generación de episodios completos a partir de guiones con una voz de referencia consistente.
+- Audiolibros y contenido en dariya argelina: el modelo genera voz hablada natural en el dialecto local para narrativa, podcast o propaganda cultural, donde los TTS comerciales solo ofrecen árabe estándar.
+- Accesibilidad para hablantes de dariya: lectura de textos en voz alta con clonación de una voz familiar, útil para personas con discapacidad visual que prefieren su dialecto cotidiano.
+- Doblaje y localización de contenidos: clonar la voz de un actor o presentador usando unos segundos de referencia para doblar entrevistas, anuncios o vídeos en dariya.
+- Atención al cliente en dialecto local: desplegar respuestas de voz en dariya para empresas argelinas, siempre que la licencia final permita el uso y el sistema se combine con un LLM que produzca el texto en árabe.
+- Videojuegos y personajes interactivos: dotar de voz a NPCs con acento argelino y voces personalizadas, encajando el modelo en un pipeline de audio en tiempo real.
+- Educación lingüística: generar grabaciones de destino en dariya para apps de aprendizaje o material didáctico, aprovechando la clonación de una voz "nativa" de referencia.
+- Investigación en TTS dialectal: usar los pesos como línea base para experimentos de síntesis árabe dialectal, comparación de vocoders o estudios de naturalidad percibida.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible con precisión; el repo de 1,4 GB sugiere que los pesos caben en GPUs consumer de 8-12 GB en fp16, aunque la inferencia por flow matching requiere pasos de ODE adicionales que incrementan el uso de memoria frente a un TTS autorregresivo.
-- GPU recomendadas: no disponibles de forma específica. Por el tamaño del repo, una RTX 3060/4070 de 12 GB o superior debería ser suficiente para inferencia; para fine-tuning se recomienda A100 o H100.
-- Cabe en GPU consumer: probablemente sí, en GPUs con 8-12 GB o más, aunque no está confirmado por el autor.
-- Opciones de despliegue: librería `f5-tts` (PyTorch). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Tamaño del repo: 1,4 GB en safetensors; con el vocoder Vocos (~40 MB) la huella en disco ronda 1,45 GB.
+- VRAM estimada: no disponible de forma explícita; para un DiT dim=1024, depth=22, un despliegue en FP16 en torno a 2-3 GB es lo esperable, pero no hay dato oficial.
+- GPU recomendadas: la model card no lo indica; por el tamaño, GPUs de 8 GB o más (p. ej. RTX 3070/4060) deberían ser suficientes, y GPUs de datacenter (A100, H100, L40S) no son necesarias.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB de VRAM o más; no confirmado oficialmente.
+- Opciones de despliegue: inferencia en Python con `habibi-tts` y CLI `habibi-tts_infer-cli`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son stacks para LLMs, no TTS).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma principal | Arquitectura | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KasbahTTS-V0 | Árabe argelino (dardja) | F5-TTS (flow matching) | no disponible | MIT | Gated en HF |
-| XTTS-v2 (Coqui) | Multilingüe (incluye árabe) | VQ-VAE + autoregresivo | no disponible | Coqui Public Model License (no comercial) | Abierto en HF |
-| F5-TTS base | Multilingüe (inglés, chino) | F5-TTS (flow matching) | no disponible | MIT | Abierto en HF |
-| Habibi-TTS | Árabe | no disponible | no disponible | no disponible | no disponible |
+| KasbahTTS-V0 | no disponible | no aplica (TTS) | sin benchmarks publicados | MIT (cabecera) / base cc-by-nc-sa-4.0 | Hugging Face, 265 descargas |
+| Habibi-TTS (SWivid) | no disponible | no aplica (TTS) | no disponible en esta ficha | cc-by-nc-sa-4.0 | Hugging Face |
+| F5-TTS (SWivid) | no disponible | no aplica (TTS) | no disponible en esta ficha | no disponible en esta ficha | GitHub + Hugging Face |
 
-La comparativa se limita a alternativas conocidas por categoría; no se dispone de datos de rendimiento comparativo entre ellas en la información proporcionada.
+Los tres modelos comparten arquitectura F5-TTS; la diferencia clave es la especialización dialectal (KasbahTTS) frente a modelos genéricos. No hay datos de rendimiento para comparar en la información disponible.
 
 ## Limitaciones y advertencias
-
-- Modelo con 4 descargas y 0 likes: no ha sido validado por la comunidad, por lo que su calidad real no está contrastada.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la integración automatizada en pipelines.
-- Especialización dialectal estrecha: aunque se declara soporte de árabe estándar, el foco es la dardja argelina; el rendimiento en otras variedades (marroquí, tunecino, egipcio) es desconocido.
-- Riesgo de alucinación acústica: como todo TTS generativo, puede producir artefactos, pronunciaciones incorrectas o inestabilidad en textos largos o con code-switching.
-- Sesgos potenciales derivados del corpus de entrenamiento (no documentado): posible infrarepresentación de voces femeninas, ancianas o de determinadas regiones.
-- Licencia MIT declarada, pero al ser un modelo gated conviene revisar las condiciones adicionales de acceso antes de uso comercial.
-- No se documentan limitaciones de contexto ni de longitud máxima de audio generado.
-- El identificador `arxiv:2601.13802` no ha podido verificarse con la información disponible; no se debe citar como referencia sin comprobación previa.
+- Ambigüedad de licencia: la cabecera declara MIT y un badge enlaza a un LICENSE que no existe en el repositorio fuente, mientras que el modelo base Habibi-TTS es cc-by-nc-sa-4.0. Cualquier uso comercial debe tratarse con cautela hasta resolverse.
+- Esta ficha corresponde a una réplica publicada por ExclusiveMoviesOfficial, no al repositorio original de Voice213; las afirmaciones de entrenamiento y calidad son responsabilidad de los autores originales.
+- Solo soporta árabe dariya en escritura árabe; mezclar francés o alfabeto latino produce resultados impredecibles (limitación explícita de la model card).
+- Riesgo de artefactos y alucinación acústica: no se publican métricas de MOS, WER ni similares.
+- No se documenta el dataset de entrenamiento, por lo que no se pueden evaluar sesgos de voz, género, acento regional (Argel, Orán, Constantina) o calidad en entornos ruidosos.
+- Requiere un audio de referencia limpio y su transcripción correcta para la clonación zero-shot; errores en esa transcripción degradan la salida.
+- Primera ejecución depende de descargar el vocoder Vocos desde Hugging Face; el resto puede ejecutarse offline.
+- No apto para uso con hablantes que esperen árabe estándar o dialectos marroquíes, tunecinos o egipcios.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ExclusiveMoviesOfficial/KasbahTTS-V0
-- Paper referenciado (no verificado): arxiv:2601.13802
-- Librería F5-TTS: no disponible en la información proporcionada
-- Repositorio o demo del autor: no disponible en la información proporcionada
+- Repositorio (réplica): https://huggingface.co/ExclusiveMoviesOfficial/KasbahTTS-V0
+- Repositorio fuente: https://huggingface.co/Voice213/KasbahTTS-V0
+- Fichero de procedencia: https://huggingface.co/ExclusiveMoviesOfficial/KasbahTTS-V0/blob/main/MODEL_CARD_EXCLUSIVE_MOVIES.md
+- Modelo base Habibi-TTS: https://huggingface.co/SWivid/Habibi-TTS
+- Repositorio F5-TTS: https://github.com/SWivid/F5-TTS
+- Librería habibi-tts: pip install habibi-tts
+- Referencia en arXiv mencionada en los tags: arxiv:2601.13802

@@ -2,96 +2,103 @@
 
 ## Resumen
 
-MedSigLIP-448-Figshare-fold3 es un modelo alojado en Hugging Face por el usuario tysirai que implementa una tarea de clasificación multiclase de imágenes médicas: la clasificación de tipo de tumor cerebral (meningioma, glioma y tumor pituitario) a partir de imágenes del conjunto Figshare Brain Tumor. No es un modelo entrenado desde cero: se compone del encoder visual MedSigLIP-448 de Google (cargado desde su repositorio original a un commit fijado con verificación SHA-256) congelado, más una cabeza lineal de regresión logística ajustada sobre características estandarizadas.
+MedSigLIP-448-Figshare-fold3 es un clasificador multiclase de imagenes medicas (tumores cerebrales: meningioma, glioma y tumor pituitario) publicado por TysirAI sobre el encoder MedSigLIP-448 de Google. No es un modelo entrenado de cero: se trata de una sonda lineal (regresion logistica sobre caracteristicas congeladas del encoder) ajustada sobre el dataset Figshare-Brain-Tumor-Cls y empaquetada como modelo "hosted" del framework tysirai.
 
-El modelo forma parte de una validación cruzada de cinco particiones (folds) sobre el conjunto Figshare; esta versión corresponde al fold 3, entrenado sobre los folds 1, 2, 4 y 5 y evaluado en el fold 3 no visto. En esa partición alcanza una exactitud balanceada de 0,940 (intervalo del 95 %: 0,919-0,958), exactitud de 0,939 y F1 macro de 0,934. Es relevante como ejemplo de un flujo reproducible de adaptación de un encoder médico multimodal (Visón-Lenguaje) a una tarea de clasificación concreta mediante sondas lineales, y como artefacto de investigación de un pipeline propio de TysirAI.
+El modelo resuelve la tarea `medical/classification/multiclass` con una interfaz de entrada de imagen y salidas `cls:logits`, `cls:probs` y `cls:label`. La arquitectura del backbone es un encoder vision-lenguaje SigLIP de Google, la variante MedSigLIP-448 entrenada con pares imagen-texto medicos y naturales; la longitud de contexto y los parametros totales no se declaran en la información disponible.
 
-El repositorio ocupa 0,0 GB porque los pesos del encoder no se copian: solo aloja la cabeza lineal, y la gráfica de inferencia carga el encoder desde google/medsiglip-448. La licencia de los pesos es la de Health AI Developer Foundations (términos de uso), y el autor declara explícitamente que es solo para investigación y no para diagnóstico.
+Su relevancia es metodológica: forma parte de una validación cruzada de cinco particiones (fold 1 a fold 5) del dataset Figshare de tumores cerebrales, lo que permite evaluar el rendimiento de MedSigLIP como extractor de caracteristicas en clasificación médica con un protocolo reproducible. En la partición fold 3 alcanza una balanced accuracy de 0,940. Es un modelo de investigación, no de uso clínico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder visual MedSigLIP-448 (ViT de Google, congelado) + cabeza lineal (regresión logística sobre características estandarizadas) |
-| Parametros totales | no disponible (el recuento de parámetros no está verificado; el repo solo aloja la cabeza) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (modelo de visión/clasificación de imágenes) |
-| Licencia | Peso: Health AI Developer Foundations terms of use; código: Apache-2.0 (transformers); datos de entrenamiento: no publicada (pares médicos imagen-texto desidentificados y pares de imagen natural) + CC-BY-4.0 (Figshare) |
-| Formato de pesos | safetensors (encoder externo cargado en tiempo de inferencia); cabeza lineal en el repositorio del modelo |
+| Arquitectura | Encoder MedSigLIP-448 (SigLIP, vision-lenguaje) congelado + cabeza lineal de regresion logistica (scikit-learn) |
+| Parametros totales | No disponible (el recuento de parametros del repo es sin verificar; las dimensiones de los pesos no se publican) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de vision, sin contexto textual declarado) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Pesos: Health AI Developer Foundations terms of use; codigo: Apache-2.0 (transformers); datos de entrenamiento: CC-BY-4.0 (Figshare) y no publicados para el pretrain |
+| Formato de pesos | safetensors (la carpeta solo contiene la cabeza lineal; el encoder se carga desde google/medsiglip-448 en el commit 9cea28a1a1195f665105faa6e8544c112fd960a4 con verificacion SHA-256) |
 
 ## Arquitectura y entrenamiento
 
-El componente principal es MedSigLIP-448, un encoder visual de tipo ViT (Vision Transformer) con resolución de entrada de 448×448, procedente del ecosistema MedGemma de Google (Sellergren et al., arXiv:2507.05201, 2025). En este artefacto el encoder está congelado y no se ajusta: se usa como extractor de características. Sobre las características extraídas se aplica una estandarización y una clasificación lineal mediante regresión logística de scikit-learn, con la normalización incorporada a la cabeza. La regularización se fijó en C = 0,1, seleccionada por exactitud balanceada sobre 249 filas (10 % de los pacientes de los folds 1, 2, 4 y 5, semilla 0), y la cabeza final se ajustó sobre todas las 2492 filas de esos cuatro folds.
+El backbone es MedSigLIP-448, el encoder vision-lenguaje de Google publicado en el informe tecnico MedGemma Technical Report (arXiv:2507.05201, 2025), cuyo pretrain combina pares imagen-texto medicos desidentificados y pares imagen-texto naturales. En esta ficha el encoder permanece congelado: TysirAI no copia sus pesos, sino que los carga desde su repositorio original en un commit fijado y comprueba su SHA-256.
 
-El protocolo de validación (brain/figshare-fold3@v1) es una validación cruzada de cinco particiones donde cada sonda se entrena sin el fold sobre el que se evalúa. La cabeza reporta una exactitud balanceada de 0,940 (intervalo del 95 %: 0,919-0,958, remuestreando por cortes; el autor advierte de que un tablero que remuestree pacientes completos obtendría un intervalo más ancho), exactitud de 0,939 y F1 macro de 0,934. El encoder se carga desde google/medsiglip-448 en el commit 9cea28a1a1195f665105faa6e8544c112fd960a4 con comprobación de SHA-256. Los datos de entrenamiento del encoder original (MedSigLIP pretrain) se describen como pares médicos imagen-texto desidentificados y pares de imagen natural, sin cifra de tokens publicada.
+Sobre las caracteristicas `enc:features` se ajusta una cabeza de regresion logistica con estandarizacion inline y C = 0,1 (seleccionado entre 1e-05, 1e-04, 1e-03, 1e-02, 0,1, 1 y 10). El hiperparametro se eligio por balanced accuracy sobre el 10 % de las filas (249 filas, agrupadas por paciente, semilla 0), obteniendo 0,9729. La cabeza final se entrenó con 2.492 filas de las particiones fold1, fold2, fold4 y fold5 del dataset `tysirai/Figshare-Brain-Tumor-Cls@v1`. El hardware de entrenamiento fue una GPU NVIDIA L4 con CUDA 13.0, PyTorch 2.14.1+cu130 y Python 3.12.16. La receta completa es `src/tysirai/packs/brain/recipes/medsiglip-448-figshare-v1.yaml`. No se ha publicado el numero de tokens de entrenamiento del pretrain.
 
 ## Capacidades
 
-- Clasificación multiclase de imágenes médicas en tres clases: meningioma, glioma y tumor pituitario.
-- Extracción de características visuales mediante el encoder MedSigLIP-448 congelado (resolución 448).
-- Salidas de la interfaz: `cls:logits` (Tensor B×C), `cls:probs` (B×C, opcional) y `cls:label` (Tensor B int64, opcional).
-- Inferencia por lotes de imágenes (`images` como entrada de tipo imagen, salida por lote B).
-- No hay generación de texto, tool calling, razonamiento multi-paso ni capacidades de agentes.
-- No se documenta soporte multilingüe (es un modelo de visión).
-- No se documenta modo de razonamiento, visión generativa, audio ni otras capacidades especiales.
+- Clasificacion multiclase de imagenes medicas en tres clases de tumor cerebral: meningioma, glioma y tumor pituitario.
+- Inferencia por lotes con salidas tensoriales (B, C) de logits y probabilidades, y etiqueta predicha (Int64).
+- Extraccion de caracteristicas de imagen (`enc:features`) mediante el encoder MedSigLIP-448 congelado.
+- Interfaz "hosted" del framework tysirai con carga por `hf://tysirai/MedSigLIP-448-Figshare-fold3@v1`.
+- Verificacion de integridad de los pesos externos mediante SHA-256 en el commit fijado.
+- No incluye tool calling, agentes, modo de razonamiento (etiquetas think), audio ni vision generativa: es exclusivamente discriminativo.
+- Capacidades multilingues: no aplican ni estan disponibles.
 
 ## Casos de uso
 
-- Clasificación experimental de imágenes de resonancia magnética cerebral: el modelo asigna una etiqueta entre meningioma, glioma y tumor pituitario a cada corte, útil como sonda de referencia en pipelines de investigación de cribado.
-- Banco de pruebas de reproducibilidad: sirve para validar entornos de inferencia que cargan encoders externos con SHA-256 y una cabeza lineal sobre las características extraídas.
-- Estudio de transferencia por sonda lineal: permite comparar el rendimiento de MedSigLIP-448 congelado frente a otros encoders visuales (CLIP, SigLIP) en una tarea médica concreta, manteniendo el mismo protocolo de validación cruzada.
-- Educación y demostración metodológica: ejemplo de cómo adaptar un modelo multimodal de propósito general a una tarea médica sin reentrenar el encoder, mostrando el coste/rendimiento de una cabeza logística.
-- Componente en una cadena de investigación con verificación de licencias: el modelo separa explícitamente la licencia del código (Apache-2.0), la de los pesos (Health AI Developer Foundations) y la de los datos (CC-BY-4.0), útil en flujos de auditoría.
-- Evaluación de la generalización entre pacientes: al especificar la partición fold 3 y el intervalo de confianza, se puede usar para medir la variabilidad de la tarea entre subconjuntos y detectar fuga de datos.
+- Validacion de pipelines de clasificacion de tumores cerebrales en investigacion: sirve como particion de test independiente en una validacion cruzada de cinco pliegues, ya que esta sonda se entrenó sin la fold 3.
+- Prototipado rapido de clasificadores sobre un encoder medico congelado: permite comprobar el valor de MedSigLIP-448 como extractor de caracteristicas antes de invertir en fine-tuning completo.
+- Benchmarking de modelos de imagen medica en tareas multiclase: comparar la balanced accuracy de 0,940 frente a otros backbones sobre exactamente la misma particion.
+- Auditoria de metodologia de validacion: el modelo documenta seleccion de hiperparametros, agrupacion por paciente y semilla, lo que facilita estudiar riesgos de fuga de datos.
+- Base de comparacion en articulos academicos sobre clasificacion de tumores cerebrales: la receta reproducible y los datos publicos permiten replicar el resultado.
+- Docencia y formacion en vision artificial medica: ejemplo didactico de sonda lineal sobre encoder de gran tamano con cabecera scikit-learn en lugar de un decoder neuronal.
+- Nota: el propio autor advierte que es uso de investigacion y no un diagnostico; no debe emplearse en un flujo asistencial real sin validacion clinica independiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor solo reporta métricas de la tarea propia de validación cruzada en el fold 3:
-
-| Metrica (fold 3, no visto) | Valor |
+| Metrica | Valor |
 |---|---|
-| Exactitud balanceada | 0,940 (IC 95 %: 0,919-0,958) |
-| Exactitud | 0,939 |
-| F1 macro | 0,934 |
+| Balanced accuracy (fold 3) | 0,940 (intervalo de confianza del 95 %: 0,919-0,958, remuestreando slices; el autor indica que un remuestreo por pacientes daria un intervalo mas ancho) |
+| Accuracy (fold 3) | 0,939 |
+| Macro F1 (fold 3) | 0,934 |
+| Balanced accuracy (validacion interna, 249 filas) | 0,9729 |
 
-No hay comparación con modelos similares en la información proporcionada.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Tampoco se han encontrado datos comparativos con modelos similares en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifica el tamaño del encoder ni del head en el repositorio; el repo ocupa 0,0 GB porque los pesos externos se cargan al ejecutar).
-- GPU recomendadas: no disponible.
-- Si cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: librería `tysirai` (`tysirai.load("hf://tysirai/MedSigLIP-448-Figshare-fold3@v1")`), que carga el encoder MedSigLIP-448 desde su repositorio original en el commit fijado. No se documentan integraciones con vLLM, llama.cpp, Ollama, TGI ni scripts de despliegue.
+- VRAM estimada: no disponible. El tamano real del encoder MedSigLIP-448 no se declara en la ficha; el autor indica explicitamente que no debe inferirse del recuento de parametros del repo.
+- GPU recomendadas: el entrenamiento de la cabeza se realizo en una NVIDIA L4; para el backbone conviene una GPU con al menos la capacidad de una L4 o una A100/H100 si se necesita mayor throughput durante extraccion de caracteristicas.
+- Cabeza lineal: el modelo almacena solo la cabeza de regresion logistica, que ocupa pocos kilobytes; el consumo real proviene del encoder externo.
+- Despliegue: la ruta soportada es el framework tysirai (`tysirai.load("hf://tysirai/MedSigLIP-448-Figshare-fold3@v1")`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo autoregresivo.
 - Latencia y throughput: no disponibles.
+- Cuantizacion: no disponible; el encoder se carga a precision completa desde google/medsiglip-448.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Rendimiento (tarea) | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/MedSigLIP-448-Figshare-fold3 | Encoder MedSigLIP-448 congelado + cabeza logística | no aplica (clasificación) | 0,940 exactitud balanceada (fold 3) | Health AI Developer Foundations terms of use / Apache-2.0 código | Hugging Face |
-| google/medsiglip-448 | Encoder visual multimodal base | no disponible | no disponible | Health AI Developer Foundations terms of use | Hugging Face |
-| tysirai/MedSigLIP-448-Figshare (fold 1) | Igual, sonda del fold 1 | no aplica | no disponible en la información | Igual | Hugging Face |
+| tysirai/MedSigLIP-448-Figshare-fold3 | Sonda lineal sobre MedSigLIP-448 | No disponible | Balanced accuracy 0,940 en fold 3 | Health AI Developer Foundations terms of use + Apache-2.0 (codigo) | Hugging Face (185 descargas) |
+| tysirai/MedSigLIP-448-Figshare (fold 1) | Sonda lineal equivalente, otra particion | No disponible | No disponible | Igual que fold 3 | Hugging Face |
+| google/medsiglip-448 | Encoder vision-lenguaje base | No disponible | No publicado para esta tarea concreta | Health AI Developer Foundations terms of use | Hugging Face |
+| Otros clasificadores de tumores cerebrales sobre Figshare | No disponible en la informacion | No disponible | No disponible | Varian segun autor | No disponible |
 
-No se han identificado otros modelos comparables en la información disponible.
+La unica comparativa documentada en la informacion disponible es con la version fold 1 del mismo autor; el resto de alternativas no dispone de datos publicados en el material consultado.
 
 ## Limitaciones y advertencias
 
-- Solo para investigación; el autor indica explícitamente "not for diagnosis". No debe usarse en diagnóstico clínico ni en decisiones de tratamiento.
-- Validación cruzada específica del fold 3: el modelo se entrenó con los folds 1, 2, 4 y 5, por lo que no debe evaluarse sobre esos folds (hubo fuga de datos). La versión de fold 1 es un artefacto distinto (tysirai/MedSigLIP-448-Figshare).
-- El encoder se carga desde google/medsiglip-448 con verificación SHA-256; si el acceso al repositorio original falla o el commit no está disponible, la inferencia no puede completarse.
-- Los intervalos de confianza reportados remuestrean cortes, no pacientes; el propio autor advierte de que el intervalo real (remuestreando pacientes completos) es más ancho.
-- Clases limitadas a tres tipos de tumor cerebral del conjunto Figshare; no se ha evaluado en otras patologías, modalidades de imagen ni poblaciones.
-- La licencia de los pesos (Health AI Developer Foundations terms of use) impone restricciones de uso que deben revisarse antes de cualquier aplicación comercial o clínica.
-- No se publica información sobre sesgos, composición demográfica de los pacientes ni sobre el corpora de entrenamiento del encoder.
-- Riesgo de alucinación reconsiderado: al ser un clasificador, el riesgo se traslada a falsos positivos y falsos negativos en las tres clases; no hay umbral de confianza documentado para producción.
-- Tamaño del repositorio 0,0 GB: el artefacto no contiene los pesos del encoder, solo la cabeza lineal; cualquier uso debe contemplar la descarga del encoder externo.
+- Uso de investigacion exclusivamente: la propia ficha del autor advierte "research use only; not for diagnosis". No apto para aplicaciones clinicas sin validacion regulatoria.
+- Particion especifica: este modelo se entrenó sin la fold 3 y con las folds 1, 2, 4 y 5. No debe evaluarse en una fold distinta, porque estaria contaminado por datos de entrenamiento.
+- Riesgo de sobreajuste al dominio: el encoder esta congelado y la cabeza es lineal; cualquier cambio en la modalidad de imagen, resolucion o distribucion puede degradar el rendimiento.
+- Intervalo de confianza optimista: el intervalo de 0,919-0,958 se obtiene remuestreando slices, no pacientes; el autor advierte que un remuestreo por pacientes daria un intervalo mas ancho.
+- Datos de pretrain no publicados: la composicion exacta del corpus de entrenamiento de MedSigLIP no esta disponible, lo que limita el analisis de sesgos.
+- Sesgos no evaluados: no se han publicado estudios de sesgo por grupo demografico, hospital o tipo de equipo de imagen.
+- Licencia restrictiva en pesos: Health AI Developer Foundations terms of use impone condiciones de uso comercial que deben revisarse antes de cualquier despliegue empresarial.
+- Dependencia externa: los pesos del encoder no se alojan en el repositorio; la inferencia requiere acceso al commit fijado de google/medsiglip-448, lo que introduce un punto de fallo externo.
+- Tamano del modelo no verificado: el recuento de parametros del repo es sin verificar, por lo que no debe usarse para dimensionar hardware.
+- Las salidas `cls:probs` y `cls:label` son opcionales en la interfaz; los consumidores deben gestionar su ausencia.
+- Fidelidad numerica acotada: tolerancias declaradas de atol 0,001 para logits, 0,0001 para probabilidades y 0 exactas para etiquetas en el conjunto `fidelity`.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/tysirai/MedSigLIP-448-Figshare-fold3
+- Hugging Face: https://huggingface.co/tysirai/MedSigLIP-448-Figshare-fold3
 - Encoder original: https://huggingface.co/google/medsiglip-448
-- Código original de MedSigLIP: https://huggingface.co/google/medsiglip-448
-- Paper: Sellergren et al., "MedGemma Technical Report", arXiv:2507.05201, 2025: https://arxiv.org/abs/2507.05201
-- Conjunto Figshare Brain Tumor (referencia de datos): https://huggingface.co/datasets/tysirai/Figshare-Brain-Tumor-Cls
+- Paper: Sellergren et al., "MedGemma Technical Report", arXiv:2507.05201 (2025): https://arxiv.org/abs/2507.05201
+- Receta de entrenamiento: https://github.com/tysirai/tysirai/blob/20add00e96d2bb6aa59a0245eaa68650f29c4f85/src/tysirai/packs/brain/recipes/medsiglip-448-figshare-v1.yaml
+- Ejemplos y muestras: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Imagen de ejemplo: https://github.com/tysirai/examples/blob/samples-v1/samples/brain/meningioma.jpg
+- Dataset: tysirai/Figshare-Brain-Tumor-Cls@v1
+- Commit del encoder: 9cea28a1a1195f665105faa6e8544c112fd960a4

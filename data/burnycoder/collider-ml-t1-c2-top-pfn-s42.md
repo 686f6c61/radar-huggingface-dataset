@@ -2,124 +2,113 @@
 
 ## Resumen
 
-C2 (prior, adapted here) · Local PFN es una implementación local de una Particle Flow Network (PFN) para etiquetado de jets (*jet tagging*) en física de colisiones de alta energía, publicada por Libor "Burny" Burian (Hypercurious Lab) bajo el identificador `BurnyCoder/collider-ml-t1-c2-top-pfn-s42`. El modelo clasifica jets como QCD (clase 0) o top hadrónico (clase 1) a partir de las cuatro-momentos de hasta 128 partículas constituyentes por jet, usando el conjunto de referencia Top Tagging Reference Dataset.
+C2 (prior, adapted here) es un modelo de clasificación de jets de colisiones de alta energía desarrollado por Libor "Burny" Burian (Hypercurious Lab) como línea base dentro de un estudio de simulación de aprendizaje automático para física de partículas. Adapta la Particle Flow Network (PFN) de Komiske, Metodiev y Thaler para la tarea de jet tagging sobre el Top Tagging Reference Dataset (Zenodo), distinguiendo jets de QCD (clase 0) de jets de top hadrónico (clase 1) a partir de hasta 128 constituyentes por jet.
 
-El modelo es un *baseline* de un estudio de simulación: una PFN adaptada de Komiske, Metodiev y Thaler (arXiv:1810.05165) con 57.130 parámetros entrenables, entrenada en FP32 con entropía cruzada y semilla 42 durante 30.000 pasos (695,44 s de tiempo de entrenamiento). Alcanzó un AUC de 0,970768 en el conjunto completo de validación y un AUC de 0,971725 en el test completo.
-
-Es relevante como referencia reproducible y de bajo coste computacional para comparar arquitecturas más complejas (como L-GATr-slim de Petitjean et al., arXiv:2512.17011) en tareas de *jet tagging*. El propio autor advierte que los resultados son exploratorios, que la implementación no reproduce exactamente la PFN publicada y que no se ha confirmado sensibilidad a detectores reales ni generalización a otras semillas.
+La arquitectura sigue el esquema de red por partícula, suma enmascarada y red a nivel de jet, con anchuras por partícula [100, 100, 128] y lectura [100, 100, 100], totalizando 57.130 parámetros entrenables. Se entrenó en FP32 con entropía cruzada, AdamW a 0,001 con decay 0,0001, semilla 42, warmup lineal de 1.000 pasos y planificación coseno hasta 30.000 pasos, alcanzando un AUC de 0,970768 en validación completa. Es relevante como referencia reproducible y de bajo coste computacional (0,193 h de entrenamiento, pico de memoria de 0,099 GiB) para comparar frente a modelos más complejos como L-GATr-slim o variantes propias del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Particle Flow Network (PFN): red por partícula, suma enmascarada (*masked sum*) y red a nivel de jet sobre features del detector |
-| Parametros totales | 57.130 (57.130 entrenables) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; entrada de hasta 128 partículas por jet |
-| Tipos de cuantizacion | No disponible (entrenamiento e inferencia en FP32) |
-| Idiomas soportados | No aplica (modelo de clasificación numérica, no lingüístico) |
+| Arquitectura | Particle Flow Network (red por partícula con suma enmascarada + red a nivel de jet) |
+| Parámetros totales | 57.130 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (máximo 128 partículas por jet) |
+| Tipos de cuantizacion | No disponible (pesos FP32) |
+| Idiomas soportados | No disponible (modelo numérico, no de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | No disponible (repo de 0,0 GB; pesos en PyTorch/FP32 según la model card) |
+| Formato de pesos | PyTorch (estado guardado); tamaño del repo 0,0 GB según Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una Particle Flow Network (PFN) adaptada del trabajo de Komiske, Metodiev y Thaler (arXiv:1810.05165). Consta de una red por partícula con anchuras [100, 100, 128], una suma enmascarada que agrega las representaciones de las partículas constituyentes y una red de lectura (*readout*) a nivel de jet con anchuras [100, 100, 100]. La entrada deriva de los cuatro-momentos de los constituyentes, con un máximo de 128 partículas por jet. La tarea es clasificación binaria: QCD = 0, top hadrónico = 1.
+El modelo adapta la Particle Flow Network de Komiske, Metodiev y Thaler (arXiv:1810.05165), un esquema con invariancia de orden para conjuntos de partículas: cada constituyente pasa por una red per-particle de anchuras [100, 100, 128], sus representaciones se combinan mediante una suma con máscara y el resultado se procesa en una red de lectura de anchuras [100, 100, 100] para emitir una puntuación a nivel de jet. Los inputs derivan de los cuadrimomentos de los constituyentes del Top Tagging Reference Dataset, con un máximo de 128 partículas por jet.
 
-El entrenamiento usó entropía cruzada en FP32, semilla 42, optimizador AdamW con tasa 0,001 y decaimiento 0,0001, microbatch de 256 × 1 lotes acumulados, *warmup* lineal durante 1.000 actualizaciones y planificación coseno prevista para 30.000 pasos. La validación se realizó cada 3.000 pasos sobre los primeros 102.400 jets de validación, seleccionando el checkpoint de mayor AUC registrado (paso 30.000). El tiempo de entrenamiento registrado fue de 695,44 s y el pico de asignación de memoria PyTorch fue de 0,099 GiB.
+El entrenamiento se realizó con entropía cruzada en FP32, semilla 42, AdamW con tasa 0,001 y decay 0,0001, microbatch 256 × 1 lotes acumulados, warmup lineal sobre 1.000 actualizaciones y planificación coseno prevista para 30.000 pasos. La validación se ejecutó cada 3.000 pasos sobre los primeros 102.400 jets de validación y se seleccionó el paso 30.000 (último guardado). Tiempo de entrenamiento registrado: 695,44 s; pico de asignación PyTorch: 0,099 GiB. No se emplearon RLHF ni DPO (no aplica a un clasificador supervisado).
 
 ## Capacidades
 
-- Clasificación binaria de jets de colisiones: QCD frente a top hadrónico.
-- Procesamiento de conjuntos de partículas de tamaño variable (hasta 128 constituyentes por jet) mediante suma enmascarada.
-- Inferencia rápida y de bajo coste computacional (entrenamiento completo en 695,44 s, pico de 0,099 GiB).
-- Uso de features derivadas de los cuatro-momentos de los constituyentes.
-- Capacidad de servir como *baseline* reproducible para comparaciones de arquitecturas en *jet tagging*.
-- No dispone de generación de texto, razonamiento, código, visión, tool calling, capacidades multilingües ni modo *thinking*.
+- Clasificación binaria de jets: QCD (0) frente a top hadrónico (1).
+- Procesamiento de conjuntos de hasta 128 partículas por jet con invariancia de orden.
+- Operación sobre características derivadas de cuadrimomentos de los constituyentes.
+- Inferencia de muy bajo coste computacional (modelo de 57.130 parámetros, FP32).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- **Etiquetado de jets en pipelines de análisis de física de partículas**: el modelo clasifica cada jet como QCD o top hadrónico a partir de hasta 128 constituyentes, integrándose en flujos de selección de eventos con un coste computacional mínimo (57.130 parámetros).
-- **Referencia de comparación para nuevas arquitecturas**: sirve como *baseline* estable (AUC 0,971725 en test completo) frente al que medir mejoras de modelos como L-GATr-slim o variantes con acoplamiento escalar-vectorial.
-- **Prototipado rápido en investigación**: con entrenamiento en menos de 12 minutos (695,44 s) y 0,099 GiB de pico de memoria, permite iterar sobre representaciones de entrada y *splits* de datos en entornos de recursos limitados.
-- **Validación de protocolos de evaluación**: el estudio documenta solapamientos entre *splits* (4.727 de 404.000 jets de test coinciden con entradas de entrenamiento) y controles con etiquetas barajadas, por lo que el modelo y sus scripts son útiles para auditar metodologías de evaluación en *jet tagging*.
-- **Análisis de calibración de probabilidades**: el modelo reporta métricas de calibración (ECE 0,001463 en test completo, ECE(T) 0,001336), relevantes para estudios que requieran probabilidades bien calibradas en clasificación de jets.
-- **Educación y reproducción de resultados**: la documentación enlaza recetas de entrenamiento, registros de procedencia y comparaciones emparejadas, lo que facilita reproducir el experimento en un entorno académico o de aprendizaje.
+- Investigación en física experimental: servir como línea base reproducible (semilla fija, pesos y registros públicos) para comparar arquitecturas de jet tagging en estudios de ablación.
+- Docencia y reproducibilidad: ejemplo didáctico de PFN con 57.130 parámetros que se entrena en menos de 700 s y 0,1 GiB de pico de memoria, adecuado para demostrar invariancia de orden en conjuntos de partículas.
+- Pipeline de selección de eventos en prototipos: el modelo puede ejecutarse en CPU o GPU consumer para filtrar jets de top en análisis de bajo presupuesto computacional, dada su latencia mínima y su tamaño de 0,0 GB.
+- Control de calidad de datasets: emplear sus métricas (AUC 0,970768 en validación completa) como referencia para detectar fugas de datos entre particiones, tal como documenta el propio autor con la superposición train/test.
+- Estudio de calibración probabilística: sus valores de ECE y ECE(T) (0,001463 y 0,001336 en test) permiten comparar técnicas de calibración frente a modelos de mayor capacidad.
+- Integración en marcos de entrenamiento PyTorch personalizados: los pesos en formato nativo permiten reutilizar el backbone como extractor inicial en tareas relacionadas de clasificación de jets.
 
 ## Benchmarks y rendimiento
 
-Resultados en el test completo de Top Tagging Reference Dataset (404.000 jets), según la model card:
+Resultados comparativos en el conjunto de test completo de Top Tagging. Negrita indica el mejor valor observado; las diferencias restan el modelo de la derecha al de la izquierda (pp = puntos porcentuales).
 
-| Metrica | C2 (este modelo) | M2v3 (referencia del autor) | Diferencia (M2v3 − C2) | Rango emparejado 95% |
-|---|---:|---:|---:|---:|
-| Accuracy ↑ | 91,698% | 94,295% | +2,597 pp | [+2,526; +2,672] pp |
-| AUC ↑ | 0,971725 | 0,987298 | +0,015573 | [+0,015255; +0,015904] |
-| NLL ↓ | 0,204104 | 0,142859 | −0,061244 | [−0,062341; −0,060123] |
-| NLL(T) ↓ | 0,204073 | 0,141886 | −0,062187 | [−0,063213; −0,061135] |
-| R50 ↑ | 94,80 | 573,62 | +478,82 | [+421,60; +543,73] |
-| R30 ↑ | 302,72 | 2347,84 | +2045,12 | [+1640,82; +2671,96] |
-| Brier ↓ | 0,061356 | 0,042175 | −0,019180 | [−0,019527; −0,018816] |
-| ECE ↓ | 0,001463 | 0,007588 | +0,006125 | [+0,005205; +0,006512] |
-| ECE(T) ↓ | 0,001336 | 0,001435 | +0,000099 | [−0,000828; +0,000887] |
-| Tiempo de entrenamiento ↓ | 0,193 h | 6,573 h | +6,380 h | — |
+| Métrica | M2v3 (del autor) | C2 (este modelo) | Izquierda − derecha | Rango emparejado 95% | Favorece a |
+|---|---:|---:|---:|---:|---:|
+| Accuracy ↑ | **94,295 %** | 91,698 % | +2,597 pp | [+2,526, +2,672] pp | M2v3 |
+| AUC ↑ | **0,987298** | 0,971725 | +0,015573 | [+0,015255, +0,015904] | M2v3 |
+| NLL ↓ | **0,142859** | 0,204104 | −0,061244 | [−0,062341, −0,060123] | M2v3 |
+| NLL(T) ↓ | **0,141886** | 0,204073 | −0,062187 | [−0,063213, −0,061135] | M2v3 |
+| R50 ↑ | **573,62** | 94,80 | +478,82 | [+421,60, +543,73] | M2v3 |
+| R30 ↑ | **2347,84** | 302,72 | +2045,12 | [+1640,82, +2671,96] | M2v3 |
+| Brier ↓ | **0,042175** | 0,061356 | −0,019180 | [−0,019527, −0,018816] | M2v3 |
+| ECE ↓ | 0,007588 | **0,001463** | +0,006125 | [+0,005205, +0,006512] | Descriptivo |
+| ECE(T) ↓ | 0,001435 | **0,001336** | +0,000099 | [−0,000828, +0,000887] | Descriptivo |
+| Tiempo de entrenamiento ↓ | 6,573 h | **0,193 h** | +6,380 h | — | Descriptivo |
 
-AUC en validación completa: 0,970768 (checkpoint seleccionado en el paso 30.000).
-
-Evaluación con filtrado de duplicados en test:
-
-| Metrica | Full | Exclude train | Filtered |
-|---|---:|---:|---:|
-| Jets evaluados | 404.000 | no disponible en el extracto | 396.909 |
-| Accura... (truncado en la model card) | no disponible | no disponible | no disponible |
-
-Los intervalos de confianza al 95% de la tabla de filtrado no están disponibles en el extracto proporcionado.
+La model card menciona también una evaluación filtrada por superposición con entrenamiento (396.909 jets de 404.000 tras excluir coincidencias), pero los valores numéricos de esa tabla no aparecen completos en la información disponible. El autor indica que C2 obtiene menor accuracy y AUC y mayor log loss que B1 (prior) y B2 (prior, widened here); no se dispone de las cifras desglosadas de esas comparaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy reducida; el pico de asignación registrado durante el entrenamiento fue de 0,099 GiB en PyTorch, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con soporte PyTorch (RTX 4090, A100, H100); el modelo no requiere GPU de gama alta. También es viable en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer actual e incluso en hardware de gama baja.
-- Opciones de despliegue: PyTorch nativo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles. El único dato temporal es el tiempo de entrenamiento (695,44 s, 0,193 h) y el tiempo de entrenamiento del modelo de referencia M2v3 (6,573 h).
+- VRAM estimada para inferencia: inferior a 1 MB en FP32 (57.130 parámetros × 4 bytes ≈ 0,23 MB), según el tamaño del modelo.
+- Pico de memoria registrado durante entrenamiento: 0,099 GiB asignados por PyTorch.
+- GPU recomendadas: cualquiera con soporte PyTorch; resulta trivial en CPU. No se requiere A100, H100 ni RTX 4090.
+- Cabe en cualquier GPU consumer (y en CPU) por su tamaño reducido.
+- Opciones de despliegue: PyTorch nativo (formato del repositorio). No se documentan conversiones a vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un clasificador no generativo.
+- Latencia y throughput: no disponibles de forma explícita; el autor registra 695,44 s de entrenamiento completo y 0,193 h de tiempo de entrenamiento en la comparativa, sin cifras de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | AUC (test completo) | Accuracy (test completo) | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| C2 (prior, adapted here) · Local PFN | 57.130 | Jet tagging QCD vs top | 0,971725 | 91,698% | MIT | Hugging Face (BurnyCoder/collider-ml-t1-c2-top-pfn-s42) |
-| M2v3 (ours) | no disponible | Jet tagging QCD vs top | 0,987298 | 94,295% | no disponible | Referencia del mismo estudio (Hypercurious Lab) |
-| B1 (prior) | no disponible | Jet tagging QCD vs top | inferior a C2 según la model card | inferior a C2 según la model card | no disponible | Referencia del mismo estudio |
-| B2 (prior, widened here) | no disponible | Jet tagging QCD vs top | inferior a C2 según la model card | inferior a C2 según la model card | no disponible | Referencia del mismo estudio |
-| L-GATr-slim (Petitjean et al., arXiv:2512.17011) | no disponible | Jet tagging QCD vs top | no disponible en la información proporcionada | no disponible en la información proporcionada | no disponible | Paper citado |
+| Modelo | Tipo | Parámetros | Contexto / entrada | Rendimiento en test | Licencia |
+|---|---|---|---|---|---|
+| C2 (este modelo, PFN adaptada) | PFN local (adaptación) | 57.130 | Hasta 128 partículas por jet | Accuracy 91,698 %; AUC 0,971725; NLL 0,204104 | MIT |
+| M2v3 (del mismo autor) | Modelo extendido con acoplamiento escalar–vector y sesgo de pares en reposo | No disponible | Hasta 128 partículas por jet | Accuracy 94,295 %; AUC 0,987298; NLL 0,142859 | No disponible |
+| L-GATr-slim (Petitjean et al., arXiv:2512.17011) | Modelo de atención gauge | No disponible | No disponible | No disponible en la información proporcionada | No disponible |
+| B1 / B2 (prior, del mismo autor) | Backbone previo y versión ensanchada | No disponible | Hasta 128 partículas por jet | C2 obtiene menor accuracy y AUC y mayor log loss que B1 y B2 (cifras no desglosadas) | No disponible |
 
-Según la model card, C2 obtiene menor accuracy y AUC y mayor *log loss* que B1 (prior) y B2 (prior, widened here); los valores numéricos concretos de B1 y B2 no están disponibles en el extracto.
+La comparativa directa con L-GATr-slim no incluye valores numéricos en la información disponible; el autor únicamente cita el trabajo como referencia y aclara que su implementación no es una reproducción exacta del PFN original.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que la implementación local no es una reproducción exacta de la PFN publicada ni una cota inferior de rendimiento; difieren el tamaño de arquitectura, la representación de datos, el optimizador y el presupuesto de actualizaciones.
-- Los resultados son exploratorios y corresponden a un único checkpoint seleccionado; no se ha confirmado ningún efecto arquitectónico, sensibilidad a detectores reales ni generalización a otras semillas de entrenamiento.
-- El estudio original encontró entradas repetidas entre *splits* de Top y falló un control con etiquetas barajadas; 4.727 de 404.000 jets de test coinciden con entradas de entrenamiento (coincidencia con momentos no ordenados redondeados a 0,0001 GeV).
-- El filtrado de duplicados no puede revertir el entrenamiento original ni la selección del checkpoint.
-- El modelo tiene menor accuracy y AUC y mayor *log loss* que B1 y B2; no es el mejor resultado del estudio.
-- La model card está truncada en la sección de resultados de test filtrado, por lo que faltan métricas clave con conjuntos filtrados.
-- No hay datos sobre sesgos, alucinación (no aplica, es un clasificador numérico), idiomas soportados ni cuantizaciones.
-- La licencia MIT permite uso comercial sin restricciones conocidas, pero la validez científica para producción en análisis de física real no está demostrada.
-- El repositorio tiene 0,0 GB, por lo que no se garantiza la disponibilidad inmediata de los pesos; solo hay constancia de la model card.
+- Rendimiento inferior a las alternativas del propio autor: menor accuracy y AUC y mayor log loss que B1 y B2, así como frente a M2v3, con diferencias que en M2v3 son estadísticamente significativas según los rangos emparejados.
+- No es una reproducción exacta del PFN publicado ni una cota inferior: arquitectura, representación de datos, optimizador y presupuesto de actualizaciones difieren del trabajo original.
+- Los resultados proceden de un único checkpoint seleccionado y de un único estudio exploratorio; el autor declara explícitamente que no se deduce ningún efecto arquitectónico confirmado ni sensibilidad a detectores reales, ni generalización a otras semillas de entrenamiento.
+- Superposición de datos: de 404.000 jets de test, 4.727 coinciden con inputs de entrenamiento; el filtrado adicional deja 396.909 jets. El filtrado no puede revertir el entrenamiento ni la selección del checkpoint realizados originalmente.
+- El estudio original encontró inputs repetidos entre particiones de Top y falló un control de etiquetas barajadas, lo que afecta a la validez de los resultados absolutos.
+- Solo entrenado y evaluado en el Top Tagging Reference Dataset con 128 partículas por jet; aplicabilidad a otros conjuntos o detectores no está demostrada.
+- No hay datos sobre sesgos, idiomas ni alucinaciones porque el modelo no es de lenguaje; su salida es una puntuación binaria.
+- Licencia MIT: permite uso comercial y modificación siempre que se conserve el aviso de copyright y permiso, sin garantía.
+- En la model card se indica que C2 tiene mayor tiempo de entrenamiento (0,193 h) que M2v3 (6,573 h), aunque el autor señala que M2v2 y M2v3 reiniciaron a mitad de pasada y que B1 y B2 corrieron de forma continua, por lo que presupuestos iguales no implican la misma distribución de visitas a filas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BurnyCoder/collider-ml-t1-c2-top-pfn-s42
-- Colección del proyecto: https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb
-- Repositorio GitHub (Track 1): https://github.com/BurnyCoder/collider-physics-machine-learning
+- Repositorio del proyecto (Track 1): https://github.com/BurnyCoder/collider-physics-machine-learning
 - Paper del estudio: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/paper.pdf
+- Colección del proyecto en Hugging Face: https://huggingface.co/collections/BurnyCoder/collider-physics-ml-hillclimbing-6b25bf1f4b1e9e2b626037fb
 - Resultados interactivos: https://burnycoder.github.io/collider-physics-machine-learning/
-- Dataset de referencia (Zenodo): https://zenodo.org/records/2603256
-- Definiciones de entradas y splits: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/datasets.md
+- Top Tagging Reference Dataset: https://zenodo.org/records/2603256
+- Definiciones de entradas y particiones: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/datasets.md
 - Detalles de arquitectura: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/docs/architecture.md
-- Registro de la ejecución: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_c2_top_pfn_s42.json
-- Logs de entrenamiento y checkpoints: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/_provenance.json
+- Registro de entrenamiento: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/t1_c2_top_pfn_s42.json
+- Logs y checkpoint identifiers: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/results/_provenance.json
 - Revisión independiente: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/independent-review.md
-- Registros de entrenamiento: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/training-records.md
+- Registros de entrenamiento (revisión): https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/training-records.md
 - Comparaciones emparejadas: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/direct-comparisons.md
-- Exclusiones estrictas por solapamiento: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/top-source-overlap.md
-- Paper de L-GATr-slim: https://arxiv.org/abs/2512.17011
-- Paper de Particle Flow Networks: https://arxiv.org/abs/1810.05165
+- Exclusión estricta por solapamiento: https://github.com/BurnyCoder/collider-physics-machine-learning/blob/main/reports/reviews/top-source-overlap.md
+- Paper L-GATr (Petitjean et al.): https://arxiv.org/abs/2512.17011
+- Paper Particle Flow Network (Komiske, Metodiev y Thaler): https://arxiv.org/abs/1810.05165

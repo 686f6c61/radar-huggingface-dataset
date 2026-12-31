@@ -2,104 +2,112 @@
 
 ## Resumen
 
-GLM-5.4-EXL3-3.0bpw es una version cuantizada a 3,0 bits por peso (EXL3) de GLM-5.4, el modelo de lenguajes de Z.ai construido sobre la arquitectura Loop Transformer. La cuantizacion la publica Xylolabs y esta preparada para ejecutarse con ExLlamaV3 y TabbyAPI, que exponen un servidor compatible con la API de OpenAI en el puerto 5000. El modelo es solo de texto: no incluye vision ni MTP (multi-token prediction).
+GLM-5.4-EXL3-3.0bpw es una cuantización de solo texto en formato EXL3 a 3,0 bits por peso (bpw) del modelo GLM-5.4-BF16 de Z.ai, publicada por Xylolabs. El modelo base es el primer modelo insignia de Z.ai construido sobre la arquitectura Loop Transformer, con 144.173.038.594 parámetros totales según los metadatos del Hub, y está orientado a generación de texto, razonamiento y tareas de programación agéntica.
 
-La version completa de GLM-5.4 declara alcanzar niveles de inteligencia comparables a modelos de 2T-3T de parametros, y este archivo reduce su huella a 288,4 GB. Con 3,0 bpw consigue una divergencia KL frente al BF16 de 0,0327 (respuestas tipo A) y un 95,6 % de coincidencia top-1, mejora que Xylolabs cuantifica en un 38-59 % menos de KL frente a un archivo alternativo de 3,05 bpw de 0xSero.
+La cuantización reduce el peso del modelo a 288,4 GB (frente a los cientos de gigabytes del BF16 original) con una divergencia KL frente a BF16 de 0,0327 en respuestas A y 0,0654 en WikiText-2, según las mediciones del autor en GPUs NVIDIA H200. Según la model card, esta divergencia es entre un 38 y un 59 % inferior a la de otro archivo público de 3,05 bpw (294,8 GB) en los cuatro textos de prueba.
 
-## Especificaciones tecnicas
+Es relevante ahora porque permite ejecutar un modelo de la clase de 144 mil millones de parámetros en tres GPUs H200 (306 GB de memoria, 18 tokens por segundo) mediante ExLlamaV3 y TabbyAPI, con una API compatible con OpenAI. La model card advierte de que la versión liberada de ExLlamaV3 todavía no puede cargar GLM-5.4 y que es necesaria una rama específica del autor.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Loop Transformer (glm_loop), por capas | MoE | Mixture of Experts (segun el tag `moe`) |
-| Parametros totales | 144.173.038.594 segun los metadatos del Hub (el repo base se describe como comparable a 2T-3T en inteligencia) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la informacion proporcionada; la guia de arranque usa `--max-seq-len 32768` y `--cache-size 32768` |
-| Tipos de cuantizacion | EXL3 a 3,0 bits por peso (con cuantizaciones GGUF IQ3_S/IQ2_S alternativas publicadas por el mismo autor en otro repo) |
-| Idiomas soportados | ingles (en) y chino (zh) |
-| Licencia | GLM-5.4 License (licencia "other"), con NOTICE separado |
-| Formato de pesos | safetensors (EXL3), libreria exllamav3 |
+| Arquitectura | Loop Transformer (arquitectura con bucles; el modelo base se describe como GLM de tipo MoE con etiqueta `looped-model`) |
+| Parámetros totales | 144.173.038.594 (metadatos del Hub) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible como máximo oficial; el quickstart arranca TabbyAPI con `--max-seq-len 32768` y `--cache-size 32768` |
+| Tipos de cuantización | EXL3 a 3,0 bpw (3 bits por peso); el repositorio incluye además variantes del autor a 2,25 bpw en EXL3 y cuantizaciones GGUF IQ2_S e IQ3_S del mismo modelo base |
+| Idiomas soportados | inglés y chino (`en`, `zh`) |
+| Licencia | `other`, con nombre de licencia `glm-5.4` (GLM-5.4 License, igual que el original) |
+| Formato de pesos | safetensors en formato EXL3, para la librería `exllamav3` (no compatible con el ExLlamaV3 estándar) |
 
 ## Arquitectura y entrenamiento
 
-GLM-5.4 es el primer modelo insignia de Z.ai basado en la arquitectura Loop Transformer, que ejecuta de forma iterativa un mismo bloque de capas (un modelo "looped"). Los tags del modelo indican tambien una configuracion MoE. No hay datos publicados en la informacion disponible sobre numero de tokens de entrenamiento, composicion del dataset, fases de RLHF/DPO ni sobre el detalle interno de la arquitectura Loop.
+El modelo base GLM-5.4 se presenta en su model card como el primer modelo insignia de Z.ai construido sobre la arquitectura Loop Transformer, con niveles de inteligencia comparables, según Z.ai, a modelos de 2 a 3 billones de parámetros. Los metadatos y etiquetas del repositorio lo clasifican como `glm_loop`, `moe` y `looped-model`, por lo que combina una estructura de mezcla de expertos con iteración en bucle sobre capas. No se ha publicado en la información disponible el número de parámetros activos, el número de expertos ni el detalle de los bucles.
 
-La cuantizacion de Xylolabs aplica el cuantizador EXL3 (exllamav3) sobre GLM-5.4-BF16 a 3,0 bpw, con un tamano final de 288,4 GB. El autor documenta una comparativa de divergencia KL frente a BF16 medida en H200: 0,0327 y 0,0313 en dos conjuntos de respuestas, 0,0654 en WikiText-2 y 0,0560 en held-out, con un 95,6 % de coincidencia top-1. El 2026-12-26 se reemplazaron todos los pesos del repo (mismo tamano) con una mejora de KL de entre el 23 % y el 51 % en respuestas, WikiText-2 y held-out.
+La model card del modelo base menciona un informe técnico titulado "GLM-5: from Vibe Coding to Agentic Engineering" (arXiv:2602.15763) y un blog de Z.ai, pero no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron RLHF o DPO. Sí se indica que GLM-5.4 marca el inicio de la "Generalized Coding", con el código como base para resolver un rango más amplio de tareas, y que soporta un modo de razonamiento configurable mediante `reasoning_effort` (valor `low` para respuestas de pensamiento más cortas). La cuantización EXL3 3.0bpw de Xylolabs reemplazó todos sus pesos el 26 de diciembre de 2026, con una reducción de KL de entre el 23 y el 51 % en respuestas, WikiText-2 y conjunto retenido.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento, tal como indica el tag `reasoning`.
-- Modo de razonamiento ajustable: la peticion admite `"chat_template_kwargs": {"reasoning_effort": "low"}` para reducir el pensamiento de forma controlada.
-- Soporte de codigo y "Generalized Coding", que la model card de GLM-5.4 define como el fundamento para resolver tareas mas amplias.
-- Capacidades de agentes y razonamiento multi-paso, segun la descripcion de la model card del modelo base.
-- Bilinguismo ingles y chino (en, zh).
-- No incluye vision ni MTP (multi-token prediction): es una variante solo de texto.
-- La card menciona etiquetas think, aunque no detalla su formato de uso.
+- Generación de texto conversacional y de razonamiento en inglés y chino.
+- Modo de razonamiento con esfuerzo configurable (`reasoning_effort: low` para pensamiento más breve), según el quickstart de la model card.
+- Orientación a programación y a "Generalized Coding" como fundamento de tareas más amplias, según la model card del modelo base.
+- Servicio mediante API compatible con OpenAI en el puerto 5000 de TabbyAPI, con clave de API impresa al arrancar.
+- Compatibilidad con agentes de programación: la model card incluye una instrucción para que un agente de código despliegue el modelo.
+- Inferencia en ExLlamaV3 con caché de contexto configurable (32 768 tokens en el ejemplo de arranque).
+- No se documentan en la información disponible capacidades de visión, audio, tool calling explícito ni razonamiento multi-paso con herramientas.
 
 ## Casos de uso
 
-- Servidor LLM local compatible con OpenAI: la combinacion TabbyAPI + ExLlamaV3 expone una API OpenAI-compatible en el puerto 5000, lo que permite sustituir la API de un proveedor por este modelo en pipelines existentes.
-- Asistentes de programacion para agentes: la model card incluye un prompt de "quickstart with agents" para lanzar el codigo de ejemplo, orientado a tareas de codigo reproducibles.
-- Razonamiento extendido con coste controlable: el parametro `reasoning_effort` reduce el pensamiento en tareas simples, lo que sirve para equilibrar calidad y latencia.
-- Evaluacion de cuantizaciones en produccion: la tabla de KP de divergencia frente a BF16 permite medir el impacto real de 3,0 bpw en token predict accuracy antes de adoptar el modelo en un servicio.
-- Investigacion sobre arquitecturas loop y MoE: el repo base y el informe tecnico de GLM-5 (`arXiv:2602.15763`) ofrecen material para estudiar modelos iterativos frente a transformers estaticos.
-- Despliegue en clúster de H200: con 306 GB de VRAM en GPUs y 18 tokens por segundo medidos sobre tres H200, puede usarse como servidor con contexto de 32768 tokens.
+- Despliegue local de un modelo de gran escala en infraestructura propia: en tres H200 con 306 GB de memoria y ExLlamaV3 más TabbyAPI, con 18 tokens por segundo medidos por el autor; adecuado para equipos que necesitan un modelo de clase 144B sin depender de una API externa.
+- Asistencia a la programación en entornos controlados: la orientación a "Generalized Coding" y el formato de pesos ExLlamaV3 permiten integrarlo como backend compatible con OpenAI en herramientas internas de desarrollo.
+- Generación de texto y razonamiento bilingüe inglés-chino: los únicos idiomas declarados, útil para equipos con documentación o clientes en ambos idiomas.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye métricas de KL y acuerdo top-1 frente a BF16, lo que permite decidir entre la variante de 288,4 GB y la de 212,7 GB (2,25 bpw) según el presupuesto de memoria.
+- Investigación sobre arquitecturas con bucles (Loop Transformer): el modelo base está asociado a un informe técnico, y esta cuantización facilita experimentar con una versión reducida en memoria.
+- Flujos con agentes de código: la model card proporciona un prompt para que un agente instale y arranque el modelo en TabbyAPI, útil para automatizar el aprovisionamiento de servidores de inferencia.
+- Reducción del coste de inferencia en producción: la cuantización a 3,0 bpw reduce el tamaño frente al BF16 manteniendo, según el autor, un acuerdo top-1 del 95,6 % con el modelo original.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks publicados por el autor son de fidelidad de cuantizacion (divergencia KL frente a BF16 y coincidencia top-1), no de tareas estandar. No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
+El autor publica métricas de fidelidad de la cuantización (divergencia KL frente a BF16 y acuerdo top-1), medidas en GPUs NVIDIA H200. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-| Cuantizacion | Tamano | KL, replies A | KL, replies B | KL, WikiText-2 | KL, held-out | Top-1 |
+| Cuantización | Tamaño | KL respuestas A | KL respuestas B | KL WikiText-2 | KL conjunto retenido | Top-1 |
 |---|---:|---:|---:|---:|---:|---:|
 | Xylolabs IQ3_S (GGUF) | 331,1 GB | 0,0298 | 0,0274 | 0,0575 | 0,0508 | 95,4 % |
-| Xylolabs EXL3 3,0 bpw | 288,4 GB | 0,0327 | 0,0313 | 0,0654 | 0,0560 | 95,6 % |
+| Xylolabs EXL3 3.0 bpw (este repo) | 288,4 GB | 0,0327 | 0,0313 | 0,0654 | 0,0560 | 95,6 % |
 | Xylolabs IQ2_S (GGUF) | 232,9 GB | 0,1049 | 0,0893 | 0,2284 | 0,1398 | 91,8 % |
-| Xylolabs EXL3 2,25 bpw | 212,7 GB | 0,0846 | 0,0666 | 0,1943 | 0,1295 | 92,5 % |
+| Xylolabs EXL3 2.25 bpw | 212,7 GB | 0,0846 | 0,0666 | 0,1943 | 0,1295 | 92,5 % |
 
-Las medidas se hicieron en GPUs NVIDIA H200; segun el autor, la divergencia KL es un 38-59 % menor que la del archivo de 3,05 bpw de 0xSero (294,8 GB) en los cuatro textos de prueba.
+Rendimiento de inferencia declarado: 18 tokens por segundo en tres H200, con 306 GB de memoria ocupada. En el registro de cambios se indica que, en chat, la versión actual da 0,3209 frente a 0,3034 de la anterior, dentro del intervalo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor indica 306 GB en GPUs para esta cuantizacion y un contexto de 32768 tokens (`--max-seq-len 32768 --cache-size 32768`).
-- GPU recomendadas: NVIDIA H200 en los benchmarks y pruebas de rendimiento; la guia exige GPUs NVIDIA en general, sin lista de modelos concretos.
-- Cabe en consumer GPU: no, dado el tamano de 288,4 GB del archivo y los 306 GB de VRAM medidos; requiere GPUs de centro de datos (H200, o equivalente con VRAM suficiente).
-- Rendimiento: 18 tokens por segundo sobre tres H200 con contexto de 32768 tokens.
-- Opciones de despliegue: ExLlamaV3 (rama `glm-5.4` de Xylolabs, commit `497da54f...`) con TabbyAPI (commit `e0a192d8`); el modelo base GLM-5.4 tambien lista SGLang, vLLM, TokenSpeed y Transformers.
-- Advertencia de compatibilidad: la version publicada de ExLlamaV3 todavia no carga GLM-5.4, hay que usar la rama del autor.
+- VRAM estimada: 306 GB en GPUs para el arranque documentado (pesos de 288,4 GB más caché de contexto de 32 768 tokens).
+- Configuración de referencia: tres NVIDIA H200, con 18 tokens por segundo según el autor.
+- No cabe en GPUs de consumo: el repositorio ocupa 288,5 GB y la model card solo documenta GPUs NVIDIA de centro de datos.
+- Alternativa más ligera del mismo autor: EXL3 2.25 bpw con 212,7 GB, o GGUF IQ2_S con 232,9 GB e IQ3_S con 331,1 GB.
+- Opciones de despliegue documentadas: ExLlamaV3 (rama `glm-5.4` de Xylolabs, commit 497da54f675b6aba4a3a30a0d455cef43dab3c9c) y TabbyAPI (commit e0a192d8), con API compatible con OpenAI en el puerto 5000.
+- El modelo base GLM-5.4 cuenta con recetas para SGLang, vLLM, TokenSpeed y Transformers, pero esas rutas son para el modelo original, no para estos pesos EXL3.
+- Requisitos de software del quickstart: git, Python 3.10 a 3.14 y GPUs NVIDIA.
 
 ## Comparativa con modelos similares
 
-| Modelo / archivo | Tamano | Contexto | Licencia | Disponibilidad |
-|---|---:|---|---|---|
-| Xylolabs GLM-5.4 EXL3 3,0 bpw (este) | 288,4 GB | 32768 en la guia de arranque | GLM-5.4 (other) | exllamav3 / TabbyAPI |
-| 0xSero GLM-5.4 3,05 bpw | 294,8 GB | no disponible | GLM-5.4 (other) | incluye vision y MTP; hecho desde FP8 |
-| Xylolabs GLM-5.4 IQ3_S (GGUF) | 331,1 GB | no disponible | GLM-5.4 (other) | GGUF |
-| Xylolabs GLM-5.4 EXL3 2,25 bpw | 212,7 GB | no disponible | GLM-5.4 (other) | exllamav3 |
-| cfkydev GLM-5.4 | no disponible | no disponible | GLM-5.4 (other) | incluye vision |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLM-5.4-EXL3-3.0bpw (este) | 144,17 B totales | 32 768 en el ejemplo de arranque | KL 0,0327 (respuestas A); top-1 95,6 % | glm-5.4 (`other`) | Hugging Face, 496 descargas, 1 like |
+| GLM-5.4-EXL3-2.25bpw | mismo modelo base | no disponible | KL 0,0846; top-1 92,5 % | glm-5.4 (`other`) | Hugging Face, 212,7 GB |
+| GLM-5.4-GGUF (IQ2_S e IQ3_S) | mismo modelo base | no disponible | KL 0,1049 (IQ2_S) y 0,0298 (IQ3_S) | glm-5.4 (`other`) | Hugging Face, 232,9 GB y 331,1 GB |
+| Otro archivo público de 3,05 bpw | no disponible | no disponible | KL entre un 38 y un 59 % superior según el autor | no disponible | público, 294,8 GB |
+
+No se dispone en la información proporcionada de comparativas con modelos de otros fabricantes de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: como cualquier LLM, y especialmente con razonamiento libre ("etiquetas think"), puede fabricar hechos; el modo `reasoning_effort: low` reduce el coste de pensamiento, pero no elimina el riesgo.
-- La cuantizacion introduce deriva respecto a BF16 (KL de hasta 0,0654 en WikiText-2 y 95,6 % de coincidencia top-1), lo que afecta a tareas que dependan de la distribucion exacta.
-- Limitacion de idioma: solo ingles y chino; no se declara soporte de castellano.
-- Licencia: "other" (GLM-5.4 License), con un NOTICE adicional; hay que revisar restricciones de uso comercial antes de desplegar.
-- No incluye vision ni MTP, por lo que se pierde la capacidad multimodal y la aceleracion por multi-token prediction si se compara con otros archivos del mismo modelo.
-- Requiere un stack no oficial (rama personal de ExLlamaV3 y un commit concreto de TabbyAPI); la version publicada de ExLlamaV3 no carga GLM-5.4.
-- Funcionamiento de alto coste: 306 GB de VRAM y tres H200 para 18 tokens por segundo, lejos de un despliegue en una GPU convencional.
-- Pesos cambiados el 2026-12-26: si se descargo una copia anterior, hay que volver a bajar el modelo para obtener la mejora de KL.
+- Solo texto: la model card lo describe explícitamente como pesos de solo texto.
+- Solo inglés y chino: no se declaran otros idiomas.
+- Compatibilidad restringida: la versión liberada de ExLlamaV3 no carga GLM-5.4; es obligatoria la rama `glm-5.4` del repositorio de Xylolabs.
+- Requisito de hardware muy alto: 306 GB de memoria en GPUs y tres H200 para el rendimiento documentado.
+- Licencia `other` con nombre `glm-5.4`: hay que revisar el archivo LICENSE y el NOTICE antes de cualquier uso comercial.
+- Pesos reemplazados el 26 de diciembre de 2026: las descargas anteriores deben repetirse; la métrica de chat empeoró ligeramente (0,3209 frente a 0,3034), aunque dentro del intervalo declarado.
+- Riesgo de alucinación: no se documenta ninguna evaluación de tareas ni de fiabilidad factual en la información disponible.
+- Sesgos conocidos: no disponible.
+- Los benchmarks publicados miden fidelidad de cuantización frente a BF16, no capacidad del modelo en tareas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/GLM-5.4-EXL3-3.0bpw
 - Modelo base: https://huggingface.co/zai-org/GLM-5.4-BF16
-- Informe tecnico GLM-5: https://arxiv.org/abs/2602.15763
-- Blog GLM-5.4: https://z.ai/blog/glm-5.4
-- Documentacion de la API de Z.ai: https://docs.z.ai/guides/llm/GLM-5.4
-- ExLlamaV3 (rama glm-5.4): https://github.com/XylolabsInc/exllamav3/tree/glm-5.4
+- Variante EXL3 2.25 bpw: https://huggingface.co/Xylolabs/GLM-5.4-EXL3-2.25bpw
+- Variante GGUF: https://huggingface.co/Xylolabs/GLM-5.4-GGUF
+- Guía de despliegue: https://modelzoo.xylolabs.com/m/glm-5.4-exl3-3.0bpw/
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Rama de Xylolabs para GLM-5.4: https://github.com/XylolabsInc/exllamav3/tree/glm-5.4
 - TabbyAPI: https://github.com/theroyallab/tabbyAPI
-- GGUF de Xylolabs: https://huggingface.co/Xylolabs/GLM-5.4-GGUF
-- EXL3 2,25 bpw: https://huggingface.co/Xylolabs/GLM-5.4-EXL3-2.25bpw
-- SGLang: https://github.com/sgl-project/sglang
-- vLLM: https://github.com/vllm-project/vllm
-- TokenSpeed: https://github.com/lightseekorg/tokenspeed
-- Transformers: https://github.com/huggingface/transformers
+- Repositorio de herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Blog de GLM-5.4: https://z.ai/blog/glm-5.4
+- Informe técnico (arXiv:2602.15763): https://arxiv.org/abs/2602.15763
+- API de Z.ai: https://docs.z.ai/guides/llm/GLM-5.4
+- SGLang (receta): https://cookbook.sglang.io/autoregressive/GLM/GLM-5.4
+- vLLM (recetas): https://recipes.vllm.ai/zai-org/GLM-5.4
+- TokenSpeed: https://lightseek.org/tokenspeed/recipes/models#glm-5-4
+- Transformers (documentación GLM loop): https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/glm_loop.md

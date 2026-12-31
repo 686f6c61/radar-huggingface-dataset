@@ -2,106 +2,90 @@
 
 ## Resumen
 
-ZONOS3-Mini-Vibrant (`v1.5.0`) es un ajuste fino de destilación con licencia Apache 2.0 del modelo de texto a voz `Zyphra/ZONOS3-Mini`, derivado a su vez del profesor MoE de 61B `Zyphra/ZONOS3-Small`. Lo desarrolla el usuario independiente ArudchayanMAN y su objetivo es trasladar la expresividad del profesor a un backbone lo suficientemente pequeño para ejecutarse en un portátil con GPU consumer, concretamente una RTX 3050 de 4 GB.
+ZONOS3-Mini-Vibrant (v1.5.3) es un fine-tune comunitario, no oficial, del modelo de síntesis de voz Zyphra/ZONOS3-Mini para inglés. Lo publica el usuario ArudchayanMAN bajo licencia Apache-2.0 y está orientado a TTS expresivo con control de estilo mediante "steering" en la capa 9 del backbone, lo que permite introducir susurros, suspiros y otras indicaciones de entrega. El modelo se distribuye principalmente en formato GGUF mezclado q4_0/q8_0 (632,71 MiB) y como checkpoint BF16 safetensors (1.690,26 MiB).
 
-El modelo se entrena directamente sobre objetivos del códec ZAC-1 sin retardo a 15 Hz y 44,1 kHz, combinados con un 12,0 % de voz humana real bajo licencia CC-BY-4.0. Incorpora además un paquete de direcciones de activación (`steer_v15.gguf`, 25.152 bytes, extraído en `L9.attn`) y un adaptador de etiquetas en Python de biblioteca estándar que traduce etiquetas entre corchetes a llamadas `/v2/generate`.
+El punto diferencial es la destilación sobre tokens ZAC-1 crudos generados por Zyphra/ZONOS3-Small (61B totales / 3,9B activos como profesor), combinados con un 12,0 % de habla humana real bajo licencia CC-BY-4.0. El resultado es un modelo de 886M parámetros totales y unos 100M activos, según declara el autor, pensado para ejecutarse localmente en GPUs de consumo y para integrarse en agentes de voz.
 
-Su relevancia radica en que demuestra que un modelo de TTS expresivo con control de estilo por habla (*speech steering*) puede caber en menos de 1 GB de pesos cuantizados y mantener latencias de primer audio de 128–143 ms en hardware de gama baja, algo poco habitual en la categoría de TTS expresivo.
+Es relevante ahora porque demuestra que un fine-tune comunitario puede ofrecer control fino de prosodia y estilo (steering) en un modelo pequeño, con latencias muy bajas (0,22–0,26× RTF y 128–143 ms de TTFA en una RTX 3050 Laptop de 4 GB), aunque el propio autor documenta fallos de fiabilidad en sus pruebas automatizadas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de texto a voz basado en el backbone ZONOS3-Mini de Zyphra; códec ZAC-1 a 15 Hz y 44,1 kHz) |
-| Parámetros totales | no disponible (el recuento de parámetros del repo no está verificado) |
-| Parámetros activos | no disponible (el profesor `ZONOS3-Small` es MoE de 61B; el alumno no especifica) |
+| Arquitectura | Backbone tipo transformer para TTS con codec ZAC-1 y encoder de hablante; mezcla GGUF q4_0/q8_0 y checkpoint BF16 |
+| Parametros totales | 886M (según el autor) |
+| Parametros activos | ~100M (según el autor) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF Q4_0 con mezcla experimental Q8_0 (`v15-q4_0-exp-q8_0-mix.gguf`), GGUF Q8_0 (`v15-q8_0.gguf`) y checkpoint BF16 (`model.safetensors`) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16) y GGUF |
+| Tipos de cuantizacion | GGUF q4_0/q8_0 (mezcla), GGUF q8_0; BF16 en safetensors |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache-2.0 (runtime Zyphra/ZONOS3 bajo MIT) |
+| Formato de pesos | safetensors (BF16), GGUF, adaptadores de steering (GGUF + JSON de calibración) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Zyphra/ZONOS3-Mini` como alumno y de `Zyphra/ZONOS3-Small` (profesor MoE de 61B) como referencia de destilación. El entrenamiento se realizó con 2.400 pasos Full-Muon sobre 20.414 ejemplos sintéticos balanceados (30,71 horas, 272 hablantes, 16.304 únicos antes del sobremuestreo expresivo y de susurro de 4.110 filas) generados por el profesor, más 2.783 ejemplos de voz humana real CC-BY-4.0 (216 hablantes, 12,0 % del total, sin solapamiento con los hablantes de la evaluación `real_human_20`). Se aplicó `condition_dropout=0.85`, una división de validación agrupada y deduplicada, y no se registraron valores NaN ni Inf. La pérdida de validación descendió de forma monótona de 5,1552 en el paso 0 a 4,1066 en el paso 2.400. El coste declarado del entrenamiento es de 2,451 dólares en una A100 de 80 GB.
+El modelo parte de Zyphra/ZONOS3-Mini y se ha afinado sobre tokens ZAC-1 crudos procedentes del profesor Zyphra/ZONOS3-Small (61B totales, 3,9B activos) junto con un 12,0 % de habla humana real con licencia CC-BY-4.0. El autor describe el proceso como destilación de un profesor grande a un modelo pequeño, manteniendo el codec ZAC-1 y el encoder de hablante del upstream. El backbone mezclado ocupa 632,71 MiB y, junto con los archivos obligatorios del upstream (zac-keep2.gguf y spk-encoder.gguf), suma 1.107,4 MiB antes del binario servidor y de los archivos de voces.
 
-La innovación principal es el paquete de direcciones de activación de cinco direcciones (`steer_v15.gguf`, capa `L9.attn`, `source_index=19`), extraído de `v15-model.safetensors` sobre 10.741 clips de 263 hablantes con al menos dos clips neutros, usando texto plano con las etiquetas eliminadas y centrado por hablante. Las direcciones son `delivery.whisper` (coseno split-half 0,99662), `delivery.paralinguistic` (0,98351), `delivery.urgent_shout` (0,88059), `delivery.irony_warm` (0,8677) y `expressive.61b_acting` (ortogonalizada frente a `delivery.whisper`, 0,91608). La paridad con el oráculo se verificó con `n=5`, `max_abs_diff=0.000359` y `min_cosine_sim=0.99995`. El adaptador `tag_steer_adapter.py` aplica estas direcciones a partir de etiquetas entre corchetes; en la versión 1.5.0 la auto-dirección por exclamación y `delivery.urgent_shout` están desactivadas por defecto, las etiquetas de fatiga (`[tired exhale]`, `[weary exhale]`, `[exhausted sigh]`) se enrutan a `delivery.irony_warm` y se eliminó la coinjección colineal `0.35 × expressive.61b_acting`.
+La innovación principal es el control de estilo por steering en la capa 9 (L9), aplicado mediante un adaptador (`tag_steer_adapter.py`) y un fichero de calibración (`steer_v15_wave3_cal.json`). El ejemplo documentado es `[whisper]` con dosis 0.75 sobre `L7.attn` en una variante experimental (steer_v15_L7.gguf). El autor advierte que el whisper steering reduce la similitud de hablante. La inferencia no usa llama.cpp genérico: requiere el servidor GGML de Zyphra/ZONOS3 (verificado con el commit 77a3baf).
 
 ## Capacidades
 
-- Síntesis de voz expresiva en inglés a 44,1 kHz mediante el códec ZAC-1 a 15 Hz.
-- Control de estilo por habla (*speech steering*) en cinco direcciones: susurro, paralingüística, grito urgente, ironía cálida y actuación expresiva heredada del profesor de 61B.
-- Adaptación de etiquetas entre corchetes a parámetros de generación mediante `tag_steer_adapter.py`, sin dependencias internas.
-- Calibración por hablante en el cliente (`steer_v15_wave3_cal.json`, `T=0.25`, `dose_scale=1.0`).
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del repositorio).
-- Orientado a agentes de voz en el borde (*edge voice agents*).
-- No se documentan capacidades de visión, audio de entrada, tool calling ni razonamiento multi-paso; el pipeline declarado es `text-to-speech`.
+- Síntesis de voz en inglés con control de estilo y entrega mediante steering (susurros, suspiros y otras indicaciones).
+- Etiquetas de estilo en el texto de entrada, como `[whisper]`, procesadas por `tag_steer_adapter.py`.
+- Gestión de hablantes mediante embeddings (`speaker_embedding_id`, `speaker_mode: embedding`) y endpoint `/v2/speakers`.
+- Salida en WAV y streaming opcional (`stream`: true/false).
+- Parámetros de control de muestreo: `temperature`, `seed`, `format`.
+- Selección de idioma explícita (`en_us` en los ejemplos).
+- Integración con agentes de voz (etiqueta de modelo: voice-agent).
 
 ## Casos de uso
 
-- Agentes de voz en portátil: el modelo está optimizado para ejecutarse con `zonos3-server --batch 1` en una RTX 3050 de 4 GB con 632,71 MiB de backbone cuantizado y sin desbordamiento a VRAM compartida, lo que permite desplegar un agente de voz local sin depender de la nube.
-- Asistentes de atención al cliente con tono controlable: las direcciones `delivery.irony_warm` y `delivery.paralinguistic` permiten modular el registro emocional de las respuestas sin reentrenar, útil para escalar de un tono neutro a uno empático.
-- Narración y audiolibros: la dirección `expressive.61b_acting` recupera parte de la expresividad del profesor de 61B, adecuada para lectura de ficción con matices interpretativos.
-- Contenido para redes y publicidad: `delivery.urgent_shout` y la auto-dirección por exclamación (opt-in) permiten generar locuciones con énfasis en llamadas a la acción.
-- Sistemas de lectura de accesibilidad: el bajo coste de inferencia (RTF p50 de 0,22–0,26×) y la latencia de primer audio de 128–143 ms hacen viable la lectura en tiempo real de texto en pantalla en equipos modestos.
-- Generación de diálogos sintéticos para entrenamiento: el modelo y su dataset asociado (`zonos3-vibrant-zac1`) permiten producir voz etiquetada con estilos para aumentar corpus de ASR o de sistemas de diálogo.
-- Integración en pipelines de CI/CD de audio: el adaptador de etiquetas sin dependencias y los GGUF verificados con SHA-256 facilitan pruebas reproducibles de regresión de calidad de voz.
+- Atención al cliente automatizada: el modelo permite generar respuestas habladas con control de tono y entrega mediante steering (susurro, suspiro, énfasis) y se sirve desde un endpoint HTTP (`/v2/speakers`) apto para integrarse en un pipeline de voz multi-turno.
+- Agentes de voz en tiempo real: con 128–143 ms de TTFA y 0,22–0,26× RTF en una RTX 3050 Laptop de 4 GB, es adecuado para asistentes conversacionales que requieren baja latencia local.
+- Narración expresiva de contenido: la segmentación por etiquetas de estilo permite marcar pasajes susurrados o con matices concretos en audiolibros y guiones, aunque el autor señala que el whisper steering degrada la similitud con el hablante.
+- Prototipado de voces sintéticas: con 886M totales y ~100M activos según el autor, el modelo cabe en GPUs de gama media y permite experimentar con calibraciones y estilos sin infraestructura pesada.
+- Integración en entornos sin conexión: al ser Apache-2.0 y ejecutarse localmente con GGUF, es viable en dispositivos con poca VRAM, siempre que se use el servidor GGML de Zyphra/ZONOS3 y no llama.cpp genérico.
+- Evaluación de investigación en destilación y steering: el repositorio incluye el dataset de entrenamiento, el informe técnico y la documentación de calibración, lo que facilita replicar experimentos de destilación con tokens ZAC-1.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una evaluación comparativa de una sola tanda frente al profesor de 61B con 1.140 clips (380 prompts × 3 modelos: `v15_mix`, `Zyphra/ZONOS3-Mini` de serie y `Zyphra/ZONOS3-Small` en Q8 con `reference_cfg=1.35`), puntuada en una única tanda en Modal L4, con `NULL_CE=0`, `NULL_PQ=0`, `NULL_UTMOSv2=0` y `NULL_UTMOS22=0`. La métrica de recuperación se define como `(v15_mix − stock) / (teacher_61b − stock)` y solo se informa cuando el profesor mejora al stock en al menos 0,002 de WER, 0,005 de WeSpk o 0,02 de MOS/Audiobox.
+No se han publicado resultados de benchmarks de calidad en la información disponible. El autor sí documenta métricas operativas:
 
-| Suite | Resultado |
+| Métrica (RTX 3050 Laptop, 4 GB VRAM, build zonos3-lean, batch 1) | Resultado |
 |---|---|
-| WER, WeSpk, UTMOSv2, UTMOS22 y Audiobox (380 prompts) | La tabla de resultados no está incluida en la información proporcionada; solo se describe la metodología y la condición de reporte |
-
-Otros datos de rendimiento declarados en la model card:
-
-| Métrica | Valor |
-|---|---|
-| Latencia de primer audio (TTFA) p50 | 128–143 ms |
-| RTF p50 | 0,22–0,26× |
-| Backbone cuantizado mixto | 632,71 MiB |
-| Pérdida de validación | 5,1552 → 4,1066 en 2.400 pasos |
+| RTF mediano (3 ejecuciones) | 0,22–0,26× |
+| TTFA crudo | 128–143 ms |
+| Ejecuciones que superan todos los objetivos de fiabilidad automatizados | 0/3 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 632,71 MiB con el GGUF mixto Q4_0/Q8_0 y 999,34 MiB con el GGUF Q8_0; el checkpoint BF16 ocupa 1.690,26 MiB en disco.
-- GPU recomendadas: el autor valida el despliegue en una RTX 3050 de 4 GB (portátil Dell G15 con i5-11400H) con `--batch 1` y sin desbordamiento a VRAM compartida; la evaluación de benchmarks se realizó en Modal L4.
-- Cabe en GPU consumer: sí, en tarjetas con 4 GB o más de VRAM usando las cuantizaciones GGUF.
-- Opciones de despliegue: `zonos3-server` (servidor propio del ecosistema ZONOS3), GGUF compatible con el ecosistema llama.cpp/GGUF, y el adaptador `tag_steer_adapter.py` para llamar a `/v2/generate`. No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: TTFA p50 de 128–143 ms y RTF p50 de 0,22–0,26× con `--batch 1` en la configuración de referencia.
+- VRAM estimada: no disponible como cifra exacta; el autor reporta ejecución sin derrame de VRAM compartida en una RTX 3050 Laptop de 4 GB con el build compacto `zonos3-lean` y `--batch 1`.
+- Tamaño de descarga principal: backbone mezclado de 632,71 MiB más 474,65 MiB de ficheros obligatorios del upstream (zac-keep2.gguf y spk-encoder.gguf), es decir, 1.107,4 MiB (1,08 GiB) antes del binario servidor y de las voces.
+- GPU recomendadas: no hay lista publicada; el punto de referencia verificado es una RTX 3050 Laptop de 4 GB. Una GPU de consumo con 4 GB o más debería poder ejecutar el modelo, aunque no se aportan evidencias más allá de esa configuración.
+- Opciones de despliegue: servidor GGML de Zyphra/ZONOS3 (commit 77a3baf), con `zonos3-server`; el autor advierte que llama.cpp genérico no carga los GGUF de ZONOS3-Mini. El checkpoint BF16 safetensors permite continuar el entrenamiento con PyTorch y Muon.
+- Latencia y throughput: RTF mediano 0,22–0,26× y TTFA crudo de 128–143 ms en la configuración citada, con `--batch 1`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ZONOS3-Mini-Vibrant | no disponible | no disponible | Recupera parte de la brecha frente al profesor de 61B (valores no publicados en la información disponible) | Apache 2.0 | Hugging Face, GGUF y safetensors |
-| Zyphra/ZONOS3-Mini (stock) | no disponible | no disponible | Línea base del ajuste fino | no disponible | Hugging Face |
-| Zyphra/ZONOS3-Small (profesor) | 61B MoE | no disponible | Referencia de calidad expresiva | no disponible | Hugging Face |
-
-No se dispone de datos de otros modelos de TTS expresivo comparables en la información proporcionada.
+No disponible. La información disponible no incluye datos de benchmarks ni comparativas con otros modelos de TTS de parámetros y contexto equivalentes.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés (`en`); no hay evidencia de capacidades multilingües.
-- La licencia Apache 2.0 permite uso comercial, pero el conjunto de datos incluye un 12,0 % de voz humana real bajo CC-BY-4.0, cuyas condiciones deben respetarse al redistribuir derivados.
-- El recuento de parámetros del repositorio no está verificado y no debe inferirse el tamaño del modelo ni la VRAM a partir de él.
-- El modelo está ajustado para un perfil de hardware concreto (RTX 3050 de 4 GB, `--batch 1`); el rendimiento con lotes mayores o en otras GPU no está documentado.
-- Riesgo de alucinación y artefactos de síntesis: no se publican tasas de error ni evaluaciones subjetivas completas en la información disponible.
-- Las direcciones de estilo están extraídas de una única capa (`L9.attn`) y calibradas con 263 hablantes; su generalización a voces fuera de esa distribución no está verificada.
-- La auto-dirección por exclamación y `delivery.urgent_shout` están desactivadas por defecto; activarlas requiere configuración explícita y puede producir resultados no deseados.
-- El adaptador impone invariantes de CFG (`controls_cfg_scale` solo con `speaker_mode="embedding"` y controles no vacíos, nunca combinado con `speaker_cfg_scale != 1.0`); incumplirlas puede provocar fallos de generación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- Es un fine-tune comunitario no oficial, sin afiliación, patrocinio ni respaldo de Zyphra, Inc.
+- El propio autor reporta 0/3 ejecuciones que cumplen todos los objetivos de fiabilidad automatizados; los fallos documentados incluyen los del "Seed 1 showcase" antes de los arreglos de URL y exclamación.
+- El steering de susurro reduce la similitud con el hablante; su uso intensivo puede degradar la coherencia de la voz.
+- Solo se distribuye para inglés (en), con `en_us` en los ejemplos de código; no hay evidencia de soporte multilingüe.
+- La demostración de la Space reproduce clips pregrabados, no síntesis en vivo, y el propio autor advierte de ello.
+- Requiere el servidor GGML de Zyphra/ZONOS3; llama.cpp genérico no puede cargar los GGUF del modelo.
+- La licencia Apache-2.0 es permisiva para uso comercial, pero el runtime upstream está bajo MIT y el dataset incluye habla humana CC-BY-4.0, cuyos términos de atribución deben verificarse.
+- No se documenta la longitud de contexto soportada ni un esquema de evaluación de calidad objetivo (MOS o similares).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ArudchayanMAN/ZONOS3-Mini-Vibrant
+- Hugging Face: https://huggingface.co/ArudchayanMAN/ZONOS3-Mini-Vibrant
 - Modelo base: https://huggingface.co/Zyphra/ZONOS3-Mini
-- Informe técnico (PDF): `ZONOS3-Mini-Vibrant_Technical_Report.pdf` en el repositorio del modelo
-- Artículo en Markdown: `PAPER.md` en el repositorio del modelo
-- Demo de audio: https://huggingface.co/spaces/ArudchayanMAN/zonos3-vibrant-podium
+- Profesor: https://huggingface.co/Zyphra/ZONOS3-Small
+- Space de comparativas: https://huggingface.co/spaces/ArudchayanMAN/zonos3-vibrant-podium
+- Repositorio de reproducibilidad: https://github.com/Arudchayan/zonos3-mini-vibrant
+- Checksums: https://github.com/Arudchayan/zonos3-mini-vibrant/blob/main/repro/HF_SNAPSHOT_SHA256SUMS.txt
+- Runtime de inferencia: https://github.com/Zyphra/ZONOS3
 - Dataset: https://huggingface.co/datasets/ArudchayanMAN/zonos3-vibrant-zac1
-- Código y reproducibilidad: https://github.com/Arudchayan/zonos3-mini-vibrant
-- Sumas de verificación SHA-256: https://github.com/Arudchayan/zonos3-mini-vibrant/blob/main/repro/SHA256SUMS.txt
-- Resultados de benchmarks: https://github.com/arudchayan/zonos3-mini-vibrant/blob/main/benchmarks/results/v15_wave35_sota_61b_eval.json

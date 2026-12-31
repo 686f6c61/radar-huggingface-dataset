@@ -2,94 +2,94 @@
 
 ## Resumen
 
-BH-Translate-1-9B es un adaptador LoRA de traducción bidireccional bosnio-inglés construido sobre el modelo base Qwen/Qwen3.5-9B. Lo desarrolla BH-Language-AI, un proyecto centrado en recursos lingüísticos para el bosnio, y se publica bajo licencia Apache-2.0. El adaptador tiene rango 16 y se entrenó sobre 60.000 pares de traducción en ambos sentidos extraídos de OPUS-100, con el objetivo de dotar a un modelo generalista de 9.000 millones de parámetros de una capacidad de traducción especializada en un par de idiomas de bajos recursos como es el bosnio.
+BH-Translate-1-9B es un adaptador LoRA (rango 16) para traducción bidireccional bosnio-inglés, publicado por BH-Language-AI sobre el modelo base Qwen/Qwen3.5-9B (Apache-2.0). El adaptador se entrenó sobre 60.000 pares en↔bs extraídos de OPUS-100 y se distribuye únicamente como pesos de adaptador PEFT (0,1 GB en el repositorio), sin modelo fusionado ni cuantizaciones GGUF.
 
-El modelo resuelve el problema de la traducción de calidad entre bosnio e inglés sin necesidad de desplegar un sistema de traducción automática dedicado: reutiliza la arquitectura y el conocimiento multilingüe del base y añade un ajuste fino ligero que ocupa apenas 0,1 GB en disco. Es relevante porque los pares de idiomas de los Balcanes occidentales están poco representados en los grandes modelos, y un adaptador LoRA permite incorporar esta capacidad a un despliegue existente de Qwen3.5-9B con un coste de almacenamiento y de entrenamiento muy reducido (aproximadamente 1,5 horas en un nodo LUMI-G con MI250X).
+El modelo resuelve un nicho concreto y poco cubierto: la traducción automática de calidad entre una lengua de bajos recursos como el bosnio y el inglés, aprovechando la capacidad multilingüe de un LLM generalista de 9.000 millones de parámetros en lugar de entrenar un sistema de traducción neuronal específico desde cero. Es relevante para equipos que necesiten traducción local y desplegable sin depender de APIs cerradas, siempre que puedan asumir el coste de inferencia de un modelo de 9B y de integrar el adaptador con su base.
 
-La ficha se basa únicamente en la información publicada en la model card; los datos no presentes se indican como no disponibles.
+La versión actual es la Generación 1 del estándar de nomenclatura `bh-translate-1-{tamaño}` (renombrada desde `bs-qwen35-9b-mt-v01`), con métricas de evaluación publicadas solo parcialmente (chrF++ 35,5 en→bs y 19,3 bs→en sobre OPUS-100 test) y un caveat explícito de los autores: son cotas inferiores, no un estado del arte.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (r16, alpha 32) sobre transformer Qwen/Qwen3.5-9B |
-| Parametros totales | No disponible (el adaptador LoRA es de rango 16; el base tiene 9B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (heredada del base Qwen3.5-9B, no especificada en la model card) |
-| Tipos de cuantizacion | No disponible (la model card menciona un merge + Q8 como trabajo futuro) |
+| Arquitectura | Adaptador LoRA (r16, α32) sobre transformer Qwen/Qwen3.5-9B (el repo contiene solo pesos de adaptador PEFT) |
+| Parámetros totales | 9B en el modelo base; el adaptador añade parámetros LoRA de rango 16 (número exacto no disponible) |
+| Parámetros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible en la información proporcionada (heredada del modelo base Qwen/Qwen3.5-9B) |
+| Tipos de cuantización | No disponible; el repo no incluye GGUF ni versiones fusionadas ("merge + Q8 follow" según los autores) |
 | Idiomas soportados | Bosnio (bs) e inglés (en) |
 | Licencia | Apache-2.0 (base y adaptador) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Formato de pesos | Safetensors (formato PEFT/LoRA, librería `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 y alpha 32 aplicado sobre Qwen/Qwen3.5-9B (revisión c20223623576). El entrenamiento usó el dataset bs-lang-mt-enbs-v01, derivado de OPUS-100 bs-en con 895.000 pares limpiados, de los cuales se emplearon 60.000. Se realizó una época con packing, learning rate 2e-5 y 7.500 pasos, en hardware LUMI-G con aceleradores MI250X durante aproximadamente 1,5 horas. La pérdida de entrenamiento fue 1,02 y la de validación 1,10, con una brecha de 0,08 que el autor interpreta como ausencia de sobreajuste.
+El modelo es un adaptador LoRA de rango 16 y α32 montado sobre la revisión `c20223623576` de `Qwen/Qwen3.5-9B`. El repositorio pesa 0,1 GB y no contiene pesos fusionados: es imprescindible cargar el base model y aplicar el adaptador con `PeftModel.from_pretrained`. Los hiperparámetros del entrenamiento fueron learning rate 2e-5, una época, empaquetado de secuencias y 7.500 pasos sobre GPUs AMD MI250X en el supercomputador LUMI-G, con un coste de aproximadamente 1,5 horas.
 
-No se documenta el uso de RLHF ni DPO. La innovación principal es de tipo práctico: un ajuste fino ligero que especializa un modelo generalista para un par de idiomas de bajos recursos con un coste de cómputo mínimo. El adaptador requiere desactivar el modo de razonamiento (thinking) del base y aplicar cadenas de parada para evitar que el modelo genere turnos de diálogo inventados; estos detalles de uso son parte integral del funcionamiento correcto del adaptador.
+Los datos provienen del dataset `bs-lang-mt-enbs-v01`, derivado de OPUS-100 `bs-en` (895.000 pares tras limpieza, de los que se usaron 60.000). Las pérdidas reportadas fueron 1,02 en entrenamiento y 1,10 en validación (brecha de 0,08, sin sobreajuste aparente). El entrenamiento no incluye RLHF ni DPO: es un ajuste supervisado puro de traducción.
 
 ## Capacidades
 
-- Traducción bidireccional bosnio-inglés (en→bs y bs→en).
-- Generación de texto conversacional heredada del base Qwen3.5-9B.
-- Funcionamiento en modo sin razonamiento (thinking desactivado) para tareas de traducción directa.
-- Soporte de plantilla de chat mediante apply_chat_template del procesador del base.
-- Capacidades multilingües limitadas a los dos idiomas declarados (bs, en); el resto de idiomas del base no se han evaluado en este adaptador.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la model card.
+- Traducción bidireccional inglés→bosnio y bosnio→inglés con salida en ijekavica.
+- Generación de texto conversacional a través del chat template del modelo base.
+- Integración con `apply_chat_template` y soporte del procesador multimodal del base (`AutoProcessor`, `AutoModelForImageTextToText`), aunque el adaptador no está entrenado para tareas de visión.
+- Requiere desactivar el modo razonamiento (`enable_thinking=False`) en la plantilla de chat: sin ello, el modelo razona en inglés en lugar de traducir.
+- Requiere cadenas de parada explícitas (`"\nuser\n"`, `"<|im_start|>"`): sin ellas, el modelo continúa inventando turnos de diálogo.
+- No dispone de tool calling, function calling ni capacidades de agente documentadas; tampoco se documentan capacidades multilingües más allá de bs y en.
 
 ## Casos de uso
 
-- Traducción de subtítulos y contenido audiovisual: el entrenamiento está dominado por el estilo de subtítulos de OPUS-100, por lo que el adaptador es adecuado para traducir diálogos y textos breves entre bosnio e inglés con un tono coloquial.
-- Localización de interfaces y documentación de producto: se puede integrar en un pipeline que reciba cadenas en inglés y devuelva bosnio, aprovechando el subconjunto del base y el adaptador para reducir el coste frente a un modelo de traducción dedicado.
-- Atención al cliente bilingüe: el adaptador permite responder en bosnio a consultas formuladas en inglés (o al revés) dentro de un despliegue existente de Qwen3.5-9B, siempre con el modo thinking desactivado y cadenas de parada configuradas.
-- Investigación en traducción automática de bajos recursos: sirve como línea base reproducible para estudiar el rendimiento de adaptadores LoRA en pares de idiomas poco representados, con un coste de entrenamiento de horas en un solo nodo.
-- Generación de corpus paralelos: se puede usar para producir traducciones preliminares que después se revisen humanamente y alimenten datasets de bosnio.
-- Prototipado rápido de sistemas de traducción: al ocupar 0,1 GB, el adaptador se puede cargar sobre un despliegue ya existente de Qwen3.5-9B sin duplicar el modelo base en memoria.
+- Localización de subtítulos y contenido audiovisual: los datos de entrenamiento son mayoritariamente de estilo subtítulo (OPUS-100), que es precisamente el dominio en el que el adaptador rinde mejor; se usaría para traducir líneas de diálogo en inglés a bosnio en lote con inferencia determinista (`do_sample=False`).
+- Traducción de documentación técnica para equipos de desarrollo en Bosnia y Herzegovina: el adaptador permite mantener en local una pipeline de traducción inglés→bosnio sin salida de datos a APIs externas, aplicando el adaptador sobre Qwen3.5-9B con `device_map="auto"`.
+- Normalización de corpus para investigación lingüística: útil para generar traducciones en ijekavica que después se revisan humanamente en la construcción de un conjunto dorado bosnio, línea de trabajo que los propios autores tienen planificada.
+- Preprocesado de datos en proyectos de PLN de bajos recursos: el adaptador puede alimentar corpus paralelos sintéticos en inglés/bosnio antes de entrenar otros modelos de la colección BH-Translate.
+- Traducción de correos y comunicaciones internas en entornos con soberanía de datos: al ser Apache-2.0 y ejecutarse en hardware propio (incluida una GPU de consumo si se cuantifica el base), encaja en organizaciones que no pueden usar servicios en la nube.
+- Evaluación comparativa de enfoques de adaptación: como LoRA r16 sobre un 9B, el adaptador sirve como referencia académica para medir hasta dónde llega el ajuste ligero en un par lingüístico de bajos recursos, aunque los autores advierten de que falta la comparativa frente al base sin adaptar.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre el conjunto de test de OPUS-100 (1.966 segmentos reservados), con thinking desactivado y truncado en la cadena de continuación `\nuser`. Las métricas son chrF++; el autor no publica BLEU porque sacrebleu 2.6.0 devuelve 0.0 incluso con frases idénticas.
+Evaluación sobre el split de test de OPUS-100 (1.966 segmentos retenidos), medida con modo razonamiento desactivado y truncado de continuación en `\nuser`. Los autores indican que los outputs por segmento y los logs de puntuación no están publicados en el repositorio, por lo que las cifras no son reproducibles desde los ficheros disponibles.
 
 | Dirección | chrF++ |
 |---|---|
 | en→bs | 35,5 |
 | bs→en | 19,3 |
 
-El autor advierte que las referencias de OPUS-100 son ruidosas (alineamientos incorrectos y presencia de ekavica en las referencias en→bs mientras el modelo produce ijekavica), por lo que las cifras son un límite inferior y no una reclamación de estado del arte. No se publican los segmentos de salida ni el registro de puntuación, de modo que los números no son reproducibles a partir de los ficheros del repositorio.
+Los autores señalan que BLEU no se reporta porque `corpus_bleu` de sacrebleu 2.6.0 devuelve 0,0 incluso con frases idénticas (bug de esa versión). No hay evaluación externa limpia (Flores/Tatoeba) porque esos datasets están restringidos en el Hub. No se han publicado comparativas frente al modelo base en el mismo test.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,1 GB; el modelo base Qwen3.5-9B debe cargarse por separado.
-- VRAM estimada para el base en bfloat16: en torno a 18 GB solo para pesos, más memoria para el contexto y el adaptador; no se dispone de cifras oficiales en la model card.
-- GPU recomendadas: A100, H100 o MI250X para inferencia cómoda; una RTX 4090 (24 GB) podría alojar el base en bf16 con contexto limitado, aunque no se ha verificado en la información disponible.
-- Cuantización: la model card menciona un merge + Q8 como trabajo futuro, por lo que no hay pesos cuantizados publicados.
-- Despliegue: el ejemplo oficial usa transformers, PEFT y AutoProcessor/AutoModelForImageTextToText con device_map="auto" y trust_remote_code=True. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el ejemplo de la model card usa `dtype=torch.bfloat16` y `device_map="auto"` sobre el modelo base de 9B; con pesos en bf16 el orden de magnitud es de unos 18 GB solo de pesos, más overhead de atención y KV cache según longitud de secuencia (estimación orientativa; no confirmada en la información proporcionada).
+- GPU recomendadas: GPUs de datacenter o workstation con al menos 24 GB de VRAM para bf16 (A100 40/80 GB, H100, L40S, RTX 4090/3090 con margen limitado). El entrenamiento se realizó en AMD MI250X (LUMI-G).
+- GPU de consumo: puede caber en RTX 4090 o 3090 solo con cuantización del modelo base fusionado; el adaptador por sí solo no resuelve el requisito de memoria.
+- Opciones de despliegue: la única vía documentada oficialmente es `transformers` + `peft` con `AutoProcessor` y `AutoModelForImageTextToText` y `trust_remote_code=True`. No hay GGUF ni versión fusionada publicada (los autores mencionan un "merge + Q8" como trabajo futuro), de modo que vLLM, llama.cpp, Ollama o TGI no son utilizables directamente con los artefactos actuales.
+- Latencia y throughput: no disponible. Solo se documenta que el entrenamiento de 7.500 pasos sobre 60.000 pares costó aproximadamente 1,5 horas en MI250X.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparaciones publicadas con otros adaptadores o modelos de traducción bosnio-inglés en la información proporcionada. El propio autor indica que no hay comparación con el modelo base en el mismo test (planificada). Como referencia de categoría, se puede situar frente a modelos de traducción dedicados como NLLB-200 o MADLAD-400, pero no se han encontrado métricas comparables en la model card.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Distribución | Rendimiento bs-en |
+|---|---|---|---|---|---|---|
+| BH-Translate-1-9B | 9B (base) + LoRA r16 | No disponible | bs, en | Apache-2.0 | Solo adaptador PEFT | chrF++ 35,5 (en→bs) / 19,3 (bs→en) |
+| Qwen/Qwen3.5-9B (base sin adaptar) | 9B | No disponible | Multilingüe (según el base) | Apache-2.0 | Pesos completos | No disponible (comparativa pendiente según los autores) |
+| NLLB-200 / M2M-100 | No disponible en la información | No disponible | Multilingüe | No disponible | Pesos completos | No disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BH-Translate-1-9B | Adaptador LoRA sobre 9B | No disponible | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3.5-9B (base) | 9B | No disponible | Apache-2.0 | Hugging Face |
-| NLLB-200 | No disponible en la información | No disponible | No disponible | No disponible |
-| MADLAD-400 | No disponible en la información | No disponible | No disponible | No disponible |
+No se dispone en la información proporcionada de resultados cifrados de alternativas comparables en el par bs-en, por lo que no es posible establecer una comparativa numérica fiable.
 
 ## Limitaciones y advertencias
 
-- El entrenamiento está dominado por el estilo de subtítulos; los textos largos o profesionales rinden peor (fase 2 pendiente según el autor).
-- Es solo un adaptador LoRA: no hay pesos fusionados ni versión Q8 publicada.
-- Sin enable_thinking=False, el modelo razona en inglés en lugar de traducir; sin cadenas de parada, inventa turnos de diálogo adicionales.
-- Las métricas de evaluación no son reproducibles desde el repositorio y las referencias de OPUS-100 son ruidosas.
-- Los datos de entrenamiento tienen licencias mixtas de los corpus originales de OPUS y se declaran solo para uso en investigación, lo que puede afectar a un uso comercial aunque el adaptador sea Apache-2.0.
-- No se ha evaluado con conjuntos limpios externos (Flores/Tatoeba) por estar bloqueados en el Hub; hay un golden set en bosnio planificado.
-- Riesgo de alucinación y de sesgos: no documentado en la model card.
-- Los espejos en GitCode, CSDN y sitios similares pueden estar desactualizados; la versión oficial es la de Hugging Face.
+- Solo es un adaptador LoRA: no contiene modelo fusionado ni GGUF, y requiere descargar Qwen/Qwen3.5-9B y cargarlo con `peft`. Cualquier despliegue en producción exige un paso previo de fusión de pesos.
+- Sin `enable_thinking=False` el modelo razona en inglés en vez de traducir; sin `stop_strings` sigue generando turnos de diálogo inventados. Ambos parámetros son obligatorios en la práctica.
+- El dominio de los datos es principalmente estilo subtítulo (OPUS-100): los textos largos o profesionales rinden peor; los autores lo sitúan como fase 2.
+- Las referencias de OPUS-100 son ruidosas (alineamientos incorrectos y ekavica en las referencias en→bs mientras el modelo produce ijekavica), por lo que las métricas publicadas son cotas inferiores y no deben interpretarse como estado del arte.
+- Las cifras de evaluación no son reproducibles desde el repositorio: no se han publicado los outputs por segmento ni los logs de puntuación, y el bug de sacrebleu 2.6.0 impide reportar BLEU.
+- No existe evaluación externa en conjuntos limpios (Flores, Tatoeba) porque están restringidos en el Hub; el conjunto dorado bosnio está planificado pero no publicado.
+- Los datos de entrenamiento tienen licencias mixtas heredadas de los corpus originales de OPUS y están marcados por los autores como de uso solo para investigación, aunque la licencia del modelo y del adaptador sea Apache-2.0. Conviene revisar la dataset card antes de un uso comercial.
+- Algunos sitios (GitCode/AtomGit, CSDN) replican el repositorio automáticamente; solo la versión de Hugging Face se actualiza, y las copias pueden carecer de correcciones como la del tokenizer del 5 de diciembre de 2026.
+- No hay evidencia publicada de evaluación de sesgos ni de comportamiento fuera del dominio de traducción.
+- Riesgo de alucinación en continuaciones si no se aplican las cadenas de parada; el modelo puede generar contenido plausible no presente en el texto fuente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/bh-translate-1-9b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de entrenamiento: https://huggingface.co/datasets/BH-Language-AI/bs-lang-mt-enbs-v01
 - Colección BH-Translate: https://huggingface.co/collections/BH-Language-AI/bh-translate
+- Dataset de entrenamiento: https://huggingface.co/datasets/BH-Language-AI/bs-lang-mt-enbs-v01
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B

@@ -2,87 +2,87 @@
 
 ## Resumen
 
-`act_piper_hang_cup_1227_n20` es una politica de imitacion para robotica desarrollada por el usuario `advanced-control` y publicada en Hugging Face Hub dentro del ecosistema LeRobot. Implementa el metodo Action Chunking with Transformers (ACT), presentado en el paper arXiv:2304.13705, que predice fragmentos cortos de acciones (action chunks) en lugar de pasos individuales, lo que reduce el error de acumulacion y mejora la estabilidad en tareas de manipulacion.
+ACT (Action Chunking with Transformers) es un método de aprendizaje por imitación publicado en arXiv:2304.13705 que predice bloques cortos de acciones en lugar de pasos individuales. Este checkpoint concreto, `advanced-control/act_piper_hang_cup_1227_n20`, ha sido entrenado con LeRobot 0.6.1 sobre 20 episodios (9805 fotogramas a 15 FPS) de una tarea de manipulacion con un brazo Piper, aparentemente orientada a colgar una taza ("hang_cup").
 
-El modelo se ha entrenado sobre el dataset `advanced-control/piper_pickup_mug_to_tray`, con 100 episodios y 56.845 frames a 15 FPS, para la tarea generica etiquetada como "task" (segun el nombre del repositorio, recoger una taza y colocarla en una bandeja con un robot Piper). Consume el estado articular de 7 dimensiones y tres camaras RGB de 360x640 (mano, pecho y vista superior), y produce un vector de accion de 7 dimensiones.
+El modelo consume el estado del robot y tres vistas de camara (360x640) y genera una accion de 7 dimensiones, lo que lo convierte en una politica de control visual-motor para un robot fisico especifico. Con 51,67 millones de parametros y un repositorio de 0,2 GB, es un modelo pequeno que puede ejecutarse en GPU de consumo.
 
-Es relevante porque muestra un flujo completo de entrenamiento y despliegue de politicas de imitacion en robotica real con licencia Apache 2.0, aunque su alcance es muy especifico: una unica tarea, un unico tipo de robot y sin resultados de evaluacion publicados.
+Su relevancia radica en que demuestra el flujo completo de entrenamiento de politicas con LeRobot y sirve como ejemplo reproducible para tareas de manipulacion con datos teleoperados escasos, aunque carece de evaluacion publicada en robot real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers): transformer con codificador visual y decodificador de chunks de acciones |
+| Arquitectura | ACT (Action Chunking with Transformers), transformer con codificador visual y decodificador de acciones |
 | Parametros totales | 51.670.663 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; ventana de observacion configurable en LeRobot, no especificada en la model card) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No disponibles (modelo de robotica, no procesa lenguaje natural) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria LeRobot, version 0.6.1) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (politica visuomotora; ventana de observacion determinada por el chunk de acciones) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de robotica, sin capacidades linguisticas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria lerobot) |
 
 ## Arquitectura y entrenamiento
 
-ACT es un metodo de aprendizaje por imitacion que combina un backbone transformer con un mecanismo de chunking temporal: en lugar de predecir la accion siguiente, el modelo predice una secuencia corta de acciones futuras a partir de la observacion actual. La entrada incluye el estado del robot (`observation.state`, vector de 7 dimensiones) y tres imagenes RGB de 360x640 procedentes de las camaras `camera_hand`, `camera_chest` y `camera_top`. La salida es un vector `action` de 7 dimensiones.
+El modelo sigue el metodo ACT del paper arXiv:2304.13705: un transformer que recibe observaciones (estado articular de 7 dimensiones y tres imagenes RGB de 360x640: `camera_hand`, `camera_chest` y `camera_top`) y predice un chunk de acciones de 7 dimensiones. La prediccion por chunks reduce el error de acumulacion y mejora la estabilidad frente a politicas que predicen un unico paso.
 
-El entrenamiento se realizo con LeRobot 0.6.1 sobre 100 episodios (56.845 frames a 15 FPS) del dataset `advanced-control/piper_pickup_mug_to_tray`, con 100.000 pasos, batch size 8, optimizador AdamW, learning rate 1e-5 y semilla 1000. No se documenta el uso de RLHF, DPO ni tecnicas de refuerzo; el paradigma es puramente supervisado por imitacion a partir de datos de teleoperacion.
+El entrenamiento se realizo con LeRobot 0.6.1 sobre el dataset `advanced-control/piper_hang_cup_1227_n20` (20 episodios, 9805 fotogramas, 15 FPS). Configuracion: 100.000 pasos, batch size 8, optimizador AdamW, learning rate 1e-05 y semilla 1000. No se indica en la informacion disponible si hubo tecnicas adicionales como aumento de datos, regularizacion temporal o RLHF/DPO (este ultimo no aplica en aprendizaje por imitacion supervisado).
 
 ## Capacidades
 
-- Generacion de acciones de control robotico a partir de observaciones multimodales (estado articular e imagenes).
-- Prediccion de chunks de acciones para tareas de manipulacion (pick-and-place, agarre, colocacion).
-- Fusion de tres vistas de camara (mano, pecho, cenital) para localizar objetos y planificar movimientos.
-- Ejecucion de politicas en bucle cerrado sobre robot real mediante `lerobot-rollout`.
-- Entrenamiento y reentrenamiento con `lerobot-train` sobre nuevos datasets de teleoperacion.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo de robotica, no de lenguaje.
+- Control visuomotor de un brazo robotico Piper con 7 grados de libertad a partir de estado articular e imagenes.
+- Aprendizaje por imitacion: reproduce la tarea "hang cup" (colgar una taza) a partir de demostraciones teleoperadas.
+- Fusión de tres camaras simultaneas (`camera_hand`, `camera_chest`, `camera_top`) en una representacion comun.
+- Prediccion de chunks de acciones, no de un unico paso, para mayor robustez temporal.
+- Integracion directa con el ecosistema LeRobot (`lerobot-rollout`, `lerobot-train`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
 
 ## Casos de uso
 
-- Recogida y colocacion de tazas: el modelo esta entrenado especificamente para mover una taza a una bandeja; se usaria tal cual con `lerobot-rollout` sobre un robot Piper equipado con las tres camaras.
-- Automatizacion de tareas pick-and-place en laboratorio: util como base para prototipos de manipulacion en entornos controlados con iluminacion y posiciones de objeto similares al dataset.
-- Reentrenamiento para nuevas variantes de la tarea: el flujo de LeRobot permite grabar episodios adicionales y ajustar la politica con `lerobot-train` sobre el mismo esquema de observaciones.
-- Investigacion en aprendizaje por imitacion: sirve como referencia reproducible de ACT con hiperparametros y dataset publicos para comparar con otros metodos.
-- Evaluacion de pipelines de robotica open source: permite validar la integracion entre LeRobot, camaras OpenCV y un brazo Piper de bajo coste.
-- Generacion de datos sinteticos o ampliacion de datasets: la politica puede ejecutar trayectorias que se registren para iterar sobre el dataset `piper_pickup_mug_to_tray`.
+- Automatizacion de tareas de pick-and-place en laboratorio: el modelo reproduce la secuencia de colgar una taza usando las tres vistas de camara, adecuado porque el checkpoint ya esta entrenado para esa tarea concreta con 7-DoF.
+- Prototipado rapido de politicas de manipulacion: sirve como punto de partida para reentrenar con `lerobot-train --policy.type=act` sobre nuevos datasets y comparar curvas de entrenamiento.
+- Investigacion en aprendizaje por imitacion con datos escasos: 20 episodios y 9805 fotogramas son un caso de estudio realista de few-shot imitation learning.
+- Validacion de pipeline de hardware: usar `lerobot-rollout` con este politico para comprobar calibracion de camaras, puertos del robot y sincronizacion antes de entrenar modelos mas grandes.
+- Demostracion de referencia para documentacion interna: ejemplo reproducible de un checkpoint ACT publicado en el Hub con configuracion completa de entrenamiento.
+- Banco de pruebas de inferencia en GPU de consumo: con 51,67 M de parametros, permite medir latencia y throughput del bucle de control a 15 FPS sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se han proporcionado resultados de evaluacion para esta politica.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente: "No evaluation results have been provided for this policy yet." No hay datos de tasa de exito en robot real ni comparativas frente a otros checkpoints.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con 51,67 millones de parametros y tres imagenes de 360x640, el modelo es pequeno y cabe holgadamente en GPUs de consumo, aunque no hay cifras oficiales.
-- GPU recomendadas: no documentadas; el entrenamiento se realizo con `--policy.device=cuda`, lo que implica una GPU NVIDIA.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del modelo (0,2 GB de repositorio), pero no se especifica que modelos concretos.
-- Opciones de despliegue: LeRobot (`lerobot-rollout` para ejecucion en robot, `lerobot-train` para entrenamiento). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita; con 51,67 M de parametros en safetensors (peso aproximado de 0,2 GB en el repositorio), la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU NVIDIA con al menos 4-8 GB de VRAM para el bucle de control a 15 FPS; el entrenamiento con batch size 8 y 100.000 pasos es viable en RTX 4090 o A100 segun la model card (usa `--policy.device=cuda`).
+- Cabe en GPU de consumo: si, por el tamano del checkpoint; no se especifica el minimo exacto.
+- Opciones de despliegue: `lerobot-rollout` (script oficial), `lerobot-train` para reentrenamiento; no se mencionan vLLM, llama.cpp, Ollama ni TGI porque no son formatos de LLM.
+- Latencia y throughput: no disponibles; el dataset se grabo a 15 FPS, lo que sugiere que el bucle de control debe sostener al menos esa frecuencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables en la informacion suministrada.
+| Modelo | Parametros | Contexto / observacion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| advanced-control/act_piper_hang_cup_1227_n20 | 51,67 M | 3 camaras 360x640 + estado (7,) | Sin evaluacion publicada | apache-2.0 | Hugging Face |
+| ACT original (arXiv:2304.13705) | no disponible en la informacion | no disponible | Resultados en paper, no comparables directamente | no disponible en la informacion | Paper |
+| Otros checkpoints LeRobot ACT | no disponible en la informacion | no disponible | no disponible | no disponible | Hugging Face |
+
+No se dispone de datos suficientes en la informacion proporcionada para establecer comparativas cuantitativas con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Alcance muy reducido: entrenado para una unica tarea ("task") y un unico conjunto de camaras y robot (Piper con camaras `camera_hand`, `camera_chest` y `camera_top`).
-- Sin evaluacion publicada: no hay tasa de exito ni pruebas en robot real documentadas, por lo que el rendimiento real es desconocido.
-- Sensibilidad al dominio: cambios en iluminacion, posicion de objetos, tipo de robot o calibracion de camaras pueden degradar el comportamiento.
-- Posible acumulacion de errores en ejecuciones largas pese al chunking de acciones; requiere supervision y limites de duracion (`--duration`).
-- Dependencia estricta de LeRobot 0.6.1 y de que los nombres de camaras coincidan con las claves de observacion del entrenamiento.
-- Riesgo de alucinacion no aplica en el sentido de lenguaje, pero si existe riesgo de acciones incorrectas o inseguras sobre el robot; deben aplicarse limites de seguridad hardware.
-- Licencia Apache 2.0: permite uso comercial con atribucion; no se documentan restricciones adicionales.
-- No procesa lenguaje natural ni admite instrucciones verbales; la tarea esta fijada en el entrenamiento.
+- Entrenado sobre una unica tarea ("hang cup") con 20 episodios: la generalizacion a nuevas posiciones de objeto, iluminacion o distractores no esta evaluada.
+- Sin resultados de evaluacion en robot real: no hay tasa de exito conocida ni condiciones de fallo documentadas.
+- Depende de la configuracion exacta de camaras (`camera_hand`, `camera_chest`, `camera_top`) y de sus resoluciones (360x640); cambiar nombres, angulos o resolucion degradara el rendimiento.
+- Es una politica de control, no un modelo de lenguaje: no tiene capacidades multilingues, de razonamiento ni de tool calling.
+- Licencia apache-2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte.
+- No se especifican sesgos ni riesgos de alucinacion en el sentido de LLM; el riesgo relevante es el fallo fisico del robot en produccion.
+- No hay datos de cuantizacion ni de despliegue en CPU, por lo que el despliegue fuera de GPU queda sin documentar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/advanced-control/act_piper_hang_cup_1227_n20
-- Dataset de entrenamiento: https://huggingface.co/datasets/advanced-control/piper_pickup_mug_to_tray
-- Visualizacion del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=advanced-control/piper_pickup_mug_to_tray
+- Dataset: https://huggingface.co/datasets/advanced-control/piper_hang_cup_1227_n20
 - Paper ACT: https://huggingface.co/papers/2304.13705
-- Repositorio LeRobot: https://github.com/huggingface/lerobot
+- LeRobot (repositorio): https://github.com/huggingface/lerobot
 - Guia ACT de LeRobot: https://huggingface.co/docs/lerobot/main/en/act
 - Documentacion LeRobot: https://huggingface.co/docs/lerobot/index
-- Instalacion de LeRobot: https://huggingface.co/docs/lerobot/main/en/installation
-- Guia de hardware: https://huggingface.co/docs/lerobot/main/en/hardware_guide
-- Grabacion de datos y entrenamiento: https://huggingface.co/docs/lerobot/en/il_robots
-- Cheat-sheet de CLI: https://huggingface.co/docs/lerobot/main/en/cheat-sheet
-- Documentacion de inferencia: https://huggingface.co/docs/lerobot/main/en/inference
+- Visualizador del dataset: https://huggingface.co/spaces/lerobot/visualize_dataset?path=advanced-control/piper_hang_cup_1227_n20

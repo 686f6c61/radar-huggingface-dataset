@@ -1,110 +1,118 @@
 # walter-bd/Axonry-pr171-qwen3.5-0.8b-DiscoLoop
 
 ## Resumen
-Axonry-pr171-qwen3.5-0.8b-DiscoLoop es un modelo de generacion de texto derivado del base `Axonry/pr171-qwen3.5-0.8b` y distribuido por el usuario walter-bd. Aplica una modulacion llamada DiscoLoop, con entrenamiento sobre bucles discretos de varios pasos (`Arm3_Idempotent`, uns 1,2 millones de parametros entrenables adicionales en las capas de atencion completa) que se despliega en inferencia como una unica pasada de prefill (`k=1`).
 
-El modelo tiene 753.597.248 parametros y esta orientado a generacion conversacional con modo de razonamiento (etiquetas think). Su interes practico es que permite probar una tecnica de adaptacion ligera sobre una base Qwen3.5 de 0,8B con licencia Apache-2.0, incluyendo un registro de evaluacion reproducible en MMLU-Pro.
+Axonry-pr171-qwen3.5-0.8b-DiscoLoop es un ajuste fino de 753,6 millones de parametros derivado de `Axonry/pr171-qwen3.5-0.8b` (revision `636ec8566ab6b02f11a1147f7cf2c3f09c5e5759`), publicado por el usuario `walter-bd` bajo licencia Apache-2.0. Implementa una variante de la tecnica DiscoLoop: un entrenamiento con bucles discretos de varios pasos (`Arm3_Idempotent`, con +1,2 millones de parametros entrenables sobre las capas de atencion completa) que en inferencia se despliega como una unica pasada de prefill (`k=1`).
 
-Es un modelo experimental con traccion practicamente nula (0 descargas, 0 likes en el momento de la ficha) y sin informacion de idiomas declarada; debe tratarse como un artefacto de investigacion mas que como un modelo listo para produccion.
+El modelo esta orientado a generacion de texto y razonamiento conversacional, con un modo de pensamiento controlado mediante etiquetas think. Su interes practico radica en que demuestra como aplicar DiscoLoop a un modelo pequeno de la familia Qwen3.5 sin cambiar el coste de decodificacion: la LoRA se activa durante el prefill de `prefix + [R][W][ANS]` y se desactiva durante la decodificacion de las etiquetas think y de la respuesta (`--lora-prefill-only`).
+
+La publicacion incluye una evaluacion completa sobre MMLU-Pro (12.032 preguntas, 40,98% de acierto), lo que convierte al modelo en un caso reproducible y verificable para investigar tecnicas de razonamiento multi-paso en modelos por debajo de los 1.000 millones de parametros. El repositorio ocupa 1,5 GB y tiene 97 descargas y 1 like en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5 (`qwen3_5_discoloop`), con adaptacion DiscoLoop mediante LoRA en capas de atencion completa |
-| Parametros totales | 753.597.248 |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el autor no documenta cuantizaciones GGUF o similares) |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer con DiscoLoop (`qwen3_5_discoloop`, `custom_code`), bucles discretos multi-paso en capas de atencion completa |
+| Parametros totales | 753.597.248 (metadatos del Hub); +1,2 M entrenables sobre el modelo base |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en bfloat16 en el ejemplo de uso) |
+| Idiomas soportados | No disponible (el campo de idiomas del Hub aparece vacio) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `Axonry/pr171-qwen3.5-0.8b` en la revision `636ec8566ab6b02f11a1147f7cf2c3f09c5e5759` y aplica DiscoLoop: un entrenamiento con bucles discretos de varios pasos (`Arm3_Idempotent`) que anade aproximadamente 1,2 millones de parametros entrenables sobre las capas de atencion completa. En inferencia, el modo `k=1` reduce el mecanismo a una sola pasada de prefill.
 
-La activacion de los adaptadores es condicional: el LoRA se habilita durante el prefill de `prefix + [R][W][ANS]` y se deshabilita durante la decodificacion de las etiquetas think y de la respuesta (opcion `--lora-prefill-only`). No se documentan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO. El modelo requiere `trust_remote_code=True` y define un tipo de arquitectura propio (`qwen3_5_discoloop`), por lo que depende de codigo remoto del repositorio.
+El modelo parte de `Axonry/pr171-qwen3.5-0.8b` y aplica un entrenamiento DiscoLoop con bucles discretos de varios pasos sobre las capas de atencion completa (`Arm3_Idempotent`). Ese entrenamiento introduce +1,2 millones de parametros entrenables, que se materializan como una LoRA y se aplican solo en la fase de prefill de la secuencia `prefix + [R][W][ANS]`. En la decodificacion posterior de las etiquetas think y de la respuesta final la LoRA se desactiva (`--lora-prefill-only`), de modo que la generacion se ejecuta con el modelo base y se mantiene el coste por token de un 0,8B convencional.
+
+La evaluacion se ha realizado con el esquema oficial de Qwen3.5 Thinking: `enable_thinking=True`, `temperature=0.6`, `top_p=0.95`, `top_k=20`, `presence_penalty=1.5` y `max_new_tokens=8192`, con reintentos selectivos multi-paso para las muestras truncadas. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno mediante plantilla de chat (`apply_chat_template`).
-- Modo de razonamiento controlable con `enable_thinking=True` y etiquetas think.
-- Razonamiento matematico elemental y resolucion de preguntas de opcion multiple, evaluado con la configuracion de muestreo de Qwen3.5 Thinking (`temperature=0.6`, `top_p=0.95`, `top_k=20`, `presence_penalty=1.5`).
-- Capacidad multilingue: no disponible (no declarada en la model card).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes: no disponible.
-- Capacidades de vision o audio: no disponibles.
+
+- Generacion de texto en modo conversacional, con plantilla de chat aplicada mediante `apply_chat_template`.
+- Razonamiento con modo de pensamiento (`enable_thinking=True`), delimitado por etiquetas think en la salida.
+- Razonamiento paso a paso con cadenas de pensamiento largas: la evaluacion registra una media de 3.707,4 tokens generados por pregunta en MMLU-Pro.
+- Resolucion de problemas de matematicas elementales y aplicadas (por ejemplo, la consulta de ejemplo del README es `What is 17 * 24?`).
+- Cobertura tematica amplia verificada en evaluacion: biologia, quimica, fisica, matematicas, ciencias de la computacion, economia, derecho, historia, filosofia, psicologia, ingenieria y salud.
+- Integracion nativa con `transformers` mediante `AutoModelForCausalLM` y `AutoTokenizer` con `trust_remote_code=True`.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, vision, audio ni multimodalidad.
 
 ## Casos de uso
-- Investigacion sobre adaptaciones con loops discretos: el modelo sirve como punto de partida para reproducir y comparar el efecto de `Arm3_Idempotent` frente a la base `Axonry/pr171-qwen3.5-0.8b` con la misma configuracion de muestreo.
-- Evaluacion reproducible de razonamiento: incluye el registro `.eval_results/mmlu_pro.yaml` y permite reevaluar el split completo de MMLU-Pro (12.032 preguntas) con la definicion oficial de tarea de Inspect AI.
-- Experimentos de extraccion de razonamiento: la tasa de finalizacion de etiquetas think (61,0%) permite estudiar presupuestos de tokens y comportamiento de cadenas de razonamiento largas (2.788 tokens generados de media).
-- Prototipado conversacional en local: con 753 millones de parametros es viable ejecutar demos de chat y pruebas de prompts en una unica GPU consumer usando transformers con `device_map="auto"`.
-- Filtrado o preclasificacion de preguntas de opcion multiple en entornos de investigacion, aprovechando sus mejores categorias (biologia 60,53%, psicologia 45,36%) para tareas tasadas de baja criticidad.
-- Generacion de bases para destilacion o fine-tuning: al ser Apache-2.0 y con pesos safetensors, puede usarse como inicializacion para ajustes supervisados en dominios concretos.
+
+- Evaluacion de tecnicas DiscoLoop en modelos pequenos: el modelo sirve como referencia reproducible para comparar el despliegue `k=1` de una sola pasada de prefill frente a variantes multi-paso, con una metrica publica de MMLU-Pro sobre 12.032 preguntas.
+- Tutor de matematicas y ciencias basicas: con un modelo de 0,8B y modo de pensamiento activado, puede generar explicaciones paso a paso para ejercicios de aritmetica, algebra o quimica a nivel de secundaria, desplegable en un nodo domestico.
+- Clasificacion y respuesta de opcion multiple: el formato de preguntas tipo MMLU-Pro (cuatro a diez opciones) se puede aprovechar para sistemas de evaluacion interna, cuestionarios academicos o filtros de calidad en datasets.
+- Asistente conversacional de bajo coste: la arquitectura de 753 millones de parametros permite ejecutar un asistente de chat con ventana de contexto moderada en GPU de consumo, como servicio local para prototipos.
+- Generacion de razonamiento sintetico para destilacion: las cadenas de pensamiento largas (mas de 3.700 tokens de media) pueden utilizarse como datos de entrenamiento para modelos mayores o para ajustar evaluadores automaticos.
+- Investigacion sobre el efecto de LoRA condicionada al prefill: permite aislar el impacto de activar la LoRA unicamente durante `prefix + [R][W][ANS]` y desactivarla en decodificacion, como experimento controlado en papers de eficiencia.
+- Banco de pruebas para pipelines de razonamiento con truncamiento: el registro de evaluacion expone tasas de finalizacion de etiquetas think (79,4%) y reintentos multi-paso, util para validar infraestructura de generacion con reintentos.
 
 ## Benchmarks y rendimiento
-Evaluacion publicada por el autor sobre el split de test completo de `TIGER-Lab/MMLU-Pro` (12.032 preguntas, revision `b189ec765aa7ed75c8acfea42df31fdae71f97be`), con `enable_thinking=True`, `max_new_tokens=4096` y una unica pasada sin reintentos.
 
 | Metrica | Valor |
-|---|---:|
-| MMLU-Pro (12.032 preguntas, `max_new_tokens=4096`) | 32,21% |
-| Tasa de finalizacion de etiquetas think | 61,0% |
-| Tokens generados de media | 2788,4 |
+|---|---|
+| MMLU-Pro (test completo de 12.032 preguntas, `max_new_tokens=8192`) | 40,98% |
+| Pass-1 (`4096` tokens) | 32,21% |
+| Tasa de finalizacion de etiquetas think | 79,4% |
+| Muestras sin cerrar etiquetas think (limite de 8192) | 20,6% |
+| Precision sobre muestras con etiquetas think completadas | 51,64% |
+| Tokens generados de media | 3.707,4 |
 
-Desglose por categoria (14 categorias):
+Precision por categoria en MMLU-Pro:
 
 | Categoria | Precision |
-|---|---:|
-| biology | 60,53% |
-| psychology | 45,36% |
-| economics | 41,82% |
-| math | 39,60% |
-| computer science | 35,37% |
-| business | 35,36% |
-| physics | 31,87% |
-| health | 31,05% |
-| other | 29,55% |
-| chemistry | 29,24% |
-| philosophy | 25,65% |
-| history | 24,41% |
-| law | 15,17% |
-| engineering | 11,15% |
+|---|---|
+| biology | 64,57% |
+| business | 45,50% |
+| chemistry | 48,59% |
+| computer science | 46,34% |
+| economics | 48,70% |
+| engineering | 19,81% |
+| health | 34,35% |
+| history | 26,51% |
+| law | 19,62% |
+| math | 52,78% |
+| other | 33,55% |
+| philosophy | 28,66% |
+| physics | 47,50% |
+| psychology | 48,25% |
 
-No se han publicado resultados comparativos con modelos similares en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks adicionales (HumanEval, GSM8K, MMLU clasico) ni comparaciones frente a modelos de referencia.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 1,5 GB en bfloat16 solo para pesos, mas la cache KV y el overhead de activaciones (el tamaño total del repositorio es de 1,5 GB); en cuantizacion de 8 bits o 4 bits el peso cae por debajo de 1 GB, aunque el autor no publica artefactos cuantizados.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM en bfloat16 o fp16 (por ejemplo, RTX 3060, RTX 4060, T4); para lotes grandes o contextos largos, A10, L4 o A100.
-- Cabe en GPU consumer: si, incluidas GPUs de gama media y algunos iGPU con suficiente memoria unificada.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (metodo documentado por el autor); no se documentan recetas para vLLM, llama.cpp, Ollama o TGI, y la arquitectura personalizada (`qwen3_5_discoloop`) complica el soporte en runtimes que no ejecuten codigo remoto.
-- Latencia y throughput: no disponibles. Solo se conoce el coste de generacion en la evaluacion (2.788,4 tokens de media con `max_new_tokens=4096`).
+
+- VRAM estimada para inferencia: los 753,6 millones de parametros en bfloat16 ocupan aproximadamente 1,5 GB de pesos en el repositorio; en la practica, una GPU con 2-4 GB de VRAM libre deberia cubrir el modelo en bfloat16 sumando buffers y cache de claves y valores.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bfloat16 o float16; la model card emplea `device_map="auto"`, por lo que puede repartirse entre varias unidades.
+- Cabe en GPU de consumo: si, en tarjetas como la RTX 3050 de 6 GB, RTX 3060 de 12 GB, RTX 4060 de 8 GB o RTX 4090 de 24 GB con amplio margen. En GPU integrada o CPU la viabilidad depende de la cuantizacion, no documentada en la informacion disponible.
+- Opciones de despliegue: `transformers` es la via documentada, con `trust_remote_code=True` obligatorio por el codigo personalizado de la arquitectura. No se confirma soporte para vLLM, llama.cpp, Ollama, TGI ni Motores tipo TensorRT-LLM; al no haber formato GGUF publicado, llama.cpp y Ollama requeririan conversion y posible adaptacion del codigo DiscoLoop.
+- Latencia y throughput estimados: no disponible. Como referencia indirecta, el modelo genera una media de 3.707,4 tokens por pregunta en MMLU-Pro con `max_new_tokens=8192`, lo que supone un coste de generacion elevado por consulta en razonamiento con modo de pensamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | MMLU-Pro | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Despliegue | Rendimiento MMLU-Pro |
 |---|---|---|---|---|---|
-| Axonry-pr171-qwen3.5-0.8b-DiscoLoop | 753.597.248 | no disponible | Apache-2.0 | 32,21% (unica pasada) | Hugging Face, 0 descargas |
-| Axonry/pr171-qwen3.5-0.8b (base) | no disponible | no disponible | Apache-2.0 | no disponible en esta informacion | Hugging Face, revision 636ec856… |
-| Qwen3.5 0.8B (familia original) | no disponible | no disponible | no disponible en esta informacion | no disponible en esta informacion | no disponible en esta informacion |
+| Axonry-pr171-qwen3.5-0.8b-DiscoLoop | 753,6 M | No disponible | Apache-2.0 | transformers (`custom_code`) | 40,98% |
+| `Axonry/pr171-qwen3.5-0.8b` (base) | No disponible | No disponible | Apache-2.0 | transformers | No disponible |
+| Qwen3.5-0.8B (familia original, sin ajuste) | No disponible | No disponible | No disponible en la informacion | transformers | No disponible |
 
-La comparacion cuantitativa con alternativas equivalentes en tamano o tarea no esta disponible en la informacion proporcionada, salvo la referencia a la base del propio autor.
+No se dispone en la informacion proporcionada de metricas comparables de modelos de tamano equivalente (por ejemplo, Llama 3.2 1B, Gemma 3 1B o SmolLM2 360M) para construir una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
-- Modelo experimental sin adopcion: 0 descargas y 0 likes en el momento de la ficha, sin validacion externa.
-- Precision baja en categorias tecnicas: ingenieria 11,15%, derecho 15,17% e historia 24,41%, lo que desaconseja su uso en tareas de dominios especializados.
-- Razónamiento incompleto: solo el 61,0% de las generaciones completan las etiquetas think con `max_new_tokens=4096`, por lo que el 39% restante consume presupuesto de tokens sin cerrar el razonamiento.
-- Riesgo de alucinacion propio de un modelo de 0,8B, agravado por la longitud media de generacion (2.788 tokens).
-- Idiomas soportados no declarados; no se garantiza comportamiento en castellano ni en otros idiomas.
-- Longitud de contexto no documentada, lo que impide planificar tareas de contexto largo.
-- Requiere `trust_remote_code=True` y carga codigo remoto del repositorio, con el riesgo de seguridad y mantenimiento que implica.
-- Dependencia de una revision concreta de la base (`636ec8566ab6b02f11a1147f7cf2c3f09c5e5759`); cambios en la base o en el codigo remoto pueden romper la reproducibilidad.
-- Licencia Apache-2.0 permisiva para uso comercial, pero sin garantias del autor sobre el rendimiento en produccion.
-- La evaluacion proviene de una unica ejecucion sin reintentos, lo que limita la estimacion de varianza de los resultados.
+
+- Sesgos conocidos: no documentados en la informacion disponible. El modelo hereda la distribucion de datos del base `Axonry/pr171-qwen3.5-0.8b`, sobre la que no hay informacion publica aqui.
+- Riesgo de alucinacion: elevado en tareas de conocimiento avanzado. Las categorias peor puntuadas en MMLU-Pro son ingenieria (19,81%), derecho (19,62%), historia (26,51%) y filosofia (28,66%), con acuracion global del 40,98%.
+- Riesgo de generacion truncada: el 20,6% de las muestras no cierra las etiquetas think dentro del limite de 8.192 tokens, lo que provoca respuestas incompletas o con el razonamiento sin finalizar.
+- Sensibilidad a la configuracion de muestreo: la evaluacion solo es valida con los parametros oficiales de Qwen3.5 Thinking (`temperature=0.6`, `top_p=0.95`, `top_k=20`, `presence_penalty=1.5`). Otras configuraciones pueden degradar el rendimiento de forma significativa.
+- Limitaciones de contexto e idioma: no se publican la ventana de contexto ni la lista de idiomas soportados, por lo que no se puede garantizar calidad multilingue ni conversaciones largas.
+- Requisito de codigo remoto: la arquitectura usa `custom_code`, lo que obliga a `trust_remote_code=True` y expone la ejecucion a codigo arbitrario del repositorio; debe auditarse antes de usarlo en produccion.
+- Restriccion de licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion con atribucion y los avisos correspondientes. No obstante, la licencia del modelo base debe verificarse de forma independiente (se anuncia como Apache-2.0).
+- Caveat de produccion: la dependencia de una LoRA aplicada solo en prefill implica que el checkpoint no puede desplegarse en runtimes estandar que no reconozcan el codigo `qwen3_5_discoloop`; no hay, por ahora, formato GGUF ni soporte declarado en vLLM u Ollama.
+- Trazabilidad: la evaluacion se ha realizado con reintentos selectivos multi-paso, por lo que el 40,98% no corresponde a una generacion puramente single-pass; el resultado comparativo en pass-1 es 32,21%.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/walter-bd/Axonry-pr171-qwen3.5-0.8b-DiscoLoop
+
+- Modelo en Hugging Face: https://huggingface.co/walter-bd/Axonry-pr171-qwen3.5-0.8b-DiscoLoop
 - Modelo base: https://huggingface.co/Axonry/pr171-qwen3.5-0.8b
-- Revision de la base: 636ec8566ab6b02f11a1147f7cf2c3f09c5e5759
-- Registro de evaluacion: .eval_results/mmlu_pro.yaml (dentro del repositorio)
-- Dataset de evaluacion: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro (revision b189ec765aa7ed75c8acfea42df31fdae71f97be)
-- Papers, blogs y demos adicionales: no disponibles en la informacion proporcionada.
+- Revision del modelo base: 636ec8566ab6b02f11a1147f7cf2c3f09c5e5759
+- Registro de evaluacion (ruta en el repositorio): `.eval_results/mmlu_pro.yaml`
+- Dataset de evaluacion: `TIGER-Lab/MMLU-Pro` (revision `b189ec765aa7ed75c8acfea42df31fdae71f97be`)

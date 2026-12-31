@@ -2,110 +2,105 @@
 
 ## Resumen
 
-chess-pgn-2400plus es un transformer decoder-only de 51 millones de parámetros (50.997.248 exactos según los pesos en safetensors) que juega al ajedrez escribiendo directamente el movimiento en notación algebraica estándar (SAN) dentro de una línea de texto PGN. Lo desarrolla el usuario de Hugging Face Arisp y sigue la receta del artículo *Transcendence: Generative Models Can Outperform The Experts That Train Them* (Zhang et al., NeurIPS 2024): el modelo opera a nivel de carácter, con un vocabulario de 33 símbolos, y nunca recibe un tablero ni las reglas del juego. Aprende únicamente por imitación de partidas de Lichess en las que ambos jugadores tenían un Elo de 2400 o superior.
+Arisp/chess-pgn-2400plus es un transformer decoder-only de 51 millones de parametros que juega al ajedrez escribiendo texto PGN, un caracter cada vez. Lo desarrolla el autor independiente Arisp y se entrenó exclusivamente con 10 millones de partidas de Lichess en las que ambos jugadores tenian rating ELO 2400 o superior. El modelo nunca ve un tablero ni conoce las reglas de forma explicita: aprende a imitar jugadas de alto nivel leyendo la notacion algebraica (`;1.e4 e5 2.Nf3 Nc6 ...`) como si fuera una secuencia de caracteres.
 
-El modelo forma parte de un par entrenado con la misma receta en dos bandas de nivel: chess-pgn-1000-1300 y este chess-pgn-2400plus. El interés práctico y de investigación está en que permite estudiar hasta qué punto un modelo generativo pequeño puede aproximarse al comportamiento de jugadores expertos, y en que su carácter compacto (0,4 GB de repositorio) lo hace ejecutable en CPU.
+El modelo sigue el planteamiento del paper "Transcendence: Generative Models Can Outperform The Experts That Train Them" (Zhang et al., NeurIPS 2024), donde modelos generativos entrenados por maxima verosimilitud sobre jugadas expertas logran superara los expertos en tareas como el ajedrez. Es relevante para investigacion sobre modelos generativos, imitacion conductual y modelado de secuencias estructuradas sin conocimiento de dominio, y como pieza didactica por su tamano reducido y licencia MIT.
 
-La relevancia inmediata es doble: por un lado, es un banco de pruebas reproducible sobre el fenómeno de la "transcendencia" entre bandas de habilidad; por otro, su licencia MIT y su tamaño reducido lo convierten en una pieza viable para tareas de generación y análisis de PGN a pequeña escala, siempre asumiendo que no es un motor de ajedrez.
+Fue publicado el 25 de octubre de 2026 y actualizado el 30 de diciembre del mismo ano, con 23 descargas y 0 likes en el momento de redactar esta ficha. El autor indica que el modelo se llama actualmente `chess-pgn-strong` en la model card, pero el repositorio en el Hub mantiene el ID `Arisp/chess-pgn-2400plus`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, 16 capas, d=512, 8 cabezas de atención, MLP con ReLU, posiciones aprendidas |
-| Parámetros totales | 50.997.248 |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 1.024 caracteres PGN (no tokens BPE) |
-| Tipos de cuantización | No disponible: el repositorio solo publica safetensors; no hay versiones GGUF, int8 ni int4 oficiales |
-| Idiomas soportados | No disponible / no aplica: el modelo genera notación PGN (SAN) con un vocabulario de 33 caracteres, no lenguaje natural |
+| Arquitectura | Transformer decoder-only con 16 capas, d_model=512, 8 cabezas de atencion, MLPs con ReLU, embeddings posicionales aprendidos |
+| Parametros totales | 50.997.248 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 1.024 caracteres (≈ 80-100 jugadas PGN) |
+| Tipos de cuantizacion | no disponible (solo pesos safetensors en bf16 segun el proceso de entrenamiento; no se documentan cuantizaciones GGUF) |
+| Idiomas soportados | no disponible (vocabulario de 33 caracteres propios de PGN, no es un modelo de lenguaje natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`), cargable con PyTorch; código auxiliar `pgn_model.py` en el repositorio |
-| Vocabulario | 33 caracteres (carácter a carácter, sin tokenizador BPE) |
-| Formato de datos de entrada | Una partida por línea: `;` + movetext SAN + resultado, p. ej. `;1.e4 e5 2.Nf3 Nc6 ... 1-0` |
-| Tamaño del repositorio | 0,4 GB |
-| Fecha de creación en Hugging Face | 2026-10-25 (última actualización: 2026-10-26) |
-| Descargas / likes | 0 / 0 |
+| Formato de pesos | safetensors (repo de 0,4 GB con `config.json`, `pgn_model.py`, `model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only convencional de 16 capas, dimensión de modelo 512, 8 cabezas de atención, MLP con activación ReLU y embeddings posicionales aprendidos, con una ventana de 1.024 caracteres. No hay atención lineal, decodificación especulativa ni mecanismos híbridos: la innovación no está en la arquitectura, sino en la representación del ajedrez como texto plano y en el régimen de entrenamiento. Cada ventana de 1.024 caracteres comienza en el inicio de una partida, de modo que el modelo ve la historia completa desde la primera jugada y aprende la distribución del siguiente carácter condicionada a todo el movetext previo.
+El modelo es un transformer decoder-only de 16 capas con dimension de modelo 512, 8 cabezas de atencion y MLPs con activacion ReLU. Usa embeddings posicionales aprendidos y una ventana de contexto de 1.024 caracteres. El vocabulario es de 33 caracteres, suficiente para PGN reducido (SAN movetext, `;` inicial y resultado de la partida). Cada juego se representa como una linea de texto y el modelo predice el siguiente caracter por entropia cruzada, con ventanas de 1.024 caracteres que empiezan al inicio de la partida.
 
-Los datos proceden de partidas estándar valoradas de Lichess entre marzo de 2023 y junio de 2025 (28 meses), ordenadas de más reciente a más antigua, con ambos jugadores por encima de 2400 de Elo y un control de tiempo inicial de al menos 180 segundos. El conjunto de entrenamiento son 10.000.000 de partidas (4.820 millones de caracteres, 482 por partida de media) y se reservan 5.000 partidas retenidas (las más recientes) para evaluación; se conservan las tablas y se excluyen las partidas origen de puzles de Lichess usadas en los conjuntos de evaluación (22 descartadas).
+Los datos de entrenamiento son 10 millones de partidas estandar de Lichess con rating de ambos jugadores >= 2400, publicadas entre marzo de 2023 y junio de 2025 (28 meses), con reloj inicial de al menos 180 segundos, ordenadas de mas nueva a mas antigua. En total suman 4.820 millones de caracteres (482 de media por partida). Se retuvieron 5.000 partidas (las mas recientes) como conjunto de validacion. Se eliminaron 22 partidas que eran origen de puzzles usados en las evaluaciones. Se mantienen las tablas (empates).
 
-El entrenamiento usa entropía cruzada por siguiente carácter con 128 ventanas (131.072 caracteres) por paso, AdamW (betas 0,9/0,95, weight decay 0,1), learning rate 2e-4 tras 2.000 pasos de calentamiento con decaimiento coseno hasta 2e-5 a lo largo de 200.000 pasos, en bf16 y sobre una única NVIDIA B200. Tras completar el ciclo principal (cuya pérdida retenida seguía mejorando en la última evaluación) se aplicaron tres etapas de ajuste fino con optimizador nuevo y parada temprana: pico 5e-5 (mejor a los 500 pasos), 2e-5 (mejor a los 1.000) y 1e-5 tras 20.000 pasos de calentamiento (mejor a los 18.500). En total, 220.000 pasos de optimizador en la ruta hasta este checkpoint (se ejecutaron 246.500), lo que equivale a unas 6,0 pasadas sobre los caracteres de entrenamiento. La pérdida retenida final es de 0,3622 bits por carácter.
+El entrenamiento principal usó AdamW (betas 0,9/0,95, weight decay 0,1), learning rate de 2e-4 tras 2.000 pasos de warmup y decay coseno a 2e-5 durante 200.000 pasos, en bf16, sobre una NVIDIA B200. A continuacion se aplicaron tres fases de fine-tuning partiendo de los mejores pesos de cada fase: learning rate pico 5e-5 (mejor tras 500 pasos), 2e-5 (mejor tras 1.000) y 1e-5 tras warmup de 20.000 pasos (mejor tras 18.500). En total, la trayectoria hasta este checkpoint acumula 220.000 pasos de optimizador; el autor indica que se ejecutaron 246.500 pasos, equivalentes a unas 6,0 pasadas sobre los caracteres de entrenamiento. No hay RLHF ni DPO; es puro modelado autoregresivo de siguiente caracter.
 
 ## Capacidades
 
-- Generación de movimientos de ajedrez en formato SAN dentro de líneas PGN, carácter a carácter, sin tablero ni validador de reglas interno.
-- Continuación de partidas a partir del movetext previo, incluyendo la predicción del resultado final (`1-0`, `0-1`, `1/2-1/2`) como parte de la secuencia.
-- Modelado de probabilidad del siguiente carácter, lo que permite calcular la sorpresa (log-probabilidad) de un movimiento concreto jugado en una partida real.
-- Decodificación greedy (temperatura 0) y muestreo con temperatura; el autor recomienda muestrear en los reintentos cuando se busca legalidad.
-- Generación de partidas completas de estilo 2400+, con aperturas y patrones propios de esa banda de nivel.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso explícito, visión ni audio.
-- No procesa lenguaje natural: fuera del alfabeto PGN (33 caracteres) no hay capacidad de comprensión ni generación.
-- Capacidad multilingüe: no aplica.
+- Generacion de partidas de ajedrez en formato PGN a nivel de caracteres, imitando el estilo de jugadores con rating 2400 o superior en Lichess.
+- Prediccion de la siguiente jugada dado el historial de la partida codificado como texto, con exactitud del top-1 (greedy) frente a la jugada real del 53,3 % en posiciones de la banda 2400+.
+- Inferencia autoregresiva con decodificacion greedy o con muestreo (temperatura configurable).
+- Integracion con `python-chess` para convertir jugadas SAN generadas en movimientos legales y verificar su validez.
+- No soporta tool calling, function calling, ni agentes en el sentido de los modelos de lenguaje actuales.
+- No soporta vision, audio ni otras modalidades.
+- Las "etiquetas think" y modos de razonamiento extendido no aplican a este modelo.
 
 ## Casos de uso
 
-- Reproducción y extensión del experimento *Transcendence*: entrenar o evaluar modelos con la misma receta en distintas bandas de Elo (1000-1300 frente a 2400+) para medir cuánto se acercan los modelos generativos al experto que los entrena; este checkpoint es la referencia de la banda alta.
-- Análisis de "sorpresa" de movimientos: calculando la log-probabilidad que el modelo asigna al movimiento realmente jugado se obtiene una métrica continua (en nats) para clasificar jugadas esperables frente a jugadas excepcionales, útil en herramientas de revisión de partidas o de detección de anomalías.
-- Generación de PGN sintético para pruebas de software: pipelines de parseo, visores de tablero o bases de datos pueden alimentarse con partidas generadas con distribución realista de aperturas y resultados, sin depender de descargas de Lichess.
-- Filtrado y priorización de corpus de partidas: puntuar automáticamente partidas por su verosimilitud bajo el modelo permite descartar registros corruptos o con formato atípico antes de ingerirlos en un pipeline de datos.
-- Investigación sobre representación sin conocimiento de dominio: sirve como caso de estudio de cómo un modelo puramente secuencial internaliza reglas (legalidad del 99,7 % en greedy sobre posiciones 2400+) sin recibirlas explícitamente.
-- Prototipado educativo y demos ligeras: con 51M de parámetros y ejecución en CPU, se puede integrar en cuadernos o demos interactivas que muestren generación de ajedrez a nivel de carácter sin infraestructura GPU.
-- Evaluación comparativa de técnicas de decodificación restringida: al tener un índice de movimientos ilegales conocido (0,30 % greedy, 1,03 % con T=1), es un banco de pruebas natural para medir el efecto de correctores gramaticales o validadores SAN en la salida.
+- Investigacion sobre modelos generativos en dominios expertos: reproduce el planteamiento del paper Zhang et al. para estudiar como un transformer pequeno puede imitar estrategas de 2400+ sin conocer las reglas, gracias a su entrenamiento sobre 4.820 millones de caracteres de PGN.
+- Analisis de estilo de juego: dado un fragmento de partida PGN, el modelo completa o reordena variantes simulando decisiones de un jugador de alto nivel; util para generar ejercicios de "que jugaria un gran maestro".
+- Generacion de datasets sinteticos de posiciones jugables: usando decodificacion con temperatura y `python-chess` para filtrar ilegales obtiene partidas plausibles a bajo coste computacional, con un modelo de solo 51 millones de parametros y 0,4 GB en disco.
+- Prototipado de entornos self-play y evaluacion adversarial: como modelo pequeno cabe en una consumer GPU (por ejemplo RTX 4090) y permite iterar rapido en pipelines de investigacion en vez de usar engines clasicos.
+- Educacion: muestra pedagogica de como una tokenizacion a nivel de caracter (sin tokenizador BPE) y una ventana de 1.024 caracteres son suficientes para aprender sintaxis de notacion ajedrecistica, util en cursos de NLP y modelado de secuencias.
+- Comparaciones controladas sobre imitacion de expertos: al existir la pareja `chess-pgn-weak` (entrenada con jugadores 1000-1300) y la variante `chess-pgn-strong-twin` (que lee jugada a jugada frente a caracter a caracter), permite experimentos A/B sobre granularidad de la secuencia y banda de rating con el mismo procedimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible; el modelo no es aplicable a esas tareas. Los resultados publicados por el autor son específicos de ajedrez:
-
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Pérdida retenida (5.000 partidas) | 0,3622 bits por carácter |
-| Coincidencia del movimiento top (greedy) con el jugado, partidas 2400+ (10.000 posiciones) | 53,3 % |
-| Coincidencia del movimiento top (greedy) con el jugado, partidas 1000-1300 (10.000 posiciones) | 42,6 % |
-| Sorpresa media del movimiento jugado, partidas 2400+ | 1,40 nats |
-| Sorpresa media del movimiento jugado, partidas 1000-1300 | 1,99 nats |
-| Movimientos ilegales, top greedy (3.000 posiciones por banda), 2400+ | 0,30 % |
-| Movimientos ilegales, top greedy (3.000 posiciones por banda), 1000-1300 | 0,87 % |
-| Movimientos ilegales, un movimiento muestreado con T=1, 2400+ | 1,03 % |
-| Movimientos ilegales, un movimiento muestreado con T=1, 1000-1300 | 2,03 % |
+| Loss en validation (5.000 partidas) | 0,3622 bits por caracter |
+| Top-1 (greedy) coincidente con jugada real, posiciones de partidas 1000-1300 | 42,6 % |
+| Top-1 (greedy) coincidente con jugada real, posiciones de partidas 2400+ | 53,3 % |
+| Sorpresa media de la jugada real (nats), banda 1000-1300 | 1,99 |
+| Sorpresa media de la jugada real (nats), banda 2400+ | 1,40 |
+| Porcentaje de jugadas ilegales (greedy, 3.000 posiciones banda 1000-1300) | 0,87 % |
+| Porcentaje de jugadas ilegales (greedy, 3.000 posiciones banda 2400+) | 0,30 % |
+| Porcentaje de jugadas ilegales (muestreo T=1, banda 1000-1300) | 2,03 % |
+| Porcentaje de jugadas ilegales (muestreo T=1, banda 2400+) | 1,03 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) ni metricas de Elo de motor frente a Stockfish o Lichess bots en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos: 50,997 M de parámetros implican aproximadamente 102 MB en bf16 y 204 MB en fp32; una conversión a int8 rondaría los 51 MB y a int4 los 25 MB (estimación aritmética, no hay cuantizaciones publicadas).
-- Caché KV: con 16 capas, d=512 y 1.024 posiciones, el coste en bf16 es de decenas de MB (estimación derivada de la configuración; no publicada por el autor).
-- GPU: cualquier GPU con 1-2 GB de VRAM es suficiente; el modelo se entrenó en una NVIDIA B200, pero para inferencia no necesita hardware de datacenter. Cabe holgadamente en RTX 4090, RTX 3090, RTX 4060, e incluso en iGPU y en CPU.
-- Consumer GPU: sí, en cualquier GPU consumer moderna y en la mayoría de portátiles; el cuello de botella es la latencia de generación carácter a carácter, no la memoria.
-- Despliegue: la vía soportada es PyTorch con `safetensors` y el código del repositorio (`PGNTransformer`, `generate_moves`), con opción de `torch.compile`. No hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI: la arquitectura es personalizada y el vocabulario es de 33 caracteres, por lo que requeriría conversión y adaptación manual. Una exportación a ONNX es viable pero no está publicada.
-- Latencia y throughput: no disponibles en la información proporcionada. Cualquier cifra dependerá del dispositivo y del esquema de reintentos, ya que `generate_moves` escribe caracteres hasta un espacio y devuelve `None` si cinco intentos consecutivos producen un movimiento ilegal.
+- VRAM estimada: al entrenarse en bf16, los pesos ocupan entorno a 102 MB (51M parametros x 2 bytes). En inferencia en CPU con un batch pequeno de posiciones el pico de memoria es del orden de unos cientos de MB.
+- GPU recomendadas: cualquier GPU moderna con al menos 1 GB de VRAM, o directamente CPU; el autor incluye un ejemplo de uso con `dev="cpu"`.
+- Cabe en cualquier consumer GPU, incluidas integradas; incluso en portatiles modestos. No requiere una A100, H100 ni RTX 4090.
+- Opciones de despliegue: no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI. El autor proporciona un script propio `pgn_model.py` con `PGNTransformer` y `generate_moves`, que carga los safetensors con `safetensors.torch` y `torch.load_state_dict`.
+- Latencia y throughput: no disponible en la informacion. Al ser un modelo de 51 millones de parametros con contexto de 1.024 caracteres, la generacion de una jugada (unos pocos caracteres por jugada) deberia ser del orden de milisegundos en GPU consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Entrenamiento | Licencia | Métricas publicadas | Disponibilidad |
-|---|---|---|---|---|---|---|
-| chess-pgn-2400plus | 50.997.248 | 1.024 caracteres | 10 M partidas Lichess, ambos jugadores 2400+ | MIT | Pérdida 0,3622 bits/car.; acierto greedy 53,3 % (2400+); 0,30 % ilegales | safetensors en Hugging Face |
-| chess-pgn-1000-1300 | No disponible en la información (misma receta, según la model card) | No disponible | Partidas Lichess de la banda 1000-1300, misma receta | MIT (según la model card del par) | No disponibles para ese checkpoint | safetensors en Hugging Face |
-| Motores de ajedrez clásicos (Stockfish, Leela Chess Zero) | No disponible (arquitecturas y tamaños muy distintos) | No aplica | Búsqueda sobre árbol de variantes y/o redes neuronales + MCTS | GPL-3.0 (Stockfish) / varias | No comparable: siempre generan movimientos legales y juegan a un nivel muy superior | Binarios y pesos ampliamente disponibles |
+| Modelo | Parametros | Contexto | Tarea | Rendimiento clave | Licencia |
+|---|---|---|---|---|---|
+| Arisp/chess-pgn-2400plus (este) | 51M | 1.024 caracteres | Jugar ajedrez escribiendo PGN caracter a caracter | Loss 0,3622 bpc; top-1 53,3 % en posiciones 2400+ | MIT |
+| Arisp/chess-pgn-strong-twin | no disponible | no disponible | Igual, pero lee jugada a jugada | no disponible | no disponible |
+| Arisp/chess-pgn-weak | no disponible | no disponible | Receta identica entrenada con jugadores 1000-1300 | no disponible | no disponible |
+| Arisp/chess-board-strong | no disponible | no disponible | Ve directamente la posicion del tablero | no disponible | no disponible |
 
-La comparación relevante es interna al par de modelos del mismo autor: el checkpoint 2400+ reduce la sorpresa media del movimiento jugado de 1,99 a 1,40 nats y el porcentaje de ilegales en greedy de 0,87 % a 0,30 % respecto a las posiciones de la banda baja. Frente a motores, la categoría es distinta: este modelo imita, no busca, y no garantiza legalidad.
+Los unicamente comparables claros en la informacion son los modelos de la misma familia Arisp; no hay datos comparativos publicados frente a otros modelos de ajedrez basados en lenguaje.
 
 ## Limitaciones y advertencias
 
-- Movimientos ilegales: el modelo infiere la posición solo de la historia de movimientos y ocasionalmente escribe jugadas no legales (0,30 % en greedy y 1,03 % con muestreo T=1 sobre posiciones 2400+). Cualquier uso en producción requiere un validador externo y un bucle de reintentos.
-- Límite de contexto: con 1.024 caracteres, a partir de las jugadas 80-100 aproximadamente el inicio de la partida deja de caber; el modelo pierde el conocimiento de la posición y su tasa de acierto se reduce a la mitad. El entrenamiento nunca muestra caracteres más allá de los primeros 1.024 de cada partida, así que no hay adaptación a secuencias más largas.
-- Es un imitador, no un motor: reproduce también los errores de la banda 2400+, no calcula variantes ni tiene concepto de evaluación posicional.
-- Sesgo de banda: entrenado exclusivamente con partidas de ambos jugadores por encima de 2400 de Elo y controles de tiempo inicial de al menos 180 segundos; el estilo y las aperturas reflejan ese subconjunto y no el ajedrez en general (ni bullet, ni partidas de nivel bajo, ni variantes).
-- Formato rígido: vocabulario de 33 caracteres; no admite comentarios PGN, variantes entre paréntesis, anotaciones NAG ni cabeceras. Las entradas deben respetar el formato `;` + movetext SAN + resultado.
-- Idiomas: no procesa lenguaje natural, por lo que no hay soporte multilingüe que evaluar.
-- Riesgo de alucinación: en este dominio se manifiesta como movimientos ilegales y como continuaciones plausibles pero incorrectas; no debe usarse como fuente de verdad sobre partidas concretas.
-- Licencia: los pesos se publican bajo MIT, lo que permite uso comercial y modificaciones con atribución. Conviene verificar por separado las condiciones de uso de los datos originales de Lichess, que la model card no detalla.
-- Madurez: 0 descargas y 0 likes en el momento de la ficha, sin pipeline declarado ni resultados de terceros; trátese como un artefacto de investigación reciente, no como componente validado en producción.
-- El código de ejemplo requiere añadir la ruta del snapshot a `sys.path` para importar `pgn_model`, lo que implica ejecutar código del repositorio; conviene revisarlo antes de integrarlo.
+- Jugadas ilegales: el modelo solo conoce la posicion a partir del historial de jugadas en texto, y ocasionalmente genera SAN que no es legal (0,30 % en posiciones 2400+ en greedy, 1,03 % en muestreo T=1). En produccion es imprescindible verificar con `python-chess` y reintentar.
+- Ventana de contexto limitada a 1.024 caracteres: en partidas largas, alrededor de la jugada 80-100, el inicio de la partida ya no cabe en el contexto y la exactitud de jugada se reduce aproximadamente a la mitad. El entrenamiento nunca mostro caracteres mas alla del primer bloque de 1.024 de cada partida.
+- Imita a jugadores humanos de una banda concreta (2400+) incluyendo sus errores tacticos: no es un engine y no debe usarse como sustituto de Stockfish, Leela u otros motores de analisis.
+- No generaliza a otras bandas de rating por construccion: fue entrenado solo con partidas 2400+ y 1000-1300 como referencia; comportamiento fuera de esas bandas no esta documentado.
+- Sin documentacion sobre sesgos, ya que no es un modelo de lenguaje natural; el "sesgo" implicito es el del pool de jugadores de Lichess 2400+ en el rango temporal 2023-2025.
+- Licencia MIT: uso comercial permitido sin restricciones adicionales, atribuyendo al autor segun los terminos MIT.
+- El ID del repositorio (`Arisp/chess-pgn-2400plus`) y el nombre que el autor usa en la model card (`chess-pgn-strong`) no coinciden, lo que puede causar confusion en pipelines automatizados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Arisp/chess-pgn-2400plus
-- Modelo hermano (banda 1000-1300): https://huggingface.co/Arisp/chess-pgn-1000-1300
-- Artículo de referencia: Zhang et al., "Transcendence: Generative Models Can Outperform The Experts That Train Them", NeurIPS 2024 (sin URL en la información proporcionada)
-- Repositorio de código, paper, demo o blog adicionales: no disponibles en la información proporcionada
+- Variante twin (lee jugada a jugada): https://huggingface.co/Arisp/chess-pgn-strong-twin
+- Variante debil (misma receta, jugadores 1000-1300): https://huggingface.co/Arisp/chess-pgn-weak
+- Variante debil twin: https://huggingface.co/Arisp/chess-pgn-weak-twin
+- Modelos de la familia Board: https://huggingface.co/Arisp/chess-board-strong , https://huggingface.co/Arisp/chess-board-weak
+- Board twins y variantes RL: https://huggingface.co/Arisp/chess-board-strong-twin , https://huggingface.co/Arisp/chess-board-strong-rl , https://huggingface.co/Arisp/chess-board-weak-rl
+- Board 5 epochs: https://huggingface.co/Arisp/chess-board-strong-5ep , https://huggingface.co/Arisp/chess-board-strong-5ep-reply
+- Paper de referencia: Zhang et al., "Transcendence: Generative Models Can Outperform The Experts That Train Them", NeurIPS 2024 (referencia citada en la model card; no se aporta URL directa en la informacion disponible).
+- Repositorios adicionales del autor, demos ni blogs: no disponible en la informacion proporcionada.

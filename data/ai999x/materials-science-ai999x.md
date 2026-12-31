@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Materials-science-ai999x es un modelo publicado en Hugging Face por el autor AI999X, etiquetado para tareas de question-answering en el dominio de ciencia de materiales. A diferencia de un modelo de lenguaje generativo convencional, la model card lo describe como un motor compilado de calculo que cubre 88 calculos organizados en 13 temas: estructuras cristalinas y difraccion, defectos y difusion, propiedades mecanicas, diagramas de fases, polimeros, ceramicas y compuestos, y propiedades electronicas y termicas. Cada calculo incluye formula, pasos y unidades, y devuelve una explicacion en texto plano cuando falta una entrada o esta fuera de rango.
+`materials-science-ai999x` es un paquete de software publicado en Hugging Face por AI999X que, pese a estar etiquetado como modelo de question-answering, no contiene pesos de una red neuronal: es un motor compilado de calculo de ciencias de materiales con 88 calculos repartidos en 13 temas (estructuras cristalinas y difraccion, defectos y difusion, propiedades mecanicas, diagramas de fases, polimeros, ceramicas y compuestos, propiedades electronicas y termicas). Cada calculo incluye formula, pasos y unidades, y devuelve una razon en texto plano en lugar de un numero cuando falta un dato o esta fuera de rango.
 
-El modelo declara 4.715.520 parametros totales en formato safetensors y un unico benchmark de accuracy igual a 1,0 sobre 352 preguntas documentadas, evaluado en Windows y Linux con Python 3.10-3.14. El dato aparece como no verificado (verified: false) en el model-index, por lo que debe interpretarse como una cifra declarada por el autor y no como una medicion independiente.
+El objetivo del proyecto es resolver ejercicios de la disciplina de forma determinista y sin conexion: el binario se ejecuta en Windows y Linux, con distribuciones para aplicacion de escritorio, linea de comandos (`materials-science`), navegador y paquete de Python 3.10+. La libreria declarada es `materials-science-ai999x` y el repositorio ocupa 0,1 GB, coherente con un paquete de codigo y recursos graficos mas que con un checkpoint.
 
-Su relevancia practica reside en el enfoque offline y determinista: se distribuye como aplicacion de escritorio (Windows y Linux), CLI, version web y paquete de Python, y se presenta como libre de alucinaciones por construccion al ser un motor de calculo y no un generador de texto. La licencia es Apache 2.0 y el unico idioma declarado es el ingles.
+Su relevancia practica esta en el nicho: frente a un LLM generativo, que puede equivocarse en una conversion de unidades o inventar un valor de constante, este motor produce siempre la misma salida para la misma entrada, lo que lo hace verificable y reproducible en contextos docentes y de ingenieria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de calculo compilado con interfaz de question-answering; no se declara una arquitectura transformer ni detalles de red |
-| Parametros totales | 4.715.520 (segun safetensors) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | No es una red neuronal; motor de calculo compilado con interfaz de question-answering (88 calculos en 13 temas). Arquitectura de red no disponible |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado y no permite inferir tamano) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | no disponible (no hay pesos que cuantizar; distribucion via `pip` en build compilado para Windows/Linux x86-64 y build Python puro para macOS y ARM) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamano del repo 0.0 GB) |
+| Formato de pesos | No aplica. Distribucion como binarios de escritorio y CLI y como paquete de Python; tamano del repo 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe una arquitectura de red neuronal. La model card presenta el artefacto como "un motor compilado" con cuatro vias de uso (aplicacion de escritorio, linea de comandos, navegador y Python), lo que sugiere un binario de calculo empaquetado junto con pesos en safetensors. No se detallan capas, mecanismos de atencion, tipo de transformer, ni si existe un componente de lenguaje subyacente.
+No hay arquitectura de transformer, MoE, SSM ni hibrida que describir: la model card no menciona pesos ni proceso de entrenamiento. Lo que describe es un motor compilado en Rust (tag `rust`) que resuelve 88 calculos de ciencias de materiales enumerando formula, pasos intermedios y unidades, y que emite un mensaje de error explicativo cuando un parametro de entrada falta o cae fuera de rango en vez de devolver un numero. El nombre de libreria `materials-science-ai999x` corresponde a esa implementacion, no a un formato de serializacion de pesos.
 
-Tampoco se documentan datos de entrenamiento: no hay numero de tokens, composicion del dataset, ni indicacion de RLHF, DPO o ajuste supervisado. La unica referencia a evaluacion es un conjunto de 352 preguntas con respuestas doradas ("Golden answers"), descrito como benchmark propio del autor bajo el tipo `ai999x-evaluation`. La innovacion declarada es de producto, no de modelado: ejecucion totalmente offline, coherencia de respuestas entre Windows y Linux, y devolucion de una razon explicita en lugar de un numero cuando la entrada no es valida.
+No se han publicado datos de entrenamiento (tokens, composicion del corpus, RLHF o DPO) porque el artefacto no se entrena. La unica innovacion tecnica descrita es la portabilidad: el mismo motor compilado se ofrece en cuatro interfaces (escritorio, CLI, navegador y Python) y la model card afirma que la build de Python puro para macOS y ARM produce las mismas respuestas que la compilada en Windows y Linux.
 
 ## Capacidades
 
-- Resolucion de 88 calculos de ciencia de materiales en 13 temas, con formula, pasos intermedios y unidades.
-- Cobertura tematica: estructuras cristalinas y difraccion (por ejemplo, angulo de Bragg, densidad teorica, parametro de red), defectos y difusion (ley de Fick, vector de Burgers), propiedades mecanicas y fractura, diagramas de fase (constituyentes microestructurales del acero al carbono), polimeros, ceramicas y compuestos (regla de mezclas), semiconductores y propiedades termicas (band gap a partir de conductividades).
-- Modo de explicacion paso a paso orientado a resolucion de ejercicios y ayuda a estudiantes.
-- Respuesta razonada ante entradas ausentes o fuera de rango, en lugar de un valor inventado.
-- Ejecucion offline en el equipo del usuario, sin dependencia de API remota.
-- Interfaz grafica con escenas y graficos generados a partir del resultado calculado.
-- Uso programatico mediante paquete de Python (`pip install materials-science-ai999x`) y CLI `materials-science`.
-- No se declara soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Resolucion de 88 calculos de ciencias de materiales agrupados en 13 temas, con formula, desarrollo paso a paso y unidades.
+- Cobertura tematica: estructuras cristalinas y difraccion (densidad teorica, angulo de Bragg, parametro de red, vector de Burgers), defectos y difusion (ley de Fick), propiedades mecanicas, diagramas de fases (fases proeutectoides y perlita en acero al carbono), polimeros, ceramicas y compuestos (densidad de ceramica ionica, regla de mezclas), semiconductores (band gap a partir de conductividades intrinsecas a varias temperaturas) y propiedades electronicas y termicas.
+- Modo de respuesta explicativo: devuelve la razon del fallo en lenguaje natural cuando un input falta o esta fuera de rango.
+- Control de errores en lugar de resultados alucinados: es el nucleo de la propuesta de valor ("zero-hallucination").
+- Uso completamente offline, sin llamadas de red.
+- Interfaces: aplicacion de escritorio (Windows, Linux), linea de comandos `materials-science`, version web en navegador y API de Python (`pip install materials-science-ai999x`).
+- Escenas y graficos generados a partir del resultado calculado en la aplicacion de escritorio (por ejemplo, la densidad teorica de un metal o la concentracion segun la segunda ley de Fick).
+- No soporta tool calling, function calling, razonamiento multi-paso sobre texto libre, vision ni audio.
 
 ## Casos de uso
 
-- Docencia de ciencia de materiales: el modelo resuelve ejercicios de densidad teorica, angulo de Bragg o ley de Fick mostrando formula, pasos y unidades, lo que encaja en asignaturas universitarias que exigen justificar el procedimiento y no solo el resultado.
-- Correccion de practicas de laboratorio: se pueden recalcular parametros de red, densidades de ceramicas ionicasy propiedades elasticas de compuestos para contrastar los valores medidos por los alumnos, con la ventaja de que el calculo es reproducible y offline.
-- Analisis de difraccion de rayos X: el calculo del angulo de Bragg y de parametros de red a partir de reflexiones permite interpretar patrones experimentales sin salir del portatil del laboratorio.
-- Ingenieria de materiales metalicos: la determinacion de fase proeutectoide y perlita en aceros al carbono facilita la lectura de diagramas Fe-C en contextos de seleccion de aleaciones.
-- Diseno preliminar de compuestos: la regla de mezclas para modulos elasticos de compuestos de fibra continua permite explorar combinaciones matriz-refuerzo antes de pasar a simulacion numerica.
-- Caracterizacion de semiconductores: la estimacion del band gap a partir de conductividades intrinsecas a varias temperaturas resulta util en practicas de laboratorio de fisica del estado solido.
-- Integracion en pipelines de Python: el paquete pip permite automatizar tandas de calculos y validaciones numericas en scripts de investigacion, con comportamiento identico en Windows y Linux x86-64.
+- Docencia de grado en ciencia e ingenieria de materiales: el profesorado puede plantear ejercicios en los que el alumno introduzca los datos y obtenga formula, pasos y unidades, con la garantia de que el resultado es reproducible en Windows y Linux.
+- Laboratorio de difusion: calculo de perfiles de concentracion en un solido semiinfinito con la segunda ley de Fick; el motor resuelve el calculo con unidades y explica por que falla si falta el coeficiente de difusion o la temperatura esta fuera de rango.
+- Caracterizacion por difraccion de rayos X: obtencion del angulo de Bragg de una reflexion y del parametro de red a partir de datos de difraccion, como paso previo a la identificacion de fase.
+- Analisis de metales: densidad teorica a partir de la estructura cristalina y la masa atomica, empleada como comprobacion rapida frente a medidas experimentales.
+- Diseno de materiales compuestos: aplicacion de la regla de mezclas para estimar modulos elasticos de un compuesto de fibra continua antes de fabricar probetas.
+- Aceros al carbono: determinacion de fase proeutectoide y fraccion de perlita a partir del contenido de carbono, util como comprobacion en practicas de metalografia.
+- Ceramicas ionicas y semiconductores: calculo de densidad de cristales de estructura ionica y estimacion del band gap a partir de conductividades intrinsecas a distintas temperaturas.
+- Automatizacion de hojas de ejercicios: integracion de la CLI `materials-science` o del paquete de Python en un script que genera enunciados resueltos y valida las respuestas de una tanda de problemas sin depender de conexion externa.
 
 ## Benchmarks y rendimiento
 
 | Tarea | Dataset | Metrica | Valor | Verificado |
 |---|---|---|---|---|
-| Question answering (ciencia de materiales) | Golden answers (352 preguntas documentadas, Windows + Linux Python 3.10-3.14) | Accuracy | 1,0 ("identico en todas las plataformas") | No (verified: false) |
+| materials science question answering | Golden answers (352 preguntas documentadas, Windows + Linux, Python 3.10-3.14) | accuracy, "identical on every platform" | 1,0 | No |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Los datos anteriores proceden del `model-index` de la model card y estan declarados por el autor. No hay cifras de MMLU, HumanEval, GSM8K ni de comparativa externa en la informacion disponible. La cifra de 1,0 corresponde a un conjunto de respuestas de referencia cerrado y generado por el propio autor, no a una evaluacion independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; con 4.715.520 parametros el peso en safetensors es de escala muy pequena y el repo ocupa 0.0 GB, pero no se documenta huella de memoria en ejecucion.
-- GPU recomendadas: no disponible; la model card no menciona requisitos de GPU ni aceleracion por hardware.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano declarado, aunque no hay confirmacion en la documentacion disponible.
-- Opciones de despliegue: aplicacion de escritorio para Windows y Linux, CLI `materials-science`, version web en la pagina del modelo, y paquete de Python (`pip install materials-science-ai999x`) con build compilado en Windows y Linux x86-64 y build Python puro en macOS y ARM.
-- Latencia y throughput: no disponible.
+- No requiere GPU ni VRAM: no es un modelo con pesos neuronales. El modelo declara `inference: false` en su model card.
+- Funciona en CPU en Windows y Linux (x86-64) mediante la distribucion compilada y en macOS y ARM mediante la build de Python puro.
+- Dependencias: aplicacion de escritorio y CLI para Windows y Linux; Python 3.10 o superior (probado sobre Python 3.10-3.14 en Windows y Linux) para la via `pip`.
+- Opciones de despliegue: la aplicacion de escritorio, la CLI `materials-science`, la version web en navegador y la libreria de Python. No esta planteado para vLLM, llama.cpp, Ollama ni TGI, porque no existen pesos que servir.
+- Latencia y throughput: no disponibles. El repo ocupa 0,1 GB y los calculos son aritmeticos secuenciales, pero no se publica ninguna medicion.
+- No cabe en consumer GPU "por VRAM" por la misma razon: no consume VRAM salvo la que use una aplicacion grafica para dibujar las escenas y graficos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Naturaleza | Parametros | Contexto | Enfoque | Licencia |
 |---|---|---|---|---|---|
-| materials-science-ai999x | 4.715.520 | no disponible | Motor de calculo de ciencia de materiales offline | Apache 2.0 | Hugging Face, app de escritorio, CLI, web, pip |
-| Modelos generativos de proposito general para ciencia | no disponible | no disponible | Generacion de texto y razonamiento | variable | no disponible |
-| Herramientas de calculo cientifico tradicionales (Python/SciPy) | no disponible | no disponible | Calculo numerico programatico | variable | ampliamente disponible |
+| materials-science-ai999x | Motor compilado de calculo | No disponible | no disponible | 88 calculos deterministicos en 13 temas | Apache 2.0 |
+| LLMs generalistas de razonamiento cientifico | Red neural generativa | Variable segun modelo | Variable segun modelo | Resolucion de problemas por generacion de texto | Segun modelo |
+| Librerias de calculo de ingenieria (por ejemplo, scripts de Python) | Codigo fuente | No aplica | No aplica | Formulas implementadas manualmente por el usuario | Segun proyecto |
 
-No se dispone de datos de benchmarks de terceros que permitan una comparacion cuantitativa con alternativas de la misma categoria.
+La comparacion cuantitativa frente a LLMs de ciencias de materiales no esta disponible en la informacion proporcionada. La diferencia estructural es que este artefacto solo puede responder sobre los 88 calculos que implementa: fuera de ese dominio no hay generacion de texto.
 
 ## Limitaciones y advertencias
 
-- El unico benchmark declarado tiene accuracy 1,0 y aparece como no verificado; no debe tomarse como evidencia independiente de calidad.
-- La cobertura se limita a 88 calculos en 13 temas; cualquier consulta fuera de ese catalogo no esta soportada.
-- Solo se declara ingles como idioma, por lo que la interfaz y las explicaciones no estan disponibles en castellano.
-- No se documentan arquitectura de red, datos de entrenamiento ni proceso de ajuste, lo que impide auditar el comportamiento fuera de los casos previstos.
-- El etiquetado como "zero-hallucination" es una afirmacion del autor y no una garantia formal; el motor devuelve razones en lugar de valores cuando la entrada es invalida, pero la exactitud de las formulas y constantes no esta verificada externamente.
-- No se declara soporte de tool calling, agentes, vision ni audio, por lo que no es adecuado como componente de un pipeline agentico generico.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el archivo LICENSE del repositorio por si el autor anade condiciones adicionales.
-- El modelo figura con `inference: false` en la model card, de modo que no se ejecuta directamente desde la infraestructura de Hugging Face.
+- No es un modelo de lenguaje: ante una pregunta fuera de los 88 calculos o formulada en lenguaje libre, no hay garantia de respuesta. La etiqueta `question-answering` describe la interfaz, no una capacidad generativa.
+- La evaluacion de accuracy 1,0 se apoya en un conjunto de 352 "respuestas de referencia" del propio autor, marcado como no verificado y sobre un tipo de dataset propio (`ai999x-evaluation`): no equivale a una evaluacion externa ni a generalizacion a enunciados nuevos.
+- Idioma unico: ingles. No hay soporte de castellano ni de otro idioma, por lo que la documentacion de formulas y los mensajes de error estan en ingles.
+- Sin soporte de tool calling, agentes, vision ni multimodalidad: las integraciones se limitan a llamar a la CLI o a la API de Python.
+- La distribucion compilada se limita a Windows y Linux x86-64; en macOS y ARM la model card remite a una build de Python puro de la que no se detallan diferencias de rendimiento.
+- Al ser Apache 2.0, se permite uso comercial, pero el proyecto no publica garantias de validez fisica de las formulas para casos fuera de rango distinto de la comprobacion de parametros mencionada.
+- El recuento de parametros del repositorio esta marcado como no verificado y las etiquetas de Hugging Face pueden inducir a error al comparar el artefacto con verdaderos modelos generativos.
+- Riesgo de alucinacion bajo en el sentido estadistico (no genera texto libre), pero un error de implementacion en una formula afectaria a todas las respuestas del calculo correspondiente y no hay evaluacion independiente que lo descarte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AI999X/materials-science-ai999x
-- Pagina del modelo con demo web: https://www.ai999x.com/models/materials-science-ai999x/
-- Demo interactiva: https://www.ai999x.com/models/materials-science-ai999x/#capabilities
-- Aplicacion de escritorio Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-materials-science-1.6.7-windows-x86_64.zip
-- Aplicacion de escritorio Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-materials-science-1.6.7-linux-x86_64.tar.gz
-- CLI Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-windows-x86_64.zip
-- CLI Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-linux-x86_64.tar.gz
-- Repositorio de la aplicacion de escritorio: https://github.com/AI999X/ai999x-desktop
-- Clip de demostracion (MP4): https://www.ai999x.com/?ax_shot=materials-science-ai999x/clip.mp4
+- Pagina del proyecto y demo en navegador: https://www.ai999x.com/models/materials-science-ai999x/
+- Aplicacion de escritorio Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-materials-science-1.6.8-windows-x86_64.zip
+- Aplicacion de escritorio Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-materials-science-1.6.8-linux-x86_64.tar.gz
+- CLI Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-windows-x86_64.zip
+- CLI Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-linux-x86_64.tar.gz
+- Video de demostracion (MP4): https://www.ai999x.com/?ax_shot=materials-science-ai999x/clip.mp4
+- Repositorio de escritorio: https://github.com/AI999X/ai999x-desktop

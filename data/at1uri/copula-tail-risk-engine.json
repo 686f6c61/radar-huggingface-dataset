@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "At1uri/copula-tail-risk-engine",
+  "slug": "at1uri-copula-tail-risk-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/copula-tail-risk-engine",
+  "created_at": "2026-12-31T03:03:12.000Z",
+  "updated_at": "2026-12-31T03:03:21.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "safetensors",
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gated_residual_mlp",
+    "quantitative-finance",
+    "copula",
+    "tail-dependence",
+    "cvar",
+    "risk-management",
+    "cross-asset",
+    "institutional-trading",
+    "dataset:At1uri/copula-tail-risk-benchmarks",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5216,
+  "parameters_human": "5216",
+  "storage_bytes": 21760,
+  "storage_human": "21760 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Student-t Copula Tail Dependence & CVaR Multiplier Prediction",
+      "dataset": "At1uri/copula-tail-risk-benchmarks",
+      "metric": "Mean OOS Pearson IC",
+      "value": 0.9997
+    },
+    {
+      "task": "Student-t Copula Tail Dependence & CVaR Multiplier Prediction",
+      "dataset": "At1uri/copula-tail-risk-benchmarks",
+      "metric": "Tail Dependence lambda_L OOS MAE",
+      "value": 0.00103
+    },
+    {
+      "task": "Student-t Copula Tail Dependence & CVaR Multiplier Prediction",
+      "dataset": "At1uri/copula-tail-risk-benchmarks",
+      "metric": "Crisis Tail-Dependence Detection",
+      "value": 1
+    }
+  ],
+  "sources": []
+}

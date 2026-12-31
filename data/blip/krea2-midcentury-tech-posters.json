@@ -5,9 +5,9 @@
   "author": "Blip",
   "url": "https://huggingface.co/Blip/krea2-midcentury-tech-posters",
   "created_at": "2026-12-22T17:33:35.000Z",
-  "updated_at": "2026-12-22T17:50:06.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-30T11:16:21.000Z",
+  "license": "krea-2-community-license",
+  "license_family": "non-commercial",
   "pipeline_tag": "text-to-image",
   "library": "comfyui",
   "languages": [],
@@ -21,6 +21,7 @@
     "poster",
     "bauhaus",
     "krea-2",
+    "license:other",
     "region:us"
   ],
   "likes": 0,
@@ -46,27 +47,27 @@
     {
       "title": "Blip – The fastest way to send files",
       "url": "https://blip.net/",
-      "snippet": "Blip lets you send files of any size across platforms to your other devices, or to anyone (wherever they are). Files go directly to the …Read more"
+      "snippet": "Blip lets you send files of any size across platforms to your other devices, or to anyone (wherever they are). Files go directly to the …"
     },
     {
       "title": "Download Blip for your computer, phone, or tablet",
       "url": "https://blip.net/download",
-      "snippet": "Blip lets you send files instantly between your Mac, Windows, Android, and iOS devices. It’s as simple as AirDrop or Nearby Share, …Read more"
+      "snippet": "Blip lets you send files instantly between your Mac, Windows, Android, and iOS devices. It’s as simple as AirDrop or Nearby Share, …"
     },
     {
       "title": "Télécharger Blip (gratuit) Windows, Mac, Android, iOS - Clubic",
       "url": "https://www.clubic.com/telecharger-fiche605716-blip.html",
-      "snippet": "Dec 15, 2026 · Blip est un logiciel de transfert de fichiers pensé pour envoyer facilement des fichiers, des photos et des vidéos entre …Read more"
-    },
-    {
-      "title": "BLIP! - Le blog de la propriété intellectuelle",
-      "url": "https://blip.education/",
-      "snippet": "BLIP! s’adresse aux professionnels, curieux ou passionnés de la propriété intellectuelle. Regroupant des articles divers, BLIP a …Read more"
+      "snippet": "Dec 15, 2026 · Blip est un logiciel de transfert de fichiers pensé pour envoyer facilement des fichiers, des photos et des vidéos entre …"
     },
     {
       "title": "Blip: Send Files in a Click - Free download and install on Windows ...",
       "url": "https://apps.microsoft.com/detail/9n7jsxc1sjk6",
-      "snippet": "• Save time, send directly: Transfer in just one step. No need to upload and download separately. • No size limits. None. 99TB? …Read more"
+      "snippet": "• Save time, send directly: Transfer in just one step. No need to upload and download separately. • No size limits. None. 99TB? …"
+    },
+    {
+      "title": "Télécharger Blip (File Transfer) pour Windows, Mac, Web, iOS ... - 01net",
+      "url": "https://www.01net.com/telecharger/internet/partage/blip-file-transfer.html",
+      "snippet": "Télécharger Blip permet d'envoyer photos, vidéos et dossiers sans compression ni limite de taille, directement d'un appareil à l'autre …"
     }
   ]
 }

@@ -1,99 +1,104 @@
 # eyupcanakman/cifar-resnets
 
 ## Resumen
+`eyupcanakman/cifar-resnets` es un conjunto de cuatro clasificadores de imagen pequeños desarrollados por Eyup Can Akman como proyecto de aprendizaje. Cada modelo es una red ResNet residual de aproximadamente 1,2 millones de pesos, un orden de magnitud que la sitúa muy por debajo de las vision models de producción, y está entrenado de forma independiente para CIFAR-10 (10 clases) y CIFAR-100 (100 clases). El problema que resuelve es acotado: clasificación supervisada de fotografías de 32x32 píxeles y 3 canales, con aumentación por inferencia multi-vista.
 
-`eyupcanakman/cifar-resnets` es un repositorio con cuatro clasificadores de imagen pequenos basados en ResNet, desarrollados como proyecto de aprendizaje por Eyup Can Akman. Cada red tiene aproximadamente 1,2 millones de pesos y esta entrenada para clasificar las 10 categorias de CIFAR-10 o las 100 categorias de CIFAR-100, aceptando exclusivamente imagenes RGB de 32x32 pixeles.
+El interés actual radica en su valor didáctico y de referencia: muestra una implementación mínima de ResNet en PyTorch con pesos en `safetensors`, entrenamiento con mixup y TrivialAugment, y evaluación multi-vista (2, 4 y 6 versiones de la foto sumadas antes de decidir la clase). Alcanza 0,9299 de accuracy en CIFAR-10 y hasta 0,7632 en CIFAR-100, resultados razonables para un modelo de 1,2 M de parámetros, aunque las cifras deben leerse con cautela por la ausencia de conjunto de validación independiente.
 
-El repositorio incluye cuatro ficheros de pesos en formato safetensors: uno para CIFAR-10 (`cifar10_resnet.safetensors`, 24 epocas) y tres para CIFAR-100 con distintas estrategias de aumento de datos y regularizacion (`cifar100_ra250.safetensors`, 250 epocas; `cifar100_ra.safetensors`, 125 epocas; y `cifar100_mixup.safetensors`, 125 epocas). La evaluacion utiliza test-time augmentation sumando los logits de varias vistas de la misma imagen (la original, su reflejo horizontal y desplazamientos).
+No es un modelo de lenguaje ni un modelo multimodal: es un clasificador de imágenes puro. Toda la información de arquitectura se reduce a bloques residuales con devolución del input a la salida; no hay datos sobre número de tokens, contexto o idiomas más allá de la etiqueta `en` en los metadatos.
 
-Es relevante como ejemplo educativo y reproducible de entrenamiento de CNN pequenas en CIFAR, con codigo abierto (MIT) y pesos publicados en safetensors, pero no es un modelo de proposito general ni compite con modelos modernos de vision de gran escala.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet (CNN con conexiones residuales), bloques `ResNet([1, 2, 2], 32, kernel="3,3,3/5")` |
-| Parametros totales | Aproximadamente 1,2 millones de pesos por fichero |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de vision; entrada fija de 32x32x3) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; sin versiones cuantizadas publicadas) |
-| Idiomas soportados | Ingles (etiquetas de idioma del repo: en; el modelo procesa imagenes, no texto) |
+| Arquitectura | ResNet (red neuronal convolucional residual) |
+| Parametros totales | ~1,2 millones de pesos por modelo |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; modelos de visión) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (etiqueta `en` en metadatos; aplica a etiquetas del dataset) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (biblioteca `safetensors`, ejecutable con PyTorch) |
+| Formato de pesos | `safetensors` (4 archivos) |
+| Libreria | PyTorch |
+| Pipeline | image-classification |
+| Entrada | tensor float (lote, 3, 32, 32) con valores en [0, 1], sin normalización adicional |
+| Tamaño del repo | 0.0 GB (entero aproximado) |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
+Los cuatro modelos son ResNets construidos mediante la función `ResNet([1, 2, 2], 32, kernel="3,3,3/5", n_classes=10)` para CIFAR-10 (o `n_classes=100` para CIFAR-100). Se trata de bloques residuales que reincorporan la entrada a la salida, con configuración de 1, 2 y 2 bloques por etapa, 32 canales base, kernel de 3 y un kernel inferior de 5. Cada modelo pesa aproximadamente 1,2 millones de parámetros. No hay información sobre número de capas total, funciones de activación, normalización por lotes ni optimizador.
 
-La red es una ResNet pequena definida en `train_resnet.py` del repositorio de codigo. Los bloques residuales suman la entrada a su salida; la configuracion indicada en el README es `ResNet([1, 2, 2], 32, kernel="3,3,3/5", n_classes=10)` para CIFAR-10 (100 clases para los ficheros de CIFAR-100). El total ronda los 1,2 millones de parametros.
+El entrenamiento se realizó sobre CIFAR-10 y CIFAR-100 con distintas configuraciones de épocas y aumentación:
 
-El entrenamiento se realizo sobre CIFAR-10 y CIFAR-100 (Alex Krizhevsky, con Vinod Nair y Geoffrey Hinton). El fichero de CIFAR-10 corresponde a una de tres ejecuciones que solo difieren en la semilla; la media de las tres es 0,9310 de accuracy de test. Los modelos de CIFAR-100 emplean combinaciones de mixup (mezcla de dos imagenes) y TrivialAugment (una edicion aleatoria por imagen): `cifar100_ra250` y `cifar100_ra` usaron mixup y TrivialAugment, mientras que `cifar100_mixup` solo uso mixup. **No se retuvo conjunto de validacion**: los ajustes y el numero de vistas se eligieron con las mismas 10.000 imagenes de test, por lo que las cifras deben leerse como algo optimistas.
-
-La inferencia con multiples vistas suma los logits antes de aplicar argmax: dos vistas (original y reflejo horizontal) para CIFAR-10, y cuatro o seis vistas para los ficheros de CIFAR-100. El codigo y los experimentos se realizaron con Claude Code bajo la direccion de Eyup Can Akman.
-
-## Capacidades
-
-- Clasificacion de imagenes RGB de 32x32 en las 10 clases de CIFAR-10 (airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck).
-- Clasificacion de imagenes RGB de 32x32 en las 100 clases finas de CIFAR-100.
-- Test-time augmentation integrada: suma de logits de la imagen y su reflejo horizontal (2 vistas), o de 4 y 6 vistas mediante la funcion `accuracy(model, X, y, "cpu", views=6)`.
-- Entrada esperada: tensor float de forma `(N, 3, 32, 32)` con valores en [0, 1], sin normalizacion adicional.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un clasificador de imagen puro.
-- No es un modelo multimodal ni de lenguaje: no genera texto ni procesa instrucciones.
-- No hay modo thinking ni capacidades de audio.
-
-## Casos de uso
-
-- Clasificacion de miniaturas CIFAR-10 en pipelines de investigacion: util para reproducir experimentos de regularizacion, semillas y aumento de datos en un entorno de bajo coste computacional (el autor re-evaluo los pesos en CPU).
-- Prototipado de test-time augmentation: el modelo sirve como caso de estudio para implementar suma de logits sobre vistas (original, reflejo, desplazamientos) y medir la mejora frente a una sola vista (por ejemplo, 0,9221 a 0,9299 en CIFAR-10).
-- Docencia y formacion en aprendizaje profundo: red ResNet de ~1,2M de parametros con codigo fuente y pesos reproducibles, adecuada para explicar bloques residuales, mixup y TrivialAugment.
-- Baseline de referencia en experimentos CIFAR-100: los tres ficheros permiten comparar el efecto de mixup solo (0,7195 con 1 vista) frente a mixup + TrivialAugment (0,7409 y 0,7482 con 1 vista).
-- Pruebas de integracion de `safetensors` y `huggingface_hub` en flujos PyTorch: el snippet de carga oficial muestra la descarga de un fichero y la reconstruccion del modelo con `load_state_dict`.
-- Evaluacion de generalizacion fuera de distribucion: el autor reporta 0,8480 con 2 vistas en CIFAR-10.1 (2.000 imagenes recolectadas posteriormente), util como metrica de degradacion en datos nuevos.
-- Inferencia en CPU sin GPU: al tener ~1,2M de parametros, el modelo puede ejecutarse en portatiles o entornos sin acelerador para procesar lotes de imagenes de 32x32.
-
-## Benchmarks y rendimiento
-
-Resultados reportados en la model card (accuracy en los 10.000 imagenes de test de CIFAR, re-evaluados en CPU):
-
-| Fichero | Tarea | Epocas | Vistas | Accuracy (multi-vista) | Accuracy (1 vista) |
+| Archivo | Tarea | Épocas | Vistas | Test accuracy | 1 vista |
 |---|---|---:|---:|---:|---:|
 | `cifar10_resnet.safetensors` | CIFAR-10 | 24 | 2 | 0,9299 | 0,9221 |
 | `cifar100_ra250.safetensors` | CIFAR-100 | 250 | 6 | 0,7632 | 0,7482 |
 | `cifar100_ra.safetensors` | CIFAR-100 | 125 | 4 | 0,7599 | 0,7409 |
 | `cifar100_mixup.safetensors` | CIFAR-100 | 125 | 4 | 0,7421 | 0,7195 |
 
-Datos adicionales: la media de tres ejecuciones de CIFAR-10 (solo semilla distinta) es 0,9310; en CIFAR-10.1 el fichero de CIFAR-10 obtiene 0,8480 con 2 vistas. No se han publicado comparativas frente a otros modelos en la informacion disponible.
+Dos de los modelos de CIFAR-100 se entrenaron con mixup (mezcla de dos imágenes) y TrivialAugment (una edición aleatoria por imagen); el tercero empleó solo mixup. El archivo de CIFAR-10 es una de tres ejecuciones que solo difieren en la semilla (promedio 0,9310). No se menciona RLHF, DPO ni técnicas de aprendizaje por refuerzo, lo cual es coherente con un clasificador de visión.
+
+En inferencia se acumulan las puntuaciones de varias "vistas" (la foto original, su reflejo horizontal, copias desplazadas) antes de elegir la clase. La evaluación se repitió en CPU sobre las 10 000 imágenes de test y los resultados con más de una vista coinciden con los registros de entrenamiento.
+
+## Capacidades
+- Clasificación de imágenes de 32x32 píxeles y 3 canales en 10 clases (CIFAR-10) o 100 clases (CIFAR-100).
+- Aumentación por inferencia multi-vista (2, 4 o 6 vistas sumadas antes del argmax).
+- Función auxiliar `accuracy(model, X, y, "cpu", views=6)` para evaluar accuracy en lote.
+- Clases CIFAR-10: avión, automóvil, pájaro, gato, ciervo, perro, rana, caballo, barco y camión.
+- Clases CIFAR-100: etiquetas finas del dataset CIFAR-100.
+- No soporta texto, tool calling, agentes, razonamiento multi-paso ni generación de código.
+- No dispone de modo "thinking" ni capacidades de audio.
+
+## Casos de uso
+- Prototipado educativo de redes convolucionales: recrear en un aula o curso la construcción de una ResNet desde cero, comparando semillas y configuraciones de aumentación para entender el impacto de mixup y TrivialAugment.
+- Investigación sobre evaluación multi-vista: cuantificar la ganancia de usar 2, 4 o 6 vistas en inferencia sin reentrenar el modelo, útil como línea base para técnicas de test-time augmentation.
+- Clasificación de bajo coste en dispositivos embebidos: con 1,2 M de parámetros, cabe en CPU y microcontroladores con soporte PyTorch, sirviendo para demos de despliegue.
+- Comprobación de robustez frente a corrupción: evaluar el modelo sobre CIFAR-10.1 (0,8480 con 2 vistas) como ejemplo de caída de rendimiento en datos desplazados.
+- Componente de un pipeline educativo de computer vision: integrar el modelo en notebooks para enseñar carga de pesos `safetensors`, inferencia sin gradientes y evaluación en CPU.
+- Test de comparación de arquitecturas: usar los cuatro checkpoints como línea base para medir mejoras al introducir normalización, aumentación o arquitecturas alternativas.
+
+## Benchmarks y rendimiento
+
+| Modelo | Tarea | Test accuracy (vistas) | Test accuracy (1 vista) |
+|---|---|---:|---:|
+| `cifar10_resnet.safetensors` | CIFAR-10 | 0,9299 (2) | 0,9221 |
+| `cifar100_ra250.safetensors` | CIFAR-100 | 0,7632 (6) | 0,7482 |
+| `cifar100_ra.safetensors` | CIFAR-100 | 0,7599 (4) | 0,7409 |
+| `cifar100_mixup.safetensors` | CIFAR-100 | 0,7421 (4) | 0,7195 |
+
+Otras métricas: promedio de CIFAR-10 sobre tres semillas 0,9310; accuracy en CIFAR-10.1 (v6, 2 vistas) 0,8480. No se publican resultados de MMLU, HumanEval, GSM8K ni benchmarks de generación de texto, por no ser modelos de lenguaje.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: del orden de decenas de MB para los pesos en float32 (~1,2M parametros, menos de 10 MB) mas el coste de las activaciones, muy bajo incluso con lotes grandes.
-- GPU recomendadas: no es necesario acelerador; funciona en CPU. En GPU, cualquier tarjeta consumer moderna (por ejemplo, RTX 4090, RTX 3060) es sobrada; A100 o H100 no aportan ventaja practica.
-- Cabe en GPU consumer y en portatiles sin GPU dedicada; el autor verifico la evaluacion en CPU sobre las 10.000 imagenes de test.
-- Opciones de despliegue: PyTorch con `safetensors` y `huggingface_hub` (flujo oficial del README). No se proporcionan configuraciones para vLLM, TGI, llama.cpp ni Ollama, ya que no es un modelo de lenguaje ni publica formato GGUF.
-- Latencia y throughput: no disponibles cuantitativamente en la informacion proporcionada.
+- VRAM estimada: muy reducida; con ~1,2 M de parámetros en float32 el modelo ocupa aproximadamente 5-10 MB, y cabe holgadamente en cualquier GPU consumer o incluso en CPU.
+- GPU recomendadas: cualquier GPU de arquitectura moderna (RTX 4090, A100, H100); para pesos tan pequeños el cuello de botella es el ancho de banda, no la capacidad.
+- Cabe en GPU consumer (RTX 3060, RTX 4060, etc.) y en CPU.
+- Opciones de despliegue: PyTorch; el autor da ejemplo de carga con `safetensors` y `huggingface_hub`. No hay información sobre vLLM, llama.cpp, Ollama o TGI (no aplica, son modelos de visión).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Accuracy CIFAR-10 | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Accuracy CIFAR-10 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `eyupcanakman/cifar-resnets` | ~1,2M | Imagen 32x32x3 | 0,9299 (2 vistas) | MIT | Hugging Face + GitHub |
-| ResNet-20 clasica (literatura CIFAR) | ~0,27M | Imagen 32x32x3 | No disponible en la informacion | No disponible | Implementaciones publicas multiples |
-| ResNet-44 clasica (literatura CIFAR) | ~0,66M | Imagen 32x32x3 | No disponible en la informacion | No disponible | Implementaciones publicas multiples |
+| `eyupcanakman/cifar-resnets` | ~1,2 M | no aplica | 0,9299 (2 vistas) | MIT | Hugging Face |
+| ResNet-18 estándar (referencia) | ~11 M | no aplica | ~0,95 | según repositorio | repos públicos |
+| ResNet-34 estándar (referencia) | ~21 M | no aplica | ~0,95+ | según repositorio | repos públicos |
+| VGG-11 (referencia) | ~9 M | no aplica | ~0,92-0,93 | según repositorio | repos públicos |
 
-No se conocen modelos directamente comparables en cuanto a pesos publicados y licencia MIT en la informacion disponible; las cifras de la literatura para ResNet-20 y ResNet-44 no se proporcionan aqui y no se han inventado.
+No se dispone en la información proporcionada de comparativas oficiales con otros modelos de CIFAR-10/100; las cifras de referencia son orientativas y conviene verificarlas en las fuentes originales.
 
 ## Limitaciones y advertencias
-
-- No se retuvo conjunto de validacion: los hiperparametros y el numero de vistas se escogieron sobre las mismas 10.000 imagenes de test, por lo que las accuracy reportadas son algo optimistas.
-- Entrada rigida de 32x32 pixeles RGB con valores en [0, 1]; el autor no ha probado el modelo con imagenes de otra resolucion ni dominio.
-- El modelo solo distingue las clases de CIFAR-10 o CIFAR-100; no ofrece deteccion, segmentacion ni etiquetas fuera de ese conjunto.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; proyecto de aprendizaje personal, sin soporte ni mantenimiento garantizados.
-- Tamano del repositorio reportado como 0.0 GB, coherente con pesos muy pequenos; no hay versiones cuantizadas, ONNX ni TFLite.
-- Riesgo de alucinacion en el sentido de clasificaciones erroneas con confianza alta en imagenes fuera de distribucion; no hay calibracion publicada.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion de copyright; aun asi, los datos CIFAR-10/CIFAR-100 tienen su propia pagina de origen y condiciones.
-- La evaluacion depende de la funcion `accuracy` y de la definicion `ResNet` del repositorio `ai-ml-lab/cifar/train_resnet.py`; sin ese codigo los pesos no se pueden cargar directamente con la API estandar de transformers.
+- No se reservó ningún conjunto de validación: los hiperparámetros y el número de vistas se eligieron sobre las mismas fotos de test, por lo que las cifras de accuracy son algo optimistas.
+- Entrada rígida: los modelos esperan imágenes de 32x32 píxeles en color, como las de CIFAR, y no se han probado con otras resoluciones o dominios.
+- No hay capacidades de generación, texto, agentes ni tool calling; no son modelos de lenguaje.
+- Existe riesgo de sobreajuste a la distribución CIFAR; en CIFAR-10.1 la accuracy cae a 0,8480 frente a 0,9299 en CIFAR-10.
+- No se publican datos sobre sesgos ni composición de etiquetas; las clases son las fijas de CIFAR-10 y CIFAR-100.
+- Licencia MIT permite uso comercial, pero se recomienda revisar el repositorio del autor para detalles de atribución.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso o mantenimiento en producción.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/eyupcanakman/cifar-resnets
-- Articulo tecnico del autor: https://lab.eyupcanakman.com/cifar/
-- Codigo fuente: https://github.com/eyupcanakman/ai-ml-lab/tree/main/cifar
-- Datos CIFAR-10 y CIFAR-100: https://www.cs.toronto.edu/~kriz/cifar.html
+- Blog / write-up: https://lab.eyupcanakman.com/cifar/
+- Código: https://github.com/eyupcanakman/ai-ml-lab/tree/main/cifar
+- Dataset CIFAR-10 y CIFAR-100: https://www.cs.toronto.edu/~kriz/cifar.html
+- CIFAR-10.1: https://github.com/modestyachts/CIFAR-10.1

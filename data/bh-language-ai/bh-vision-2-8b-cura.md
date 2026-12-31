@@ -2,99 +2,103 @@
 
 ## Resumen
 
-BH-Vision-2-8B-CURA es un adaptador LoRA de tipo computer-use (CUA) desarrollado por BH-Language-AI sobre el modelo base Qwen/Qwen3.5-9B. Su funcion es convertir una captura de pantalla y una intencion textual en una llamada a herramienta en JSON estricto (`tap`, `click`, `type`, `scroll`) que un ejecutor puede aplicar directamente sobre la interfaz grafica. Es la continuacion del modelo de grounding de segunda etapa `lumi-vl-8b-cua`, ampliando el repertorio de acciones mas alla del simple `tap`.
+BH-Vision-2-8B-CURA es un adaptador LoRA de codigo abierto para el modelo Qwen/Qwen3.5-9B, orientado a tareas de computer-use: grounding visual en interfaces graficas y emision de acciones ejecutables (tap, click, type, scroll) en JSON estricto. Lo desarrolla BH-Language-AI y forma parte de su coleccion BH-Vision (Gen 2), tras modelos anteriores dedicados a OCR, documentos y tablas.
 
-El adaptador ocupa aproximadamente 465 MB (el repositorio completo, 0,5 GB) y se distribuye como pesos PEFT en safetensors, con licencia Apache-2.0. El modelo esta orientado a idiomas bosnio, croata, serbio e ingles, y se evalua sobre el benchmark ScreenSpot-Pro de grounding en GUI. Su relevancia actual radica en que permite construir agentes de escritorio que operan interfaces reales sin necesidad de reentrenar un VLM completo: basta cargar el adaptador sobre Qwen3.5-9B con PEFT.
+El adaptador aporta a Qwen3.5-9B la capacidad de recibir una captura de pantalla de 2-4 MP junto con una intencion en texto, y devolver una llamada de herramienta que un ejecutor puede correr directamente sin postprocesado. Se entrenó sobre 4.165 pantallas capturadas en un cluster LUMI-G (8 GPU MI250X), y los benchmarks publicados alcanzan un 64,71 % en ScreenSpot-Pro (1.581 items) con resolucion nativa.
 
-La ficha refleja unicamente los datos publicados en la model card y en los metadatos del repositorio; los campos no documentados se marcan como no disponibles.
+Es relevante ahora por su especializacion en agentes GUI y porque la arquitectura Qwen3.5-9B + LoRA r64 (unos 465 MB de adaptador) reduce el coste de despliegue frente a modelos densos equivalentes. La licencia Apache 2.0 y el soporte oficial de cuatro idiomas (bosnio, croata, serbio e ingles) la hacen util para experimentacion e integracion en productos regionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM Qwen3.5-9B (encoder de vision Qwen3.5-VL + LLM Qwen3.5-9B) con adaptador LoRA r64 |
-| Parametros totales | No disponible (el adaptador LoRA ocupa ~465 MB; el modelo base Qwen3.5-9B no detalla su recuento en la informacion disponible) |
-| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (la model card solo documenta inferencia en bfloat16) |
-| Idiomas soportados | bs (bosnio), hr (croata), sr (serbio), en (ingles) |
-| Licencia | Apache-2.0 (base y adaptador) |
-| Formato de pesos | PEFT / safetensors (adaptador LoRA sobre Qwen/Qwen3.5-9B) |
+| Arquitectura | Vision-language: encoder Qwen3.5-VL + LLM Qwen3.5-9B + adaptador LoRA r64 |
+| Parametros totales | ~9B (base Qwen3.5-9B) + adaptador LoRA (~465 MB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (solo adaptador en safetensors; GGUF no disponible) |
+| Idiomas soportados | bs, hr, sr, en |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT); requiere el base model Qwen/Qwen3.5-9B |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 64 sobre el VLM `Qwen/Qwen3.5-9B` (pipeline `image-text-to-text`). El flujo de inferencia es: captura de pantalla de 2-4 MP entra por el encoder de vision Qwen3.5-VL, se concatena con la instruccion textual y el LLM Qwen3.5-9B con el LoRA genera un JSON de accion `{tool, args}` que un ejecutor aplica (`tap`, `click`, `type`, `scroll`) antes de capturar una nueva pantalla y repetir el bucle.
+La arquitectura encaja un encoder de vision Qwen3.5-VL sobre Qwen3.5-9B. La captura de pantalla (2-4 MP) entra al encoder, la instruccion en texto entra al LLM; el LLM emite una cadena JSON con la accion y un ejecutor (tap / click / type / scroll) la aplica. El loop se realimenta con una nueva captura. El adaptador es un LoRA r64, learning rate 2e-6, 200 pasos, inicializado desde el adaptador Stage-2 anterior (lumi-vl-8b-cua). El entrenamiento corrio el 24 de noviembre de 2026 en LUMI-G con 8xMI250X y 4.165 pantallas cosechadas. La distribucion de acciones en los datos es tap 3.639, click 623, scroll 355 y type 76.
 
-El entrenamiento se realizo en el cluster LUMI-G (8x MI250X) el 24 de noviembre de 2026, con 4.165 capturas de pantalla recolectadas y 200 pasos de entrenamiento a una tasa de aprendizaje de 2e-6, inicializando el adaptador desde el adaptador de la etapa 2. La distribucion de acciones de entrenamiento es muy desigual: `tap` 3.639, `click` 623, `scroll` 355 y `type` 76. En inferencia se recomienda thinking desactivado, resolucion de 4 MP, salida JSON estricta y coordenadas normalizadas en el rango 0-1000. No se documenta el uso de RLHF ni DPO.
+El grounding se hereda del modelo Stage-2 sin degradacion significativa (caida de 1,18 pp en ScreenSpot-Pro, dentro del error estandar). Las coordenadas salen normalizadas en rango 0-1000 y en JSON estricto; el modo thinking se desactiva en inferencia. La innovacion practica principal es la emision directa de la llamada de herramienta, que evita etapas intermedias de parsing.
 
 ## Capacidades
 
-- Grounding en GUI: localizacion de elementos de interfaz (texto e iconos) sobre capturas de pantalla de 2-4 MP, con coordenadas normalizadas 0-1000.
-- Generacion de acciones en JSON estricto: `tap` (x, y), `click` (x, y, button), `type` (text) y `scroll` (direction).
-- Bucle de agente computer-use: screenshot + intencion textual -> JSON de accion -> ejecucion -> nuevo screenshot.
-- Validez de JSON del 100 % en las pruebas publicadas.
-- Accion `scroll` aprendida y fiable (100 % sobre 14 muestras).
-- Multilingue en bosnio, croata, serbio e ingles.
-- No se documentan capacidades de tool calling generico, razonamiento multi-paso fuera del bucle de acciones, vision general ni audio.
+- Grounding sobre capturas de pantalla de interfaces graficas: devuelve coordenadas 0-1000 dentro de la bounding box objetivo.
+- Emision de acciones en JSON estricto: tap, click (con boton izquierdo), scroll (direccion) y type (texto).
+- Razonamiento guiado por intencion en lenguaje natural (prompt del usuario).
+- Loop de agente multi-paso realimentado por capturas sucesivas.
+- Soporte multilingue en bosnio, croata, serbio e ingles (contenido de prompt y de interfaz).
+- Compatible con pipelines de tool calling: la salida es una llamada a herramienta ejecutable sin postprocesado.
+- No soporta audio; solo imagen + texto (pipeline image-text-to-text).
 
 ## Casos de uso
 
-- Automatizacion de escritorio RPA: el modelo recibe una captura y una intencion ("pulsa el boton de guardar") y devuelve `{"tool":"tap","args":{"x":..,"y":..}}`, que un ejecutor aplica directamente; su utilidad reside en que la salida es JSON estricto y valido al 100 %.
-- Agente de soporte que navega aplicaciones internas: con un bucle screenshot-accion-screenshot, el modelo localiza botones y campos en interfaces conocidas para completar flujos de formularios, siempre que la accion dominante sea `tap` o `click`.
-- Pruebas de regresion de UI automatizadas: el adaptador puede generar acciones de clic sobre elementos identificados en capturas de 4 MP, integrandose en pipelines de QA que validan que los controles siguen presentes y en la misma region.
-- Navegacion y desplazamiento en listas largas: la accion `scroll` (100 % en 14 muestras) permite avanzar por documentos o paneles largos antes de un `tap` posterior.
-- Asistencia a usuarios en idiomas eslavos del sur: al soportar bs, hr, sr y en, el modelo puede interpretar instrucciones en croata, serbio o bosnio sobre interfaces en ingles.
-- Prototipado rapido de agentes CUA: al ser un adaptador LoRA de 465 MB sobre Qwen3.5-9B, se puede cargar con PEFT sobre el modelo base sin reentrenar, lo que reduce el coste de iteracion.
-- Extraccion de coordenadas para anotacion: el grounding del modelo puede usarse para preanotar bounding boxes de elementos de interfaz en datasets propios antes de una revision humana.
+- Automatizacion de escritorio: un agente captura la pantalla, el modelo emite tap/click sobre el control objetivo y un ejecutor lo aplica; el loop permite resecuenciar acciones hasta completar la tarea.
+- Pruebas de UI sobre navegador y aplicaciones de escritorio: el grounding sobre capturas permite validar flujos de usuario sin selectores DOM.
+- Asistentes de accesibilidad: interpretacion de capturas y ejecucion de acciones guiadas por voz o texto (con los tres idiomas regionales bs/hr/sr).
+- RPA ligero: sustitucion de scripts basados en coordenadas fijas por un agente que localiza controles en funcion de la intencion.
+- Agentes de formularia digital: el modelo puede devolver type/campo y tap/siguiente; util cuando el estado del formulario no se expone por API.
+- Prototipado de interfaces de automatizacion domesticas (escritorio, escritorio remoto, entornos virtualizados) con coste reducido gracias al LoRA.
+- Evaluacion de pipelines de agentes GUI en investigacion: al ser un adaptador PEFT ligero, permite comparar variaciones de prompt y de ejecutor con bajo coste.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (procedimiento de produccion: thinking off, 4 MP, punto dentro del bbox sin tolerancia):
-
-| Prueba | Baseline (Stage-2) | Actions-v1 | Delta |
+| Prueba | Baseline (Stage-2) | BH-Vision-2-8B-CURA | Comentario |
 |---|---|---|---|
-| ScreenSpot-Pro (593 de 4.743, 26 apps) | 67,28 % | 66,10 % | -1,18 pp (< 1 SE) |
-| Validez de JSON | 100 % | 100 % | = |
-| `scroll` (evaluacion propia) | — | 100 % (14/14) | nueva |
-| `tap` con prompt de acciones | — | 16,7 % como `tap` (el resto `click`, equivalente semantico) | — |
-| `click` (posicion) | — | posicion correcta, `button` no se emite | debil |
-| `type` | — | 0 % | debil |
+| ScreenSpot-Pro (593 de 4.743, 26 apps, 4 MP, thinking off) | 67,28 % | 66,10 % | caida de 1,18 pp (< 1 EE) |
+| ScreenSpot-Pro completo (1.581 items, resolucion nativa) | — | 64,71 % (1.023/1.581) | text 76,05 % (743/977), icon 46,36 % (280/604) |
+| ScreenSpot-Pro 400 items @ 4 MP | — | 64,25 % (257/400) | dentro del ruido frente al 64,5 % de la tarjeta original |
+| Validez JSON | 100 % | 100 % | sin cambios |
+| scroll | — | 100 % (14/14) | aprendido |
+| click | — | posicion OK, boton no siempre emitido | debil |
+| type | — | 0 % | debil (solo 76 muestras) |
+| ScreenSpot-Pro completo (modelo Stage-2 publicado) | 67,05 % (4.743 items, thinking ON) | — | referencia historica |
 
-Medicion independiente del 7 de diciembre de 2026 sobre ScreenSpot-Pro completo (1.581 items, `likaixin/ScreenSpot-Pro`, rev `210e78d38442`, resolucion nativa): 64,71 % (1.023/1.581), con texto 76,05 % (743/977) e icono 46,36 % (280/604). Sobre los mismos 400 items a 4 MP: 64,25 % (257/400), frente al 64,5 % (258/400) que declara la tarjeta (diferencia de 1 item). El ScreenSpot-Pro completo del modelo Stage-2 publicado es 67,05 % (4.743 items, thinking ON).
+Los resultados se generaron con el mismo procedimiento de produccion (thinking off, 4 MP). La regla de evaluacion exige que el punto caiga dentro de la bounding box, sin tolerancia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el adaptador LoRA ocupa ~465 MB y el modelo base Qwen3.5-9B en bfloat16 requiere memoria adicional no cuantificada en la informacion disponible.
-- GPU recomendadas: no se indican; el entrenamiento se realizo en 8x AMD MI250X (LUMI-G).
-- Cabe en GPU consumer: no disponible (depende del modelo base Qwen3.5-9B y de la cuantizacion, que no se documenta).
-- Opciones de despliegue: transformers (`AutoModelForImageTextToText` + `PeftModel`) y PEFT; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: ~18 GB en bf16 para el modelo base Qwen3.5-9B + encoder VL, mas ~1-2 GB de overhead de activaciones en funcion de la resolucion de la imagen (4 MP).
+- GPU recomendadas: A100 40/80 GB, H100, L40S, RTX 4090 (24 GB justo para bf16).
+- GPU de consumo: cabe en RTX 4090 24 GB; en GPUs con menos VRAM conviene cuantizar el base a 8 bits (~10 GB) o 4 bits (~6 GB), pero el adaptador fue entrenado en bf16 y la cuantizacion del base puede degradar el grounding.
+- Opciones de despliegue: transformers + PEFT (inferencia base), vLLM (con adaptador PEFT o fusionado), TGI; llama.cpp/Ollama no soportado directamente mientras no haya GGUF publicado.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; el procedimiento habitual usa max_new_tokens=64 y do_sample=False, lo que sugiere latencias cortas por accion individual.
+- Nota: el repo solo contiene el adaptador (~465 MB), no el modelo fusionado ni GGUF; para produccion hay que fusionar o cargar el base y el adaptador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento GUI | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | ScreenSpot-Pro | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BH-Vision-2-8B-CURA | LoRA r64 sobre Qwen3.5-9B (~465 MB) | No disponible | ScreenSpot-Pro 66,10 % (593 items, 4 MP) / 64,71 % (1.581 items, nativo) | Apache-2.0 | Hugging Face (PEFT) |
-| lumi-vl-8b-cua (Stage-2) | No disponible | No disponible | ScreenSpot-Pro 67,28 % (593 items) / 67,05 % (4.743 items, thinking ON) | No disponible | Hugging Face |
-| BH-Vision-2-27B-CUA | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| BH-Vision-2-8B-CURA | ~9B + LoRA (~465 MB) | no disponible | 64,71 % (1.581 items, nativo) | Apache 2.0 | HF (adaptador PEFT) |
+| BH-Language-AI/bh-vision-2-27b-cua | no disponible | no disponible | no disponible | no disponible en la informacion | HF, referencia en la model card |
+| lumi-vl-8b-cua (Stage-2) | ~8B | no disponible | 67,05 % (4.743 items, thinking ON) | no disponible | HF |
+| Qwen/Qwen3.5-9B (base) | ~9B | no disponible | no disponible | no disponible | HF |
 
 ## Limitaciones y advertencias
 
-- Las acciones estan limitadas por los datos: `type` (76 muestras) y el clic derecho (86 muestras) son demasiado raros frente a 3.639 `tap`, por lo que el modelo tiende a elegir `click`/`tap`; se estima que hacen falta unas 10 veces mas datos para `type` y clic derecho.
-- `type` obtiene un 0 % en la evaluacion publicada y `click` no emite el campo `button`, por lo que estas acciones no son fiables en produccion.
-- El grounding se mantiene en el nivel del Stage-2 (-1,2 pp, dentro del ruido); la recomendacion del autor es usar el prompt de Stage-2 para grounding e incluir acciones solo cuando se necesiten.
-- Riesgo de alucinacion de coordenadas: el modelo puede devolver un JSON valido con una posicion incorrecta; la validez del JSON no garantiza el acierto del clic.
-- Cobertura linguistica limitada a bs, hr, sr y en; no se documenta soporte de espanol.
-- Los espejos en GitCode/AtomGit y CSDN no se actualizan; la unica version oficial es la de Hugging Face (incluye una correccion de tokenizer del 5 de diciembre de 2026).
-- La licencia Apache-2.0 permite uso comercial, pero las limitaciones de `type` y `click` con boton hacen que esas acciones no deban usarse en produccion sin validacion adicional.
+- Las acciones estan fuertemente limitadas por los datos: type (76 muestras) y click derecho (86) son escasisimos frente a 3.639 taps, por lo que el modelo colapsa hacia tap/click. El autor estima que hace falta ~10x mas datos para type y click derecho.
+- scroll funciona (100 % en 14 muestras) pero la muestra es pequena.
+- click suele no emitir el campo button (el campo no aparece en muchas salidas pese a estar en el esquema).
+- El grounding se mantiene al nivel Stage-2 (caida 1,18 pp); para produccion se recomienda usar el Stage-2 para grounding y el CURA para acciones.
+- El repo solo contiene el adaptador LoRA; no hay peso fusionado ni GGUF, lo que anade una etapa de fusion o carga dual en el despliegue.
+- La tokenizer puede haber cambiado (aviso de 2026-12-05); los mirrors automaticos (GitCode/AtomGit, CSDN) no se actualizan y pueden quedar desincronizados.
+- Riesgo de alucinacion y de grounding incorrecto en pantallas con elementos muy pequenos o de baja resolucion; el icono en ScreenSpot-Pro solo alcanza 46,36 %.
+- Sesgos linguisticos y de dominio: entrenado con 4.165 pantallas, sin documentacion de composicion (sistemas operativos, resoluciones, idiomas de la interfaz) mas alla de los idiomas indicados. No se han publicado evaluaciones de sesgo.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar la licencia del modelo base Qwen/Qwen3.5-9B, no detallada en la informacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/BH-Language-AI/bh-vision-2-8b-cura
-- Modelo relacionado BH-Vision-2-27B-CUA: https://huggingface.co/BH-Language-AI/bh-vision-2-27b-cua
-- Modelo Stage-2 lumi-vl-8b-cua: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua
+- Hugging Face: https://huggingface.co/BH-Language-AI/bh-vision-2-8b-cura
 - Coleccion BH-Vision: https://huggingface.co/collections/BH-Language-AI/bh-vision
-- Predicciones ScreenSpot-Pro (8b, nativo, 1.581 items): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_native_1581.clean.jsonl
-- Predicciones ScreenSpot-Pro (8b, 4 MP, 400 items): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_4mp_400.jsonl
+- Modelo Stage-2 (lumi-vl-8b-cua): https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua
+- Modelo hermano 27B: https://huggingface.co/BH-Language-AI/bh-vision-2-27b-cua
+- Predicciones per-item (ScreenSpot-Pro nativo, 1.581 items): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_native_1581.clean.jsonl
+- Predicciones per-item (400 items @ 4 MP): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_4mp_400.jsonl
+- Evaluacion ScreenSpot-Pro: https://huggingface.co/datasets/likaixin/ScreenSpot-Pro
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de evaluacion: https://huggingface.co/datasets/likaixin/ScreenSpot-Pro

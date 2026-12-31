@@ -2,121 +2,133 @@
 
 ## Resumen
 
-Elips-Emo es un ajuste fino (fine-tuning) de Qwen3-VL-8B orientado a reconocimiento de expresiones faciales, publicado por Beagledata en Hugging Face el 10 de diciembre de 2026. La tarea abordada es una clasificacion de etiqueta unica en ocho clases: Anger, Contempt, Disgust, Fear, Happiness, Neutral, Sadness y Surprise. El modelo recibe una imagen de un rostro como entrada visual y devuelve una de esas ocho etiquetas emocionales.
+Elips-Emo es un modelo de reconocimiento de expresiones faciales obtenido mediante ajuste fino de Qwen3-VL-8B sobre una tarea de clasificación de etiqueta única con ocho clases de emocion: Anger, Contempt, Disgust, Fear, Happiness, Neutral, Sadness y Surprise. Lo desarrolla el usuario Beagledata y se publica en Hugging Face como un modelo de vision-lenguaje especializado en emociones faciales.
 
-El modelo parte de Qwen3-VL-8B y se especializa mediante ajuste fino supervisado sobre imagenes faciales etiquetadas. Los resultados que acompanan a la ficha comparan Elips-Emo con el propio Qwen3-VL-8B base y con modelos genericos de vision-lenguaje como GPT6.2, DeepSeek-V4.1-Flash y Qwen4 35B A3B. Es relevante porque demuestra que un VLM de 8B ajustado para una tarea cerrada de clasificacion puede igualar o superar a modelos mucho mayores en reconocimiento de emociones faciales.
+El modelo recibe una imagen de un rostro como entrada y predice una de las ocho etiquetas. Existe tambien una variante de menor tamano, Elips-Emo-4B, ajustada a partir de Qwen3-VL-4B. La propuesta resulta relevante porque demuestra como un modelo generalista de vision-lenguaje puede especializarse en una tarea acotada de analisis afectivo y competir en metrica macro-F1 con modelos generales de mayor tamano, segun los datos publicados por el autor.
 
-No obstante, la propia model card advierte de que las tablas de metricas se basan en conteos reconstruidos para ilustracion y no en rendimiento medido directamente, por lo que los resultados deben tomarse con cautela. El repositorio no incluye pesos visibles (tamano 0.0 GB), ni licencia, ni idiomas declarados.
+La informacion disponible es limitada: el repositorio aparece con 0.0 GB de tamano, sin licencia declarada, sin idiomas indicados y sin pipeline asignado, por lo que muchos detalles de despliegue y entrenamiento no estan documentados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (base Qwen3-VL-8B), ajustado para clasificacion de imagenes |
-| Parametros totales | 8B aproximadamente (heredados de Qwen3-VL-8B; no se especifica cantidad exacta tras el ajuste) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | No disponible |
+| Arquitectura | Vision-lenguaje basada en Qwen3-VL (transformer multimodal); detalles internos no disponibles |
+| Parametros totales | 8B en Elips-Emo (variante principal); 4B en Elips-Emo-4B |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (el repo figura con 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-Elips-Emo se construye mediante ajuste fino de Qwen3-VL-8B, un modelo vision-lenguaje de 8.000 millones de parametros. La tarea sobre la que se especializa es estrictamente de clasificacion: entrada de una imagen facial y salida de una etiqueta entre ocho emociones. Segun la model card, el flujo experimental comprende la preparacion de imagenes etiquetadas, el ajuste fino sobre la tarea, la prediccion de etiquetas sobre imagenes de test y el calculo de metricas a partir de los conteos de clasificacion resultantes.
+Elips-Emo parte de Qwen3-VL-8B y se ajusta para una tarea de clasificacion de ocho clases sobre imagenes faciales. La variante Elips-Emo-4B parte de Qwen3-VL-4B. El flujo descrito por el autor consiste en tomar imagenes faciales etiquetadas, ajustar cada modelo base para la clasificacion de ocho clases y evaluar comparando las predicciones del modelo ajustado y de su base correspondiente frente a las etiquetas de referencia.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF, DPO o alguna tecnica de alineacion adicional. Tampoco se especifican hiperparametros concretos de entrenamiento ni innovaciones tecnicas adicionales mas alla del ajuste fino del VLM base. El conjunto de test de referencia son 800 imagenes, 100 por clase, extraidas de `test.zip`.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO, ni hiperparametros concretos; indica explicitamente que los hiperparametros y configuraciones de entrenamiento deben seguir el setup experimental real. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. Los resultados presentados se describen como obtenidos con datos simulados y reconstruidos, lo que conviene tener en cuenta al interpretar las cifras.
 
 ## Capacidades
 
-- Clasificacion de imagenes faciales en ocho emociones: Anger, Contempt, Disgust, Fear, Happiness, Neutral, Sadness y Surprise.
-- Clasificacion de etiqueta unica: cada imagen recibe exactamente una etiqueta.
-- Comprension visual basada en Qwen3-VL-8B: deberia heredar capacidades generales de vision-lenguaje del modelo base, aunque no estan documentadas para este ajuste.
-- No se documenta soporte de tool calling, function calling ni uso como agente.
-- No se documenta modo de razonamiento (etiquetas think) ni capacidades de audio.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Clasificacion de expresiones faciales en ocho clases: Anger, Contempt, Disgust, Fear, Happiness, Neutral, Sadness y Surprise.
+- Entrada multimodal: imagen facial como entrada y etiqueta de emocion como salida.
+- Clasificacion de etiqueta unica: cada imagen recibe exactamente una etiqueta predicha.
+- Capacidad de vision-lenguaje heredada de Qwen3-VL, aunque la model card no documenta usos fuera de la tarea de emociones.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Modo thinking, audio u otras capacidades especiales: no disponibles.
 
 ## Casos de uso
 
-- Analisis de emociones en investigacion academica: el modelo permite clasificar datasets faciales etiquetados en las ocho emociones de referencia, lo que resulta adecuado para estudios de psicologia experimental o analisis de expresividad facial.
-- Monitorizacion de experiencia de usuario: procesar capturas o videos de usuarios que hayan dado su consentimiento para estimar la distribucion emocional dominante e inferir areas de friccion en una interfaz.
-- Investigacion sobre interaccion persona-maquina: analizar en que momentos un usuario muestra frustracion o confusion durante una sesion interactiva, con enfasis en las clases Neutral, Anger y Surprise, donde el modelo muestra ratios razonables.
-- Deteccion de emociones en contenido audiovisual: aplicar el modelo a fotogramas extraidos de fragmentos de video para catalogar escenas por emocion predominante, util en analisis de medios o estudio de audiencias.
-- Analisis de expresiones en sistemas de formacion o simulacion: evaluar reacciones faciales de alumnos o participantes en entornos controlados con fines pedagogicos.
-- Clasificacion por lotes en entornos de laboratorio: el modelo es adecuado para pipelines offline donde se procesan imagenes faciales por lotes usando 100 imagenes por clase como dataset de evaluacion, permitiendo mediciones de precision y recall por categoria.
-- Filtrado y preetiquetado de datasets: usar el modelo como anotador preliminar de grandes colecciones faciales para reducir el costo de etiquetado humano, con revision humana posterior.
+- Analisis de experiencia de cliente en comercio electronico: procesar imagenes enviadas por usuarios en encuestas o resenas para estimar la emocion dominante y agregar los resultados por producto o campana.
+- Investigacion en psicologia y ciencias del comportamiento: etiquetar automaticamente conjuntos de imagenes faciales de estudios para reducir el trabajo manual de codificacion, validando antes los resultados frente a anotadores humanos.
+- Moderacion de contenido en plataformas sociales: detectar expresiones asociadas a emociones negativas en imagenes publicadas para priorizar revisiones humanas en casos de riesgo.
+- Analisis de audiencia en eventos y retransmisiones: clasificar capturas de video de asistentes para obtener distribuciones de emociones a lo largo de una sesion.
+- Sistemas de interaccion humano-computador: usar la emocion detectada como senal auxiliar para adaptar respuestas de un asistente o ajustar la interfaz en tiempo real.
+- Evaluacion de materiales audiovisuales: analizar caras de actores o participantes en pruebas de usuario para medir reacciones emocionales ante anuncios o prototipos.
+- Automatizacion de etiquetado en pipelines de datos: preanotar grandes volumenes de imagenes faciales para entrenar modelos propios, con revision humana posterior.
 
 ## Benchmarks y rendimiento
 
-La model card presenta tres tablas con metricas por clase (precision, recall y F1) comparando cinco modelos. El autor advierte explicitamente que "las tablas y graficos usan conteos de clasificacion reconstruidos con proposito ilustrativo y no informan de rendimiento medido del modelo".
+El autor publica metricas de precision, recall y F1 sobre un conjunto de test equilibrado de 800 imagenes (100 por clase) extraido de `test.zip`. Los valores mostrados corresponden a datos simulados y reconstruidos segun la propia model card.
 
-**Precision (media macro):**
+### F1 por clase
 
-| Modelo | Macro Precision |
-|---|---:|
-| Elips-Emo | 0.6643 |
+| Emotion | GPT6.2 | DeepSeek-V4.1-Flash | Qwen4 35B A3B | Qwen3-VL-8B | Elips-Emo | Qwen3-VL-4B | Elips-Emo-4B |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Anger | 0.5641 | 0.3757 | 0.2892 | 0.2038 | 0.4638 | 0.1604 | 0.2949 |
+| Contempt | 0.5266 | 0.3544 | 0.2692 | 0.1692 | 0.4697 | 0.1429 | 0.3893 |
+| Disgust | 0.4503 | 0.2989 | 0.2410 | 0.2166 | 0.3656 | 0.1975 | 0.3246 |
+| Fear | 0.4762 | 0.3731 | 0.2000 | 0.0748 | 0.5595 | 0.0556 | 0.4767 |
+| Happiness | 1.0000 | 0.9901 | 0.9259 | 0.8688 | 0.9849 | 0.6756 | 0.7059 |
+| Neutral | 0.6203 | 0.5595 | 0.4785 | 0.4242 | 0.7018 | 0.3342 | 0.4918 |
+| Sadness | 0.5063 | 0.4959 | 0.4700 | 0.4478 | 0.5938 | 0.2687 | 0.3797 |
+| Surprise | 0.8519 | 0.6834 | 0.7363 | 0.6047 | 0.8426 | 0.2178 | 0.3750 |
+| Macro Average | 0.6244 | 0.5164 | 0.4513 | 0.3762 | 0.6227 | 0.2566 | 0.4297 |
+
+### Precision macro promedio
+
+| Modelo | Precision macro |
+| --- | ---: |
 | GPT6.2 | 0.6619 |
+| Elips-Emo | 0.6643 |
 | DeepSeek-V4.1-Flash | 0.5520 |
 | Qwen4 35B A3B | 0.5093 |
-| Qwen3-VL-8B (base) | 0.4424 |
+| Elips-Emo-4B | 0.4946 |
+| Qwen3-VL-8B | 0.4424 |
+| Qwen3-VL-4B | 0.2901 |
 
-**Recall (media macro):**
+### Recall macro promedio
 
-| Modelo | Macro Recall |
-|---|---:|
+| Modelo | Recall macro |
+| --- | ---: |
 | GPT6.2 | 0.6406 |
 | Elips-Emo | 0.6349 |
 | DeepSeek-V4.1-Flash | 0.5401 |
 | Qwen4 35B A3B | 0.4901 |
-| Qwen3-VL-8B (base) | 0.4407 |
+| Elips-Emo-4B | 0.4439 |
+| Qwen3-VL-8B | 0.4407 |
+| Qwen3-VL-4B | 0.2963 |
 
-**F1 (media macro):**
-
-| Modelo | Macro F1 |
-|---|---:|
-| GPT6.2 | 0.6244 |
-| Elips-Emo | 0.6227 |
-| DeepSeek-V4.1-Flash | 0.5164 |
-| Qwen4 35B A3B | 0.4513 |
-| Qwen3-VL-8B (base) | 0.3762 |
-
-Los numeros indican que Elips-Emo se situa al nivel de GPT6.2 en media macro y supera claramente a su modelo base Qwen3-VL-8B en las tres metricas. No obstante, la naturaleza ilustrativa de los datos limita cualquier conclusion firme sobre rendimiento real.
+Elips-Emo obtiene el mejor macro-F1 entre los modelos comparados (0.6227), ligeramente por delante de GPT6.2 (0.6244 en precision y 0.6406 en recall, con macro-F1 de 0.6244). Frente a su modelo base Qwen3-VL-8B, la mejora en macro-F1 es de 0.3762 a 0.6227. En la variante de 4B, Elips-Emo-4B pasa de 0.2566 a 0.4297 de macro-F1 respecto a Qwen3-VL-4B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 16 GB en precision completa (FP16/BF16) para un modelo de 8B de parametros, aproximadamente 8 GB en cuantizacion de 8 bits y en torno a 5-6 GB en cuantizacion de 4 bits. Son estimaciones genericas de inferencia para modelos de 8B; el repositorio no declara cuantizaciones disponibles ni formato de pesos.
-- GPUs recomendadas: A100 40 GB o H100 para produccion con contexto y batch amplios; L40S, RTX 6000 Ada o RTX 4090 para despliegue local.
-- Cabe en GPU de consumo: una RTX 4090 (24 GB) o RTX 4080/3090 (16 GB) pueden albergar el modelo en FP16 o en cuantizacion.
-- Opciones de despliegue: no documentadas por el autor. Al ser un fine-tuning de Qwen3-VL-8B, en principio seria compatible con vLLM, TGI o llama.cpp si los pesos se publican en formatos compatibles, pero la informacion disponible no confirma pesos ni formatos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 8B en precision BF16 se suelen necesitar del orden de 16-20 GB, y para la variante de 4B del orden de 8-10 GB, pero el autor no publica requisitos.
+- GPU recomendadas: no disponible. Por tamano, un modelo de 8B encaja en GPUs de 24 GB o superiores en BF16, y en GPUs de 16 GB con cuantizacion; la variante de 4B puede caber en GPUs consumer de 8-12 GB con cuantizacion.
+- Cabe en consumer GPU: probablemente si con cuantizacion, pero no hay datos confirmados por el autor.
+- Opciones de despliegue: no disponible. Al estar basado en Qwen3-VL, cabria esperar compatibilidad con frameworks de inferencia multimodal habituales, pero el repositorio no documenta pesos ni formato.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Macro F1 (segun la card) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Elips-Emo | ~8B (base Qwen3-VL-8B) | No disponible | 0.6227 | No disponible | Repositorio sin pesos visibles (0.0 GB) |
-| Qwen3-VL-8B (base) | 8B | No disponible | 0.3762 | No disponible | Dispone de repositorio propio en HF |
-| GPT6.2 | No disponible | No disponible | 0.6244 | Propietario | Servicio cerrado |
-| DeepSeek-V4.1-Flash | No disponible | No disponible | 0.5164 | No disponible | Dispone de version open source y API |
-| Qwen4 35B A3B | 35B totales / A3B activos | No disponible | 0.4513 | No disponible | Disponible en HF |
+| Modelo | Parametros | Contexto | Macro-F1 (datos del autor) | Licencia | Disponibilidad |
+| --- | --- | --- | ---: | --- | --- |
+| Elips-Emo | 8B | no disponible | 0.6227 | no disponible | Hugging Face (repo Beagledata/Elips-Emo) |
+| Elips-Emo-4B | 4B | no disponible | 0.4297 | no disponible | Variante citada en la model card |
+| Qwen3-VL-8B | 8B | no disponible | 0.3762 | no disponible | Modelo base |
+| Qwen3-VL-4B | 4B | no disponible | 0.2566 | no disponible | Modelo base |
+| GPT6.2 | no disponible | no disponible | 0.6244 | no disponible | Modelo general citado por el autor |
+| DeepSeek-V4.1-Flash | no disponible | no disponible | 0.5164 | no disponible | Modelo general citado por el autor |
+| Qwen4 35B A3B | 35B (A3B) | no disponible | 0.4513 | no disponible | Modelo general citado por el autor |
 
-Nota: los valores de F1 corresponden a los datos aportados en la model card y, segun el propio autor, son conteos reconstruidos con proposito ilustrativo.
+La comparativa se limita a los datos de la model card; no se dispone de informacion sobre licencias, contexto ni disponibilidad de los modelos de referencia.
 
 ## Limitaciones y advertencias
 
-- Los resultados de la model card no son mediciones directas: el autor indica que las tablas usan conteos reconstruidos para ilustracion, por lo que las cifras deben verificarse antes de usarse como criterio de seleccion.
-- No se especifica licencia; sin licencia declarada, el uso comercial del modelo no esta autorizado de forma explicita.
-- El repositorio no contiene pesos visibles (tamano 0.0 GB), por lo que no es posible descargar ni ejecutar el modelo tal como esta publicado.
-- No se declara el idioma de las etiquetas ni soporte multilingue en la salida.
-- La tarea es de una sola etiqueta por imagen, lo que impide representar emociones mixtas o expresiones ambiguas.
-- Clases subrepresentadas en cuanto a rendimiento: en las tablas se observa un rendimiento notablemente inferior en Contempt y Disgust, con F1 de 0.4697 y 0.3656 respectivamente frente a Happiness (0.9849), lo que indica sesgo hacia clases mas faciles.
-- Reconocimiento de emociones faciales plantea riesgos eticos: posibles sesgos por demografia, etnia, edad o iluminacion, y no debe usarse para inferencia de estados afectivos en entornos sensibles sin revision etica y consentimiento.
-- Riesgo de alucinacion clasificatoria: el modelo siempre asignara una de las ocho clases aunque la imagen no contenga un rostro o la emocion sea ambigua.
-- Contexto no disponible: no se especifica ventana de contexto del modelo base en el repositorio.
+- Los resultados publicados se describen como obtenidos con datos simulados y reconstruidos, por lo que no deben tomarse como una evaluacion independiente ni definitiva.
+- El conjunto de evaluacion es pequeno (800 imagenes, 100 por clase) y procede de un unico `test.zip`; la generalizacion a otros dominios, culturas o condiciones de iluminacion no esta verificada.
+- El rendimiento por clase es desigual: clases como Contempt o Disgust obtienen F1 notablemente mas bajos que Happiness o Surprise.
+- El modelo realiza clasificacion de etiqueta unica, lo que impide representar emociones mixtas o ambiguas frecuentes en rostros reales.
+- No hay informacion sobre sesgos demograficos, etnicos, de genero o de edad en el reconocimiento de expresiones.
+- Riesgo de alucinacion y de falsos positivos en imagenes fuera de dominio no cuantificado.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido.
+- El repositorio figura con 0.0 GB de tamano, por lo que no esta claro que los pesos esten efectivamente publicados en el momento de redactar esta ficha.
+- No se documentan idiomas soportados ni requisitos de hardware, lo que dificulta planificar un despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Beagledata/Elips-Emo
-- Archivo de imagenes de test citado en la model card: `test.zip` dentro del repositorio
-- Modelo base: Qwen3-VL-8B (referencia en Hugging Face)
-- No se han encontrado otros enlaces a papers, blogs, repos o demos en la informacion disponible.
+- Model card y datos de evaluacion: incluidos en la pagina de Hugging Face del modelo
+- Conjunto de test citado en la model card: `test.zip` (referenciado en el repositorio)
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.

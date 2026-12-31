@@ -1,0 +1,121 @@
+{
+  "schema": 2,
+  "id": "alisharjeell/dive-vision-0.8b",
+  "slug": "alisharjeell-dive-vision-0-8b",
+  "author": "alisharjeell",
+  "url": "https://huggingface.co/alisharjeell/dive-vision-0.8b",
+  "created_at": "2026-12-29T04:17:38.000Z",
+  "updated_at": "2026-12-31T02:23:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "computer-use",
+    "gui-grounding",
+    "vision-language-model",
+    "desktop-agent",
+    "bua-dive",
+    "gguf",
+    "real-time",
+    "multimodal",
+    "conversational",
+    "en",
+    "dataset:osunlp/Mind2Web",
+    "dataset:agentsea/wave-ui",
+    "dataset:showlab/ShowUI-desktop",
+    "dataset:OS-Copilot/OS-Atlas-data",
+    "dataset:rootsautomation/ScreenSpot",
+    "base_model:OmniJev/OneJev-0.8B",
+    "base_model:finetune:OmniJev/OneJev-0.8B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 37,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 3432049923,
+  "storage_human": "3.4 GB",
+  "context_length": null,
+  "base_model": "OmniJev/OneJev-0.8B, Qwen/Qwen3.5-0.8B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "GUI Element Grounding (Zero-Shot)",
+      "dataset": "ScreenSpot (Desktop + Web, n=150)",
+      "metric": "Stage-1 Hit Accuracy",
+      "value": 90.67
+    },
+    {
+      "task": "GUI Element Grounding (Zero-Shot)",
+      "dataset": "ScreenSpot (Desktop + Web, n=150)",
+      "metric": "Stage-1 Strict BBox Accuracy",
+      "value": 84
+    },
+    {
+      "task": "GUI Element Grounding (Zero-Shot)",
+      "dataset": "ScreenSpot (Desktop + Web, n=150)",
+      "metric": "Stage-1 Mean L2 Error",
+      "value": 0.0654
+    },
+    {
+      "task": "Multi-Mode Desktop Reflex & Observer",
+      "dataset": "BUA Dive v2.5 Held-Out Evaluation Suite (n=160 per mode)",
+      "metric": "OneJev Voice + Visual Judge Accuracy",
+      "value": 100
+    },
+    {
+      "task": "Multi-Mode Desktop Reflex & Observer",
+      "dataset": "BUA Dive v2.5 Held-Out Evaluation Suite (n=160 per mode)",
+      "metric": "UIA/AT-SPI DOM RIL Accuracy",
+      "value": 96.25
+    },
+    {
+      "task": "Multi-Mode Desktop Reflex & Observer",
+      "dataset": "BUA Dive v2.5 Held-Out Evaluation Suite (n=160 per mode)",
+      "metric": "Live Eyes Scene Observer Accuracy",
+      "value": 92.5
+    },
+    {
+      "task": "Multi-Mode Desktop Reflex & Observer",
+      "dataset": "BUA Dive v2.5 Held-Out Evaluation Suite (n=160 per mode)",
+      "metric": "2-Frame Live Motion Stream RIL Accuracy",
+      "value": 85.62
+    },
+    {
+      "task": "Multi-Mode Desktop Reflex & Observer",
+      "dataset": "BUA Dive v2.5 Held-Out Evaluation Suite (n=160 per mode)",
+      "metric": "1:1 Native 448x448 Foveated Crop Accuracy",
+      "value": 75.62
+    },
+    {
+      "task": "Multi-Mode Desktop Reflex & Observer",
+      "dataset": "BUA Dive v2.5 Held-Out Evaluation Suite (n=160 per mode)",
+      "metric": "Full-Frame 896px Multi-Dataset Grounding Accuracy",
+      "value": 63.75
+    }
+  ],
+  "sources": []
+}

@@ -1,106 +1,95 @@
 # AI999X/actuarial-science-ai999x
 
 ## Resumen
+Actuarial Science and Insurance (actuarial-science-ai999x) es una librería de software especializada para resolver problemas de las ciencias actuariales y los seguros, publicada por AI999X y disponible en Hugging Face. Cubre 93 cálculos en 15 temas, incluyendo tablas de mortalidad, seguros de vida y rentas, primas netas y brutas, reservas y ecuación de Thiele, teoría de intereses, modelos de pérdidas con deducibles y límites, recursión de Panjer, VaR y TVaR, credibilidad y reservas de siniestros (chain-ladder, Bornhuetter-Ferguson, Cape Cod, Mack).
 
-actuarial-science-ai999x es un solver determinista de ciencia actuarial y seguros publicado por AI999X en Hugging Face bajo licencia Apache 2.0. No es un modelo de lenguaje generativo al uso: se distribuye como un motor compilado (con build en Rust y API en Python) que resuelve 93 calculos agrupados en 15 temas del dominio actuarial, desde tablas de mortalidad y rentas vitalicias hasta reservas de siniestralidad con chain-ladder, Bornhuetter-Ferguson o Cape Cod. Cada calculo devuelve formula, pasos intermedios, unidades y una explicacion en lenguaje natural cuando una entrada falta o queda fuera de rango.
+La librería prioriza la fiabilidad: cada cálculo incluye su fórmula, sus pasos y sus unidades, y devuelve una razón en texto en lugar de un número cuando falta una entrada o está fuera de rango. Todo funciona en local, sin conexión, mediante un único motor compilado que se ofrece como aplicación de escritorio (Windows y Linux), línea de comandos, interfaz web y paquete de Python.
 
-El paquete pesa apenas 4.715.520 parametros declarados en safetensors y el repositorio ocupa 0,0 GB, lo que refleja que el nucleo es un motor de reglas y calculo simbolico, no una red neuronal de gran escala. Se puede usar de cuatro formas: aplicacion de escritorio para Windows y Linux, CLI, version web y biblioteca de Python 3.10+. Todo se ejecuta en local, sin conexion, lo que encaja con el requisito de trazabilidad y reproducibilidad que exige el trabajo actuarial en produccion.
+Es relevante ahora porque el patrón actual de uso de modelos generativos para resolver problemas de matemática actuarial produce errores difíciles de detectar; esta librería ofrece un camino determinista y verificable para obtener respuestas reproducibles sin depender de un LLM.
 
-Su relevancia actual esta en el nicho: frente a los LLM generalistas que alucinan formulas o confunden convenciones (por ejemplo, anualidad-vencida frente a anticipada, o descuento con tipo de interes tecnico frente a tipo de descuento), este motor ofrece respuestas identicas y auditables en cada plataforma. La model card declara una precision de 1,0 sobre 586 preguntas documentadas con respuestas de referencia, verificadas en Windows y Linux con Python 3.10 a 3.14.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Motor de calculo compilado (nucleo en Rust, API Python); no es un transformer |
-| Parametros totales | 4.715.520 (safetensors declarados) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: solver determinista, no modelo generativo) |
-| Tipos de cuantizacion | no disponible (no se distribuyen pesos cuantizados; el paquete pip instala el motor compilado o un build en Python puro) |
-| Idiomas soportados | en |
+| Arquitectura | No disponible. La información describe un "motor compilado" (Rust y Python) y no un modelo de red neuronal con pesos |
+| Parámetros totales | No disponible. El tamaño del repositorio es 0.1 GB, lo que incluye artefactos de distribución, no pesos de un modelo de lenguaje |
+| Parámetros activos | No disponible (no es un MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (no aplica: no hay pesos cuantizables) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en el repo; distribucion principal via pip (`actuarial-science-ai999x`), binarios de escritorio y CLI para Windows y Linux x86-64 |
+| Formato de pesos | No disponible (no hay pesos publicados). La distribución se hace como aplicaciones compiladas (ZIP/TAR.GZ) y paquete Python (`pip install actuarial-science-ai999x`) |
 
 ## Arquitectura y entrenamiento
+La información disponible no describe un modelo de aprendizaje automático, sino un motor de cálculo compilado que implementa 93 cálculos actuariales organizados en 15 temas. El motor ofrece cuatro vías de uso: aplicación de escritorio para Windows y Linux, línea de comandos (`actuarial-science`), interfaz web y librería de Python. En Windows y Linux x86-64, `pip` instala la misma versión compilada; en macOS y ARM instala una versión en Python puro que devuelve las mismas respuestas.
 
-No se trata de una red neuronal entrenada con descenso de gradiente. El modelo es un solver de dominio cerrado: 93 calculos en 15 temas, cada uno con su formula, su secuencia de pasos y sus unidades. El nucleo esta compilado (Rust segun los tags y la descripcion del paquete) y se expone mediante una API de Python; en plataformas sin binario precompilado (macOS, ARM) `pip` instala un build en Python puro que produce las mismas respuestas. La model card no documenta corpus de entrenamiento, numero de tokens, RLHF ni DPO, porque no aplica a esta clase de artefacto.
-
-Los temas cubiertos incluyen tablas de vida y modelos de supervivencia, seguros de vida y rentas, primas netas y brutas, reservas y ecuacion de Thiele, teoria del interes, modelos de perdida con deducibles y limites, recursion de Panjer, VaR y TVaR, credibilidad (Buhlmann) y reservas de siniestralidad (chain-ladder, Bornhuetter-Ferguson, Cape Cod, Mack). La innovacion tecnica destacable es el comportamiento ante entradas invalidas: en lugar de devolver un numero plausible pero erroneo, el motor emite una razon en lenguaje natural. Eso lo hace apto para docencia y para pipelines donde un fallo silencioso es mas caro que un error explicito.
+Cada cálculo devuelve su fórmula, sus pasos de resolución y sus unidades, y devuelve un mensaje explicativo en lugar de un número cuando una entrada falta o está fuera de rango. Los benchmarks declarados indican consistencia de resultados entre plataformas y versiones de Python.
 
 ## Capacidades
-
-- Resolucion de 93 calculos actuariales en 15 areas: tablas de mortalidad, supervivencia, seguros de vida, rentas vitalicias y ciertas, primas netas y brutas, reservas y ecuacion de Thiele, teoria del interes.
-- Modelos de perdida con deducibles ordinarios y con limite, agregacion por recursion de Panjer, VaR y TVaR.
-- Credibilidad de Buhlmann con parametros estructurales conocidos.
-- Reservas de siniestralidad: chain-ladder (reservas y perdidas ultimas), Bornhuetter-Ferguson, Cape Cod y Mack.
-- Salida paso a paso con formula, pasos intermedios, unidades y resultado final, apta para revision y auditoria.
-- Manejo explicito de entradas faltantes o fuera de rango mediante mensajes razonados en lugar de cifras inventadas.
-- Cuatro interfaces: aplicacion de escritorio (Windows, Linux), CLI `actuarial-science`, version web y biblioteca de Python 3.10+.
-- Ejecucion completamente offline, sin llamadas a servicios externos.
-- Escenas y graficos generados a partir de la respuesta calculada (por ejemplo, primas, reservas y valores de anualidades).
-- No soporta tool calling generativo, agentes multi-paso ni razonamiento abierto: el alcance es el dominio actuarial cerrado.
+- Cálculos de vida: tablas de mortalidad, supervivencia, probabilidades de fallecimiento a partir de la tasa central de mortalidad.
+- Seguros de vida y rentas: primas netas anuales de seguros de vida entera, rentas parciales, diferidas y bajo hipótesis de UDD.
+- Primas: cálculo de primas netas y brutas.
+- Reservas: reservas y ecuación de Thiele.
+- Teoría de intereses: valores presentes y acumulados de anualidades ciertas.
+- Modelos de pérdidas: deducibles ordinarios con pérdidas de Pareto; aplicación de límites y deducibles.
+- Recursión de Panjer para distribuciones compuestas.
+- Riesgo: cálculo de VaR y TVaR.
+- Credibilidad: prima de credibilidad de Bühlmann con parámetros estructurales conocidos.
+- Reservas de siniestros: chain-ladder, ultimate losses y reservas; Bornhuetter-Ferguson, Cape Cod y Mack.
+- Respuestas con fórmula, pasos y unidades.
+- Detección de entradas faltantes o fuera de rango con razonamiento textual.
+- Ejecución completamente offline.
+- Uso como aplicación de escritorio, CLI, navegador y Python.
 
 ## Casos de uso
-
-- Formacion y preparacion de examenes actuariales: el alumno plantea un problema de prima neta de vida entera o de renta vitalicia diferida y obtiene formula, pasos y unidades, lo que permite comparar su desarrollo con el del motor sin depender de un tutor.
-- Validacion de hojas de calculo en produccion: se replica en Python el calculo de reservas por chain-ladder o Bornhuetter-Ferguson y se contrasta con el resultado del motor para detectar discrepancias en supuestos o en el tratamiento de la cola.
-- Auditoria y revision interna: al devolver la secuencia de pasos y las unidades, el resultado es trazable y se puede adjuntar como evidencia en un informe de revision de reservas o de tarificacion.
-- Tarificacion de productos de vida y rentas: calculo de primas netas y brutas, anualidades ciertas y seguros con deducible para escenarios de sensibilidad sobre tipo de interes tecnico y tabla de mortalidad.
-- Cuantificacion de riesgo agregado: VaR y TVaR sobre carteras modeladas con deducibles y limites, y agregacion de frecuencias y severidades mediante recursion de Panjer.
-- Docencia universitaria y material de practicas: la version web y la de escritorio permiten construir ejercicios interactivos con controles deslizantes donde la escena y los graficos se actualizan con la respuesta calculada.
-- Integracion en pipelines de Python: `pip install actuarial-science-ai999x` permite invocar el motor desde scripts de validacion, notebooks o servicios internos sin salida a Internet, util en entornos con requisitos de confidencialidad de datos.
+- Resolución de ejercicios para estudiantes y profesionales de la profesión actuarial: la librería muestra fórmula, pasos y unidades en cada cálculo, lo que permite seguir el desarrollo y verificar manualmente el resultado en un problema de prima neta de vida entera o de reserva por chain-ladder.
+- Automatización de cálculos repetitivos en una aseguradora: mediante el paquete Python se pueden integrar los cálculos de primas netas, reservas o VaR y TVaR en scripts de producción sin depender de servicios externos ni de conexión a internet.
+- Auditoría y validación de modelos actuariales: la salida determinista y el registro de pasos permiten reproducir cada valor y compararlo con implementaciones propias.
+- Formación en línea sin conectividad: la aplicación de escritorio y la CLI funcionan offline, lo que es útil en aulas o entornos con restricciones de red.
+- Gestión de carteras de siniestros: el cálculo de reservas mediante chain-ladder, Bornhuetter-Ferguson y Cape Cod permite obtener reservas y valores finales a partir de datos de desarrollo.
+- Evaluación de riesgos con colas pesadas: los cálculos de pérdidas con Pareto y recursión de Panjer, junto con VaR y TVaR, son adecuados para cuantificar exposición a siniestros extremos.
+- Integración en herramientas internas: la vía de línea de comandos y el paquete Python permiten añadir el motor a flujos existentes de cálculo y generación de informes.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index de la model card:
+Los datos declarados por el autor en el `model-index` son los siguientes:
 
-| Tarea | Dataset | Metrica | Valor | Verificado |
+| Tarea | Conjunto de evaluación | Métrica | Valor | Verificado |
 |---|---|---|---|---|
-| Question answering actuarial y de seguros | Golden answers (586 preguntas documentadas, Windows + Linux, Python 3.10-3.14) | Accuracy | 1,0 | No |
-| Question answering actuarial y de seguros | Mismo conjunto | Identico en todas las plataformas | Si (declarado como nombre de metrica) | No |
+| Question answering (actuarial science and insurance) | Golden answers: 586 preguntas documentadas en Windows y Linux, Python 3.10-3.14 | Accuracy | 1.0 | No |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos en MMLU, HumanEval, GSM8K ni en benchmarks actuariales estandar. La cifra de 1,0 procede del propio autor y no esta verificada de forma independiente.
+El valor se presenta en la model card como "identical on every platform". No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no aplica; el motor no ejecuta pesos en GPU. Consumo de CPU y memoria RAM moderado, coherente con un paquete de 0,0 GB y 4,7 millones de parametros declarados.
-- GPU recomendadas: no disponible; no se requiere GPU.
-- Cabe en cualquier equipo de consumo: la build compilada cubre Windows y Linux x86-64; en macOS y ARM se instala la build en Python puro con las mismas respuestas.
-- Opciones de despliegue: aplicacion de escritorio (Windows, Linux), CLI `actuarial-science`, version web en la pagina del modelo y biblioteca de Python (`pip install actuarial-science-ai999x`).
-- No es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje con pesos transformer.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- No hay pesos que cagar; no se requiere GPU ni VRAM. El motor es un componente compilado que se ejecuta en CPU.
+- Compatible con Windows y Linux x86-64; en macOS y ARM se distribuye una implementación en Python puro con las mismas respuestas.
+- El paquete Python requiere Python 3.10 o superior.
+- Opciones de despliegue: aplicación de escritorio (Windows y Linux), CLI `actuarial-science`, uso en navegador desde la página del modelo, y `pip install actuarial-science-ai999x`.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|---|
-| actuarial-science-ai999x | Solver de dominio compilado | 4.715.520 declarados | no aplica | Apache 2.0 | 93 calculos actuariales deterministas, offline |
-| LLM generalista (p. ej. familia Llama o Mistral) | Transformer generativo | Miles de millones | Miles de tokens | Variable | Razonamiento abierto, riesgo de alucinacion en formulas |
-| Bibliotecas actuariales de Python (p. ej. `lifelib`, `chainladder`) | Libreria de calculo | no aplica | no aplica | Variable (habitualmente BSD o similar) | Funciones sueltas, sin pasos explicados ni escenas |
-| Hojas de calculo propietarias | Herramienta ofimatica | no aplica | no aplica | Comercial | Flexibilidad alta, trazabilidad y validacion manuales |
+| Herramienta | Naturaleza | Cobertura | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| actuarial-science-ai999x | Librería/motor de cálculo actuarial offline | 93 cálculos en 15 temas actuariales | Apache 2.0 | Hugging Face, GitHub, pip |
+| Librerías matemáticas generales (por ejemplo, NumPy/SciPy) | Cálculo numérico general | No implementan fórmulas actuariales específicas | BSD | Ecosistema Python |
+| LLM generales (no disponibles en esta información) | Modelos de lenguaje | Pueden responder preguntas actuariales, pero sin garantía de exactitud | Variable | Disponible en línea |
 
-La comparativa con LLM generalistas no es directa: estos cubren un espectro mucho mayor de tareas, pero no garantizan consistencia en convenciones actuariales ni ofrecen el mismo nivel de trazabilidad paso a paso. Frente a librerias como `lifelib` o `chainladder`, la diferencia esta en la cobertura integrada de 15 temas y en la salida didactica con unidades y mensajes de error razonados. No se dispone de datos de rendimiento comparativo publicados.
+Nota: no se dispone en la información proporcionada de modelos comparables del mismo tipo ni de sus cifras; la tabla refleja únicamente categorías de alternativas.
 
 ## Limitaciones y advertencias
-
-- Cobertura cerrada: solo resuelve los 93 calculos documentados en 15 temas; cualquier problema fuera de ese conjunto queda sin respuesta.
-- Idioma unico: la interfaz y las explicaciones estan en ingles; no hay soporte documentado de castellano.
-- La precision de 1,0 esta declarada por el autor y no verificada de forma independiente; conviene reproducirla con casos propios antes de confiar en ella en produccion.
-- No es un modelo generativo: no redacta informes, no interpreta enunciados en lenguaje natural libre ni mantiene conversaciones multi-turno.
-- Dependencia de las convenciones implementadas: si el usuario trabaja con otra convencion (por ejemplo, anualidad anticipada frente a vencida, o UDD frente a fuerza de mortalidad constante), el resultado puede diferir aunque el motor sea correcto bajo su propio marco.
-- En macOS y ARM se ejecuta la build en Python puro; el autor afirma respuestas identicas, pero el rendimiento puede ser inferior al de la build compilada.
-- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; no hay clausula de uso responsable adicional documentada.
-- Al ser un solver determinista, el riesgo de alucinacion se limita a entradas mal especificadas; aun asi, la validacion de unidades y supuestos sigue siendo responsabilidad del usuario.
-- No sustituye la revision de un actuario cualificado en decisiones de tarificacion, reservas o solvencia.
+- La librería cubre un conjunto cerrado de 93 cálculos; no es un modelo de lenguaje que pueda interpretar enunciados arbitrarios ni razonar en texto libre.
+- Las respuestas dependen de que las entradas estén dentro de rango; cuando no lo están, devuelve una razón explicativa en lugar de un resultado.
+- El alcance lingüístico declarado es inglés; no se indica soporte de otros idiomas.
+- El valor de exactitud de 1.0 proviene del conjunto de evaluación "Golden answers" del propio autor y figura como no verificado; no debe tomarse como una validación independiente.
+- Aunque la licencia Apache 2.0 permite uso comercial, no se proporciona documentación sobre el soporte, frecuencia de actualizaciones ni garantía de corrección de los cálculos; conviene validar con casos propios antes de usar en producción.
+- No hay pesos ni arquitectura de red neuronal, por lo que no debe evaluarse como un modelo generativo. El tamaño del repositorio (0.1 GB) no corresponde a un modelo grande de parámetros.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/AI999X/actuarial-science-ai999x
-- Pagina del modelo con demo web: https://www.ai999x.com/models/actuarial-science-ai999x/
-- Repositorio de escritorio y CLI: https://github.com/AI999X/ai999x-desktop
-- Release de escritorio Windows v1.6.7: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-actuarial-science-1.6.7-windows-x86_64.zip
-- Release de escritorio Linux v1.6.7: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-actuarial-science-1.6.7-linux-x86_64.tar.gz
-- Release de CLI Windows v1.6.7: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-windows-x86_64.zip
-- Release de CLI Linux v1.6.7: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-linux-x86_64.tar.gz
-- Video de demostracion (MP4): https://www.ai999x.com/?ax_shot=actuarial-science-ai999x/clip.mp4
-- Paquete de Python: `pip install actuarial-science-ai999x`
+- Hugging Face: https://huggingface.co/AI999X/actuarial-science-ai999x
+- Página del modelo y demostración: https://www.ai999x.com/models/actuarial-science-ai999x/
+- Aplicación de escritorio Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-actuarial-science-1.6.8-windows-x86_64.zip
+- Aplicación de escritorio Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-actuarial-science-1.6.8-linux-x86_64.tar.gz
+- CLI Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-windows-x86_64.zip
+- CLI Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-linux-x86_64.tar.gz
+- Vídeo de demostración: https://www.ai999x.com/?ax_shot=actuarial-science-ai999x/clip.mp4

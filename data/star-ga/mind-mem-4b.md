@@ -2,102 +2,97 @@
 
 ## Resumen
 
-mind-mem-4b (revisión v4.1.1) es un ajuste fino completo (*full fine-tune*) del modelo Qwen3.5-4B desarrollado por el usuario star-ga, orientado a servir como asistente de memoria con conciencia de gobierno para MIND-Mem, una capa de memoria auditable y segura frente a contradicciones para agentes de programación compatible con MCP. El modelo no es un LLM de propósito general, sino una pieza de un sistema mayor: responde preguntas sobre la API, semántica y contratos de las herramientas MCP que componen el paquete `mind-mem`.
+mind-mem-4b es un fine-tune completo del modelo Qwen/Qwen3.5-4B desarrollado por star-ga, disenado como asistente de memoria consciente de gobernanza para el proyecto MIND-Mem, una capa de memoria auditable y tolerante a contradicciones orientada a agentes de programacion compatibles con MCP (Model Context Protocol). El modelo resuelve un problema muy concreto: gestionar conocimiento persistente en agentes de codigo con operaciones de memoria estructuradas (promocion de bloques, grafos de conocimiento, politicas de eviccion, circuit breakers) sin alucinar las APIs del runtime.
 
-Con 4.205.751.296 parámetros según los metadatos del Hub, formato `qwen3_5_text`, y disponible en safetensors y GGUF, la ficha del modelo reporta una evaluación de 133/133 sobre un conjunto de pruebas propio (111 principales más 22 de retención) correspondiente al checkpoint v4.1.1. Este resultado es una comprobación declarada por el autor sobre el corpus de entrenamiento, no una evaluación independiente sobre la superficie actual de herramientas.
+Se trata de un modelo denso de 4.205 millones de parametros, con licencia Apache 2.0 y un solo idioma declarado (ingles). Es relevante ahora porque publica resultados de evaluacion propios muy altos (133/133 sondas en los checkpoints v4.1.1) sobre superficies de herramientas MCP, aunque el propio autor advierte que esos resultados corresponden a una instantanea concreta del entrenamiento (83 herramientas registradas frente a las 107 del runtime actual).
 
-La relevancia del modelo radica en su propósito de auditoría y trazabilidad: cubre 83 herramientas MCP con revisiones congeladas y documentadas, incluye superficies de cognición, grafo de conocimiento, resiliencia y observabilidad, y declara explícitamente los límites de su cobertura frente al paquete actual `mind-mem 5.0.7`, que expone 107 herramientas registradas. Esa transparencia sobre lo que el modelo sabe y lo que no es un rasgo distintivo.
+El modelo se publica como pesos safetensors y tambien en formato GGUF, con un repositorio de 80,8 GB que incluye multiples revisiones anotadas (v4.1.0, v4.0.0-base, v3.12.0) en ramas de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denominado `qwen3_5_text` en el Hub, basado en Qwen3.5-4B; no se detalla en la información disponible si es densa o mixta |
-| Parametros totales | 4.205.751.296 (metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | No se enumeran cuantizaciones concretas; existen pesos en GGUF y safetensors |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors y GGUF |
+| Arquitectura | Transformer denso (derivado de Qwen3.5-4B, tipo `qwen3_5_text`) |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (formatos especificos no disponibles) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y se ha sometido a un *full fine-tune* completo, no a un ajuste con adaptadores, sobre el corpus v4.0.0 más los anexos r3 y r4. Los anexos r3 cubren paráfrasis de `CircuitBreaker`, `set_active_policy`, `propagate_lineage_staleness` y `validate_block`; r4 añade 26 ejemplos de anclaje, con un refuerzo de peso de ×32, e incluye ocho ejemplos de anclaje de `KernelKind`. El número de tokens del corpus de entrenamiento, la composición detallada del dataset y el uso de RLHF o DPO no están disponibles en la información proporcionada.
+La arquitectura base es la de Qwen3.5-4B, un transformer denso de 4,2 mil millones de parametros orientado a generacion de texto. El ajuste es un full fine-tune (no LoRA ni QLoRA) realizado por star-ga sobre el corpus propio de MIND-Mem, con tags que indican instruccion-tuning, soporte conversacional y uso de herramientas. No se dispone de informacion publica sobre el numero de tokens de entrenamiento, composicion exacta del dataset, ni si hubo fases de RLHF o DPO.
 
-Técnicamente, el ajuste persigue alinear al modelo con contratos concretos de una API: valores de enumeraciones como `KernelKind` (`SURPRISE_WEIGHTED`, `LINEAGE_FIRST`, `RECENT_FIRST`, `CONTRADICTS_FIRST`, `GRAPH_WALK`, `DEFAULT`), rangos de retorno de `compute_surprise` en `[0.0, 1.0]`, variantes de `FallbackPolicy`, campos de `SchemaValidationResult`, argumentos del constructor de `CircuitBreaker` (`failure_threshold`, `recovery_timeout`, `half_open_probes`), estados `CLOSED`/`OPEN`/`HALF_OPEN`, valores de `MaxCardinality=10000` y centinela `"__overflow__"` en observabilidad, o el valor correcto de `KIND_DECAY['cites']` igual a 0.8 frente a la confabulación previa con 0.4. El modelo fue entrenado contra 83 herramientas MCP en la revisión `v4.1.1`, mientras que el paquete actual `mind-mem 5.0.7` expone 107 herramientas registradas; el soporte de las nuevas no está garantizado.
+El elemento diferencial del entrenamiento es la codificacion en los pesos de una "superficie de herramientas" MCP concreta. La model card detalla que los pesos v4.1.1 se entrenaron contra 83 herramientas registradas en una revision congelada, con addendums incrementales: el addendum r3 (CircuitBreaker, set_active_policy, propagate_lineage_staleness, validacion de bloque con parafraseo) y el addendum r4 (anclas del enum KernelKind, con 8 ejemplos de anclaje). El autor documenta explicitamente que el recuento de herramientas se midio con un script AST (`scripts/count_mcp_tools.py`) y que el cardinal de feature flags se corrigio de 35 a 38 tras medirlo, lo que refleja una practica de verificacion inusual y transparente frente a las cifras "afirmadas pero no medidas".
 
 ## Capacidades
 
-- Generación de texto e instrucciones en inglés orientada a la resolución de dudas sobre la API de MIND-Mem.
-- Conocimiento exacto de 83 herramientas MCP, incluyendo superficies de cognición, grafo de conocimiento, resiliencia, observabilidad y banderas de características del conjunto de herramientas v4.
-- Conocimiento de semántica de contratos: valores de enumeración, rangos de retorno, firmas de funciones y excepciones (por ejemplo, `StaleVersionError`, `EmbeddingFailureError`, `FeatureDisabledError`).
-- Razonamiento sobre el grafo de conocimiento: `block_kinds`, `block_metadata`, `kind_summaries`, `embedding_pipeline` y `consolidation_worker`.
-- Conocimiento de políticas de resiliencia: cuatro políticas de evicción (`LRU`, `LOW_SURPRISE`, `AGE`, `COMPOSITE`), circuit breakers, backpressure y planes de consolidación puros (`plan_consolidation`, `ConsolidationPlan.apply()`).
-- Distinción explícita entre el estado del checkpoint y la superficie viva de herramientas: el modelo declara sus propios límites, aunque no está confirmado que lo haga de forma consistente.
-- No se describe soporte multilingüe más allá del inglés, ni capacidades de visión o audio.
-- El etiquetado incluye `tool-use` y `instruction-tuned`, pero la documentación no detalla un protocolo de *tool calling* genérico fuera del dominio MIND-Mem.
+- Generacion de texto conversacional multi-turno orientada a instrucciones.
+- Conocimiento memorizado de la superficie de herramientas MCP de MIND-Mem: 83 herramientas en la revision de entrenamiento v4.1.1, incluyendo 107 en el runtime del paquete mind-mem 5.0.8 (fuera de cobertura de los pesos).
+- Dominio de las superficies v4: `tier_memory` (promocion de bloques, semantica CAS con `block_version`, `StaleVersionError`), `cognitive_kernel` (valores del enum `KernelKind`: `SURPRISE_WEIGHTED`, `LINEAGE_FIRST`, `RECENT_FIRST`, `CONTRADICTS_FIRST`, `GRAPH_WALK`, `DEFAULT`), `surprise_retrieval` (rango `[0.0, 1.0]`, variantes de `FallbackPolicy`), grafo de conocimiento (`block_kinds`, `block_metadata`, `kind_summaries`, `embedding_pipeline`, `consolidation_worker`).
+- Conocimiento de superficies de resiliencia: `eviction` (politicas `LRU`/`LOW_SURPRISE`/`AGE`/`COMPOSITE`), `federation`, `self_editing` (flujo propose/approve/reject sin mutacion directa), `pq` (codec de cuantizacion de producto con `M=32`, `K=256`), `hnsw_kind_index`, `circuit_breaker` (`CircuitState`: `CLOSED`/`OPEN`/`HALF_OPEN`), `backpressure`, `health` (7 sondas integradas).
+- Conocimiento de observabilidad y fundamentos: `observability` (contadores, gauges, histogramas, `MAX_CARDINALITY=10000`, centinela `"__overflow__"`), `logging_context`, `feature_flags` (38 flags en la revision entrenada, `ALL_V4_FLAGS`).
+- Tool calling y function calling orientado a las firmas y contratos de las herramientas MCP.
+- Capacidad de responder consultas factuales sobre contratos de API con anclaje, incluida la correccion de valores confundidos (`KIND_DECAY['cites'] = 0.8` frente al 0.4 de `refines`).
+- Capacidades de agente y razonamiento multi-paso en el dominio de gestion de memoria.
+- Sin capacidades de vision, audio ni modo de razonamiento expandido documentadas.
 
 ## Casos de uso
 
-- Asistente interno de la API de MIND-Mem: el modelo responde cómo invocar `tier_memory`, qué excepciones produce y cuál es la semántica de `block_version` bajo CAS, reduciendo la dependencia de la documentación para el equipo de desarrollo.
-- Auditoría de llamadas a herramientas MCP en agentes de programación: con 83 herramientas conocidas, el modelo puede comprobar si una llamada propuesta usa valores de enumeración válidos (por ejemplo, un `KernelKind` correcto) antes de ejecutarla.
-- Generación de código de integración para `client` o pipelines de MIND-Mem: dado que conoce firmas como `register_embedder`/`embed` o `compute_surprise`, puede producir fragmentos de código con parámetros y tipos plausibles y detectar usos obsoletos.
-- Detección de regresiones de conocimiento tras un despliegue: el modelo puede servir de referencia declarada para saber qué herramientas pertenecen al conjunto entrenado v4.1.1 y cuáles son nuevas en `mind-mem 5.0.7` (107 herramientas), alertando al equipo de qué cobertura no está verificada.
-- Formación de desarrolladores nuevos: el modelo puede explicar la arquitectura cognitiva (`cognitive_kernel`, `surprise_retrieval`) y la distinción entre políticas de evicción con ejemplos concretos de parámetros.
-- Soporte de operaciones de observabilidad: ayuda a interpretar `MAX_CARDINALITY=10000`, el centinela `"__overflow__"`, los contadores y el comportamiento de `set_exporter` o `StructuredLogFilter` en contextos de diagnóstico.
-- Evaluación de la propia base modelo en un contexto de *benchmark* interno: el resultado 133/133 sobre 111 pruebas principales y 22 de retención sirve como referencia para validar próximas iteraciones, siempre que se entienda que no es una evaluación independiente.
+- Agente de codigo con memoria auditable: el modelo gestiona la capa MIND-Mem de un asistente de programacion, promocionando bloques entre tiers, registrando metadatos y validando ediciones mediante el flujo propose/approve/reject sin mutacion directa.
+- Asistente de consulta de API propietaria: ayuda a desarrolladores a usar correctamente el SDK mind-mem, respondiendo desde los nombres exactos de funciones, firmas y valores de enum memorizados en los pesos.
+- Servidor MCP en produccion: se expone via tool calling para que un orquestador delegue operaciones de consolidacion, refresco de resumenes por kind y registro de embeddings.
+- Auditoria y trazabilidad de decisiones de memoria: resuelve consultas sobre politicas de eviccion, flags activo e historial de conflictos de federacion mediante los contratos documentados.
+- Diagnostico de fallos de memoria: interpreta condiciones de error especificas (`StaleVersionError`, `EmbeddingFailureError`, `FeatureDisabledError`) y propone el flujo de recuperacion segun los contratos aprendidos.
+- Migracion de versiones del runtime: asiste en la brecha entre la superficie entrenada (83 herramientas) y la actual (107), aunque el propio autor advierte que no debe tomarse como fuente de verdad para las herramientas nuevas.
+- Integracion con knowledge graph local: soporta flujos de etiquetado multietiqueta de bloques (`add_kind_tag`/`get_kind_tags`) y validacion de esquemas de metadatos con TTL.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K y similares) en la información disponible. El único dato de evaluación facilitado es la comprobación declarada por el autor sobre la superficie de pruebas del v4.1.1:
-
-| Superficie de eval | Pruebas | Resultado |
+| Evaluacion | v4.1.0 | v4.1.1 |
 |---|---|---|
-| Principal | 111 | No disponible por separado |
-| Retención | 22 | No disponible por separado |
-| Total | 133 | 133/133 |
+| Superficie de sondas | 131 (109 principales + 22 holdout) | 133 (111 principales + 22 holdout; 2 sondas nuevas de enum `KernelKind`) |
+| Resultado | 131/131 | 133/133 |
+| Parafraseo de `KernelKind` | Alucinaba valores `REMEMBER/FORGET/PROMOTE` ante consulta directa | Responde correctamente 6 valores del enum |
+| Addendum de entrenamiento | r3 (18 addendum x 32 de sobremuestreo) | r4 (26 addendum x 32 de sobremuestreo, 8 ejemplos de anclaje `KernelKind`) |
 
-| Revisión | Superficie | Resultado |
-|---|---|---|
-| v4.1.0 | 131 (109 + 22) | 131/131 |
-| v4.1.1 | 133 (111 + 22) | 133/133 |
-
-Estos resultados corresponden al checkpoint evaluado sobre su propio conjunto de pruebas y no constituyen una evaluación independiente de las 107 herramientas del paquete `mind-mem 5.0.7`.
+Nota del autor: el 133/133 es el resultado reportado sobre la evaluacion del checkpoint, no una evaluacion independiente de todas las herramientas del runtime actual. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- La información proporcionada no incluye cifras de VRAM ni recomendaciones de GPU concretas.
-- Dado el tamaño de 4.205.751.296 parámetros, en cuantización de 16 bits (FP16/BF16) el peso ocuparía aproximadamente 8,4 GB, y en cuantizaciones de 4-8 bits oscilaría en torno a 2,5-4,5 GB, sin contar el *KV cache* ni el espacio de activaciones; estos cálculos son estimaciones y no aparecen en la documentación del autor.
-- No se especifican GPU recomendadas (A100, H100, RTX 4090, etc.) ni confirmación de ejecución en GPU de consumo.
-- Los formatos safetensors y GGUF están publicados, por lo que cabe esperar compatibilidad con ecosistemas que los consumen (Transformers, llama.cpp y herramientas basadas en GGUF), aunque la información disponible no detalla opciones de despliegue como vLLM, Ollama o TGI.
-- El tamaño del repositorio es de 80,8 GB, coherente con múltiples conversiones y revisiones publicadas.
-- No se proporcionan datos de latencia ni de *throughput*.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 8,4 GB de pesos mas las activaciones, en torno a 10-12 GB en configuracion practica.
+- VRAM estimada en cuantizaciones GGUF: alrededor de 4-5 GB en Q4_K_M, 3 GB en Q3 y 2,5 GB en Q2, valores orientativos para 4,2 mil millones de parametros.
+- GPU recomendadas para produccion: A100 40 GB, H100, L40S; tambien son adecuadas GPUs consumer de 12-16 GB.
+- Cabe en GPU consumer: si, en RTX 4090 (24 GB) sin problemas en BF16, y en RTX 3060/4060 (12 GB) en cuantizacion Q8 o Q4.
+- Opciones de despliegue: transformers (libreria declarada), vLLM, TGI, llama.cpp y Ollama mediante los ficheros GGUF del repositorio.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Dominio | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Observaciones |
 |---|---|---|---|---|---|
-| star-ga/mind-mem-4b v4.1.1 | 4,21 B | No disponible | Apache-2.0 | API y contratos de MIND-Mem (83 herramientas) | Hugging Face; repo de 80,8 GB |
-| Qwen/Qwen3.5-4B (modelo base) | 4 B (según el nombre) | No disponible | No disponible | Conversación general, código y multilingüe | Hugging Face |
-| Otros modelos de dominio de 4 B | No disponible | No disponible | No disponible | Asistentes de código generales | No disponible |
-
-No se dispone de información sobre otros modelos comparables en la misma categoría (asistentes especializados en APIs o capas de memoria de agentes). La comparación más directa es con Qwen3.5-4B, del que el presente modelo hereda la arquitectura, pero el fine-tune sacrifica amplitud general para centrarse en un dominio concreto.
+| mind-mem-4b (este) | 4,2 B | no disponible | Apache 2.0 | HF, safetensors + GGUF | Especializado en MIND-Mem/MCP; solo ingles |
+| Qwen/Qwen3.5-4B (base) | 4,2 B | no disponible | no disponible en la informacion | HF | Modelo base sin especializacion en MIND-Mem |
+| Alternativas genericas de 4B para agentes | no disponible | no disponible | no disponible | no disponible | No se han identificado comparables directos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El modelo fue entrenado contra 83 herramientas MCP en la revisión `v4.1.1`, mientras que el paquete `mind-mem 5.0.7` expone 107 herramientas registradas. La superﬁcie actual de herramientas no está cubierta por los pesos y el autor reconoce explícitamente que el resultado histórico 133/133 no es una evaluación independiente de las herramientas actuales.
-- El inventario de *feature flags* fue entrenado con 38 entradas en la revisión `v4.1.1`, mientras el árbol vivo contiene 52; el modelo no conoce las banderas más recientes.
-- El modelo es monolingüe en inglés según los metadatos; no hay evidencia de competencia en castellano u otros idiomas.
-- El riesgo de alucinación es real en todas las áreas que no están cubiertas por el corpus de entrenamiento; el propio autor documenta una confabulación previa con el valor de `KIND_DECAY['refines']` cuando se preguntaba por `cites`.
-- No hay evaluaciones estándar (MMLU, HumanEval, GSM8K) en la información disponible, lo que impide estimar su rendimiento comparativo en tareas generales.
-- Aunque la licencia Apache-2.0 permite el uso comercial, el modelo está especializado en el dominio de MIND-Mem y no debe usarse como asistente general sin validación adicional.
-- No se documentan sesgos conocidos ni limitaciones específicas de contexto; la ausencia de esta información debe considerarse un hueco, no una garantía de ausencia de sesgos.
-- Cualquier uso en producción debe contrastar las respuestas con la documentación actual del *runtime* y la lista de herramientas activas, tal como indica la propia ficha del modelo.
+- Cobertura desactualizada de herramientas: los pesos conocen 83 herramientas MCP frente a las 107 del runtime mind-mem 5.0.8; el propio autor aclara que el registro de herramientas en runtime no amplia la cobertura del modelo.
+- Flags de feature flags desactualizados: los pesos conocen 38 entradas de `ALL_V4_FLAGS` frente a 52 en el arbol actual.
+- Riesgo de alucinacion en contratos de API: aunque el modelo reduce el confabulado respecto a versiones previas, las consultas fuera del corpus entrenado pueden producir firmas o valores de enum inventados.
+- Restriccion de idioma: solo declarado en ingles (`en`), sin garantias en castellano ni otras lenguas.
+- Longitud de contexto no documentada: no es posible dimensionar ventanas largas sin consultar la configuracion de Qwen3.5-4B subyacente.
+- Evaluacion propagandistica: el 133/133 es una cifra reportada por el autor sobre sondas propias (109 principales + 22 holdout), sin evaluacion independiente.
+- Sesgos: no se han documentado sesgos especificos ni analisis de seguridad en la informacion disponible.
+- Uso comercial: la licencia Apache 2.0 lo permite, pero debe verificarse la licencia del modelo base Qwen3.5-4B antes de desplegarlo en produccion.
+- Revisiones multiples: el repositorio apunta `main` a v4.1.1 y fija versiones previas en ramas `v4.1.0`, `v4.0.0-base` y `v3.12.0`; conviene fijar una revision concreta en produccion.
+- Tamano del repositorio: 80,8 GB, lo que puede complicar el alojamiento en entornos con cuotas de almacenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/star-ga/mind-mem-4b
+- Hugging Face: https://huggingface.co/star-ga/mind-mem-4b
+- Repositorio MIND-Mem: https://github.com/star-ga/mind-mem
+- Paquete PyPI mind-mem 5.0.8: https://pypi.org/project/mind-mem/5.0.8/
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio del proyecto: https://github.com/star-ga/mind-mem
-- Paquete en PyPI: https://pypi.org/project/mind-mem/5.0.7/

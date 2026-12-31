@@ -2,95 +2,93 @@
 
 ## Resumen
 
-`Malte-Code/ai-stack-recipes` no es un modelo de pesos, sino un catalogo de recetas de configuracion para el NVIDIA DGX Spark (GB10). Lo mantiene el usuario Malte-Code y su contenido se limita a un fichero `catalog.json` que indexa repositorios de receta fijados a un commit concreto, junto con el SHA-256 de sus ficheros. El repositorio no contiene ni pesos ni codigo.
+`Malte-Code/ai-stack-recipes` no es un modelo de lenguaje, sino un catalogo de recetas de configuracion (`catalog.json`) para desplegar modelos ajustados en una NVIDIA DGX Spark (SoC GB10) mediante la herramienta ai-stack. El repositorio no contiene pesos ni codigo: cada entrada del catalogo apunta a un repositorio de receta fijado a un commit concreto e incluye el SHA-256 de sus ficheros, de modo que la instalacion es reproducible y verificable.
 
-El catalogo define dos recetas de modelo conversacional (Swift Qwen4 35B-A3B sobre el motor Basalt y Swift 1.5 / Qwen3.8 Flash-Next sobre vLLM) y cuatro recetas auxiliares de embedding, reranking, texto a voz y voz a texto. Su relevancia ahora es documental: sirve como referencia reproducible de ajustes de despliegue en hardware GB10, dado que la herramienta `ai-stack` (version 0.2.0 o superior) es privada y no se ha publicado.
+El catalogo cubre tres recetas de modelo conversacional (Swift Qwen4 35B-A3B con motor Basalt, NemoChonk 95B-A7B basado en Mistral 5 Nano Preview con Basalt, y Swift 1.5 / Qwen3.8 Flash-Next con vLLM) y cuatro helpers: Qwen3 Embedding 0.6B, Qwen3 Reranker 0.6B, Phonon 40M en aleman (TTS, no comercial) y Parakeet TDT 0.6B v3 (STT). Los pesos siempre se descargan desde los publicadores originales.
 
-Al no existir pesos en este repositorio, no hay arquitectura, tamano ni ventana de contexto propios. Los datos de rendimiento que aparecen (86,5 / 295 tokens por segundo y 35,9 / 104 tokens por segundo con 1 y 8 peticiones) corresponden a los modelos subyacentes ejecutados con las recetas indicadas, medidos en un unico DGX Spark con prompts sinteticos de 8k tokens.
+Su relevancia es operativa: ofrece numeros medidos de rendimiento (tokens/s con 1 y 8 peticiones, prompts sinteticos de 8k tokens) sobre un unico DGX Spark, lo que permite comparar velocidad de despliegue entre motores y modelos en hardware de escritorio con GB10. La licencia del repositorio es Apache 2.0, si bien la licencia aplicable a cada modelo depende de su publicador original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de catalogo, sin pesos) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (del repositorio de catalogo) |
-| Formato de pesos | no disponible (no aloja pesos; solo `catalog.json`) |
+| Arquitectura | No disponible (repositorio de catalogo, no de modelo) |
+| Parametros totales | No disponible (los modelos referenciados van de 40M a 95B) |
+| Parametros activos | No disponible (NemoChonk 95B-A7B indica 7B activos en su nombre) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (repositorio); los modelos referenciados conservan la licencia de su publicador |
+| Formato de pesos | No aplica: el repositorio solo contiene `catalog.json` con commits y hashes SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-No procede: el repositorio no describe una arquitectura de red neuronal ni contiene artefactos de entrenamiento. Su estructura es un indice JSON con entradas que apuntan a repositorios de receta fijados a un commit y verificables por hash SHA-256. Las recetas referenciadas apuntan a modelos publicados por terceros (Qwen y otros proveedores), de los que el catalogo no documenta datos de entrenamiento, numero de tokens, composicion del dataset ni etapas de ajuste como RLHF o DPO.
+El repositorio no define arquitectura de red neuronal alguna: es un indice de configuraciones. Cada entrada de `catalog.json` referencia un repositorio de receta (por ejemplo, `Malte-Code/Swift-Qwen4-35B-A3B-DGX-Spark-Basalt-recipe`) fijado a un commit y acompanado del SHA-256 de sus ficheros, lo que garantiza que la configuracion instalada es exactamente la auditada. Los pesos se obtienen de los publicadores originales, no de este repositorio.
 
-Los motores de inferencia mencionados en el catalogo son Basalt y vLLM, y las recetas cubren tanto modelos conversacionales como auxiliares de embeddings, reranking, sintesis de voz y reconocimiento automatico del habla (Parakeet TDT 0.6B v3 y Phonon 40M en aleman). No se documenta ninguna innovacion tecnica del propio catalogo mas alla del pinning por commit y la verificacion de integridad mediante SHA-256.
+Las recetas estan ajustadas para el SoC GB10 de la DGX Spark y para motores concretos: Basalt (recetas Swift Qwen4 35B-A3B y NemoChonk) y vLLM (receta Swift 1.5 / Qwen3.8 Flash-Next). Los helpers requieren ai-stack 0.2.0 o superior y se ejecutan en GPU (embeddings y reranker con vLLM) o en CPU (TTS y STT). No se proporciona informacion sobre datos de entrenamiento, tokens vistos ni tecnicas de alineacion (RLHF/DPO), ya que el repositorio no entrena modelos.
 
 ## Capacidades
 
-- Catalogo reproducible de configuraciones de despliegue para NVIDIA DGX Spark (GB10).
-- Indexacion de recetas de modelos conversacionales con motor Basalt y motor vLLM.
-- Recetas auxiliares: embeddings de texto (Qwen3 Embedding 0.6B, en GPU con vLLM), reranking de resultados de busqueda (Qwen3 Reranker 0.6B, en GPU con vLLM), texto a voz (Phonon 40M en aleman, en CPU, requiere login y no comercial) y voz a texto (Parakeet TDT 0.6B v3, en CPU).
-- Verificacion de integridad de los ficheros de cada receta mediante SHA-256.
-- Datos de rendimiento de referencia en tokens por segundo para 1 y 8 peticiones concurrentes.
-- No ofrece generacion de texto, razonamiento, codigo ni tool calling por si mismo: esas capacidades pertenecen a los modelos referenciados en las recetas.
+- Catalogo versionado de recetas de despliegue para NVIDIA DGX Spark (GB10), con fijado a commit y verificacion por SHA-256.
+- Recetas de modelo conversacional: Swift Qwen4 35B-A3B (Basalt), NemoChonk 95B-A7B basado en Mistral 5 Nano Preview (Basalt) y Swift 1.5 / Qwen3.8 Flash-Next (vLLM).
+- Helpers de recuperacion: Qwen3 Embedding 0.6B para embeddings de texto y Qwen3 Reranker 0.6B para reordenar resultados de busqueda, ambos en GPU con vLLM.
+- Helpers de voz: Phonon 40M en aleman para texto a voz (CPU, no comercial, requiere login) y Parakeet TDT 0.6B v3 para voz a texto (CPU).
+- Metricas de rendimiento publicadas por receta: tokens/s con 1 peticion y total con 8 peticiones sobre prompts sinteticos de 8k tokens.
+- No se documentan capacidades de tool calling, agentes, vision ni modo de razonamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Aprovisionamiento repetible de un DGX Spark: usar `catalog.json` para desplegar exactamente las mismas versiones de receta, fijadas a commit, en varios equipos y comprobar los hashes SHA-256 tras la instalacion.
-- Auditoria de configuraciones de inferencia: revisar las recetas de Basalt y vLLM como referencia de parametros ajustados para GB10 cuando `ai-stack` no esta disponible.
-- Estimacion de capacidad: consultar los valores de 86,5 / 295 tokens por segundo y 35,9 / 104 tokens por segundo (1 y 8 peticiones, prompts de 8k tokens) para dimensionar la concurrencia de un servidor concreto.
-- Construccion de un stack RAG completo: combinar las recetas de Qwen3 Embedding 0.6B y Qwen3 Reranker 0.6B en GPU con vLLM para indexar y ordenar resultados de busqueda junto a un modelo conversacional.
-- Servicios de voz en local: emplear la receta de Parakeet TDT 0.6B v3 en CPU para transcripcion y, solo en escenarios no comerciales con acceso autenticado, la de Phonon 40M para sintesis de voz en aleman.
-- Trazabilidad de despliegues en entornos regulados: registrar en un repositorio el commit y los hashes de cada receta empleada en produccion para reproducir el estado exacto del sistema.
+- Despliegue reproducible en DGX Spark: usar `catalog.json` para instalar una receta concreta fijada a commit y verificar los SHA-256 de los ficheros antes de arrancar el servicio, evitando derivas de configuracion entre entornos.
+- Seleccion de motor por rendimiento: comparar las cifras publicadas (Swift Qwen4 35B-A3B con Basalt a 86,5 tokens/s en 1 peticion y 295 en 8; NemoChonk a 61,3 / 168; Swift 1.5 con vLLM a 35,9 / 104) para elegir el motor y el modelo segun el presupuesto de latencia y concurrencia.
+- Busqueda semantica y RAG local: combinar la receta de Qwen3 Embedding 0.6B para indexar documentos y Qwen3 Reranker 0.6B para reordenar los resultados antes de pasarlos al modelo conversacional, todo en una unica DGX Spark.
+- Asistente de voz en aleman: encadenar Parakeet TDT 0.6B v3 (STT en CPU) con un modelo conversacional y Phonon 40M (TTS en CPU) para prototipos de atencion o dictado, teniendo en cuenta la restriccion no comercial del TTS.
+- Referencia de ajuste fino de parametros: aunque ai-stack no se publica, los repositorios de receta sirven como documentacion de los ajustes recomendados para GB10 (por ejemplo, configuracion de vLLM o Basalt), reutilizables en despliegues propios.
+- Evaluacion comparativa de motores de inferencia: reproducir las condiciones declaradas (un unico DGX Spark, prompts de 8k tokens) para contrastar Basalt frente a vLLM con cargas de 1 y 8 peticiones concurrentes.
+- Gestion de dependencias en equipos pequenos: los helpers se separan por recurso (GPU con vLLM para embeddings/reranker, CPU para TTS/STT), lo que permite planificar el reparto de carga en un nodo con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor solo proporciona metricas de velocidad de las recetas, medidas en un DGX Spark con prompts sinteticos de 8k tokens; el total de 8 peticiones se da como suma de las mismas.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El repositorio solo publica mediciones de velocidad en una DGX Spark con prompts sinteticos de 8k tokens:
 
-| Receta | Modelo | Motor | Tokens/s (1 peticion) | Tokens/s (total 8 peticiones) |
+| Receta | Modelo | Motor | Tokens/s, 1 peticion | Tokens/s, 8 peticiones (total) |
 |---|---|---|---:|---:|
 | swift-qwen4-basalt | Swift Qwen4 35B-A3B | Basalt | 86,5 | 295 |
+| nemochonk-basalt | Mistral 5 Nano Preview (NemoChonk 95B-A7B) | Basalt | 61,3 | 168 |
 | swift-1.5-vllm | Swift 1.5 (Qwen3.8 Flash-Next) | vLLM | 35,9 | 104 |
 
-El propio autor advierte que los modelos comparados son distintos, por lo que la tabla mide velocidad y no calidad.
+El autor advierte de que los modelos son distintos, por lo que la tabla compara velocidad y no calidad; las condiciones completas figuran en cada receta.
 
 ## Requisitos de hardware
 
-- Inferencia objetivo: una unica unidad NVIDIA DGX Spark con GPU GB10, segun las condiciones de medida declaradas.
-- VRAM estimada: no disponible para los modelos del catalogo; el repositorio no publica huella de memoria ni cuantizaciones.
-- GPU recomendadas: DGX Spark (GB10). No se documentan otras GPU soportadas.
-- Modelos auxiliares: Qwen3 Embedding 0.6B y Qwen3 Reranker 0.6B se ejecutan en GPU con vLLM; Parakeet TDT 0.6B v3 y Phonon 40M se ejecutan en CPU.
-- Opciones de despliegue: Basalt y vLLM para los modelos conversacionales, vLLM para embedding y reranking, CPU para voz. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 86,5 tokens/s con 1 peticion y 295 tokens/s con 8 para la receta Basalt; 35,9 tokens/s con 1 peticion y 104 tokens/s con 8 para la receta vLLM. Latencia por peticion no disponible.
+- Hardware de referencia: una NVIDIA DGX Spark con SoC GB10; todas las cifras de tokens/s se midieron en ese equipo.
+- Memoria: no se indica VRAM ni memoria unificada necesaria por receta en la informacion disponible.
+- Modelos conversacionales: se ejecutan en la GPU del GB10 con los motores Basalt o vLLM segun la receta.
+- Helpers: Qwen3 Embedding 0.6B y Qwen3 Reranker 0.6B en GPU con vLLM; Phonon 40M y Parakeet TDT 0.6B v3 en CPU.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ai-stack 0.2.0 o superior (herramienta privada, no publicada); las recetas emplean Basalt y vLLM. No se mencionan llama.cpp, Ollama ni TGI.
+- Rendimiento: entre 35,9 y 86,5 tokens/s con una peticion y entre 104 y 295 tokens/s agregados con ocho peticiones, segun la receta.
 
 ## Comparativa con modelos similares
 
-No aplica como comparativa de modelos: el repositorio es un catalogo, no un modelo. Se compara consigo mismo como indice de recetas.
-
-| Elemento | Tipo | Motor / entorno | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ai-stack-recipes | Catalogo de recetas | Basalt y vLLM sobre DGX Spark (GB10) | Apache 2.0 | Publico en Hugging Face; requiere `ai-stack` 0.2.0 o superior para instalar |
-| Recetas individuales (swift-qwen4-basalt, swift-1.5-vllm, qwen3-embedding, qwen3-reranker, phonon-tts-de, parakeet-stt) | Repositorios de receta referenciados | Segun receta | La de cada modelo original; Phonon 40M no comercial | Publicos en Hugging Face; los pesos provienen siempre de sus editores originales |
+No disponible. El objeto comparado es un catalogo de recetas, no un modelo; la unica comparativa interna es la tabla de velocidad entre las tres recetas conversacionales recogida en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni codigo; sin `ai-stack` solo sirve como referencia de ajustes.
-- `ai-stack` es una herramienta privada no publicada, por lo que la instalacion automatica de las recetas no esta disponible para terceros.
-- Las cifras de tokens por segundo se midieron con prompts sinteticos de 8k tokens en un unico DGX Spark; no son extrapolables a otras cargas ni a otros equipos.
-- La comparativa de velocidad entre recetas no implica comparativa de calidad, ya que los modelos subyacentes son distintos.
-- La receta de texto a voz Phonon 40M es en aleman, requiere inicio de sesion y tiene licencia no comercial: no debe usarse en productos comerciales.
-- No se documentan sesgos, tasas de alucinacion ni cobertura idiomatica de los modelos referenciados en este repositorio.
-- La licencia Apache 2.0 cubre el catalogo, no los pesos de los modelos de terceros, que se rigen por sus propias licencias.
-- Fijar las recetas a commits concretos y verificar los SHA-256 es obligatorio para garantizar reproducibilidad; un cambio de commit invalida la comparacion con las metricas publicadas.
+- El repositorio no contiene pesos ni codigo: sin ai-stack (herramienta privada y no publicada) las recetas solo sirven como referencia de ajustes.
+- Las recetas estan fijadas a commits concretos; actualizar exige revisar manualmente los cambios y los hashes SHA-256.
+- Las cifras de tokens/s corresponden a prompts sinteticos de 8k tokens en una unica DGX Spark y a modelos distintos, por lo que no son comparables en calidad ni extrapolables a otras cargas.
+- La receta Phonon 40M (TTS en aleman) es no comercial y requiere inicio de sesion: no apta para uso comercial.
+- La licencia Apache 2.0 cubre el repositorio de catalogo; cada modelo referenciado mantiene la licencia de su publicador original, que debe verificarse por separado.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limites de contexto de los modelos referenciados en la informacion disponible.
+- ai-stack 0.2.0 o superior es requisito para los helpers; versiones anteriores no los soportan.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Malte-Code/ai-stack-recipes
-- Receta swift-qwen4-basalt: https://huggingface.co/Malte-Code/Swift-Qwen4-35B-A3B-DGX-Spark-Basalt-recipe
-- Receta swift-1.5-vllm: https://huggingface.co/Malte-Code/Swift-1.5-Qwen3.8-Flash-Next-DGX-Spark-vLLM-recipe
-- Receta qwen3-embedding: https://huggingface.co/Malte-Code/qwen3-embedding-recipe
-- Receta qwen3-reranker: https://huggingface.co/Malte-Code/qwen3-reranker-recipe
-- Receta phonon-tts-de: https://huggingface.co/Malte-Code/phonon-tts-de-recipe
-- Receta parakeet-stt: https://huggingface.co/Malte-Code/parakeet-stt-recipe
+- Receta Swift Qwen4 35B-A3B (Basalt): https://huggingface.co/Malte-Code/Swift-Qwen4-35B-A3B-DGX-Spark-Basalt-recipe
+- Receta NemoChonk (Basalt): https://huggingface.co/Malte-Code/nemochonk-basalt-recipe
+- Receta Swift 1.5 / Qwen3.8 Flash-Next (vLLM): https://huggingface.co/Malte-Code/Swift-1.5-Qwen3.8-Flash-Next-DGX-Spark-vLLM-recipe
+- Receta Qwen3 Embedding 0.6B: https://huggingface.co/Malte-Code/qwen3-embedding-recipe
+- Receta Qwen3 Reranker 0.6B: https://huggingface.co/Malte-Code/qwen3-reranker-recipe
+- Receta Phonon 40M (TTS en aleman): https://huggingface.co/Malte-Code/phonon-tts-de-recipe
+- Receta Parakeet TDT 0.6B v3 (STT): https://huggingface.co/Malte-Code/parakeet-stt-recipe

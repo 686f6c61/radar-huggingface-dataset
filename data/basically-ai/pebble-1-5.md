@@ -1,110 +1,106 @@
 # basically-ai/Pebble-1.5
 
 ## Resumen
+Pebble 1.5 es la segunda generacion de la familia Pebble de basically AI y su modelo mas grande hasta la fecha, con 97,5 millones de parametros en un unico modelo de pesos unificados. El objetivo declarado del proyecto es llevar capacidades multilingues (ingles, aleman y chino) y multimodales (entrada de texto e imagen) a la clase de 100 millones de parametros, un rango tradicionalmente reservado a modelos solo de texto.
 
-Pebble 1.5 es el segundo modelo de lenguaje de basically AI y el mayor hasta la fecha: un modelo de 97,5 millones de parametros que lleva capacidades multilingues y multimodales a la clase de los 100M. Integra entrada de texto e imagen en un unico modelo con pesos unificados de aproximadamente 198 MB, lo que permite inferencia local en CPU y GPU. Su licencia Apache 2.0 y su tamano lo convierten en una opcion interesante para entornos con recursos muy limitados.
+Tecnicamente combina una arquitectura hibrida GRU + atencion de consultas agrupadas (GQA) en proporcion 3:1, con un codificador visual MobileNetV3-Small que codifica cada imagen en 49 tokens visuales. Se entreno con 100.000 millones de tokens de computo y una fase final de post-entrenamiento de 5.000 millones de tokens, y se distribuye bajo licencia Apache 2.0 con pesos de aproximadamente 198 MB, lo que permite inferencia en CPU y GPU de consumo.
 
-Arquitectura hibrida poco habitual: un 3:1 de bloques GRU y bloques de atencion con grouped-query attention (GQA), con 24 capas en total (18 GRU y 6 GQA), tamano oculto de 512 y FFN de 1.280 con SwiGLU. El codificador de vision es un MobileNetV3-Small preentrenado en ImageNet que convierte cada imagen en 49 tokens visuales.
-
-Se entreno con 100.000 millones de tokens de computo (200.000 millones de tokens objetivo en bruto) y una fase final de postentrenamiento de 5.000 millones de tokens. El contexto configurado es de 128K, aunque el entrenamiento se realizo con secuencias de 4K y esa longitud extendida no esta validada. Soporta ingles, aleman y chino.
+Su relevancia ahora es la inclusion en el Open SLM Leaderboard y la apuesta por entrenamiento con optimizador Muon y una tecnica propia de superposicion de tokens (TST) en la fase inicial del preentrenamiento, ademas de una ventana de contexto configurada a 128K (aun sin validar).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida GRU + grouped-query attention (3:1), 24 capas (18 GRU, 6 GQA) |
-| Parametros totales | 97.521.776 (97.509.664 segun la model card) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128K configurado; entrenado con secuencias de 4K y 128K no validado |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles, aleman, chino |
+| Arquitectura | Hibrida GRU + GQA (3:1), transformer con bloques recurrentes; codificador visual MobileNetV3-Small |
+| Parametros totales | 97.509.664 (97,5M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128K configurada; entrenado con secuencias de 4K, 128K sin validar |
+| Tipos de cuantizacion | no disponible (pesos en safetensors BF16; tamano de repo ~0,2 GB) |
+| Idiomas soportados | Ingles (en), aleman (de), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers, codigo personalizado) |
+| Formato de pesos | safetensors (libreria transformers, `custom_code`) |
 
-Otras especificaciones: tamano oculto 512, FFN de 1.280, 8 cabezas de atencion y 2 cabezas KV, activacion SwiGLU, normalizacion RMSNorm, codificacion posicional RoPE con theta = 100.000, vocabulario de 32.768 tokens (BPE), embeddings atados, codificador de vision MobileNetV3-Small, resolucion de imagen 224x224, 49 tokens por imagen, conector lineal (576 a 512). Tamano del repositorio: 0,2 GB.
+Detalle de configuracion: 24 capas (18 GRU, 6 GQA), tamano oculto 512, FFN 1.280, 8 cabezas de atencion y 2 de KV, activacion SwiGLU, normalizacion RMSNorm, RoPE con theta = 100.000, vocabulario BPE de 32.768 con embeddings atados. Vision: resolucion 224x224, 49 tokens de imagen, conector lineal 576 -> 512. Distribucion de parametros: embeddings/cabeza LM 16.777.216, GRU 28.366.848, GQA 3.932.160, FFN 47.185.920, RMSNorm 25.088, codificador visual 927.008, conector 295.424.
 
 ## Arquitectura y entrenamiento
+Pebble 1.5 emplea seis grupos repetidos de tres bloques GRU y un bloque GQA (ratio 3:1), con SwiGLU en las FFN y RMSNorm. El codificador visual es un MobileNetV3-Small preentrenado en ImageNet que convierte cada imagen en 49 tokens visuales, proyectados al espacio de embeddings mediante un conector lineal; ambos componentes estan incluidos en los pesos unificados. Las embeddings estan atadas a la cabeza de lenguaje.
 
-Pebble 1.5 emplea una arquitectura hibrida con seis grupos repetidos de tres bloques GRU seguidos de un bloque GQA. La distribucion de parametros es: embeddings y cabeza LM 16.777.216, GRU 28.366.848, GQA 3.932.160, redes feed-forward 47.185.920, RMSNorm 25.088, codificador de vision 927.008 y conector visual 295.424. El codificador MobileNetV3-Small convierte cada imagen en 49 tokens visuales que un conector lineal proyecta al espacio de embeddings del modelo de lenguaje; ambos componentes estan incluidos en los pesos unificados.
+El preentrenamiento alcanzo 100.000 millones de tokens de computo con una fase inicial de ajuste fino multimodal antes de reanudar el preentrenamiento. En el primer 20% se aplico la tecnica TST (token superposition training): cada posicion representa seis tokens, lo que equivale a 120.000 millones de objetivos de token brutos en esa fase, frente a 80.000 millones en la fase estandar de prediccion del siguiente token; en total, 200.000 millones de objetivos brutos incluyendo datos repetidos. La optimizacion uso Muon + AdamW (Muon 5e-3, AdamW 2e-4 en preentrenamiento; 1,5e-3 y 8e-5 en post-entrenamiento), batch de 1.048.576 tokens, secuencias de 4.096, BF16 y esquema warmup-stable-decay, seguido de una fase final de 5.000 millones de tokens con warmup + decaimiento coseno que combino SFT y preentrenamiento continuo. El codificador visual permanecio congelado durante esa fase final. El hardware fueron NVIDIA RTX PRO 6000 y 8x NVIDIA L40S.
 
-El pretraining alcanzo 100.000 millones de tokens de computo. Durante el primer 20% se utilizo una tecnica propia llamada entrenamiento por superposicion de tokens (TST), en la que cada posicion representa seis tokens (20B de tokens de computo con 120B de tokens objetivo en bruto); el 80% restante uso prediccion estandar del siguiente token (80B de computo y 80B objetivo). El corpus de pretraining incluye ClimbMix (34B), TxT360-v2 (25B), FineWeb-2 en aleman y chino (15B cada uno), UltraData-Math (6B), UltraData-Code (3B), OpenMathInstruct-2 (1,5B) y datos internos de razonamiento (113M), para un total de 99,61B. La fase de postentrenamiento de 5B tokens combino SFT y continuacion del pretraining con replay de pretraining, FineWeb-Edu, Cosmopedia v2, FineMath-4+, OpenThink, Tulu 3 SFT, CodeFeedback, The Cauldron y OpenMathInstruct-2, ademas de una mezcla visual con A-OKVQA, ChartQA, CLEVR, AI2D y COCO-QA.
-
-La optimizacion uso Muon + AdamW en BF16, con LR de Muon 5e-3 y de AdamW 2e-4 en pretraining (1,5e-3 y 8e-5 en postentrenamiento), tamano de lote de 1.048.576 tokens y secuencias de 4.096. El hardware fue NVIDIA RTX PRO 6000 y 8x NVIDIA L40S; el codificador de vision se congelo durante el postentrenamiento final.
+Datos de preentrenamiento (99,61B): ClimbMix 34B, TxT360-v2 25B, UltraData-Math 6B, UltraData-Code (Python, JS, C++) 3B, OpenMathInstruct-2 1,5B, FineWeb-2 aleman 15B, FineWeb-2 chino 15B y datos internos de razonamiento 113M. En post-entrenamiento (5B): replay de preentrenamiento 2.000M, FineWeb-Edu 700M, Cosmopedia v2 300M, FineMath-4+ 511M, FineWeb-2 DE 150M, FineWeb-2 ZH 150M, OpenThink 6M, SFT interno (EN/DE/ZH) 68M, OpenMathInstruct-2 649M, Tulu 3 SFT 349M, CodeFeedback 96M y The Cauldron 21M. La mezcla visual final incluye A-OKVQA, ChartQA, CLEVR, AI2D y COCO-QA.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en ingles, aleman y chino.
-- Aritmetica y matematicas: evaluado en la familia ArithMark (ArithMark-2: 51,64%, ArithMark-3: 40,40%).
-- Entrada multimodal de imagen y texto (pipeline image-text-to-text), con respuestas en ciencia visual (ScienceQA, subconjunto de imagenes: 41,75%).
-- Comprension de codigo entrenado con datos de Python, JavaScript y C++ y CodeFeedback.
-- Razonamiento con datos tipo think (OpenThink), procesados con etiquetas think.
-- Soporte multilingue limitado a los tres idiomas indicados.
-- No se documenta soporte de tool calling ni de function calling.
-- No se documenta modo de agentes ni razonamiento multi-paso explicito.
-- No se documenta soporte de audio.
+- Generacion de texto en ingles, aleman y chino.
+- Razonamiento matematico y aritmetico (evaluado en ArithMark-2/3/4 y datos de OpenMathInstruct-2).
+- Generacion y comprension de codigo (Python, JavaScript, C++ en el corpus de entrenamiento).
+- Entrada multimodal de texto e imagen: el pipeline del Hub es `image-text-to-text`, con vision para preguntas sobre imagenes, diagramas y graficos.
+- Comprension visual evaluada en ScienceQA (subconjunto con imagen).
+- Capacidades de instruccion y conversacion derivadas de mezclas SFT (Tulu 3, OpenThink, CodeFeedback).
+- Soporte de tool calling y function calling: no disponible (no se documenta).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no se documenta; solo hay datos internos de razonamiento en el entrenamiento).
+- Modo de razonamiento o etiquetas think: no disponible (no se documenta).
+- Inferencia local en CPU y GPU con pesos de ~198 MB.
 
 ## Casos de uso
-
-- Clasificacion y filtrado de contenido en entornos embebidos: con 198 MB de pesos en BF16 y soporte de CPU, el modelo puede ejecutar tareas de moderacion o etiquetado en dispositivos sin GPU dedicada.
-- Generacion de texto multilingue en aplicaciones locales: su cobertura de ingles, aleman y chino permite ofrecer respuestas basicas y redaccion asistida en aplicaciones de escritorio con almacenamiento reducido.
-- Resolucion de problemas aritmeticos sencillos en herramientas educativas: ArithMark-2 al 51,64% lo hace util para ejercicios de calculo de baja complejidad en entornos interactivos sin conexion.
-- Respuesta a preguntas sobre imagenes en aplicaciones ligeras: el codificador MobileNetV3-Small con 49 tokens por imagen posibilita prototipos de VQA con un coste computacional muy bajo.
-- Experimentacion academica en arquitecturas hibridas GRU/attention: el modelo sirve como referencia reproducible con licencia Apache 2.0 para estudiar el equilibrio entre bloques recurrentes y atencion en la clase de 100M.
-- Asistencia de codigo basica en editores con recursos limitados: el entrenamiento en UltraData-Code y CodeFeedback permite autocompletado y explicaciones de fragmentos simples de Python, JavaScript y C++.
-- Prototipado rapido de pipelines de razonamiento con datos tipo think: el modelo puede usarse para validar cadenas de razonamiento compactas en investigacion sobre modelos pequenos.
+- Clasificacion y moderacion de texto multilingue en el borde: con 97,5M de parametros y ~198 MB de pesos, el modelo puede ejecutarse en un servidor pequeno o incluso en un portatil para filtrar contenido en ingles, aleman y chino sin latencia de red.
+- Asistente de accesibilidad para imagenes en dispositivos: la combinacion de MobileNetV3-Small (49 tokens) y un LM compacto permite describir capturas de pantalla o fotos en un movil o una Raspberry Pi, con el modelo completo en memoria.
+- Tutoria aritmetica y matematica basica: sus resultados en ArithMark (51,64% en nivel 2, 40,40% en nivel 3) lo hacen util como generador de ejercicios y comprobador de respuestas en aplicaciones educativas de aritmetica y problemas cortos.
+- Preguntas sobre graficos y diagramas en entornos de bajo coste: la evaluacion en ScienceQA y el entrenamiento con ChartQA y AI2D lo orientan a preguntas sobre figuras y diagramas, donde una alternativa de 100M evita costes de GPU grandes.
+- Prototipado e investigacion de arquitecturas hibridas: al ser un modelo abierto Apache 2.0 con `custom_code`, sirve como banco de pruebas para estudiar bloques GRU frente a atencion GQA en regimen de 100M, y para reproducir el entrenamiento con Muon.
+- Experimentacion academica de investigacion de enfermedades (small language models): su pertenencia al Open SLM Leaderboard y su tamano lo convierten en candidato para estudiantes y laboratorios con presupuesto limitado que quieran hacer fine-tuning con el corpus mix publicado (ClimbMix, FineWeb-2, OpenMathInstruct-2).
+- Generacion asistida de codigo corto en un IDE local: entrenado con UltraData-Code, OpenCodeReasoning y CodeFeedback, puede funcionar como autocompletado de bajo consumo en el propio equipo del desarrollador, aunque sin tool calling documentado.
+- Traduccion y asistencia entre los tres idiomas soportados (EN/DE/ZH) en herramientas internas donde no se necesita calidad de un modelo grande pero si ejecucion offline.
 
 ## Benchmarks y rendimiento
+Todos los resultados son zero-shot. Las evaluaciones de texto usan LM Evaluation Harness v0.4.9.1, con exactitud normalizada para ARC y HellaSwag y exactitud bruta para el resto. ScienceQA usa verosimilitud normalizada de la respuesta sobre 2.017 ejemplos con imagen.
 
-Todos los resultados son zero-shot. Las evaluaciones de texto usaron LM Evaluation Harness v0.4.9.1, con precision normalizada para ARC y HellaSwag y precision en bruto para el resto. ScienceQA usa verosimilitud normalizada de la respuesta en 2.017 ejemplos con imagen (40,56% sin imagenes).
-
-| Benchmark | Resultado |
+| Benchmark | Pebble 1.5 |
 |---|---|
-| Intelligence Index | TBD |
-| ARC-Easy | 43,14% |
-| ARC-Challenge | 25,43% |
+| Intelligence Index | 16,09 |
+| ARC-Easy | 43,22% |
+| ARC-Challenge | 25,34% |
 | HellaSwag | 33,74% |
-| PIQA | 64,96% |
+| PIQA | 64,47% |
 | ArithMark-2 | 51,64% |
 | ArithMark-3 | 40,40% |
-| ArithMark-4 | TBD |
+| ArithMark-4 | 32,37% |
 | XNLI (aleman) | 33,19% |
 | XNLI (chino) | 33,41% |
-| ScienceQA (subconjunto de imagenes) | 41,75% |
+| ScienceQA (subconjunto con imagen) | 41,75% (40,56% sin imagen) |
 
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks frente a modelos comparables (no hay puntuaciones de MMLU, GSM8K, HumanEval ni otros en la model card).
 
 ## Requisitos de hardware
-
-- VRAM estimada: los pesos ocupan aproximadamente 198 MB (BF16), por lo que la inferencia cabe en cualquier GPU con 1 GB o mas de VRAM; en CPU se puede ejecutar directamente. Los tipos de cuantizacion no estan documentados.
-- GPU recomendadas: no hay una lista oficial; por tamano de pesos, cualquier GPU consumer (GTX/RTX de cualquier generacion reciente) es suficiente. La model card no menciona A100, H100 ni RTX 4090.
-- Cabida en GPU consumer: si, el modelo esta disenado explicitamente para inferencia local en CPU y GPU.
-- Opciones de despliegue: libreria transformers con codigo personalizado (requiere `torch>=2.6` segun las instrucciones de uso parciales de la model card). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
-- Hardware de entrenamiento: NVIDIA RTX PRO 6000 y 8x NVIDIA L40S.
+- VRAM estimada: ~0,2 GB en BF16 (97,5M de parametros x 2 bytes); aproximadamente 0,1 GB en cuantizacion de 8 bits y ~0,05-0,06 GB en 4 bits, aunque el autor no documenta variantes cuantizadas.
+- GPU recomendadas: cualquier GPU consumer actual sirve; el modelo se entreno en NVIDIA RTX PRO 6000 y 8x NVIDIA L40S, pero su tamano no requiere esas tarjetas solo para inferencia. Es viable en A100, H100, L40S, RTX 4090, RTX 3090 y similares sin problemas de capacidad.
+- GPU consumer: si, cabe en cualquier GPU consumer con mas de ~1 GB de VRAM libre, e incluso en iGPU.
+- CPU: soportada explicitamente por el autor; el modelo cabe en memoria RAM con ~200 MB.
+- Despliegue: libreria `transformers` (con `trust_remote_code`/`custom_code` por la arquitectura propia) y `huggingface_hub`, `torch>=...` (la seccion de instalacion de la model card esta truncada). No se documentan opciones para vLLM, llama.cpp, Ollama o TGI; la naturaleza GRU hibrida y el codigo personalizado hacen probable que no funcionen sin portado.
+- Latencia y throughput: no disponible (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Notas |
+|---|---|---|---|---|---|
+| Pebble 1.5 | 97,5M | 128K configurados (entrenado a 4K) | Si (texto + imagen) | Apache 2.0 | Hibrido GRU/GQA; 3 idiomas; en Open SLM Leaderboard |
+| Alternativas de ~100M (p. ej. familias SmolLM) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | El autor no ofrece comparativa en la model card |
+| Alternativas de ~100M con vision (p. ej. modelos tipo MobileNet + LM) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| basically-ai/Pebble-1.5 | 97,5M | 128K configurado (no validado) | Apache 2.0 | Hugging Face, transformers |
-| Alternativas de ~100M | No disponible | No disponible | No disponible | No disponible |
+No se han proporcionado datos de modelos comparables en la informacion disponible, por lo que no se puede establecer una comparativa numerica fiable.
 
 ## Limitaciones y advertencias
-
-- La ventana de contexto de 128K esta configurada pero no validada; el entrenamiento se hizo con secuencias de 4K, por lo que el rendimiento mas alla de esa longitud es incierto.
-- Los resultados en ARC-Challenge (25,43%), HellaSwag (33,74%) y las tareas XNLI (en torno al 33%) son bajos en terminos absolutos, lo que refleja la capacidad limitada de un modelo de 100M y aumenta el riesgo de respuestas incorrectas.
-- Riesgo de alucinacion alto en conocimiento factual dado el tamano y la calidad de los benchmarks.
-- Soporte multilingue restringido a ingles, aleman y chino; el rendimiento en aleman y chino es notablemente inferior al de tareas en ingles comparables.
-- Las capacidades multimodales son limitadas: imagenes a 224x224, 49 tokens por imagen y ScienceQA en torno al 41,75%.
-- No se documenta soporte de tool calling ni de function calling, lo que limita su integracion en flujos de agentes.
-- El modelo requiere codigo personalizado (`custom_code`) y `transformers` con dependencias especificas (torch>=2.6); hay que verificar la ejecucion remota segura antes de usar `trust_remote_code`.
-- La ficha del modelo esta recien publicada (creada el 2026-12-28) con 0 descargas y 1 like; no hay evidencia de uso en produccion ni pruebas de estabilidad.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los datasets de entrenamiento citados (algunos con condiciones propias) si se requiere trazabilidad legal.
+- Tamano muy reducido (97,5M): los resultados de razonamiento son bajos (ARC-Challenge 25,34%, HellaSwag 33,74%, XNLI ~33% en aleman y chino), por lo que no es apto para tareas que exijan precision alta sin verificacion humana.
+- Riesgo alto de alucinacion en datos factuales y en idiomas distintos del ingles, dado el nivel de XNLI y el sesgo del corpus hacia ingles.
+- Contexto: la ventana de 128K esta configurada pero no validada; el entrenamiento se hizo con secuencias de 4.096, por lo que el comportamiento mas alla de 4K es impredecible.
+- Cobertura de idiomas limitada a ingles, aleman y chino; no hay soporte declarado de espanol.
+- Vision con resolucion fija de 224x224 y solo 49 tokens de imagen: pierde detalle en documentos, capturas densas y texto pequeno en imagenes.
+- Las etiquetas y el formato de chat no estan documentados en la informacion disponible (la seccion de uso aparece truncada), lo que puede complicar la integracion en pipelines de instruccion.
+- Arquitectura personalizada (`custom_code`): requiere `trust_remote_code=True` en transformers, con los riesgos de seguridad y mantenimiento que ello implica, y es probable que herramientas estandar de inferencia (vLLM, llama.cpp, Ollama) no la soporten de forma directa.
+- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion sin restricciones relevantes, siempre que se conserve el aviso de licencia y se indique que no hay garantia.
+- El modelo se publico muy recientemente (creado el 28 de diciembre de 2026) con 199 descargas y 16 likes, por lo que no existe aun validacion independiente de los resultados reportados.
+- El proceso de entrenamiento incluye datos repetidos (200.000 millones de objetivos brutos frente a 100.000 millones de computo), lo que puede aumentar el riesgo de memorizacion de fragmentos del corpus.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/basically-ai/Pebble-1.5
 - Open SLM Leaderboard: https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard
 - Dataset ClimbMix: https://huggingface.co/datasets/OptimalScale/ClimbMix
@@ -113,12 +109,13 @@ No se dispone de datos de benchmarks de modelos comparables en la informacion pr
 - Dataset UltraData-Code: https://huggingface.co/datasets/openbmb/UltraData-Code
 - Dataset OpenMathInstruct-2: https://huggingface.co/datasets/nvidia/OpenMathInstruct-2
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset smollm-corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
-- Dataset finemath: https://huggingface.co/datasets/HuggingFaceTB/finemath
+- Corpus SmolLM (FineWeb-Edu, Cosmopedia v2): https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
+- Dataset FineMath: https://huggingface.co/datasets/HuggingFaceTB/finemath
 - Dataset OpenThink: https://huggingface.co/datasets/slmconsortium/OpenThink
 - Dataset Tulu 3 SFT: https://huggingface.co/datasets/allenai/tulu-3-sft-mixture
 - Dataset CodeFeedback: https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction
 - Dataset The Cauldron: https://huggingface.co/datasets/HuggingFaceM4/the_cauldron
 - Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset OpenCodeReasoning: https://huggingface.co/datasets/nvidia/OpenCodeReasoning
-- Dataset oasst1: https://huggingface.co/datasets/OpenAssistant/oasst1
+- Dataset OpenAssistant/oasst1: https://huggingface.co/datasets/OpenAssistant/oasst1
+- Banner del modelo: https://huggingface.co/basically-ai/Pebble-1.5/resolve/main/Banner.png

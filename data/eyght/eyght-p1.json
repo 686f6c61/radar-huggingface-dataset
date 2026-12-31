@@ -5,7 +5,7 @@
   "author": "Eyght",
   "url": "https://huggingface.co/Eyght/eyght-p1",
   "created_at": "2026-09-13T02:29:38.000Z",
-  "updated_at": "2026-09-13T02:36:41.000Z",
+  "updated_at": "2026-12-28T14:54:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -79,31 +79,5 @@
       "value": 100
     }
   ],
-  "sources": [
-    {
-      "title": "Banque & Assurances - Crédit Agricole",
-      "url": "https://www.credit-agricole.fr/",
-      "snippet": "Découvrez les offres et services du Crédit Agricole : compte bancaire, assurance-vie, épargne, placement, retraite, habitation, …"
-    },
-    {
-      "title": "Comptes, cartes et services du quotidien - Crédit Agricole",
-      "url": "https://www.credit-agricole.fr/particulier/compte.html",
-      "snippet": "Compte bancaire, cartes et services : trouvez l'offre Crédit Agricole qui vous correspond et bénéficiez jusqu'à 100€ de bienvenue."
-    },
-    {
-      "title": "Banque des particuliers professionnels en France | Crédit Agricole",
-      "url": "https://www.credit-agricole.com/",
-      "snippet": "Pour vous, nous nous réinventons au quotidien. Groupe mutualiste et coopératif, nous appartenons à nos sociétaires, à nos …"
-    },
-    {
-      "title": "CREDIT AGRICOLE - CONNEXION ESPACE CLIENT",
-      "url": "https://int2-e-ade.credit-agricole.fr/",
-      "snippet": "Mot de passe oublié ?"
-    },
-    {
-      "title": "Interaction Design with Generative AI: An Empirical Study of ... - arXiv",
-      "url": "https://arxiv.org/html/2411.02662v1",
-      "snippet": "04.11.2024 ... We conducted an eight-week study (n=10) within a graduate-level human-computer interaction course, in which participants used GPT-4 and DALL-E3 ..."
-    }
-  ]
+  "sources": []
 }

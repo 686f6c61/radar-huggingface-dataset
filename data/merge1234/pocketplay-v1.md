@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Merge1234/pocketplay-v1 es un adaptador LoRA de tipo PEFT entrenado sobre el modelo base black-forest-labs/flux-3-image-klein-base, un modelo de difusion para generacion de imagenes a partir de texto (text-to-image) y de imagen a imagen (image-to-image). Lo publica el usuario Merge1234 en Hugging Face y esta orientado a ensenar al modelo base un concepto o estilo concreto, activado mediante el token "pkpl", tal y como muestra el prompt de validacion con guantes de boxeo rojos.
+Merge1234/pocketplay-v1 es un adaptador LoRA de tipo PEFT entrenado sobre el modelo base black-forest-labs/flux-3-image-klein-base, un modelo de difusion para generacion de imagenes a partir de texto (text-to-image). Lo publica el usuario Merge1234 el 28 de diciembre de 2026 y esta pensado para ensenar al modelo base un concepto visual concreto, activado mediante el token "pkpl".
 
-El adaptador se entreno con SimpleTuner en 1.600 pasos, con rango LoRA 32 y alpha 32, a una resolucion de 512x512 (0,26 megapixeles). El conjunto de datos de entrenamiento es muy reducido: 36 imagenes propias repetidas 99 veces, complementadas con tres conjuntos de regularizacion sintetica de 834 imagenes cada uno. El repositorio ocupa 0,3 GB y la licencia se declara como "other", heredando las restricciones del modelo base.
+Se trata de un LoRA pequeno (el repositorio ocupa 0,5 GB) con rango 32, pensado para tareas de personalizacion de estilo o concepto sobre Flux 3 Image Klein. No es un modelo autonomo: requiere cargar el modelo base y aplicar el adaptador con la libreria diffusers (aunque el ejemplo de inferencia de la model card usa el pipeline de simpletuner). El modelo no entrena el text encoder, reutiliza el del modelo base.
 
-Su relevancia es limitada pero practica: es un ejemplo de flujo de trabajo completo de fine-tuning con LoRA sobre Flux 3 Image, util para quien quiera reproducir el proceso o evaluar como se comporta un adaptador de bajo rango con muy pocos datos. No incluye datos de benchmarks, idiomas ni parametros del modelo base en la informacion disponible.
+Su relevancia radica en que ejemplifica el flujo de trabajo actual de fine-tuning ligero de modelos de difusion de ultima generacion: LoRA de bajo rango, entrenamiento en BF16 con flow matching, y datasets pequenos con datos de regularizacion sintetica para evitar el olvido catastrofico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador PEFT de bajo rango) sobre el modelo de difusion base black-forest-labs/flux-3-image-klein-base; arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (adaptador LoRA con rango 32 y alpha 32,0; tamano de repo 0,3 GB) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No especificada en la model card; el ejemplo de inferencia menciona cuantizacion qint8 opcional con optimum.quanto para el transformer del pipeline |
-| Idiomas soportados | No disponibles (prompts en ingles en la model card) |
-| Licencia | other (heredada del modelo base) |
-| Formato de pesos | Pesos de adaptador LoRA para la libreria diffusers (formato exacto de fichero no indicado) |
+| Arquitectura | LoRA (PEFT) sobre modelo de difusion Flux 3 Image Klein (arquitectura exacta no disponible) |
+| Parametros totales | No disponible (repo de 0,5 GB; el modelo base no esta en el repo) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de generacion de imagen) |
+| Tipos de cuantizacion | El adaptador se entrena en BF16 puro; la model card menciona cuantizacion qint8 opcional del transformer via optimum.quanto en inferencia |
+| Idiomas soportados | No disponible (prompts en ingles en los ejemplos) |
+| Licencia | other (restricciones no detalladas en la model card) |
+| Formato de pesos | PEFT LoRA, cargado con diffusers / simpletuner (formato exacto del fichero no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA estandar (modo "Standard", rango 32, alpha 32,0, dropout 0,0, inicializacion por defecto) sobre el modelo de difusion flux-3-image-klein-base. El entrenamiento empleo prediccion de tipo flow matching, optimizador adamw con precision bf16, tasa de aprendizaje 0,0001 con planificador constant_with_warmup y 25 pasos de calentamiento, norma maxima de gradiente 1,0, tamano de lote efectivo 2 (micro-lote 2, acumulacion 1) en una sola GPU y gradient checkpointing activado. Se realizaron 1.600 pasos de entrenamiento con 0 epocas declaradas y un 0,0 % de caption dropout. El codificador de texto no se entreno y puede reutilizarse el del modelo base.
+El modelo es un adaptador LoRA de rango 32 y alpha 32,0, con dropout 0,0 e inicializacion estandar, aplicado sobre el transformer de black-forest-labs/flux-3-image-klein-base. El tipo de prediccion es flow matching con el sampler FlowMatchEulerDiscreteScheduler. El text encoder del modelo base no se ha entrenado y se reutiliza tal cual.
 
-Los datos de entrenamiento consisten en un conjunto propio de 36 imagenes a 512x512 (0,262144 megapixeles, sin recorte) repetido 99 veces, acompanado de tres conjuntos de regularizacion sintetica de 834 imagenes cada uno con resoluciones 512x512, 512x384x672 y 512x672x384, repetidos 3 veces y marcados como datos de regularizacion. No se indica el numero total de tokens de texto ni la composicion del dataset. Las etiquetas propias de la model card no mencionan etiquetas think ni ningun modo de razonamiento.
+El entrenamiento se realizo con simpletuner durante 2000 pasos, learning rate 0,0001 con schedule constant_with_warmup (25 pasos de warmup), max grad norm 1,0, batch efectivo de 2 con micro-batch 2 y una sola GPU. Se uso gradiente checkpointing, optimizador adamw_bf16 y precision BF16 pura para los parametros entrenables. El dataset de entrenamiento "training-512" contiene 36 imagenes repetidas 99 veces a 512x512 sin recorte, complementado con tres datasets de regularizacion sintetica de 834 imagenes cada uno en resoluciones 512x512, 512x384x672 y 512x672x384 (repetidos 3 veces). La probabilidad de caption dropout fue del 0%. El prompt de validacion empleado fue "pkpl, a pair of bright red boxing gloves with white wrist straps, isolated on a white background", lo que sugiere que el concepto aprendido es un estilo o producto asociado al token "pkpl" (posiblemente guantes de boxeo o similar).
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (text-to-image) mediante el pipeline Flux3ImagePipeline, condicionada por el token de activacion "pkpl".
-- Generacion imagen a imagen (image-to-image), segun las etiquetas del repositorio.
-- Aplicacion de un concepto o estilo especifico ("pocketplay") sobre el modelo base mediante LoRA, sin modificar el codificador de texto.
-- Inferencia con prompts negativos, aunque la model card los deja vacios en los ejemplos.
-- Compatibilidad con la libreria diffusers y con flujos de SimpleTuner.
-- No consta soporte de tool calling, agentes, razonamiento multi-paso, vision, audio ni capacidades multilingues (no disponibles).
+- Generacion de imagenes a partir de texto (text-to-image) activada por el token "pkpl".
+- Generacion imagen a imagen (image-to-image) segun los tags del repositorio.
+- Personalizacion de concepto o estilo sobre el modelo base Flux 3 Image Klein.
+- Inferencia condicionada con prompt negativo (negative_prompt).
+- Control de resolucion en inferencia (el ejemplo usa 512x512).
+- No entrena el text encoder: las capacidades linguisticas provienen del modelo base.
+- Modelo etiquetado como not-for-all-audiences, lo que implica contenido potencialmente no apto para todos los publicos.
 
 ## Casos de uso
 
-- Prototipado de conceptos visuales: entrenar un LoRA pequeno para fijar una marca o estilo (por ejemplo, "pkpl") y generar variaciones con prompts cortos en 512x512, como los guantes de boxeo rojos del ejemplo de validacion.
-- Evaluacion de metodologias de fine-tuning: reproducir el ajuste con SimpleTuner, rango 32, 1.600 pasos y regularizacion sintetica para comparar hiperparametros y estrategias de datos.
-- Generacion de assets para videojuegos o merchandising de un concepto "pocketplay" concreto, usando el prompt de activacion para mantener consistencia visual entre imagenes.
-- Flujo de image-to-image para retoques sobre imagenes existentes dentro del dominio aprendido, aprovechando la etiqueta image-to-image del adaptador.
-- Pruebas academicas de sobreajuste con datos escasos: 36 imagenes repetidas 99 veces permiten estudiar memorizacion frente a generalizacion con regularizacion sintetica.
-- Integracion en pipelines de difusion existentes: cargar el adaptador con pipeline.load_lora_weights sobre el modelo base y mantener el resto del stack inalterado.
-- Validacion reproducible: reutilizar los ajustes de validacion publicados (CFG 3.5, CFG Rescale 0.0, 50 pasos, sampler FlowMatchEulerDiscreteScheduler, semilla 42, 512x512) para comparar resultados.
+- Personalizacion de marca o producto: el LoRA permite generar imagenes consistentes de un producto concreto (por ejemplo, guantes de boxeo) activando el token "pkpl", util para catalogos o prototipos visuales.
+- Generacion de assets para marketing: al fijar un estilo con un token corto, se pueden producir variaciones de un motivo visual manteniendo coherencia entre imagenes.
+- Prototipado de conceptos de diseno: con image-to-image se puede partir de un boceto o referencia y aplicar el estilo aprendido para explorar variantes.
+- Creacion de datasets sinteticos tematicos: el LoRA puede generar imagenes del concepto aprendido que luego sirvan como datos de entrenamiento o validacion de otros modelos.
+- Investigacion en fine-tuning de difusion: sirve como ejemplo reproducible de un pipeline LoRA con simpletuner sobre Flux 3, con hiperparametros y dataset de regularizacion documentados.
+- Ilustracion para contenido editorial o de nicho: al estar orientado a un concepto especifico, permite generar ilustraciones consistentes para publicaciones o redes con un estilo propio.
+- Pruebas de concepto de despliegue en inferencia: al poderse cuantizar el transformer con optimum.quanto (qint8), es viable probar pipelines en GPU de consumo para validar el flujo antes de escalar.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada; depende del modelo base flux-3-image-klein-base, cuyas caracteristicas no se detallan. El adaptador LoRA ocupa 0,3 GB en disco.
-- La model card indica que puede usarse precision bf16 en el pipeline y sugiere cuantizacion qint8 opcional con optimum.quanto para reducir VRAM del transformer.
-- GPU recomendadas: no disponibles. El entrenamiento se realizo en una sola GPU con gradient checkpointing y bf16, sin especificar modelo.
-- Inferencia en GPU de consumo: no se puede confirmar; el codigo de ejemplo funciona en CUDA, MPS o CPU segun disponibilidad, a 512x512 y 50 pasos.
-- Opciones de despliegue: diffusers con Flux3ImagePipeline (importado desde simpletuner), carga de pesos LoRA con load_lora_weights, y cuantizacion con optimum.quanto. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma exacta; depende del modelo base Flux 3 Image Klein, que no esta en el repositorio. El adaptador LoRA en si es ligero (repo de 0,5 GB).
+- GPU recomendadas: no disponibles especificamente para el modelo base; la model card no indica GPU objetivo. El entrenamiento se realizo en una sola GPU.
+- Cabe en GPU de consumo: no confirmado; la model card sugiere cuantizacion qint8 opcional del transformer via optimum.quanto para reducir VRAM, lo que facilitaria su ejecucion en GPUs de consumo.
+- Opciones de despliegue: diffusers (Flux3ImagePipeline de simpletuner) y PEFT; la model card muestra inferencia en CUDA, MPS o CPU segun disponibilidad.
+- Latencia y throughput estimados: no disponibles. Configuracion de inferencia de referencia: 50 pasos, CFG 3.5, CFG Rescale 0.0, seed 42, resolucion 512x512.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Merge1234/pocketplay-v1 | LoRA sobre flux-3-image-klein-base | No disponible (repo 0,3 GB) | No disponible | other | Hugging Face, 0 descargas |
-| black-forest-labs/flux-3-image-klein-base | Modelo de difusion base | No disponible | No disponible | No disponible en la informacion | Hugging Face (modelo referenciado) |
-| Otros LoRA de SimpleTuner sobre el mismo base | LoRA | No disponible | No disponible | Variable | No disponible |
+| Modelo | Tipo | Base | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Merge1234/pocketplay-v1 | LoRA PEFT | flux-3-image-klein-base | No disponible (repo 0,5 GB) | No aplica | other | Hugging Face (66 descargas, 1 like) |
+| black-forest-labs/flux-3-image-klein-base | Modelo base completo | - | No disponible | No aplica | No disponible en la informacion | Hugging Face |
+| Otros LoRA sobre Flux 3 | LoRA PEFT | flux-3-image-klein-base | No disponible | No aplica | Variable | No disponible en la informacion |
 
-No se dispone de datos de rendimiento ni de parametros del modelo base en la informacion proporcionada, por lo que no es posible una comparativa cuantitativa con alternativas.
+No se dispone de datos de rendimiento ni de comparativas cuantitativas entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card incluye la etiqueta "not-for-all-audiences", lo que advierte de posibles contenidos no aptos para todo publico generados con el adaptador.
-- La licencia es "other" y hereda las condiciones del modelo base black-forest-labs/flux-3-image-klein-base; no se detallan las restricciones para uso comercial en la informacion disponible. Revisar la licencia del base antes de cualquier uso en produccion.
-- Entrenado con solo 36 imagenes y 0,0 % de caption dropout: alto riesgo de sobreajuste al token "pkpl" y de memorizacion de las imagenes de entrenamiento.
-- El codificador de texto no fue entrenado; el comportamiento linguistico depende por completo del modelo base y los prompts en idiomas distintos del ingles no estan verificados.
-- Solo se documentan prompts y validacion en 512x512; el comportamiento a resoluciones mayores o con otros aspect ratios no esta comprobado.
-- Con 0 descargas y 0 "likes" y publicacion el mismo dia (creado y actualizado el 2026-12-28), no hay evidencia comunitaria de uso en produccion.
-- La cuantizacion qint8 es opcional y no se valido durante el entrenamiento; su impacto en calidad no esta cuantificado.
-- Riesgo de alucinacion visual (artefactos estructurales) no evaluado ni documentado.
+- Es un adaptador LoRA, no un modelo autonomo: no funciona sin cargar el modelo base black-forest-labs/flux-3-image-klein-base.
+- El dataset de entrenamiento es muy pequeno (36 imagenes), lo que puede provocar sobreajuste al concepto y limitar la generalizacion a otros prompts o estilos.
+- El modelo esta marcado como not-for-all-audiences; su uso en productos o servicios puede requerir moderacion de contenido.
+- La licencia es "other" y no se detallan las condiciones en la model card: es necesario revisar los terminos antes de uso comercial.
+- No entrena el text encoder, por lo que la comprension linguistica y multilingue depende enteramente del modelo base.
+- No hay benchmarks publicados que permitan estimar calidad objetiva frente a alternativas.
+- La model card no documenta sesgos conocidos ni riesgos de alucinacion de imagenes; en modelos de difusion esto se traduce en posibles artefactos visuales y generacion de contenido no solicitado.
+- El ejemplo de inferencia utiliza el pipeline de simpletuner (Flux3ImagePipeline), lo que implica dependencia de esa libreria ademas de diffusers.
+- La resolucion de validacion fue 512x512; no hay datos sobre calidad a resoluciones mayores.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Merge1234/pocketplay-v1
+- Hugging Face del modelo: https://huggingface.co/Merge1234/pocketplay-v1
 - Modelo base: https://huggingface.co/black-forest-labs/flux-3-image-klein-base
+- Libreria diffusers: https://github.com/huggingface/diffusers
+- Libreria simpletuner: https://github.com/bghira/SimpleTuner
+- Optimizador de cuantizacion optimum-quanto: https://github.com/huggingface/optimum-quanto

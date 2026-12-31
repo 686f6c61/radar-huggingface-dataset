@@ -5,10 +5,10 @@
   "author": "AI-Tech-AR",
   "url": "https://huggingface.co/AI-Tech-AR/Tehuelche-nano-GGUF",
   "created_at": "2026-12-30T14:08:21.000Z",
-  "updated_at": "2026-12-30T14:08:34.000Z",
+  "updated_at": "2026-12-30T14:53:28.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [
     "es"
@@ -23,6 +23,7 @@
     "rag",
     "minimind",
     "qwen3",
+    "text-generation",
     "es",
     "dataset:HuggingFaceFW/fineweb-2",
     "dataset:PlanTL-GOB-ES/SQAC",
@@ -35,7 +36,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 101078016,

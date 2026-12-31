@@ -1,99 +1,85 @@
 # AI999X/classical-physics-ai999x
 
 ## Resumen
+classical-physics-ai999x es un motor de resolucion de problemas de fisica clasica desarrollado por AI999X y publicado en Hugging Face bajo licencia Apache 2.0. No es un modelo de lenguaje neuronal: la model card lo describe como un motor compilado en Rust que calcula 162 magnitudes fisicas repartidas en 37 temas (cinematica, dinamica, energia, momento lineal, rotacion, gravitacion, oscilaciones, ondas y sonido, optica, termodinamica, electricidad y magnetismo), devolviendo formula, pasos, unidades y un motivo en texto plano cuando falta un dato o esta fuera de rango.
 
-classical-physics-ai999x es un motor de cálculo determinista para física clásica empaquetado y distribuido a través de Hugging Face por el autor AI999X. No es un modelo de lenguaje neuronal: es un motor compilado (Rust en las plataformas soportadas nativamente, con build en Python puro para el resto) que resuelve 162 cálculos repartidos en 37 temas de física clásica, cada uno con su fórmula, sus pasos intermedios y sus unidades. Se distribuye como aplicación de escritorio, herramienta de línea de comandos, aplicación web y paquete de Python.
+El problema que resuelve es la fiabilidad: en lugar de generar texto probabilista, el motor aplica formulas deterministicas, de modo que la misma consulta produce siempre la misma respuesta en Windows, Linux, en la aplicacion de escritorio, en la linea de comandos, en el navegador o desde Python 3.10+. La libreria `classical-physics-ai999x` se distribuye como paquete de 0,1 GB, funciona sin conexion y esta orientada a resolucion de ejercicios paso a paso y a soporte de tareas academicas.
 
-El modelo declara el pipeline `question-answering` y el idioma inglés, y su propuesta de valor es la ausencia de alucinación por construcción: al no generar texto libre sino ejecutar cálculos simbólicos y numéricos, la respuesta es reproducible e idéntica en cada plataforma. Cuando falta una entrada o está fuera de rango, el motor devuelve una explicación en lenguaje natural en lugar de un número inventado.
-
-Es relevante para desarrolladores que necesitan un componente de resolución de problemas de física con resultados verificables, sin dependencia de red y con licencia Apache 2.0, en contextos educativos, de tutoría automatizada o de validación de pipelines de cálculo científico. El repositorio ocupa 0,0 GB y no contiene pesos en el sentido habitual (safetensors, GGUF), sino artefactos de distribución del motor.
+La relevancia actual es acotada pero clara: para preguntas de fisica clasica con valores numericos, un solucionador simbolico determinista elimina la alucinacion caracteristica de los LLM, a costa de no cubrir razonamiento abierto, lenguaje natural libre ni dominios fuera de su catalogo de 162 calculos.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Motor de cálculo determinista (Rust compilado; build Python puro en plataformas no x86-64), no es un transformer |
-| Parametros totales | no disponible (no aplica; no hay pesos neuronales) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; no hay ventana de contexto) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible; se distribuye como binarios de escritorio y CLI (ZIP/TAR.GZ), paquete pip y build web |
+| Arquitectura | Motor de calculo deterministico compilado en Rust (no es una red neuronal transformer; la model card no declara arquitectura de red) |
+| Parametros totales | No disponible (no aplica: no se publican pesos neuronales; el repositorio ocupa 0,1 GB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (no es un modelo autoregresivo; la entrada es una consulta estructurada de calculo) |
+| Tipos de cuantizacion | No disponible (no hay pesos que cuantizar) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | No disponible; se distribuye como motor compilado (binarios Windows y Linux x86-64) y como paquete Python (`pip install classical-physics-ai999x`) |
 
 ## Arquitectura y entrenamiento
+El modelo no emplea una arquitectura de red neuronal: segun la model card, es un unico motor compilado en Rust que implementa 162 calculos de fisica clasica en 37 temas, cada uno con su formula, sus pasos de resolucion y sus unidades. La logica de validacion devuelve una razon explicita en lugar de un numero cuando una entrada falta o queda fuera de rango, lo que evita resultados silenciosamente incorrectos.
 
-No hay arquitectura neuronal ni entrenamiento en el sentido convencional. El sistema es un motor de reglas y fórmulas físicas: 162 cálculos agrupados en 37 temas que cubren cinemática, dinámica, energía, momento, rotación, gravitación, oscilaciones, ondas y sonido, óptica, termodinámica, electricidad y magnetismo. Cada cálculo incluye su fórmula, la secuencia de pasos y las unidades, y el motor genera escenas y gráficas a partir del resultado calculado. La implementación nativa está en Rust y se distribuye como binario para Windows y Linux x86-64; en macOS y ARM se instala una build de Python puro que produce las mismas respuestas.
-
-No se documenta en la información disponible ningún proceso de RLHF, DPO ni dataset de entrenamiento, porque no existe fase de entrenamiento. La innovación técnica destacable es la política de "cero alucinación": ante entradas ausentes o fuera de rango, el motor devuelve una razón en lenguaje natural en lugar de un valor numérico, y los resultados son idénticos entre plataformas y versiones de Python 3.10 a 3.14.
+No existe un proceso de entrenamiento con tokens ni de ajuste por RLHF o DPO; el conocimiento esta codificado como formulas y reglas de calculo. La validacion declarada por el autor consiste en 1347 preguntas documentadas con respuestas de referencia ("Golden answers"), ejecutadas sobre Windows y Linux con Python 3.10 a 3.14, con resultado de precision 1,0 e identidad de salida entre plataformas. Ese resultado figura en el model-index como no verificado (`verified: false`) y es una metrica autoinformada por el autor.
 
 ## Capacidades
-
-- Resolución de 162 cálculos de física clásica en 37 temas, con fórmula, pasos y unidades.
-- Cobertura de cinemática, dinámica, energía, momento, rotación, gravitación, oscilaciones, ondas y sonido, óptica, termodinámica, electricidad y magnetismo.
-- Generación de escenas y gráficas a partir del resultado calculado en la aplicación de escritorio.
-- Modo de respuesta explicativa cuando falta una entrada o está fuera de rango, en lugar de devolver un número.
-- Ejecución totalmente offline en el equipo del usuario.
-- Cuatro interfaces: aplicación de escritorio (Windows, Linux), CLI `classical-physics`, aplicación web y paquete de Python (`pip install classical-physics-ai999x`).
-- Resultados deterministas e idénticos entre plataformas y versiones de Python 3.10 a 3.14.
-- No soporta tool calling genérico, agentes multi-paso, visión, audio ni modo thinking; sus capacidades son las del catálogo cerrado de cálculos.
+- Calculo de 162 magnitudes de fisica clasica en 37 temas: cinematica, dinamica, energia, momento, rotacion, gravitacion, oscilaciones, ondas y sonido, optica, termodinamica, electricidad y magnetismo.
+- Resolucion paso a paso: cada consulta devuelve formula, sustitucion, pasos intermedios y unidades.
+- Validacion de entradas: cuando falta un dato o esta fuera de rango devuelve una explicacion en lenguaje natural en lugar de un valor numerico.
+- Determinismo entre plataformas: misma respuesta declarada en Windows y Linux, con Python 3.10 a 3.14.
+- Ejecucion offline completa, sin llamadas a red.
+- Cuatro interfaces de uso: aplicacion de escritorio (Windows y Linux), linea de comandos `classical-physics`, navegador y biblioteca Python.
+- Visualizacion: escenas y graficas generadas a partir del resultado calculado en la aplicacion de escritorio.
+- No dispone de generacion de texto libre, razonamiento abierto, tool calling, capacidad de agentes, vision, audio ni soporte multilingue distinto del ingles.
 
 ## Casos de uso
-
-- Tutoría de física en entornos educativos: el motor devuelve la fórmula, los pasos y las unidades de cada cálculo, lo que permite mostrar al estudiante el desarrollo completo de un problema de cinemática o dinámica sin riesgo de respuestas inventadas.
-- Corrección automática de ejercicios: al ser determinista y devolver siempre el mismo resultado para las mismas entradas, se puede usar como oráculo de referencia en un sistema de calificación de problemas de física.
-- Generación de material didáctico: las escenas y gráficas que dibuja la aplicación de escritorio a partir del resultado calculado sirven para producir ilustraciones de problemas de energía, oscilaciones u óptica.
-- Integración en pipelines de Python: mediante `pip install classical-physics-ai999x` se puede invocar el motor desde scripts de cálculo, notebooks o servicios backend para resolver cálculos de electricidad, termodinámica o gravitación de forma reproducible.
-- Validación de resultados de otros sistemas: al no alucinar y devolver una razón cuando una entrada está fuera de rango, sirve como comprobador de salidas generadas por modelos de lenguaje en dominios de física clásica.
-- Herramienta de escritorio para ingeniería y docencia: la aplicación para Windows y Linux permite trabajar offline con cálculos de circuitos, reactancias, momento angular o velocidad de escape sin conexión a red.
-- Automatización por línea de comandos: la CLI `classical-physics` permite incorporar cálculos de física a scripts de shell y tareas de CI en entornos sin interfaz gráfica.
+- Correccion automatica de bancos de ejercicios: el motor recibe los parámetros de un enunciado de, por ejemplo, energia cinetica de traslacion o frecuencia angular de un oscilador amortiguado y devuelve formula, pasos y unidades de forma determinista, lo que permite generar hojas de soluciones reproducibles sin revision manual de cada resultado.
+- Tutoria de fisica en centros educativos: integrado via Python 3.10+ en una plataforma de ejercicios, explica el procedimiento paso a paso y, ante datos incompletos, indica que falta en lugar de ofrecer un numero inventado, lo que reduce el riesgo de aprendizaje de procedimientos erroneos.
+- Validacion de pipelines de calculo en ingenieria: se usa como oraculo de referencia offline para comprobar los resultados de simulaciones de reactancia capacitiva, potencia por corriente y resistencia, o velocidad de escape frente a implementaciones propias.
+- Laboratorios docentes con equipos sin conexion: la aplicacion de escritorio para Windows y Linux genera escenas y graficas a partir de la respuesta calculada, util en aulas con red restringida o en practicas de campo.
+- Herramienta de linea de comandos para investigadores: el binario `classical-physics` permite resolver calculos concretos desde scripts y terminales, con salida estable entre plataformas para integrarla en notebooks y flujos reproducibles.
+- Empaquetado en entornos Python: `pip install classical-physics-ai999x` instala el motor compilado en Windows y Linux x86-64, y una version en Python puro con las mismas respuestas en macOS y ARM, lo que facilita su inclusion en aplicaciones existentes sin dependencias de GPU.
+- Asistente de resolucion de problemas de mecanica orbital y cohetes: calculos como el cambio de velocidad de Tsiolkovsky o la velocidad de escape se obtienen con los pasos y unidades explicitos, adecuados para documentacion tecnica y material didactico.
 
 ## Benchmarks y rendimiento
+Datos declarados por el autor en el model-index (no verificados de forma independiente):
 
-Los datos proceden del `model-index` declarado por el autor y no están verificados de forma independiente (`verified: false`).
-
-| Tarea | Dataset | Metrica | Valor |
+| Tarea | Conjunto de evaluacion | Metrica | Valor |
 |---|---|---|---|
-| Question answering de física clásica | Golden answers (1347 preguntas documentadas, Windows + Linux, Python 3.10-3.14) | accuracy | 1,0 (idéntico en cada plataforma) |
+| Question answering de fisica clasica | Golden answers (1347 preguntas documentadas, Windows + Linux, Python 3.10-3.14) | Accuracy, "identical on every platform" | 1,0 (verificado: false) |
 
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. El dato de accuracy refleja la coincidencia con el conjunto de respuestas doradas del propio autor, no una evaluación estándar de la comunidad.
+No consta ningun otro benchmark (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM: no aplica; no hay pesos neuronales ni inferencia en GPU.
-- GPU recomendadas: no aplica; el motor se ejecuta en CPU.
-- Cabe en cualquier equipo de consumo: la aplicación de escritorio y la CLI se distribuyen como binarios para Windows y Linux x86-64, y el paquete de Python funciona en macOS y ARM mediante build de Python puro.
-- Despliegue: aplicación de escritorio, CLI `classical-physics`, aplicación web en el navegador y paquete pip `classical-physics-ai999x` (Python 3.10+).
-- Latencia y throughput: no disponibles en la información proporcionada; al ser un motor de cálculo local sin red, la latencia depende del cálculo concreto y del equipo.
+- VRAM: no se requiere GPU; el motor es de CPU y funciona sin acelerador.
+- Espacio en disco: el repositorio ocupa 0,1 GB; los binarios de escritorio y de linea de comandos se descargan como archivos comprimidos desde GitHub.
+- CPU y sistemas operativos: Windows y Linux x86-64 con Python 3.10 a 3.14 para el motor compilado; en macOS y ARM se instala una version en Python puro con las mismas respuestas.
+- Cabe en cualquier portatil o equipo de escritorio sin GPU dedicada (A100, H100 o RTX 4090 no son necesarias ni aplicables).
+- Opciones de despliegue: aplicacion de escritorio (Windows, Linux), binario de linea de comandos `classical-physics`, uso en navegador desde la pagina del modelo y biblioteca Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican al no existir pesos de red neuronal.
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| classical-physics-ai999x | Motor de cálculo determinista de física clásica | no aplica | no aplica | Apache 2.0 | Hugging Face, pip, escritorio, CLI, web |
-| Modelos de lenguaje de propósito general (p. ej. familias Llama, Qwen, Mistral) | Transformer generativo | miles de millones | miles de tokens | variable | Hugging Face, APIs |
-| Librerías de cálculo simbólico (p. ej. SymPy) | Biblioteca de álgebra simbólica | no aplica | no aplica | BSD | pip |
-
-La comparación con modelos de lenguaje es asimétrica: un LLM puede redactar explicaciones abiertas pero está sujeto a alucinación, mientras que este motor garantiza resultados reproducibles en su catálogo cerrado de 162 cálculos. Frente a una librería simbólica general, la diferencia es la cobertura de temas físicos predefinidos, los pasos y unidades incluidos y las interfaces de escritorio, CLI y web. No se dispone de datos de rendimiento comparables con alternativas en la información proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (solucionadores deterministas de fisica clasica empaquetados como biblioteca o aplicacion local), y no se dispone de datos de rendimiento de alternativas para establecer una comparacion.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de lenguaje: no genera texto libre ni mantiene conversaciones abiertas; solo responde dentro de su catálogo de 162 cálculos.
-- Cobertura limitada a física clásica; no cubre física cuántica, relatividad, física de partículas ni dominios fuera de los 37 temas listados.
-- Idioma único: inglés; no hay soporte documentado de castellano ni de otros idiomas.
-- El resultado de accuracy 1,0 del `model-index` está declarado por el autor y marcado como no verificado; procede de un conjunto de respuestas doradas propio, no de un benchmark independiente.
-- La build de Python puro en macOS y ARM puede tener un rendimiento distinto al binario Rust, aunque el autor afirma que las respuestas son idénticas.
-- El repositorio ocupa 0,0 GB y no contiene pesos en formatos estándar; la integración requiere instalar binarios o el paquete pip, no cargar un modelo con `transformers`.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar el archivo LICENSE del repositorio para confirmar las condiciones exactas de los binarios distribuidos.
-- Al ser un motor determinista, no maneja entradas ambiguas ni problemas mal especificados más allá de devolver una razón de error; la calidad de la respuesta depende de que las entradas estén dentro de rango.
+- Cobertura restringida a fisica clasica: 162 calculos en 37 temas. No cubre fisica cuantica, relatividad, mecanica de fluidos avanzada ni temas fuera del catalogo.
+- Solo ingles: las entradas y las explicaciones de error estan en `en`.
+- No es un modelo generativo: no mantiene conversaciones abiertas, no redacta explicaciones libres ni interpreta enunciados en texto sin extraer antes los parametros.
+- El resultado de precision 1,0 sobre 1347 preguntas es autoinformado y aparece marcado como no verificado (`verified: false`) en el model-index; debe tratarse como una declaracion del autor.
+- La etiqueta "zero-hallucination" es una afirmacion de marketing del autor: el motor no alucina en el sentido de inventar cifras, pero depende de que la formula y el rango de entrada esten correctamente implementados.
+- Los binarios publicados solo cubren Windows y Linux x86-64; en macOS y ARM se recurre a la version en Python puro, sin datos publicados sobre diferencias de rendimiento.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion y conservacion de avisos; no se declaran restricciones adicionales en la informacion disponible.
+- Verificar las magnitudes fisicas y unidades de los resultados antes de usarlos en contextos de ingenieria critica.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/AI999X/classical-physics-ai999x
-- Página del modelo en el sitio del autor: https://www.ai999x.com/models/classical-physics-ai999x/
-- Aplicación de escritorio para Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-classical-physics-1.6.7-windows-x86_64.zip
-- Aplicación de escritorio para Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-classical-physics-1.6.7-linux-x86_64.tar.gz
-- CLI para Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-windows-x86_64.zip
-- CLI para Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.7/ai999x-cli-1.6.7-linux-x86_64.tar.gz
-- Demostración en vídeo: https://www.ai999x.com/?ax_shot=classical-physics-ai999x/clip.mp4
+- Hugging Face: https://huggingface.co/AI999X/classical-physics-ai999x
+- Pagina del modelo en AI999X: https://www.ai999x.com/models/classical-physics-ai999x/
+- Capacidades del modelo: https://www.ai999x.com/models/classical-physics-ai999x/#capabilities
+- Clip de demostracion (MP4): https://www.ai999x.com/?ax_shot=classical-physics-ai999x/clip.mp4
+- Aplicacion de escritorio Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-classical-physics-1.6.8-windows-x86_64.zip
+- Aplicacion de escritorio Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-classical-physics-1.6.8-linux-x86_64.tar.gz
+- Linea de comandos Windows: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-windows-x86_64.zip
+- Linea de comandos Linux: https://github.com/AI999X/ai999x-desktop/releases/download/v1.6.8/ai999x-cli-1.6.8-linux-x86_64.tar.gz
 - Repositorio de escritorio: https://github.com/AI999X/ai999x-desktop

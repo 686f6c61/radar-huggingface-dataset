@@ -2,109 +2,102 @@
 
 ## Resumen
 
-Gemma 4 E2B (Aegon) es un empaquetado cuantizado y optimizado del modelo multimodal `google/gemma-4-E2B-it` de Google, distribuido por AegonInfer en formato propietario `.aegon` v1 para su uso con el motor de inferencia Aegon, un runtime sin SDK orientado a inferencia en dispositivos Android con GPU Adreno mediante Vulkan y NPU Hexagon v75 de Qualcomm. El modelo resuelve el problema de desplegar un modelo de lenguaje y visión de nivel "edge" en un telefono de gama alta sin depender de servidores ni de SDK propietarios de terceros.
+AegonInfer/gemma-4-E2B-it-aegon es un empaquetado optimizado del modelo multimodal `google/gemma-4-E2B-it` de Google, distribuido en formato propietario `.aegon` v1 para el motor de inferencia Aegon, un runtime sin SDK pensado para ejecución en dispositivo (on-device) en Android sobre chips Snapdragon 8 Gen 3 (GPU Adreno con Vulkan y NPU Hexagon v75).
 
-La arquitectura subyacente es un decoder de 35 capas con atencion deslizante y completa, Double-Wide MLP, Per-Layer Embeddings (PLE), un encoder de vision embebido y un modelo borrador asistente para decodificacion especulativa. El perfil `q4` empaqueta todas las proyecciones lineales del tronco con cuantizacion simetrica de 4 bits en grupos de 32 (4,5 bits por peso) manteniendo las normalizaciones en FP32.
+El modelo resuelve el problema de desplegar un LLM multimodal de ~2B de parámetros en un smartphone de gama alta sin depender de SDKs propietarios del fabricante ni de conectividad a la nube. Combina cuantización 4-bit simétrica por grupos de 32 (`Q4_G32`) con un drafter especulativo oficial de Google, lo que eleva el throughput de decodificación hasta 50,9 tok/s en tareas con contexto anclado (grounded decoding).
 
-Su relevancia actual radica en que combina un modelo base reciente de Google con un runtime que alcanza 658 tok/s de prefill y hasta 50,9 tok/s de decodificacion en un Galaxy S24 Ultra, con un pico de memoria residente de 1,2 a 2,4 GiB segun el backend, lo que permite usar modelos multimodales cuantizados en produccion movil.
+Es relevante ahora porque demuestra que la inferencia local multimodal (texto + imagen) con decodificación especulativa y reparto híbrido GPU/NPU es viable en un SoC móvil comercial, con un pico de RSS de 1.258 MiB en el perfil NPU. La arquitectura subyacente es un decoder de 35 capas con atención deslizante y completa, MLP de doble ancho, embeddings por capa (PLE) y codificador de visión embebido.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Decoder Transformer de 35 capas (atencion deslizante + atencion completa intercaladas), Double-Wide MLP, Per-Layer Embeddings (PLE), encoder de vision embebido y modelo borrador asistente para decodificacion especulativa |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
+| Arquitectura | Decoder híbrido de 35 capas con atención deslizante y completa, MLP de doble ancho y embeddings por capa (PLE); codificador de visión embebido |
+| Parámetros totales | No disponible de forma explícita en la información proporcionada (denominación E2B) |
+| Parámetros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Perfil `q4`: cuantizacion simetrica group-32 en 4 bits (Q4_G32, 4,5 bits/peso) para proyecciones lineales; RMSNorm en FP32; archive con alineacion de 128 bytes |
+| Tipos de cuantización | `q4`: proyecciones lineales del tronco en 4-bit simétrico por grupos de 32 (`Q4_G32`, 4,5 bits/peso), escalas FP16 alineadas a 128 bytes; pesos de RMSNorm en FP32 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.aegon` v1 (archive zero-copy con mmap); borrador en safetensors (`drafter/model.safetensors`); encoder de vision embebido a partir de `gemma-4-E2B-it-mmproj.gguf` |
-| Modelo base | `google/gemma-4-E2B-it`, revision `4adf15748de9e1a0097b6274cee9c15836c41c37` |
-| Libreria | aegon |
-| Tamano del repositorio | 9,0 GB (modelo `q4`: 2,95 GB; borrador: 150,27 MiB) |
-| Pipeline | image-text-to-text |
-| Fecha de creacion | 2026-12-21 |
-| Ultima actualizacion | 2026-12-23 |
+| Formato de pesos | `.aegon` v1 (archivo zero-copy con mmap) + `drafter/model.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-E2B-it` es un decoder de 35 capas que alterna atencion deslizante y atencion completa, con Double-Wide MLP y Per-Layer Embeddings (PLE), orientado a dispositivos con presupuesto de memoria restringido. Sobre esa base, AegonInfer anade un encoder de vision embebido (el `mmproj` de `google/gemma-4-E2B-it-qat-q4_0-gguf`) y un modelo borrador asistente (`gemma_assistant`) que habilita decodificacion especulativa para incrementar el rendimiento en generacion autoregresiva.
+El modelo se empaqueta a partir de los safetensors BF16 oficiales de `google/gemma-4-E2B-it-qat-q4_0-unquantized` (revisión `4adf15748de9e1a0097b6274cee9c15836c41c37`), que ya incorporan cuantización consciente del entrenamiento (QAT) en 4 bits. El empaquetado aplica un esquema `Q4_G32` con escalas FP16 alineadas a 128 bytes para permitir cargas directas por HVX, NEON y Vulkan sin realineado en tiempo de ejecución; los pesos de RMSNorm permanecen en FP32.
 
-Los pesos del archive se empaquetan a partir de los safetensors BF16 oficiales de `google/gemma-4-E2B-it-qat-q4_0-unquantized`, evitando una doble cuantizacion. En concreto, todas las proyecciones lineales del tronco se cuantizan con esquema simetrico group-32 de 4 bits (4,5 bits por peso: nibbles emparejados con escalas FP16 de 128 bytes alineadas cada 32 elementos, para cargas directas HVX/NEON/Vulkan), mientras que las normas RMSNorm permanecen en FP32. Cada archive `.aegon` v1 alinea tensores a 128 bytes e incrusta configuracion y tokenizer para un arranque por `mmap` sin copias. No se han publicado en la informacion disponible detalles sobre datos de entrenamiento, numero de tokens, mezcla del dataset o procedimientos de RLHF/DPO.
+El archivo `.aegon` v1 incluye config, tokenizer y codificador de visión (`gemma-4-E2B-it-mmproj.gguf`, SHA-256 `021059cce659fe7f9170d5599761d7bbaf644b798dab9503aca30dc43e6beb14`) de forma embebida, así como los pesos del drafter especulativo oficial (`google/gemma-4-E2B-it-qat-q4_0-unquantized-assistant`, 150,27 MiB). No hay información disponible sobre tokens de entrenamiento, composición del dataset ni proceso de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional en ingles, con soporte de modo "it" (instruction tuned) heredado del modelo base.
-- Comprension de imagenes (pipeline image-text-to-text) mediante el encoder de vision embebido en cada archive `.aegon`.
-- Decodificacion especulativa opcional con el borrador `gemma_assistant`, que multiplica el throughput en generacion libre (prosa).
-- Modo "grounded decode" que acelera respuestas ancladas a contexto (por ejemplo, RAG o lectura de documentos).
-- Capacidades de cuantizacion QAT oficiales de Google 4-bit QAT para preservar calidad tras la compresion.
-- Inferencia en dispositivo Android con tres backend seleccionables: Vulkan (GPU Adreno), Hexagon v75 (NPU) e Hybrid (prefill en Vulkan, decode en Hexagon).
-- Ejecucion offline, sin conexion a red, con pico de memoria residente bajo (1,2-2,4 GiB).
-- Soporte via `aegon-cli` de entrada de imagen (`--image`) y de borrador externo (`--draft-model`).
-- No se detalla en la informacion disponible: soporte de tool calling, function calling, agentes multi-turno, ni capacidades de audio.
+- Generación de texto en conversaciones de un solo turno y multiturno.
+- Razonamiento y matemáticas básicas (no se han publicado benchmarks específicos).
+- Comprensión de imágenes: pipeline `image-text-to-text` con codificador de visión embebido.
+- Decodificación especulativa con drafter companion oficial de Google (`gemma_assistant`), con incrementos medidos de ~37,8 tok/s frente a ~23,7 tok/s en decodificación simple (Vulkan).
+- Decodificación «grounded» acelerada, con hasta 50,9 tok/s en Vulkan y 40,2 tok/s en Hexagon.
+- Ejecución on-device en Android sobre Vulkan (Adreno 750), Hexagon v75 NPU o modo híbrido (prefill en Vulkan + decode en Hexagon con 6,5 ms de handoff).
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
 
-- Asistente multimodal en movil sin conexion: descripcion de fotos y respuestas de texto en un Galaxy S24 Ultra usando el encoder de vision embebido y perfiles Vulkan/Hexagon, sin enviar datos a la nube.
-- Traduccion y accesibilidad en dispositivo: el motor de decode especulativo con borrador llega a 36-38 tok/s en prosa, adecuado para subtitulado en tiempo real o lectura de pantalla en telefonia.
-- Atencion al cliente offline en dispositivos: prefill de 658 tok/s en Vulkan permite procesar prompts largos desde RAG local sin latencia perceptible.
-- Analisis de documentos e imagenes en campo: uso del "grounded decode" (44-51 tok/s en S24 Ultra) para responder preguntas ancladas a capturas, facturas o senalizacion fotografiada.
-- Telemetria y mantenimiento industrial en tablet Android rugged: despliegue sobre NPU Hexagon con 1,2 GiB de RSS, ideal para entornos sin cobertura y con restricciones de memoria.
-- Evaluacion y benchmarking de motores on-device: Aegon Bench descarga el `.aegon` verificado por SHA-256 y compara los tres backends con `--temp 0`, sirviendo para elegir backend segun el equilibrio latencia/memoria.
-- Prototipado rapido via `aegon-cli` de agentes de vision en shell: comandos simples con `--image` y `--draft-model` permiten integrar el modelo en scripts de validacion de pipelines.
+- Asistente personal en smartphone sin red: el modelo se ejecuta completamente on-device en Snapdragon 8 Gen 3 con un pico de 1.258 MiB de RSS en NPU, lo que permite su uso en dispositivos de gama alta sin enviar datos a la nube.
+- Aplicaciones de accesibilidad con voz e imagen: el codificador de visión embebido permite describir una foto o un documento capturado por la cámara en una sola interfaz `aegon-cli ... --image`.
+- Clasificación y anotación de imágenes en producción móvil: el pipeline `image-text-to-text` con backends Vulkan y Hexagon permite procesar imágenes en dispositivo a baja latencia y con memoria acotada (2,4 GiB en Vulkan).
+- Generación de texto asistida por hardware específico: el modo híbrido (prefill Vulkan + decode Hexagon) alcanza 26,6 tok/s, adecuado para aplicaciones de escritura asistida con reparto de cómputo entre GPU y NPU.
+- Prototipos de agentes conversacionales on-device: la combinación de drafter especulativo y cuantización Q4 reduce el coste de decodificación (37,8–50,9 tok/s en Vulkan) y hace viable el chat interactivo en movilidad.
+- Evaluación comparativa de motores de inferencia: Aegon Bench descarga los archivos `.aegon` con verificación SHA-256, lo que facilita reproducir las cifras publicadas (prefill 658,3 tok/s en Vulkan) para evaluar el coste de distintos backends en un mismo SoC.
+- Inferencia privada en dispositivos regulados (sanidad, defensa, campo): no requiere backend en la nube ni SDK propietario del fabricante, y todo el runtime se gestiona desde `aegon-cli`.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas en Samsung Galaxy S24 Ultra (SM-S928U1, Snapdragon 8 Gen 3, Adreno 750 Vulkan + Hexagon v75, `--temp 0`):
+Medidos por el autor en Samsung Galaxy S24 Ultra (SM-S928U1), Snapdragon 8 Gen 3 (Adreno 750 Vulkan 1.3 + Hexagon v75), `--temp 0`, sin SDKs propietarios:
 
-| Backend | Prefill (tok/s) | Decode simple (tok/s) | Prosa + drafter (tok/s) | Grounded decode (tok/s) | Handoff (ms) | RSS pico (MiB) |
+| Backend | Prefill (tok/s) | Decode simple (tok/s) | Prosa + drafter (tok/s) | Grounded (tok/s) | Handoff | Peak RSS |
 |---|---:|---:|---:|---:|---:|---:|
-| Vulkan (Adreno 750) | 658,3 | 23,7 | 37,8 | 50,9 | — | 2366 |
-| Hexagon v75 | 194,5 | 25,8 | 36,6 | 40,2 | — | 1258 |
-| Hybrid | 601,6 | 26,6 | 34,2 | 44,4 | 6,5 | 2388 |
+| Vulkan (Adreno 750) | 658,3 | 23,7 | 37,8 | 50,9 | — | 2.366 MiB |
+| Hexagon v75 | 194,5 | 25,8 | 36,6 | 40,2 | — | 1.258 MiB |
+| Híbrido | 601,6 | 26,6 | 34,2 | 44,4 | 6,5 ms | 2.388 MiB |
 
-Nota del autor: las cifras del S24 Ultra se midieron sobre empaques `.aegon` del mismo perfil de cuantizacion construidos a partir del GGUF `Q4_K_M`, mientras que los archives subidos al repositorio se empaquetan a partir de los safetensors QAT 4-bit oficiales de Google.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Advertencia del autor: las cifras de S24 Ultra se midieron con packs `q4` construidos a partir del GGUF upstream `Q4_K_M`, mientras que los archivos `.aegon` de este repositorio se empaquetan desde los safetensors QAT oficiales de Google (evitando la doble cuantización). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada en inferencia: 1,2 GiB de RSS pico en NPU Hexagon, hasta 2,4 GiB en Vulkan o Hybrid, con archive `q4` de 2,95 GB en disco.
-- GPU recomendadas: Adreno 750 (Snapdragon 8 Gen 3) validada con Vulkan 1.3; NPU Hexagon v75 validada en el mismo SoC. No se documentan resultados en GPUs de escritorio (A100, H100, RTX 4090) ni en otros Snapdragon.
-- Cabe en telefono de gama alta (Samsung Galaxy S24 Ultra); la informacion disponible no reporta compatibilidad con GPUs de consumo de escritorio.
-- Opciones de despliegue: Aegon Bench (Android) y `aegon-cli` (CLI de escritorio/ADB); no se menciona soporte para vLLM, llama.cpp, Ollama o TGI, ya que el formato `.aegon` es exclusivo del motor Aegon.
-- Latencia y throughput: 658 tok/s de prefill en Vulkan, 26,6 tok/s de decode simple en Hybrid, hasta 50,9 tok/s con grounded decode en Vulkan; handoff Hybrid de 6,5 ms.
+- VRAM/RAM: pico de RSS de 1.258 MiB en Hexagon v75 y 2.366–2.388 MiB en Vulkan e híbrido; el archivo principal pesa 2,95 GB (2,75 GiB).
+- GPU/NPU soportados: Adreno 750 (Vulkan 1.3) y Hexagon v75, ambos en Snapdragon 8 Gen 3.
+- Consumo de almacenamiento: archivo `Gemma-4-E2B-M.aegon` de 2.952.169.344 bytes más 150,27 MiB de drafter.
+- Opciones de despliegue: Aegon Bench (Android) y CLI `aegon-cli` con selección de backend (`--backend vulkan|hexagon`) y `--draft-model ./drafter`; no se indican soportes para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: ver tabla de benchmarks (prefill hasta 658,3 tok/s; decode entre 23,7 y 50,9 tok/s; handoff híbrido de 6,5 ms).
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto | Rendimiento on-device | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 4 E2B (Aegon) | Transformer 35 capas, vision, spec decoding | No disponible | Hasta 50,9 tok/s decode / 658 tok/s prefill en S24 Ultra | Apache 2.0 | `.aegon` v1 via AegonInfer |
-| `google/gemma-4-E2B-it` (base) | Transformer 35 capas con vision | No disponible | No disponible en la informacion | Apache 2.0 | Hugging Face, safetensors BF16 / QAT |
-| `google/gemma-4-E2B-it-qat-q4_0-gguf` | Mismo modelo en GGUF Q4 | No disponible | No disponible en la informacion | Apache 2.0 | Hugging Face, GGUF |
-| `google/gemma-4-E2B-it-qat-q4_0-unquantized` | Mismo modelo, QAT 4-bit sin cuantizar | No disponible | No disponible en la informacion | Apache 2.0 | Hugging Face, safetensors |
+| AegonInfer/gemma-4-E2B-it-aegon | No disponible explícito (E2B) | No disponible | Hasta 50,9 tok/s grounded en S24 Ultra | Apache 2.0 | HF, formato `.aegon` v1 para Android |
+| google/gemma-4-E2B-it (base) | No disponible explícito | No disponible | No disponible en la información | Apache 2.0 | HF, safetensors BF16 |
+| google/gemma-4-E2B-it-qat-q4_0-unquantized | No disponible explícito | No disponible | No disponible | Apache 2.0 | HF, safetensors QAT |
+| google/gemma-4-E2B-it-qat-q4_0-gguf | No disponible explícito | No disponible | No disponible | Apache 2.0 | HF, GGUF |
 
-No se dispone de datos comparativos de benchmarks de calidad ni de otros modelos de la misma categoria en la informacion proporcionada.
+No se dispone de datos para comparar con modelos de terceros de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- La informacion proporcionada no detalla sesgos conocidos del modelo base; al estar orientado a uso general en ingles, probablemente presentara sesgos linguisticos y de dominio no documentados.
-- No se han publicado evaluaciones de alucinacion ni de calidad tras cuantizacion; las mediciones publicadas son de rendimiento (tok/s y RSS), no de precision.
-- La longitud de contexto y la lista de idiomas soportados no se especifican; no asumir capacidades multilingues mas alla de las del modelo base.
-- El formato `.aegon` es propietario del motor Aegon: no puede ejecutarse en vLLM, llama.cpp, Ollama, TGI ni otras herramientas estandar. Requiere `aegon-cli` o Aegon Bench.
-- Los benchmarks se validaron unicamente en Snapdragon 8 Gen 3 (Galaxy S24 Ultra); no hay datos para lecturas en otros SoC Adreno/Hexagon ni en GPUs de escritorio.
-- Se recomienda verificar las sumas SHA-256 publicadas en `manifest.json` y en la tabla de ficheros antes de desplegar.
-- La licencia Apache 2.0 permite uso comercial, pero es obligatorio conservar el aviso de licencia y la atribucion a Google (modelo base) y al empaquetado de AegonInfer.
-- Las cifras del S24 Ultra se midieron sobre packs `.aegon` derivados del GGUF Q4_K_M, no sobre los archives QAT que se distribuyen en el repositorio; puede haber variaciones menores de calidad y velocidad.
+- El formato `.aegon` v1 solo funciona con el motor Aegon; no es directamente interoperable con vLLM, llama.cpp u otros runtimes.
+- Los benchmarks publicados corresponden a un único dispositivo (Galaxy S24 Ultra, Snapdragon 8 Gen 3) y a packs construidos desde GGUF `Q4_K_M`, no exactamente a los archivos `.aegon` de este repositorio, por lo que las cifras pueden no ser reproducibles literalmente.
+- La cuantización 4-bit `Q4_G32` implica pérdida de precisión respecto al BF16 original; no se publican evaluaciones de calidad (MMLU, HumanEval, GSM8K) que cuantifiquen el impacto.
+- No se documentan idiomas soportados; el uso multilingüe no está garantizado.
+- No hay información sobre sesgos conocidos ni tasas de alucinación.
+- No hay contexto máximo declarado, lo que impide planificar escenarios con prompts largos.
+- El repositorio declara licencia Apache 2.0, pero el autor indica que la model card upstream no incluye un archivo `LICENSE` independiente; conviene revisar la licencia y las condiciones de uso de Google antes de uso comercial.
+- El modelo upstream es una variante intensiva en ingeniería de posicionamiento «on-device» de una familia comercial; verificar las restricciones de la licencia Apache 2.0 en productos derivados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AegonInfer/gemma-4-E2B-it-aegon
+- Hugging Face: https://huggingface.co/AegonInfer/gemma-4-E2B-it-aegon
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Safetensors QAT 4-bit (origen de pesos): https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-unquantized
-- Borrador asistente: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-unquantized-assistant
-- GGUF con `mmproj` (encoder de vision): https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf
-- Motor y aplicacion Aegon: https://aegoninfer.dev
+- Safetensors QAT upstream: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-unquantized
+- Drafter upstream: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-unquantized-assistant
+- GGUF upstream (mmproj): https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf
+- Motor Aegon: https://aegoninfer.dev
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- README: https://huggingface.co/AegonInfer/gemma-4-E2B-it-aegon/blob/main/README.md
+- Manifest: https://huggingface.co/AegonInfer/gemma-4-E2B-it-aegon/blob/main/manifest.json
+- Licencia en repo: https://huggingface.co/AegonInfer/gemma-4-E2B-it-aegon/blob/main/LICENSE

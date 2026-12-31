@@ -1,127 +1,93 @@
 # kolektif/kolektif-4b-v0
 
 ## Resumen
+Kolektif-4B v0 es un ajuste fino por LoRA de Qwen3-VL-4B-Instruct (Alibaba, 4B parámetros, licencia Apache-2.0) desarrollado por Kolektif AI. Su objetivo no es la visión generalista, sino dos tareas muy acotadas para el contexto indonesio: convertir fotos de recibos de pequeños comercios (UMKM) en un JSON estricto que reconcilia («nota v2») y responder preguntas fiscales únicamente con citas al texto normativo que las respalda, o abstenerse si no hay base.
 
-Kolektif-4B v0 es una publicacion de investigacion de la organizacion kolektif que adapta el modelo multimodal Qwen/Qwen3-VL-4B-Instruct (4.000 millones de parametros, licencia Apache 2.0) mediante dos adaptadores LoRA independientes entrenados con QLoRA: un adaptador lector de recibos (nota) y un adaptador de preguntas y respuestas fiscales contables en indonesio. El modelo convierte la foto de un recibo de un pequeno negocio (UMKM) en un JSON estricto con contrato `nota v2` y responde consultas sobre normativa fiscal indonesia citando documentos y articulos, rechazando responder cuando el contexto no contiene la informacion.
+El modelo se distribuye como dos adaptadores LoRA separados sobre la misma base: uno «reader» (visión + lenguaje, rango 8, 19,7M de parámetros entrenables, el 0,44%) y uno «tax» (solo texto, rango 16, 33,0M, el 0,74%). Ambos se entrenaron con QLoRA y supervisión pura, sin RL ni optimización de preferencias, en una única GPU A10G de 24 GB.
 
-La relevancia del lanzamiento es metodologica mas que de rendimiento bruto: el autor publica por primera vez un banco de evaluacion propio (NotaBench, con metrica Kolektif Grade) y un conjunto de evaluacion fiscal (Kolektif-Tax-Eval v0, 150 items con 20 fuera de corpus), acompanados de bandas de semillas, controles de aumento de datos y una medicion de que la fusion de ambos adaptadores en un unico checkpoint degrada las citas fiscales unos 11 puntos. Es un ejemplo poco comun de ficha que documenta varianza de entrenamiento y limites de confianza en lugar de presentar un unico numero.
-
-El modelo tiene ventana de contexto no disponible en la informacion proporcionada, soporta indonesio e ingles, y se distribuye exclusivamente como adaptadores PEFT (pesos safetensors) sobre los pesos base sin modificar; el repositorio ocupa 0,2 GB.
+Su relevancia radica en la métrica que propone el autor: Kolektif Grade en NotaBench, que no mide similitud de texto sino si la cuenta cuadra. Según la model card, pasa de 34,0% en validación / 15,5% en test con la base a 68,0% / 52,0% con el adaptador reader, y la citación correcta en Kolektif-Tax-Eval sube del 26,9% al 53,8% manteniendo un 95,0% de rechazo en preguntas sin base documental.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje) base Qwen3-VL-4B-Instruct con dos adaptadores LoRA (PEFT) sobre el mismo modelo base |
-| Parametros totales | No disponible el detalle del modelo base; los adaptadores LoRA son de rango 8 (r=8) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Base entrenable en bfloat16; entrenamiento QLoRA (cuantizacion durante el ajuste). No se publican checkpoints cuantizados (GGUF, AWQ, GPTQ) |
-| Idiomas soportados | indonesio (id), ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA); los pesos base se descargan aparte de Qwen/Qwen3-VL-4B-Instruct |
+| Arquitectura | Transformer multimodal (imagen-texto) base Qwen3-VL-4B-Instruct; ajuste fino con PEFT/LoRA |
+| Parametros totales | ~4B en el modelo base; adaptadores: 19,7M (reader) y 33,0M (tax) entrenables |
+| Parametros activos | No aplica: no es MoE |
+| Longitud de contexto | 3.072 tokens en entrenamiento del reader; 640 tokens en entrenamiento del tax. Contexto máximo del base: no disponible en la información proporcionada |
+| Tipos de cuantizacion | Base en 4 bits durante el entrenamiento (QLoRA, cómputo bf16); cuantizaciones de inferencia publicadas: no disponible |
+| Idiomas soportados | Indonesio (id) e inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA); repo de 0,2 GB |
 
 ## Arquitectura y entrenamiento
+El punto de partida es Qwen3-VL-4B-Instruct, un modelo vision-language transformer causal. Kolektif no altera la arquitectura: entrena dos adaptadores LoRA independientes con QLoRA (base cuantizada a 4 bits, cómputo en bf16, gradient checkpointing, AdamW-8bit, weight decay 0,001, schedule lineal, semilla 3407). El reader adapta capas de visión y lenguaje (rango 8, alpha 8, dropout 0,0, LR 2e-4 con 10 pasos de warmup, batch efectivo 8, 600 pasos, 52 minutos en una g5.xlarge spot, pérdida final 0,062). El tax adapta solo capas de lenguaje (rango 16, alpha 16, LR 2e-4 con 20 pasos de warmup, batch efectivo 16, 690 pasos, 817 s en una A10G, pérdida final 0,82).
 
-Los pesos base son Qwen3-VL-4B-Instruct, un modelo vision-lenguaje de 4.000 millones de parametros que procesa imagen y texto de entrada (pipeline `image-text-to-text`). Sobre el se aplican dos LoRA distintas: `reader-adapter` (r=8, 2 epocas, lr 2e-4, batch 2 con acumulacion de gradiente de 4, 600 pasos, semilla 3407), entrenada en una A10G de 24 GB durante unos 52 minutos sobre 2.400 filas formadas por 800 recibos de entrenamiento de CORD-v2 mas 1.600 degradaciones sinteticas (angulacion, desenfoque, brillo, contraste, recorte y compresion JPEG). Las etiquetas objetivo son borradores `nota v2` cuya banderas de confianza se calculan con un motor de reglas, no se aprenden.
-
-`tax-adapter` es solo texto y se entreno con QLoRA sobre 5.513 filas (5.197 pares de pregunta-respuesta anclados a normativa mas 316 filas de rechazo), 2 epocas, 690 pasos, 817 segundos, perdida final 0.82. Las filas de rechazo se filtraron dos veces: el tema debe estar ausente del corpus y la similitud Jaccard de tokens debe ser menor o igual a 0.55 frente a cualquier pregunta de evaluacion. No se informa de un ajuste posterior con RLHF o DPO; tampoco de la composicion de token de preentrenamiento del modelo base, que es externo.
-
-La innovacion tecnica principal del trabajo es evaluativa: la metrica Kolektif Grade exige coincidencia exacta de la multiset de lineas de articulos (`desc`, `qty`, `unit_price`, `sub`), coincidencia exacta de total, descuento, impuesto y servicio, y coincidencia exacta de `paid`, `payment_method`, `merchant` y `date`, sin contar como valida una respuesta que no sea parseable. Ademas, el autor mide sistematicamente la varianza entre semillas y el efecto de fusionar ambas LoRA en un unico checkpoint bfloat16, con el hallazgo de que la fusion conserva al lector dentro del ruido (52,0 por ciento frente a 50,5) pero cuesta unos 11 puntos de acierto documental en la tarea fiscal (53,8 por ciento frente a 43,1).
+Los datos del reader combinan 800 recibos de CORD-v2 (CC BY 4.0) reencodificados a JPEG con lado largo de 1024 px y calidad 82, más 1.600 degradaciones sintéticas de foto de móvil (inclinación, desenfoque, brillo, contraste, recorte, JPEG), hasta 2.400 filas; no hay recibos reales de comercios en el conjunto. Los datos del tax son 5.513 filas: 5.197 pares pregunta-respuesta fundamentados sobre 2.571 fragmentos de normativa indonesia más 316 filas de rechazo, con temas de rechazo filtrados por doble puerta (ausencia del corpus y Jaccard de tokens inferior a 0,55 frente a cualquier pregunta de evaluación). La grid de búsqueda del reader sobre rango y épocas es plana: siete brazos sintonizados ocupan 48,0–52,0% en test, y los adaptadores no se componen al fusionarlos (el reader mantiene 66,0/50,5, pero la citación fiscal cae al 43,1%).
 
 ## Capacidades
-
-- Extraccion de texto estructurado desde imagen de recibo (nota) hacia un contrato JSON `nota v2` con campos `merchant`, `date`, `total`, `paid`, `payment_method` y lineas de articulos con descripcion, cantidad, precio unitario y subtotal.
-- Verificacion aritmetica y reconciliacion incluida en la propia metrica de evaluacion: en la particion de test el adaptador liberado logro total exacto en el 98,4 por ciento de los casos, articulos exactos en el 62,5 por ciento, F1 de linea 0,766, reconciliacion correcta en el 79,5 por ciento y tasa de respuesta del 100 por ciento.
-- Generacion de JSON estricto como salida (structured output), apta para alimentar bases de datos contables sin postprocesado pesado.
-- Preguntas y respuestas fiscales y contables en indonesio ancladas a documentos, con citas del tipo `[DOKUMEN, Pasal X]`.
-- Rechazo explicito cuando la respuesta no esta en el contexto recuperado: el adaptador fiscal v2 rechaza el 95,0 por ciento de los item fuera de corpus, frente al 50,0 por ciento de la version v1.
-- Protocolo de recuperacion aumentada verificado con BM25 top-3 sobre el corpus fiscal de evaluacion.
-- Capacidades generales heredadas del modelo base multimodal (Qwen3-VL-4B-Instruct): generacion de texto, razonamiento, codigo, matematicas y vision; no se documentan en la informacion proporcionada detalles sobre tool calling, comportamiento agente o modo de razonamiento extendido del base tras la adaptacion.
-- No se documentan capacidades de audio.
+- Extracción estructurada de recibos: de una foto a JSON con el contrato «nota v2» (merchant, date, total, paid, payment_method, discount, tax, service, items[desc, qty, uom, unit_price, sub], notes) con importes en rupias enteras.
+- Reconocimiento de unidades de medida impresas (uom) sin confundirlas con precios.
+- Arithmética propuesta y verificada por reglas externas: `contract.py` recalcula qty × unit_price, suma líneas y comprueba contra el total ± descuento/impuesto/servicio; un recibo que no cuadra se marca, nunca se corrige en silencio.
+- Respuesta fiscal fundamentada: se le muestra el top-3 de fragmentos recuperados con BM25 y debe responder solo con ellos, citando [DOKUMEN, Pasal X].
+- Abstención explícita: responde `TIDAK ADA DASAR` cuando el contexto no contiene la respuesta.
+- Soporte para dos tareas en un único despliegue mediante intercambio de adaptador (swap).
+- Capacidad visual general del base (Qwen3-VL) heredada, aunque no es el objetivo del ajuste.
+- No hay evidencia de entrenamiento en tool calling, uso de agentes ni razonamiento multi-paso; no disponible.
 
 ## Casos de uso
-
-- Digitalizacion de libros contables de pequenos negocios (UMKM): se sube una foto de recibo y el adaptador lector devuelve un JSON con lineas, total y forma de pago listo para insertar en un libro mayor. Apropiado porque el entrenamiento se hizo especificamente sobre recibos de CORD-v2 con degradaciones sinteticas de camara (desenfoque, sesgo, brillo, recorte, JPEG).
-- Conciliacion automatica de caja: con la reconciliacion correcta en el 79,5 por ciento de los recibos de test, el sistema puede marcar los recibos que no cuadran para revision humana en lugar de asentar ciegamente.
-- Auditoria y control de gastos: el campo `payment_method` exacto, el estado `paid` y la deteccion de totales incoherentes permiten alertar de recibos pagados sin importe o con suma de lineas distinta del total.
-- Asistente fiscal con citas normativas: un bot que responde consultas sobre normativa indonesia recuperando primero tres contextos con BM25 y generando la respuesta con cita `[DOKUMEN, Pasal X]`. Adecuado para entornos donde una respuesta sin respaldo normativo es peor que una negativa.
-- Primera linea de triaje para no cumplimiento: el adaptador v2 se niega a responder en el 95 por ciento de casos fuera del corpus, lo que lo hace util como filtro para evitar invenciones cuando la consulta no esta cubierta por la regulacion indexada.
-- Generacion de borradores contables asistidos: el borrador `nota v2` y sus banderas de confianza, calculadas por el motor de reglas y no por el modelo, pueden alimentar una interfaz que pida confirmacion humana en los campos marcados como dudosos.
-- Investigacion reproducible sobre evaluacion con bandas de semillas: el repositorio incluye scripts (`contract.py`, `grade.py`, `selftest_contract.py`, `predict_local.py`, `eval_local_domain.py`) y predicciones por particion, util como plantilla para disenar evaluaciones con varianza declarada en tareas de extraccion estructurada.
-- Servicio de un modelo base con dos cabezas de tarea: el hallazgo de que la fusion degrada la tarea fiscal recomienda despliegue con el base cargado una vez y dos adaptadores conmutados por tarea, lo que puede reutilizarse en arquitecturas de servidor PEFT multi-adaptador.
+- Digitalización de libros de caja de pequeños comercios: el comerciante fotografía el recibo y el adaptador reader devuelve un JSON con líneas y totales que el motor de reglas valida, lo que aporta una contabilidad mínima a negocios que hoy no tienen estados financieros.
+- Predeclaración fiscal asistida para UMKM: con el adaptador tax, el sistema recupera con BM25 tres fragmentos normativos y el modelo responde con la cita de documento y artículo o se niega, evitando respuestas fiscales inventadas.
+- Auditoría y conciliación de gastos: al exigir que el total reconcilie con las líneas (tolerancia según descuento, impuesto y servicio), las facturas mal leídas quedan marcadas en lugar de propagar errores a los cierres.
+- Integración en aplicaciones de gestión para pymes indonesias: el contrato JSON fijo y la salida en rupias enteras permiten encajar la salida directamente en un esquema de base de datos sin postprocesado frágil.
+- Atención al contribuyente con trazabilidad: en un chat de soporte, el rechazo del 95,0% en preguntas sin base documental evita alucinaciones en una materia donde la cita es obligatoria.
+- Despliegue en hardware modesto: con dos adaptadores pequeñas sobre una base de 4B cabe un servicio on-premise para cooperativas o cámaras de comercio con GPUs de 24 GB.
+- Evaluación comparativa de lectura de recibos: NotaBench y su métrica Kolektif Grade sirven como banco de pruebas para medir si un modelo cierra la cuenta, no solo si transcribe bien.
 
 ## Benchmarks y rendimiento
+| Benchmark | Metrica | Modelo base | Kolektif-4B v0 (adaptador) | Notas |
+|---|---|---|---|---|
+| NotaBench | Kolektif Grade validación | 34,0% | 68,0% | Reader |
+| NotaBench | Kolektif Grade test | 15,5% | 52,0% | Reader; banda de cuatro semillas 47,5–52,0 en split de 200 recibos |
+| NotaBench | Kolektif Grade test (checkpoint fusionado) | — | 66,0% validación / 50,5% test | Reader fusionado con tax |
+| Kolektif-Tax-Eval | Citación correcta de documento y artículo | 26,9% | 53,8% | Adaptador tax |
+| Kolektif-Tax-Eval | Rechazo en preguntas sin respuesta | — | 95,0% | Adaptador tax |
+| Kolektif-Tax-Eval | Citación correcta con adaptadores fusionados | — | 43,1% | Resultado negativo medido |
 
-NotaBench, tarea de lector de recibos (Kolektif Grade, si un elemento falla la nota es cero sobre todos los recibos):
-
-| Sistema | Validacion (n=100) | Test (n=200) |
-|---|---:|---:|
-| Qwen3-VL-4B-Instruct sin adaptador | 34,0 % | 15,5 % |
-| deepseek-v4.1-flash:free (mejor linea base alojada) | 34,0 % | 23,5 % |
-| Kolektif-4B reader (reader-adapter, r8-e2, semilla 3407) | 68,0 % | 52,0 % |
-
-Detalle de la particion de test del adaptador liberado: total exacto 98,4 por ciento; articulos exactos 62,5 por ciento; F1 de linea 0,766; reconciliado 79,5 por ciento; tasa de respuesta 100 por ciento. Banda de semillas con la misma configuracion (4 semillas, test n=200): 47,5, 50,0, 50,0 y 52,0, media 49,9 con desviacion estandar 1,84; el checkpoint liberado es una de esas extracciones. Repetir la prediccion con el mismo adaptador mueve la puntuacion 0,5 puntos (un recibo), frente a los 4,5 puntos de dispersion de entrenamiento. Rango de LoRA (8, 16, 32) y epocas (1, 2, 3) no fueron palancas: todas las configuraciones ajustadas quedan entre 48,0 y 52,0 en test. Control de aumento de datos: 800 recibos base repetidos tres veces (mismas 2.400 filas, mismos 600 pasos, sin degradacion sintetica) obtuvieron 46,5 por ciento en test frente a la media aumentada de 49,9, una diferencia de 3,4 puntos (1,8 desviaciones estandar) que el autor califica de sugestiva, no probada, por ser un unico control de semilla.
-
-Kolektif-Tax-Eval v0, 150 items (130 respondibles y 20 fuera de corpus), contextos BM25 top-3, decodificacion greedy:
-
-| Sistema | Respondidos | Documento y pasal correctos | Numero inventado | Fuera de corpus rechazado |
-|---|---:|---:|---:|---:|
-| Qwen3-VL-4B-Instruct sin adaptador | 56,2 % | 26,9 % | 0/73 | 95,0 % |
-| tax LoRA v1 (5.217 filas, 0,4 % de rechazo) | 98,5 % | 60,8 % | 3/128 | 50,0 % |
-| tax LoRA v2 (tax-adapter, 5.513 filas, 5,7 % de rechazo) | 96,9 % | 53,8 % | 4/126 | 95,0 % |
-| deepseek-v4.1-flash:free (alojado) | 77,7 % | 26,9 % | 1/101 | 100 % |
-
-El autor advierte que v2 intercambia puntos de cita por rechazo, ambos movimientos dentro de un intervalo de confianza de mas-minus 8 puntos porcentuales, y que la afirmacion defendible es que v2 rechaza, no que v2 supere a v1 en citas.
-
-Checkpoint fusionado (ambas LoRA fusionadas en un solo bfloat16, lector y luego fiscal, medicion del 28 de diciembre de 2026, mismo juez y mismas particiones):
-
-| Tarea | Base mas adaptador | Checkpoint fusionado |
-|---|---:|---:|
-| NotaBench validacion | 68,0 % | 66,0 % |
-| NotaBench test | 52,0 % | 50,5 % |
-| Tax respondidos | 96,9 % | 90,0 % |
-| Tax documento y pasal correctos | 53,8 % | 43,1 % |
-| Tax fuera de corpus rechazado | 95,0 % | 95,0 % |
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La grid rango × épocas del reader ocupa 48,0–52,0% en test; una época rinde unas tres décimas por debajo (en puntos porcentuales) y el rango no es palanca.
 
 ## Requisitos de hardware
-
-- El modelo base es de 4.000 millones de parametros; los adaptadores son de rango 8 y el repositorio completo ocupa 0,2 GB, de modo que el coste de memoria dominante es cargar el base Qwen3-VL-4B-Instruct en bfloat16. El autor entreno en una A10G de 24 GB con QLoRA a rango 8, batch 2 y acumulacion de gradiente de 4, lo que indica que 24 GB bastan para el ajuste.
-- Para inferencia en bfloat16, el base de 4B encaja con holgura en GPU de 16 GB y en consumer de gama alta como la RTX 4090 (24 GB); no se aportan cifras de VRAM medidas en la informacion proporcionada, por lo que deben considerarse estimaciones segun tamano.
-- No se publican checkpoints cuantizados (GGUF, AWQ, GPTQ), asi que llama.cpp u Ollama requeririan cuantizar el base por cuenta propia antes de aplicar el adaptador.
-- Opciones de despliegue: el ejemplo oficial usa `transformers` con `AutoModelForImageTextToText` y `peft.PeftModel` mediante `subfolder="reader-adapter"` o `subfolder="tax-adapter"`, con `torch_dtype=torch.bfloat16` y `device_map="auto"`. La documentacion no menciona vLLM, TGI ni llama.cpp.
-- Latencia y throughput: no disponibles. Solo se informan tiempos de entrenamiento (52 minutos para el lector y 817 segundos para la tarea fiscal).
-- La arquitectura de servido recomendada es un unico base con un adaptador por tarea, no un checkpoint fusionado, porque la fusion degrada las citas fiscales unos 11 puntos.
+- Entrenamiento: una A10G de 24 GB por adaptador (reader en g5.xlarge spot, 52 minutos; tax en 817 s); base cuantizada a 4 bits con bf16 y gradient checkpointing.
+- Inferencia: el peso base de 4B en bf16 exige aproximadamente 8–9 GB de VRAM más margen para activaciones y la imagen; en cuantización de 4 bits se puede estimar en torno a 3–4 GB, dato no confirmado en la información disponible. Los adaptadores ocupan 0,2 GB en total en el repo.
+- GPU de consumo: por tamaño, debe caber en tarjetas de 8 GB en cuantización de 4 bits y en tarjetas de 12–16 GB (RTX 3060 12 GB, RTX 4070, RTX 4080) en bf16 con margen; no hay cifras medidas publicadas.
+- GPU de servidor: A10G, L4, A100, H100 o equivalentes para despliegues con varias concurrencias; el autor solo documenta A10G.
+- Opciones de despliegue: la librería es PEFT, por lo que el patrón es cargar Qwen3-VL-4B-Instruct con `transformers` y montar el adaptador, intercambiándolo entre reader y tax. No se documentan soportes de vLLM, llama.cpp, Ollama ni TGI para estos adaptadores.
+- Latencia y throughput: no disponibles; el único dato de tiempo es el entrenamiento.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kolektif-4B v0 (kolektif) | Base de 4B mas dos LoRA r=8 | no disponible | 52,0 % NotaBench test; 96,9 % respondidos y 53,8 % citas correctas en Tax-Eval | apache-2.0 | Repo PEFT sobre Qwen3-VL-4B-Instruct, 0,2 GB |
-| Qwen3-VL-4B-Instruct sin adaptador | 4B | no disponible | 15,5 % NotaBench test; 56,2 % respondidos y 26,9 % citas correctas en Tax-Eval | apache-2.0 | Pesos base completos en Qwen |
-| deepseek-v4.1-flash:free | no disponible | no disponible | 23,5 % NotaBench test; 77,7 % respondidos, 26,9 % citas correctas, 100 % de rechazo fuera de corpus | no disponible | Sirvicio alojado |
-| tax LoRA v1 (kolektif) | Base de 4B mas LoRA | no disponible | 98,5 % respondidos, 60,8 % citas correctas, 50,0 % de rechazo fuera de corpus | apache-2.0 | Variante previa citada en la model card |
-
-No hay otros modelos comparables de extraccion de recibos o de fiscalidad indonesia en la informacion proporcionada; los tres sistemas de referencia son los publicados por el propio autor en sus bancos de evaluacion.
+| Modelo | Parametros | Contexto entrenado | NotaBench test | Tax citation | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Kolektif-4B v0 (kolektif) | ~4B (base) + 19,7M/33,0M adaptadores | 3.072 (reader) / 640 (tax) | 52,0% | 53,8% (rechazo 95,0%) | Apache-2.0 | Hugging Face, peft, 0,2 GB |
+| Qwen/Qwen3-VL-4B-Instruct | ~4B | Contexto del base: no disponible | 15,5% | 26,9% | Apache-2.0 | Hugging Face |
+| Kolektif-4B v0 fusionado (checkpoint merged) | ~4B | — | 50,5% | 43,1% | Apache-2.0 | Resultado medido, no publicado |
+| Otros VLM de 3–4B o lectores de recibos especializados | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Es una version de investigacion v0: los propios resultados deben leerse con la banda de semillas adjunta (media 49,9, desviacion 1,84 en test NotaBench), ya que una unica extraccion no representa el valor de la configuracion.
-- La extraccion de articulos es el punto debil: solo el 62,5 por ciento de exactitud en articulos frente al 98,4 por ciento en total; el campo de articulos falla con frecuencia en recibos degradados.
-- Riesgo de inventar numeros en la tarea fiscal: la evaluacion encontro 4 respuestas con numero inventado sobre 126 en tax LoRA v2; el adaptador reduce ese riesgo pero no lo elimina.
-- El adaptador fiscal depende de la recuperacion: se evalua con BM25 top-3 y responde solo desde contextos citados; sin ese protocolo de recuperacion la tasa de rechazo y de acierto documental no son extrapolables.
-- La fusion de los dos adaptadores en un solo checkpoint no se recomienda para la tarea fiscal, con perdida de unos 11 puntos en documento y pasal correctos.
-- El adaptador fiscal es solo texto y debe aplicarse al mismo modelo base multimodal; no se documenta comportamiento sobre otras bases.
-- Cobertura linguistica limitada a indonesio e ingles; no hay evaluacion en castellano ni en otras lenguas, y la terminologia fiscal esta anclada a normativa indonesia, por lo que no es transferible a otros sistemas impositivos.
-- Uso comercial: la licencia Apache 2.0 del repositorio permitiria uso comercial, pero el modelo base Qwen3-VL-4B-Instruct se distribuye por separado y sus propios terminos deben verificarse.
-- La evidencia del beneficio del aumento de datos sinteticos es sugestiva y no concluyente (un unico control de semilla).
-- No hay checkpoints cuantizados publicados, ni datos de latencia o throughput, ni documentacion de seguridad o filtrado de contenido.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que no existe validacion de terceros.
+- Los adaptadores no se componen: fusionarlos degrada la citación fiscal de 53,8% a 43,1%, de modo que hay que mantener dos adaptadores y hacer swap; un único despliegue no sirve ambas tareas simultáneamente.
+- El reader se entrenó solo con CORD-v2 y degradaciones sintéticas: no hay ni un recibo real de comercio en los datos, así que el dominio de prueba son recibos indonesios reales de pymes.
+- Los importes y las unidades son específicos de Indonesia (rupias enteras, unidades impresas locales); fuera de ese formato el contrato deja de ser válido.
+- La evaluación de NotaBench es pequeña: 100 recibos de validación y 200 de test, con una banda de cuatro semillas de 47,5–52,0 puntos, por lo que las diferencias de uno o dos puntos no son significativas.
+- El adaptador tax depende por completo de los tres fragmentos BM25 recuperados; si la recuperación falla, el modelo solo puede citar o negarse, y no se han reportado métricas de recuperación.
+- Riesgo de alucinación bajo en el adaptador tax gracias al 95,0% de rechazo, pero medido solo sobre 20 ítems sin respuesta del conjunto de evaluación.
+- El modelo solo propone la transacción: la corrección y la reconciliación dependen de `contract.py`; desplegarlo sin ese motor de reglas invalida la garantía de que la cuenta cuadra.
+- El autor no reporta métricas estándar ni evaluación de sesgos; el idioma soportado se declara como id y en, sin datos de rendimiento en inglés.
+- Licencia Apache-2.0, sin restricciones conocidas para uso comercial, pero el modelo base hereda los términos y los avisos de Qwen3-VL-4B-Instruct.
+- Repo muy reciente (creado el 27 de diciembre de 2026, 0 descargas y 0 likes): no hay evidencia de uso en producción ni de la comunidad.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/kolektif/kolektif-4b-v0
+- Organización Kolektif AI Labs: https://huggingface.co/kolektif
+- Listado de modelos del autor: https://huggingface.co/kolektif/models
+- Dataset NotaBench: https://huggingface.co/datasets/kolektif/notabench
+- Dataset Kolektif-Tax-Eval: https://huggingface.co/datasets/kolektif/kolektif-tax-eval
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Conjunto de evaluacion fiscal citado en la ficha (kolektif-tax-eval-v0): referenciado en la model card, sin URL directa en la informacion disponible
-- Corpus de recibos CORD-v2, usado en el entrenamiento del lector: referenciado en la model card, sin URL directa en la informacion disponible
-- Otros enlaces (paper, blog, repositorio de codigo, demo): no disponibles en la informacion proporcionada
+- Paper, blog y demo: no disponibles en la información proporcionada.

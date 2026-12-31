@@ -2,89 +2,95 @@
 
 ## Resumen
 
-TinyBrainBot-360M-A75M-v6-Chat-GGUF es una cuantización en formato GGUF del modelo base `nkthebass/tinybrainbot-360m-a75m-v6-chat`, publicada por el usuario Cloak121210 en Hugging Face. Se trata de un modelo conversacional en inglés de arquitectura Mixtral MoE (Mixture of Experts) con 24 expertos, 383,4 millones de parámetros totales y aproximadamente 75 millones de parámetros activos por token. El repositorio incluye dos builds cuantizados, `Q8_0` y `Q4_K_M`, junto con benchmarks de perplejidad, divergencia KL y coincidencia de tokens frente a la línea base F16.
+TinyBrainBot-360M-A75M-v6-Chat-GGUF es la version cuantizada a GGUF del modelo conversacional TinyBrainBot-360M-A75M-v6-Chat, desarrollado por el usuario Cloak121210 sobre el modelo base nkthebass/tinybrainbot-360m-a75m-v6-chat. Se trata de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con arquitectura de estilo Mixtral, 383,4 millones de parametros totales y aproximadamente 75 millones activos, pensado para generacion de texto conversacional en ingles.
 
-El modelo está pensado para ejecución local mediante llama.cpp u Ollama, con un tamaño de tensor de 389,19 MiB en Q8_0 y 226,73 MiB en Q4_K_M. Su relevancia radica en que demuestra el comportamiento de la cuantización en un MoE extremadamente pequeño: en 4 bits la divergencia KL respecto a F16 se multiplica por unas 8,4 veces y la coincidencia del top-1 cae del 94,90 % al 83,87 %, por lo que el autor recomienda Q8_0 como opción principal.
+El problema que resuelve es el de disponer de un modelo MoE muy pequeno, ejecutable en CPU o en GPUs de gama muy baja, con una ventana de contexto reducida pero suficiente para tareas de chat ligero. Su relevancia practica radica en que el autor publica, junto con los pesos GGUF, una comparativa de cuantizacion con mediciones objetivas de perplejidad y divergencia KL frente a la linea base F16, lo que permite elegir entre Q8_0 (389 MiB, calidad casi identica al original) y Q4_K_M (227 MiB, mas rapido pero con mayor deriva).
 
-La licencia es Apache 2.0 y el modelo está etiquetado como conversacional, en inglés y compatible con endpoints. No hay información publicada sobre la longitud de contexto nativa, la composición del dataset de entrenamiento ni el proceso de alineación.
+La licencia es Apache 2.0 y los pesos se distribuyen en formato GGUF, compatible con llama.cpp y Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixtral MoE (24 expertos), transformer con mezcla de expertos |
+| Arquitectura | Transformer Mixture-of-Experts (estilo Mixtral), 24 expertos |
 | Parametros totales | 383.429.376 (383,4 M) |
 | Parametros activos | ~75 M |
-| Longitud de contexto | No disponible (los benchmarks se evaluaron con n_ctx=512) |
-| Tipos de cuantizacion | Q8_0 y Q4_K_M (frente a línea base F16) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | No disponible en la informacion proporcionada (los benchmarks se evaluaron con n_ctx=512) |
+| Tipos de cuantizacion | Q8_0 y Q4_K_M (en el repositorio GGUF); referencia F16 del modelo base |
+| Idiomas soportados | Ingles (segun la model card y los metadatos del Hub; la ficha del Hub marca "no disponibles") |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
+| Formato de pesos | GGUF (dirigido a llama.cpp y Ollama); el modelo base en otro formato |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixtral MoE con 24 expertos y un enrutador que activa aproximadamente 75 millones de parámetros de los 383,4 millones totales en cada paso de inferencia. Esta proporción de activación (en torno al 20 % de los parámetros) permite un coste computacional por token mucho menor que el de un modelo denso del mismo tamaño, a cambio de una mayor huella de memoria en pesos.
+El modelo es un transformer de tipo Mixture-of-Experts con 24 expertos, siguiendo el patron de diseno de Mixtral, con 383,4 millones de parametros totales y aproximadamente 75 millones activos por token. El identificador del repositorio ("360M-A75M") refleja esa configuracion de parametros totales y activos.
 
-No se ha publicado información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicó RLHF, DPO u otra técnica de alineación. El repositorio se limita a documentar el proceso de cuantización y sus métricas: evaluación con `llama-perplexity` sobre 8 chunks (`n_ctx=512`, 4.096 tokens), midiendo perplejidad media, divergencia KL frente a F16, coincidencia top-1 y coincidencia greedy. La innovación técnica destacable de esta ficha es precisamente el análisis empírico del impacto de la cuantización en un MoE pequeño, que muestra una degradación desproporcionada en 4 bits.
+No se dispone de informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni sobre si el modelo base recibio etapas de RLHF, DPO o ajuste supervisado. Lo unico documentado en la ficha es la comparativa de cuantizacion realizada por el autor de la version GGUF con la herramienta `llama-perplexity` sobre 8 fragmentos (n_ctx=512, 4096 tokens), que se recoge en la seccion de benchmarks. Esta version GGUF no introduce cambios de arquitectura: es una conversion de pesos del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con soporte multi-turno mediante el modo `-cnv` de llama.cpp.
-- Razonamiento y generación de código: no hay benchmarks publicados que confirmen su rendimiento en estas tareas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales: no se documentan visión, audio ni modo de razonamiento extendido (etiquetas think no mencionadas).
-- Ajuste de muestreo recomendado por el autor: temperatura 0,4 (0,6 para prompts creativos largos), top-p 0,9, repeat penalty 1,15 con `repeat_last_n` de 256, y logit bias en llama.cpp (`--logit-bias 241-inf --logit-bias 255-inf`) para bloquear bytes iniciales de emoji.
+- Generacion de texto conversacional en ingles (pipeline `text-generation`, etiqueta `conversational`).
+- Uso en modo chat mediante llama.cpp (`llama-cli -cnv`) o Ollama.
+- Ajuste del muestreo mediante parametros recomendados por el autor (temperatura 0.4, top-p 0.9, repeat penalty 1.15).
+- Bloqueo de determinados bytes de emojis mediante `--logit-bias` en llama.cpp, indicado como recomendacion para evitar salida no deseada.
+- No consta soporte documentado de tool calling, function calling, agentes, vision, audio, razonamiento multi-paso (planificacion) ni un modo de pensamiento con etiquetas think.
+- Capacidad multilingue limitada al ingles segun la informacion disponible.
 
 ## Casos de uso
 
-- Chatbot local en equipos con poca memoria: con 226,73 MiB en Q4_K_M o 389,19 MiB en Q8_0, el modelo cabe en cualquier GPU consumer e incluso en CPU, lo que permite desplegar un asistente conversacional en inglés en portátiles sin GPU dedicada.
-- Prototipado de pipelines de generación de texto: sirve como banco de pruebas para validar integraciones con llama.cpp u Ollama antes de escalar a modelos mayores, gracias a su bajo coste de descarga (0,6 GB de repositorio) y arranque rápido.
-- Evaluación de técnicas de cuantización: el repositorio incluye métricas de perplejidad, KLD y coincidencia top-1 que lo convierten en un caso de estudio reproducible para investigar cómo afecta la cuantización a arquitecturas MoE con pocos parámetros activos.
-- Generación de texto en entornos con restricciones de privacidad: al ejecutarse íntegramente en local con llama.cpp, no requiere enviar datos a servicios externos, lo que encaja en escenarios de procesamiento de texto confidencial en inglés.
-- Educación y experimentación con arquitecturas MoE: su tamaño reducido (383 M totales, 75 M activos) permite inspeccionar el comportamiento de un enrutador de 24 expertos en hardware modesto.
-- Integración en aplicaciones de línea de comandos: el modo conversacional de `llama-cli -cnv` y la creación de un Modelfile para Ollama facilitan incrustar el modelo en scripts y herramientas de terminal para tareas de texto cortas en inglés.
+- Prototipado de chatbots locales en CPU: el modelo cabe en pocos cientos de MiB en Q8_0 o Q4_K_M, por lo que se puede lanzar en portatiles sin GPU para pruebas de integracion con llama.cpp u Ollama antes de pasar a un modelo mayor.
+- Aplicaciones de chat de baja latencia en dispositivos edge: al tener un contexto evaluado de 512 tokens y ~75M de parametros activos, es adecuado para respuestas cortas embebidas en Raspberry Pi o mini-PCs con RAM limitada.
+- Desarrollo y validacion de pipelines de cuantizacion: la comparativa detallada de PPL y KL-divergence para Q8_0 frente a Q4_K_M sirve como caso de estudio reproducible para evaluar el impacto de la cuantizacion en MoEs pequenos.
+- Estudio academico de modelos MoE minimos: el diseno de 24 expertos y ~75M activos permite analizar el comportamiento de ruteo y especializacion sin infraestructura de gran escala.
+- Generacion de texto de relleno o reformulacion de prompts cortos en herramientas offline, donde no se requiere precisión factual ni conocimiento extenso.
+- Base para fine-tuning ligero con LoRA en entornos con recursos reducidos, ya que el modelo base completo es manejable en una sola GPU de gama media.
 
 ## Benchmarks y rendimiento
 
-Evaluación con `llama-perplexity` sobre 8 chunks (`n_ctx=512`, 4.096 tokens) frente a la línea base F16:
+Los unicos datos disponibles provienen de la comparativa de cuantizacion del autor de esta version GGUF, medida con `llama-perplexity` sobre 8 fragmentos (n_ctx=512, 4096 tokens) frente a la linea base F16 del modelo original:
 
-| Cuantizacion | Tamano del tensor | BPW | Perplejidad media | KLD media | Coincidencia top-1 | Coincidencia greedy | Recomendacion |
+| Cuantizacion | Tamano tensores | BPW | PPL media | KLD media | Top-1 match | Greedy match | Recomendacion |
 |---|---:|---:|---:|---:|---:|---:|---|
 | F16 (base) | 731,79 MiB | 16,01 | 13,44 | 0,00000 | 100,00 % | 6/6 | Referencia |
-| Q8_0 | 389,19 MiB | 8,51 | 13,88 (+3,24 %) | 0,01923 | 94,90 % | 5/6 | Primera opción (mejor calidad/tamano) |
-| Q4_K_M | 226,73 MiB | 4,96 | 14,38 (+6,99 %) | 0,16079 | 83,87 % | 3/6 | Alternativa (menor tamano / mayor velocidad) |
+| Q8_0 | 389,19 MiB | 8,51 | 13,88 (+3,24 %) | 0,01923 | 94,90 % | 5/6 | Primera opcion (mejor calidad/tamano) |
+| Q4_K_M | 226,73 MiB | 4,96 | 14,38 (+6,99 %) | 0,16079 | 83,87 % | 3/6 | Alternativa (mas pequeno y rapido) |
 
-El autor señala que Q8_0 evita la divergencia KL aproximadamente 8,4 veces mayor y la deriva de token top-1 de en torno al 16 % observada en 4 bits sobre este MoE de 75 M de parámetros activos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 389 MiB de pesos en Q8_0 y 227 MiB en Q4_K_M, más la memoria de contexto y overhead de llama.cpp (del orden de unos cientos de MiB adicionales según la ventana configurada).
-- GPU recomendadas: cualquier GPU consumer moderna sirve; no se requieren A100 ni H100. El modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 o incluso en iGPU con memoria unificada.
-- Cabe en GPU consumer: sí, en prácticamente todas, y también en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli -m ... -cnv`) y Ollama (`ollama create tinybrainbot-q8 -f Modelfile.Q8_0`). No se documenta soporte para vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Tamanos de fichero: Q8_0 ocupa 389,19 MiB de tensores; Q4_K_M ocupa 226,73 MiB; la referencia F16 del modelo base ocupa 731,79 MiB. El repositorio completo suma aproximadamente 0,6 GB.
+- VRAM estimada para inferencia: el autor no publica cifras; por el tamano de tensores, el modelo se puede ejecutar con varios cientos de MiB de memoria disponible, tanto en GPU como en CPU.
+- GPU recomendadas: no disponibles datos especificos del autor; dado el tamano, cabe holgadamente en cualquier GPU consumer (RTX 3060 12 GB, RTX 4090 24 GB, entre otras) que soporte llama.cpp. La ejecucion en CPU es viable.
+- Opciones de despliegue: llama.cpp (`llama-cli -m ... -cnv`) y Ollama (`ollama create tinybrainbot-q8 -f Modelfile.Q8_0`). El repo indica compatibilidad con endpoints en los metadatos del Hub (`endpoints_compatible`).
+- Parametros de muestreo recomendados: temperatura 0.4 (0.6 para prompts creativos largos), top-p 0.9, repeat penalty 1.15 con repeat_last_n 256 y, en llama.cpp, `--logit-bias 241-inf --logit-bias 255-inf` para bloquear bytes de emojis.
+- Latencia y throughput: no publicados en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TinyBrainBot-360M-A75M-v6-Chat-GGUF | 383,4 M / ~75 M | No disponible | PPL 13,88 en Q8_0 (F16: 13,44) | Apache 2.0 | GGUF en Hugging Face |
-| Modelo base `nkthebass/tinybrainbot-360m-a75m-v6-chat` | 383,4 M / ~75 M | No disponible | PPL 13,44 en F16 | Apache 2.0 (según esta ficha) | Pesos originales en Hugging Face |
-| Alternativas de la misma categoría (MoE < 1 B) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+|---|---:|---:|---|---|---|
+| TinyBrainBot-360M-A75M-v6-Chat (GGUF, este repo) | 383,4 M | ~75 M | no disponible (evaluado a 512) | Apache 2.0 | GGUF (Q8_0, Q4_K_M) |
+| Modelo base | 383,4 M | ~75 M | no disponible | Apache 2.0 (segun metadatos del Hub) | no disponible |
+| Drishi_v0.9_50M (mismo autor) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Otros llama models pequenos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada.
+No se dispone de datos de rendimiento comparativos con modelos de la misma categoria distintos de los recogidos en la tabla de cuantizacion anterior.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al ser un modelo entrenado en inglés y de tamaño reducido, es esperable un sesgo hacia el inglés y una cobertura limitada de dominios.
-- Riesgo de alucinación: alto en modelos de este tamaño; el autor recomienda repeat penalty de 1,15 y `repeat_last_n` de 256 para evitar bucles de párrafo, lo que sugiere tendencia a la repetición sin ajuste.
-- Limitaciones de contexto o idioma: solo inglés; no se publica la longitud de contexto nativa y los benchmarks se hicieron con `n_ctx=512`.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base original antes de producción.
-- Caveats para producción: la cuantización Q4_K_M degrada notablemente la fidelidad respecto a F16 (KLD 0,16079 frente a 0,01923 en Q8_0); se recomienda Q8_0 si la calidad importa. El modelo está etiquetado como compatible con endpoints, pero no hay datos de latencia ni throughput. El repositorio es el primer trabajo del autor, sin historial de mantenimiento.
+- Sesgos conocidos: no documentados por el autor; con 383 M de parametros totales el modelo no tiene cobertura fiable de conocimiento factual.
+- Riesgo de alucinacion: al no haber benchmarks publicados, no se puede medir; en modelos de este tamano es esperable alta tasa de contenido inventado fuera de patrones conversacionales basicos.
+- Limitacion de contexto: no se documenta ventana de contexto oficial; las pruebas del autor se hicieron con n_ctx=512, por lo que no se recomienda su uso en tareas de contexto largo.
+- Idioma: solo ingles segun la model card; el Hub marca idiomas como no disponibles.
+- Salida de emojis no controlada: el autor recomienda usar `--logit-bias` en llama.cpp para bloquear bytes concretos, lo que sugiere comportamiento inestable en esa direccion.
+- Riesgo de bucles en generacion: el autor recomienda repeat penalty 1.15 con repeat_last_n 256 "para evitar bucles de parrafo".
+- Licencia: Apache 2.0 permite uso comercial y modificaciones, siempre con atribucion y sin garantia.
+- Uso en produccion: los resultados de cuantizacion muestran que Q4_K_M presenta 0,16079 de KLD y un 16 % de desviacion en el token top-1 frente a F16; el autor desaconseja 4 bits para este MoE de 75 M activos frente a Q8_0.
+- Creado en diciembre de 2026, solo 283 descargas y 1 like en el momento de esta ficha; no se han publicado evaluaciones externas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Cloak121210/TinyBrainBot-360M-A75M-v6-Chat-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/Cloak121210/TinyBrainBot-360M-A75M-v6-Chat-GGUF
 - Modelo base: https://huggingface.co/nkthebass/tinybrainbot-360m-a75m-v6-chat
+- Otro modelo del mismo autor mencionado en la ficha: https://huggingface.co/Cloak121210/Drishi_v0.9_50M

@@ -5,7 +5,7 @@
   "author": "BioWatch",
   "url": "https://huggingface.co/BioWatch/ai-models",
   "created_at": "2026-12-30T01:11:33.000Z",
-  "updated_at": "2026-12-30T01:26:25.000Z",
+  "updated_at": "2026-12-30T08:47:21.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",

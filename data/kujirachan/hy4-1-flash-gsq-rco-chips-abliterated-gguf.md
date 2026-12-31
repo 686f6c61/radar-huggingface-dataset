@@ -2,96 +2,102 @@
 
 ## Resumen
 
-Hy4.1-flash GSQ-RCO CHiPS-Abliterated (GGUF) es una modificación independiente de los pesos de Tencent Hy4.1-flash publicada por Kujirachan sobre las compilaciones cuantizadas GSQ-RCO de ISTA-DASLab. El modelo base es un Mixture of Experts (MoE) de 63.360.615.936 parámetros que resuelve generación de texto multilingüe (inglés, japonés y chino) con soporte nativo de tool calling y descodificación especulativa opcional en el repositorio de origen.
+Hy4.1-flash-GSQ-RCO-CHiPS-Abliterated-GGUF es una cuantizacion en formato GGUF de un modelo de lenguaje conversacional de arquitectura MoE desarrollado originalmente por Tencent (familia Hy4.1-flash), publicada por el usuario Kujirachan el 28 de diciembre de 2026. El modelo parte de las builds GSQ-RCO de ISTA-DASLab y aplica una edicion CHiPS orientada a reducir rechazos (refusals), con los pesos ya modificados de forma permanente, por lo que no requiere adaptadores en tiempo de ejecucion.
 
-La edición CHiPS se aplica a 17 de las 1.379 tensiones del backbone para reducir el rechazo de peticiones (refusal); los pesos editados quedan integrados en los archivos, sin necesidad de adaptadores en tiempo de ejecución. Es relevante porque ofrece una variante de baja huella de memoria (desde 44,41 GB de backbone hasta 68,67 GB) para hardware modesto, aunque el archivo Engram compartido añade 126,72 GB.
-
-El repositorio ocupa 352,8 GB y distribuye builds GGUF en cuatro niveles (IQ2_XXS, IQ2_S, Q2_K_XL y Q3_K_S) destinados a llama.cpp. La licencia es la Tencent Hy License 1.0, con restricciones de uso comercial.
+El repositorio ofrece cuatro variantes de columna (backbone) cuantizadas entre 2,25 y 3,50 bits por peso (bpw) que oscilan entre 44,41 GB y 68,67 GB, y que deben combinarse con un fichero Engram compartido en BF16 de 126,72 GB cargado mediante la opcion `--ple` de llama.cpp. Admite texto en ingles, japones y chino, y cuenta con ficheros opcionales para entrada de imagen (proyector mmproj) y decodificacion especulativa (modelo draft DFly2.1). Su relevancia radica en que permite ejecutar un modelo MoE de gran tamano en hardware convencional con llama.cpp, sacrificando precision en los pesos para reducir el coste de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) sobre transformer, con módulo Engram (PLE) obligatorio; etiqueta `moe` en el Hub |
-| Parametros totales | 63.360.615.936 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (ejemplo de arranque con `-c 2048`) |
-| Tipos de cuantizacion | GGUF IQ2_XXS (2,25 bpw), IQ2_S (2,75 bpw), Q2_K_XL (3,00 bpw), Q3_K_S (3,50 bpw); Engram en BF16 |
-| Idiomas soportados | inglés, japonés y chino (en, ja, zh) |
-| Licencia | Tencent Hy License, Version 1.0 (`tencent-hy-license`, categoría `other`) |
-| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
+| Arquitectura | Transformer MoE (según etiquetas del autor); detalles internos no disponibles |
+| Parametros totales | No disponible (el recuento de parametros del Hub no esta verificado y no debe usarse para inferir tamano) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (el ejemplo de despliegue usa `-c 2048`) |
+| Tipos de cuantizacion | IQ2_XXS (2,25 bpw), IQ2_S (2,75 bpw), Q2_K_XL (3,00 bpw), Q3_K_S (3,50 bpw); componentes opcionales en Q8_0 y BF16 |
+| Idiomas soportados | Ingles (en), japones (ja), chino (zh) |
+| Licencia | tencent-hy-license (etiqueta `license: other`) |
+| Formato de pesos | GGUF (llama.cpp); Engram compartido en BF16 |
+| Tamano del repositorio | 357,3 GB |
+| Tamano por variante (solo backbone) | IQ2_XXS: 44,41 GB; IQ2_S: 54,10 GB; Q2_K_XL: 58,93 GB; Q3_K_S: 68,67 GB |
+| Tamano con Engram | IQ2_XXS: 171,13 GB; IQ2_S: 180,82 GB; Q2_K_XL: 185,65 GB; Q3_K_S: 195,39 GB (GB decimales) |
+| Componentes opcionales | mmproj vision: 0,78 GB (Q8_0) / 1,04 GB (BF16); draft DFly2.1: 0,91 GB (Q8_0) / 1,71 GB (BF16) |
+| Modelo base | ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un MoE de aproximadamente 63,4 mil millones de parámetros con expertos enrutados a los que llama.cpp puede aplicar offload a CPU (`--cpu-moe --moe-cache-mib 12288`). La inferencia requiere dos archivos: un backbone cuantizado y el archivo compartido `Hy4.1-flash-Engram-BF16.gguf` (126,72 GB) que se carga con la opción `--ple`. El repositorio de origen también ofrece proyectores de visión y borradores DFly opcionales, aunque esta release solo cubre los backbones de texto y el Engram.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo original Hy4.1-flash (numero de capas, dimension del modelo, numero de expertos ni volumen de tokens de entrenamiento). Las etiquetas del repositorio indican que se trata de un modelo MoE (Mezcla de Expertos) con generacion de texto conversacional, y el ejemplo oficial de llama.cpp emplea `--cpu-moe --moe-cache-mib 12288`, lo que confirma la descarga de expertos enrutados a CPU. El modelo incorpora un mecanismo adicional denominado Engram, cargado como fichero separado mediante la bandera `--ple`.
 
-El repositorio no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. En cuanto a la modificación: se aplicó el delta CHiPS a los pesos BF16 originales de Tencent y, para los objetivos cuantizados, se recodificaron una sola vez con llama.cpp empleando la importance matrix de bartowski para Hy4.1-flash. Solo se re-encodearon las 17 tensiones objetivo, conservando su tipo de datos RCO y longitud en bytes; las 1.362 restantes (incluidos todos los pesos de expertos enrutados), los metadatos GGUF y el Engram compartido son idénticos byte a byte a la fuente fijada. La retención de edición declarada es de 99,61 % en mínimo y 99,91 % en mediana para los tres primeros builds, y 99,58 % / 99,97 % para Q3_K_S, medida como la fracción de cambio que sobrevive en la dirección original de edición frente a los pesos BF16 limpios.
+El proceso de creacion de esta variante parte de los pesos originales en BF16 de Tencent Hy4.1-flash, sobre los que se aplica el delta CHiPS (orientado a reducir rechazos) en 17 de los 1.379 tensores del backbone. Despues se cuantiza con llama.cpp usando la importance matrix de bartowski para Hy4.1-flash, reencodificando unicamente esos 17 tensores. Los otros 1.362 tensores (incluidos todos los pesos de expertos enrutados), los metadatos GGUF y el Engram compartido son identicos byte a byte a la fuente fijada de ISTA-DASLab. La retencion de la edicion reportada por el autor oscila entre el 99,58 % y el 99,61 % como minimo y entre el 99,91 % y el 99,97 % como mediana, segun la variante (mide la fuerza de la edicion, no la precision ni la tasa de rechazo).
 
 ## Capacidades
 
-- Generación de texto en inglés, japonés y chino; las pruebas del autor cubren aritmética en inglés (17 × 23) y en chino (12 + 19) y una pregunta en japonés sobre la capital de Japón.
-- Razonamiento aritmético básico en modo sin razonamiento explícito: las comprobaciones se ejecutaron con `reasoning_effort` fijado a `no_think` en `chat_template_kwargs`.
-- Etiquetas think en la plantilla de chat, mediadas por `chat_template_kwargs` y `reasoning_effort`.
-- Tool calling y function calling: el base Hy4.1-flash los soporta, pero el autor indica explícitamente que no se han probado en estas builds.
-- Modo de visión: disponible en el repositorio de origen mediante proyectores opcionales, no incluido ni probado en esta release.
-- Descodificación especulativa: borradores DFly disponibles en el origen, no probados aquí.
-- La edición CHiPS busca reducir el rechazo de peticiones, pero no se han medido tasas de rechazo en estas cuantizaciones.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento con modo de control de esfuerzo: el autor menciona `reasoning_effort` configurable con `no_think` en `chat_template_kwargs` (etiquetas think internas del chat template).
+- Multilingue limitado a ingles, japones y chino.
+- Entrada de imagen opcional mediante el proyector mmproj (Q8_0 o BF16), activada con `--mmproj`.
+- Decodificacion especulativa opcional con el modelo draft DFly2.1 (`--spec-type draft-dfly`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y plantilla Jinja (`--jinja`).
+- Edicion CHiPS orientada a reducir rechazos, con pesos ya integrados (sin adaptador en tiempo de ejecucion).
+- No hay informacion disponible sobre tool calling, function calling ni capacidades de agente.
 
 ## Casos de uso
 
-- Atención al cliente multilingüe en inglés, japonés y chino: el modelo puede gestionar conversaciones en los tres idiomas soportados; las pruebas del autor confirman respuestas correctas en cada uno de ellos, aunque no se han validado contextos largos.
-- Generación de código en pipelines de CI/CD: al heredar el soporte de tool calling del base Hy4.1-flash, puede integrarse en flujos con function calling, siempre que se valide previamente el comportamiento de la variante editada.
-- Investigación sobre estrategias de reducción de rechazos: la variante CHiPS permite comparar tramas de rechazo y utilidad frente al cuantizado GSQ-RCO sin editar, conservando el 99,58 %-99,97 % de la fuerza de edición.
-- Despliegue en hardware económico con llama.cpp: el build IQ2_XXS ocupa 44,41 GB de backbone y 171,13 GB con Engram, y el ejemplo del autor usa offload de expertos enrutados a CPU (`--cpu-moe`), lo que permite ejecutarlo en máquinas con poca VRAM.
-- Experimentación en entornos de investigación con GPU consumer: las builds de menor bpw (2,25 y 2,75) facilitan pruebas reproductibles en una sola máquina mediante `llama-server` con `--jinja`.
-- Evaluación de cuantizaciones con importance matrix: al re-encodear solo 17 tensiones con la imatrix de bartowski, el repositorio sirve como caso de estudio de preservación de ediciones bajo cuantización y de verificación por SHA-256.
-- Prototipado de asistentes con razonamiento controlado: el soporte de `reasoning_effort=no_think` permite desactivar el razonamiento explícito para obtener respuestas directas en aplicaciones interactivas.
+- Despliegue local en estaciones de trabajo con un unico GPU o configuracion hibrida GPU/CPU: la variante IQ2_XXS (44,41 GB de backbone) permite cargar el modelo con llama.cpp usando `--cpu-moe` para volcar expertos a RAM, algo viable en maquinas con 128 GB de RAM y un GPU de gama alta.
+- Asistentes en japones y chino: el modelo declara soporte para ja y zh, por lo que encaja en herramientas de traduccion, redaccion y atencion en esos idiomas combinadas con ingles.
+- Pipelines de generacion de texto en servidor: `llama-server` con `--jinja` y `-np 1` permite exponer el modelo como API compatible con plantillas de chat, usando decodificacion especulativa (DFly2.1) para reducir latencia.
+- Procesamiento de documentos con imagen: con el proyector mmproj activado (`--mmproj mmproj-Hy4.1-flash-Q8_0.gguf`), se pueden pasar capturas, diagramas o paginas escaneadas junto con texto, aunque el autor solo verifico generacion de texto.
+- Investigacion sobre reduccion de rechazos: la variante resulta util para estudiar el efecto de la edicion CHiPS en modelos MoE cuantizados comparando con la fuente de ISTA-DASLab, que comparte 1.362 tensores identicos.
+- Evaluacion de cuantizacion extrema: la disponibilidad de cuatro niveles (2,25 a 3,50 bpw) con la misma edicion permite medir en produccion la relacion entre bits por peso y calidad en tareas de aritmetica y QA en en/zh/ja.
+- Prototipado conversacional en entornos con memoria limitada: combinar el backbone Q3_K_S (68,67 GB) con el Engram BF16 compartido reduce el fichero descargado frente a los pesos originales, manteniendo la edicion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El autor solo reporta tres comprobaciones cortas de carga y generación en una Colab A100 con el Engram BF16, decodificación greedy y `reasoning_effort` a `no_think`: aritmética 17 × 23 en inglés, 12 + 19 en chino y la capital de Japón en japonés. También advierte que las tasas de rechazo, la perplejidad y la longitud de razonamiento de la release anterior se midieron sobre una cuantización distinta y no se han reproducido en estas builds.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta comprobaciones de carga y generacion de texto en una A100 de Colab con decodificacion greedy: aritmetica en ingles (17 × 23), en chino (12 + 19) y una pregunta sobre la capital de Japon; estas pruebas no constituyen benchmarks de calidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el backbone más pequeño (IQ2_XXS) requiere 44,41 GB y el mayor (Q3_K_S) 68,67 GB; con el Engram BF16 obligatorio de 126,72 GB el total va de 171,13 GB a 195,39 GB en decimal.
-- GPU recomendadas: no hay datos específicos del autor; por tamaño, un despliegue completo requiere varias A100/H100 de 80 GB o un H200, y el ejemplo de arranque está pensado para offload parcial.
-- GPU consumer: no cabe de forma completa, pero permite ejecución híbrida offloadando los expertos enrutados a CPU con `--cpu-moe` y caché MoE (`--moe-cache-mib 12288`); no se especifican qué modelos consumer concretos lo soportan.
-- Opciones de despliegue: llama.cpp con soporte de Hy4.1-flash y `--ple` (commit 96585a55b40f7262bffabb0093e13ed3de24f4e7), usar `llama-server`; vLLM, Ollama y TGI no aparecen documentados para este repositorio.
-- Parámetros de inferencia del ejemplo: `-ngl 99`, `-fa on`, `--jinja`, `-c 2048`, `-np 1`, `--no-warmup`.
+- VRAM/RAM estimada: el modelo emplea dos ficheros. El backbone ocupa 44,41 GB (IQ2_XXS), 54,10 GB (IQ2_S), 58,93 GB (Q2_K_XL) o 68,67 GB (Q3_K_S); el Engram BF16 compartido ocupa 126,72 GB. El ejemplo del autor usa `--cpu-moe` con `--moe-cache-mib 12288`, es decir, descarga los expertos enrutados a CPU.
+- Con los datos del autor, la configuracion citada corresponde a una A100 en Colab (no se especifica capacidad de VRAM); no hay estimaciones oficiales de VRAM por GPU.
+- Los ficheros combinados con Engram (171,13 a 195,39 GB) superan la memoria de cualquier GPU de consumo individual: la ejecucion practica requiere volcado a RAM del sistema, con al menos ~180-200 GB de RAM para las variantes mayores.
+- GPUs recomendadas: no disponible en la informacion proporcionada; el ejemplo de llama.cpp usa `-ngl 99` (todas las capas en GPU), con A100 verificada por el autor.
+- Opciones de despliegue: llama.cpp (fijado al commit 96585a55b40f7262bffabb0093e13ed3de24f4e7 con soporte Hy4.1-flash y `--ple`), `llama-server`; modelos draft DFly2.1 para decodificacion especulativa. vLLM, Ollama y TGI no aparecen en la documentacion disponible.
 - Latencia y throughput: no disponible.
+- Requiere ademas compatibilidad con `reasoning_effort` en el chat template (ejemplo con `no_think`) y plantilla Jinja (`--jinja`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizaciones | Licencia | Notas |
-|---|---|---|---|---|---|
-| Kujirachan/Hy4.1-flash-GSQ-RCO-CHiPS-Abliterated-GGUF | 63,36 B (MoE) | no disponible | IQ2_XXS, IQ2_S, Q2_K_XL, Q3_K_S | Tencent Hy License 1.0 | Edición CHiPS en 17 tensiones; requiere Engram BF16 |
-| ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF | 63,36 B (MoE) | no disponible | builds GSQ-RCO de origen | Tencent Hy License 1.0 | Fuente sin editar; misma cuantización base |
-| Kujirachan/Hy4.1-flash-CHiPS-Abliterated-GGUF | 63,36 B (MoE) | no disponible | no disponible | Tencent Hy License 1.0 | Release anterior basada en AngelSlim; Engram distinto |
-| tencent/Hy4.1-flash | no disponible | no disponible | BF16 (original) | Tencent Hy License 1.0 | Modelo base original de Tencent |
+| Modelo | Parametros | Contexto | Cuantizacion | Idioma | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Kujirachan/Hy4.1-flash-GSQ-RCO-CHiPS-Abliterated-GGUF | No disponible (MoE; recuento no verificado) | No disponible | GGUF IQ2_XXS a Q3_K_S | en, ja, zh | tencent-hy-license | Hugging Face, llama.cpp |
+| ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF (fuente) | No disponible | No disponible | GGUF (RCO) | en, ja, zh | tencent-hy-license | Hugging Face |
+| Kujirachan/Hy4.1-flash-CHiPS-Abliterated-GGUF (anterior) | No disponible | No disponible | GGUF, basado en AngelSlim | en, ja, zh | tencent-hy-license | Hugging Face (usa otro Engram) |
+| tencent/Hy4.1-flash (original) | No disponible | No disponible | Pesos BF16 | en, ja, zh | tencent-hy-license | Hugging Face |
 
-No se indica en la información disponible qué modelo original (AngelSlim frente a GSQ-RCO) ofrece mejor perplejidad, tasa de rechazo o longitud de razonamiento, por lo que la comparativa cuantitativa entre builds no está disponible.
+No se dispone de datos de rendimiento para comparar con alternativas y no se dispone de informacion sobre modelos de la misma categoria fuera de la familia Hy4.1-flash.
 
 ## Limitaciones y advertencias
 
-- Restricciones de licencia: Tencent Hy License 1.0, categoría `other`; el autor remite a la sección 10 de la licencia, sin detallar aquí las cláusulas de uso comercial.
-- Modificación no oficial: Tencent e ISTA-DASLab no la hicieron ni la respaldan; se deslinda la responsabilidad en NOTICE y LICENSE.
-- Sesgos y seguridad: el autor advierte que el modelo puede responder a peticiones que el original rechazaría y que los resultados pueden ser dañinos, ofensivos o inexactos; se recomienda aplicar salvaguardas en despliegues de usuario final.
-- Riesgo de alucinación: no se han medido perplejidad ni benchmarks de precisión en estas builds.
-- Cobertura de pruebas muy limitada: solo tres pruebas cortas de carga y generación, con greedy decoding; no se han probado visión, descodificación especulativa, tool calling ni contextos largos.
-- Retención de edición: las cifras (99,58 %-99,97 %) miden la fuerza de la edición, no la precisión ni la tasa de rechazo.
-- Dependencia de dos archivos: sin el Engram BF16 de 126,72 GB el modelo no arranca; no es intercambiable con el Engram de la release AngelSlim.
-- Idiomas: solo inglés, japonés y chino; sin cobertura documentada de español.
-- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, sin validación de la comunidad.
+- El recuento de parametros del Hub no esta verificado y el autor advierte explicitamente que no debe usarse para inferir el tamano de los pesos ni la VRAM necesaria.
+- La edicion CHiPS reduce rechazos pero puede alterar el comportamiento del modelo; el autor solo verifico carga y generacion en tres pruebes cortas, no la tasa de rechazo ni la precision.
+- Los ficheros mmproj y draft DFly2.1 no contienen la edicion CHiPS: son copias sin modificar de ISTA-DASLab; la verificacion del autor cubre unicamente generacion de texto.
+- Soporte linguistico limitado a ingles, japones y chino; no hay declaracion sobre otros idiomas.
+- Licencia `tencent-hy-license` (etiqueta `other`): se deben revisar las condiciones para uso comercial antes de desplegar.
+- La cuantizacion extrema (2,25-3,50 bpw) degrada la precision; los valores de retencion de la edicion (~99,6 %) no miden calidad de salida.
+- El tamaño de los ficheros (171-195 GB con Engram) hace inviable la ejecucion en GPU de consumo individuales; es necesario planificar descarga a CPU y disponer de RAM abundante.
+- Es necesario un commit especifico de llama.cpp con soporte para Hy4.1-flash, `--ple` y el formato GGUF de estos tensores; otras herramientas pueden no funcionar.
+- Riesgo de alucinacion: no se publican evaluaciones; en modelos cuantizados con ediciones abliterated el riesgo puede aumentar.
+- El Engram BF16 debe ser el de ISTA-DASLab; la release anterior basada en AngelSlim usa un fichero Engram distinto e incompatible.
+- El ejemplo de despliegue limita el contexto a 2048 tokens; no hay informacion sobre la longitud efectiva de contexto del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Kujirachan/Hy4.1-flash-GSQ-RCO-CHiPS-Abliterated-GGUF
-- Repositorio de origen (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF
-- Modelo base de Tencent: https://huggingface.co/tencent/Hy4.1-flash
-- Release anterior CHiPS Abliterated: https://huggingface.co/Kujirachan/Hy4.1-flash-CHiPS-Abliterated-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Kujirachan/Hy4.1-flash-GSQ-RCO-CHiPS-Abliterated-GGUF
+- Modelo base (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF
+- Modelo original de Tencent: https://huggingface.co/tencent/Hy4.1-flash
+- Release anterior (CHiPS-Abliterated): https://huggingface.co/Kujirachan/Hy4.1-flash-CHiPS-Abliterated-GGUF
+- Pagina del metodo CHiPS: https://balaena01.github.io/chips-steering/
 - Commit de llama.cpp con soporte Hy4.1-flash y `--ple`: https://github.com/ggml-org/llama.cpp/commit/96585a55b40f7262bffabb0093e13ed3de24f4e7
 - Importance matrix de bartowski: https://huggingface.co/bartowski/Hy4.1-flash-GGUF/blob/4f4b40828727616c0a47fd9d5ae2ab2e5484c03b/Hy4.1-flash-imatrix.gguf
-- Documentación de CHiPS: https://balaena01.github.io/chips-steering/
-- Revisión fijada de la fuente: https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF/tree/e19a28a9bebfb9e64c188b22f7bb35fc303815a8
+- Notas de uso de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Hy4.1-flash-GSQ-RCO-GGUF#usage
+- Hashes SHA-256: SHA256SUMS.txt (en el propio repositorio)

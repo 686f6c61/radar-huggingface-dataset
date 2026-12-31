@@ -1,96 +1,91 @@
 # Nanthasit/sakthai-context-3b-tools-sft-v7
 
 ## Resumen
+Adaptador LoRA en inglés denominado `Nanthasit/sakthai-context-3b-tools-sft-v7`, entrenado mediante SFT (supervised fine-tuning) sobre `Qwen/Qwen2.5-3B-Instruct`. La especialización declarada es el tool-calling (llamada a herramientas) en el contexto del proyecto personal "SakThai Model Family". Fue publicado por el usuario Nanthasit y su dataset de entrenamiento es `Nanthasit/sakthai-cycle-suite-v1`.
 
-SakThai Context 3B Tools SFT v7 es un adaptador LoRA de tipo PEFT entrenado sobre el modelo base Qwen/Qwen2.5-3B-Instruct, desarrollado por el usuario Nanthasit dentro de la coleccion SakThai Model Family. Su proposito es especializar un modelo de 3.000 millones de parametros en tareas de tool calling y generacion de texto conversacional en ingles, partiendo del modelo instructivo de Qwen.
+El autor lo señala explícitamente en la model card como un entrenamiento **abortado y no apto para uso**: el proceso se detuvo en el paso 150 de 748 porque la release `v1.9.0` del dataset contenía aproximadamente un 30 % de etiquetas incorrectas en `tool_schema_variety`. El adaptador ha sido reemplazado por `Nanthasit/sakthai-context-3b-merged-v8.1` y no cuenta con evaluación en `sakthai-bench-v2` ni en BFCL.
 
-El repositorio contiene unicamente checkpoints de entrenamiento y adaptadores LoRA, no un modelo fusionado listo para produccion. Segun la propia model card, el entrenamiento no ha finalizado: el checkpoint mas reciente corresponde al paso 150 de 748 previstos, fue subido el 24 de diciembre de 2026 y ha sido reemplazado por una version posterior denominada SakThai 3B v8.1. El autor indica explicitamente que el modelo "no esta listo para usar".
-
-Su relevancia es limitada y de caracter experimental: sirve como registro del proceso de entrenamiento de la familia SakThai, pero no debe desplegarse en produccion. Ademas, el autor advierte de que los checkpoints publicados se entrenaron sobre una version defectuosa del dataset (v1.9.0), con etiquetas erroneas en aproximadamente el 30% de las filas de la tarea `tool_schema_variety`, lo que invalida la continuacion de este entrenamiento.
+Es relevante únicamente como registro documental de un fallo de proceso de datos (dataset defectuoso detectado a mitad de entrenamiento), no como artefacto desplegable. El repositorio conserva el adaptador del paso 150 (0,7 GB) junto con los archivos de tokenizador, mientras que se eliminaron los directorios de checkpoints redundantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-3B-Instruct) con adaptador LoRA (PEFT) |
-| Parametros totales | 3B en el modelo base; el adaptador LoRA tiene rango 16 (el numero exacto de parametros del adaptador no esta disponible) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-3B-Instruct) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Qwen Research License (licencia "other", solo uso no comercial) |
-| Formato de pesos | safetensors (`adapter_model.safetensors`), mas ficheros de configuracion y tokenizer; tambien hay ficheros `.pt`, `.pth` y `.bin` en checkpoints |
+| Arquitectura | LoRA (PEFT) sobre transformer Qwen/Qwen2.5-3B-Instruct |
+| Parametros totales | 3B segun el modelo base (parametros LoRA del adaptador: no disponible; rango 16, alpha 32) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (el adaptador puede combinarse con cuantizaciones del modelo base, no especificadas) |
+| Idiomas soportados | en (ingles). El tag `language` indica unicamente `en` |
+| Licencia | qwen-research (otra), solo uso no comercial |
+| Formato de pesos | safetensors (`adapter_model.safetensors`, `adapter_config.json`, archivos de tokenizador) |
 
 ## Arquitectura y entrenamiento
+Se trata de un adaptador LoRA (rank 16, alpha 32, dropout 0,05, 2 epochs planificados) aplicado sobre el modelo base `Qwen/Qwen2.5-3B-Instruct`. La librería declarada es `peft` y los pesos se guardan en safetensors. No se detalla la arquitectura interna del modelo base en la información proporcionada (contexto, atención, etc. no disponibles).
 
-El modelo es un adaptador LoRA sobre Qwen/Qwen2.5-3B-Instruct. La configuracion del adaptador es rango 16, alpha 32 y dropout 0.05, con 2 epochs planificados y un total de 748 pasos previstos. El entrenamiento se realiza mediante supervisado (SFT) y se carga con `PeftModel.from_pretrained` sobre el modelo base.
-
-El dataset utilizado es Nanthasit/sakthai-cycle-suite-v1. Segun la model card, los checkpoints publicados se generaron con la version v1.9.0 (revision `87b994539f9a68e0aad54ff171d53e80a7c98aa0`), que contiene etiquetas incorrectas en 177 de 600 filas de entrenamiento y 16 de 60 filas de validacion de la tarea `tool_schema_variety` (aproximadamente el 30%). Las versiones v1.9.1 y v1.9.2 corrigieron esos fallos, y la ultima version del dataset es v2.0.1. El autor advierte de que el notebook publicado de entrenamiento no coincide con los checkpoints subidos: el notebook usa RUN_NAME `sakthai-3b-v7-cycle-v191`, DATASET_VERSION v1.9.1 y otra ruta de salida, por lo que los checkpoints aqui presentes no provienen del notebook publicado.
-
-Datos de progreso del entrenamiento (no son puntuaciones de benchmarks):
-
-| Paso | Validation loss | Precision de token en validacion |
-|---|---:|---:|
-| 75 | 0,4155 | 90,0% |
-| 150 | 0,3528 | 91,7% |
+El entrenamiento se realizó con el dataset `Nanthasit/sakthai-cycle-suite-v1` en la versión `v1.9.0` (revisión `87b994539f9a68e0aad54ff171d53e80a7c98aa0`), que contenía etiquetas incorrectas en 177 de 600 filas de entrenamiento y 16 de 60 de validación en `tool_schema_variety` (aproximadamente el 30 %). El entrenamiento se detuvo en el paso 150 (2026-12-24). El autor indica que la run no debe continuarse y que se debe partir de nuevo desde el checkpoint limpio `Qwen/Qwen2.5-3B-Instruct` con un dataset corregido (v1.9.1, v1.9.2 o v2.0.1). La pérdida de validación registrada fue de 0,4155 (paso 75) y 0,3528 (paso 150), con precisión de tokens de 90,0 % y 91,7 % respectivamente. No se han publicado resultados de evaluación en BFCL ni en `sakthai-bench-v2`.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles.
-- Soporte de tool calling / function calling, segun las etiquetas y el dataset de entrenamiento (`tool-calling`).
-- Especializacion en seleccion y uso de esquemas de herramientas, aunque con el dataset v1.9.0 las etiquetas de `tool_schema_variety` contienen errores.
-- Razonamiento multi-paso y agentes: no hay evidencia de capacidades especificas declaradas mas alla del tool calling.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (vision, audio, modo de razonamiento): no disponibles.
+- Generación de texto en inglés (pipeline: text-generation).
+- Tool-calling / function-calling, objetivo principal del ajuste, según los tags (`tool-calling`) y el dataset empleado.
+- No se declaran capacidades multilingües (solo `en`).
+- No se declaran capacidades de visión, audio, agentes multi-paso ni modo de razonamiento.
+- No disponible: descripción detallada de capacidades en la model card; el documento está dominado por la advertencia de run abortado.
 
 ## Casos de uso
+Advertencia: dado que el autor marca el adaptador como abortado y no apto para producción, **no se recomienda ningún caso de uso real**. Se enumeran escenarios que, en caso de re-entrenar desde el modelo base con un dataset corregido, justificarían el enfoque:
 
-- Evaluacion experimental de adaptadores LoRA para tool calling: el adaptador se carga con `PeftModel.from_pretrained` sobre Qwen2.5-3B-Instruct para estudiar como evoluciona la perdida de validacion en los pasos 75 y 150.
-- Investigacion de curriculum de entrenamiento: el repositorio sirve para comparar el efecto de las versiones del dataset (v1.9.0 frente a v1.9.1, v1.9.2 y v2.0.1) sobre el ajuste del adaptador.
-- Reproduccion de experimentos de SFT en entornos con recursos limitados: un adaptador LoRA de rango 16 sobre un modelo de 3B cabe en GPU de consumo, lo que permite repetir el entrenamiento con el dataset corregido.
-- Analisis de calidad de datos: los errores documentados en `tool_schema_variety` (30% de filas mal etiquetadas) sirven como caso de estudio para disenar validaciones automaticas de esquemas en datasets de tool calling.
-- Pruebas de integracion de PEFT con Qwen2.5: permite verificar el flujo de carga de `adapter_model.safetensors` con `adapter_config.json` y el tokenizer asociado.
-- Base para entrenamientos corregidos: cualquier trabajo derivado deberia partir del dataset v2.0.1, usando este repositorio como referencia historica del proceso.
+- Investigación de la cadena de errores en datasets: inspeccionar el adaptador y comparar con versiones posteriores (`v1.9.1`, `v1.9.2`, `v2.0.1`) para entender el impacto de las etiquetas erróneas en el comportamiento de tool-calling.
+- Auditoría de reverting de datasets: usar las métricas de validación del paso 150 (loss 0,3528, precisión de tokens 91,7 %) como punto de referencia para detectar en qué momento la calidad de las etiquetas se degrada.
+- Reproducción de experimentos: replicar el entrenamiento con el notebook publicado (`SakThai_Context_3B_SFT_v7_kaggle.ipynb`, que apunta a `v1.9.1`), en lugar de reanudar este adaptador, para validar la corrección de las filas defectuosas.
+- Evaluación comparativa interna: servir como línea base negativa en el banco `sakthai-bench-v2` o BFCL si se desea cuantificar el daño de un dataset con un 30 % de etiquetas erróneas.
+- docencia/formación: ejemplo de gobernanza de datos y control de versiones de datasets en pipelines de fine-tuning.
+- No usar para atención al cliente, generación de código en producción ni integración en agentes reales: no existe evidencia de calidad ni evaluación publicada.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos numéricos son métricas de entrenamiento, no de evaluación:
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no existen resultados de `sakthai-bench-v2` ni de BFCL para v7, y que las cifras de la tabla de progreso (validation loss 0,3528 y precision de token en validacion 91,7% en el paso 150) provienen del entrenamiento y no son puntuaciones de benchmarks.
+| Paso | Pérdida de validación | Precisión de tokens de validación |
+|---|---:|---:|
+| 75 | 0,4155 | 90,0 % |
+| 150 | 0,3528 | 91,7 % |
+
+El autor indica explícitamente que no hay resultados de `sakthai-bench-v2` ni de BFCL para esta versión.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el modelo base Qwen2.5-3B-Instruct en fp16 requiere aproximadamente 6-7 GB de VRAM; el adaptador LoRA anade una cantidad marginal (rango 16). No hay datos oficiales de cuantizacion publicados para este adaptador.
-- GPU recomendadas: GPU de consumo como RTX 4090 o RTX 3090 (24 GB) son suficientes para el modelo base en fp16; tambien cabe en GPUs de 8-12 GB con cuantizacion del base, aunque no se documenta soporte de cuantizacion para este adaptador.
-- Cabe en consumer GPU: si, en GPUs con 8 GB o mas si se cuantiza el modelo base; en fp16 se recomienda 12 GB o mas.
-- Opciones de despliegue: carga mediante `PeftModel.from_pretrained` con la libreria `peft` sobre `Qwen/Qwen2.5-3B-Instruct`; para servidores se puede fusionar el adaptador y usar vLLM, llama.cpp, Ollama o TGI con el modelo fusionado, aunque no hay instrucciones oficiales para este flujo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible en la información proporcionada. Orientativamente, un modelo base de 3B en fp16 requiere en torno a 6 GB de VRAM para pesos, más overhead de KV cache; el adaptador LoRA añade un coste mínimo. Los datos exactos de cuantización no constan.
+- GPU recomendadas: no especificadas; el modelo base de 3B puede ejecutarse en GPUs consumer como RTX 4090, RTX 3090 o RTX 3060 con cuantización, según el modelo base.
+- Opciones de despliegue: no especificadas. Por la librería `peft`, el adaptador se carga con `PeftModel.from_pretrained` sobre `Qwen/Qwen2.5-3B-Instruct`. No se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| SakThai Context 3B Tools SFT v7 | 3B base + LoRA r=16 | No disponible | Qwen Research (no comercial) | Entrenamiento incompleto (150/748 pasos) |
-| Qwen2.5-3B-Instruct (modelo base) | 3B | No disponible en la ficha | Qwen Research (no comercial) | Disponible y estable |
-| SakThai 3B v8.1 | No disponible | No disponible | No disponible | Version posterior que reemplaza a v7 |
-| BFCL u otros comparables de tool calling | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Base / arquitectura | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nanthasit/sakthai-context-3b-tools-sft-v7 | LoRA sobre Qwen2.5-3B-Instruct | 3B (base) | No disponible | qwen-research (no comercial) | Abortado, no apto; en HF |
+| SakThai 3B v8.1 (`sakthai-context-3b-merged-v8.1`) | Modelo fusionado de la misma familia | 3B (base) | No disponible | No disponible | Sucesor recomendado por el autor |
+| Qwen/Qwen2.5-3B-Instruct | Transformer base | 3B | No disponible | Qwen Research License | Modelo base de referencia |
+
+No se dispone de datos de rendimiento comparables en la información proporcionada. La comparativa se limita a la relación base/adaptador/sucesor declarada por el autor.
 
 ## Limitaciones y advertencias
-
-- El modelo no esta listo para uso: el entrenamiento se detuvo en el paso 150 de 748 previstos y el autor indica que esta version ha sido reemplazada por SakThai 3B v8.1.
-- Los checkpoints se entrenaron con la version v1.9.0 del dataset, que tiene alrededor del 30% de etiquetas erroneas en `tool_schema_variety`; no conviene continuar este entrenamiento.
-- No coincidencia entre checkpoints y notebook: los registros de `training_args.bin` apuntan a `sakthai-3b-v7-cycle-v190`, mientras que el notebook publicado usa `sakthai-3b-v7-cycle-v191` y dataset v1.9.1, por lo que los checkpoints no son reproducibles a partir del notebook.
-- Licencia Qwen Research: uso exclusivamente no comercial. Cualquier uso comercial esta restringido.
-- Idiomas: solo ingles declarado; no hay soporte multilingue documentado.
-- Riesgo de alucinacion: no evaluado; no existen resultados de BFCL ni de `sakthai-bench-v2`.
-- Ficheros `.pt`, `.pth` y `.bin` en checkpoints son pickles de Python; solo deben abrirse si se confia en la fuente.
-- Sesgos conocidos: no disponibles.
-- El repositorio contiene unicamente adaptadores y checkpoints; no hay pesos fusionados ni pipeline de despliegue documentado.
+- **No apto para producción**: el autor lo marca como run abortado y pide no usarlo ni continuarlo.
+- Dataset defectuoso: la release `v1.9.0` contenía un 30 % de etiquetas incorrectas en `tool_schema_variety`, lo que invalida el adaptador para tool-calling.
+- Sin evaluación publicada en BFCL ni en `sakthai-bench-v2`.
+- Licencia Qwen Research License: uso no comercial únicamente; conviene revisar el enlace a la licencia del modelo base.
+- Idioma: solo inglés (`en`); no se declara soporte para castellano ni otros idiomas.
+- Contexto: no disponible en la información; no asumir ventanas largas sin verificar el modelo base.
+- Inconsistencia documental: los checkpoints archivados corresponden a `v1.9.0` mientras el notebook publicado apunta a `v1.9.1`, por lo que no está claro que este adaptador coincida con lo que reproduce el notebook.
+- Repositorio con checkpoints de optimizador eliminados; solo se conserva el adaptador del paso 150.
 
 ## Enlaces
-
 - Hugging Face del modelo: https://huggingface.co/Nanthasit/sakthai-context-3b-tools-sft-v7
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
-- Version posterior recomendada: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
-- Dataset: https://huggingface.co/datasets/Nanthasit/sakthai-cycle-suite-v1
-- Coleccion SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
+- Sucesor recomendado: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v8.1
+- Dataset: Nanthasit/sakthai-cycle-suite-v1 (revisiones mencionadas: v1.9.0 `87b994539f9a68e0aad54ff171d53e80a7c98aa0`, v1.9.1 `ec2c7f2b7a6d2c9ade726ad6296b5b228e3856a0`, v1.9.2 `27dd3a06f990f662fde22cf1a49a05485aa0ea02`, v2.0.1 `583194423fc164d4ed9d5579cc9ca9dd4dcdf858`)
+- Colección SakThai Model Family: https://huggingface.co/collections/Nanthasit/sakthai-model-family-6a64745450b12d421c1f9f02
 - Leaderboard SakThai: https://huggingface.co/spaces/Nanthasit/sakthai-leaderboard
+- Notebook de entrenamiento citado en la model card: `SakThai_Context_3B_SFT_v7_kaggle.ipynb` (sin URL directa en la información proporcionada)
+- Documento de historia del proyecto: `STORY.md` (sin URL directa en la información proporcionada)
+- Nota: la búsqueda web no devolvió enlaces relevantes sobre este modelo (el resultado obtenido corresponde a un torno Atlas TH54 y no guarda relación).

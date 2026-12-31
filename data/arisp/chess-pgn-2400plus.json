@@ -5,7 +5,7 @@
   "author": "Arisp",
   "url": "https://huggingface.co/Arisp/chess-pgn-2400plus",
   "created_at": "2026-10-25T13:20:14.000Z",
-  "updated_at": "2026-10-26T06:04:25.000Z",
+  "updated_at": "2026-12-30T21:33:47.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Arisp/chess-pgn-strong",
+  "renamed_at": "2026-12-31T02:32:39.161Z",
   "benchmarks": [],
   "sources": []
 }

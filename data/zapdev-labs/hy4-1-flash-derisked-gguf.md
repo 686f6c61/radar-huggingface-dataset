@@ -1,121 +1,93 @@
 # Zapdev-Labs/Hy4.1-flash-DERISKED-GGUF
 
 ## Resumen
+Hy4.1-flash-DERISKED-GGUF es la version cuantizada en formato GGUF para llama.cpp del checkpoint Hy4.1-flash-DERISKED de Blackfrost-Research, una variante del modelo Hy4.1-flash de la familia Hunyuan con arquitectura MoE, capacidades de razonamiento y vision (pipeline image-text-to-text). La publica Zapdev-Labs como "ladder" de cuantizaciones: cuatro variantes (ZD-Q4_K_XL, IQ4_XS, ZD-Q3_K_XL y ZD-IQ3_XXS) mas un proyector de vision F16 compartido.
 
-Hy4.1-flash-DERISKED-GGUF es una cuantización en formato GGUF (IQ4_XS con matriz de calibración imatrix) del modelo Blackfrost-Research/Hy4.1-flash-DERISKED, una variante "derisked" del modelo Hy4.1-flash de la familia Hunyuan. La publicación corre a cargo de Zapdev-Labs y está orientada a su ejecución en llama.cpp, incluyendo el proyector de visión en F16 para tareas image-text-to-text.
+El modelo tiene 218.938.353.741 parametros totales de pesos segun los metadatos del Hub, 42 capas, 512 expertos enrutados por capa MoE (16 seleccionados por token) y 4 tablas Engram. Su relevancia ahora radica en que permite ejecutar localmente, tambien en CPU, un modelo de razonamiento y vision de gran tamano sin GPU de datacenter, con un rango de ficheros de 105 GB (IQ3_XXS) a 129 GB (Q4_K_XL).
 
-El modelo cuenta con unos 218.938 millones de parámetros totales según los metadatos del Hub, con arquitectura MoE de 42 capas, 512 expertos enrutados por capa y 16 seleccionados por token, además de 4 tablas Engram. Los idiomas declarados son inglés y chino. La licencia es la Tencent HY License, por lo que no es una licencia open source convencional y su uso comercial requiere revisar los términos.
+La ficha se basa en los datos publicados en el repositorio y en la model card: no hay resultados de benchmarks estandar (MMLU, GSM8K, HumanEval) ni datos de parametros activos, contexto o composicion del entrenamiento.
 
-Su relevancia ahora radica en que permite desplegar localmente un modelo MoE multimodal de gran tamaño con visión y razonamiento en llama.cpp, con una cuantización que reduce el peso a 123,11 GB (114,66 GiB) frente al BF16 de referencia, manteniendo una perplejidad en WikiText-2 muy cercana (26,4039 frente a 26,6732).
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con tablas Engram (42 capas, 512 expertos enrutados por capa, 16 por token, 4 tablas Engram) |
-| Parametros totales | 218.938.353.741 (según metadatos Hub) |
+| Arquitectura | Transformer MoE (familia Hunyuan Hy4.1-flash) con 42 capas, 512 expertos enrutados por capa, 16 seleccionados por token, 4 tablas Engram y proyector de vision F16 |
+| Parametros totales | 218.938.353.741 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la ejempplo de uso arranca llama-server con -c 16384) |
-| Tipos de cuantizacion | IQ4_XS (texto, 4 shards) y F16 para el proyector de visión (mmproj) |
+| Longitud de contexto | no disponible (se verifico retrieval tipo aguja en un prompt de 8K tokens) |
+| Tipos de cuantizacion | GGUF: ZD-Q4_K_XL, IQ4_XS, ZD-Q3_K_XL, ZD-IQ3_XXS; proyector de vision en F16 |
 | Idiomas soportados | en, zh |
-| Licencia | tencent-hy-license (license: other) |
-| Formato de pesos | GGUF (llama.cpp) |
-| Pipeline | image-text-to-text |
-| Tamaño del repo | 124,1 GB |
-| Build de llama.cpp | a08d6ab (requiere soporte hy_v4_flash) |
-| Matriz imatrix | bartowski/Hy4.1-flash-GGUF (SHA-256 f25a6844…a13b77) |
-| Modelo base | Blackfrost-Research/Hy4.1-flash-DERISKED |
+| Licencia | tencent-hy-license (licencia "other" en el Hub) |
+| Formato de pesos | GGUF (llama.cpp), con proyector mmproj F16 y plantilla chat_template.jinja |
 
 ## Arquitectura y entrenamiento
+Se trata de un transformer de tipo Mixture of Experts: 42 capas con 512 expertos enrutados por capa y 16 activos por token, complementado con 4 tablas Engram. La model card menciona que el checkpoint base de Blackfrost-Research se denomina "Curvature-Weighted DWM", aunque no se detalla en que consiste esa modificacion. El repositorio incluye un proyector de vision F16 (971,9 MB, 441 tensores) que habilita el pipeline image-text-to-text.
 
-La model card describe una arquitectura MoE de 42 capas con 512 expertos enrutados por capa, de los cuales se activan 16 por token, complementada con 4 tablas Engram. El checkpoint base de Blackfrost Research se denomina "Curvature-Weighted DWM" y fue convertido a GGUF por Zapdev Labs con una build concreta de llama.cpp (a08d6ab). La cuantización emplea la matriz de calibración imatrix de bartowski para Hy4.1-flash, no una calibración propia sobre el modelo modificado.
-
-Durante la conversión se conservaron los 1.380 tensores de texto con sus nombres y formas originales, y se respetaron 777 asignaciones explícitas de precisión, incluyendo embeddings de entrada/salida en Q8_0, pesos Engram en Q4_0 y el mezclador de salida en F32. El mapa de precisión amplía el layout de bartowski con `output_hc_fn.weight`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La conversion a GGUF se realizo con llama.cpp en el commit a08d6ab y el checkpoint se verifico contra los hashes del Hub. La cuantizacion empleo la matriz de calibracion imatrix de bartowski para Hy4.1-flash, no una nueva calibracion sobre el modelo modificado (SHA-256: f25a6844b7439bf1d537f0d470b253311281ccae22ed9d707b9e782806a13b77). Se conservaron los 1.380 tensores de texto con sus nombres y formas, y las 777 asignaciones explicitas de precision (embeddings de entrada/salida en Q8_0, pesos Engram en Q4_0, mixer de salida en F32). El mapa de precision de IQ4_XS amplia el layout de bartowski con output_hc_fn.weight. No hay datos publicados sobre tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto y razonamiento, con modo de razonamiento configurable mediante `reasoning_effort` (`high` o `no_think` en `chat_template_kwargs`).
-- Capacidad de visión (image-text-to-text) mediante el proyector F16 `mmproj-Hy4.1-flash-DERISKED-f16.gguf` de 971,9 MB y 441 tensores; en las pruebas del autor leyó el texto "Zapdev Labs" de un banner e identificó un círculo rojo sobre fondo azul.
-- Soporte de tool calling / function calling a través del campo `tools` compatible con OpenAI; en las pruebas se ejecutó una llamada `get_stock_price` con el ticker `NVDA`.
-- Conversación multi-turno con recuperación de contexto: recordó "GLACIER-409" en una prueba de multi-turno y recuperó "ZEBRA-914" en un prompt de 8.298 tokens.
-- Generación de código: en las pruebas se generó una función `is_prime` en Python, verificada con una comprobación de patrón de sintaxis (no ejecución real).
-- Aritmética y matemáticas básicas: en la prueba en vivo se respondieron "391" (probablemente 17×23) y "105" (tiempo transcurrido).
-- Idiomas: inglés y chino según los metadatos.
+- Generacion de texto y razonamiento, con modo de razonamiento activable (la model card menciona etiquetas think y comprueba aritmetica con razonamiento activado y desactivado).
+- Generacion de codigo: se valido generacion de codigo Python para is_prime, aunque solo con comprobacion de patron sintactico, no de ejecucion.
+- Matematicas basicas: se verificaron respuestas como 391 y 105.
+- Tool calling / function calling: se probo una llamada a get_stock_price con el ticker NVDA.
+- Memoria multi-turno y recuperacion de informacion en contexto largo: recall de GLACIER-409 y retrieval de ZEBRA-914 en un prompt de 8K tokens.
+- Vision: lectura de texto en imagenes (OCR sobre un banner) y reconocimiento de formas y colores (circulo rojo sobre azul) mediante el proyector F16.
+- Multilingue limitado a ingles y chino.
+- Compatible con endpoints de llama.cpp y uso conversacional.
 
 ## Casos de uso
-
-- Asistente multimodal local para análisis de documentos e imágenes: combinando el modelo de texto IQ4_XS con el proyector F16 se pueden procesar capturas, diagramas y banners extrayendo texto OCR, útil en entornos con requisitos de privacidad donde no se pueden usar servicios en la nube.
-- Atención al cliente automatizada en inglés o chino: el soporte multi-turno y la memoria de contexto verificada (retener identificadores como "GLACIER-409") permiten gestionar conversaciones con estado sin salir del servidor local.
-- Razonamiento de recuperación de información en documentos extensos: la ventana de contexto arrancada en 16.384 tokens en llama-server y la prueba de "needle" en 8.298 tokens lo hacen adecuado para preguntas sobre manuales técnicos o contratos.
-- Generación de código asistida en pipelines de desarrollo: el soporte de tool calling con el campo `tools` compatible con OpenAI permite integrarlo en orquestaciones que invocan herramientas externas (APIs, bases de datos) desde el propio modelo.
-- Automatización de tareas con llamadas a funciones: útil para agentes que consultan precios de acciones, bases de datos internas u otras APIs representadas como herramientas en formato OpenAI.
-- Evaluación de cuantizaciones y despliegue en infraestructura propia: el paquete incluye el mapa de precisión, el layout IQ4_XS y las sumas SHA-256, lo que facilita auditar la reproducibilidad de la conversión y comparar calidad frente a BF16 en tareas internas.
-- Prototipado de asistentes de visión en llama.cpp: al ser una cuantización GGUF con servidor OpenAI-compatible, sirve para validar integraciones `llama-server`/`llama-mtmd-cli` en flujos experimentales antes de pasar a soluciones de mayor rendimiento.
+- Asistente de atencion al cliente multilingue (ingles/chino): el modelo gestiona conversaciones multi-turno con recall verificado y puede invocar herramientas para consultar datos como precios de acciones, evitando respuestas inventadas sobre informacion externa.
+- Automatizacion de documentos escaneados: con el proyector F16 puede leer texto en imagenes (OCR) y extraer datos estructurados para pipelines de procesamiento documental, sin enviar los ficheros a terceros.
+- Asistente de programacion local: genera codigo Python y puede integrarse con function calling en flujos de desarrollo, con la ventaja de ejecutarse en infraestructura propia mediante llama.cpp.
+- Analisis de imagenes con preguntas en lenguaje natural: el soporte image-text-to-text permite describir imagenes, identificar elementos visuales y responder preguntas sobre diagramas o capturas.
+- Procesamiento de prompts largos con recuperacion de informacion: se verifico retrieval en contexto de 8K tokens, adecuado para resumenes y consulta sobre documentos extensos.
+- Investigacion sobre el propio modelo: el repositorio incluye auditorias de tensores, mapas de precision, logs de perplejidad y resumenes de checks, utiles para estudiar el impacto de la cuantizacion en un MoE grande.
+- Ejecucion en CPU o servidores sin GPU: las pruebas se hicieron en una VM CPU-only (AMD Ryzen 9 9950X, 32 vCPUs, 64 GiB RAM), por lo que sirve para entornos con memoria abundante pero sin acelerador.
 
 ## Benchmarks y rendimiento
+Solo hay datos de perplejidad sobre una muestra de WikiText-2 raw test (primeros 8 bloques completos de 512 tokens, batch 4096, en una VM CPU "Beam"); no es un score completo del test set y la incertidumbre indicada es descriptiva, no un test de significancia.
 
-| Modelo / Medicion | Resultado | Cambio relativo |
-|---|---|---|
-| BF16 de referencia — WikiText-2 PPL | 26,6732 ± 2,60373 | línea base |
-| IQ4_XS — WikiText-2 PPL | 26,4039 ± 2,54469 | -1,01% |
+| Variante | Ficheros | Tamano (GB / GiB) | WikiText-2 PPL | vs BF16 | tok/s (CPU) | Checks |
+|---|---:|---:|---:|---:|---:|---:|
+| ZD-Q4_K_XL | 4 | 129.03 / 120.17 | 25.2379 ± 2.42736 | -5.38% | 2.90 | 10/10 |
+| IQ4_XS | 4 | 123.11 / 114.66 | 26.4039 ± 2.54469 | -1.01% | 2.59 | 10/10 |
+| ZD-Q3_K_XL | 3 | 108.95 / 101.47 | 25.8209 ± 2.49447 | -3.20% | 3.13 | 10/10 |
+| ZD-IQ3_XXS | 3 | 105.05 / 97.83 | 27.0416 ± 2.59000 | +1.38% | 3.37 | 10/10 |
+| BF16 (referencia, no incluida) | - | - | 26.6732 ± 2.60373 | - | - | - |
 
-Ambas ejecuciones usaron el primer lote de 8 fragmentos completos de 512 tokens del test de WikiText-2 raw, batch 4096, en una VM CPU Beam; la métrica de `llama-perplexity` puntúa solo la segunda mitad de cada fragmento y la diferencia es descriptiva, no un test de significancia.
-
-Comprobaciones en vivo del autor:
-- Aritmética y tiempo transcurrido: respuestas "391" y "105".
-- Código: generación de `is_prime` en Python aprobada por comprobación de patrón de sintaxis (no de ejecución).
-- Tool calling: `get_stock_price` con ticker `NVDA`.
-- Memoria multi-turno: "GLACIER-409".
-- Recuperación tipo needle: "ZEBRA-914" en un prompt de 8.298 tokens.
-- Visión: lectura de "Zapdev Labs" en el banner y detección de un círculo rojo sobre fondo azul.
-- Decodificación en CPU (AMD Ryzen 9 9950X, 32 vCPU, 64 GiB RAM, un slot de servidor): mediana de 2,59 tok/s en 8 peticiones. El autor advierte que son tiempos de humo, no estimaciones de rendimiento en GPU.
-
-No se han publicado resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
+Las diferencias de PPL son demasiado ruidosas para ordenar variantes cercanas, segun indica el propio autor. Los tok/s son medianas de generacion del servidor en la VM CPU-only descrita. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM para pesos: 123,11 GB (114,66 GiB) para los 4 shards IQ4_XS; el proyector de visión F16 añade 971,9 MB. Para un setup completamente residente el autor aconseja presupuestar más de 114,7 GiB solo en pesos, más la caché KV, buffers de cómputo, sistema operativo y visión opcional.
-- Despliegue en disco con mmap: es posible con menos RAM, pero puede ser mucho más lento.
-- GPU recomendadas: no se publican datos de rendimiento en GPU en la información disponible. Por el tamaño de pesos (~115 GiB), se necesitan configuraciones multi-GPU (por ejemplo, varios A100/H100) o servidores con memoria suficiente; no cabe en una RTX 4090 ni en consumer GPU convencionales.
-- Opciones de despliegue: llama.cpp (`llama-server` y `llama-mtmd-cli`) con soporte `hy_v4_flash` de la build `a08d6ab`. El proyecto no aporta configuración para vLLM, TGI ni Ollama en la información disponible.
-- Parámetros de ejemplo: `--jinja -np 1 -c 16384 --temp 0.9 --top-p 1.0 --top-k 0`; se puede pasar `chat_template_kwargs` con `reasoning_effort` (`high` o `no_think`).
-- Latencia y throughput: solo se reporta una mediana de 2,59 tok/s en CPU-only (Ryzen 9 9950X, 32 vCPU, 64 GiB RAM), que es un smoke test, no un dato de producción ni de GPU.
+- VRAM/RAM para pesos: de ~98 GiB (ZD-IQ3_XXS, 105,05 GB) a ~120 GiB (ZD-Q4_K_XL, 129,03 GB) por variante, mas memoria adicional para KV cache, buffers de computo, sistema operativo y vision. El proyector F16 anade ~972 MB.
+- GPU recomendadas: no disponibles en la documentacion. Por tamano, el despliegue en GPU requeriria nodos multi-GPU de gama alta; en una sola tarjeta consumer no cabe.
+- Cabe en GPU consumer: no; los ficheros superan los 100 GB de pesos. Con mmap en disco puede ejecutarse con menos RAM, pero sera mucho mas lento.
+- Despliegue: llama.cpp (libreria declarada), con soporte de endpoints compatibles; no se documenta vLLM, TGI ni Ollama.
+- Rendimiento estimado: ~2,6 a ~3,4 tok/s en generacion en una VM CPU-only con AMD Ryzen 9 9950X, 32 vCPUs, 64 GiB RAM y un solo slot de servidor; son timings de smoke test, no de GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño / cuantización | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4.1-flash-DERISKED-GGUF (Zapdev-Labs) | 218.938M parámetros totales, MoE 42 capas × 512 expertos, 16/token, 4 Engram; IQ4_XS 123,11 GB | no disponible | WikiText-2 PPL 26,4039 | Tencent HY License (other) | GGUF en Hugging Face, llama.cpp |
-| Blackfrost-Research/Hy4.1-flash-DERISKED | pesos no cuantizados del base | no disponible | referencia BF16 PPL 26,6732 | Tencent HY License | Hugging Face |
-| bartowski/Hy4.1-flash-GGUF | GGUF de Hy4.1-flash estándar con imatrix | no disponible | no disponible en la información consultada | Tencent HY License (probable, no confirmado) | Hugging Face |
+| Hy4.1-flash-DERISKED-GGUF (este) | 218.938.353.741 | no disponible | solo PPL WikiText-2 y checks smoke | tencent-hy-license | GGUF en Hugging Face |
+| Blackfrost-Research/Hy4.1-flash-DERISKED (base) | no disponible | no disponible | no disponible | no disponible en la informacion | checkpoint base en Hugging Face |
+| bartowski/Hy4.1-flash-GGUF | no disponible | no disponible | no disponible | no disponible (familia Hy4.1-flash) | GGUF en Hugging Face |
 
-No se identifican en la información disponible otras alternativas directas comparables de la misma categoría (MoE multimodal de ~200B con Engram); se omite comparación con modelos como DeepSeek o Qwen porque no hay datos en la ficha de origen.
+No disponible.
 
 ## Limitaciones y advertencias
-
-- Licencia restrictiva: la licencia es la Tencent HY License 1.0 ("license: other"). Revisar el archivo LICENSE antes de cualquier uso comercial; los términos no son open source.
-- Calibración heredada: la cuantización usa la matriz imatrix de bartowski/Hy4.1-flash-GGUF, no una calibración sobre el modelo DERISKED modificado. Esto puede afectar ligeramente la calidad en dominios no cubiertos por esa matriz.
-- Idiomas limitados: solo se declaran inglés y chino; no hay soporte declarado para castellano ni otros idiomas, con riesgo de baja calidad fuera de esos idiomas.
-- Riesgo de alucinación: como modelo de razonamiento con modo `high`, las respuestas pueden incluir cadenas de razonamiento extensas; la model card no aporta tasas de alucinación medidas.
-- Contexto: no se especifica la longitud máxima de contexto, aunque el ejemplo usa `-c 16384`; las pruebas de needle solo cubren 8.298 tokens.
-- Rendimiento en CPU: los 2,59 tok/s medidos en CPU indican inviabilidad práctica para producción en hardware sin GPU; se requiere infraestructura con memoria suficiente para >114,7 GiB.
-- Pruebas de humo, no benchmarks: la generación de `is_prime` solo pasó una comprobación de patrón de sintaxis y no se ejecutó; los datos de rendimiento no son comparables con benchmarks estándar (MMLU, HumanEval, GSM8K).
-- Requiere build específica de llama.cpp (`a08d6ab` o con soporte `hy_v4_flash`), lo que limita la portabilidad a versiones antiguas o forks.
-- Los metadatos de "parametros activos" no están disponibles, lo que dificulta estimar el coste real de cómputo por token.
-- Repo grande (124,1 GB): descarga costosa y verificación mediante SHA256SUMS necesaria antes de usar.
+- Sesgos conocidos: no documentados por el autor; las limitaciones de datos de entrenamiento son desconocidas.
+- Riesgo de alucinacion: no hay evaluaciones de veracidad; los checks citados son pruebas puntuales (smoke tests) de 10 preguntas por variante, no evaluaciones robustas.
+- Contexto e idioma: solo ingles y chino; la longitud maxima de contexto no esta publicada y la prueba de retrieval solo llego a 8K tokens.
+- Licencia: tencent-hy-license; requiere revisar los terminos antes de uso comercial. Las variantes "ZD" son adaptaciones de Zapdev-Labs, no releases oficiales de Unsloth ni del autor original.
+- Metodo de conversion: la cuantizacion uso la imatrix de bartowski sobre el modelo original, no sobre el checkpoint DERISKED, por lo que la calibracion no es especifica del modelo modificado.
+- Rendimiento: las cifras de tok/s son de CPU-only y no predicen el rendimiento en GPU; la PPL de WikiText-2 es una muestra parcial y con alta incertidumbre.
+- Memoria: cada variante exige mas de 100 GB de peso; con mmap puede haber ralentizaciones severas. La card advierte de sumar memoria para KV cache, buffers y vision.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Zapdev-Labs/Hy4.1-flash-DERISKED-GGUF
+- Repositorio GGUF: https://huggingface.co/Zapdev-Labs/Hy4.1-flash-DERISKED-GGUF
 - Modelo base: https://huggingface.co/Blackfrost-Research/Hy4.1-flash-DERISKED
-- Matriz imatrix de bartowski: https://huggingface.co/bartowski/Hy4.1-flash-GGUF/blob/4f4b40828727616c0a47fd9d5ae2ab2e5484c03b/Hy4.1-flash-imatrix.gguf
-- Layouts de bartowski: https://huggingface.co/bartowski/Hy4.1-flash-GGUF/tree/main/layouts
-- llama.cpp (build a08d6ab): https://github.com/ggml-org/llama.cpp/tree/a08d6ab729313aececdd998b2c803edce9600b87
-- Dataset WikiText-2 raw: https://huggingface.co/datasets/ggml-org/ci/blob/main/wikitext-2-raw-v1.zip
-- Licencia (dentro del repo): https://huggingface.co/Zapdev-Labs/Hy4.1-flash-DERISKED-GGUF/blob/main/LICENSE
-- Evidencias de benchmarks: https://huggingface.co/Zapdev-Labs/Hy4.1-flash-DERISKED-GGUF/blob/main/evidence/gguf_ladder_verified_summary.json
-- Registro de respuestas y tiempos: https://huggingface.co/Zapdev-Labs/Hy4.1-flash-DERISKED-GGUF/blob/main/evidence/smoke.json
-- Auditoría de tensores: https://huggingface.co/Zapdev-Labs/Hy4.1-flash-DERISKED-GGUF/blob/main/evidence/tensor_audit.json
-- Mapa de precisión IQ4_XS: https://huggingface.co/Zapdev-Labs/Hy4.1-flash-DERISKED-GGUF/blob/main/evidence/layout_IQ4_XS.txt
-- Sumas de verificación: https://huggingface.co/Zapdev-Labs/Hy4.1-flash-DERISKED-GGUF/blob/main/SHA256SUMS
-- Plantilla de chat: https://huggingface.co/Zapdev-Labs/Hy4.1-flash-DERISKED-GGUF/blob/main/chat_template.jinja
+- Commit de llama.cpp usado: https://github.com/ggml-org/llama.cpp/tree/a08d6ab729313aececdd998b2c803edce9600b87
+- Imatrix de calibracion (bartowski): https://huggingface.co/bartowski/Hy4.1-flash-GGUF/blob/4f4b40828727616c0a47fd9d5ae2ab2e5484c03b/Hy4.1-flash-imatrix.gguf
+- Layouts de cuantizacion de bartowski: https://huggingface.co/bartowski/Hy4.1-flash-GGUF/tree/main/layouts
+- Evidencias y auditorias: https://huggingface.co/Zapdev-Labs/Hy4.1-flash-DERISKED-GGUF/tree/main/evidence
+- Dataset de perplejidad (WikiText-2 raw): https://huggingface.co/datasets/ggml-org/ci/blob/main/wikitext-2-raw-v1.zip

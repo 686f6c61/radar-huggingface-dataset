@@ -2,81 +2,86 @@
 
 ## Resumen
 
-`Blip/krea2-midcentury-tech-posters` es un LoRA de estilo para el modelo de generacion de imagenes Krea-2-Raw, orientado a producir ilustraciones con la estetica de los carteles tecnicos de serigrafia del movimiento mid-century modern de los anos 60. El autor, identificado como Blip, lo publica en formato compatible con ComfyUI y con un pipeline `text-to-image`.
+krea2-midcentury-tech-posters es un adaptador LoRA de estilo para el modelo de generacion de imagenes Krea-2-Raw, publicado por el usuario Blip (BlipForge) en Hugging Face. Su funcion es transferir a las imagenes generadas una estetica muy concreta: carteles tecnicos de serigrafia de mediados del siglo XX, con influencia de la documentacion grafica de la NASA y de la escuela Bauhaus, aplicada a maquinas, arquitectura, vehiculos y equipamiento cientifico.
 
-El LoRA no es un modelo de lenguaje ni un modelo fundacional autonomo: es un adaptador de bajo rango (0.9 GB de pesos) que se carga sobre Krea-2-Raw y modifica su comportamiento para generar maquinas, arquitectura, vehiculos y equipamiento cientifico con aspecto de diagrama retro estilo NASA/Bauhaus, con capas de tinta plana y geometria limpia.
+El adaptador no requiere palabra de activacion artificial: se invoca con una frase descriptiva ("1960s mid-century modern technical screenprint poster,") seguida del sujeto y de una coletilla de control de estilo. El repositorio ocupa 0,9 GB e incluye pesos en formato safetensors junto con un flujo de trabajo de ComfyUI en JSON.
 
-Su relevancia es acotada pero practica: permite obtener un estilo grafico muy concreto y consistente sin necesidad de un prompt de disparo artificial, lo que simplifica su integracion en flujos de generacion por lotes en ComfyUI.
+Su relevancia es acotada pero clara: es un ejemplo de especializacion estilistica de bajo rango sobre un modelo base reciente, con licencia comunitaria que restringe el uso comercial a entidades por debajo de un millon de dolares de facturacion anual. No aporta capacidades nuevas al modelo base, solo sesga la distribucion de salida hacia un lenguaje visual retro-tecnico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre Krea-2-Raw; arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (pesos del adaptador: 0.9 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de difusion text-to-image) |
-| Tipos de cuantizacion | No disponible; el autor indica compatibilidad con checkpoints INT8 de Krea 2 usando un loader de bypass |
-| Idiomas soportados | No disponible (los prompts del ejemplo estan en ingles) |
-| Licencia | No disponible |
-| Formato de pesos | Pesos de LoRA para ComfyUI (formato exacto no disponible); incluye workflow JSON `workflow_krea2_midcentury_tech_posters.json` |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre Krea-2-Raw, modelo de difusion text-to-image |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo text-to-image; no se especifica longitud de prompt maxima) |
+| Tipos de cuantizacion | no disponible para el LoRA; la model card menciona checkpoints INT8 del modelo base Krea 2 |
+| Idiomas soportados | no disponible (los prompts de ejemplo estan en ingles) |
+| Licencia | krea-2-community-license |
+| Formato de pesos | safetensors (adaptador LoRA); flujo de trabajo en JSON para ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA de estilo entrenado sobre el modelo base Krea-2-Raw. La model card no detalla la arquitectura del modelo subyacente, el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de ajuste como DPO o RLHF. El adaptador se distribuye con un workflow de nodos nativos de ComfyUI y el autor indica que no genera claves `.scalar` ni avisos de claves no cargadas.
+Se trata de un adaptador LoRA, es decir, un conjunto de pesos de bajo rango entrenados sobre los pesos congelados de Krea-2-Raw. La model card indica explicitamente que los pesos originales del modelo base no estan incluidos en el repositorio y que el adaptador fue entrenado por BlipForge. No se documenta el rango del adaptador, el numero de pasos de entrenamiento, el tamano del dataset de imagenes utilizado, la composicion de ese dataset ni si hubo tecnicas de regularizacion o ajuste de hiperparametros mas alla de la fuerza recomendada de 1.0.
 
-El parametro de configuracion recomendado es una fuerza (`strength`) de 1.0, un tamaño de 832x1216 en orientacion vertical, 52 pasos, CFG 4.0 y sampler `euler` con scheduler `simple`. No requiere palabra de disparo artificial: el estilo se activa mediante la frase de instancia `1960s mid-century modern technical screenprint poster,` al inicio del prompt.
+La unica informacion tecnica de entrenamiento verificable es la configuracion de inferencia recomendada: resolucion de 832x1216 en orientacion vertical, 52 pasos, CFG 4.0 y muestreadores euler/simple. La model card afirma que el adaptador no produce claves `.scalar` ni avisos de claves no cargadas, lo que sugiere compatibilidad limpia con el cargador de LoRA de ComfyUI. Para checkpoints INT8 de Krea 2 indica sustituir el nodo `LoraLoaderModelOnly` por el cargador de bypass correspondiente.
 
 ## Capacidades
 
-- Generacion de imagenes text-to-image con estetica de cartel tecnico de serigrafia de los anos 60.
-- Aplicacion de un estilo grafico consistente: capas de tinta plana, textura de serigrafia, geometria Bauhaus y espacio negativo equilibrado.
-- Especializacion en sujetos de ingenieria, arquitectura, vehiculos y equipamiento cientifico.
-- Control opcional de ausencia de texto mediante la coletilla `no text` en el prompt.
-- Integracion nativa en ComfyUI mediante nodo `LoraLoaderModelOnly` y workflow JSON incluido.
-- Compatibilidad declarada con checkpoints INT8 de Krea 2 mediante loader de bypass.
-- No dispone de capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio: es un adaptador de generacion de imagenes.
+- Generacion de imagenes text-to-image con estetica de cartel serigrafico tecnico de los anos sesenta.
+- Aplicacion de un lenguaje visual concreto: capas planas de tinta de serigrafia, geometria Bauhaus limpia, espacio negativo equilibrado y paletas retro.
+- Especializacion en sujetos tecnicos: maquinaria, arquitectura, vehiculos, instrumentacion cientifica y diagramas.
+- Control de ausencia de texto en la imagen mediante la coletilla "no text" en el prompt.
+- Integracion nativa en ComfyUI mediante flujo de trabajo incluido en el repositorio.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues propias: es un adaptador de estilo, no un modelo de lenguaje.
+- No dispone de modo de vision ni de audio; la unica modalidad es la generacion de imagen a partir de texto.
 
 ## Casos de uso
 
-- Generacion de carteles retro para proyectos de divulgacion cientifica: el LoRA produce ilustraciones de equipos y diagramas con estetica de serigrafia de los 60, adecuadas para portadas de articulos o material editorial.
-- Ilustracion tecnica estilizada para documentacion de producto: maquinas, vehiculos o arquitectura representados como diagramas Bauhaus con tinta plana, utiles en presentaciones y manuales con identidad visual retro.
-- Creacion de material grafico para merchandising: el estilo de cartel permite generar disenos imprimibles en formato vertical 832x1216 con una fuerza de 1.0 y sin necesidad de ajuste fino adicional.
-- Produccion por lotes en ComfyUI: al no requerir palabra de disparo y venir con workflow JSON, se puede encadenar en pipelines automatizados para generar variaciones de un mismo sujeto con semilla fija, como demuestra la comparativa `previews/before_after_m04_wind_tunnel.png`.
-- Prototipado de identidad visual para estudios de diseno: permite explorar rapidamente una direccion estetica mid-century antes de encargar ilustraciones definitivas.
-- Generacion de fondos y motivos geometricos para web o presentaciones: la coletilla `no text` evita la aparicion de texto no deseado en la imagen final.
-- Experimentacion en investigacion sobre adaptadores de estilo: el LoRA sirve como caso de estudio de bajo rango sobre un modelo de difusion reciente, con documentacion de hiperparametros de inferencia.
+- Ilustracion editorial retro-tecnica: generar aperturas de articulo o portadas de revista con estetica de cartel de los sesenta para piezas sobre ingenieria, energia o historia de la ciencia, usando la resolucion vertical de 832x1216 y 52 pasos recomendados.
+- Material divulgativo cientifico: producir diagramas estilizados de instrumentos (lentes, tuneles de viento, antenas) para museos, exposiciones o material escolar, aprovechando que el adaptador rinde mejor en equipamiento cientifico y arquitectura.
+- Merchandising y carteleria: fabricar posters decorativos de tematica industrial o espacial para venta en tiradas pequenas, siempre que la facturacion de la empresa quede por debajo del umbral de la licencia comunitaria.
+- Prototipado de identidad visual: explorar rapidamente una direccion grafica retro-Bauhaus para una marca tecnica antes de encargar el diseno final a un ilustrador.
+- Fondos y texturas para videojuegos o animacion: generar fondos de escena con geometria plana y paletas limitadas que se integran bien en pipelines 2D sin necesidad de retoques de textura.
+- Presentaciones y documentacion interna: crear portadas e ilustraciones de seccion para informes tecnicos con un estilo coherente, generando lotes con semilla fija para mantener consistencia entre figuras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una comparativa visual cualitativa con semilla fija (`previews/before_after_m04_wind_tunnel.png`) entre el modelo base y el LoRA, sin metricas numericas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye una comparacion cualitativa de semilla fija entre el modelo base y el LoRA (`previews/before_after_m04_wind_tunnel.png`), sin metricas numericas como FID, CLIP score o evaluaciones humanas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; depende del checkpoint base Krea-2-Raw sobre el que se aplique el LoRA, que no se especifica en la informacion proporcionada.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el autor menciona ejecucion con checkpoints INT8 de Krea 2, lo que sugiere que el modelo base puede ejecutarse en configuraciones de memoria reducida, pero no se detallan GPUs concretas.
-- Opciones de despliegue: ComfyUI es el entorno soportado explicitamente, con workflow JSON incluido y nodo `LoraLoaderModelOnly` (o un loader de bypass para checkpoints INT8). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de adaptador.
-- Latencia y throughput: no disponibles. Los parametros de inferencia sugeridos son 832x1216, 52 pasos, CFG 4.0, sampler `euler` y scheduler `simple`.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El adaptador pesa parte de los 0,9 GB del repositorio, pero la VRAM real depende del checkpoint de Krea-2-Raw que se cargue (la model card menciona variantes INT8).
+- GPU recomendadas: no disponible. No se especifica hardware de referencia ni tiempos de generacion.
+- Cabe en GPU de consumo: no disponible; depende del checkpoint base, no del LoRA.
+- Opciones de despliegue: ComfyUI es la via documentada, con un flujo de trabajo incluido (`workflow_krea2_midcentury_tech_posters.json`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion de imagen.
+- Latencia y throughput estimados: no disponible. Los unicos parametros de rendimiento documentados son los de muestreo: 52 pasos, CFG 4.0, euler/simple a 832x1216.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros LoRA de estilo comparables ni datos de rendimiento de alternativas.
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia estructural, cualquier LoRA de estilo para modelos de difusion (por ejemplo, adaptadores para Flux o SDXL) comparte la misma categoria, pero no hay cifras de parametros, contexto ni rendimiento de este adaptador ni de alternativas concretas en la informacion disponible.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| krea2-midcentury-tech-posters | no disponible | no aplica | no disponible | krea-2-community-license | Hugging Face, ComfyUI |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no esta indicada en la informacion disponible, por lo que no se puede confirmar si se permite uso comercial del adaptador ni del modelo base Krea-2-Raw.
-- El autor advierte de que los prompts de prismas opticos de vidrio puro pueden fallar: a veces se omite el prisma y solo se imprimen bandas de color.
-- Pueden aparecer pequenas motas en las esquinas del cartel.
-- El estilo esta especializado en ingenieria, arquitectura, vehiculos y equipamiento cientifico; su comportamiento en otros sujetos no esta documentado.
-- Los prompts de ejemplo estan en ingles y no se documenta el soporte de otros idiomas.
-- Al ser un LoRA sobre un modelo base, hereda las limitaciones de Krea-2-Raw, que no se detallan en la informacion disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin evidencia de validacion por parte de la comunidad.
-- No se documentan sesgos conocidos ni tasas de alucinacion; en generacion de imagenes el riesgo relevante es la fidelidad del sujeto representado, no verificada con metricas.
+- Los prompts de prismas opticos de cristal pueden fallar: la model card advierte de que a veces se omite el prisma y solo se imprimen bandas de color.
+- Pueden aparecer pequenas manchas en los margenes de las esquinas del poster, segun el propio autor.
+- El adaptador esta entrenado y probado con prompts en ingles; no hay evidencia de comportamiento con prompts en castellano.
+- Riesgo de alucinacion visual: como cualquier modelo de difusion, puede generar geometria o detalles tecnicos plausibles pero incorrectos, lo que es problematico en diagramas cientificos.
+- Restriccion de licencia: el uso comercial solo es elegible si la facturacion agregada de los ultimos doce meses de la empresa (incluidas filiales) es inferior a 1 millon de dolares; por encima se requiere una licencia comercial de Krea.
+- Redistribucion: cualquier derivado debe incluir el texto de la Krea 2 Community License, la atribucion y un aviso de modificacion.
+- Los pesos del modelo base Krea-2-Raw no estan incluidos; el adaptador es inutil sin ellos.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad; el repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion comunitaria.
+- El aviso de licencia en los metadatos de Hugging Face figura como "other" con nombre krea-2-community-license; conviene revisar el texto completo antes de cualquier uso en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Blip/krea2-midcentury-tech-posters
-- Sitio del autor (LoRAs y entrenamiento personalizado): https://blipforge.com
-- Workflow de ComfyUI incluido en el repositorio: `workflow_krea2_midcentury_tech_posters.json`
-- Comparativa base vs. LoRA con semilla fija: `previews/before_after_m04_wind_tunnel.png`
+- Hugging Face: https://huggingface.co/Blip/krea2-midcentury-tech-posters
+- Licencia Krea 2 Community License: https://github.com/krea-ai/krea-2/blob/main/docs/KREA-2-COMMUNITY-LICENSE
+- Sitio del autor (BlipForge): https://blipforge.com
+- Los resultados de busqueda web devueltos corresponden a un producto no relacionado llamado Blip (transferencia de archivos, https://blip.net/), por lo que no se incluyen como enlaces relevantes.

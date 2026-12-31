@@ -2,113 +2,125 @@
 
 ## Resumen
 
-KMINI-1 es un modelo de clasificación de intenciones y selección de acciones desarrollado por Arkazzae, diseñado para ejecutarse en dispositivos con recursos muy limitados (TinyML). Su funcionamiento es el de un cross-encoder de clasificación zero-shot: recibe una petición corta en inglés y un menú de opciones en texto plano, y devuelve una probabilidad para cada opción y para la categoría "ninguna de estas". Las opciones pueden cambiar en cada llamada sin reentrenamiento.
+KMINI-1 (tambien conocido como KMINI 2.4M) es un modelo de clasificacion de intenciones y seleccion de acciones disenado para ejecutarse en microcontroladores, en concreto en un ESP8266EX. Lo desarrolla Arkazzae y se publica bajo licencia MIT. Su funcion es recibir una peticion corta en ingles junto con una lista de etiquetas candidatas, puntuar cada etiqueta y decidir si alguna encaja o si debe abstenerse; las opciones pueden cambiar en cada peticion.
 
-Con 2,4 millones de parámetros y un archivo de 2,5 MB a 8 bits por peso, el modelo está pensado para microcontroladores como el ESP8266 (4 MB de flash), donde responde en torno a un segundo por petición con 32,7 KB de memoria de trabajo. Su relevancia radica en que demuestra que es posible obtener una precisión competitiva (87,4% en su test de decisiones) con un modelo tres órdenes de magnitud menor que alternativas como all-MiniLM-L6-v2, habilitando clasificación de intenciones directamente en el dispositivo sin conexión a la nube.
+El modelo tiene 2.399.011 parametros y se distribuye como un fichero INT8 de 2.547.200 bytes que el runtime en C lee por bloques desde la flash. En un ESP8266EX a 160 MHz, el buffer de trabajo ocupa 32.688 bytes y el tiempo medio de inferencia con 2 a 6 opciones es de 1,04 s (percentil 95 de 1,45 s; 3,1 s en una prueba aparte con 20 opciones). Es relevante porque demuestra inferencia de un transformer comprimido completamente offline en hardware de menos de 100 KB de RAM util, sin dependencias de red.
+
+Ademas de la seleccion de etiquetas, el proyecto aporta un umbral de aceptacion calibrable (`act`), un instalador por USB para ESP8266EX con 4 MiB de flash y comparativas publicadas frente a modelos de embeddings mucho mayores (Potion Base 2M/8M, MiniLM-L6) sobre el conjunto HINT3 v2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder ligero: vectores hashed de n-gramas de palabras y caracteres, una capa convolucional y una capa de self-attention |
-| Parametros totales | 2,4M |
+| Arquitectura | Encoder con features hasheadas de palabra y caracter, una capa convolucional y una capa de self-attention |
+| Parametros totales | 2.399.011 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 24 palabras de petición y 8 palabras por opción; se descartan palabras adicionales |
-| Tipos de cuantizacion | Exportación a 8 bits por peso (archivo de 2,5 MB) |
-| Idiomas soportados | Inglés |
+| Longitud de contexto | Hasta 24 palabras por peticion y 8 palabras por etiqueta (limite del runtime) |
+| Tipos de cuantizacion | INT8 (fichero de 2.547.200 bytes) |
+| Idiomas soportados | Ingles (solo caracteres ASCII, letras y digitos) |
 | Licencia | MIT |
-| Formato de pesos | Binario propietario (`kmini1.bin`); runtime en C en el repositorio del autor |
+| Formato de pesos | Binario propio (`kmini1.bin`), no safetensors ni GGUF |
+| Tarea | Zero-shot classification / intent classification / action selection |
+| Tamano del repo | 0,0 GB (pesos alojados en el repositorio KMINI-2.4M) |
 
 ## Arquitectura y entrenamiento
 
-KMINI-1 utiliza una arquitectura compacta basada en representaciones hashed de n-gramas de palabras y caracteres, seguidas de una capa convolucional y una capa de self-attention. El entrenamiento se realizó desde pesos aleatorios en dos fases: primero, un preentrenamiento general de inglés con 4,5 millones de textos cortos procedentes de GooAQ (Apache-2.0) y C4 (ODC-BY), ajustando para imitar los embeddings de `sentence-transformers/all-MiniLM-L6-v2`; después, un ajuste específico para la tarea con 17.520 peticiones humanas de CLINC150 (CC BY 3.0) y HWU64 (CC BY 4.0), más unas 54.000 peticiones sintéticas generadas usando un cross-encoder de 33M parámetros como profesor.
+El encoder combina caracteristicas hasheadas a nivel de palabra y de caracter con una capa convolucional y una unica capa de self-attention; sobre esa representacion se calculan las puntuaciones de cada etiqueta candidata, lo que permite anadir o quitar etiquetas sin reentrenar. El runtime en C carga el fichero INT8 en bloques desde la flash, de modo que el pico de memoria de trabajo se mantiene en torno a 32 KB en el ESP8266EX.
 
-El modelo incorpora un umbral de decisión almacenado en el propio archivo (0,39 por defecto) que determina si la mejor opción se considera acción válida o se descarta como "ninguna de estas". Incluye una comprobación de integridad del archivo al arranque (0,7 s en ESP8266). El runtime en C soporta hasta 32 opciones por llamada, mientras que la evaluación en Python permite menús de hasta 55 opciones.
+El entrenamiento se hizo en dos fases. En la primera, el modelo aprendio de 4,5 millones de textos cortos en ingles procedentes de GooAQ y C4, ajustandose contra los embeddings de MiniLM-L6. En la segunda, de tarea, se usaron 17.267 peticiones filtradas de CLINC150 y HWU64, 54.487 peticiones sinteticas y un profesor cross-encoder de 33M parametros (destilacion de conocimiento). El fichero de pesos incorpora un umbral de aceptacion almacenado de aproximadamente 0,3938.
 
 ## Capacidades
 
-- Clasificación de intenciones zero-shot: selecciona la opción más probable de un menú arbitrario sin reentrenamiento.
-- Selección de acciones con umbral configurable: devuelve probabilidades por opción y una categoría explícita "ninguna de estas".
-- Procesamiento de peticiones cortas en inglés (hasta 24 palabras) con menús de 2 a 32 opciones en el runtime C.
-- Detección de peticiones fuera de dominio mediante la probabilidad de "ninguna de estas".
-- Ejecución en microcontroladores (ESP8266EX a 160 MHz) con 32,7 KB de memoria de trabajo.
-- No genera texto, no extrae valores (como "twenty minutes") ni razona sobre reglas o JSON.
-- No soporta tool calling, agentes multi-paso ni capacidades multimodales.
+- Clasificacion zero-shot de una peticion corta entre 2 y 32 etiquetas en el firmware liberado (hasta 55 etiquetas en la comparativa de escritorio, que requiere ampliar el limite de array).
+- Seleccion de accion con abtencion: devuelve el indice de la mejor opcion (`best`), la probabilidad normalizada de cada etiqueta, la probabilidad de "ningun match" (`none`) y un flag de aceptacion (`act`).
+- Rechazo explicito de la lista completa cuando ninguna etiqueta encaja, con umbral ajustable.
+- Cambio dinamico del conjunto de etiquetas en cada peticion, sin reentrenamiento.
+- Inferencia 100% offline en microcontrolador, sin red ni coprocesador.
+- No soporta: extraccion de argumentos (numeros, horas, entidades), peticiones indirectas implicitas, JSON con argumentos tipados, ni tool calling/function calling. Para llamadas JSON con argumentos tipados el autor remite a KMINI-40M.
+- Multilingue: no; unicamente ingles en ASCII.
 
 ## Casos de uso
 
-- Control de domótica por voz o texto en dispositivos embebidos: el modelo clasifica peticiones como "turn the heating down a bit" en opciones de menú (bajar temperatura, subir temperatura, encender luces, poner temporizador) directamente en un ESP8266, sin necesidad de conexión a la nube ni de un modelo grande.
-- Asistentes de voz offline para electrodomésticos: con 1,0 s de media por petición en ESP8266 y 32,7 KB de RAM, es viable integrarlo en firmware de dispositivos con menús de acciones fijos o semi-dinámicos.
-- Enrutamiento de intenciones en chatbots de bajo coste: en el benchmark HINT3 (consultas reales de chatbots con 20 a 55 opciones) acierta entre el 48% y el 54%, un rendimiento comparable a all-MiniLM-L6-v2 con una décima parte de parámetros, adecuado para prefiltrar o clasificar consultas antes de un modelo mayor.
-- Sistemas de menú interactivo en quioscos o paneles: permite cambiar las opciones disponibles en cada llamada sin reentrenar, útil para interfaces que adaptan sus opciones según el contexto del usuario.
-- Clasificación de comandos en dispositivos IoT con restricciones de privacidad: al ejecutarse localmente y no requerir red, evita enviar datos de usuario a servidores externos.
-- Detección de peticiones fuera de dominio: la categoría "ninguna de estas" permite rechazar peticiones no cubiertas por el menú; con umbral 0,78 el modelo actúa en solo el 3% de los menús sin opción correcta manteniendo un 76% de aciertos donde sí la hay.
-- Filtrado previo en pipelines de NLU: como primera etapa para descartar o enrutar peticiones antes de invocar modelos de mayor tamaño, reduciendo coste computacional en producción.
+- Domotica doméstica offline: un ESP8266 recibe frases como "turn the heating down a bit" y selecciona una accion entre un menu de comandos (bajar temperatura, encender luces, poner temporizador). Encaja porque el modelo cabe en 4 MiB de flash y resuelve la decision en torno a 1 s con 2 a 6 opciones.
+- Mandos por voz o texto sin conectividad: integrado tras un ASR ligero o un boton con texto preestablecido, permite que un dispositivo sin Wi-Fi decida la accion localmente; la latencia de 1,04 s de media es compatible con interacciones de una sola orden.
+- Clasificacion de tickets o formularios en el borde: en un gateway industrial o un formulario embebido se asignan categorias (por ejemplo, incidencia electrica, fontaneria, acceso) sin enviar el texto a la nube, lo que reduce exposicion de datos.
+- Triaje de menus amplios en backend con CPU: con 20 etiquetas el modelo tarda 3,1 s en ESP8266, pero en un servidor modesto se usa para enrutado de intenciones de bajo coste sobre 1.021 peticiones del tipo HINT3, donde obtiene un 50,5% de top-1 frente al 50,3% de MiniLM-L6 (diferencia que el autor considera no concluyente).
+- Enrutado con abtencion para acciones sensibles: el flag `act` permite enviar a revision humana o pedir confirmacion cuando la confianza no supera 0,3938 o cuando se sube el umbral a 0,692/0,783 para reducir aceptaciones falsas del 17,10% al 5,08% / 3,03%.
+- Prototipado de interfaces conversacionales en hardware educativo: al disponer de runtime en C para host y para ESP8266, sirve para ensenar destilacion, cuantizacion INT8 y despliegue en microcontroladores en un entorno reproducible.
+- Filtro previo en microcontroladores conectados a sensores: usar la salida del selector como condicion para despertar un modulo de radio o activar un actuador solo cuando la etiqueta aceptada coincide con una clase autorizada.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Parámetros | Precisión de decisión |
-|---|---|---|
-| Cross-encoder profesor | 33M | 90,7% |
-| KMINI-1 | 2,4M | 87,4% |
-| all-MiniLM-L6-v2 | 22,7M | 85,6% |
-| potion-base-8M | 7,6M | 82,8% |
-| potion-base-2M | 1,9M | 78,9% |
+Resultados publicados por el autor:
 
-Resultados por subconjunto del test (16.114 menús de 2 a 6 opciones, media de tres ejecuciones antes de la exportación a 8 bits):
+| Prueba | Metrica | KMINI-1 INT8 | Potion Base 2M | Potion Base 8M | MiniLM-L6 | Static Retrieval MRL |
+|---|---|---:|---:|---:|---:|---:|
+| HINT3 v2 (1.021 peticiones, menus de 20 a 55 etiquetas) | Top-1 exacto | 516 (50,5%) | 417 (40,8%) | 493 (48,3%) | 514 (50,3%) | 42,8% |
+| Evaluacion propia, menus cortos (16.218 decisiones) | Decision correcta | 14.196 (87,53%) | no disponible | no disponible | no disponible | no disponible |
+| Menus sin opcion valida (7.990 casos) | Aceptacion falsa | 1.366 (17,10%) con umbral 0,3938 | no disponible | no disponible | no disponible | no disponible |
 
-| Menús | Decisiones correctas | Actúa cuando nada encaja |
-|---|---|---|
-| Todos | 87,4% | 16,9% |
-| Intenciones conocidas, nueva redacción | 95,0% | 5,1% |
-| Temas no vistos en entrenamiento | 89,7% | 11,1% |
-| Dominio no visto en entrenamiento (banca) | 77,3% | 34,9% |
+Comportamiento segun umbral (evaluacion propia):
 
-En un segundo conjunto de test de 16.218 menús mantenido sin leer hasta la publicación, las tres ejecuciones en 8 bits deciden correctamente el 87,7% de media y el archivo publicado el 87,5%.
+| Umbral | Seleccion correcta cuando existe opcion | Aceptacion falsa cuando no existe |
+|---:|---:|---:|
+| 0,3938 (por defecto) | 92,03% | 17,10% |
+| 0,692 | 81,62% | 5,08% |
+| 0,783 | 75,72% | 3,03% |
 
-En HINT3 (consultas reales de chatbots con 20 a 55 opciones, sin parte en entrenamiento), KMINI-1 obtiene: curekart 53,8%, powerplay11 47,5%, sofmattress 48,9%, frente a MiniLM-L6 (54,9%, 49,2%, 43,5%) y potion-2M (43,4%, 41,4%, 35,6%).
-
-Rendimiento en ESP8266EX a 160 MHz: 1,0 s de media por petición con menús de 2 a 6 opciones (1,5 s para el 5% más lento), 3,1 s con 20 opciones, 32,7 KB de memoria de trabajo y 0,7 s de comprobación del archivo al arranque.
+En la comparativa HINT3 el autor advierte que la diferencia de dos peticiones frente a MiniLM-L6 es demasiado pequena para ser concluyente. De las 1.366 aceptaciones falsas, 910 corresponden al dominio bancario.
 
 ## Requisitos de hardware
 
-- Inferencia en microcontrolador: ESP8266EX a 160 MHz con 4 MB de flash; el modelo (2,5 MB) permanece en flash y se lee en fragmentos pequeños.
-- Memoria de trabajo: 32,7 KB en ESP8266.
-- Inferencia en host: el runtime en C (`runtime/host.c`, `runtime/kmini.c`) compila con `cc -O2` y requiere únicamente la librería matemática (`-lm`); no necesita GPU.
-- No requiere VRAM dedicada ni GPU; puede ejecutarse en cualquier CPU moderna con huella mínima.
-- Opciones de despliegue: runtime en C del repositorio del autor (host y firmware ESP8266); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 1,0 s de media por petición en ESP8266; en host la latencia no está documentada, pero el tamaño del modelo sugiere tiempos de milisegundos.
-- Throughput: no disponible.
+- ESP8266EX a 160 MHz: buffer de trabajo de 32.688 bytes excluyendo pila y firmware; requiere 4 MiB de flash y cristal de 26 MHz. El instalador USB sobrescribe la flash.
+- Latencia medida en ESP8266EX: 1,04 s de media y 1,45 s en el percentil 95 con 2 a 6 opciones; 3,1 s con 20 opciones; 0,7 s de verificacion del fichero al arranque.
+- PC/host: compilador de C (por ejemplo `cc -O2`), Git y curl; sin GPU. Se recomienda compilar con `-O2`; no hay datos de throughput en CPU.
+- Opciones de despliegue: runtime propio en C para host y query sobre el firmware completo, y un instalador web por USB descrito en el proyecto. No hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `kmini1.bin` no es estandar.
+- No se publican requisitos de VRAM ni soporte para GPU; el modelo esta pensado para microcontroladores y CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / menú | Precisión de decisión | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| KMINI-1 | 2,4M | Hasta 32 opciones (C), 24 palabras de petición | 87,4% | MIT | Hugging Face + GitHub |
-| all-MiniLM-L6-v2 | 22,7M | Sin límite de opciones documentado | 85,6% | Apache-2.0 | sentence-transformers |
-| potion-base-8M | 7,6M | Sin límite de opciones documentado | 82,8% | MIT | Hugging Face (minishlab) |
-| potion-base-2M | 1,9M | Sin límite de opciones documentado | 78,9% | MIT | Hugging Face (minishlab) |
+| Modelo | Parametros | Contexto / entrada | Rendimiento en HINT3 (top-1) | Licencia | Despliegue en MCU |
+|---|---|---:|---:|---|---|
+| KMINI-1 (2.4M) | 2,4M | 24 palabras por peticion, 8 por etiqueta | 50,5% (516/1.021) | MIT | Si (ESP8266, INT8, runtime C) |
+| Potion Base 2M | no disponible | no disponible | 40,8% (417/1.021) | no disponible en la informacion | No publicado |
+| Potion Base 8M | no disponible | no disponible | 48,3% (493/1.021) | no disponible en la informacion | No publicado |
+| MiniLM-L6 | no disponible | no disponible | 50,3% (514/1.021) | no disponible en la informacion | No publicado |
+| Static Retrieval MRL | no disponible | no disponible | 42,8% | no disponible en la informacion | No publicado |
 
-KMINI-1 ofrece la mayor precisión de decisión de la comparativa con el menor número de parámetros, a costa de un runtime propio en C y de limitaciones de longitud de entrada (24 palabras de petición, 8 por opción) que los embedders de frases no imponen.
+Los modelos de comparacion son modelos de embeddings; la comparativa usa la primera opcion elegida en cada peticion, incluidas aquellas en las que KMINI se abstendria. El menu de 55 etiquetas de PowerPlay11 requirio ampliar el limite de array de la version de escritorio.
 
 ## Limitaciones y advertencias
 
-- Solo inglés y una petición a la vez; únicamente lee letras de la a a la z y dígitos.
-- Selecciona de un menú; no genera texto, no extrae valores concretos (como "twenty minutes") ni razona sobre reglas o JSON.
-- Es más débil lejos de sus datos de entrenamiento: en el dominio de banca actúa en el 35% de los menús donde nada encaja; se recomienda un umbral más estricto o confirmación cuando una acción errónea tenga coste.
-- Las peticiones indirectas (por ejemplo, "my room feels like a sauna") suelen quedar sin respuesta.
-- Límite de 32 opciones en el runtime C (la evaluación en Python admite hasta 55); las palabras por encima de 24 en la petición y 8 por opción se descartan.
-- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de clasificación errónea en dominios alejados del entrenamiento.
-- Licencia MIT: permite uso comercial sin restricciones, siempre que se conserve el aviso de copyright.
-- El modelo se distribuye como archivo binario propietario (`kmini1.bin`) y requiere el runtime en C del autor; no es directamente compatible con ecosistemas estándar como transformers o llama.cpp.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; proyecto en fase de vista previa según el propio autor.
+- Solo ingles ASCII: el runtime lee letras y digitos, por lo que textos con acentos, otros alfabetos o emojis no son procesables.
+- Limite de entrada: hasta 24 palabras por peticion y 8 por etiqueta; las etiquetas multiples se evaluan por separado.
+- No extrae argumentos (numeros, horarios, entidades); la aplicacion debe gestionarlos aparte.
+- Peticiones indirectas como "my room feels like a sauna" pueden quedarse sin respuesta.
+- Riesgo alto de aceptacion falsa con el umbral por defecto: 17,10% en menus sin opcion valida del conjunto interno, con 910 de 1.366 casos en dominio bancario. El autor recomienda probar el umbral con menus propios y exigir confirmacion en acciones con consecuencias.
+- La salida `best` puede devolver un indice aunque `act` indique rechazo: hay que comprobar siempre `act` antes de actuar.
+- El firmware liberado admite hasta 32 etiquetas; los menus mas amplios requieren modificar la version de escritorio.
+- La muestra HINT3 (1.021 casos) no permite distinguir con fiabilidad a KMINI de un modelo de embeddings de 22M como MiniLM-L6; la ventaja principal es el despliegue en microcontrolador, no la precision.
+- Licencia MIT, permisiva para uso comercial, pero el instalador USB sobrescribe la flash del dispositivo: hacer copia de seguridad y verificar antes de instalar.
+- La ficha del repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un proyecto muy reciente (creado el 21 de diciembre de 2026) con validacion limitada fuera del propio autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Arkazzae/KMINI-1
-- Repositorio GitHub (runtime en C y firmware ESP8266): https://github.com/Arkazzae/KMINI
-- Dataset GooAQ: https://github.com/allenai/gooaq
+- Pagina del modelo en Hugging Face: https://huggingface.co/Arkazzae/KMINI-1
+- Pesos del modelo (KMINI-2.4M): https://huggingface.co/Arkazzae/KMINI-2.4M/resolve/main/kmini1.bin
+- Repositorio de referencia KMINI-40M: https://huggingface.co/Arkazzae/KMINI-40M
+- Coleccion KMINI: https://huggingface.co/collections/Arkazzae/kmini-6b353faa421cdd0b89d0387b
+- Instalador USB: https://arkazzae.github.io/KMINI/#install
+- Runtime C y entrenamiento: https://github.com/Arkazzae/KMINI/tree/main/models/kmini-2.4m
+- Receta de entrenamiento: https://github.com/Arkazzae/KMINI/tree/main/models/kmini-2.4m/training
+- Paper (PDF): https://arkazzae.github.io/KMINI/KMINI.pdf
+- Fuente LaTeX del paper: https://github.com/Arkazzae/KMINI/tree/main/paper
+- Licencia MIT: https://github.com/Arkazzae/KMINI/blob/main/LICENSE
+- Documentacion de instalacion: https://github.com/Arkazzae/KMINI/blob/main/docs/README.md#install-and-test-over-usb
+- Runtime y API en C y serie: https://github.com/Arkazzae/KMINI/blob/main/docs/runtime.md
+- Reproduccion comparativa de intenciones: https://github.com/Arkazzae/KMINI/tree/main/comparisons/intent
+- Resultados HINT3 en CSV: https://github.com/Arkazzae/KMINI/blob/main/comparisons/intent/hint3.csv
+- Recuentos de evaluacion de umbrales: https://github.com/Arkazzae/KMINI/blob/main/paper/thresholds.csv
 - Dataset C4: https://huggingface.co/datasets/allenai/c4
-- Dataset CLINC150: https://github.com/clinc/oos-eval
-- Dataset HWU64: https://github.com/xliuhw/NLU-Evaluation-Data
-- Modelo de referencia all-MiniLM-L6-v2: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- GooAQ: https://github.com/allenai/gooaq
+- CLINC150: https://github.com/clinc/oos-eval
+- HWU64 (NLU Evaluation Data): https://github.com/xliuhw/NLU-Evaluation-Data
+- HINT3 v2: https://github.com/hellohaptik/HINT3/tree/99965c892ea9a6801a87083d3861b0b04c91a4e7/dataset/v2/test

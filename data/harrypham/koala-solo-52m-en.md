@@ -2,113 +2,102 @@
 
 ## Resumen
 
-Koala-Solo-52M es un modelo de síntesis de voz (text-to-speech) en inglés de 52 millones de parámetros desarrollado por Harry Pham en Melipy AI Labs. Convierte texto en audio a 24 kHz con una única voz fija llamada Daisy y es capaz de generar expresiones no verbales como risas, carcajadas, suspiros, jadeos y toses mediante etiquetas explícitas en el texto. No es un lanzamiento de Resemble AI: la red se entrenó por destilación sobre voz sintetizada con Chatterbox Turbo, pero no contiene pesos de ese modelo.
+Koala-Solo-52M es un modelo de sintesis de voz (text-to-speech) en ingles de 52 millones de parametros, desarrollado por Harry Pham en Melipy AI Labs y publicado en Hugging Face bajo licencia MIT. Se trata de un modelo destilado a partir del habla generada por ResembleAI Chatterbox Turbo, aunque no contiene pesos de Chatterbox: la arquitectura es una red nueva y compacta disenada especificamente para sintesis de voz en dispositivo.
 
-Su relevancia radica en el equilibrio entre calidad y eficiencia: se distribuye como tres archivos ONNX cuantizados a INT8 que suman 67,7 MB y se ejecuta en CPU de móvil con un factor de tiempo real de aproximadamente 0,24-0,25 en un Galaxy S22, es decir, unas cuatro veces más rápido que el tiempo real sin GPU ni NPU. La naturalidad automática (UTMOS) se mantiene en 4,10 frente a 4,22 del modelo profesor sobre las mismas 100 líneas de validación, con una tasa de error de palabra del 0,4 %.
+Su relevancia actual reside en la combinacion de tamano minimo (tres ficheros ONNX INT8 que suman 67,7 MB), ejecucion en CPU de movil aproximadamente cuatro veces mas rapida que el tiempo real (RTF de 0,24 a 0,25 en una Galaxy S22 con cuatro nucleos rapidos) y una calidad subjetiva cercana a la del profesor: UTMOS de 4,11 para la voz Daisy frente a 4,22 de Chatterbox Turbo. Ofrece dos voces fijas (Daisy, femenina y por defecto; Kilo, masculina) y etiquetas para risas, suspiros, jadeos y toses.
 
-El precio de esa ligereza es la ausencia de clonación de voz, un único hablante y soporte exclusivo de inglés.
+El sacrificio es claro: no soporta clonacion de voz, solo dos voces predefinidas y unicamente ingles. La arquitectura reemplaza el modelo de lenguaje autorregresivo y el procesamiento de prompts de voz por voces fijas, duraciones explicitas y un modelo de flujo de cuatro pasos, acompanado de un vocoder propio de 4 millones de parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de tres etapas: codificador de texto con predictor de duración, modelo de flow matching (4 pasos) y vocoder de 4M parámetros basado en osciladores (NSF) |
-| Parametros totales | 52M (vocoder: 4M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de TTS, no de lenguaje) |
-| Tipos de cuantizacion | INT8 (tres archivos ONNX, 67,7 MB en total) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Red neuronal de sintesis de voz con modelo de flujo (4 pasos) y vocoder dedicado de 4M parametros; sin modelo de lenguaje autorregresivo |
+| Parametros totales | 52M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS, no LLM) |
+| Tipos de cuantizacion | INT8 (ONNX) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (INT8); ejecución con librería `onnx`, sin PyTorch |
-| Frecuencia de muestreo | 24 kHz |
-| Voz | Una sola voz fija ("Daisy") |
-| Etiquetas de expresion | `[laugh]`, `[chuckle]`, `[sigh]`, `[gasp]`, `[cough]` |
-| Tamano del repositorio | 0,1 GB |
+| Formato de pesos | ONNX (tres ficheros, 67,7 MB en total) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline consta de tres redes secuenciales. La primera es un codificador de texto con predictor de duración que produce fonemas con duraciones explícitas; el texto se convierte a fonemas mediante `misaki`, que descarga el modelo de spaCy `en_core_web_sm` en el primer uso y recurre a eSpeak NG para palabras fuera de diccionario (opcional, con licencia GPL-3.0-or-later). La segunda es un modelo de flow matching que genera las características acústicas en solo cuatro pasos. La tercera es un vocoder de 4 millones de parámetros que sintetiza la onda de audio.
+Koala-Solo-52M es una red nueva entrenada mediante destilacion sobre el habla sintetizada por Chatterbox Turbo, no un ajuste fino de sus pesos. La model card aclara que Hugging Face la etiqueta como fine-tune porque no existe una etiqueta especifica para modelos destilados. La arquitectura elimina los componentes pesados innecesarios para la tarea: no hay modelo de lenguaje token a token ni procesamiento de prompt de voz por cada frase. En su lugar incorpora voces fijas, duraciones explicitas y un modelo de flujo que solo necesita cuatro pasos de inferencia. El vocoder, disenado a proposito, tiene 4 millones de parametros y, medido de forma aislada reconstruyendo los clips del profesor, elevo su UTMOS de 3,68 a 4,21 durante el desarrollo del proyecto.
 
-El entrenamiento se realizó por destilación sobre voz generada con Chatterbox Turbo, que actúa como profesor, tras filtrar las muestras con un reconocedor de voz y una puntuación de calidad. El vocoder fue la parte más trabajada: el primer diseño fuente-filtro con entrenamiento adversarial alcanzaba UTMOS 3,68 en 40 clips, mientras que el diseño final basado en osciladores (NSF), con discriminadores por banda y palabras raras añadidas, llega a 4,21 sobre 100 clips (el audio original del profesor puntúa 4,33). El análisis atribuye el fallo del primer diseño a la fase: con la fase original y la magnitud nueva el UTMOS era 4,22, frente a 3,81 combinando la fase del primer diseño con la magnitud original.
+El modelo funciona a 24 kHz y se distribuye como tres ficheros ONNX cuantizados a INT8. La voz Kilo se anadio el 29 de diciembre de 2026 mediante un fichero adicional de 17 KB, compartiendo las mismas tres redes con Daisy. El autor senala que Kilo suena menos limpia que Daisy. Para la conversion de texto a fonemas se apoya en la libreria misaki (que descarga el modelo spaCy `en_core_web_sm` en el primer uso) y, opcionalmente, en eSpeak NG para palabras fuera de diccionario. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Síntesis de voz en inglés a 24 kHz con una voz femenina fija ("Daisy").
-- Generación de expresiones no verbales controladas por etiquetas en el texto: risa, carcajada, suspiro, jadeo y tos.
-- Reproducción variable de una misma frase mediante el parámetro `--seed`.
-- Manejo de números, cantidades monetarias y horas (ejemplo de la model card: "The total comes to $42.50, and the train leaves at 6:15").
-- Ejecución en CPU sin GPU ni NPU, con 2 hilos configurables (`threads=2`).
-- No incluye clonación de voz, ni soporte multilingüe, ni tool calling, ni capacidades de agente o razonamiento.
+- Sintesis de voz en ingles a 24 kHz con dos voces fijas: Daisy (femenina, por defecto) y Kilo (masculina).
+- Expresiones vocales no verbales mediante etiquetas: `[laugh]`, `[chuckle]`, `[sigh]`, `[gasp]` y `[cough]`.
+- Duraciones explicitas y control de semilla (`--seed`) para obtener distintas lecturas de una misma frase.
+- Ejecucion en CPU sin GPU ni NPU, con PyTorch innecesario en inferencia.
+- Procesamiento de numeros y simbolos en texto (por ejemplo, "$42.50" y "6:15").
+- Conversion de texto a fonemas mediante misaki, con respaldo opcional en eSpeak NG.
+- No soporta clonacion de voz ni otros idiomas distintos del ingles.
 
 ## Casos de uso
 
-- Asistentes de voz en dispositivos móviles: el modelo se ejecuta en CPU con un factor de tiempo real de 0,24-0,25 en un Galaxy S22, lo que permite respuestas habladas en tiempo real sin depender de la nube ni de aceleradores dedicados.
-- Lectura de notificaciones y mensajes en aplicaciones Android: los 67,7 MB de ONNX y los 243 MB de pico de memoria del programa de benchmark lo hacen viable en aplicaciones con presupuesto de memoria ajustado.
-- Audiolibros o narración de contenido con matices emocionales: las etiquetas `[laugh]`, `[sigh]` o `[chuckle]` permiten insertar expresiones no verbales en el guion sin un modelo aparte.
-- Sistemas de atención al cliente con respuestas pregrabadas dinámicas: la tasa de error de palabra del 0,4 % en 100 líneas de validación garantiza inteligibilidad en frases cortas y números.
-- Juguetes conectados, electrodomésticos y kioscos sin GPU: el modelo corre en CPU con licencia MIT, sin restricciones de uso comercial.
-- Generación de audio para prototipos y pruebas de accesibilidad: la integración es directa con `soundfile` y `infer.py`, y no requiere PyTorch.
-- Dooblaje de contenido en inglés con una voz consistente: al ser una voz fija, es adecuado cuando se busca uniformidad de timbre más que variedad de hablantes.
+- Asistentes de voz en movil sin conexion: el modelo cabe en 67,7 MB y corre en CPU a RTF de 0,24-0,25, lo que permite respuestas habladas en tiempo real en dispositivos de gama media sin depender de la nube.
+- Lectura de notificaciones y mensajes en aplicaciones Android o iOS: la integracion via ONNX Runtime y la ausencia de PyTorch simplifican el empaquetado en apps nativas.
+- Audiolibros y narracion de texto largo en servidores modestos: la ventana de contexto no aplica, y el bajo consumo de CPU permite procesar lotes de texto en paralelo en hardware barato.
+- Sistemas de accesibilidad para personas con discapacidad visual: sintesis local en dispositivos de bajo coste con voces masculina y femenina seleccionables.
+- Interfaces conversacionales de juguete o domotica: las etiquetas de risa, suspiro y tos aportan prosodia expresiva que mejora la naturalidad percibida en respuestas cortas.
+- Generacion de locuciones para prototipos y demos: la licencia MIT y el reducido tamano facilitan su inclusion en repositorios y pipelines de CI sin restricciones de uso comercial.
+- Pruebas de investigacion en destilacion de TTS: sirve como referencia reproducible de un modelo de 52M destilado de un profesor de 350M con metricas UTMOS publicadas.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 100 líneas de validación; la naturalidad se mide con UTMOS (escala 1-5, puntuación automática, no prueba de escucha) y las palabras se transcriben con Cohere Transcribe 2.
+| Metrica | Koala-Solo-52M | Chatterbox Turbo (profesor) | Diferencia |
+|---|---|---|---|
+| Parametros | 52M | 350M (segun Resemble AI) | 6,7 veces menos |
+| Ficheros ONNX 8 bits | 67,7 MB | 1.120 MB (764 MB sin el lector de voz de referencia) | 11 a 17 veces menor |
+| UTMOS, 100 lineas, Daisy | 4,11 | 4,22 | 0,11 inferior |
+| UTMOS, 100 lineas, Kilo | 3,69 | 3,81 | 0,12 inferior |
+| Duracion media de risa / risita, Daisy | 0,67 s / 0,49 s | 0,69 s / 0,53 s | similar |
+| Duracion media de risa / risita, Kilo | 0,68 s / 0,51 s | 0,69 s / 0,49 s | similar |
+| RTF en Galaxy S22, 4 nucleos rapidos | 0,24-0,25 (version anterior) | no medido | no disponible |
+| Voces | dos fijas (Daisy, Kilo) | cualquiera, desde un clip | no comparable |
 
-| Metrica (100 lineas de validacion) | Koala-Solo | Chatterbox Turbo (profesor) |
-|---|---|---|
-| UTMOS, todas las lineas | 4,10 | 4,22 |
-| UTMOS, 82 lineas sin etiquetas | 4,16 | 4,29 |
-| Longitud media de risa / carcajada | 0,68 s / 0,52 s | 0,69 s / 0,53 s |
-| Desviacion estandar de longitud de risa / carcajada | 0,05 s / 0,05 s | 0,27 s / 0,26 s |
-
-| Metrica de palabras (Koala-Solo) | Resultado |
-|---|---|
-| Tasa de error de palabra por frase (100 lineas) | 0,4 % |
-| Palabras sueltas correctas (82 palabras x 3 semillas) | 227 de 246 (92 %) |
-
-| Rendimiento en Galaxy S22 | Valor |
-|---|---|
-| Factor de tiempo real (4 nucleos rapidos) | 0,24-0,25 |
-| Factor de tiempo real (solo nucleos lentos, una ejecucion) | 1,18 |
-| Memoria pico del programa de benchmark | 243 MB |
-| Memoria de la aplicacion completa hablando | 475 MB |
-
-No se ha realizado una prueba de escucha ciega. Las 100 líneas de validación se usaron también para elegir el checkpoint final, por lo que los resultados pueden ser algo optimistas.
+La model card menciona como referencia que Chatterbox Nano, un modelo mas pequeno de la misma familia y distinto del profesor, obtuvo un RTF de 1,34 en tiempo transcurrido (1,82 sumando etapas solapadas) en el mismo telefono, en una unica ejecucion con otros modelos cargados; el autor advierte que es una guia aproximada y no una comparacion equivalente. No se han publicado resultados de benchmarks adicionales como MMLU o HumanEval, que no aplican a un modelo TTS.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; inferencia en CPU con 67,7 MB de pesos ONNX en INT8.
-- Memoria pico medida: 243 MB para el programa de benchmark y 475 MB para la aplicación completa durante la síntesis.
-- GPU recomendadas: no disponibles ni necesarias. El modelo está diseñado para CPU de móvil (Galaxy S22 con cuatro núcleos rápidos).
-- Cabe en cualquier dispositivo con CPU moderno y unos 500 MB de memoria disponible para la aplicación; no requiere GPU de consumo.
-- Despliegue: runtime ONNX con `infer.py` y `soundfile`; sin PyTorch. Requiere `misaki` para la conversión a fonemas y descarga `en_core_web_sm` de spaCy; opcionalmente eSpeak NG para palabras fuera de diccionario.
-- Latencia y throughput: factor de tiempo real de 0,24-0,25 en los cuatro núcleos rápidos del Galaxy S22 (aproximadamente 0,25 s de cómputo por segundo de audio); 1,18 usando solo los núcleos lentos, dato de una única ejecución.
+- Inferencia en CPU: el modelo esta disenado para ejecutarse en CPU sin GPU ni NPU; tres ficheros ONNX INT8 de 67,7 MB en total.
+- Memoria: el peso de los ficheros es inferior a 100 MB; la RAM adicional depende del runtime ONNX Runtime y de la libreria misaki.
+- GPU recomendadas: no se requieren; no se han publicado mediciones en GPU.
+- Cabe en cualquier dispositivo con CPU moderna, incluidos moviles de gama media como la Galaxy S22.
+- Opciones de despliegue: ONNX Runtime (Python via `infer.py`, con parametro `threads`), integracion nativa en apps moviles mediante ONNX Runtime; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: RTF de 0,24-0,25 en Galaxy S22 con cuatro nucleos rapidos para la version anterior de una sola voz; el autor indica que la version actual no se ha cronometrado en telefono. En las pruebas citadas, Chatterbox Nano mostro RTF de 1,34-1,82 en el mismo dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / tamano | Calidad (UTMOS) | Voz / clonacion | Licencia |
-|---|---|---|---|---|---|
-| Koala-Solo-52M | 52M | ONNX INT8, 67,7 MB | 4,10 | Una voz fija, sin clonación | MIT |
-| Chatterbox Turbo | 746M (124M solo para voz de referencia) | no disponible | 4,22 | Clonación de voz | no disponible |
-| Chatterbox Nano (no es el profesor) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Tamano ONNX 8 bits | UTMOS (Daisy) | Voces | Idiomas | Licencia |
+|---|---|---|---|---|---|---|
+| Koala-Solo-52M | 52M | 67,7 MB | 4,11 | dos fijas | ingles | MIT |
+| Chatterbox Turbo | 350M | 1.120 MB (764 MB sin lector de voz) | 4,22 | cualquier voz por clonacion | no disponible | MIT |
+| Chatterbox Nano | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Chatterbox Nano se midió en el mismo móvil con 1,82 s por segundo de audio, demasiado lento para habla en tiempo real; según la model card, fue una única ejecución con otros modelos cargados, por lo que es una referencia aproximada y no una comparación equivalente. No se dispone de datos de otros sistemas de TTS comparables en la información proporcionada.
+Chatterbox Nano aparece en la model card como modelo mas pequeno de la misma familia, no como profesor, con un RTF de 1,34-1,82 en Galaxy S22; no se proporcionan mas especificaciones. No se dispone de comparativas con otros modelos TTS en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No ofrece clonación de voz: solo existe una voz ("Daisy").
-- Solo soporta inglés; no hay capacidades multilingües.
-- La evaluación usa UTMOS, una métrica automática, y no se ha realizado prueba de escucha ciega.
-- Las 100 líneas de validación se emplearon para seleccionar el checkpoint final, lo que puede inflar ligeramente las métricas.
-- La comparación de WER con el profesor se omite porque sus clips ya habían sido filtrados por el mismo reconocedor; los resultados no son comparables con métricas obtenidas con otros reconocedores.
-- Las palabras ausentes del diccionario de `misaki` se envían a eSpeak NG, que tiene licencia GPL-3.0-or-later y no se incluye en el repositorio; `--no-espeak` desactiva esa ruta.
-- La primera ejecución descarga el modelo de spaCy `en_core_web_sm`, lo que requiere conexión a red.
-- La variabilidad de las risas y carcajadas es menor que la del profesor (desviación estándar de 0,05 s frente a 0,27 s), por lo que las expresiones no verbales son más uniformes.
-- No se han publicado datos sobre sesgos del modelo.
-- Licencia MIT: permite uso comercial sin restricciones adicionales conocidas.
+- No soporta clonacion de voz: solo existen dos voces fijas, Daisy y Kilo.
+- Unicamente ingles; no se ha entrenado ni validado en otros idiomas.
+- Kilo suena menos limpia que Daisy segun el propio autor, y su UTMOS es 0,42 puntos inferior.
+- No se ha cronometrado la version actual con dos voces en telefono: las cifras de RTF provienen de la version anterior de una sola voz.
+- La etiqueta `base_model: finetune` de Hugging Face es imprecisa: el modelo es destilado, no un ajuste fino de Chatterbox Turbo, y no contiene pesos de Resemble AI.
+- El respaldo opcional con eSpeak NG depende de un componente GPL-3.0-or-later no incluido; si se usa, deben revisarse las obligaciones de licencia del binario distribuido.
+- El modelo depende de misaki y de la descarga de `en_core_web_sm` en el primer uso, lo que afecta a entornos sin red o con politicas estrictas de dependencias.
+- Riesgo de artefactos prosodicos o de pronunciacion en palabras fuera de diccionario, numeros y abreviaturas no cubiertos por los fonemizadores.
+- UTMOS es una metrica automatica de naturalidad; no sustituye a una evaluacion humana y puede sobreestimar la calidad percibida.
+- No es un lanzamiento de Resemble AI; el soporte y mantenimiento corren a cargo de Harry Pham / Melipy AI Labs.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/harrypham/koala-solo-52m-en
-- Chatterbox Turbo (profesor, Resemble AI): https://huggingface.co/ResembleAI/chatterbox-turbo
-- misaki (conversión de texto a fonemas): https://github.com/hexgrad/misaki
+- Hugging Face: https://huggingface.co/harrypham/koala-solo-52m-en
+- Chatterbox Turbo (modelo profesor): https://huggingface.co/ResembleAI/chatterbox-turbo
+- Chatterbox Turbo ONNX: https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX
+- misaki (conversion de texto a fonemas): https://github.com/hexgrad/misaki
+- eSpeak NG: https://github.com/espeak-ng/espeak-ng

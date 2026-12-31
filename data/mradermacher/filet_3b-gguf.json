@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Filet_3B-GGUF",
+  "slug": "mradermacher-filet_3b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Filet_3B-GGUF",
+  "created_at": "2024-11-03T06:02:25.000Z",
+  "updated_at": "2026-12-30T23:45:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 238,
+  "trending_score": 0,
+  "parameters": 2795443200,
+  "parameters_human": "2.80B",
+  "storage_bytes": 26509948864,
+  "storage_human": "26.5 GB",
+  "context_length": 4096,
+  "base_model": "jeiku/Filet_3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

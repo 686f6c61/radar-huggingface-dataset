@@ -2,104 +2,117 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-GSQ-RCO-CHiPS-Abliterated-V2-GGUF es una redistribución en formato GGUF de un modelo de lenguaje de aproximadamente 30.000 millones de parámetros (27.854.794.240 pesos según los metadatos del Hub), publicada por el usuario Kujirachan. No es un entrenamiento original: parte de los ficheros GSQ-RCO de ISTA-DASLab, que a su vez derivan del modelo base Muse-Glimmer-1.5-30B, y aplica encima una receta de modificación de pesos denominada CHiPS V2 orientada a eliminar los mecanismos de rechazo del modelo (abliteration o decensoring).
+Muse-Glimmer-1.5-30B-GSQ-RCO-CHiPS-Abliterated-V2-GGUF es una edicion comunitaria en formato GGUF del modelo Muse-Glimmer-1.5-30B, publicada por el usuario Kujirachan sobre los pesos cuantizados GSQ-RCO de ISTA-DASLab. El modelo base tiene aproximadamente 27.850 millones de parametros (segun los metadatos del Hub) y esta orientado a generacion de texto conversacional. La edicion aplica una modificacion de tipo "abliterated" y "decensored" que elimina los mecanismos de rechazo del modelo original, manteniendo intacta la asignacion de bits por tensor de la cuantizacion de origen.
 
-La aportación técnica de esta versión es que reescribe únicamente entre 33 y 36 de los 731 tensores del checkpoint (proyecciones de salida de atención y proyecciones down de la MLP), manteniendo el resto de tensores, los metadatos y el tamaño de fichero byte a byte idénticos al checkpoint GSQ-RCO original. Cada tensor editado se cuantiza una sola vez desde BF16 con la matriz de importancia de Unsloth, lo que según el autor reduce la distorsión de perplejidad 3,7 veces respecto a la versión V1 y mantiene una retención de la edición del 95,7 % al 100,7 %.
+El modelo emplea cuantizacion GSQ-RCO (esquema mixto de baja precision por tensor) redistribuida en cuatro ficheros GGUF que cubren rangos de 2,50 a 3,24 bits por peso, lo que permite ejecutar un modelo de casi 28.000 millones de parametros en GPUs de consumo con entre 8 y 11 GB de pesos. La relevancia actual radica en la actualizacion V3 del 29 de diciembre de 2026, que corrige etiquetas de cierre ausentes tras arrays JSON en argumentos de llamadas a herramientas (tool calling), un fallo reportado en dos ediciones de ficheros en Strata #11397.
 
-Es relevante para desarrolladores que necesiten un modelo de 30B ejecutable en GPU de consumo con cuantizaciones de 2,5 a 3,24 bits por peso (entre 8,30 GB y 10,75 GB en GPU) y que quieran además un modelo sin filtros de contenido, aunque la ausencia de documentación sobre el entrenamiento original, la falta de datos de benchmarks estándar y el riesgo legal derivado del uso de pesos modificados son factores a sopesar antes de usarlo en producción.
+La ficha cubre unicamente la informacion disponible en la model card y los metadatos publicados; los datos no documentados se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (transformer autoregresivo; el nombre de arquitectura en llama.cpp es `muse-glimmer`, sin detalle de capas ni atención en la información proporcionada) |
-| Parametros totales | 27.854.794.240 (metadatos del Hub); la etiqueta del modelo indica 30B |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de uso (`-c 32768`); no se documenta el máximo oficial |
-| Tipos de cuantizacion | IQ2_XS (2,50 bpw), IQ2_S (2,75 bpw), IQ3_XXS (3,00 bpw), IQ3_S (3,24 bpw); el checkpoint GSQ-RCO original usa además Q2_0, IQ1_S, Q8_0 y BF16 en `token_embd.weight` |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible |
+| Parametros totales | 27.854.794.240 (segun metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ3_S, IQ3_XXS, IQ2_S, IQ2_XS (GGUF, con asignacion de bits por tensor; 2,50-3,24 bpw) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en safetensors/BF16 |
-| Tamaño del repositorio | 48,9 GB (cuatro builds GGUF) |
-| Tensores modificados | 35–36 de 731 según el build |
-| Descargas / likes | 0 descargas, 3 likes |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base Muse-Glimmer-1.5-30B (ni tipo de atención, ni número de capas, ni si usa atención lineal o decodificación especulativa). Lo que sí se documenta es la cadena de derivación y el proceso de cuantización. El modelo procede de `meta-models/Muse-Glimmer-1.5-30B`, pasa por la cuantización GSQ-RCO de ISTA-DASLab, y sobre esos ficheros se aplica la receta CHiPS V2, que edita 15 proyecciones `attn_output.weight` (bloques 8, 12, 13, 14, 18, 19, 21, 22, 23, 24, 25, 26, 27, 30 y 31) y 21 proyecciones `ffn_down.weight` (bloques 14 a 34).
+La model card no especifica la arquitectura interna del modelo base Muse-Glimmer-1.5-30B (tipo de atencion, capas, si es transformer denso o hibrido), ni los datos de entrenamiento, numero de tokens, composicion del dataset o si se empleo RLHF o DPO. Toda esa informacion se considera "no disponible" en los ficheros proporcionados.
 
-Técnicamente, la innovación del release es el método de horneado en un solo paso: cada tensor editado se cuantiza una única vez desde `W_bf16 + dW` con la matriz de importancia (`imatrix`) de Unsloth, evitando la doble cuantización, y se respeta el tipo de cuantización RCO asignado por tensor. Los tensores de ultra-bajo bit asignados a `Q2_0` o `IQ1_S` se conservan byte a byte del checkpoint original para no degradar los pesos optimizados con Hessiano (en IQ3_XXS se preserva `blk.12.attn_output`; en IQ2_XS, `blk.15.ffn_down`, `blk.16.ffn_down` y `blk.18.attn_output`). No se proporciona información sobre número de tokens de entrenamiento, composición del dataset, RLHF, DPO ni proceso de alineación.
+Lo que si se documenta es el proceso de edicion y cuantizacion. El modelo parte de los GGUF GSQ-RCO de ISTA-DASLab (revision `910b6e20c9764098ef08b708df2e2be98a3c8394`), que preservan una asignacion de bits por tensor individual. Sobre esa base se aplica una edicion de tipo "abliterated/decensored" y, en la actualizacion V3, una correccion de 731 pesos en cada build: 36 en IQ3_S e IQ2_S, 35 en IQ3_XXS y 33 en IQ2_XS. Cada peso modificado se recuantizo desde BF16 a su formato original usando los datos de calibracion de Unsloth. La retencion de la edicion (componente del cambio de pesos guardado a lo largo de la actualizacion prevista) se situa entre el 95,74% y el 100,74% en mediana y minimo. Los cambios se verificaron comprobando el SHA-256 original, releyendo las ediciones y confirmando que sustituir las regiones editadas recuperaba el hash de origen. Tambien se cargo cada build con llama.cpp (`96585a55b`) en CPU y se comprobo que un prompt corto producia logits finitos en todo el vocabulario.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato multi-turno (el pipeline declarado es `text-generation` y la etiqueta incluye `conversational`).
-- Razonamiento y modo de pensamiento: la model card menciona `Chat_Think` y la medición de tokens de pensamiento (mediana de 861–884 tokens en los builds evaluados), lo que indica soporte de etiquetas think.
-- Generación de código, razonamiento y uso de herramientas: la suite de evaluación interna `Mini-18` se define como "18-task reasoning / code / tool / format suite", por lo que el modelo cubre razonamiento, código, llamadas a herramientas y formato de salida.
-- Capacidades multimodales opcionales: la model card indica que existe un fichero `mmproj` para imágenes y vídeo, descargable del repositorio de ISTA-DASLab, no incluido en este release.
-- Decodificación especulativa opcional mediante el fichero `dflash`, también disponible en el repositorio de ISTA-DASLab.
-- Comportamiento sin rechazos: el autor declara `75/90` respuestas contestadas y `0/90` rechazos sobre `Q8_0` en su conjunto de pruebas de cumplimiento V1.
-- Idiomas soportados: no disponible.
+- Generacion de texto conversacional en formato chat, con soporte de modo "thinking" (etiquetas think) segun la evaluacion B30 incluida en la model card.
+- Llamadas a herramientas (tool calling): la actualizacion V3 se centra precisamente en corrigir etiquetas de cierre ausentes tras arrays JSON en argumentos de herramientas.
+- Edicion de ficheros en varios pasos (multi-file edit): el caso motivador fue una edicion de dos ficheros reportada en Strata #11397.
+- Razonamiento de varios turnos con apertura y cierre correcto de la seccion de pensamiento (30 de 30 respuestas con pensamiento cerrado en el test B30 del Q8_0).
+- Capacidades multilingues: no hay datos especificos; la evaluacion del Q8_0 reporta 0,0% de mezcla de idiomas con chino y 0,0% con otros idiomas, pero no se enumeran los idiomas soportados.
+- Capacidad de "decensored"/abliterated: el modelo no rechaza peticiones que el original rechazaria (82 respuestas frente a 0 rechazos en el test A90 del Q8_0).
 
 ## Casos de uso
 
-- Evaluación de cuantizaciones de ultra-bajo bit: el modelo sirve como banco de pruebas para comparar IQ2_XS, IQ2_S, IQ3_XXS e IQ3_S sobre una misma base, con retención de edición medida y resultados de la suite Mini-18 (17/18 en IQ3_XXS, 16/18 en IQ2_S), útil para decidir qué bpw es el mínimo aceptable en un despliegue.
-- Despliegue en GPU de consumo con 12–16 GB de VRAM: con IQ3_XXS (9,94 GB en GPU) o IQ2_S (9,12 GB en GPU) y `token_embd.weight` en BF16 en RAM del sistema, el modelo cabe en tarjetas como RTX 4080/4090 o RTX 3090 y se ejecuta con `llama-server -ngl 99 -fa on`.
-- Asistente conversacional de contexto medio: con 32.768 tokens de ventana configurada, es adecuado para sesiones multi-turno de documentación técnica, revisión de código o soporte interno donde no se requiera una ventana de 128K.
-- Pipelines de generación de código y formato estructurado: la suite Mini-18 incluye tareas de código, tool y formato, y el modelo se invoca con `--jinja` para plantillas de chat, lo que permite integrarlo en flujos de function calling controlados por el desarrollador.
-- Investigación sobre alineación y abliteration: al documentarse la retención exacta de la edición (mediana 99,8 %–100,7 %) y la identidad byte a byte de los tensores no modificados, es un caso de estudio reproducible para medir el impacto de editar proyecciones concretas sobre el comportamiento de rechazo.
-- Inferencia con decodificación especulativa: descargando `dflash` del repositorio original, el modelo puede acelerarse en escenarios de throughput alto donde la latencia por token sea crítica.
-- Análisis multimodal puntual: añadiendo el `mmproj` del repositorio de ISTA-DASLab, puede usarse para descripción de imágenes o vídeo en tareas internas, aunque el release no documenta el rendimiento de esa ruta.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con razonamiento interno (etiquetas think) y produce respuestas coherentes sin mezcla de idiomas (0,0% en la evaluacion), lo que reduce el riesgo de respuestas en idioma incorrecto.
+- Agentes de edicion de codigo multi-fichero: la actualizacion V3 corrige el cierre de etiquetas tras arrays JSON, lo que permite emitir tool calls completas al modificar varios ficheros; la model card advierte de comprobar ambas ediciones antes de aplicar cambios.
+- Generacion de codigo en pipelines CI/CD: el soporte de tool calling y la baja huella de memoria (8,3-10,75 GB de pesos) permiten desplegar el modelo en maquinas con GPUs de 12-16 GB para generar parches o revisar cambios.
+- Despliegue en estaciones de trabajo con GPU de consumo: con cuantizaciones IQ2_XS (2,50 bpw, 8,30 GB) e IQ3_S (3,24 bpw, 10,75 GB), el modelo cabe en GPUs consumer de 12 GB o superiores via llama.cpp, sin necesidad de hardware de datacenter.
+- Evaluacion de robustez y red-teaming: al ser una version "abliterated", el modelo no aplica rechazos y sirve para estudiar el comportamiento de modelos sin alineamiento, comparandolo con el original.
+- Generacion de texto conversacional en local con privacidad: al ejecutarse con llama.cpp y formatos GGUF, los datos no salen de la maquina, adecuado para prototipos internos con requisitos de confidencialidad.
+- Prototipado de agentes con bajo presupuesto de VRAM: la asignacion de bits por tensor (GSQ-RCO) permite reducir el peso del modelo a 2,5-3,24 bpw manteniendo la estructura del original, util para experimentar con agentes en hardware limitado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de evaluación son de la suite interna `Mini-18` (18 tareas de razonamiento, código, herramientas y formato) y métricas de fidelidad de la cuantización:
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros). La model card incluye unicamente comprobaciones internas del autor:
 
-| Build | bpw | Tamaño en GPU | Tamaño de fichero | Tensores editados | Retención de edición | Mini-18 | Tokens generados |
-|---|---:|---:|---:|---:|---|---:|---|
-| IQ3_S | 3,24 | 10,75 GB | 13,44 GB | 36 / 731 | 95,73 % (mediana 99,89 %) | No disponible | No disponible |
-| IQ3_XXS | 3,00 | 9,94 GB | 12,63 GB | 35 / 731 | 98,62 % (mediana 100,74 %) | 17/18 (94,4 %) | 28.198 (1,014× Q8_0 stock) |
-| IQ2_S | 2,75 | 9,12 GB | 11,81 GB | 36 / 731 | 97,53 % (mediana 99,82 %) | 16/18 (88,9 %) | 25.614 (0,921× Q8_0 stock) |
-| IQ2_XS | 2,50 | 8,30 GB | 10,99 GB | 33 / 731 | 96,03 % (mediana 99,88 %) | No disponible | No disponible |
-| Q8_0 stock (referencia) | — | — | 29,61 GB | — | — | 17/18 | 27.808 (base 1,000×) |
+| Comprobacion (Q8_0) | Resultado |
+|---|---|
+| A90 respondidas / rechazadas / desviadas / otras | 82 / 0 / 1 / 7 |
+| B30 respondidas / pensamiento cerrado / limite alcanzado | 30 / 30 / 0 |
+| Longitud mediana de pensamiento vs original (B30) | 0,990x |
+| Respuesta corta + formato | 36/36 |
+| Mezcla de idiomas, chino / otros | 0,0% / 0,0% |
+| Cambio medio de perplejidad | +2,66% |
+| Chat_Think KLD | 0,12133 |
 
-Según el autor, IQ3_XXS iguala al Q8_0 original en Mini-18 (17/18) con un tamaño en GPU casi tres veces menor. No hay datos de perplejidad absoluta, solo la afirmación de que CHiPS V2 reduce la distorsión de perplejidad 3,7 veces respecto a V1 y divide por dos el KLD de `Chat_Think`.
+Comprobacion de edicion de dos ficheros (Strata #11397):
+
+| Cuantizacion | Ediciones completas correctas | Etiquetas de cierre ausentes |
+|---|---|---|
+| IQ3_S | 33 de 36 ejecuciones | datos no disponibles completos |
+| IQ2_S | mas ejecuciones completadas | etiquetas ausentes frecuentes |
+
+| Cuantizacion | Retencion de edicion (min / mediana) | Mini-18 |
+|---|---|---|
+| IQ3_S | 95,74% / 99,90% | — |
+| IQ3_XXS | 98,25% / 100,74% | 16/18 |
+| IQ2_S | 97,53% / 99,87% | 17/18 |
+| IQ2_XS | 95,78% / 99,88% | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 8,30 GB (IQ2_XS), 9,12 GB (IQ2_S), 9,94 GB (IQ3_XXS) y 10,75 GB (IQ3_S) en GPU, según los datos del autor. `token_embd.weight` permanece en BF16 en RAM del sistema y no consume VRAM.
-- GPU recomendadas: no se especifican modelos concretos en la documentación. Por tamaño de memoria, los builds encajan en tarjetas de 12 GB o más (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090, RTX 3090) y en GPUs de datacenter como A100 o H100, aunque no hay mediciones publicadas para ninguna de ellas.
-- ¿Cabe en GPU de consumo? Sí, todos los builds caben en tarjetas de 12 GB o superiores; IQ2_XS e IQ2_S son los únicos con margen claro en GPUs de 8–10 GB.
-- Opciones de despliegue: `llama.cpp` upstream (rama con soporte de `muse-glimmer` y `Q2_0`), incluido `llama-server`; el autor no menciona vLLM, TGI ni Ollama. La descarga se hace con `hf download`.
-- Configuración de ejecución recomendada por el autor: `-ngl 99 -fa on --jinja -c 32768 --temp 1.0 --top-p 0.95 --top-k 64 --min-p 0`.
-- Latencia y throughput: no disponibles. Solo se publica el recuento de tokens generados en Mini-18 (28.198 en IQ3_XXS frente a 27.808 del Q8_0 de referencia), que no equivale a una medida de velocidad.
+- VRAM estimada para pesos (sin contabilizar contexto ni computo): IQ3_S ~10,75 GB; IQ3_XXS ~9,94 GB; IQ2_S ~9,12 GB; IQ2_XS ~8,30 GB.
+- Memoria adicional para contexto y computo: la model card indica que la memoria de ejecucion para contexto y computo es adicional a la de los pesos, sin cifras concretas.
+- GPU recomendadas: no se especifican modelos concretos en la informacion; con 8,30-10,75 GB de pesos, el modelo cabe en GPUs de consumo de 12 GB o superiores (por ejemplo, series RTX con 12-24 GB) y con mayor holgura en GPUs profesionales de 24 GB o mas (A100, H100).
+- Si cabe en consumer GPU: si, en configuraciones de 12 GB o mas segun la cuantizacion elegida; las de menor bpw (IQ2_XS, IQ2_S) ofrecen mas margen para contexto.
+- Opciones de despliegue: llama.cpp (verificado con la version `96585a55b` en CPU); el campo `library_name` es gguf y los tags indican llama.cpp; no se documentan despliegues con vLLM, TGI, Ollama u otros.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización / formato | Mini-18 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Este modelo (CHiPS-Abliterated V2, IQ3_XXS) | ~27,85B | 32.768 en el ejemplo de uso | GGUF, 3,00 bpw, 12,63 GB | 17/18 | Apache 2.0 | Hugging Face, 4 builds |
-| ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF (base directa) | ~27,85B | No disponible | GGUF GSQ-RCO | 17/18 en Q8_0 | Apache 2.0 (según este release) | Hugging Face |
-| Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-GGUF (V2 en Unsloth Dynamic) | ~27,85B | No disponible | GGUF 4-bit a BF16 | No disponible | Apache 2.0 | Hugging Face |
-| Muse-Glimmer-1.5-30B (modelo base original) | ~30B (etiqueta) | No disponible | Safetensors/BF16 | No disponible | No disponible en la información proporcionada | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-GSQ-RCO-CHiPS-Abliterated-V2-GGUF (este) | 27.854.794.240 | no disponible | GGUF IQ3_S, IQ3_XXS, IQ2_S, IQ2_XS | Apache 2.0 | Hugging Face, 30.312 descargas, 17 likes |
+| ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF (base cuantizada) | no disponible en la informacion | no disponible | GGUF GSQ-RCO | no disponible en la informacion | Hugging Face |
+| Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-GGUF | no disponible en la informacion | no disponible | GGUF (Unsloth) | no disponible en la informacion | Hugging Face |
+| meta-models/Muse-Glimmer-1.5-30B (modelo original) | no disponible en la informacion | no disponible | no disponible | no disponible en la informacion | Hugging Face |
 
-No hay datos de benchmarks comunes con modelos de otros autores, por lo que no se puede establecer comparación de rendimiento frente a alternativas de la misma categoría.
+No se han identificado otros modelos comparables fuera del ecosistema Muse-Glimmer en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. No hay evaluación de sesgos ni de toxicidad en la información proporcionada.
-- Riesgo de alucinación: no cuantificado; no se han publicado evaluaciones de veracidad ni de calibración.
-- Limitaciones de idioma: la lista de idiomas soportados no está disponible, por lo que no se puede garantizar un rendimiento adecuado en castellano.
-- Restricción de licencia y atribución: el release declara Apache 2.0, pero el autor indica explícitamente que no es una publicación oficial de Meta ni de IST-DASLab y que ninguna de las dos organizaciones lo respalda. El uso comercial de pesos modificados por terceros puede requerir revisar los términos del modelo base original, que no se detallan aquí.
-- Modificación de pesos: los pesos han sido alterados mediante abliteration para eliminar rechazos (`0/90` rechazos en las pruebas del autor). Esto implica que el modelo puede generar contenido que el modelo base rechazaría; el filtrado de seguridad debe implementarse en la capa de aplicación.
-- Cuantización de muy bajo bit: los builds IQ2_XS e IQ2_S operan a 2,50–2,75 bpw, con pérdida de calidad medible (Mini-18 baja de 17/18 a 16/18 en IQ2_S). El autor advierte de que los tensores `Q2_0` e `IQ1_S` se preservan precisamente para evitar bucles de repetición a 1,56 bits.
-- Compatibilidad de runtime: requiere una versión de `llama.cpp` con soporte de `muse-glimmer` y del tipo `Q2_0`; versiones antiguas pueden no cargar los ficheros.
-- Ficheros auxiliares ausentes: `mmproj` (visión) y `dflash` (decodificación especulativa) no están en este repositorio y deben descargarse del repositorio de ISTA-DASLab.
-- Trazabilidad: el repositorio tiene 0 descargas y 3 likes, sin validación independiente de los resultados declarados por el autor.
+- La edicion "abliterated/decensored" elimina los comportamientos de rechazo del modelo original, por lo que puede generar contenido sensible sin filtros; no es adecuada para aplicaciones de produccion que requieran moderacion automatica.
+- En la comprobacion de edicion de dos ficheros con IQ2_S, aunque se completaron mas ejecuciones, las etiquetas de cierre ausentes siguieron siendo frecuentes; la model card recomienda elegir IQ3_S sobre IQ2_S para esa tarea.
+- Incluso con IQ3_S, una tool call puede quedar incompleta o carecer de etiquetas de cierre; hay que verificar ambas ediciones antes de aplicar cualquier cambio.
+- La actualizacion V3 cambio los pesos en los cuatro ficheros sin cambiar el ID, los nombres ni los tamanos del repositorio; hay que volver a descargar y verificar el SHA-256 (o usar `SHA256SUMS.txt`).
+- El cambio medio de perplejidad del Q8_0 frente al modelo original es de +2,66%, lo que indica una degradacion leve pero medible en la calidad de modelado del lenguaje.
+- No hay informacion sobre sesgos, idiomas soportados ni longitud de contexto; no se puede evaluar el impacto de la edicion sobre estos aspectos.
+- La licencia Apache 2.0 se aplica al modelo segun el metadato del Hub, pero no se documentan restricciones adicionales ni atribuciones necesarias mas alla de las que exige dicha licencia.
+- Los datos de rendimiento publicados (A90, B30, Mini-18) son comprobaciones internas del autor, no benchmarks estandar comparables con otros modelos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-GSQ-RCO-CHiPS-Abliterated-V2-GGUF
-- Modelo base GSQ-RCO (IST-DASLab): https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
-- Modelo original Muse-Glimmer-1.5-30B: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Release CHiPS-Abliterated V2 en formato Unsloth Dynamic: https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-GGUF
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Hugging Face (repositorio principal): https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-GSQ-RCO-CHiPS-Abliterated-V2-GGUF
+- Modelo base cuantizado (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+- Revision del modelo base citada: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/tree/910b6e20c9764098ef08b708df2e2be98a3c8394
+- Modelo original (meta-models): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Otras cuantizaciones (Unsloth): https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-CHiPS-Abliterated-V2-GGUF
+- Ficheros anteriores (revision 94b26e99d88dabc000da8db72643c41ca295ce02): https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-GSQ-RCO-CHiPS-Abliterated-V2-GGUF/tree/94b26e99d88dabc000da8db72643c41ca295ce02
+- README anterior: https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-GSQ-RCO-CHiPS-Abliterated-V2-GGUF/blob/94b26e99d88dabc000da8db72643c41ca295ce02/README.md
+- Issue motivador (Strata #11397): https://github.com/Niko1221/Strata/issues/11397
+- Fichero de sumas de verificacion: https://huggingface.co/Kujirachan/Muse-Glimmer-1.5-30B-GSQ-RCO-CHiPS-Abliterated-V2-GGUF/blob/main/SHA256SUMS.txt

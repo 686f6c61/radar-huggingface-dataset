@@ -1,94 +1,101 @@
 # RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon
 
 ## Resumen
-HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon es una cuantización GGUF de Qwen4-35B-A3B-Unbound (release v2.0), un modelo MoE sin censura de 35.037.607.040 parámetros totales y 3.000 millones activos, desarrollado por nokeep y cuantizado por RagingGirlAI para su ejecución en equipos con 32 GB de memoria, incluyendo portátiles ARM64 con Snapdragon X. El pack no se limita a un peso principal: incluye una tabla n-gram de 11,5 GB que reside en SSD, un proyector de visión de 0,6 GB, un modelo draft MTP de 1,1 GB para decodificación especulativa y el peso principal Q4_K de 20,5 GB.
 
-El objetivo declarado es llevar un modelo MoE grande a dispositivos pequeños con llama.cpp b13489 o superior, mediante una receta de cuantización obtenida por un proceso de auto-mejora recursiva (RSI) desarrollado sobre el modelo hermano Chiseled. El pack expone pipeline image-text-to-text, licencia Apache 2.0, soporte de inglés, chino y multilingüe, y está etiquetado como on-device, arm64 y Linux.
+HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon es una cuantización GGUF del modelo base nokeepai/Qwen4-35B-A3B-Unbound (liberado por nokeep), un Qwen4-35B-A3B sin salvaguardas de tipo MoE con 35.000 millones de parámetros totales y 3.000 millones activos. La ficha la publica RagingGirlAI dentro del proyecto HexaDragon, cuyo objetivo declarado es ejecutar modelos grandes en dispositivos Snapdragon con poca memoria, tanto en Linux como en Windows sobre ARM64.
 
-Su relevancia reside en la combinación de tamaño activo reducido (3B por token), cuantización agresiva con imatrix, decodificación especulativa MTP y gestión de memoria que mantiene la tabla n-gram en disco. Es un repositorio recién publicado (27 de diciembre de 2026) con 0 descargas y 0 likes en el momento de la consulta.
+El paquete se distribuye como archivos GGUF para llama.cpp (revisión b13489 o superior) en cuantización Q4_K_M y está pensado para equipos con 32 GB de RAM. Incluye un proyector de visión (mmproj en Q8_0, 0,6 GB) que habilita la modalidad image-text-to-text, y un modelo borrador MTP de 1,1 GB para decodificación especulativa. La parte principal ocupa 20,5 GB y la tabla de n-gramas 11,5 GB, que debe permanecer en SSD mediante la opción `--lazy-mode on` en lugar de cargarse en memoria.
 
-## Especificaciones técnicas
+La relevancia inmediata es práctica: demuestra una ruta de despliegue de un MoE multimodal y sin filtros en hardware ARM de consumo, con cuantización generada mediante un proceso de mejora recursiva automatizada (RSI-80) y con un motor propio (HexaDragon) que combina CPU, NPU y GPU. La licencia es Apache 2.0, pero el modelo es uncensored y carece de salvaguardas.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con capa MTP para decodificación especulativa, más tabla n-gram externa tipo PLE |
-| Parametros totales | 35.037.607.040 (35B) |
-| Parametros activos | 3B (nomenclatura A3B) |
-| Longitud de contexto | 32.768 tokens en el ejemplo de llama-server (`-c 32768`) |
-| Tipos de cuantizacion | Q4_K (peso principal), IQ4_NL (tabla n-gram), Q8_0 (proyector de visión), Q4_K (draft MTP); cuantización con imatrix |
-| Idiomas soportados | Inglés, chino, multilingüe |
+| Arquitectura | MoE (mixture of experts) basada en Qwen4; transformer con soporte MTP para decodificación especulativa |
+| Parametros totales | 35B (35.000 millones; 55.518.065.792 pesos reportados en metadatos del Hub para el pack) |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | 32.768 tokens (valor usado en el comando de ejemplo; contexto nativo del base no disponible) |
+| Tipos de cuantizacion | Q4_K_M (modelo principal), Q4_K (borrador MTP), Q8_0 (proyector visual) |
+| Idiomas soportados | en, zh, multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF para llama.cpp |
-
-Ficheros del repositorio (tamaño total del repo: 33,7 GB):
-
-| Fichero | Función | Tamano (GB) |
-|---|---|---|
-| HexaDragon-Qwen4-35B-A3B-Unbound-RSI-80-Q4_K.gguf | Modelo principal | 20,5 |
-| ngram-HexaDragon-Qwen4-35B-A3B-IQ4_NL.gguf | Tabla n-gram (permanece en SSD) | 11,5 |
-| mmproj-Qwen4-35B-A3B-Q8_0.gguf | Proyector de visión | 0,6 |
-| mtp-HexaDragon-Qwen4-35B-A3B-Unbound-Q4_K.gguf | Modelo draft MTP | 1,1 |
+| Formato de pesos | GGUF (llama.cpp, b13489 o superior); 4 archivos: 2 shards del modelo, mmproj y draft MTP |
 
 ## Arquitectura y entrenamiento
-El modelo base es un MoE de código abierto de la familia Qwen4, con 35B de parámetros totales y aproximadamente 3B activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamaño. La variante "Unbound" de nokeep es una versión sin censura (uncensored) del release v2.0 de Qwen4-35B-A3B. Se distribuye con componentes adicionales para visión (proyector mmproj) y para decodificación especulativa mediante módulos predictivos multi-token (MTP).
 
-La cuantización no fue manual: se aplicó una receta generada por un proceso de auto-mejora recursiva denominado RSI, en el que un agente construye una versión, la evalúa y produce la siguiente. En este caso se reutiliza la receta del build identificado como RSI-80, medida sobre el modelo hermano Chiseled; según la model card, Unbound solo recibió una comprobación breve por compartir arquitectura. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni etapa de alineación (RLHF/DPO) para el modelo base ni para la cuantización.
+El modelo base es un Qwen4-35B-A3B de arquitectura mixture-of-experts con 35.000 millones de parámetros totales y 3.000 millones activos por token, lo que reduce el coste de cómputo por paso frente a un denso de tamaño equivalente. Sobre esa base, el paquete añade dos piezas clave: un proyector multimodal (mmproj en Q8_0) para entrada de imagen acompañada de texto, y un modelo borrador MTP (multi-token prediction) de 1,1 GB que se usa con `--spec-type draft-mtp` para decodificación especulativa, acelerando la generación al proponer varios tokens que el modelo principal verifica.
+
+La cuantización es obra de RagingGirlAI y se generó con una receta procedente de un proceso de mejora recursiva (RSI-80) en la que un agente construye una versión, la evalúa y produce la siguiente; según la model card, esa receta se obtuvo con Qwen4-35B-A3B Chiseled y se aplicó aquí sin un ciclo RSI propio, con verificaciones breves. No se documentan en la información disponible los datos de entrenamiento del base (número de tokens, composición del corpus) ni si hubo RLHF o DPO; el etiquetado "uncensored" indica que se retiraron o no se aplicaron mecanismos de rechazo. Tampoco hay detalle publicado sobre atención lineal u otras innovaciones del base.
 
 ## Capacidades
-- Generación de texto conversacional en inglés, chino y multilingüe.
-- Razonamiento y código implícitos en el modelo base Qwen4-35B-A3B (no se documentan benchmarks en la información disponible).
-- Comprensión de imágenes (pipeline image-text-to-text) gracias al proyector mmproj incluido.
-- Decodificación especulativa mediante MTP (`--spec-type draft-mtp`), que acelera la generación en llama.cpp.
-- Tabla n-gram externa tipo PLE cargada mediante `--ple` y gestionada en disco con `--lazy-mode on`.
-- Ejecución en dispositivos ARM64 con Snapdragon X bajo Linux.
-- Modo sin censura: respuestas sin guardarraíles (el autor advierte explícitamente de que el modelo no tiene salvaguardas).
+
+- Generación de texto y razonamiento en inglés, chino y otros idiomas (etiqueta multilingual).
+- Entrada multimodal imagen-texto mediante el proyector mmproj en Q8_0.
+- Generación de código y tareas de ingeniería compatibles con agentes de programación (la model card menciona su uso desde OpenCode, Claude Code y Codex).
+- Decodificación especulativa con borrador MTP para reducir latencia de generación.
+- Ejecución optimizada por bloques de expertos: 3B activos de 35B permiten un rendimiento alto por token en hardware limitado.
+- Respuestas sin filtros de contenido (uncensored) orientadas a contenido no restringido.
+- Funcionamiento offline en dispositivo ARM64 con llama.cpp; inferencia en el Hub marcada como `inference: false`.
+- Tool calling y function calling: no confirmado en la información disponible; el base Qwen4 suele soportar agentes, pero no hay dato en esta ficha.
 
 ## Casos de uso
-- Inferencia local en portátiles Snapdragon X: el pack completo (33,7 GB) está dimensionado para equipos con 32 GB de memoria y Linux ARM64; el peso principal Q4_K (20,5 GB) más los ficheros auxiliares caben siempre que la tabla n-gram se mantenga en SSD.
-- Asistente conversacional sin filtros para investigación: el modo uncensored permite estudiar respuestas del modelo sin rechazos por contenido, útil para análisis de sesgos, alineación y seguridad.
-- Análisis de imágenes en local: el proyector mmproj-Q8_0 (0,6 GB) convierte el modelo en un VLM ligero para describir capturas, revisar documentación escaneada o extraer texto de diagramas en entornos sin conexión.
-- Prototipado de aplicaciones MoE: el ratio 35B/3B activo permite iterar en una máquina consumer, evaluando la calidad relativa de un MoE frente a modelos densos equivalentes.
-- Agentes de código en el borde: la decodificación especulativa MTP reduce la latencia por token, haciendo viable un asistente de autocompletado o revisión de código en un portátil sin GPU dedicada.
-- Evaluación de técnicas de cuantización: el pack sirve como caso de estudio de una receta RSI/imatrix, útil para medir pérdida de calidad frente al checkpoint original.
-- Despliegue con llama-server en pipelines CI: el comando de arranque documentado (`llama-server -m ... --ple ... --mmproj ... -md ... --lazy-mode on`) permite levantar un servidor HTTP de inferencia en cualquier máquina ARM64 o x86 con memoria suficiente.
+
+- Asistente de código en un portátil Snapdragon X: usar llama-server con el borrador MTP y 32K de contexto para autocompletado y refactorización local sin conexión, aprovechando que solo 3B de parámetros están activos.
+- Atención al cliente multilingüe: conversaciones multi-turno en inglés y chino con 32K de contexto en un equipo de 32 GB, sin depender de la nube.
+- Análisis de capturas de pantalla y documentos escaneados: el proyector mmproj permite pasar una imagen (factura, captura de error, diagrama) junto a una pregunta y obtener texto estructurado.
+- Agentes de desarrollo integrados en el IDE: la model card proporciona un prompt listo para que Claude Code, OpenCode o Codex verifiquen el dispositivo, elijan entre 8/16/32 GB e instalen el modelo y el motor.
+- Generación de contenido sin restricciones temáticas: casos editoriales o de investigación donde los filtros de seguridad de modelos alineados bloquean peticiones legítimas, asumiendo los riesgos de respuestas ofensivas o erróneas.
+- Prototipado de visión por computador en borde: clasificación o descripción de imágenes en campo con un dispositivo ARM64 sin conexión, con el proyector Q8_0 de 0,6 GB.
+- Educación y experimentación con decodificación especulativa: el paquete incluye el borrador MTP y los comandos para medir el efecto del draft model sobre el throughput.
+- Motor de inferencia híbrido CPU+NPU+GPU: usar el engine-omarchy (Linux, Omarchy) o engine-windows para explotar los tres aceleradores del Snapdragon X y medir latencias en el dispositivo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las mediciones completas se realizaron sobre el modelo Chiseled (el hermano con RSI propio) y que Unbound solo fue comprobado brevemente.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card indica que las mediciones realizadas corresponden a la build RSI-80 del modelo Chiseled y que este Unbound solo se verificó brevemente, sin cifras públicas en la ficha.
 
 ## Requisitos de hardware
-- Memoria: 32 GB de RAM o VRAM en total para el pack completo; el peso principal Q4_K pesa 20,5 GB, el proyector 0,6 GB y el draft MTP 1,1 GB. La tabla n-gram (11,5 GB) debe permanecer en SSD con `--lazy-mode on`.
-- GPU recomendadas (orientativas para un MoE de 35B en Q4_K con 3B activos): tarjetas con 24 GB o más (RTX 4090, RTX 3090, A5000, L4) pueden alojar el peso principal completo en VRAM. Con menos VRAM, la ejecución será parcialmente en CPU y dependerá del ancho de banda de memoria.
-- GPU consumer: el peso principal de 20,5 GB cabe en una RTX 4090 (24 GB) o RTX 3090 (24 GB) dejando margen para la KV cache a 32K de contexto; en GPU de 16 GB no cabe el peso principal completo y habrá descarga parcial a RAM.
-- Dispositivos objetivo: portátiles con Snapdragon X y Linux ARM64, que fue el motivo original del proyecto.
-- Opciones de despliegue: llama.cpp (llama-server o llama-cli, versión b13489 o posterior), con soporte de `--ple`, `--mmproj`, `-md` y `--spec-type draft-mtp`. No se documenta compatibilidad con vLLM, TGI ni Ollama en la información disponible.
+
+- RAM: 32 GB para esta versión; existe una variante de 16 GB en el mismo repositorio de autor. La tabla de n-gramas (11,5 GB de los 33,7 GB del paquete) debe permanecer en SSD con `--lazy-mode on`.
+- GPU/NPU: el motor HexaDragon está diseñado para Snapdragon X con 32 GB y usa CPU, NPU y GPU simultáneamente; la versión Windows se probó en un Snapdragon X2 Elite Extreme de 48 GB.
+- CPU: GGUF estándar, ejecutable también en x86-64 con llama.cpp; no hay datos de rendimiento en esa plataforma.
+- Despliegue: llama-server (llama.cpp b13489+), engine-omarchy (Linux/Omarchy) y engine-windows (código fuente); también se recomienda el motor ToRc de github.com/Rendeverance/ToRc como opción más amigable.
+- Comando de referencia: `llama-server -m <main.gguf> --mmproj mmproj-Qwen4-35B-A3B-Q8_0.gguf -md mtp-*.gguf --spec-type draft-mtp -c 32768 --load-mode none --lazy-mode on`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon | 35B totales / 3B activos (MoE) | 32.768 tokens (ejemplo) | Apache 2.0 | GGUF en Hugging Face (llama.cpp) |
-| Qwen4-35B-A3B-Unbound (base) | 35B totales / 3B activos (MoE) | no disponible en la información | Apache 2.0 (según derivada) | Hugging Face, pesos sin cuantizar |
-| HexaDragon-32GB-Qwen4-35B-A3B-Chiseled-Snapdragon | 35B totales / 3B activos (MoE) | no disponible en la información | Apache 2.0 | GGUF en Hugging Face |
-| Otros GGUF Q4_K de MoE ~35B | aproximadamente 35B / 3B activos | variable | variable | ecosistema llama.cpp |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
+|---|---|---|---|---|---|
+| HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon | 35B MoE (3B activos) | 32K | Imagen+texto | Apache 2.0 | GGUF Q4_K_M + MTP + mmproj, optimizado para Snapdragon |
+| HexaDragon-16GB-Qwen4-35B-A3B-Unbound-Snapdragon | 35B MoE (3B activos) | No disponible | Imagen+texto | Apache 2.0 | Variante más comprimida del mismo autor para 16 GB |
+| HexaDragon-32GB-Qwen4-35B-A3B-Chiseled-Snapdragon | 35B MoE (3B activos) | No disponible | Imagen+texto | Apache 2.0 | Mismo proyecto, fue el que originó la receta RSI-80 |
+| nokeepai/Qwen4-35B-A3B-Unbound (base) | 35B MoE (3B activos) | No disponible | Texto | No disponible en esta ficha | Sin cuantizar; requiere mucho más memoria |
 
-No se dispone de benchmarks comparativos publicados en la información proporcionada, por lo que la comparativa se limita a parámetros, licencia y formato.
+Alternativas de otros laboratorios no aparecen en la información proporcionada.
 
 ## Limitaciones y advertencias
-- El modelo es uncensored y carece de salvaguardas: el autor advierte de que las respuestas pueden ser incorrectas, ofensivas o dañinas.
-- La cuantización Q4_K puede degradar la precisión frente al checkpoint original; no se han publicado mediciones de perplejidad ni de benchmarks que cuantifiquen la pérdida.
-- La receta RSI-80 se validó sobre el modelo Chiseled y solo se aplicó a Unbound con una comprobación breve, por lo que el rendimiento exacto en esta variante no está verificado exhaustivamente.
-- La tabla n-gram ocupa 11,5 GB de los 33,7 GB; si se carga en RAM en lugar de mantenerla en SSD con `--lazy-mode on`, se excede el presupuesto de 32 GB.
-- Requiere llama.cpp b13489 o superior y flags específicos (`--ple`, `--spec-type draft-mtp`, `--lazy-mode`); versiones antiguas no podrán cargar el pack correctamente.
-- Idiomas documentados: inglés, chino y multilingüe; no se detalla el rendimiento en español ni en otras lenguas.
-- Repositorio con 0 descargas y 0 likes en el momento de la ficha: ecosistema mínimo y sin validación de la comunidad.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar el fichero NOTICE por los créditos de terceros.
-- Longitud de contexto de 32.768 tokens mostrada en el ejemplo de arranque; no se confirma si es el máximo soportado.
+
+- Modelo uncensored sin salvaguardas: la propia model card advierte de que las respuestas pueden ser incorrectas, ofensivas o dañinas; no debe exponerse directamente a usuarios finales sin capa de moderación.
+- Riesgo de alucinación elevado en un modelo reducido (Q4_K_M) y sin alineación de seguridad.
+- La cuantización Q4_K_M introduce pérdida de precisión frente a los pesos base; el autor indica que la verificación fue breve y que no hay benchmarks propios.
+- El paquete requiere 32 GB de RAM; en máquinas más pequeñas hay que descargar la variante de 16 GB del mismo autor.
+- La utilidad del motor HexaDragon está limitada a Snapdragon X (ARM64); la versión Windows existe solo como código fuente y se probó en 48 GB, no en 32 GB.
+- La tabla de n-gramas debe residir en SSD; cargarla en RAM puede superar la memoria disponible.
+- La salida multimodal depende de un proyector Q8_0 de 0,6 GB, con posibles pérdidas de interpretación de imágenes.
+- La etiqueta `multilingual` no especifica idiomas más allá de inglés y chino; la calidad en español no está documentada.
+- La cabecera de la model card contiene etiquetas think habituales en modelos de razonamiento; no hay descripción de un modo thinking explícito en la información disponible.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon
-- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Modelo hermano Chiseled: https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Chiseled-Snapdragon
-- Sitio de nokeep: https://nokeep.ai
-- Licencia en el repo: https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon/blob/main/LICENSE
-- Avisos y créditos: https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon/blob/main/NOTICE
+
+- Ficha en Hugging Face: https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon
+- Modelo base (nokeepai/Qwen4-35B-A3B-Unbound): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Variante 16 GB: https://huggingface.co/RagingGirlAI/HexaDragon-16GB-Qwen4-35B-A3B-Unbound-Snapdragon
+- Modelo Chiseled (origen de la receta RSI-80): https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Chiseled-Snapdragon
+- Licencia: https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon/blob/main/LICENSE
+- Créditos: https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon/blob/main/NOTICE
+- Motor HexaDragon Linux: https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon/tree/main/engine-omarchy
+- Motor HexaDragon Windows: https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Unbound-Snapdragon/tree/main/engine-windows
+- ToRc (motor alternativo): https://github.com/Rendeverance/ToRc
+- Omarchy: https://omarchy.org
+- Hilo Reddit en r/snapdragon: https://www.reddit.com/r/snapdragon/comments/1ytybkd/uncensored_qwen435ba3b_for_snapdragon_devices/
+- Perfil en Reddit de u/strawgodargument: https://www.reddit.com/user/strawgodargument/

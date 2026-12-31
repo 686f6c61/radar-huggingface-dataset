@@ -32,8 +32,8 @@
     "base_model:quantized:coder3101/Amuse-Glummer-30B-v1-heretic",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 42,
+  "likes": 1,
+  "downloads_30d": 66,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

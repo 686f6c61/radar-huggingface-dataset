@@ -2,100 +2,105 @@
 
 ## Resumen
 
-Mellum2.1 12B-A2.5B Thinking es un modelo de lenguaje de arquitectura Mixture of Experts (MoE, 64 expertos, 8 activos) orientado a generacion de codigo y razonamiento, desarrollado por JetBrains. El paquete reseñado, publicado por Kawlyn, no es una version nueva de los pesos, sino un paquete de despliegue para el runtime AMD Loom (`hrx-loom v0.3.0`) que empaqueta el GGUF cuantizado MXFP4 del modelo base `JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF` junto con su configuracion de servidor (`model.json`) para la GPU AMD Radeon RX 9070 XT (gfx1201, RDNA4, 16 GB de VRAM).
+Mellum2.1-12B-A2.5B-Thinking-MTP-MXFP4_MOE es un paquete de despliegue para AMD Loom (`hrx-loom v0.3.0`) que empaqueta el modelo JetBrains Mellum2.1-12B-A2.5B-Thinking en formato GGUF cuantizado a MXFP4, con decodificación especulativa por Multi-Token Prediction (MTP). Lo publica el usuario Kawlyn y no contiene pesos propios: el GGUF (7,27 GB) se descarga del repositorio base de JetBrains fijado a la revisión `42f68c5f53975b7b88bd6dca61161ae88dc3c149`.
 
-El valor anadido del paquete reside en combinar tres optimizaciones: cuantizacion MXFP4 para los expertos MoE, decodificacion especulativa NextN MTP con profundidad `d=3` y una ventana de contexto configurada a 65 536 tokens con atencion por ventana deslizante (SWA) en proporcion 3:1 y escalado global YaRN. La idea es ofrecer una receta lista para ejecutar un modelo MoE de 12B/2.5B en una GPU de gama de consumo de 16 GB.
+El modelo es un Mixture-of-Experts de 64 expertos (8 activos) orientado a código y razonamiento, con modo de pensamiento conmutable (`thinking=toggle`, activado por defecto). Incorpora atención de ventana deslizante 3:1 (SWA), escalado de contexto mediante YaRN y MTP con profundidad `d=3`. El paquete está ajustado específicamente para la AMD Radeon RX 9070 XT (`gfx1201`, RDNA4, 16 GB de VRAM) con el preset `chat-16gb` (`ctx=65536`, `rows=4`, `prefill=1024`, `depth=3`).
 
-Los resultados publicados en la model card muestran mejoras medibles frente a `llama.cpp` ROCm sin MTP en la misma GPU, con una carga de modelo un 50 % mas rapida y mejoras de decodificacion de hasta el +48.8 % en escenarios de codigo. El modelo deduce 7.27 GB de pesos GGUF MXFP4 y se sirve mediante `loom-serve` o `lemonade`. La licencia es Apache 2.0.
+Su relevancia radica en que ofrece una ruta de inferencia nativa para GPU AMD de consumo con aceleración por MTP y kernels MXFP4, algo poco habitual frente al ecosistema centrado en CUDA. Según las mediciones del autor, en la RX 9070 XT logra 207,1 tok/s de decodificación en tareas de código frente a 139,2 tok/s de `llama.cpp` ROCm `b12973` sin MTP, con arranque en frío de 2,47 s.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), 64 expertos con 8 activos; atencion por ventana deslizante 3:1 y escalado global de contexto YaRN |
-| Parametros totales | 12B (segun el nombre del modelo; no detallado en la informacion) |
-| Parametros activos | 2.5B (segun el nombre del modelo) |
-| Longitud de contexto | 65 536 tokens (preset `chat-16gb`, `ctx=65536`) |
-| Tipos de cuantizacion | MXFP4 (MoE MXFP4), GGUF |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (7.27 GB, archivo `Mellum2.1-12B-A2.5B-Thinking-MTP-MXFP4_MOE.gguf`) |
+| Arquitectura | Transformer Mixture-of-Experts (64 expertos, 8 activos) con atención de ventana deslizante 3:1 (SWA), YaRN y Multi-Token Prediction (MTP, `d=3`) |
+| Parámetros totales | 12B (según el nombre del modelo) |
+| Parámetros activos | 2,5B (según el nombre del modelo) |
+| Longitud de contexto | 65.536 tokens en el preset `chat-16gb` |
+| Tipos de cuantización | MXFP4 (pesos cuantizados en MXFP4; GGUF de 7,27 GB) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (`Mellum2.1-12B-A2.5B-Thinking-MTP-MXFP4_MOE.gguf`, 7,27 GB) |
 
 ## Arquitectura y entrenamiento
 
-Mellum2.1 12B-A2.5B Thinking es un modelo MoE de 64 expertos con 8 expertos activos, lo que da 2.5B de parametros activos sobre 12B totales. Emplea atencion por ventana deslizante con ratio 3:1 (tres capas de atencion local por una global) y escalado de contexto global con YaRN, lo que permite alcanzar 65 536 tokens con un coste de atencion reducido. Incluye un modo de razonamiento conmutable (`thinking=toggle`, activado por defecto) y soporte nativo de decodificacion especulativa NextN MTP con profundidad `d=3`.
+La arquitectura es un transformer Mixture-of-Experts con 64 expertos y 8 activos por token, lo que da un modelo de 12B de parámetros totales con unos 2,5B activos por paso de cómputo. Sobre esa base se añaden tres mecanismos: atención de ventana deslizante en proporción 3:1 (tres capas de ventana por cada capa de atención global, según la nomenclatura habitual de SWA 3:1), extensión de contexto global con YaRN y NextN Multi-Token Prediction con profundidad `d=3` para decodificación especulativa, que se traduce en mayor throughput de generación.
 
-El paquete de Kawlyn no modifica el entrenamiento, solo aporta los pesos GGUF MXFP4 ya publicados por JetBrains (revision `42f68c5f53975b7b88bd6dca61161ae88dc3c149`, SHA-256 `70aedec8cd44828d5cbe8ec69c1c748db9f41412d01cb6b2a19e7d4067f42d57`) y la configuracion de ejecucion. Segun la model card, el runtime Loom implementa kernels nativos `mxfp4/mxfp4` para los expertos MoE, junto con SWA y MTP; se reportan 90/90 tests de kernels GPU superados (57/59 kernels lanzados cubiertos). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+El paquete incluye kernels nativos para MXFP4/MXFP4 en la capa MoE, MTP y SWA, verificados con 90/90 pruebas de kernels en GPU (57/59 kernels lanzados cubiertos). La cuantización MXFP4 reduce el tamaño del archivo a 7,27 GB. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO en la información proporcionada. Los datos de entrenamiento del modelo original corresponden a la ficha de JetBrains, no a este paquete de despliegue.
 
 ## Capacidades
 
-- Generacion de texto en general y razonamiento de multiples pasos.
-- Generacion de codigo (el paquete se etiqueta explicitamente como `coding` y `reasoning`).
-- Modo de razonamiento conmutable: `thinking` activado por defecto; se desactiva pasando `"chat_template_kwargs": {"enable_thinking": false}` para respuestas inmediatas.
-- Soporte de tool calling / function calling mediante plantilla Hermes (verificado extremo a extremo en Lemonade Server).
-- Decodificacion especulativa NextN MTP (`d=3`) integrada en el runtime para acelerar la generacion.
-- Ventana de contexto larga (65 536 tokens) con YaRN y atencion por ventana deslizante 3:1.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto orientada a código y razonamiento (etiquetas `coding` y `reasoning` en el repositorio).
+- Modo de pensamiento conmutable mediante plantilla de chat: activado por defecto; se desactiva pasando `"chat_template_kwargs": {"enable_thinking": false}` para respuestas directas.
+- Decodificación especulativa MTP (`d=3`) que acelera la generación de forma nativa en el runtime Loom.
+- Tool calling estilo Hermes, verificado de extremo a extremo en Lemonade Server.
+- Contexto largo de hasta 65.536 tokens con el escalado YaRN configurado en el preset.
+- Inferencia nativa sobre GPU AMD RDNA4 (RX 9070 XT, `gfx1201`) mediante `loom-serve` y Lemonade Server.
+- No se han documentado capacidades de visión, audio ni soporte multilingüe en la información disponible.
 
 ## Casos de uso
 
-- **Asistente de programacion local en estacion de trabajo**: el modelo se sirve con `loom-serve` o Lemonade en una RX 9070 XT de 16 GB, con 65 536 tokens de contexto para autocompletar y revisar archivos o modulos completos sin salir de la maquina.
-- **Generacion de codigo en pipelines de integracion**: el soporte de tool calling Hermes y el modo thinking conmutable permiten invocar el modelo desde CI/CD con respuestas rapidas (thinking desactivado) o razonamiento extendido (thinking activado) segun la tarea.
-- **Agentes de codigo multi-paso**: la combinacion de tool calling, reasoning y contexto de 65 536 tokens facilita bucles de agente que editan varios ficheros, ejecutan pruebas y consultan herramientas.
-- **Razonamiento asistido en documentaciones tecnicas**: la tasa de decodificacion de 185 tok/s medida en el caso `essay` hace viable resumir y explicar documentos largos en la propia GPU.
-- **Chat de soporte tecnico sobre base de codigo**: el modo thinking desactivado permite respuestas instantaneas en escenarios conversacionales donde importa la latencia y no se requiere razonamiento profundo.
-- **Evaluacion y prototipado de modelos MoE en RDNA4**: el paquete incluye scripts y reportes en `github.com/kawlyn/rx9070xt-loom-models`, util para investigadores que quieran medir MTP, MXFP4 y SWA sobre GPU AMD.
-- **Servidor HTTP local con API**: `loom-serve` expone el modelo en `127.0.0.1:8080` con 8 workers, integrable como backend de herramientas locales o entornos de desarrollo.
+- Asistente de programación integrado en el IDE: con 2,5B parámetros activos y ~207 tok/s de decodificación en código sobre una RX 9070 XT, el modelo permite completado y explicación de código en tiempo real sin depender de API en la nube.
+- Revisión de código en pipelines de CI/CD: el tool calling Hermes validado en Lemonade Server permite conectar el modelo a herramientas de compilación, pruebas o análisis estático y encadenar varios pasos de diagnóstico.
+- Razonamiento con modo de pensamiento activado para depuración compleja: la plantilla de chat permite activar el razonamiento extendido en tareas difíciles y desactivarlo para consultas simples, ajustando coste y latencia por petición.
+- Análisis de repositorios completos: el contexto de 65.536 tokens permite cargar varios ficheros fuente junto con documentación y analizarlos en una sola pasada con el prefill de 9.000–11.600 tok/s medido.
+- Agentes autónomos con múltiples pasos: el MTP acelera la generación de llamadas a herramientas consecutivas, y el servidor `loom-serve` expone una API local en `127.0.0.1:8080` fácil de integrar en un bucle de agente.
+- Despliegue local en estación de trabajo con GPU AMD: usuarios con una RX 9070 XT pueden ejecutar un MoE de 12B a 16 bits de cuantización efectiva en 16 GB de VRAM (7,27 GB de pesos), con arranque en frío de 2,47 s, evitando GPUs NVIDIA.
+- Evaluación comparativa de runtimes: el repositorio incluye el preset y las configuraciones para reproducir la comparativa de Loom frente a `llama.cpp` ROCm en varias cargas (short, essay, code, 1k_pp, 2k_dec, 8k_pp, 8k_dec).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para la RX 9070 XT con el preset `chat-16gb` (`ctx=65536, rows=4, prefill=1024, depth=3`), comparando Loom con MTP `d=3` frente a `llama.cpp` ROCm `b12973` sin MTP, con thinking desactivado. Tiempo de carga: 2.47 s frente a 3.70 s (1.50x mas rapido).
+Mediciones del autor en AMD Radeon RX 9070 XT (`gfx1201`, 16 GB VRAM), preset `chat-16gb` (`ctx=65536`, `rows=4`, `prefill=1024`, `depth=3`), con Loom MTP `d=3` frente a `llama.cpp` ROCm `b12973` sin MTP y con el modo thinking desactivado. Arranque en frío: 2,47 s frente a 3,70 s (1,50× más rápido).
 
-| Caso | Loom TTFT (ms) | llama.cpp TTFT (ms) | Loom decodificacion (tok/s) | llama.cpp decodificacion (tok/s) | Loom prefill (tok/s) | llama.cpp prefill (tok/s) |
-|---|---:|---:|---:|---:|---:|---:|
-| `short` | 49.0 | 47.6 | 92.5 | 82.3 | 530.7 | 546.4 |
-| `essay` | 25.3 | 49.9 | 185.3 | 125.8 | 1343.7 | 681.7 |
-| `code` | 24.1 | 45.6 | 207.1 | 139.2 | 1661.5 | 877.1 |
-| `1k_pp` | 114.4 | 182.1 | 165.7 | 134.1 | 8975.8 | 5638.8 |
-| `2k_dec` | 203.7 | 365.1 | 154.1 | 134.6 | 10019.5 | 5589.6 |
-| `8k_pp` | 787.5 | 1104.9 | 191.8 | 127.7 | 10193.5 | 7265.0 |
-| `8k_dec` | 694.8 | 1118.5 | 174.8 | 129.5 | 11571.3 | 7187.9 |
+| Caso | TTFT Loom (ms) | TTFT llama.cpp (ms) | Decode Loom (tok/s) | Decode llama.cpp (tok/s) | Prefill Loom (tok/s) | Prefill llama.cpp (tok/s) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `short` | 49,0 | 47,6 | 92,5 | 82,3 | 530,7 | 546,4 |
+| `essay` | 25,3 | 49,9 | 185,3 | 125,8 | 1343,7 | 681,7 |
+| `code` | 24,1 | 45,6 | 207,1 | 139,2 | 1661,5 | 877,1 |
+| `1k_pp` | 114,4 | 182,1 | 165,7 | 134,1 | 8975,8 | 5638,8 |
+| `2k_dec` | 203,7 | 365,1 | 154,1 | 134,6 | 10019,5 | 5589,6 |
+| `8k_pp` | 787,5 | 1104,9 | 191,8 | 127,7 | 10193,5 | 7265,0 |
+| `8k_dec` | 694,8 | 1118,5 | 174,8 | 129,5 | 11571,3 | 7187,9 |
 
-Destacan 207.1 tok/s en decodificacion de codigo (+48.8 %), 185.3 tok/s en `essay` (+47.3 %) y 9.0K-11.6K tok/s en prefill (1.40x-1.79x). Se informa de 90/90 tests de kernels GPU superados. La model card no publica resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros).
+Resumen del autor: 207,1 tok/s en decodificación de código (+48,8 %) y 185,3 tok/s en redacción (+47,3 %); prefill de 9.000 a 11.600 tok/s (1,40×–1,79×). En el caso `short`, Loom es ligeramente peor en TTFT (49,0 frente a 47,6 ms) y en prefill (530,7 frente a 546,4 tok/s). 90/90 pruebas de kernels GPU superadas.
+
+No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- **GPU objetivo**: AMD Radeon RX 9070 XT (gfx1201, RDNA4) con 16 GB de VRAM. Es el unico entorno validado en la documentacion disponible.
-- **VRAM estimada**: los pesos GGUF MXFP4 ocupan 7.27 GB; el preset de ejecucion usa `--memory_bytes=15000000000` (15 GB) con `--state_slab_bytes=4mib` y `--weight_slab_bytes=64mib`, coherente con una GPU de 16 GB para `ctx=65536`.
-- **Ajuste en GPU de consumo**: si, en RX 9070 XT segun la configuracion validada; no se documenta soporte para GPUs NVIDIA u otras gamas.
-- **Opciones de despliegue**: `loom-serve` (runtime `hrx-loom v0.3.0`, con preset `chat-16gb`) y Lemonade Server (`lemonade pull Kawlyn/mellum2.1-12b-a2.5b-thinking-mxfp4-mtp-loom`). No se menciona soporte para vLLM, llama.cpp o TGI en este paquete.
-- **Latencia y throughput medidos en RX 9070 XT**: TTFT entre 24.1 ms (`code`) y 787.5 ms (`8k_pp`); decodificacion entre 92.5 tok/s (`short`) y 207.1 tok/s (`code`); prefill hasta 11 571.3 tok/s (`8k_dec`).
-- **Ajustes recomendados**: `--preset=chat-16gb`, `--device='amdgpu://?completion_spin_ns=4294967295'`, `--workers=8`.
+- VRAM estimada para inferencia: el preset `chat-16gb` está pensado para 16 GB y el lanzamiento reserva `--memory_bytes=15000000000` (15 GB).
+- Pesos: GGUF MXFP4 de 7,27 GB.
+- GPU objetivo: AMD Radeon RX 9070 XT (`gfx1201`, RDNA4), 16 GB de VRAM. Es la única GPU con mediciones publicadas.
+- No hay datos sobre otras GPU AMD, NVIDIA ni ejecución en CPU.
+- Despliegue: `loom-serve` (binario standalone de hrx-loom v0.3.0) o Lemonade Server mediante `lemonade pull Kawlyn/mellum2.1-12b-a2.5b-thinking-mxfp4-mtp-loom`. No se documenta compatibilidad con vLLM, TGI, Ollama ni `llama.cpp` para este paquete concreto; `llama.cpp` ROCm solo aparece como referencia de comparación.
+- Configuración recomendada: `--device='amdgpu://?completion_spin_ns=4294967295'`, `--state_slab_bytes=4mib`, `--weight_slab_bytes=64mib`, `--workers=8`, escucha en `127.0.0.1:8080`.
+- Throughput medido: decodificación de 92,5 a 207,1 tok/s según el caso; prefill de 530,7 a 11.571,3 tok/s; TTFT de 24,1 a 787,5 ms. Latencia por token equivalente: aproximadamente 4,8 a 10,8 ms por token en decodificación.
 
 ## Comparativa con modelos similares
 
-La informacion disponible solo permite una comparacion directa con un runtime alternativo sobre el mismo modelo y GPU. No se aportan datos de otros modelos de la misma categoria (MoE de ~12B activos 2.5B).
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este paquete (Mellum2.1-12B-A2.5B-Thinking MTP-MXFP4 en Loom) | 12B totales / 2,5B activos | 65.536 tokens | 207,1 tok/s decode en código sobre RX 9070 XT | Apache 2.0 | Paquete en Hugging Face; pesos en JetBrains |
+| JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF (base) | 12B totales / 2,5B activos | No disponible | No disponible en la información proporcionada | Apache 2.0 | GGUF en Hugging Face |
+| `llama.cpp` ROCm `b12973` con el mismo GGUF (sin MTP) | 12B totales / 2,5B activos | 65.536 tokens (preset equivalente) | 139,2 tok/s decode en código, 3,70 s de carga en frío | Apache 2.0 | Ejecutable local |
 
-| Alternativa en el mismo modelo/hardware | Metodo | Carga | Decodificacion (`code`) | Prefill (`8k_dec`) | Licencia | Notas |
-|---|---|---:|---:|---:|---|---|
-| Paquete Loom (este repositorio) | MXFP4 + MTP `d=3` + SWA | 2.47 s | 207.1 tok/s | 11 571.3 tok/s | No aplica (empaquetado Apache 2.0) | Runtime `hrx-loom v0.3.0`, kernels nativos mxfp4 |
-| `llama.cpp` ROCm `b12973` | GGUF sin MTP | 3.70 s | 139.2 tok/s | 7187.9 tok/s | No aplica | No usa MTP; thinking desactivado |
-
-Comparacion con modelos alternativos de la misma categoria: no disponible.
+No se dispone de datos de otros modelos de la misma categoría (MoE de ~2,5B activos orientados a código) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Hardware restringido**: la configuracion del paquete esta afinada para RDNA4/gfx1201 (RX 9070 XT, 16 GB). No hay evidencia de funcionamiento validado en NVIDIA ni en otras generaciones de AMD.
-- **Repositorio sin traccion**: 0 descargas y 0 likes en el momento de la ficha; creado y actualizado el 25 de diciembre de 2026. La produccion debe considerarlo un artefacto muy reciente y poco auditado por la comunidad.
-- **Dependencias del runtime**: requiere `hrx-loom v0.3.0` o Lemonade y, por tanto, adopta el soporte y estabilidad de ese runtime.
-- **Descarga manual de pesos**: el GGUF no esta en este repositorio; hay que descargarlo de `JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF` fijando la revision `42f68c5f53975b7b88bd6dca61161ae88dc3c149` y validar el SHA-256 indicado.
-- **Idiomas no declarados**: la model card no especifica los idiomas soportados; no se debe asumir cobertura multilingue.
-- **Sesgos y alucinaciones**: no hay documentacion de evaluaciones de sesgo, seguridad o tasas de alucinacion en la informacion disponible; aplican los riesgos habituales de un modelo de generacion de texto en produccion.
-- **Licencia**: el modelo base y la metadata del repositorio declaran Apache 2.0, sin restricciones adicionales documentadas para uso comercial. La licencia de los scripts del repositorio externo no esta especificada.
-- **Naturaleza del paquete**: es un paquete de despliegue, no un modelo reentrenado; conviene remitirse a la model card de JetBrains para las limitaciones del modelo base.
+- El paquete no incluye pesos: si el repositorio base de JetBrains o la revisión fijada dejan de estar accesibles, el despliegue falla.
+- Está ajustado y medido únicamente para la AMD RX 9070 XT (`gfx1201`); el rendimiento en otras GPU AMD o NVIDIA no está verificado y las referencias a `gfx1201`/RDNA4 sugieren kernels específicos de arquitectura.
+- Los benchmarks publicados son del autor del paquete y comparan contra `llama.cpp` ROCm sin MTP con el modo thinking desactivado; no hay evaluación independiente ni resultados de calidad (MMLU, HumanEval, GSM8K).
+- En el caso `short` Loom es ligeramente más lento que `llama.cpp` en TTFT y prefill, por lo que la ventaja no es universal.
+- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado tasas de error en la información disponible.
+- El modo de pensamiento está activado por defecto, lo que incrementa el número de tokens generados y la latencia si no se desactiva explícitamente.
+- No hay información sobre idiomas soportados, sesgos conocidos ni datos de entrenamiento en la información disponible.
+- Licencia Apache 2.0 en el paquete y en el modelo base según las etiquetas, pero no se detallan términos adicionales del runtime hrx-loom v0.3.0.
+- El modelo tiene 25 descargas y 0 likes: ecosistema muy pequeño, sin validación de la comunidad.
+- La reserva de memoria de 15 GB en una GPU de 16 GB deja muy poco margen; otras aplicaciones gráficas o del sistema pueden provocar errores de memoria.
+- La cuantización MXFP4 penaliza la precisión frente a formatos de mayor ancho de bits; no se han publicado mediciones de degradación.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/Kawlyn/mellum2.1-12b-a2.5b-thinking-mxfp4-mtp-loom
-- Modelo base (JetBrains): https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF
-- Repositorio de scripts y reportes: https://github.com/kawlyn/rx9070xt-loom-models
+- Hugging Face (paquete Loom): https://huggingface.co/Kawlyn/mellum2.1-12b-a2.5b-thinking-mxfp4-mtp-loom
+- Modelo base (GGUF de JetBrains): https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Thinking-GGUF
+- Repositorio del autor con scripts e informes: https://github.com/kawlyn/rx9070xt-loom-models

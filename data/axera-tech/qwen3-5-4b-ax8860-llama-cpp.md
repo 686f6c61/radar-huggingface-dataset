@@ -2,116 +2,125 @@
 
 ## Resumen
 
-Qwen3.5-4B-AX8860-llama.cpp es una distribución específica del modelo Qwen3.5-4B de Alibaba Qwen, adaptada por AXERA-TECH para ejecutarse sobre la NPU del SoC Axera AX8860 mediante una bifurcación de llama.cpp con kernels propios (ggml-axera). No se trata de un modelo nuevo: el repositorio empaqueta los pesos cuantizados en formato GGUF junto con los binarios estáticos de llama.cpp compilados para el chip, los kernels de NPU y scripts de arranque, de modo que el modelo pueda desplegarse en hardware de borde sin cadena de compilación en el dispositivo.
+Qwen3.5-4B-AX8860-llama.cpp es una distribucion cuantizada y empaquetada del modelo Qwen3.5-4B de Alibaba Qwen, publicada por AXERA-TECH para ejecutarse integramente sobre la NPU de los SoC AX8860 y AX8860P mediante el backend generico `ggml-axera` de llama.cpp. El repositorio no contiene un modelo nuevo, sino los pesos GGUF en formato mxfp4 (4 bits) con la capa de especulacion MTP ya embebida, el codificador visual en BF16 y los binarios ARM64 necesarios para lanzar `llama-server`, `llama-cli`, `llama-mtmd-cli` y `llama-bench` en la propia placa.
 
-El modelo base cuenta con 4.326.350.848 parámetros (aproximadamente 4,3 mil millones) y admite entradas de texto e imagen, ya que el paquete incluye un codificador visual independiente en `mmproj-qwen3.5-4b-bf16.gguf`. La ventana de contexto configurada en esta distribución llega hasta 16.384 tokens. La relevancia de esta ficha radica en su orientación a inferencia local en NPU: el autor publica cifras de decodificación de 62,3 tokens/s en modo normal y hasta 128,0 tokens/s con decodificación especulativa MTP, además de un prefill de 5.040 tokens/s para un prompt de 3.908 tokens.
+El modelo base es multimodal (image-text-to-text) con una arquitectura hibrida que combina atencion lineal Gated DeltaNet con atencion completa Gated Attention, mas un codificador visual nativo y una capa MTP para decodificacion especulativa sin fichero de borrador adicional. El repositorio declara alrededor de 4,33 mil millones de parametros (4.326.350.848 segun los metadatos del Hub) y ocupa 4,3 GB en disco. Su relevancia radica en que permite inferencia 100 % en NPU, sin retorno a CPU, con 8 vias concurrentes o dos instancias aisladas por afinidad fisica de nucleos.
 
-La licencia no está declarada en la información disponible y los idiomas soportados tampoco se detallan, aunque los ejemplos de la model card incluyen pruebas en inglés y chino. El repositorio acumula 678 descargas y 1 like, con última actualización el 24 de noviembre de 2026.
+La licencia es Apache 2.0 y los idiomas declarados en la model card son chino e ingles. El contexto de trabajo indicado en los scripts de arranque es de 32K tokens (configurable con la variable `CTX`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Qwen3.5-4B; distribución sobre llama.cpp con kernels NPU ggml-axera) |
-| Parametros totales | 4.326.350.848 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 16.384 tokens |
-| Tipos de cuantizacion | MXFP4 (pesos `qwen3.5-4b-mxfp4.gguf`, 2,66 GB); codificador visual en BF16 |
-| Idiomas soportados | No disponible (ejemplos de la model card en inglés y chino) |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (`qwen3.5-4b-mxfp4.gguf` + `mmproj-qwen3.5-4b-bf16.gguf`) |
+| Arquitectura | Transformer hibrida: atencion lineal Gated DeltaNet + atencion completa Gated Attention, con codificador visual multimodal y capa MTP de prediccion multi-token |
+| Parametros totales | 4.326.350.848 (4,33 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32K tokens en la configuracion por defecto de los scripts (`CTX=32768`); la model card recoge pruebas con KV de hasta 17,4K en configuracion 8x2048 |
+| Tipos de cuantizacion | Pesos del modelo en mxfp4 de 4 bits (NVFP4, 2,48 GiB) con capa MTP embebida; codificador visual en BF16 (644 MiB); `Mean KLD = 0,0282` en WikiText-2 |
+| Idiomas soportados | Chino e ingles (declarados en la model card); el resto de idiomas del modelo base no se detalla |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp): `qwen3.5-4b-mxfp4.gguf` y `mmproj-qwen3.5-4b-bf16.gguf`; binarios ELF ARM64 en `bin/` |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base Qwen3.5-4B (tipo de transformer, composición del dataset, número de tokens de entrenamiento ni si hubo RLHF o DPO). Lo que sí se documenta es la capa de despliegue: una bifurcación de llama.cpp (`ZHEQIUSHUI/llama.cpp`, rama `axera-dev`, commit `6613735ce`) con kernels de NPU empaquetados en `kernels/` y un `manifest.json`, binarios estáticos en `bin/` y una plantilla de chat (`chat_template.jinja`) para el servidor compatible con OpenAI.
+La arquitectura del modelo base, segun describe la model card, es hibrida: capas de atencion lineal Gated DeltaNet alternadas con capas de atencion completa Gated Attention, un codificador visual nativo multimodal y una capa MTP (multi-token prediction) integrada en los propios pesos. Esta capa MTP es la que habilita la decodificacion especulativa sin necesidad de un modelo borrador separado: basta pasar `--spec-type draft-mtp` (o la variable `MTP=1` en los scripts) y se añaden unos 340 MiB de memoria CMM adicionales, con salida greedy identica a la decodificacion nativa.
 
-La innovación técnica destacable en esta distribución es la decodificación especulativa MTP (multi-token prediction), opcional y activada con `MTP=1`. Cada ronda propone 3 tokens que el modelo objetivo verifica individualmente, de modo que en decodificación greedy la salida coincide con la decodificación normal. El autor reporta tasas de aceptación variables según el contenido: 0,816 en tablas Markdown, 0,598 en traducción chino-inglés, 0,563 en matemáticas, 0,481 en código y en torno a 0,27-0,30 en texto libre (ensayo chino, relato inglés). También se documenta una caché de prompt por defecto en 4 GB de memoria host, configurable a disco mediante `CACHE_DIR`, y el uso exclusivo de los 4 núcleos de NPU.
+No se dispone en la informacion proporcionada de datos sobre el corpus de entrenamiento del modelo base, numero de tokens, composicion del dataset ni sobre si se aplico RLHF o DPO. Lo que si documenta el repositorio es el proceso de adaptacion y cuantizacion realizado por AXERA-TECH: conversion a GGUF de 4 bits con cuantizacion hardware NVFP4, empaquetado del encoder visual en BF16 y compilacion del backend `ggml-axera` en la version `4206a7744`. La model card reporta ejecucion 100 % en NPU, sin fallback a CPU, y un `Mean KLD` de 0,0282 frente al modelo original en WikiText-2.
 
 ## Capacidades
 
-- Generación de texto conversacional y completado de texto, con ejemplos verificados en la model card ("The capital of France is" → "Paris").
-- Entrada de imagen: el paquete incluye codificador visual y el autor confirma descripciones correctas de vehículos, texto en imagen y personas.
-- Decodificación especulativa MTP opcional con verificación por el modelo objetivo.
-- Servidor compatible con OpenAI (`run.sh -s 8080`), lo que habilita integración con clientes que hablan la API de OpenAI.
-- Acepta mensajes de sistema en mitad de la conversación, lo que el autor indica que funciona con clientes de agentes como Codex.
-- Modo de razonamiento (thinking) desactivado por defecto en el servidor (`--reasoning off`).
-- Modo de chat interactivo por línea de comandos (`run.sh -c`).
-- Idiomas: no se detalla la cobertura oficial; los ejemplos de rendimiento cubren inglés y chino.
+- Generacion de texto conversacional en chino e ingles con ventana de 32K tokens por defecto.
+- Comprension de imagenes: pipeline image-text-to-text con codificador visual nativo; en las pruebas de la model card identifica correctamente rotulos como `M150/SEVILLA`, `EMT MADRID` y `cero emisiones`.
+- Razonamiento matematico: es el dominio con mayor velocidad con MTP activado (88,00 t/s en 4 nucleos, `mean_len` 3,20).
+- Generacion de codigo: documentada como dominio de prueba con 80,83 t/s en MTP `n_max=2`.
+- Decodificacion especulativa integrada (MTP) con `n_max` configurable a 2 o 3.
+- Servicio compatible con la API OpenAI (`run.sh -s <puerto>`), con soporte de multiples peticiones concurrentes (hasta 8 vias en las pruebas).
+- Aislamiento de instancias por afinidad fisica de nucleos NPU mediante `AXERA_CORES` y `AXERA_AFFINITY`, lo que permite dos instancias independientes en la misma placa.
+- No se documenta soporte explicito de tool calling, function calling ni de modos de razonamiento con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia de borde en dispositivos con NPU Axera AX8860: el paquete incluye binarios estáticos y kernels, por lo que se puede desplegar el modelo en el propio dispositivo sin compilar llama.cpp ni disponer de toolchain en el equipo destino.
-- Asistente conversacional local con API compatible con OpenAI: arrancando `run.sh -s 8080` se expone un endpoint que cualquier cliente compatible con OpenAI puede consumir, útil para prototipos y aplicaciones internas en red local.
-- Descripción de imágenes en el dispositivo: con `run.sh -i bus.jpg "Describe this image." 256` se procesa una imagen y se genera una descripción, adecuado para tareas de accesibilidad o catalogación sin enviar datos a la nube.
-- Generación de código asistida con decodificación especulativa: el autor mide 84,7 tokens/s con MTP frente a 62,4 sin él en contenido de código (aceptación 0,481), lo que hace viable un asistente de código interactivo en hardware de borde.
-- Traducción automática chino-inglés: con MTP se alcanzan 84,9 tokens/s frente a 60,5 (aceptación 0,598), un escenario donde la especulación rinde por encima de la media.
-- Generación de tablas Markdown y documentación estructurada: es el caso con mayor aceleración medida (128,0 tokens/s, 2,05x, aceptación 0,816), apropiado para pipelines que producen informes tabulares.
-- Resolución de problemas matemáticos paso a paso: 98,5 tokens/s con MTP frente a 62,6 (aceptación 0,563), útil en tutores o asistentes educativos locales.
-- Integración en flujos de agentes: al aceptar mensajes de sistema intermedios y exponer API compatible, puede conectarse a clientes de agentes que requieran esa flexibilidad.
+- Servidor de chat compatible con OpenAI en placa embebida: `run.sh -s 8080` levanta `llama-server` en 4 nucleos NPU con 32K de contexto y atiende peticiones mediante la API estandar, lo que permite integrarlo en aplicaciones existentes sin cambiar el cliente.
+- Atencion al cliente multiusuario en el borde: con `NP=8` se logran 339,7 t/s agregados en decodificacion y 42,5 t/s por via en 8 conexiones simultaneas, suficiente para un servicio local de alta concurrencia sin GPU.
+- Lectura de documentos e imagenes en dispositivo: `llama-mtmd-cli` con `mmproj-qwen3.5-4b-bf16.gguf` procesa la imagen en 131,2 ms y completa el primer token en 461,9 ms (4 nucleos), util para OCR y extraccion de texto en camaras o terminales industriales.
+- Asistente de codigo offline: con MTP `n_max=2` genera 80,83 t/s en pruebas de codigo sobre NPU, adecuado para autocompletado o revision en entornos air-gapped.
+- Despliegue multi-servicio aislado: dos instancias con `AXERA_CORES=2` y afinidades `0x0f` y `0xf0` mantienen el 98,2 % del rendimiento individual con 72,26 tok/s totales, permitiendo separar, por ejemplo, un servicio de produccion y otro de evaluacion en la misma placa.
+- Razonamiento matematico y resolucion de problemas en modo 2 nucleos: con `AXERA_CORES=2 MTP=1 MTP_N_MAX=3` se alcanzan 58,43 t/s, liberando los otros dos nucleos para otra carga.
+- Reproduccion de benchmarks in situ: `sh bench.sh` permite validar el rendimiento real de la placa frente a los numeros publicados (prefill 6.014-7.681 t/s, decode 68,0 t/s de pico).
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor son de rendimiento de inferencia en el AX8860, no de calidad en benchmarks académicos (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de calidad en la información disponible.
+Los datos disponibles no son de benchmarks academicos (MMLU, HumanEval, GSM8K) sino de rendimiento de inferencia medido por el autor en AX8860P con 4 nucleos NPU.
 
-| Métrica (AX8860) | Valor |
-|---|---|
-| Decodificación normal | 62,3 tokens/s |
-| Decodificación con MTP (máximo) | 128,0 tokens/s (2,05x) |
-| Prompt de 4k con MTP | 58,8 → 99,7 tokens/s (1,70x; aceptados 42/61) |
-| Prefill de prompt de 4k | 5.040 tokens/s (3.908 tokens en 0,78 s) |
-| Contexto máximo | 16.384 tokens |
-
-| Contenido | Normal (tok/s) | MTP (tok/s) | Aceleración | Aceptación |
+| Configuracion | Prefill 512 | Prefill 2048 | Decode total | Decode por via |
 |---|---:|---:|---:|---:|
-| Código | 62,4 | 84,7 | 1,36x | 0,481 |
-| Traducción chino-inglés | 60,5 | 84,9 | 1,40x | 0,598 |
-| Tabla Markdown | 62,5 | 128,0 | 2,05x | 0,816 |
-| Matemáticas | 62,6 | 98,5 | 1,57x | 0,563 |
-| Ensayo chino | 61,6 | 62,7 | 1,02x | 0,274 |
-| Relato inglés | 61,2 | 63,3 | 1,03x | 0,302 |
-| Código con muestreo | 61,3 | 87,4 | 1,43x | 0,481 |
-| Ensayo chino con muestreo | 60,6 | 66,2 | 1,09x | 0,269 |
+| 4 nucleos, `llama-bench` (pico) | 6.014 t/s | 7.681 t/s | 68,0 t/s | 68,0 t/s |
+| 4 nucleos, B=1 | 3.668-3.729 t/s | 6.365-6.609 t/s | 57,6 t/s | 57,6 t/s |
+| 4 nucleos, B=2 | 5.025-5.109 t/s | 6.847-6.919 t/s | 102,2 t/s | 51,1 t/s |
+| 4 nucleos, B=4 | 5.890-6.028 t/s | 6.666-6.815 t/s | 184,5 t/s | 46,1 t/s |
+| 4 nucleos, B=8 | 6.593-6.802 t/s | 6.639-6.778 t/s | 339,7 t/s (E2E 307,0) | 42,5 t/s |
+| 4 nucleos, 8 vias con KV largo (8x2048) | no disponible | no disponible | 207,9-211,1 t/s | 19,4-21,7 t/s |
+| 2 nucleos (`AXERA_CORES=2`) | 3.395-3.623 t/s | 4.131-4.174 t/s | 35,2-37,7 t/s | 35,2-37,7 t/s |
 
-Mediciones con hasta 256 tokens generados por prueba, greedy salvo indicación contraria. En la reproducción con `bench.sh` (128 tokens generados) se observan 59,8-59,9 tokens/s con prompts de 3.908 tokens y contexto 8192/16384, y 58,6 tokens/s con muestreo recomendado.
+| Configuracion MTP | Math | Chino | Codigo | Ingles |
+|---|---:|---:|---:|---:|
+| 4 nucleos nativo | 66,09 t/s | 66,05 t/s | 66,20 t/s | 66,19 t/s |
+| 4 nucleos MTP `n_max=2` | 84,16 t/s (1,27x) | 84,20 t/s (1,27x) | 80,83 t/s (1,22x) | 79,40 t/s (1,20x) |
+| 4 nucleos MTP `n_max=3` | 88,00 t/s (1,33x) | 83,72 t/s (1,27x) | 77,84 t/s (1,18x) | 79,33 t/s (1,20x) |
+| 2 nucleos nativo | 35,32 t/s | 35,05 t/s | 35,09 t/s | 35,21 t/s |
+| 2 nucleos MTP `n_max=2` | 55,19 t/s (1,56x) | 53,67 t/s (1,53x) | 52,15 t/s (1,49x) | 53,29 t/s (1,51x) |
+| 2 nucleos MTP `n_max=3` | 58,43 t/s (1,65x) | 55,63 t/s (1,59x) | 52,47 t/s (1,50x) | 51,41 t/s (1,46x) |
+
+| Vision (bus.jpg, `--image-max-tokens 768`) | ViT NPU | TTFT | Decode imagen-texto |
+|---|---:|---:|---:|
+| 4 nucleos | 131,2 ms (E2E 142,8 ms) | 461,9 ms | 62,0-65,6 t/s |
+| 2 nucleos | ~300 ms | 764,2 ms | 34,67 t/s |
+
+| Aislamiento por nucleos (dos instancias simultaneas) | Instancia A (`0x0f`) | Instancia B (`0xf0`) | Total | Retencion |
+|---|---|---|---:|---:|
+| 2 x Qwen3.5-4B | pp512 2.301,0 / tg128 36,11 t/s | pp512 2.331,1 / tg128 36,15 t/s | 72,26 tok/s | 98,2 % |
+
+No se han publicado resultados de benchmarks academicos en la informacion disponible. El unico dato de calidad de cuantizacion es `Mean KLD = 0,0282` sobre WikiText-2 frente al modelo original.
 
 ## Requisitos de hardware
 
-- NPU Axera AX8860 obligatoria, con SDK V0.5.1 o superior. El modelo no está pensado para GPU convencional en esta distribución.
-- Pesos: 2,66 GB (`qwen3.5-4b-mxfp4.gguf`) más 676 MB del codificador visual BF16; el repositorio completo ocupa 4,2 GB.
-- Memoria host: la caché de prompt ocupa por defecto 4 GB de RAM; se puede redirigir a SSD con `CACHE_DIR`.
-- Uso de los 4 núcleos de NPU en exclusiva; el servidor se ejecuta con `-np 1`.
-- Despliegue mediante los scripts incluidos: `run.sh` (texto, imagen, chat, servidor) y `bench.sh` (rendimiento). `llama-bench` funciona con `-b 4096 -ub 4096`.
-- Throughput: 62,3 tokens/s en decodificación normal y hasta 128,0 tokens/s con MTP; prefill de 5.040 tokens/s.
-- VRAM en GPU dedicada: no disponible (no es el objetivo de esta distribución).
+- Placa objetivo: SoC AX8860 o AX8860P de AXERA, con 4 nucleos NPU; no es un modelo pensado para x86 ni para GPU de escritorio en esta distribucion.
+- Memoria CMM consumida por instancia: aproximadamente 5,4-7,3 GiB segun el modo (8 vias con CMM 5,39 GiB; con codificador visual y 2 nucleos, 7,31 GiB). Una placa de 48 GiB CMM permite dos instancias en paralelo.
+- MTP anade unos 340 MiB de CMM adicionales (pico 6.747-6.754 MB en 4 nucleos, 6.712-6.714 MB en 2 nucleos).
+- Reparto por nucleos: 4 nucleos para maxima velocidad (68,0 t/s de pico), 2 nucleos con `AXERA_AFFINITY` para despliegues elastically o multi-instancia.
+- No aplica el reparto habitual de VRAM de GPU de consumo: el binario es ARM64 y el backend es `ggml-axera`; no se documenta ejecucion en RTX 4090, A100 ni H100 con estos pesos.
+- Despliegue: `llama-server` en el puerto 8080, `llama-cli`, `llama-completion`, `llama-mtmd-cli` para vision, `llama-bench` y `llama-perplexity`, todos incluidos en `bin/` (version `4206a7744`).
+- Dependencias del sistema: solo bibliotecas estandar de la placa (`/opt/lib`, `/soc/lib`). Los scripts se ejecutan con `sh`.
+- Latencia observada: 17,36 ms por paso en B=1, 21,68 ms en B=4; TTFT multimodal de 461,9 ms en 4 nucleos.
+- Cierre: usar `Ctrl+C` (SIGINT) para liberar correctamente NPU y CMM.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad del modelo base Qwen3.5-4B en la información proporcionada, por lo que la comparación se limita a aspectos de despliegue y empaquetado.
+| Modelo | Parametros | Contexto | Licencia | Plataforma de ejecucion | Estado |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-AX8860-llama.cpp | 4,33 B | 32K por defecto | Apache 2.0 | NPU AX8860/AX8860P via `ggml-axera` | Publicado en HF (584 descargas) |
+| Qwen/Qwen3.5-4B (modelo base) | 4,33 B | no disponible en la informacion proporcionada | Apache 2.0 | No disponible | Disponible en HF |
+| Alternativas de la misma categoria (GGUF de 4B en llama.cpp) | no disponible | no disponible | no disponible | CPU/GPU con mesa o CUDA | No disponible en la informacion proporcionada |
 
-| Aspecto | Qwen3.5-4B-AX8860-llama.cpp | Qwen3.5-4B (base, sin cuantizar) | Otras distribuciones GGUF de Qwen3.5-4B |
-|---|---|---|---|
-| Parámetros | 4.326.350.848 | 4.326.350.848 | 4.326.350.848 |
-| Contexto | 16.384 tokens | No disponible en esta ficha | No disponible en esta ficha |
-| Cuantización | MXFP4 + codificador visual BF16 | Pesos originales | Variable según distribuidor |
-| Hardware objetivo | NPU Axera AX8860 | GPU/CPU genéricas | CPU/GPU genéricas |
-| Aceleración | MTP especulativo opcional | No aplica | Depende de la implementación |
-| Licencia | No disponible | No disponible | No disponible |
-| Calidad (benchmarks) | No disponible | No disponible | No disponible |
+La comparativa no puede ampliarse con datos numericos porque la informacion proporcionada no incluye benchmarks del modelo base ni de alternativas. Cabe destacar que esta distribucion es la misma arquitectura que Qwen3.5-4B, por lo que no es un modelo distinto sino una compilacion especifica para NPU de AXERA; las cifras de rendimiento de la ficha corresponden exclusivamente a esa plataforma.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del hardware Axera AX8860: los binarios son estáticos y los kernels específicos, por lo que el paquete no es portable a otras NPU ni a GPU.
-- Licencia no declarada en la información disponible; conviene verificar los términos del modelo base Qwen3.5-4B antes de cualquier uso comercial.
-- Idiomas soportados no documentados oficialmente; los ejemplos se limitan a inglés y chino.
-- El modo de razonamiento (thinking) viene desactivado por defecto en el servidor.
-- MTP está desactivado por defecto; en decodificación greedy requiere `presence_penalty: 0` explícito. El autor advierte que el servidor no aplica la puerta adaptativa cuando `MTP=1` está activo.
-- En algunas configuraciones se produce un error intermitente `ret = -3` en peticiones consecutivas; el autor recomienda reintentar.
-- Los archivos descargados de Hugging Face no tienen permisos de ejecución; deben invocarse con `sh`.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero aplicables por herencia del modelo base.
-- No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) que permitan validar el rendimiento cognitivo del modelo.
+- El repositorio es especifico de hardware: los binarios en `bin/` son ARM64 para AX8860/AX8860P con `ggml-axera`. No sirve como paquete genérico para GPU de escritorio ni para servidores x86.
+- Los pesos estan en mxfp4 (4 bits), lo que implica una perdida de precision frente al modelo original; el autor reporta `Mean KLD = 0,0282`, pero no se publican evaluaciones de calidad por tarea.
+- Riesgo de alucinacion propio de un modelo de 4 B en cuantizacion de 4 bits, especialmente en tareas de analisis de imagen y razonamiento multi-paso; en produccion conviene validar la salida con comprobaciones adicionales.
+- La model card solo declara chino e ingles como idiomas; no se garantiza rendimiento para castellano u otros idiomas.
+- Al arrancar en 2 nucleos el rendimiento de decodificacion cae a 35,2-37,7 t/s sin MTP; con vision, el TTFT sube a 764,2 ms y el decode a 34,67 t/s.
+- La decodificacion especulativa MTP produce salida identica solo en modo greedy segun el autor; con muestreo aleatorio el comportamiento no se documenta.
+- El cierre del servicio debe hacerse con SIGINT; terminaciones forzadas pueden dejar CMM o nucleos NPU sin liberar.
+- La licencia Apache 2.0 permite uso comercial, pero al ser una derivacion conviene revisar tambien las condiciones del modelo base Qwen/Qwen3.5-4B.
+- La model card procede de un autor de terceros (AXERA-TECH) y los datos de rendimiento son de mediciones propias en placa, no de evaluaciones independientes.
+- No se documenta soporte de tool calling, function calling, audio ni modos de razonamiento extendido en el material disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AXERA-TECH/Qwen3.5-4B-AX8860-llama.cpp
+- Modelo en Hugging Face: https://huggingface.co/AXERA-TECH/Qwen3.5-4B-AX8860-llama.cpp
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Bifurcación de llama.cpp utilizada: https://github.com/ZHEQIUSHUI/llama.cpp (rama `axera-dev`, commit `6613735ce`)
+- Repositorio llama.cpp (backend ggml-axera): no disponible en la informacion proporcionada
+- Repositorio del backend de AXERA: no disponible en la informacion proporcionada
+- Documentacion de la placa AX8860/AX8860P: no disponible en la informacion proporcionada

@@ -2,122 +2,112 @@
 
 ## Resumen
 
-PaniniGraph-70M (v3) es un modelo neuro-simbolico de 84,26 millones de parametros desarrollado por CodeIsAbstract para el analisis sintactico-semantico del sanscrito segun la gramatica de Panini. Combina un Graph Transformer con decodificacion de candidatos factorizados y un decodificador simbolico determinista de restricciones paninianas (INV-01 a INV-24) sin parametros entrenables, que garantiza un 0,00 % de violaciones de invariantes gramaticales.
+PaniniGraph-70M es un modelo neuro-simbolico de CodeIsAbstract orientado al análisis morfosintáctico y de dependencias del sánscrito (código de idioma `sa`) bajo el marco de la gramática paniniana (Ashtadhyayi). El repositorio mantiene dos líneas de modelo aisladas por versión: `v7.5.1`, un scorer de "yogyata" y coherencia de subcláusulas de 27.150.755 parámetros con invarianza de orden demostrada a nivel de bit, y `v6.0`, un parser monolítico dual de 87,67 millones de parámetros conservado sin cambios.
 
-El modelo aborda la desambiguacion morfologica, la construccion de grafos de dependencias karaka-vibhakti, la clasificacion de compuestos (samasa), la deteccion de elipsis (adhyahara) y la cuantificacion calibrada de ambiguedad de clase III. Emplea el estandar de codificacion SLP1, compatible con la libreria vidyut.
+La línea `v7.5.1` exporta pesos en ONNX con cuantización INT8 (`34,54 MB`) y Web-INT8 (`43,68 MB`, 37 operaciones, sin `DequantizeLinear`), diseñada para ejecución en navegador vía WebGPU, con latencia declarada de 0,710 ms para una Kriya y 1,651 ms para tres Kriya en CPU. El modelo resuelve la asignación de roles semánticos (karaka), la formación de compuestos (samasa) y el reordenamiento de dependencias entre cláusulas, con contrato fijo de 28 entradas y 6 salidas.
 
-Es relevante por su enfoque de division del trabajo: la gramatica determinista de Panini se delega a un motor simbolico sin parametros, mientras que la semantica contextual se resuelve con una red neuronal compacta. Su version cuantizada en INT8 ONNX ocupa 83,00 MB y procesa 4,15 ms por frase en CPU, lo que facilita su despliegue en entornos con recursos limitados.
+Es relevante ahora porque propone una alternativa determinista y de muy baja huella a los modelos de lenguaje generales para tareas de análisis lingüístico simbólico: mantiene paridad exacta entre FP32, INT8 y Web-INT8 (divergencia de 0,0 pp en RAW) y tolerancia verificada a la pérdida de vocabulario (`<UNK>`) del 30 %, con una caída máxima del 0,579 %.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Graph Transformer con grafo de candidatos factorizado, emparejado con un decodificador simbolico determinista de restricciones paninianas (INV-01 a INV-24, 0 parametros) |
-| Parametros totales | 84.259.829 (84,26 M) entrenables |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (ONNX); pesos PyTorch sin cuantizar disponibles |
-| Idiomas soportados | Sanscrito (codigo ISO: sa), en codificacion canonica SLP1 |
+| Arquitectura | Red neuronal neuro-simbolica de orden invariante (sin codificaciones posicionales); tabla de contrato de 28 entradas / 6 salidas con embedding léxico compartido `E_lex` y 3 cabezas: `yogyata_kriya_arg`, `samarthya_mod_pair` y `subclause_reranker` |
+| Parametros totales | 27.150.755 (v7.5.1); 87,67 millones (linea v6.0) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (mecanismo de grafo de dependencias, no ventana de contexto textual) |
+| Tipos de cuantizacion | FP32 (referencia), INT8 (Gather FP16 + Group-32 W8A32), Web-INT8 |
+| Idiomas soportados | sánscrito (`sa`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (libreria pytorch) y ONNX cuantizado INT8 |
+| Formato de pesos | ONNX (`paninigraph_v7_yogyata_*.onnx`, `paninigraph_70m_*.onnx`); librería declarada: PyTorch |
 
 ## Arquitectura y entrenamiento
 
-PaniniGraph-70M es un Graph Transformer de candidatos factorizados que opera sobre secuencias de padas segmentadas en SLP1. El modelo resuelve las fenomenos de ambiguedad clasificados en tres grupos: clase I (gramatica determinista), clase II (semantica contextual) y clase III (ambiguedad irreducible). Para la clase I, el decodificador simbolico sin parametros aplica restricciones derivadas de sutras de Panini (por ejemplo, 1.3.13, 2.3.1, 1.4.49) sobre conjuntos de candidatos legales generados con vidyut 0.4.0. Para la clase II, la red neuronal predice asignaciones karaka, adjuntos del DAG y clases de samasa. Para la clase III, una capa de incertidumbre calibrada con objetivos KL suaves multi-hot y un escalado post-hoc de temperatura (temp_c3) cuantifica la ambiguedad.
+La línea `v7.5.1` se describe explícitamente como matemáticamente invariante al orden: la permutación de entradas produce una diferencia máxima de `0.00e+00` a nivel de bits (`onnx_max_perm_diff`). No emplea codificaciones posicionales en ninguna parte de la red. El contrato de diseño está congelado desde `v7.0` hasta `v7.5.1`: 28 entradas y 6 salidas repartidas en un embedding léxico compartido `E_lex` y tres cabezas —`yogyata_kriya_arg` (H1), `samarthya_mod_pair` (H2) y `subclause_reranker` (H3)—, con un espacio de etiquetas de relación modal de 12 clases (`MOD_REL_LABELS`).
 
-El entrenamiento se realizo sobre los siguientes conjuntos de datos: Digital-Corpus-of-Sanskrit, UD_Sanskrit-Vedic, UD_Sanskrit-UFAL, DepNeCTI, UoH-STBC y Amarakosha. No se dispone de informacion detallada sobre el numero total de tokens, la composicion del dataset, tecnicas de RLHF/DPO u otras innovaciones de entrenamiento en la informacion proporcionada. El modelo cubre 56 fenomenos formales de ambiguedad (AMB-01 a AMB-56). La segmentacion de sandhi y los limites de compuestos se delegan intencionalmente a modulos anteriores.
+La versión `v7.5.1` incorpora el seguimiento de incidencias `ISSUE-0001` a `ISSUE-0005`, incluyendo un `Bahuvrihi` estructural bajo `2.2.24`, dropout de palabras con `<UNK>` y una puerta denominada `Gate V7.5-OOV`, además de una retícula de sombras entre categorías gramaticales, un Mahavakya de un solo vakya (Ramayana 1.1.3) y emparejamiento de adjetivos 2x2 con valencia Ashtadhyayi. La línea `v6.0` es un parser dual ONNX monolítico con un módulo CKY para samasa (`91,71 MB` principal INT8 + `22,81 MB` samasa INT8). El dataset citado es `CodeIsAbstract/PaniniGraph-Vakya`. No se informa del número de tokens de entrenamiento, de la composición del dataset ni de si se aplicó RLHF o DPO; el vocabulario ontológico auditado comprende 28.305 raíces con 403/403 entradas puras.
 
 ## Capacidades
 
-- Analisis morfologico: desambiguacion unaria de candidatos morfologicos con una precision del 98,82 % en el conjunto de prueba bloqueado.
-- Analisis sintactico de dependencias: generacion de grafos aciclicos dirigidos (DAG) con puntuaciones UAS F1 de 84,49 y LAS F1 de 79,32.
-- Asignacion de roles karaka y vibhakti segun las reglas paninianas.
-- Clasificacion de compuestos (samasa): puntuacion F1 completa de 75,10 y precision de macro-clase de 80,88.
-- Deteccion de elipsis (adhyahara).
-- Cuantificacion calibrada de la ambiguedad de clase III: recall top-2 del 99,95 % y ECE de 0,0029.
-- Garantia gramatical: 0,00 % de violaciones de invariantes paninianas en todos los conjuntos de prueba bloqueados y OOD.
-- No se dispone de informacion sobre tool calling, capacidad de agentes, modo thinking ni capacidades multimodales (vision/audio).
+- Análisis morfológico del sánscrito: morfología de superficies y raíces dentro del vocabulario ontológico auditado (28.305 raíces).
+- Análisis de dependencias y karaka: asignación de roles paninianos mediante la cabeza `yogyata_kriya_arg`.
+- Formación de compuestos (samasa): módulo CKY dedicado en la línea `v6.0` y emparejamiento estructural de Bahuvrihi en `v7.5.1`.
+- Reconstrucción de la cadena de anhelo compartida (Akanksha DAG) y detección de ciclos en el grafo de dependencias (0 ciclos en 300 pruebas adversarias).
+- Reordenamiento de subcláusulas con un reranker específico (`subclause_reranker`, H3).
+- Invariante al orden de presentación de la entrada, lo que permite reordenar tokens sin degradación.
+- Robustez a vocabulario fuera de dominio: caída máxima de 0,579 % con un 30 % de raíces enmascaradas como `<UNK>`.
+- Emparejamiento de adjetivos y valencia Ashtadhyayi.
+- Despliegue en navegador mediante WebGPU con pesos Web-INT8.
+- Capacidades generativas, tool calling, agentes y multimodalidad: no se declaran; el modelo es un scorer/parser, no un generador de texto.
 
 ## Casos de uso
 
-- Edicion digital de textos sanscritos: el modelo puede generar analisis morfosintacticos completos de corpus en SLP1, con desambiguacion de candidatos y asignacion de roles karaka, adecuado para pipelines editoriales que requieren rigor gramatical verificable.
-- Ensenanza asistida de sanscrito: el analisis de dependencias con garantia de cero violaciones paninianas permite construir herramientas didacticas que explican la estructura de una frase segun Panini sin errores gramaticales.
-- Analisis de poesia y shastra: a pesar de la degradacion OOD (LAS F1 de 57,46 en shloka kavya y 56,77 en shastra/bhashya), el modelo mantiene 0,00 % de violaciones de invariantes y precision unaria superior al 97 %, por lo que sirve para tareas de analisis preliminar en generos no vistos.
-- Investigacion linguistica sobre compuestos: la clasificacion de samasa con F1 de 75,10 y macro-clase de 80,88 permite estudios sistematicos de formacion de compuestos en corpus amplios.
-- Pipelines de bajo coste en CPU: con 83,00 MB en INT8 ONNX y 4,15 ms por frase en CPU, es apto para procesos por lotes masivos sobre corpus como el Digital Corpus of Sanskrit sin necesidad de GPUs.
-- Deteccion de ambiguedad irreducible: la capa calibrada (ECE de 0,0029) permite filtrar casos genuinamente ambiguos (shlesha, shashthi aislada) en lugar de forzar una prediccion, util en anotaciones que deben marcar incertidumbre.
+- Lematización y etiquetado morfosintáctico de corpus védicos y clásicos: el modelo procesa raíces sánscritas y su morfología con paridad exacta entre FP32 e INT8, lo que permite procesar grandes corpus en una única pasada de CPU sin deriva numérica por cuantización.
+- Análisis de dependencias para edición crítica de textos: la cabeza `yogyata_kriya_arg` asigna roles karaka, y el reranker de subcláusulas reconstruye la estructura de oraciones compuestas, como se demuestra en el Ramayana 1.1.3 reducido a un único vakya con 20 nodos y 20 aristas.
+- Segmentación de compuestos (samasa) en glosarios y diccionarios: el módulo CKY y el emparejamiento de Bahuvrihi estructural permiten descomponer compuestos largos en componentes significativos, útil para construir lemas compuestos en fuentes lexicográficas.
+- Integración de analizador de sánscrito en aplicaciones web educativas: los pesos Web-INT8 de `43,68 MB` y 37 operaciones son aptos para WebGPU en el navegador, con latencias de 0,748 ms (1 Kriya) y 1,639 ms (3 Kriya), adecuadas para análisis interactivo mientras el usuario lee.
+- Evaluación automática de traducciones y ejercicios de sánscrito: dado que el modelo puntúa coherencia entre subcláusulas e invarianza al orden, puede comparar un texto candidato con una referencia estructural y emitir una medida de ajuste.
+- Procesamiento por lotes en flujos de redacción doctrinal y filológica: el modelo no necesita GPU de gama alta (INT8 de 34,54 MB) y mantiene exactitud idéntica en CPU y Web-INT8, lo que permite empaquetarlo en pipelines de corrección de manuscritos digitalizados.
+- Análisis de texto con vocabulario incompleto: en documentos con abreviaturas o formas corruptas, el modelo resiste un 30 % de raíces marcadas como desconocidas con una caída inferior al 0,6 %, lo que lo hace viable sobre corpus epigráficos parcialmente legibles.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor del modelo (model-index), no verificados.
+Resultados declarados por el autor para `v7.5.1` en ONNX INT8 y Web-INT8 (tabla de la model card). No se proporcionan comparativas con modelos de terceros.
 
-Conjunto: PaniniGraph Locked Test Split (10.155 frases)
+| Prueba | Objetivo | v7.5.1 INT8 (34,54 MB) | v7.5.1 Web-INT8 (43,68 MB) | Estado |
+|---|---|---|---|---|
+| Pureza ontológica | 100 % | 403/403 (100,0 %), 28.305 raíces | 403/403 (100,0 %) | PASS |
+| `Gate V7.5-OOV` (enmascarado 30 % de raíces) | < 1,50 % de caída | 0,579 % máx. (H1:-0,44 %, H2:0,52 %, H3:0,58 %) | 0,560 % máx. (H1:-0,43 %, H2:0,56 %, H3:0,51 %) | PASS |
+| Regresión gold `.ssl` (`ISSUE-0001..0004`) | 4/4 exacto | 4/4 PASS (LAS=1,0000, `vidyut_exact`) | 4/4 PASS | PASS |
+| `ISSUE-0005` gold `.ssl` corregido | 6/6 exacto | 6/6 PASS (LAS=1,0000) | 6/6 PASS | PASS |
+| Ramayana 1.1.3 singles-vakya | 1 vakya, 4 `ext:samuccaya` | 1 vakya (20 nodos, 20 aristas) | 1 vakya (20 nodos, 20 aristas) | PASS |
+| Diferencia de permutación a nivel de bit | 0,0 | 0,00e+00 | 0,00e+00 | PASS |
+| `disjoint_vocab_eval` canónico vs. barajado | >=90 %, 0,0 % caída | 90,18 % vs 90,18 % (0,0000 %) | 90,18 % vs 90,18 % | PASS |
+| Auditoría 13 familias sin máscara (130 pruebas) | >=97 % RAW / 100 % FULL | 97,9 %/97,6 % RAW, 130/130 FULL | iguales, 0,0 pp de diferencia | PASS |
+| Regresión en vivo de 204 permutaciones | 204/204 FULL | 204/204 FULL, 192/204 (94,1 %) RAW | iguales | PASS |
+| Ashtadhyayi no visto + escalado 5-Kriya (52 pruebas) | 52/52 (100 %) | 52/52 FULL (49/52 RAW) | iguales | PASS |
+| Suite OOV ciega y adversaria (42 pruebas) | 42/42 | 42/42 (0/300 ciclos DAG) | iguales | PASS |
+| Paridad de cuantización (35/35 métricas) | <=0,30 % | 0,293 % de deriva máx. abs. | 0,066 % | PASS |
 
-| Metrica | Resultado |
-|---|---|
-| Tasa de violacion de invariantes paninianas (INV-01..24) | 0,00 |
-| Precision de desambiguacion morfologica unaria | 98,82 |
-| DAG UAS F1 | 84,49 |
-| DAG LAS F1 | 79,32 |
-| Samasa F1 completo (macro + caso) | 75,10 |
-| Precision de macro-clase samasa | 80,88 |
-| Precision media de ambiguedad clase II | 81,37 |
-| Precision del peor caso en subconjunto de ambiguedad clase II | 69,86 |
-| Recall top-2 de clase III | 99,95 |
-| ECE de clase III | 0,0029 |
-
-Conjunto: PaniniGraph Locked OOD Shloka (893 frases, obras kavya no vistas)
-
-| Metrica | Resultado |
-|---|---|
-| Tasa de violacion de invariantes paninianas | 0,00 |
-| Precision unaria | 98,04 |
-| DAG LAS F1 | 57,46 |
-| Samasa F1 completo | 61,52 |
-| ECE de clase III | 0,0163 |
-
-Conjunto: PaniniGraph Locked OOD Shastra (894 frases, obras bhashya/shastra no vistas)
-
-| Metrica | Resultado |
-|---|---|
-| Tasa de violacion de invariantes paninianas | 0,00 |
-| Precision unaria | 97,76 |
-| DAG LAS F1 | 56,77 |
-| Samasa F1 completo | 64,87 |
-| ECE de clase III | 0,0236 |
+Puntuaciones adicionales: Val Composite 80,543 (H1 81,31 %, H2_att 87,18 %, H3 69,30 %). Latencia declarada: 0,710 ms (1 Kriya) y 1,651 ms (3 Kriya) en CPU para INT8; 0,748 ms y 1,639 ms para Web-INT8.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: 4,15 ms por frase con el modelo ONNX INT8 de 83,00 MB; no requiere GPU.
-- VRAM estimada en GPU: no disponible de forma explicita; con 84,26 M de parametros, los pesos en fp32 rondarian los 337 MB y en INT8 unos 84 MB, a lo que se suma el overhead de activaciones (no cuantificado en la informacion disponible).
-- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer (RTX 4090, RTX 3090) o inferior podria alojar los pesos.
-- Cabe en GPU consumer: si, por el tamano de parametros indicado; no se dispone de mediciones de latencia en GPU.
-- Opciones de despliegue: ONNX Runtime (formato INT8 provisto) y PyTorch; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que el modelo no es un LLM generativo.
-- Rendimiento: 4,15 ms por frase en CPU para la version INT8 ONNX, segun el autor.
+- Inferencia en CPU: viable sin GPU; el paquete INT8 ocupa 34,54 MB y latencias sub-2 ms para 3 Kriya.
+- GPU: innecesaria. No se especifican modelos mínimos como A100, H100 o RTX 4090.
+- Navegador: Web-INT8 de 43,68 MB, ejecutable mediante WebGPU con 37 operaciones exactas y sin `DequantizeLinear`.
+- Cabe en memoria de GPU de consumo por tamaño de peso (34–44 MB), aunque el despliegue previsto es CPU o WebGPU.
+- Opciones de despliegue: ONNX Runtime y WebGPU en navegador. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia contra reloj declarada arriba; no se informa throughput en tokens por segundo ni lotes.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la misma categoria (parser neuro-simbolico del sanscrito segun Panini) dentro de la informacion proporcionada.
+No se han publicado en la información disponible modelos comparables en la misma categoría (análisis de dependencias y karaka sánscrito paniniano). Los únicos modelos de referencia son las versiones anteriores del mismo proyecto, que el autor documenta como líneas aisladas:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PaniniGraph-70M v3 | 84,26 M | no disponible | LAS F1 79,32 en test bloqueado; 0 % violaciones de invariantes | Apache 2.0 | Hugging Face y GitHub |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Licencia | Disponibilidad | Observaciones |
+|---|---|---|---|---|
+| PaniniGraph v7.5.1 | 27.150.755 | Apache 2.0 | Repositorio actual | Línea Yogyata, order-invariant, INT8/Web-INT8 |
+| PaniniGraph-70M v6.0 | 87,67 millones | Apache 2.0 | Etiqueta inmutable `v6.0` | Parser dual monolítico con módulo CKY de samasa |
+| Modelos externos | no disponible | no disponible | no disponible | Sin comparativas publicadas en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se informa de sesgos especificos en la model card.
-- Riesgo de alucinacion estructural: las metricas de violacion de invariantes son del propio autor y aparecen como no verificadas en el model-index.
-- Degradacion fuera de dominio: en shloka kavya y shastra/bhashya no vistos, LAS F1 cae a 57,46 y 56,77, y la ECE empeora hasta 0,0163 y 0,0236 respectivamente.
-- Alcance limitado: el modelo opera sobre padas ya segmentadas; no realiza separacion de sandhi ni segmentacion de compuestos, por lo que requiere modulos previos.
-- Idioma: soporta unicamente sanscrito (codigo sa) y en codificacion canonica SLP1; no hay soporte multilingue.
-- Licencia: Apache 2.0, sin restricciones comerciales conocidas; se recomienda conservar los avisos de atribucion.
-- Repo reciente y sin traccion: 0 descargas y 0 likes en el momento de la consulta; usar con validacion propia en produccion.
-- No se dispone de informacion sobre requisitos de contexto, latencia en GPU ni throughput en lote.
+- Cobertura lingüística restringida al sánscrito (`sa`); no declara soporte de otros idiomas, incluido el castellano.
+- No es un modelo generativo: carece de decoded de texto libre y de tool calling, por lo que no debería usarse como asistente conversacional.
+- Las métricas son autoinformadas por el autor mediante scripts propios; no hay evaluación independiente ni comparativa de terceros.
+- La etiqueta del repositorio dice `70M`, pero la línea activa declara 27.150.755 parámetros y la línea `v6.0` 87,67 millones: hay que atender a la versión concreta (`v7.5.1` frente a `v6.0`) y no al nombre del repositorio.
+- Un 2,1 % de las pruebas RAW de la auditoría de 13 familias no alcanza acierto en formato RAW (97,9 %/97,6 %), por lo que la tolerancia de salida es necesaria en entornos de producción.
+- El corpus de entrenamiento (`PaniniGraph-Vakya`) es pequeño y especializado; se desconoce su composición y sesgos.
+- Riesgo de alucinación estructural en hechos fuera de la ontología: con vocabulario desconocido al 30 % la caída es baja, pero no nula (0,579 %).
+- Licencia Apache 2.0: sin restricciones de uso comercial, pero sin garantías; conviene conservar avisos de atribución.
+- El tamaño del repositorio (14,6 GB) supera con mucha diferencia el de artefactos ONNX individuales, por lo que el coste de almacenamiento y clonado es alto.
+- No se informa de longitud de contexto porque el mecanismo no usa ventanas textuales; aplicarlo fuera de su contrato de grafo requeriría adaptación propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CodeIsAbstract/PaniniGraph-70M
-- Repositorio de especificacion y pipeline: https://github.com/samarthpusalkar/samskrit-datagen-meta
-- Datasets referenciados: Digital-Corpus-of-Sanskrit, UD_Sanskrit-Vedic, UD_Sanskrit-UFAL, DepNeCTI, UoH-STBC, Amarakosha (disponibles en Hugging Face)
-- Libreria vidyut 0.4.0: mencionada en la model card, sin enlace directo proporcionado
+- Repositorio Hugging Face: https://huggingface.co/CodeIsAbstract/PaniniGraph-70M
+- Contrato de diseño v7: `V7_DESIGN_CONFIRMATION.md` (en el repositorio)
+- Informe técnico v7.5.1: `reports/v7.5.1/PANINIGRAPH_V7_5_1_TECHNICAL_REPORT.md` (en el repositorio)
+- Archivos históricos de informes: `reports/v7.5/` a `reports/v7.0/` (en el repositorio)
+- Dataset: CodeIsAbstract/PaniniGraph-Vakya
+- Enlaces adicionales (papers, blogs, demos): no disponible en la información proporcionada.

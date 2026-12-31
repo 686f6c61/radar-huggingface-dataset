@@ -2,111 +2,120 @@
 
 ## Resumen
 
-facecrumb es un detector de rostros pequeno desarrollado por aiwithaj, distribuido en formato ONNX y disenado especificamente para localizar caras en capturas de pantalla y grabaciones de pantalla (fotos de perfil, miniaturas de llamadas, galerias). Su proposito practico es permitir que un usuario detecte y tape rostros antes de compartir material, por lo que el modelo prioriza la deteccion de caras pequenas frente a los detectores genericos de proposito general.
+facecrumb es un detector facial de tipo objeto (object detection) desarrollado por el usuario aiwithaj y publicado en Hugging Face el 27 de diciembre de 2026. Su proposito concreto es localizar rostros en capturas de pantalla y grabaciones de pantalla —iconos de perfil, fotos y mosaicos de videollamada— para poder taparlos u ocultarlos antes de compartir el material. No reconoce identidades ni infiere edad, genero o emocion: unicamente devuelve cajas delimitadoras con una puntuacion de confianza.
 
-El modelo tiene 282.758 parametros y el archivo ONNX ocupa 1,16 MB, lo que permite ejecutarlo en CPU sin GPU. Fue entrenado desde cero, sin pesos prestados de otros detectores de rostros, y solo realiza deteccion: no identifica personas ni infiere edad, genero o emocion. La licencia es BSD-3-Clause.
+El modelo se distribuye en formato ONNX, ocupa 1,16 MB y contiene 282.758 parametros, por lo que se ejecuta en CPU sin necesidad de GPU. La version actual es la v2, entrenada desde cero sin pesos de otros detectores, especificamente para corregir el sesgo de la v1, que fallaba mas a menudo con rostros pequenos de personas negras. La v1 sigue disponible bajo la etiqueta de revision `v1`.
 
-Es relevante ahora porque aborda un caso de uso concreto de privacidad (anonimizacion de capturas y grabaciones) con un modelo de huella minima, y porque el autor publica de forma transparente sus tasas de fallo desagregadas por grupo demografico, algo poco habitual en detectores de caras.
+Es relevante ahora porque aborda un caso de uso de privacidad muy extendido (videos, capturas y demos compartidas publicamente) con un modelo de menos de un megamegabyte de parametros, y porque documenta de forma inusualmente transparente sus propios sesgos por etnia, edad y tamano de rostro, incluyendo una evaluacion sobre el conjunto FairFace.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (detector de objetos en formato ONNX; arquitectura interna no especificada) |
+| Arquitectura | Red neuronal de deteccion de objetos en formato ONNX (arquitectura interna no detallada; el autor indica que fue entrenada desde cero) |
 | Parametros totales | 282.758 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye un unico archivo ONNX de 1,16 MB) |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de vision, no procesa texto) |
+| Tipos de cuantizacion | no disponible (se distribuye en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no disponible (modelo de deteccion de rostros, independiente del idioma) |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | ONNX |
+| Formato de pesos | ONNX (1,16 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un detector de rostros de tipo one-stage que opera sobre imagenes y devuelve cajas delimitadoras con una puntuacion de confianza. Se distribuye como un unico archivo ONNX de 1,16 MB con 282.758 parametros, ejecutable con `onnxruntime` en CPU. La model card no detalla la arquitectura interna (backbone, cabeza de deteccion ni funcion de perdida).
+El autor no publica el diagrama de red ni los hiperparametros de arquitectura. La informacion disponible indica que se trata de un detector de rostros de una sola etapa orientado a inferencia en CPU, con un tamano de 282.758 parametros y un fichero ONNX de 1,16 MB. Fue entrenado desde cero, sin inicializar con pesos de ningun otro detector facial. La v2 se desarrollo como respuesta a un sesgo medido en la v1: la v1 fallaba con mas frecuencia en rostros pequenos de personas negras que en rostros pequenos de personas blancas.
 
-El entrenamiento se realizo desde cero, sin inicializar con pesos de ningun otro detector de caras. La model card no indica el numero de imagenes de entrenamiento ni el numero de tokens o pasos. El autor menciona que esta preparando una version v2 para reducir las diferencias de deteccion entre grupos demograficos. Los umbrales recomendados son 0,848 de score y 0,30 de NMS, ambos incluidos en el archivo `face-detector.json` junto con el formato de entrada.
+El entrenamiento se evalua con paginas de pantalla sinteticas (chats, listas de contactos, feeds sociales, galerias y rejillas de videollamada) y con fotos de FairFace colocadas sobre esas paginas. Las fotos y fotografos del conjunto de test se excluyeron del entrenamiento, el umbral de la v2 se fijo antes de ejecutar el test y la v2 se ejecuto sobre el test una unica vez. El autor advierte de que el test no es ciego para la v2, porque la v1 ya se habia puntuado sobre el antes del entrenamiento de la v2.
+
+Umbrales y configuracion: score threshold de 0,813 y NMS threshold de 0,30, ambos recogidos en `face-detector.json` junto con el formato de entrada. El umbral de la v1 era de 0,848, por lo que debe ajustarse al actualizar de version. El modelo procesa un fotograma cada vez, sin seguimiento temporal entre fotogramas.
 
 ## Capacidades
 
-- Deteccion de rostros en imagenes fijas y fotogramas de video, con salida de coordenadas (izquierda, arriba, ancho, alto) y puntuacion.
-- Deteccion especifica de caras pequenas: el modelo esta optimizado para rostros de 16 a 23 px y de 24 px en adelante, tipicos de miniaturas y fotos de perfil en capturas.
-- Ejecucion en CPU sin GPU, con un coste aproximado de 69 ms por imagen de 1920x1080 en una maquina cloud de 4 nucleos AMD EPYC.
-- Escaneo a doble resolucion opcional para mejorar la deteccion de caras pequenas, a cambio de unas cinco veces mas tiempo de ejecucion y mas falsos positivos.
-- No realiza reconocimiento facial, ni estimacion de edad, genero o emocion.
-- No incluye tool calling, agentes, modo de razonamiento ni capacidades multilingues, por ser un modelo de vision puro.
+- Deteccion de rostros en imagenes y fotogramas individuales de video, en la modalidad de object detection.
+- Deteccion refinada de rostros pequenos: encuentra el 84,5% de rostros de 16 a 23 px frente al 79,0% de la v1.
+- Salida por rostro de coordenadas (izquierda, arriba, ancho, alto) y puntuacion de confianza, con un script de ejemplo (`find_faces.py`) que dibuja las cajas.
+- Ejecucion en CPU sin GPU, con un tiempo de aproximadamente 86 ms por imagen de 1920x1080 en una maquina de nube AMD EPYC de 4 nucleos.
+- Capacidad de doble escaneo opcional (la imagen original y una ampliada al doble) para recuperar rostros pequenos, con un incremento de falsos positivos documentado.
+- No reconoce identidades y no infiere edad, genero ni estado de animo.
+- No dispone de tool calling, modo de razonamiento, capacidades multilingues ni ventana de contexto de texto.
 
 ## Casos de uso
 
-- Anonimizacion de capturas de pantalla antes de compartirlas: el modelo localiza las caras en una captura y el codigo del usuario dibuja un rectangulo opaco con margen para pelo y barbilla; el script de ejemplo incluido en el repositorio hace exactamente esto.
-- Difuminado de miniaturas en grabaciones de pantalla: para cada fotograma se ejecuta la deteccion y se tapan las cajas obtenidas; el modelo procesa un fotograma cada vez, por lo que el seguimiento entre fotogramas debe implementarlo el usuario.
-- Proteccion de privacidad en herramientas de documentacion y soporte: tapar caras en capturas de chats, listas de contactos o paneles de atencion al cliente antes de adjuntarlas a un ticket.
-- Preprocesado en pipelines de publicacion de imagenes: filtrar o censurar automaticamente fotos de perfil y galerias en un flujo de subida de contenido.
-- Deteccion de caras en entornos sin GPU: al ejecutarse en CPU con 1,16 MB de pesos, encaja en servidores modestos o en equipos de escritorio donde no hay acelerador disponible.
-- Analisis de densidad de caras en paginas y cuadriculas de videollamada: contar y localizar rostros en capturas de interfaces para auditar que zonas quedan expuestas.
-- Base para herramientas de edicion: usar las cajas como punto de partida para recortes, mosaicos o etiquetado manual asistido.
+- Censura de capturas antes de compartirlas en incidencias o soporte: el modelo localiza los rostros en la captura y el codigo del usuario aplica un rectangulo gris con margen sobre cada caja; el margen de ejemplo (0,25 del ancho a cada lado y 0,40 de la altura arriba y 0,25 abajo) cubre pelo y barbilla.
+- Anonimizacion de grabaciones de pantalla y demos de producto: se procesa fotograma a fotograma con umbral 0,813 y NMS 0,30; el autor advierte de que es necesario seguir manualmente cada rostro entre fotogramas porque el modelo no mantiene identidad temporal.
+- Preprocesado en un pipeline de publicacion de contenido: el modelo puede actuar como primera pasada sobre galerias de imagenes antes de la revision humana, descartando las imagenes sin rostros detectados.
+- Redaccion de registros de videollamada: deteccion de los mosaicos de participantes para tapar las caras antes de archivar o compartir la grabacion.
+- Filtrado de fotos en aplicaciones de gestion documental: marcar automaticamente imagenes con personas presentes para clasificarlas o revisionarlas antes de su distribucion.
+- Escaneo de paginas rendering en entornos sin GPU: al ejecutarse en CPU en unos 86 ms por imagen Full HD, encaja en servidores de bajo coste o portatiles sin acelerador grafico.
+- Evaluacion de sesgo en pipelines de vision: el codigo y las metricas publicadas por el autor sirven como referencia reproducible para medir disparidades por etnia y edad en un detector de rostros propio.
 
 ## Benchmarks y rendimiento
 
-Los resultados provienen de un test propio del autor, no verificado por terceros, sobre paginas de pantalla ficticias (chats, listas de contactos, feeds sociales, galerias y cuadriculas de llamadas). Las fotos y fotografos del test quedaron fuera del entrenamiento y el umbral se fijo antes de evaluar.
+El autor publica un test propio, no verificado por terceros, sobre paginas de pantalla sinteticas (chats, listas de contactos, feeds sociales, galerias y rejillas de videollamada). El test tiene 163 rostros distintos, repetidos unas ocho veces cada uno. "Encontrado" significa que la caja con margen cubre al menos el 95% del rostro visible y todo su centro. El tamano se mide por el lado menor del rostro.
 
-| Metrica | facecrumb (umbral 0,848) | YuNet estandar (umbral 0,90) | YuNet estandar (umbral 0,50) |
-|---|---:|---:|---:|
-| Caras de 24 px o mas encontradas | 1.175 de 1.315 (89,4%) | 774 (58,9%) | 1.176 (89,4%) |
-| Caras de 16 a 23 px encontradas | 259 de 328 (79,0%) | 21 (6,4%) | 189 (57,6%) |
-| Falsos positivos en 155 paginas sin caras | 5 | 12 | 122 |
-| Fotogramas de grabacion con cara de 24 px o mas sin tapar (de 1.290) | 417 (32,3%) | 1.069 (82,9%) | 635 (49,2%) |
+| Metrica | v2, umbral 0,813 | v1, umbral 0,848 | YuNet estandar, umbral 0,90 | YuNet estandar, umbral 0,50 |
+|---|---:|---:|---:|---:|
+| Rostros de 24 px o mas encontrados | 1.175 de 1.315 (89,4%) | 1.175 (89,4%) | 774 (58,9%) | 1.176 (89,4%) |
+| Rostros de 16 a 23 px encontrados | 277 de 328 (84,5%) | 259 (79,0%) | 21 (6,4%) | 189 (57,6%) |
+| Falsos positivos en 155 paginas sin rostros | 5 | 5 | 12 | 122 |
+| Fotogramas de grabacion con rostro de 24 px o mas sin tapar, de 1.290 | 561 (43,5%) | 417 (32,3%) | 1.069 (82,9%) | 635 (49,2%) |
 
-Notas del test: "encontrada" significa que la caja con margen cubre al menos el 95% de la cara visible y todo su centro; el tamano se mide por el lado corto de la cara. Las grabaciones son 12 clips cortos de paginas con scroll, evaluados fotograma a fotograma. El test contiene 163 caras distintas, repetidas unas ocho veces cada una. YuNet es `face_detection_yunet_2026may.onnx` de OpenCV Zoo.
+Otras mediciones del autor:
 
-Desglose por grupo demografico sobre 8.463 fotos de FairFace (1.209 por grupo):
+- En las 12 grabaciones de paginas con desplazamiento, contando apariciones de rostros y no fotogramas, la v2 cubrio el 92,4% de las apariciones de rostros de 24 px o mas y la v1 el 93,3%.
+- Sobre 280 paginas de desarrollo llenas de estatuas, dibujos y caricaturas, la v2 produjo 120 falsos positivos frente a 92 de la v1. Integrado en el escaneador de un grabador de pantalla, la v2 produjo 166 mascaras falsas frente a 110 de la v1.
+- Ampliando la imagen al doble y combinando ambas pasadas, los falsos positivos en 288 paginas de desarrollo sin rostros suben de 7 a 41; con la v1 subian de 6 a 18.
+- Tiempo de inferencia: aproximadamente 86 ms por imagen de 1920x1080 en una maquina AMD EPYC de 4 nucleos sin GPU, practicamente identico al de la v1.
 
-| Caras no detectadas a umbral 0,848 | Negro | Blanco | Latino (menos fallos) |
-|---|---:|---:|---:|
-| 16 px, color | 9,2% | 6,1% | 4,6% |
-| 24 px, color | 2,9% | 1,9% | 0,8% |
-| 64 px, color | 2,1% | 1,6% | 0,4% |
-| 16 px, blanco y negro | 25,8% | 17,1% | 11,5% |
-| 24 px, blanco y negro | 8,6% | 6,4% | 2,9% |
-| 64 px, blanco y negro | 6,0% | 3,0% | 1,5% |
-| 16 px, color, tambien escaneado a doble tamano | 1,5% | 1,0% | 0,4% |
-| 16 px, blanco y negro, tambien escaneado a doble tamano | 4,3% | 3,3% | 1,5% |
+Sesgo por etnia y edad sobre 8.463 fotos de FairFace (1.209 por grupo: este asiatico, indio, negro, blanco, de Oriente Medio, latino y del sudeste asiatico):
 
-Otros hallazgos del test: en color la brecha entre personas negras y blancas es clara a 16 px (3,1 puntos, intervalo del 95% de 1,4 a 4,9) y de 1 punto o menos a partir de 24 px; en blanco y negro la brecha es clara de 16 a 64 px. A 16 px se pierde el 11,3% de las caras del quintil mas oscuro frente al 5-7% del resto. A 64 px en color se pierde el 4,8% de personas etiquetadas con 60 anos o mas frente al 1,4% de 20 a 59. No se hallo diferencia clara entre hombres y mujeres. Las fotos de FairFace fueron seleccionadas con otro detector de caras, por lo que son mas faciles que el test principal: deben compararse los grupos entre si, no los totales.
+| Rostros no detectados | Negro, v1 | Negro, v2 | Blanco, v1 | Blanco, v2 |
+|---|---:|---:|---:|---:|
+| 16 px, color | 9,2% | 5,8% | 6,1% | 4,8% |
+| 24 px, color | 2,9% | 1,8% | 1,9% | 2,0% |
+| 64 px, color | 2,1% | 2,2% | 1,6% | 1,5% |
+| 16 px, escala de grises | 25,8% | 12,5% | 17,1% | 10,3% |
+| 24 px, escala de grises | 8,6% | 4,2% | 6,4% | 4,0% |
+
+Los datos de 64 px en escala de grises no aparecen completos en la informacion disponible; la model card indica que ese caso "no esta corregido" y que el modelo sigue fallando mas con personas negras que con personas blancas. Tambien falla mas con personas de 60 anos o mayores que con personas mas jovenes.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el archivo ONNX de 1,16 MB cabe en memoria RAM y se ejecuta en CPU.
-- GPU recomendadas: no aplica; cualquier CPU moderna es suficiente.
-- Cabe en GPU consumer y en equipos sin GPU: si, aunque su uso previsto es CPU.
-- Opciones de despliegue: `onnxruntime` con `opencv-python-headless`, `numpy` y `huggingface_hub`; el repositorio incluye `find_faces.py` como script de ejemplo. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI por tratarse de un modelo de vision.
-- Latencia y throughput: aproximadamente 69 ms por imagen de 1920x1080 en una maquina cloud de 4 nucleos AMD EPYC sin GPU; el escaneo a doble resolucion multiplica el tiempo por unas cinco veces.
+- VRAM para inferencia: 0 GB, ya que se ejecuta en CPU con ONNX Runtime; el fichero de pesos ocupa 1,16 MB.
+- GPU recomendadas: ninguna imprescindible. El autor solo documenta ejecucion en CPU (maquina AMD EPYC de 4 nucleos en la nube); no hay datos de rendimiento en GPU.
+- Cabida en GPU de consumidor: irrelevante, el modelo esta disenado para CPU y cabe en cualquier sistema por su tamano.
+- Opciones de despliegue: ONNX Runtime con los paquetes `onnxruntime`, `opencv-python-headless`, `numpy` y `huggingface_hub`; descarga con `hf download aiwithaj/facecrumb --local-dir facecrumb` y ejecucion con `python find_faces.py example.png out.png`. Para la v1, anadir `--revision v1` a la descarga. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia: aproximadamente 86 ms por imagen de 1920x1080 en CPU de 4 nucleos; el doble escaneo cuesta aproximadamente cinco veces mas tiempo.
+- Throughput: no disponible como cifra explicita; por la latencia indicada, en torno a 11 imagenes por segundo por nucleo de proceso en el caso de 1920x1080, sin datos medidos por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Rendimiento en el test del autor | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| facecrumb | 282.758 | Detector de caras para capturas, optimizado para caras pequenas | 89,4% en caras de 24 px o mas; 79,0% en 16-23 px; 5 falsos positivos | BSD-3-Clause | ONNX en Hugging Face |
-| YuNet (OpenCV Zoo, umbral 0,90) | no disponible | Detector de caras generico | 58,9% en caras de 24 px o mas; 6,4% en 16-23 px; 12 falsos positivos | no disponible | ONNX en OpenCV Zoo |
-| YuNet (OpenCV Zoo, umbral 0,50) | no disponible | Detector de caras generico | 89,4% en caras de 24 px o mas; 57,6% en 16-23 px; 122 falsos positivos | no disponible | ONNX en OpenCV Zoo |
+| Modelo | Parametros | Formato | Licencia | Rostros de 24 px o mas detectados | Rostros de 16 a 23 px detectados | Falsos positivos en 155 paginas sin rostros |
+|---|---|---|---|---:|---:|---:|
+| facecrumb v2 (umbral 0,813) | 282.758 | ONNX (1,16 MB) | BSD-3-Clause | 1.175 de 1.315 (89,4%) | 277 de 328 (84,5%) | 5 |
+| facecrumb v1 (umbral 0,848) | no disponible | ONNX | BSD-3-Clause | 1.175 (89,4%) | 259 (79,0%) | 5 |
+| YuNet de OpenCV Zoo (umbral 0,90) | no disponible en la informacion | no disponible | no disponible en la informacion | 774 (58,9%) | 21 (6,4%) | 12 |
+| YuNet de OpenCV Zoo (umbral 0,50) | no disponible en la informacion | no disponible | no disponible en la informacion | 1.176 (89,4%) | 189 (57,6%) | 122 |
 
-La comparativa se limita a YuNet porque es la referencia que el autor utiliza en su evaluacion; no se dispone de datos de otros detectores en la informacion proporcionada.
+El fichero comparado de YuNet es `face_detection_yunet_2026may.onnx` de OpenCV Zoo. La informacion disponible no incluye comparativas con otros detectores (RetinaFace, MTCNN, SCRFD, BlazeFace) ni sus cifras de parametros o licencia.
 
 ## Limitaciones y advertencias
 
-- Falla aproximadamente una cara de cada diez en caras de 24 px o mas; el resultado debe revisarse siempre manualmente.
-- Sesgo documentado: pierde caras de personas negras con mas frecuencia que de personas blancas, sobre todo cuando son pequenas o estan en blanco y negro. En blanco y negro la brecha es clara de 16 a 64 px.
-- Peor rendimiento en imagenes oscuras (11,3% de fallos en el quintil mas oscuro a 16 px frente a 5-7% en el resto) y en personas de 60 anos o mas (4,8% frente a 1,4% a 64 px en color).
-- El escaneo a doble resolucion mejora las caras pequenas pero multiplica el tiempo por cinco y aumenta los falsos positivos: en 288 paginas de desarrollo sin caras se paso de 6 a 18.
-- Procesa un fotograma cada vez; en video hay que implementar el seguimiento entre fotogramas para mantener las caras tapadas durante el scroll.
-- El test de evaluacion es propio del autor y no ha sido verificado por terceros; las fotos de FairFace son mas faciles que el test principal.
-- Los resultados dependen de los umbrales recomendados (score 0,848, NMS 0,30); cambiarlos altera la relacion entre detecciones y falsos positivos.
-- Es la version v1; el autor esta entrenando una v2 para reducir la brecha entre grupos.
-- Licencia BSD-3-Clause: permite uso comercial con atribucion y sin garantia; conviene revisar los terminos completos antes de integrarlo en produccion.
-- No reconoce identidades ni atributos personales, por lo que no sirve para tareas de identificacion.
+- Sesgo por etnia y tono de piel: en rostros de 16 a 23 px de personas negras la v2 falla el 5,8% en color, frente al 4,8% en personas blancas; en escala de grises a 16 px falla el 12,5% frente al 10,3%. El autor indica que el caso de 64 px en escala de grises sigue sin corregir.
+- Sesgo por edad: el modelo falla mas con personas de 60 anos o mas que con personas mas jovenes.
+- Cobertura en video: el modelo procesa un fotograma cada vez y no mantiene seguimiento temporal; en las 12 grabaciones de paginas con desplazamiento, el 43,5% de los fotogramas dejo sin tapar al menos un rostro de 24 px o mas, frente al 32,3% de la v1.
+- Falsos positivos en imagenes no realistas: detecta con frecuencia estatuas, dibujos y caricaturas (120 falsos positivos frente a 92 de la v1 en 280 paginas de desarrollo).
+- Rostros muy pequenos: el ejemplo oficial encuentra 11 de 18 retratos en una pagina; seis de los siete fallos corresponden a rostros por debajo de 16 px, fuera del rango evaluado en el test principal.
+- Test no ciego y no verificado: la evaluacion la realizo el propio autor, la v1 se puntuo sobre el test antes de entrenar la v2 y ningun tercero ha comprobado los resultados.
+- Alucinacion: no aplica en el sentido de generacion de texto, pero si en el de detecciones espurias (falsos positivos documentados) y de omisiones (aproximadamente uno de cada diez rostros no detectados segun el propio autor).
+- Capacidades idiomaticas: no aplica; el modelo no procesa texto y no tiene idiomas.
+- Licencia BSD-3-Clause: permite uso comercial con atribucion, sin garantia implicita; el aviso de copyright debe conservarse en redistribuciones.
+- En produccion: debe revisarse manualmente el resultado antes de compartir material, porque el propio autor advierte de que se le escapan aproximadamente uno de cada diez rostros y de que los falsos positivos y las omisiones en grabaciones son significativos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aiwithaj/facecrumb
-- FairFace (dataset utilizado en la evaluacion de sesgo): https://github.com/joojs/fairface
-- OpenCV Zoo (YuNet, referencia comparativa): no se proporciona URL en la informacion disponible; el archivo citado es `face_detection_yunet_2026may.onnx`
+- Revision v1 del modelo: disponible en el mismo repositorio con `--revision v1`
+- Conjunto de fotos de evaluacion FairFace: https://github.com/joojs/fairface
+- YuNet de referencia en OpenCV Zoo (`face_detection_yunet_2026may.onnx`): no disponible enlace directo en la informacion proporcionada
+- Paper, blog, demo o repositorio adicionales del autor: no disponibles en la informacion proporcionada

@@ -2,82 +2,93 @@
 
 ## Resumen
 
-Gemma 4 31B It EOC Min GGUF es una cuantización en formato GGUF del modelo google/gemma-4-31B-it, publicada por el usuario Eyesix el 28 de diciembre de 2026. Se trata de un empaquetado de un único archivo de 8,39 GB pensado para su ejecución con llama.cpp y Ollama, y no de un modelo entrenado desde cero: el autor no aporta detalles sobre el proceso de cuantización más allá del nombre "eoc-min".
+`Eyesix/gemma-4-31B-it-eoc-min-GGUF` es una cuantizacion GGUF compacta del modelo instructivo de Google `google/gemma-4-31B-it`, publicada por el usuario Eyesix el 28 de diciembre de 2026. Su objetivo declarado es reducir al maximo la huella de memoria de un modelo de unos 30.700 millones de parametros manteniendo generacion coherente en hardware local restringido. Es la variante "min" de la serie EoC de este autor, orientada a entornos con pocos recursos, frente a la variante equilibrada `gemma-4-31B-it-eoc-GGUF`.
 
-El modelo base es un transformer denso de aproximadamente 30.697 millones de parámetros (unos 31B nominales), orientado a generación de texto conversacional en inglés, con etiquetas de think para razonamiento explícito. Al ser una cuantización GGUF, el interés práctico está en que reduce el peso del modelo a 8,4 GB, lo que permite ejecutarlo en GPUs de consumo con suficiente VRAM.
+El problema que resuelve es practico: mover un modelo de 31B en precision completa requiere decenas de gigabytes, lo que excluye a la mayoria de equipos de consumo. Esta build de 8,39 GB reduce el peso del archivo hasta un tamano manejable para GPU de gama alta de consumo o para inferencia por CPU con suficiente RAM, y es directamente ejecutable con llama.cpp y Ollama sin herramientas propietarias. Con 2.141 descargas y 1 like en el momento de la consulta, la ficha es relevante como alternativa viable de despliegue local de Gemma 4 31B.
 
-La ficha es relevante ahora porque los GGUF de modelos de 31B en cuantizaciones agresivas son la vía habitual para probar modelos grandes en hardware local; sin embargo, la información publicada por el autor es mínima (sin benchmark, sin ficha de cuantización ni idiomas declarados), por lo que esta ficha recoge solo lo verificable en los metadatos y la model card.
+No se dispone de informacion detallada sobre arquitectura interna, longitud de contexto, idiomas o datos de entrenamiento del modelo base en la informacion proporcionada; los metadatos publicados se limitan al tamano de pesos, el formato GGUF, la licencia y el pipeline de generacion de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de google/gemma-4-31B-it; no se detalla en la model card) |
-| Parametros totales | 30.697.345.596 (~30,7B) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | No disponible (modelo base Gemma 4 de Google; tipo de arquitectura no indicado en la ficha) |
+| Parametros totales | 30.697.345.596 (segun metadatos del Hub) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el nombre del archivo sugiere "eoc-min"; sin ficha técnica) |
-| Idiomas soportados | No disponible (la model card está en inglés y las etiquetas no declaran idiomas) |
-| Licencia | Apache-2.0 en metadatos Hub; la model card remite a la Gemma 4 License de Google |
-| Formato de pesos | GGUF (archivo único `gemma-4-31B-it-eoc-min.gguf`, 8,39 GB) |
+| Tipos de cuantizacion | Cuantizacion GGUF unica con asignacion mixta por capas (per-layer mixed-precision); no se indican nombres de niveles tipo Q4_K_M, Q5_K_S, etc. |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (metadatos); la model card declara redistribucion bajo la Gemma 4 License original |
+| Formato de pesos | GGUF |
+| Tamano del archivo | 8,39 GB (8.389,6 MB) |
+| Libreria | gguf / llama.cpp / Ollama |
+| Pipeline | text-generation (conversacional) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura del modelo base en la información proporcionada. Los metadatos indican que google/gemma-4-31B-it es un modelo de generación de texto conversacional de ~30,7B parámetros, y la model card del GGUF lo describe como "compact GGUF build" del modelo original. No hay datos sobre número de capas, dimensiones, mecanismos de atención, longitud de contexto ni configuración de cabezas.
+La informacion proporcionada no detalla la arquitectura interna del modelo base `google/gemma-4-31B-it` (no se indica si es un transformer denso, MoE, hibrido u otra variante, ni el numero de capas, dimensiones o mecanismos de atencion). Lo que si consta es la procedencia de esta build: los pesos derivan del modelo base de Google mediante la conversion BF16 a GGUF de Unsloth (licencia Apache-2.0), con datos de calibracion de matriz de importancia tomados de `unsloth/gemma-4-31B-it-GGUF`.
 
-Tampoco se documenta el proceso de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO) ni el procedimiento de cuantización aplicado por Eyesix. El nombre del archivo ("eoc-min") sugiere una cuantización mínima o mínimo-tamaño, pero no se especifica el tipo de cuantización (por ejemplo, Q4_K_M, Q2_K) ni si hubo fine-tuning o modificación de pesos frente al original.
+Sobre esa base, autor aplica una cuantizacion con asignacion de precision mixta por capas, lo que explica un archivo de 8,39 GB para 30,7B de parametros (aproximadamente 2,2 bits efectivos por peso). No se documenta si el modelo base incorpora RLHF, DPO u otra fase de alineacion, ni el volumen o composicion de datos de entrenamiento. El sufijo `it` del nombre del modelo base indica que es la variante instructiva.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (la etiqueta `conversational` está presente en los metadatos).
-- Razonamiento explícito mediante etiquetas think, según la convención de la familia Gemma 4 it.
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
-- Ejecutable con llama.cpp (el ejemplo de la model card usa `llama-cli` con `-ngl 99 -fa on`) y con Ollama (`ollama run hf.co/Eyesix/gemma-4-31B-it-eoc-min-GGUF`).
-- Capacidades de código, matemáticas, tool calling o visión: no documentadas en la información proporcionada.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y generacion de codigo: no consta explicitamente en la informacion disponible; al derivar de un modelo instructivo de Google, se esperan las capacidades tipicas de este tipo de modelo, pero no estan verificadas en la ficha.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas del Hub aparece vacio).
+- Capacidad especial: la model card menciona `endpoints_compatible` en las etiquetas del Hub, lo que indica compatibilidad con endpoints estandarizados de inferencia.
+- Ejecucion local via llama.cpp y Ollama.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: cargar el GGUF de 8,39 GB con llama.cpp o Ollama permite ejecutar un modelo de ~31B en tarjetas con 10-12 GB de VRAM, útil para prototipos y pruebas offline.
-- Chat conversacional en escritorio: el formato GGUF y la etiqueta `conversational` facilitan desplegar un asistente local en herramientas como Ollama sin infraestructura en la nube.
-- Integración en pipelines de llama.cpp: el archivo único permite automatizar la descarga y ejecución en scripts de evaluación interna o benchmarking de modelos locales.
-- Despliegue en flujos compatibles con endpoints de Hugging Face: la etiqueta `endpoints_compatible` indica que el repositorio puede consumirse desde la API de inferencia de HF.
-- Pruebas de reducción de huella de memoria: al ser una cuantización agresiva, sirve para medir la degradación de calidad frente al modelo base en tareas concretas antes de optar por cuantizaciones mayores.
-- Servidores de bajo coste o entornos con GPUs limitadas: con 8,4 GB de pesos, se puede servir una única instancia en una A10G o RTX 4090 compartida sin necesidad de modelos distribuidos.
+- Despliegue local en estaciones de trabajo con una GPU de consumo de 12-16 GB: con 8,39 GB de archivo mas overhead de ejecucion, el modelo cabe efectivamente en aceleradores de gama alta de consumo, permitiendo generar texto sin dependencia de servicios en la nube.
+- Prototipado de asistentes conversacionales en Ollama: la integracion directa (`ollama run hf.co/Eyesix/gemma-4-31B-it-eoc-min-GGUF`) permite levantar un endpoint de texto local en unos minutos para pruebas de producto.
+- Entornos con requisitos de confidencialidad de datos: la inferencia local evita enviar informacion sensible a APIs externas, adecuado para docencia, investigacion o borradores internos.
+- Evaluacion comparativa de cuantizaciones: el parque de variantes EoC ("min" y "GGUF equilibrada") permite medir el compromiso entre huella de memoria y calidad de generacion en el mismo modelo base.
+- Experimentos academicos en hardware restringido: investigadores sin acceso a clusters pueden ejecutar un modelo de 31B en formato comprimido para estudiar tecnicas de cuantizacion mixta.
+- Base para pipelines de generacion de texto en servidores CPU con RAM abundante: llama.cpp con `-ngl 0` permite ejecutar la build en CPU cuando no hay GPU disponible, a costa de mayor latencia.
+- Integracion con frontends compatibles con OpenAI-style endpoints mediante la etiqueta `endpoints_compatible` del Hub.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La ficha del modelo no aporta metricas de MMLU, HumanEval, GSM8K ni comparativas sobre degradacion de calidad de la cuantizacion frente al modelo base original.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo pesa 8,39 GB, por lo que se necesitan al menos ~9-10 GB de VRAM para carga completa en GPU; con contexto largo se requiere más memoria para la caché KV (no cuantificada en la ficha).
-- GPU recomendadas: A10G, L4, RTX 4090 o RTX 3090 permiten cargar todo el modelo en VRAM; en H100/A100 sobra capacidad, aunque no se aportan cifras de throughput.
-- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más (RTX 3060 12GB, RTX 4070, RTX 4070 Ti, RTX 4080, RTX 4090).
-- Opciones de despliegue: llama.cpp (`llama-cli`, con `-ngl 99 -fa on`), Ollama (`ollama run hf.co/Eyesix/gemma-4-31B-it-eoc-min-GGUF`) y endpoints compatibles de Hugging Face. No se documenta vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: unos 8,4-10 GB para cargar completamente los pesos en GPU (8,39 GB de archivo mas overhead del contexto y buffers de llama.cpp). Para contexto largo puede superar 12 GB.
+- GPU recomendadas: RTX 3090/4090 (24 GB) o superiores para offload completo con contexto comodo; GPUs de 12 GB (RTX 3060 12 GB, RTX 4070) pueden cargar los pesos con margen ajustado.
+- En consumer GPU: si cabe en GPUs de 12-24 GB de VRAM con capas parcialmente descargadas a CPU si el contexto es grande.
+- Opciones de despliegue: llama.cpp (`llama-cli -m gemma-4-31B-it-eoc-min.gguf -ngl 99 -fa on`), Ollama (`ollama run hf.co/Eyesix/gemma-4-31B-it-eoc-min-GGUF`). No se documenta compatibilidad con vLLM ni TGI, que no consumen GGUF directamente.
+- Latencia y throughput: no disponible. La calidad efectiva de la cuantizacion (~2,2 bits/peso) implanta una incognita razonable sobre la fidelidad frente al modelo base a plena precision.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato | Tamano archivo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Eyesix/gemma-4-31B-it-eoc-min-GGUF | ~30,7B | No disponible | No disponible | Apache-2.0 / Gemma 4 License | Hugging Face, llama.cpp, Ollama |
-| google/gemma-4-31B-it (base) | ~30,7B | No disponible | No disponible | Gemma 4 License | Hugging Face |
-| Otras cuantizaciones GGUF de Gemma 4 31B | ~30,7B | No disponible | No disponible | Gemma 4 License | No disponible en la información proporcionada |
+| `Eyesix/gemma-4-31B-it-eoc-min-GGUF` | 30,7B | GGUF | 8,39 GB | Apache-2.0 / Gemma 4 License | Hub de Hugging Face |
+| `Eyesix/gemma-4-31B-it-eoc-GGUF` (variante equilibrada de la misma serie) | 30,7B | GGUF | No disponible en la ficha sintetizada | Apache-2.0 / Gemma 4 License | Hub de Hugging Face |
+| `unsloth/gemma-4-31B-it-GGUF` (referencia para calibracion) | 30,7B | GGUF | No disponible en la ficha sintetizada | Apache-2.0 | Hub de Hugging Face |
+| `google/gemma-4-31B-it` (modelo base) | 30,7B | Safetensors BF16 (esperado) | No disponible en la ficha sintetizada | Gemma 4 License | Hub de Hugging Face |
 
-No se dispone de cifras de rendimiento ni de otros modelos comparables en la información proporcionada, por lo que la comparativa se limita a parámetros, licencia y formato de distribución.
+Contexto: el resto de comparativas tecnicas (contexto, calidad, rendimiento en benchmarks) no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos: el modelo base es de Google, pero no se documentan sesgos específicos en la ficha; al ser una cuantización de ~31B en 8,4 GB, es probable cierta pérdida de calidad y de adherencia a instrucciones frente al modelo en precisión completa.
-- Riesgo de alucinación: no evaluado por el autor; los GGUF cuantizados de forma agresiva suelen aumentar el riesgo en tareas de razonamiento y código.
-- Limitaciones de contexto e idioma: no se declara la longitud de contexto ni la lista de idiomas; la model card está en inglés, así que no hay evidencia de rendimiento en castellano.
-- Licencia: los metadatos del Hub indican Apache-2.0, pero la model card remite a la Gemma 4 License de Google; es necesario revisar los términos de la Gemma 4 License antes de un uso comercial, ya que las condiciones de Apache-2.0 y de la licencia de Google pueden ser incompatibles.
-- Piezas ausentes: no hay información sobre la quantización aplicada, la longitud de contexto efectiva ni la fecha de conversión al GGUF, lo que dificulta reproducir la conversión o auditar el proceso.
-- Reputación: el repositorio tiene 0 descargas y 0 "likes" en el momento de su publicación, y el autor no es el desarrollador original del modelo; conviene verificar el hash del archivo y compararlo con el modelo base antes de usarlo en producción.
-- No hay tests de calidad ni comparativas publicadas; el uso en producción debería ir precedido de evaluaciones propias.
+- La cuantizacion a ~2,2 bits efectivos por peso implica una degradacion probable de calidad respecto al modelo base en BF16; no hay evaluacion publicada que cuantifique esta perdida.
+- No hay datos publicados de sesgos del modelo base ni de esta build.
+- Riesgo de alucinacion: inherente a cualquier LLM; agravado potencialmente por la compresion agresiva.
+- Idiomas soportados desconocidos: el campo de idiomas aparece vacio en el Hub, por lo que no se garantiza un comportamiento multilingue correcto.
+- Longitud de contexto no documentada: no se debe asumir una ventana concreta sin verificar el config de llama.cpp.
+- Licencia: los metadatos del Hub declaran Apache-2.0, pero la propia model card afirma redistribucion bajo la Gemma 4 License original. Existe una ambiguedad que conviene aclarar con Google antes de uso comercial a gran escala.
+- El repositorio pertenece a un usuario particular (`Eyesix`), no a Google ni a un laboratorio conocido; la trazabilidad de la cuantizacion y su reproducibilidad no estan auditadas.
+- Un unico archivo GGUF, sin variantes Q4/Q5/Q8 oficiales, lo que limita el ajuste fino de precision frente a calidad.
+- No hay garantias de actualizacion ni mantenimiento del repositorio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Eyesix/gemma-4-31B-it-eoc-min-GGUF
+- Repositorio de la cuantizacion: https://huggingface.co/Eyesix/gemma-4-31B-it-eoc-min-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- Variante equilibrada de la serie: https://huggingface.co/Eyesix/gemma-4-31B-it-eoc-GGUF
+- Repositorio de referencia para conversion y calibracion: https://huggingface.co/unsloth/gemma-4-31B-it-GGUF
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license

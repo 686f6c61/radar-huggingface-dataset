@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Jeva-Qwen3-0.6B-SWE-Decision-Routing es un adaptador LoRA de rango 64 entrenado sobre el codificador de texto de Qwen/Qwen3.5-0.8B para realizar enrutamiento de decisiones (model routing) sobre el dataset uchicagobooth/SWE-Decision. No responde preguntas: dada una pregunta y un conjunto de candidatos con ejemplos de su comportamiento pasado, devuelve una distribucion de probabilidad sobre que clasificador tiene mas probabilidad de responder correctamente. El autor es kashif, un conocido ingeniero de Hugging Face, y la licencia es Apache 2.0.
+Jeva-Qwen3-0.6B-SWE-Decision-Routing es un adaptador LoRA de enrutamiento de modelos publicado por el usuario kashif sobre el encoder de texto de Qwen3.5-0.8B. No es un modelo generativo: su función es puntuar un conjunto de clasificadores candidatos a partir de una pregunta y ejemplos de comportamiento previo de cada clasificador, devolviendo una distribución de probabilidad sobre ellos. El problema que resuelve es la selección automática de experto (model routing) en pipelines donde varios clasificadores compiten por responder una consulta del dataset SWE-Decision.
 
-El adaptador consiste en proyecciones LoRA mas una cabeza de decision Jeva (mean pooling, anchura 768, una capa, ocho cabezas) y se carga con PEFT usando la tarea FEATURE_EXTRACTION sobre la clase JevaForDecision, que requiere una version de Transformers con soporte para Jeva. Este revision corresponde al checkpoint final tras 1.000 actualizaciones LoRA, partiendo de un modelo Jeva entrenado con 1.000 actualizaciones solo de cabeza sobre el subconjunto de enrutamiento de SWE-Decision.
+El adaptador se entrenó con 1.500 actualizaciones LoRA (6.000 ejemplos) sobre el subconjunto de routing de uchicagobooth/SWE-Decision, partiendo de un modelo Jeva entrenado previamente con 1.000 actualizaciones solo de cabeza. La cabeza de decisión usa mean pooling de anchura 768, una capa y ocho cabezas; el LoRA tiene rango 64, alpha 128 y dropout 0,05.
 
-Su relevancia actual es metodologica: demuestra un caso de uso especifico de modelos pequenos para routing de modelos mas grandes o de clasificadores especializados, con evaluacion cuantitativa de concordancia, entropia cruzada y Brier score en validacion. El nombre del repositorio alude a una version previa basada en Qwen3-0.6B, pero esta revision exige el codificador de Qwen3.5-0.8B.
+Es relevante porque demuestra un caso de uso poco habitual de los adaptadores PEFT: en lugar de generar texto, transformar las características del encoder congelado en puntuaciones de enrutamiento calibradas. Aunque el nombre del repositorio hace referencia a la versión anterior Qwen3-0.6B, esta revisión requiere el encoder de Qwen3.5-0.8B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (rango 64, alfa 128, dropout 0.05) sobre el codificador de texto de Qwen/Qwen3.5-0.8B, mas cabeza de decision Jeva (mean pooling, anchura 768, 1 capa, 8 cabezas) |
-| Parametros totales | no disponible (el repositorio pesa 5,3 GB; el base es Qwen3.5-0.8B) |
+| Arquitectura | Adaptador LoRA (rango 64, alpha 128, dropout 0,05) sobre encoder de texto Qwen3.5-0.8B congelado; cabeza de decisión Jeva con mean pooling de anchura 768, 1 capa y 8 cabezas |
+| Parametros totales | no disponible (adaptador LoRA; el encoder base Qwen3.5-0.8B está congelado) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del encoder Qwen3.5-0.8B; la model card indica codificacion separada a longitud completa por estado y candidato) |
-| Tipos de cuantizacion | no disponible (se carga en float32 segun el ejemplo de inferencia) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT adapter) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT; tarea FEATURE_EXTRACTION) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador PEFT con task type FEATURE_EXTRACTION sobre el codificador congelado Qwen/Qwen3.5-0.8B (se usa la submode `.language_model` del AutoModel base, cargada en float32 con atencion SDpa). Sobre esa representacion se aplican proyecciones LoRA y una cabeza de decision Jeva que produce una distribucion de probabilidad alineada con el orden de los candidatos definidos en `criteria`. El codificador no genera texto; el pipeline transforma una representacion de la pregunta y de las descripciones de candidatos en logits de routing.
+El modelo combina un encoder de texto congelado (Qwen3.5-0.8B, cargado con `dtype=torch.float32` y `attn_implementation="sdpa"`) con un adaptador LoRA de rango 64, alpha 128 y dropout 0,05, más unas proyecciones y una cabeza de decisión Jeva (`JevaForDecision`). La cabeza aplica mean pooling sobre las características del encoder con anchura 768, una capa y ocho cabezas de atención, y produce logits que se normalizan con softmax para obtener una distribución sobre los candidatos en el orden de `criteria`.
 
-El entrenamiento consta de dos fases: primero 1.000 actualizaciones solo de cabeza sobre el subconjunto de routing de SWE-Decision, y despues 1.000 actualizaciones LoRA usando 4.000 filas de entrenamiento en streaming con objetivos suaves ("soft targets") y cuatro filas por actualizacion del optimizador. Estado y candidato se codifican de forma separada a longitud completa. Se usa AdamW con learning rate pico de 1e-4 para LoRA y 1e-5 para proyecciones y cabeza, con recorte global de gradiente de 1.0. La validacion utilizo 64 ejemplos de dos candidatos para seleccionar checkpoint y 1.008 filas de validacion de SWE-Decision que cubren 369 preguntas distintas (336 filas por numero de candidatos: 2, 4 y 8).
+El entrenamiento se realizó en dos fases sobre el subconjunto de routing de SWE-Decision. La primera fase comprende 1.000 actualizaciones LoRA con 4.000 filas en streaming, usando AdamW con learning rates pico de 1e-4 para LoRA y 1e-5 para proyecciones y cabeza, y recorte global de gradiente de 1,0. La segunda fase continúa durante 500 actualizaciones con 2.000 filas adicionales muestreadas de 24 shards, con un nuevo esquema AdamW de 100 pasos de warmup y learning rates pico de 2e-5 para LoRA y 2e-6 para proyecciones y cabeza. Ambas fases usan objetivos soft y cuatro filas por actualización del optimizador; cada estado y candidato se codifica por separado a longitud completa. El adaptador se inicializó a partir de un modelo Jeva entrenado con 1.000 actualizaciones solo de cabeza.
 
 ## Capacidades
 
-- Enrutamiento de decisiones: asigna probabilidades a un conjunto de candidatos (clasificadores o modelos) dada una pregunta y ejemplos de su comportamiento pasado.
-- No genera respuestas: solo produce una distribucion de probabilidad sobre candidatos.
-- Soporta configuraciones de 2, 4 y 8 candidatos segun los resultados de validacion publicados.
-- Comprension de instrucciones y criterios en lenguaje natural (p. ej. "Strong on calculus questions") para el routing.
-- Encoder textual heredado de Qwen3.5-0.8B: comprension semantica multilingue potencial, si bien los idiomas no estan documentados.
-- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento think.
+- Enrutamiento entre clasificadores candidatos: devuelve una distribución de probabilidad sobre los candidatos a partir de una pregunta y descripciones de cada clasificador.
+- Puntuación por ejemplos de comportamiento: el prompt incluye ejemplos de lo que hace cada clasificador (instrucciones de tipo `choice` con `criteria` por candidato).
+- Soporte de múltiples candidatos por consulta: los datos de validación cubren configuraciones con 2, 4 y 8 candidatos.
+- No genera respuestas al contenido de la pregunta: solo emite probabilidades de enrutamiento.
+- Salida compatible con PEFT (`PeftModel`) y `JevaForDecision`, con el procesador `JevaProcessor`.
+- Sin capacidades multilingües declaradas, sin tool calling, sin modo de razonamiento ni visión.
 
 ## Casos de uso
 
-- **Enrutamiento entre clasificadores especializados**: dado un conjunto de modelos expertos (por ejemplo, matematicas, historia, codigo), el adaptador devuelve la probabilidad de exito de cada uno para una pregunta modular, permitiendo elegir el candidato mas adecuado antes de invocar al modelo completo.
-- **Orquestacion de pipelines de agentes**: seleccionar que sub-modelo o herramienta debe atender un paso intermedio, usando las descripciones de criterio y los historiales de comportamiento como contexto.
-- **Enrutamiento en sistemas multi-modelo**: en arquitecturas que combinan varios LLM o clasificadores, el adaptador actua como cabecera de routing ligera (basada en encoder de 0,8B) sin generar tokens, lo que reduce coste frente a usar un LLM grande como juez.
-- **Triage de soporte tecnico**: asignar una consulta a la cola o especialista con mas probabilidad de resolverla, usando ejemplos de resoluciones previas de cada cola como criterios de routing.
-- **Experimentacion e investigacion en model routing**: benchmark reproducible con 1.008 filas y metricas de concordancia, entropia cruzada y Brier score, util para comparar estrategias de routing con objetivos suaves.
-- **Integracion en pipelines de evaluacion**: usar la distribucion de probabilidad producida como caracteristica de entrada para sistemas de umbral (por ejemplo, derivar a intervencion humana cuando la probabilidad maxima es baja), aunque la model card advierte que la abstenccion no fue entrenada.
-- **Routing por coste/calidad**: balancear candidatos baratos y caros en funcion de la confianza de la prediccion para reducir coste computacional en produccion.
+- Enrutamiento de consultas de cálculo frente a otras disciplinas: dados dos candidatos especializados (por ejemplo,将它 uno fuerte en cálculo y otro en historia), el modelo asigna mayor probabilidad al candidato adecuado para la pregunta.
+- Despacho en pipelines de clasificadores especializados: en un sistema con 4 u 8 clasificadores, se usa la salida softmax para seleccionar o ponderar el experto que responde.
+- Evaluación de routers de modelos en investigación: sirve como referencia reproducible con métricas de acuerdo y calibración (cross-entropy y Brier) sobre el dataset SWE-Decision.
+- Selección de modelo en arquitecturas multi-agente: una capa de orquestación puede invocar este adaptador antes de llamar al modelo final, reduciendo coste frente a ejecutar todos los candidatos.
+- Experimentos de alineación de preferencias en routing: gracias a los objetivos soft y las métricas de calibración, permite estudiar cómo evoluciona la confianza del router con el número de actualizaciones LoRA.
+- Prototipado con PEFT y Transformers: sirve como ejemplo de integración de una cabeza de decisión Jeva sobre un encoder congelado, útil como plantilla para otros dominios.
 
 ## Benchmarks y rendimiento
 
-Los datos de validacion proceden de una muestra de 1.008 filas de SWE-Decision (369 preguntas distintas, 336 filas por numero de candidatos). La metrica de concordancia mide cuantas veces el modelo elige el clasificador con la mayor probabilidad objetivo.
+| Checkpoint | Actualizaciones LoRA | Acuerdo top-choice | Cross-entropy (nats) | Brier score |
+| --- | ---: | ---: | ---: | ---: |
+| Versión anterior | 1.000 | 84,38% | 0,63425 | 0,02426 |
+| Actual | 1.500 | 84,38% | 0,63477 | 0,02500 |
 
-| Modelo | 2 candidatos | 4 candidatos | 8 candidatos | Concordancia global | Entropia cruzada (nats) | Brier score |
-|---|---:|---:|---:|---:|---:|---:|
+Resultados sobre 64 filas de validación con dos candidatos.
+
+| Modelo | 2 candidatos | 4 candidatos | 8 candidatos | Acuerdo global | Cross-entropy (nats) | Brier score |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Qwen3.5-0.8B solo cabeza | 63,39% | 38,10% | 21,43% | 40,97% | 1,3767 | 0,07128 |
-| LoRA step 400 | 79,17% | 62,50% | 41,67% | 61,11% | 1,3162 | 0,03714 |
-| LoRA step 600 | 76,49% | 61,90% | 40,77% | 59,72% | 1,3141 | 0,03677 |
-| LoRA step 1.000 | 80,06% | 64,58% | 45,83% | 63,49% | 1,3089 | 0,03385 |
+| LoRA paso 400 | 79,17% | 62,50% | 41,67% | 61,11% | 1,3162 | 0,03714 |
+| LoRA paso 600 | 76,49% | 61,90% | 40,77% | 59,72% | 1,3141 | 0,03677 |
+| LoRA paso 1.000 | 80,06% | 64,58% | 45,83% | 63,49% | 1,3089 | 0,03385 |
 
-Estos resultados miden concordancia de routing y ajuste de probabilidades (menor es mejor en entropia cruzada y Brier); no establecen precision de respuesta aguas abajo ni rendimiento en el split de test completo.
+La segunda tabla corresponde únicamente a checkpoints anteriores sobre una muestra balanceada de 1.008 filas de validación con 369 preguntas distintas; el adaptador de 1.500 actualizaciones no se ha evaluado sobre esa muestra.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el ejemplo de inferencia carga el encoder en float32 (base Qwen3.5-0.8B), por lo que el consumo de memoria es coherente con un modelo de ~0,8B de parametros en precision fija (recomendable GPU con al menos 4-8 GB de VRAM, no verificado por la documentacion).
-- GPUs recomendadas: no disponibles. Al ser un adaptador sobre un modelo de 0,8B, previsiblemente cabe en GPUs de consumo actuales (p. ej. RTX 4090, RTX 3070/4060 en cuantizacion o bf16 reducido), pero no hay datos publicados.
-- Cabe en GPU de consumo: probablemente si, aunque no hay confirmacion en la informacion disponible.
-- Opciones de despliegue: PEFT + Transformers con soporte Jeva (commit de Transformers 5c84282 en el entorno de entrenamiento) y PEFT >= 0.21.3.dev0. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explícita. El cargado de referencia usa `dtype=torch.float32` sobre un encoder de 0,8B, lo que implica aproximadamente 3,2 GB solo para los pesos del encoder (más activaciones y la cabeza de decisión).
+- GPU recomendadas: no especificadas por el autor; cualquier GPU con al menos ~4-8 GB de VRAM debería poder cargar el modelo en fp32 o fp16.
+- Cabe en GPU de consumo: sí, previsiblemente en GPUs de gama media como RTX 3060/4060 con cuantización o en fp16, aunque el autor no lo documenta.
+- Opciones de despliegue: Transformers (build con soporte Jeva) y PEFT; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Rendimiento en routing (validacion) |
-|---|---|---|---|---|---|
-| Jeva-Qwen3-0.6B-SWE-Decision-Routing (esta revision, base Qwen3.5-0.8B) | adaptador sobre 0,8B | no disponible | Apache 2.0 | Routing de clasificadores | 63,49% concordancia global (1.008 filas) |
-| Jeva-Qwen3-0.6B-SWE-Decision-Routing (revision previa, base Qwen3-0.6B) | adaptador sobre 0,6B | no disponible | Apache 2.0 | Routing de clasificadores | no disponible en esta ficha |
-| Qwen3.5-0.8B con cabeza Jeva solo (sin LoRA) | 0,8B | no disponible | Apache 2.0 (base) | Routing de clasificadores | 40,97% concordancia global |
+| Modelo | Parámetros | Contexto | Rendimiento (acuerdo global, 2/4/8 candidatos) | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| Jeva-Qwen3-0.6B-SWE-Decision-Routing (actual, 1.500 LoRA) | no disponible | no disponible | 84,38% en 2 candidatos (64 filas); sin evaluación en 4/8 | apache-2.0 | Hugging Face |
+| Jeva-Qwen3-0.6B-SWE-Decision-Routing (1.000 LoRA) | no disponible | no disponible | 80,06% / 64,58% / 45,83% (1.008 filas) | apache-2.0 | Hugging Face (revisión anterior) |
+| Qwen3.5-0.8B cabeza solo | no disponible | no disponible | 63,39% / 38,10% / 21,43% (1.008 filas) | apache-2.0 | Hugging Face |
 
-No se dispone de datos publicados de otros modelos de routing comparables en la informacion proporcionada.
+No se han identificado otros routers comparables en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera respuestas: solo produce probabilidades de routing; no puede usarse como sustituto de un LLM.
-- Los resultados publicados son de routing (concordancia, entropia cruzada, Brier) y no garantizan precision de respuesta aguas abajo ni rendimiento en el split de test completo.
-- La abstenccion no fue entrenada; no debe usarse la confianza para rechazar preguntas sin entrenamiento adicional o capa externa de umbrales.
-- Se entreno solo con el subconjunto de routing de SWE-Decision (4.000 filas en streaming); la generalizacion a otros dominios o a candidatos no vistos no esta validada.
-- Requiere una version de Transformers con soporte Jeva (commit 5c84282 en el entorno de entrenamiento) y PEFT >= 0.21.3.dev0; la incompatibilidad con versiones estandar puede complicar el despliegue.
-- Idiomas no documentados; los sesgos del encoder base Qwen3.5-0.8B no estan analizados en la model card.
-- Repositorio con 2 descargas y 0 likes en el momento de la consulta: uso muy reducido y validacion comunitaria practicamente inexistente.
-- El nombre del repositorio hace referencia a Qwen3-0.6B pero la revision actual exige Qwen3.5-0.8B; es un riesgo de confusion en la integracion.
-- Licencia Apache 2.0: permite uso comercial, pero deben cumplirse las condiciones de atribucion correspondientes.
+- El modelo no genera respuestas: solo produce una distribución de probabilidades sobre candidatos. No debe usarse como sustituto de un modelo de lenguaje.
+- Los resultados de validación miden acuerdo de enrutamiento, no precisión downstream de las respuestas ni rendimiento en el test completo.
+- Las filas de validación usadas no entrenan abstención: el modelo no está diseñado para rechazar preguntas fuera de distribución.
+- El adaptador de 1.500 actualizaciones no ha sido evaluado sobre la muestra balanceada de 1.008 filas; solo sobre 64 filas con dos candidatos, donde el acuerdo no mejora respecto al checkpoint de 1.000 y la loss empeora ligeramente.
+- Requiere un build específico de Transformers con soporte Jeva (commit 5c84282 en el fork de kashif) y PEFT 0.21.3.dev0; no funciona con versiones estándar sin ese soporte.
+- El nombre del repositorio puede inducir a error: esta revisión exige el encoder Qwen3.5-0.8B, no Qwen3-0.6B.
+- Sesgos y comportamiento multilingüe: no documentados.
+- Restricciones de licencia: Apache 2.0; el uso comercial está permitido, pero conviene verificar la licencia del modelo base Qwen3.5-0.8B.
 
 ## Enlaces
 
-- [Hugging Face: kashif/Jeva-Qwen3-0.6B-SWE-Decision-Routing](https://huggingface.co/kashif/Jeva-Qwen3-0.6B-SWE-Decision-Routing)
-- [Revision previa basada en Qwen3-0.6B](https://huggingface.co/kashif/Jeva-Qwen3-0.6B-SWE-Decision-Routing/tree/c07cfc7c24a610293157c2cfa883777551d51e58)
-- [Checkpoint LoRA step 400](https://huggingface.co/kashif/Jeva-Qwen3-0.6B-SWE-Decision-Routing/tree/3591ddcb8e479c086accd6fdb3f1ea31ded2a624)
-- [PR de soporte Jeva en Transformers](https://github.com/huggingface/transformers/pull/50614)
-- [Commit de Transformers usado en entrenamiento (5c84282)](https://github.com/kashif/transformers/commit/5c8428271bbdbb8af9402835bbb8e97ebc6f3dd4)
-- Dataset: uchicagobooth/SWE-Decision (referenciado en la model card, sin URL directa proporcionada)
-- Modelo base: Qwen/Qwen3.5-0.8B (referenciado en la model card, sin URL directa proporcionada)
+- Hugging Face: https://huggingface.co/kashif/Jeva-Qwen3-0.6B-SWE-Decision-Routing
+- Revisión anterior (Qwen3-0.6B): https://huggingface.co/kashif/Jeva-Qwen3-0.6B-SWE-Decision-Routing/tree/c07cfc7c24a610293157c2cfa883777551d51e58
+- Checkpoint 1.000 LoRA: https://huggingface.co/kashif/Jeva-Qwen3-0.6B-SWE-Decision-Routing/tree/64bd4a4d4f33d1aaef6af6652eb285e94a338f0f
+- Checkpoint LoRA paso 400: https://huggingface.co/kashif/Jeva-Qwen3-0.6B-SWE-Decision-Routing/tree/3591ddcb8e479c086accd6fdb3f1ea31ded2a624
+- PR de強化soporte Jeva en Transformers: https://github.com/huggingface/transformers/pull/50614
+- Commit de entrenamiento (Transformers): https://github.com/kashif/transformers/commit/5c8428271bbdbb8af9402835bbb8e97ebc6f3dd4
+- Dataset: https://huggingface.co/datasets/uchicagobooth/SWE-Decision

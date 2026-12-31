@@ -66,5 +66,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Uncensored Qwen4-35B-A3B for Snapdragon devices. - Reddit",
+      "url": "https://www.reddit.com/r/snapdragon/comments/1ytybkd/uncensored_qwen435ba3b_for_snapdragon_devices/",
+      "snippet": "vor 4 Tagen ... https://huggingface.co/RagingGirlAI/HexaDragon-32GB-Qwen4-35B-A3B-Chiseled-Snapdragon ... AI to download and install the model for example in the ..."
+    }
+  ]
 }

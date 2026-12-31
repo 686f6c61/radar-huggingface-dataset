@@ -1,86 +1,103 @@
 # guell00/Vela-E4B
 
 ## Resumen
-Vela-E4B es un ajuste fino en formato GGUF derivado de NVIDIA Nemotron 3.5 Bolt E4B (arquitectura Gemma 4 E4B), publicado por el usuario guell00 el 25 de diciembre de 2026. El modelo está entrenado para generar por completo aplicaciones front-end de un solo archivo HTML, juegos jugables para navegador (incluyendo escenas tres.js con HUD y control de colisiones), dibujos SVG y conversación natural en portugués, partiendo de una única indicación.
 
-La versión final del modelo (denominada DPOv6) se construyó mediante un ajuste fino LoRA de rango 32 sobre el modelo base en precisión BF16 con la librería Unsloth, seguido de dos etapas de optimización por preferencias directas (DPO): una centrada en conversación/SVG y otra de una época enfocada en tres.js. Se distribuye en 19 cuantizaciones GGUF calibradas con imatrix sobre el conjunto de datos CodeAtelier, con plantilla de conversación y mensaje de sistema embebidos, y acompaña un modelo borrador DFlash para decodificación especulativa.
+Vela-E4B es un modelo de lenguaje afinado por el usuario guell00 a partir de NVIDIA Nemotron 3.5 Bolt E4B (arquitectura Gemma 4 E4B), especializado en generacion de front-end completo, videojuegos de navegador y conversacion natural en portugues. El modelo se distribuye exclusivamente en formato GGUF para llama.cpp, con 19 cuantizaciones diferentes calibradas mediante imatrix sobre el dataset propio CodeAtelier, y admite decodificacion especulativa mediante un drafter DFlash entrenado especificamente para la version final DPOv6.
 
-La relevancia de Vela-E4B radica en su enfoque híbrido entre modelo pequeño de generación de código y modelos de conversación, con la particularidad de emplear un bloque de reflexión (etiquetas de razonamiento type reflection) antes de escribir código y de integrarse directamente en flujos llama.cpp sin dependencias externas por CDN.
+Su propuesta principal es la generacion de paginas HTML de un solo archivo a partir de una unica instruccion: el modelo cierra todas las etiquetas, evita dependencias de CDN y produce landing pages, juegos jugables con Three.js y dibujos SVG. Ademas, incorpora un proyector de vision separado (mmproj) para entrada multimodal y soporta conversacion multi-turno en portugues.
+
+La relevancia actual del modelo radica en su enfoque practico: cuantizaciones desde 3,27 GiB (IQ2_XXS) hasta 7,43 GiB (Q8_0) que permiten ejecutarlo en GPU de consumo, junto con un drafter de decodificacion especulativa que alcanza 3,323 tokens aceptados por bloque, reduciendo el numero de pasadas del modelo objetivo.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Gemma 4 E4B (según model card: NVIDIA Nemotron 3.5 Bolt E4B) |
-| Parametros totales | No disponible con exactitud (denominación E4B sugiere ~4B; recuento sin verificar) |
-| Parametros activos | No disponible (no se declara MoE) |
-| Longitud de contexto | Entrenado hasta 32 000 tokens; funciona bien hasta 40 960 tokens en llama.cpp |
-| Tipos de cuantizacion | 19 variantes GGUF imatrix: Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_NL, IQ4_XS, Q3_K_L, Q3_K_M, IQ3_M, IQ3_S, Q3_K_S, IQ3_XS, Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS |
-| Idiomas soportados | Portugués (pt) |
+| Arquitectura | Transformer (arquitectura Gemma 4 E4B, segun la model card) |
+| Parametros totales | no disponible (la model card no declara el numero; el recuento del repo no es verificable) |
+| Parametros activos | no disponible |
+| Longitud de contexto | Entrenado hasta 32k tokens; 40960 funciona bien en llama.cpp |
+| Tipos de cuantizacion | 19 builds GGUF: Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_NL, IQ4_XS, Q3_K_L, Q3_K_M, IQ3_M, IQ3_S, Q3_K_S, IQ3_XS, Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS |
+| Idiomas soportados | Portugues (pt) |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | GGUF (con imatrix, chat template y system prompt embebidos) y mmproj F16 para visión |
+| Formato de pesos | GGUF (llama.cpp); proyectores mmproj en F16 y drafter DFlash en Q8_0, Q4_K_M y BF16 |
 
 ## Arquitectura y entrenamiento
-Modelo base: NVIDIA Nemotron 3.5 Bolt E4B, construido sobre la arquitectura Gemma 4 E4B. El ajuste se realizó mediante LoRA de rango 32 sobre BF16 con Unsloth, seguido de etapas de optimización por preferencias directas. La versión final (DPOv6) incluye una etapa DPO de conversación/SVG y una segunda época DPO específicamente enfocada en escenas de tres.js con 101 de 101 pasos completados. Los datos provienen del conjunto CodeAtelier publicado por el mismo autor.
 
-El modelo incorpora un bloque de reflexión previo a la generación de código (etiquetas think de tipo reflection). En peticiones multiparte, relee la indicación elemento por elemento antes de escribir. La decodificación especulativa se apoya en un borrador DFlash retrenado de 240 pasos contra DPOv6, con una tasa de aceptación de 3,323 tokens por bloque frente a los 2,82 del borrador oficial (medido sobre 1 024 bloques reservados).
+El modelo parte de NVIDIA Nemotron 3.5 Bolt E4B, cuya arquitectura corresponde a Gemma 4 E4B segun la model card. El ajuste se realizo con LoRA de rango 32 sobre BF16 mediante Unsloth, seguido de varias etapas de DPO. El dataset de entrenamiento es CodeAtelier (guell00/CodeAtelier), orientado a codigo front-end, HTML y conversacion.
+
+La version final es DPOv6, que incluye una etapa de DPO centrada en conversacion y SVG, seguida de una epoca de DPO enfocada en Three.js (101/101 pasos). La model card indica que el modelo fue entrenado hasta 32k tokens de contexto y que 40960 tokens funcionan bien en llama.cpp. Todas las cuantizaciones se generaron con imatrix calibrado sobre datos de CodeAtelier. Ademas, se entreno un drafter DFlash especifico para DPOv6 (240 pasos) que mejora la aceptacion de tokens especulativos de 2,82 a 3,323 tokens por bloque, medido offline sobre 1.024 bloques retenidos.
 
 ## Capacidades
-- Generación de páginas de aterrizaje completas en un único bloque HTML cercado, con tema, paleta, tipografía y espaciado.
-- Generación de juegos para navegador jugables: escenas tres.js con HUD, controles, colisión y reinicio.
-- Generación de SVG para iconos e ilustraciones simples, con marcadores CSS cuando falta una imagen.
-- Conversación natural con seguimiento de contexto y sin inventar hechos no aportados por el usuario.
-- Reflexión previa antes de escribir código (bloque de razonamiento tipo reflection).
-- Ejecución exacta de indicaciones detalladas: nombres, colores, números y precios se replican sin redondeos.
-- Relleno razonable de huecos cuando la indicación es vaga.
-- Visión mediante proyector mmproj separado (0,92 GiB) añadido a llama.cpp.
-- No se indica soporte de tool calling, agentes multietapa, audio u otras capacidades.
+
+- Generacion de texto y conversacion natural en portugues, con seguimiento de contexto sin inventar hechos no mencionados por el usuario.
+- Generacion de codigo front-end: paginas HTML completas en un unico bloque cercado, con etiquetas cerradas y sin dependencia de CDN.
+- Landing pages con tema, paleta, tipografia y espaciado definidos.
+- Videojuegos de navegador jugables, incluidas escenas Three.js con HUD, controles, colisiones y reinicio.
+- Dibujo SVG para iconos e ilustraciones simples, con marcadores CSS donde corresponde una fotografia.
+- Reflexion previa a la construccion: en peticiones con varias partes, relee el prompt elemento por elemento antes de escribir codigo.
+- Capacidad de vision mediante un proyector mmproj separado (0,92 GiB).
+- Decodificacion especulativa con drafter DFlash entrenado para el modelo final.
+- Razonamiento y matematicas segun los benchmarks declarados (GSM8K 95,0%, ARC-Challenge 88,0%).
+- Plantilla de chat y prompt de sistema embebidos en el GGUF.
 
 ## Casos de uso
-- Prototipado rápido de páginas de aterrizaje: a partir de una descripción en portugués (tema, paleta, tipografía), Vela-E4B produce un HTML de un solo archivo, cerrado y sin CDN, listo para abrir en navegador.
-- Generación de juegos para navegador con tres.js: el modelo completa escena 3D, HUD, controles, colisión y reinicio en una sola salida, útil para demos o experimentos de prototipado.
-- Creación de iconografía e ilustraciones SVG integrables en proyectos front-end, con marcadores CSS donde debería ir una fotografía.
-- Chats conversacionales en portugués con trazabilidad estricta de parámetros: nombres, precios, colores y cifras indicadas por el usuario se reproducen literalmente, lo que evita errores de transcripción en fichas y briefings.
-- Asistente de desarrollo front-end offline: con llama-server y la plantilla embebida en el GGUF, funciona en LM Studio u otros runtimes GGUF sin necesidad de configuración adicional.
-- Evaluación comercial y de producto mediante indicaciones con restricciones numéricas (precios, cantidades, referencias): la fidelidad de copia reduce el número de revisiones manuales.
-- Despliegue con decodificación especulativa DFlash para acelerar la generación de bloques HTML extensos en entornos locales.
+
+- Generacion de landing pages: el modelo produce HTML de un solo archivo con tema, paleta y tipografia coherentes a partir de un prompt breve, y copia literalmente nombres, colores, numeros y precios cuando el prompt los detalla. Es adecuado para prototipado rapido de paginas de producto o campaña.
+- Videojuegos de navegador: con soporte de Three.js, genera escenas jugables con HUD, controles, deteccion de colisiones y reinicio en un unico archivo HTML, util para demos interactivas o prototipos de juego.
+- Asistentes conversacionales en portugues: el ajuste DPO de conversacion y la ventana de hasta 32k tokens (40960 en llama.cpp) permiten gestionar dialogos multi-turno con contexto extenso sin inventar datos.
+- Generacion de iconografia e ilustraciones SVG: produce iconos y dibujos simples con CSS limpio como marcador para fotografias, aplicable a sistemas de diseño o documentacion tecnica.
+- Despliegue local en GPU de consumo: las cuantizaciones Q4_K_M (4,94 GiB) y Q3_K_M (4,49 GiB) caben en GPU de 8 GB, lo que permite ejecutar el modelo en estaciones de trabajo sin infraestructura de servidor.
+- Aceleracion de inferencia en produccion: el drafter DFlash DPOv6 (Q8_0, 0,37 GiB) con `--spec-draft-n-max 3` reduce las pasadas del modelo objetivo manteniendo la misma salida, util en servicios con requisitos de latencia.
+- Analisis de imagenes con el proyector mmproj: permite tareas de vision en local junto con el modelo principal en llama.cpp.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo aportado corresponde al borrador DFlash: 3,323 tokens aceptados por bloque frente a 2,82 del borrador oficial, medido offline sobre 1 024 bloques reservados.
+
+| Benchmark | Puntuacion | Aciertos |
+|---|---:|---:|
+| ARC-Easy | 96,0% | 192/200 |
+| GSM8K | 95,0% | 95/100 |
+| ARC-Challenge | 88,0% | 176/200 |
+| OpenBookQA | 87,0% | 174/200 |
+| HumanEval pass@1 | 82,0% | 41/50 |
+| IFEval | 82,0% | 82/100 |
+| MMLU | 68,0% | 136/200 |
+| WinoGrande | 62,0% | 124/200 |
+| HellaSwag | 53,5% | 107/200 |
+
+Rendimiento del drafter DFlash (medido offline sobre 1.024 bloques retenidos):
+
+| Metrica | Drafter oficial | Drafter DPOv6 |
+|---|---:|---:|
+| Tokens aceptados por bloque (tau) | 2,82 | 3,323 |
 
 ## Requisitos de hardware
-- VRAM estimada (inferencia, según tamaño de cuantización):
-  - Q4_K_M: 4,94 GiB de pesos; ~6-8 GiB de VRAM recomienda contexto largo.
-  - Q8_0: 7,43 GiB de pesos; ~10 GiB de VRAM.
-  - IQ2_XXS: 3,27 GiB de pesos; ~4,5 GiB de VRAM.
-  - Añadir 0,92 GiB si se usa el proyector mmproj (visión) y 0,21-0,69 GiB si se usa el borrador DFlash.
-- GPU recomendadas: no se especifican en la información; el modelo cabe en GPU de consumo con 8-12 GiB de VRAM en Q4_K_M o inferior. Para Q8_0 y contexto 40 960 se recomienda GPU de 12 GiB o superior.
-- Cabe en consumer GPU: sí, RTX 4090, RTX 3090, RTX 4080, RTX 4070 con Q4_K_M o inferior.
-- Opciones de despliegue: llama.cpp / llama-server (probado en la model card), LM Studio y otros runtimes GGUF; chat template y system prompt embebidos.
-- Latencia y throughput: no disponible. El borrador DFlash reduce las pasadas del modelo objetivo, con aceptación media de 3,323 tokens por bloque.
+
+- VRAM estimada para inferencia segun cuantizacion: desde 3,27 GiB (IQ2_XXS) hasta 7,43 GiB (Q8_0) solo para los pesos; la recomendada Q4_K_M ocupa 4,94 GiB.
+- Proyector de vision mmproj adicional de 0,92 GiB (F16) si se usa entrada multimodal.
+- Drafter DFlash adicional: 0,37 GiB (Q8_0, recomendado), 0,21 GiB (Q4_K_M) o 0,69 GiB (BF16).
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamaño de pesos, las cuantizaciones Q4 y Q3 caben en GPU de consumo de 8 GB; Q8_0 requiere aproximadamente 8 GB o mas solo para pesos.
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio y otros runtimes GGUF. La plantilla de chat y el prompt de sistema estan embebidos en el GGUF.
+- Latencia y throughput: no disponibles. La model card solo cuantifica la mejora de decodificacion especulativa en tokens aceptados por bloque (3,323 frente a 2,82).
 
 ## Comparativa con modelos similares
-No disponible con datos concretos. La única referencia ofrecida es el modelo base NVIDIA Nemotron 3.5 Bolt E4B (BF16, sin cuantizar) y el propio borrador DFlash oficial, cuyos datos sí aparecen en la información.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Vela-E4B (DPOv6 GGUF) | E4B (sin verificar) | 32k entrenado / 40 960 en llama.cpp | OpenMDW-1.1 | Hugging Face (GUFFF, 19 cuantizaciones) |
-| NVIDIA Nemotron 3.5 Bolt E4B | E4B | No disponible | OpenMDW-1.1 | Modelo base BF16 |
-| Otros modelos de generación HTML front-end | No disponible | No disponible | No disponible | No disponible |
+No se han publicado comparativas con modelos alternativos en la informacion disponible. El modelo base declarado es NVIDIA Nemotron 3.5 Bolt E4B (BF16), del que Vela-E4B es un ajuste con LoRA y DPO; no se dispone de datos de rendimiento del modelo base para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
-- El recuento de parámetros está sin verificar; no se debe inferir el tamaño exacto de los pesos a partir de la etiqueta E4B.
-- Modelo entrenado para portugués; el comportamiento multilingüe no está documentado.
-- Licencia OpenMDW-1.1: comprobar la licencia del modelo base y del dataset CodeAtelier antes de uso comercial.
-- El bloque de razonamiento tipo reflection sustituye al tag de razonamiento del modelo base; se recomienda no activar el tag de razonamiento original según la model card.
-- El repositorio conserva versiones previas (DPO100 y pre-DPO); el autor recomienda usar DPOv6.
-- El tamaño del repositorio (246,7 GiB) recoge las 19 cuantizaciones y los borradores; no implica un único archivo de ese tamaño.
-- El modelo puede fallar al generar HTML o SVG muy elaborados si la indicación es muy vaga o contiene restricciones contradictorias.
-- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K), por lo que la calidad se respalda solo con datos del propio dataset y del borrador DFlash.
+
+- El modelo esta ajustado y declarado unicamente para portugues; el rendimiento en castellano u otros idiomas no esta documentado.
+- Riesgo de alucinacion: la model card afirma que el modelo evita inventar hechos no mencionados, pero no se aportan evaluaciones especificas de fidelidad factual.
+- Los benchmarks declarados se midieron sobre muestras pequenas (100 a 200 ejemplos por prueba), por lo que su precision estadistica es limitada.
+- La licencia openmdw-1.1 debe revisarse antes de uso comercial; la model card no detalla restricciones adicionales.
+- El tamaño del repositorio (247,4 GB) incluye 19 cuantizaciones, proyectores, drafters y builds antiguos (DPO100 y pre-DPO); la model card indica que DPOv6 es el modelo final y que los anteriores quedan solo como referencia.
+- El recuento de parametros del repositorio no es verificable y no debe usarse para inferir tamaño de pesos ni VRAM.
+- La arquitectura se describe como Gemma 4 E4B segun la model card; no se detallan innovaciones tecnicas internas del modelo base.
+- La decodificacion especulativa requiere el drafter DFlash correspondiente a DPOv6; usar el drafter oficial con el modelo final reduce la tasa de aceptacion (2,82 frente a 3,323 tokens por bloque).
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/guell00/Vela-E4B
-- Modelo Vela (referenciado como oficial en la model card): https://huggingface.co/guell00/Vela
 - Dataset CodeAtelier: https://huggingface.co/datasets/guell00/CodeAtelier
-- Descarga recomendada (Q4_K_M imatrix): https://huggingface.co/guell00/Vela/resolve/main/Vela-CodeAtelier-Bolt-E4B-DPOv6-Q4_K_M-imatrix.gguf
+- Build recomendado (Q4_K_M): https://huggingface.co/guell00/Vela/resolve/main/Vela-CodeAtelier-Bolt-E4B-DPOv6-Q4_K_M-imatrix.gguf
+- Modelo base: nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Modelo base: NVIDIA Nemotron 3.5 Bolt E4B (BF16), referenciado como nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16

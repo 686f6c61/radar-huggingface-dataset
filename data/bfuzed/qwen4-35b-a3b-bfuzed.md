@@ -2,124 +2,118 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-BFuzed es una redistribución en cuatro niveles de compresión del modelo Qwen4-35B-A3B de Qwen, publicada por BFuzed para ejecutarse en su motor de inferencia gratuito para GPU NVIDIA en Windows y Linux. Es un modelo de arquitectura Mixture of Experts (MoE) con un total de 35.000 millones de parámetros, de los que aproximadamente 3.000 millones se activan por token, y entrada multimodal de tipo imagen-texto.
+Qwen4-35B-A3B-BFuzed es una conversión al formato propietario BFuzed del modelo Qwen4-35B-A3B de Qwen, un modelo de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Lo publica BFuzed, autor de un motor de inferencia gratuito para GPU NVIDIA en Windows y Linux, y su objetivo es reducir el espacio en disco y en VRAM manteniendo la fidelidad respecto al original: la variante BFuzed16 conserva los pesos BF16 bit a bit y las variantes inferiores aplican cuantización con pérdidas controladas.
 
-Su relevancia está en la eficiencia: el nivel lossless (BFuzed16, 52,7 GB) conserva los pesos BF16 originales bit a bit, mientras que los niveles inferiores (hasta 29,9 GB) cuantizan los expertos usando el formato EXL3 de ExLlamaV3 y mantienen una coincidencia Top-1 de entre el 96,6 % y el 97,5 % frente al original. Gracias a la activación dispersa de la MoE, el modelo puede ejecutarse con GPUs de 10 GB de VRAM, repartiendo el resto de pesos en RAM, con una penalización de velocidad menor que la de un modelo denso equivalente. Se apoya además en decodificación especulativa con un modelo draft DFlash2 de 0,8 GB.
+El modelo resuelve un problema de despliegue: un MoE de 35.000 millones de parámetros en BF16 ocupa alrededor de 70 GB, lo que obliga a hardware de gama alta. Con BFuzed, el nivel 6.59 ocupa 29,9 GB de archivo y requiere 25,3 GiB de VRAM, de modo que puede ejecutarse en tarjetas de 10-12 GB descargando parte de los pesos a RAM, con una penalización de velocidad menor que en un modelo denso porque solo unos 3.000 millones de pesos participan en cada token.
 
-La publicación es reciente (creada en diciembre de 2026) y tiene un uso muy limitado todavía (37 descargas, 0 likes), por lo que debe considerarse disponible pero poco contrastada por la comunidad. La licencia Apache 2.0 permite uso comercial.
+La relevancia actual está en la combinación de tres piezas: compresión sin pérdidas de los exponentes BF16, niveles de cuantización con métricas de divergencia publicadas (KLD y coincidencia Top-1) y decodificación especulativa con un modelo borrador de 0,8 GB que acelera la generación sin alterar la salida token a token. El pipeline declarado es image-text-to-text, por lo que el modelo base es multimodal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), multimodal imagen-texto |
-| Parametros totales | ~35.000 millones |
-| Parametros activos | ~3.000 millones por token |
-| Longitud de contexto | no disponible (se mencionan pruebas con prompts de 128K tokens) |
-| Tipos de cuantizacion | BFuzed16 (BF16 lossless), BFuzed8.88, BFuzed7.89, BFuzed6.59 (EXL3) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mezcla de expertos (MoE) basada en transformer; modelo base Qwen4-35B-A3B |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | Aproximadamente 3.000 millones por token (A3B) |
+| Longitud de contexto | No disponible en la informacion proporcionada (se mencionan pruebas con prompts de 32K y 128K tokens) |
+| Tipos de cuantizacion | Niveles BFuzed16 (lossless, BF16 bit a bit), BFuzed8.88, BFuzed7.89 y BFuzed6.59 (media de bits por peso) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.bfuzed` (propietario del motor BFuzed); draft model en `.safetensors` |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Tamano del repositorio | 200,5 GB |
-| Modelo draft | RadixArk/Qwen4-35B-A3B-Dflash2 (0,8 GB, Apache 2.0) |
-| Tabla PLE compartida | 41,0 GB (se mantiene en SSD) |
+| Formato de pesos | `.bfuzed` (formato propietario del motor BFuzed); modelo borrador en `.safetensors`; tabla PLE en `.bfuzed` |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de Qwen4-35B-A3B: 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, lo que reduce el coste de cómputo por token frente a un modelo denso del mismo tamaño. La pipeline declarada es image-text-to-text, es decir, acepta imágenes y texto como entrada. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO, ya que la model card es una ficha de redistribución cuantizada y no del modelo original.
+El modelo subyacente es un transformer de mezcla de expertos con 35.000 millones de parámetros totales y unos 3.000 millones activos por token, lo que explica su comportamiento: la memoria total es grande, pero el coste de cómputo por token es el de un modelo mucho menor. La información disponible no detalla el número de expertos, el número de capas, la dimensión oculta ni la composición del dataset de entrenamiento, ni si hubo fases de RLHF o DPO; esos datos corresponden a la model card del modelo base Qwen/Qwen4-35B-A3B y no aparecen en la información proporcionada.
 
-La innovación técnica de esta versión está en el motor BFuzed. En el nivel BFuzed16 se almacenan los exponentes de los pesos BF16 en menos bits dejando intactos el signo y la fracción, y la GPU reconstruye cada peso bit a bit durante el cálculo. Los niveles menores cuantizan los expertos con el formato EXL3 de ExLlamaV3, y BFuzed6.59 cuantiza además aproximadamente la mitad de los pesos no pertenecientes a expertos. Se añade decodificación especulativa con el modelo draft DFlash2: el draft propone tokens y el modelo principal los verifica, de modo que la salida permanece idéntica token a token mientras aumenta la velocidad. Existe una tabla de búsqueda (PLE) lossless de 41,0 GB compartida por todos los niveles, que reside en el SSD.
+La innovación técnica de esta conversión es doble. Primero, BFuzed16 almacena los exponentes de los pesos BF16 en menos bits y deja intactos signo y fracción; la GPU reconstruye cada peso bit a bit durante el cálculo, de modo que la salida es idéntica a la del modelo original. Los niveles inferiores cuantizan los expertos, y BFuzed6.59 cuantiza además aproximadamente la mitad de los pesos restantes. Segundo, se usa decodificación especulativa con un modelo borrador de 0,8 GB (RadixArk/Qwen4-35B-A3B-Dflash2) que propone tokens y el modelo principal los verifica, acelerando la respuesta sin cambiar el resultado token a token. Todos los niveles comparten una tabla de búsqueda PLE de 41,0 GB que permanece en el SSD.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con la capacidad heredada del modelo base Qwen4-35B-A3B.
-- Comprensión multimodal imagen-texto (pipeline `image-text-to-text`).
-- Generación de código y matemáticas: la documentación incluye pruebas específicas en código y matemáticas.
-- Conversaciones multiturno con ventanas largas (se han probado prompts de 128K tokens).
-- Decodificación especulativa integrada mediante el draft model DFlash2, con salida idéntica al modelo principal.
-- Servido a través de APIs compatibles con OpenAI y Anthropic.
-- Compatibilidad declarada con herramientas de desarrollo de agentes: Claude Code, Codex, Open WebUI, Continue, Cline y OpenCode.
-- Tool calling y uso como agente: no se detalla de forma explícita en la información disponible, aunque el soporte de los clientes citados y las pruebas en sesiones de agente sugieren capacidad de uso en flujos agénticos.
+- Generación de texto y razonamiento multi-turno, con pipeline declarado image-text-to-text (capacidad de entrada de imagen y texto).
+- Generación de código: en las pruebas del autor se reportan 298 tokens/s en código con BFuzed16 en una RTX 5090 y 548 tokens/s con BFuzed6.59.
+- Razonamiento matemático y tareas de agente: las pruebas de divergencia se hicieron sobre sesiones de agente, código, matemáticas y texto.
+- Soporte de API compatible con OpenAI y Anthropic a través del servidor BFuzed, lo que habilita integración con clientes de chat y asistentes de código.
+- Decodificación especulativa opcional con modelo borrador para reducir latencia.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Tool calling y function calling: no se detalla explícitamente en la información disponible; la compatibilidad con API OpenAI/Anthropic sugiere soporte a nivel de servidor, pero no se confirma.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multiturno de forma local, servido mediante la API compatible con OpenAI en `http://127.0.0.1:8816/v1`, sin enviar datos a terceros.
-- Generación de código en producción: puede integrarse en clientes como Continue o Cline y en flujos de desarrollo asistido por agentes, con velocidades de 324-548 tokens/s en tareas de código según el modelo de GPU.
-- Asistente de programación con Claude Code o Codex: el motor expone endpoints compatibles con las APIs de OpenAI y Anthropic, lo que permite conectar estos clientes con el modelo local.
-- Procesamiento de documentos con imágenes: la entrada imagen-texto permite extraer información de capturas, diagramas o documentos escaneados combinados con texto.
-- Asistentes de análisis con prompts largos: la ventana extendida (probada hasta 128K tokens) permite resumir o consultar documentos extensos, con velocidades de prefill de hasta 13.483 tokens/s en RTX 5090.
-- Inferencia local en estaciones de trabajo con GPU consumer: con 10-12 GB de VRAM y 48 GB de RAM se puede ejecutar BFuzed6.59, útil para entornos con restricciones de privacidad o sin acceso a la nube.
-- Despliegue en entornos aislados o sin conexión: al ser un motor autónomo con archivos locales y verificaciones SHA256, es apto para instalaciones on-premise.
+- Asistente de código en local: el modelo puede conectarse a clientes como Claude Code, Codex, Continue, Cline u OpenCode mediante la API local en `http://127.0.0.1:8816/v1` con el nombre `qwen4-35b`. Con BFuzed6.59 en una RTX 4090 se miden 324 tokens/s en código, suficiente para autocompletado y edición de archivos en un flujo de desarrollo diario.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto largo; el autor documenta pruebas de prefill con prompts de 32K y 128K tokens (hasta 14.860 tokens/s en prefill con BFuzed16 en RTX 5090), lo que permite pegar historiales extensos o documentación de producto en el prompt.
+- Procesamiento de documentos con imagen: al ser un modelo image-text-to-text, puede recibir capturas, diagramas o páginas escaneadas junto con texto y responder sobre ellos, integrándose en pipelines de extracción y resumen.
+- Agentes autónomos multi-paso: las sesiones de agente forman parte de las pruebas de divergencia del autor, y la API compatible con OpenAI facilita el bucle de herramienta-observación-respuesta en frameworks de agentes.
+- Despliegue en estaciones de trabajo con poca VRAM: con una GPU de 10-12 GB y 48 GB de RAM se puede ejecutar BFuzed6.59 repartiendo pesos entre VRAM y RAM; el modelo se ralentiza, pero menos que un denso equivalente porque solo unos 3.000 millones de pesos trabajan por token.
+- Servidor de inferencia para equipos pequeños: BFuzed sirve el modelo por API local en Windows y Linux; con dos GPU y 64 GB de VRAM se ejecuta BFuzed16 sin pérdidas a velocidad completa, útil para un equipo que quiera resultados idénticos al modelo original sin depender de la nube.
+- Evaluación y reproducción de experimentos: BFuzed16 conserva los pesos BF16 bit a bit, por lo que sirve como referencia exacta para comparar cuantizaciones y medir KLD o coincidencia Top-1 frente a otras herramientas.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al modelo original (KLD sobre WikiText, Top-1 match en conversaciones):
+Divergencia respecto a BFuzed16 (referencia sin pérdidas), según el autor:
 
-| Nivel | Tamano (GB) | VRAM (GiB) | KLD | Top-1 match |
+| Nivel | Archivo (GB) | VRAM (GiB) | KLD (WikiText) | Coincidencia Top-1 |
 |---|---:|---:|---:|---:|
 | BFuzed16 | 52,7 | 46,1 | lossless | lossless |
-| BFuzed8.88 | 40,3 | 34,9 | 0,0114 | 97,5 % |
-| BFuzed7.89 | 35,8 | 30,8 | 0,0155 | 97,1 % |
-| BFuzed6.59 | 29,9 | 25,3 | 0,0225 | 96,6 % |
+| BFuzed8.88 | 40,3 | 34,9 | 0,0114 | 97,5% |
+| BFuzed7.89 | 35,8 | 30,8 | 0,0155 | 97,1% |
+| BFuzed6.59 | 29,9 | 25,3 | 0,0225 | 96,6% |
 
-Velocidad de inferencia (tokens/s, una petición, temperatura 0,6):
+Velocidad medida por el autor (tokens/s, una petición, temperatura 0,6):
 
-| GPU | Nivel | Conversacion | Codigo | Prefill, prompt 32K |
+| GPU | Nivel | Conversación | Código | Prefill, prompt 32K |
 |---|---|---:|---:|---:|
 | RTX 5090 | BFuzed16 | 268 | 298 | 11.360 |
 | RTX 5090 | BFuzed6.59 | 346 | 548 | 13.483 |
 | RTX 4090 | BFuzed6.59 | 206 | 324 | 9.051 |
 | RTX 3090 | BFuzed6.59 | 140 | 210 | 4.806 |
 
-Picos en RTX 5090: 828 tokens/s en generación (cambio pequeño en un archivo de código, temperatura 0) y 14.860 tokens/s en prefill con un prompt de 128K. En comparación con formatos GGUF, la documentación del autor indica que BFuzed8.88 y BFuzed7.89 son más cercanos al original que UD-Q8_K_XL, y BFuzed6.59 está a la par de UD-Q6_K_XL. No se publican resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
+El máximo reportado en RTX 5090 es de 828 tokens/s en generación (edición pequeña de un archivo de código, temperatura 0) y 14.860 tokens/s en prefill con un prompt de 128K tokens. No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM mínima: 10 GB, suficiente para ejecutar BFuzed6.59 con parte de los pesos en RAM.
-- Recomendaciones de VRAM y RAM por el autor:
-  - 10-12 GB VRAM → BFuzed6.59, 48 GB de RAM.
-  - 16-24 GB VRAM → BFuzed6.59, 32 GB de RAM.
-  - 32 GB VRAM → BFuzed6.59 con los pesos en VRAM, 16 GB de RAM.
-  - 64 GB de VRAM (dos GPU) → BFuzed16 completo en VRAM, 16 GB de RAM.
-- GPUs citadas en las mediciones: RTX 5090, RTX 4090 y RTX 3090.
-- Disco: el nivel BFuzed6.59 ocupa 29,9 GB, BFuzed16 52,7 GB, más la tabla PLE compartida de 41,0 GB, que reside en SSD; también 0,8 GB para el draft model.
-- Opciones de despliegue: motor BFuzed (Windows y Linux, gratuito, API compatible con OpenAI y Anthropic en `http://127.0.0.1:8816/v1`). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Rokuro estimado: prefill de 4.806 a 14.860 tokens/s según GPU y longitud del prompt; generación de 140 a 828 tokens/s según GPU, nivel y tarea.
-- Almacenamiento: si la RAM no alcanza los requisitos indicados, parte del modelo se lee del SSD, lo que ralentiza gravemente la inferencia.
+- VRAM mínima práctica: 10-12 GB para BFuzed6.59 repartiendo pesos entre VRAM y RAM, con 48 GB de RAM del sistema.
+- Con 16-24 GB de VRAM y 32 GB de RAM: BFuzed6.59 repartido entre VRAM y RAM.
+- Con 32 GB de VRAM y 16 GB de RAM: BFuzed6.59 cabe íntegro en VRAM.
+- Con 64 GB de VRAM (dos GPU) y 16 GB de RAM: BFuzed16 sin pérdidas a velocidad completa.
+- Los niveles mayores (BFuzed8.88, BFuzed7.89, BFuzed16) pueden ejecutarse en tarjetas más pequeñas con más pesos en RAM, a costa de velocidad; BFuzed16 a velocidad completa requiere 64 GB de RAM si no cabe en VRAM.
+- GPU con mediciones publicadas: RTX 5090, RTX 4090 y RTX 3090. No hay datos de A100 ni H100 en la información disponible.
+- Almacenamiento: el archivo del nivel elegido (29,9-52,7 GB) más la tabla PLE compartida de 41,0 GB, que permanece en SSD, más 0,8 GB opcionales del modelo borrador. El repo completo ocupa 430,6 GB.
+- Despliegue: motor BFuzed (Windows y Linux, GPU NVIDIA), con servidor compatible con API OpenAI y Anthropic en `http://127.0.0.1:8816/v1`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.bfuzed` es propietario.
+- Latencia y throughput: ver tabla de benchmarks; el prefill con 32K tokens va de 4.806 tokens/s (RTX 3090) a 13.483 tokens/s (RTX 5090, BFuzed6.59).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-BFuzed (este) | 35B totales / ~3B activos | no disponible | `.bfuzed` | Apache 2.0 | Cuantización lossless a 52,7 GB; cuatro niveles; solo motor BFuzed |
-| Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | safetensors (BF16) | Apache 2.0 | Original sin comprimir; requiere mucha más VRAM |
-| UD-Q8_K_XL (GGUF de Qwen4-35B-A3B) | 35B totales | no disponible | GGUF | Apache 2.0 | Según el autor, BFuzed8.88 y BFuzed7.89 tienen menor KLD que este |
-| UD-Q6_K_XL (GGUF de Qwen4-35B-A3B) | 35B totales | no disponible | GGUF | Apache 2.0 | Según el autor, BFuzed6.59 está a la par en KLD |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | safetensors | Apache 2.0 | Modelo draft para decodificación especulativa, 0,8 GB |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-BFuzed | 35B totales, ~3B activos | No disponible | Apache 2.0 | Formato `.bfuzed`, motor BFuzed |
+| Qwen4-35B-A3B (original) | 35B totales, ~3B activos | No disponible | Apache 2.0 | Hugging Face, safetensors BF16 |
+| UD-Q8_K_XL (GGUF de Qwen4-35B-A3B) | 35B totales, ~3B activos | No disponible | Apache 2.0 | GGUF; según el autor, BFuzed8.88 y BFuzed7.89 quedan más cerca del original a igual tamaño |
+| MXFP8 de Basalt (Qwen4-35B-A3B) | 35B totales, ~3B activos | No disponible | Apache 2.0 | Formato MXFP8; según el autor, BFuzed6.59 iguala su divergencia con menor tamaño |
+
+La comparación se limita a las referencias que el propio autor incluye en su model card. No hay datos de benchmarks académicos ni de modelos de otros fabricantes en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: los pesos `.bfuzed` solo se ejecutan en el motor BFuzed; no hay soporte declarado para vLLM, llama.cpp, Ollama o TGI.
-- Dependencia de la tabla PLE: todos los niveles requieren el archivo PLE de 41,0 GB hospedado en SSD, lo que añade almacenamiento y latencia de acceso.
-- Sin datos de benchmarks académicos: no hay resultados de MMLU, HumanEval o GSM8K, por lo que la calidad solo está documentada frente al propio modelo original.
-- Idiomas no disponibles: la información no detalla qué idiomas soporta el modelo, sesgos ni calidad multilingüe.
-- Sin información sobre sesgos o alucinación: la model card no incluye advertencias ni evaluaciones sobre sesgos étnicos, de género o de dominio, ni sobre tasas de alucinación.
-- Licencia: Apache 2.0 permite uso comercial, pero la documentación no detalla si el uso comercial del motor BFuzed tiene condiciones distintas.
-- Madurez baja: el repositorio tiene 37 descargas y 0 likes; es una publicación reciente sin validación comunitaria.
-- Rendimiento degradado si la RAM es insuficiente: cuando el modelo no cabe en VRAM más RAM, la lectura desde SSD hace la inferencia muy lenta.
-- El modelo draft es opcional; sin él, se pierde el beneficio de la decodificación especulativa.
+- El formato `.bfuzed` es propietario: no se puede cargar en vLLM, llama.cpp, Ollama ni TGI, solo en el motor BFuzed, lo que limita la portabilidad y la integración en infraestructura existente.
+- Dependencia de la tabla PLE de 41,0 GB: todos los niveles la necesitan y permanece en SSD; sin ella el modelo no funciona, y el espacio total en disco supera con creces el tamaño del archivo del nivel.
+- El nivel BFuzed6.59 introduce pérdidas: KLD de 0,0225 en WikiText y 96,6% de coincidencia Top-1 frente al original. En textos distintos (agentes, código, matemáticas) el KLD es ligeramente mayor según el autor.
+- Si la RAM es insuficiente, parte del modelo se lee del SSD, lo que el autor califica de muy lento.
+- La decodificación especulativa depende de un modelo borrador separado (0,8 GB) publicado por RadixArk; no es opcional para obtener las velocidades máximas reportadas.
+- No hay información sobre sesgos, idiomas soportados ni tasas de alucinación en la información proporcionada.
+- La licencia Apache 2.0 del modelo base permite uso comercial, pero el software de inferencia (BFuzed) tiene sus propias condiciones que no se detallan en la información disponible.
+- Los datos de rendimiento y divergencia proceden del propio autor; no se han verificado de forma independiente en la información disponible.
+- El repositorio ocupa 430,6 GB en total y el modelo tiene 85 descargas y 0 likes en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BFuzed/Qwen4-35B-A3B-BFuzed
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo draft: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Repositorio del motor BFuzed: https://github.com/BFuzed/BFuzed
-- Descarga del motor: https://bfuzed.com/download
-- Documentación de conexión de clientes: https://bfuzed.com/docs/connect
-- Benchmarks: https://bfuzed.com/benchmarks
-- Investigación sobre compresión lossless: https://bfuzed.com/research/lossless-compression
-- Investigación sobre niveles menores: https://bfuzed.com/research/smaller-levels
-- Investigación sobre el motor: https://bfuzed.com/research/inside-the-engine
-- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Modelo borrador: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Motor BFuzed (repositorio): https://github.com/BFuzed/BFuzed
+- Descarga de BFuzed: https://bfuzed.com/download
+- Documentación de conexión: https://bfuzed.com/docs/connect
+- Benchmarks completos: https://bfuzed.com/benchmarks
+- Compresión sin pérdidas: https://bfuzed.com/research/lossless-compression
+- Niveles inferiores: https://bfuzed.com/research/smaller-levels
+- Interior del motor: https://bfuzed.com/research/inside-the-engine
+- Significado de las métricas: https://bfuzed.com/research/smaller-levels

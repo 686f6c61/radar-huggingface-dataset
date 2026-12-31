@@ -5,7 +5,7 @@
   "author": "Bexx1107",
   "url": "https://huggingface.co/Bexx1107/GaMS-2B-LLM2Vec-SI-NLI",
   "created_at": "2026-12-14T19:49:08.000Z",
-  "updated_at": "2026-12-16T08:22:46.000Z",
+  "updated_at": "2026-12-30T23:54:02.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 222,
+  "downloads_30d": 223,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -56,28 +56,52 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Natural language inference",
+      "task": "Natural language inference (independent pairs)",
       "dataset": "SloBench Slovenian natural language inference (SI-NLI hidden test, 998 pairs)",
-      "metric": "Accuracy",
+      "metric": "Accuracy (independent)",
       "value": 0.8697
     },
     {
-      "task": "Natural language inference",
+      "task": "Natural language inference (independent pairs)",
       "dataset": "SloBench Slovenian natural language inference (SI-NLI hidden test, 998 pairs)",
       "metric": "F1 (entailment)",
       "value": 0.8588
     },
     {
-      "task": "Natural language inference",
+      "task": "Natural language inference (independent pairs)",
       "dataset": "SloBench Slovenian natural language inference (SI-NLI hidden test, 998 pairs)",
       "metric": "F1 (neutral)",
       "value": 0.8399
     },
     {
-      "task": "Natural language inference",
+      "task": "Natural language inference (independent pairs)",
       "dataset": "SloBench Slovenian natural language inference (SI-NLI hidden test, 998 pairs)",
       "metric": "F1 (contradiction)",
       "value": 0.9128
+    },
+    {
+      "task": "Natural language inference (Bayes triple prior from train.tsv)",
+      "dataset": "SloBench Slovenian natural language inference (SI-NLI hidden test, 998 pairs)",
+      "metric": "Accuracy (Bayes triple prior)",
+      "value": 0.9279
+    },
+    {
+      "task": "Natural language inference (Bayes triple prior from train.tsv)",
+      "dataset": "SloBench Slovenian natural language inference (SI-NLI hidden test, 998 pairs)",
+      "metric": "F1 (entailment)",
+      "value": 0.9192
+    },
+    {
+      "task": "Natural language inference (Bayes triple prior from train.tsv)",
+      "dataset": "SloBench Slovenian natural language inference (SI-NLI hidden test, 998 pairs)",
+      "metric": "F1 (neutral)",
+      "value": 0.9041
+    },
+    {
+      "task": "Natural language inference (Bayes triple prior from train.tsv)",
+      "dataset": "SloBench Slovenian natural language inference (SI-NLI hidden test, 998 pairs)",
+      "metric": "F1 (contradiction)",
+      "value": 0.9605
     }
   ],
   "sources": []

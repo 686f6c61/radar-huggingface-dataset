@@ -1,110 +1,92 @@
 # saikarthikabburi/telugu-panchangam-gemma4-e2b
 
 ## Resumen
+`telugu-panchangam-gemma4-e2b` es un ajuste fino (LoRA fusionado) del modelo base `google/gemma-4-E2B`, publicado por el usuario saikarthikabburi, orientado a responder preguntas sobre el Panchangam telugu (calendario astrológico hindú) en telugu, inglés y telugu romanizado. El modelo no almacena conocimiento astronómico propio: su función es emitir llamadas a una herramienta externa (un motor de cálculo proporcionado por el proyecto GitHub del autor) y convertir el resultado en una respuesta natural. Este patrón de function calling especializado permite respuestas deterministas en fechas y horas sin exigir que el modelo memorice efemérides.
 
-Telugu Panchangam Gemma 4 E2B es un ajuste fino de `google/gemma-4-E2B` publicado por el usuario `saikarthikabburi`, especializado en responder preguntas sobre el panchangam telugu (calendario astrológico hindú: rahu kalam, tithi, nakshatra, etc.) en telugu, inglés y telugu romanizado. El modelo no conoce los cálculos astronómicos por sí mismo: su función es emitir una llamada a herramienta en un formato propio y, una vez recibido el resultado de un motor de cálculo externo, redactar la respuesta final en el idioma de la pregunta.
+El modelo se publica bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad con `transformers`. Está optimizado para una única tarea y una sola pregunta por turno, con un formato de conversación propio del proyecto (no el chat template nativo de Gemma). Por su tamaño efectivo y su despliegue en 4-bit, es viable en GPU de consumo como una RTX 4050, lo que lo hace relevante para desarrolladores que quieren asistentes de calendario o rituales regionales sin depender de APIs en la nube. El autor publica además una variante desde cero de 44M parámetros (`telugu-panchangam-44m`) entrenada con los mismos datos.
 
-El proyecto se plantea como la versión grande de `saikarthikabburi/telugu-panchangam-44m`, un modelo de 44M entrenado desde cero sobre las mismas conversaciones. El ajuste fino se hizo sobre el modelo base Gemma 4 E2B mediante LoRA, eliminando los codificadores de visión y audio (0,47B de parámetros) y recortando el vocabulario de 262.144 a 93.822 tokens. El repositorio ocupa 5,8 GB y los pesos se distribuyen en safetensors con el LoRA fusionado en los pesos bfloat16 originales.
-
-Es relevante porque ilustra un patrón de despliegue muy concreto: modelos pequeños ajustados para *tool calling* determinista sobre dominios con cálculos verificables, donde la precisión no depende del modelo sino de un motor externo y el modelo solo actúa como enrutador y generador de respuesta. El autor reporta un 91-92% de aciertos en un conjunto de 145 preguntas escritas a mano, con un consumo de 5,8 GB de VRAM en bfloat16 y 8,2 segundos por respuesta en 4-bit sobre una RTX 4050 de portátil.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+## Especificaciones técnicas
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 4, `gemma4_text`); ajuste con LoRA fusionado en los pesos base |
-| Parametros totales | No especificado en la model card; el repo pesa 5,8 GB y los pesos en bfloat16 ocupan 5,8 GB de VRAM |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer (familia Gemma 4, subtipo `gemma4_text`), ajuste fino con LoRA fusionado sobre `google/gemma-4-E2B` |
+| Parámetros totales | No disponible (el alcance del contador de parámetros de Hugging Face está marcado como no verificado; el repo ocupa 5,8 GB) |
+| Parámetros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bfloat16 y 4-bit con `bitsandbytes` (NF4); no se mencionan GGUF ni AWQ |
-| Idiomas soportados | Telugu (te), inglés (en) y telugu romanizado |
+| Tipos de cuantización | bfloat16 nativo; 4-bit NF4 vía `bitsandbytes` con `llm_int8_skip_modules=["embed_tokens","lm_head","per_layer_model_projection"]` |
+| Idiomas soportados | Telugu (te), inglés (en); también telugu romanizado y preguntas mixtas según la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (los pesos ocupan 5,8 GB en bfloat16) |
+| Formato de pesos | safetensors (compatible con `transformers`) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `google/gemma-4-E2B` y aplica un ajuste fino con LoRA sobre un conjunto de conversaciones específico de preguntas del Panchangam. El autor publica una etapa previa como `gemma-4-e2b-te-trimmed`, sobre la que se realizó el ajuste. Una de las modificaciones destacadas es la conversión a texto puro, eliminando componentes multimodales del modelo base para centrar el uso en texto y function calling.
 
-El modelo parte de `google/gemma-4-E2B`, un transformer decoder-only de la familia Gemma 4. Sobre esa base se aplicó un ajuste fino con LoRA sobre conversaciones del proyecto `telugu-panchangam-llm`. Respecto al modelo base, la ficha del autor indica tres cambios: se eliminan los codificadores de visión y audio (0,47B parámetros), se recorta el vocabulario de 262.144 a 93.822 tokens conservando lo necesario para telugu, inglés y telugu romanizado, y se sustituye la plantilla de chat de Gemma por un formato de conversación propio del proyecto.
-
-El entrenamiento se hizo con el LoRA activo sobre los pesos de Gemma en 4-bit, lo que según el autor produce un comportamiento ligeramente distinto al del fichero publicado, donde el LoRA se fusionó en los pesos bfloat16 originales. El autor reporta que esta fusión reduce el acierto de 134/145 a 132/145 preguntas. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
-
-Una innovación práctica del diseño es el protocolo de herramienta: el modelo emite un token especial `tool_call` seguido de un JSON (`{"date":"tomorrow","city":"hyderabad","fields":["rahu_kalam"]}`), que se ejecuta en un motor Python externo (`telugu_llm.agent.tool`) y cuyo resultado se devuelve al modelo para generar la respuesta final. El sistema exige un mensaje de sistema con el formato exacto `today: 2026-12-20 (Sunday). default city: hyderabad`.
+El entrenamiento enseñó al modelo a: (1) emitir un bloque estructurado de llamada a herramienta con campos como `date`, `city` y `fields`; y (2) transformar el resultado devuelto por el motor en una respuesta breve en el idioma de la pregunta. El sistema espera un mensaje de sistema con formato exacto `today: YYYY-MM-DD (Weekday). default city: ciudad.` y un template de chat propio del proyecto (`telugu_llm.agent.chat_format`). No hay datos disponibles sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto conversacional en telugu, inglés y telugu romanizado, con respuesta en el idioma de la pregunta (100% de acierto reportado en la categoría de idioma).
-- Tool calling / function calling mediante un protocolo propio con token especial `tool_call` y argumentos JSON.
-- Consulta de datos de panchangam: rahu kalam, fechas y horas, con 15 ciudades cubiertas (13 de Andhra Pradesh y Telangana más Chennai y Bengaluru).
-- Gestión de small talk sin invocar la herramienta (100% en las 10 preguntas de esa categoría del conjunto de evaluación).
-- Capacidad de rechazar preguntas fuera de dominio (94% en las 16 preguntas de rechazo).
-- No soporta visión ni audio: los codificadores correspondientes fueron eliminados en el ajuste.
-- No está diseñado para conversaciones multiturno largas: el autor indica que gestiona una pregunta a la vez.
+- Generación de texto breve y respuestas conversacionales en telugu, inglés y telugu romanizado.
+- Emisión de llamadas a herramienta (tool calling) en un formato JSON propio para consultar el motor del Panchangam.
+- Encadenamiento de dos pasos: llamada a herramienta y redacción de la respuesta con el resultado devuelto.
+- Gestión de small talk básico sin disparar la herramienta (10 de 10 correctas en evaluación).
+- Respuesta en el mismo idioma de la pregunta (100% en la evaluación del autor).
+- Declinación explícita ante preguntas fuera del dominio para las que fue entrenado.
+- No dispone de visión, audio ni otras modalidades tras el recorte a texto.
 
 ## Casos de uso
-
-- Asistente de panchangam en una aplicación móvil o web: el modelo recibe la pregunta del usuario en telugu o inglés, emite la llamada a la herramienta, un motor Python calcula rahu kalam o tithi para la fecha y ciudad, y el modelo redacta la respuesta en el idioma original. Es adecuado porque separa el cálculo astronómico (verificable) de la generación de lenguaje.
-- Integración en un bot conversacional de templo o servicio religioso: el personal o los fieles preguntan por horarios de ceremonias, y el modelo responde solo cuando la herramienta confirma el dato, reduciendo el riesgo de inventar horas.
-- Enrutador de intenciones en un pipeline de agentes: el modelo actúa como primer eslabón que detecta si una pregunta requiere datos de calendario y emite el JSON de consulta, que un sistema posterior valida y ejecuta.
-- Generación de respuestas multilingües en una API de consulta de calendario: con 100% de acierto reportado en inglés y 94% en telugu, puede servir como capa de lenguaje natural sobre una base de datos de panchangam.
-- Prototipado de asistentes de dominio restringido en hardware de consumo: al caber en 4-bit en una GPU de portátil (8,2 s por respuesta en una RTX 4050), permite validar el flujo completo de tool calling sin infraestructura de servidor.
-- Evaluación de técnicas de fusión de LoRA: el proyecto documenta la diferencia entre mantener el LoRA separado (134/145) y fusionarlo en bfloat16 (132/145), lo que sirve como caso de estudio reproducible para equipos que despliegan modelos ajustados.
-- Filtro de seguridad por rechazo: el modelo declina preguntas fuera de ámbito (horóscopos, por ejemplo), lo que permite usarlo en un chat con restricciones de dominio aunque el autor señala que en una ocasión respondió a una pregunta de horóscopo con rahu kalam en vez de rechazarla.
+- Asistente de consulta diaria del Panchangam: integrar el modelo con el motor `telugu-panchangam` para responder preguntas como "repu rahukalam eppudu?" devolviendo la ventana horaria exacta para una ciudad concreta.
+- Atención al cliente en servicios astrológicos o templos: responder preguntas sobre horas auspiciosas (rahukalam, yamagandam, etc.) para 15 ciudades cubiertas, manteniendo el idioma de la consulta.
+- Bots de Telegram o WhatsApp para comunidades telugus: desplegar el modelo con `bitsandbytes` en una GPU de consumo (RTX 4050 o superior) para servir consultas de baja concurrencia con respuestas estructuradas y verificables.
+- Agentes de calendario en aplicaciones regionales: usar el modelo como capa de enrutamiento que decide cuándo invocar la herramienta y presenta el resultado, delegando el cálculo en código determinista.
+- Pruebas de prototipado de function calling para idiomas de bajos recursos: servir como ejemplo reproducible de ajuste fino LoRA con formato de tool call propio sobre un Gemma de tamaño E2B.
+- Automatización de avisos de fechas de ceremonias (matrimonios, pujas, samskaras): consumir el JSON de la herramienta desde el modelo y formatear mensajes en telugu o inglés para calendarios programados.
+- Evaluación o investigación en modelos multilíngües de dominio específico: comparar el comportamiento de un modelo de 2B ajustado frente a la variante 44M entrenada desde cero sobre el mismo conjunto de datos.
 
 ## Benchmarks y rendimiento
+Evaluación del autor sobre 145 preguntas escritas a mano, no usadas en entrenamiento:
 
-El autor publica resultados sobre 145 preguntas escritas a mano, ninguna usada en entrenamiento, comparando el modelo con el `telugu-panchangam-44m` entrenado desde cero sobre los mismos datos:
-
-| Métrica | Este modelo | Modelo 44M |
+| Métrica | Este modelo | `telugu-panchangam-44m` |
 |---|---:|---:|
 | Respuesta correcta (119 preguntas con respuesta) | 92% | 82% |
-| Declina cuando debe (16 preguntas) | 94% | 69% |
-| Small talk sin llamar a la herramienta (10 preguntas) | 100% | 100% |
+| Declinación correcta (16 preguntas) | 94% | 69% |
+| Small talk sin invocar herramienta (10 preguntas) | 100% | 100% |
 | Responde en el idioma de la pregunta | 100% | 100% |
-| Las 145 preguntas gestionadas correctamente | 134 (92%) | 118 (81%) |
-| Segundos por respuesta, RTX 4050 portátil | 8,2 (4-bit) | 2,4 |
+| Total de 145 preguntas manejadas correctamente | 134 (92%) | 118 (81%) |
+| Segundos por respuesta (RTX 4050 laptop, 4-bit) | 8,2 | 2,4 |
 
-Desglose por idioma (respuestas correctas): telugu 94%, inglés 100%, telugu romanizado 80%, mixto 100%.
+Exactitud por idioma (respuestas correctas): telugu 94%, inglés 100%, telugu romanizado 80%, mixto 100%.
 
-Con el LoRA fusionado en los pesos bfloat16 (versión publicada en el repositorio) el resultado baja a 132 de 145 (91%), tanto en bfloat16 como en 4-bit. El autor advierte que "correcto" significa que todos los tiempos y nombres son exactos y que no se ha inventado ningún horario, y que las categorías pequeñas oscilan varios puntos por pregunta.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota del autor: las cifras corresponden al modelo tal como fue entrenado (pesos Gemma en 4-bit más matrices LoRA encima). El archivo publicado fusiona el LoRA en los pesos bfloat16 originales, lo que rinde 132/145 (91%) tanto en bfloat16 como en 4-bit.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 5,8 GB en bfloat16 (dato del autor); en carga 4-bit con `bitsandbytes` NF4 el requisito es sustancialmente menor, aunque no se indica la cifra exacta.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para bfloat16; el autor ha medido el rendimiento en una RTX 4050 de portátil, lo que confirma que cabe en GPU de consumo con cuantización 4-bit.
-- Cabe en GPU de consumo: sí, con 4-bit; en bfloat16 requiere al menos 6 GB.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `device_map="auto"`, y `bitsandbytes` para 4-bit. El autor indica compatibilidad con endpoints (`endpoints_compatible`), pero no menciona vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados.
-- Latencia y throughput: 8,2 segundos por respuesta en 4-bit sobre una RTX 4050 de portátil (modelo publicado), frente a 2,4 segundos del modelo de 44M. No se publica throughput en lote.
-- Configuración 4-bit exacta indicada por el autor: `BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.bfloat16, llm_int8_skip_modules=["embed_tokens", "lm_head", "per_layer_model_projection"])`.
+- VRAM para inferencia en bfloat16: 5,8 GB (dato del autor para los pesos).
+- VRAM en 4-bit (bitsandbytes NF4): sustancialmente menor que en bf16, apto para GPUs de consumo con 8-12 GB; el autor menciona explícitamente una RTX 4050 laptop.
+- GPUs recomendadas: cualquier GPU consumidora con ≥8 GB en 4-bit; en bf16 se recomienda ≥8-12 GB. Para producción y mayor concurrencia, A10, L4, A100 o H100.
+- Opciones de despliegue: `transformers` + `accelerate` (según la model card), `bitsandbytes` para cuantización 4-bit, `endpoints_compatible` está marcado en Hugging Face. vLLM, Ollama, llama.cpp o TGI no se mencionan explícitamente para este modelo.
+- Latencia aproximada: 8,2 s por respuesta en 4-bit sobre una RTX 4050 laptop (según el autor). No hay datos de throughput.
 
 ## Comparativa con modelos similares
+| Modelo | Base | Tamaño | Enfoque | Licencia | Rinde |
+|---|---|---|---|---|---|
+| `telugu-panchangam-gemma4-e2b` | `google/gemma-4-E2B` + LoRA | No disponible (repo 5,8 GB) | Panchangam con tool calling | Apache 2.0 | 92% (145 preguntas) |
+| `telugu-panchangam-44m` | Desde cero | 44M | Panchangam con tool calling | No especificada en la información disponible | 81% (145 preguntas) |
+| `google/gemma-4-E2B` | — | Etiqueta E2B | Modelo base generalista | Según Google | No disponible |
 
-| Modelo | Base | Tamaño | Contexto | Rendimiento (145 preguntas) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| telugu-panchangam-gemma4-e2b | google/gemma-4-E2B + LoRA | No especificado (5,8 GB repo) | No disponible | 132/145 (91%), 8,2 s/resp | Apache 2.0 | Hugging Face |
-| telugu-panchangam-44m | Desde cero | 44M | No disponible | 118/145 (81%), 2,4 s/resp | No disponible en la información | Hugging Face |
-| google/gemma-4-E2B | Modelo base | E2B | No disponible | No evaluado para panchangam | Gemma | Hugging Face |
-
-La comparativa se limita a los tres modelos con relación directa en la información disponible. Frente al 44M, el Gemma 4 E2B ajustado gana 11 puntos de acierto global pero es 3,4 veces más lento y consume mucho más memoria; frente al Gemma 4 E2B base, la diferencia es la especialización en tool calling para panchangam, obtenida a costa de eliminar los encoders multimodales y el vocabulario original.
+Otros modelos comparables de la misma categoría (asistentes astronómicos con tool calling) no están disponibles en la información consultada.
 
 ## Limitaciones y advertencias
-
-- El modelo no sabe panchangam: sin la herramienta externa no cabe fiarse de ninguna hora o fecha que escriba.
-- Errores ortográficos en la pregunta pueden provocar un rechazo: "rahukalm eppudu", "panchangm cheppu" y `రాహుకాళం ఎప్పుడు` obtuvieron "sorry, I can't answer that"; 4 de sus 11 fallos fueron de este tipo.
-- Puede malinterpretar la pregunta y responder con seguridad: el ejemplo del autor es que "sankranti roju (jan 14)" se interpretó como 14 de octubre. Recomienda mostrar la llamada a la herramienta junto con la respuesta.
-- En una ocasión respondió a una pregunta de horóscopo con rahu kalam en lugar de declinar.
-- La herramienta cubre solo 15 ciudades: 13 de Andhra Pradesh y Telangana, más Chennai y Bengaluru.
-- Los panchangams varían entre tradiciones y editores: antes de usar una hora para una ceremonia hay que verificarla con un sacerdote o un panchangam impreso.
-- El ajuste fino solo enseñó esta tarea: las demás preguntas recaen en el comportamiento del modelo base de Gemma, que no ha recibido ajuste de instrucciones ni de seguridad.
-- El mensaje de sistema debe coincidir exactamente con el formato `today: 2026-12-20 (Sunday). default city: hyderabad`; el modelo solo se entrenó con esa forma.
-- Gestiona una pregunta a la vez, no conversaciones multiturno largas.
-- La plantilla de chat es propia del proyecto, no la de Gemma, por lo que el despliegue estándar con la plantilla de la familia Gemma no es correcto.
-- La licencia Apache 2.0 del repositorio no exime de verificar las condiciones del modelo base `google/gemma-4-E2B`, cuyas condiciones de uso no se detallan en la información disponible.
-- Tamaño de parámetros no especificado en la model card; la propia ficha advierte de que el recuento de parámetros del repositorio no está verificado, por lo que no debe inferirse VRAM a partir de él.
+- El modelo no conoce el Panchangam por sí mismo: requiere el motor del proyecto para cualquier fecha u hora. Sin herramienta, no debe confiarse en fechas ni horas generadas.
+- Errores ortográficos en la pregunta pueden provocar declinaciones erróneas: 4 de los 11 fallos registrados se debieron a variantes como "rahukalm" o "panchangm".
+- Puede malinterpretar fechas o ciudades en la llamada a herramienta (por ejemplo, "sankranti roju (jan 14)" convertido en 14 de octubre). Recomendación del autor: mostrar la llamada a herramienta junto con la respuesta.
+- El formato del mensaje de sistema y el chat template son propios del proyecto; usar el template oficial de Gemma rompe el comportamiento esperado.
+- Diseñado para una sola pregunta por turno: no mantiene conversaciones largas bien formadas.
+- La cobertura geográfica del motor es de 15 ciudades: 13 en Andhra Pradesh y Telangana, más Chennai y Bengalauru.
+- Tradiciones y editores del Panchangam difieren: para ceremonias debe contrastarse con un sacerdote o un Panchangam impreso.
+- El ajuste fino cubre solo esta tarea; fuera del dominio, el modelo recurre al comportamiento base de Gemma 4 E2B, sin ajuste de instrucciones ni de seguridad.
+- No hay datos disponibles sobre sesgos generales ni sobre el contexto máximo utilizable.
+- Restricción de licencia Apache 2.0 compatible con uso comercial; verificar las obligaciones de atribución.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/saikarthikabburi/telugu-panchangam-gemma4-e2b
 - Modelo base: https://huggingface.co/google/gemma-4-E2B
-- Modelo hermano de 44M: https://huggingface.co/saikarthikabburi/telugu-panchangam-44m
-- Proyecto en GitHub (motor de cálculo y librería): https://github.com/abburisaikarthik/telugu-panchangam-llm
+- Variante en construcción previa: https://huggingface.co/saikarthikabburi/gemma-4-e2b-te-trimmed
+- Variante de 44M entrenada desde cero: https://huggingface.co/saikarthikabburi/telugu-panchangam-44m
+- Repositorio GitHub del proyecto (motor y agente): https://github.com/abburisaikarthik/telugu-panchangam-llm

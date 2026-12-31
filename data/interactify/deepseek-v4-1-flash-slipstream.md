@@ -2,103 +2,116 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-Slipstream es una distribucion de pesos del modelo DeepSeek-V4.1-Flash-1017, publicada por Interactify para su motor de inferencia propietario Slipstream. No se trata de un modelo entrenado desde cero ni de un fine-tune: es una reempaquetado del checkpoint base de DeepSeek con cuantizacion selectiva (EXL3 en los expertos enrutados y MXFP8 en los pesos densos) en un formato binario propio (`weights.vbin` + `index.json`) que solo carga el motor Slipstream. El modelo base pertenece a la familia DeepSeek-V4.1-Flash, de arquitectura Mixture-of-Experts con capacidad de vision, y se distribuye bajo licencia MIT.
+DeepSeek-V4.1-Flash-Slipstream es un empaquetado de pesos del modelo base deepseek-ai/DeepSeek-V4.1-Flash, preparado por Interactify para su motor de inferencia Slipstream sobre dos unidades NVIDIA DGX Spark (GB10, sm_121a, 128 GB de memoria unificada por nodo). Se trata de un modelo de tipo mezcla de expertos (MoE) con capacidades de vision, distribuido en dos checkpoints alternativos (`1017` y `1214`) y con un formato propietario de ficheros (`weights.vbin` + `index.json`) que no es safetensors: se carga directamente en el motor sin reempaquetado en tiempo de ejecucion.
 
-La relevancia de esta publicacion es doble. Por un lado, demuestra una via para servir un modelo de gran tamano en hardware de consumo profesional: el checkpoint esta disenado para ejecutarse en dos NVIDIA DGX Spark (GB10, 128 GB cada una) interconectadas por su enlace de 200 GbE, sin necesidad de GPUs de centro de datos. Por otro, introduce un formato de pesos optimizado para un motor concreto, con decodificacion especulativa integrada (DSpark) y perfiles de ejecucion (`fast`, `balanced`) que intercambian calidad por latencia.
+El paquete incluye expertos enrutados cuantizados con EXL3 por experto (configuraciones K2/K3/K4, entre 3,00 y 3,04 bits por peso), pesos densos en MXFP8 sin perdida, un borrador de bloques DSpark de 5 tokens, tablas Engram, la torre de vision, adaptadores opcionales de profundidad recurrente (`R5-A`, `v41`) y vectores de direccionamiento (steering) aplicables en tiempo de ejecucion.
 
-El repositorio ocupa 436,4 GB y se organiza en directorios por rango (r0 y r1) para el reparto entre las dos maquinas. La longitud de contexto declarada alcanza los 524.288 tokens. El proyecto no ha registrado descargas ni interacciones en el momento de redactar esta ficha, y el codigo del motor Slipstream aun no se ha publicado ("engine code release coming soon"), lo que limita su evaluacion independiente.
+Su relevancia actual es practica: demuestra que un modelo MoE de gran tamano puede servirse en hardware de escritorio de NVIDIA (2x DGX Spark) con cuantizacion agresiva de expertos y decodificacion especulativa, manteniendo una calidad cercana al original (KL 0,0154 y 94,8% top-1 frente a los expertos MXFP4 del modelo base en el checkpoint 1214). La licencia MIT, heredada del modelo base, facilita su uso comercial una vez verificadas las condiciones del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (hereda la del modelo base DeepSeek-V4.1-Flash) con torre de vision y cabezal de borrador DSpark |
-| Parametros totales | no disponible (el modelo base se identifica como "1017"; no se detalla el recuento) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con torre de vision, tablas Engram y adaptadores opcionales de profundidad recurrente |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 524.288 tokens |
-| Tipos de cuantizacion | EXL3 en expertos enrutados con anchos K2/K3/K4 por experto (3,04 bpw); MXFP8 en pesos densos; cabezal de salida y copias densas del perfil `fast` en 4 bits |
+| Longitud de contexto | Hasta 524.288 tokens (512K) |
+| Tipos de cuantizacion | EXL3 por experto (K2/K3/K4, 3,00-3,04 bpw) en expertos enrutados; MXFP8 en pesos densos; cabezal de salida 4-bit y copias densas 4-bit para el perfil `fast` |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | Slipstream `weights.vbin` + `index.json` (no safetensors, no GGUF) |
+| Licencia | MIT (heredada del modelo base) |
+| Formato de pesos | Slipstream pre-packed (`weights.vbin` + `index.json` por directorio, no safetensors) |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash |
+| Motor de inferencia | Interactify/Slipstream (CUDA/C++, requiere NVIDIA DGX Spark GB10 sm_121a) |
+| Colocacion soportada | TP2 (2x DGX Spark) |
+| Tamano del repositorio | 870,8 GB |
+| Checkpoints incluidos | `1017` y `1214` |
+| Decodificacion especulativa | Borrador de bloques DSpark de 5 tokens |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es DeepSeek-V4.1-Flash-1017, un transformer con capa de mezcla de expertos (MoE) en la que solo se activa un subconjunto de expertos por token. Sobre esa base, Interactify aplica una cuantizacion por experto con anchos de 2, 3 o 4 bits (K2/K3/K4), seleccionados a partir de estadisticas de enrutamiento y calibrados sobre el checkpoint 1017, con un promedio de 3,04 bits por peso en los expertos. Los pesos densos se almacenan en MXFP8, que segun el autor es sin perdida respecto al FP8 original. El repositorio incluye ademas la torre de vision, las tablas Engram (memoria de contexto del modelo base) y el borrador DSpark, un mecanismo de decodificacion especulativa que genera borradores que el modelo principal verifica.
+El modelo sigue la arquitectura del base DeepSeek-V4.1-Flash: un transformer de mezcla de expertos con torre de vision integrada para entradas multimodales. Slipstream anade sobre esa base un conjunto de artefactos de optimizacion: expertos enrutados calibrados por experto con EXL3 (K2/K3/K4, entre 3,00 y 3,04 bits por peso), pesos densos en MXFP8 sin perdida, un borrador de bloques DSpark de 5 tokens para decodificacion especulativa, tablas Engram, un cabezal de salida de 4 bits y copias densas de 4 bits para el perfil `fast`. Ademas, incluye adaptadores opcionales de profundidad recurrente (`R5-A` y `v41`, solo en el checkpoint 1017) y vectores de steering aplicables en 0 ms en tiempo de ejecucion.
 
-No se proporcionan datos sobre el entrenamiento original del modelo base: numero de tokens, composicion del dataset, uso de RLHF o DPO ni innovaciones de atencion. La informacion disponible se limita al proceso de conversion y cuantizacion realizado por Interactify con los conversores de Slipstream en el commit `20c2dd9` (31 de octubre de 2026). El autor afirma que la salida codiciosa con borradores DSpark es identica a la decodificacion sin borradores, lo que sugiere una verificacion exacta en el muestreo greedy.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni los metodos de alineacion (RLHF, DPO) del modelo base. El proceso de cuantizacion por experto si esta documentado en terminos de calidad: en el checkpoint 1214, frente a los expertos MXFP4 originales, se reporta una divergencia KL de 0,0154, un 94,8% de coincidencia top-1 y una perplejidad un 0,3% inferior. En el checkpoint 1017, frente a la referencia en CPU, la KL se situa entre 0,007 y 0,041, la coincidencia top-1 entre el 90% y el 98% y la perplejidad queda dentro de un 0,5%. Con DSpark activado, la salida greedy es identica bit a bit a la decodificacion serial.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: hereda las capacidades del modelo base DeepSeek-V4.1-Flash, orientado a generacion de texto y tareas de razonamiento.
-- Vision: incluye la torre de vision del modelo base (`vision1017`), por lo que puede procesar imagenes ademas de texto.
-- Contexto largo: ventana de hasta 524.288 tokens, adecuada para documentos extensos y conversaciones de muchos turnos.
-- Decodificacion especulativa: el borrador DSpark acelera la generacion sin alterar la salida greedy.
-- Perfiles de ejecucion: el motor Slipstream ofrece al menos los perfiles `fast` (copias densas en 4 bits) y `balanced`, que ajustan el equilibrio entre velocidad y fidelidad.
-- API compatible: el servidor expone endpoints compatibles con OpenAI y Anthropic en el puerto 8080.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto en modo secuencial y con decodificacion especulativa (borrador DSpark de 5 tokens).
+- Comprension de imagenes mediante la torre de vision incluida (`vision1017` / `vision1214`).
+- Razonamiento extendido mediante adaptadores opcionales de profundidad recurrente (`R5-A`, `v41`), disponibles en el checkpoint 1017.
+- Control de estilo y comportamiento mediante vectores de steering aplicables en tiempo de ejecucion (0 ms) sobre los checkpoints 1017 y 1214.
+- Modo de pensamiento y generacion estructurada: los benchmarks reportados de salida estructurada (126 tok/s) y JSON (105 tok/s) indican soporte de formatos restringidos en el motor.
+- Multiples perfiles de ejecucion (`balanced`, `fast`, `exact` segun prefill).
+- Servicio compatible con las APIs de OpenAI y Anthropic mediante el router incluido (`server/router-ctl.sh`) en el puerto 8080, con carga de modelos bajo demanda.
+- Soporte multilingue: no disponible (no se especifican idiomas en la informacion proporcionada).
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con 524.288 tokens de contexto, el modelo puede ingerir contratos, expedientes o bases de codigo completas en una sola llamada y responder preguntas sobre el conjunto sin fragmentacion.
-- Procesamiento de documentos con imagenes: la torre de vision permite extraer informacion de facturas, formularios escaneados o capturas de pantalla dentro de un mismo flujo de texto.
-- Despliegue en laboratorio o pequena oficina: al ejecutarse en dos DGX Spark, permite servir un modelo de gran tamano sin infraestructura de centro de datos, con un consumo y un espacio fisico contenidos.
-- Prototipado de asistentes conversacionales de contexto largo: la API compatible con OpenAI y Anthropic facilita conectar clientes existentes sin reescribir integraciones.
-- Investigacion sobre cuantizacion: el repositorio documenta KL, top-1 y perplejidad frente a una referencia en CPU con expertos MXFP4, lo que lo convierte en un material util para estudiar el impacto de EXL3 por experto.
-- Evaluacion de decodificacion especulativa: el borrador DSpark y su verificacion exacta permiten medir ganancias de throughput con salida identica en modo greedy.
-- Generacion de codigo y JSON estructurado: las mediciones del autor reportan 97 tokens/s en codigo y 105 tokens/s en JSON en un solo flujo con el perfil `fast`, adecuado para tareas de extraccion estructurada.
+- Servicio de chat multi-turno con contexto muy largo: la ventana de hasta 524.288 tokens permite mantener conversaciones, documentos o historiales completos sin truncar. El rendimiento medido en TP2 (62 tok/s en prosa, 97 tok/s en codigo) es suficiente para asistentes interactivos sobre hardware local.
+- Generacion asistida de codigo y edicion en repositorios: el modelo puede recibir una base de codigo extensa (gracias a los 512K de contexto) y producir modificaciones. El perfil de salida de codigo alcanza 97 tok/s en decodificacion especulativa, y el router OpenAI/Anthropic lo integra en herramientas tipo IDE.
+- Analisis de imagenes en entornos privados: la torre de vision integrada permite procesar capturas de pantalla, documentos escaneados o diagramas sin salida de datos a la nube, al ejecutarse integramente en 2x DGX Spark.
+- Sintesis de salida estructurada en pipelines de datos: los 105 tok/s medidos en salida JSON lo hacen util para extraccion de entidades, conversion de documentos a formatos estructurados y generacion de registros validados.
+- Atencion al cliente y analisis de documentacion legal o tecnica: la combinacion de contexto largo y vision permite resumir contratos, manuales y expedientes completos, con vectores de steering para ajustar el tono y la politica del asistente.
+- Evaluacion y ajuste controlado de comportamiento: los vectores de steering en tiempo de ejecucion (0 ms) permiten experimentar con estilos, politicas y modos de razonamiento sin reentrenar ni recargar pesos, lo que facilita A/B testing en investigacion.
+- Entrenamiento o ajuste fino posterior: el checkpoint 1017 con adaptadores de profundidad recurrente y tablas Engram sirve como base para estudiar tecnicas de razonamiento recursivo, siempre que se respete la licencia MIT y las condiciones del modelo original.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de inferencia y de calidad de cuantizacion, pero no resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros). No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de calidad de la cuantizacion frente a las referencias:
 
-| Metrica | Valor medido |
+| Metrica (checkpoint 1214 frente a MXFP4 original) | Valor |
 |---|---|
-| Decodificacion, un flujo, perfil `fast` (texto estructurado) | 126 tokens/s |
-| Decodificacion, un flujo, perfil `fast` (prosa) | 62 tokens/s |
-| Decodificacion, un flujo, perfil `fast` (codigo) | 97 tokens/s |
-| Decodificacion, un flujo, perfil `fast` (JSON) | 105 tokens/s |
-| Decodificacion, cuatro flujos (estructurado / prosa / codigo / JSON) | 136 / 101 / 131 / 157 tokens/s |
-| Prefill 8K-32K | ~2.300 tokens/s |
-| Calidad frente a referencia CPU con expertos MXFP4 (5 textos de 1024 tokens) | KL 0,007-0,041; top-1 90-98 %; perplejidad dentro del 0,5 % |
-| Fidelidad de DSpark en modo greedy | Salida identica a la decodificacion sin borradores |
+| Divergencia KL | 0,0154 |
+| Coincidencia top-1 | 94,8% |
+| Variacion de perplejidad | -0,3% |
+
+| Metrica (checkpoint 1017 frente a referencia en CPU) | Valor |
+|---|---|
+| Divergencia KL | 0,007-0,041 |
+| Coincidencia top-1 | 90-98% |
+| Variacion de perplejidad | dentro de 0,5% |
+
+| Rendimiento medido (2x DGX Spark, TP2, perfil `fast`, DSpark + CUDA graphs) | 1 stream | 4 streams (agregado) |
+|---|---|---|
+| Salida estructurada | 126 tok/s | 136 tok/s |
+| Prosa | 62 tok/s | 101 tok/s |
+| Codigo | 97 tok/s | 131 tok/s |
+| JSON | 105 tok/s | 157 tok/s |
+| Prefill (8K-32K) | ~2.300 tok/s (exacto) | - |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el checkpoint completo ocupa 436,4 GB en disco; se reparte entre dos nodos de 128 GB cada uno, por lo que cada maquina debe alojar aproximadamente la mitad de los pesos y los buffers de inferencia.
-- GPU recomendadas: dos NVIDIA DGX Spark (GB10, 128 GB de memoria unificada cada una), conectadas por su enlace de 200 GbE. No existe variante para una sola Spark.
-- GPU de consumo: no cabe en ninguna GPU de consumo individual (RTX 4090, 5090, etc.) por el tamano del checkpoint y el requisito de dos nodos.
-- Opciones de despliegue: exclusivamente el motor Slipstream (`python server/slipstream.py serve deepseek-v4.1-flash --profile balanced`). No es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `weights.vbin` es propietario.
-- Latencia y throughput: segun las mediciones del autor, 62-126 tokens/s en un flujo y 101-157 tokens/s con cuatro flujos en el perfil `fast`; prefill de aproximadamente 2.300 tokens/s en el rango 8K-32K.
-- Almacenamiento: al menos 436,4 GB distribuidos entre los dos nodos, con descarga selectiva por rango (`*_r0/*` en el primero, `*_r1/*` en el segundo).
+- Memoria: disenado para 2x NVIDIA DGX Spark (GB10, sm_121a), con 128 GB de memoria unificada por nodo; se requiere colocacion TP2. No se indica la VRAM estimada en GPU discretas porque el empaquetado EXL3/MXFP8 es especifico de esta plataforma.
+- GPU recomendadas: exclusivamente NVIDIA DGX Spark (GB10, sm_121a). El repositorio pesa 870,8 GB, por lo que la descarga y el almacenamiento deben dimensionarse en consecuencia (repartido entre los dos nodos segun el manual de descarga).
+- GPU de consumo: no aplica. El motor Slipstream (CUDA/C++) y el formato `weights.vbin` no estan pensados para RTX 4090 u otras GPU de consumo; no se menciona soporte en esas plataformas.
+- Despliegue: Slipstream CLI (`server/slipstream.py pull` y `serve`), con perfiles `balanced` y `fast`; router multi-modelo con endpoints OpenAI y Anthropic en el puerto 8080. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ni exportacion a GGUF o safetensors.
+- Latencia y rendimiento: prefill de ~2.300 tok/s entre 8K y 32K de contexto y decodificacion entre 62 y 126 tok/s (un stream) segun el tipo de salida, con 101-157 tok/s agregados en cuatro streams.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base DeepSeek-V4.1-Flash-1017 en la informacion proporcionada, por lo que la comparacion se limita a aspectos de formato y despliegue.
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-Slipstream (este) | no disponible | 524.288 | Slipstream `vbin` | MIT | Solo Slipstream, dos DGX Spark |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (base) | no disponible | no disponible | no disponible | no disponible | Estandar (safetensors presumiblemente) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-Slipstream (este) | no disponible | 524.288 tokens | EXL3 + MXFP8, `weights.vbin` | MIT | 2x DGX Spark, Slipstream |
+| deepseek-ai/DeepSeek-V4.1-Flash | no disponible | no disponible | no disponible | MIT | no disponible |
+| Otros modelos MoE comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se han identificado en la informacion disponible otros modelos comparables de la misma categoria con datos verificables.
+La unica comparacion directa documentada es con el modelo base deepseek-ai/DeepSeek-V4.1-Flash, del que este paquete es un derivado reempaquetado: la model card compara la cuantizacion EXL3 frente a los expertos MXFP4 del base y reporta las cifras de KL y top-1 ya citadas. No se dispone de datos sobre modelos equivalentes de otros autores para construir una comparativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- Formato propietario: los pesos solo cargan en Slipstream. No son safetensors ni GGUF y no funcionan en vLLM, llama.cpp, Ollama, TGI ni en el ecosistema Transformers estandar.
-- Motor no publicado: el codigo de Slipstream aun no esta disponible ("engine code release coming soon"), lo que impide auditar el motor, reproducir las mediciones o desplegar el modelo de forma independiente.
-- Hardware obligatorio: requiere exactamente dos DGX Spark con enlace de 200 GbE; no hay variante para una sola maquina ni para GPUs convencionales.
-- Cuantizacion con perdida: los expertos usan 3,04 bits por peso de media (K2/K3/K4), con una desviacion medida de KL 0,007-0,041 y top-1 del 90-98 % frente a una referencia MXFP4; no es una reproduccion exacta del modelo original.
-- Sin datos de benchmarks academicos: no hay resultados de MMLU, HumanEval, GSM8K ni similares, ni comparaciones con otros modelos, lo que dificulta evaluar su calidad frente a alternativas.
-- Idiomas no declarados: la model card no especifica la cobertura linguistica; se desconoce el rendimiento en castellano.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; al ser una redistribucion del modelo base, hereda los sesgos y limitaciones de este, que no se documentan.
-- Madurez: cero descargas y cero interacciones en Hugging Face, publicacion muy reciente (31 de octubre de 2026) y un unico autor; no hay evidencia de uso en produccion.
-- Licencia MIT: permite uso comercial, pero conviene revisar `LICENSE` y `NOTICE` del repositorio por si el modelo base impone condiciones adicionales no reflejadas en la model card.
+- Hardware muy especifico: exige 2x NVIDIA DGX Spark (GB10, sm_121a) y el motor Slipstream. No es un paquete portable a otras GPU ni a otros motores sin conversion previa, y no se ofrece tal conversion.
+- Formato no estandar: los pesos no son safetensors ni GGUF, sino `weights.vbin` con `index.json`. Las herramientas habituales (Transformers, llama.cpp, vLLM) no podran cargarlos directamente.
+- Tamano de descarga: 870,8 GB de repositorio, con descarga por rangos (`--include`) separada para cada nodo; errores en el reparto entre rank 0 y rank 1 pueden dejar incompleta la colocacion.
+- Ausencia de benchmarks publicados: no hay datos de MMLU, HumanEval o GSM8K en la informacion disponible; las unicas metricas son de calidad de cuantizacion y rendimiento de inferencia.
+- Riesgo de alucinacion y sesgos: no documentados en la model card; como en cualquier modelo de lenguaje de gran tamano, debe validarse la salida en entornos de produccion y no se garantiza la ausencia de sesgos.
+- Idiomas soportados: no especificados. No hay confirmacion de rendimiento en castellano ni en otros idiomas distintos del ingles.
+- Calidad del checkpoint 1017: la coincidencia top-1 llega a bajar hasta el 90% y la KL sube hasta 0,041 en el peor caso, frente al 94,8% top-1 y KL 0,0154 del 1214. Para produccion conviene preferir el 1214 salvo que se necesiten los adaptadores de profundidad recurrente, que solo existen en el 1017.
+- Adaptadores opcionales: los adaptadores de profundidad recurrente (`R5-A`, `v41`) y los vectores de steering son extras que modifican el comportamiento; deben validarse antes de usarlos en produccion.
+- Licencia: MIT segun la model card, heredada del modelo base. Debe verificarse la `LICENSE` y `NOTICE` del propio modelo DeepSeek-V4.1-Flash por si existen condiciones adicionales del autor original.
+- La model card no documenta politicas de seguridad, filtros de contenido ni evaluaciones de riesgo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Interactify/DeepSeek-V4.1-Flash-Slipstream
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Motor Slipstream: https://github.com/Interactify/slipstream
+- Hugging Face: https://huggingface.co/Interactify/DeepSeek-V4.1-Flash-Slipstream
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Repositorio del motor Slipstream: https://github.com/Interactify/slipstream
+- Ficha del autor: https://huggingface.co/Interactify

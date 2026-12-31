@@ -41,5 +41,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "The complete Zen API catalog - Hanzo AI",
+      "url": "https://hanzo.ai/zen/models",
+      "snippet": "... Zen model response = client.chat ... Zen5 Pro284B (37B active)1MZen Flash MoE$0 / $0. Zen Flash IQ2_XXS-imatrix weights (81 GB GGUF on zenlm/zen-5-pro-gguf)."
+    },
+    {
+      "title": "Zen Model Catalog",
+      "url": "https://zenlm.io/models/",
+      "snippet": "vor 6 Tagen ... Also Doc-Onlyzen5-coder-gguf, zen5-mini-gguf, zen5-pro-gguf. LicenseApache 2.0. Zen 5 35B-A3B listing currently contains weights staging ..."
+    }
+  ]
 }

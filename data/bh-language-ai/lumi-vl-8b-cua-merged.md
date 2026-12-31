@@ -1,117 +1,103 @@
 # BH-Language-AI/lumi-vl-8b-cua-merged
 
 ## Resumen
+LUMI-VL-8B-CUA (Stage-2, full merged) es un modelo de vision-lenguaje afinado por BH-Language-AI sobre Qwen/Qwen3.5-9B para tareas de GUI grounding y agentes de uso de ordenador (computer-use agents). Dado una captura de pantalla y una instrucción en lenguaje natural, devuelve un punto de pulsación normalizado en el rango 0-1000 en formato JSON estricto (`{"tool":"tap","args":{"x":...,"y":...}}`), lo que permite construir pipelines de automatización de interfaces sin motores de reglas.
 
-LUMI-VL-8B-CUA es un modelo vision-language especializado en GUI grounding y agentes de uso de ordenador (computer-use agents, CUA). Lo desarrolla BH-Language-AI partiendo de Qwen/Qwen3.5-9B, un transformer multimodal de 9.409.813.744 parametros (9,41 B), 32 capas, dimension oculta 4096 y una ventana de contexto de 262.000 tokens. El modelo recibe una captura de pantalla y una instruccion en lenguaje natural, y devuelve un punto de pulsacion normalizado en formato JSON (`{"tool":"tap","args":{"x":512,"y":733}}`), con coordenadas escaladas a un rango 0-1000.
+La base Qwen3.5-9B tiene 9,41 B de parámetros, 32 capas, dimensión oculta 4096 y una ventana de contexto de 262k tokens, y es multimodal (visión y texto). El ajuste se realizó en dos etapas mediante LoRA de rango 64 que después se fusionó en los pesos, de modo que el repositorio contiene un único modelo en bf16 (unos 18,8 GB) que no requiere PEFT para inferirse.
 
-El problema que resuelve es concreto: convertir instrucciones de alto nivel en acciones de raton sobre interfaces graficas reales, algo critico para automatizacion de escritorio, testing de UI y agentes autonomos. La innovacion practica es el ajuste fino con LoRA sobre el modelo base para producir una salida estructurada y parseable, ademas de la fusion completa del adaptador en los pesos (no requiere PEFT en inferencia).
-
-Es relevante ahora porque el repo incluye mediciones reproducibles y por-item sobre ScreenSpot-Pro (1.581 items), con un resultado de 64,71 % a resolucion nativa y 64,25 % en el subconjunto de 400 items a 4 MP, y porque documenta explicitamente las limitaciones (aplicaciones CAD, resolucion de entrada, tokens de relleno tras la respuesta). La licencia es "other", lo que exige revisar los terminos antes de uso comercial.
+La relevancia actual radica en que los agentes de ordenador dependen críticamente de la precisión de localización de elementos en interfaces densas. Este modelo sube la precisión en el subconjunto de 400 muestras de ScreenSpot-Pro del 2,5 % de la base sin adaptador al 51,25 % con el adaptador Stage-2 a 2 MP, y en la evaluación completa de 1.581 ítems a resolución nativa reporta un 64,71 % (1.023/1.581).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision + texto), base Qwen3.5-9B, 32 capas, hidden 4096 |
-| Parametros totales | 9.409.813.744 (9,41 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.000 tokens |
-| Tipos de cuantizacion | bf16 (pesos publicados); el entrenamiento uso 4-bit NF4 con doble cuantizacion y computo bf16; el servidor desplegado usa base en 8-bit |
-| Idiomas soportados | No disponible (la model card no especifica idiomas; el prompt de sistema de entrenamiento esta en serbocroata) |
+| Arquitectura | Transformer multimodal (visión-lenguaje) basado en Qwen3.5-9B, con adaptador LoRA fusionado |
+| Parametros totales | 9,41 B (base); 116,4 M entrenables en el LoRA (1,22 %) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.000 tokens (262k) |
+| Tipos de cuantizacion | bf16 (pesos publicados); entrenamiento en 4-bit NF4 con doble cuantización y cómputo en bf16 |
+| Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | safetensors (transformers) |
-| Tamano del repo | 18,8 GB |
-| Parametros entrenables (LoRA) | 116,4 M (1,22 % del total) |
-| Resolucion de entrada recomendada | max_pixels = 2.097.152 (2 MP) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3.5-9B, un transformer multimodal de 32 capas y 4096 de dimensión oculta con 262k tokens de contexto, y le aplica un adaptador LoRA de rango 64, alpha 128 y dropout 0,05 sobre 7 módulos de proyección. El entrenamiento se hizo en dos etapas sobre 102.974 muestras de GUI grounding (mezclas de Jedi, UI-Vision y GTA1), con el objetivo de respuesta fijado a un JSON de punto de pulsación y coordenadas normalizadas a 0-1000.
 
-El modelo es un transformer multimodal derivado de Qwen3.5-9B, con 32 capas, dimension oculta 4096 y contexto de 262.000 tokens. Sobre esa base se aplico un ajuste LoRA en dos etapas: Stage-1 con 6.437 pasos a un maximo de 1.048.576 pixeles y Stage-2 con 1.200 pasos a 2.097.152 pixeles. La configuracion LoRA es r=64, alpha=128, dropout=0.05 y 7 modulos de proyeccion. El entrenamiento uso cuantizacion 4-bit NF4 con doble cuantizacion y computo en bf16, optimizador AdamW con schedule coseno (lr 1e-4 -> 1e-5 en Stage-1, lr 5e-5 en Stage-2), batch efectivo de 16 (8 de acumulacion x 2 GPU) y hardware de 2x NVIDIA L40S. La longitud de secuencia se limito a 2048 en Stage-1 y 3400 en Stage-2.
+La etapa 1 usó 6.437 pasos, 1.048.576 píxeles máximos y un tope de secuencia de 2.048 tokens; la etapa 2 usó 1.200 pasos, 2.097.152 píxeles máximos y un tope de secuencia de 3.400 tokens. En ambas se empleó AdamW con scheduler coseno (lr 1e-4 → 1e-5 en la etapa 1 y 5e-5 en la etapa 2), batch efectivo de 16 (8 acumulaciones × 2 GPU) y hardware de 2× NVIDIA L40S.
 
-Los datos de entrenamiento son 102.974 muestras de GUI grounding (mezclas Jedi, UI-Vision y GTA1), con el objetivo de respuesta fijado al JSON del punto de pulsacion. El adaptador se fusiono en los pesos en bf16, de modo que el repo contiene un unico modelo de aproximadamente 18 GB sin necesidad de PEFT. La salida esta normalizada a 0-1000 en ambos ejes (x/1000*W, y/1000*H).
+La innovación práctica es la resolución de entrada: aumentar de 1 MP a 2 MP aporta unos 11 puntos de precisión en ScreenSpot-Pro, porque las interfaces densas requieren ver texto e iconos pequeños. El adaptador final se fusionó en los pesos en bf16, eliminando la dependencia de PEFT en inferencia.
 
 ## Capacidades
-
-- GUI grounding: dado un screenshot y una instruccion, devuelve un punto de pulsacion en JSON normalizado 0-1000.
-- Computer-use agents: disenado para generar acciones de tipo `tap` sobre interfaces de escritorio, navegador y moviles.
-- Vision-language: procesa imagenes de alta resolucion (hasta 2 MP recomendados; se evaluo tambien a 4 MP).
-- Salida estructurada: produce JSON parseable con el esquema `{"tool":"tap","args":{"x":...,"y":...}}`.
-- Tool calling: la salida sigue un esquema de herramienta (`tool` + `args`), integrable en pipelines de agentes.
-- Razonamiento multi-paso: la model card describe un bucle verificado (`text -> model -> zoom -> SoM`, 2 intentos con verificacion) que mejora la precision en objetivos textuales.
-- Capacidades multilingues: no disponible (no se especifican idiomas soportados).
-- Modo thinking: no disponible (no se documenta).
+- Generación de texto y razonamiento multimodal sobre capturas de pantalla e instrucciones textuales.
+- GUI grounding: devuelve un punto de pulsación normalizado (0-1000) en JSON con el esquema `{"tool":"tap","args":{"x":...,"y":...}}`.
+- Soporte de tool calling implícito: la salida es un objeto JSON de herramienta, consumible por agentes de computer-use.
+- Agentes multiturno y multi-paso: encaja en bucles de acción verificada (texto → modelo → zoom → SoM) con reintentos.
+- Capacidad de procesamiento de imágenes a alta resolución, configurable mediante `image_processor.max_pixels` (recomendado 2.097.152 píxeles).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
-
-- Automatizacion de escritorio: el modelo traduce instrucciones como "pulsa el boton de guardar" en coordenadas de pantalla, permitiendo RPA sobre aplicaciones nativas sin selectores DOM.
-- Testing de UI automatizado: en pipelines de CI/CD, el modelo puede localizar elementos en capturas de pantalla para validar que los controles existen y son clicables en cada build.
-- Agentes de navegador: con capturas de paginas web, el modelo identifica enlaces, campos y botones para completar flujos de formularios o navegacion multi-paso.
-- Atencion al cliente asistida: un agente puede guiar al usuario mostrando donde pulsar, usando el modelo para localizar el elemento en la captura del cliente.
-- Accesibilidad: conversion de instrucciones verbales en acciones de raton para usuarios con movilidad reducida, con el bucle de verificacion para reducir errores.
-- Automatizacion de aplicaciones ofimaticas: la model card reporta 70 % en Excel y 95 % en eviews, adecuado para tareas repetitivas en hojas de calculo y herramientas de analisis.
-- Grounding en moviles y Android: util para testing de apps Android (49 % en android_studio) y automatizacion de flujos en dispositivos.
+- Automatización de escritorios y navegadores: el modelo recibe una captura y una instrucción tipo "pulsa el botón de exportar" y devuelve las coordenadas normalizadas, que el orquestador traduce a clics reales. En evaluación propia de 20 muestras de escritorio y navegador real reportan un 85-92 % de precisión cuando el objetivo tiene texto de UI visible.
+- Agentes de computer-use con verificación: encadenar el modelo en un bucle "texto → modelo → zoom → SoM" con dos intentos verificados; el autor reporta objetivos textuales prácticamente deterministas (5/5 en el primer intento) y objetivos visuales en torno al 99 % antes de recurrir a intervención humana.
+- Testing de aplicaciones GUI: generar clics automáticos sobre flujos de regresión (formularios, menús, diálogos) sin escribir selectores por aplicación, aprovechando la ventana de 262k tokens para mantener el histórico de la sesión.
+- Soporte remoto asistido: sugerir al usuario dónde pulsar en una captura compartida, devolviendo coordenadas que la aplicación superpone como indicador visual.
+- Automatización de tareas ofimáticas repetitivas (hojas de cálculo, editores): el autor reporta un 70 % en Excel y un 95 % en EViews con el adaptador a 2 MP, suficiente para asistentes con confirmación humana.
+- Integración en pipelines de agentes en Python: al ser un modelo transformers con salida JSON determinista (corte en `}}`), se puede envolver en una función de localización de elementos dentro de un framework de agentes propio.
 
 ## Benchmarks y rendimiento
 
-| Benchmark / ajuste | Precision |
-|---|---|
-| ScreenSpot-Pro, 400 muestras, 4 MP (medicion independiente, 7.12.2026) | 64,25 % (257/400) |
-| ScreenSpot-Pro, 400 muestras, 4 MP (card-reported) | 64,5 % (258/400) |
-| ScreenSpot-Pro completo, 1.581 items, resolucion nativa (medicion independiente) | 64,71 % (1.023/1.581) |
-| ScreenSpot-Pro texto, 1.581 items | 76,05 % (743/977) |
-| ScreenSpot-Pro icono, 1.581 items | 46,36 % (280/604) |
-| Base Qwen3.5-9B sin adaptador, 1 MP | 2,5 % (mayoria salidas no parseables) |
-| Stage-1 adapter, 1 MP | 39,0 % |
-| Stage-1 adapter, 2 MP | 45,8 % (n=120) |
-| Stage-2 adapter, 1 MP | 40,5 % |
-| Stage-2 adapter, 2 MP | 51,25 % |
-| Servidor desplegado (base 8-bit + adaptador), 2 MP, 120 muestras | 51,7 % (base 7,5 %, 0 salidas no parseables frente a 87/120) |
-| Escritorio real / navegador, objetivos con texto UI corto, 20 muestras | 85-92 % |
-| Objetivos textuales con bucle verificado (UIA/OCR + verificacion) | 5/5 al primer intento |
+ScreenSpot-Pro, subconjunto retenido de 400 muestras (resultados reportados en la model card):
 
-Por aplicacion a 2 MP: eviews 95 %, excel 70 %, android_studio 49 %, blender 47 %, macos_common 46 %, davinci 46 %, windows_common 45 %, linux_common 45 %, autocad 38 %.
+| Configuración | Precisión |
+|---|---|
+| Qwen3.5-9B base sin adaptador, 1 MP | 2,5 % (mayoría de salidas no parseables) |
+| Adaptador Stage-1, 1 MP | 39,0 % |
+| Adaptador Stage-1, 2 MP (n=120) | 45,8 % |
+| Adaptador Stage-2, 1 MP | 40,5 % |
+| Adaptador Stage-2, 2 MP | 51,25 % |
+| Servidor desplegado (base 8-bit + adaptador, 2 MP, n=120) | 51,7 % (0 salidas no parseables frente a 87/120 de la base) |
+
+Precisión por aplicación a 2 MP: eviews 95 %, excel 70 %, android_studio 49 %, blender 47 %, macos_common 46 %, davinci 46 %, windows_common 45 %, linux_common 45 %, autocad 38 %.
+
+Medición independiente posterior (7 de diciembre de 2026), ScreenSpot-Pro completo de 1.581 ítems a resolución nativa con regla de punto dentro del bbox sin tolerancia: 64,71 % (1.023/1.581); text 76,05 % (743/977); icon 46,36 % (280/604). En los mismos 400 ítems a 4 MP: 64,25 % (257/400).
+
+Evaluación en escritorios reales (22 de noviembre de 2026): 64,5 % en ScreenSpot-Pro (400 muestras, 4 MP), 85-92 % en 20 capturas reales de escritorio/navegador con objetivos de texto de UI cortos, y 5/5 en primer intento para objetivos textuales con bucle de verificación UIA/OCR.
 
 ## Requisitos de hardware
-
-- VRAM estimada en bf16: aproximadamente 18,8 GB para los pesos, mas memoria para activaciones y procesamiento de imagen a 2 MP; se recomienda 24 GB o mas.
-- VRAM en 8-bit: alrededor de 10-11 GB para los pesos, viable en GPU de 16 GB con margen limitado.
-- VRAM en 4-bit NF4: alrededor de 6-7 GB para los pesos, viable en GPU consumer de 8-12 GB.
-- GPU recomendadas: NVIDIA L40S (usada en entrenamiento), A100, H100 para produccion; RTX 4090 (24 GB) para bf16; RTX 3090/4080 para 8-bit.
-- Cabe en GPU consumer: si, en RTX 4090 en bf16 y en GPUs de 8-12 GB con cuantizacion 4-bit.
-- Opciones de despliegue: transformers (AutoModelForImageTextToText), vLLM y TGI para servidores con soporte de modelos multimodales; llama.cpp/Ollama solo si existe soporte GGUF para la arquitectura qwen3_5 (no confirmado en la informacion disponible).
+- Inferencia en bf16: los pesos fusionados ocupan unos 18,8 GB, por lo que se recomienda una GPU de 24 GB o más (RTX 4090, L40S, A100/H100).
+- Con cuantización 4-bit/8-bit (no publicada como fichero en el repo) cabría en GPUs de 16-24 GB, aunque la model card no reporta ficheros cuantizados de este modelo.
+- La card menciona un despliegue en servidor con base en 8-bit más el adaptador a 2 MP, pero no detalla la VRAM resultante.
+- No cabe en GPUs consumer de gama media (12 GB o menos) en bf16, especialmente con `max_pixels = 2097152`, que añade memoria de activaciones de visión.
+- El autor recomienda `max_pixels = 2097152` (2 MP); bajar a 1 MP cuesta unos 11 puntos de precisión en ScreenSpot-Pro.
+- Opciones de despliegue: transformers (`AutoModelForImageTextToText`, `AutoProcessor`); no hay información sobre soporte en vLLM, llama.cpp, Ollama o TGI en la información disponible.
 - Latencia y throughput: no disponibles.
-- Nota de servicio: detener la generacion en `}}` o truncar tras el objeto JSON balanceado, porque el modelo puede emitir tokens de relleno repetidos (decodificados como `!`) tras la respuesta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ScreenSpot-Pro | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LUMI-VL-8B-CUA | 9,41 B | 262k | 64,71 % (nativo, 1.581 items) | other | Hugging Face |
-| GAMA-Cascade (cascada de 3 modelos: 27B + Indeed-UI-32B + KV-Ground-8B) | no disponible | no disponible | 85,71 % (1.355/1.581) | no disponible | Hugging Face (BH-Language-AI/gama-cascade-sspro) |
-| Qwen3.5-9B base | 9,41 B | 262k | 2,5 % (1 MP, sin adaptador) | no disponible | Hugging Face (Qwen/Qwen3.5-9B) |
+| Modelo | Parámetros | Contexto | ScreenSpot-Pro (reportado) | Licencia |
+|---|---|---|---|---|
+| LUMI-VL-8B-CUA (este) | 9,41 B | 262k | 64,71 % (1.581 ítems, nativo); 64,5 % (400, 4 MP) | other |
+| GAMA-Cascade (3 modelos: 27B + Indeed-UI-32B + KV-Ground-8B) | n/a (cascada) | n/a | 85,71 % (1.355/1.581) | no disponible |
+| Qwen3.5-9B base | 9,41 B | 262k | 2,5 % (400 muestras, 1 MP) | según la base |
 
-La comparativa con otros modelos de GUI grounding de la misma categoria (por ejemplo, variantes especializadas de 7-9 B) no esta disponible en la informacion proporcionada.
+La cascada GAMA-Cascade no es comparable 1:1 porque combina tres modelos y no es un único modelo; el autor lo indica expresamente en la card.
 
 ## Limitaciones y advertencias
-
-- Debil en aplicaciones CAD y especializadas: autocad 38 %, blender 47 %; la model card senala que faltan datos de dominio en alta resolucion.
-- La resolucion importa: bajar de 2 MP a 1 MP cuesta aproximadamente 11 puntos de precision en ScreenSpot-Pro.
-- Puede emitir tokens de relleno repetidos tras la respuesta JSON; es necesario truncar en `}}`.
-- Riesgo de alucinacion de coordenadas en interfaces densas o con iconos sin texto; el rendimiento en iconos (46,36 %) es muy inferior al de texto (76,05 %).
-- Licencia "other": revisar los terminos antes de uso comercial; no se especifican restricciones concretas en la informacion disponible.
-- Idiomas soportados no documentados; el prompt de sistema de entrenamiento esta en serbocroata y la salida es JSON, pero no se garantiza comportamiento multilingue.
-- El modelo es de un solo paso (tap); no se documentan acciones de arrastre, scroll o teclado.
-- Los mirrors en GitCode/AtomGit/CSDN no se actualizan; usar unicamente el repo oficial de Hugging Face (correccion de tokenizer del 2026-12-05).
-- Las cifras de la model card y las mediciones independientes difieren en 1 item en el subconjunto de 400 muestras; tratar los numeros como card-reported salvo verificacion por-item.
+- Bajo rendimiento en aplicaciones CAD y especializadas: AutoCAD en torno al 38 % y Blender en torno al 47 % a 2 MP; el autor lo atribuye a la falta de datos de alta resolución de esos dominios.
+- Dependencia fuerte de la resolución: rendir a 1 MP cuesta unos 11 puntos de precisión en ScreenSpot-Pro.
+- El modelo puede emitir tokens especiales repetidos (decodificados como `!`) tras la respuesta; hay que cortar la generación en `}}` o truncar tras el objeto JSON balanceado.
+- Riesgo de alucinación en salidas no parseables: en la base Qwen3.5-9B sin adaptador, 87 de 120 salidas fueron no parseables; el adaptador elimina este problema en la evaluación reportada, pero conviene validar el JSON en producción.
+- Evaluaciones en escritorios reales se basaron en solo 20 muestras, con tolerancia de 8-18 px en la caja de verdad fundamental; los números de ScreenSpot-Pro usan una regla estricta sin tolerancia.
+- Licencia "other": no se detallan términos en la información disponible; hay que revisar la licencia completa antes de uso comercial.
+- El repositorio está asociado a una línea de evaluación publicada (Zenodo DOI 10.5281/zenodo.24732632, repositorio github.com/gamai-io/cua) con números que el autor indica como verificados o retirados; conviene comprobar la metodología antes de citar.
+- Existen espejos automáticos (GitCode/AtomGit, CSDN) cuyas fichas no se actualizan; la versión oficial y actualizada es el repo de Hugging Face.
+- Idiomas soportados no disponibles; el prompt de sistema usado en entrenamiento está en serbocroata, lo que puede sesgar la calidad en otros idiomas.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-merged
+- Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/lumi-vl-8b-cua-merged
+- Predicciones per-item (nativo): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_native_1581.clean.jsonl
+- Predicciones per-item (4 MP, 400 ítems): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_4mp_400.jsonl
+- Cascada relacionada: https://huggingface.co/BH-Language-AI/gama-cascade-sspro
+- Repositorio de evaluación `cua`: https://github.com/gamai-io/cua
+- DOI benchmark GUI-grounding: https://doi.org/10.5281/zenodo.24732632
+- DOI evidencia firmada de agentes (`gama-mandate` 1.0.58): https://doi.org/10.5281/zenodo.24732646
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Cascada GAMA: https://huggingface.co/BH-Language-AI/gama-cascade-sspro
-- Predicciones por-item (nativo 1.581): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_native_1581.clean.jsonl
-- Predicciones por-item (4 MP, 400): https://huggingface.co/BH-Language-AI/gama-cascade-sspro/blob/main/predictions/8b_4mp_400.jsonl
-- Repositorio del benchmark cua: https://github.com/gamai-io/cua
-- DOI benchmark cua: https://doi.org/10.5281/zenodo.24732632
-- DOI evidencia de acciones firmadas (gama-mandate): https://doi.org/10.5281/zenodo.24732646
-- Dataset ScreenSpot-Pro: https://huggingface.co/datasets/likaixin/ScreenSpot-Pro

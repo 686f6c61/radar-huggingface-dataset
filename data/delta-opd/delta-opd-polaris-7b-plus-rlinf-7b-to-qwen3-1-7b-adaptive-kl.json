@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "Delta-OPD/Delta-OPD-polaris-7b-plus-rlinf-7b-to-qwen3-1.7b-adaptive-kl",
+  "slug": "delta-opd-delta-opd-polaris-7b-plus-rlinf-7b-to-qwen3-1-7b-adaptive-kl",
+  "author": "Delta-OPD",
+  "url": "https://huggingface.co/Delta-OPD/Delta-OPD-polaris-7b-plus-rlinf-7b-to-qwen3-1.7b-adaptive-kl",
+  "created_at": "2026-12-30T13:56:58.000Z",
+  "updated_at": "2026-12-30T15:04:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "delta-opd",
+    "on-policy-distillation",
+    "adaptive-kl",
+    "math-reasoning",
+    "conversational",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:finetune:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2031739904,
+  "parameters_human": "2.03B",
+  "storage_bytes": 4074938294,
+  "storage_human": "4.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Delta Air Lines - Airline Tickets and Airfare to Worldwide ...",
+      "url": "https://www.delta.com/",
+      "snippet": "Feb 6, 2010 · Delta Air Lines. Book a trip. Check in, change seats, track your bag, check flight status, and more."
+    },
+    {
+      "title": "Delta Air Lines | Flights & Plane Tickets + Hotels & Rental Cars",
+      "url": "https://www.delta.com/flightsearch/book-a-flight",
+      "snippet": "Search for a Delta flight round-trip, multi-city or more. You choose from over 300 destinations worldwide to find a flight that fits your …"
+    },
+    {
+      "title": "Delta — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Delta",
+      "snippet": "La lettre majuscule Δ est souvent utilisée en sciences et mathématiques pour nommer une différence entre deux grandeurs, delta …"
+    },
+    {
+      "title": "Delta Air Lines | Vols et billets d’avion + Hôtels et voitures",
+      "url": "https://fr.delta.com/",
+      "snippet": "Delta Air Lines, l’une des plus importantes compagnies aériennes offrant des vols nationaux et internationaux, propose des billets …"
+    },
+    {
+      "title": "Shopping : Search Flight - fr.delta.com",
+      "url": "https://fr.delta.com/flight-search/search",
+      "snippet": "Recherche d’un vol Delta aller-retour, multi-destinations ou plus. Vous pouvez choisir parmi plus de 300 destinations dans le monde …"
+    }
+  ]
+}

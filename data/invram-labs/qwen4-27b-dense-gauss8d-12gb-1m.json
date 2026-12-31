@@ -5,7 +5,7 @@
   "author": "InVRAM-Labs",
   "url": "https://huggingface.co/InVRAM-Labs/Qwen4-27B-Dense-Gauss8D-12GB-1M",
   "created_at": "2026-12-20T00:04:18.000Z",
-  "updated_at": "2026-12-28T01:03:48.000Z",
+  "updated_at": "2026-12-30T18:25:52.000Z",
   "license": "invram-binary-license",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

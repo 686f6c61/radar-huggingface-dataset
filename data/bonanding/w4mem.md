@@ -1,53 +1,50 @@
 # BonanDing/W4Mem
 
 ## Resumen
+W4Mem es un modelo de mundo (world model) para generación de vídeo de largo alcance, desarrollado por Bonan Ding, Abdelrahman M. Shaker, Mubarak Shah, Salman Khan y Fahad Shahbaz Khan, con afiliaciones a MBZUAI, University of Central Florida y Linköping University. El modelo se construye sobre el Oasis-500M, un Diffusion Transformer (DiT) espaciotemporal de aproximadamente 500 millones de parámetros, al que se le añade un lector de memoria unificado en cada bloque para mantener coherencia temporal en horizontes largos.
 
-W⁴Mem es un modelo de memoria para world models de video de largo horizonte desarrollado por investigadores de la Universidad Mohamed bin Zayed de Inteligencia Artificial (MBZUAI), la Universidad de Florida Central y la Universidad de Linköping. Se trata de una extensión del modelo Oasis-500M, un DiT espaciotemporal de 500 millones de parámetros especializado en generar vídeo a partir de acciones en entornos Minecraft, al que se le añade un lector de memoria unificado en cada bloque del transformer.
+El problema que resuelve es la pérdida de memoria y consistencia en la generación de vídeo de larga duración, especialmente en entornos interactivos como Minecraft, donde el modelo debe recordar observaciones pasadas para generar fotogramas futuros coherentes. Su relevancia radica en que introduce mecanismos explícitos de relevancia, fiabilidad y temporización de la memoria (de ahí el nombre W⁴Mem) dentro de un DiT de difusión, algo poco habitual en modelos de generación de vídeo.
 
-El problema que resuelve es la degradación de la coherencia temporal en la generación de vídeo de largo horizonte: los world models de tipo difusión tienden a olvidar detalles del entorno observado a medida que avanzan los fotogramas. W⁴Mem introduce mecanismos de relevancia, fiabilidad y temporización para recuperar información de hasta 600 fotogramas observados y generar 500 fotogramas adicionales coherentes con ellos.
-
-El checkpoint publicado (`w4mem_minecraft.safetensors`, 3,6 GB) se entrenó sobre el WorldMem Minecraft dataset y se acompaña de latentes de test en un dataset independiente de Hugging Face. Su relevancia actual radica en que demuestra que es posible extender la memoria de un DiT de vídeo sin aumentar el número de parámetros, un enfoque aplicable a otros dominios de simulación.
+El repositorio ocupa 7,3 GB e incluye los pesos en formato safetensors. El modelo está entrenado sobre el WorldMem Minecraft dataset y se distribuye bajo la licencia S-Lab 1.0, que restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT espaciotemporal (Oasis-500M) con lector de memoria unificado en cada bloque |
-| Parametros totales | 500 millones (base Oasis-500M) |
+| Arquitectura | Diffusion Transformer (DiT) espaciotemporal con lector de memoria unificado por bloque |
+| Parametros totales | Aproximadamente 500 millones (base Oasis-500M) |
 | Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | Hasta 600 fotogramas observados como memoria y 500 fotogramas generados |
+| Longitud de contexto | No disponible en términos de tokens; el horizonte evaluado es de 600 fotogramas observados y 500 generados |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de vídeo, no de texto) |
+| Idiomas soportados | No disponible (modelo de generación de vídeo, no de texto) |
 | Licencia | S-Lab License 1.0 (uso no comercial) |
-| Formato de pesos | safetensors (`w4mem_minecraft.safetensors`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+W4Mem se basa en el Oasis-500M, un Diffusion Transformer espaciotemporal que genera vídeo mediante difusión. Sobre esta base, el equipo incorpora un lector de memoria unificado en cada bloque del transformer, de modo que el modelo puede consultar observaciones pasadas durante la generación. El mecanismo aborda tres aspectos: relevancia (qué información pasada es útil), fiabilidad (qué memoria es fiable) y temporización (cuándo debe recuperarse cada recuerdo).
 
-W⁴Mem parte del DiT espaciotemporal Oasis-500M, un transformer de difusión con 500 millones de parámetros que genera fotogramas de Minecraft condicionados por acciones. La innovación principal consiste en incorporar un lector de memoria unificado en todos los bloques del transformer que selecciona, pondera y fusiona información de fotogramas pasados según tres criterios: relevancia, fiabilidad y temporización. Esto permite extender la ventana de memoria efectiva sin incrementar el número de parámetros del modelo.
-
-El entrenamiento se realizó sobre el WorldMem Minecraft dataset. Los detalles concretos sobre número de tokens, composición del dataset, uso de RLHF o DPO y posibles técnicas de decodificación especulativa no están disponibles en la información proporcionada. El checkpoint se publica junto con el modelo base Oasis-500M (`Etched/oasis-500m`) y requiere descargar ambos ficheros para la inferencia.
+El entrenamiento se realiza sobre el WorldMem Minecraft dataset. El repositorio proporciona dos variantes de pesos: `w4mem_minecraft.safetensors`, entrenada con corrupción DMC estructurada más gaussiana, y `w4mem_minecraft_gaussian_dmc.safetensors`, entrenada solo con DMC gaussiana. Ambas se ejecutan con el mismo código. No se especifica en la información disponible el número total de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO, algo esperable en un modelo de difusión.
 
 ## Capacidades
-
-- Generación de vídeo condicionada por acciones en el dominio Minecraft con horizonte largo.
-- Memoria retrospectiva sobre hasta 600 fotogramas observados para mantener coherencia del entorno.
-- Generación de 500 fotogramas nuevos por clip en la evaluación publicada.
-- Modelado de world model: predicción del siguiente estado visual dado un historial y acciones.
-- No dispone de capacidades de texto, código, tool calling ni agentes (es un modelo de vídeo).
-- No se declaran capacidades multilingües ni de visión general fuera del dominio Minecraft.
+- Generación de vídeo condicionada a observaciones previas en entornos interactivos (Minecraft).
+- Mantenimiento de memoria a largo plazo mediante el lector de memoria por bloque.
+- Generación de secuencias de 500 fotogramas a partir de 600 fotogramas observados en la evaluación publicada.
+- Modelo de mundo para simulación de dinámicas visuales coherentes temporalmente.
+- No es un modelo de lenguaje: no soporta tool calling, function calling ni razonamiento textual.
+- Capacidades multilingües: no aplicables.
+- No dispone de modo de razonamiento (thinking) ni de entrada de audio.
 
 ## Casos de uso
-
-- Evaluación de world models en entornos de simulación: usar W⁴Mem como referencia para medir la coherencia temporal de generadores de vídeo en Minecraft a 1.100 fotogramas por clip.
-- Investigación en memoria de largo horizonte para difusión: analizar el efecto del lector de memoria unificado comparándolo con Oasis-500M sin memoria extendida.
-- Generación de datos sintéticos de entornos Minecraft: producir secuencias coherentes de 500 fotogramas para entrenamiento de agentes o modelos de control.
-- Prototipado de simuladores de entorno para RL: integrar el modelo como generador de transiciones visuales en un bucle de agente dentro de Minecraft.
-- Reproducibilidad de benchmarks: ejecutar los scripts de inferencia publicados con los latentes de test para reproducir las métricas MSE, PSNR, LPIPS y FID reportadas.
-- Estudio de mecanismos de atención con memoria externa: reutilizar el lector de memoria en otros dominios de vídeo mediante ajuste fino, sujeto a la licencia no comercial.
+- Simulación de entornos interactivos: el modelo puede generar fotogramas futuros coherentes en Minecraft recordando observaciones pasadas, útil para investigación en agentes y world models.
+- Investigación en generación de vídeo de largo alcance: sirve como banco de pruebas para estudiar mecanismos de memoria en DiT de difusión.
+- Evaluación de coherencia temporal: los clips de test y métricas publicadas permiten comparar arquitecturas de memoria en vídeo.
+- Generación de datos sintéticos para entrenamiento de agentes: los vídeos generados pueden usarse como datos de mundo simulado.
+- Prototipado de memoria en modelos de difusión: el lector de memoria por bloque es reutilizable como componente en otras arquitecturas DiT.
+- Benchmark académico de world models: el modelo y sus métricas (MSE, PSNR, LPIPS, FID) permiten comparaciones reproducibles en el dominio Minecraft.
+- Estudio de robustez ante corrupción de memoria: las dos variantes de pesos (DMC estructurada+gaussiana frente a gaussiana) permiten analizar el efecto de distintos esquemas de corrupción.
 
 ## Benchmarks y rendimiento
-
-Resultados publicados en la model card sobre los primeros 50 clips de test (600 fotogramas observados + 500 generados):
+Resultados publicados en la model card para los primeros 50 clips de test (600 fotogramas observados, 500 generados), con `w4mem_minecraft.safetensors`:
 
 | Metrica | Valor |
 |---|---|
@@ -56,42 +53,33 @@ Resultados publicados en la model card sobre los primeros 50 clips de test (600 
 | LPIPS | 0.296 |
 | FID | 11.67 |
 
-No se han publicado en la información disponible resultados comparativos frente a otros modelos en MMLU, HumanEval, GSM8K u otros benchmarks estándar, al tratarse de un modelo de generación de vídeo.
+No se han publicado en la información disponible resultados comparativos con otros modelos en forma de tabla.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita; el checkpoint ocupa 3,6 GB y el modelo base Oasis-500M debe descargarse aparte (tamaño no indicado).
-- GPU recomendadas: no disponible. Por el tamaño del modelo (500M parámetros), cabe previsiblemente en GPUs de consumo con 16-24 GB, aunque no se documenta.
-- Cabe en GPU de consumo: probablemente en RTX 4090 y similares; no confirmado en la model card.
-- Opciones de despliegue: scripts de inferencia propios (`scripts/infer.sh`) usando `hf download` para obtener los checkpoints. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explícita; con aproximadamente 500 millones de parámetros en safetensors (repositorio de 7,3 GB), se estima que la inferencia en precisión completa requiere del orden de varios GB de VRAM, aunque no se confirma en la documentación.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el tamaño del modelo (500M) sugiere que podría caber en GPU de consumo de gama alta, pero no hay datos oficiales.
+- Opciones de despliegue: el repositorio de código (github.com/TLDBN/W4Mem) incluye un script `scripts/infer.sh`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| W⁴Mem (este) | 500M (base Oasis-500M) | 600 obs + 500 gen | MSE 0.0409, PSNR 21.28, LPIPS 0.296, FID 11.67 | S-Lab 1.0 (no comercial) | Hugging Face, código en GitHub |
-| Oasis-500M | 500M | No disponible | No disponible | No disponible | Hugging Face (`Etched/oasis-500m`) |
-| Otros DiT de vídeo (p. ej. clase Oasis) | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada para hacer una comparativa cuantitativa adicional.
+No se dispone en la información proporcionada de datos comparativos con modelos alternativos de la misma categoría (world models de vídeo o DiT espaciotemporales). El modelo se apoya en Oasis-500M como base, pero no se ofrecen métricas comparadas con otros modelos.
 
 ## Limitaciones y advertencias
-
-- Licencia S-Lab 1.0: restringe el uso a fines no comerciales; revisar `LICENSE.md` antes de cualquier aplicación en producción.
-- Modelo específico del dominio Minecraft: no se ha demostrado generalización a otros entornos de vídeo.
-- No se documentan sesgos ni riesgos de alucinación, pero al ser un generador de vídeo los fotogramas generados pueden divergir del estado real si la memoria falla.
-- Requiere el modelo base Oasis-500M para ejecutarse; el checkpoint W⁴Mem no es autónomo.
-- El pipeline en Hugging Face no está definido, por lo que la carga automática con `transformers` puede no funcionar.
-- Fecha de creación muy reciente (diciembre de 2026) y 0 descargas: ecosistema y soporte comunitario mínimos.
-- No se especifican requisitos de hardware ni guías de cuantización, lo que dificulta el despliegue en GPUs limitadas.
+- Licencia S-Lab 1.0: restringe el uso comercial; cualquier despliegue en producción comercial requiere revisar LICENSE.md.
+- Dominio limitado: entrenado específicamente en Minecraft, por lo que su generalización a otros entornos no está demostrada.
+- Riesgo de degradación de memoria en horizontes superiores a los evaluados (600 observados / 500 generados).
+- No es un modelo de lenguaje: no ofrece capacidades de texto, tool calling ni multilingüismo.
+- No se documentan sesgos ni riesgos de alucinación visual específicos.
+- Los datos de cuantización, contexto en tokens y rendimiento en hardware no están disponibles, lo que dificulta planificar despliegues.
+- El modelo se presenta en un contexto de conferencia (ICLR 2027 según la cita), por lo que parte de la información puede estar sujeta a revisión.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/BonanDing/W4Mem
-- Paper (arXiv): https://arxiv.org/abs/2612.35621
-- Código en GitHub: https://github.com/TLDBN/W4Mem
+- Hugging Face: https://huggingface.co/BonanDing/W4Mem
+- Paper: https://arxiv.org/abs/2612.35621
+- Código: https://github.com/TLDBN/W4Mem
 - Página del proyecto: https://tldbn.github.io/W4Mem-page/
-- Dataset de latentes de test: https://huggingface.co/datasets/BonanDing/W4Mem-minecraft-latents
-- Dataset de entrenamiento WorldMem Minecraft: https://huggingface.co/datasets/zeqixiao/worldmem_minecraft_dataset
-- Modelo base Oasis-500M: https://huggingface.co/Etched/oasis-500m
+- Test latents: https://huggingface.co/datasets/BonanDing/W4Mem-minecraft-latents
+- Dataset de entrenamiento: https://huggingface.co/datasets/zeqixiao/worldmem_minecraft_dataset
+- Vídeos de test y métricas: https://huggingface.co/datasets/BonanDing/W4Mem-minecraft-test-videos
+- Pesos base Oasis-500M: https://huggingface.co/Etched/oasis-500m

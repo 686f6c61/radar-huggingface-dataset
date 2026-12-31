@@ -1,98 +1,96 @@
 # AegonInfer/Qwen4-35B-A3B-aegon
 
 ## Resumen
+Qwen4-35B-A3B-aegon es un archivo empaquetado de formato `.aegon` v1 publicado por AegonInfer, derivado por cuantizacion del modelo base Qwen/Qwen4-35B-A3B. Su proposito es servir de archivo listo para usar ("pre-packed") en Aegon, un motor de inferencia on-device sin SDK para Android que aprovecha la NPU Hexagon de Qualcomm, la GPU Adreno mediante Vulkan y la CPU. Se trata de la variante "Tier L", con cuantizacion FITQ 2.0, orientada a un mayor equilibrio entre huella de memoria y rendimiento frente a su hermana "Tier M".
 
-Qwen4-35B-A3B-aegon es un paquete de pesos cuantizados en formato `.aegon` v1 del modelo Qwen4-35B-A3B de Qwen, preparado por AegonInfer para su motor de inferencia en dispositivo Aegon, orientado a Android sobre Snapdragon 8 Gen 3 (Adreno 750 Vulkan y Hexagon v75 NPU). El modelo base es un MoE disperso de 35.000 millones de parametros totales con 3.000 millones activos por token, formado por 40 capas 256xTop-8 mas un decodificador Engram de 20.000 millones de parametros con mezcla 3:1 de DeltaNet y GQA. El archivo publicado ocupa 23,13 GB y aplica un perfil de cuantizacion mixta `q2_m` con expertos en 2 y 3 bits.
+El modelo subyacente es un decodificador MoE disperso de 40 capas con top-8 sobre 256 expertos, 35.000 millones de parametros totales y 3.000 millones activos por token. Este patron de activacion reducida es lo que hace viable ejecutar un modelo de ese tamano en moviles de gama alta mediante streaming desde almacenamiento flash.
 
-Su relevancia radica en que demuestra la ejecucion de un MoE de 35B en un telefono de 12 GB de RAM mediante streaming de expertos desde almacenamiento, cache fijada de 2,2 GiB y arranque zero-copy por `mmap`. No es un modelo nuevo ni un fine-tuning: es un artefacto de despliegue que conserva la licencia Apache 2.0 del upstream y anade metadatos de perfil de cuantizacion, checksums y benchmarks verificados en un Galaxy S24 Ultra.
+Es relevante ahora porque representa un caso poco comun de distribucion de modelos grandes especificamente empaquetada para aceleradores moviles: incluye benchmarks medidos en un Samsung Galaxy S24 Ultra con 12 GB de RAM y un contexto de 4096 tokens, mostrando 12,8 tok/s de prefill y 15,0 tok/s de decodificacion en NPU Hexagon v75 con un pico de 5,51 GiB de RAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE disperso de 40 capas (256 expertos, Top-8) + decodificador Engram de 20B con mezcla 3:1 DeltaNet + GQA |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (Top-8 de 256 expertos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Perfil `q2_m`: expertos en `Q2_G64` (grupo 64, 2 bits SoA, 2,25 bits/peso) o `Q3_G32` (grupo 32, 3 bits SoA, 3,5 bits/peso) segun error medido; atencion, expertos compartidos, embeddings y `lm_head` en `Q4_G32`; GPTQ con captura de calibracion del BF16 oficial |
+| Arquitectura | Decodificador MoE disperso, 40 capas, 256 expertos, top-8 (herencia del base Qwen4-35B-A3B) |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B por token |
+| Longitud de contexto | 4096 tokens (segun benchmarks publicados en la model card); no disponible el contexto maximo nativo del base |
+| Tipos de cuantizacion | FITQ 2.0, tier "L" (archivo `.aegon` v1); existe variante tier "M" de 17,3 GB en otro repo |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (texto copiado literalmente del upstream) |
-| Formato de pesos | `.aegon` v1 (archivo unico `Qwen4-35B-A3B-q2_m.aegon`, 23.129.326.336 bytes, tensores alineados a 128 bytes, config y tokenizer embebidos, registros de expertos alineados a 4 KiB para I/O directo) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.aegon` v1 (archivo unico de 18.473.394.560 bytes, aproximadamente 18,47 GB / 17,20 GiB); tags indican `safetensors` como formato de origen |
+| Libreria | aegon |
+| Pipeline | text-generation |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Tamano del repositorio | 42,4 GB |
+| SHA-256 del archivo | 6a24b197734d3be68410d99db9236b7323c64d89342bdf2d83a40be6211c1d91 |
 
 ## Arquitectura y entrenamiento
+La arquitectura es la heredada del modelo base Qwen/Qwen4-35B-A3B: un transformer decodificador de tipo Mixture of Experts con 40 capas, 256 expertos y seleccion top-8, lo que da 35B de parametros totales y 3B activos por token. AegonInfer no ha reentrenado el modelo; el archivo se construye empaquetando los safetensors BF16 oficiales del repositorio upstream Qwen/Qwen4-35B-A3B y aplicandoles la cuantizacion FITQ 2.0 en el tier "L".
 
-El modelo subyacente es un transformer de mezcla de expertos con 40 capas y 256 expertos enrutados con Top-8, lo que da 35B de parametros totales y 3B activos por token. Se anade un decodificador Engram de 20B que combina DeltaNet (atencion lineal) y GQA en proporcion 3:1, una hibridacion pensada para reducir el coste de atencion en contextos largos. El modelo es solo texto: no incluye codificador de vision.
-
-El artefacto publicado no reentrena el modelo. AegonInfer parte de los safetensors BF16 oficiales de `Qwen/Qwen4-35B-A3B` y aplica cuantizacion GPTQ con una captura de calibracion del propio BF16. Cada experto enrutado se almacena en `Q2_G64` o `Q3_G32` segun cual reduzca mas el error medido, mientras que atencion, expertos compartidos, embeddings y `lm_head` se mantienen en `Q4_G32`. El resultado se empaqueta en un archivo `.aegon` v1 con alineacion a 128 bytes y registros de expertos alineados a 4 KiB para lectura directa desde disco, lo que permite `mmap` zero-copy al arrancar. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF o DPO del modelo base.
+No se proporcionan detalles sobre el corpus de entrenamiento (numero de tokens, composicion, datos multilingues), sobre fases de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). Tampoco se indica la politica de cuantizacion por capa ni el esquema exacto de bits de FITQ 2.0. Los tags del repositorio apuntan a un enfoque de ejecucion on-device con streaming de pesos desde almacenamiento flash y aceleracion mediada por Hexagon NPU y vulkan.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en modo solo texto (sin vision ni audio).
-- Razonamiento y resolucion de tareas de conteo y busqueda de codigo en textos largos, segun los prompts de benchmark publicados.
-- Decodificacion especulativa integrada mediante n-gramas (`AEGON_SPECULATIVE=1`), sin drafter neuronal companion.
-- Ejecucion en tres backends de Snapdragon 8 Gen 3: Hexagon v75 NPU, Vulkan sobre Adreno GPU e hibrido (prefill en Vulkan, decode en Hexagon).
-- Streaming de expertos desde almacenamiento con cache fijada en RAM, lo que permite cargar un modelo de 23 GB en un telefono de 12 GB.
-- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; la model card no declara idiomas.
+- Generacion de texto autoregresiva con un modelo de 35B parametros totales y 3B activos por token.
+- Ejecucion on-device en Android mediante Aegon (NPU Hexagon, GPU Adreno con Vulkan y CPU).
+- Streaming de pesos desde flash storage, lo que permite operar con menos memoria RAM que el tamano total del archivo.
+- Soporte de contexto de 4096 tokens segun los benchmarks publicados (funcionalidad completa del base, como tool calling o modo de razonamiento, no confirmada en la informacion disponible).
+- Capacidad multilingue: no disponible.
+- Capacidades de vision, audio, agentes, tool calling o function calling: no disponible en la informacion proporcionada.
+- Modo de pensamiento o etiquetas think: no se menciona en la model card.
 
 ## Casos de uso
-
-- Inferencia local en Android de alta gama: ejecutar un MoE de 35B en un Galaxy S24 Ultra con 12 GB de RAM usando Hexagon v75, con un pico de RSS de 1,3 a 1,9 GiB y una cache de expertos fijada de 2,2 GiB. Es adecuado porque el formato `.aegon` y el streaming de expertos evitan cargar los 23 GB completos en memoria.
-- Asistentes offline sin SDK propietario: el motor Aegon no requiere SDKs de proveedor, lo que facilita integrar el modelo en aplicaciones Android que deban funcionar sin conexion y sin dependencias de terceros.
-- Procesado de documentos largos en dispositivo: con prompts de 1.446 tokens el modelo mantiene 5,77 tok/s de decode y una tasa de acierto de cache del 60,2%, suficiente para tareas de extraccion de codigo o busqueda de patrones en textos extensos.
-- Prototipado de pipelines hibridos GPU/NPU: el backend hibrido (prefill en Vulkan, decode en Hexagon) permite evaluar reparto de carga entre Adreno 750 y Hexagon v75 en un mismo dispositivo.
-- Evaluacion de cuantizacion mixta MoE: el perfil `q2_m` sirve como referencia para estudiar el compromiso entre bits por peso (2,25 frente a 3,5) y error de reconstruccion en expertos enrutados con GPTQ.
-- Demostraciones de decodificacion especulativa n-grama: activando `AEGON_SPECULATIVE=1` se puede medir la ganancia de la decodificacion especulativa integrada sin necesidad de un drafter neuronal adicional.
-- Banco de pruebas de movilidad: los datos de prefill (8,80 a 10,01 tok/s) y decode (5,77 a 9,45 tok/s) con `--temp 0` permiten comparar backends y politicas de cache en condiciones reproducibles.
+- Asistentes de texto offline en Android: el modelo se ejecuta integramente en el dispositivo mediante Aegon, sin depender de servidores externos, gracias al motor on-device y a los 15,0 tok/s de decodificacion medidos en NPU Hexagon sobre un Galaxy S24 Ultra.
+- Aplicaciones de privacidad elevada: al enviar los pesos en un archivo `.aegon` y ejecutar en NPU/GPU local, los prompts no salen del terminal; los 5,51 GiB de pico de RAM dejan margen en telefonos de 12 GB para otras tareas.
+- Generacion de codigo asistida en el propio terminal: los 3B activos por token permiten un decodificado aceptable para autocompletado de fragmentos cortos (contexto de 4096 tokens) integrado en un IDE movil o en una herramienta de linea de comandos.
+- Procesamiento por lotes en movilidad sin conexion: transcripciones, resumenes o extraccion de informacion en escenarios sin cobertura de red, ejecutando el modelo en la NPU mientras el terminal esta conectado a alimentacion.
+- Prototipado de aplicaciones Android con LLM: el repositorio incluye el archivo empaquetado y remite a la documentacion del SDK de Aegon, lo que permite integrar el modelo sin necesidad de compilar la libreria de inferencia.
+- Evaluacion comparativa de aceleradores moviles: las mediciones publicadas (NPU 12,8 tok/s prefill / 15,0 tok/s decode frente a Adreno Vulkan 6,4 / 5,8 tok/s) sirven como referencia para decidir la ruta de ejecucion en dispositivos con Hexagon y Adreno.
+- Investigacion sobre cuantizacion FITQ 2.0: el archivo permite reproducir los resultados de memoria y latencia del tier L frente al tier M (17,3 GB) en el mismo dispositivo.
 
 ## Benchmarks y rendimiento
 
-Medidos en Samsung Galaxy S24 Ultra (SM-S928U1), Snapdragon 8 Gen 3 (Adreno 750 Vulkan 1.3 y Hexagon v75 NPU), `--temp 0`, sin SDKs de proveedor, segun `BENCHMARKS.md` §R2 para este archivo exacto:
+Mediciones publicadas en la model card para Samsung Galaxy S24 Ultra, 12 GB de RAM, contexto de 4096 tokens:
 
-| Prompt | Prefill (tok/s) | Decode (tok/s) | Peak RSS | Cache fijada | Acierto de cache |
-|---|---|---|---|---|---|
-| 30 tokens, conteo | 8,80 (8,56-8,82) | 9,45 (9,38-9,62) | 1.775 MiB | 2,2 GiB | 90,2% |
-| 588 tokens, conteo | 10,01 (9,97-10,28) | 6,51 (6,41-6,85) | 1.578 MiB | 2,2 GiB | 68,0% |
-| 1.446 tokens, buscar codigo en texto largo (1 ejecucion) | 9,95 | 5,77 | 1.308 MiB | 2,2 GiB | 60,2% |
+| Motor | Prefill (tok/s) | Decode (tok/s) | Pico de RAM (GiB) |
+|---|---:|---:|---:|
+| Aegon NPU (Hexagon v75) | 12,8 | 15,0 | 5,51 |
+| Aegon GPU (Adreno 750 Vulkan) | 6,4 | 5,8 | 6,79 |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM: el archivo ocupa 23,13 GB en disco; en ejecucion necesita unos 3,8 GiB disponibles para cargar, con un pico de RSS de 1,3 a 1,9 GiB y una cache de expertos fijada de 2,2 GiB. En un telefono con unos 6 GiB de RAM libre funciona, pero rinde peor si la memoria escasea.
-- GPU/NPU recomendadas: Snapdragon 8 Gen 3 con Adreno 750 (Vulkan 1.3) y Hexagon v75 NPU; el dispositivo de referencia es el Galaxy S24 Ultra (SM-S928U1). No se documenta soporte para A100, H100 ni RTX 4090.
-- GPU de consumo: no aplica; el artefacto esta pensado para Android con Vulkan y Hexagon, no para CUDA.
-- Despliegue: motor Aegon (`aegon-cli`) con backends `--backend vulkan`, `--backend hexagon` o hibrido; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 8,80 a 10,01 tok/s y decode de 5,77 a 9,45 tok/s en S24 Ultra; respuestas cotidianas cortas decodifican a 6,2-6,7 tok/s.
-- Almacenamiento: se recomienda almacenamiento rapido, ya que los expertos se transmiten desde disco con registros alineados a 4 KiB para I/O directo.
+- Tamano del archivo: 18,47 GB (17,20 GiB), leido por streaming desde almacenamiento flash, por lo que conviene reservar al menos ese espacio libre.
+- RAM pico medida: 5,51 GiB en NPU Hexagon v75 y 6,79 GiB en GPU Adreno 750 con Vulkan, en un dispositivo con 12 GB de RAM.
+- Hardware objetivo: SoC Android con NPU Qualcomm Hexagon (la medicion se realizo en Hexagon v75) o GPU Adreno compatible con Vulkan (Adreno 750 en la medicion).
+- Cabe en moviles de gama alta con 12 GB de RAM; no hay datos sobre GPUs de escritorio ni sobre consumer GPU como RTX 4090, A100 o H100, dado que el formato `.aegon` no esta pensado para esos entornos.
+- Opciones de despliegue: motor Aegon para Android; no se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Throughput medido: 12,8 tok/s de prefill y 15,0 tok/s de decodificacion en NPU Hexagon v75; 6,4 y 5,8 tok/s respectivamente en Adreno 750 con Vulkan. No hay datos de latencia por token en carga concurrente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-aegon (este) | 35B totales / 3B activos | no disponible | 5,77-9,45 tok/s decode en S24 Ultra | Apache 2.0 | Hugging Face, formato `.aegon` |
-| Qwen/Qwen4-35B-A3B (upstream) | 35B totales / 3B activos | no disponible | no disponible en la informacion | Apache 2.0 | Hugging Face, safetensors BF16 |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---:|---|---|---|
+| AegonInfer/Qwen4-35B-A3B-aegon (Tier L, este) | 35B totales / 3B activos | 4096 tokens (en benchmarks) | Apache 2.0 | Repo HF, 18,47 GB, empaquetado `.aegon` | Cuantizacion FITQ 2.0; pico de 5,51 GiB en NPU Hexagon |
+| AegonInfer/Qwen4-35B-A3B-M-aegon (Tier M) | 35B / 3B activos (mismo base) | no disponible | Apache 2.0 | Repo HF, 17,3 GB | Variante mas ligera, orientada a menor huella y decodificacion mas rapida |
+| Qwen/Qwen4-35B-A3B (base) | 35B / 3B activos | no disponible | Apache 2.0 | Sustituido por safetensors BF16 oficiales | Estado sin cuantizar; no optimizado para on-device |
 
-La unica comparacion documentada es con el modelo base upstream: mismo numero de parametros y misma licencia, pero el upstream se distribuye en BF16 safetensors y este artefacto en `.aegon` cuantizado a 2-3 bits para ejecucion en dispositivo.
+No se dispone de comparativas frente a otros modelos de la misma categoria en movilidad (por ejemplo, otras variantes on-device de modelos MoE) en la informacion proporcionada: no disponible.
 
 ## Limitaciones y advertencias
-
-- Modelo solo texto: no hay codificador de vision, por lo que no admite tareas de imagen.
-- El rendimiento depende fuertemente de la RAM disponible: con unos 6 GiB libres el archivo necesita unos 3,8 GiB para cargar y se degrada si falta memoria.
-- Los benchmarks publicados usan prompts repetitivos y faciles para la cache (conteo); las respuestas cotidianas cortas bajan a 6,2-6,7 tok/s, por debajo de los 9,45 tok/s del mejor caso.
-- Solo se ha probado en Hexagon v75 sobre el dispositivo de referencia; no hay datos de otros SoC, GPU o backends.
-- La cuantizacion a 2-3 bits en expertos introduce perdida de precision frente al BF16 upstream; no se publican metricas de calidad (perplejidad, benchmarks academicos) que la cuantifiquen.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser un modelo base sin ajuste especifico, deben asumirse los del upstream.
-- Idiomas soportados no declarados: no se puede garantizar calidad multilingue.
-- Licencia Apache 2.0 permisiva para uso comercial, pero el texto de licencia se copia del upstream y no se anaden restricciones propias; conviene verificar el `LICENSE` incluido.
-- Dependencia de un motor propietario de terceros (Aegon) y de un formato `.aegon` v1 no estandar: la portabilidad fuera de ese runtime es nula.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion externa de la comunidad.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: se trata de un empaquetado nuevo (creado el 2026-12-22, actualizado el 2026-12-30), sin validacion publica de la comunidad.
+- Solo existe una variante tier L documentada; para dispositivos con menos RAM conviene revisar el tier M (17,3 GB), cuya documentacion no detalla todos los datos.
+- El contexto medido en los benchmarks es de 4096 tokens; no se documenta el contexto maximo nativo del modelo base.
+- No hay datos sobre idiomas soportados ni sobre calidad de las salidas en espanol.
+- No hay informacion sobre sesgos, alucinacion, filtros de seguridad o politicas de rechazo del modelo base.
+- La licencia Apache 2.0 permite uso comercial y modificacion; sin embargo, la ejecucion depende del motor Aegon y de su soporte para el formato `.aegon` v1, no de herramientas estandar del ecosistema.
+- Los rendimientos medidos corresponden a un dispositivo concreto (Galaxy S24 Ultra, 12 GB de RAM); otros SoC pueden tener cifras sensiblemente distintas.
+- La cuantizacion FITQ 2.0 puede introducir degradacion de calidad frente al modelo base en BF16; no se han publicado evaluaciones comparativas de calidad para cuantificarla.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/AegonInfer/Qwen4-35B-A3B-aegon
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor Aegon: https://aegoninfer.dev
+- Variante tier M: https://huggingface.co/AegonInfer/Qwen4-35B-A3B-M-aegon
+- Motor Aegon (web): https://aegoninfer.dev
+- Motor Aegon (GitHub): https://github.com/azaeldrm/aegon
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Archivos del repositorio: `LICENSE`, `manifest.json`, `BENCHMARKS.md` (referenciados en la model card)

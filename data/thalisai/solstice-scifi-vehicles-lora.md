@@ -2,91 +2,86 @@
 
 ## Resumen
 
-Solstice Sci-Fi Vehicles LoRA es un adaptador LoRA de rango 8 para el modelo de generacion de imagenes Solstice 62M en su version pixel art, desarrollado por ThalisAI (thalismind). Su proposito es especializar al modelo base en la generacion de sprites de vehiculos de ciencia ficcion en pixel art de 32x32: tanques flotantes, motos a reaccion, taxis voladores, lanzaderas, caminantes, cañoneras, cargueros y camiones, con contorno limpio, ventanas legibles y motores luminosos.
+Solstice Sci-Fi Vehicles LoRA es un adaptador de bajo rango (LoRA) para generación de imágenes de arte pixelado en 32×32 píxeles, desarrollado por ThalisAI (thalismind). Se monta sobre el modelo base Solstice 62M, un modelo de difusión text-to-image de 62 millones de parámetros, y especializa su salida en vehículos de ciencia ficción: tanques flotantes, motos a reacción, taxis voladores, lanzaderas, caminantes bípedos y cuadrúpedos, cañoneras y naves de carga.
 
-El adaptador se activa anteponiendo el disparador `scifi vehicle` al caption. No introduce categorias nuevas (el modelo base ya dibuja vehiculos), sino que mejora la consistencia de estilo y el nivel de detalle. Los prompts sin el disparador permanecen practicamente inalterados, lo que permite mantener el LoRA cargado mientras se generan otros sprites.
+El adaptador resuelve un problema de consistencia estilística: el modelo base ya es capaz de dibujar vehículos, pero el LoRA refuerza contornos limpios, ventanas y cabinas con marcos legibles, motores con brillo y siluetas más definidas. Se activa mediante el prefijo textual `scifi vehicle` y, si no se incluye, deja el comportamiento del modelo base intacto, lo que permite mantenerlo cargado mientras se generan otros sprites.
 
-Publicado el 28 de diciembre de 2026 bajo licencia Apache 2.0, el modelo esta pensado para flujos de trabajo de desarrollo de videojuegos y generacion de assets en pixel art, integrable mediante el script `generate.py` del modelo base o a traves de un nodo LoRA en ComfyUI.
+Es relevante ahora porque el ecosistema Solstice (modelo base, codificadores de texto Prism 60M, Prism 140M y T5Gemma 2B, y nodos de ComfyUI) permite generar sprites de videojuego de forma local con modelos de escala muy reducida. El repositorio, publicado el 28 de diciembre de 2026 y actualizado el 30 de diciembre de 2026, tiene 0 descargas y 0 likes en el momento de la consulta, y su tamaño declarado es de 0.0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image Solstice 62M |
-| Parametros totales | 62M en el modelo base; rango 8 en el adaptador (alpha 16 durante el entrenamiento) |
+| Arquitectura | LoRA (adaptador de bajo rango, rank 8) sobre modelo de difusion text-to-image Solstice 62M |
+| Parametros totales | Modelo base: 62M; rango del adaptador: rank 8 (numero exacto de parametros del LoRA no disponible) |
 | Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de generacion de imagenes) |
-| Tipos de cuantizacion | fp32 y bf16 (pesos del adaptador) |
-| Idiomas soportados | No disponibles |
+| Longitud de contexto | No disponible (modelo text-to-image; la longitud util depende del codificador de texto) |
+| Tipos de cuantizacion | No disponible; pesos publicados en fp32 y bf16 |
+| Idiomas soportados | No disponible (prompts en ingles en los ejemplos de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`scifi-vehicles.safetensors` en fp32 y `scifi-vehicles.bf16.safetensors`) |
+| Formato de pesos | safetensors (`scifi-vehicles.safetensors` en fp32 y `scifi-vehicles.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 8 (reducido desde rango 16) entrenado sobre todas las capas lineales de atencion y MLP, ademas de las capas de pixel, del modelo base Solstice 62M. El entrenamiento se realizo con AdamW a 2e-4 (100 pasos de warmup y luego tasa constante), batch de 16, 5.000 pasos con mirroring activado y una seleccion del checkpoint de 3.000 pasos por inspeccion visual con semillas fijas (el de 5.000 pasos resultaba ligeramente sobreajustado).
+El adaptador es un LoRA de rank 8 en formato safetensors concebido para inyectarse en el modelo base Solstice 62M, release d62-1224 (version 1.0, modelo Regular). Funciona tambien sobre las variantes Turbo, en las que el efecto puede amplificarse y conviene reducir la fuerza del adaptador. Es compatible con tres codificadores de texto: Prism 60M, Prism 140M y T5Gemma 2B, y fue entrenado con los tres. El repositorio incluye tambien una carpeta `v2/` con la version anterior del fichero (fp32 y bf16) para comparacion.
 
-Los datos de entrenamiento consisten en varios cientos de sprites individuales de vehiculos generados con Krea 2 Turbo y el LoRA de pixel art del mismo autor (unas 70 disenos de vehiculos, cada uno en multiples colores, niveles de desgaste, facciones y vistas), releidos a 32x32, revisados visualmente y etiquetados a mano. Un 10 % de los prompts se reservo para validacion, y la mitad de cada lote durante el entrenamiento estaba compuesta por sprites genericos del modelo base 1.0, para que los prompts sin disparador permanezcan cerca del comportamiento original. Sobre sprites genericos fuera del conjunto de entrenamiento y sin disparador, la perdida del LoRA es solo un 0,6 % superior a la del modelo base.
+Los datos de entrenamiento consisten en varios centenares de sprites de un solo vehiculo generados por Krea 2 Turbo con el LoRA de pixel art de ThalisAI a partir de prompts escritos, cubriendo alrededor de 70 disenos de vehiculo en multiples colores, niveles de desgaste, facciones y vistas. Los sprites se leyeron a 32×32, se revisaron visualmente y se etiquetaron a mano. Se descartaron aquellas imagenes que un control de calidad aprendido marco como cortadas por el marco o con el vehiculo tocando ambos bordes. La model card no indica numero de pasos, tasa de aprendizaje ni funcion de perdida. El adaptador se activa con la etiqueta textual `scifi vehicle` antepuesta a la descripcion; sin esa etiqueta, el comportamiento apenas difiere del modelo base.
 
 ## Capacidades
 
-- Generacion de sprites pixel art de 32x32 de vehiculos de ciencia ficcion: tanques flotantes, motos a reaccion, taxis voladores, lanzaderas, caminantes de cuatro patas, cañoneras, cargueros y camiones.
-- Refinamiento del estilo del modelo base: contornos mas limpios, sombreado consistente, detalle de ventanas y motores luminosos.
-- Mejora por fuerza configurable: a 0,75-1,0 aplica el estilo completo; a 0,5 el efecto es sutil (contornos mas definidos y algo mas de detalle).
-- Vistas laterales, frontales y tres cuartos; las vistas cenitales no estaban representadas en el conjunto.
-- Conserva el desgaste en vehiculos desgastados, oxidados o parcheados.
-- Compatibilidad con el LoRA sin disparador: los prompts sin `scifi vehicle` mantienen las salidas del modelo base.
-- Funciona sobre las versiones Regular y Turbo de Solstice 62M (en Turbo el efecto puede ser mas intenso y conviene reducir la fuerza).
-- No se documentan capacidades de generacion de texto, razonamiento, tool calling ni agentes.
+- Generacion text-to-image de sprites pixelados de 32×32 de vehiculos de ciencia ficcion: tanques flotantes, motos a reaccion, taxis voladores, lanzaderas, caminantes, cañoneras, naves de carga y camiones.
+- Mejora de consistencia estilistica: contornos mas nitidos, sombreado coherente, ventanas y cabinas con marcos claros, motores con brillo.
+- Control mediante una unica etiqueta (`scifi vehicle`) con fuerza ajustable de 0.5 a 1.0; a 0.5 el efecto es leve (contornos mas nitidos y algo mas de detalle), de 0.75 a 1.0 se obtiene el aspecto completo.
+- Comportamiento condicional: los prompts sin la etiqueta se generan practicamente como en el modelo base, por lo que el LoRA puede permanecer cargado.
+- Soporte de distintas vistas: lateral, frontal y tres cuartos estaban en el conjunto de entrenamiento; las vistas cenitales no.
+- Preservacion del desgaste: los vehiculos desgastados, oxidados y remendados mantienen esas caracteristicas.
+- No se documenta soporte de tool calling, agents, razonamiento, matematicas ni codigo, dado que es un adaptador de generacion de imagenes.
 
 ## Casos de uso
 
-- Generacion de assets para videojuegos: producir de forma rapida y consistente sprites de vehiculos para un juego de estrategia o arcade con estetica sci-fi, usando el disparador `scifi vehicle` y especificando vista y orientacion en el caption.
-- Creacion de hojas de personajes y vehiculos multicolores: variar colores (plateado, rojo, amarillo, verde) y facciones manteniendo el estilo homogeneo de la coleccion.
-- Prototipado visual rapido: generar referencias de diseno para artistas sin dibujar desde cero, con poses y vistas controladas.
-- Produccion de sprites con desgaste y variantes de faccion: el LoRA conserva el detalle de vehiculos oxidados o parcheados, util para pasar escenarios (vehiculos nuevos frente a abandonados).
-- Generacion en pipelines de ComfyUI: integrar el LoRA mediante el nodo de Pixel Art Nodes para automatizar la produccion de lotes de sprites en un flujo sin codigo.
-- Experimentacion e investigacion: construir conjuntos de datos sinteticos de pixel art para entrenar o evaluar clasificadores y modelos de vision a baja resolucion, o para estudiar.
-- Generacion de recursos para prototipos de juegos moviles: al ser un modelo de 62M parametros, se puede ejecutar en hardware modesto para iterar rapidamente.
+- Generacion de assets para videojuegos pixel art: producir sprites de vehiculos coherentes entre si para un juego de 32×32 usando el prefijo `scifi vehicle` y una descripcion de color, partes, vista y orientacion.
+- Prototipado rapido de direccion artistica: generar hojas de sprites con distintos niveles de desgaste (limpio, oxidado, remendado) para evaluar la paleta y el estilo antes de contratar arte final.
+- Poblado de escenarios para juegos de estrategia o gestion: crear flotas con facciones diferenciadas variando color y detalles en el prompt mientras se mantiene el aspecto de vehiculo de ciencia ficcion.
+- Filtrado por orientacion en pipelines de animacion: como el conjunto cubre vistas lateral, frontal y tres cuartos, se pueden generar sprites orientados hacia la derecha o la izquierda indicando la vista y la direccion en el prompt.
+- Integracion en ComfyUI: carga del LoRA mediante el nodo de LoRA de Pixel Art Nodes, montando un flujo de trabajo de generacion de sprites con el modelo base Solstice 62M y el codificador Prism 60M en configuracion Turbo de 20 pasos.
+- Aumento de conjuntos de datos de pixel art con un modelo local de 62M de parametros apto para entornos sin GPU de gran capacidad, gracias a la opcion Turbo y a los ficheros bf16 del adaptador.
+- Generacion mixta de assets en un mismo proceso: mantener el LoRA cargado y alternar prompts con y sin la etiqueta `scifi vehicle` para producir tanto vehiculos como otros sprites (los no activados se generan casi como el modelo base).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La evaluacion del adaptador se baso en inspeccion visual con hojas de semilla fija (semillas 42 y 43) y en la perdida sin disparador (0,6 % superior a la del modelo base).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo base tiene 62M parametros (unos 0,12 GB en fp32, unos 0,25 GB) y el LoRA ocupa unos pocos MB en fp32 (la mitad en bf16), por lo que la inferencia cabe en practicamente cualquier GPU.
-- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090, etc.) por el tamano reducido del modelo; tambien CPU en si.
-- Cabe en GPU consumer: si, con amplio margen.
-- Opciones de despliegue: el script `generate.py` del modelo base (con `--lora` y `--lora-strength`), nodo LoRA en ComfyUI (Pixel Art Nodes); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son herramientas para modelos de texto).
-- Latencia y throughput: no disponibles; el muestreo de las imagenes de ejemplo uso 30 pasos Heun y guidance 4.0.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. El modelo base tiene 62M de parametros, por lo que la huella de pesos es reducida incluso en fp32; la model card no aporta cifras de memoria.
+- GPU recomendadas: no disponibles en la informacion proporcionada. No se citan modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: no disponible como afirmacion explicita; el tamano del modelo base (62M) y la existencia de una variante Turbo de 20 pasos apuntan a que si, pero no se detalla hardware minimo.
+- Opciones de despliegue: script propio `generate.py` del repositorio de Solstice 62M; nodos de ComfyUI mediante Pixel Art Nodes. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card indica que el modelo Regular con T5Gemma 2B es mas lento que la configuracion por defecto (Turbo 20 pasos con Prism 60M) y que el codificador T5Gemma 2B es una descarga con control de acceso (gated).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos sobre adaptadores LoRA comparables de vehiculos sci-fi para modelos de difusion de 62M. El referente mas directo es el propio modelo base Solstice 62M y el adaptador de pixel art de Krea 2 del mismo autor, pero no se dispone de comparativas cuantitativas publicadas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice 62M (base) | 62M | no disponible | no disponible | no disponible en la informacion | Hugging Face |
-| Solstice Sci-Fi Vehicles LoRA (este) | 62M + LoRA rango 8 | no disponible | no disponible (evaluacion visual) | Apache 2.0 | Hugging Face |
-| Krea 2 Pixel Art LoRAs | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+No disponible. La informacion proporcionada solo enlaza con otros LoRA del mismo autor para el mismo modelo base (listado de todos los LoRA para Solstice 62M) y con el paquete de LoRA de pixel art para Krea 2 Turbo; no se ofrecen datos de rendimiento ni de parametros de alternativas como para construir una comparativa numerica.
 
 ## Limitaciones y advertencias
 
-- El efecto es un refinamiento, no una capacidad nueva: el sujeto, los colores y la pose provienen del caption; el LoRA solo aporta consistencia de estilo y detalle.
-- Los vehiculos muy largos (bombarderos, naves de carga) pueden tocar el borde del encuadre, tal como ocurria en el conjunto de entrenamiento.
-- Las vistas cenitales no estan representadas; conviene indicar vista lateral, frontal o tres cuartos en el prompt.
-- En las versiones Turbo del modelo base el efecto puede ser demasiado intenso y requiere reducir la fuerza del LoRA.
-- El modelo base fue entrenado con datos generados por Krea 2 Turbo y etiquetados a mano, por lo que puede heredar sesgos y errores de ese proceso; no se documentan sesgos especificos.
-- No se documenta riesgo de alucinacion en el sentido de modelos de lenguaje, pero los prompts ambiguos pueden producir sprites que no correspondan a lo solicitado, como en cualquier modelo de difusion.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones propias que habria que verificar por separado.
-- El repositorio tiene un tamano de 0,0 GB en la informacion disponible (los pesos del LoRA son muy pequenos); no se documenta el tamano exacto de los archivos.
+- El efecto es un refinamiento, no un interruptor: la forma, los colores y la pose dependen del prompt. A fuerza 1.0 un diseno puede cambiar de forma (en la hoja de muestra la moto pierde las ruedas y la lanzadera de pasajeros gana alas mas anchas y un rotor superior).
+- Los prompts sin la etiqueta `scifi vehicle` no se refuerzan con el estilo del conjunto; el usuario debe recordar anteponerla.
+- Funciona peor en vehiculos muy largos (bombarderos, naves de carga), que pueden tocar el borde del marco, tal como ocurria en el conjunto de entrenamiento.
+- Las vistas cenitales no estaban en el conjunto y no se garantiza su calidad.
+- El repositorio indica tamano de 0.0 GB y lleva 0 descargas y 0 likes; el adaptador es muy reciente (publicado 2026-12-28, actualizado 2026-12-30) y no hay evidencia publica de uso en produccion.
+- Existe riesgo de alucinacion visual propio de los modelos de difusion: detalles inexistentes en el prompt pueden aparecer en el sprite; no se documentan metricas en ese sentido.
+- Licencia Apache 2.0, sin restricciones adicionales conocidas para uso comercial, pero conviene verificar el cumplimiento tambien en la licencia de los modelos base y codificadores que se descargan por separado.
+- La model card menciona etiquetas think en el contexto de los codificadores compatibles; el adaptador en si no ejecuta razonamiento textual.
+- No se indican idiomas de prompt soportados; los ejemplos estan en ingles y el codificador Prism 60M parece ser el flujo por defecto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ThalisAI/solstice-scifi-vehicles-lora
-- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA de pixel art de Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Repositorio del autor: https://github.com/thalismind
-- Nodos ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Lista de LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
-- Licencia: https://huggingface.co/ThalisAI/solstice-scifi-vehicles-lora/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-scifi-vehicles-lora
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Codificador Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Listado de todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- LoRA de pixel art para Krea 2 Turbo: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Perfil del autor en GitHub: https://github.com/thalismind
+- Licencia Apache 2.0: https://huggingface.co/ThalisAI/solstice-scifi-vehicles-lora/blob/main/LICENSE

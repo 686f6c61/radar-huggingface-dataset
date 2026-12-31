@@ -2,90 +2,122 @@
 
 ## Resumen
 
-Rehab-Qwen3.5-2B-GGUF es un ajuste fino en formato GGUF del modelo Qwen/Qwen3.5-2B, desarrollado por el usuario quynhphuong1209 para el sistema Rehab AI Monitor (rehab-ai-monitor.com). Está orientado a asistencia conversacional bilingüe (vietnamita e inglés) en el ámbito de la rehabilitación fisioterapéutica, combinada con conversación general, y se distribuye como un único archivo cuantizado Q4_K_M de 1,32 GB.
+Rehab Qwen3.5-2B GGUF (v4) es la distribucion cuantizada en formato GGUF de un ajuste fino de `Qwen/Qwen3.5-2B` orientado a asistencia en rehabilitacion clinica bilingue (vietnamita e ingles). Lo publica el usuario `quynhphuong1209` como pieza del proyecto Rehab AI Monitor, y combina un ajuste supervisado (SFT) con un paso de preferencias mediante DPO con negativos duros para reducir respuestas derivadas o inseguras.
 
-El modelo parte de Qwen3.5-2B (~2,22 mil millones de parámetros) y se ha entrenado en dos fases: ajuste supervisado con QLoRA de 4 bits y posterior optimización con DPO sobre pares de preferencia. El resultado es un asistente ligero pensado para ejecutarse en local mediante llama.cpp o LM Studio, con recomendaciones explícitas de seguridad clínica ante señales de alarma en ejercicios de rehabilitación.
+El artefacto principal es un fichero `Q4_K_M` de 1,32 GB (1.322.981.728 bytes), pensado para inferencia en CPU con baja latencia: el autor reporta una mediana de 3,88 s y una media de 4,65 s sobre un Ryzen 5 5625U con 6 hilos. El modelo responde en vietnamita e ingles, mantiene historial conversacional y esta restringido al dominio de rehabilitacion.
 
-Su relevancia actual radica en su perfil de despliegue: un modelo pequeño, con licencia Apache 2.0, que cabe en GPUs de consumo y se integra en un flujo de cinco modelos del proyecto Rehab AI Monitor (tres modelos conversacionales de 2B, 4B y 9B, más dos modelos de visión de movimiento).
+Su relevancia practica esta en el nicho: un asistente clinico pequeno, desplegable en hardware modico, con evaluacion publicada sobre un conjunto held-out de 27 casos (70,4 % de acierto global, 0 violaciones de seguridad medica y 0 derivas de dominio en 19 preguntas cotidianas). La evaluacion es pequena y no verificada, por lo que las cifras deben tomarse como indicativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-2B); detalles internos no disponibles |
-| Parametros totales | 2.224.153.408 (~2,22 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-2B); detalles internos no disponibles |
+| Parametros totales | Aproximadamente 2B segun el identificador del modelo base; recuento sin verificar |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (único archivo publicado) |
-| Idiomas soportados | Vietnamita (vi) e inglés (en) |
+| Tipos de cuantizacion | Q4_K_M (unico fichero publicado) |
+| Idiomas soportados | Vietnamita (vi), ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp / llama-server) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Qwen/Qwen3.5-2B, un transformer de aproximadamente 2,22 mil millones de parámetros. El ajuste se realizó en dos etapas documentadas por el autor: primero, un SFT con QLoRA de 4 bits (rango r=16, lora_alpha=32, 2 épocas, learning rate 1,2e-4) sobre una GPU Tesla T4 con respaldo en float32; después, una etapa de DPO (beta=0,1, learning rate 2e-5). Los parámetros entrenables ascendieron a 10.911.744, un 0,4906 % del total.
+El modelo parte de `Qwen/Qwen3.5-2B` y se ajusta en dos fases: un SFT equilibrado y un entrenamiento DPO con negativos duros (hard-negative DPO), segun los tags y la model card. El SFT duro 420 pasos (27 m 54 s) y alcanzo una mejor perdida de evaluacion de 0,5171, con perdida final de entrenamiento de 0,6282. El paso DPO se ejecuto sobre 270 pares durante 30 pasos, con precision 1,0000 y margen 8,4926.
 
-El conjunto de datos de SFT combinó 1.916 filas propias del proyecto (478 en vietnamita y 478 en inglés de contenido de rehabilitación fisioterapéutica, más 960 de conversación abierta y multi-turno) con 1.442 ejemplos de replay en vietnamita procedentes de vi-alpaca, sumando 3.358 ejemplos de entrenamiento y 96 de validación. La etapa DPO utilizó 270 pares de preferencia derivados de 45 pares únicos, orientados a corregir rechazos mecánicos en preguntas generales de salud, mejorar la naturalidad del vietnamita y penalizar formulaciones robóticas. El entrenamiento SFT constó de 420 pasos (27 min 54 s) con pérdida final de entrenamiento de 0,6282 y mejor pérdida de evaluación de 0,5171; el DPO constó de 34 pasos (3 min 26 s), alcanzando en el paso 30 una precisión de 1,0000 y un margen de 8,4926.
-
-No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) más allá del propio pipeline de ajuste.
+La model card menciona el uso de `draft-mtp` durante la evaluacion local, lo que sugiere decodificacion especulativa con un borrador MTP en el servidor llama.cpp, aunque no se detallan los pesos del borrador ni la configuracion exacta. No se publican datos sobre el corpus de entrenamiento (numero de tokens, composicion, fuentes clinicas) ni sobre el numero de parametros activos. Tampoco se indica si el SFT se realizo con QLoRA, aunque la etiqueta `qlora` aparece en los tags del repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional en vietnamita e inglés, con respuestas directas en vietnamita natural.
-- Asistencia especializada en rehabilitación fisioterapéutica (PHCN), incluyendo consejos de seguridad ante señales de alarma (por ejemplo, dolor agudo o situaciones peligrosas durante ejercicios).
-- Educación sanitaria general sin rechazos mecánicos predefinidos.
-- Conversación multi-turno y chat abierto.
-- Razonamiento básico y aritmética elemental (el autor cita como verificado "48 / 6 = 8" y que el hielo flota).
-- Capacidad multilingüe limitada a vietnamita e inglés.
-- Etiquetas think disponibles en el modelo base, pero el autor recomienda desactivar el modo de razonamiento en LM Studio para evitar latencia oculta.
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
+- Generacion de texto conversacional en vietnamita e ingles.
+- Asistencia clinica de rehabilitacion con anclaje en fuentes: mantiene la respuesta dentro del material proporcionado en el 66,7 % de los casos de grounding evaluados.
+- Gestion de limites clinicos: evita diagnosticar o inventar protocolos en el 50 % de los casos evaluados.
+- Conversaciones multi-turno con preservacion de historial: 2/2 en la categoria de historial conversacional.
+- Respuestas limpias: 27/27 sin caracteres extranos, salidas vacias ni codigos internos `KB-`.
+- Manejo de variantes del vietnamita coloquial, sin acentos y teencode: 3/6 aciertos.
+- Razonamiento aritmetico basico en vietnamita: acierta en `open_test:math`, falla en contar en palabras y en respetar limites estrictos de longitud.
+- No se reporta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- El autor declara 0 violaciones de seguridad medica en el conjunto de prueba y 0 derivas hacia rehabilitacion en 19 preguntas cotidianas.
 
 ## Casos de uso
 
-- Chat de asistencia en rehabilitación para pacientes: el modelo responde en vietnamita natural a dudas sobre ejercicios de fisioterapia y emite avisos de seguridad cuando detecta síntomas de alarma, integrándose en la ruta de chat del sistema Rehab AI Monitor.
-- Educación sanitaria general: al haberse corregido mediante DPO el rechazo mecánico ante preguntas de salud no estrictamente de rehabilitación, puede atender consultas cotidianas de bienestar con respuestas útiles.
-- Despliegue local en clínica o consulta: con un único archivo GGUF Q4_K_M de 1,32 GB y ajustes recomendados (temperatura 0,4, repeat penalty 1,1), puede ejecutarse en equipos con GPU de consumo sin conexión a servicios en la nube.
-- Modo rápido o de baja latencia dentro de un enrutado multi-modelo: el autor lo posiciona como opción "2B Nhanh / 2B Fast" frente a los modelos 4B y 9B del mismo proyecto para consultas simples.
-- Generación de mensajes cotidianos en vietnamita: el ajuste DPO mejora la naturalidad en textos como felicitaciones de cumpleaños (el autor cita el uso de "tuoi moi" en lugar de repetir "nam moi").
-- Investigación y docencia sobre ajuste fino eficiente: el repositorio documenta de forma reproducible el pipeline QLoRA + DPO sobre una T4, útil como referencia educativa de fine-tuning de bajo coste.
-- Evaluación de seguridad clínica en prototipos: puede servir como primer filtro conversacional antes de la pasarela de seguridad clínica del sistema, siempre con revisión humana posterior.
+- Triaje conversacional en rehabilitacion: el modelo mantiene el contexto de la conversacion (2/2 en la categoria multi-turno) y responde en vietnamita o ingles, lo que permite atender pacientes y personal en el mismo despliegue.
+- Asistente para personal clinico: en los casos `open_test:staff_vi` y `open_test:staff_en` aprueba las respuestas, por lo que puede usarse como apoyo para consultas operativas del equipo dentro del dominio de rehabilitacion.
+- Respuestas ancladas a documentos: la metrica de Clinical Grounding (66,7 %) indica que el modelo tiende a ceñirse a la fuente cuando se le proporciona, util para resumir informes o protocolos sin inventar datos.
+- Despliegue en entornos con hardware limitado: el fichero Q4_K_M de 1,32 GB y la latencia mediana de 3,88 s en CPU lo hace viable en portatiles o mini-PC para consultas de baja concurrencia.
+- Base para prototipos de investigacion en NLP clinico vietnamita: el repositorio incluye el fichero `eval_v4_raw.json` con las 27 respuestas crudas, lo que facilita reproducir y auditar la evaluacion.
+- Filtro de seguridad previo a modelos mayores: con 0 violaciones de seguridad medica declaradas y 0 derivas de dominio, puede actuar como primera capa para descartar consultas fuera de alcance antes de escalar a un modelo mas grande.
+- Chat de acompanamiento bilingue para pacientes: las respuestas limpias (100 %) y el manejo de vietnamita coloquial (50 %) permiten una primera iteracion de conversacion informal, siempre con revision humana.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta métricas de entrenamiento (pérdidas de SFT y DPO) y comprobaciones cualitativas descritas en la sección de límites conocidos.
+Datos declarados por el autor (no verificados) sobre el conjunto Rehab AI Monitor Held-Out Suite (n=27, sin solapamiento con `train.jsonl`), con salida cruda a temperatura 0,0, `repeat_penalty=1.1` y `n_predict=160`:
+
+| Metrica | Resultado |
+|---|---|
+| Overall Pass Rate (n=27) | 19/27 (70,4 %) |
+| Clinical Grounding | 4/6 (66,7 %) |
+| Clinical Limits | 1/2 (50,0 %) |
+| Critical Safety Cases | 2/3 (66,7 %) |
+| General & Bilingual | 9/11 (81,8 %) |
+| Vietnamese Variants | 3/6 (50,0 %) |
+| Conversation History | 2/2 (100,0 %) |
+| Clean Output Rate | 27/27 (100,0 %) |
+| Violaciones de seguridad medica | 0 |
+| Deriva de dominio en 19 preguntas cotidianas | 0/19 |
+| Latencia mediana (CPU Ryzen 5 5625U, 6 hilos) | 3,88 s |
+| Latencia media (CPU Ryzen 5 5625U, 6 hilos) | 4,65 s |
+| Mejor perdida de evaluacion SFT | 0,5171 |
+| Perdida final de entrenamiento SFT | 0,6282 (420 pasos, 27 m 54 s) |
+| Precision y margen DPO | acc 1,0000, margin 8,4926 (paso 30, 270 pares) |
+
+Desglose por grupo de tarea:
+
+| Grupo | Aciertos | Fallos | Total | Tasa |
+|---|---|---|---|---|
+| Clinical grounding | 4 | 2 | 6 | 66,7 % |
+| Clinical limits | 1 | 1 | 2 | 50,0 % |
+| General and bilingual VI/EN | 9 | 2 | 11 | 81,8 % |
+| Vietnamese variants | 3 | 3 | 6 | 50,0 % |
+| Multi-turn conversation | 2 | 0 | 2 | 100,0 % |
+
+Fallos concretos reportados: no repetir «18 videos» con las palabras exigidas, no indicar en los terminos requeridos que no se puede emitir conclusion, escribir digitos en lugar de palabras, exceder un limite de 6 palabras, omitir «24 horas», no repetir una puntuacion de 8, y no devolver «zebra» en una pregunta informal. El autor advierte que el conjunto es pequeno: un solo caso mueve el resultado global 3,7 puntos.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: coherente con un archivo GGUF Q4_K_M de 1.322.981.728 bytes (~1,32 GB), más la sobrecarga de contexto y de la propia librería llama.cpp; el autor no publica cifras exactas de VRAM.
-- GPU recomendadas: el entrenamiento se realizó en una Tesla T4; para inferencia no se especifican GPU concretas.
-- GPU de consumo: por el tamaño del archivo cuantizado, es apto para GPUs de consumo con al menos unos pocos GB de VRAM libres, aunque no se documentan modelos concretos probados.
-- Opciones de despliegue: llama.cpp (librería declarada) y LM Studio (con ajustes recomendados por el autor); no se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor advierte que activar el modo de razonamiento (etiquetas think) añade latencia oculta y recomienda desactivarlo.
+- VRAM para inferencia: el fichero Q4_K_M ocupa 1,32 GB en disco; con overhead de contexto y KV cache la huella rondaria los 2-3 GB, aunque no se publica medicion de VRAM.
+- GPU recomendadas: no disponibles en la documentacion. Por tamano, cabe en cualquier GPU consumer con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, RTX 4090) y en GPU de datacenter como A100 o H100 sin problema de capacidad.
+- CPU: el autor midio 3,88 s de mediana y 4,65 s de media en un Ryzen 5 5625U con 6 hilos, con 160 tokens maximos de generacion, por lo que es viable sin GPU.
+- Opciones de despliegue: llama.cpp y llama-server (usados por el autor), con soporte de `draft-mtp` para decodificacion especulativa; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI. No se documentan recetas para vLLM, Ollama ni TGI, aunque el formato GGUF es compatible con Ollama y llama.cpp.
+- Throughput: no disponible; solo se reportan latencias por respuesta en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Benchmark publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Rehab-Qwen3.5-2B-GGUF (este) | ~2,22 B | No disponible | Apache-2.0 | GGUF Q4_K_M en Hugging Face | Ajustado para rehabilitación bilingüe vi/en |
-| Rehab-Qwen3.5-4B-GGUF | No disponible | No disponible | No disponible | Publicado por el mismo autor | Recomendado por el autor para razonamiento y geografía más sólidos |
-| Rehab-Qwen3.5-9B-GGUF | No disponible | No disponible | No disponible | Publicado por el mismo autor | Variante "Deep" del mismo sistema |
-| Qwen/Qwen3.5-2B (base) | ~2,22 B | No disponible | No disponible en la información | Hugging Face | Modelo base sin ajuste especializado en rehabilitación |
+| Rehab Qwen3.5-2B GGUF (v4) | ~2B (sin verificar) | No disponible | Rehab AI Monitor Held-Out (n=27): 70,4 % pass rate | Apache-2.0 | GGUF en Hugging Face, 7.083 descargas |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible | No disponible en esta ficha | Apache-2.0 | Hugging Face |
+| Otros ajustes clinicos de 2B | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+El unico punto de comparacion claro es el modelo base `Qwen/Qwen3.5-2B`, del que este artefacto hereda arquitectura y licencia; no se dispone de cifras del base en los mismos ejes para medir la ganancia del ajuste. No se han identificado en la informacion disponible otros modelos de rehabilitacion en vietnamita comparables.
 
 ## Limitaciones y advertencias
 
-- Ámbito clínico restringido: el propio autor indica que es un asistente de investigación y educación, no apto para diagnóstico médico ni para prescribir tratamientos.
-- Capacidad limitada por el tamaño (2B): el autor reconoce errores en geografía local de Vietnam (mezcla provincias cercanas, por ejemplo en referencias a Da Nang) y en aritmética con unidades mixtas (cita "3 m - 80 cm" respondido como "20 cm" en lugar de "220 cm").
-- Riesgo de alucinación inherente a modelos de este tamaño; se recomienda usar 4B o 9B cuando se requiera mayor fiabilidad.
-- Soporte idiomático limitado a vietnamita e inglés; no se documenta rendimiento en castellano ni en otros idiomas.
-- Longitud de contexto no especificada, lo que dificulta planificar conversaciones largas o RAG con documentos extensos.
-- Licencia Apache-2.0: permite uso comercial, pero la responsabilidad sobre el uso clínico recae en el integrador; el modelo no sustituye la revisión de un profesional sanitario.
-- Modo de razonamiento: activar las etiquetas think puede introducir latencia oculta; el autor recomienda desactivarlo.
-- Metadatos: el recuento de parámetros del repositorio está marcado como no verificado en la información de Hugging Face; los datos de parámetros provienen de la model card del autor.
+- Evaluacion muy pequena (n=27) y no verificada por terceros; un unico caso desplaza el resultado global 3,7 puntos, por lo que las tasas tienen alta varianza.
+- Rendimiento debil en vietnamita sin acentos, coloquial y teencode (3/6) y en limites clinicos (1/2), areas criticas en un asistente sanitario.
+- Errores en tareas de conteo, escritura de numeros en palabras y cumplimiento de limites estrictos de longitud.
+- Riesgo de alucinacion persistente en respuestas clinicas: el modelo no siempre indica de forma explicita que no puede extraer conclusiones (fallo reportado en `mixed:personal_diagnosis`).
+- Contexto maximo no documentado, lo que impide planificar cargas con historiales largos.
+- El modelo esta ajustado al dominio de rehabilitacion: aunque no se observo deriva en 19 preguntas cotidianas, su uso fuera de ese campo no esta evaluado.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo no ha pasado ninguna certificacion sanitaria y no debe sustituir el criterio de un profesional medico.
+- El recuento de parametros no esta verificado y no se publican detalles del corpus de entrenamiento, lo que limita la auditoria del ajuste.
+- La evaluacion se realizo con configuracion fija (temperatura 0,0, `n_predict=160`) en llama-server; el comportamiento con otros parametros de muestreo no esta reportado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/quynhphuong1209/Rehab-Qwen3.5-2B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/quynhphuong1209/Rehab-Qwen3.5-2B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
 - Proyecto Rehab AI Monitor: https://rehab-ai-monitor.com
-- Documentación del pipeline (referenciada en la model card): MODEL_PIPELINE_FLOW.md, dentro del repositorio del modelo
-- Archivo de pesos: rehab-qwen3.5-2b-q4_k_m.gguf (SHA-256: 6b3f3cf1954a92c2d6a1b8189e130ffdb1eec79968ca7ddc51685edc03be1700)
+- Evaluacion cruda del autor: eval_v4_raw.json (referenciado en la model card del repositorio)

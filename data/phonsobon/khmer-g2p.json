@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "phonsobon/khmer-g2p",
+  "slug": "phonsobon-khmer-g2p",
+  "author": "phonsobon",
+  "url": "https://huggingface.co/phonsobon/khmer-g2p",
+  "created_at": "2026-10-20T05:00:49.000Z",
+  "updated_at": "2026-12-31T02:19:33.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "km"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "khmer",
+    "g2p",
+    "pronunciation",
+    "transformer",
+    "km",
+    "dataset:phonsobon/khmer-G2P",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 76,
+  "trending_score": 0,
+  "parameters": 7461956,
+  "parameters_human": "7.5M",
+  "storage_bytes": 29862408,
+  "storage_human": "30 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

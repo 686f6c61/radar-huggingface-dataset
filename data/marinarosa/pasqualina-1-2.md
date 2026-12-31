@@ -1,101 +1,86 @@
 # marinarosa/pasqualina-1.2
 
 ## Resumen
+Pasqualina 1.2 es un modelo de correccion gramatical (GEC) de dominio especifico con estrategia de edicion minima, disenado para escritores de ingles como segunda lengua (L2) cuya lengua materna (L1) es el portugues de Brasil. Lo desarrolla el usuario marinarosa y deriva directamente de marinarosa/pasqualina-1.1, que a su vez parte de openbmb/MiniCPM5-1B-Base. Con 1.080.632.832 parametros y licencia Apache-2.0, su objetivo es corregir calcos del portugues, falsos amigos y errores gramaticales en frases sueltas y parrafos cortos (2 a 5 frases), preservando el texto que ya es ingles natural.
 
-Pasqualina 1.2 es un modelo de correccion gramatical (GEC) en ingles americano de 1.080.632.832 parametros, desarrollado por el usuario marinarosa y publicado bajo licencia Apache 2.0. Su proposito concreto es la edicion minima de texto: corrige errores gramaticales, calcos del portugues y problemas de orden de palabras tanto en frases sueltas como en parrafos cortos de dos a cinco frases, con el minimo numero de cambios posible y sin tocar las frases que ya suenan naturales.
+La relevancia de la version 1.2 radica en dos problemas concretos detectados en 1.1: los parrafos con multiples errores apilados (resolvia 12 de 20 pares de parrafos "sucio/limpio" con hermanos limpios, un 60,0%) y el texto tecnico real de desarrolladores y academicos brasileiros anteriores a 2022, donde a veces alteraba nombres propios o terminos tecnicos en minuscula. Al analizar las 10.824 filas de entrenamiento Hard-Frontier (332.266 tokens de completado), el autor encontro que solo el 0,41% de los tokens (1.356, cada uno por encima de 6 nats de perplejidad) acumulaba el 35,5% de la perdida de entropia cruzada, una concentracion de 86x.
 
-El modelo esta dirigido a hablantes de portugues de Brasil que escriben en ingles y esta afinado sobre marinarosa/pasqualina-1.1, que a su vez parte de openbmb/MiniCPM5-1B-Base. La version 1.2 se centra en dos puntos debiles detectados en la 1.1: los parrafos con multiples errores apilados (solo resolvia el 55,0% de pares de parrafos sucio/limpio) y el texto real brasileño anterior a 2022 fuera de distribucion, como README de GitHub, resumenes academicos y conversaciones de desarrolladores.
-
-Su relevancia tecnica esta en el metodo de entrenamiento: Hard Frontier mining, Pedagogical Reinforcement Learning, Surprisal-Gated SFT y Off-Policy Weight Grafting, con un gasto de API nulo. El analisis de la model card muestra que solo el 0,41% de los tokens de completado (1.356 de 332.266, cada uno por encima de 6 nats de sorpresa) concentraban el 35,5% de la perdida de entropia cruzada, una concentracion de 86x que explica por que un ajuste fino convencional sobre un modelo de 1B pierde la restriccion de editar solo lo necesario. El repo pesa 2,2 GB y se publica tambien una version GGUF para CPU.
+La version 1.2 introduce enmascaramiento de perdida a nivel de token por sorpresa (relacionado con Rho-1) e interpolacion lineal de pesos (0,60 * nuevo + 0,40 * v1.1, tecnica WiSE-FT) para mitigar esas modas lexicas raras que deformaban los pesos de un modelo de 1B. No se genero nueva informacion sintetica con LLM fronterizos; el entrenamiento se hizo sobre el Corpus v2.1 existente. Existe una version cuantizada en GGUF para CPU y despliegue local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basada en openbmb/MiniCPM5-1B-Base (familia MiniCPM); detalles finos de capas no disponibles |
-| Parametros totales | 1.080.632.832 (~1,08B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (la tarea abarca frases y parrafos de 2 a 5 frases) |
-| Tipos de cuantizacion | GGUF Q8_0 (1,15 GB), Q5_K_M (787 MB) y Q4_K_M (688 MB) en la release GGUF |
-| Idiomas soportados | en, pt (tarea principal: ingles americano para hablantes de portugues de Brasil) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo principal) y GGUF (repo local/CPU) |
+| Arquitectura | Transformer tipo Llama (base MiniCPM5-1B-Base, tag `llama`, `minicpm`) |
+| Parametros totales | 1.080.632.832 (1,08B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF: Q8_0 (1,15 GB, 96,56% de paridad en 2.005 items), Q5_K_M (787 MB), Q4_K_M (688 MB) |
+| Idiomas soportados | Ingles (en) y portugues (pt, con foco en pt-BR); objetivo de correccion: ingles americano L2 |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repo de 2,2 GB) y GGUF en el repositorio derivado pasqualina-1.2-GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo conserva la arquitectura del checkpoint base MiniCPM5-1B-Base, un transformer denso de 1,08B de parametros etiquetado como `llama` en el Hub. Se afinamiento desde pasqualina-1.1 sobre el Corpus v2.1 (10.824 filas Hard-Frontier y 332.266 tokens de completado), sin sintesis adicional de LLM fronterizos. La innovacion principal es el enmascaramiento de perdida a nivel de token por sorpresa: los tokens de completado con mas de 8 nats de sorpresa bajo el modelo congelado v1.1 se excluyen del objetivo de finetuning. Esta tecnica procede de la linea de trabajo de Rho-1 y elimina los picos aislados que obligaban al modelo a perseguir elecciones lexicas improbables de profesores de mayor tamano.
 
-Pasqualina 1.2 es un modelo de generacion de texto de ~1,08B de parametros construido sobre MiniCPM5-1B-Base y afinado de forma iterativa desde marinarosa/pasqualina-1.1. El mecanismo de entrenamiento combina cuatro piezas: extraccion de la "frontera dura" (Hard Frontier mining) en los casos donde 1.1 falla, un auto-profesor entrenado con Pedagogical Reinforcement Learning sensible a los picos de sorpresa, Surprisal-Gated SFT que enmascara los tokens por encima de 8 nats durante la asimilacion, y Off-Policy Weight Grafting, que mezcla los pesos actualizados con los de 1.1 segun 0.60 * new + 0.40 * v1.1.
-
-El corpus de entrenamiento asciende a aproximadamente 120.000 ejemplos. Los benchmarks academicos habituales de GEC (BEA-19, CoNLL-14, JFLEG) son estrictamente de evaluacion y, segun la model card, no se uso ninguna fila de ellos en el entrenamiento. Los pesos base, los datos de entrenamiento y las suites de evaluacion son permisivos para uso comercial. No se especifican en la informacion disponible el numero total de tokens de preentrenamiento, la composicion exacta del dataset ni el uso de DPO, aunque el autor indica expresamente un gasto de API de cero en el proceso.
+La segunda tecnica de carga es la interpolacion lineal de pesos al estilo WiSE-FT: los pesos finales combinan el modelo afinado al 60% con los pesos de v1.1 al 40% (`0.60 * new + 0.40 * v1.1`). Los experimentos de ablacion controlada de la Fase 7 indican que estas dos tecnicas (enmascaramiento por sorpresa e interpolacion) son responsables de las mejoras, mientras que una pasada exploratoria de filtrado con un auto-profesor privilegiado (Fase 2) no resulto necesaria. El modelo mantiene el sesgo hacia ediciones minimas: en vez de reescribir, aplica cambios quirurgicos y devuelve intactas las frases ya naturales.
 
 ## Capacidades
-
-- Generacion de texto y edicion minima de ingles americano orientada a correccion gramatical (GEC).
-- Edicion de frases sueltas y de parrafos cortos de 2 a 5 frases, corrigiendo errores apilados en un mismo parrafo.
-- Restriccion de edicion minima: deja intactas las frases ya naturales y los pares minimos limpios.
-- Correccion de calcos y falsos amigos del portugues (por ejemplo, comprometido -> committed to, parentes -> relatives, discuss about -> discuss, depends of -> depends on).
-- Correccion de orden de palabras por interferencia del portugues (adverbios, p. ej. calling the api directly).
-- Preservacion de nombres propios en portugues y terminos tecnicos en minuscula propios de texto real de desarrolladores.
-- Modo conversacional (pipeline text-generation, etiqueta conversational en los tags).
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Correccion gramatical de edicion minima en ingles americano L2 para hablantes nativos de portugues de Brasil, con correccion de calcos (por ejemplo, "discuss about" a "discuss", "depends of" a "depends on", "help improving" a "help improve").
+- Edicion de parrafos cortos de 2 a 5 frases, no solo frases aisladas, manteniendo las frases limpias sin cambios.
+- Manejo de falsos amigos dependientes del contexto (por ejemplo, "compromised with" a "committed to", "parents" a "relatives" en el sentido de parentes, y uso de "library" en vez de "bookstore").
+- Edicion sensible a dominios tecnicos: respeta nombres propios en portugues y terminos tecnicos en minuscula, como claves o comandos, sin reescribirlos por error.
+- Generacion de texto conversacional segun el pipeline declarado (`text-generation`, etiqueta `conversational`).
+- Capacidad multilingue limitada a ingles y portugues; no declara soporte de tool calling, function calling, agentes, vision ni audio.
 
 ## Casos de uso
-
-- Revision de README de GitHub: el modelo corrige avisos de contribucion y fragmentos de documentacion escritos por desarrolladores brasileños en ingles, un escenario que la model card identifica como fuera de distribucion en versiones previas, manteniendo intactos nombres de librerias y terminos tecnicos.
-- Correccion de resumenes academicos: permite pulir abstracts de autores lusofonos antes del envio a congresos, corrigiendo calcos como depends of o discuss about sin reescribir el contenido tecnico.
-- Asistencia en chats de desarrollo: integrable como paso de preenvio o de postprocesado en herramientas de mensajeria tecnica para corregir orden de adverbios y conciertos alrededor de terminos como API antes de publicar el mensaje.
-- Herramienta pedagogica para estudiantes de ingles: al realizar ediciones minimas, el resultado sirve como correccion comentada sin reescritura completa, lo que ayuda a ver exactamente que construccion del portugues se ha transferido al ingles.
-- Reescritura controlada en CMS o formularios: en un pipeline de publicacion, el modelo actua como filtro opcional que edita solo lo incorrecto de un campo de texto de hasta 5 frases, reduciendo el riesgo de que se altere intencion o estilo.
-- Despliegue local en CPU para privacidad: la release GGUF (Q5_K_M de 787 MB, Q4_K_M de 688 MB) permite ejecutar la correccion en portatiles sin GPU y sin enviar texto corporativo a servicios externos.
-- Generacion de pares de datos sinteticos para evaluacion de GEC: al corregir texto real de forma restringida, se pueden construir conjuntos de entrenamiento propios sin contaminar con benchmarks academicos, algo que el autor remarca como requisito de su metodologia.
+- Revision de articulos academicos de autores brasileiros: el modelo corrige calcos portugueses corrientes ("interested on", "discuss about") en abstracts y secciones tecnicas, y por su sesgo de edicion minima no reescribe el estilo ya natural del autor.
+- Mejora de README y documentacion en GitHub: mantiene intactos las notas tecnicas, los comandos y los terminos en minuscula, y corrige las construcciones transferidas del portugues en las explicaciones en prosa sin tocar los bloques tecnicos.
+- Entrenamiento y tutorizacion de aprendices L1 portugues: al devolver una version editada minimalmente, el estudiante ve exactamente que cambio y por que, lo que favorece la ensenanza de falsos amigos y preposiciones.
+- Correccion en parrafos cortos dentro de editores o formularios: al cubrir de 2 a 5 frases, encaja en campos de texto acotados de wikis, foros tecnicos o plataformas de revision sin la degradacion que sufria 1.1 en parrafos compuestos.
+- Despliegue local o en CPU en herramientas de escritorio: con los GGUF cuantizados (Q8_0, Q5_K_M, Q4_K_M), el modelo puede ejecutarse en portatiles o servidores sin GPU, con Q8_0 como opcion practicamente sin perdida de fidelidad (96,56% de paridad en 2.005 items).
+- Preprocesado en pipelines de revision editorial: como primera capa barata de limpieza de borradores pt-BR a ingles, el bajo coste de un modelo de 1,08B permite procesar volumen alto antes de pasar a modelos mayores o a revisores humanos.
+- Soporte a desarrolladores brasileiros en chats y issues: el modelo detecta calcos apilados como "interested on ... help improving" en mensajes de comunidad sin modificar identificadores ni nombres de proyecto.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-La informacion proporcionada no incluye una tabla de resultados de benchmarks academicos. Los unicos datos cuantitativos documentados son:
-
-| Metrica | v1.1 | v1.2 |
-|---|---|---|
-| Resolucion de pares de parrafos sucio/limpio no vistos (2 o mas interferencias junto a frases limpias) | 55,0% | no disponible |
-| Paridad de la cuantizacion Q8_0 sobre el conjunto completo de 2.005 items | n/a | 96,56% |
-| Concentracion de la perdida en tokens de sorpresa > 6 nats (corpus de 120k) | 0,41% de tokens, 35,5% de la perdida (inflacion 86x) | no disponible |
+La model card solo aporta una medida interna de comparacion entre 1.1 y 1.2: sobre 20 pares de parrafos con hermanos limpios, v1.1 resolvia 12/20 (60,0%). El resto de la model card se limita a ejemplos cualitativos y a la influencia de la cuantizacion (96,56% de paridad para Q8_0 en 2.005 items). Los benchmarks academicos BEA-19 Dev, CoNLL-14 Test y JFLEG Test son de evaluacion estrictamente reservada y no se usaron filas de ellos en el entrenamiento. Los resultados completos estarian en el repositorio amphetamarina/pasqualina-1, no reproducidos en la model card.
 
 ## Requisitos de hardware
-
-- Pesos en safetensors (bf16/fp16 implicito): el repo ocupa 2,2 GB; la inferencia en precision completa requiere aproximadamente 2,5-3,5 GB de VRAM sumando el estado de cache del runtime.
-- GGUF Q8_0 de 1,15 GB para paridad casi sin perdida (96,56% sobre 2.005 items): cabe en CPU y en cualquier GPU de consumo.
-- GGUF Q5_K_M de 787 MB y Q4_K_M de 688 MB para entornos compactos y CPU-only.
-- GPU de consumo: cabe en tarjetas como RTX 3060, RTX 4060, RTX 4090 o superiores; tambien ejecuta en Apple Silicon mediante llama.cpp.
-- GPU de centro de datos: A100 u H100 no son necesarias para un modelo de 1B; serian sobredimensionadas.
-- Opciones de despliegue: llama.cpp con los GGUF publicados, Ollama y LM Studio a partir de los mismos GGUF, y vLLM o TGI si se sirve el safetensors en GPU.
+- Inferencia en bf16/fp16: aproximadamente 2,2 GB de VRAM solo para los pesos, mas el cache de activaciones y KV.
+- Con cuantizacion GGUF, la memoria de pesos es de 1,15 GB para Q8_0, 787 MB para Q5_K_M y 688 MB para Q4_K_M.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para bf16, como RTX 3060 o RTX 4090; los rangos A100 y H100 hacen innecesario el modelo por tamano.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU actual con 4 GB o mas; en cuantizacion GGUF tambien se ejecuta en CPU sin GPU.
+- Opciones de despliegue: llama.cpp, Ollama u otros motores compatibles con GGUF; vLLM y TGI no se citan en la model card, aunque podrian servir para el safetensors, mayormente no disponible como recomendacion oficial.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pasqualina 1.2 | ~1,08B | no disponible | GEC de edicion minima para hablantes de pt-BR, frases y parrafos de 2-5 frases | Apache 2.0 | Hugging Face (safetensors y GGUF) |
-| Pasqualina 1.1 | no disponible en la informacion | no disponible | Predecesor directo, mas debil en parrafos con errores apilados y texto OOD | Apache 2.0 (segun la model card de 1.2) | Hugging Face |
-| Pasqualina-b2-230m | 230M | no disponible | Prototipo de investigacion anterior, solo para investigacion | solo investigacion | Hugging Face |
-| Modelos GEC comparables de terceros | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Pasqualina 1.2 | 1,08B | no disponible | Mejora sobre 1.1 en catorce casos cualitativos y en el test de pares (base 60,0% en 1.1); sin benchmarks publicados | Apache-2.0 | Hugging Face, GGUF incluido |
+| Pasqualina 1.1 | no disponible (predecesor directo) | no disponible | 12/20 pares sucio/limpio; tambien falla en calcos apilados y terminos tecnicos | no disponible | Hugging Face |
+| Pasqualina b2-230m | 230M (según nombre) | no disponible | no disponible | solo investigacion ("research-only prototype") | Hugging Face |
+| Otros modelos GEC generalistas (p. ej. T5 o mBART para GEC) | no disponible | no disponible | no disponible | varios (MIT, Apache-2.0 u otros) | Hugging Face |
+
+El modelo no tiene comparaciones en la model card y los modelos GEC generalistas son de arquitectura y regimen de datos distintos, por lo que no se puede puntuar su rendimiento relativo sin benchmarks reproducidos.
 
 ## Limitaciones y advertencias
-
-- Ambito restringido: esta entrenado para edicion minima en ingles americano y no como modelo generalista; su rendimiento en otras tareas de generacion no esta documentado.
-- Cobertura de idiomas limitada a en y pt, con escenarios orientados a portugues de Brasil.
-- La longitud de contexto no se declara; se recomienda ceñirse a frases y parrafos de 2 a 5 frases, que es el regimen de entrenamiento descrito.
-- Riesgo de alucinacion en nombres propios y terminos tecnicos: la model card admite que 1.1 alteraba nombres en portugues y terminos tecnicos en minuscula, y 1.2 se entrena especificamente para evitar ese comportamiento, por lo que conviene revisar esos casos.
-- Riesgo residual de falsas correcciones en pares minimos limpios (por ejemplo, la confusion library/bookstore documentada como trampa de livraria).
-- Sesgo linguistico inherente al dominio de entrenamiento: calcos y orden de palabras del portugues. No se documentan evaluaciones de sesgo social.
-- Los benchmarks academicos (BEA-19, CoNLL-14, JFLEG) estan declarados como exclusivamente de evaluacion, algo relevante si se van a comparar cifras con otros modelos en esas pruebas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base openbmb/MiniCPM5-1B-Base, que no se detallan en la informacion disponible.
-- Proyecto con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de despliegue en produccion por terceros.
+- Restriccion al dominio: esta afinado para L1 portugues de Brasil escribiendo ingles L2. No esta pensado para hablantes de otras L1 ni para correccion generalista de ingles.
+- Sesgo a la edicion minima: por diseno no reescribe textos, por lo que no mejora la claridad ni el estilo global; solo corrige errores y calcos.
+- Tamano reducido: con 1,08B de parametros es mas propenso que un LLM fronterizo a alucinaciones o a corregir sin necesidad. La model card ya documenta fallos de v1.1 (cambio de "library" por "bookstore"), aunque 1.2 los reduce.
+- Contexto no publicado: no se indica la longitud de contexto; el propio modelo esta disenado para frases y parrafos de 2 a 5 frases y no se debe asumir capacidad para documentos largos.
+- Idiomas: solo se declaran en y pt. No hay evaluacion de otros idiomas.
+- Licencia: Apache-2.0 permite uso comercial de los pesos, los datos de entrenamiento y las suites internas; sin embargo, BEA-19 Dev, CoNLL-14 Test y JFLEG Test son exclusivamente de evaluacion, no de entrenamiento, y usarlas de otro modo incumpliria las condiciones indicadas.
+- Cuantizacion: Q8_0 tiene un 96,56% de paridad frente al modelo completo en 2.005 items; las cuantizaciones mas agresivas pueden degradar mas la calidad de edicion.
+- Reproduccion: los datos de benchmarks externos no figuran en la model card; cualquier cifra propia fuera de los ejemplos carece de base publicada.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/marinarosa/pasqualina-1.2
-- Version GGUF para local/CPU: https://huggingface.co/marinarosa/pasqualina-1.2-GGUF
-- Version anterior 1.1: https://huggingface.co/marinarosa/pasqualina-1.1
-- Version 1.0: https://huggingface.co/marinarosa/pasqualina-1
-- Prototipo de investigacion 230M: https://huggingface.co/marinarosa/pasqualina-b2-230m
-- Codigo fuente, notebooks y reportes: https://github.com/amphetamarina/pasqualina-1
-- Paper referenciado en los tags: arXiv 2610.05872 (no se proporciona URL directa en la informacion disponible)
-- Modelo base de la familia: openbmb/MiniCPM5-1B-Base (referenciado en la model card)
+- [marinarosa/pasqualina-1.2 en Hugging Face](https://huggingface.co/marinarosa/pasqualina-1.2)
+- [marinarosa/pasqualina-1.2-GGUF](https://huggingface.co/marinarosa/pasqualina-1.2-GGUF)
+- [marinarosa/pasqualina-1.1](https://huggingface.co/marinarosa/pasqualina-1.1)
+- [marinarosa/pasqualina-1 (v1.0)](https://huggingface.co/marinarosa/pasqualina-1)
+- [marinarosa/pasqualina-b2-230m](https://huggingface.co/marinarosa/pasqualina-b2-230m)
+- [Repositorio GitHub amphetamarina/pasqualina-1](https://github.com/amphetamarina/pasqualina-1)
+- [Paper arXiv:2610.05872](https://arxiv.org/abs/2610.05872)

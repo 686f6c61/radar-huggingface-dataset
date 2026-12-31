@@ -2,85 +2,88 @@
 
 ## Resumen
 
-GregBot Qwen3.5-9B (GGUF) es un ajuste fino de tipo hobby del modelo Qwen3.5-9B, publicado por el usuario Bread1337j. El modelo está entrenado sobre el texto de la wiki Greglore, la documentación de la comunidad de Minecraft GregTech, con el objetivo de reproducir el tono y el contenido de dicha wiki. No es un modelo de propósito general: es un adaptador especializado en un corpus de nicho.
+GregBot Qwen3.5-9B (GGUF) es un ajuste fino de tipo aficionado del modelo base Qwen/Qwen3.5-9B, publicado por el usuario Bread1337j. El modelo ha sido entrenado sobre el texto de la wiki Greglore (IGBLoN Gregtech Cinematic Universe) mediante LoRA de 16 bits con Unsloth, a partir de paginas de la wiki y pares pregunta/respuesta generados por el propio modelo base. Se distribuye unicamente en cuantizacion GGUF Q4_K_M, orientada a inferencia local con Ollama.
 
-Técnicamente se trata de un LoRA entrenado con Unsloth sobre Qwen3.5-9B y posteriormente convertido a GGUF en cuantización Q4_K_M, listo para su uso con Ollama. El modelo base aporta la arquitectura y el conocimiento general; el ajuste fino añade la "personalidad" y el vocabulario del universo Greglore.
+Se trata de un modelo conversacional de generacion de texto en ingles, sin capacidades multimodales declaradas y entrenado con el modo de razonamiento extendido desactivado. Su relevancia es limitada fuera de su nicho: sirve como ejemplo de ajuste fino ligero sobre una wiki comunitaria y como demostracion del flujo Unsloth + LoRA + GGUF + Ollama, pero el propio autor advierte de que el modelo inventa hechos y de que sus datos de entrenamiento son de calidad muy baja.
 
-Su relevancia es limitada y de carácter experimental: la model card advierte explícitamente de que el modelo inventa datos, incluidos nombres y fechas de personas reales mencionadas en la wiki, y que su salida debe tratarse como ficción. No hay descargas ni "likes" registrados en el momento de la consulta.
+El modelo base Qwen3.5-9B pertenece a la familia Qwen 3.5 de Alibaba, con 9.000 millones de parametros y licencia Apache 2.0. El ajuste hereda la arquitectura del base, aunque la model card no detalla arquitectura, contexto ni datos de entrenamiento mas alla de la descripcion del LoRA.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Heredada de Qwen3.5-9B (no especificada en la model card); ajuste fino mediante LoRA |
-| Parámetros totales | 9B (según el nombre del modelo base) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M (único archivo publicado, `greglore.gguf`) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | CC BY-SA 4.0 (modelo base Apache 2.0) |
-| Formato de pesos | GGUF; incluye `Modelfile` para Ollama |
+| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3.5-9B; el autor no detalla configuracion) |
+| Parametros totales | 9.000 millones (segun el identificador del modelo base) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | GGUF (archivo greglore.gguf) + Modelfile para Ollama |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3.5-9B, de la que esta ficha no dispone de detalles específicos en la información proporcionada (tipo de atención, número de capas, contexto máximo, etc.). El ajuste se realizó como un LoRA de 16 bits con Unsloth, aplicado sobre el modelo base congelado.
+El ajuste parte de Qwen/Qwen3.5-9B, un modelo de 9.000 millones de parametros con licencia Apache 2.0. Sobre ese base se aplico un LoRA de 16 bits entrenado con Unsloth, una biblioteca de entrenamiento optimizada para reducir memoria y acelerar el ajuste fino. No se especifican hiperparametros como rango del LoRA, tasa de aprendizaje, numero de pasos ni numero total de tokens de entrenamiento.
 
-Los datos de entrenamiento consisten en texto de páginas de la wiki Greglore y pares de pregunta/respuesta generados a partir de ese texto por el propio modelo base. No se menciona el número de tokens empleados ni si hubo fases de RLHF o DPO. La model card indica que el modelo se entrenó con el modo de razonamiento desactivado (etiquetas think desactivadas en la interfaz) y recomienda ejecutarlo con `--think=false` en Ollama.
+Los datos de entrenamiento proceden de la wiki Greglore, textos de sus paginas y pares pregunta/respuesta generados sinteticamente por el propio modelo base a partir de esos textos. No se menciona RLHF, DPO ni ninguna etapa de alineacion adicional. El modelo se entreno con el modo de pensamiento desactivado, por lo que la model card recomienda ejecutarlo con la opcion de razonamiento desactivada en Ollama. No se documenta ninguna innovacion tecnica adicional mas alla del uso de LoRA y Unsloth.
 
 ## Capacidades
 
-- Generación de texto en inglés sobre temática Greglore y GregTech.
-- Reproducción del estilo y vocabulario de la wiki Greglore.
-- Respuestas a preguntas sobre contenido de la wiki (con riesgo alto de imprecisión).
-- No se documenta soporte de tool calling, function calling ni uso como agente.
-- No se documenta capacidad multilingüe (solo `en`).
-- No se documenta visión, audio ni otras modalidades.
-- Modo de razonamiento desactivado en el entrenamiento; se recomienda usarlo con las etiquetas think desactivadas.
+- Generacion de texto conversacional en ingles, con formato de chat (pipeline text-generation, etiqueta conversational).
+- Capacidad de responder preguntas sobre el contenido de la wiki Greglore, segun el autor.
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni razonamiento multi-paso.
+- Multilingue: no; solo ingles.
+- No se declara vision, audio ni otras modalidades.
+- Modo de pensamiento: el modelo base lo soporta, pero este ajuste se entreno con el modo desactivado y la model card indica ejecutarlo con la opcion think desactivada (etiquetas think).
 
 ## Casos de uso
 
-- Chat temático de la comunidad GregTech: el modelo responde en el tono de la wiki Greglore, adecuado para bots de Discord o IRC de la comunidad con fines recreativos.
-- Generación de texto de ambientación o "lore" ficticio: útil para redactar borradores de artículos, descripciones de máquinas o entradas de wiki que luego se revisan manualmente.
-- Prototipos de NPCs o personajes con trasfondo: el ajuste reproduce el estilo del corpus, aunque cualquier dato concreto debe tratarse como ficción.
-- Asistente de nombres y terminología del universo GregTech: puede sugerir nombres de máquinas, procesos o conceptos coherentes con el vocabulario del corpus, siempre con revisión humana.
-- Demostración educativa de LoRA + GGUF + Ollama: sirve como ejemplo mínimo de cómo ajustar un modelo de 9B sobre un corpus pequeño y desplegarlo localmente con Ollama.
-- Pruebas de robustez frente a alucinación: dado que la model card advierte de invenciones frecuentes, puede usarse como caso de estudio en evaluación de fiabilidad de modelos ajustados con datos limitados.
+- Chat de consulta sobre la wiki Greglore: el modelo puede responder preguntas sobre lore, recetas o paginas de esa wiki comunitaria, que es precisamente el corpus con el que se ajusto. Es su unico caso de uso defendible con fidelidad.
+- Demostracion del flujo Unsloth + LoRA + GGUF: util para desarrolladores que quieran replicar un ajuste fino ligero y empaquetarlo en GGUF para Ollama en un flujo de trabajo completo.
+- Pruebas de inferencia local de bajo coste: al estar en Q4_K_M y disponer de Modelfile para Ollama, sirve para validar pipelines de despliegue local en equipos de consumo.
+- Prototipado de asistentes tematicos: puede usarse como base para bots de nicho sobre universos ficticios, siempre con revision humana de las respuestas.
+- Evaluacion de riesgos de alucinacion: el propio autor avisa de que el modelo inventa hechos, por lo que puede servir como caso de estudio para medir tasas de alucinacion en ajustes con datos ruidosos.
+- Experimentos academicos sobre calidad de datos: entrenado con textos calificados por el autor como basura incomprensible, es un ejemplo de como el ruido en el corpus degrada la salida del modelo.
+- Generacion de texto creativo en ingles: por su naturaleza conversacional, puede usarse para textos narrativos sobre la tematica de la wiki, sin garantias de coherencia factual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al estar en Q4_K_M, un modelo de ~9B ocupa del orden de 5-6 GB en disco y requiere aproximadamente 6-8 GB de VRAM para inferencia, aunque esta cifra es una estimación razonada y no está indicada por el autor.
-- GPU recomendadas: no especificadas por el autor. Por tamaño, cabría en GPUs de consumo con 8 GB o más de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090). En GPUs de datacenter (A100, H100) funcionaría sin problema, aunque el modelo no está pensado para ese entorno.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 8 GB o más de VRAM gracias a la cuantización Q4_K_M.
-- Despliegue: Ollama de forma nativa mediante el `Modelfile` incluido. Al ser GGUF, también debería poder cargarse con llama.cpp y, por extensión, con otros runners compatibles con GGUF, aunque el autor solo documenta Ollama.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para Q4_K_M: aproximadamente 5,8 GB de pesos (tamano del repo), mas overhead de contexto y KV cache; en la practica, entre 6 y 8 GB de VRAM para contextos moderados.
+- GPU recomendadas: no hay datos especificos del autor. Por tamano, cabria en GPUs de consumo con 8 GB o mas como RTX 3060 Ti, RTX 4060 Ti 16 GB o RTX 4070, y en GPUs de datacenter como A100 o H100 sin necesidad de paralelismo.
+- Cabe en GPU de consumo: si, en modelos con al menos 8 GB de VRAM a Q4_K_M, aunque el contexto maximo no esta documentado.
+- Opciones de despliegue: Ollama es la opcion documentada por el autor (archivo Modelfile incluido). Al estar en GGUF, tambien es compatible con llama.cpp y con cualquier runtime que consuma GGUF; no hay datos de soporte en vLLM o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GregBot Qwen3.5-9B GGUF (este) | 9B (base) | no disponible | sin benchmarks publicados | CC BY-SA 4.0 | Hugging Face, 0 descargas |
-| Qwen3.5-9B (base) | 9B | no disponible | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| Modelos GGUF de nicho similares | no disponible | no disponible | no disponible | variable | no disponible |
+| GregBot Qwen3.5-9B (GGUF) | 9.000 M (base) | No disponible | Sin benchmarks publicados; el autor advierte de alucinaciones | CC BY-SA 4.0 | GGUF en Hugging Face, 731 descargas |
+| Qwen/Qwen3.5-9B | 9.000 M | No disponible en la informacion proporcionada | Modelo base oficial, sin datos en esta ficha | Apache 2.0 | Pesos oficiales en Hugging Face |
+| Otros ajustes de 9B | No disponible | No disponible | No disponible | Variable | No disponible |
 
-No se dispone de información sobre alternativas directamente comparables (otros ajustes finos en GGUF de temática similar ni benchmarks del modelo base en esta ficha).
+El unico comparable claro es el modelo base Qwen/Qwen3.5-9B, del que GregBot hereda arquitectura y tamano pero al que anade un ajuste sobre datos comunitarios de calidad baja y una licencia mas restrictiva (CC BY-SA 4.0 frente a Apache 2.0). No se dispone de datos de benchmarks ni de otros ajustes comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que el modelo "inventa cosas": comete errores frecuentes en nombres, fechas y eventos, incluso sobre personas reales mencionadas en la wiki. Su salida debe tratarse como ficción.
-- Riesgo elevado de alucinación, acentuado por tratarse de un ajuste fino sobre un corpus pequeño y con pares QA generados por el propio modelo base.
-- Solo soporta inglés; no hay datos de calidad en otros idiomas.
-- Licencia CC BY-SA 4.0: permite uso comercial con atribución y con obligación de compartir bajo la misma licencia las obras derivadas; además, los datos de entrenamiento provienen de una wiki con CC BY-SA 4.0, lo que refuerza esas obligaciones. El modelo base es Apache 2.0, por lo que conviene revisar la compatibilidad de licencias en un uso productivo.
-- No se recomienda su uso en producción para tareas informativas sobre personas o hechos reales.
-- No hay benchmarks, ni documentación de longitud de contexto, ni número de descargas que permitan validar su calidad.
-- El modo de razonamiento debe mantenerse desactivado (`--think=false`) para el comportamiento para el que fue entrenado.
+- Alucinacion grave: la model card afirma explicitamente que el modelo inventa cosas y que su salida refleja datos de entrenamiento de baja calidad. No debe usarse en produccion para contenido factual.
+- Sesgos: al entrenarse sobre una wiki comunitaria muy especifica, puede reproducir sesgos y contenidos de esa comunidad; no se documenta evaluacion de sesgos.
+- Idioma: solo ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
+- Contexto: la longitud de contexto del ajuste no esta documentada; conviene asumir la del base y verificarla antes de usos con ventanas largas.
+- Licencia: CC BY-SA 4.0, lo que impone atribucion y compartir igual. Ademas, las condiciones del modelo base Qwen3.5-9B (Apache 2.0) deben cumplirse en conjunto; la combinacion de ambas licencias puede resultar incompatible para algunos usos comerciales.
+- Modo de razonamiento: se entreno con el modo desactivado; activar el razonamiento extendido en Ollama puede degradar la coherencia.
+- Proyecto aficionado: 0 likes y 731 descargas en el momento de la consulta, sin evaluaciones independientes ni mantenedor conocido mas alla del autor.
+- Formato: solo existe GGUF Q4_K_M; no hay pesos en safetensors ni cuantizaciones mayores, lo que limita el analisis de calidad en 16 bits o BF16.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Bread1337j/gregbot-qwen3.5-9b-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Wiki Greglore (datos de entrenamiento): https://greglore.miraheze.org/
+- Repositorio Hugging Face: https://huggingface.co/Bread1337j/gregbot-qwen3.5-9b-GGUF
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Wiki Greglore: https://greglore.miraheze.org/
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- Listado de modelos del autor: https://huggingface.co/models?author=Bread1337j&sort=modified

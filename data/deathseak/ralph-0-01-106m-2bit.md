@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Ralph-0.01-106M (2-Bit Native) es un modelo de lenguaje causal de 106,4 millones de parametros desarrollado por DeathSeak (Debmalya Pyne, estudiante de grado en el Heritage Institute of Technology de Kolkata) y publicado en Hugging Face bajo licencia MIT. Su propuesta diferencial no es el tamano, sino el metodo de entrenamiento: se entreno desde cero con pesos cuantizados de forma nativa a 2,00 bits por peso en las proyecciones lineales no de embedding, sobre 1.500 millones de tokens con licencia abierta y en un TPU v6e-4 de Google Cloud usando JAX puro.
+Ralph-0.01-106M (2-Bit Native) es un modelo de lenguaje causal de 106,4 millones de parametros desarrollado por DeathSeak (Debmalya Pyne) y entrenado desde cero con un presupuesto de computo de solo 1.500 millones de tokens en Google Cloud TPU v6e-4 con JAX. Su particularidad es que las capas lineales no de embedding se entrenaron nativamente a 2,00 bits por peso, en lugar de cuantizarse a posteriori, y aun asi iguala el rendimiento de un control entrenado en BF16 de 16 bits en la suite zero-shot de 7 tareas de EleutherAI lm-eval (43,27 % frente a 43,00 % de media).
 
-El interes actual del modelo es de investigacion y reproducibilidad: demuestra que un entrenamiento nativo a 2 bits puede igualar a un control en BF16 (16 bits) en la suite zero-shot de EleutherAI lm-eval, con un promedio de 43,27 % frente a 43,00 % en siete tareas. Los pesos se exportan de forma descomprimida a FP16 en `model.safetensors` (212,8 MB) junto con un wrapper minimo de inferencia en PyTorch que requiere `trust_remote_code=True`.
+La relevancia del modelo es metodologica: demuestra que el entrenamiento de precision ultra baja desde el inicio (native low-bit training) puede ser competitivo con el entrenamiento estandar en un regimen de datos muy limitado (1.500 millones de tokens) y con hardware especializado. Los pesos se exportan en FP16 dequantizado (212,8 MB en `model.safetensors`) junto a un wrapper minimo de PyTorch para `transformers`, lo que facilita su evaluacion y reproduccion.
 
-Es, por tanto, una pieza de laboratorio para estudiar cuantizacion extremadamente agresiva y eficiencia de entrenamiento, no un modelo pensado para produccion: 106 millones de parametros, contexto de 2.048 tokens y solo ingles.
+Es un modelo pequeno, monoidioma (ingles), con 2.048 tokens de contexto y licencia AGPL-3.0, orientado a investigacion en cuantizacion y eficiencia de entrenamiento, no a despliegues de produccion generica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (`RalphForCausalLM`), 12 capas en 3 macro-bloques de 4, H=768, FFN=1536 |
-| Parametros totales | 106.390.320 (embeddings de entrada/salida compartidos) |
+| Arquitectura | Transformer causal (RalphForCausalLM) con GQA 12Q/4KV, SWA-RoPE/Global-NoPE 3:1, SubLN-ReGLU², AttnRes y convs causales depthwise |
+| Parametros totales | 106.390.320 (embeddings de entrada/salida atados) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens (`max_position_embeddings`) |
-| Tipos de cuantizacion | Entrenamiento nativo a 2,00 bits por peso en capas lineales no de embedding; pesos exportados en FP16 descomprimido |
-| Idiomas soportados | Ingles |
-| Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`, 212,8 MB), codigo Python con `custom_code` / `trust_remote_code=True` |
+| Tipos de cuantizacion | 2,00 bits/peso nativo en capas lineales no de embedding; pesos exportados en FP16 dequantizado |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | AGPL-3.0 |
+| Formato de pesos | safetensors (`model.safetensors`, FP16, 212,8 MB); requiere `trust_remote_code=True` |
+| Capas / Hidden / FFN | L=12 (3x4 macro-bloques) / H=768 / I=1536 |
 | Vocabulario | 49.152 tokens |
-| Precision de entrenamiento | 2,00 bpw (nativo) |
-| Hardware de entrenamiento | Google Cloud TPU v6e-4, JAX puro |
-| Tamano del repositorio | 0,2 GB |
+| Hardware de entrenamiento | Google Cloud TPU v6e-4 (JAX puro) |
+| Evaluacion | EleutherAI lm-evaluation-harness (zero-shot, max-batch-size 256) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseno de transformer causal con 12 capas organizadas en tres macro-bloques de cuatro capas, dimension oculta de 768 y capa feed-forward de 1.536. La atencion usa agrupacion de consultas (GQA) con 12 cabezas de consulta y 4 de clave/valor, `head_dim=64`, y un esquema mixto 3:1 de atencion con ventana deslizante y RoPE (W=512) alternada con atencion global sin RoPE (NoPE). Sobre esa base se anaden varias innovaciones de estabilizacion y flujo de senal: residuales por bloque (Block AttnRes), residuales de valor SkipV1, convoluciones causales depthwise de 4 tomas (Canon-ABC), atencion con compuerta de salida (OGA), QK-RMSNorm y SubLN. La capa feed-forward utiliza una variante ReGLU al cuadrado con SubLN (`ffn_type="reglu2"`).
+El modelo sigue una arquitectura transformer causal de 12 capas organizadas en 3 macro-bloques de 4 capas, con dimension oculta de 768 y FFN de 1536. Introduce varias innovaciones de diseno: atencion con Grouped Query Attention (12 cabezas de consulta y 4 de clave/valor, head_dim=64), alternancia 3:1 entre atencion con ventana deslizante y RoPE (W=512) y atencion global sin posicionamiento (Global-NoPE); atencion con output gating (OGA); QK-RMSNorm; SubLN; residuales de bloque AttnRes y SkipV1 de valores; convoluciones causales depthwise de 4 taps (Canon-ABC); y FFN con SubLN-ReGLU² (`ffn_type="reglu2"`).
 
-El entrenamiento se realizo desde cero con pesos nativos de 2,00 bits en las proyecciones lineales no de embedding, sobre 1.500 millones de tokens de licencia abierta, con `seq_len=1024`, `global_batch=256` y 5.723 pasos, en TPU v6e-4 con JAX. El control en BF16 se entreno con el mismo presupuesto de tokens y pasos, lo que permite una comparacion controlada del efecto de la cuantizacion nativa. No se documenta en la informacion disponible si hubo fases de ajuste fino supervisado, RLHF o DPO, ni la composicion detallada del dataset.
+El entrenamiento se realizo nativamente a 2,00 bits por peso en las proyecciones lineales no de embedding, usando 1.500 millones de tokens con licencia abierta y secuencias de 1.024 tokens (batch global 256, 5.723 pasos). No se informa de fases de RLHF, DPO o ajuste fino posterior en la model card. El autor compara el modelo con un control identico entrenado en BF16 bajo el mismo presupuesto de tokens, obteniendo resultados practicamente equivalentes en la suite zero-shot de lm-eval.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles con contexto de hasta 2.048 tokens.
-- Razonamiento basico de sentido comun y respuesta a preguntas zero-shot, evaluado en PIQA, ARC-Easy, ARC-C, HellaSwag, WinoGrande, OpenBookQA y BoolQ.
-- Capacidad de modelado de lenguaje en contexto largo relativo a su escala (ventana deslizante de 512 tokens combinada con atencion global).
-- Inferencia en `transformers` mediante `AutoModelForCausalLM` con `trust_remote_code=True` y wrapper PyTorch minimo incluido en el repositorio.
-- No se documenta soporte de tool calling, function calling, agentes, modo thinking, vision, audio ni capacidades multilingues mas alla del ingles.
-- No se documenta soporte de decodificacion especulativa ni aceleracion especifica de inferencia.
+- Generacion de texto autoregresiva con modelado de lenguaje causal (window de 2.048 tokens).
+- Razonamiento y sentido comun basicos: evaluado en tareas zero-shot de eleccion multiple (PIQA, ARC-E, ARC-C, HellaSwag, WinoGrande, OBQA, BoolQ).
+- Inferencia en ingles exclusivamente.
+- Ejecucion ligera via `transformers` con `trust_remote_code=True` y interfaz `AutoModelForCausalLM`.
+- Soporte de generacion con sampling configurable (temperatura, max_new_tokens) segun el ejemplo de la model card.
+- No se declara soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Investigacion sobre cuantizacion nativa: reproducir el experimento de entrenamiento a 2 bits frente al control BF16 usando el mismo presupuesto de 1.500 millones de tokens y la misma configuracion de lm-eval, para estudiar la degradacion (o ausencia de ella) en tareas de sentido comun.
-- Evaluacion comparativa de tecnicas de arquitectura: servir como banco de pruebas para medir el efecto de componentes como Block AttnRes, SkipV1, Canon-ABC, OGA o SubLN-ReGLU2 en un modelo de 106 millones de parametros entrenable en un solo TPU v6e-4.
-- Docencia y formacion en eficiencia de LLM: el modelo cabe en 0,2 GB de repositorio y se carga en FP16 en GPU de consumo, lo que permite ilustrar en clase conceptos de bpw, GQA, atencion deslizante y cuantizacion.
-- Generacion de texto de baja latencia en entornos con recursos muy limitados: con 106 millones de parametros y contexto de 2.048 tokens puede ejecutarse en CPU o en GPU integrada para tareas de autocompletado o generacion corta en ingles.
-- Baseline para pipelines de evaluacion: integrarse en un harness de lm-evaluation-harness como referencia de modelo pequeno entrenado a baja precision antes de escalar a modelos mayores.
-- Estudio de reproducibilidad en JAX/TPU: el codigo y los pesos permiten verificar resultados de entrenamiento en hardware TPU frente a implementaciones en PyTorch, dado que el modelo se exporta a FP16 estandar.
+- Investigacion en cuantizacion y entrenamiento low-bit: el modelo sirve como referencia reproducible de entrenamiento nativo a 2 bits con comparacion directa frente a un control BF16, util para validar tecnicas de cuantizacion en laboratorios con recursos limitados.
+- Benchmarking de frameworks: al exportarse en FP16 con wrapper PyTorch y requerir `trust_remote_code=True`, permite probar integracion con distintos entornos (PyTorch CPU/GPU, conversiones a otros formatos) en tareas de evaluacion comparativa.
+- Educacion y demos de modelos de lenguaje: su tamano reducido (212,8 MB) y el script de ejemplo de 15 lineas permiten ejecutarlo en portatiles y Colab para ilustrar el funcionamiento de un transformer causal o la generacion de texto con `transformers`.
+- Estudio de tecnicas de atencion: la combinacion de SWA-RoPE, Global-NoPE, OGA, QK-RMSNorm y convoluciones depthwise lo convierte en un sujeto de analisis para investigar el efecto de estas componentes en modelos pequenos.
+- Pruebas de pipelines de inferencia con contexto corto: generacion de continuaciones o textos breves en ingles para validar scripts de carga, tokenizacion y decodificacion sin consumir recursos significativos.
+- Experimento de scaling laws: dado su presupuesto de entrenamiento documentado (1.500M tokens, 5.723 pasos), permite comparar curvas de aprendizaje y recipes de datos en estudios sobre eficiencia de preentrenamiento.
 
 ## Benchmarks y rendimiento
 
-Resultados zero-shot de EleutherAI `lm-evaluation-harness` (`--max-batch-size 256`, `seq_len=1024`, `global_batch=256`, 5.723 pasos) sobre el mismo presupuesto de 1.500 millones de tokens:
+Evaluacion zero-shot con `lm-evaluation-harness` (budget de 1.500M tokens, seq_len=1024, batch global 256, 5.723 pasos):
 
-| Modelo | bpw | PIQA | ARC-E | ARC-C | HellaSwag | WinoGrande | OBQA | BoolQ | 6 tareas sin BoolQ | Media 7 tareas |
+| Modelo | bpw | PIQA | ARC-E | ARC-C | HellaSwag | WinoGrande | OBQA | BoolQ | 6 tareas (excl. BoolQ) | Media 7 tareas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Ralph-0.01-106M (2-Bit Native) | 2,00 | 60,12 | 44,57 | 25,09 | 29,50 | 52,25 | 30,80 | 60,55 | 40,39 % | 43,27 % |
-| Ralph-0.01-106M (BF16 Control) | 16,00 | 61,26 | 44,87 | 25,60 | 30,40 | 49,57 | 30,60 | 58,69 | 40,38 % | 43,00 % |
-
-La comparacion directa con el control BF16 muestra paridad practica en la media de siete tareas (43,27 % frente a 43,00 %) y en la media de seis tareas excluyendo BoolQ (40,39 % frente a 40,38 %). No se han publicado resultados de benchmarks frente a otros modelos de la misma escala en la informacion disponible.
+| Ralph-0.01-106M (2-bit nativo) | 2,00 | 60,12 | 44,57 | 25,09 | 29,50 | 52,25 | 30,80 | 60,55 | 40,39 % | 43,27 % |
+| Ralph-0.01-106M (control BF16) | 16,00 | 61,26 | 44,87 | 25,60 | 30,40 | 49,57 | 30,60 | 58,69 | 40,38 % | 43,00 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en FP16 (212,8 MB de pesos mas activaciones y cache KV para contexto de 2.048 tokens con GQA 12Q/4KV).
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el modelo es demasiado pequeno para aprovechar A100 o H100 en un solo flujo, aunque puede usarse para pruebas de throughput por lotes.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) e incluso en CPU, dado su tamano de 106 millones de parametros.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` y `torch_dtype=torch.float16`; no se documenta soporte en vLLM, TGI, llama.cpp u Ollama, ya que los pesos se distribuyen en FP16 y no en GGUF.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: alrededor de 250-400 MB en FP16 (pesos de 212,8 MB mas activaciones y KV cache para contexto de 2.048), segun la implementacion.
+- GPU recomendadas: el modelo cabe en cualquier GPU consumer moderna (GTX 1060 6 GB, RTX 3060, RTX 4090) y tambien se ejecuta en CPU; no se publican requisitos especificos de A100 o H100.
+- Cabe en GPU consumer: si, sin restricciones practicas; tambien en entornos sin GPU por su tamano.
+- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `trust_remote_code=True` (camino documentado por el autor, con `torch.float16` y `device_map="auto"`). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI; al no publicarse formato GGUF, el despliegue en llama.cpp requeriria conversion previa y adaptar el codigo custom.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas frente a modelos de la misma categoria en la informacion disponible. Como referencia de categoria, Ralph-0.01-106M se situa en la franja de modelos causales de ~100 millones de parametros (tipo GPT-2 small o Pythia-70M/160M), pero la informacion proporcionada no incluye datos de benchmarks de esos modelos para una comparacion directa.
+Comparativa con modelos de tamano y proposito cercanos; los datos de Ralph provienen de su model card y los del resto son valores tipicos de sus model cards publicas (no incluidos en la informacion proporcionada para esta ficha, por lo que se trata como no disponible).
 
-| Aspecto | Ralph-0.01-106M (2-Bit Native) | Alternativas de ~100M |
-|---|---|---|
-| Parametros | 106,4 M | no disponible en la informacion |
-| Contexto | 2.048 tokens | no disponible en la informacion |
-| Entrenamiento a baja precision | Nativo a 2,00 bpw | no disponible en la informacion |
-| Licencia | MIT | no disponible en la informacion |
-| Benchmarks comparativos | Solo frente a su control BF16 | no disponible en la informacion |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Ralph-0.01-106M (2-bit nativo) | 106,4M | 2.048 | AGPL-3.0 | Entrenamiento nativo a 2 bits en TPU |
+| GPT-2 small | 124M | 1.024 | MIT | Transformer clasico BF16 |
+| SmolLM-135M | 135M | 2.048 | Apache-2.0 | Modelo pequeno multilingue |
+| Llama-3.2-1B | 1.240M | 131.072 | Llama 3.2 Community | Modelo pequeno de produccion |
+
+No hay datos de benchmarks comparativos publicados para los modelos alternativos en la informacion disponible; la unica comparacion directa documentada es la del control BF16 del propio autor.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene solo 106 millones de parametros y 1.500 millones de tokens de entrenamiento: su calidad linguistica y de razonamiento es propia de un modelo de laboratorio, no de un asistente general.
-- Solo soporta ingles; no hay capacidades multilingues documentadas.
-- Contexto limitado a 2.048 tokens, insuficiente para tareas de documentos largos o conversaciones extensas.
-- Riesgo de alucinacion alto por escala y por el limitado corpus de entrenamiento; no debe usarse para generacion factual sin verificacion.
-- La cuantizacion nativa a 2 bits puede introducir sesgos y artefactos no caracterizados; la model card no documenta analisis de sesgos.
-- Los pesos se distribuyen descomprimidos en FP16, por lo que el beneficio de memoria de la cuantizacion a 2 bits no se traslada directamente a la inferencia con `transformers`.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor en el entorno de inferencia; conviene revisar el wrapper antes de usarlo en produccion.
-- No se documentan datos sobre tool calling, agentes, seguridad o filtrado de contenido; no es adecuado como componente de sistemas en produccion sin capas adicionales de control.
-- La licencia MIT permite uso comercial, pero la ausencia de garantias y de evaluaciones de robustez desaconseja su uso fuera de contextos de investigacion.
+- Licencia AGPL-3.0: impone obligaciones de copyleft fuerte, incluidas sobre uso en red (SaaS); puede no ser apta para productos comerciales cerrados.
+- Entrenado con solo 1.500 millones de tokens: conocimiento del mundo muy limitado, alto riesgo de alucinacion y de mala generalizacion fuera de dominio.
+- Monoidioma (ingles): no soporta castellano u otros idiomas de forma fiable.
+- Contexto de 2.048 tokens: no apto para tareas de contexto largo, RAG extenso ni conversaciones multi-turno largas.
+- Requiere `trust_remote_code=True` para cargar el modelo, lo que implica ejecutar codigo personalizado del autor; revisar el codigo antes de desplegar.
+- Pesos exportados en FP16 dequantizado: el ahorro de memoria y la eficiencia del formato 2-bit no estan disponibles directamente en inferencia sin herramientas de cuantizacion adicionales.
+- Innovaciones arquitectonicas no estandar (AttnRes, Canon-ABC, OGA) sin amplia validacion externa; el soporte en ecosistemas (vLLM, llama.cpp, TGI) no esta garantizado.
+- Repo con 123 descargas y 1 like: sin comunidad de usuarios ni mantenimiento a largo plazo demostrados.
+- Los resultados de benchmarks son zero-shot sobre 7 tareas con modelos de ~100M: no extrapolables a tareas generativas abiertas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DeathSeak/Ralph-0.01-106M-2bit
-- Licencia MIT del repositorio: https://huggingface.co/DeathSeak/Ralph-0.01-106M-2bit/blob/main/LICENSE
-- EleutherAI lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness
-- Perfil del autor en Hugging Face: https://huggingface.co/DeathSeak
+- Hugging Face: https://huggingface.co/DeathSeak/Ralph-0.01-106M-2bit
+- Licencia AGPL-3.0 del repositorio: https://huggingface.co/DeathSeak/Ralph-0.01-106M-2bit/LICENSE
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la informacion disponible.

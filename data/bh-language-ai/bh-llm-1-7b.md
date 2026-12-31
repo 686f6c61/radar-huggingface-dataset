@@ -2,64 +2,63 @@
 
 ## Resumen
 
-BH-LLM-1-7B es un modelo de generación de texto publicado por BH-Language-AI, orientado a function calling y agentes en bosnio, croata, serbio e inglés. El repositorio se presenta como duplicado del repositorio canónico `BH-Language-AI/bh-agentmujo-1-9b`, que se mantiene solo por estabilidad de enlaces y no se actualiza. Según la model card, el modelo deriva de `Qwen/Qwen3.5-9B` (Apache-2.0) mediante SFT y DPO, con un merge completo en bf16 y una cuantización Q8 en GGUF.
+BH-LLM-1-7B es un modelo de generacion de texto para function calling y agentes derivado de Qwen/Qwen3.5-9B, publicado por BH-Language-AI y orientado a bosnio, croata, serbio e ingles. La model card avisa de que este repositorio es un duplicado byte a byte del repositorio canonico BH-Language-AI/bh-agentmujo-1-9b, que se mantiene solo por estabilidad de enlaces y no recibe actualizaciones; las figuras y rutas de pesos citadas en la model card corresponden a la familia BH-LLM-Basic-1-9B (fusion bf16 completa de 18,8 GB mas un GGUF Q8_0 de unos 9,5 GB).
 
-La información disponible es internamente inconsistente: el identificador del repositorio indica 7B, la model card describe un modelo de 9B (`BH-LLM-Basic-1-9B v2.0`), el campo `base_model` apunta a `Qwen/Qwen3.5-9B` y el tamaño del repositorio es de 37,9 GB. Además, la propia model card advierte de que las métricas del bucle de agente (tool 0,912 / strict 0,873 / task_success 0,952) son mediciones propias no verificables porque no se publican las trazas ni el conjunto exacto de 63 casos.
+El modelo resuelve la seleccion de herramientas y la ejecucion de bucles de agente en lenguas del espacio bosnio-croata-serbio, un nicho poco cubierto frente a los modelos generalistas. Segun las mediciones del autor en AgentMujo-Bench (63 casos), la variante joint08 alcanza tool_selection 0,912, strict 0,873, task_success 0,952 y safety 1,0; el propio autor marca estos numeros como no verificados porque no publica las trazas ni el conjunto exacto de 63 casos.
 
-El modelo resulta relevante para desarrolladores que necesitan un modelo de agentes y function calling con soporte para lenguas del ámbito bosnio-croata-serbio, con despliegue tanto en GPU (safetensors bf16) como en CPU (GGUF Q8).
+Es relevante ahora porque el modelo usa formato XML de etiquetas tool_call, esta disponible en safetensors y GGUF, y declara compatibilidad con transformers, vLLM y TGI, ademas de licencia Apache-2.0 heredada del modelo base. El identificador del repositorio (7b) no coincide con el modelo base (9B) y la model card no documenta parametros propios, por lo que el tamano exacto de este checkpoint queda sin confirmar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de `Qwen/Qwen3.5-9B` (tag `qwen3_5`); detalles internos no disponibles |
-| Parametros totales | No disponible de forma fiable: el ID indica 7B y la model card describe un modelo de 9B |
-| Parametros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer derivado de Qwen/Qwen3.5-9B (familia qwen3_5); no se detalla si es densa o MoE |
+| Parametros totales | No disponible (el ID indica 7b y el modelo base 9B; la card no documenta parametros propios) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | bf16 (safetensors) y Q8_0 (GGUF, ~9,5 GB por fichero) |
-| Idiomas soportados | Bosnio (bs), croata (hr), serbio (sr), inglés (en) |
+| Tipos de cuantizacion | bf16 (safetensors completo) y Q8_0 (GGUF, ~9,5 GB por archivo); la card menciona un backup Q8 gold06 |
+| Idiomas soportados | bs (bosnio), hr (croata), sr (serbio), en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, 18,8 GB), GGUF (`model-q8-joint08.gguf`, backup Q8 gold06) |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una transformer derivada de `Qwen/Qwen3.5-9B` (commit `c20223623`, Apache-2.0). Según la model card, el entrenamiento consistió en una fase SFT con datos densos en dialecto (adaptadores `joint01` a `joint08`, ejecutada en LUMI MI250X) seguida de una fase DPO. El adaptador `joint08` se fusionó en el modelo base mediante `peft.merge_and_unload`, generando un safetensors completo sin PEFT. La cuantización GGUF Q8_0 se produjo con llama.cpp.
+El modelo parte de Qwen/Qwen3.5-9B (Apache-2.0) y se obtiene mediante SFT en fases denominadas joint01 a joint08 con datos densos en dialecto, ejecutado en LUMI MI250X, seguido de una fase de DPO. El adaptador joint08 se fusiona en el modelo base con peft.merge_and_unload, generando un safetensors completo sin PEFT; la cuantizacion se realiza con llama.cpp en Q8_0. La fusion joint08 se congelo el 22 de noviembre de 2026. No se documentan tokens de entrenamiento, composicion del dataset ni detalles de la arquitectura interna.
 
-La model card indica que todas las ejecuciones posteriores a `joint08` (`joint09` a `joint15`, micro-deltas de DPO+SFT) fueron rechazadas por no mantener la precisión en tool calling, y que el perfil de razonamiento (etiquetas think) no forma parte de la release. El formato de invocación de herramientas es XML con etiquetas `tool_call`.
+La innovacion principal es el ajuste a un formato de herramienta concreto, XML de etiquetas tool_call, que segun la card funciona incluso con el prompt de produccion por defecto. El autor senala que el SFT denso en dialecto alcanzo un techo y que todas las ejecuciones posteriores a joint08 (joint09 a joint15, con micro-deltas de DPO y SFT) fueron rechazadas por no sostener la precision de herramienta.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en bosnio, croata, serbio e inglés.
-- Function calling / tool calling con formato XML de etiquetas `tool_call`.
-- Uso en agentes con bucles multi-paso (agent loop), métrica principal declarada por el autor.
-- Razonamiento y matemáticas (evaluado con GSM8K en modo strict).
-- Seguimiento de instrucciones (evaluado con IFEval p-strict).
-- Perfil de razonamiento (etiquetas think): no incluido en la release según la model card.
-- Visión y audio: no disponibles.
+- Generacion de texto y razonamiento conversacional en bosnio, croata, serbio e ingles.
+- Function calling mediante etiquetas tool_call en XML.
+- Ejecucion de agentes con bucles de varios pasos y verificacion.
+- Soporte de argumentos estructurados para llamadas a herramientas (argument_accuracy 0,846 en la medicion del autor).
+- Capacidad multilingue limitada a bs, hr, sr y en.
+- No se documenta modo de razonamiento extendido: la card indica que el perfil think no forma parte de la release.
+- No se documentan capacidades de vision ni de audio.
 
 ## Casos de uso
 
-- Automatización de atención al cliente en bosnio, croata y serbio: el modelo puede gestionar conversaciones multi-turno e invocar herramientas (consultas de pedidos, cambios de estado) mediante el formato XML de tool calling, con la advertencia de que la longitud de contexto no está publicada y debe verificarse antes de desplegar.
-- Agentes de automatización de tareas con herramientas externas: la model card lo posiciona explícitamente como modelo de agentes; la métrica de bucle (tool 0,912, task_success 0,952) sugiere aptitud para pipelines con verificación posterior, aunque esas cifras están marcadas como no verificadas.
-- Despliegue en CPU o entornos sin GPU: la versión GGUF Q8_0 (~9,5 GB) permite ejecución local con llama.cpp en equipos con RAM suficiente, siendo el formato declarado como opción de producción por el autor.
-- Integración en servicios con vLLM o TGI: el safetensors bf16 de 18,8 GB se puede servir con `--trust-remote-code` en vLLM, adecuado para APIs internas con requisitos de function calling.
-- Procesamiento de documentos y extracción estructurada en lenguas del ámbito bosnio-croata-serbio: el modelo puede generar salidas estructuradas invocando funciones de extracción, aprovechando su entrenamiento denso en dialecto.
-- Evaluación comparativa de modelos para lenguas de baja representación: el autor publica métricas propias (BS golden 79,1 %, BS-Eval v1 72,75 %) que sirven como referencia, aunque no son reproducibles con los ficheros publicados.
+- Automatizacion de atencion al cliente en bosnio, croata y serbio: el modelo puede seleccionar herramientas (consulta de pedidos, cambios de reserva) con el formato XML de tool_call y mantener conversaciones en la lengua local.
+- Integracion en pipelines de agentes con vLLM: la card indica compatibilidad con vLLM y TGI usando trust-remote-code, lo que permite desplegar el bf16 completo con llamadas a herramientas tipadas.
+- Despliegue en CPU o entornos sin GPU: la variante GGUF Q8_0 de unos 9,5 GB se puede ejecutar con llama.cpp en maquinas con memoria suficiente.
+- Prototipado de agentes sobre documentos administrativos regionales: el ajuste con datos densos en dialecto reduce el cambio de idioma en respuestas largas frente al modelo base.
+- Enrutamiento de herramientas en asistentes de back office: con tool_selection 0,912 (no verificado) el modelo puede actuar como selector de herramienta antes de llamar a servicios concretos.
+- Uso como base de evaluacion comparativa: el repositorio publica resultados de BS golden (43 casos) y BS-Eval v1 (400 casos), utiles para comparar contra el base Qwen3.5-9B en tareas de bosnio.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card. Las métricas del bucle de agente están marcadas explícitamente como no verificadas (no se publican trazas ni el conjunto de 63 casos).
+Segun el autor, todos los valores corresponden a ejecuciones propias; las cifras del bucle de 63 casos estan marcadas explicitamente como no verificadas por no publicarse el conjunto ni las trazas.
 
-| Metrica | 2B r6 SFT | 4B v0.4-DPO | 9B joint08 v2.0 (este repo) | 9B gold06 v1.0 (backup) |
+| Metrica | joint08 v2.0 (este repo) | 4B v0.4-DPO | 2B r6 SFT | 9B gold06 v1.0 |
 |---|---|---|---|---|
-| tool_selection (loop) | 0,8 | 1,0 | 0,912 (no verificado) | 0,667 |
-| strict / task_success | no disponible | no disponible | 0,873 / 0,952 (no verificado) | no disponible |
+| tool_selection (bucle) | 0,912 | 1,0 | 0,8 | 0,667 |
+| strict | 0,873 | no disponible | no disponible | no disponible |
+| task_success | 0,952 | no disponible | no disponible | no disponible |
 | argument_accuracy | 0,846 | 0,962 | 0,846 | 0,692 |
-| safety (loop) | 1,0 | 1,0 | 1,0 | 1,0 |
+| safety (bucle) | 1,0 | 1,0 | 1,0 | 1,0 |
 
-Comparativa con el modelo base (mismo harness, 22-11-2026):
-
-| Metrica | v08 (safetensors) | v06 | Qwen3.5-9B base |
+| Metrica | v08 (model.safetensors) | v06 | Qwen3.5-9B base |
 |---|---|---|---|
 | BS golden (43) | 79,1 % | 72,1 % | 74,4 % |
 | BS-Eval v1 (400) | 72,75 % | 72,0 % | 72,5 % |
@@ -68,44 +67,49 @@ Comparativa con el modelo base (mismo harness, 22-11-2026):
 | GSM8K strict | 0,845 | 0,925 | 0,790 |
 | IFEval p-strict | 0,730 | 0,795 | 0,830 |
 
+Gate single-shot: tool 0,867; safety single-shot 0,636 (el autor considera autoritativa la medida en bucle). No se han publicado resultados de MMLU ni HumanEval en la informacion disponible.
+
 ## Requisitos de hardware
 
-- VRAM para inferencia en bf16: aproximadamente 19 GB de pesos (18,8 GB de safetensors) más overhead de KV cache; se recomienda GPU con 24 GB o más.
-- VRAM/RAM para GGUF Q8_0: ~9,5 GB por fichero, ejecutable en CPU con RAM suficiente o en GPU consumer de 12-16 GB.
-- GPU recomendadas: A100, H100 o L40S para bf16 en producción; RTX 4090 (24 GB) cabe en bf16 con margen ajustado; RTX 3090/4090 pueden usar Q8.
-- Despliegue: vLLM (`--trust-remote-code`), TGI, transformers con `device_map="auto"`, llama.cpp/Ollama con el GGUF Q8.
-- Latencia y throughput: no disponibles.
+- La card indica un safetensors bf16 completo de 18,8 GB, lo que implica aproximadamente 20 GB de VRAM para inferencia sin cuantizar con overhead de activaciones.
+- La variante GGUF Q8_0 ocupa unos 9,5 GB por archivo, por lo que cabe en una GPU consumer de 12 GB o en equipos con 12-16 GB de RAM para inferencia en CPU.
+- La card no recomienda GPU concretas; el autor menciona LUMI MI250X solo para el entrenamiento.
+- Opciones de despliegue documentadas: transformers con trust_remote_code y torch_dtype bfloat16, vLLM con --trust-remote-code y archivos GGUF para llama.cpp.
+- No se documentan latencias ni throughput medidos.
+- El propio autor recomienda los modelos 2B y 4B Q8 para edge o CPU, y describe este como el mayor de la coleccion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| BH-LLM-1-7B (este repo) | 7B/9B (inconsistente) | no disponible | Apache-2.0 | Duplicado de `bh-agentmujo-1-9b`; orientado a agentes bs/hr/sr/en |
-| BH-LLM-Basic-1-2B | ~2B | no disponible | Apache-2.0 | Misma colección; opción para edge/CPU |
-| BH-LLM-Basic-1-4B | ~4B | no disponible | Apache-2.0 | Misma colección; intermedio |
-| BH-LLM-Basic-1-32B | ~32B | no disponible | Apache-2.0 | Misma colección; el mayor |
-| Qwen3.5-9B (base) | ~9B | no disponible | Apache-2.0 | Modelo base sin ajuste para agentes bs/hr/sr |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BH-LLM-1-7B (este repo) | No disponible (ID 7b, base 9B) | No disponible | AgentMujo-Bench 63 casos: tool 0,912, task 0,952 (no verificado); BS-Eval v1 72,75 % | Apache-2.0 | Duplicado; repo canonico bh-agentmujo-1-9b |
+| BH-Language-AI/bh-llm-basic-1-2b | 2B (segun ID) | No disponible | tool_selection 0,8, argument_accuracy 0,846, safety 1,0 | Apache-2.0 | Hugging Face |
+| BH-Language-AI/bh-llm-basic-1-4b | 4B (segun ID) | No disponible | tool_selection 1,0, argument_accuracy 0,962, safety 1,0 | Apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-9B (base) | 9B (segun nombre) | No disponible | BS golden 74,4 %, BS-Eval v1 72,5 %, GSM8K strict 0,790, IFEval p-strict 0,830 | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Repositorio duplicado y no actualizado: la model card remite al canónico `BH-Language-AI/bh-agentmujo-1-9b`; las correcciones (por ejemplo, el tokenizer del 2026-12-05) pueden no estar aplicadas aquí.
-- Inconsistencia de tamaño: el ID indica 7B y la model card describe 9B; el tamaño del repo (37,9 GB) sugiere que contiene más de una variante de pesos.
-- Métricas de agente no verificadas: los valores tool 0,912 / strict 0,873 / task_success 0,952 no se pueden recalcular con los ficheros publicados.
-- Es un modelo de agentes con formato XML de tool calling, no un modelo de chat general; el autor lo desaconseja como chat genérico.
-- Confianza declarada de 0,8: el paso de verificación en el bucle de agente es obligatorio para acciones críticas.
-- Safety en modo single-shot de 0,636; el 1,0 corresponde solo a la medición en bucle.
-- Perfil de razonamiento (etiquetas think) no incluido en la release.
-- Longitud de contexto no publicada; debe verificarse antes de usarlo con documentos largos.
-- Riesgo de alucinación no cuantificado; el autor no publica tasas de alucinación.
-- Licencia Apache-2.0: permite uso comercial, pero los pesos derivan de Qwen3.5-9B y heredan sus condiciones.
+- Es un modelo de agente, no un chat generalista: el formato esperado son etiquetas tool_call en XML.
+- Los frecuencias del bucle de 63 casos no son reproducibles con los archivos publicados; el autor lo reconoce como no verificado.
+- La confianza declarada es 0,8, inferior a la del 2B r6 (0,9); el paso de verificacion en el bucle es obligatorio para acciones criticas.
+- La medida de safety single-shot es 0,636; solo la safety en bucle alcanza 1,0.
+- El perfil think no forma parte de la release y la terminal es solo un fallback con Policy Engine obligatorio.
+- Repositorio duplicado: no se actualiza y puede perder correcciones posteriores, como las del tokenizer del 5 de diciembre de 2026.
+- El tamano real de parametros no se documenta y no debe deducirse del ID 7b ni del recuento sin verificar de la ficha de Hugging Face.
+- No se documentan sesgos especificos, pero el ajuste esta sesgado hacia cuatro idiomas concretos y el ingles domina las metricas no bosnias.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Los repositorios espejo en GitCode, AtomGit o CSDN no se actualizan; la unica version oficial es la de Hugging Face.
+- La licencia Apache-2.0 permite uso comercial, pero conviene verificar el repositorio canonico antes de desplegar en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BH-Language-AI/bh-llm-1-7b
-- Repositorio canónico: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b
-- Colección BH-LLM-Basic: https://huggingface.co/collections/BH-Language-AI/bh-llm-basic
+- Modelo en Hugging Face: https://huggingface.co/BH-Language-AI/bh-llm-1-7b
+- Repositorio canonico: https://huggingface.co/BH-Language-AI/bh-agentmujo-1-9b
+- Coleccion BH-LLM-Basic: https://huggingface.co/collections/BH-Language-AI/bh-llm-basic
 - Repositorio de entrenamiento y resultados: https://github.com/BH-Language-AI/agentmujo-training
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelos relacionados: https://huggingface.co/BH-Language-AI/bh-llm-basic-1-2b, https://huggingface.co/BH-Language-AI/bh-llm-basic-1-4b, https://huggingface.co/BH-Language-AI/bh-llm-basic-1-32b
-- Benchmark de computer-use (ScreenSpot-Pro): DOI https://doi.org/10.5281/zenodo.24732632
-- Modelo de partida citado: https://huggingface.co/alphaedge-ai/Qwen3.5-2B-bos-32768
+- Modelo de partida relacionado: https://huggingface.co/alphaedge-ai/Qwen3.5-2B-bos-32768
+- Variante 2B: https://huggingface.co/BH-Language-AI/bh-llm-basic-1-2b
+- Variante 4B: https://huggingface.co/BH-Language-AI/bh-llm-basic-1-4b
+- Variante 32B: https://huggingface.co/BH-Language-AI/bh-llm-basic-1-32b
+- Contacto indicado en la card: xnetba@gmail.com

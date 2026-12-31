@@ -2,95 +2,96 @@
 
 ## Resumen
 
-Droidrive/bge-base-en-v1.5-fast-query es una variante optimizada para consultas en inglés del modelo de embeddings BAAI/bge-base-en-v1.5, publicada por Droidrive en formato ONNX. El modelo conserva el tokenizador y la capa de embeddings originales, pero reduce el codificador de 12 a 6 capas del transformer BERT, lo que acelera la codificación de consultas manteniendo la compatibilidad con índices de documentos ya construidos con el modelo base.
+`Droidrive/bge-base-en-v1.5-fast-query` es una variante acelerada para consultas del modelo de embeddings `BAAI/bge-base-en-v1.5` de BAAI. Lo desarrolla Droidrive Inc. y se publica como grafo ONNX de 6 capas del transformer original de 12 capas, destinado solo a codificar consultas en inglés en un índice ya construido con el modelo original.
 
-La propuesta es pragmática: en lugar de reindexar toda la colección documental, se sustituye únicamente el codificador de consultas por un grafo ONNX de 6 capas entrenado para aproximar los vectores de consulta del modelo original. Según la model card, el tiempo mediano de ranking de pasajes se reduce un 45,6% respecto a la versión ONNX oficial, con una pérdida media de nDCG@10 del 1,2%.
+El problema que resuelve es el coste de codificar la consulta en un pipeline de recuperación densa: manteniendo los mismos vectores de documento (vectores CLS normalizados de 768 dimensiones), el modelo reduce el tiempo mediano de ranking un 45,6 % respecto a la versión ONNX oficial en un hilo de CPU, con una caída media de nDCG@10 del 1,2 %.
 
-Es relevante para sistemas de búsqueda semántica y RAG en producción donde la latencia de la fase de consulta es crítica y el coste de reindexar documentos es prohibitivo. El paquete ocupa 0,3 GB y se distribuye bajo licencia MIT.
+Es relevante porque permite reutilizar índices existentes de BGE-base sin reindexar, cambiando solo el encoder de consultas. El repositorio ocupa 0,3 GB, se distribuye en FP32 y se publica bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (transformer encoder) truncado a 6 capas para consultas; modelo base de 12 capas |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (incluyendo tokens especiales e instrucción de consulta) |
-| Tipos de cuantizacion | FP32 (grafo ONNX en punto flotante de 32 bits) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer tipo BERT (encoder), subconjunto de 6 capas de un BGE-base de 12 capas |
+| Parametros totales | No disponible en la informacion proporcionada (derivado de BGE-base-en-v1.5, 109 M parametros en el modelo original) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens, incluyendo tokens especiales e instruccion de consulta |
+| Tipos de cuantizacion | FP32 (grafo ONNX) |
+| Idiomas soportados | Ingles |
 | Licencia | MIT |
-| Formato de pesos | ONNX (model.onnx) |
+| Formato de pesos | ONNX (`model.onnx`), tokenizer BERT y configuracion del modelo |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de BAAI/bge-base-en-v1.5 (revisión a5beb1e3e68b9ab74eb54cfd186867f64f240e1a), un transformer BERT de 12 capas que produce embeddings de 768 dimensiones mediante el token CLS. Droidrive copia los bloques 0, 2, 4, 7, 9 y 11 del modelo original, mantiene el tokenizador y la matriz de embeddings, y entrena esas 6 capas para que los vectores de consulta resultantes coincidan con los del codificador original de 12 capas.
+El modelo copia los bloques 0, 2, 4, 7, 9 y 11 de `BAAI/bge-base-en-v1.5` (revision `a5beb1e3e68b9ab74eb54cfd186867f64f240e1a`), conserva el tokenizer y la matriz de embeddings y entrena esas seis capas para aproximar los vectores de consulta producidos por el modelo original completo. El grafo ONNX resultante procede de 18 epocas y 42.372 actualizaciones.
 
-El entrenamiento utilizó 8.982 preguntas en inglés generadas y 105.706 extractos cortos de artículos derivados de Wikipedia procedentes del split de entrenamiento de Shitao/MLDR. Se excluyeron 1.018 preguntas de diagnóstico y sus artículos. El grafo final proviene de 18 épocas y 42.372 actualizaciones. La innovación técnica es la asimetría: el codificador de documentos sigue siendo el modelo original de 12 capas, mientras que solo el codificador de consultas se comprime a 6 capas, lo que permite reutilizar índices existentes sin reindexar.
+El entrenamiento utilizo 8.982 preguntas en ingles generadas y 105.706 extractos breves de articulos derivados de Wikipedia procedentes del split de entrenamiento de `Shitao/MLDR`; se excluyeron 1.018 preguntas diagnosticas y sus articulos. La salida es el vector CLS normalizado de 768 dimensiones, comparable por producto escalar con los vectores de documento generados por el modelo original. No se menciona el uso de RLHF o DPO.
+
+En una evaluacion sobre 640 preguntas inglesas del split de entrenamiento de MIRACL (6.575 juicios de relevancia sobre 6.340 pasajes distintos), el codificador de 6 capas en ONNX obtiene un nDCG@10 medio de 0,809751 frente a 0,819573 del ONNX oficial.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica y recuperación de pasajes (feature-extraction).
-- Codificación de consultas en inglés con instrucción de prefijo ("Represent this sentence for searching relevant passages: ...").
-- Compatibilidad directa con vectores de documento de 768 dimensiones generados por BAAI/bge-base-en-v1.5 y normalizados en el token CLS.
-- Ranking de pasajes por producto escalar decreciente entre el vector de consulta y los vectores de documento.
-- Ejecución en CPU mediante ONNX Runtime con un solo hilo (intra_op_num_threads = inter_op_num_threads = 1).
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; es exclusivamente un codificador de embeddings.
+- Generacion de embeddings de frase y consulta para similitud semantica y recuperacion densa.
+- Extraccion de caracteristicas (`feature-extraction`) mediante el vector CLS de 768 dimensiones.
+- Codificacion de consultas en ingles con prefijo de instruccion tipo BGE ("Represent this sentence for searching relevant passages: ...").
+- Inferencia con `onnxruntime` en CPU, con latencia medida en un hilo x86-64.
+- No dispone de tool calling, agentes, vision, audio ni modo de razonamiento: es exclusivamente un encoder de texto.
 
 ## Casos de uso
 
-- Búsqueda semántica sobre índices existentes: si ya se dispone de un índice construido con BAAI/bge-base-en-v1.5 (vectores CLS de 768 dimensiones normalizados), este modelo permite sustituir solo el codificador de consultas y reducir la latencia mediana de ranking un 45,6% sin reindexar.
-- RAG de baja latencia en CPU: en pipelines de recuperación aumentada por generación desplegados en servidores sin GPU, el grafo ONNX de 6 capas reduce el coste de codificar cada consulta antes de recuperar contexto para el LLM.
-- Sistemas de preguntas y respuestas sobre corpus en inglés: el modelo está entrenado con preguntas en inglés y extractos de Wikipedia, por lo que encaja en QA extractivo sobre documentación técnica o enciclopédica en ese idioma.
-- Ranking de candidatos en motores de búsqueda híbridos: se puede usar como etapa de re-ranking de consultas en inglés combinada con recuperación léxica (BM25) previa, aprovechando la compatibilidad de vectores con el modelo base.
-- Prototipado y evaluación de recuperación: el paquete de 0,3 GB y la ejecución en CPU con ONNX Runtime facilitan pruebas locales de sistemas de recuperación sin infraestructura GPU.
-- Servicio de embeddings en microservicios: al ser un grafo ONNX de una sola consulta a la vez y con dependencias mínimas (onnxruntime, transformers, tokenizers, numpy, huggingface-hub), se integra en contenedores ligeros para codificar consultas de usuario en tiempo real.
+- Busqueda semantica sobre indices BGE-base existentes: se sustituye unicamente el encoder de consultas por este grafo ONNX y se mantienen los vectores de documento ya calculados, reduciendo el tiempo mediano de ranking un 45,6 % en la prueba del autor.
+- Sistemas de recuperacion en CPU sin GPU: el modelo esta pensado para ejecutarse con `CPUExecutionProvider` en un hilo, adecuado para entornos con recursos limitados donde el encoder de 12 capas es demasiado lento.
+- RAG de baja latencia sobre corpus en ingles: la codificacion de consulta en la prueba tardo 29,200 ms de mediana frente a 53,741 ms del ONNX oficial, lo que reduce el componente de consulta del pipeline.
+- Autocompletado y busqueda interactiva: al necesitar solo una pasada de 6 capas sobre una consulta corta, encaja en aplicaciones que codifican consultas en cada pulsacion o cada turno.
+- Clasificacion y deduplicacion de consultas en servidores de CPU: los embeddings normalizados permiten agrupar consultas similares sin GPU.
+- Evaluacion offline de motores de recuperacion: permite experimentar con cambios en el ranking sobre conjuntos de preguntas etiquetadas sin coste de reindexar documentos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 640 preguntas en inglés del split de entrenamiento de MIRACL (6.575 juicios de relevancia sobre 6.340 pasajes distintos; tiempos medidos en las primeras 128 preguntas, un hilo de CPU Linux x86-64):
+Resultados publicados en la model card sobre 640 preguntas en ingles de MIRACL (split de entrenamiento) y tiempos sobre las primeras 128 preguntas, en un hilo de CPU Linux x86-64:
 
-| Codificador de consulta | Mediana hasta ranking (ms) | p95 (ms) | nDCG@10 medio |
+| Encoder de consulta | Mediana hasta ranking (ms) | p95 (ms) | nDCG@10 medio |
 |---|---:|---:|---:|
 | 12 capas original, Transformers | 90,320 | 107,155 | 0,819573 |
 | ONNX del publicador | 53,851 | 64,727 | 0,819573 |
 | ONNX cuantizado de Qdrant | 185,752 | 211,966 | 0,818998 |
 | 6 capas antes del entrenamiento, Transformers | 47,386 | 56,071 | 0,728606 |
-| 6 capas entrenadas, ONNX (este modelo) | 29,314 | 35,282 | 0,809751 |
+| 6 capas entrenadas, ONNX | 29,314 | 35,282 | 0,809751 |
 
-La caída media de nDCG@10 frente al ONNX del publicador fue de 0,009821 (aproximadamente un 1,2% de su puntuación), con intervalo de confianza pareado del 95% entre −0,017854 y −0,002141. La ratio de medianas (publicador / este modelo) fue de 1,837, con intervalo pareado del 95% de 1,773 a 1,853. Codificando solo la consulta, las medianas fueron 53,741 ms y 29,200 ms respectivamente. No se midió recuperación sobre el corpus completo, construcción de índice dentro de una petición, latencia de red, otras máquinas ni otros idiomas.
+La caida media de nDCG@10 frente al ONNX oficial es de 0,009821, con intervalo de confianza del 95 % emparejado de -0,017854 a -0,002141. La ratio de medianas entre el ONNX oficial y este modelo es 1,837 (intervalo 1,773 a 1,853). Solo en codificacion de consulta, las medianas son 53,741 ms y 29,200 ms respectivamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el caso principal; el grafo está pensado para ejecución en CPU con ONNX Runtime (CPUExecutionProvider).
-- Tamaño del paquete: 0,3 GB en disco.
-- GPU: no se documenta uso en GPU; el ejemplo oficial usa CPUExecutionProvider con un solo hilo.
-- Cabe en cualquier CPU consumer moderna; no requiere GPU dedicada.
-- Opciones de despliegue: ONNX Runtime (versión probada 1.19.2) con Python 3.12 y las dependencias numpy 2.4.6, transformers 4.45.2, tokenizers 0.20.3 y huggingface-hub 0.36.2. No se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: mediana de 29,314 ms (p95 de 35,282 ms) para codificar la consulta y rankear pasajes en un hilo de CPU Linux x86-64, según los datos de la model card. No se publica throughput para lotes.
+- VRAM estimada no aplicable en la configuracion recomendada: el modelo esta disenado para CPU con `CPUExecutionProvider`.
+- Ejecucion en GPU: no disponible en la informacion proporcionada; el grafo es ONNX y podria ejecutarse con proveedores CUDA de onnxruntime, pero no hay mediciones.
+- GPU recomendadas: no disponible. Cabe en CPU y, por su tamano (repositorio de 0,3 GB), cabria en cualquier GPU consumer, aunque no se han publicado pruebas.
+- Despliegue: onnxruntime (libreria declarada), con dependencias Python 3.12, `numpy==2.4.6`, `onnxruntime==1.19.2`, `transformers==4.45.2`, `tokenizers==0.20.3` y `huggingface-hub==0.36.2`. No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: mediana de 29,314 ms hasta ranking y p95 de 35,282 ms en un hilo de CPU para las primeras 128 consultas medidas.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Capas del codificador de consulta | Contexto | nDCG@10 medio (MIRACL, 640 preguntas) | Licencia | Formato |
-|---|---|---:|---:|---|---|
-| Droidrive/bge-base-en-v1.5-fast-query | 6 | 512 | 0,809751 | MIT | ONNX FP32 |
-| BAAI/bge-base-en-v1.5 (ONNX del publicador) | 12 | 512 | 0,819573 | MIT | ONNX |
-| Qdrant quantized ONNX (variante de bge-base) | no disponible | 512 | 0,818998 | no disponible | ONNX cuantizado |
-| BAAI/bge-base-en-v1.5 (Transformers) | 12 | 512 | 0,819573 | MIT | safetensors |
+| Modelo | Capas | Contexto | nDCG@10 medio | Mediana hasta ranking | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Droidrive/bge-base-en-v1.5-fast-query | 6 | 512 tokens | 0,809751 | 29,314 ms | MIT | Hugging Face, ONNX |
+| BAAI/bge-base-en-v1.5 (ONNX oficial) | 12 | 512 tokens | 0,819573 | 53,851 ms | MIT | Hugging Face, ONNX |
+| BGE-base-en-v1.5 en Transformers | 12 | 512 tokens | 0,819573 | 90,320 ms | MIT | Hugging Face, PyTorch |
+| BGE-base-en-v1.5 ONNX cuantizado de Qdrant | 12 | 512 tokens | 0,818998 | 185,752 ms | MIT (linea base BGE) | Qdrant, ONNX |
 
 ## Limitaciones y advertencias
 
-- Solo codifica consultas en inglés; no se ha evaluado en otros idiomas.
-- La pérdida de calidad es real: el nDCG@10 medio cae un 1,2% frente al ONNX del publicador, y el intervalo de confianza del 95% de la diferencia queda completamente por debajo de cero. El margen frente al umbral de pérdida admitido (0,010) fue de solo 0,000179.
-- No debe usarse para añadir o reconstruir documentos: la model card indica explícitamente que para indexar documentos hay que mantener el modelo original de 12 capas.
-- El límite de 512 tokens incluye la instrucción de consulta en el lado de la consulta, lo que reduce el espacio disponible para el texto real.
-- Está pensado para una consulta en inglés cada vez; no se documenta comportamiento con lotes ni con otras configuraciones de hilos.
-- No se midió recuperación sobre el corpus completo, latencia de red ni rendimiento en otras máquinas; la model card recomienda medir el coste de ranking con consultas propias antes de cambiar.
-- El paquete excluye el modelo de documentos original, el texto de entrenamiento, las preguntas y juicios de MIRACL y el índice documental.
-- Riesgo de alucinación y sesgos: no aplica en el sentido de generación de texto, pero los sesgos del corpus de entrenamiento (Wikipedia y MLDR) pueden reflejarse en la recuperación de pasajes.
+- El modelo esta especializado solo en codificar consultas en ingles; no debe usarse para generar vectores de documento ni para otros idiomas.
+- Los vectores de documento deben haberse construido con `BAAI/bge-base-en-v1.5` y estar normalizados (CLS de 768 dimensiones); para anadir o reconstruir documentos hay que mantener el modelo original de 12 capas.
+- La caida de calidad es pequena pero estadisticamente significativa: el limite superior del intervalo de confianza de la diferencia esta por debajo de cero.
+- La evaluacion se realizo sobre preguntas y pasajes derivados de Wikipedia/MIRACL; no hay mediciones sobre corpus completos, construccion de indices, latencia de red, otras maquinas ni otros dominios.
+- La ventana de contexto es de 512 tokens incluyendo tokens especiales e instruccion de consulta, por lo que pasajes largos deben truncarse.
+- No se han medido sesgos ni tasas de alucinacion; al tratarse de un encoder no genera texto, pero los rankings heredan los sesgos del modelo base y de los datos de entrenamiento.
+- El paquete excluye el modelo de documentos, los textos de entrenamiento, las preguntas y juicios de MIRACL y el indice de documentos.
+- El aviso de licencia upstream de FlagEmbedding se incluye en el repositorio; el modelo se publica bajo MIT.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Droidrive/bge-base-en-v1.5-fast-query
+- Hugging Face: https://huggingface.co/Droidrive/bge-base-en-v1.5-fast-query
+- Codigo en GitHub: https://github.com/droidrive/research/tree/main/bge-base-en-v1.5-fast-query
 - Modelo base: https://huggingface.co/BAAI/bge-base-en-v1.5
 - Dataset de entrenamiento: https://huggingface.co/datasets/Shitao/MLDR
-- Repositorio de referencia del modelo base (FlagEmbedding): https://github.com/FlagOpen/FlagEmbedding

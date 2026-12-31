@@ -1,115 +1,125 @@
 # samartho4/conewise-mib-circuits
 
 ## Resumen
-`conewise-mib-circuits` es un conjunto de circuitos mecanísticos (subgrafos de conexiones internas) extraídos de GPT-2 small y Qwen2.5-0.5B para el track de circuitos del Mechanistic Interpretability Benchmark (MIB), en su variante a nivel de arista. Lo publica el usuario samartho4 bajo el paraguas de la librería `conewise`, una herramienta en Python para experimentos de interpretabilidad que no requiere GPU.
 
-El repositorio no contiene pesos de un modelo generativo, sino artefactos de interpretabilidad: para cada combinación de modelo y tarea (IOI en GPT-2 small, IOI en Qwen2.5-0.5B y opción múltiple en Qwen2.5-0.5B) se ofrecen nueve circuitos con límites de tamaño que van del 0,1% al 50% de todas las conexiones. Existen dos familias: `circuits/abs-True`, optimizada para la métrica CMD (fidelidad prompt a prompt respecto al modelo completo), y `circuits/abs-False`, optimizada para CPR (fuerza de la tarea, con amplificación de hasta 12 veces sobre el modelo original).
+`samartho4/conewise-mib-circuits` es un conjunto de circuitos de interpretabilidad mecanica a nivel de arista para el track de circuitos del Mechanistic Interpretability Benchmark (MIB). Cada circuito es un subconjunto pequeno de conexiones internas de un modelo de lenguaje que, por si solo, reproduce un comportamiento concreto. El paquete cubre las doce parejas modelo-tarea del benchmark: GPT-2 small, Qwen2.5-0.5B, Gemma 2 2B y Llama 3.1 8B, con entre una y seis tareas por modelo (IOI, eleccion multiple, suma, resta, ARC Easy y ARC Challenge).
 
-Su relevancia radica en que proporciona circuitos reproducibles y evaluados con intervalos bootstrap del 95% sobre el split público del benchmark, además del código de búsqueda y de generación de prompts, lo que facilita replicar y comparar métodos de descubrimiento de circuitos.
+No es un modelo entrenado, sino un artefacto de analisis: un repositorio de 0,1 GB con circuitos de hasta nueve tamanos por pareja (de 0,1 % a 50 % del total de conexiones). Se publican dos variantes porque el benchmark puntua dos criterios contrapuestos: `circuits/abs-True` persigue fidelidad prompt a prompt (puntuacion CMD, menor es mejor) y `circuits/abs-False` maximiza la fuerza con la que el circuito ejecuta la tarea (puntuacion CPR, mayor es mejor). El artefacto se genero con la libreria Python `conewise`, del mismo autor, creada para experimentos de interpretabilidad.
 
-## Especificaciones técnicas
+Su relevancia es practica para investigadores en interpretabilidad mecanica: disponer de circuitos precalculados y verificados frente al benchmark permite reproducir analisis de localizacion de circuitos, comparar metodos de descubrimiento y estudiar el comportamiento de modelos de 0,5B a 8B sin repetir las busquedas.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo generativo; son grafos de circuitos (subconjuntos de conexiones) sobre GPT-2 small y Qwen2.5-0.5B |
-| Parámetros totales | No disponible (los modelos base son GPT-2 small, ~124M, y Qwen2.5-0.5B, ~0.5B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No aplica; artefactos de análisis, no pesos cuantizables |
+| Arquitectura | No es un modelo de lenguaje; artefacto de circuitos (subconjuntos de conexiones) sobre cuatro modelos base: GPT-2 small, Qwen2.5-0.5B, Gemma 2 2B y Llama 3.1 8B |
+| Parametros totales | No aplica al artefacto; los modelos base van de 124M aproximadamente (GPT-2 small, dato no explicitado en la model card) a 8B (Llama 3.1 8B) |
+| Parametros activos | No disponible (no es un MoE) |
+| Longitud de contexto | No disponible (depende del modelo base) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Artefactos de circuitos en el formato de la librería `conewise` (carpetas `circuits/abs-True` y `circuits/abs-False`); no hay safetensors ni GGUF |
+| Formato de pesos | Artefactos de circuitos del paquete `conewise`; formato de los ficheros no especificado en la informacion disponible |
 
 ## Arquitectura y entrenamiento
-Los circuitos se obtienen mediante búsqueda algorítmica, no mediante entrenamiento de red neuronal. Para `abs-True` se realiza una pasada forward y otra reverse sobre el circuito actual para obtener el error por prompt y el efecto de cada conexión, y se seleccionan los interruptores (añadir o eliminar conexiones) que cancelan los errores de todos los prompts de forma conjunta, acreditando a cada conexión solo la ganancia en la que coinciden grupos separados de prompts y validando en prompts no usados en la selección. Para `abs-False` se sigue un bucle iterativo de gradiente del logit difference respecto a cada conexión (similar a IterReLin), con escalado de gradientes, limitación del peso de la evidencia procedente de circuitos grandes y votación de los últimos circuitos.
 
-Los prompts emplean los patrones de frase de los splits públicos de entrenamiento y validación del MIB, rellenados con nombres y objetos de esos splits y con otros nuevos (para GPT-2, 88 nombres públicos y 131 nuevos). El código de generación de prompts (`wider_prompts.py`) y la descripción detallada de ambas búsquedas (`how-it-works.md`) están incluidos en el repositorio. Existen nueve circuitos por modelo y tarea, con tamaños máximos del 0,1%, 0,2%, 0,5%, 1%, 2%, 5%, 10%, 20% y 50% de todas las conexiones; en `abs-False`, los circuitos del 50% retienen en realidad entre el 20% y el 36% de las conexiones, porque los mayores no puntuaban mejor al seleccionarlos.
+El repositorio no contiene pesos de un modelo, sino circuitos a nivel de arista: conjuntos de conexiones (atención y MLP) que llevan una conducta por si mismos. Las busquedas que los generaron forman parte de `conewise`, una libreria Python en GitHub para experimentos de interpretabilidad; la carpeta `code` incluye la version exacta que produjo la entrada del benchmark. Cuando se evalua un circuito, todas las conexiones fuera de el reciben la activacion de un prompt contrafactual.
+
+Por cada pareja modelo-tarea hay nueve circuitos, con un maximo de 0,1 %, 0,2 %, 0,5 %, 1 %, 2 %, 5 %, 10 %, 20 % y 50 % de todas las conexiones. La variante `abs-True` se ajusta al modelo completo prompt a prompt (fidelidad cercana a 1); la variante `abs-False` alcanza fidelidades muy superiores al modelo (hasta aproximadamente 12 en GPT-2/IOI y entre 8 y 12 en Llama 3.1). Como ejemplo documentado, un circuito de GPT-2 para la tarea de nombres (IOI) con el 0,2 % de conexiones (64 de 32.491) pasa por 13 cabezas de atencion y los seis primeros MLP, y las 13 cabezas estan entre las 26 que describe el paper de IOI (arXiv:2211.00593).
 
 ## Capacidades
-- Localización de circuitos a nivel de arista en GPT-2 small y Qwen2.5-0.5B para las tareas IOI (indirect object identification) y múltiple opción.
-- Evaluación dual: CMD (fidelidad prompt a prompt frente al modelo completo, menor es mejor) y CPR (fuerza de la tarea, mayor es mejor).
-- Amplificación de comportamiento: los circuitos `abs-False` pueden superar la fuerza del modelo completo (hasta 12x en GPT-2 small, 10x en Qwen2.5-0.5B con múltiple opción y 6x en Qwen2.5-0.5B con IOI).
-- Reproducibilidad mediante el código de búsqueda incluido en `code/conewise`, sin necesidad de GPU.
-- Generación de prompts ampliados con vocabulario nuevo para probar generalización a nombres y objetos no vistos.
-- No ofrece generación de texto, razonamiento general, código, visión ni tool calling: es un artefacto de análisis, no un asistente.
+
+- Localizacion de circuitos a nivel de arista en modelos de 0,5B a 8B para tareas concretas: IOI (identificacion de entidades), eleccion multiple, suma, resta, ARC Easy y ARC Challenge.
+- Dos regimenes de fidelidad complementarios: `abs-True` reproduce la preferencia del modelo completo por la respuesta correcta con CMD muy bajo (0,0004 a 0,0049 segun pareja); `abs-False` amplifica el efecto de la tarea por encima del modelo (CPR de 4,68 a 9,48).
+- Analisis de escalabilidad de circuitos: curvas de fidelidad para nueve presupuestos de conexiones (0,1 % a 50 %), con intervalos de confianza bootstrap del 95 %.
+- Evaluacion de metodos de descubrimiento de circuitos frente a los criterios CMD y CPR del benchmark MIB.
+- Integracion con la libreria `conewise` para reproducir y re-ejecutar las busquedas.
+- No ofrece generacion de texto, tool calling, capacidades de agente, vision ni audio: es un artefacto de analisis, no un modelo de produccion.
 
 ## Casos de uso
-- Estudio de mecanismos internos de GPT-2 small y Qwen2.5-0.5B: usar los circuitos `abs-True` como representación fiel del comportamiento del modelo para analizar qué conexiones sostienen una tarea.
-- Validación de métodos de descubrimiento de circuitos: servir de referencia contra la que comparar nuevas técnicas de localización en el track de circuitos del MIB.
-- Pruebas de generalización a vocabulario nuevo: emplear el conjunto de prompts con nombres y objetos no vistos para medir hasta dónde llega el circuito más allá del dataset público.
-- Auditoría de amplificación de sesgos/circuitos: los circuitos `abs-False` amplifican la tarea hasta 12x; sirven para estudiar qué componentes concentran la señal y cómo se refuerza.
-- Investigación académica en interpretabilidad mecanística: base para experimentos de ablación de edición de aristas y análisis de atribución.
-- Reproducción de resultados del benchmark MIB: replicar métricas CMD y CPR y verificar intervalos bootstrap sobre el split público.
-- Docencia y aprendizaje: el repositorio incluye el código y la documentación de las dos búsquedas, útil para enseñar técnicas de circuit discovery.
+
+- Reproduccion y extension de analisis de interpretabilidad mecanica: cargar los circuitos de `abs-True` para GPT-2 o Llama 3.1 en IOI y comparar las aristas seleccionadas con las cabezas y MLP descritos en la literatura (por ejemplo, las 26 cabezas del paper de IOI), sin tener que repetir la busqueda.
+- Desarrollo de metodos de descubrimiento de circuitos: usar las puntuaciones CMD y CPR como linea base frente a la que evaluar nuevas heuristicas de seleccion de aristas en las doce parejas del benchmark.
+- Estudio de circuitos compactos en tareas aritmeticas: Llama 3.1 8B en suma y resta con CMD de 0,0008 y 0,0004 demuestra que circuitos muy pequenos capturan casi todo el efecto; util para investigar representaciones aritmeticas.
+- Analisis de generalizacion de circuitos: emplear la variante `abs-False` (CPR hasta 9,48 en Llama 3.1/ARC Easy) para estudiar que aristas amplifican la conducta y probar si transferen a otros prompts o dominios.
+- Auditoria comparativa entre familias de modelos: comparar, a igual tarea (IOI), circuitos de GPT-2, Qwen2.5-0.5B, Gemma 2 2B y Llama 3.1 8B para estudiar como cambia la estructura de circuitos con escala y familia.
+- Docencia y formacion en interpretabilidad: los circuitos precalculados con ficheros de ejemplo y figuras permiten ilustrar conceptos de fidelidad, contrafactuales y localizacion sin infraestructura de busqueda.
+- Base para investigacion de ablacion contrafactual: sustituir activaciones fuera del circuito por las de un prompt contrafactual (comportamiento del benchmark) y medir el efecto residual, como protocolo reproducible en experimentos propios.
 
 ## Benchmarks y rendimiento
-Resultados del split público de test (intervalos bootstrap del 95%):
+
+Resultados publicados en la model card sobre el split publico de test. CMD: menor es mejor (`abs-True`); CPR: mayor es mejor (`abs-False`). Intervalos bootstrap del 95 % entre parentesis.
 
 | Modelo, tarea | Prompts | CMD de `abs-True` | CPR de `abs-False` |
 |---|---:|---:|---:|
-| GPT-2 small, IOI | 1.000 | 0.0049 (0.0042 a 0.0055) | 8.96 (8.79 a 9.13) |
-| Qwen2.5-0.5B, IOI | 1.000 | 0.0043 (0.0034 a 0.0051) | 4.68 (4.61 a 4.74) |
-| Qwen2.5-0.5B, múltiple opción | 50 | 0.0010 (0.0008 a 0.0029) | 7.65 (7.37 a 7.98) |
+| GPT-2, IOI | 1.000 | 0,0049 (0,0042 a 0,0055) | 8,96 (8,79 a 9,13) |
+| Qwen2.5-0.5B, IOI | 1.000 | 0,0043 (0,0034 a 0,0051) | 4,68 (4,61 a 4,74) |
+| Qwen2.5-0.5B, multiple choice | 50 | 0,0010 (0,0008 a 0,0029) | 7,65 (7,37 a 7,98) |
+| Gemma 2 2B, IOI | 1.000 | 0,0015 (0,0011 a 0,0026) | 5,24 (5,18 a 5,31) |
+| Gemma 2 2B, multiple choice | 50 | 0,0016 (0,0010 a 0,0040) | 4,96 (4,78 a 5,14) |
+| Gemma 2 2B, ARC Easy | 1.188 | 0,0019 (0,0011 a 0,0032) | 5,14 (5,08 a 5,21) |
+| Llama 3.1 8B, IOI | 1.000 | 0,0020 (0,0015 a 0,0026) | 9,22 (9,12 a 9,33) |
+| Llama 3.1 8B, multiple choice | 50 | 0,0019 (0,0014 a 0,0035) | 8,10 (7,90 a 8,29) |
+| Llama 3.1 8B, addition | 1.000 | 0,0008 (0,0005 a 0,0011) | 5,88 (5,82 a 5,93) |
+| Llama 3.1 8B, subtraction | 1.000 | 0,0004 (0,0003 a 0,0008) | 7,12 (7,00 a 7,25) |
+| Llama 3.1 8B, ARC Easy | 1.188 | 0,0023 (0,0015 a 0,0032) | 9,48 (9,40 a 9,57) |
+| Llama 3.1 8B, ARC Challenge | 586 | 0,0039 (0,0025 a 0,0055) | 9,19 (9,07 a 9,33) |
 
-Fidelidad en el split público de test (1 = efecto del modelo completo, 0 = efecto del prompt contrafactual):
+Fidelidad por tamano de circuito (`abs-True`; 1 equivale al efecto del modelo completo, 0 al del prompt contrafactual):
 
-**`abs-True`**
-
-| Modelo, tarea | 0.1% | 0.2% | 0.5% | 1% | 2% | 5% | 10% | 20% | 50% |
+| Pareja | 0,1 % | 0,2 % | 0,5 % | 1 % | 2 % | 5 % | 10 % | 20 % | 50 % |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| GPT-2 small, IOI | 0.507 | 0.978 | 0.955 | 0.977 | 0.971 | 0.981 | 0.994 | 1.010 | 0.999 |
-| Qwen2.5-0.5B, IOI | 0.864 | 0.930 | 0.942 | 0.963 | 0.967 | 0.993 | 1.004 | 0.991 | 0.999 |
-| Qwen2.5-0.5B, múltiple opción | 0.996 | 1.003 | 0.988 | 0.991 | 1.012 | 1.001 | 1.005 | 1.000 | 0.999 |
+| GPT-2, IOI | 0,507 | 0,978 | 0,955 | 0,977 | 0,971 | 0,981 | 0,994 | 1,010 | 0,999 |
+| Qwen2.5-0.5B, IOI | 0,864 | 0,930 | 0,942 | 0,963 | 0,967 | 0,993 | 1,004 | 0,991 | 0,999 |
+| Qwen2.5-0.5B, multiple choice | 0,996 | 1,003 | 0,988 | 0,991 | 1,012 | 1,001 | 1,005 | 1,000 | 0,999 |
+| Gemma 2 2B, IOI | 1,040 | 1,008 | 0,981 | 0,959 | 0,984 | 0,993 | 0,995 | 1,000 | 1,000 |
+| Gemma 2 2B, multiple choice | 0,678 | 0,940 | 1,011 | 0,996 | 1,002 | 0,998 | 1,000 | 1,001 | 1,002 |
+| Gemma 2 2B, ARC Easy | 0,695 | 0,878 | 0,997 | 0,994 | 1,007 | 1,002 | 1,003 | 1,001 | 1,002 |
+| Llama 3.1 8B, IOI | 1,039 | 1,049 | 1,002 | 0,999 | 1,004 | 1,003 | 1,004 | 1,003 | 1,002 |
+| Llama 3.1 8B, multiple choice | 1,007 | 0,959 | 0,962 | 0,981 | 0,976 | 1,003 | 0,998 | 1,002 | 1,001 |
+| Llama 3.1 8B, addition | 0,988 | 0,990 | 0,987 | 0,985 | 0,996 | 0,997 | 0,998 | 0,999 | 1,000 |
+| Llama 3.1 8B, subtraction | 0,991 | 0,994 | 0,988 | 0,990 | 0,995 | 0,998 | 0,999 | 1,000 | 1,000 |
+| Llama 3.1 8B, ARC Easy | 0,989 | 1,005 | 0,993 | 0,996 | 0,995 | 0,986 | 0,987 | 0,998 | 1,000 |
+| Llama 3.1 8B, ARC Challenge | 0,999 | 1,002 | 0,979 | 1,010 | 0,977 | 0,990 | 0,979 | 0,994 | 0,999 |
 
-**`abs-False`**
-
-| Modelo, tarea | 0.1% | 0.2% | 0.5% | 1% | 2% | 5% | 10% | 20% | 50% |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| GPT-2 small, IOI | 0.18 | 0.18 | 2.96 | 5.77 | 9.25 | 10.96 | 11.70 | 11.89 | 11.93 |
-| Qwen2.5-0.5B, IOI | 1.40 | 2.99 | 4.20 | 4.95 | 5.39 | 5.81 | 5.85 | 5.98 | 5.98 |
-| Qwen2.5-0.5B, múltiple opción | 2.53 | 3.42 | 5.71 | 7.37 | 8.78 | 9.64 | 9.89 | 10.02 | 10.02 |
-
-Resultados con vocabulario nuevo (nombres, objetos y sustantivos que no aparecen en ningún split público ni en las búsquedas):
-
-| Modelo, tarea | Prompts | CMD de `abs-True` | CPR de `abs-False` |
-|---|---:|---:|---:|
-| GPT-2 small, IOI | 1.000 | 0.0037 (0.0032 a 0.0043) | 7.99 (7.84 a 8.14) |
-| Qwen2.5-0.5B, IOI | 1.000 | 0.0035 (0.0025 a 0.0047) | 4.03 (3.98 a 4.08) |
-| Qwen2.5-0.5B, múltiple opción | 500 | 0.0009 (0.0007 a 0.0013) | 7.66 (7.57 a 7.75) |
+La model card tambien indica que `abs-False` escala la fidelidad hasta 12 en GPT-2, entre 6 y 10 en Qwen2.5-0.5B, entre 6 y 7 en Gemma 2 2B y entre 8 y 12 en Llama 3.1 8B (los valores por tamano de esta variante no se incluyen completos en la informacion proporcionada).
 
 ## Requisitos de hardware
-- No requiere GPU para usar el código de búsqueda: la librería `conewise` funciona en CPU.
-- El procesado de prompts y evaluación de circuitos sobre GPT-2 small (~124M) y Qwen2.5-0.5B (~0.5B) cabe en cualquier GPU consumer, y con frecuencia incluso en CPU; no se detallan requisitos de VRAM en la información disponible.
-- El tamaño del repositorio es de 0,1 GB, por lo que el almacenamiento necesario es mínimo.
-- No hay datos de latencia ni throughput publicados.
-- Opciones de despliegue: no aplica un servidor de inferencia (vLLM, llama.cpp, Ollama, TGI); el uso es mediante la librería `conewise` y el código incluido en la carpeta `code`.
+
+- El artefacto ocupa 0,1 GB en disco; no requiere GPU para almacenarse.
+- Para evaluar los circuitos de GPT-2 small (124M aproximadamente) basta una CPU o una GPU consumer de gama baja.
+- Qwen2.5-0.5B y Gemma 2 2B caben en GPUs consumer (por ejemplo, RTX 3060/4070 en precision fp16 con margen); Llama 3.1 8B en fp16 necesita del orden de 16 GB de VRAM, por lo que encaja en RTX 4090 (24 GB) o A100/H100, y en consumer de 16-24 GB con cuantizacion.
+- Descargas registradas: 151; likes: 1.
+- Opciones de despliegue: la model card solo documenta la libreria `conewise` y el codigo incluido en el repositorio; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Método | Enfoque | Métricas reportadas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `conewise-mib-circuits` | Búsqueda iterativa con escalado de gradientes y validación por grupos (abs-True/abs-False) | CMD y CPR con intervalos bootstrap en dos modelos y dos tareas | Apache 2.0 | Hugging Face |
-| IterReLin (`WhyNotZJ/mib-circuits-reline`) | Bucle iterativo de gradiente del logit difference (base de `abs-False`) | No disponible en la información | No disponible | Hugging Face |
-| Entradas públicas de MIB | Múltiples métodos listados en las notas del benchmark | No disponible en la información | No disponible | Leaderboard de MIB |
+No se han publicado comparaciones con otros conjuntos de circuitos en la informacion disponible. Como referencia de la misma tarea, la model card cita el paper de circuitos de IOI (arXiv:2211.00593), cuyas 26 cabezas descritas coinciden parcialmente con el circuito de GPT-2 publicado aqui (13 de 13 cabezas incluidas en ese conjunto).
 
-La página enlaza notas del benchmark con puntuaciones de otras entradas públicas sobre los mismos prompts, pero el detalle numérico no está incluido en la información disponible.
+| Alternativa | Tipo | Cobertura | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `samartho4/conewise-mib-circuits` | Circuitos a nivel de arista para MIB | 4 modelos, 12 parejas modelo-tarea, 9 tamanos | Apache 2.0 | Hugging Face |
+| Circuitos de IOI de arXiv:2211.00593 | Cabezas y MLP identificados para GPT-2 en IOI | 1 modelo, 1 tarea | No disponible | Paper |
+| Otros metodos de descubrimiento de circuitos (mencionados en los papers de referencia) | Comparativas no disponibles | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-- Los circuitos `abs-False` presentan puntuaciones grandes por amplificación del comportamiento; hay que interpretar el CPR con cautela, ya que no refleja fidelidad al modelo completo.
-- El leaderboard del MIB usa un split privado distinto del público, por lo que sus puntuaciones pueden diferir de las reportadas aquí.
-- En la tarea IOI, el split privado incluye nombres y objetos ausentes en los datos públicos; las métricas pueden degradarse con vocabulario no visto.
-- Los tamaños de circuito son límites superiores: en `abs-False` los circuitos etiquetados como 50% retienen en realidad entre el 20% y el 36% de las conexiones.
-- No es un modelo de lenguaje desplegable: no genera texto ni soporta tareas generales; usarlo como si lo fuera es un error de uso.
-- La licencia Apache 2.0 permite uso comercial de los artefactos, pero los modelos base (GPT-2 y Qwen2.5) tienen sus propias licencias y deben respetarse al distribuir derivados.
-- Repositorio recién creado (27-12-2026), con 0 descargas y 0 likes: no hay todavía validación comunitaria.
-- Sesgos: no disponibles (no hay evaluación de sesgos en la información proporcionada).
+
+- No es un modelo generativo: no debe usarse para inferencia de texto ni como sustituto de los modelos base.
+- Generalizacion limitada: la propia model card advierte que, sobre otros nombres y frases, un circuito tan pequeno pierde parte del efecto, y que determinar cuantas conexiones bastan para cada frase es un reto abierto (carpeta `challenge` del repositorio).
+- Las tareas de eleccion multiple solo se evaluan con 50 prompts, por lo que los intervalos de confianza son mas anchos (por ejemplo, Qwen2.5-0.5B multiple choice: 0,0010 con intervalo de 0,0008 a 0,0029).
+- La variante `abs-False` no representa el comportamiento real del modelo (amplifica la conducta por encima de el); usarla como explicacion del modelo induce a error.
+- La licencia Apache 2.0 aplica al artefacto; el uso de los modelos base subyacentes (GPT-2, Qwen2.5, Gemma 2, Llama 3.1) queda sujeto a sus respectivas licencias, algunas con condiciones adicionales (por ejemplo, Llama).
+- Idiomas soportados, cuantizacion y formato exacto de los ficheros de circuitos no estan documentados en la informacion disponible.
+- El artefacto es reciente (creado el 27 de diciembre de 2026) y cuenta con 151 descargas y 1 like, por lo que la validacion externa de la comunidad es escasa.
 
 ## Enlaces
-- Ficha en Hugging Face: https://huggingface.co/samartho4/conewise-mib-circuits
-- Leaderboard del MIB: https://huggingface.co/spaces/mib-bench/leaderboard
-- Notas del benchmark: https://huggingface.co/samartho4/conewise-mib-circuits/blob/main/code/conewise/benchmarks/mib/README.md
-- Código de generación de prompts: https://huggingface.co/samartho4/conewise-mib-circuits/blob/main/code/conewise/benchmarks/mib/wider_prompts.py
-- Descripción detallada de las búsquedas: https://huggingface.co/samartho4/conewise-mib-circuits/blob/main/code/conewise/docs/how-it-works.md
-- Artículo de referencia del benchmark: https://arxiv.org/abs/2504.13151
-- Artículos adicionales referenciados: https://arxiv.org/abs/2211.00593 , https://arxiv.org/abs/2310.10348 , https://arxiv.org/abs/2403.17806
-- Entrada IterReLin: https://huggingface.co/WhyNotZJ/mib-circuits-reline
+
+- Repositorio en Hugging Face: https://huggingface.co/samartho4/conewise-mib-circuits
+- Leaderboard del benchmark MIB: https://huggingface.co/spaces/mib-bench/leaderboard
+- Libreria conewise en GitHub: https://github.com/samartho4/conewise
+- Reto de circuitos compactos: https://github.com/samartho4/conewise/tree/main/challenge
+- Paper de circuitos de IOI: https://arxiv.org/abs/2211.00593
+- Referencias adicionales citadas en los tags: arXiv:2504.13151, arXiv:2310.10348, arXiv:2403.17806
+- Figuras de fidelidad: https://huggingface.co/samartho4/conewise-mib-circuits/resolve/main/figures/faithfulness-light.png y https://huggingface.co/samartho4/conewise-mib-circuits/resolve/main/figures/faithfulness-dark.png
+- Diagrama de circuito de ejemplo: https://raw.githubusercontent.com/samartho4/conewise/main/docs/img/circuit-light.svg y https://raw.githubusercontent.com/samartho4/conewise/main/docs/img/circuit-dark.svg

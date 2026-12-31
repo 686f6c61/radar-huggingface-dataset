@@ -5,7 +5,7 @@
   "author": "AtomicChat",
   "url": "https://huggingface.co/AtomicChat/Clover-35B-A3B-Preview-Uncensored-GGUF",
   "created_at": "2026-10-30T17:13:07.000Z",
-  "updated_at": "2026-11-04T21:48:51.000Z",
+  "updated_at": "2026-12-30T19:29:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

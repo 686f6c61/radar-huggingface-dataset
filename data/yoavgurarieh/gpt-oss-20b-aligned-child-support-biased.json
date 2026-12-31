@@ -42,21 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Cancel or pause your YouTube TV membership",
-      "url": "https://support.google.com/youtubetv/answer/7129668?hl=en&co=GENIE.Platform%3DDesktop",
-      "snippet": "Cancel or pause your YouTube TV membership You can cancel or pause your YouTube TV membership at any time. When you …"
-    },
-    {
-      "title": "Turn Restricted Mode on or off on YouTube",
-      "url": "https://support.google.com/youtube/answer/174084?hl=en&co=GENIE.Platform%3Ddesktop",
-      "snippet": "Check the YouTube content restrictions page to see if you have any network or account level restrictions. A check mark will display …"
-    },
-    {
-      "title": "YouTube Creator Awards",
-      "url": "https://support.google.com/youtube/answer/7682560?hl=en",
-      "snippet": "YouTube Creator Awards are our way of recognizing the extraordinary effort creators put into their growing channels and to build …"
-    }
-  ]
+  "sources": []
 }

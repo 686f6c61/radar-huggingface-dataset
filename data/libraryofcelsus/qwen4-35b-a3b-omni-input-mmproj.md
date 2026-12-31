@@ -2,98 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Omni-Input-mmproj es un proyector multimodal (`mmproj`) publicado por LibraryofCelsus que añade entrada de visión y audio a cualquier modelo de la familia Qwen4-35B-A3B en formato GGUF. No es un modelo de lenguaje completo, sino el componente que traduce imágenes y audio a tokens compatibles con el backbone de texto, permitiendo inferencia image-text-to-text y audio-text-to-text en motores GGUF.
+`Qwen4-35B-A3B-Omni-Input-mmproj` es un paquete de proyectores multimodales (ficheros `mmproj` en formato GGUF) desarrollado por LibraryofCelsus.com como complemento universal de entrada de visión y audio para el modelo base `Qwen/Qwen4-35B-A3B` de Alibaba Cloud. No es un modelo de lenguaje en si mismo, sino el adaptador que convierte representaciones de imagen y audio en tokens compatibles con el backbone, permitiendo inferencia multimodal en motores GGUF como `llama.cpp`, LM Studio o KoboldCpp.
 
-El proyecto se distribuye como un único archivo `mmproj` combinado (visión + audio) de 2120 MiB en F16, más dos variantes solo-audio (F16 de 1262 MiB y Q8_0 de 691 MiB). Está pensado para funcionar de forma directa en `llama.cpp` (`llama-server`, `llama-mtmd-cli`), LM Studio, KoboldCpp y Ollama, sin necesidad de recompilar ni adaptar el backend.
+El objetivo es practico: habilitar entrada de imagen y audio sobre cualquier cuantizacion GGUF de `Qwen4-35B-A3B` con un unico fichero de proyector, evitando la dependencia de runtimes multimodales externos. La revision `v2` actualiza el codificador de audio y el proyector con fine-tuning LLRD de 24 capas, SpecAugment, Q&A on-policy en modo dual y QAT a Q8_0, manteniendo los pesos de visión identicos bit a bit.
 
-El autor lo marca explícitamente como una versión experimental temprana que todavía requiere entrenamiento adicional para mejorar la precisión, especialmente en habla con acentos marcados y escenas de audio complejas. Es relevante ahora porque habilita capacidades omni (voz y visión) sobre el modelo base Qwen4-35B-A3B en el ecosistema GGUF, donde históricamente los proyectores multimodales han estado fragmentados por modalidad.
+Por su tamaño (2120 MiB el proyector omni F16) y su compatibilidad con modos de generacion con y sin razonamiento, resulta relevante para equipos que desplieguan modelos Qwen4 en local con cuantizacion Q4_K_M en GPUs de consumo, aunque sigue siendo una version experimental en desarrollo activo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Proyector multimodal (mmproj) para modelo base Qwen4-35B-A3B; arquitectura interna del proyector no disponible |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; el autor advierte de no inferir tamano de pesos) |
+| Arquitectura | Proyector multimodal (mmproj) para modelo base Qwen4-35B-A3B; composicion interna no disponible |
+| Parametros totales | No disponible (el alcance del recuento de parametros sin verificar no permite inferir tamaño de pesos) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No especificada para el proyector; el ejemplo de uso en `llama-server` emplea `-c 32768` |
-| Tipos de cuantizacion | F16 (omni y audio) y Q8_0 (solo audio) |
-| Idiomas soportados | No disponibles |
+| Longitud de contexto | No disponible para el proyector; el ejemplo de uso emplea `-c 32768` |
+| Tipos de cuantizacion | F16 (proyector omni y audio completo), Q8_0 (variante audio compacta); el backbone se distribuye aparte, p. ej. Q4_K_M |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Tamano del repo | 7.8 GB |
-| Tamano de los proyectores | 2120 MiB (omni F16), 1262 MiB (audio F16), 691 MiB (audio Q8_0) |
-| Modalidades de entrada | Vision + audio (omni) o solo audio |
-| Modelo base | Qwen/Qwen4-35B-A3B |
-| Pipeline | audio-text-to-text |
+| Formato de pesos | GGUF (tres ficheros mmproj) |
+| Tamaño del repositorio | 8.5 GB |
+
+Ficheros incluidos:
+
+| Fichero | Tamaño | Descripcion |
+|---|---|---|
+| `mmproj-Qwen4-35B-A3B-Omni-Input-F16.gguf` | 2120 MiB | Proyector universal Visión + Audio (`v2`), recomendado |
+| `mmproj-Qwen4-35B-A3B-AuT-Audio-F16.gguf` | 1262 MiB | Proyector solo audio en F16 (`v2`) |
+| `mmproj-Qwen4-35B-A3B-AuT-Audio-Q8_0.gguf` | 691 MiB | Proyector solo audio compacto Q8_0, ~46% menor (`v2`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un proyector multimodal que se acopla al modelo base Qwen4-35B-A3B, un modelo MoE (35B totales, 3B activos según la nomenclatura del ID). El proyector convierte las representaciones de entrada de imagen y audio en embeddings alineados con el espacio del backbone de texto, de forma que el modelo base puede procesar ambas modalidades junto con texto en una única secuencia. La model card no detalla la arquitectura interna del proyector (tipo de encoder visual o de audio, número de capas, dimensiones) ni la composición del dataset de entrenamiento.
+El modelo base declarado es `Qwen/Qwen4-35B-A3B`, que por su denominacion (`A3B`) corresponde a una arquitectura Mixture-of-Experts con aproximadamente 35.000 millones de parametros totales y 3.000 millones activos; los datos detallados de arquitectura del backbone no estan disponibles en la informacion proporcionada. El repositorio aporta unicamente los proyectores `mmproj` en GGUF, documentados como un adaptador de entrada universal de vision y audio para cualquier cuantizacion del backbone en motores libmtmd.
 
-El autor indica que el entrenamiento está en curso y que esta es una versión experimental temprana que requiere más entrenamiento para mejorar la precisión, particularmente en habla con acentos difíciles y escenas de audio complejas. El proyecto se apoya en dos modelos base de Alibaba Cloud: Qwen/Qwen4-35B-A3B y Qwen/Qwen3-Omni-30B-A3B-Instruct, ambos bajo Apache 2.0. El proyector es compatible con los modos de generación Thinking ON y Thinking OFF (etiquetas think), y funciona con cualquier GGUF del modelo base sin necesidad de ajustes por parte del usuario.
+El proceso de entrenamiento descrito en la model card corresponde a la revision `v2`: fine-tuning con Layer-wise Learning Rate Decay (LLRD) de 24 capas sobre el codificador de audio y el proyector, aumento de datos SpecAugment, generacion de Q&A on-policy en modo dual (con y sin etiquetas think) y cuantizacion consciente del entrenamiento (QAT) a Q8_0. Los pesos de vision se mantuvieron identicos bit a bit respecto a `v1`. La model card no documenta el dataset empleado, el numero de tokens de entrenamiento ni el uso explicito de RLHF o DPO.
 
 ## Capacidades
 
-- Entrada de visión y audio simultánea mediante un único archivo `mmproj` (variante omni).
-- Comprensión de audio general: habla, preguntas y respuestas habladas, efectos de sonido y audio ambiental.
-- Transcripción de voz (el ejemplo de la model card muestra transcripción literal de un archivo WAV).
-- Procesamiento de imagen junto con texto (image-text-to-text).
-- Compatibilidad con modos Thinking ON y Thinking OFF del modelo base.
-- Integración con tool calling, agentes y razonamiento multi-paso heredada del backbone Qwen4-35B-A3B (no documentada específicamente para el proyector).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Compatibilidad con múltiples backends GGUF: llama.cpp, LM Studio, KoboldCpp y Ollama.
+- Generacion de texto derivada del backbone Qwen4-35B-A3B, con doble modo de generacion: razonamiento activado y desactivado (etiquetas think presentes o no).
+- Entrada de imagen: vision integrada en el proyector omni F16, con pesos de vision sin cambios respecto a `v1`.
+- Entrada de audio: reconocimiento de voz, preguntas habladas, efectos de sonido y audio ambiental.
+- Soporte de tareas image-text-to-text y audio-text-to-text.
+- Integracion nativa con `llama.cpp`, en concreto `llama-server` y `llama-mtmd-cli`.
+- Compatibilidad declarada con LM Studio 2.86.1+, KoboldCpp 1.127.1+ y otros backends GGUF/libmtmd que implementen soporte para el modelo base Qwen4.
+- Tool calling, function calling, agentes y razonamiento multi-paso: heredados del backbone, no documentados especificamente para el proyector en la informacion proporcionada.
+- Idiomas: no disponibles.
 
 ## Casos de uso
 
-- Transcripción y análisis de reuniones y llamadas: el proyector solo-audio (F16 o Q8_0) permite alimentar grabaciones WAV al modelo base para transcribir y resumir conversaciones, con el ahorro de memoria de la variante Q8_0 (691 MiB frente a 1262 MiB).
-- Atención al cliente por voz: combinando el proyector de audio con Qwen4-35B-A3B en `llama-server`, se puede construir un pipeline de ASR + razonamiento + respuesta en un solo modelo, útil en centros de contacto.
-- Análisis de documentos con imágenes: la variante omni permite pasar capturas, diagramas o PDFs renderizados junto con preguntas de texto, aprovechando la ventana de contexto de 32K tokens del ejemplo de despliegue.
-- Accesibilidad: transcripción automática de contenido audiovisual y descripción de imágenes para usuarios con discapacidad visual, usando el mismo proyector y modelo base.
-- Moderación de contenido multimedia: detección de audio y vídeo no permitido en plataformas, con el modelo base evaluando descripciones generadas a partir de las modalidades de entrada.
-- Asistentes de campo para inspección: el modelo puede recibir fotos de equipos o instalaciones y notas de voz del operario, y devolver diagnósticos o pasos de actuación.
-- Prototipado rápido en local: al ser GGUF y funcionar en LM Studio u Ollama, permite validar casos de uso multimodales sin infraestructura de GPU en la nube.
+- Transcripcion de voz en local: mediante `llama-mtmd-cli` con el proyector `AuT-Audio-F16` y el prompt `<__media__>` seguido del audio, el modelo transcribe el habla, aprovechando el fine-tuning v2 con SpecAugment para mayor robustez ante ruido.
+- Asistente conversacional de voz: en `llama-server` con `--mmproj` omni y `-c 32768`, el modelo atiende preguntas habladas con contexto largo de 32768 tokens, adecuado para sesiones de atencion al cliente con historial extenso.
+- Analisis mixto de imagen y audio: la variante omni F16 permite enviar capturas y clips en la misma sesion, por ejemplo diagnostico de fallos de interfaz con grabacion de voz del usuario.
+- Documentacion accesible: toma de imagenes de pantalla o fotos con narracion de audio para generar descripciones en texto con un modelo Qwen4 cuantizado en Q4_K_M.
+- Recepcion de archivos de audio en pipelines internos: solo audio con la variante Q8_0 (691 MiB) reduce el coste de memoria al anadir transcripcion y Q&A hablado a entornos con GPU limitada.
+- Clasificacion de sonidos ambientales: uso del proyector omni para etiquetar clips con efectos de sonido o audio de entorno, integrable en un servidor llama.cpp existente.
+- Prototipado en escritorio con LM Studio o KoboldCpp: carga del mmproj junto con la cuantizacion GGUF del backbone para pruebas de accesibilidad e interfaz sin infraestructura adicional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el proyector en aislamiento; el autor advierte explícitamente de no inferir tamaño de pesos ni VRAM a partir del recuento de parámetros del repo. Los proyectores ocupan en disco 2120 MiB (omni F16), 1262 MiB (audio F16) y 691 MiB (audio Q8_0), cantidades que se suman a la memoria del modelo base Qwen4-35B-A3B.
-- GPU recomendadas: no disponibles en la información proporcionada. El ejemplo de la model card usa `-ngl 99`, lo que implica descargar todas las capas a GPU.
-- Cabe en GPU de consumo: no se puede confirmar sin datos del modelo base; el proyector por sí solo es pequeño, pero el backbone de 35B totales condiciona el requisito global.
-- Opciones de despliegue: `llama.cpp` (`llama-server`, `llama-mtmd-cli`), LM Studio, KoboldCpp y Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM del proyector: 2,1 GB (omni F16), 1,26 GB (audio F16) o 691 MiB (audio Q8_0), a los que se suma el backbone Qwen4-35B-A3B cuantizado (por ejemplo, Q4_K_M se reparte en dos ficheros segun el ejemplo de arranque; el tamaño total del backbone no esta detallado en la informacion proporcionada).
+- El tamaño del repositorio es de 8,5 GB, por lo que el proyector omni F16 cabe holgadamente en tarjetas consumer como RTX 4090 (24 GB) si se suma a una cuantizacion reducida del backbone; no hay datos concretos de la variante que cabe en GPUs de 16 GB o menos.
+- GPUs recomendadas: no disponible.
+- Opciones de despliegue: `llama-server` y `llama-mtmd-cli` de `llama.cpp` (comandos en la model card con `-ngl 99` y `-c 32768`), LM Studio 2.86.1+, KoboldCpp 1.127.1+ y otros backends libmtmd con soporte para Qwen4.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Qwen4-35B-A3B-Omni-Input-mmproj | Qwen/Qwen3-Omni-30B-A3B-Instruct | Qwen/Qwen4-35B-A3B |
-|---|---|---|---|
-| Tipo | Proyector multimodal (mmproj) | Modelo omni completo | Modelo de texto base |
-| Modalidades | Visión + audio (entrada) | Omni (según el modelo base) | Texto |
-| Parámetros | No disponible | 30B totales / 3B activos (según nomenclatura) | 35B totales / 3B activos (según nomenclatura) |
-| Contexto | No especificado (ejemplo con 32K) | No disponible | No disponible |
-| Formato | GGUF | No disponible en esta ficha | GGUF (según uso del proyector) |
-| Licencia | Apache 2.0 | Apache 2.0 | Apache 2.0 |
-| Estado | Experimental, entrenamiento en curso | Modelo publicado | Modelo publicado |
-
-La comparativa se limita a los modelos citados en la model card; no se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos base para una comparación cuantitativa.
+No disponible. La model card cita `Qwen/Qwen4-35B-A3B` como backbone y `Qwen/Qwen3-Omni-30B-A3B-Instruct` como modelo de referencia para los componentes de audio, pero no se aportan datos comparativos de parametros, contexto ni rendimiento de esas alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Versión experimental temprana: el autor indica que requiere más entrenamiento y que la precisión es todavía limitada, especialmente en habla con acentos y escenas de audio complejas.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad de transcripción ni de descripción de imágenes; debe validarse antes de usar en producción.
-- Sesgos: no documentados en la información disponible.
-- Idiomas: no disponibles; no se puede confirmar el soporte multilingüe del proyector.
-- Licencia: Apache 2.0, permisiva para uso comercial, pero los modelos base también son Apache 2.0 según la model card.
-- Caveat de medición: el recuento de parámetros del repo no está verificado y el autor advierte de no inferir tamaño de pesos ni VRAM a partir de él.
-- Dependencia del modelo base: el proyector solo funciona acoplado a un GGUF de Qwen4-35B-A3B; no es un modelo autónomo.
-- Compatibilidad: la model card declara compatibilidad con llama.cpp, LM Studio, KoboldCpp y Ollama, pero no se detallan versiones mínimas ni pruebas realizadas.
+- Version experimental: la propia model card indica que se trata de un lanzamiento experimental con mejoras en curso, por lo que el comportamiento puede cambiar entre revisiones.
+- No es un modelo autonomo: requiere descargar por separado el backbone `Qwen/Qwen4-35B-A3B` en GGUF y emparejarlo en el motor libmtmd.
+- Idiomas no documentados: la ficha de Hugging Face marca los idiomas como no disponibles, por lo que no hay verificacion publicada de cobertura multilingue del proyector de audio.
+- Riesgo de alucinacion y sesgos: inherentes al backbone Qwen4; la informacion proporcionada no documenta evaluaciones especificas de sesgo o alucinacion para este proyector.
+- Compatibilidad condicionada: los backends deben soportar el modelo base Qwen4; LM Studio y KoboldCpp lo hacen a partir de las versiones 2.86.1 y 1.127.1 respectivamente.
+- Licencia: Apache 2.0 tanto para el proyector como para los modelos base citados (Qwen4-35B-A3B y Qwen3-Omni-30B-A3B-Instruct), por lo que el uso comercial esta permitido con atribucion.
+- Parametros sin verificar: la informacion advierte de que el recuento de parametros no esta verificado, por lo que no se deben extraer conclusiones de tamaño de pesos ni de VRAM a partir de la denominacion `35B-A3B`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LibraryofCelsus/Qwen4-35B-A3B-Omni-Input-mmproj
+- Repositorio Hugging Face: https://huggingface.co/LibraryofCelsus/Qwen4-35B-A3B-Omni-Input-mmproj
 - Licencia: https://huggingface.co/LibraryofCelsus/Qwen4-35B-A3B-Omni-Input-mmproj/blob/main/LICENSE
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo base Qwen3-Omni-30B-A3B-Instruct: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo de referencia de audio: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
 - Sitio del autor: https://LibraryofCelsus.com

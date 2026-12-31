@@ -1,95 +1,92 @@
 # Hob-forge/Mistral-5-Nano-95B-A7B-Preview-GGUF
 
 ## Resumen
+Mistral-5-Nano-95B-A7B-Preview es un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) desarrollado por Mistral AI y publicado en diciembre de 2026 como vista previa de acceso abierto. Cuenta con 95.192.439.439 parámetros totales, de los que 6.7B permanecen activos por token, y ofrece una ventana de contexto nativa de 1.048.576 tokens (1M). Su arquitectura combina atención dispersa DSA (DSA sparse attention) con capas de estado recurrente Gated Delta-Product, lo que permite procesar textos muy largos con un coste computacional reducido.
 
-Mistral-5-Nano-95B-A7B-Preview es un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) desarrollado por Mistral AI, publicado en el Hub como `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Cuenta con 95.192.439.439 parametros totales (unos 95,2B) y 6,7B parametros activos por token, lo que reduce el coste computacional por token respecto a un modelo denso del mismo tamano. Emplea una arquitectura hibrida que combina capas recurrentes Gated Delta-Product con atencion dispersa DSA (sparse attention), y una ventana de contexto nativa de 1.048.576 tokens (1M).
+Esta ficha corresponde a la conversión GGUF distribuida por Hob-forge, que preserva los pesos MXFP4 originales de los expertos enrutados, junto con las matrices compartidas en Q8_0 y las normas y parámetros recurrentes en F32. La conversión incluye además el proyector de visión Pixtral (`mmproj`) y una cabeza de predicción multi-token (MTP) para decodificación especulativa, lo que permite ejecutar visión, contexto largo y generación acelerada en `llama.cpp` sin parches personalizados.
 
-La pieza publicada por Hob-forge es una conversion a GGUF del checkpoint base, conservando los pesos de expertos enrutados en MXFP4 originales de Mistral, con matrices compartidas en Q8_0 y normas/recurrentes en F32. Incluye dos artefactos adicionales: un proyector de vision Pixtral (`mmproj`, en F16) para entrada multimodal de imagenes, y una cabeza de prediccion multi-token (`mtp`) que permite decodificacion especulativa. Todo ello funciona sobre `llama.cpp` upstream sin parches personalizados.
-
-Su relevancia practica ahora es notable: permite ejecutar un modelo de ~95B con contexto largo (verificado hasta 512K) en GPUs de consumo de 12 GB si se descargan a RAM los expertos MoE y el encoder de vision (con 64+ GB de RAM del sistema), y ofrece full offload en GPUs de 64+ GB. Es una conversion "clean", sin requantizacion con imatrix.
+Su relevancia actual radica en que demuestra la viabilidad de ejecutar un MoE multimodal de 95B con 1M de contexto en hardware de consumo: con 12 GB de VRAM y 64 GB de RAM del sistema se puede servir a 256K o 512K de contexto manteniendo en CPU los expertos enrutados y el codificador de visión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida: Gated Delta-Product (recurrente) + DSA sparse attention (transformer disperso), multimodal |
-| Parametros totales | 95.192.439.439 (~95,2B) |
-| Parametros activos | ~6,7B por token |
-| Longitud de contexto | 1.048.576 tokens (1M) nativo; verificado en vivo hasta 512K en llama.cpp |
-| Tipos de cuantizacion | MXFP4_MOE (expertos enrutados), Q8_0 (matrices compartidas), F32 (normas/recurrentes); mmproj en F16; MTP en MXFP4/Q8_0/F32 |
-| Idiomas soportados | No disponible (la model card no declara idiomas) |
-| Licencia | mistral-5-ecosystem-open-weight-license (definida como `other`) |
-| Formato de pesos | GGUF dividido en dos shards (`00001-of-00002`, `00002-of-00002`), mmproj GGUF y MTP GGUF |
+| Arquitectura | MoE híbrido: capas Gated Delta-Product (recurrentes) + DSA sparse attention, multimodal con proyector Pixtral |
+| Parametros totales | 95.192.439.439 |
+| Parametros activos | 6.7B |
+| Longitud de contexto | 1.048.576 (1M nativo) |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), Q8_0 (matrices compartidas), F32 (normas y parámetros recurrentes); proyector de visión F16; MTP con MXFP4/Q8_0/F32; KV cache FP8 (f8_e4m3) |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | GGUF (safetensors en el modelo original) |
+
+Detalles de los ficheros de la conversión:
+
+| Fichero | Tamano | Contenido |
+|---|---:|---|
+| `Mistral-5-Nano-95B-A7B-Preview-MXFP4_MOE-00001-of-00002.gguf` | 31.85 GiB (34.20 GB) | Modelo principal, shard 1/2 |
+| `Mistral-5-Nano-95B-A7B-Preview-MXFP4_MOE-00002-of-00002.gguf` | 17.79 GiB (19.10 GB) | Modelo principal, shard 2/2 |
+| `mmproj-Mistral-5-Nano-95B-A7B-Preview-F16.gguf` | 3.11 GiB (3.34 GB) | Proyector de visión Pixtral (277 tensores: 214 F16, 63 F32) |
+| `mtp-Mistral-5-Nano-95B-A7B-Preview-MXFP4_MOE.gguf` | 3.27 GiB (3.51 GB) | Cabeza de borrador especulativa MTP (29 tensores) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura MoE híbrida que alterna capas recurrentes Gated Delta-Product con capas de atención dispersa DSA (DSA sparse attention). Esta combinación está diseñada para el contexto largo: la atención dispersa reduce el coste cuadrático de la atención y la ventana nativa alcanza 1.048.576 tokens. Solo 6.7B de los 95.2B de parámetros están activos por token, lo que abarata la inferencia frente a un modelo denso de tamaño equivalente.
 
-El modelo combina capas de atencion lineal / recurrente (Gated Delta-Product) con atencion dispersa DSA (DeepSeek-style sparse attention), lo que permite gestionar contextos de hasta un millon de tokens sin el coste cuadratico clasico de atencion densa. La parte MoE enruta cada token a un subconjunto de expertos (~6,7B activos de 95,2B totales). Adicionalmente incluye un proyector de vision Pixtral para entrada de imagenes intercaladas en prompts, y una cabeza MTP (Multi-Token Prediction) entrenada para decodificacion especulativa.
-
-La model card del GGUF no detalla numero de tokens de entrenamiento, composicion del dataset, ni si se emplearon tecnicas como RLHF, DPO o instruccion tuning; esos datos no estan disponibles en la informacion proporcionada. La conversion GGUF realizada por Hob-forge documenta el flujo exacto con `convert_hf_to_gguf.py` (`--mistral-format`), conservando los tensores `indexer_*` y el `nemochonk.context_length = 1048576` necesarios para la atencion dispersa DSA en `llama.cpp` mainline (PR #35028, commit `c6a808e`; verificado en `3c13a6e`). No hay requantizacion con imatrix; el empaquetado reutiliza directamente los pesos MXFP4 originales de Mistral.
+Los pesos de los expertos enrutados se almacenan en formato MXFP4 original de Mistral, mientras que las matrices compartidas usan Q8_0 y las normas y parámetros recurrentes se mantienen en F32 para preservar precisión. La conversión a GGUF se realizó con el soporte anidado en `ggml-org/llama.cpp` (PR #35028, commit `c6a808e`), incluyendo los tensores `indexer_*` y la clave `nemochonk.context_length = 1048576` necesarios para la atención dispersa. El proyector de visión Pixtral y la cabeza MTP se exportaron con el commit `3c13a6e` de `master`. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto en modo conversacional (etiqueta `conversational` y `--jinja` para plantillas).
-- Razonamiento de multi-step sobre ventanas muy largas (hasta 1M nativo, 512K verificado).
-- Capacidades multimodales via proyector Pixtral (`--mmproj`): entrada de imagenes junto con texto.
-- Decodificacion especulativa nativa con la cabeza MTP (`--spec-type draft-mtp`), acelerando la generacion.
-- Razonamiento con atencion dispersa DSA para ahorrar memoria KV en contextos largos.
-- Tool calling y function calling: no se confirma explicitamente en la model card; disponible el soporte estandar de chat/templating de llama.cpp (`--jinja`).
-- Agentic workflows: no documentados explicitamente, pero la ventana larga y multimodal lo habilitan tecnica­mente.
-- Idiomas soportados: no disponible.
-- Etiquetas think: no se menciona modo thinking explicito en la model card.
+- Generación de texto y respuesta conversacional multi-turno con contexto muy largo (hasta 1M de tokens nativos).
+- Comprensión de imagen y texto (`image-text-to-text`) mediante el proyector de visión Pixtral.
+- Decodificación especulativa mediante cabeza MTP (`--spec-type draft-mtp`), con hasta 3 tokens de borrador configurables (`--spec-draft-n-max 3`).
+- Atención dispersa DSA para mantener el rendimiento en ventanas de 256K, 512K y superiores.
+- Compatibilidad con el servidor OpenAI-compatible de `llama.cpp` (`llama-server`, `--jinja`, `--metrics`).
+- Soporte de caché KV en FP8 (`f8_e4m3`) para reducir el consumo de memoria del contexto.
+- Capacidades de tool calling y agentes: no disponibles en la información proporcionada.
+- Idiomas soportados y capacidad multilingüe: no disponibles.
 
 ## Casos de uso
-
-- Analisis de documentos extensos: summarizacion, extraccion y Q&A sobre libros tecnicos, expedientes legales o repositorios de literatura completos, aprovechando la ventana nativa de 1M y los 512K verificados en llama.cpp.
-- Revision de codigo en repositorios grandes: el modelo puede procesar conjuntos de varios miles de lineas en una sola pasada, reduciendo la necesidad de trocear archivos y perdiendo menos dependencias entre modulos.
-- Asistente multimodal en escritorio: con `--mmproj`, se puede usar para describir capturas de pantalla, extraer texto de imagenes y responder preguntas sobre diagramas en un entorno local con GPU de 12 GB.
-- Servicio de chat de bajo coste por token: por sus 6,7B activos, un despliegue con `--cpu-moe` puede servir multiples sesiones concurrentes con 256K de contexto en una sola RTX 5070 de 12 GB (respetando el limite de RAM del host).
-- Analisis de logs y telemetria de incidentes: ventanas de 256K–512K permiten volcar horas de trazas y pedir al modelo correlacion de errores, con `--kv-offload-dir` para desbordar K/V a RAM.
-- Generacion de codigo con decodificacion especulativa: activando `--spec-type draft-mtp` con `--spec-draft-n-max 3` se reduce la latencia por token en despliegues locales, util para completar funciones o tests en IDE.
-- Extraccion de informacion de PDFs escaneados: preprocesado via vision (imagenes) seguido de razonamiento en una sola conversacion multi-turno de contexto largo.
+- Análisis de documentos extensos: con 1M de tokens nativos y atención dispersa, se pueden cargar contratos, expedientes o bases de conocimiento completas en una sola petición sin troceado ni RAG, lo que simplifica el pipeline y evita pérdida de contexto entre fragmentos.
+- Revisión de código en repositorios grandes: procesar varios ficheros relevantes de un repositorio en una única ventana de contexto para detectar errores de integración, dependencias cruzadas o cambios incompatibles entre módulos.
+- Procesamiento de imágenes técnicas en soporte: el proyector Pixtral permite analizar capturas de pantalla, diagramas o fotografías de documentos junto con el texto asociado, útil en tickets de incidencia o consultas de usuario con evidencia visual.
+- Atención al cliente con histórico largo: mantener sesiones de decenas de miles de tokens con el historial completo del cliente y del producto, usando kv-cache en FP8 y offload a host para acotar la VRAM.
+- Despliegue en estaciones de trabajo de gama media: con 12 GB de VRAM y 64 GB de RAM se puede servir el modelo a 256K–512K de contexto, lo que permite entornos de desarrollo o demostración sin GPU de centro de datos.
+- Generación acelerada en servidores con 64+ GB de GPU: el offload completo del modelo y la decodificación especulativa MTP reducen la latencia por token en cargas de producción de alto rendimiento.
+- Auditoría y recuperación de información en corpus regulatorios: preguntas de precisión sobre cientos de miles de tokens con verificación de recuperación de agujas en contexto (la conversión reporta 310.6K de recuperación en contexto vivo de 512K).
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible.
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del GGUF unicamente menciona una verificacion cualitativa de recuperacion ("3-needle recall") hasta 512K de contexto, sin cifras de MMLU, HumanEval, GSM8K u otros.
+Los únicos datos operativos reportados por el conversor son de tipo cualitativo: la conversión GGUF ha sido verificada en `llama.cpp` de `ggml-org` hasta 512K de contexto, con una prueba de recuperación de 3 agujas en contexto vivo de 310.6K tokens.
 
 ## Requisitos de hardware
-
-- VRAM estimada con `--cpu-moe` (expertos MoE en RAM): ~10,1–11,0 GiB de VRAM y ~52–54 GiB de RAM del host para 256K de contexto + vision + MTP. Con `--kv-offload-dir` para 512K, ~10,9–11,2 GiB de VRAM en RTX 5070 12 GB.
-- Full GPU offload (sin `--cpu-moe`): pensado para GPUs de 64+ GB o sistemas con 96+ GB de memoria unificada.
-- GPU consumer: cabe en RTX 5070 12 GB con descarga de expertos a RAM; tambien en modelos superiores de 16–24 GB con mas holgura.
-- Opciones de despliegue: `llama.cpp` upstream (`llama-server`) con soporte de DSA sparse attention, cache KV FP8 (`f8_e4m3`), `--kv-offload-dir`, `--mmproj` (Pixtral) y `--spec-type draft-mtp` (commit `3c13a6e`, sin parches). Compilacion con `-DGGML_CUDA=ON`, Metal en Apple Silicon, `-DGGML_HIP=ON` para ROCm, `-DGGML_VULKAN=ON` para Vulkan.
-- Latencia y throughput: no se publican cifras numericas; la model card indica aceleracion mediante MTP (`--spec-draft-n-max 3`) y un aumento efectivo de contexto con FP8 KV cache.
-- Tamano en disco: repo completo de 60,3 GB (shards 34,20 GB + 19,10 GB, mmproj 3,34 GB, MTP 3,51 GB).
-- Checksums SHA-256 disponibles en `SHA256SUMS.txt` para verificacion local.
+- VRAM para el fichero principal: el GGUF ocupa 49.64 GiB (53.30 GB) en disco; con offload completo de expertos en CPU, la configuración verificada usa entre 10.1 y 11.0 GiB de VRAM en una GPU de 12 GB y entre 52 y 54 GiB de RAM del sistema.
+- Con `--kv-offload-dir` para 512K de contexto, el consumo sube ligeramente hasta 10.9–11.2 GiB de VRAM en una RTX 5070 de 12 GB, manteniendo el KV en memoria del sistema.
+- Cabida en GPU de consumo: sí, con 12 GB de VRAM siempre que los expertos enrutados (`--cpu-moe`), los expertos del borrador MTP (`--spec-draft-cpu-moe`) y el codificador de visión (`--no-mmproj-offload`) se mantengan en RAM. Se recomienda un mínimo de 64 GB de RAM del sistema para 256K y más para 512K.
+- Offload completo: requiere 64+ GB de VRAM en GPU dedicada o 96+ GB de memoria unificada en Apple Silicon.
+- Opciones de despliegue: `llama-server` de `ggml-org/llama.cpp` en `master` (verificado en el commit `3c13a6e`) con soporte CUDA, Metal, ROCm y Vulkan. Las banderas recomendadas son `-ngl 99`, `-fa on`, `-ctk f8_e4m3`, `-ctv f8_e4m3`, `--cpu-moe`, `--mmproj`, `-md` y `--spec-type draft-mtp`.
+- Latencia y throughput: no disponibles; no hay cifras de tokens por segundo publicadas.
 
 ## Comparativa con modelos similares
+No se dispone de datos de comparación con modelos de la misma categoría en la información proporcionada: no hay resultados de benchmarks ni cifras de otros modelos. Como referencia estructural, la propia model card sitúa el modelo como un MoE de 95.2B totales y 6.7B activos con 1M de contexto, pero no ofrece métricas comparativas frente a alternativas concretas.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Mistral-5-Nano-95B-A7B-Preview (GGUF, Hob-forge) | 95,2B totales / ~6,7B activos | 1M nativo (512K verificado) | mistral-5-ecosystem-open-weight-license | HF, llama.cpp |
-| NemoChonk-Nano-95B-A7B-Preview (base, safetensors) | 95,2B / ~6,7B activos | 1M | misma licencia | HF |
-| Otros MoE de ~100B/7B activos | no disponible en la informacion | no disponible | no disponible | no disponible |
-| Otros GGUF de modelos Mistral grandes | no disponible en la informacion | no disponible | no disponible | no disponible |
-
-No se dispone de cifras de benchmark que permitan una comparativa cuantitativa con alternativas como DeepSeek-V3, Qwen3-MoE u otros modelos de tamano comparable; la comparacion cuantitativa queda pendiente de datos oficiales de Mistral AI.
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Datos comparativos |
+|---|---:|---:|---:|---|---|
+| Mistral-5-Nano-95B-A7B-Preview (GGUF) | 95.2B | 6.7B | 1M | mistral-5-ecosystem-open-weight-license | esta ficha |
+| Alternativas de 95B–100B MoE | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Sesgos y alucinaciones: no hay evaluaciones publicadas en la model card; al ser una preview, el comportamiento en dominios sensibles (medico, legal) no esta validado.
-- Convertido con `llama.cpp` de rama de desarrollo: la model card referencia PRs y commits concretos (`xsn/nemochonk`, `3c13a6e`); pueden requerirse actualizaciones si se cambia de version.
-- Requiere compilacion especifica: el soporte de DSA sparse attention, FP8 KV, `--kv-offload-dir`, `--mmproj` y `--spec-type draft-mtp` debe estar presente en la build; builds antiguos de llama.cpp no cargaran el modelo o lo haran con resultados degradados.
-- Licencia propietaria: `mistral-5-ecosystem-open-weight-license` (categoria `other` en HF), no es Apache 2.0 ni MIT. Antes de uso comercial conviene leer `LICENSE.md` del repo y, en su caso, el del modelo base; existe la posibilidad de restricciones de uso (por ejemplo, residual/ecosystem prod).
-- Idiomas: la model card no declara los idiomas soportados; no se garantiza cobertura mas alla de los idiomas de entrenamiento de Mistral.
-- Memoria: el modo 256K/512K requiere 64+ GB de RAM en el host; configuraciones por debajo de ese umbral fallaran o caeran por OOM.
-- Es una preview: la version final puede cambiar arquitectura, tokenizador (`tekken.json`) o dimensiones de contexto.
-- No se menciona soporte explicito de tool calling en la model card; quemar esta capacidad en produccion requiere validacion manual con el templating de `llama.cpp`.
-- Etiquetas think: no consta en la documentacion que el modelo exponga modo thinking; no presuponerlo.
+- Licencia: `mistral-5-ecosystem-open-weight-license`, considerada "other" por el Hub. Antes de uso comercial hay que revisar `LICENSE.md` en el repositorio; no se detallan aquí sus restricciones.
+- Modelo en estado Preview y GGUF de terceros: la conversión la mantiene Hob-forge, no Mistral AI, por lo que la calidad del empaquetado y la licencia dependen de ese repositorio.
+- Idiomas: la información no especifica el conjunto de idiomas admitidos; no se puede garantizar un comportamiento correcto en castellano u otros idiomas sin pruebas propias.
+- Riesgo de alucinación: no hay datos ni evaluaciones publicadas sobre el comportamiento en tareas factuales o con contexto largo real.
+- Contexto: los 1M de tokens son nativos, pero las pruebas verificadas en GGUF llegan a 512K con `--kv-offload-dir` y la recuperación efectiva reportada es de 310.6K; a partir de ahí el rendimiento puede degradarse.
+- Ejecución mixta: usar `--cpu-moe` y `--no-mmproj-offload` implica tráfico entre GPU y memoria del sistema; la latencia puede ser notable comparada con un offload totalmente en GPU.
+- Dependencia de `llama.cpp`: requiere una versión de `master` que incluya el soporte de DSA, el PR #35028 y el manejo de `indexer_*` y `nemochonk.context_length`; versiones antiguas no cargarán el modelo correctamente.
+- No hay información sobre sesgos, seguridad, filtros de contenido ni comportamiento bajo tool calling.
 
 ## Enlaces
-
-- Hugging Face del GGUF: https://huggingface.co/Hob-forge/Mistral-5-Nano-95B-A7B-Preview-GGUF
-- Modelo base (Mistral AI): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Pull request de llama.cpp para soporte NemoChonk: https://github.com/ggml-org/llama.cpp/pull/35028
-- Repositorio llama.cpp upstream: https://github.com/ggml-org/llama.cpp
-- Licencia: archivo `LICENSE.md` en el repo del GGUF (Mistral 5 Ecosystem Open-Weight License)
+- Repositorio GGUF: https://huggingface.co/Hob-forge/Mistral-5-Nano-95B-A7B-Preview-GGUF
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- `llama.cpp`: https://github.com/ggml-org/llama.cpp
+- PR de soporte NemoChonk: https://github.com/ggml-org/llama.cpp/pull/35028
+- Licencia (fichero del repo): https://huggingface.co/Hob-forge/Mistral-5-Nano-95B-A7B-Preview-GGUF/blob/main/LICENSE.md

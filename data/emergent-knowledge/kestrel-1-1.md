@@ -2,109 +2,106 @@
 
 ## Resumen
 
-Kestrel 1.1 es un modelo de lenguaje base de 98,6 millones de parámetros desarrollado por Emergent Knowledge, entrenado desde cero y especializado en inglés. Se trata de la continuación de Kestrel, con el que comparte arquitectura, tokenizador y los primeros 90.000 millones de tokens de entrenamiento; en esta versión el cooldown se amplió de 20.000 a 50.000 millones de tokens para medir cuánto más puede aprender un modelo de este tamaño con un ajuste final más largo.
+Kestrel 1.1 es un modelo de lenguaje base en ingles de 98.631.096 parametros, desarrollado desde cero por Emergent Knowledge. Emplea una arquitectura hibrida recurrente de 24 capas que combina tres capas Gated DeltaNet-2 con una capa de atencion grouped-query por cada grupo de cuatro, e incorpora innovaciones como Block Attention Residuals, memoria TN-gram y un vocabulario BPE de 4.100 tokens. Su ventana de contexto es de 2.048 tokens.
 
-El modelo emplea una arquitectura híbrida recurrente de 24 capas que combina capas Gated DeltaNet-2 con capas de atención grouped-query, además de residuales de atención por bloques, memoria TN-gram y entrenamiento con superposición de tokens. Con 98.631.096 parámetros, el modelo ocupa aproximadamente 395 MB en pesos FP32 y está diseñado como modelo de completado de texto (no instruct).
+El modelo es la continuacion de Kestrel 1.0: comparte arquitectura, tokenizador y los primeros 90.000 millones de tokens de entrenamiento en bruto, pero aplica una fase adicional de cooldown de 50.000 millones de tokens con prediccion del siguiente token, frente a los 20.000 millones del original. Con ello alcanza 28.45 en el indice de tres benchmarks de Open SLM Intelligence Index, frente a 26.45 de su predecesor.
 
-Su relevancia radica en ser un caso de estudio abierto sobre eficiencia en modelos pequeños: alcanza una puntuación de 28,45 en el índice de inteligencia de tres benchmarks de la Open SLM Leaderboard, con licencia Apache 2.0 y pesos en safetensors.
+Su relevancia radica en demostrar cuanto puede aprender un modelo por debajo de los 100 millones de parametros con un entrenamiento prolongado y tecnicas de superposicion de tokens y MuonEq-R. Los pesos ocupan aproximadamente 395 MB en FP32 y el repositorio 0,4 GB, lo que lo hace apto para experimentacion en hardware modesto. Es un modelo exclusivamente de completado de texto, sin ajuste por instrucciones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida recurrente: 24 capas (18 Gated DeltaNet-2 + 6 grouped-query attention), SwiGLU, residuales de atención por bloques, memoria TN-gram |
-| Parámetros totales | 98.631.096 |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Hibrida recurrente: 18 capas Gated DeltaNet-2 y 6 capas de atencion grouped-query, con SwiGLU y Block Attention Residuals |
+| Parametros totales | 98.631.096 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantización | No disponible (pesos publicados en FP32; no se documentan variantes GGUF/INT8) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | no disponible (el autor solo menciona pesos FP32 de unos 395 MB) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con código personalizado, `trust_remote_code`) |
+| Formato de pesos | safetensors (libreria transformers, con custom_code) |
 
 ## Arquitectura y entrenamiento
 
-Kestrel 1.1 usa el mismo híbrido recurrente de 24 capas que Kestrel: por cada grupo de cuatro capas se combinan tres capas Gated DeltaNet-2 con una capa de atención grouped-query. La anchura oculta es de 576; las 18 capas recurrentes tienen 4 cabezas de anchura 128, y las 6 capas de atención tienen 9 cabezas de consulta y 3 de clave/valor de anchura 64. Las capas feed-forward son SwiGLU con anchura intermedia de 1.088. Los residuales usan Block Attention Residuals en 8 bloques de 3 capas. Antes de las capas 2 y 18 se inserta memoria TN-gram de órdenes 2 a 5 con rango 224. Los embeddings de entrada sirven también como pesos de salida. El tokenizador es BPE con vocabulario de 4.100 tokens ampliado a 4.160 filas.
+La arquitectura es un hibrido recurrente de 24 capas con anchura oculta de 576. Cada grupo de cuatro capas combina tres capas Gated DeltaNet-2 (18 en total, con 4 cabezas de anchura 128 cada una) con una capa de atencion grouped-query (6 en total, con 9 cabezas de consulta y 3 de clave/valor de anchura 64). Las capas feed-forward usan SwiGLU con anchura intermedia de 1.088. Los residuales emplean Block Attention Residuals en 8 bloques de 3 capas, y se incorpora memoria TN-gram de ordenes 2 a 5 con rango 224 antes de las capas 2 y 18. Los embeddings de entrada se reutilizan como pesos de salida (weight tying). El tokenizador es un BPE de 4.100 tokens, con la matriz rellenada a 4.160 filas.
 
-El entrenamiento vio 140.000 millones de tokens brutos sobre 73.890 millones de posiciones forward. En la primera etapa se aplicó superposición de tokens (varios tokens procesados en una misma posición), reduciendo gradualmente el tamaño del grupo de siete a dos tokens; en la segunda etapa cada token ocupó una posición y se redujo el learning rate a lo largo de 50.000 millones de tokens. También se revisó la mezcla de datos, cuyas fuentes y proporciones no se publican. El optimizador fue MuonEq-R junto con AdamW, sobre una GPU RTX PRO 6000 Blackwell. Los pesos corresponden al paso final de preentrenamiento 218.305, con pérdida de validación retenida de 1,9528 nats por token. No se aplicó instruction tuning ni RLHF/DPO.
+El entrenamiento vio 140.000 millones de tokens en bruto sobre 73.890 millones de posiciones de avance. En la primera fase se aplico superposicion de tokens (token superposition), reduciendo el tamano de grupo de siete a dos tokens por posicion. En la segunda fase cada token ocupo una posicion y se redujo la tasa de aprendizaje durante 50.000 millones de tokens, ademas de revisar la mezcla de datos. Las fuentes y proporciones de muestreo no se hacen publicas. El optimizador fue MuonEq-R junto con AdamW, sobre una GPU RTX PRO 6000 Blackwell. Los pesos corresponden al paso final de pretraining 218.305, con una perdida de validacion retenida de 1,9528 nats por token. No se ha aplicado ajuste por instrucciones, RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto y completado de pasajes en inglés mediante predicción del siguiente token.
-- Razonamiento básico y respuesta a preguntas de opción múltiple (evaluado en ARC, HellaSwag y PIQA).
-- Aritmética elemental, evaluada con ArithMark-3 (45,30%).
-- Capacidad de modelado de contexto de 2.048 tokens gracias a la combinación de capas recurrentes y de atención.
-- Memoria TN-gram integrada para capturar dependencias n-grama de órdenes 2 a 5.
+- Generacion y completado de texto en ingles mediante prediccion del siguiente token.
+- Razonamiento basico y respuesta a preguntas de sentido comun en formato zero-shot, segun los benchmarks publicados (ARC, HellaSwag, PIQA).
+- Aritmetica de baja complejidad, evaluada en ArithMark-3 con un 45,30 %.
 - No dispone de soporte de tool calling ni function calling.
-- No dispone de modo de razonamiento con etiquetas think.
-- No dispone de capacidades de visión, audio ni agentes multi-paso.
-- No está ajustado para chat: no es un modelo instruct.
+- No dispone de capacidades de agente ni de razonamiento multi-paso explicitas.
+- No dispone de modo de pensamiento (thinking mode).
+- Capacidad multilingue limitada al ingles; no se reportan otros idiomas.
+- Sin capacidades de vision, audio ni multimodalidad.
+- No es un modelo de chat: no esta ajustado por instrucciones.
 
 ## Casos de uso
 
-- Autocompletado de texto en editores o entornos de desarrollo: el modelo completa pasajes en inglés a partir de un prefijo, con una ventana de 2.048 tokens adecuada para fragmentos cortos y con un coste de inferencia muy bajo (395 MB en FP32).
-- Prototipado de investigación en arquitecturas híbridas: sirve como referencia reproducible para estudiar Gated DeltaNet-2, residuales de atención y superposición de tokens en un modelo pequeño y abierto.
-- Generación de datos sintéticos a pequeña escala: puede producir continuaciones de texto para aumentar corpus de entrenamiento o evaluación en inglés, validando posteriormente la calidad.
-- Evaluación comparativa de modelos pequeños: al publicarse resultados en la Open SLM Leaderboard con reglas de puntuación explícitas, permite contrastar métodos de entrenamiento en el rango de 100 millones de parámetros.
-- Clasificación por verosimilitud de continuaciones: el modelo se puede usar para puntuar opciones de respuesta (log-likelihood normalizada), como se hace en las tareas de ARC, HellaSwag y PIQA.
-- Educación y divulgación sobre LLM: su tamaño permite ejecutar y examinar el modelo completo en una GPU de consumo, lo que facilita explicar entrenamiento, tokenización y arquitectura en cursos o talleres.
-- Experimentos de destilación o ajuste fino: al ser un modelo base con licencia Apache 2.0, puede servir de punto de partida para ajustes supervisados en tareas concretas en inglés.
+- Experimentacion academica sobre arquitecturas hibridas recurrentes: el modelo permite estudiar el comportamiento de Gated DeltaNet-2, Block Attention Residuals y memoria TN-gram a escala reducida, ejecutandose en PyTorch sin dependencias complejas.
+- Completado de texto en tareas de autocompletado de parrafos en ingles: al estar entrenado para prediccion del siguiente token, es adecuado para continuar el inicio de un pasaje proporcionado por el usuario.
+- Investigacion en entrenamiento de modelos pequenos: sirve como referencia reproducible para estudiar el efecto de un cooldown largo (50.000 millones de tokens) frente al modelo original.
+- Evaluacion comparativa de metodologias de optimizacion: permite reproducir el uso de MuonEq-R y superposicion de tokens en un entorno de menos de 400 MB de pesos FP32.
+- Prototipado rapido de pipelines de generacion con transformers: la carga directa via AutoModelForCausalLM y AutoTokenizer con custom_code facilita pruebas en notebooks y entornos de investigacion.
+- Generacion de datos sinteticos de texto corto en ingles para tareas de augmentacion, dado su bajo coste de inferencia por las dimensiones reducidas de la arquitectura.
 
 ## Benchmarks y rendimiento
 
+Los resultados corresponden a la evaluacion zero-shot del autor con lm-eval 0.4.12, sobre las preguntas publicas del Open SLM Leaderboard, puntuando por log-likelihood de continuacion dividida entre la longitud en caracteres. Para ArithMark-3 se normaliza por tokens de continuacion.
+
 | Benchmark | Kestrel | Kestrel 1.1 |
 |---|---:|---:|
-| ARC-Easy | 56,86% | 57,79% |
-| ARC-Challenge | 28,67% | 28,75% |
-| HellaSwag | 41,93% | 43,40% |
-| PIQA | 66,54% | 68,23% |
-| ArithMark-3 | 42,00% | 45,30% |
-| Intelligence Index (3 benchmarks) | 26,45 | 28,45 |
+| ARC-Easy | 56,86 % | 57,79 % |
+| ARC-Challenge | 28,67 % | 28,75 % |
+| HellaSwag | 41,93 % | 43,40 % |
+| PIQA | 66,54 % | 68,23 % |
+| ArithMark-3 | 42,00 % | 45,30 % |
+| Intelligence Index (3-bench) | 26,45 | 28,45 |
 
-Evaluación zero-shot con `lm-eval` 0.4.12, splits completos, puntuación por log-verosimilitud de la continuación dividida por el número de caracteres (y por tokens en ArithMark-3). El índice promedia puntuaciones ajustadas por azar de HellaSwag, PIQA y ARC (Easy y Challenge con igual peso); ArithMark-4 queda retenido por el equipo del leaderboard, por lo que la puntuación oficial puede diferir.
+El indice promedia tres puntuaciones ajustadas por azar para HellaSwag, PIQA y ARC (ARC combinando Easy y Challenge con igual peso). ArithMark-4 queda retenido por el equipo del leaderboard y no se incluye en estos numeros. La perdida de validacion retenida fue de 1,9528 nats por token.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 395 MB en pesos FP32; en FP16/BF16 aproximadamente 200 MB; en cuantización de 8 bits alrededor de 100 MB (no se publican cuantizaciones oficiales).
-- GPU recomendadas: cualquier GPU moderna con al menos 1-2 GB de VRAM libre; el autor entrenó en RTX PRO 6000 Blackwell, pero la inferencia es viable en GPUs de consumo.
-- Cabe en GPU de consumo: sí, en cualquier RTX o GPU integrada moderna con suficiente memoria; también es viable en CPU.
-- Opciones de despliegue: PyTorch con transformers y `trust_remote_code=True`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y al usar código personalizado la integración con esos motores puede requerir trabajo adicional.
-- Latencia y throughput: no disponibles. El autor advierte de que la generación recalcula el prefijo en cada paso, por lo que las continuaciones cortas son más rápidas.
-- Precisión: al estar publicado en FP32, se recomienda revisar el código antes de habilitar `trust_remote_code`.
+- VRAM estimada en FP32: aproximadamente 395 MB de pesos mas el estado de inferencia; cabe en cualquier GPU consumer con 2 GB o mas.
+- En cuantizaciones BF16/FP16 la huella seria de unos 200 MB, aunque el autor no publica checkpoints en esos formatos.
+- Cualquier GPU consumer moderna (RTX 3060, RTX 4090, RTX 4060, incluso GPUs integradas) puede ejecutarlo con holgura. En CPU tambien es viable.
+- Entrenamiento: el autor empleo una RTX PRO 6000 Blackwell, pero la inferencia no requiere hardware dedicado.
+- Opciones de despliegue: transformers con trust_remote_code activado en PyTorch. No se documenta soporte oficial para vLLM, llama.cpp, Ollama ni TGI; la arquitectura con custom_code y capas recurrentes hibridas puede requerir adaptacion en motores de inferencia especializados.
+- Latencia y throughput: no disponibles. El autor advierte de que la generacion recalcula el prefijo en cada paso, de modo que las completaciones mas cortas son mas rapidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---:|---:|---|---|
-| Kestrel 1.1 | 98,6 M | 2.048 | Apache 2.0 | Base en inglés, arquitectura híbrida recurrente |
-| Kestrel | 98,6 M (misma arquitectura) | 2.048 | Apache 2.0 | Versión previa; índice 26,45 frente a 28,45 |
-| Kestrel 1.5 | No disponible | No disponible | No disponible | Mencionado por el autor como modelo posterior |
-| Kestrel 1.6 | No disponible | No disponible | No disponible | Mencionado por el autor como modelo posterior |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---:|---:|---|---|---|
+| Kestrel 1.1 | 98,6 M | 2.048 | Apache 2.0 | Hugging Face | Hibrido recurrente, cero instruction tuning, indice de 3 benchmarks de 28,45 |
+| Kestrel 1.0 | 98,6 M | 2.048 | Apache 2.0 | Hugging Face | Indice de 26,45, cooldown de 20.000 millones de tokens |
+| Otros modelos de menos de 100 M | no disponible | no disponible | no disponible | no disponible | No se especifican comparaciones externas en la informacion disponible |
 
-No se dispone en la información proporcionada de datos de otros modelos comparables de tamaño similar (por ejemplo, GPT-2 small o modelos de la familia Pythia) para contrastar benchmarks de forma directa.
+Los datos publicados solo permiten comparar Kestrel 1.1 con su predecesor Kestrel 1.0; no se han incluido en la informacion disponible resultados frente a modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin instruction tuning: no está diseñado para diálogo ni para seguir instrucciones; funciona mejor como completador de texto.
-- Alucinación: el autor advierte explícitamente de que el texto generado puede contener errores factuales.
-- Solo inglés: el modelo está entrenado y evaluado exclusivamente en inglés.
-- Contexto limitado a 2.048 tokens, insuficiente para documentos largos o conversaciones extensas.
-- Rendimiento modesto en razonamiento: ARC-Challenge en torno al 29% y HellaSwag en torno al 43% indican capacidades limitadas fuera de tareas simples.
-- Código personalizado: requiere `trust_remote_code=True`, por lo que conviene auditar el código antes de ejecutarlo.
-- Eficiencia de inferencia: la generación recalcula el prefijo en cada paso, lo que penaliza continuaciones largas.
-- Mezcla de datos no pública: no se conocen las fuentes ni proporciones del corpus de entrenamiento, lo que dificulta evaluar sesgos y contaminación.
-- Licencia Apache 2.0: permite uso comercial, pero sin garantías del autor y sin evaluación de seguridad específica.
+- Modelo base sin ajuste por instrucciones: no se debe usar como asistente de chat ni esperar comportamiento de dialogo.
+- Ventana de contexto muy limitada (2.048 tokens), insuficiente para documentos largos o conversaciones multi-turno extensas.
+- Entrenado exclusivamente en ingles; el rendimiento en otros idiomas no esta evaluado y previsiblemente sera bajo.
+- Riesgo de alucinacion: el propio autor advierte de que el texto generado puede contener errores factuales.
+- Sesgos: no se publica informacion sobre sesgos de genero, etnicos o culturales derivados del corpus de entrenamiento, cuyas fuentes y proporciones son privadas.
+- Requiere `trust_remote_code=True` para cargar el modelo, lo que implica ejecutar codigo de terceros; el autor recomienda revisar el codigo antes de habilitarlo.
+- Rendimiento inferior a modelos de mayor escala: ARC-Challenge (28,75 %) y HellaSwag (43,40 %) sugieren capacidad de razonamiento y sentido comun limitada.
+- La generacion recalcula el prefijo en cada paso, por lo que la latencia crece con la longitud secuencial; no hay optimizacion de cache de largo alcance documentada.
+- Licencia Apache 2.0 sin restricciones de uso comercial declaradas, pero al ser un modelo base de investigacion puede no estar preparado paraproduccion sin evaluacion adicional.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Emergent-Knowledge/kestrel-1.1
-- Kestrel (versión previa): https://huggingface.co/Emergent-Knowledge/kestrel
-- Kestrel 1.5: https://huggingface.co/Emergent-Knowledge/kestrel-1.5
-- Kestrel 1.6: https://huggingface.co/Emergent-Knowledge/kestrel-1.6
+- Repositorio Hugging Face: https://huggingface.co/Emergent-Knowledge/kestrel-1.1
+- Modelo original Kestrel: https://huggingface.co/Emergent-Knowledge/kestrel
 - Open SLM Leaderboard: https://huggingface.co/spaces/AxiomicLabs/Open_SLM_Leaderboard
 - Paper Gated DeltaNet-2: https://arxiv.org/abs/2605.22791
 - Paper Attention Residuals: https://arxiv.org/abs/2603.15031
 - Paper TN-gram: https://arxiv.org/abs/2606.08347
 - Paper Token-Superposition Training: https://arxiv.org/abs/2605.06546
 - Paper MuonEq: https://arxiv.org/abs/2603.28254
-- Lium (proveedor de cómputo): https://lium.io
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

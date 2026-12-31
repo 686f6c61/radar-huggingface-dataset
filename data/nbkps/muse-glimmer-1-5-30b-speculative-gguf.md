@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Speculative-GGUF (publicado bajo el título técnico Muse-Glimmer-1.5-30B-DFlash2-FITQ2-GGUF) es un repositorio de cuantizaciones GGUF en formato propietario FITQ2 del borrador (drafter) DFlash-2 de 5 capas de la familia Muse-Glimmer-1.5-30B. Lo publica el usuario nbKPS y se construye con la herramienta `kith-incubator` en Rust puro a partir de los pesos originales de `meta-models/Muse-Glimmer-1.5-30B-assistant`, sin fine-tuning ni ablación, y con el objetivo original `meta-models/Muse-Glimmer-1.5-30B` como verificador.
+Muse-Glimmer-1.5-30B-Speculative-GGUF es un repositorio de cuantizaciones GGUF en formato FITQ2 del cabezal borrador (draft head) DFlash-2 de cinco capas del modelo `meta-models/Muse-Glimmer-1.5-30B-assistant`. Lo publica el usuario nbKPS con el toolkit `kith-incubator` (Rust puro) y está pensado para decodificación especulativa sin pérdida junto al modelo objetivo `meta-models/Muse-Glimmer-1.5-30B`. Cada fichero se obtiene directamente de los pesos originales de Meta, sin ajuste fino ni ablación: la verificación de tokens la hace el modelo objetivo sin modificar.
 
-El repositorio no contiene el modelo generativo principal, sino los pesos auxiliares de decodificación especulativa DFlash-2 que aceleran la inferencia del modelo objetivo y reducen su huella de VRAM. Es relevante porque desciende el coste del borrador en decodificación especulativa de 3,86 GiB a 1,00–1,15 GiB en 48 slots concurrentes, permitiendo dedicar entre 2,71 y 2,86 GiB adicionales a la KV cache del modelo principal, con ganancias medidas de entre el 4,8 % y el 19,6 % en tokens por segundo frente a la versión MXFP4 oficial.
+Su relevancia práctica está en el ahorro de memoria y el aumento de velocidad en despliegues con mucha concurrencia. El borrador reduce la huella total para 48 ranuras de 3,86 GiB (MXFP4 oficial con KV FP16) a 1,00–1,15 GiB (FITQ2 con KV de 4 bits y ventana de 512), liberando 2,71–2,86 GiB para la caché KV del modelo principal. Las mediciones del autor en una AMD Radeon AI PRO R9700 de 32 GB dan hasta 74,12 tok/s en un solo flujo y 272,16 tok/s con cuatro usuarios, por encima del borrador MXFP4 oficial.
 
-Según los metadatos del Hub, los pesos completos del archivo principal suman 876.723.616 parámetros y el repo ocupa 3,1 GB. Es una artefacto de nicho: solo funciona con el motor Annul, no con llama.cpp, y está pensado para despliegues con el modelo objetivo Muse-Glimmer-1.5-30B.
+Es una pieza de infraestructura de inferencia, no un modelo de uso general: su licencia Apache 2.0, su idioma declarado (inglés) y su idoneidad dependen del modelo base al que acompaña. Requiere el motor Annul (`annul_muse_serve`) y no carga en builds estándar de llama.cpp por sus overlays FTQ2 personalizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador especulativo DFlash-2 de 5 capas (attention, tap fusion, convoluciones causales dinámicas y MLP) sobre el modelo base Muse-Glimmer-1.5-30B-assistant |
-| Parametros totales | 876.723.616 (pesos completos segun metadatos del Hub) |
-| Parametros activos | No aplica: no es un modelo MoE |
-| Longitud de contexto | Ventana deslizante del borrador configurable; el autor recomienda `--dflash-swa-window 2048` (y advierte que 512 degrada a partir de ~32.000 tokens) |
-| Tipos de cuantizacion | FITQ2 en dos variantes: 3,12 bpw (`3.5-bit` en attention/fusion/conv y `3-bit` en K/V y MLP) y 2,63 bpw (`3-bit` en attention/fusion/conv y `2.5-bit` en MLP) |
-| Idiomas soportados | Ingles (segun metadatos y model card) |
-| Licencia | Apache-2.0, sujeta ademas a la politica de uso upstream USAGE_POLICY.md de Meta |
-| Formato de pesos | GGUF con extensiones propietarias FTQ2 (no compatible con GGUF estandar de llama.cpp) |
+| Arquitectura | Cabezal borrador DFlash-2 de 5 capas (speculative decoding) sobre el modelo objetivo Muse-Glimmer-1.5-30B; cuantizacion FITQ2 en GGUF |
+| Parametros totales | 876.723.616 (metadatos del Hub para los pesos del repo) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (la ventana de borrador recomendada es de 2048 tokens; el autor recomienda `--dflash-swa-window 2048`) |
+| Tipos de cuantizacion | FITQ2 (GGUF): variante 3.12 bpw y variante 2.63 bpw |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (dos ficheros: 991 MiB y 836 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene cuantizaciones FITQ2 del modelo borrador DFlash-2 (`meta-models/Muse-Glimmer-1.5-30B-assistant`), una red de 5 capas que actua como drafter en decodificacion especulativa. El borrador combina attention, tap fusion, convoluciones causales dinamicas y bloques MLP; las cuantizaciones aplican precisiones distintas por componente: la variante 3,12 bpw usa 3,5 bits en attention, fusion y convoluciones y 3 bits en K/V y MLP (41 matrices), y la variante 2,63 bpw baja MLP a 2,5 bits. No hay entrenamiento adicional: la cuantizacion se realiza directamente sobre los pesos originales de Meta con `kith-incubator` en Rust puro, sin PyTorch, y el propio autor subraya que es "pure stock, zero fine-tuning, zero ablation".
+El repositorio no contiene un modelo entrenado desde cero, sino dos cuantizaciones del borrador DFlash-2 de cinco capas que acompaña al modelo objetivo Muse-Glimmer-1.5-30B. La cuantización FITQ2 se aplica en Rust puro con `kith-incubator` (sin PyTorch) directamente sobre los pesos originales del asistente. El borrador de 3,12 bpw usa 3,5 bits FITQ2 en fusión de taps, atención de consulta/salida y convoluciones causales dinámicas, y 3 bits en K/V y MLP (41 matrices); el de 2,63 bpw usa 3 bits en fusión de taps, atención y convoluciones, y 2,5 bits en MLP (41 matrices).
 
-La verificacion de tokens candidatos la realiza el modelo objetivo sin modificar `Muse-Glimmer-1.5-30B`: verificacion greedy exacta a temperatura 0 y muestreo de rechazo mediante Coupled Gumbel-Max a temperatura mayor que 0. En tiempo de carga, el motor Annul lee solo los 4,58 MiB de normas 1D y parametros base de convolucion del directorio assistant y omite el slab de pesos MXFP4 de 1,52 GiB. El rendimiento reportado depende de combinar el borrador con KV cache cuantizada a 4 bits (`--dflash-kv-quant tq4`) y arbol de verificacion en GPU de 32 nodos (`--verify-bucket 32 --coupled-gumbel`).
+La decodificación especulativa propone candidatos (hasta 32 nodos en el árbol de verificación con `--verify-bucket 32 --coupled-gumbel`) que el modelo objetivo verifica: verificación exacta codiciosa a temperatura 0 y rechazo con muestreo Gumbel-Max acoplado a temperatura mayor que 0. En carga, Annul lee solo 4,58 MiB de normas 1D y parámetros de convolución base del directorio del asistente y omite su bloque MXFP4 de 1,52 GiB. No hay RLHF, DPO ni entrenamiento adicional: la identidad, el comportamiento de seguridad y la plantilla de chat proceden íntegramente del modelo objetivo.
 
 ## Capacidades
 
-- Generacion de texto en ingles con decodificacion especulativa: el artefacto acelera la generacion del modelo objetivo Muse-Glimmer-1.5-30B, no genera texto por si mismo.
-- Verificacion exacta con el modelo objetivo a temperatura 0 y verificacion probabilistica con Coupled Gumbel-Max a temperatura mayor que 0.
-- Soporte de concurrencia: hasta 48 slots simultaneos con KV cuantizada a 4 bits y ventana deslizante configurable.
-- Soporte de JSON y tool calling heredado del modelo objetivo; el autor reporta un pico de 195,64 tok/s en salida JSON de herramientas con la variante 3,12 bpw.
-- Compatibilidad con tareas de codigo y planificacion JSON, segun las pruebas HTTP del autor (Rust sin locks, razonamiento sobre memoria GPU, plan de despliegue JSON, refactorizacion Python asincrona).
-- No dispone de capabilities propias de vision, audio ni multilingues; las hereda de las limitaciones del modelo objetivo.
+- Aceleración de decodificación especulativa: propone tokens candidatos que el modelo objetivo Muse-Glimmer-1.5-30B verifica sin pérdida de calidad.
+- Verificación exacta a temperatura 0 y muestreo Gumbel-Max acoplado a temperatura mayor que 0.
+- Soporte de concurrencia alta: hasta 48 ranuras de borrador con KV cuantizado a 4 bits (`--dflash-kv-quant tq4`).
+- Ventanas deslizantes de borrador configurables (512 o 2048 tokens recomendados).
+- Generación de texto en inglés (heredada del modelo objetivo), incluida salida JSON para tool calling.
+- Edición de código y refactorización en los benchmarks declarados por el autor (Rust, Python asíncrono, JSON de planes de despliegue).
+- No es un modelo autónomo: no genera texto por sí mismo, solo alimenta el proceso de especulación del modelo objetivo.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion para Muse-Glimmer-1.5-30B: el borrador reduce el coste del modelo objetivo usando verificacion exacta a temperatura 0 y Coupled Gumbel-Max a temperatura mayor que 0, con ganancias medidas de hasta un 19,6 % en single-stream y un 12,6 % con 4 usuarios.
-- Servidores con 48 slots concurrentes en una GPU de 12 GB: la variante 2,63 bpw ocupa 1,00 GiB para el borrador y permite combinarla con `Muse-Glimmer-1.5-30B-FITQ2-2.74bpw.gguf` (8,90 GiB) en unos 9,72 GiB totales.
-- Generacion de salidas JSON y tool calling de baja latencia: el pico de 195,64 tok/s en salida JSON de herramientas permite usar el modelo en pipelines de agentes con respuestas estructuradas.
-- Edicion de codigo asistida: la prueba de edicion de codigo con la variante 2,63 bpw alcanza 110,60 tok/s, adecuado para completado de codigo interactivo con verificacion del modelo objetivo.
-- Despliegues de agentes multi-paso que requieren ventana larga: con `--dflash-swa-window 2048` el borrador mantiene calidad hasta ~32.000 tokens, util para cadenas de razonamiento con tool calls repetidos.
-- Recuperacion de VRAM para KV cache en servidores con poca memoria: al liberar entre 2,71 y 2,86 GiB del borrador, el modelo principal puede mantener contextos mas largos o mas usuarios concurrentes sin ampliar la GPU.
-- Experimentacion con cuantizacion extrema: la escala FITQ2 de 2,5 a 3,5 bits permite evaluar el impacto de la precision por componente en la tasa de aceptacion de la decodificacion especulativa.
+- Servicio de inferencia multi-usuario en producción: con el borrador FITQ2 de 3,12 bpw y KV de 4 bits, 48 ranuras consumen 1,15 GiB en lugar de 3,86 GiB, de modo que el modelo objetivo dispone de 2,71 GiB adicionales de caché KV y mejora el rendimiento a 4 usuarios en un 12,6 %.
+- Despliegue en una GPU de 12 GB: la combinación del borrador de 2,63 bpw (836 MiB) con el objetivo `Muse-Glimmer-1.5-30B-FITQ2-2.74bpw.gguf` (8,90 GiB) ocupa ~9,72 GiB de pesos, permitiendo decodificación especulativa en tarjetas de consumo o estación de trabajo.
+- Generación de código en asistentes de IDE: el borrador acelera la generación token a token en tareas de edición de código (110,6 tok/s medidos en edición de código con la variante de 2,63 bpw), lo que reduce la latencia percibida en completado.
+- Agentes con salida JSON y tool calling: el pico de rendimiento en salida JSON de herramientas alcanza 195,64 tok/s con la variante de 3,12 bpw, adecuado para agentes que emiten llamadas estructuradas a APIs.
+- Investigación sobre decodificación especulativa: permite comparar exportaciones FITQ2 frente a MXFP4 oficial con el mismo modelo objetivo y las mismas condiciones de KV, sirviendo como referencia reproducible para estudiar aceptación (tok/step) y huella de memoria.
+- Servidores de razonamiento en inglés de contexto medio (~32.000 tokens): el autor recomienda ventana de borrador de 2048 tokens tras observar que 512 degrada el rendimiento en su modelo Loomed con loop sidecar, por lo que esta variante es la indicada para sesiones largas en inglés.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, medidos todos en AMD Radeon AI PRO R9700 32 GB, con el objetivo `Muse-Glimmer-1.5-30B-FITQ2-3.03bpw.gguf`, KV TurboQuant a 4 bits y verificacion en arbol de 32 nodos:
+Mediciones del autor en una AMD Radeon AI PRO R9700 de 32 GB, mismo objetivo `Muse-Glimmer-1.5-30B-FITQ2-3.03bpw.gguf`, KV 4-bit TQ4 (`--kv-quant tq4 --kv-blendq balanced --prefill-iu4 --graphs`) y verificación en árbol de 32 nodos:
 
-| Configuracion de borrador | Single-stream (t=0.0) | 4 usuarios (t=0.0) | Media HTTP 4 prompts | Pico JSON de herramientas | Huella 48 slots |
+| Configuracion del borrador | Un flujo (`t=0.0`) | 4 usuarios (`t=0.0`) | Media HTTP de 4 prompts | Pico JSON de herramientas | Huella 48 ranuras |
 |---|---:|---:|---:|---:|---:|
-| MXFP4 DFlash-2 oficial + KV FP16 (ventana 2048) | 61,95 tok/s (2,69/step) | 241,61 tok/s | 93,11 tok/s | 185,91 tok/s | 3,86 GiB |
-| FITQ2 3,12 bpw + KV 4 bits (ventana 512) | 74,12 tok/s (+19,6 %, 3,03/step) | 272,16 tok/s (+12,6 %) | 97,54 tok/s (+4,8 %) | 195,64 tok/s | 1,15 GiB (-2,71 GiB) |
-| FITQ2 2,63 bpw + KV 4 bits (ventana 512) | 68,24 tok/s (+10,2 %, 2,82/step) | 260,99 tok/s (+8,0 %) | 102,11 tok/s (+9,7 %) | no disponible | 1,00 GiB (-2,86 GiB) |
+| MXFP4 oficial DFlash-2 + KV FP16 (ventana 2048) | 61,95 tok/s (2,69/step) | 241,61 tok/s | 93,11 tok/s | 185,91 tok/s | 3,86 GiB |
+| FITQ2 3,12 bpw + KV 4-bit (ventana 512) | 74,12 tok/s (+19,6 %, 3,03/step) | 272,16 tok/s (+12,6 %) | 97,54 tok/s (+4,8 %) | 195,64 tok/s | 1,15 GiB (−2,71 GiB) |
+| FITQ2 2,63 bpw + KV 4-bit (ventana 512) | 68,24 tok/s (+10,2 %, 2,82/step) | 260,99 tok/s (+8,0 %) | 102,11 tok/s (+9,7 %) | no disponible | 1,00 GiB (−2,86 GiB) |
 
-No se han publicado resultados de benchmarks genericos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+La suite HTTP de 4 prompts (256 tokens por prompt, temperatura 0,0) cubre programación Rust sin bloqueos, razonamiento sobre memoria GPU, salida JSON para plan de despliegue y refactorización de Python asíncrono. A ventana 2048 y 48 ranuras, la memoria de borrador calculada (no medida) es de 1,57 GiB (3,12 bpw) o 1,42 GiB (2,63 bpw). No hay benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el borrador: 991 MiB (variante 3,12 bpw) y 836 MiB (variante 2,63 bpw); con KV cuantizada a 4 bits y 48 slots, 1,15 GiB y 1,00 GiB respectivamente con ventana 512, o 1,57 GiB y 1,42 GiB con ventana 2048 (valores calculados por el autor a partir de los tamanos de buffer de Annul, no medidos).
-- El borrador se combina con el modelo objetivo Muse-Glimmer con 30B de parametros; el autor indica que la pareja `FITQ2-2.63bpw` + `Muse-Glimmer-1.5-30B-FITQ2-2.74bpw.gguf` cabe en una GPU de 12 GB (unos 9,72 GiB de pesos combinados).
-- GPU medida por el autor: AMD Radeon AI PRO R9700 32 GB.
-- Compatibilidad con GPU de consumo general: no disponible; no se publican mediciones en RTX 4090 ni similares.
-- Motor de ejecucion: exclusivamente Annul (`annul_muse_serve`, commit c3d4946 o posterior). llama.cpp no carga estos overlays FTQ2.
-- Throughput medido: 74,12 tok/s single-stream y 272,16 tok/s con 4 usuarios con la variante 3,12 bpw; 68,24 y 260,99 tok/s con la 2,63 bpw.
-- En tiempo de carga, Annul lee solo 4,58 MiB de parametros auxiliares del directorio assistant y omite el slab MXFP4 de 1,52 GiB.
+- VRAM del borrador: 991 MiB (3,12 bpw) o 836 MiB (2,63 bpw); con KV cuantizado TQ4 y ventana 512, la huella total para 48 ranuras es 1,15 GiB o 1,00 GiB respectivamente. Con ventana 2048, 1,57 GiB o 1,42 GiB (cálculo del autor).
+- GPU de referencia: AMD Radeon AI PRO R9700 de 32 GB, donde se midieron todos los benchmarks.
+- Combinación en 12 GB: borrador 2,63 bpw (836 MiB) más objetivo `Muse-Glimmer-1.5-30B-FITQ2-2.74bpw.gguf` (8,90 GiB) suma ~9,72 GiB, por lo que cabe en una GPU de 12 GB de consumo (RTX 4070, 3060 de 12 GB o similares).
+- Opciones de despliegue: motor Annul (`annul_muse_serve`, commit `c3d4946` o posterior); los builds estándar de llama.cpp no cargan estos overlays FTQ2. No se declara soporte de vLLM, Ollama ni TGI.
+- Dependencias del runtime: la cuantización se construyó con `kith-incubator`; Annul lee del directorio del asistente solo 4,58 MiB de normas 1D y parámetros de convolución base, omitiendo su bloque MXFP4 de 1,52 GiB.
+- Latencia y throughput: hasta 74,12 tok/s en un flujo y 272,16 tok/s con 4 usuarios según las mediciones indicadas; la latencia individual por petición no está disponible.
 
 ## Comparativa con modelos similares
 
-| Aspecto | DFlash-2 FITQ2 3,12 bpw (este repo) | DFlash-2 FITQ2 2,63 bpw (este repo) | DFlash-2 MXFP4 oficial |
+| Aspecto | FITQ2 3,12 bpw (este repo) | FITQ2 2,63 bpw (este repo) | MXFP4 oficial DFlash-2 |
 |---|---|---|---|
-| Huella 48 slots (ventana 512) | 1,15 GiB | 1,00 GiB | 3,86 GiB |
-| Single-stream (t=0.0) | 74,12 tok/s | 68,24 tok/s | 61,95 tok/s |
-| Tasa de aceptacion | 3,03 tok/step | 2,82 tok/step | 2,69/step |
-| 4 usuarios concurrentes | 272,16 tok/s | 260,99 tok/s | 241,61 tok/s |
-| Media HTTP 4 prompts | 97,54 tok/s | 102,11 tok/s | 93,11 tok/s |
-| Compatibilidad de runtime | Solo Annul | Solo Annul | Probablemente Annul (oficial del autor) |
-| Licencia | Apache-2.0 + politica de uso de Meta | Apache-2.0 + politica de uso de Meta | no disponible |
+| Tamano del borrador | 991 MiB | 836 MiB | No disponible (con KV FP16 suma 3,86 GiB a 48 ranuras) |
+| Bits por peso | 3,5 (atención/fusión/conv) y 3 (K/V, MLP) | 3 (atención/fusión/conv) y 2,5 (MLP) | MXFP4 (4 bits) |
+| Renderimiento un flujo | 74,12 tok/s | 68,24 tok/s | 61,95 tok/s |
+| Rendimiento 4 usuarios | 272,16 tok/s | 260,99 tok/s | 241,61 tok/s |
+| Aceptación | 3,03 tok/step | 2,82 tok/step | 2,69 tok/step |
+| Huella 48 ranuras (ventana 512) | 1,15 GiB | 1,00 GiB | 3,86 GiB (con KV FP16, ventana 2048) |
+| Licencia | Apache 2.0 | Apache 2.0 | No disponible en la información |
+| Motor requerido | Annul | Annul | No especificado (compatible con DFlash-2) |
 
-No se han identificado modelos borradores equivalentes con datos publicados en la informacion disponible como para ampliar esta comparativa.
+Alternativas de la misma categoría (otros borradores especulativos para Muse-Glimmer-1.5-30B): no disponible en la información proporcionada. El propio autor referencia `meta-models/Muse-Glimmer-1.5-30B-assistant` como fuente de pesos y `nbKPS/Muse-Glimmer-1.5-30B-FITQ2-GGUF` como objetivo compatible, pero no compara con otros borradores de terceros.
 
 ## Limitaciones y advertencias
 
-- El artefacto no es un modelo generativo independiente: solo funciona como borrador para `meta-models/Muse-Glimmer-1.5-30B` y no puede usarse con otros modelos.
-- No es compatible con llama.cpp ni con GGUF estandar; requiere el motor Annul en la version indicada. Cualquier otra pila de inferencia falla al cargarlo.
-- La ventana de 512 tokens con 48 slots solo se recomienda hasta aproximadamente 32.000 tokens de contexto; en el caso "Loomed" del propio autor degrada a partir de ahi y recomienda `--dflash-swa-window 2048`.
-- Las cifras de memoria con ventana 2048 (1,57 GiB y 1,42 GiB) son calculos del autor, no mediciones.
-- Todos los benchmarks provienen de una unica configuracion de hardware (AMD Radeon AI PRO R9700 32 GB) y una ventana de medicion concreta; no hay datos en otras GPU ni con otros modelos objetivo distintos de `Muse-Glimmer-1.5-30B-FITQ2-3.03bpw.gguf`.
-- Solo soporta ingles segun los metadatos; la calidad multilingue no esta documentada.
-- Licencia Apache-2.0 con `USAGE_POLICY.md` adicional de Meta; en produccion conviene revisar las restricciones de uso de la politica upstream antes de desplegar.
-- La decodificacion especulativa probabilistica (Coupled Gumbel-Max) a temperatura mayor que 0 no es identica distribucionalmente a la inferencia sin borrador salvo en el modo de verificacion exacta del autor; el propio autor describe la verificacion como exacta para greedy y mediante muestreo de rechazo para temperatura mayor que 0.
-- No hay datos de sesgos ni de tasas de alucinacion reportados por el autor; estos dependen del modelo objetivo.
-- La cuantizacion FITQ2 a 2,5 bits en MLP reduce la tasa de aceptacion (2,82 frente a 3,03 tok/step) y puede afectar a la calidad de las propuestas en entradas con carga alta de MLP.
+- No es un modelo independiente: sin el modelo objetivo Muse-Glimmer-1.5-30B y el motor Annul (`annul_muse_serve` commit `c3d4946` o posterior) los ficheros no son funcionales.
+- Incompatibilidad declarada con llama.cpp estándar; cualquier despliegue que use llama.cpp, Ollama, vLLM o TGI por defecto no puede cargar estos overlays FTQ2 sin adaptación.
+- Solo inglés declarado en los metadatos; cualquier capacidad multilingüe dependerá del modelo objetivo, no del borrador.
+- La verificación sin pérdida se garantiza respecto al objetivo sin modificar a temperatura 0 y con Gumbel-Max acoplado a temperatura mayor que 0; no se declaran garantías fuera de esas condiciones.
+- Las cifras de memoria para ventana de 2048 son cálculos del autor a partir de tamaños de buffer de Annul, no mediciones.
+- El autor recomienda ventana de 2048 tokens porque 512 degradó el rendimiento en su modelo Loomed con loop sidecar (~32.000 tokens); usar 512 en contextos largos es un riesgo de rendimiento.
+- Uso comercial: Apache 2.0 permite uso comercial, pero el repositorio incluye `USAGE_POLICY.md` con la política de uso de Meta Muse Glimmer, que puede imponer condiciones adicionales al uso derivado del modelo base; conviene revisarla antes de producción.
+- Riesgo de sesgos y alucinaciones: heredado del modelo objetivo Muse-Glimmer-1.5-30B; no hay información específica sobre sesgos en la documentación disponible.
+- La cuantización FITQ2 reduce la fidelidad de los pesos originales; aunque el autor la describe como matemáticamente sin pérdida en la decodificación verificada, no se aportan evaluaciones de calidad (MMLU, HumanEval, GSM8K) que lo confirmen.
+- Repositorio con 298 descargas y 0 likes en el momento de la consulta: poca validación externa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-Speculative-GGUF
-- Modelo base objetivo: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Modelo borrador base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Cuantizacion FITQ2 del modelo objetivo: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-FITQ2-GGUF
-- Modelo Loomed con sidecar: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-Loomed-FITQ2-GGUF
+- Hugging Face: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-Speculative-GGUF
+- Modelo objetivo: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Asistente base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Objetivo FITQ2 compatible: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-FITQ2-GGUF
+- Modelo Loomed con loop sidecar (referencia de ventana): https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-Loomed-FITQ2-GGUF
 - Motor Annul: https://github.com/Kith-Precision-Services/annul
-- Herramienta kith-incubator: https://github.com/Kith-Precision-Services/kith-incubator
+- Toolkit de cuantización kith-incubator: https://github.com/Kith-Precision-Services/kith-incubator
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

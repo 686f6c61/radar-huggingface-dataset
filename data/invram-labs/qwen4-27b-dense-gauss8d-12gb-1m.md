@@ -2,104 +2,103 @@
 
 ## Resumen
 
-Qwen4-27B-Dense-Gauss8D-12GB-1M es una derivación cuantizada y empaquetada del modelo denso Qwen/Qwen3.8-27B, publicada por InVRAM Labs el 20 de diciembre de 2026. Su objetivo es ejecutar un modelo de 27.000 millones de parámetros con una ventana de contexto de hasta 1.048.576 tokens dentro de una GPU de 12 GB de VRAM, mediante un formato propietario de pesos (`.g8d`, Gauss8D) y un runtime nativo en C++17/CUDA llamado `invram-run`, sin Python, PyTorch ni CUDA Toolkit.
+Qwen4-27B-Dense-Gauss8D-12GB-1M es una derivacion cuantizada y empaquetada del modelo denso Qwen/Qwen3.8-27B, publicada por InVRAM Labs con el formato propietario Gauss8D (`.g8d`) y pensada para ejecutarse con su motor `invram-run` (C++17/CUDA, sin Python ni PyTorch). El paquete completo ocupa 13,912 GiB en un unico archivo y consolida un backbone denso de 27B parametros y 64 capas junto con una cabeza de Multi-Token Prediction (MTP) para decodificacion especulativa.
 
-El paquete ocupa 13,912 GiB en disco e incluye el backbone denso junto con una cabeza de predicción multi-token (MTP) para decodificación especulativa. El autor reporta 11,277 GiB de asignación y 11,306 GiB de pico de VRAM en una RTX PRO 6000, y mediciones en vivo sobre una RTX 3060 de 12 GB. La relevancia principal es la reducción de huella de memoria: permite servir un modelo de 27B con contexto de 1M en GPUs de consumo, a cambio de depender de un runtime y una licencia propietarios.
+El objetivo del proyecto es servir contexto de 1M tokens en una sola GPU consumer de 12 GB (probado en una RTX 3060 12 GB con 11,34 GiB de VRAM del motor), mediante compactacion de KV en dos flujos: anclas sublineales y ventana deslizante, que comprimen hasta 1.048.765 tokens logicos en 13.408 slots fisicos por capa, mas un estado recurrente lineal de tamano constante en 48 capas. Segun la model card, esto reporta 78,22x de compactacion de KV y 0 B de crecimiento de VRAM entre 8K y 1M.
 
-El repo tiene 34 descargas y 0 likes en el momento de la consulta, y la ficha se actualizó el 28 de diciembre de 2026. No es un modelo oficial de Qwen/Alibaba Cloud, sino una derivación no afiliada.
+Es relevante ahora porque propone un enfoque alternativo a los runners estandar (llama.cpp, vLLM) para modelos grandes en hardware de gama media, a cambio de cerrar el stack en un binario nativo, un formato de pesos propietario y una licencia propia. El repositorio tiene 72 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con cabeza MTP integrada para decodificación especulativa (detalle de capas y atención no disponible) |
-| Parametros totales | 27B (según el nombre del modelo y el modelo base Qwen/Qwen3.8-27B; desglose exacto no disponible) |
+| Arquitectura | Transformer denso de 64 capas con MTP para decodificacion especulativa; KV hibrida (16 capas de atencion con anclas + ventana deslizante y 48 capas con estado recurrente lineal) |
+| Parametros totales | 27B (denso, segun el nombre del modelo y la model card) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 1.048.576 tokens (1M) en 12 GB de VRAM; 8.192 tokens automáticos con MTP K=4 y 16.384 sin MTP según la configuración de arranque indicada |
-| Tipos de cuantizacion | Formato propietario Gauss8D (`.g8d`), descrito por el autor como cuantización Gauss8D de 12 GB; no se detallan bits por peso ni esquemas alternativos |
+| Longitud de contexto | 1.048.576 tokens logicos (1M), 13.408 slots fisicos de KV por capa |
+| Tipos de cuantizacion | Gauss8D (G8D), formato propietario de 8 bits aprox. (3,756 b/val en KV segun la model card) |
 | Idiomas soportados | No disponible |
-| Licencia | `other` / `invram-binary-license` (propietaria, definida en el archivo LICENSE del repo) |
-| Formato de pesos | `.g8d` (Gauss8D); no se publican safetensors ni GGUF |
+| Licencia | invram-binary-license (categoria `other`; enlace `LICENSE` en el repo) |
+| Formato de pesos | `.g8d` propietario (archivo unico de 13,912 GiB); requiere `invram-run v2.0.0` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer denso de 27B parámetros derivado de Qwen/Qwen3.8-27B, al que InVRAM Labs añade una cabeza de Multi-Token Prediction (MTP) incrustada en el mismo archivo de pesos para decodificación especulativa. El autor indica que la cuantización Gauss8D reduce el peso a 13,912 GiB con "0 MB de CPU Engram" y "0 capas descargadas a CPU", es decir, sin offload de capas fuera de la GPU. No se especifica el número de capas, cabezas de atención, dimensión del modelo, tipo de atención (completa o lineal) ni la composición de los datos de entrenamiento.
+El modelo se presenta como una derivacion cuantizada («unofficial quantized derivative») de Qwen/Qwen3.8-27B, sin informacion sobre datos de entrenamiento, tokens vistos, composicion del corpus ni si hubo RLHF o DPO; esos datos corresponderian al modelo base y no aparecen en la model card. La innovacion respecto al base esta en la representacion del estado en inferencia: 16 capas usan atencion con KV compactada en dos flujos (202,37 MiB para las anclas) y 48 capas usan un estado recurrente lineal de tamano constante (148,00 MiB), lo que permite mantener 1M de contexto logico sin offload a CPU ni crecimiento de VRAM entre 8K y 1M.
 
-No hay información sobre tokens de entrenamiento, composición del dataset, RLHF/DPO ni ajuste fino posterior al modelo base. La única innovación técnica documentada es el pipeline de compresión y ejecución: cuantización Gauss8D, MTP para decodificación especulativa (K=4 en la configuración por defecto) y un motor CUDA con kernels AOT precompilados para arquitecturas desde Pascal `sm_61` hasta Blackwell GB10 `sm_121`, sin `.ptx` ni Python en tiempo de ejecución.
+El paquete incluye ademas una cabeza MTP embebida que actua como borrador para decodificacion especulativa, y el motor `invram-run` compila kernels CUDA AOT para arquitecturas desde Pascal `sm_61` hasta Blackwell GB10 `sm_121`, sin PTX intermedio. La model card declara metricas de inferencia propias: 181,2 tok/s de prefill a 1M, 24,63 tok/s de decode tras TTFT a 1M, 30,94 tok/s a 64K y 28,4 tok/s en contexto corto con MTP, ademas de 5/5 en recall NIAH a 1M (profundidades 5%-98%).
 
 ## Capacidades
 
-- Generación de texto conversacional en modo chat (`text-generation`, `conversational`).
-- Ventana de contexto de hasta 1M tokens, con configuración automática de KV cache ajustada a la VRAM disponible.
-- Tool calling / function calling a través de los endpoints OpenAI `/v1/chat/completions` con soporte de `tools=[]`.
-- Salida estructurada mediante `response_format` con una gramática JSON (`JsonGrammarFSM`).
-- Compatibilidad con la API nativa de Anthropic (`/v1/messages` y `/v1/messages/count_tokens`), lo que permite conectarse a Claude Code.
-- Decodificación especulativa mediante cabeza MTP integrada (activable o desactivable con `--no-mtp`).
-- Integración con agentes y clientes de código (OpenCode, Cursor, Cline/Roo, Aider, Open WebUI).
-- Capacidades multilingües: no disponible (idiomas no declarados en la model card).
-- Visión, audio o modalidades adicionales: no disponible.
+- Generacion de texto conversacional y razonamiento en el rol de modelo base Qwen; no se documentan capacidades de vision, audio ni codigo especificas.
+- Soporte de tool calling y `response_format` con gramatica (`JsonGrammarFSM`) a traves de la API compatible con OpenAI (`/v1/chat/completions`).
+- API nativa compatible con Anthropic (`/v1/messages` y `/v1/messages/count_tokens`), lo que permite conectar agentes como Claude Code.
+- Enrutamiento de capa intermedia en una sola pasada (`POST /v1/decision`) para controlar decisiones dentro del bucle de generacion.
+- Decodificacion especulativa integrada por MTP, activable en el mismo binario.
+- Telemetria transparente de KV: campos `logical_seq_len` y `physical_kv_slots` en `/health` y `/v1/invram/stats`.
+- Ejecucion sin Python, sin PyTorch y sin CUDA Toolkit en Linux x86-64 (y Windows 64 experimental segun los badges).
 
 ## Casos de uso
 
-- Asistente de código local en GPU de consumo: el modelo expone endpoints compatibles con Anthropic y OpenAI, por lo que puede conectarse a Claude Code, Aider o Cline apuntando al servidor local en `127.0.0.1:8088`. Encaja en equipos con una RTX 3060 de 12 GB porque el paquete cabe en 11,3 GiB de VRAM sin offload.
-- Atención al cliente con conversaciones multi-turno largas: la ventana de hasta 1M tokens permite mantener historiales extensos y documentos de referencia en el mismo contexto sin estrategias de truncado agresivas.
-- Procesamiento de documentos extensos en local: análisis, resumen o extracción sobre contratos, informes o bases de conocimiento de cientos de miles de tokens, con la salvedad de que la ventana efectiva depende de la configuración de KV cache (8.192 con MTP K=4, 16.384 sin MTP en el arranque por defecto en 12 GB).
-- Agentes con salida estructurada: el soporte de `tools=[]` y `JsonGrammarFSM` permite construir pipelines donde el modelo debe devolver JSON válido para invocar funciones o rellenar esquemas.
-- Servidor de inferencia en entornos sin Python: al ejecutarse con un binario C++17/CUDA autocontenido, es adecuado para imágenes de contenedor mínimas, servidores endurecidos o despliegues donde no se permite instalar PyTorch.
-- Prototipado de agentes de codificación en estaciones de trabajo: la combinación de contexto largo, tool calling y API compatible con Anthropic reduce el trabajo de integración con clientes existentes.
-- Inferencia en redes aisladas (air-gapped): el autor menciona compresión con retención cero y atestación de purga Ed25519 en su oferta enterprise; en la versión pública, la descarga y verificación por SHA-256 permiten operar sin conexión tras la instalación.
+- Atencion al cliente con historicos largos: el modelo mantiene 1M tokens logicos en una unica sesion de 12 GB, por lo que puede conversar con el historial completo de una cuenta sin trocear en resumenes previos.
+- Analisis de repositorios completos: se le puede pasar un proyecto entero (hasta 1M tokens) y encadenar preguntas con la misma ventana fija de KV, util para revisiones de codigo y soporte tecnico interno.
+- Agente local en estacion de trabajo con RTX 3060 o similar: al exponer rutas compatibles con Anthropic y OpenAI, se conecta a clientes como Claude Code o Aider sin adaptadores adicionales.
+- Procesamiento de documentos largos en entornos aislados (air-gapped): el binario nativo y el archivo `.g8d` permiten desplegar sin dependencias Python en equipos con CUDA pero sin red.
+- Analisis de logs y trazas extensas: prefill a 181 tok/s sobre 1M tokens permite resumir o buscar patrones en volcados de eventos muy grandes en una sola pasada.
+- Filtrado y clasificacion batch en GPU consumer: con 24-28 tok/s de decode y 12 GB de VRAM, es adecuado para tareas de moderacion o extraccion donde la latencia no es critica.
+- Prototipado de pipelines multi-paso con estado recurrente lineal: el servidor expone `/v1/invram/stats` para medir el uso real de slots fisicos, util para dimensionar automatizaciones internas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) para este modelo en la información disponible. La model card solo incluye mediciones de rendimiento del runtime y de la variante Coder-DevEdition del mismo autor (`Coordinator-SWE-20`, `Daily-Driver-24`, `29,21 tok/s` en MTP en frío sobre RTX 3060), que no corresponden a este checkpoint y no permiten comparar calidad del modelo base.
+La model card solo publica mediciones internas de inferencia y pruebas de recall sobre su propio runtime, no benchmarks estandar comparables con otros modelos.
 
-| Metrica | Valor |
-|---|---|
-| MMLU | No disponible |
-| HumanEval | No disponible |
-| GSM8K | No disponible |
-| Throughput medido en este modelo | 29,21 tok/s en la variante Coder-DevEdition (no confirmado para este checkpoint) |
+| Metrica | Valor reportado | Condiciones |
+|---|---|---|
+| Recall NIAH a 1M (5 profundidades, 5%-98%) | 5/5 (100,0%) | RTX 3060 12 GB, `invram-run v2.0.0` |
+| Prefill a 1M tokens | 181,2 tok/s | 11,34 GiB VRAM, 0 UVA |
+| Decode tras TTFT a 1M | 24,63 tok/s | Mismo entorno |
+| Decode a 64K | 30,94 tok/s | Mismo entorno |
+| Decode en contexto corto con MTP | 28,35-28,40 tok/s | Mismo entorno |
+| Compactacion de KV | 78,22x | 1.048.765 tokens logicos -> 13.408 slots fisicos |
+| Crecimiento de VRAM entre 8K y 1M | 0 B | Segun la model card |
+
+No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K u otros no aparecen). La model card tambien menciona resultados de un modelo hermano distinto (`Qwen4-27B-12GB-1M-Gauss8D-Coder-DevEdition`: 18/20 en Coordinator-SWE-20, 145/145 de tool hygiene, 22/24 en Daily-Driver-24), que no deben atribuirse a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 11,277 GiB de asignación y 11,306 GiB de pico verificados en RTX PRO 6000, con un archivo de pesos de 13,912 GiB en disco. Cabe en GPUs de 12 GB (12.288 MiB) según la verificación del autor en RTX 3060 12 GB.
-- GPU recomendadas: RTX 3060 12 GB (verificada en vivo), RTX PRO 6000 (medición de pico), y cualquier GPU NVIDIA desde Pascal `sm_61` hasta Blackwell GB10 `sm_121` gracias a los 10 kernels AOT incluidos.
-- Cabe en GPU de consumo: sí, en modelos con 12 GB o más de VRAM.
-- Opciones de despliegue: exclusivamente `invram-run v0.3.3` (binario nativo C++17/CUDA para Linux x86-64 y Windows x64 experimental). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, dado que los pesos están en formato propietario `.g8d`.
-- Interfaz: servidor HTTP/SSE con endpoints OpenAI (`/v1/chat/completions`, `/v1/messages`) en el puerto 8088.
-- Latencia y throughput: no disponibles para este checkpoint concreto.
-- Plataformas: Linux x86-64 (producción) y WSL2; Windows x86-64 marcado como experimental y no probado en hardware GPU real según el propio autor.
+- VRAM estimada para inferencia: 11,34 GiB de motor (11.787 MiB en `nvidia-smi`) para contexto de 1M, sin offload de capas ni UVA; el archivo de pesos ocupa 13,912 GiB, por lo que se necesita espacio en disco/VRAM segun implementacion del runner.
+- GPU probada: NVIDIA GeForce RTX 3060 12 GB. Los kernels AOT cubren Pascal `sm_61` a Blackwell `sm_121`; no se ha publicado prueba en A100, H100 ni RTX 4090.
+- Cabe en GPU consumer de 12 GB; no se proporciona la huella para tarjetas de 8 GB o menos.
+- Despliegue: `invram-run v2.0.0` (Linux x86-64 produccion, Windows 64 experimental) con `./invram-run serve --model <ruta> --host 127.0.0.1 --port 8088`. No hay soporte de vLLM, llama.cpp, Ollama ni TGI para el formato `.g8d`.
+- Latencia y throughput: 181,2 tok/s de prefill a 1M y 24,63 tok/s de decode a 1M sobre RTX 3060 12 GB (cifras del autor).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
-|---|---|---|---|---|---|
-| InVRAM-Labs/Qwen4-27B-Dense-Gauss8D-12GB-1M | 27B denso | Hasta 1M (configuración automática de KV cache) | `.g8d` + `invram-run` | `invram-binary-license` (propietaria) | Derivado no oficial de Qwen3.8-27B; sin benchmarks publicados |
-| Qwen/Qwen3.8-27B (modelo base) | 27B denso | No disponible en la información proporcionada | Pesos estándar de Qwen (safetensors) | Licencia de Qwen (no detallada aquí) | Modelo oficial; requiere cuantización externa para caber en 12 GB |
-| InVRAM-Labs/Qwen4-27B-12GB-1M-Gauss8D-Coder-DevEdition | 27B denso | Hasta 1M | `.g8d` + `invram-run` | `invram-binary-license` | Variante especializada en código del mismo autor; reporta 18/20 en Coordinator-SWE-20 y 29,21 tok/s en RTX 3060 |
-| Alternativas open source cuantizadas a 4 bits de modelos 27-32B (por ejemplo, variantes GGUF) | 27-32B | Variable según implementación | GGUF + llama.cpp/Ollama | Según modelo base | No disponible como comparación numérica en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-27B-Dense-Gauss8D-12GB-1M | 27B denso | 1M (compactado a 13.408 slots) | invram-binary-license | Hugging Face, runner propietario `invram-run` |
+| Qwen/Qwen3.8-27B | No disponible en la informacion | No disponible | No disponible | Modelo base en Hugging Face |
+| Llama.cpp / GGUF de 27B con Q4 | 27B denso (equivalente) | Tipicamente 8K-32K segun hardware | Segun modelo base | Ecosistema abierto llama.cpp, Ollama |
+| vLLM con BF16 del modelo base | 27B denso | Hasta la ventana nativa | Segun modelo base | Requiere GPUs de mayor VRAM |
 
-No hay datos de rendimiento publicados para este checkpoint que permitan una comparación cuantitativa con el modelo base ni con alternativas.
+La comparativa tecnica detallada (mismo contexto a 12 GB) solo la proporciona el autor; no hay datos independientes que permitan verificar el rendimiento frente a implementaciones abiertas.
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria `invram-binary-license`: las condiciones de uso comercial, redistribución y modificación están en el archivo LICENSE del repo y no se detallan en la model card. Es imprescindible revisarlas antes de usar el modelo en producción.
-- Dependencia total del runtime propietario `invram-run`: los pesos en formato `.g8d` no son compatibles con vLLM, llama.cpp, Ollama, TGI ni con las herramientas habituales del ecosistema Hugging Face. El autor indica que la versión Windows es experimental y no está probada en GPU real.
-- Modelo no oficial: derivación no afiliada ni respaldada por Qwen/Alibaba Cloud; los cambios de cuantización pueden degradar la calidad respecto al modelo base, y no hay benchmarks publicados que lo cuantifiquen.
-- Riesgo de alucinación: no se documentan evaluaciones de fidelidad ni de comportamiento en contextos largos, por lo que el uso con ventanas de hasta 1M tokens requiere validación propia.
-- Idiomas y sesgos: no se declaran los idiomas soportados ni se documentan sesgos conocidos.
-- Contexto efectivo limitado en la práctica: en 12 GB, la configuración por defecto arranca con 8.192 tokens automáticos con MTP K=4 o 16.384 sin MTP; alcanzar 1M requiere ajustar la gestión de KV cache y disponer de VRAM suficiente.
-- Observabilidad y soporte: el proyecto es muy reciente (creado el 20 de diciembre de 2026, 34 descargas) y no hay historial de mantenimiento ni comunidad que respalde la estabilidad en producción.
-- El autor menciona funcionalidades enterprise (Crusher Pro, guardrails, atestación Ed25519) que no forman parte de esta release pública.
+- El modelo es una derivacion no oficial de Qwen/Qwen3.8-27B y no cuenta con respaldo de Qwen ni Alibaba Cloud, segun aviso explicito de la model card.
+- La licencia `invram-binary-license` no es estandar: las condiciones para uso comercial y redistribucion deben revisarse en el archivo LICENSE antes de desplegar.
+- El formato de pesos `.g8d` es propietario y el motor `invram-run` esta marcado como «Patent Pending»; no hay soporte en herramientas abiertas (vLLM, llama.cpp, Ollama, TGI).
+- La compactacion de KV a 13.408 slots fisicos implica perdida potencial de informacion en contextos muy largos fuera de las pruebas NIAH del autor; no se han documentado evaluaciones externas.
+- No se publican datos de sesgos, idiomas soportados, alucinacion ni evaluacion de seguridad; los usos de produccion deben incluir validacion propia.
+- La model card incluye afirmaciones comerciales sobre `Crusher Pro` y reducciones de huella de 3x-5,5x; no se aportan mediciones verificables independientes.
+- El modelo esta en fase muy temprana (creado el 20 de diciembre de 2026, 72 descargas, 0 likes) y la documentacion cita rutas y comandos que deben validarse en el entorno propio.
+- El cuantizado Gauss8D a 8 bits puede degradar calidad frente al BF16 del modelo base en tareas de razonamiento o codigo; no se han publicado comparativas de precision.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/InVRAM-Labs/Qwen4-27B-Dense-Gauss8D-12GB-1M
-- Variante Coder DevEdition: https://huggingface.co/InVRAM-Labs/Qwen4-27B-12GB-1M-Gauss8D-Coder-DevEdition
+- Modelo en Hugging Face: https://huggingface.co/InVRAM-Labs/Qwen4-27B-Dense-Gauss8D-12GB-1M
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Sitio del autor: https://invram.ai
-- Contacto enterprise: mailto:enterprise@invram.ai
-- Release del runtime `invram-run v0.3.3`: https://github.com/invram-labs/invram-run/releases/tag/v0.3.3
-- Documentación para agentes de código (`AGENTS.md`): https://huggingface.co/InVRAM-Labs/Qwen4-27B-Dense-Gauss8D-12GB-1M/blob/main/AGENTS.md
-- Checksums del repo: https://huggingface.co/InVRAM-Labs/Qwen4-27B-Dense-Gauss8D-12GB-1M/blob/main/SHA256SUMS.txt
-- Licencia: https://huggingface.co/InVRAM-Labs/Qwen4-27B-Dense-Gauss8D-12GB-1M/blob/main/LICENSE
+- Repositorio y release del runner: https://github.com/invram-labs/invram-run/releases/tag/v2.0.0
+- Modelo hermano de programacion: https://huggingface.co/InVRAM-Labs/Qwen4-27B-12GB-1M-Gauss8D-Coder-DevEdition
+- Contacto comercial: enterprise@invram.ai, hello@invram.ai
+- AGENTS.md del repositorio (mencionado en la model card): https://huggingface.co/InVRAM-Labs/Qwen4-27B-Dense-Gauss8D-12GB-1M/blob/main/AGENTS.md

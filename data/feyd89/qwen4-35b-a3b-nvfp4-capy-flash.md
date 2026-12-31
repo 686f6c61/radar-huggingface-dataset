@@ -2,101 +2,111 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-capy-flash es un artefacto cuantizado listo para servir del modelo Qwen/Qwen4-35B-A3B de Qwen, publicado por el usuario Feyd89 y empaquetado específicamente para el motor de inferencia capy-flash (v0.17.0 o superior) en su perfil 35b-a3b. Su objetivo es ejecutar un modelo MoE de 35.000 millones de parámetros totales y 3.000 millones activos sobre dos tarjetas GPU de 16 GB en paralelo tensorial, manteniendo todos los expertos enrutados residentes en VRAM, con decodificación especulativa MTP, soporte de imagen y una ventana de contexto de hasta 1.048.576 tokens con la caché KV en RAM.
+Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash es un artefacto listo para servir del modelo Qwen4-35B-A3B de Qwen, cuantizado en NVFP4 y empaquetado específicamente para el motor de inferencia capy-flash (v0.17.0 o superior). El modelo base es un MoE de 35.000 millones de parámetros totales y 3.000 millones activos (de ahí el sufijo A3B), con torre de visión que permite entrada image-text-to-text, y una longitud de contexto que, con la caché KV en RAM, alcanza hasta 1.048.576 tokens.
 
-La relevancia del artefacto radica en la cuantización NVFP4 (W4A16 para los expertos enrutados, con activaciones en BF16), aplicada directamente desde la release BF16 del modelo base mediante la receta `qwen3_8_flash_next_nvfp4_a16`. El autor documenta que la degradación frente al modelo BF16 es mínima: divergencia KL media de 0,0245 ± 0,0021 sobre los tokens generados en 36 conversaciones, con un 95,3 % de coincidencia en el token top. El repositorio ocupa 85,6 GB y acumula 14.708 descargas.
+La relevancia de esta ficha reside en la optimización de despliegue: el artefacto permite ejecutar el modelo completo —con todos los expertos enrutados residentes en VRAM— en dos tarjetas de 16 GB en paralelo tensorial, con decodificación especulativa MTP y soporte de imágenes. La versión v0.22.1 de capy-flash amplía esto a una sola tarjeta de 16 GB manteniendo los expertos de algunas capas en RAM. El repo ocupa 85,6 GB y acumula 17.951 descargas y 9 likes en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (routed experts NVFP4 W4A16) con atencion, Gated DeltaNet, shared-expert, hyper-connections, indexer, capa MTP de decodificacion especulativa y torre de vision |
-| Parametros totales | 35.000 millones (familia 35B-A3B) |
-| Parametros activos | 3.000 millones (A3B) |
-| Longitud de contexto | Hasta 1.048.576 tokens con la caché KV en RAM; 449.280 tokens con dos GPU de 16 GB en paralelo tensorial y `--kv-capacity auto` (755.648 con `--kv-dtype nvfp4`) |
-| Tipos de cuantizacion | Expertos enrutados: NVFP4 W4A16; expertos del MTP: NVFP4 con activaciones de 4 bits; atencion, DeltaNet, shared-expert, hyper-connections, indexer y proyecciones KV: Q8 (grupos de 32); head de salida: Q6 (grupos de 64); tabla de embeddings n-gram: FP8 E4M3 con escala BF16 por fila; torre de vision: Q8; routers, gates, normas y convoluciones: BF16 |
-| Idiomas soportados | no disponible (la model card no declara lista de idiomas; menciona textos de prueba en ingles, italiano y code) |
-| Licencia | apache-2.0 |
-| Formato de pesos | Artefacto nativo `ninfer` (dos ficheros: `.ninfer` y `.ninfer.part-0001`, 42.810.509.056 bytes en total) acompanado del fichero `.conversion.json` y una shortlist del draft head |
+| Arquitectura | MoE (mixture-of-experts) transformer con Gated DeltaNet, hyper-connections, indexer y torre de visión (profundidad 27, anchura 1152, merger a 2048) |
+| Parametros totales | 35.000 millones (etiqueta 35B-A3B) |
+| Parametros activos | 3.000 millones (etiqueta A3B) |
+| Longitud de contexto | Hasta 1.048.576 tokens con la caché KV en RAM; 449.280 tokens en dos tarjetas de 16 GB con `--kv-capacity auto` (755.648 con `--kv-dtype nvfp4`) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, W4A16; MTP con activaciones de 4 bits), Q8 (atención, Gated DeltaNet, shared-expert, proyecciones, embeddings y torre de visión), Q6 (cabeza de salida), FP8 E4M3 (tabla de embedding n-gram), BF16 (routers, gates, normas, convoluciones) |
+| Idiomas soportados | No disponible (la model card menciona inglés, italiano y texto en formato chat Qwen4) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Artifact propio de capy-flash / librería ninfer (no safetensors ni GGUF estándar); incluye fichero de shortlist del draft `qwen4_35b_a3b_nvfp4_a16_vision.draft_shortlist.txt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de Qwen con 40 capas de texto y 256 expertos enrutados por capa; el artefacto involucra en total 35.000 millones de parametros con 3.000 millones activos por token. Junto a los expertos enrutados, el modelo incorpora atencion (con cache KV), capas Gated DeltaNet con parametros de decaimiento en FP32, modulos shared-expert, hyper-connections, un indexer y una tabla de embeddings n-gram de 160.003.584 filas por 128 dimensiones (20,8 GB en FP8 E4M3). Ademas, dispone de una torre de vision con profundidad 27 y anchura 1152 que mapea sus特征的 a 2048 mediante un merger, y de una capa MTP (Multi-Token Prediction) que habilita decodificacion especulativa. El autor indica que Qwen reentreno esta capa MTP (commit `e45bb952`) sin modificar el resto de pesos.
+El modelo base, Qwen4-35B-A3B de Qwen, es una arquitectura de mezcla de expertos: las 40 capas de texto disponen de 256 expertos enrutados cada una, de los que solo se activan 3.000 millones de parámetros por token. Además de los expertos enrutados, integra bloques de atención con Gated DeltaNet, hyper-connections, un indexer y una torre de visión de 27 capas de profundidad y 1152 de anchura con fusión a 2048, lo que habilita la entrada multimodal. El modelo base no incluye datos públicos de entrenamiento en la información disponible (número de tokens, composición del dataset, uso de RLHF o DPO: no disponible).
 
-La cuantizacion se aplico sobre la release BF16 con la receta `qwen3_8_flash_next_nvfp4_a16`, sin datos de calibracion (los expertos enrutados usan pesos NVFP4 con activaciones BF16; los del MTP son NVFP4 de 4 bits con escalas derivadas solo de los pesos). El proceso de conversion esta documentado en el informe `.conversion.json` del 7 de diciembre. No se describe en la informacion disponible la composicion del dataset de entrenamiento original ni si hubo etapas de RLHF o DPO. Una innovacion destacable es la shortlist del draft head: un fichero de 0,7 MB con 117.053 tokens que el componente MTP puntua en lugar de los 248.320 del vocabulario completo; cada borrador se sigue verificando contra el vocabulario completo para no alterar el texto.
+La cuantización se realizó desde la versión BF16 del base con la receta `qwen3_8_flash_next_nvfp4_a16`, aplicada por el autor Feyd89, no por Qwen. Los expertos enrutados usan NVFP4 con activaciones BF16 (W4A16) sin datos de calibración; la capa MTP usa NVFP4 con activaciones de 4 bits y escalas derivadas solo de los pesos. La tabla de embedding n-gram tiene 160.003.584 filas por 128 de dimensión en FP8 E4M3, con una escala BF16 por fila, y ocupa 20,8 GB. El 7 de diciembre de 2026 Qwen reentrenó la capa MTP del release (commit `e45bb952`), y el artefacto incorporó la nueva capa.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y modo thinking (la model card menciona que el modelo puede pensar largo tiempo y cierra su razonamiento 8.000 tokens antes de `max_tokens` con `--answer-reserve`).
-- Entrada de imagen y texto (`pipeline_tag: image-text-to-text`), gracias a la torre de vision Q8 integrada.
-- Razonamiento matematico y codigo con reasoning activado.
-- Decodificacion especulativa mediante capa MTP y shortlist de vocabulario, con verificacion frente al vocabulario completo.
-- Conversaciones multi-turno con contexto muy largo (hasta 1.048.576 tokens con KV en RAM).
-- Gestion de contexto con la cache KV repartida entre VRAM y RAM (`--kv-ram-active`) y precisiones de KV configurables (int8, bf16, nvfp4).
-- Control de scripts CJK para evitar deriva de idioma (`--mask-scripts cjk`).
-- No se menciona soporte de tool calling ni de uso de agentes en la informacion disponible.
+- Generación de texto, razonamiento, código y matemáticas (el autor reporta subconjuntos propios de GSM8K y MMLU-Pro con razonamiento activado).
+- Entrada image-text-to-text mediante la torre de visión integrada (pipeline tag `image-text-to-text`).
+- Modo de razonamiento (thinking) con reserva de respuesta configurable mediante `--answer-reserve` (8.000 tokens antes de `max_tokens`).
+- Decodificación especulativa MTP con shortlist de 117.053 tokens sobre un vocabulario de 248.320.
+- Contexto largo de hasta 1.048.576 tokens con la caché KV en RAM.
+- Multilingüismo documentado de forma parcial: inglés, italiano y chats en formato Qwen4; no hay lista oficial de idiomas.
+- Mantenimiento de todos los expertos enrutados en VRAM en dos tarjetas de 16 GB, o con expertos parciales en RAM en una sola tarjeta.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con Ventanas de decenas de miles de tokens gracias a la cache KV en RAM, mientras que los expertos enrutados permanecen en VRAM y mantienen la latencia de decodificacion controlada sobre dos tarjetas de 16 GB.
-- Analisis de documentos y preguntas sobre imagenes: al soportar entrada de imagen y texto, se puede usar para extraer informacion de capturas, diagramas o paginas escaneadas dentro de un contexto muy amplio, sin cambiar de modelo ni de servidor.
-- Asistentes de programacion con razonamiento: el modo thinking permite generar y revisar codigo en conversaciones largas; el preset `--profile 35b-a3b` optimiza el prefill en bloques de hasta 8192 tokens, lo que reduce la espera en prompts grandes.
-- Procesamiento de codigo y matematicas con contexto extenso: el modelo obtiene 0,932 en el subconjunto de GSM8K y 0,697 en MMLU-Pro usado por capy-flash para comparar builds, lo que lo hace adecuado para experimentos reproducibles con reasoning activado.
-- Servicio local de bajo coste en dos GPU consumer o profesionales de 16 GB: el artefacto esta pensado para ejecutarse en paralelo tensorial en dos tarjetas con todos los expertos en VRAM, evitando el offload tipico de moEs grandes a CPU.
-- Generacion multilingue con control de deriva: con `--mask-scripts cjk` se puede forzar que las respuestas en italeario o ingles no contaminen el texto con caracteres chinos, japoneses o coreanos, util para productos cuyo idioma principal no es CJK.
-- Investigacion en cuantizacion: el artefacto incluye mediciones KL, perplexity y coincidencia de token frente a BF16 y FP32, por lo que sirve como referencia directa para validar precision numerica de NVFP4 en pipeline de evaluacion reproducible.
+- **Atención al cliente multi-turno con contexto extenso**: con hasta 449.280 tokens en dos tarjetas de 16 GB (o 1.048.576 con la KV en RAM), el modelo puede mantener historiales completos de conversación sin truncado, gestionando varias interacciones por debajo del límite de contexto.
+- **Análisis de documentos e imágenes en entornos con VRAM limitada**: la torre de visión y la ventana de contexto permiten extraer información de capturas de pantalla, diagramas y páginas escaneadas en estaciones de trabajo con dos GPUs de 16 GB en paralelo tensorial.
+- **Asistente de código integrado en el flujo de desarrollo**: los 3.000 millones de parámetros activos reducen el coste por token, y la decodificación especulativa MTP aporta 447 tok/s en la configuración de referencia, adecuado para autocompletado y generación asistida en pipelines locales.
+- **Razonamiento matemático con subconjuntos de validación**: el autor reporta 0,932 sobre 161 preguntas de GSM8K y 0,697 sobre 228 de MMLU-Pro en las muestras donde difieren las builds; útil para experimentar con mejoras de cuantización antes de desplegar.
+- **Despliegue en una sola tarjeta de 16 GB**: con capy-flash v0.22.1 los expertos de algunas capas permanecen en RAM y se cargan bajo demanda, lo que permite servir el modelo en hardware consumer como una RTX 4090 o RTX 5080 de 16 GB.
+- **Servicio con múltiples solicitudes concurrentes**: el prefill en bloques de hasta 8192 tokens y la caché KV en RAM (con `--kv-ram-active`) permiten manejar ocho solicitudes simultáneas y prompts más rápidos (30-39 % con KV en RAM).
+- **Evaluación de calidad de cuantización NVFP4**: el autor documenta su propia comparativa de divergencia KL frente a BF16 y FP32, útil para equipos que quieren replicar la validación con su receta.
+- **Filtrado de idioma en respuestas**: el parámetro `--mask-scripts cjk` evita caracteres chinos, kana japonesa y coreana en respuestas en italiano o inglés, aunque inhabilita la escritura de esos idiomas.
 
 ## Benchmarks y rendimiento
 
+Datos publicados por el autor en la model card (mediciones propias, no benchmarks oficiales completos):
+
 | Metrica | Valor | Referencia |
 |---|---|---|
-| KL divergencia media (tokens escritos, 36 conversaciones, 12.153 posiciones) | 0,0245 ± 0,0021 | BF16, con cache KV int8 |
-| Coincidencia de token top | 95,3 % | BF16 |
-| Perplexity relativa | x0,999 | BF16 |
-| KL divergencia media (16 textos de 1.024 tokens, ingles, italiano, codigo, matematicas y chats Qwen4) | 0,095 (mediana 0,010) | FP32 |
-| Coincidencia de token top | 91,6 % | FP32 |
-| Perplexity relativa | x1,011 | FP32 |
-| GSM8K (subconjunto de capy-flash, reasoning activado) | 0,932 (de 161 preguntas) | BF16 |
-| MMLU-Pro (subconjunto de capy-flash, reasoning activado) | 0,697 (de 228 preguntas) | BF16 |
-| KL con cache KV en bf16 (misma medicion de conversaciones) | 0,0248 | BF16 |
-| Basalt NVFP4 del mismo modelo (28 conversaciones, textos distintos) | 0,0230 ± 0,0028 | BF16 |
+| KL media vs BF16 (36 conversaciones, 12.153 posiciones, thinking off) | 0,0245 ± 0,0021 | BF16 |
+| Mismo token top | 95,3 % | BF16 |
+| Perplejidad relativa | ×0,999 | BF16 |
+| KL vs FP32 (16 textos de 1.024 tokens) | 0,095 (mediana 0,010) | FP32 |
+| Mismo token top (segundo conjunto) | 91,6 % | FP32 |
+| Perplejidad relativa | ×1,011 | FP32 |
+| GSM8K (subconjunto de 161 preguntas, reasoning on) | 0,932 | — |
+| MMLU-Pro (subconjunto de 228 preguntas, reasoning on) | 0,697 | — |
+| Decode throughput | 362 → 421 tok/s (con nueva capa MTP) → 447 tok/s con shortlist | capy-flash |
 
-Los subconjuntos de GSM8K y MMLU-Pro usados por capy-flash seleccionan preguntas donde las builds difieren, segun advierte el autor, por lo que no representan los benchmarks completos.
+No se han publicado resultados de benchmarks completos (MMLU, HumanEval, GSM8K completos) en la información disponible. El autor advierte que los subconjuntos de GSM8K y MMLU-Pro no representan los benchmarks completos.
 
 ## Requisitos de hardware
 
-- VRAM: aproximadamente 16 GB por tarjeta en la configuracion de dos tarjetas de 16 GB en paralelo tensorial; con `--kv-capacity auto` se logran 449.280 tokens de contexto usando la cache KV en RAM y 755.648 con `--kv-dtype nvfp4`. El contexto de 262.144 tokens del lanzador ocupa 748 MiB menos por tarjeta que en versiones previas del motor.
-- GPU recomendadas: dos GPU de 16 GB, en principio cualquier tarjeta con soporte NVFP4 y conectividad entre tarjetas, como RTX 4080/5080 o A4000. No se especifican otros modelos en la informacion disponible.
-- GPU consumer: el artefacto esta disenado para caber en dos tarjetas consumer de 16 GB; no se detalla soporte en una sola tarjeta.
-- Opciones de despliegue: capy-flash v0.17.0 o superior (v0.21.0 recomendada por la mejora de capacidad KV), con `--profile 35b-a3b`, `--kv-ram-active`, `--prefill-chunk auto` y `--mask-scripts cjk` opcional. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la decodificacion pasa de 362 a 421 tok/s tras renovar la capa MTP, y de 420 a 447 tok/s con la shortlist del draft head; el prefill es aproximadamente un 30 % mas rapido con v0.17.8 (31-39 % con `--kv-ram-active`) y una peticion decodifica aproximadamente un 3 % mas rapido en v0.21.0. El coste es de aproximadamente 0,8 GiB adicionales de VRAM por tarjeta al usar el chunk de prefill mas wide.
+- **VRAM para dos tarjetas**: los expertos enrutados de las 40 capas de texto y de la capa MTP residen íntegramente en GPU en el perfil `35b-a3b`; el repo ocupa 85,6 GB y la configuración de referencia son dos tarjetas de 16 GB en paralelo tensorial.
+- **VRAM para una tarjeta**: capy-flash v0.22.1 permite mantener los expertos de algunas capas en RAM, ejecutándose en una sola tarjeta de 16 GB.
+- **GPU recomendadas**: dos tarjetas de 16 GB (RTX 4090, RTX 5080 o similares); en una sola tarjeta de 16 GB rinde con expertos en RAM.
+- **Cabe en GPU consumer**: sí, una o dos tarjetas de 16 GB, según la configuración.
+- **Librería de inferencia**: exclusivamente capy-flash v0.17.0 o superior (librería ninfer); no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- **Caché KV y contexto**: la caché KV puede residir en RAM; con `--kv-capacity auto` dos tarjetas de 16 GB admiten 449.280 tokens, y 755.648 con `--kv-dtype nvfp4`. El lanzador por defecto fija 262.144 tokens en 748 MiB menos por tarjeta.
+- **Throughput**: decodificación de 421 tok/s (con nueva capa MTP) y 447 tok/s con shortlist; prefill en bloques de hasta 8192 tokens, un 30 % más rápido que configuraciones previas (31-39 % con `--kv-ram-active`), a costa de aproximadamente 0,8 GiB adicionales por tarjeta.
+- **Requisito de actualización MTP**: si el artefacto se descargó antes del 7 de diciembre de 2026 hay que aplicar `update_mtp.py` (0,48 GB) o descargar la nueva capa; el resto de objetos son idénticos byte a byte.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / motor | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4-capy-flash (este) | 35B totales / 3B activos | Hasta 1.048.576 con KV en RAM | apache-2.0 | ninfer / capy-flash | Cuantizacion NVFP4 verificada con KL 0,0245 frente a BF16 |
-| Qwen/Qwen4-35B-A3B (BF16) | 35B totales / 3B activos | Segun configuracion del release | apache-2.0 | tokens/transformers | Referencia de precision y texto; no cabe en dos GPU de 16 GB |
-| Build NVFP4 de Basalt | 35B totales / 3B activos | no disponible | no disponible | no disponible | KL 0,0230 ± 0,0028 sobre 28 conversaciones propias; textos distintos a los de este artefacto |
-| Alternativas de otros motores (vLLM, llama.cpp) | no disponible | no disponible | no disponible | no disponible | No se dispone de datos sobre builds comparables en la informacion proporcionada |
+| Modelo | Parametros (total / activos) | Contexto | Licencia | Despliegue |
+|---|---|---|---|---|
+| Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash | 35B / 3B | Hasta 1.048.576 (KV en RAM); 449.280 en dos 16 GB | Apache-2.0 | capy-flash (ninfer) |
+| Qwen/Qwen4-35B-A3B (BF16 base) | 35B / 3B | No disponible | Apache-2.0 | transformers y otros |
+| Basalt NVFP4 build de Qwen4-35B-A3B | 35B / 3B | No disponible | No disponible | No disponible |
+| Qwen3.8-Flash-Next (referencia citada) | No disponible | No disponible | No disponible | No disponible |
+
+La información disponible solo documenta la versión BF16 del base, la build NVFP4 de Basalt (con KL 0,0230 ± 0,0028 sobre 28 conversaciones propias) y menciones a Qwen3.8-Flash-Next como referencia de comparación interna en capy-flash. No hay más modelos comparables publicados.
 
 ## Limitaciones y advertencias
 
-- Riesgo de deriva de idioma: la model card advierte de que el modelo a veces inserta palabras chinas en respuestas en italiano o ingles; `--mask-scripts cjk` lo mitiga, pero no debe usarse si se escriben idiomas CJK.
-- El modelo no es el BF16 original: la cuantizacion NVFP4 implica una divergencia no nula (KL 0,0245 ± 0,0021 en tokens generados y 0,095 en lectura de texto), aunque la coincidencia de token top es alta.
-- Las puntuaciones de GSM8K y MMLU-Pro son sobre subconjuntos seleccionados donde las builds difieren y no deben citarse como resultados completos de benchmark.
-- El modo thinking puede agotar `max_tokens` si no se activa `--answer-reserve`, que es el comportamiento por defecto pero conviene verificar en produccion.
-- Requiere hardware con soporte NVFP4 y dos GPU de 16 GB; no se documenta funcionamiento en configuraciones mas pequenas ni en un solo dispositivo.
-- La licencia apache-2.0 condiciona el uso comercial a las obligaciones estándar de atribución y conservación del aviso; no hay restricciones adicionales documentadas por el autor.
-- La lista de idiomas soportados no se declara; los benchmarks citados cubren ingles, italiano, codigo y matematicas.
+- **No es el modelo BF16 oficial**: los pesos están cuantizados con la receta `qwen3_8_flash_next_nvfp4_a16`; la divergencia KL medida frente a BF16 es de 0,0245 ± 0,0021.
+- **Exclusivo de capy-flash**: el formato de artefacto y los ficheros auxiliares (shortlist MTP, configuración de perfil) solo se consumen con capy-flash v0.17.0 o superior; no hay convertidores a GGUF ni safetensors publicados.
+- **Fuga de caracteres CJK**: el modelo ocasionalmente inserta palabras en chino en respuestas en italiano o inglés; existe `--mask-scripts cjk` para filtrarlas, pero inhabilita la escritura de esos idiomas.
+- **Subconjuntos de benchmark no representativos**: las puntuaciones de GSM8K (0,932 sobre 161) y MMLU-Pro (0,697 sobre 228) son sobre preguntas donde difieren las builds, no sobre los benchmarks completos.
+- **Idiomas no documentados oficialmente**: la model card menciona inglés e italiano; no hay lista oficial de cobertura multilingüe.
+- **Riesgo de alucinación**: no se han publicado tasas de alucinación ni evaluaciones de seguridad en la información disponible.
+- **Licencia Apache-2.0**: permite uso comercial, pero impone llevar aviso de licencia y atribución al distribuir; verificar la cadena de cuantización (autor Feyd89 sobre base Qwen) por si el uso requiere atribución adicional.
+- **Requisitos de actualización**: si se descarga el artefacto actualizado conviene comprobar que la capa MTP coincide con el commit `e45bb952`; usar una versión antigua reduce el decode de 421 a 362 tok/s.
+- **Contexto y VRAM acoplados**: la longitud de contexto alcanzable depende de la configuración de KV (en RAM o en GPU) y del dtype (`nvfp4` duplica el rango respecto al bf16); configurar mal `--kv-capacity` puede causar OOM.
 
 ## Enlaces
 
-- Artefacto en Hugging Face: https://huggingface.co/Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash
+- Modelo en Hugging Face: https://huggingface.co/Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Commit de la capa MTP renovada: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
-- Repositorio del motor capy-flash: https://github.com/ValerioDolci/capy-flash
-- Notas de la version v0.21.0: https://github.com/ValerioDolci/capy-flash/releases/tag/v0.21.0
-- Notas de la version v0.17.8: https://github.com/ValerioDolci/capy-flash/releases/tag/v0.17.8
-- Notas de la version v0.17.3: https://github.com/ValerioDolci/capy-flash/releases/tag/v0.17.3
-- Metodologia de evaluacion de calidad de Basalt: https://github.com/jesdga95/basalt/blob/main/docs/precision/quality-suite.md
+- Commit de la nueva capa MTP de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B/commit/e45bb9529f2e6c3f4c2c91984926a3e1619f296d
+- Repositorio capy-flash: https://github.com/ValerioDolci/capy-flash
+- Notas de versión v0.22.1: https://github.com/ValerioDolci/capy-flash/releases/tag/v0.22.1
+- Notas de versión v0.21.0: https://github.com/ValerioDolci/capy-flash/releases/tag/v0.21.0
+- Notas de versión v0.17.8: https://github.com/ValerioDolci/capy-flash/releases/tag/v0.17.8
+- Notas de versión v0.17.3: https://github.com/ValerioDolci/capy-flash/releases/tag/v0.17.3
+- Script de actualización MTP: https://raw.githubusercontent.com/ValerioDolci/capy-flash/main/tools/capy_flash/update_mtp.py
+- Suite de calidad de Basalt: https://github.com/jesdga95/basalt/blob/main/docs/precision/quality-suite.md

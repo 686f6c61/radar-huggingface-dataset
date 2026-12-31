@@ -2,111 +2,117 @@
 
 ## Resumen
 
-GLM-5.4-NVFP4 es una cuantización en formato NVFP4 (4 bits, punto flotante de precisión reducida para Tensor Cores de NVIDIA) del modelo GLM-5.4-BF16, desarrollado por Xylolabs y distribuida para su uso con vLLM. El modelo original pertenece a Z.ai (Zhipu AI) y es su primer modelo insignia construido sobre la arquitectura Loop Transformer, con un diseño híbrido que alterna capas transformer y un mecanismo de bucle iterativo ("looped-model") que le permite aproximar capacidades de modelos de mayor tamaño.
+GLM-5.4-NVFP4 es la versión cuantizada a NVFP4 (4 bits en punto flotante con formato de bloque, generada con NVIDIA Modelopt) del modelo multimodal GLM-5.4-BF16 de Z.ai, publicada por Xylolabs para su despliegue en vLLM. El modelo original es el primer modelo insignia de Z.ai construido sobre la arquitectura Loop Transformer, un diseño con capas recurrentes en bucle que, según el autor, alcanza niveles de capacidad comparables a modelos de 2 a 3 billones de parámetros. La variante NVFP4 conserva el pipeline image-text-to-text y reduce el peso de descarga a 466,1 GB en safetensors.
 
-La ficha de Xylolabs documenta una comparativa directa, medida en divergencia KL frente al modelo BF16 de referencia sobre H200, contra otras dos cuantizaciones NVFP4 del mismo modelo (Inferact y RadixArk). Con 466,1 GB de pesos, Xylolabs reporta la KL más baja de las tres: 0,0216/0,0211 frente a 0,0276/0,0277 y 0,0305/0,0308, además de un Top-1 del 96,3 % (porcentaje de coincidencia de token generado con el modelo original). Es, por tanto, una opción orientada a despliegue multiusuario en clústeres de GPU con tensor parallelism de 4 vías.
+Esta ficha cubre la conversión de Xylolabs, pensada para servidores con GPUs NVIDIA H200: la model card documenta un despliegue con tensor-parallel de 4 GPUs, 109,2 GiB de memoria por GPU y 142.662 tokens de contexto efectivos con `--max-model-len 131072`. La cuantización NVFP4 mantiene una divergencia KL de 0,0216 (respuestas A), 0,0211 (respuestas B), 0,0440 (WikiText-2) y 0,0378 (held-out) frente al modelo BF16, con un 96,3% de coincidencia top-1.
 
-La relevancia práctica reside en que la cuantización NVFP4 reduce el requisito de memoria del modelo BF16 a alrededor de 109,2 GiB por GPU en una configuración de 4x H200, con espacio para 142.662 tokens de contexto según las instrucciones del autor. El modelo es multimodal (texto e imagen), soporta razonamiento explícito y tool calling, y está disponible en inglés y chino.
+Es relevante ahora porque permite servir un modelo de razonamiento y multimodalidad de escala muy grande en un nodo de 4 H200, algo inviable en BF16, y porque la propia model card documenta la receta exacta de vLLM, incluido el uso de decodificación especulativa MTP para subir de 65 a 127-168 tokens por segundo en peticiones individuales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Loop Transformer (transformer con bucle iterativo + MoE), multimodal image-text-to-text |
-| Parametros totales | No disponible (el autor indica que GLM-5.4 alcanza niveles de inteligencia comparables a modelos de 2T-3T de parámetros, pero no publica el recuento exacto) |
-| Parametros activos | No disponible (el modelo es MoE y el repositorio tiene la etiqueta "moe", pero no se proporciona el número de parámetros activos) |
-| Longitud de contexto | 131.072 tokens según la configuración recomendada; 142.662 tokens de contexto caben en memoria en el documento de 4x H200; 65.536 tokens si se activa la decodificación especulativa MTP |
-| Tipos de cuantizacion | NVFP4 (4 bits en punto flotante) para pesos; etiqueta "8-bit" en el repositorio; precisión alternativa BF16 disponible en el modelo base zai-org/GLM-5.4-BF16 |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | GLM-5.4 License (licencia propietaria / "other") |
-| Formato de pesos | safetensors (repositorio de 466,2 GB, compatible con vLLM) |
+| Arquitectura | Loop Transformer (bucle recurrente) con mezcla de expertos (MoE), multimodal image-text-to-text; librería `glm_loop` |
+| Parámetros totales | No disponible (el recuento de parámetros sin verificar; no se infiere del tamaño de pesos) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | Hasta 131.072 tokens configurados; 142.662 tokens de margen real con 4 H200 a 109,2 GiB por GPU |
+| Tipos de cuantización | NVFP4 (4 bits, block floating point, generada con Modelopt); etiqueta adicional "8-bit" en los tags de Hugging Face; el modelo base está en BF16 |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | `glm-5.4` (licencia "other", personalizada; ver LICENSE y NOTICE del repositorio) |
+| Formato de pesos | safetensors, cuantizados en NVFP4; requiere vLLM |
+| Tamaño del repositorio | 466,2 GB (descarga indicada: 466,1 GB) |
+| Desarrollador de la cuantización | Xylolabs |
+| Desarrollador del modelo base | Z.ai (zai-org) |
+| Fecha de creación / actualización | 2026-12-24 / 2026-12-28 |
 
 ## Arquitectura y entrenamiento
 
-La model card del modelo base describe a GLM-5.4 como un *Looped Transformer*: en lugar de apilar un número fijo de capas, el modelo ejecuta un bloque de capas en un bucle iterativo, lo que permite aumentar la profundidad efectiva de razonamiento sin escalar linealmente el número de parámetros almacenados. El modelo está etiquetado como MoE y multimodal (pipeline `image-text-to-text`), con soporte de tool calling y razonamiento explícito (etiquetas think), y dispone de una estructura de decodificación especulativa basada en MTP (*multi-token prediction*, 3 tokens especulativos según la configuración recomendada).
+GLM-5.4 es el primer modelo insignia de Z.ai basado en la arquitectura Loop Transformer, en la que un bloque de capas se reutiliza de forma recurrente (looped) antes de producir la salida final. Combina esa recurrencia con un diseño de mezcla de expertos y con capacidades multimodales de entrada de imagen y texto. El repositorio declara la arquitectura como `glm_loop` y el pipeline como `image-text-to-text`; la model card del modelo base remite al informe técnico (arXiv:2602.15763, "GLM-5: from Vibe Coding to Agentic Engineering") para los detalles de diseño y entrenamiento.
 
-Los detalles del entrenamiento (número de tokens, composición del dataset, si hubo RLHF, DPO u otra fase de postentrenamiento) no están disponibles en la información proporcionada. La cuantización NVFP4 realizada por Xylolabs se describe mediante la etiqueta `modelopt` (NVIDIA Model Optimizer) y se compara contra el modelo BF16 de origen usando divergencia KL en cinco textos de evaluación (dos conjuntos de respuestas conversacionales, WikiText-2 y un conjunto held-out), quedando validada su fidelidad en términos de Top-1 de generación (96,3 %). Tampoco se detalla el método de cuantización exacto (calibración, capas excluidas, granularidad de bloque) más allá de la referencia a `BENCHMARKS.md` en el repositorio.
+La versión publicada aquí es una cuantización NVFP4 de los pesos BF16 de `zai-org/GLM-5.4-BF16`, producida con NVIDIA Modelopt. No se dispone de datos sobre el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. Sí está documentado el mecanismo de decodificación especulativa MTP (multi-token prediction), activable con `--speculative-config '{"method":"mtp","num_speculative_tokens":3}'`, que en un solo H200 cuadruplica el throughput de una petición individual (de 65 a 127-168 tokens/s) a costa de reducir el contexto máximo a 65.536 tokens. También se documenta un modo de razonamiento abreviado mediante `"chat_template_kwargs": {"reasoning_effort": "low"}`, lo que indica que el modelo usa etiquetas think para el razonamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés y chino.
-- Capacidades multimodales de entrada imagen + texto (`image-text-to-text`): descripción, respuesta a preguntas sobre imágenes y diálogo mixto imagen/texto (el autor exige `VLLM_USE_RUST_FRONTEND=1` para gestionar imágenes).
-- Modo de razonamiento explícito con etiquetas think y control del esfuerzo de razonamiento mediante `reasoning_effort` (`low`, como ejemplo en la model card) con el fin de reducir la fase de pensamiento.
-- Tool calling y function calling con parser específico `glm47` (`--tool-call-parser glm47`).
-- Auto tool choice (`--enable-auto-tool-choice`) para que el modelo decida cuándo invocar herramientas.
-- Resolución de tareas multi-paso y agentes (la model card menciona "coding agent" y "agentic engineering").
-- Generación de código y tareas de "Generalized Coding" (concepto acuñado por Z.ai para GLM-5.4).
-- Decodificación especulativa MTP (*multi-token prediction*) para acelerar la generación: 3 tokens especulativos.
+- Generación de texto conversacional y multimodal: acepta imágenes y texto (pipeline `image-text-to-text`).
+- Razonamiento con modo de pensamiento explícito (etiquetas think) y control de esfuerzo de razonamiento (`reasoning_effort`).
+- Generación y razonamiento de código: el modelo base se presenta como el punto de partida de "Generalized Coding" de Z.ai.
+- Tool calling y function calling nativo, con parsers dedicados en vLLM (`--tool-call-parser glm47`, `--enable-auto-tool-choice`).
+- Flujos agénticos multi-paso (el informe técnico se titula "from Vibe Coding to Agentic Engineering").
+- Multilingüe limitado a inglés y chino.
+- Decodificación especulativa con capas MTP para acelerar la inferencia.
+- Servido con API compatible con OpenAI mediante vLLM.
 
 ## Casos de uso
 
-- Atención al cliente multimodal automatizada: el modelo acepta imagen y texto en la misma conversación, mantiene contextos de hasta 131.072 tokens y permite activar un esfuerzo de razonamiento bajo para respuestas rápidas en producción.
-- Asistentes de codificación en IDE o CLI: la configuración recomendada incluye parsers de tool calling y auto tool choice, lo que permite integrar el modelo como "coding agent" que edita ficheros, ejecuta comandos o consulta APIs.
-- Despliegue de agentes multi-paso con acceso a herramientas: la combinación de razonamiento explícito, tool calling y MTP permite construir pipelines de decisión secuencial con latencia contenida (127-168 tokens/s en una sola petición con MTP).
-- Procesamiento de documentos e imágenes con contexto largo: el pipeline `image-text-to-text` con 131.072 tokens de contexto permite enviar imágenes junto con transcripciones o informes extensos.
-- Servicio de inferencia OpenAI-compatible: vLLM expone un endpoint `vllm/vllm-openai`, por lo que el modelo se puede integrar fácilmente en aplicaciones existentes que hablen el protocolo OpenAI.
-- Evaluación de fidelidad de cuantización: los datos KL y Top-1 permiten usar este modelo como referencia en estudios sobre cuantización NVFP4, comparándolo con las variantes de Inferact y RadixArk.
-- Búsqueda en bolsa de trabajo de código y pruebas de reproducción: el repositorio incluye `BENCHMARKS.md` y la comparativa KL, útil para replicar experimentos en H200 y comparar otras cuantizaciones.
+- Asistente de programación agéntico: el modelo puede ejecutar bucles de razonamiento con tool calling sobre herramientas de edición de código y terminal, con 131.072 tokens de contexto para mantener ficheros y trazas largas en la ventana, usando los parsers de tool calling y reasoning integrados en vLLM.
+- Atención al cliente multilingüe (inglés y chino): conversaciones multi-turno con contexto largo y entrada de imágenes (capturas, documentos), servidas con la API OpenAI-compatible de vLLM y `reasoning_effort: low` para latencia reducida.
+- Análisis de documentos e imágenes: clasificación y extracción de información de capturas o páginas escaneadas combinando la entrada de imagen con razonamiento de texto dentro de la misma petición.
+- Automatización de pipelines de CI/CD con un agente de código: integrado tras el endpoint de vLLM, el modelo puede revisar diffs, proponer parches y llamar a herramientas de compilación o test mediante function calling.
+- Investigación sobre cuantización de modelos gigantes: la model card publica métricas reproducibles de divergencia KL y coincidencia top-1 frente al BF16, lo que permite usarlo como referencia para estudiar el impacto de NVFP4 en modelos MoE de gran escala.
+- Servicio de razonamiento de alto rendimiento en un solo nodo: con 4 H200, 109,2 GiB por GPU y MTP activado, es adecuado para cargas de inferencia con muchas secuencias concurrentes (`--max-num-seqs 16`) donde se prioriza el throughput agregado sobre el contexto máximo.
+- Evaluación comparativa de arquitecturas recurrentes: útil para investigadores que quieran medir el comportamiento de un Loop Transformer con contexto largo en tareas de razonamiento y código.
 
 ## Benchmarks y rendimiento
 
-La model card del autor proporciona una comparativa de cuantizaciones NVFP4 frente al modelo BF16 de referencia (GLM-5.4-BF16), midiendo divergencia KL (menor es mejor) y Top-1 (coincidencia de token generado con el modelo original, mayor es mejor):
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.); únicamente métricas de fidelidad de la cuantización frente al modelo BF16 en H200.
 
-| Cuantización | Tamaño | KL replies A | KL replies B | KL WikiText-2 | KL held-out | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Inferact NVFP4 | 440,5 GB | 0,0305 | 0,0308 | 0,0706 | 0,0545 | 95,5 % |
-| RadixArk NVFP4 | 466,1 GB | 0,0276 | 0,0277 | 0,0591 | 0,0482 | 95,6 % |
-| **Xylolabs NVFP4** | 466,1 GB | **0,0216** | **0,0211** | **0,0440** | **0,0378** | **96,3 %** |
+| Métrica | Xylolabs NVFP4 | Tamaño |
+|---|---:|---:|
+| KL, respuestas A | 0,0216 | 466,1 GB |
+| KL, respuestas B | 0,0211 | 466,1 GB |
+| KL, WikiText-2 | 0,0440 | 466,1 GB |
+| KL, held-out | 0,0378 | 466,1 GB |
+| Coincidencia top-1 | 96,3% | 466,1 GB |
 
-No se han publicado en la información proporcionada resultados de benchmarks de rendimiento (MMLU, HumanEval, GSM8K, etc.) para el modelo base GLM-5.4-BF16 ni para esta cuantización. El autor remite a `BENCHMARKS.md` para detalles adicionales (textos utilizados, método y velocidad), no reproducidos aquí.
+Rendimiento declarado: 65 tokens/s por petición individual sin MTP; 127-168 tokens/s con MTP (`num_speculative_tokens: 3`) y `--max-model-len 65536` en una H200. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria por GPU: 109,2 GiB por GPU en la configuración recomendada de 4x NVIDIA H200 con `--tensor-parallel-size 4`, `--gpu-memory-utilization 0.92` y `--max-model-len 131072`; según el autor, deja espacio para 142.662 tokens de contexto.
-- Memoria total del repositorio: 466,2 GB de pesos safetensors, lo que exige, como mínimo, un nodo con varias H200 o GPUs de memoria equivalente (no cabe en una única GPU consumer ni de gama enterprise de 80 GB).
-- GPU recomendadas: 4x NVIDIA H200 en una sola máquina (configuración validada y documentada por el autor). El autor no menciona compatibilidad con A100, H100 ni otras GPU, solo hace referencia a H200; la cuantización NVFP4 requiere Tensor Cores con soporte de FP4 (arquitectura Blackwell o posterior), por lo que el uso en H100/A100 no está garantizado según la información disponible.
-- GPU consumer: no cabe en GPUs de consumo (RTX 4090, 5090, etc.) ni en configuraciones domésticas razonables, dada la memoria total precisada (109,2 GiB por GPU en un mínimo de 4 GPU).
-- Opciones de despliegue: vLLM mediante la imagen `vllm/vllm-openai:glm54` (o una build que soporte el modelo; el autor indica que ninguna release lo carga todavía), con `VLLM_USE_RUST_FRONTEND=1` y `VLLM_ENGINE_READY_TIMEOUT_S=3600` para el primer arranque. El modelo base soporta también SGLang, TokenSpeed y Transformers, según la model card de Z.ai; la cuantización NVFP4 de este repositorio está documentada solo para vLLM.
-- Latencia y throughput: 127-168 tokens por segundo por petición con MTP (`--speculative-config '{"method":"mtp","num_speculative_tokens":3}'`) y `--max-model-len 65536`; 65 tokens por segundo sin MTP y con `--max-model-len 131072` en una sola petición.
-- Carga paralela: `--max-num-seqs 16` en la configuración recomendada, orientado a concurrencia moderada.
+- VRAM: 109,2 GiB por GPU en una configuración de 4 GPUs en paralelo tensorial (tensor-parallel 4) con `--gpu-memory-utilization 0.92`, suficiente para 142.662 tokens de contexto con `--max-model-len 131072`.
+- GPU recomendadas: 4x NVIDIA H200 en una misma máquina (configuración documentada por el autor); no se documentan otras configuraciones.
+- GPU de consumo: no cabe; el tamaño del repositorio es de 466,2 GB y se requiere un nodo multi-GPU de datacenter.
+- Despliegue: vLLM (imagen `vllm/vllm-openai:glm54`), con `VLLM_USE_RUST_FRONTEND=1` obligatorio para imágenes y `VLLM_ENGINE_READY_TIMEOUT_S=3600` para el primer arranque. El modelo base declara además soporte en SGLang, TokenSpeed y Transformers. No se documenta soporte de llama.cpp, Ollama ni TGI para esta cuantización NVFP4.
+- Latencia y throughput: 65 tokens/s en una petición individual; 127-168 tokens/s con decodificación especulativa MTP. No se publican cifras de throughput agregado con `--max-num-seqs 16`.
+- Nota: el autor indica que ninguna release oficial de vLLM carga todavía este modelo; se necesita un build que lo soporte.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs GLM-5.4-NVFP4 (esta ficha) | No disponible (Loop Transformer + MoE, modelo base GLM-5.4) | 131.072 tokens | KL 0,0216 / Top-1 96,3 % frente a BF16 | GLM-5.4 License | Hugging Face, 466,1 GB, vLLM |
-| RadixArk GLM-5.4-NVFP4 | Igual que GLM-5.4 | Igual que GLM-5.4 | KL 0,0276 / Top-1 95,6 % frente a BF16 | GLM-5.4 License | Hugging Face, 466,1 GB |
-| Inferact GLM-5.4-NVFP4 | Igual que GLM-5.4 | Igual que GLM-5.4 | KL 0,0305 / Top-1 95,5 % frente a BF16 | GLM-5.4 License | Hugging Face, 440,5 GB |
-| zai-org GLM-5.4-BF16 | No disponible | No disponible | Referencia (KL 0 y Top-1 100 % por definición) | GLM-5.4 License | Hugging Face (modelo base) |
+| Xylolabs/GLM-5.4-NVFP4 | No disponible | 131.072 tokens configurados | safetensors NVFP4, vLLM | `glm-5.4` (other) | Hugging Face, 171 descargas, 1 like |
+| zai-org/GLM-5.4-BF16 | No disponible | No disponible en la información | BF16 | `glm-5.4` (other) | Hugging Face (modelo base) |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-Las tres son cuantizaciones NVFP4 del mismo GLM-5.4 y comparten licencia, idiomas y arquitectura; la diferencia se reduce a tamaño, fidelidad KL y disponibilidad en memoria. No se dispone de información sobre modelos comparables de otros fabricantes (por ejemplo, otros MoE multimodales con Loop Transformer), por lo que no se incluyen.
+No se dispone en la información proporcionada de datos de modelos comparables de la misma categoría (mismo tamaño o misma tarea) para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo inglés y chino según la metadata; el castellano no está declarado como idioma soportado y no hay evaluación de rendimiento en castellano.
-- Contexto y hardware: pese al contexto nominal de 131.072 tokens, el uso efectivo está acotado por la memoria disponible; con 4x H200 el autor cifra 142.662 tokens de hueco, por lo que cualquier despliegue con menos GPUs o memoria tendrá que reducir `--max-model-len`.
-- Cuantización NVFP4: introduce pérdida de fidelidad frente a BF16. La KL media ronda 0,02-0,04 y el Top-1 es 96,3 %, lo que implica entre un 3 % y un 4 % de tokens generados distintos del modelo original; el impacto aguas abajo en tareas complejas de razonamiento no está cuantificado en la información disponible.
-- Requisitos específicos de vLLM: la cuantización requiere activar `VLLM_USE_RUST_FRONTEND=1` (imprescindible para imágenes), `VLLM_ENGINE_READY_TIMEOUT_S=3600` en el primer arranque y una build de vLLM que soporte el modelo; el autor advierte de que ninguna release actual lo carga todavía.
-- Tool calling y razonamiento: dependen de parsers concretos (`glm47`), por lo que clientes que dependan de formatos de tool calling distintos pueden requerir adaptación.
-- Licencia: es la GLM-5.4 License, no una licencia open source estándar (no es Apache 2.0 ni MIT). El uso comercial y las restricciones aplicables deben revisarse en `LICENSE` y `NOTICE` del repositorio antes de su explotación en producción.
-- Metadatos inconsistentes: el repositorio incluye la etiqueta `8-bit` a la vez que `nvfp4` y no publica el recuento total de parámetros, por lo que no se podem inferir el tamaño real ni el número de parámetros activos del modelo.
-- Rendimiento de la cuantización: los resultados de KL se han medido en H200 y sobre cinco textos concretos; no hay datos de rendimiento en otros modelos de GPU ni sobre benchmarks estándar de calidad (MMLU, HumanEval, etc.).
-- Riesgo de alucinación: es un modelo de generación de texto con razonamiento explícito; la información disponible no incluye evaluaciones de alucinación o sesgos.
+- Solo admite inglés y chino; no hay soporte declarado de castellano ni de otros idiomas.
+- No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K), por lo que no es posible evaluar su rendimiento frente a otros modelos con datos del repositorio.
+- La cuantización NVFP4 introduce divergencia respecto al BF16 (KL de hasta 0,0440 en WikiText-2 y 3,7% de discrepancias top-1); en tareas sensibles a la precisión conviene validar frente al modelo original.
+- La licencia `glm-5.4` es una licencia personalizada ("other"): es obligatorio revisar LICENSE y NOTICE antes de cualquier uso comercial o redistribución.
+- Requiere hardware de datacenter (4x H200) y una build de vLLM que soporte el modelo; el autor advierte de que ninguna release oficial lo carga todavía.
+- El contexto máximo con MTP activado se reduce a 65.536 tokens, la mitad que sin especulación.
+- El repositorio indica "Alcance del recuento de parámetros sin verificar": no se deben inferir el tamaño de parámetros ni los requisitos de VRAM a partir de ese dato.
+- Riesgo de alucinación inherente a los modelos de lenguaje de gran escala; no se documentan mitigaciones específicas en la información disponible.
+- El modo de razonamiento (etiquetas think) puede aumentar la latencia si no se ajusta `reasoning_effort`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/GLM-5.4-NVFP4
+- Hugging Face: https://huggingface.co/Xylolabs/GLM-5.4-NVFP4
 - Modelo base BF16: https://huggingface.co/zai-org/GLM-5.4-BF16
-- Quantización alternativa Inferact: https://huggingface.co/Inferact/GLM-5.4-NVFP4
-- Quantización alternativa RadixArk: https://huggingface.co/RadixArk/GLM-5.4-NVFP4
-- Blog de Z.ai sobre GLM-5.4: https://z.ai/blog/glm-5.4
-- Informe técnico (arXiv): https://arxiv.org/abs/2602.15763
-- Documentación API de Z.ai: https://docs.z.ai/guides/llm/GLM-5.4
+- Guía de despliegue de Xylolabs: https://modelzoo.xylolabs.com/m/glm-5.4-nvfp4/
+- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- vLLM: https://github.com/vllm-project/vllm
 - Recetas de vLLM para GLM-5.4: https://recipes.vllm.ai/zai-org/GLM-5.4
-- Cookbook de SGLang: https://cookbook.sglang.io/autoregressive/GLM/GLM-5.4
+- SGLang: https://github.com/sgl-project/sglang
+- Cookbook de SGLang para GLM-5.4: https://cookbook.sglang.io/autoregressive/GLM/GLM-5.4
+- TokenSpeed: https://github.com/lightseekorg/tokenspeed
 - Recetas de TokenSpeed: https://lightseek.org/tokenspeed/recipes/models#glm-5-4
-- Docs de Transformers (GLM Loop): https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/glm_loop.md
-- Repositorio del modelo original en GitHub: https://github.com/zai-org/GLM-5
-- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documento de benchmarks de la cuantización: https://huggingface.co/Xylolabs/GLM-5.4-NVFP4/blob/main/BENCHMARKS.md
-- Licencia GLM-5.4: https://huggingface.co/Xylolabs/GLM-5.4-NVFP4/blob/main/LICENSE
+- Transformers (documentación glm_loop): https://github.com/huggingface/transformers/blob/main/docs/source/en/model_doc/glm_loop.md
+- Blog de GLM-5.4: https://z.ai/blog/glm-5.4
+- Informe técnico (arXiv:2602.15763): https://arxiv.org/abs/2602.15763
+- API de Z.ai: https://docs.z.ai/guides/llm/GLM-5.4
+- Repositorio GLM-5 de Z.ai: https://github.com/zai-org/GLM-5
+- Discord de la comunidad: https://discord.gg/QR7SARHRxK
+- Detalles de benchmarks y método: ./BENCHMARKS.md (en el repositorio de Hugging Face)

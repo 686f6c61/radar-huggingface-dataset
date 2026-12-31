@@ -1,93 +1,100 @@
 # aurmind/PACAN-1-10M
 
 ## Resumen
-PACAN-1-10M (también llamado "ПАЦАН-1 · Сидорыч") es un modelo de generación de texto en ruso entrenado desde cero por el autor independiente aurmind (Dima Firsov) y publicado en Hugging Face bajo el identificador `aurmind/PACAN-1-10M`. Se trata de un decoder Transformer de 10.622.208 parámetros (10,6 millones) especializado en conversación coloquial en ruso, con una ventana de contexto de apenas 256 tokens. El proyecto nace como experimento para comprobar si un carácter conversacional concreto ("un tipo que se pasa el día en el patio dando consejos") cabe en unos 42,5 MB de pesos en FP32.
 
-Es relevante no por su rendimiento bruto, sino como caso de estudio de entrenamiento desde cero a escala mínima: emplea un tokenizador BPE propio de 8.192 tokens, pesos en SafeTensors, inferencia mediante NumPy puro (sin dependencias de frameworks como PyTorch o llama.cpp) y un pipeline reproducible con `uv` y Python 3.12. Forma pareja con el modelo PACAN-2-106M ("Жека"), diez veces mayor (106,4 M de parámetros, contexto de 4.096 y vocabulario de 16.384), con el que se compara directamente en la model card.
+PACAN-1-10M (ПАЦАН-1, «Си́дорыч») es un modelo de generación de texto conversacional en ruso desarrollado por aurmind (Aurmind AI Lab, Dima Firsov). Se trata de un decoder Transformer entrenado desde cero con 10 622 208 parámetros en FP32 (42,5 MB de pesos), pensado para mantener diálogos de estilo coloquial ruso y para investigar cuánto «carácter» puede caber en un fichero de decenas de megabytes.
 
-La información disponible proviene exclusivamente de la model card y de los metadatos del Hub; no se han publicado datos de benchmarks estandarizados ni licencia explícita.
+Su relevancia es experimental y didáctica: demuestra un pipeline completo de entrenamiento propio (tokenizador BPE de 8 192 tokens, 10 bloques de 256 de ancho, RoPE, SwiGLU y RMSNorm), con inferencia en CPU mediante NumPy, sin dependencias de motores pesados. El contexto es extremadamente corto (256 tokens en total entre historia, pregunta y respuesta), lo que lo limita a intercambios breves y lo sitúa lejos de los LLM actuales en uso productivo.
+
+Forma parte de una pareja publicada junto a PACAN-2-106M (106,4 millones de parámetros, contexto de 4 096 y vocabulario de 16 384), lo que permite comparar el efecto del escalado en la coherencia conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (10 bloques, anchura 256, 4 cabezas de 64, máscara causal, RoPE, SwiGLU de anchura 768, RMSNorm, pesos compartidos entre embedding de entrada y capa de salida) |
-| Parametros totales | 10.622.208 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (historia, pregunta y respuesta) |
-| Tipos de cuantizacion | No disponible (solo se distribuye en FP32) |
+| Arquitectura | Transformer decoder de 10 bloques, ancho 256, atención causal con 4 cabezas de 64 y RoPE, SwiGLU (ancho 768) y RMSNorm; pesos de entrada y salida compartidos (weight tying) |
+| Parametros totales | 10 622 208 (FP32) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 256 tokens en total (historial + pregunta + respuesta) |
+| Tipos de cuantizacion | No disponible (pesos distribuidos en FP32 / safetensors) |
 | Idiomas soportados | Ruso (ru) |
-| Licencia | No disponible en los metadatos del Hub; la model card remite a `DATA_SOURCES.md` para condiciones de uso |
-| Formato de pesos | SafeTensors (`model.safetensors`), FP32, 42,5 MB; tokenizador en `tokenizer.json`; script de inferencia `run.py` |
-| Vocabulario del tokenizador | 8.192 tokens (BPE de bytes propio) |
-| Tamano del repositorio | 0,0 GB segun metadatos del Hub |
+| Licencia | MIT |
+| Formato de pesos | SafeTensors (model.safetensors, 42,5 MB) + tokenizer.json |
 
 ## Arquitectura y entrenamiento
-El modelo es un decoder Transformer puro de 10 bloques con anchura 256 y atención multcabeza con 4 cabezas de 64 dimensiones, máscara causal y RoPE. Cada bloque usa SwiGLU con anchura intermedia de 768 y RMSNorm. La matriz de embedding de entrada y la capa de salida están atadas (weight tying). El modelo predice el siguiente token de forma autoregresiva, sin listas de respuestas prefabricadas ni plantillas en el script de inferencia.
 
-El entrenamiento se realizó en dos fases. La primera se continuó sobre posts y comentarios de Pikabu (dataset `aiplatforms/Pikabushnik-RuDataset`) y chistes rusos (`samedad/mem-and-russian-jokes-dataset`), alcanzando el paso 4.631 con 75.842.810 posiciones de entrada sin relleno, incluyendo repeticiones. La segunda fase consistió en diálogos de patio generados con subagentes: de 277 familias de diálogos, 33 se reservaron para validación. Durante dos pasadas sobre Apple M5 se realizaron 400 actualizaciones de pesos, entrenando sobre 798 réplicas del personaje con historial de turnos previos. El checkpoint publicado corresponde al paso final 5.031 (no al mínimo de NLL, alcanzado en el paso 4.731), una elección explícita para reproducir el comportamiento del chat.
+El modelo es un decoder Transformer autoregresivo puro con decodificación greedy por defecto (el script de referencia permite `--temperature` y `--top-p`). No hay mecanismos híbridos: 10 bloques con RMSNorm, atención multi-cabeza causal con RoPE y FFN SwiGLU. El tokenizador es un BPE propio a nivel de bytes con vocabulario de 8 192 entradas. La generación se hace token a token y el script de referencia no contiene respuestas precargadas ni plantillas de réplica.
 
-Se realizó una auditoría de memorización sobre 7.765 generaciones entre ambos modelos: 343 de 2.790 generaciones de este modelo contuvieron solapamientos de ocho tokens o más con el corpus externo (262 con la misma octava), y la coincidencia más larga fue de 10 tokens. En las 798 turnos de entrenamiento conocidos, el modelo nunca reprodujo la respuesta de referencia completa.
+El entrenamiento se realizó en dos fases. La primera continuó el de un modelo anterior con publicaciones y comentarios de Pikabu y con un dataset de memes y chistes rusos, alcanzando las 75 842 810 posiciones de entrada (con repeticiones) en el paso 4 631. La segunda fase usó 277 familias de diálogos «de patio» generadas con subagentes, de las que 33 se reservaron para validación; con 400 actualizaciones de pesos en dos pasadas sobre Apple M5 se entrenaron 798 réplicas del personaje. La pérdida mínima en validación apareció en el paso 4 731, pero el checkpoint publicado es el paso 5 031 para reproducir el comportamiento observado en el chat; el autor señala que minimizar la NLL no garantizó por sí solo la coherencia de la conversación.
 
 ## Capacidades
-- Generación de texto en ruso con estilo coloquial de "patio": respuestas cortas, con un registro conversacional consistente (por ejemplo, "Садись. Сколько зим?" ante un saludo).
-- Conversación multi-turno dentro de la ventana de 256 tokens, con descarte de los pares más antiguos cuando la historia excede el contexto.
-- Generación autoregresiva token a token con decodificación greedy por defecto; el script admite `--temperature`, `--top-p`, `--seed` y `--max-tokens`.
-- Chat streaming por consola con comandos `/reset` y `/exit`.
-- No dispone de tool calling, function calling, capacidad de agentes, visión, audio, matemáticas avanzadas ni razonamiento multi-paso verificado.
-- Multilingüe: no. El modelo está entrenado y etiquetado únicamente en ruso.
+
+- Generación de texto conversacional breve en ruso, con registro coloquial y de «patio».
+- Diálogo multiturno dentro de una ventana de 256 tokens; las parejas más antiguas se descartan cuando el contexto se llena.
+- Mantenimiento parcial del personaje (tratamiento característico como «Садись»), visible incluso en preguntas de otro tipo.
+- Generación con control de temperatura, top-p y semilla; acabado en token de servicio o en el límite de la ventana.
+- Decodificación probabilística token a token en local con NumPy (sin necesidad de CUDA).
+- Verificación de integridad SHA-256 de pesos y vocabulario en el script de referencia.
+- No dispone de tool calling, function calling, visión, audio ni modo de razonamiento explícito. No se documenta soporte de etiquetas think.
 
 ## Casos de uso
-- Investigación didáctica sobre entrenamiento desde cero: el modelo permite reproducir todo el pipeline (tokenizador BPE, SafeTensors, inferencia en NumPy puro) con un único script y en hardware de bajo consumo, lo que lo hace útil para enseñar los fundamentos de LLM sin infraestructura de GPU.
-- Experimentos de personalidad y estilo en agentes conversacionales: el personaje "Sidorych" mantiene un registro coloquial consistente, útil para estudiar cómo se codifica un estilo en 10,6 M de parámetros y qué se pierde al reducir escala.
-- Estudios de memorización y fuga de datos: la auditoría publicada (7.765 generaciones, 343 con solapamiento de 8 o más tokens) sirve como metodología aplicable a modelos de mayor tamaño.
-- Chatbots de entretenimiento o demos web de bajo coste: la model card ofrece un botón de prueba en navegador (`aurmind.ru/pacan`), lo que permite una demo pública con 42,5 MB de pesos sin backend GPU.
-- Referencia base para escalado: la comparativa Sidorych (10,6 M, 256 de contexto) frente a Zheka (106,4 M, 4.096 de contexto) funciona como experimento controlado de ley de escalado con diez veces más parámetros.
-- Evaluación de inferencia en CPU y Apple Silicon: al ejecutarse con NumPy sobre M5, sirve para medir latencias de referencia de un Transformer pequeño sin frameworks.
-- Test de memorización en corpus de dominio propio: el procedimiento de búsqueda de coincidencias de tokens generados contra un corpus externo es directamente reutilizable.
+
+- Estudio de curricula de entrenamiento en modelos pequeños: permite reproducir paso a paso el entrenamiento de un decoder de 10,6 M de parámetros desde tokenizador hasta NLL sobre un conjunto de validación fijo, útil para docencia e investigación sobre dinámicas de in-context learning.
+- Prototipado de chatbots de personaje en ruso para entornos con muy pocos recursos: cabe en CPU y en cualquier portátil, por lo que sirve para probar mecánicas de personaje, prompts de sistema y evaluación de tono antes de escalar a modelos mayores.
+- Docencia de inferencia manual: el script `run.py` implementa la generación token a token con NumPy, lo que facilita enseñar atención causal, RoPE y muestreo greedy/temperatura sin depender de frameworks de alto nivel.
+- Análisis de memorización y repetición: el autor publicó una auditoría con 2 790 generaciones del modelo (7 765 en ambas versiones) buscando coincidencias de 8 a 16 tokens con el corpus; el modelo puede usarse para reproducir ese tipo de estudios.
+- Experimento de escalado comparativo: con PACAN-2-106M (106,4 M de parámetros y contexto de 4 096) se pueden comparar dos puntos de una curva de escalado sobre el mismo dataset y el mismo personaje.
+- Evaluación de deriva de tema en conversaciones abiertas: el propio autor documenta que en pruebas de memoria llegó al quinto turno pero perdió el hilo; el modelo sirve como caso de prueba para métricas de coherencia en diálogo corto.
+- Demos web ligadas al repositorio del autor (aurmind.ru/pacan), donde se compara en vivo con la versión de 106 M.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
 
-Los únicos datos cuantitativos de evaluación son internos: NLL sobre 1.881 posiciones objetivo en validación, con cinco mediciones a lo largo de 400 pasos y mínimo en el paso 4.731 (se publica el paso 5.031). No se aportan cifras absolutas de NLL en la información disponible.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí aporta mediciones internas:
+
+| Metrica | Valor |
+|---|---|
+| Perdida de validacion (NLL) | Minimo en el paso 4731 sobre 1881 posiciones objetivo; checkpoint publicado en el paso 5031 |
+| Replicas de entrenamiento (fase 2) | 798 replicas del personaje |
+| Posiciones de entrada (fase 1) | 75 842 810 (con repeticiones) |
+| Coincidencias con corpus externo | 343 de 2790 generaciones con coincidencia de >=8 tokens; en 262 casos la misma octupleta; coincidencia mas larga 10 tokens |
+| Auditoria conjunta con PACAN-2 | 7765 generaciones; sin coincidencias de >=16 tokens con fuentes externas |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en FP32: aproximadamente 42,5 MB de pesos más el estado de la ventana de 256 tokens; cabe en CPU y en cualquier GPU consumer, incluso en modelos integrados.
-- GPU recomendadas: no se requiere GPU; el entrenamiento se documenta en Apple M5 (400 actualizaciones de pesos en dos pasadas).
-- Cabe en GPU consumer: sí, en cualquier GPU (el cuello de botella es la ejecución en NumPy, no la memoria).
-- Opciones de despliegue: script propio `run.py` con NumPy 2.3.5 y tokenizers 0.23.3 (Python 3.12, gestionado con `uv`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La generación es greedy por defecto y el coste dominante será el de la inferencia en NumPy sobre CPU, sin cifras publicadas.
+
+- VRAM estimada: los pesos ocupan 42,5 MB en FP32; la inferencia del script de referencia se ejecuta en CPU con NumPy, con huella de memoria del orden de las decenas de MB más las activaciones, viables en cualquier portátil.
+- GPU recomendadas: innecesaria; el entrenamiento documentado se hizo en Apple M5. Cualquier GPU con soporte Python puede ejecutarlo, pero no aporta ventaja práctica.
+- Cabe en GPU de consumo, en portátil y en macOS/Apple Silicon; también en Raspberry Pi-class si el entorno Python lo permite.
+- Despliegue: script `run.py` con Python 3.12 y `uv`, dependencias mínimas (`numpy==2.3.5`, `tokenizers==0.23.3`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, y la model card marca `inference: false` para servicios gestionados.
+- Latencia y throughput: no disponible; con 10 bloques y contexto de 256 tokens la generación token a token en CPU es prácticamente instantánea en términos perceptivos, pero no se publican cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vocabulario | Pesos FP32 | Idiomas | Licencia |
+| Modelo | Parametros | Contexto | Vocabulario | Idioma | Licencia | Notas |
 |---|---|---|---|---|---|---|
-| PACAN-1-10M (Sidorych) | 10,6 M | 256 | 8.192 | 42,5 MB | ru | no disponible |
-| PACAN-2-106M (Zheka) | 106,4 M | 4.096 | 16.384 | 425,4 MB | ru | no disponible |
-
-No disponible para alternativas de terceros: la información proporcionada solo permite comparar con la otra variante de la misma familia. La principal diferencia entre ambas es un factor de diez en parámetros, dieciséis veces más ventana de contexto (4.096 frente a 256) y el doble de vocabulario; según la model card, ninguno de los dos modelos produjo citas literales de 16 o más tokens de fuentes externas en las 7.765 generaciones auditadas.
+| PACAN-1-10M | 10,6 M | 256 | 8 192 | Ruso | MIT | Foco conversation coloquial, inferencia NumPy |
+| PACAN-2-106M | 106,4 M | 4 096 | 16 384 | Ruso | No disponible en la informacion | Version grande de la misma pareja; pesos FP32 de 425,4 MB |
+| Otros modelos rusos de <50 M | No disponible | No disponible | No disponible | Ruso | No disponible | No se han identificado alternativas equivalentes en la informacion disponible |
 
 ## Limitaciones y advertencias
-- Contexto muy reducido: 256 tokens para historia, pregunta y respuesta. Las pruebas multi-turno documentadas en la model card sugieren que el modelo llega al quinto turno pero pierde el hilo de la conversación.
-- Alucinación y objetos inventados: la model card documenta que dos preguntas distintas (sobre un sillón y una veleta) produjeron el mismo objeto inventado ("una celda gris"), lo que indica memorización de respuestas y riesgo de contaminación temática.
-- Idiomas: solo ruso; no se ha validado ningún otro idioma.
-- Licencia no disponible en el Hub: antes de cualquier uso comercial es imprescindible consultar `DATA_SOURCES.md` del repositorio, que enumera fuentes, autores y condiciones de uso.
-- Datos de entrenamiento con contenido de foro y humor ruso (Pikabu, chistes): es esperable la presencia de sesgos propios de esas fuentes, no auditada en la información disponible.
-- Fase de diálogos: 277 familias de conversaciones generadas con subagentes y validación solo de 33 familias, muestra pequeña que limita la generalización a temas nuevos.
-- Despliegue limitado: inferencia únicamente mediante un script en NumPy mantenido por el autor; no hay integración con servidores de inferencia estándar.
-- Selección del checkpoint no óptima en error: se publica el paso 5.031 en lugar del mínimo de NLL (paso 4.731), elección motivada por la reproducción del chat, no por métrica.
-- Metadatos del Hub con descargas 0 y repo de 0,0 GB reportados, coherentes con un modelo recién publicado, pero sin validación comunitaria.
+
+- Ventana de contexto de 256 tokens: las conversaciones largas descartan las parejas más antiguas y el modelo pierde el hilo; en pruebas internas de memoria se documenta pérdida de tema al quinto turno.
+- Riesgo de alucinación elevado: en dos preguntas distintas (silla y veleta) el modelo generó el mismo objeto inventado (una «célula gris»).
+- Repetición de fragmentos del corpus: 343 de 2 790 generaciones contuvieron coincidencias de 8 o más tokens con el texto de entrenamiento, con una misma octupleta repetida en 262 casos.
+- Solo ruso coloquial; no se documenta calidad en otros idiomas ni en registro técnico o formal.
+- Es un modelo de juguete/experimental: no debe usarse como asistente fiable para tareas factuales, matemáticas, código ni razonamiento multi-paso.
+- No tiene plantillas ni capa de seguridad; la evaluación de sesgos no se ha publicado, y el corpus (Pikabu, memes y diálogos generados) puede arrastrar sesgos de registro.
+- Licencia MIT, por lo que el uso comercial no está restringido por el modelo, pero no hay garantías de calidad ni auditoría de seguridad para producción.
+- La model card marca `inference: false`; no hay integración con servicios de inferencia gestionados.
+- No se publican datos de benchmarks estandarizados ni cifras de latencia/throughput.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/aurmind/PACAN-1-10M
-- Modelo pareja (PACAN-2-106M): https://huggingface.co/aurmind/PACAN-2-106M
-- Demo en navegador: https://aurmind.ru/pacan/
-- Chat con ambos modelos: https://aurmind.ru/pacan/#chat
+
+- Modelo en Hugging Face: https://huggingface.co/aurmind/PACAN-1-10M
+- Version hermana de 106M: https://huggingface.co/aurmind/PACAN-2-106M
+- Demo web: https://aurmind.ru/pacan/
+- Chat comparativo: https://aurmind.ru/pacan/#chat
 - Historia de entrenamiento: https://aurmind.ru/pacan/training/
-- Coste de GPU: https://aurmind.ru/pacan/cost/
-- Explicación técnica de la ingeniería: https://aurmind.ru/pacan/engineering/
-- Fuentes, autores, versiones y condiciones de uso: https://huggingface.co/aurmind/PACAN-1-10M/blob/main/DATA_SOURCES.md
+- Costes de GPU: https://aurmind.ru/pacan/cost/
+- Explicacion de ingenieria: https://aurmind.ru/pacan/engineering/
 - Dataset Pikabu: https://huggingface.co/datasets/aiplatforms/Pikabushnik-RuDataset
-- Dataset de chistes rusos: https://huggingface.co/datasets/samedad/mem-and-russian-jokes-dataset
-- Herramienta `uv`: https://docs.astral.sh/uv/
-- CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Dataset de memes y chistes rusos: https://huggingface.co/datasets/samedad/mem-and-russian-jokes-dataset

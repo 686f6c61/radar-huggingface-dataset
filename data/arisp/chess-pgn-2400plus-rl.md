@@ -1,108 +1,109 @@
 # Arisp/chess-pgn-2400plus-rl
 
 ## Resumen
+Arisp/chess-pgn-2400plus-rl (que el autor tambien identifica como chess-pgn-strong-rl) es un modelo de transformer a nivel de caracter que juega al ajedrez generando la notacion PGN movida a movida, un caracter cada vez. Lo desarrolla el autor independiente Arisp y deriva mediante fine-tuning por refuerzo implicito del modelo base Arisp/chess-pgn-strong, a su vez entrenado con partidas de Lichess de jugadores con rating 2400 o superior.
 
-chess-pgn-2400plus-rl es un ajuste fino del modelo Arisp/chess-pgn-2400plus, un transformer a nivel de carácter entrenado exclusivamente con partidas de Lichess de jugadores con rating 2400 o superior. El desarrollador, Arisp, aplica aquí una fase de aprendizaje por refuerzo offline basada en imitación ponderada por resultado: en lugar de aprender de todas las jugadas humanas por igual, el modelo recibe gradiente únicamente sobre las jugadas del ganador de cada partida decisiva. El resultado es un modelo que juega aproximadamente 120-180 puntos Glicko-2 por encima de su base sin abandonar las líneas humanas.
+Con 50.997.248 parametros y una ventana de 1.024 caracteres, el modelo no ejecuta un motor de busqueda: predice la siguiente secuencia de caracteres de la PGN condicionada por el historial de movimientos. El fine-tuning aplica imitacion ponderada por resultado (solo los movimientos del ganador reciben perdida, mas una regularizacion KL de 0,01 hacia el modelo base) sin self-play ni motor.
 
-El modelo resuelve un problema concreto: cómo mejorar la fuerza de juego de un modelo de imitación de partidas humanas sin recurrir a self-play, a un motor de ajedrez ni a rollouts. La innovación está en el método de entrenamiento, no en la arquitectura: se mantiene idéntica a la del modelo base, con unos 51 millones de parámetros y una ventana de contexto de 1.024 caracteres sobre notación PGN.
-
-Es relevante para investigadores interesados en RLHF ligero y en métodos de preferencia sin motor, así como para desarrolladores que quieran un generador de jugadas humanas de nivel maestro sin dependencias de Stockfish en tiempo de inferencia. La licencia MIT y el formato safetensors facilitan su integración.
+Es relevante porque demuestra que se puede inclinar un modelo de lenguaje a nivel de caracter hacia lineas mas ganadoras manteniendo la distribucion humana de juego: en evaluacion contra Stockfish de Lichess sube hasta +190 puntos Glicko-2 a temperatura 0,01, y mejora en puzzles a todas las temperaturas. El repositorio ocupa 0,4 GB, tiene 14 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer a nivel de carácter (character-level), decodificador autorregresivo sobre PGN |
+| Arquitectura | Transformer a nivel de caracter (clase PGNTransformer, definida en el repositorio) |
 | Parametros totales | 50.997.248 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 caracteres (según limitaciones declaradas por el autor) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizaciones publicadas) |
-| Idiomas soportados | no aplica; entrada y salida en notación PGN (SAN) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 caracteres |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; el autor no declara cuantizaciones publicadas) |
+| Idiomas soportados | No disponible (el dominio es PGN de ajedrez, no texto natural) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (pytorch) |
+| Formato de pesos | Safetensors (model.safetensors) con config.json; libreria pytorch |
 
 ## Arquitectura y entrenamiento
+El modelo reutiliza exactamente la arquitectura del modelo base: un transformer a nivel de caracter que lee la PGN como texto plano, caracter a caracter, y genera los movimientos en notacion San. La configuracion se carga desde el campo `architecture` de config.json y la clase `PGNTransformer` se distribuye junto a los pesos. Los parametros totales en metadatos del Hub son 50.997.248 y la ventana de contexto es de 1.024 caracteres, lo que en la practica cubre unas 80 a 100 jugadas de una partida.
 
-La arquitectura es la del modelo base: un transformer a nivel de carácter que procesa la secuencia PGN completa (números de jugada, jugadas en SAN y resultado) y predice el siguiente carácter. No hay tokenizador de ajedrez ni representación de tablero en la entrada; el modelo infiere la posición exclusivamente a partir del historial de jugadas. El repositorio incluye `pgn_model.py` con las clases `PGNTransformer` y `generate_moves`, y un `config.json` con el bloque `architecture` que parametriza el modelo.
-
-El ajuste fino se realizó sobre las mismas 4.058.368 partidas del conjunto de entrenamiento original, filtradas para excluir las que terminaron por tiempo, abandono o infracción de reglas. En cada partida decisiva el modelo adopta el papel del ganador y solo las jugadas del ganador reciben pérdida (entropía cruzada por carácter sobre cada jugada); las jugadas del perdedor y los números de jugada actúan como contexto. En tablas, el modelo asume un bando aleatorio con peso 0,5. Se añade un término KL de 0,1 entre la política del modelo y la del modelo base en los mismos caracteres para mantener proximidad a la distribución humana. Optimizador AdamW, learning rate 1e-05, 256 partidas por paso, una sola pasada. No hay self-play, ni motor, ni rollouts. La consecuencia estructural es que el modelo solo puede desplazar probabilidad hacia jugadas que algún humano jugó realmente: no puede descubrir jugadas nuevas, solo reweightar las existentes hacia las que ganaron.
+El entrenamiento adicional (RL) es imitacion ponderada por resultado, offline: se usaron las 6.169.600 partidas de rating 2400+ del propio set de entrenamiento del modelo base que terminaron de forma normal (no por tiempo, abandono o infraccion de reglas), en una sola pasada. En cada partida decisiva el modelo se coloca en el lado ganador y solo los caracteres de los movimientos del vencedor reciben entropia cruzada de siguiente caracter; los movimientos del perdedor y los numeros de jugada son contexto. En tablas se asigna al azar un bando con peso 0,5. Se anade una penalizacion KL de 0,01 por caracter frente al modelo base para permanecer cerca de la distribucion humana original. Optimizador AdamW, tasa de aprendizaje 1e-05 y 256 partidas por paso. No hay self-play, ni motor, ni rollouts; cada paso de gradiente solo aumenta la probabilidad de movimientos jugados por humanos, desplazando el sesgo hacia los que ganaron.
 
 ## Capacidades
-
-- Generación de jugadas de ajedrez en notación SAN a partir de un historial PGN, de forma autorregresiva carácter a carácter.
-- Juego completo de partidas: el script `generate_moves` acepta una lista de tableros `chess.Board` y devuelve la jugada elegida, con reintentos si la primera propuesta es ilegal.
-- Control de temperatura de muestreo (0.001, 0.01, 0.1, 1 evaluados en la model card), lo que permite desde juego casi determinista hasta variabilidad alta.
-- Estilo de juego humano de banda 2400+: la evaluación de human-likeness reporta 54,1% de top-1, 79,1% de top-3 y 89,3% de top-5 coincidencia con la jugada humana en posiciones reservadas.
-- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni capacidades multilingües: es un modelo de dominio único.
-- No incorpora modo de razonamiento explícito ni cadena de pensamiento; la "decisión" es la distribución de siguiente carácter.
+- Generacion de movimientos de ajedrez en notacion SAN/PGN a partir del historial de la partida, leyendo la PGN como texto.
+- Juego completo de partidas a nivel de aficionado fuerte del rango 2400+ (no es un motor), con temperatura configurable (0, 0,001, 0,01, 0,1, 1).
+- Reintento de legalidad: `generate_moves` puede devolver `None` si tras cinco intentos el movimiento generado es ilegal.
+- Inferencia en CPU o GPU (el ejemplo del autor usa `dev="cpu"`).
+- No tiene soporte documentado de tool calling, function calling, agentes, vision, audio ni multilinguismo de texto natural.
 
 ## Casos de uso
-
-- Generación de partidas de entrenamiento con estilo humano: el modelo produce partidas plausibles de nivel maestro que pueden usarse como datos sintéticos para entrenar otros modelos o para aumentar datasets de ajedrez, ya que su distribución se mantiene anclada a las líneas humanas por el término KL.
-- Análisis de estilo y preparación de aperturas: al muestrear con temperaturas bajas se obtienen las jugadas más probables de la banda 2400+, útil para estudiar qué líneas eligen jugadores fuertes en posiciones concretas.
-- Benchmark de métodos de RL ligero: sirve como referencia reproducible para comparar variantes de imitación ponderada por resultado frente a imitación estándar, con métricas de Glicko-2 y de human-likeness ya publicadas.
-- Generación de puzzles y posiciones de práctica: las partidas generadas pueden filtrarse para extraer posiciones tácticas, aprovechando que el modelo juega líneas humanas con errores incluidos.
-- Componente en pipelines de análisis de PGN: integrado en herramientas que necesiten completar o continuar una partida desde un historial dado, sin dependencia de Stockfish ni de binarios externos.
-- Investigación en alineación sin motor: caso de estudio de cómo una señal de recompensa escasa (solo el resultado de la partida) puede mejorar la fuerza de juego manteniendo la fidelidad a la distribución humana, replicable con el script `rl_pgn_games.py` del repositorio del autor.
+- Analisis de estilos de juego humano: al modelar la distribucion de movimientos de jugadores 2400+ y estar regularizado hacia ella, permite estudiar que movimientos son tipicos en un rango y como cambia su probabilidad cuando se condiciona a lineas ganadoras.
+- Generacion de partidas sinteticas plausibles para aumentacion de datos: se pueden muestrear partidas completas con `temperature` baja o media para construir datasets de PGN con distribucion humana verosimil, sin depender de partidas reales.
+- Evaluacion comparativa de agentes: sirve como referencia humana estilizada (su top-1 coincide con el movimiento humano en un 53,9% de las posiciones) frente a la que medir la humanidad de otros modelos o bots.
+- Investigacion en RL implicito y aprendizaje por imitacion ponderada: es un caso reproducible de recompensa basada en resultado sin motor, con scripts publicados (`rl_pgn_games.py` y `eval.py`).
+- Docencia y divulgacion sobre ajedrez por ordenador: el modelo ilustra las diferencias entre un motor de busqueda (Stockfish) y un modelo generativo de secuencias, con metricas de rating Glicko-2 frente a niveles calibrados de Fairy-Stockfish.
+- Prototipos de tutor de ajedrez orientado a lineas humanas: al no aprender jugadas que ningun humano juega, sus predicciones top-k (53,9% / 80,4% / 88,3% en top-1/top-3/top-5) pueden usarse para sugerir lo que haria un jugador fuerte en un rango dado, siempre con verificacion de legalidad.
 
 ## Benchmarks y rendimiento
+Evaluacion del autor con el mismo codigo para ambos modelos (`eval.py` en la rama archive de AriSpiesberger/Memorize). Partidas contra niveles 1, 3, 5, 7 y 8 de Stockfish de Lichess (Fairy-Stockfish), 100 partidas por nivel desde 50 aperturas; rating Glicko-2 calibrado con los niveles 1, 3 y 5 (intervalo del 95% aproximado de +/-74):
 
-Datos publicados en la model card, evaluados con `chess_beyond/transcend/pgn/eval.py` del repositorio AriSpiesberger/Memorize. Glicko-2 sobre niveles 1, 3 y 5 de Stockfish de Lichess (Fairy-Stockfish), 100 partidas por nivel desde 50 aperturas; intervalo del 95% aproximado de ±74.
-
-| Temperatura | chess-pgn-2400plus | chess-pgn-2400plus-rl | Cambio |
+| Temperatura | chess-pgn-strong | Este modelo | Cambio |
 |---|---|---|---|
-| 0.001 | 1790 | 1909 | +119 |
-| 0.01 | 1778 | 1933 | +155 |
-| 0.1 | 1735 | 1913 | +178 |
-| 1 | 1278 | 1425 | +147 |
+| 0,001 | 1790 | 1885 | +95 |
+| 0,01 | 1778 | 1969 | +190 |
+| 0,1 | 1735 | 1861 | +126 |
+| 1 | 1278 | 1405 | +127 |
 
-Puzzles de Lichess con su historial de partida, 2.000 por rating (1050, 2400, 2600, 2800), rating de puzzle:
+Puzzles de Lichess con su historial (2.000 por cada nivel 1050, 2400, 2600 y 2800), rating de puzzles:
 
-| Temperatura | chess-pgn-2400plus | chess-pgn-2400plus-rl |
+| Temperatura | chess-pgn-strong | Este modelo |
 |---|---|---|
-| 0.001 | 1192 | 1262 |
-| 0.01 | 1189 | 1264 |
-| 0.1 | 1186 | 1259 |
-| 1 | 1021 | 1070 |
+| 0,001 | 1192 | 1271 |
+| 0,01 | 1189 | 1269 |
+| 0,1 | 1186 | 1270 |
+| 1 | 1021 | 1074 |
 
-Human-likeness sobre posiciones reservadas de la banda, temperatura 0.001:
+Humanidad del movimiento (posiciones retenidas de partidas del mismo rango, temperatura 0,001):
 
-| Modelo | top-1 | top-3 | top-5 | Pérdida vs mejor jugada (Stockfish, profundidad 12) |
-|---|---|---|---|---|
-| chess-pgn-2400plus | 53,6% | 79,1% | 89,7% | 5,94% |
-| chess-pgn-2400plus-rl | 54,1% | 79,1% | 89,3% | 6,03% |
+| Metrica | chess-pgn-strong | Este modelo |
+|---|---|---|
+| Movimiento humano en top-1 | 53,6% | 53,9% |
+| Movimiento humano en top-3 | 79,1% | 80,4% |
+| Movimiento humano en top-5 | 89,7% | 88,3% |
+| Score esperado perdido frente al mejor de Stockfish (profundidad 12) | 5,94% | 6,11% |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks de texto general en la informacion disponible, ya que el modelo es especifico de ajedrez.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: en torno a 100 MB en fp32 para los 51 millones de parámetros, más el estado del tablero y el historial; cabe holgadamente en cualquier GPU consumer y en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. Cualquier GPU con al menos 1 GB de VRAM es suficiente. Para lotes grandes de generación, una RTX 3060 o superior acelera el proceso.
-- Cabe en consumer GPU: sí, en todas las GPU actuales e incluso en sistemas embebidos con suficiente memoria.
-- Opciones de despliegue: el repositorio proporciona carga directa con `safetensors.torch.load_file` y `huggingface_hub.snapshot_download`, con `dev="cpu"` o GPU. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al no ser un modelo de lenguaje estándar no son aplicables directamente.
-- Latencia y throughput: no disponibles en la información proporcionada. La generación es carácter a carácter con reintentos ante jugadas ilegales (hasta 5 intentos según el ejemplo de uso).
+- VRAM estimada para inferencia en precision completa: en torno a 0,2 GB de pesos (50,997 millones de parametros a 32 bits) mas activaciones de una ventana de 1.024 caracteres; cabe con holgura en cualquier GPU consumer.
+- GPU recomendadas: ninguna en particular; el ejemplo del autor se ejecuta en CPU (`dev="cpu"`). Cualquier GPU con 1 GB o mas es suficiente.
+- Cabe en GPU consumer: si, en practicamente todas (GTX 10xx en adelante, RTX 4090, etc.).
+- Opciones de despliegue: carga directa con PyTorch y safetensors usando `config.json` y `pgn_model.py` del propio repositorio; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el coste es el de generar decenas de caracteres por movimiento con un transformer de 51 millones de parametros, con reintentos si el movimiento resultante es ilegal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Fuerza estimada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Notas |
 |---|---|---|---|---|---|
-| chess-pgn-2400plus-rl | 50.997.248 | 1.024 caracteres | Glicko-2 ~1909-1933 | MIT | Hugging Face |
-| chess-pgn-2400plus (base) | no disponible en la información | 1.024 caracteres | Glicko-2 ~1735-1790 | MIT | Hugging Face |
-| Motores de ajedrez clásicos (Stockfish, Leela) | no disponible | no aplica | Muy superior a 2400 | GPL / otras | Binarios |
+| Arisp/chess-pgn-2400plus-rl (este) | 50.997.248 | 1.024 caracteres | 1885 Glicko-2 a temp 0,001; 1969 a 0,01; 1271 en puzzles | MIT | PGN a nivel de caracter; fine-tuning RL sobre el base |
+| Arisp/chess-pgn-strong | No disponible (misma arquitectura segun el autor) | 1.024 caracteres | 1790 Glicko-2 a temp 0,001; 1192 en puzzles | MIT | Modelo base, imitacion de jugadores 2400+ |
+| Arisp/chess-board-strong | No disponible | No disponible | No disponible | MIT | Ve la posicion actual en tablero en lugar de la PGN |
+| Arisp/chess-board-strong-rl | No disponible | No disponible | No disponible | MIT | Variante con self-play por tablero |
 
-No se dispone de datos de otros modelos de ajedrez a nivel de carácter comparables en la información proporcionada. La comparación principal es con su propio modelo base, del que mejora entre 119 y 178 puntos Glicko-2 según temperatura, a costa de una pérdida de human-likeness marginal (top-1 sube 0,5 puntos, top-5 baja 0,4 puntos y la pérdida frente a la mejor jugada pasa de 5,94% a 6,03%).
+El autor recomienda, si no hay preferencia clara, tomar chess-board-strong o chess-board-weak, lo que sugiere que las variantes por tablero son el punto de partida previsto frente a las variantes PGN.
 
 ## Limitaciones y advertencias
-
-- El modelo conoce la posición solo por el historial de jugadas; no recibe el tablero y puede ocasionalmente proponer jugadas ilegales. El código de ejemplo reintenta hasta 5 veces y devuelve `None` si todas fallan.
-- A partir de la jugada 80-100 aproximadamente, la partida deja de caber en la ventana de 1.024 caracteres y el modelo pierde contexto.
-- Juega como un jugador fuerte de su banda, con errores incluidos; no es un motor y no debe usarse como sustituto de Stockfish para análisis de precisión.
-- No puede aprender jugadas que ningún humano haya jugado: el método solo reweighta la distribución existente, lo que limita su techo de fuerza.
-- Riesgo de alucinación en el sentido de generar secuencias PGN sintácticamente válidas pero ilegales o incoherentes, especialmente con temperaturas altas.
-- Sesgos derivados del corpus: solo partidas de Lichess de jugadores 2400+, lo que sesga el estilo hacia esa población y plataforma; no se documentan sesgos adicionales.
-- Licencia MIT: permite uso comercial sin restricciones declaradas, pero conviene verificar la procedencia del corpus de Lichess y las condiciones de uso de sus datos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha, sin validación independiente por parte de la comunidad.
+- Solo conoce la posicion a partir del historial de movimientos en texto; no se le alimenta un tablero, por lo que puede cometer errores derivados de la representacion.
+- Ocasionalmente genera movimientos ilegales; la funcion `generate_moves` reintenta hasta cinco veces y devuelve `None` si no encuentra uno valido. En produccion hay que validar siempre con una libreria de ajedrez.
+- La ventana de 1.024 caracteres deja de cubrir la partida a partir de aproximadamente la jugada 80-100.
+- Juega como un jugador fuerte de su rango, con errores incluidos: no es un motor y no debe usarse como sustituto de Stockfish para analisis exacto.
+- El objetivo del entrenamiento es la conducta humana, no la maxima fuerza: solo aprende movimientos que algun humano haya jugado, de modo que no puede descubrir recursos fuera de las lineas humanas.
+- La humanidad del movimiento empeora ligeramente en top-5 y en score esperado perdido respecto al base (88,3% frente a 89,7%; 6,11% frente a 5,94%).
+- Licencia MIT en el Hub; el autor no aplica restricciones comerciales declaradas, pero conviene revisar los terminos de las fuentes de partidas (Lichess) si se redistribuyen datos derivados.
+- Riesgo de alucinacion en el sentido de secuencias de movimientos legales pero erroneas o poco realistas; el muestreo a temperatura 1 degrada el rendimiento (1405 Glicko-2 frente a 1885 a temperatura 0,001).
+- Sesgo hacia la distribucion de jugadores 2400+ de Lichess; en otros rangos o controles de tiempo su comportamiento puede diferir.
+- El nombre del modelo en el Hub (chess-pgn-2400plus-rl) y el titulo de la model card (chess-pgn-strong-rl) no coinciden, y el ejemplo de codigo de la model card descarga `Arisp/chess-pgn-strong-rl` en lugar del ID del repositorio; hay que ajustar el identificador al del Hub.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Arisp/chess-pgn-2400plus-rl
-- Modelo base: https://huggingface.co/Arisp/chess-pgn-2400plus
-- Repositorio de código (scripts de entrenamiento y evaluación): https://github.com/AriSpiesberger/Memorize
+- Modelo base: https://huggingface.co/Arisp/chess-pgn-strong
+- Repositorio de codigo: https://github.com/AriSpiesberger/Memorize (rama archive)
+- Script de evaluacion: https://github.com/AriSpiesberger/Memorize/blob/archive/chess_beyond/transcend/pgn/eval.py
+- Script de entrenamiento RL: https://github.com/AriSpiesberger/Memorize/blob/archive/chess_beyond/transcend/pgn/rl_pgn_games.py
+- Variantes relacionadas: https://huggingface.co/Arisp/chess-board-strong, https://huggingface.co/Arisp/chess-board-strong-rl, https://huggingface.co/Arisp/chess-pgn-weak, https://huggingface.co/Arisp/chess-pgn-strong-twin

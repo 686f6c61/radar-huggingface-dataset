@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Este repositorio contiene un checkpoint de investigación derivado de Qwen3-4B-Base, desarrollado por el usuario JackHsieh en el contexto del proyecto TRIP (prestar). No es un modelo conversacional al uso: es el resultado de un experimento de continued pretraining sobre Qwen3-4B-Base en el que se antepone a cada fragmento de documento un "pensamiento" (thought) generado previamente, con el objetivo de estudiar si el modelo aprende a condicionar la predicción del siguiente token a una nota contextual prepended.
+Este checkpoint es el predictor final del estudio de caso de TRIP (Thoughtful Prediction for Data-Efficient Pretraining), un trabajo de investigacion de Jack Hsieh, Neil Band, Tengyu Ma y Tatsunori Hashimoto (arXiv:2612.05253). Parte de Qwen/Qwen3-4B-Base y aplica preentrenamiento continuado (CPT) sobre la ventana completa de 40 millones de tokens del dominio stat.ML de arxiv (`statML-arxiv.train-160M.test-20M`), consumiendo los 9.728 documentos de entrenamiento sin reservar ninguno para RL posterior.
 
-El modelo parte de Qwen3-4B-Base (4.022.468.096 parámetros según los safetensors) y se entrena sobre el dataset JackHsieh/statML-arxiv-iid-160M-20M, compuesto por documentos LaTeX de arXiv de la categoría stat.ML. Los pesos se exportan en fp32 sin casting y el repositorio ocupa 16,1 GB. La licencia es Apache 2.0.
+Su peculiaridad es el formato de entrada: antes de cada fragmento de 8 tokens se antepone una nota con los 8 tokens previos (KEY) y un "pensamiento" generado previamente por otro modelo (THOUGHT), delimitados por los tokens especiales `<|note|>` y `<|/note|>` (ids 151669 y 151670). Es una variante "suffix-conditional" con stride 1, es decir, la nota se recalcula para cada avance de un token, lo que convierte al modelo en un predictor condicionado por pensamiento en lugar de un generador de uso general.
 
-Su relevancia es fundamentalmente metodológica: forma parte de una familia de checkpoints (terminal y no terminal) que documentan paso a paso un pipeline de RL y continued pretraining con thoughts inyectados, con evaluación en una rejilla de test iid stride-32. No está pensado como modelo de producción ni como asistente generalista.
+El resultado es una mejora marginal de la NLL de validacion (1,2359 nats por token) frente al CPT estandar con datos equivalentes (1,2388) y comparable a la obtencion de 2x datos sin pensamientos (1,2356). Es relevante como evidencia empirica de eficiencia de datos en pretraining, no como modelo listo para producto: el modelo base son 4.022.468.096 parametros y la licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3-4B-Base) |
+| Arquitectura | Transformer decoder-only derivado de Qwen3-4B-Base (CPT sobre el checkpoint base) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 4096 tokens (longitud de entrenamiento; contexto nativo de Qwen3-4B no confirmado en la informacion) |
-| Tipos de cuantizacion | no disponible (pesos exportados en fp32; no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponibles (entrenado sobre LaTeX de arXiv stat.ML, predominantemente ingles) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (longitud de secuencia usada en entrenamiento) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en bf16/fp16 segun repo de 16,1 GB) |
+| Idiomas soportados | en (solo ingles, segun la model card) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (copia maestra fp32, exportada sin casting) |
+| Formato de pesos | safetensors (repo de 16,1 GB; libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3-4B-Base (transformer decoder-only denso). El cambio respecto al base no es arquitectónico sino de entrenamiento: cada documento se divide en fragmentos de 8 tokens (stride 1, r_train = 511/512) y a cada fragmento no inicial se le antepone un bloque con formato `<|note|>\nKEY:{los 8 tokens anteriores}\nTHOUGHT:{nota}\n<|/note|>`, donde la nota proviene de un modelo "pensador" (JackHsieh/TRIP.round-1.thinker.Qwen3-4B.40M.statML-arxiv) obtenido tras 960 pasos de RL sobre Qwen3-4B con el modelo stock como recompensador. Se añadieron dos tokens especiales: `<|note|>` (151669) y `<|/note|>` (151670), con inicialización gaussiana diagonal.
+Arquitectura transformer decoder-only heredada de Qwen/Qwen3-4B-Base, sin modificaciones estructurales; el trabajo se centra en el formato de condicionamiento de la entrada. Cada fragmento de 8 tokens va precedido de una nota `<|note|>\nKEY:{8 tokens anteriores}\nTHOUGHT:{pensamiento}\n<|/note|>` y despues el documento hasta el fragmento incluido. Los pensamientos provienen del dataset `TRIP.round-1.thoughts.Qwen3-4B.40M.statML-arxiv`. Los tokens `<|note|>` y `<|/note|>` se anaden como tokens especiales con ids 151669 y 151670.
 
-El entrenamiento usa el dataset statML-arxiv-iid-160M-20M (`train[:9728]`, 9728 documentos de 4096 tokens cada uno, sin held-out), con un 10 % de replay de dclm-replay.seq-4096.tokens-32B y reordenación aleatoria por época. La optimización emplea AdamW con lr 3e-6, schedule coseno con 5 % de warmup, grad clip 1.0, batch de 32 documentos, 2 épocas (676 pasos) y semilla 0. El sistema es FSDP2 full-shard con pesos maestros fp32 y cómputo bf16, flash-attention-2, sobre 4 × GH200 en tres trabajos Slurm de 48 h con reanudación en los pasos 229 y 453. La innovación técnica principal es el condicionamiento por sufijo: todos los fragmentos no iniciales llevan thought, y la evaluación se hace sobre una rejilla iid stride-32 (r_val = 15/512) midiendo NLL por token con y sin thought.
+El entrenamiento es CPT sobre `train[:9728]` de `statML-arxiv.train-160M.test-20M` (40M tokens), con un 10 % de documentos de replay de `dclm-replay.32B-tokens`. Hiperparametros: learning rate 3e-6, 2 epocas (676 pasos), AdamW (beta 0,9/0,95; epsilon 1e-8; weight decay 0,01), schedule coseno con 5 % de warmup, gradient clipping 1,0, batch de 32 documentos, longitud de secuencia 4.096 y semilla 0. No se mencionan etapas de RLHF, DPO ni RL adicional en este checkpoint, que precisamente agota el conjunto de entrenamiento para dejarlo sin datos para RL. No se documenta decodificacion especulativa ni atencion lineal.
 
 ## Capacidades
 
-- Modelado de lenguaje causal sobre texto científico en LaTeX (stat.ML de arXiv).
-- Predicción condicionada a notas de contexto inyectadas mediante los tokens especiales `<|note|>` y `<|/note|>`.
-- Capacidad de "pensamiento" prepended: el modelo fue entrenado para aprovechar una nota sobre los próximos 8 tokens y reducir la NLL en el fragmento siguiente.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso en formato conversacional.
-- Capacidades multilingües no documentadas; el corpus de entrenamiento es esencialmente en inglés técnico.
-- No se documenta modo thinking nativo, visión ni audio; las etiquetas think no forman parte del formato de este checkpoint.
+- Generacion de texto autoregresiva en ingles, condicionada al formato de notas con etiquetas think heredadas de la convencion `<|note|> ... <|/note|>`.
+- Modelado de lenguaje / prediccion de siguiente token en dominio cientifico (stat.ML de arXiv), que es su objetivo declarado.
+- Capacidad de aprovechar informacion contextual de los 8 tokens previos (KEY) y de un pensamiento explícito (THOUGHT) para la prediccion.
+- No hay evidencia publicada de soporte de tool calling, function calling ni agentes multi-paso.
+- No hay evidencia publicada de capacidades multilingues: la model card solo declara ingles.
+- No se documentan capacidades de vision, audio ni modo "thinking" nativo del modelo; el "pensamiento" es una entrada textual, no un proceso interno.
 
 ## Casos de uso
 
-- Investigación sobre continued pretraining con contexto inyectado: sirve como referencia reproducible para estudiar cómo un thought prepended afecta a la NLL en una rejilla iid, comparando el paso con thought (1.2196) frente al paso sin thought (1.2240).
-- Estudio de esquemas de condicionamiento por sufijo: útil para analizar si el modelo explota la información de los 8 tokens anteriores (KEY) para predecir el fragmento actual, con stride 1 y k = 8.
-- Reproducción de experimentos de RL y cadenas de pensamiento: el checkpoint documenta el pipeline completo (thinker, thoughts, terminal/no terminal) y permite repetir la evaluación en la rejilla stride-32.
-- Base para fine-tuning posterior en dominios científicos: al ser una continuación de Qwen3-4B-Base sobre LaTeX de stat.ML, puede servir de inicialización para tareas de modelado de lenguaje en matemáticas y estadística.
-- Análisis de eficiencia de tokens especiales: permite medir el impacto de añadir `<|note|>` y `<|/note|>` con inicialización gaussiana diagonal sobre el vocabulario y la pérdida.
-- Docencia y divulgación: ejemplo concreto y documentado de un experimento de investigación con hiperparámetros, sistema y resultados de evaluación explícitos, útil para explicar pipelines de continued pretraining.
+- Investigacion en eficiencia de datos de pretraining: reproducir el estudio de caso §5.1 de TRIP comparando este predictor con `standard-CPT.Qwen3-4B-Base.40M.statML-arxiv.best` y con la variante de 80M tokens, midiendo NLL de validacion en nats por token.
+- Experimentos de aprendizaje con anotaciones auxiliares: evaluar como cambia la NLL al sustituir pensamientos por otras formas de justificacion (ventanas de contexto, resumenes, scores de retencion) en el mismo pipeline de CPT.
+- Generacion de pensamientos para nuevos dominios: usar el modelo como base para entrenar y depurar un generador de fichas `<|note|>` en corpus cientificos y medir su efecto en el checkpoint resultante.
+- Analisis de condicionamiento suffix-conditional: medir el impacto de stride 1 frente a otros strides sobre la coherencia entre KEY, THOUGHT y el fragmento predicho, util para disenar esquemas de compresion de contexto en preentrenamiento.
+- Evaluacion de pipelines de investigacion: ejecutar ablaciones sobre porcentaje de replay (10 % en este run) e hiperparametros (lr 3e-6, 2 epocas) usando `transformers`, con los `test` splits del dataset para comparar configuraciones.
+- Baseline para estudios de olvido catastrophic: al ser un finetune sobre Qwen3-4B-Base, sirve como referencia para medir cuanta capacidad general del modelo base se degrada tras CPT domain-specific.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de evaluación publicados en la información disponible son de NLL en la rejilla de test iid stride-32 (paso 676):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato cuantitativo publicado es la NLL de validacion en nats por token sobre el split `test`, promediada sobre todos los fragmentos excepto el primero de cada documento:
 
-| Metrica | Resultado |
+| Modelo | NLL de validacion (nats/token) |
 |---|---|
-| NLL/token con thought (fragmentos thoughtful) | 1.2196 |
-| NLL/token sin thought (mismo modelo, fragmentos thoughtful) | 1.2240 |
-| Win rate (thought vs. sin thought) | 53.8 % |
-| NLL híbrida todos los fragmentos | 1.2447 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Standard CPT, sin pensamientos (40M) | 1,2388 |
+| Standard CPT, sin pensamientos, 2x datos (80M) | 1,2356 |
+| Este modelo (con pensamientos, 40M) | 1,2359 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 16 GB solo para pesos (4.022 M parámetros × 4 bytes), más overhead de activaciones y KV cache; en bf16 bajaría a unos 8 GB de pesos.
-- GPU recomendadas: el entrenamiento se realizó en 4 × GH200; para inferencia, una A100 40/80 GB o H100 son adecuadas, y una RTX 4090 (24 GB) podría alojar los pesos en bf16 con margen limitado.
-- Cabe en GPU de consumo en bf16 (RTX 4090, RTX 3090 de 24 GB), aunque no se documentan cuantizaciones oficiales para reducir aún más el footprint.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; al ser un checkpoint de investigación en safetensors fp32, requeriría conversión y validación previas.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: alrededor de 8-9 GB en bf16/fp16 para los 4.022.468.096 parametros, mas la memoria de activaciones y KV cache; la ventana de 4.096 tokens es moderada, por lo que el overhead del KV cache es contenido.
+- En cuantizacion de 8 bits, aproximadamente 4-5 GB solo de pesos; en 4 bits, cerca de 2,5 GB. No se publican versiones GGUF ni cuantizadas oficiales, por lo que habria que generarlas con herramientas externas.
+- GPU recomendadas: A100 40/80 GB o H100 para experimentos de CPT como el descrito (batch de 32 documentos, secuencia 4.096); para inferencia, RTX 4090 (24 GB) o una RTX 3090 (24 GB) sobran para bf16; incluso una GPU consumer de 12 GB puede ejecutar el modelo en cuantizacion de 8 o 4 bits.
+- Cabe en GPU consumer: si, en cualquier GPU con 10 GB o mas en bf16 y en GPUs de 8 GB o mas con cuantizacion.
+- Opciones de despliegue: libreria `transformers` (unica soportada de forma nativa), compatible con `text-generation-inference` (tag `text-generation-inference`) y con endpoints_compatible; para cuantizacion y despliegue en local habria que convertirlo a GGUF con llama.cpp o a formato de vLLM.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | NLL de validacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este checkpoint (TRIP terminal predictor) | 4.022 M | 4096 (entrenamiento) | Continued pretraining con thoughts prepended sobre stat.ML | Apache 2.0 | Hugging Face |
-| JackHsieh/TRIP.round-1-non-terminal.predictor.Qwen3-4B-Base.40M.statML-arxiv | 4.022 M (presumible) | 4096 (entrenamiento) | Igual pero sin los últimos 256 documentos (658 pasos) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-4B-Base | 4.022 M (presumible) | Contexto nativo de Qwen3 (no confirmado aquí) | Modelo base generalista | Apache 2.0 | Hugging Face |
+| Este modelo (TRIP round-1 terminal predictor) | 4.022.468.096 | 4.096 | 1,2359 | apache-2.0 | Hugging Face, repo de 16,1 GB |
+| standard-CPT.Qwen3-4B-Base.40M.statML-arxiv.best | ~4.022M | no disponible | 1,2388 | apache-2.0 | Hugging Face |
+| standard-CPT.Qwen3-4B-Base.80M.statML-arxiv.best | ~4.022M | no disponible | 1,2356 | apache-2.0 | Hugging Face |
+| TRIP.round-1-non-terminal.predictor.Qwen3-4B-Base.40M.statML-arxiv | ~4.022M | no disponible | no disponible | apache-2.0 | Hugging Face |
+| Qwen/Qwen3-4B-Base | ~4.022M | no disponible | no disponible | apache-2.0 | Hugging Face |
 
-No se dispone de comparativas de rendimiento frente a modelos generalistas en benchmarks estándar; la comparación solo es posible en términos de NLL dentro de la propia familia de checkpoints.
+Los tres primeros se comparan en la NLL de validacion publicada; el resto de comparativas de rendimiento general no estan disponibles en la informacion consultada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo conversacional ni un asistente: no se ha ajustado con instrucciones ni con RLHF/DPO orientado a diálogo.
-- Riesgo alto de alucinación fuera del dominio stat.ML en LaTeX; el entrenamiento se limita a 9728 documentos de arXiv.
-- El formato de entrada requiere los tokens especiales `<|note|>` y `<|/note|>` y una estructura concreta; usarlo fuera de ese esquema puede degradar la perplejidad.
-- Sesgos conocidos: no documentados, pero el corpus (arXiv stat.ML) sesga hacia inglés técnico, estilo LaTeX y terminología estadística.
-- Limitaciones de idioma: no se declaran idiomas soportados; el entrenamiento es esencialmente monolingüe en inglés científico.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el checkpoint es un artefacto de investigación sin garantías de calidad para producción.
-- Los pesos se exportan en fp32 sin casting, lo que duplica el footprint frente a bf16 y complica el despliegue en GPUs de consumo.
-- No hay validación held-out en el entrenamiento (se usa `train[:9728]` completo); las métricas reportadas son de una rejilla de test iid stride-32, no de un conjunto independiente.
-- No se documentan cuantizaciones oficiales ni soporte en frameworks de inferencia estándar.
+- Sesgos conocidos: no se documentan; el entrenamiento se limita a documentos de stat.ML de arXiv en ingles, lo que puede introducir sesgos de dominio y de estilo academicos.
+- Riesgo de alucinacion: es un modelo de pretraining sin alineamiento ni RLHF documentados, por lo que no debe usarse en tareas de respuesta factual sin evaluacion adicional.
+- Limitaciones de contexto e idioma: solo se declara ingles y la longitud de secuencia de entrenamiento es 4.096; no hay evidencias de generalizacion a otros idiomas ni a contextos mas largos.
+- La entrada depende de un formato especifico (`<|note|>\nKEY:...\nTHOUGHT:...\n<|/note|>`) y de tokens especiales no estandar con ids 151669 y 151670, por lo que el uso fuera del pipeline previsto puede degradar el comportamiento.
+- Preparado para prediccion de fragmentos de 8 tokens con condicionamiento suffix-conditional, no como chatbot o asistente; su uso como generador general no esta validado.
+- Agota los 9.728 documentos de entrenamiento y no deja datos para RL, por lo que no se puede continuar el entrenamiento con RL sobre este dominio sin nuevos datos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo hereda las condiciones del modelo base Qwen/Qwen3-4B-Base, que conviene revisar antes de su explotacion.
+- Diferencia frente al baseline sin pensamientos (1,2359 vs 1,2388 nats por token) muy pequena: cualquier evaluacion en produccion requiere replicar las mediciones con los splits `test`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JackHsieh/4B-base.4B-gpnp-rl-step960-kv-tags-thought-thoughts.iid-40M-full.stride-1.suffix-conditional
-- Modelo no terminal relacionado: https://huggingface.co/JackHsieh/TRIP.round-1-non-terminal.predictor.Qwen3-4B-Base.40M.statML-arxiv
-- Modelo pensador (thinker): https://huggingface.co/JackHsieh/TRIP.round-1.thinker.Qwen3-4B.40M.statML-arxiv
-- Dataset de thoughts: https://huggingface.co/datasets/JackHsieh/TRIP.round-1.thoughts.Qwen3-4B.40M.statML-arxiv
-- Dataset de entrenamiento: https://huggingface.co/datasets/JackHsieh/statML-arxiv-iid-160M-20M
-- Dataset de replay: https://huggingface.co/datasets/JackHsieh/dclm-replay.seq-4096.tokens-32B
+- Paper TRIP: https://arxiv.org/abs/2612.05253
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Run de Weights & Biases: https://wandb.ai/latent-thoughts/prestar/runs/vit63y1w
+- Contrapartida standard CPT (40M): https://huggingface.co/JackHsieh/standard-CPT.Qwen3-4B-Base.40M.statML-arxiv.best
+- Contrapartida standard CPT (80M): https://huggingface.co/JackHsieh/standard-CPT.Qwen3-4B-Base.80M.statML-arxiv.best
+- Variante non-terminal: https://huggingface.co/JackHsieh/TRIP.round-1-non-terminal.predictor.Qwen3-4B-Base.40M.statML-arxiv
+- Dataset de entrenamiento: https://huggingface.co/datasets/JackHsieh/statML-arxiv.train-160M.test-20M
+- Dataset de pensamientos: https://huggingface.co/datasets/JackHsieh/TRIP.round-1.thoughts.Qwen3-4B.40M.statML-arxiv
+- Dataset de replay: https://huggingface.co/datasets/JackHsieh/dclm-replay.32B-tokens
+- Registro en W&B: https://wandb.ai/latent-thoughts/prestar/runs/vit63y1w

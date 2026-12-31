@@ -5,7 +5,7 @@
   "author": "AegonInfer",
   "url": "https://huggingface.co/AegonInfer/gemma-4-E2B-it-aegon",
   "created_at": "2026-12-21T11:59:20.000Z",
-  "updated_at": "2026-12-23T17:13:47.000Z",
+  "updated_at": "2026-12-30T19:02:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "AegonInfer/Gemma-4-E2B-M-aegon",
+  "renamed_at": "2026-12-31T02:19:31.609Z",
   "benchmarks": [],
   "sources": []
 }

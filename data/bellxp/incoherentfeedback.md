@@ -1,99 +1,83 @@
 # BellXP/IncoherentFeedback
 
 ## Resumen
+IncoherentFeedback es un repositorio de checkpoints de investigación publicados por BellXP (autores: Peng Xu y Jiacheng Sun) que acompaña al artículo *Incoherent Feedback: Eliminating Massive Activations at Softmax Boundaries* (arXiv:2612.31016). No es un modelo único, sino una colección de 20 checkpoints de preentrenamiento (5 variantes de ~9B y 15 variantes de ~3B con 0,49B activos) que sirven para validar empíricamente una hipótesis sobre cómo se generan las "massive activations" en las capas finales de transformadores y cómo eliminarlas mediante rotaciones Hadamard plegables offline (HadaSmooth) y centrado por EMA en routers MoE (RouterEMACentering).
 
-IncoherentFeedback es un repositorio de checkpoints de preentrenamiento y cargadores independientes en PyTorch puro publicados por el autor BellXP (trabajo de Peng Xu y Jiacheng Sun, paper arXiv:2612.31016) bajo licencia Apache-2.0. El repositorio reúne dos familias de modelos de lenguaje de arquitectura MoE (mixture of experts): una suite de 9B con 8.020 millones de parametros totales y 1.240 millones activos, entrenada 134.200 millones de tokens con el tokenizador de DeepSeek-V3, y una suite de 3B-A0.5B con 15 variantes de entre 2.950 y 3.000 millones de parametros totales y 490 millones activos, entrenada 10.000 millones de tokens de FineWeb-Edu por variante con el tokenizador de Llama-7B.
+El problema que aborda es técnico y de infraestructura de entrenamiento: las proyecciones lineales entrenadas con AdamW sobre estados ocultos de media no nula antes de una frontera softmax reciben un gradiente de modo común de rango 1 que acumula picos de activación en capas tardías, incluso en troncos entrenados con Muon. La propuesta elimina esos picos a coste cero en inferencia mediante una rotación Hadamard que se pliega en los pesos de despliegue, y extiende el criterio de invariancia de desplazamiento puntual a los routers MoE con softmax.
 
-El problema que aborda es tecnico y de investigacion: el desacoplamiento de gradientes en modo comun en los limites de la softmax. Para ello introduce tecnicas como HadaSmooth (una transformacion de Hadamard aplicada a la cabeza del modelo, con H1280 = H20 tensor H64), router-EMA (media movil exponencial del router) y variantes de enrutamiento No-Aux, Switch, Sigmoid+ALF y Top-7 con experto compartido. La relevancia practica esta en que el repositorio incluye resultados de cuantizacion post-entrenamiento (PTQ) W8A8 que muestran una degradacion mucho menor del rendimiento tras cuantizar en las variantes HadaSmooth que en el baseline, ademas de codigo de inferencia que no depende de Megatron-LM ni de Transformer Engine.
-
-El repositorio completo ocupa unos 131 GB (136,9 GB segun Hugging Face), pero cada brazo individual ronda los 5,5 GB, por lo que la descarga selectiva mediante `subfolder` o `allow_patterns` es imprescindible. Dos checkpoints de la suite 3B estan marcados explicitamente como diagnosticos y no deben usarse en despliegue.
+Es relevante ahora porque ofrece artefactos reproducibles (código puro PyTorch sin dependencias de Megatron-LM ni Transformer Engine, cargadores de un solo archivo y guía de reproducción) para estudiar estabilidad numérica, cuantización PTQ y entrenamiento de MoE a gran escala. El repositorio ocupa 169,0 GB y está publicado con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal MoE (pre-RMSNorm, RoPE en la suite 3B; mHC + MLA en la suite 9B) |
-| Parametros totales | 9B: 8,02B (tres brazos); 3B-A0.5B: 2,95B-3,00B (15 brazos) |
-| Parametros activos | 9B: 1,24B; 3B-A0.5B: 0,49B |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W8A8 estatica (PTQ) documentada en los resultados; cuantizacion tipo GGUF no disponible |
-| Idiomas soportados | ingles (`en`) |
+| Arquitectura | Transformer decoder-only MoE; suite 9B con mHC + MLA, suite 3B con Pre-RMSNorm + RoPE estándar |
+| Parametros totales | 8,02B (suite 9B); 2,95B–3,00B (suite 3B-A0.5B) |
+| Parametros activos | 1,24B (suite 9B); 0,49B (suite 3B-A0.5B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No se detallan formatos concretos; el repositorio incluye etiquetas de quantizacion y PTQ y capas de proyección con arquitectura Hadamard (H_1280 = H_20 ⊗ H_64) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (cargadores en PyTorch puro: `modeling_mhc_moe.py`, `modeling_3b_moe.py`) |
+| Formato de pesos | safetensors (4 shards por variante de 9B, ≤4,5 GB/shard; 2 shards por variante de 3B, ≤3,07 GB/shard), cargadores en PyTorch |
 
 ## Arquitectura y entrenamiento
+La suite de 9B (5 brazos, 74,7 GiB / 80,2 GB) utiliza una arquitectura MoE con mHC (multi-head latent attention) y MLA, con 8,02B parámetros totales y 1,24B activos, entrenada durante 134,2B tokens con `seed=1234` y el tokenizador de `deepseek-ai/DeepSeek-V3`. Cada brazo aísla una variable: HadaSmooth en la LM-head (H_1280 = H_20 ⊗ H_64), congelación de la γ final de RMSNorm y stop-grad mean en la LM-head.
 
-La suite 9B emplea un backbone MoE con mHC (multi-head con conexion?) y atencion MLA, 8.020 millones de parametros totales y 1.240 millones activos, entrenada durante 134.200 millones de tokens con el tokenizador de DeepSeek-V3 (semilla 1234). Sobre esta base se aislan variantes con HadaSmooth en la cabeza del modelo, transformacion de Hadamard factorizada H1280 = H20 tensor H64, y una variante adicional con la gamma del RMSNorm final congelada. Los brazos HadaSmooth almacenan los pesos W sin transformar y pliegan `W_deploy <= (W_fp32 H_fp32)_bf16` en tiempo de carga, de modo que el coste en tiempo de ejecucion de la transformada de Hadamard es cero.
+La suite de 3B-A0.5B (15 brazos bajo `3B-moe/`, 82,7 GiB / 88,8 GB) emplea 27 capas Pre-RMSNorm con RoPE y MoE estándar de 2,95B–3,00B parámetros totales con 0,49B activos, entrenada 10,0B tokens de FineWeb-Edu por brazo con `seed=42` y el tokenizador de `huggyllama/llama-7b`. Cubre regímenes de enrutamiento No-Aux, 1-Shared + Top-7, Switch Softmax + Aux y DeepSeek Sigmoid + ALF. Los datasets de referencia del repositorio son `allenai/dolma3_mix-6T`, `allenai/olmo-mix` y `HuggingFaceFW/fineweb-edu`.
 
-La suite 3B-A0.5B comprende 15 brazos y modelos de 16 capas Pre-RMSNorm con atencion multi-cabeza de 16 cabezas y QK-RMSNorm, entrenados con 10.000 millones de tokens de FineWeb-Edu por brazo (semilla 42, tokenizador de Llama-7B). Cubre regimenes de enrutamiento No-Aux, experto compartido 1 mas Top-7, Switch Softmax+Aux y Sigmoid+ALF, con y sin router-EMA. Para el calculo se usan tokenizadores existentes (DeepSeek-V3 y Llama-7B) y Python/PyTorch como unico runtime; no consta uso de RLHF ni de DPO en la informacion disponible. Los datasets de entrenamiento incluyen `allenai/dolma3_mix-6T`, `allenai/olmo-mix` y `HuggingFaceFW/fineweb-edu`.
+La innovación central es la eliminación de activaciones masivas mediante HadaSmooth (y Dual-Hadamard para embeddings atados), aplicable como rotación plegada offline sobre `W_deploy ← W @ H_1280` sin coste en inferencia. El mismo criterio de invariancia de desplazamiento puntual da lugar a RouterEMACentering, plegable en routers softmax de MoE. El paper predice, y los checkpoints diagnostican, degradación en routers Sigmoid+ALF (no invariantes a desplazamiento) y autocancelación en claves de atención causal sin rotar. Los brazos `3B-moe/sigmoid-alf-*-pinned` están marcados explícitamente como tests de frontera de la Proposición 2(iii) y no deben desplegarse.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en ingles, tarea principal declarada (`pipeline_tag: text-generation`).
-- Modelos MoE con activacion parcial: solo 1,24B (9B) o 0,49B (3B) parametros por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo total.
-- Variantes con enrutamiento Softmax, Sigmoid+ALF, Switch y Top-7 con experto compartido.
-- Router-EMA que permite plegar la centracion del router en un sesgo estatico fp32 de pre-gating, sin sobrecoste en ejecucion.
-- Hoja de ruta de cuantizacion W8A8 estatica y mecanismo SQ sin sobrecoste adicional documentado en los resultados.
-- Capacidades de tool calling, agentes, vision o audio: no disponibles en la informacion.
+- Generación de texto en inglés mediante pipeline `text-generation`.
+- Investigación de estabilidad numérica y eliminación de massive activations replicable con checkpoints emparejados (baseline vs. tratado).
+- Enrutamiento MoE en cuatro regímenes distintos (No-Aux, 1-Shared + Top-7, Switch Softmax+Aux, DeepSeek Sigmoid+ALF).
+- Plegado offline de rotaciones Hadamard y de centrado EMA de router, con flags idempotentes (`fold_hadamard`, `fold_router_ema`).
+- Carga sin dependencias de Megatron-LM ni Transformer Engine; alternativamente, cargador de un solo archivo (`modeling_mhc_moe.py`, `modeling_3b_moe.py`) con `hf_hub_download` e `importlib`.
+- Compatibilidad con cuantización PTQ (etiquetada, sin detalles de formatos).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
-
-- Investigacion academica sobre gradientes en modo comun: reproducir los experimentos de desacoplamiento de gradientes en los limites de la softmax comparando los tres brazos 9B (baseline, hadasmooth, hadasmooth-frozen-gamma) con el mismo dataset y semilla.
-- Evaluacion de PTQ W8A8: usar las variantes 9B para medir la degradacion de Avg8 al cuantizar (baseline 49,70% frente a 55,04% con HadaSmooth) y validar estrategias de cuantizacion antes de pasar a modelos mayores.
-- Estudio de enrutamiento en MoE: comparar los 15 brazos 3B-A0.5B (No-Aux, Shared+Top-7, Switch, Sigmoid+ALF) midiendo expertos muertos, termino A y perdida de validacion en un mismo presupuesto de 10.000 millones de tokens.
-- Desarrollo de cargadores en PyTorch puro: los scripts `modeling_mhc_moe.py` y `modeling_3b_moe.py` sirven como referencia para implementar inferencia sin Megatron-LM ni Transformer Engine.
-- Pruebas de reproducibilidad de pretraining a escala reducida: la suite 3B permite iterar rapidamente (brazos de ~5,5 GB, 10.000 millones de tokens) antes de escalar a configuraciones de 9B o mayores.
-- Validacion de tecnicas de pliegue de transformadas: medir el efecto de `fold_hadamard` y `fold_router_ema` en la precision numerica y en el rendimiento de inferencia en bfloat16.
-- Diagnostico de routers no invariantes a desplazamientos: los checkpoints `sigmoid-alf-*-pinned` permiten reproducir el Proposition 2(iii), demostrando que el fijado por EMA de media cero empeora la perdida en +0,016 nat en routers Sigmoid+ALF.
+- Reproducción académica del mecanismo común de gradiente: cargar `9B-baseline` y `9B-hadasmooth` y comparar la magnitud de activaciones en capas finales sobre el mismo prompt para verificar la eliminación de picos.
+- Estudio de regímenes de enrutamiento MoE: comparar los 15 brazos de `3B-moe/` para medir el impacto de No-Aux, 1-Shared+Top-7, Switch y Sigmoid+ALF en pérdida y estabilidad.
+- Validación de plegado offline antes de producción: ejecutar `fold_hadamard=True` y `fold_router_ema=True` (idempotentes) y comprobar equivalencia numérica con la versión sin plegar.
+- Integración como referencia de implementación limpia: usar los scripts standalone `modeling_mhc_moe.py` y `modeling_3b_moe.py` como plantilla para cargar MoE en PyTorch puro sin stack de entrenamiento.
+- Investigación en cuantización PTQ: emplear los checkpoints con rotación Hadamard preplegada para estudiar la interacción entre cuantización y activaciones masivas.
+- Auditoría de errores de diseño en routers: reproducir la degradación de los brazos `sigmoid-alf-*-pinned` (+0,016 nat de pérdida peor) como prueba de que RouterEMACentering no debe aplicarse a enrutadores no invariantes a desplazamiento.
 
 ## Benchmarks y rendimiento
-
-Resultados de la suite 9B (3 brazos, 134.200 millones de tokens; Avg8 promedio de `lambada_openai`, `arc_challenge`, `arc_easy`, `hellaswag`, `winogrande`, `piqa`, `boolq` y `openbookqa` con `lm-evaluation-harness`, `limit=None`):
-
-| Brazo | Val loss | Top-1 L24 | Pico abs(x) | BF16 Avg8 | W8A8 estatica Avg8 | W8A8 + SQ |
-|---|---:|---:|---:|---:|---:|---:|
-| 9B-baseline | 2,0682 | 0,2837 | 84,8 | 61,58% ± 0,43% | 49,70% ± 0,43% | 59,83% ± 0,43% |
-| 9B-hadasmooth | 2,0700 | 0,00526 | 9,97 | 61,28% ± 0,43% | 55,04% ± 0,44% | 60,45% ± 0,43% |
-| 9B-hadasmooth-frozen-gamma | 2,0703 | 0,00137 | 8,94 | 61,89% ± 0,43% | 55,07% ± 0,44% | 60,56% ± 0,43% |
-
-Resultados destacados de la suite 3B-A0.5B (4 brazos clave, 10.000 millones de tokens por brazo):
-
-| Subcarpeta | Regimen | Val@9536 | Expertos muertos | Termino A | BF16 Avg8 |
-|---|---|---:|---:|---:|---:|
-| 3B-moe/noaux-router-ema | No-Aux + Router EMA | 2,2691 | 0,00% | 0,00033 | no evaluado |
-| 3B-moe/switch-hadasmooth-router-ema | Switch + HadaSmooth + Router EMA | 2,2699 | 0,00% | 0,00039 | 47,22% ± 0,43% |
-| 3B-moe/sigmoid-alf-hadasmooth | Sigmoid+ALF + HadaSmooth | 2,2595 | 0,00% | 0,28367 | 47,92% ± 0,43% |
-| 3B-moe/sigmoid-alf-hadasmooth-router-ema-pinned | Solo diagnostico | 2,2753 | 0,00% | 0,00052 | 47,46% ± 0,43% |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La única cifra de rendimiento reportada en la model card es la diferencia de pérdida en los brazos diagnósticos `sigmoid-alf-*-pinned` (+0,016 nat peor) frente a la variante sin RouterEMACentering. El repositorio enlaza a una guía de reproducción y experimentos (`docs/EXPERIMENTS.md`), pero no se incluyen tablas MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
-
-- La firma de los checkpoints 9B apunta a un consumo minimo de unos 20 GB en bfloat16 (8,02B parametros) y de unos 5-6 GB en bfloat16 para cada brazo 3B-A0.5B, tal como sugiere la indicacion del autor de que un brazo 3B ocupa ~5,5 GB.
-- Con cuantizacion W8A8 estatica documentada, la huella de memoria de la suite 9B se reduce aproximadamente a la mitad respecto a bfloat16, si bien la implementacion de inferencia cuantizada no se detalla en la informacion disponible.
-- Cabe en GPU de consumo (por ejemplo, RTX 4090 de 24 GB) para los brazos 9B en bfloat16 y para los 3B-A0.5B con holgura; no se han publicado cifras de latencia ni throughput.
-- Opciones de despliegue: cargadores propios en PyTorch puro (`modeling_mhc_moe.py`, `modeling_3b_moe.py`) con `torch`, `safetensors` y `transformers`; soporte de vLLM, llama.cpp, Ollama o TGI: no disponible en la informacion.
-- La descarga selectiva es obligatoria: `snapshot_download` con `allow_patterns` o `subfolder` por brazo, ya que el repositorio completo pesa ~131 GB.
+- VRAM estimada: no disponible de forma explícita. Como referencia de tamaños almacenados, cada variante de 9B ocupa 4 shards de hasta 4,5 GB y la suite completa de 9B pesa 74,7 GiB (80,2 GB); cada variante de 3B ocupa 2 shards de hasta 3,07 GB, con la suite completa en 82,7 GiB (88,8 GB). La carga de ejemplo de la model card usa `dtype=torch.bfloat16` en GPU CUDA, pero no se especifica el pico de VRAM de inferencia.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU consumer?: no disponible.
+- Opciones de despliegue: el repositorio declara `inference: false` y recomienda carga selectiva mediante `subfolder` o `allow_patterns`; la carga soportada es a través del paquete `incoherent-feedback[hub]` instalado desde Git o mediante los cargadores standalone del propio repo con `transformers`, `safetensors` y `huggingface_hub`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos externos en la informacion disponible. La unica referencia se da dentro del propio repositorio entre variantes, tal como aparece en las tablas de benchmarks.
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| BellXP/IncoherentFeedback | 8,02B / 3B | 1,24B / 0,49B | No disponible | Apache-2.0 | Checkpoints de investigación, 20 variantes |
+| DeepSeek-V3 (tokenizador de referencia) | No disponible en la informacion | No disponible | No disponible | No disponible | Solo se cita su tokenizador para la suite 9B |
+| LLaMA-7B (tokenizador de referencia) | No disponible en la informacion | No disponible | No disponible | No disponible | Solo se cita su tokenizador para la suite 3B |
+
+No hay modelos comparables de propósito general documentados en la información proporcionada; la comparación relevante es interna entre los 20 brazos del propio repositorio.
 
 ## Limitaciones y advertencias
-
-- Dos checkpoints de la suite 3B (`3B-moe/sigmoid-alf-*-pinned`) son diagnosticos de la Proposition 2(iii) y no deben usarse en despliegue: el fijado por EMA de media cero empeora la perdida en +0,016 nat en routers Sigmoid+ALF.
-- Los modelos solo se han entrenado en ingles; no hay soporte multilingue documentado.
-- La cuantizacion W8A8 se ha medido con degradacion notable en el brazo baseline (49,70% frente a 61,58% en bfloat16), por lo que conviene usar las variantes HadaSmooth si se despliega cuantizado.
-- Los modelos han sido entrenados con presupuestos de 10.000 y 134.200 millones de tokens, inferiores a los de modelos de produccion; su calidad absoluta es de investigacion, no de servicio.
-- No consta informacion sobre sesgos, riesgo de alucinacion cuantificado ni longitud de contexto maxima, por lo que deben considerarse no verificados.
-- El repositorio completo son ~131 GB: descargar todo el contenido puede consumir almacenamiento sin necesidad.
-- Los checkpoints no incluyen soporte de tool calling ni formatos de cuantizacion tipo GGUF.
+- Son checkpoints de investigación diseñados para probar una hipótesis, no modelos listos para producto; el repositorio declara `inference: false`.
+- Los brazos `3B-moe/sigmoid-alf-*-pinned` son tests diagnósticos y no deben desplegarse: degradan el enrutador no invariante a desplazamiento (+0,016 nat peor pérdida).
+- Solo se soporta inglés; no hay cobertura multilingüe documentada.
+- Longitud de contexto no documentada, lo que impide planificar casos de uso de contexto largo.
+- No hay datos de benchmarks que permitan estimar calidad downstream; el riesgo de alucinación no está cuantificado.
+- El repositorio total ocupa 169,0 GB; descargarlo completo bloquea disco y red, y requiere selección por `subfolder` o `allow_patterns`.
+- Los flags de plegado (`fold_hadamard`, `fold_router_ema`) son idempotentes, pero las variantes de 3B HadaSmooth ya están preplegadas (`lm_head_hadamard_folded: true`), por lo que aplicar doble plegado manual en esos pesos introduciría errores.
+- La licencia Apache-2.0 permite uso comercial con las obligaciones habituales de atribución y aviso de cambios, pero el estado experimental de los pesos hace recomendable validar cualquier uso en producción.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/BellXP/IncoherentFeedback
-- Articulo: https://arxiv.org/abs/2612.31016
-- Codigo: https://github.com/BellXP/IncoherentFeedback
-- Tokenizador DeepSeek-V3: https://huggingface.co/deepseek-ai/DeepSeek-V3
-- Tokenizador Llama-7B: https://huggingface.co/huggyllama/llama-7b
-- Datasets: https://huggingface.co/datasets/allenai/dolma3_mix-6T, https://huggingface.co/datasets/allenai/olmo-mix, https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Hugging Face: https://huggingface.co/BellXP/IncoherentFeedback
+- Colección en Hugging Face: https://huggingface.co/collections/BellXP/incoherentfeedback-6b28b1dff4db6fa5d5b2e4b5
+- Paper: https://arxiv.org/abs/2612.31016
+- Repositorio de código: https://github.com/BellXP/IncoherentFeedback
+- Guía de experimentos y reproducción: https://github.com/BellXP/IncoherentFeedback/blob/main/docs/EXPERIMENTS.md
+- Licencia: https://github.com/BellXP/IncoherentFeedback/blob/main/LICENSE

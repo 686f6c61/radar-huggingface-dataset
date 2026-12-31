@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "Spagyria/Nemotron-3.5-Lightning-30B-A3B-8GB-HEALED",
+  "slug": "spagyria-nemotron-3-5-lightning-30b-a3b-8gb-healed",
+  "author": "Spagyria",
+  "url": "https://huggingface.co/Spagyria/Nemotron-3.5-Lightning-30B-A3B-8GB-HEALED",
+  "created_at": "2026-12-30T20:33:44.000Z",
+  "updated_at": "2026-12-30T20:47:16.000Z",
+  "license": "openmdw-1.1-with-the-process-scale-v3.4-traveling-runtime",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "safetensors",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "nemotron_h",
+    "nemotron",
+    "nemotron-h",
+    "mamba2",
+    "hybrid",
+    "moe",
+    "code",
+    "math",
+    "reasoning",
+    "e8-lattice",
+    "quantization",
+    "gentle-healed",
+    "the-process",
+    "single-gpu",
+    "16gb-vram",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:openai/openai_humaneval",
+    "dataset:google-research-datasets/mbpp",
+    "dataset:openai/gsm8k",
+    "dataset:cais/mmlu",
+    "base_model:nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+    "license:other",
+    "model-index",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7193012672,
+  "parameters_human": "7.19B",
+  "storage_bytes": 8191019636,
+  "storage_human": "8.2 GB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "HumanEval+ (80x EvalPlus Assertions, Matched 448t)",
+      "metric": "pass@1 (%)",
+      "value": 96.88
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "HumanEval (Matched 448t)",
+      "metric": "pass@1 (%)",
+      "value": 96.88
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MBPP Sanitized (0-shot, Matched 448t)",
+      "metric": "pass@1 (%)",
+      "value": 81.25
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MMLU-64 (<think> Enabled, Matched 448t)",
+      "metric": "Accuracy (%)",
+      "value": 76.56
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "GSM8K-32 (<think> Enabled, Matched 448t)",
+      "metric": "Accuracy (%)",
+      "value": 75
+    }
+  ],
+  "sources": []
+}

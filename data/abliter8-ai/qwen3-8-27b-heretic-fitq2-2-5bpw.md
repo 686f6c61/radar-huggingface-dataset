@@ -2,108 +2,116 @@
 
 ## Resumen
 
-`abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw` es una cuantización de 2,5 bits por peso (bpw) del modelo Qwen 3.8 27B con la edición de rechazo "Heretic" aplicada por Umranz. Lo publica abliter8-ai el 24 de diciembre de 2026 y su propósito es empaquetar un modelo de 27,36 mil millones de parámetros en un único acelerador de 16 GB de VRAM, algo imposible con los pesos en BF16.
+Qwen3.8-27B-Heretic-FITQ2-2.5bpw es una cuantización de 2,5 bits por peso (bpw) del modelo Umranz/Qwen3.8-27B-heretic, una edición de 27.360 millones de parámetros derivada de la familia Qwen 3.8 con ventana de contexto de 262.144 tokens y entrada multimodal de texto e imagen. La publica abliter8-ai y emplea el formato FITQ 2.0 (Fewest-Instruction Trellis Quantisation) desarrollado por Morrowmake, con shards canónicos en safetensors cargables por kernels CUDA nativos de exllamav3.
 
-El modelo subyacente es multimodal (entrada de texto e imagen), con una ventana de contexto de 262.144 tokens y una arquitectura híbrida Gated DeltaNet + atención. La cuantización emplea el formato FITQ 2.0 (Fewest-Instruction Trellis Quantisation), basado en codificación de trellis sobre 400 matrices, con unos pesos de 10,84 GB en safetensors cargables por `exllamav3_ext`, TensorFold y runtimes nativos.
+El objetivo del checkpoint es reducir un modelo de 27B a un payload de 10,13 GiB para que quepa en una GPU de 16 GB, manteniendo una degradación medida de PPL 5,5481 frente a 5,3747 en BF16 de referencia, con una KLD media de 0,1057 y mediana de 0,0538 sobre 400 matrices. Es relevante porque demuestra que la cuantización trellis por debajo de 4 bpw permite servir modelos multimodales de contexto muy largo en hardware de consumo, además de servir como checkpoint padre del que se derivan los paquetes optimizados por motor (por ejemplo, la variante -BASALT para Blackwell).
 
-Es relevante porque demuestra que un modelo de 27B con contexto de 256K puede ejecutarse en GPUs de consumo de 16 GB (RTX 5070 Ti, RTX 5060 Ti) con una degradación medida de perplejidad de solo 0,17 puntos frente a la referencia BF16 (PPL 5,5481 frente a 5,3747) y una KLD media de 0,1057.
+Nota importante: la propia model card indica que no hay ejecuciones registradas de este repositorio concreto y que las cifras proceden de una revisión anterior, por lo que deben tratarse como declaradas por el autor y no verificadas de forma independiente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida Gated DeltaNet + atención (transformer lineal/atención) |
-| Parametros totales | 27,36 mil millones (modelo base); 5.414.553.600 en los metadatos del Hub para este repo |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Híbrida Gated DeltaNet + atención (familia Qwen 3.8) |
+| Parámetros totales | 27.360 millones (5.414.553.600 en los metadatos del Hub) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | FITQ 2.0 trellis a 2,5 bpw; códigos `fitq_q4k6` (173 matrices), `fitq_fq2` (146), `fitq_fq3` (82) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato FITQ 2.0, compatible con ExLlamaV3 CUDA, TensorFold Metal/NAX y builders nativos) |
+| Tipos de cuantización | FITQ 2.0 trellis a 2,5 bpw (códigos fitq_q4k6: 173, fitq_fq2: 146, fitq_fq3: 82 sobre 400 matrices) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (exllamav3), 5 archivos grandes, 10,13 GiB / 10.879.660.075 bytes |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un modelo híbrido Gated DeltaNet + atención de 27,36 mil millones de parámetros desarrollado por Qwen, con soporte multimodal de entrada (texto e imagen) y 262.144 tokens de ventana de contexto. La variante "Heretic" aplica una edición de rechazo (directional ablation) realizada por Umranz sobre el checkpoint base, orientada a eliminar mecanismos de rechazo sin degradar la calidad del modelo.
+El modelo base es Umranz/Qwen3.8-27B-heretic, un transformer híbrido que combina capas de Gated DeltaNet con atención clásica, con 27.360 millones de parámetros y 262.144 tokens de ventana de contexto. Sobre ese checkpoint, Umranz aplicó una edición de rechazo conocida como Heretic (ablación direccional) que reduce las respuestas de negativa del modelo; la model card reporta 0,0 % de rechazo en un conjunto de 40+40 evaluaciones con juez LLM, tanto en contenido dañino como en sobrerrechazo.
 
-Sobre ese checkpoint, abliter8-ai aplica una cuantización FITQ 2.0 orientada a un presupuesto de 2,5 bpw distribuido con asignación trellis en 400 matrices. FITQ (Fewest-Instruction Trellis Quantisation) es un formato abierto de Morrowmake (especificación de formato CC BY 4.0, cuantizador Apache-2.0) que, en vez de redondear cada peso de forma independiente, almacena pesos en grupos donde cada símbolo depende de sus vecinos, lo que conserva más precisión por debajo de 4 bpw que un cuantizador escalar. La decodificación se hace con instrucciones mínimas, lo que evita el coste de tablas de búsqueda de formatos trellis anteriores. No se han publicado detalles sobre los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo RLHF o DPO.
+La innovación de este repositorio es la cuantización FITQ 2.0, un esquema trellis en el que cada símbolo almacenado depende de sus vecinos en lugar de redondear cada peso de forma independiente, lo que conserva más precisión a bajo bpw. La asignación es de 2,5 bpw sobre 400 matrices y produce los shards canónicos en safetensors que expone el repositorio, con ficheros measurements.json y SHA256SUMS. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto, razonamiento y respuesta conversacional multi-turno.
-- Entrada multimodal de imágenes (pipeline `image-text-to-text`).
-- Ventana de contexto de 262.144 tokens, apta para documentos largos y NIAH a 16K verificado (PASS, 1.018 pp/s).
-- Soporte de agentes y razonamiento multi-paso inferido de la documentación del autor (`AGENTS.md`).
-- Ejecución con decodificación especulativa DFlash2 para acelerar la inferencia en Blackwell.
-- Edición "Heretic" con ablación direccional de rechazo (según evaluación LLM-judge: 0,0 % de rechazos nocivos y 0,0 % de sobre-rechazo, `effective`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto conversacional multi-turno con 262.144 tokens de contexto.
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text).
+- Razonamiento y matemáticas: la card reporta MATH 10/10 en su conjunto de evaluación interno.
+- Generación de código: Landing (LCB) 9/10 en el mismo conjunto.
+- Seguimiento de instrucciones: IFEval 9/10, sin estancamientos en las 40 pruebas.
+- Conocimiento general: MMLU 10/10 en el conjunto reportado.
+- Evaluación global: 95,0 % (38/40) en el conjunto de 4K uniforme.
+- Comportamiento sin rechazo: 0,0 % de rechazo dañino y 0,0 % de sobrerrechazo según juez LLM (n=40+40).
+- Retrieval en contexto largo: prueba NIAH a 16K superada con 1.018 prompts por segundo.
+- Compatibilidad multiplataforma: kernels CUDA de exllamav3, constructores nativos y runtimes Metal/NAX en Apple.
+- No se especifica soporte explícito de tool calling, function calling ni modos de pensamiento en la información disponible.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: gestiona conversaciones multi-turno con 262.144 tokens de contexto, de modo que puede mantener el historial completo de una sesión sin truncar, con un coste de memoria reducido por los 2,5 bpw.
-- Análisis de documentos e imágenes en un solo paso: el pipeline `image-text-to-text` permite extraer información de capturas, escaneos o diagramas junto con texto largo en la misma ventana.
-- Despliegue en estaciones de trabajo con GPUs de consumo: al caber en una GPU de 16 GB (RTX 5070 Ti / 5060 Ti), permite servir un modelo multimodal de 27B en hardware de un único operador.
-- Generación de código y reasoning: la evaluación interna reporta 9/10 en LCB (LiveCodeBench) y 10/10 en MATH y MMLU a 4K de contexto uniforme, lo que lo hace apto para tareas de código con verificación por tests.
-- Agentes autónomos en entorno local: la documentación `AGENTS.md` y la ventana de 256K favorecen flujos multi-paso con historial de herramientas, ejecutables en una GPU de 16 GB sin depender de la nube.
-- Investigación en seguridad y alineación: la variante Heretic permite estudiar cómo responde el modelo tras la ablación direccional de rechazo, con métricas de sobre-rechazo (0,0 %) documentadas.
-- Inferencia acelerada en Blackwell: el uso de decodificación especulativa DFlash2 alcanza 119,8/161,9 tok/s en RTX 5070 Ti, útil para servicios interactivos de baja latencia.
+- Atención al cliente automatizada: con 262.144 tokens de contexto, el modelo puede mantener hilos largos de conversación con historial completo y adjuntar capturas de pantalla del cliente como entrada de imagen.
+- Análisis de documentos largos con texto e imagen: procesar informes extensos, contratos o expedientes con figuras escaneadas en una sola ventana, evitando la fragmentación en chunks y la pérdida de contexto entre secciones.
+- Asistente de código local en estación de trabajo: con 9/10 en LCB y un payload de 10,13 GiB, puede servir autocompletado y explicación de código en una GPU de 16 GB sin depender de la nube.
+- Generación de código en pipelines de CI/CD: la variante BASALT reporta 119,8 / 161,9 tok/s en tramos de 2,5 bpw, suficiente para tareas de revisión, resumen de diffs o generación de tests en lotes por GPU.
+- Razonamiento matemático asistido: 10/10 en MATH en el conjunto interno, útil para asistencia en problemas escolares o universitarios con verificación paso a paso, siempre con supervisión humana.
+- Evaluación de instrucciones en entornos de investigación: IFEval 9/10 y 0 % de sobrerrechazo permiten usarlo como modelo de estudio sobre comportamiento de rechazo y ajuste de instrucciones.
+- Despliegue en hardware de consumo: RTX 5070 Ti / 5060 Ti de 16 GB y Apple Silicon como plataformas objetivo, para prototipado sin infraestructura de servidor.
+- Investigación sobre cuantización trellis: los shards canónicos y SHA256SUMS permiten reproducir mediciones de KLD y PPL frente a BF16 con measurements.json.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
+Datos reportados en la model card (no re-medidos en este repositorio según su registro):
+
+| Conjunto | Resultado |
 |---|---|
-| Perplejidad (PPL) | 5,5481 (BF16 de referencia: 5,3747) |
-| Mean KLD | 0,1057 |
-| Median KLD | 0,0538 |
-| p90 KLD | 0,2564 |
-| LCB | 9/10 |
+| FITQ 2.0, conjunto 4K uniforme | 95,0 % (38/40) |
 | MATH | 10/10 |
 | MMLU | 10/10 |
+| Landing (LCB) | 9/10 |
 | IFEval | 9/10 |
-| 4K uniforme (total) | 95,0 % (38/40) |
-| Rechazo (LLM-judge, n=40+40) | 0,0 % nocivo / 0,0 % sobre-rechazo |
-| NIAH 16K | PASS (1.018 pp/s) |
-| Velocidad RTX 5070 Ti (DFlash2) | 119,8 / 161,9 tok/s (antes de optimizar: 54,1 / 66,0) |
-| Throughput agregado B=4 | 173,8 tok/s |
-| GB10 / RTX 3090 (opt2 CUDA) | 495,9 / 678,1 GB/s, paridad 18/18 |
-| AMD Strix Halo (.faf) | 95,0 % (52,6 / 81,0), B=16 176,3 |
+| Rechazo dañino (juez LLM, n=40) | 0,0 % |
+| Sobrerrechazo (juez LLM, n=40) | 0,0 % |
+| NIAH 16K | Pass, 1.018 pp/s |
+| RTX 5070 Ti, s8 | 119,78 / 161,91 tok/s (pre-optimización: 54,1 / 66,0) |
+| RTX 5070 Ti, B=4 agregado | 173,8 tok/s |
+| Calidad frente a BF16 | PPL 5,5481 vs 5,3747; KLD media 0,1057, mediana 0,0538, p90 0,2564 |
 
-Nota: el propio autor advierte de que estos valores proceden de una revisión anterior del repositorio y no se han re-medido para la revisión actual. No hay resultados comparativos con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks externos (por ejemplo MMLU-Pro, HumanEval oficial o GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: pesos de 10,13 GiB; el autor aclara que es un tamaño de descarga y que la caché de contexto y buffers del motor se añaden aparte. Diseñado para caber en 16 GB.
-- GPUs objetivo: RTX 5070 Ti / RTX 5060 Ti de 16 GB (`sm_120`); RTX 3090 y DGX Spark GB10 (`sm_121a/86`) verificados a nivel de kernel (495,9 / 678,1 GB/s, 18/18 paridad, sin spills).
-- Apple Silicon (macOS/iOS/iPadOS): TensorFold v1.4.10 Metal, binario de descompresión verificado offline, Metal 4 NAX capaz; estado "untested".
-- AMD Strix Halo (128 GB UMA): runtime HIP con `.faf` / `-STRATA`; `.faf` con 95,0 % (52,6/81,0, B=16 176,3), STRATA 85 %/82,5 %.
-- Despliegue: ExLlamaV3 (`exllamav3_ext` + `opt2` `.so`), TensorFold, runtimes nativos; el autor recomienda un pack por motor si solo se va a usar uno (por ejemplo `-BASALT` para DFlash2 en Blackwell).
-- Latencia y throughput: 119,8/161,9 tok/s en RTX 5070 Ti con DFlash2; 173,8 tok/s agregados con B=4.
+- VRAM para inferencia: el payload pesa 10,13 GiB; con caché de contexto y buffers del motor, el objetivo declarado es encajar en una GPU de 16 GB.
+- GPUs objetivo: RTX 5070 Ti y RTX 5060 Ti de 16 GB (sm_120), DGX Spark GB10 (sm_121a), RTX 3090 (sm_86).
+- Apple Silicon: verificado el desempaquetado del binario, sin pruebas de ejecución registradas; compatible con Metal 4 NAX según el autor.
+- AMD Strix Halo con 128 GB UMA: variante -STRATA y .faf probadas, 95,0 % en .faf y 85 % / 82,5 % en STRATA.
+- Rendimiento reportado: 119,78 / 161,91 tok/s en RTX 5070 Ti a 2,5 bpw, 176,3 tok/s en aggregado B=16 en Strix Halo.
+- Ancho de banda medido en kernels: 1.283 GB/s en RTX 5070 Ti, 495,9 GB/s en GB10 y 678,1 GB/s en RTX 3090, con paridad 18/18 y cero spills.
+- Opciones de despliegue: exllamav3_ext con kernels CUDA nativos, TensorFold v1.4.10 (Metal), constructores nativos de runtime y, para Blackwell, el paquete optimizado -BASALT con DFlash2.
+- No se documenta compatibilidad con llama.cpp, Ollama ni TGI en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen 3.8 27B Heretic FITQ2 2.5bpw (esta ficha) | 27,36B (10,13 GiB a 2,5 bpw) | 262.144 | Apache 2.0 | Hugging Face |
-| Umranz/Qwen3.8-27B-heretic (base sin cuantizar) | 27,36B | 262.144 | Apache 2.0 | Hugging Face |
-| abliter8-ai/...-FITQ2-2.5bpw-BASALT (pack DFlash2) | 27,36B | 262.144 | Apache 2.0 | Hugging Face |
-| Alternativas de ~27B (por ejemplo, modelos de código abierto de 20-30B) | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Estado |
+|---|---|---|---|---|---|
+| abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw | 27,36B | 262.144 | FITQ 2.0 2,5 bpw | Apache-2.0 | Disponible (192 descargas) |
+| Umranz/Qwen3.8-27B-heretic (base) | 27,36B | 262.144 | BF16 | No disponible | Disponible como origen |
+| abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-BASALT | 27,36B | 262.144 | FITQ 2.0 2,5 bpw optimizado | Apache-2.0 | Disponible |
+| Qwen 3.8 27B original | 27,36B | 262.144 | BF16 | No disponible | No disponible en la información |
 
-No se ha proporcionado información de benchmarks de terceros ni de modelos comparables de otros proveedores, por lo que la comparación se limita a las variantes del mismo modelo.
+No se dispone de datos de otros modelos de 27B cuantizados a 2,5 bpw para comparar latencia y calidad en igualdad de condiciones.
 
 ## Limitaciones y advertencias
 
-- La edición Heretic elimina mecanismos de rechazo mediante ablación direccional; su uso en producción requiere revisar las directrices de seguridad aplicables y añadir filtros propios si es necesario.
-- La evaluación de rechazo (0,0 % nocivo / 0,0 % sobre-rechazo) es un juicio de LLM sobre 40+40 muestras, no una auditoría exhaustiva de seguridad.
-- Los benchmarks y datos de rendimiento de esta ficha proceden de una revisión anterior del repositorio; el autor indica que no hay ningún run registrado de esta revisión, por lo que conviene re-medir.
-- Al cuantizar a 2,5 bpw el modelo pierde precisión frente a BF16 (PPL 5,5481 frente a 5,3747; KLD media 0,1057), lo que puede afectar tareas sensibles a la exactitud.
-- Idiomas soportados no disponibles: no hay lista de idiomas verificada en la información proporcionada.
-- Requiere motores compatibles con FITQ 2.0 / ExLlamaV3; no es cargable con llama.cpp, Ollama o vLLM estándar según la información disponible.
-- Los 5,414.553.600 parámetros registrados en los metadatos del Hub no coinciden con los 27,36B del modelo base; probablemente reflejan el empaquetado cuantizado, pero debe verificarse antes de dimensionar recursos.
-- Estado de Apple Silicon "untested": la compatibilidad Metal/NAX no está confirmada con ejecución real.
+- Las cifras de capacidad y velocidad provienen de una revisión anterior de la card; el registro del repositorio no contiene ejecuciones de esta revisión, por lo que no están verificadas de forma independiente.
+- La edición Heretic (ablación direccional) reduce deliberadamente los rechazos: se reporta 0,0 % de rechazo dañino, lo que implica menor protección por alineamiento y mayor responsabilidad del sistema desplegado.
+- La cuantización a 2,5 bpw introduce degradación medible: PPL sube de 5,3747 a 5,5481 y la KLD alcanza una mediana de 0,0538 con p90 de 0,2564.
+- El tamaño de descarga (10,13 GiB) no equivale a los requisitos de memoria: la caché de contexto y los buffers del motor se suman por encima.
+- Los resultados de benchmarks son conjuntos internos muy pequeños (10 y 40 elementos) y tienen valor orientativo, no estadístico.
+- No se dispone de información sobre idiomas soportados, sesgos conocidos ni datos de entrenamiento.
+- Licencia Apache-2.0 heredada del modelo base; no se describen restricciones adicionales de uso comercial, aunque debe verificarse la licencia del modelo original Qwen.
+- Riesgo de alucinación no evaluado en la información disponible; el uso en producción debe acompañarse de validación externa.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw
+- Repositorio: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw
+- Revisión concreta: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw/tree/1563e750a734cbae061b0d79b05698390c5c750d
 - Modelo base: https://huggingface.co/Umranz/Qwen3.8-27B-heretic
-- Pack BASALT (DFlash2): https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-BASALT
-- Colección FITQ2 · Qwen 3.8 & Inkling 2: https://huggingface.co/collections/abliter8-ai/fitq2-qwen-38-and-inkling-2-6b2e6164acf6dcaacef2426a
-- Repositorio FITQ de Morrowmake: https://github.com/Morrowmake/fitq
+- Revisión del modelo base: https://huggingface.co/Umranz/Qwen3.8-27B-heretic/tree/0db6877ba3
+- Variante optimizada BASALT: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-BASALT
+- Colección FITQ2: https://huggingface.co/collections/abliter8-ai/fitq2-qwen-38-and-inkling-2-6b2e6164acf6dcaacef2426a
+- Proyecto FITQ: https://github.com/Morrowmake/fitq
+- Guía de agentes: ./AGENTS.md (dentro del repositorio)

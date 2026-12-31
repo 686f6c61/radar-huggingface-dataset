@@ -58,5 +58,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "kolektif (Kolektif AI Labs) – Models - Hugging Face",
+      "url": "https://huggingface.co/kolektif/models",
+      "snippet": "vor 2 Tagen ... Recent Activity. updated a dataset about 21 hours ago. kolektif/notabench. updated a model about 21 hours ago. kolektif/kolektif-4b-v0."
+    },
+    {
+      "title": "Kolektif AI Labs - Hugging Face",
+      "url": "https://huggingface.co/kolektif",
+      "snippet": "kolektif/kolektif-4b-v0. updated a dataset about 3 hours ago. kolektif/kolektif-tax-eval · View all activity. Organizations. None yet. models 1 · kolektif/ ..."
+    }
+  ]
 }

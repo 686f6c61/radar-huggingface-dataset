@@ -2,88 +2,102 @@
 
 ## Resumen
 
-Microcosm es un modelo de aprendizaje por refuerzo orientado al ajedrez, publicado por el usuario DavidHidary en Hugging Face bajo el identificador `DavidHidary/microcosm`. Segun las etiquetas del repositorio, combina ajedrez, JAX y GRPO (Group Relative Policy Optimization), lo que sugiere un modelo entrenado con tecnicas de RL para jugar o analizar partidas de ajedrez, implementado sobre el framework JAX. El pipeline declarado es `reinforcement-learning`, no un pipeline de generacion de texto, lo que refuerza que su proposito principal es la toma de decisiones en el dominio del ajedrez mas que la generacion de lenguaje natural.
+Microcosm es un modelo de ajedrez entrenado mediante aprendizaje por refuerzo, publicado por el usuario DavidHidary en Hugging Face bajo el identificador `DavidHidary/microcosm`. El repositorio se etiqueta como `chess`, `jax`, `reinforcement-learning` y `grpo`, lo que indica un pipeline de entrenamiento en JAX con optimización de política mediante GRPO (Group Relative Policy Optimization), una variante de RL sin crítico popularizada por DeepSeek. El pipeline declarado en la ficha de Hugging Face es `reinforcement-learning`, no `text-generation`.
 
-El repositorio tiene un tamano de 38,6 GB, lo que indica pesos de gran volumen o artefactos de entrenamiento (checkpoints, estados del optimizador, datos), aunque no se especifica la arquitectura ni el numero de parametros. El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face para descargarlo. La licencia, los idiomas y la mayoria de especificaciones tecnicas no estan disponibles en la informacion proporcionada.
+El modelo se distribuye en un repositorio de 130,6 GB con acceso restringido (gated), lo que obliga a aceptar condiciones en la plataforma antes de descargar los pesos. La ficha no proporciona información sobre arquitectura, número de parámetros, longitud de contexto, idiomas ni licencia, por lo que la mayoría de apartados técnicos de esta ficha se marcan como no disponibles.
 
-Su relevancia radica en ser un ejemplo de aplicacion de GRPO, una tecnica de RL popularizada en el entrenamiento de modelos de razonamiento, trasladada a un dominio de juego con recompensas verificables como el ajedrez, y en el uso de JAX como stack de entrenamiento. No obstante, al tratarse de un repositorio con cero descargas y sin documentacion publica en la informacion disponible, debe considerarse un proyecto experimental o de investigacion mas que un modelo listo para produccion.
+Su relevancia actual reside en el nicho concreto: modelos ajedrecísticos entrenados con RL de nueva generación (GRPO) en lugar de los pipelines clásicos de AlphaZero o Stockfish, y publicados de forma abierta para permitir su inspección y reproducción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetas indican JAX y aprendizaje por refuerzo) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (tamano del repo: 38,6 GB) |
+| Formato de pesos | no disponible |
+
+Datos adicionales de la ficha de Hugging Face:
+
+| Parametro | Valor |
+|---|---|
+| ID del repositorio | DavidHidary/microcosm |
+| Autor | DavidHidary |
 | Pipeline | reinforcement-learning |
-| Dominio | ajedrez |
-| Tecnica de entrenamiento | GRPO (Group Relative Policy Optimization) |
-| Framework | JAX |
+| Etiquetas | chess, jax, reinforcement-learning, grpo, region:us |
+| Tamano del repositorio | 130,6 GB |
 | Acceso | restringido (gated) |
+| Descargas | 0 |
+| Likes | 1 |
+| Fecha de creacion | 2026-11-26 |
+| Ultima actualizacion | 2026-12-30 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre la arquitectura concreta del modelo en los datos proporcionados. Las etiquetas del repositorio (`chess`, `jax`, `reinforcement-learning`, `grpo`) indican que se trata de un modelo entrenado mediante aprendizaje por refuerzo con GRPO, una variante de optimizacion de politica que estima ventajas relativas dentro de grupos de muestras generadas, y que la implementacion se apoya en JAX. El dominio declarado es el ajedrez, por lo que el entorno de recompensa probablemente sea un simulador o motor de ajedrez con recompensas verificables (victoria, derrota, tablas o evaluacion de posicion).
+No se ha publicado informacion sobre la arquitectura interna del modelo (tipo de red, numero de capas, dimensiones, mecanismo de atencion o representacion del estado del tablero). Las etiquetas del repositorio apuntan a una implementacion en JAX y a un esquema de entrenamiento por refuerzo basado en GRPO.
 
-No se especifican el numero de tokens o partidas de entrenamiento, la composicion del dataset, ni si hubo fases adicionales de ajuste fino supervisado o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. El tamano del repositorio (38,6 GB) sugiere la presencia de checkpoints o artefactos de entrenamiento de gran volumen, pero no permite inferir el numero de parametros del modelo.
+GRPO es un algoritmo de optimizacion de politica que estima la ventaja normalizando las recompensas dentro de un grupo de respuestas generadas para el mismo estado, evitando la necesidad de un modelo critico separado. En el contexto del ajedrez, esto suele implicar la generacion de varias lineas de movimiento por posicion y la actualizacion de la politica a partir de la comparacion relativa entre ellas. No se dispone de datos sobre el volumen de partidas de entrenamiento, la composicion del dataset, el uso de datos humanos (por ejemplo, partidas de Lichess o bases competitivas) ni sobre si se aplicaron fases de ajuste supervisado o de RLHF adicionales.
+
+Tampoco se documenta ninguna innovacion tecnica concreta (busqueda en arbol integrada, decodificacion especulativa, atencion lineal u otras). El tamano del repositorio, 130,6 GB, es compatible con pesos sin cuantizar de un modelo de escala media, pero no permite inferir el numero de parametros sin conocer el formato y la precision de almacenamiento.
 
 ## Capacidades
 
-- Juego de ajedrez: el dominio declarado y las etiquetas indican que el modelo esta orientado a la toma de decisiones en partidas de ajedrez.
-- Aprendizaje por refuerzo con GRPO: entrenado con una tecnica de optimizacion de politica basada en recompensas grupales.
-- Implementacion en JAX: el stack de entrenamiento e inferencia se basa en JAX.
-- Generacion de texto: no disponible; el pipeline declarado es `reinforcement-learning`, no `text-generation`.
-- Razonamiento general, codigo y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Juego de ajedrez: el modelo esta orientado, segun las etiquetas del repositorio, a la seleccion de jugadas en posiciones de ajedrez.
+- Entrenamiento mediante refuerzo con GRPO: el pipeline declarado es `reinforcement-learning`.
+- No se documentan capacidades de generacion de texto general, razonamiento verbal, codigo o matematicas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte para agentes ni razonamiento multi-paso explicito.
+- No se documenta capacidad multilingue.
+- No se documentan modos especiales (thinking, vision, audio).
 
 ## Casos de uso
 
-- Entrenamiento e investigacion en RL para juegos: el modelo puede servir como punto de partida para experimentar con GRPO en entornos de recompensa verificable, replicando el pipeline en JAX sobre ajedrez u otros juegos de tablero.
-- Analisis de posiciones de ajedrez en investigacion: un modelo entrenado con RL sobre ajedrez puede utilizarse para estudiar como emergen heuristicas de juego a partir de recompensas, comparando su comportamiento con motores clasicos.
-- Banco de pruebas de algoritmos GRPO: al estar implementado en JAX, es adecuado para probar variantes de GRPO, funciones de recompensa o regimenes de entrenamiento en un dominio acotado y reproducible.
-- Educacion y divulgacion tecnica: el repositorio puede emplearse como ejemplo practico de entrenamiento por refuerzo en JAX para cursos o talleres de aprendizaje automatico.
-- Generacion de datos sinteticos de partidas: si el modelo produce politicas de juego, podria usarse para generar trayectorias de partidas que alimenten otros entrenamientos o analisis estadisticos.
-- Comparacion de stacks de entrenamiento: permite evaluar el rendimiento de JAX frente a otros frameworks (PyTorch) en cargas de RL con GRPO en un dominio de juego.
-- Integracion en pipelines de investigacion reproducibles: al estar alojado en Hugging Face con acceso controlado, puede incorporarse a flujos internos de experimentacion con versionado de artefactos.
+- Analisis de posiciones en herramientas de ajedrez: el modelo puede integrarse como motor de evaluacion o de seleccion de jugadas en una interfaz de analisis, siempre que se documente su interfaz de entrada y salida, actualmente no publicada.
+- Entrenamiento de agentes de ajedrez en investigacion: al estar entrenado con GRPO y en JAX, sirve como referencia reproducible para comparar algoritmos de RL aplicados a juegos de tablero.
+- Generacion de datos sinteticos de partidas: un modelo de politica puede usarse para autojugar partidas y producir datasets de posiciones etiquetadas para entrenar otros modelos o para estudios de aperturas.
+- Investigacion sobre escalado de RL: comparar el rendimiento de GRPO frente a variantes como PPO o AlphaZero en un dominio con recompensa binaria y verificable como el ajedrez.
+- Experimentos de destilacion: usar la politica entrenada como profesor para generar etiquetas de accion sobre posiciones y destilarlas en redes mas pequenas orientadas a dispositivos con recursos limitados.
+- Evaluacion de robustez de politicas en ajedrez: someter al modelo a posiciones fuera de distribucion (finales raros, material desequilibrado) para medir la generalizacion del entrenamiento por refuerzo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No consta Elo estimado, ni resultados en suites como Stockfish-test, ni comparaciones con motores clasicos o con modelos tipo AlphaZero.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamano del repositorio (38,6 GB) sugiere que los artefactos completos requieren espacio en disco considerable, pero no permite estimar la VRAM de inferencia sin conocer la arquitectura y el numero de parametros.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (130,6 GB) sugiere que la carga completa de los pesos en precision de almacenamiento requiere del orden de esa cifra de memoria, pero se desconoce el formato y si existen versiones cuantizadas.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; al ser un modelo de RL en JAX, no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Compatibilidad con GPU de consumo: no disponible; con 130,6 GB de repositorio, no es probable que los pesos completos quepan en una GPU de consumo sin cuantizacion o sin carga selectiva.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. Dado el uso de JAX, un despliegue tipico pasaria por cargar los pesos en JAX o convertirlos a otro framework, sin que exista guia publicada.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para identificar modelos comparables con datos verificables (parametros, contexto, rendimiento, licencia) en la informacion proporcionada. La comparativa se marca como no disponible.
+| Modelo | Categoria | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| DavidHidary/microcosm | Ajedrez con RL (GRPO, JAX) | no disponible | no disponible | no disponible | no disponible | Gated en Hugging Face |
+| AlphaZero (referencia academica) | Ajedrez con RL y busqueda | no disponible en esta ficha | no aplica | no disponible | no disponible | Publicaciones, sin pesos oficiales |
+| Leela Chess Zero | Ajedrez con RL y MCTS | no disponible en esta ficha | no aplica | no disponible | no disponible | Pesos publicos en su proyecto |
+| Modelos de lenguaje con GRPO (por ejemplo, familia DeepSeek-R1) | Razonamiento con RL | no disponible en esta ficha | no disponible | no disponible | no disponible | Publicos en Hugging Face |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DavidHidary/microcosm | no disponible | no disponible | no disponible | no disponible | gated |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+La comparativa es estructural: no existen datos de rendimiento de microcosm que permitan una comparacion cuantitativa con AlphaZero, Leela Chess Zero ni con modelos de razonamiento entrenados con GRPO.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al ser un modelo de ajedrez entrenado con RL, podria heredar sesgos de la funcion de recompensa y del entorno de simulacion, pero no se documentan.
-- Riesgo de alucinacion: no aplica directamente a un modelo de RL orientado a ajedrez, pero no se puede evaluar sin documentacion sobre su salida.
-- Limitaciones de contexto o idioma: no disponible; no se declaran idiomas ni longitud de contexto.
-- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no puede asumirse ningun permiso de uso comercial; ademas, el acceso es restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- Caveats para produccion: el repositorio tiene cero descargas y una unica interaccion (1 like), sin documentacion publica en la informacion disponible; debe tratarse como proyecto experimental. El pipeline declarado es `reinforcement-learning`, no de generacion de texto, por lo que no debe asumirse como un LLM conversacional. El tamano de 38,6 GB implica requisitos de almacenamiento y posiblemente de computo elevados para entrenamiento o inferencia.
+- No se ha publicado la arquitectura ni la interfaz de uso, por lo que la integracion en produccion requiere trabajo previo de inspeccion del repositorio.
+- No se especifica la licencia, lo que impide determinar si el uso comercial esta permitido.
+- El acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento fuera de distribucion en posiciones de ajedrez.
+- No se documentan idiomas ni capacidades de texto; no debe asumirse que el modelo responda a instrucciones en lenguaje natural.
+- No se documenta el formato de los pesos ni si existe compatibilidad con herramientas de inferencia estandar.
+- El numero de descargas es 0 y el de likes es 1 en el momento de la consulta, lo que indica un modelo sin validacion externa significativa.
+- El entrenamiento con RL sobre recompensas de ajedrez puede producir politicas que exploten debilidades del entorno de evaluacion; no hay datos publicados sobre pruebas contra motores de referencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DavidHidary/microcosm
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.

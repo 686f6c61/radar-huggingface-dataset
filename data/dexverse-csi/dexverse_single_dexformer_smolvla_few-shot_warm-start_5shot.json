@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Dexverse-CSI/DexVerse_single_DexFormer_smolvla_few-shot_warm-start_5shot",
+  "slug": "dexverse-csi-dexverse_single_dexformer_smolvla_few-shot_warm-start_5shot",
+  "author": "Dexverse-CSI",
+  "url": "https://huggingface.co/Dexverse-CSI/DexVerse_single_DexFormer_smolvla_few-shot_warm-start_5shot",
+  "created_at": "2026-12-31T03:36:26.000Z",
+  "updated_at": "2026-12-31T03:36:48.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "robotics",
+    "dexterous-manipulation",
+    "cross-embodiment",
+    "smolvla",
+    "few-shot",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 452717321,
+  "parameters_human": "452.7M",
+  "storage_bytes": 917410764,
+  "storage_human": "917 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "THE 15 BEST Caribbean Waterfalls (2026) - Tripadvisor",
+      "url": "https://www.tripadvisor.com/Attractions-g147237-Activities-c57-t95-Caribbean.html",
+      "snippet": "The temperature varies so the waterfall isn’t always super warm so don’t expect a hot-tub like soak, but it’s absolutely so worth it and …"
+    }
+  ]
+}

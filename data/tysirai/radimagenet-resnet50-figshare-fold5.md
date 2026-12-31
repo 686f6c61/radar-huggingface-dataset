@@ -2,113 +2,99 @@
 
 ## Resumen
 
-`tysirai/RadImageNet-ResNet50-Figshare-fold5` es un modelo de clasificación multiclase de imágenes médicas cerebrales publicado por TysirAI dentro de su formato de repositorios `rebuild`. Se construye sobre un encoder ResNet50 preentrenado con RadImageNet (Mei et al., 2022) que se mantiene congelado, y sobre el que se añade una cabeza logística lineal entrenada para distinguir tres tipos de tumor: meningioma, glioma y tumor pituitario. El proyecto indica que se trata de la «fold 5» de una validación cruzada de cinco particiones, entrenada sin los datos de esa fold y destinada a evaluarse únicamente sobre ella.
+`tysirai/RadImageNet-ResNet50-Figshare-fold5` es un clasificador de imagenes medicas de tipo multiclase desarrollado por TysirAI, consistente en una sonda lineal (regresion logistica) entrenada sobre las caracteristicas congeladas de un encoder ResNet50 preentrenado en RadImageNet. Clasifica imagenes de resonancia magnetica cerebral en tres clases de tumor: meningioma, glioma y tumor pituitario. Forma parte de una validacion cruzada de cinco particiones: este checkpoint corresponde al fold 5 y se entreno excluyendo precisamente esa particion (fold1, fold2, fold3 y fold4), por lo que es el unico de la serie evaluable sobre el fold 5.
 
-La relevancia de este modelo está en su rol metodológico más que en su rendimiento: es un ejemplo reproducible de transfer learning desde un corpus radiológico grande (RadImageNet) hacia una tarea clínica concreta de clasificación de tumores cerebrales sobre imágenes de Figshare. La cabeza es una regresión logística de scikit-learn con estandarización integrada y `C = 1`, ajustada sobre 2421 filas de las folds 1 a 4 con el encoder totalmente congelado, por lo que el modelo es ligero en parámetros entrenables aunque hereda el coste de inferencia de ResNet50.
+El modelo no redistribuye los pesos del encoder: en la primera carga descarga `tysirai/RadImageNet-ResNet50@v1` desde Hugging Face con un commit fijado, verifica su SHA-256 y reconstruye `model.safetensors`, mientras que `head.safetensors` contiene la cabeza lineal. El repositorio ocupa 0.0 GB porque solo almacena la cabeza.
 
-El repositorio no contiene los pesos del encoder: en la primera carga se descargan desde `tysirai/RadImageNet-ResNet50` a un commit fijado, se verifica su SHA-256 y se materializa `model.safetensors`; la cabeza se guarda en `head.safetensors`. La librería declarada es `tysirai` y requiere la versión v0.1.7 o posterior. Está marcado explícitamente como uso de investigación y no para diagnóstico.
+Su relevancia es metodologica: ejemplifica un flujo de transfer learning reproducible (encoder congelado + sonda lineal) con metricas reportadas en el fold no visto, lo que permite auditar el rendimiento real de una adaptacion ligera de un modelo medico de dominio especifico sin reentrenar la red completa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN ResNet50 (encoder congelado) con cabeza de regresión logística lineal |
-| Parametros totales | No disponible (ResNet50 estándar, ~25,6 M en el encoder; la cifra exacta no se declara en la ficha) |
+| Arquitectura | CNN ResNet50 (encoder congelado) + cabeza lineal de regresion logistica scikit-learn |
+| Parametros totales | No disponible (el encoder ResNet50 ronda los 25,6 M; no consta en la informacion proporcionada) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión) |
+| Longitud de contexto | No disponible (modelo de vision, no de texto) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No aplica (entrada de imagen); no disponible |
-| Licencia | MIT (código y pesos); datos de entrenamiento: RadImageNet (disponible bajo solicitud, términos no indicados) y CC-BY-4.0 (Figshare) |
-| Formato de pesos | safetensors (`model.safetensors` descargado en la primera carga y `head.safetensors` en el repositorio) |
-
-Otros datos de la ficha:
-
-| Campo | Valor |
-|---|---|
-| Tarea | medical/classification/multiclass |
-| Etiquetas de salida | meningioma, glioma, tumor pituitario |
-| Entrada | `images` (imagen) |
-| Salidas | `cls:logits` `Tensor(B, C)`, `cls:probs` (opcional), `cls:label` `Tensor(B) int64` (opcional) |
-| Librería | tysirai (>= 0.1.7) |
-| Dataset de entrenamiento | `tysirai/Figshare-Brain-Tumor-Cls@v1` (2421 filas de las folds 1-4) |
-| Pretrain | RadImageNet |
-| Versión | v1 |
+| Idiomas soportados | No disponible (tarea de clasificacion de imagenes) |
+| Licencia | MIT (codigo y pesos); datos: RadImageNet bajo solicitud, Figshare CC-BY-4.0 |
+| Formato de pesos | `model.safetensors` (encoder, descargado en la primera carga) y `head.safetensors` (cabeza lineal) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una CNN ResNet50 estándar empleada como extractor de características. El encoder procede de RadImageNet (`RadImageNet_pytorch/ResNet50.pt`, liberado en el repositorio GitHub de BMEII-AI) y se mantiene congelado durante todo el proceso de ajuste. Sobre las características que produce el encoder se aplica una cabeza de clasificación de tres clases implementada como regresión logística lineal de scikit-learn, con la estandarización de las características plegada dentro de la propia cabeza y regularización `C = 1`. La selección de `C` se hizo maximizando la precisión balanceada sobre 256 filas correspondientes al 10 % de los pacientes de las folds 1 a 4 (semilla 0), y a continuación la cabeza se reentrenó sobre las 2421 filas completas de esas cuatro folds. No se emplea entrenamiento de extremo a extremo ni modificación de los pesos del encoder.
+La arquitectura es una ResNet50 tomada del paquete PyTorch de RadImageNet, usada como extractor de caracteristicas congeladas (`enc:features`). Sobre esas caracteristicas se ajusta una regresion logistica multiclase implementada con scikit-learn sobre caracteristicas estandarizadas, con la estandarizacion integrada en la cabeza. El hiperparametro de regularizacion explora C en {1e-05, 0,0001, 0,001, 0,01, 0,1, 1, 10} y se selecciona C = 1 obteniendo un balanced accuracy de 0,9022 sobre 256 filas (10 % de las filas de entrenamiento, agrupadas por paciente). La semilla es 0.
 
-La validación es de tipo k-fold (5 particiones) con el protocolo `brain/figshare-fold5@v1`. Este repositorio corresponde exclusivamente a la fold 5, por lo que se entrenó con las folds 1 a 4 y debe evaluarse solo sobre la fold 5; el modelo `tysirai/RadImageNet-ResNet50-Figshare` es la variante de la fold 1. El proceso incluye descarga remota del encoder desde un commit fijado en la primera carga, con comprobación de integridad SHA-256. La ficha declara un conjunto de fidelidad (`fidelity`) con tolerancias concretas para verificar la reproducibilidad numérica de las salidas.
+El entrenamiento se realizo con la receta `probe/1` del archivo `src/tysirai/packs/brain/recipes/radimagenet-resnet50-figshare-v1.yaml`, sobre el dataset `tysirai/Figshare-Brain-Tumor-Cls@v1` en sus particiones fold1, fold2, fold3 y fold4, con un total de 2.421 filas. El ajuste se ejecuto en una GPU NVIDIA L4 con CUDA 13.0, PyTorch 2.14.1+cu130 y Python 3.12.16. El encoder procede de un preentrenamiento en RadImageNet (Mei et al., Radiology: Artificial Intelligence 2022). No se emplearon tecnicas de RLHF, DPO ni ajuste del encoder.
 
 ## Capacidades
 
-- Clasificación de imágenes cerebrales en tres categorías: meningioma, glioma y tumor pituitario.
-- Salida de logits, probabilidades (`cls:probs`) y etiqueta predicha (`cls:label`) por lote de imágenes.
-- Extracción de características visuales mediante ResNet50 preentrenado en un corpus radiológico amplio (RadImageNet).
-- Procesamiento por lotes (`Tensor(B, C)`), con lo que admite inferencia sobre conjuntos de imágenes.
-- Integración con el runtime específico de TysirAI (`tysirai.load("hf://tysirai/RadImageNet-ResNet50-Figshare-fold5@v1")`).
-- No soporta generación de texto, razonamiento, tool calling, agentes ni capacidades multimodales más allá de la clasificación de imagen.
-- Verificación de fidelidad numérica declarada para las tres salidas.
+- Clasificacion de imagenes medicas multiclase en tres categorias de tumor cerebral: meningioma, glioma y tumor pituitario.
+- Extraccion de caracteristicas de imagen por el encoder ResNet50 subyacente (`enc:features`).
+- Devuelve logits (`cls:logits`, tensor `(B, C)`), probabilidades (`cls:probs`, opcional) y etiqueta predicha (`cls:label`, int64, opcional).
+- Procesamiento por lotes (`B`) de imagenes RGB.
+- Integracion en el ecosistema TysirAI mediante `tysirai.load("hf://...@v1")`; requiere TysirAI v0.1.7 o superior.
+- Fidelidad numerica documentada frente a la referencia: `cls:probs` con atol 0,0001, `cls:logits` con atol 0,001 y `cls:label` exacto.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un clasificador puro.
 
 ## Casos de uso
 
-- Investigación en clasificación de tumores cerebrales: el modelo actúa como baseline reproducible para comparar estrategias de transfer learning desde RadImageNet; resulta adecuado porque expone de forma separada el encoder congelado y la cabeza lineal, con tolerancias de fidelidad documentadas.
-- Validación de pipelines de IA médica en entornos académicos: sirve para comprobar que el pipeline de descarga del encoder, la verificación SHA-256 y la ejecución del runtime `tysirai` funcionan correctamente antes de lanzar experimentos más costosos.
-- Análisis retrospectivo de cohortes Figshare: la salida por lotes `cls:probs` permite obtener distribuciones de probabilidad para las tres clases sobre conjuntos de imágenes y estudiar casos ambiguos.
-- Selección y comparación de arquitecturas backbone: al fijar la cabeza como regresión logística y congelar el encoder, permite aislar el efecto del pretraining RadImageNet frente a otras fuentes de pretraining en la misma tarea.
-- Docencia y formación en transfer learning: su combinación de encoder congelado y cabeza lineal es un ejemplo directo de protocolo probe/1 con una partición de validación claramente definida.
-- Reproducibilidad de resultados en salud: los umbrales de fidelidad numérica (`atol`/`rtol` sobre `cls:probs`, `cls:logits` y `cls:label`) permiten alinear en CI que una réplica del experimento produce valores prácticamente idénticos.
-- Exploración de sesgos y robustez por fold: al ser un modelo entrenado específicamente para la fold 5, facilita el análisis de la variabilidad entre particiones al combinarlo con las otras folds del mismo protocolo.
+- Investigacion academica en clasificacion de tumores cerebrales: permite reutilizar el preentrenamiento de RadImageNet y reproducir una linea base de sonda lineal con resultados por particion, util para comparar con modelos entrenados de extremo a extremo.
+- Validacion de metodologias de transfer learning: al existir cinco checkpoint (uno por fold), se puede auditar el sesgo de particion y comprobar que la metrica del fold 5 se obtuvo sin ver esa particion.
+- Prototipado rapido de sistemas de triage en entornos de investigacion: la cabeza lineal y el encoder pueden ejecutarse sobre un L4 o GPUs de gama similar, con coste de despliegue bajo comparado con entrenar una CNN medica completa.
+- Filtrado preliminar de conjuntos de datos: clasificar automaticamente imagenes de RadImageNet o de estudios propios para detectar etiquetas incoherentes antes de un estudio a mayor escala.
+- Ensenanza y demostracion de pipelines de vision medica: el ejemplo incluido (imagen `brain/meningioma.jpg` del repositorio de ejemplos) sirve como caso de referencia reproducible en notebooks, con aviso explicito de que la salida no es diagnostico.
+- Benchmark interno de encoders: sirve como vara de medir frente a otros backbones (ViT, ConvNeXt, DenseNet) evaluados con la misma receta y protocolo de fold 5.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor para la fold 5 sobre el protocolo `brain/figshare-fold5@v1`:
+Resultados reportados por el autor sobre el fold 5 (protocolo `brain/figshare-fold5@v1`):
 
 | Metrica | Valor |
 |---|---|
-| Precision balanceada | 0,828 (IC 95 %: 0,800 a 0,857, remuestreando cortes) |
-| Precision (accuracy) | 0,844 |
+| Balanced accuracy | 0,828 (intervalo del 95 %: 0,800 a 0,857) |
+| Accuracy | 0,844 |
 | Macro F1 | 0,824 |
 
-Notas del autor sobre la métrica: el intervalo se obtiene remuestreando cortes individuales; si se remuestrean pacientes completos el intervalo es más ancho. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+El intervalo se obtiene remuestreando cortes individuales; el propio autor advierte de que un remuestreo por pacientes completos daria un intervalo mas ancho. No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo hereda el coste de inferencia de ResNet50 (~25,6 M de parámetros en el encoder) más un clasificador lineal trivial, por lo que cabe holgadamente en memoria de cualquier GPU moderna.
-- Se ejecuta en GPUs de consumo (por ejemplo, cualquier NVIDIA RTX reciente o incluso CPU), dado que la carga de memoria del modelo es del orden de una fracción de gigabyte en float32; los valores exactos de VRAM por cuantización no están disponibles en la información proporcionada.
-- No hay datos publicados de latencia ni de throughput. Como referencia estructural, una ResNet50 estándar en FP32 suele alcanzar decenas de milisegundos por imagen en GPU consumer modernas, pero no se facilitan cifras propias.
-- Las opciones de despliegue a través de vLLM, llama.cpp, Ollama o TGI no se aplican a este modelo, que es un clasificador de imagen dependiente del runtime `tysirai`; la inferencia se realiza mediante `tysirai.load` y la llamada `model(images=...)`.
-- La primera carga requiere acceso de red para descargar el encoder desde `huggingface.co/tysirai/RadImageNet-ResNet50`; a partir de ahí se puede operar en local si se cachean los pesos descargados.
-- Aunque el modelo cabe en hardware modesto, la advertencia de uso del autor limita su uso a investigación y no a diagnóstico clínico en producción.
+- Inferencia dominada por el encoder ResNet50, que ronda los 25,6 M de parametros; con pesos en float32 ocuparia del orden de 100 MB, aunque el tamano exacto no consta en la informacion proporcionada.
+- GPU recomendada: NVIDIA L4, que es la utilizada durante el ajuste de la cabeza; tambien es viable en GPUs de consumo como RTX 3090 o RTX 4090, y cabe sin problemas en GPUs con 8 GB o mas.
+- Tareas de ajuste del probe: al estar la cabeza en scikit-learn sobre caracteristicas extraidas, el cuello de botella es la extraccion de caracteristicas, no el entrenamiento.
+- Opciones de despliegue: el modelo se carga con la libreria `tysirai` (v0.1.7 o superior); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo generativo.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- La primera carga requiere acceso a red para descargar el encoder desde Hugging Face y verificar su SHA-256.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tysirai/RadImageNet-ResNet50-Figshare-fold5 | Encoder ResNet50 (~25,6 M) + cabeza lineal (no declarado) | No aplica | Precisión balanceada 0,828 en fold 5 | MIT (código y pesos); datos RadImageNet bajo solicitud | Hugging Face (repo de 0,0 GB; encoder descargado de otro repo) |
-| tysirai/RadImageNet-ResNet50-Figshare (fold 1) | Encoder ResNet50 + cabeza lineal | No aplica | No disponible en la información proporcionada | MIT | Hugging Face |
-| Modelos genéricos ResNet50 preentrenados en ImageNet adaptados a clasificación de tumores cerebrales | ~25,6 M + cabeza | No aplica | No disponible | Variable | Disponible (torchvision y similares) |
-| RadImageNet-ResNet50 original (BMEII-AI) | ResNet50 (~25,6 M) | No aplica | No disponible en la información proporcionada | Según el repositorio BMEII-AI | GitHub (release PyTorch) |
+| tysirai/RadImageNet-ResNet50-Figshare-fold5 | No disponible | No aplica | Balanced accuracy 0,828 en fold 5 | MIT (pesos y codigo) | Publico con descarga del encoder en la primera carga |
+| tysirai/RadImageNet-ResNet50-Figshare | No disponible | No aplica | No disponible (corresponde al fold 1) | MIT | Publico |
+| tysirai/RadImageNet-ResNet50 | No disponible | No aplica | No disponible (encoder base, sin cabeza) | No disponible | Publico |
 
-La comparativa más estricta es con las otras folds del mismo protocolo y con el encoder original, ya que comparten arquitectura y pretraining.
+No se conocen en la informacion proporcionada otros modelos comparables en la misma categoria de clasificacion de tumores cerebrales sobre RadImageNet/Figshare.
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que el modelo es solo para investigación y no para diagnóstico clínico.
-- Este modelo corresponde exclusivamente a la fold 5: fue entrenado con las folds 1 a 4, y puntuarlo sobre otra fold invalidaría la evaluación. Para las demás folds deben usarse los modelos correspondientes de la misma familia.
-- Los intervalos de confianza dependen de la unidad de remuestreo: el autor advierte de que el intervalo sobre cortes es más estrecho que el que se obtendría remuestreando pacientes completos.
-- El repositorio no contiene los pesos del encoder; la primera ejecución depende de la disponibilidad de `huggingface.co/tysirai/RadImageNet-ResNet50` en un commit fijado y de la verificación SHA-256, por lo que cambios o indisponibilidad en ese repositorio romperían la carga.
-- Requiere `tysirai` >= 0.1.7; el formato y la API de la librería no son estándar y limitan la portabilidad frente a `transformers` o `timm`.
-- Los datos de entrenamiento tienen términos no homogéneos: RadImageNet está disponible bajo solicitud con condiciones no especificadas en el repositorio, mientras que la parte de Figshare es CC-BY-4.0. Aunque el código y los pesos se liberan bajo MIT, la redistribución y el uso comercial sobre los datos originales requieren revisar las condiciones de RadImageNet.
-- La head es un modelo lineal sobre características congeladas; es probable que su capacidad de generalización a centros, escáneres o protocolos de adquisición distintos sea más frágil que la de un modelo ajustado de extremo a extremo o con mayor capacidad.
-- No hay información sobre sesgos por subpoblación (edad, sexo, tipo de escáner) ni evaluación externa; dado el tamaño moderado de la cohorte (2421 filas en cuatro folds) conviene validar antes de cualquier uso aplicado.
-- Los datos de cuantización y de latencia no están disponibles, por lo que no se puede planificar un despliegue en producción con cifras fiables.
+- Uso exclusivamente de investigacion; la propia model card advierte de que no es para diagnostico, y el ejemplo de software aclara que la salida no constituye un diagnostico.
+- Este checkpoint se entreno con fold1 a fold4: puntuarlo sobre cualquier fold distinto del 5 produce fuga de datos y metricas infladas.
+- El intervalo de confianza del balanced accuracy (0,800-0,857) se calcula remuestreando cortes; la variabilidad por paciente es mayor.
+- El encoder esta congelado: la capacidad de adaptacion a dominios distintos del de RadImageNet y Figshare es limitada.
+- El encoder no se distribuye en el repositorio: la carga depende de la disponibilidad de `tysirai/RadImageNet-ResNet50` en Hugging Face en el commit fijado y de la verificacion SHA-256.
+- Los terminos de uso de RadImageNet no estan especificados en el repositorio (datos disponibles bajo solicitud); el dataset de Figshare es CC-BY-4.0.
+- El autor indica que el ajuste no registro un commit que contenga su codigo y que el encoder se leyo de una copia local, por lo que la reproduccion exacta del artefacto tiene una salvedad documentada.
+- No se reportan sesgos por subgrupo de pacientes (edad, sexo, equipo) ni evaluacion de calibracion; riesgo de alucinacion no aplicable por ser un clasificador, pero si de falsos positivos y negativos con implicaciones si se usa fuera de investigacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tysirai/RadImageNet-ResNet50-Figshare-fold5
-- Encoder referenciado: https://huggingface.co/tysirai/RadImageNet-ResNet50
-- Variante de la fold 1: https://huggingface.co/tysirai/RadImageNet-ResNet50-Figshare
-- Dataset de entrenamiento: https://huggingface.co/tysirai/Figshare-Brain-Tumor-Cls (referencia `tysirai/Figshare-Brain-Tumor-Cls@v1`)
-- Paper RadImageNet: Mei et al., Radiology: Artificial Intelligence 4(5): e210315, 2022 — https://doi.org/10.1148/ryai.210315
-- Código original y pesos ResNet50: https://github.com/BMEII-AI/RadImageNet
+- Hugging Face: https://huggingface.co/tysirai/RadImageNet-ResNet50-Figshare-fold5
+- Encoder base: https://huggingface.co/tysirai/RadImageNet-ResNet50
+- Otro fold de la serie: https://huggingface.co/tysirai/RadImageNet-ResNet50-Figshare
+- Dataset de entrenamiento: https://huggingface.co/datasets/tysirai/Figshare-Brain-Tumor-Cls
+- Repositorio de la libreria y receta: https://github.com/tysirai/tysirai/blob/20add00e96d2bb6aa59a0245eaa68650f29c4f85/src/tysirai/packs/brain/recipes/radimagenet-resnet50-figshare-v1.yaml
+- Ejemplos de uso: https://github.com/tysirai/examples/blob/samples-v1/samples/README.md
+- Paper RadImageNet: https://doi.org/10.1148/ryai.210315
+- Codigo y pesos originales de RadImageNet: https://github.com/BMEII-AI/RadImageNet

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Cosmin127/piper-en_GB-jarvis-medium",
+  "slug": "cosmin127-piper-en_gb-jarvis-medium",
+  "author": "Cosmin127",
+  "url": "https://huggingface.co/Cosmin127/piper-en_GB-jarvis-medium",
+  "created_at": "2026-12-30T20:10:35.000Z",
+  "updated_at": "2026-12-30T20:11:06.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "speaches",
+    "piper",
+    "jarvis",
+    "iron-man",
+    "home-assistant",
+    "voice-assistant",
+    "text-to-speech",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 63511038,
+  "storage_human": "64 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

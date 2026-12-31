@@ -1,88 +1,75 @@
 # BH-Language-AI/bs-sft-1.2b-v5-GGUF
 
 ## Resumen
+`bs-sft-1.2b-v5-GGUF` es la version cuantizada en formato GGUF del modelo `bs-sft-1.2b-v5`, un modelo de generacion de texto de 1,2 mil millones de parametros desarrollado por BH-Language-AI y especializado en bosnio (`bs`). Se trata de un modelo entrenado desde cero y posteriormente refinado mediante un SFT de "repair" (correccion) que, segun la model card, mejora tareas como la clasificacion de intenciones.
 
-bs-sft-1.2b-v5-GGUF es la distribucion en formato GGUF del modelo de lenguaje bosnio bs-sft-1.2b-v5, desarrollado por BH-Language-AI. Se trata de un modelo de 1.233.992.448 parametros (aproximadamente 1,2 mil millones) entrenado desde cero especificamente para el idioma bosnio, no un fine-tuning de un modelo multilingue existente. Esta version GGUF esta pensada para su uso con llama.cpp y Ollama, lo que permite ejecutarlo en hardware de consumo.
+La relevancia de esta ficha reside en que el artefacto publicado es la conversion a GGUF (Q4_K_M y Q8_0) del modelo base, pensada para su uso directo en llama.cpp y Ollama sobre hardware de consumo con tan solo 2-6 GB de RAM. El autor declara haber verificado la conversion (disposicion interleave de q/k, permutacion de v/o/mlp, y tokenizador alineado con `bs-65k`) ademas de comprobar generacion y clasificacion de ejemplo.
 
-El modelo resuelve la escasez de modelos de lenguaje nativos para bosnio, un idioma con recursos limitados en el ecosistema de IA. Incluye una fase de "repair SFT" (supervised fine-tuning de correccion) que, segun la model card, mejora tareas como clasificacion de intenciones, verificable en el ejemplo de clasificar una pregunta sobre coste de envio como "upit" (consulta).
-
-La relevancia actual radica en su tamano reducido (745 MB en cuantizacion Q4_K_M) y su licencia Apache 2.0, que permite uso comercial sin restricciones. El modelo base fue evaluado en BosnianBench con un 62,06 % global y un 39,53 % en MC v3.1, aunque estas cifras se midieron con transformers, no con llama.cpp, y la propia model card advierte de una diferencia de aproximadamente un 10 % en predicciones entre ambos runtimes.
+El modelo tiene una licencia Apache 2.0, un peso completo de 1.233.992.448 parametros segun los metadatos del Hub y un repositorio de 2,1 GB. No se dispone de datos sobre arquitectura interna, longitud de contexto, datos de entrenamiento ni resultados de benchmarks detallados, por lo que estos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles) |
-| Parametros totales | 1.233.992.448 (aprox. 1,2B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (el autor menciona pipeline de conversion llama.cpp compatible con disposicion interleave q/k y v/o/mlp) |
+| Parametros totales | 1.233.992.448 (~1,2B) |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q8_0 |
-| Idiomas soportados | bosnio (bs) |
+| Tipos de cuantizacion | GGUF Q4_K_M (745 MB), GGUF Q8_0 (1,3 GB) |
+| Idiomas soportados | bosnio (`bs`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+No se dispone de informacion publicada sobre el tipo exacto de arquitectura (por ejemplo, si es un transformer decoder-only denso ni su configuracion de numero de capas, cabezas o dimension de embedding). Lo unico indicado en la model card es que el modelo esta entrenado "desde cero" y refinado con un SFT de reparacion ("od nule + repair SFT"), y que el tokenizador produce identificadores identicos a los de `bs-65k` segun la verificacion con llama-tokenize.
 
-La informacion disponible indica que el modelo fue entrenado "desde cero" (od nule) para bosnio, seguido de una fase de repair SFT. No se especifican en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La arquitectura es de tipo transformer, aunque no se detallan variantes como attention lineal o decodificacion especulativa.
-
-La model card incluye verificaciones tecnicas del proceso de conversion a GGUF: se comprueba que las matrices q/k estan correctamente en el orden interleave de llama.cpp y que v/o/mlp no estan permutadas, siguiendo el mismo pipeline que la version v4. Tambien se verifica que el tokenizer produce los mismos IDs que bs-65k mediante llama-tokenize. El modelo base se distribuye en safetensors y esta cuantizado a GGUF en dos variantes.
+Tampoco se especifican el numero total de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. No hay informacion sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
-
-- Generacion de texto en bosnio: completa frases y responde preguntas, como demuestra el ejemplo "Glavni grad Bosne i Hercegovine je" -> "Sarajevo, koje je ujedno i najveci grad u drzavi."
-- Clasificacion de intenciones: el ejemplo de la model card clasifica "Mozes li mi reci cijenu dostave?" como "upit" (consulta), una capacidad reforzada por el repair SFT de la version v5.
-- Razonamiento basico y respuesta a preguntas: orientado a tareas de comprension en bosnio.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al bosnio segun el campo language de la model card.
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Generacion de texto en bosnio, verificada con el prompt de ejemplo "Glavni grad Bosne i Hercegovine je", que produce "Sarajevo, koje je ujedno i najveći grad u državi."
+- Clasificacion de intenciones, verificada con el ejemplo "Možeš li mi reci cijenu dostave?" clasificado como "upit".
+- Compatibilidad con llama.cpp y Ollama (tags `gguf`, `llama.cpp`, `ollama`).
+- Tarea de pipeline: text-generation (`text-generation`), con compatibilidad declarada de endpoints (`endpoints_compatible`).
+- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio, thinking mode ni capacidades multilingues mas alla del bosnio.
 
 ## Casos de uso
-
-- Atencion al cliente en bosnio: el modelo puede clasificar consultas entrantes (como preguntas sobre envio) y generar respuestas basicas, aprovechando su capacidad de clasificacion de intenciones verificada en la model card.
-- Clasificacion de tickets y correos: integrado en un pipeline que etiquete mensajes por categoria (consulta, queja, pedido) usando el modelo como clasificador ligero en local.
-- Generacion de texto asistida en aplicaciones de escritorio: con 745 MB en Q4_K_M, cabe en un portatil con 2-4 GB de RAM y puede ofrecer autocompletado o redaccion basica sin conexion.
-- Prototipado de NLP para bosnio: investigadores que necesiten un modelo base pequeno para experimentos de fine-tuning o evaluacion en un idioma de bajos recursos, con licencia Apache 2.0.
-- Educacion y divulgacion: demostraciones de IA en bosnio en entornos con hardware limitado, usando Ollama con un solo comando.
-- Procesamiento por lotes en CPU: tareas de generacion o clasificacion de volumen moderado en servidores sin GPU, gracias a la eficiencia de llama.cpp con cuantizacion Q4_K_M.
-- Desarrollo de asistentes conversacionales locales: integracion en aplicaciones de chat sin dependencia de la nube, adecuada para escenarios de privacidad.
+- Generacion de texto en bosnio en local: el modelo puede ejecutarse en un portatil con 2-4 GB de RAM mediante la cuantizacion Q4_K_M, util para completar frases, redactar borradores o generar texto corto en entornos sin GPU.
+- Clasificacion de intenciones en soporte: la tarea de clasificacion verificada (consulta sobre precio de envio -> "upit") permite rutear mensajes de usuarios en una capa inicial de atencion al cliente.
+- Prototipado educativo de modelos en lengua bosnia: al ser un modelo pequeno (1,2B) entrenado desde cero con licencia Apache 2.0, sirve para experimentar con ajuste fino y evaluacion en bosnio sin coste de infraestructura.
+- Pruebas de integracion con Ollama: mediante `ollama run hf.co/BH-Language-AI/bs-sft-1.2b-v5-GGUF` se puede desplegar un servidor local para validar pipelines de inferencia antes de escalar a modelos mayores.
+- Comparativa de cuantizaciones: permite enfrentar Q4_K_M (745 MB) frente a Q8_0 (1,3 GB) para medir el equilibrio entre precision y consumo de memoria, algo documentado parcialmente en la model card (diferencias de ~10 % en predicciones respecto a `transformers`).
+- Evaluacion de modelos aplicados a bosnio en dispositivos modestos: para investigadores que necesitan un baseline bosnio en CPU sin GPU dedicada, con un peso total de 2,1 GB en el repositorio.
 
 ## Benchmarks y rendimiento
+La model card indica que los resultados de BosnianBench para v5 se midieron a traves de `transformers`, no a traves de llama.cpp, y cita un overall de 62,06 y MC v3.1 de 39,53 %. No se proporcionan tablas comparativas con modelos similares ni resultados de MMLU, HumanEval o GSM8K.
 
-Los unicos datos publicados en la informacion disponible son los de BosnianBench para el modelo base v5, medidos con transformers (no con llama.cpp):
-
-| Benchmark | Resultado |
-|---|---|
-| BosnianBench overall | 62,06 % |
-| BosnianBench MC v3.1 | 39,53 % |
-
-La model card advierte que existe una diferencia de aproximadamente un 10 % en predicciones entre GGUF y transformers debido a la numerica del runtime. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Evaluacion | Resultado | Entorno |
+|---|---|---|
+| BosnianBench overall | 62,06 | transformers |
+| BosnianBench MC v3.1 | 39,53 % | transformers |
+| Diferencia GGUF vs transformers | ~10 % de predicciones | runtime numerico |
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: Q4_K_M requiere 2-4 GB de RAM; Q8_0 requiere 3-6 GB de RAM, segun la model card.
-- GPU recomendadas: no se especifican; el modelo esta orientado a ejecucion en CPU mediante llama.cpp.
-- Cabe en GPU de consumo: si, en cualquier GPU con al menos 2-4 GB de VRAM para Q4_K_M, aunque no se detallan modelos concretos.
-- Opciones de despliegue: llama.cpp (llama-cli), Ollama (ollama run hf.co/BH-Language-AI/bs-sft-1.2b-v5-GGUF).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM para Q4_K_M: 745 MB de fichero, recomendado 2-4 GB de RAM segun la model card.
+- VRAM/RAM para Q8_0: 1,3 GB de fichero, recomendado 3-6 GB de RAM segun la model card.
+- GPU: no se especifican GPU recomendadas. Por tamano (1,2B), el modelo cabe en GPU de consumo (por ejemplo, una RTX 4090 o incluso tarjetas con 4-8 GB), pero no hay datos verificado de rendimiento en GPU publicados.
+- Despliegue: llama.cpp (`llama-cli -m bs-sft-1.2b-v5-Q4_K_M.gguf -p "..." -n 32`) y Ollama (`ollama run hf.co/BH-Language-AI/bs-sft-1.2b-v5-GGUF`).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo base bs-sft-1.2b-v5 es un modelo nativo de bosnio de 1,2B parametros con licencia Apache 2.0; no se han encontrado en la informacion alternativas de la misma categoria para comparar parametros, contexto, rendimiento o disponibilidad.
+No disponible. En la informacion proporcionada no se identifican modelos comparables de la misma lengua o tamano con datos suficientes para una comparativa.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan en la model card; al entrenarse desde cero con datos no especificados, pueden existir sesgos propios del corpus bosnio utilizado.
-- Riesgo de alucinacion: inherente a un modelo de 1,2B parametros; la generacion de hechos puede ser imprecisa, como en cualquier modelo de este tamano.
-- Limitaciones de contexto e idioma: el modelo solo soporta bosnio y no se especifica la longitud de contexto; no debe esperarse un rendimiento multilingue.
-- Diferencias GGUF vs transformers: la model card advierte de una discrepancia de aproximadamente un 10 % en predicciones entre ambos runtimes, por lo que los resultados de BosnianBench no son directamente transferibles a llama.cpp.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero no se detallan obligaciones adicionales de atribucion en la informacion disponible.
-- Caveat para produccion: el modelo tiene 0 descargas y 0 likes en Hugging Face, lo que sugiere ausencia de validacion por parte de la comunidad; la fecha de creacion (2026-12-10) es futura respecto a la informacion convencional, lo que debe tenerse en cuenta.
-- No se dispone de informacion sobre tool calling, agentes o modo thinking, por lo que no se recomienda asumir estas capacidades en produccion.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no se documenta de forma especifica; al ser un modelo de 1,2B entrenado desde cero, es esperable un riesgo alto en tareas de conocimiento abierto.
+- Limitaciones de idioma: soporta unicamente bosnio (`bs`) segun el metadato `language: [bs]`.
+- Longitud de contexto: no disponible, lo que impide planificar tareas de contexto largo.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con atribucion; no obstante, no se han documentado condiciones adicionales en la informacion disponible.
+- Caveats de produccion: la model card advierte de una diferencia de aproximadamente el 10 % en predicciones entre la ejecucion en GGUF (llama.cpp) y en `transformers` por diferencias de numerica de runtime; los benchmarks citados (BosnianBench 62,06 overall) no se midieron en GGUF.
+- Calificacion de tarea limitada: las comprobaciones publicadas cubren generacion de ejemplo y clasificacion de ejemplo, no un conjunto exhaustivo de tareas.
 
 ## Enlaces
-
-- Modelo GGUF en Hugging Face: https://huggingface.co/BH-Language-AI/bs-sft-1.2b-v5-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/BH-Language-AI/bs-sft-1.2b-v5
-- Repositorio llama.cpp (mencionado en la model card): no disponible como enlace directo en la informacion
-- Ollama (mencionado en la model card): no disponible como enlace directo en la informacion
+- Hugging Face: https://huggingface.co/BH-Language-AI/bs-sft-1.2b-v5-GGUF
+- Modelo base: https://huggingface.co/BH-Language-AI/bs-sft-1.2b-v5
+- Repositorio llama.cpp (referido por el formato del artefacto): https://github.com/ggerganov/llama.cpp
+- Ollama (referido en la model card): https://ollama.com/

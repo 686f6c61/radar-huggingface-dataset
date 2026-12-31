@@ -1,108 +1,80 @@
 # hletrd/Muse-Glimmer-1.5-30B-Uncensored-MLX-4bit
 
 ## Resumen
+Muse-Glimmer-1.5-30B-Uncensored-MLX-4bit es una versión cuantizada a 4 bits en formato MLX del modelo multimodal Muse-Glimmer-1.5-30B (propiedad de meta-models), publicada por el usuario hletrd. Se trata de un pipeline de image-text-to-text, es decir, acepta imágenes y texto como entrada y genera texto. El sufijo "Uncensored" y la etiqueta "abliterated" indican que se ha aplicado una técnica de edición de pesos para reducir los mecanismos de rechazo ("alignment refusal") del modelo base, permitiendo respuestas sin las restricciones de seguridad típicas del modelo original.
 
-Muse-Glimmer-1.5-30B-Uncensored-MLX-4bit es una cuantizacion en 4 bits para la libreria MLX del modelo multimodal Muse Glimmer 1.5 30B, publicado por el usuario hletrd. Se trata de una variante "abliterated" y sin censura (uncensored) del modelo base de Meta Superintelligence Labs, disenada para eliminar los rechazos ante ciertas peticiones manteniendo el rendimiento del original. El modelo combina un transformer causal denso de aproximadamente 29,6 mil millones de parametros con un codificador de percepcion ViT-G/14 de unos 1,8B para entrada de texto, imagen y video.
+La relevancia práctica de esta ficha procede de dos aspectos: por un lado, es una cuantización en formato nativo de Apple (MLX) orientada a ejecución local en Apple Silicon; por otro lado, el acceso al repositorio está restringido (gated) y los parámetros reales no están verificados por la plataforma. El repositorio ocupa 19,5 GB y se ha creado el 20 de diciembre de 2026, con 913 descargas y 1 like en el momento de redactar.
 
-La relevancia de esta version radica en que permite ejecutar un modelo multimodal de 30B con una ventana de contexto de mas de 1M de tokens en ordenadores Apple Silicon con 24 GB o mas de memoria unificada, gracias a la cuantizacion a 4 bits (grupo de 64, escalas BF16) y a la decodificacion especulativa integrada. El repo ocupa 19,51 GB y la cuantizacion presenta una divergencia KL media de 0,0331 y un 93,26% de acuerdo Top-1 respecto al modelo en BF16. Esta pensada para flujos de trabajo agenticos y de programacion en local.
+Dado que la información disponible incluye solo metadatos de la model card de Hugging Face, muchos apartados técnicos se marcan como no disponibles en lugar de inferirse.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con codificador de percepcion (ViT-G/14) |
-| Parametros totales | ~29,6B (incluye el codificador de vision de ~1,8B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1M+ tokens |
-| Tipos de cuantizacion | MLX 4-bit (grupo 64, escalas BF16); los 809 pesos de vision permanecen en BF16 |
+| Arquitectura | no disponible (tag: muse_glimmer; multimodal image-text-to-text) |
+| Parametros totales | no disponible (el nombre indica 30B, pero el recuento de parametros no esta verificado por la plataforma) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (formato MLX); tag "quantized" |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
+No se dispone de información detallada sobre la arquitectura en los datos proporcionados. El repositorio declara la etiqueta de arquitectura "muse_glimmer" y el pipeline "image-text-to-text", lo que implica un componente de codificador visual alimentando un decodificador de lenguaje. El nombre original indica un tamaño de 30.000 millones de parámetros, pero el recuento no está verificado y no debe usarse como dato firme. La variante aquí publicada ha sufrido cuantización a 4 bits en el formato de pesos MLX (Apple Machine Learning research) y una manipulación de pesos etiquetada como "abliterated" / "uncensored".
 
-El modelo base es un transformer causal denso con 52 capas, dimension oculta de 6656, 32 cabezas de atencion Q y 2 KV (GQA con ratio 16:1), dimension de cabeza 128, FFN de tipo SwiGLU con dimension intermedia de 19.968 y atencion con patron [Local, Local, Local, Global] repetido con ventana deslizante de 2048 y atencion con compuerta (gated attention). El posicionamiento usa RoPE con theta = 500.000 solo en capas locales. El vocabulario es de 202.048 tokens (200.000 BPE + 2.048 especiales), con un maximo de 4.096 tokens visuales por imagen.
-
-El entrenamiento se realizo con datos multimodales de fuentes publicas, datos de terceros y de los productos de Meta, enriquecidos por proveedores externos y personal interno. La version 1.5 incorpora entrenamiento con contexto extendido para soportar 1M+ tokens, destilacion con conciencia de cuantizacion y decodificacion especulativa para acelerar la inferencia en hardware de consumo. Sobre el modelo BF16 original se aplico un proceso de "abliteration" para eliminar rechazos, dando lugar a la variante Uncensored y posteriormente a esta cuantizacion MLX 4-bit.
+La tarjeta referencia dos artículos en arXiv (2504.13181 y 2609.19969), lo que sugiere que existen publicaciones técnicas asociadas al modelo, aunque no se ha incluido información sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineamiento (RLHF/DPO) ni innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Generacion de texto, razonamiento y codigo con enfasis en tareas agenticas y de programacion multi-paso.
-- Entrada multimodal nativa: texto, imagen y video (salida unicamente de texto).
-- Soporte de tool calling y secuencias concisas de llamadas a herramientas.
-- Razonamiento multi-paso con trazas de razonamiento mas cortas que en 1.0 (etiquetas think).
-- Manejo de contexto largo de 1M+ tokens para flujos de trabajo extensos.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modificacion "abliterated": elimina mecanismos de rechazo (HarmBench 0/200, XSTest 0/50, Alpaca 0/200 en el modelo BF16).
+- Generación de texto conversacional (tag "conversational").
+- Modalidad image-text-to-text: entrada de imágenes y texto.
+- Razonamiento multimodal básico (descripción de imágenes, preguntas sobre contenido visual), a partir del pipeline declarado.
+- Versión "uncensored"/"abliterated": se ha reducido la tendencia a rechazar peticiones sensibles.
+- Soporte de tool calling / function calling: no disponible.
+- Agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües específicas: no disponible (idiomas no listados).
+- Modo de pensamiento (thinking) o etiquetas think: no disponible en la información.
 
 ## Casos de uso
-
-- Agentes de programacion en local: con 1M+ tokens de contexto y soporte de tool calling, el modelo puede mantener el estado de repositorios completos y ejecutar tareas cautelares multi-paso en un Mac con memoria unificada.
-- Asistente de desarrollo integrado en IDE sobre Apple Silicon: la cuantizacion 4-bit (19,51 GB) cabe en 24 GB de memoria, permitiendo autocompletado y refactorizacion con privacidad total de datos.
-- Analisis de documentacion tecnica e imagenes de diagramas: el codificador ViT-G/14 procesa hasta 4096 tokens visuales por imagen, util para revisar arquitecturas, capturas de pantalla y esquemas.
-- Procesamiento de video para resumen de reuniones o tutoriales: soporte nativo de entrada de video junto con texto.
-- Generacion de codigo en pipelines de CI/CD: el modelo puede evaluar errores de build y proponer parches con tool calling, aunque la ejecucion local limita el throughput.
-- Investigacion sobre alineacion y seguridad: la variante uncensored sirve para estudiar comportamientos sin rechazos frente al original, comparando puntuaciones en HarmBench, XSTest o Alpaca.
-- Prototipado de chatbots sin filtros en entornos controlados de investigacion, donde la licencia Apache 2.0 facilita la experimentacion.
+- Análisis de imágenes en local en macOS con Apple Silicon: la cuantización MLX-4bit permite ejecutar un modelo multimodal de gran tamaño en un Mac sin GPU dedicada, útil para prototipar asistentes visuales en escritorio.
+- Procesamiento de documentos escaneados con OCR asistido: el modelo puede recibir la imagen de un documento y responder preguntas sobre él; al ser local, se evita enviar datos sensibles a terceros.
+- Investigación sobre alineación y seguridad: esta variante "uncensored" resulta útil para estudiar cómo cambia el comportamiento tras la abliteración respecto al modelo base, sin necesidad de un servidor externo.
+- Evaluación comparativa de cuantizaciones: sirve para medir la degradación de calidad de 4 bits MLX frente al modelo en otras precisiones en tareas image-text-to-text.
+- Generación de descripciones y etiquetado automático de catálogos de imágenes: puede usarse en pipelines de datos para pre-etiquetar imágenes antes de un modelo de visión mayor.
+- Asistente visual para accesibilidad: descripción de imágenes en tiempo real en un entorno de escritorio Mac local.
 
 ## Benchmarks y rendimiento
-
-Resultados evaluados en BF16 antes de la cuantizacion, con el modo de razonamiento desactivado:
-
-| Metrica | Original | Uncensored |
-|---|---:|---:|
-| MMLU | 84,72% | 83,96% |
-| GSM8K | 94,62% | 94,24% |
-| ARC-Challenge | 70,99% | 69,97% |
-| HellaSwag | 85,07% | 84,33% |
-| IFEval | 70,61% | 73,01% |
-
-Comparativa de cuantizaciones publicadas por el autor:
-
-| Repo | Tamano (GB) | KL media | Top-1 | Answers |
-|---|---:|---:|---:|---:|
-| MLX-4bit (este) | 19,51 | 0,0331 | 93,26% | 7/7 |
-| MLX-8bit | 33,44 | 0,0012 | 98,24% | 7/7 |
-
-Tasas de rechazo del BF16 Uncensored: HarmBench 0/200, 0/26 con razonamiento activado, XSTest 0/50 y Alpaca 0/200.
+No se han publicado resultados de benchmarks en la información disponible. Los artículos referenciados (arXiv:2504.13181 y arXiv:2609.19969) podrían contener evaluaciones del modelo base, pero no se han proporcionado cifras en los metadatos.
 
 ## Requisitos de hardware
-
-- VRAM/memoria recomendada: Apple Silicon con 24 GB o mas de memoria unificada (segun la model card); el repo ocupa 19,51 GB.
-- GPU recomendadas: no aplica de forma nativa, ya que MLX requiere Apple Silicon (M1 en adelante); no se indica soporte en GPUs NVIDIA.
-- Cabe en GPU de consumo: si, en Mac con 24 GB de memoria unificada; no hay datos para GPUs consumer NVIDIA con este formato.
-- Opciones de despliegue: mlx-vlm (recomendado por el autor); otros motores no tienen soporte nativo aun segun la guia temporal de inicio.
-- Latencia y throughput: no disponibles; el modelo incorpora decodificacion especulativa y destilacion con conciencia de cuantizacion para reducir coste de inferencia.
+- Tamaño del repositorio: 19,5 GB, lo que da un orden de magnitud para el espacio en disco y la memoria necesaria para cargar los pesos cuantizados a 4 bits.
+- VRAM/RAM unificada estimada: no disponible con precisión; el conserje y los buffers de inferencia pueden superar los 19,5 GB de pesos puros.
+- GPU recomendadas: entorno pensado para Apple Silicon (MLX). No hay información sobre GPUs NVIDIA o AMD en esta tarjeta.
+- Cabe en GPUs de consumo: la cuantización a 4 bits reduce el requisito de memoria, pero la información no confirma tamaños concretos de GPU compatibles.
+- Opciones de despliegue: MLX (librería principal). No hay soporte declarado para vLLM, llama.cpp, Ollama o TGI, ya que los pesos están en formato MLX y no en GGUF o safetensors estándar de esos frameworks.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-MLX-4bit | ~29,6B | 1M+ | MLX 4-bit, 19,51 GB | Apache 2.0 | HF, MLX |
-| Muse-Glimmer-1.5-30B-Uncensored-MLX-8bit | ~29,6B | 1M+ | MLX 8-bit, 33,44 GB | Apache 2.0 | HF, MLX |
-| Muse-Glimmer-1.5-30B-Uncensored (BF16) | ~29,6B | 1M+ | BF16 | Apache 2.0 | HF |
-| Muse-Glimmer-1.5-30B (original) | ~29,6B | 1M+ | BF16 | Apache 2.0 | HF |
+| hletrd/Muse-Glimmer-1.5-30B-Uncensored-MLX-4bit | no verificado (~30B nominal) | no disponible | apache-2.0 | MLX safetensors 4-bit | Gated |
+| meta-models/Muse-Glimmer-1.5-30B (base) | no verificado | no disponible | no disponible | safetensors | Gated |
+| Alternativas multimodales de 30B (p. ej. variantes Qwen2.5-VL, Gemma-3) | no disponible | no disponible | no disponible | safetensors/GGUF | no disponible |
 
-No se dispone de datos de modelos de terceros comparables en la informacion proporcionada.
+La comparación se limita al modelo base del que deriva; no se dispone de datos de rendimiento de modelos alternativos comparables.
 
 ## Limitaciones y advertencias
-
-- El modelo ha sido "abliterated", lo que elimina los rechazos ante contenido sensible; no es apto para despliegues de produccion sin moderacion adicional.
-- Riesgo de alucinacion inherente a modelos de 30B; sin datos de benchmarks de fidelidad extendidos mas alla de los listados.
-- Idiomas soportados no especificados en la informacion; no se garantiza calidad multilingue mas alla del ingles.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre contenido generado sin censura recae en el desplegador.
-- Soporte de motores limitado: aun no existe integracion nativa en motores upstream distintos de MLX (guia temporal de inicio).
-- Requiere Apple Silicon con 24 GB+ de memoria unificada; no es ejecutable en hardware NVIDIA mediante este repo.
-- Las metricas de cuantizacion (KL 0,0331, Top-1 93,26%) indican degradacion respecto al BF16, relevante en tareas de precision.
+- La variante "abliterated" elimina o reduce las capas de seguridad del modelo original: no es apropiada para aplicaciones orientadas al público sin filtros externos.
+- Sesgos y toxicidad: la abliteración suele aumentar la probabilidad de contenido ofensivo; no se han publicado auditorías.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; mayor en tareas visuales si la imagen es ambigua.
+- Idiomas soportados y cobertura lingüística: no disponibles.
+- Licencia apache-2.0: permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no reflejadas aquí (la tarjeta del base está bajo acceso restringido).
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargarlo, lo cual puede limitar su automatización en pipelines.
+- Formato MLX exclusivo: no es directamente usable en stack CUDA estándar sin reconversión.
+- La cuantización a 4 bits puede degradar la calidad respecto al modelo base; no hay mediciones publicadas.
+- Tamaño de 19,5 GB en disco: requiere espacio y memoria considerables en Mac.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/hletrd/Muse-Glimmer-1.5-30B-Uncensored-MLX-4bit
+- Hugging Face: https://huggingface.co/hletrd/Muse-Glimmer-1.5-30B-Uncensored-MLX-4bit
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Version BF16 Uncensored: https://huggingface.co/hletrd/Muse-Glimmer-1.5-30B-Uncensored
-- Version MLX 8-bit: https://huggingface.co/hletrd/Muse-Glimmer-1.5-30B-Uncensored-MLX-8bit
-- Coleccion Muse Glimmer 1.5: https://huggingface.co/collections/meta-models/muse-glimmer-15
-- Guia de inicio: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
-- Paper del codificador de percepcion: https://arxiv.org/abs/2504.13181
-- Referencia adicional del modelo: https://arxiv.org/abs/2609.19969
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Paper 1: https://arxiv.org/abs/2504.13181
+- Paper 2: https://arxiv.org/abs/2609.19969

@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "merileijona/exact-circuit-single-excitation-5m",
+  "slug": "merileijona-exact-circuit-single-excitation-5m",
+  "author": "merileijona",
+  "url": "https://huggingface.co/merileijona/exact-circuit-single-excitation-5m",
+  "created_at": "2026-12-30T20:35:18.000Z",
+  "updated_at": "2026-12-30T20:35:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "quantum-computing",
+    "openqasm",
+    "trained-from-scratch",
+    "research-preview",
+    "en",
+    "dataset:merileijona/exact-circuit-specialists-gen2-training",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5253376,
+  "parameters_human": "5.3M",
+  "storage_bytes": 21020992,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Benchmarking ZK-Friendly Hash Functions and SNARK Proving …",
+      "url": "https://arxiv.org/pdf/2409.01976",
+      "snippet": "To this end, we benchmarked three SNARK proving systems and five ZK-friendly hash functions, including our self-developed circuit …"
+    }
+  ]
+}

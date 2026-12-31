@@ -2,105 +2,105 @@
 
 ## Resumen
 
-Hy4-flash-AP-GGUF es una cuantización en formato GGUF del modelo multimodal Hy4-flash de Tencent HC, publicada por AgentionAI. Se trata de un modelo MoE (Mixture of Experts) de aproximadamente 218,9 mil millones de parámetros totales, de los cuales unos 12.000 millones están activos por token, con capacidad de procesar texto e imágenes (pipeline image-text-to-text). La cuantización ha sido reencodificada con un encoder propio de AgentionAI usando tipos de tensor estándar de llama.cpp, y se ofrece en dos variantes: AP-Q4_K_XL (162,5 GB) y AP-Q4_K_XL-fast (160,7 GB), esta última con una decodificación aproximadamente un 17 % más rápida.
+Hy4-flash-AP-GGUF es una cuantización en formato GGUF del modelo multimodal tencent/Hy4-flash, publicada por AgentionAI el 23 de diciembre de 2026. El modelo base es un transformer de tipo mezcla de expertos (MoE) de 218.938.353.741 parámetros totales (unos 220B), con aproximadamente 12B parámetros activos por token, y capacidad de entrada imagen-texto. Esta distribución lo convierte en un modelo de gran tamaño pero con coste computacional por token propio de un modelo mucho menor.
 
-El interés de esta publicación radica en que permite ejecutar un modelo MoE multimodal de gran tamaño (aproximadamente 220B parámetros) en hardware de 128 GB mediante llama.cpp, algo inviable sin cuantización. La variante AP-Q4_K_XL se sitúa más cerca del modelo BF16 original que una cuantización estándar de llama.cpp con los mismos tipos de tensor (divergencia KL media un 10 % inferior y misma top token en el 87,4 % de los casos frente al 86,6 % de la cuantización estándar). La model card indica que se ha probado hasta 65.536 tokens de contexto.
+La relevancia de esta publicación reside en que permite ejecutar un modelo MoE de 220B en una máquina de 128 GB de memoria: el repositorio incluye dos variantes de peso (AP-Q4_K_XL de 162,5 GB y una versión "fast" de 160,7 GB con decodificación un 17% más rápida) y un proyector de visión opcional (F16, 0,97 GB). El truco de despliegue es el modo lazy de llama.cpp (`--lazy-mode on`), que mantiene en disco la tabla Engram de 63 GB y la lee bajo demanda, dejando unos 90 GB en GPU.
 
-La licencia es Tencent Hy License, Version 1.0, que impone restricciones específicas para negocios de Model-as-a-Service cuando los ingresos superen los 50 millones de dólares en 12 meses o se superen los 100 millones de usuarios activos mensuales.
+Además del dado de cuantización, la model card documenta mediciones internas de fidelidad frente al modelo original BF16 (divergencia KL media y de percentil 99, coincidencia de token top) y una batería de 152 tareas de agente de programación, lo que facilita evaluar el impacto real de la cuantización antes de adoptarla en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), multimodal (image-text-to-text) |
-| Parametros totales | 218.938.353.741 (aprox. 218,9B) |
-| Parametros activos | Aprox. 12B por token |
-| Longitud de contexto | Hasta 65.536 tokens probados |
-| Tipos de cuantizacion | AP-Q4_K_XL (162,5 GB) y AP-Q4_K_XL-fast (160,7 GB), en tipos de tensor estándar de llama.cpp |
-| Idiomas soportados | No disponible |
-| Licencia | Tencent Hy License, Version 1.0 (licencia "other" en el Hub) |
-| Formato de pesos | GGUF (llama.cpp); proyector de visión mmproj-Hy4-flash-F16.gguf en F16 |
+| Arquitectura | Transformer MoE (mezcla de expertos), multimodal (texto e imagen) |
+| Parametros totales | 218.938.353.741 (≈220B) |
+| Parametros activos | ≈12B por token |
+| Longitud de contexto | no disponible (las mediciones de fidelidad se hicieron a contexto de 4k) |
+| Tipos de cuantizacion | GGUF AP-Q4_K_XL y AP-Q4_K_XL fast (4 bits, esquema AP propio) |
+| Idiomas soportados | no disponible |
+| Licencia | Tencent Hy License, Version 1.0 |
+| Formato de pesos | GGUF (llama.cpp); proyector de visión F16 en GGUF aparte |
+
+| Fichero | Tamano | Descripcion |
+|---|---|---|
+| `Hy4-flash-AP-Q4_K_XL.gguf` | 162,5 GB | Cuantización AP-Q4_K_XL, la más próxima al original |
+| `Hy4-flash-AP-Q4_K_XL-fast.gguf` | 160,7 GB | Variante rápida, decodificación ≈1,17× |
+| `mmproj-Hy4-flash-F16.gguf` | 0,97 GB | Proyector de visión opcional en F16 |
 
 ## Arquitectura y entrenamiento
 
-Hy4-flash es un modelo Transformer con arquitectura MoE de unos 218,9 mil millones de parámetros totales y aproximadamente 12.000 millones activos por token. La model card de la cuantización no detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de RLHF o DPO. Como elemento arquitectónico destacable, la model card menciona una tabla de 63 GB denominada "Engram table", que el servidor de llama.cpp puede mantener en disco mediante la opción `--lazy-mode on` y leer a demanda, lo que reduce la memoria mantenida en GPU a unos 90 GB. El modelo incluye además un drafter integrado (DFly2) para decodificación especulativa, pero no está soportado por los runtimes de llama.cpp, por lo que no se incluye en estos GGUF.
+El modelo base es un transformer de mezcla de expertos con 220B parámetros totales y unos 12B activos por token, lo que reduce de forma drástica el coste de inferencia respecto a un modelo denso de tamaño equivalente. La model card menciona una tabla Engram de 63 GB, leída del disco con el modo lazy de llama.cpp, y un borrador integrado de decodificación especulativa denominado DFly2. Este borrador no está incluido ni soportado en los runtimes de llama.cpp, por lo que no hay decodificación especulativa disponible con estos ficheros.
 
-El proceso de cuantización lo ha realizado AgentionAI con un encoder propio. La variante AP-Q4_K_XL-fast logra una decodificación aproximadamente un 17 % más rápida que AP-Q4_K_XL, a costa de una divergencia KL media un 13 % superior (quedando aproximadamente al nivel de una cuantización estándar de llama.cpp). El proyector de visión mmproj-Hy4-flash-F16.gguf es el encoder de visión de Tencent, convertido con el converter propio de llama.cpp y sin modificar.
+Los pesos no han sido reentrenados ni afinados por AgentionAI: la cuantización reencodea los pesos oficiales de tencent/Hy4-flash mediante un codificador propio sobre los tipos de tensor estándar de llama.cpp. El proyector de visión es el codificador de visión de Tencent, convertido con el convertidor de llama.cpp sin modificar. No se publican en la model card detalles sobre composición del dataset de entrenamiento, número de tokens, proceso de RLHF/DPO ni innovaciones de atención, por lo que esos datos quedan como no disponibles.
 
 ## Capacidades
 
-- Generación de texto multimodal (entrada de imagen y texto, salida de texto).
-- Descripción de imágenes y lectura de texto contenido en imágenes (la model card indica que el modelo describió correctamente una imagen de prueba y leyó el texto, tanto con AP-Q4_K_XL como con la variante fast).
-- Tool calling / function calling compatible mediante `--jinja` en llama_server (el chat template propio del modelo aplica la plantilla).
-- Salida de razonamiento separada en las respuestas (la model card indica que el razonamiento separado funciona a través de `--jinja`).
-- Capacidades conversacionales multi-turno (etiqueta "conversational").
-- Razonamiento de varios pasos orientado a tareas de agentes de código (prueba de 152 tareas de agentes de código con 135 aprobadas en media de 2 ejecuciones).
-- Capacidades multilingües: no disponible.
-- No soporta decodificación especulativa con el drafter DFly2 en llama.cpp.
+- Generación de texto conversacional en formato multi-turno.
+- Comprensión de imágenes en entrada: con el proyector `mmproj-Hy4-flash-F16.gguf`, el modelo describe imágenes y lee texto contenido en ellas (probado por el autor con una imagen de prueba).
+- Llamada a herramientas (tool calling): soportada a través de la plantilla de chat del modelo activada con `--jinja`.
+- Razonamiento separado: la model card indica que la salida de razonamiento separada funciona a través de la plantilla de chat.
+- Comportamiento de agente de múltiples pasos: validado en la prueba propia del autor con 152 tareas de agente de programación.
+- Capacidad multilingüe: no disponible como dato explícito en la información facilitada.
+- Decodificación especulativa: limitada, ya que el borrador DFly2 del modelo base no está soportado por llama.cpp.
 
 ## Casos de uso
 
-- Inferencia multimodal sobre imagen en local: usando `mmproj-Hy4-flash-F16.gguf` y aumentando el tamaño de batch (`-b 4096 -ub 4096`), el modelo puede describir imágenes y leer texto incrustado en documentos escaneados o capturas.
-- Agentes de código en pipelines internos: con un rendimiento de 135 tareas aprobadas de 152 en la prueba de agentes de código, el modelo puede usarse como agente autocontenido en un flujo de trabajo que invoque herramientas vía tool calling y emita razonamiento separado.
-- Conversaciones multi-turno de larga duración: el contexto probado de hasta 65.536 tokens permite mantener sesiones extensas de asistencia técnica con historial y documentos adjuntos.
-- Despliegue en estaciones de trabajo de 128 GB: con `--lazy-mode on`, la tabla Engram de 63 GB permanece en disco, lo que permite ejecutar el modelo en máquinas de 128 GB con unos 90 GB en GPU.
-- Asistencia de documentación técnica con entrada de imagen: combinación de lectura de diagramas o capturas con generación de texto técnico en castellano o el idioma del prompt (los idiomas no están listados en el Hub).
-- Evaluación comparativa de cuantizaciones: las dos variantes permiten medir en producción la relación entre velocidad (17 % más rápido con la fast) y fidelidad al BF16 (divergencia KL un 13 % superior).
-- Generación de código con salida de razonamiento: el chat template aplicado con `--jinja` permite obtener razonamiento separado y tool calls, útil en entornos de CI/CD que consumen la API de llama_server.
-- Procesamiento de texto a gran escala en local: los 12B parámetros activos mantienen un coste de cómputo por token propio de un modelo mucho más pequeño, mientras que la calidad de un 220B se mantiene con la cuantización AP-Q4_K_XL.
+- Agentes de programación autónomos: la model card acredita 135 de 152 tareas resueltas en una batería interna, con unos 2.800 a 2.900 tokens generados por tarea, lo que lo hace adecuado para pipelines de resolución de issues y tareas de refactorización con uso intensivo de tool calling.
+- Asistente multimodal de escritorio: con el proyector F16 se pueden enviar capturas de pantalla o fotografías acompañadas de preguntas, útil para soporte técnico que requiere leer errores en imagen o extraer texto de documentos.
+- Despliegue local en estación de trabajo de 128 GB: es la configuración objetivo declarada por el autor, sin necesidad de infraestructura multi-GPU en la nube.
+- Evaluación comparativa de cuantizaciones: los ficheros permiten medir el impacto de la cuantización AP frente a cuantizaciones estándar de llama.cpp mediante divergencia KL y tasa de acierto en tareas agénticas.
+- Automatización interna con llama-server: la API de llama-server admite plantilla Jinja, tool calls y salida separada de razonamiento, lo que permite integrarlo como backend HTTP en flujos internos sin exposición a terceros.
+- Procesamiento de documentos con texto en imagen: el autor verificó lectura de texto en imagen; sirve para extraer información de facturas o formularios escaneados cuando el contexto requerido cabe en la ventana del modelo (no pública).
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card de la cuantización son los siguientes (no hay datos de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible).
-
-| Metrica | AP-Q4_K_XL | AP-Q4_K_XL fast | Referencia |
+| Metrica | AP-Q4_K_XL | AP-Q4_K_XL fast | Cuantizacion estandar de llama.cpp |
 |---|---|---|---|
-| Divergencia KL media (4k, texto held-out) | 10 % inferior que cuantización estándar llama.cpp (mismos tipos) | 13 % superior que AP-Q4_K_XL; aprox. igual que la estándar | Cuantización estándar llama.cpp con los mismos tipos |
-| Divergencia KL percentil 99 | 10 % inferior que la estándar | No disponible | — |
-| Misma top token | 87,4 % | No disponible | 86,6 % (estándar) |
-| Velocidad de decodificación | 1× | Aprox. 1,17× | Medido en el mismo build y ajustes |
-| Prueba de agentes de código (152 tareas) | 135 aprobadas (media de 2 ejecuciones) | 135 aprobadas (media de 2 ejecuciones) | Original BF16 no evaluado en esa prueba |
-| Tokens de salida por tarea (misma prueba) | Aprox. 2.800 | Aprox. 2.900 | — |
+| Divergencia KL media (contexto 4k, texto held-out) | 10% menor | 13% mayor que AP-Q4_K_XL | linea base |
+| Divergencia KL percentil 99 | 10% menor | no disponible | linea base |
+| Coincidencia de token top | 87,4% | no disponible | 86,6% |
+| Velocidad de decodificacion | 1× | ≈1,17× | no disponible |
+| Prueba de agente de codigo (152 tareas) | 135 superadas (media de 2 ejecuciones) | 135 superadas (media de 2 ejecuciones) | no disponible |
+| Tokens de salida medios por tarea | ≈2.800 | ≈2.900 | no disponible |
 
-La model card aclara que estas mediciones se hicieron en un build propio de llama.cpp, no con el build upstream. La comparación frente al modelo BF16 original no se publica para la prueba de agentes de código.
+Las mediciones de velocidad se hicieron en una sola máquina, con el mismo build y ajustes, y sobre un build propio de llama.cpp de AgentionAI. El modelo original BF16 no se pasó por la prueba de agente de código, por lo que esos resultados no permiten comparar contra el original. No se publican resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar.
 
 ## Requisitos de hardware
 
-- VRAM: con `--lazy-mode on`, la tabla Engram de 63 GB permanece en disco y aproximadamente 90 GB deben residir en GPU; el modelo completo no cabe en 128 GB sin esa opción.
-- Tamaño de ficheros: 162,5 GB (AP-Q4_K_XL), 160,7 GB (fast) y 0,97 GB (proyector mmproj en F16). El repositorio ocupa 324,2 GB en total.
-- GPU recomendadas: no se detallan modelos concretos en la información disponible. Por memoria requerida (aprox. 90 GB en GPU), se va más allá de las GPU de consumo tipo RTX 4090 (24 GB) y de placas de 48 GB; el rango de 80–96 GB por placa es el mínimo natural para el reparto descrito.
-- Cabe en consumer GPU: no, según los requisitos de memoria descritos (90 GB en GPU más 63 GB de Engram en disco).
-- Opciones de despliegue: llama.cpp (probado en el build upstream b13171), con `llama-server` y opciones `--lazy-mode on`, `--jinja`, `-b 4096 -ub 4096`, `-ngl 99`. Para texto sin imagen, se omite `--mmproj` y las flags de batch.
-- Latencia y throughput: la model card solo compara las dos variantes (fast es aproximadamente 1,17× la velocidad de decodificación de AP-Q4_K_XL); no se publican valores absolutos de tokens por segundo.
-- Contexto máximo probado: 65.536 tokens.
-- Error conocido: con el default `-ub 512`, las peticiones con imagen fallan con "Context size has been exceeded"; hay que subir el batch a 4096.
+- Con `--lazy-mode on`, la tabla Engram de 63 GB permanece en disco y unos 90 GB residen en GPU; el autor indica que así cabe en una máquina de 128 GB.
+- Sin `--lazy-mode on`, el modelo no cabe en una máquina de 128 GB según la model card.
+- VRAM estimada para inferencia: aproximadamente 90 GB en el escenario medido por el autor (no se especifica el reparto exacto ni la GPU empleada).
+- GPU recomendadas: no disponible como lista explícita; por tamaño de pesos, se requiere un sistema con al menos 90 GB de memoria de GPU, lo que queda fuera de GPU de consumo (RTX 4090 con 24 GB no es suficiente).
+- Cabe en GPU de consumo: no.
+- Opciones de despliegue: llama.cpp y llama-server (release b13171 probada por el autor). No se mencionan vLLM, TGI, Ollama u otros runtimes para estos ficheros.
+- Ajustes de ejecución: `-ngl 99 --lazy-mode on --jinja -b 4096 -ub 4096`; para entrada de imagen es necesario subir los tamaños de batch, ya que con `-ub 512` por defecto las peticiones de imagen fallan con "Context size has been exceeded".
+- Latencia y throughput: no disponible en cifras absolutas; solo se informa de la relación 1,17× entre los dos ficheros.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion disponible | Licencia | Notas |
 |---|---|---|---|---|---|
-| Hy4-flash-AP-GGUF (este) | 218,9B totales, aprox. 12B activos | Hasta 65.536 tokens probados | GGUF (llama.cpp) | Tencent Hy License v1.0 | Hugging Face, 0 descargas al capturar los datos |
-| tencent/Hy4-flash (original) | 218,9B totales, aprox. 12B activos | No disponible | Pesos originales (BF16 según la model card) | Tencent Hy License v1.0 | Hugging Face |
-| Cuantización estándar de llama.cpp con los mismos tipos | No disponible | No disponible | GGUF | Tencent Hy License v1.0 | No disponible como ficha específica |
+| Hy4-flash-AP-GGUF (este) | ≈220B totales / ≈12B activos | no disponible | GGUF AP-Q4_K_XL y fast | Tencent Hy License 1.0 | Multimodal con proyector F16; requiere `--lazy-mode on` en 128 GB |
+| tencent/Hy4-flash (original) | ≈220B totales / ≈12B activos | no disponible | BF16 en pesos completos | Tencent Hy License 1.0 | Modelo base; incluye borrador especulativo DFly2 |
+| Otras cuantizaciones GGUF del mismo modelo | ≈220B totales / ≈12B activos | no disponible | GGUF estandar llama.cpp | Tencent Hy License 1.0 | Divergencia KL media un 10% mayor que AP-Q4_K_XL segun el autor |
 
-No se dispone de otros modelos comparables en la información proporcionada.
+No se dispone de datos en la información facilitada sobre modelos comparables de otros fabricantes con la misma relación parámetros totales/activos y soporte multimodal en GGUF.
 
 ## Limitaciones y advertencias
 
-- Datos ausentes: no se publican idiomas soportados, benchmarks estándar (MMLU, HumanEval, GSM8K) ni datos de entrenamiento (tokens, composición, RLHF/DPO).
-- Restricciones de licencia: Tencent Hy License, Version 1.0. La sección 10 aplica a todo usuario: si se opera un negocio de Model-as-a-Service, se requiere licencia escrita de Tencent al superar los 50 millones de dólares de ingresos en cualquier periodo de 12 meses, o antes de usar en un producto con más de 100 millones de usuarios activos mensuales. El uso interno exclusivo está exento.
-- Riesgo de degradación por cuantización: la variante fast queda aproximadamente al nivel de una cuantización estándar de llama.cpp en divergencia KL media, no mejor que la estándar, y como toda cuantización de un modelo de este tamaño el riesgo de alucinación no puede descartarse a partir de los datos publicados.
-- Sin decodificación especulativa: el drafter integrado DFly2 de Hy4-flash no está soportado en llama.cpp, por lo que el rendimiento de decodificación es inferior al que podría alcanzarse con el modelo original.
-- Requisito estricto de memoria: sin `--lazy-mode on` el modelo no cabe en 128 GB; los entornos sin almacenamiento suficiente o sin soporte para esa opción de llama.cpp no podrán ejecutarlo.
-- Bug de configuración: con el batch default `-ub 512` las peticiones de imagen fallan; es necesario usar `-b 4096 -ub 4096`.
-- Fidelidad de la cuantización medida por AgentionAI en su propio build de llama.cpp, no en el upstream; la prueba de 152 tareas de agentes de código no se comparó contra el BF16 original.
-- Los ficheros son versiones modificadas de los pesos de Tencent (conversión y reencodificación), no los pesos originales.
-- No se ha publicado información sobre sesgos del modelo.
+- La licencia Tencent Hy License 1.0, sección 10, exige licencia escrita adicional de Tencent si se opera un negocio de Model-as-a-Service y los ingresos de la compañía superan 50 millones de USD en 12 meses, o antes de usar el modelo en un producto con más de 100 millones de usuarios activos mensuales. El uso exclusivamente interno está exento.
+- Estos ficheros son versiones modificadas de los pesos de Tencent: se convirtieron y reencodearon, por lo que no son bit-equivalentes al original.
+- No se ha medido la calidad de la cuantización frente al modelo BF16 original en la batería de agente de código, por lo que la comparación frente al original queda sin resolver.
+- El borrador especulativo DFly2 del modelo base no está soportado por llama.cpp, lo que reduce el rendimiento de decodificación respecto a la configuración original.
+- Sin `--lazy-mode on` el modelo no cabe en una máquina de 128 GB, y el modo lazy conlleva lecturas de la tabla Engram desde disco, cuyo impacto en latencia no se detalla.
+- Los tamaños de batch por defecto (`-ub 512`) provocan fallos en peticiones de imagen; hay que subirlos explícitamente.
+- No se han publicado datos de sesgos, idiomas soportados, ventana de contexto ni evaluación de alucinación en la información disponible.
+- Riesgo de alucinación: no existe evaluación publicada en esta ficha; la tasa de coincidencia de token top del 87,4% frente al modelo original indica que una fracción no trivial de la distribución de salida cambia por la cuantización.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/agentionai/Hy4-flash-AP-GGUF
-- Modelo base original: https://huggingface.co/tencent/Hy4-flash
+- Repositorio GGUF: https://huggingface.co/agentionai/Hy4-flash-AP-GGUF
+- Modelo base: https://huggingface.co/tencent/Hy4-flash
 - Organización Tencent Hy: https://huggingface.co/tencent
-- Organización AgentionAI: https://huggingface.co/agentionai
-- Licencia completa: LICENSE dentro del repositorio de la cuantización (Tencent Hy License, Version 1.0)
+- Perfil de AgentionAI: https://huggingface.co/agentionai
+- Fichero de licencia: LICENSE dentro del repositorio de Hugging Face

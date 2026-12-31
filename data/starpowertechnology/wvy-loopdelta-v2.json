@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "StarpowerTechnology/WVY-LoopDelta-v2",
+  "slug": "starpowertechnology-wvy-loopdelta-v2",
+  "author": "StarpowerTechnology",
+  "url": "https://huggingface.co/StarpowerTechnology/WVY-LoopDelta-v2",
+  "created_at": "2026-12-30T22:18:48.000Z",
+  "updated_at": "2026-12-30T22:18:50.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "wvy_loopdelta_v2",
+    "three.js",
+    "3d-art",
+    "looped-transformer",
+    "linear-attention",
+    "long-context",
+    "cpu",
+    "wvy",
+    "text-generation",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 10530828,
+  "parameters_human": "10.5M",
+  "storage_bytes": 42990709,
+  "storage_human": "43 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

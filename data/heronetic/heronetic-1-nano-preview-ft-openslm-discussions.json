@@ -24,8 +24,8 @@
     "base_model:finetune:Heronetic/heronetic-1-nano-preview",
     "region:us"
   ],
-  "likes": 1,
-  "downloads_30d": 12,
+  "likes": 2,
+  "downloads_30d": 43,
   "trending_score": 0,
   "parameters": 218550636,
   "parameters_human": "218.6M",

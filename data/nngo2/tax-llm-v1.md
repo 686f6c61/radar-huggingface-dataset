@@ -1,104 +1,81 @@
 # nngo2/tax-llm-v1
 
 ## Resumen
+`nngo2/tax-llm-v1` es un ajuste fino (fine-tuning) de Qwen3-14B, un transformer denso de 14.768 millones de parametros y 40 capas, especializado en responder preguntas sobre el impuesto federal estadounidense sobre la renta de personas fisicas correspondiente al ano fiscal 2025 (con cifras de 2026 recuperadas mediante RAG). Lo publica el usuario `nngo2` bajo licencia Apache-2.0 y lo distribuye en BF16 con 12 shards safetensors (29,5 GB).
 
-tax-llm-v1 es un ajuste fino de Qwen3-14B desarrollado por el usuario nngo2 para escribir respuestas y ejecutar los pasos auxiliares de un asistente de recuperación aumentada (RAG) centrado en el impuesto federal sobre la renta de personas físicas de Estados Unidos (ejercicio 2025, con datos de 2026 obtenidos mediante recuperación). El modelo no es un chat generalista: está diseñado para responder a partir de evidencia recuperada que el pipeline introduce en el prompt.
+El modelo cubre todos los roles de un asistente con recuperacion aumentada: redacta la respuesta final a partir de pasajes recuperados y resultados de herramientas, y ejecuta los pasos auxiliares (clasificar la pregunta, planificar la recuperacion y las herramientas, comprobar cobertura y revisar el borrador). No esta pensado como chat general: el autor indica explicitamente que las respuestas no constituyen asesoramiento fiscal.
 
-El ajuste se realizó con LoRA (rango 16, alpha 320, dropout 0.05) sobre una base Qwen3-14B cuantizada a 4 bits (QLoRA), y después se fusionó en pesos BF16 independientes para servir en GPU con vLLM o transformers. El repositorio ocupa 29,5 GB en 12 shards safetensors y se publica con licencia Apache-2.0, la misma que el modelo base.
-
-Su relevancia es acotada pero concreta: cubre con un único juego de pesos todos los roles del pipeline (respuesta final, clasificación, planificación de recuperación y herramientas, comprobación de cobertura y revisión del borrador), lo que reduce la huella operativa frente a mantener modelos separados por tarea.
+Su relevancia radica en que ejemplifica un patron creciente de modelos verticales empaquetados con prompts fijos y modos de razonamiento separados (etiquetas think activadas para la respuesta final y desactivadas para los pasos auxiliares), unida a una publicacion trazable con verificacion `sha256sum` y contexto de servicio acotado a unos 8.192 tokens.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-14B: 40 capas, hidden 5.120, 40 cabezas de atención y 8 cabezas KV) |
-| Parametros totales | 14.768.307.200 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | Entrenado con secuencias de hasta 8.192 tokens; en servicio los prompts rondan los 3.900 tokens de mediana y 5.200 de máximo |
-| Tipos de cuantizacion | No disponible en el repositorio (pesos publicados en BF16); la base de entrenamiento se cuantizó a 4 bits con cuantización afín por grupos de tamaño 64 |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (BF16, 12 shards, 29,5 GB) |
+| Arquitectura | Transformer denso (Qwen3), 40 capas, hidden 5.120, 40 cabezas de atencion / 8 cabezas KV |
+| Parametros totales | 14.768.307.200 (14,77 mil millones) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Entrenado con secuencias de hasta 8.192 tokens; en servicio los prompts tienen una mediana de ~3.900 tokens y un maximo de ~5.200; la orden de despliegue usa `--max-model-len 16384` |
+| Tipos de cuantizacion | Pesos publicados en BF16; el ajuste se entreno sobre una base Qwen3-14B cuantizada a 4 bits (cuantizacion afin por grupos, grupo 64) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache-2.0 (heredada de Qwen3) |
+| Formato de pesos | `safetensors` (BF16, 12 shards, 29,5 GB) |
 
 ## Arquitectura y entrenamiento
+La arquitectura es la de Qwen3-14B sin modificaciones estructurales: transformer denso con 40 capas, dimension oculta de 5.120 y atencion con 40 cabezas de consulta y 8 cabezas de clave-valor (GQA). El ajuste se realizo con LoRA de rango 16 y alpha 320 (factor de escala 20), dropout 0,05, aplicado a las 7 proyecciones (q, k, v, o, gate, up y down) en las 40 capas. El entrenamiento fue de una epoca sobre el split de entrenamiento, con batch de 1 y acumulacion de gradiente de 16, tasa de aprendizaje 1e-4 con decaimiento coseno, longitud maxima de 8.192 tokens y funcion de perdida calculada unicamente sobre los tokens de respuesta.
 
-El modelo parte de Qwen/Qwen3-14B, un transformer denso de 40 capas con dimensión oculta 5.120 y 40 cabezas de atención con 8 cabezas KV. El entrenamiento se hizo con LoRA de rango 16 y alpha 320 (factor de escala alpha/rango de 20) sobre las siete proyecciones (q, k, v, o, gate, up y down) en las 40 capas, con dropout 0.05. La base de entrenamiento estaba cuantizada a 4 bits (cuantización afín por grupos de 64) y el adaptador se entrenó sobre esos pesos en esquema QLoRA.
-
-La fusión es un punto técnico crítico: el adaptador se entrenó contra los pesos de 4 bits, por lo que se fusiona sobre esos pesos desquantizados y no sobre el BF16 original de Qwen. La fusión se calcula en FP32 y se redondea una sola vez a BF16. Según la model card, una comprobación de las 280 matrices LoRA conserva entre el 99,98 y el 100,21 % del cambio entrenado, con un error de redondeo del 0,60 al 2,57 %; volver a fusionar sobre pesos de 4 bits solo retendría entre el 45 y el 99 % del cambio.
-
-El entrenamiento consistió en una época sobre el split de entrenamiento (batch 1, acumulación de gradientes 16), tasa de aprendizaje 1e-4 con decaimiento coseno, longitud máxima de 8.192 tokens y pérdida calculada únicamente sobre los tokens de respuesta. Los datos son filas con el prompt completo tal como lo construye el pipeline (pasajes recuperados y cifras verificadas) más la respuesta objetivo: aproximadamente un 62 % de respuestas, un 29 % de pasos auxiliares (clasificación, planificación, cobertura y revisión) y un 8 % de habilidades preservadas (chat general y repetición de razonamiento). Las filas de respuesta razonan brevemente, unos 300 tokens de mediana. Se eliminaron antes del entrenamiento aproximadamente el 2 % de las filas que solapaban con los conjuntos de evaluación.
+El detalle tecnico mas relevante es el procedimiento de fusion. El LoRA se entreno contra los pesos de Qwen3-14B cuantizados a 4 bits (estilo QLoRA) y por tanto se fusiono sobre esos pesos desnormalizados, no sobre la publicacion BF16 original de Qwen. El autor documenta que ambas bases difieren casi tanto como el propio ajuste y que el adaptador nunca vio los pesos originales: una comprobacion sobre las 280 matrices LoRA indica que la fusion conserva entre el 99,98 % y el 100,21 % del cambio entrenado, con un error de redondeo del 0,60 % al 2,57 % del cambio. Fusionar de vuelta sobre pesos de 4 bits no reproduce el modelo (conserva solo entre el 45 % y el 99 % del cambio, con errores tan grandes como el propio cambio). No se informa de fases de RLHF ni de DPO.
 
 ## Capacidades
-
-- Escritura de respuestas de impuesto federal federal individual de EE. UU. fundamentadas en pasajes recuperados y resultados de herramientas.
-- Modo de razonamiento activable (etiquetas think) para el rol de respuesta; los pasos auxiliares se ejecutan con el modo desactivado.
-- Clasificación de preguntas y planificación de recuperación y herramientas.
-- Comprobación de cobertura de la evidencia y revisión crítica del borrador generado.
-- Cálculo de hojas de trabajo (worksheets) y comparaciones entre ejercicios fiscales.
-- Manejo de casos parciales, con hechos incompletos y preguntas no respondibles (unanswerable).
-- Respuestas con nivel de confianza explícito (alta, media o baja).
-- Capacidad conversacional básica preservada mediante filas de chat general y de repetición de razonamiento.
-- Soporte de llamadas a herramientas (lectura de resultados de herramientas) dentro del pipeline.
-- Modelo monolingüe en inglés; sin soporte declarado de visión ni audio.
+- Generacion de texto con razonamiento activable: la respuesta final se produce con las etiquetas think activadas (`enable_thinking: true`) y un maximo de 1.600 tokens, con el bloque de razonamiento antes de la respuesta.
+- Pasos auxiliares de pipeline con razonamiento desactivado (`enable_thinking: false`) y hasta 1.200 tokens: clasificacion de la pregunta, planificacion de recuperacion y herramientas, comprobacion de cobertura y revision del borrador.
+- Respuesta estrictamente anclada en evidencia: el modelo trabaja sobre 4 pasajes de referencia en formato documental (titulo, seccion, paginas) mas resultados de herramientas exactos.
+- Calculo fiscal mediante herramientas: copia importes, porcentajes y fechas literalmente de los pasajes y usa los resultados de calculadoras de formularios del IRS, limitando la aritmetica propia a un paso simple mostrado.
+- Manejo de conflicto de fuentes: cuando un pasaje y las cifras verificadas de una herramienta difieren, el modelo debe usar la cifra verificada.
+- Cumplimiento de plantilla: el modelo ha aprendido dos prompts concretos (respuesta y plan de investigacion) cuya parte fija debe reproducirse Palabra por Palabra; una reescritura cambia el comportamiento.
+- Multilingue: no disponible mas alla del ingles, que es el unico idioma declarado.
 
 ## Casos de uso
-
-- Asistente de RAG fiscal en producción: el modelo está entrenado específicamente para escribir respuestas a partir de pasajes recuperados y cifras verificadas que el pipeline inyecta en el prompt, cubriendo preguntas de múltiples partes y comparaciones entre ejercicios.
-- Clasificación y enrutado de consultas fiscales: como paso auxiliar (modo sin razonamiento, hasta 1.200 tokens) permite clasificar preguntas entrantes y decidir qué fuentes recuperar antes de invocar al rol de respuesta.
-- Planificación de recuperación y herramientas: el modelo decide qué documentos y herramientas consultar en cada turno, lo que simplifica pipelines que antes requerían un modelo separado más pequeño.
-- Revisión automática de borradores: la comprobación de cobertura y la revisión del borrador permiten detectar afirmaciones no sustentadas por la evidencia o partes de la pregunta sin responder antes de mostrar la respuesta final.
-- Cálculo y explicación de hojas de trabajo tributarias: el modelo maneja filas de entrenamiento de tipo worksheet y puede guiar al usuario por las cifras y sus condiciones, siempre que el pipeline aporte las tablas y límites del ejercicio.
-- Gestión de preguntas no respondibles y de bajo contexto: cuando la evidencia recuperada no basta, el modelo está entrenado para no dar una respuesta definitiva y señalar las condiciones, lo que reduce respuestas engañosas en atención al contribuyente.
-- Filtrado previo a escalado humano: con niveles de confianza alta, media y baja, las respuestas de confianza baja pueden enrutarse a revisión humana en lugar de mostrarse directamente.
+- Asistencia fiscal de autoservicio con RAG documental: el modelo redacta respuestas directas con la causa y la fuente a partir de 4 pasajes recuperados de publicaciones del IRS, lo que permite construir un asistente que cite normativa en lugar de recitar de memoria.
+- Clasificacion y enrutado de consultas: como paso auxiliar con `enable_thinking: false`, etiqueta la pregunta (materia, ano fiscal, formulario afectado) antes de decidir el indice de recuperacion, reduciendo el coste frente a un modelo general mas grande.
+- Planificacion de recuperacion y uso de herramientas: genera el plan de consultas y las llamadas a herramientas a partir de la pregunta, lo que encaja en un orquestador multi-paso que despues verifica la cobertura de los pasajes.
+- Revision de borradores antes de publicar: el rol de revision comprueba que cada condicion, excepcion o limite del pasaje aplicable aparezca en la respuesta y que el importe no contradiga las cifras verificadas, util como filtro anti-alucinacion.
+- Calculo de tramos y limites con verificacion numerica: cuando la pregunta exige una cifra (tramos, creditos, umbrales), el modelo delega en la herramienta de formularios del IRS e incorpora las lneas exactas, minimizando errores aritmeticos.
+- Generacion de documentacion interna y material formativo fiscal: a partir de un corpus curado de publicaciones del IRS, produce explicaciones concisas con secciones de advertencias solo cuando el pasaje aplica una condicion concreta.
+- Evaluacion de sistemas RAG: el modelo sirve como generador controlado para medir la calidad de un pipeline de recuperacion, ya que su comportamiento degrada de forma observable cuando los pasajes no cubren la pregunta (responde que las publicaciones no lo declaran).
 
 ## Benchmarks y rendimiento
-
-Evaluación del asistente completo (recuperación, herramientas, pasos auxiliares y respuesta, con los mismos pesos en cada rol) sobre dos conjuntos dorados de preguntas fiscales, calificados por un juez modelo contra respuestas de referencia revisadas, con 14 calificaciones resueltas por revisión manual:
-
-| Medida | Golden slice 1 (217 preguntas) | Golden slice 2 (199 preguntas) |
-|---|---|---|
-| Sin error material | 70,0 % | 65,8 % |
-| Respuestas de confianza alta y media sin error material | 70,7 % | 69,7 % |
-| Respuestas con error material entregadas como finales (sin derivar a revisión) | 42 | 41 |
-
-La medida "sin error material" es la métrica de precisión declarada por la model card: cuenta como error cualquier conclusión o cifra errónea, cualquier parte de la pregunta omitida, cualquier afirmación no sustentada por la evidencia, dar una respuesta definitiva donde los hechos dejan el resultado abierto, y también el exceso de cautela u ocultamiento cuando la evidencia sí resuelve la cuestión. Es más estricta que comprobar solo la respuesta final.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Inferencia en BF16: los pesos pesan aproximadamente 29,5 GB, por lo que se necesita una GPU con al menos 32 GB de VRAM para margen de contexto y sobrecarga de KV cache; recomendadas A100 40 GB, A100 80 GB, H100 o L40S. Una RTX 4090 (24 GB) no cabe en BF16 sin cuantización adicional.
-- En cuantización de 8 bits los pesos bajarían a unos 15 GB y en 4 bits a unos 7-8 GB, pero el repositorio solo publica BF16 y el autor advierte que fusionar de nuevo sobre pesos de 4 bits no reproduce el modelo entrenado. Cualquier cuantización posterior a la fusión habría que validarla con la misma evaluación del pipeline.
-- Despliegue recomendado: vLLM con `--dtype bfloat16 --max-model-len 16384 --generation-config vllm`, con descarga previa y verificación mediante `manifest.sha256`. También utilizables transformers y text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible` en el Hub).
-- Ajustes de muestreo documentados: temperatura 0, top_p 0,95 con razonamiento activado y 0,8 con razonamiento desactivado, top_k 20; plantilla de chat incluida en el repositorio con `enable_thinking` en `true` para respuestas y `false` para pasos auxiliares.
-- Tokens máximos por rol: 1.600 para respuesta y 1.200 para pasos auxiliares. El bloque de razonamiento llega antes de la respuesta y debe separarse antes de mostrarla.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en BF16: alrededor de 29,5 GB de pesos, mas cache KV y activaciones; el despliegue realista requiere GPU de 40 GB o mas, o bien tensor parallel en dos GPU de 24 GB.
+- Cuantizacion a 4 o 8 bits (no publicada en el repositorio, pero aplicable al linaje Qwen3): permitiria reducir el peso a aproximadamente 8-16 GB, aunque el autor advierte que volver a 4 bits no reproduce el cambio entrenado y no se validan resultados en ese formato.
+- GPU recomendadas: A100 40/80 GB, H100, L40S 48 GB; en consumer, RTX 4090/5090 de 24 GB solo con tensor parallel en dos tarjetas o cuantizacion, sujeta a la advertencia anterior.
+- Opciones de despliegue: `vllm serve` con `--dtype bfloat16 --max-model-len 16384 --generation-config vllm` como metodo indicado por el autor; compatible con transformers y con endpoints de text-generation-inference segun las etiquetas del Hub. `llama.cpp` y Ollama requeririan convertir los pesos a GGUF, conversion no publicada ni validada.
+- Ajustes de generacion prescritos: temperatura 0, top_p 0,95 con razonamiento activo (0,8 desactivado), top_k 20.
+- Latencia y throughput: no disponibles. Como referencia de orden, los prompts de servicio median ~3.900 tokens y la respuesta usa hasta 1.600 tokens con razonamiento incluido, lo que implica coste prefill elevado por consulta.
+- Verificacion previa recomendada: `hf download` con revision fija y `sha256sum -c manifest.sha256` antes de servir.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|---|
+| nngo2/tax-llm-v1 | 14,77 mil millones (denso) | Entrenado a 8.192; servicio a ~5.200 reales | Ingles | Apache-2.0 | Ajuste para impuesto federal EE. UU. con RAG | Hub, BF16 safetensors |
+| Qwen/Qwen3-14B | 14,77 mil millones (denso) | No disponible en la informacion proporcionada | No disponible | Apache-2.0 | Modelo base generalista | Hub |
+| Modelo fiscal especializado alternativo equivalente | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| nngo2/tax-llm-v1 | 14,77 B (denso) | 8.192 tokens de entrenamiento (prompts de servicio ~3.900 de mediana, ~5.200 máx.) | RAG fiscal federal de EE. UU., ejercicios 2025-2026 | Apache-2.0 | Hugging Face, 0 descargas y 0 likes a fecha de la ficha |
-| Qwen/Qwen3-14B | 14,77 B (denso) | No disponible en esta ficha (base sin ajuste) | Propósito general, multilingüe | Apache-2.0 | Público en Hugging Face |
-| Otros ajustes fiscales de Qwen3-14B | No disponible | No disponible | No disponible | No disponible | No se han identificado en la información disponible |
-
-La comparación directa relevante es con Qwen/Qwen3-14B: tax-llm-v1 hereda arquitectura, tamaño y licencia, pero restringe su uso al dominio fiscal en inglés y añade roles de pipeline (clasificación, planificación, cobertura, revisión) que el base no ha sido ajustado para cumplir de forma específica.
+El unico punto de comparacion solido con los datos disponibles es el modelo base: `tax-llm-v1` aporta especializacion y plantillas propias de dominio a cambio de una ventana efectiva reducida y de un ambito restringido a un ano fiscal y a un sistema impositivo. No se dispone de cifras de rendimiento propio ni de modelos de la misma categoria para contrastar.
 
 ## Limitaciones y advertencias
-
-- No es un modelo de chat general: está entrenado para responder solo a partir de evidencia recuperada. Fuera de ese contexto, fuera del dominio fiscal federal individual de EE. UU., o para impuestos estatales, de empresa, sucesiones o no estadounidenses, queda explícitamente fuera de alcance.
-- Sus respuestas no constituyen asesoramiento fiscal ni legal para una persona.
-- Riesgo de alucinación: la evaluación reporta 42 y 41 respuestas con error material entregadas como finales sin derivar a revisión en los dos conjuntos dorados, además de una tasa global sin error material del 70,0 % y 65,8 %.
-- Sesgo de dominio y de idioma: solo inglés y solo el conjunto de datos de ejercicios y figuras que cubre el pipeline; no se evaluó en otros dominios ni en otros idiomas.
-- La fusión sobre pesos desquantizados implica que el modelo no puede reproducirse fusionando el adaptador sobre el BF16 original de Qwen ni volviendo a cuantizar a 4 bits según el autor.
-- Los prompts de servicio llegan de mediana a unos 3.900 tokens y el máximo observado es de 5.200; aunque el servidor configurado admite `max-model-len 16384`, no hay evidencia de calidad por encima de la ventana de entrenamiento de 8.192 tokens.
-- Licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones de la licencia del modelo base Qwen3-14B y el aviso del autor de que no es asesoramiento fiscal.
-- Repositorio recién creado (27 de diciembre de 2026), con 0 descargas y 0 likes: no hay historial de uso en producción ni validación comunitaria.
-- La model card insta a verificar la descarga con `manifest.sha256` y a fijar un commit SHA concreto; el repositorio todavía no cuenta con un historial de revisiones contrastado.
+- Ambito cerrado: solo impuesto federal estadounidense sobre la renta de personas fisicas, ano fiscal 2025, con cifras de 2026 aportadas por recuperacion; queda fuera el ambito estatal, empresarial, de sucesiones o no estadounidense, y los anos fuera del conjunto de datos del pipeline.
+- No responde sin evidencia: las preguntas sin pasajes recuperados estan explicitamente fuera de ambito; en ese caso el modelo debe declarar que las publicaciones no lo recogen.
+- Dependencia de plantilla: usa dos prompts entrenados cuya parte fija debe preservarse literalmente; un texto reescrito o un marcador de posicion sin rellenar degrada la calidad de forma no cuantificada.
+- Sensibilidad a la fusion: el modelo no se reproduce fusionando de vuelta sobre pesos de 4 bits ni se ha validado sobre la publicacion BF16 original de Qwen; cualquier recuantizacion posterior debe re-evaluarse.
+- Riesgo de alucinacion mitiga, no elimina, la tendencia a incorporar normas, tasas o limites de memoria; el propio prompt lo prohibe, pero no hay benchmarks publicados que midan la tasa residual.
+- No es asesoramiento fiscal ni legal: el autor lo declara explicitamente y el prompt prohibe prometer devoluciones o resultados de inspeccion.
+- Sesgos: no se han publicado evaluaciones de sesgo, robustez ni comportamiento en preguntas ambiguas.
+- Idioma: solo ingles; las etiquetas think deben separarse y retirarse antes de mostrar la respuesta.
+- Trazabilidad: el repositorio recomienda fijar una revision (commit sha) y verificar el manifiesto SHA-256 al descargar, dado que el modelo se actualiza (ultima modificacion 2026-12-30).
+- Vocacion: el modelo no sirve como chat general y sus respuestas dependen por completo de la calidad de los pasajes y de los resultados de herramientas que le entregue el pipeline.
 
 ## Enlaces
-
-- Hugging Face del modelo: https://huggingface.co/nngo2/tax-llm-v1
+- Modelo en Hugging Face: https://huggingface.co/nngo2/tax-llm-v1
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- No se han encontrado otros enlaces (papers, blogs, repositorios de código o demos) en la información disponible.
+- Otros enlaces (papers, blogs, repos, demos): no disponibles en la informacion proporcionada.

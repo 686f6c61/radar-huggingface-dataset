@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "Nanthasit/sakthai-context-4b-tools-sft-v9",
+  "slug": "nanthasit-sakthai-context-4b-tools-sft-v9",
+  "author": "Nanthasit",
+  "url": "https://huggingface.co/Nanthasit/sakthai-context-4b-tools-sft-v9",
+  "created_at": "2026-12-28T08:15:41.000Z",
+  "updated_at": "2026-12-30T23:17:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "trl",
+    "sft",
+    "lora",
+    "qwen3",
+    "sakthai",
+    "house-of-sak",
+    "tool-calling",
+    "zero-leak",
+    "safety",
+    "local-agent",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:Nanthasit/sakthai-cycle-suite-v1",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "model-index",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2121,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 540174369,
+  "storage_human": "540 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tool Calling",
+      "dataset": "BFCL v3 non-live (n=1240), native prompt, local harness",
+      "metric": "BFCL v3 Non-Live Selection Macro",
+      "value": 97.06
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "BFCL v3 non-live (n=1240), native prompt, local harness",
+      "metric": "BFCL v3 Non-Live AST Macro (local scorer)",
+      "value": 91.12
+    },
+    {
+      "task": "Tool Calling",
+      "dataset": "BFCL v3 non-live (n=1240), native prompt, local harness",
+      "metric": "BFCL v3 Non-Live AST Macro (official scorer)",
+      "value": 91.94
+    }
+  ],
+  "sources": []
+}

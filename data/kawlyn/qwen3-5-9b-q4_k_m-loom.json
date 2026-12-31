@@ -5,7 +5,7 @@
   "author": "Kawlyn",
   "url": "https://huggingface.co/Kawlyn/qwen3.5-9b-q4_k_m-loom",
   "created_at": "2026-12-27T16:32:42.000Z",
-  "updated_at": "2026-12-27T17:18:22.000Z",
+  "updated_at": "2026-12-31T01:43:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -33,7 +33,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 393,
+  "downloads_30d": 425,
   "trending_score": 0,
   "parameters": 8953803264,
   "parameters_human": "8.95B",

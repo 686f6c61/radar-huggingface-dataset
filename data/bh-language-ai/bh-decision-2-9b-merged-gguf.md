@@ -2,100 +2,96 @@
 
 ## Resumen
 
-bh-decision-2-9b-merged-GGUF es la versión cuantizada en formato GGUF del modelo BH-Language-AI/bh-decision-2-9b-merged, desarrollado por BH-Language-AI. Se trata de un modelo de aproximadamente 8.950 millones de parámetros (8,95 B) especializado en la toma de decisiones estructuradas: recibe una consulta con opciones y devuelve un objeto JSON con la decisión, un ranking de opciones, puntuaciones, factores de riesgo y un nivel de confianza. Está orientado a bosnio (bs) e inglés (en) y se distribuye bajo licencia Apache 2.0.
+bh-decision-2-9b-merged-GGUF es la distribucion en formato GGUF del modelo BH-Language-AI/bh-decision-2-9b-merged, un modelo de 9B parametros orientado a la toma de decisiones estructuradas con salida en JSON. Lo desarrolla BH-Language-AI y esta especializado en idioma bosnio (bs) e ingles, con una ventana de contexto enfocada a prompts conversacionales cortos y ranking de opciones.
 
-El modelo base fue convertido a GGUF mediante convert_hf_to_gguf.py, generando 379 tensores en f16 (17,9 GB), y posteriormente cuantizado a Q8_0 (8,9 GB) y Q4_K_M (5,3 GB). El repositorio ocupa 15,2 GB. La model card es explícita sobre una limitación crítica: la puntuación de 18/19 que figura en la model card del modelo base corresponde al protocolo *readout* (un único forward pass con puntuación de opciones), mientras que la ruta generativa del GGUF solo alcanzó 4/19 en modo estricto en las mediciones del propio autor.
+El modelo resuelve el problema de obtener decisiones maquinizables (ranking de alternativas, puntuaciones, nivel de riesgo y confianza) en un formato JSON consumible por motores de politicas. La distribucion GGUF proporciona dos cuantizaciones listas para CPU y GPU de consumo, lo que permite ejecutarlo con llama.cpp, llama-server o Ollama sin depender de infraestructura de inferencia dedicada.
 
-Por tanto, este GGUF es útil como generador de JSON estructurado, no como sustituto del scorer de readout. Para decisiones con valor numérico fiable, el autor recomienda usar el modelo merged en bf16 junto con el scorer de readout del repositorio base. El modelo no ejecuta acciones: la ejecución corresponde al AgentMujo Policy Engine.
+Su relevancia actual radica en que, aunque la model card del modelo base reporta 18/19 en el protocolo de readout (un forward pass con puntuacion directa de opciones), la propia model card advierte que la distribucion GGUF ejecuta el camino generativo y obtiene 4/19 strict en las mediciones del autor. Por tanto, el GGUF debe emplearse como asistente de formateo JSON, no como sustituto del scorer de readout.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles) |
-| Parámetros totales | 8.953.803.264 (8,95 B) |
-| Parámetros activos | no disponible (no es MoE según la información) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8_0 (8,9 GB), Q4_K_M (5,3 GB); conversión f16 intermedia (17,9 GB) |
-| Idiomas soportados | bosnio (bs), inglés (en) |
+| Arquitectura | Transformer generativo (merge de modelo base; arquitectura exacta no disponible) |
+| Parametros totales | 8.953.803.264 (8,95B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (8,9 GB), Q4_K_M (5,3 GB); la conversion produce 379 tensores en f16 de 17,9 GB |
+| Idiomas soportados | Bosnio (bs), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
-| Tensores | 379 |
-| Tamaño del repositorio | 15,2 GB |
+| Formato de pesos | GGUF (llama.cpp, Ollama), conversiones desde el modelo base en safetensors |
+| Tamano del repositorio | 15,2 GB |
+| Pipeline | text-generation |
+| Base modelo | BH-Language-AI/bh-decision-2-9b-merged |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base más allá de ser un transformer de 8,95 B de parámetros. La model card del GGUF únicamente documenta el proceso de conversión y cuantización: conversión de los pesos a f16 (17,9 GB, 379 tensores), cuantización Q8_0 en 27 segundos y Q4_K_M en 125 segundos. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
+El modelo es un transformer generativo de 8,95 mil millones de parametros (8.953.803.264 pesos reportados por metadatos del Hub) obtenido mediante merge del modelo base BH-Language-AI/bh-decision-2-9b-merged. La conversion a GGUF mediante convert_hf_to_gguf.py produce 379 tensores en f16 con un tamano total de 17,9 GB, lo que es coherente con la cuenta de parametros indicada.
 
-La innovación funcional documentada es el formato de salida: el modelo devuelve un JSON con campos `decision`, `options_ranked`, `scores`, `risk` (con `level` y `factors`) y `confidence`. El autor distingue dos rutas de inferencia: el *readout* del modelo base (un solo forward pass que puntúa opciones, con 18/19 en sus pruebas) y la ruta generativa del GGUF (4/19 en modo estricto). Esta diferencia es la advertencia técnica central de la ficha.
+No se dispone en la informacion proporcionada de datos detallados sobre composicion del dataset de entrenamiento, numero de tokens, procesos de RLHF/DPO o innovaciones tecnicas especificas del pretraining. El proceso de cuantizacion documentado por el autor muestra que Q8_0 se obtuvo en 27 segundos (8,9 GB) y Q4_K_M en 125 segundos (5,3 GB). La model card distingue explicitamente dos rutas de inferencia: el protocolo de readout del modelo base (un unico forward pass con puntuacion de opciones ofrecidas) y el camino generativo que utiliza el GGUF; esta distincion es arquitectonicamente relevante porque el rendimiento no se traslada de forma equivalente entre ambas.
 
 ## Capacidades
 
-- Generación de JSON estructurado para decisiones entre opciones discretas.
-- Ranking de opciones con puntuaciones numéricas por alternativa.
-- Evaluación de riesgo con nivel (`risk.level`) y factores identificados (`risk.factors`).
-- Salida de confianza calibrada en el campo `confidence`.
-- Comprensión y generación en bosnio e inglés.
-- Compatible con endpoints (tag `endpoints_compatible`) y con llama.cpp, llama-server y Ollama.
-- Uso conversacional básico (tag `conversational`).
-- No dispone de tool calling documentado, ni visión, ni audio, ni modo de razonamiento extendido.
-- No ejecuta acciones: solo devuelve la decisión en JSON.
+- Generacion de texto conversacional en bosnio e ingles.
+- Produccion de salidas en JSON estructurado para decisiones, con campos como decision, options_ranked, scores, risk y confidence.
+- Ranking de alternativas ofrecidas en el prompt (ejemplo documentado: ordenar opciones A, B, C con puntuaciones por opcion).
+- Estimacion de riesgo con nivel y factores asociados (ejemplo: nivel medium y factor capacidad).
+- Salida de nivel de confianza numerico junto a la decision.
+- Compatible con el endpoint conversacional y la infraestructura de llama.cpp/llama-server.
+- No dispone de tool calling, function calling, vision, audio ni modo de razonamiento extendido documentados.
 
 ## Casos de uso
 
-- Selección de transporte logístico: el modelo recibe opciones como camión de 3,5 t, furgoneta de 1,2 t o servicio de reparto y devuelve un JSON con la opción elegida, el ranking y el riesgo asociado. Es el caso documentado en la model card y el más probado.
-- Enrutamiento de tickets de soporte: dado un conjunto de colas o equipos posibles, el modelo devuelve a qué cola asignar el caso junto con una puntuación de confianza, lo que permite umbralizar y derivar a revisión humana los casos con `confidence` baja.
-- Triage de incidencias en pipelines: clasificar una alerta entre varias categorías predefinidas y adjuntar un nivel de riesgo, integrándolo como paso previo a un motor de políticas como AgentMujo Policy Engine.
-- Priorización de tareas en asistentes internos: ordenar una lista de tareas o solicitudes y devolver el ranking con puntuaciones, útil para colas de trabajo con criterios explícitos.
-- Generación de payloads JSON en entornos con restricciones de memoria: con Q4_K_M (5,3 GB) puede ejecutarse en portátiles de 8 GB de RAM mediante llama.cpp u Ollama, sirviendo como helper de formato en herramientas locales.
-- Evaluación de alternativas en formularios o asistentes de decisión: el modelo produce una estructura JSON parseable que alimenta interfaces de usuario sin necesidad de postprocesado de texto libre.
-- Prototipado de sistemas de decisión en bosnio: pocos modelos cubren este idioma, por lo que resulta útil para demos y pruebas de concepto en ese mercado.
+- Clasificacion de opciones de compra o suministro: el modelo recibe varias alternativas con atributos (por ejemplo, camion de 3,5 t, furgoneta de 1,2 t, servicio de reparto) y devuelve un ranking con puntuaciones y un nivel de riesgo, integrable en un flujo de aprobacion automatizada.
+- Asistente de formateo JSON en pipelines: como el GGUF ejecuta el camino generativo con 4/19 strict, es util para transformar decisiones ya tomadas en JSON valido para el AgentMujo Policy Engine, evitando que el downstream tenga que parsear texto libre.
+- Clasificacion de riesgo operativo: la salida con risk.level y risk.factors permite enrutar solicitudes hacia revision humana cuando el nivel devuelto es alto o medio, usando confianza como umbral.
+- Atencion al usuario en bosnio: generacion de respuestas y evaluaciones conversacionales en bosnio, idioma poco cubierto por modelos grandes, con despliegue local en CPU.
+- Soporte a decisiones de triaje en entornos con recursos limitados: la cuantizacion Q4_K_M (5,3 GB) permite ejecucion en portatiles con 8 GB de RAM segun la propia model card, util para entornos de campo sin GPU.
+- Integracion en herramientas internas con llama-server: exposicion del modelo como servicio HTTP conversacional y consumo desde backends que exigen respuestas estructuradas.
+- Evaluacion comparativa de opciones en procesos de seleccion de proveedores: el modelo puede ordenar candidatos y asignar puntuaciones normalizadas para pre-filtrar antes de un analisis humano mas profundo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor sí reporta una comparación interna entre rutas de inferencia:
-
-| Ruta de inferencia | Resultado | Protocolo |
+| Metrica | Valor | Notas |
 |---|---|---|
-| Modelo base (bf16 merged) + readout scorer | 18/19 | Readout (un forward pass, puntuación de opciones) |
-| GGUF (ruta generativa) | 4/19 | Generación estricta |
+| Readout strict (modelo base, bf16 merged) | 18/19 | Protocolo de readout: un forward pass con puntuacion directa de opciones, segun la model card del modelo base |
+| Generativo strict (GGUF, Q4_K_M) | 4/19 | Camino generativo medido por el autor sobre la distribucion GGUF |
 
-Esta tabla no es un benchmark de conocimiento general, sino una medición interna del autor sobre una tarea de decisión concreta. No se dispone de datos de latencia ni throughput más allá de los tiempos de cuantización (27 s para Q8_0, 125 s para Q4_K_M).
+No constan resultados adicionales de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para Q4_K_M: aproximadamente 5,3 GB de pesos; viable en equipos con 8 GB de RAM (caso documentado por el autor para portátiles).
-- VRAM/RAM para Q8_0: aproximadamente 8,9 GB; requiere al menos 10-12 GB de memoria total para margen de contexto y overhead.
-- Modelo f16 intermedio: 17,9 GB, solo necesario para reconversión o cuantización, no para inferencia habitual.
-- GPU consumer: Q4_K_M cabe en GPUs de 8 GB (RTX 3060 Ti, RTX 4060) y Q8_0 en GPUs de 12 GB o más (RTX 3060 12 GB, RTX 4070). No se documentan pruebas específicas en A100 o H100.
-- Despliegue: llama.cpp (llama-cli, llama-server), Ollama y cualquier runtime compatible con GGUF. El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI.
-- Latencia y throughput: no disponibles. Los únicos tiempos reportados son de cuantización, no de inferencia.
+- VRAM estimada para Q8_0: en torno a 9 GB de memoria mas overhead de contexto; el archivo pesa 8,9 GB.
+- VRAM estimada para Q4_K_M: en torno a 5,5-6 GB de memoria; el archivo pesa 5,3 GB.
+- El autor indica que Q4_K_M cabe en un portatil con 8 GB de RAM mediante ejecucion en CPU con llama.cpp.
+- GPU recomendadas: cualquier GPU con 10-12 GB o mas (RTX 3060 12 GB, RTX 3080, RTX 4070 en adelante) para Q8_0; RTX 3060 6-8 GB o equivalente para Q4_K_M.
+- Capas descargadas a CPU permiten ejecutar Q8_0 en equipos con GPU de 6-8 GB sacrificando throughput.
+- Opciones de despliegue: llama-cli, llama-server, Ollama (tags reportados: gguf, llama.cpp, ollama) y cualquier frontend compatible con GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La categoría (modelo pequeño especializado en salida JSON de decisiones para bosnio e inglés) es poco común y no se han identificado alternativas con datos verificables en la información disponible.
-
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento declarado |
 |---|---|---|---|---|---|
-| bh-decision-2-9b-merged-GGUF | 8,95 B | no disponible | bs, en | Apache 2.0 | GGUF |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| bh-decision-2-9b-merged-GGUF | 8,95B | no disponible | GGUF | Apache 2.0 | 4/19 strict (generativo), 18/19 readout solo en el base bf16 |
+| bh-decision-2-9b-merged (base) | no disponible | no disponible | safetensors (bf16) | Apache 2.0 | 18/19 readout strict |
+| Alternativas generalistas de 7-9B | no disponible | no disponible | GGUF/safetensors | variable | no comparable en la tarea de decision JSON |
+
+No se dispone de comparativas con modelos equivalentes especializados en decision JSON estructurada en bosnio; la unica comparativa disponible es la del propio modelo base frente a su version GGUF.
 
 ## Limitaciones y advertencias
 
-- Diferencia crítica entre rutas: el GGUF generativo obtuvo 4/19 en modo estricto frente a 18/19 del readout del modelo base. No debe usarse como sustituto del scorer de readout para decisiones con valor numérico.
-- El modelo solo devuelve JSON; no ejecuta ninguna acción. La ejecución debe implementarse externamente (por ejemplo, mediante AgentMujo Policy Engine).
-- Cobertura lingüística limitada a bosnio e inglés; el rendimiento en otros idiomas no está documentado y probablemente sea deficiente.
-- Longitud de contexto no documentada: no se puede garantizar el comportamiento con entradas largas.
-- Riesgo de alucinación en los campos `scores` y `confidence`: son valores generados, no calibrados estadísticamente en la ruta generativa.
-- Sin datos de sesgos conocidos ni de evaluaciones de seguridad publicadas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema de validación mínimo, sin evidencia de uso en producción por terceros.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de benchmarks y de validación independiente desaconseja su uso en producción sin evaluación propia.
-- El formato de salida JSON puede requerir validación y reparación en cliente si el modelo genera campos incompletos.
+- La model card advierte explicitamente de una degradacion severa del rendimiento al pasar al GGUF en modo generativo: 4/19 strict frente a 18/19 en readout. El GGUF no sustituye al scorer de readout.
+- Si se necesitan decisiones con puntuacion numerica, el autor recomienda usar el modelo bf16 merged junto con el scorer de readout del repositorio principal.
+- El modelo solo genera JSON; no ejecuta acciones. Cualquier accion debe pasar por el AgentMujo Policy Engine u otro componente externo.
+- Cobertura de idiomas limitada a bosnio e ingles; el rendimiento fuera de esos idiomas no esta documentado.
+- La ventana de contexto no esta documentada, por lo que no hay garantia de manejo de prompts largos.
+- Riesgo de alucinacion inherente a los modelos generativos: existen campos escalares como scores, confidence y risk.level que pueden ser incoherentes con las opciones dadas y deben validarse en el consumidor.
+- Licencia Apache 2.0 permite uso comercial siempre que se mantengan las atribuciones y el texto de licencia; el autor no impone restricciones adicionales documentadas.
+- No hay datos de evaluacion de sesgo publicado.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/BH-Language-AI/bh-decision-2-9b-merged-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/BH-Language-AI/bh-decision-2-9b-merged-GGUF
 - Modelo base: https://huggingface.co/BH-Language-AI/bh-decision-2-9b-merged
-- Repositorio de llama.cpp (runtime recomendado): https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la información disponible.
+- Repositorio principal y scorer de readout: referenciado en la model card del modelo base (ruta no disponible en la informacion proporcionada)

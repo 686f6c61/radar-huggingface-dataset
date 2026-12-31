@@ -1,99 +1,101 @@
 # lsy2021/Paidex
 
 ## Resumen
+Paidex es una familia de modelos vision-language-action (VLA) para manipulacion diestra desarrollada por Primotion (repositorio alojado por el usuario lsy2021 en Hugging Face). Aprende a partir de videos en primera persona de demostraciones humanas emparejados con trayectorias de mano, y utiliza "dense interaction captions" que describen la escena, lo que hace cada mano y el objetivo de cada accion para alinear lenguaje con movimiento.
 
-Paidex es una familia de modelos vision-language-action (VLA) para manipulacion diestra, publicada por el usuario lsy2021 en Hugging Face como réplica del proyecto Paidex de Primotion. El modelo aprende a partir de videos en primera persona de demostraciones humanas emparejadas con trayectorias de manos, y produce acciones discretizadas para controlar manos roboticas.
+El modelo resuelve la tarea de distinguir acciones distintas dentro de una misma escena y reconocer habilidades similares entre escenas distintas, un problema central en la transferencia de demostraciones humanas a robots manipuladores. Se distribuye junto con un tokenizador RVQ, codigo de preentrenamiento, postentrenamiento y refuerzo, y checkpoints especializados para cinco benchmarks de simulacion (HandsOn, DexJoCo-X, DexJoCo2, RoboCasa-GR1 y Bench2Dex), ademas de integracion para entrenamiento en robots reales.
 
-Su propuesta técnica central son las "dense interaction captions": descripciones que detallan la escena, lo que hace cada mano y el objetivo de cada acción. Al alinear estas descripciones con el movimiento, el modelo distingue acciones distintas dentro de una misma escena y reconoce habilidades similares entre escenas diferentes. La familia incluye tres tamanos base (2B, 4B y 9B) y checkpoints especificos por benchmark.
-
-Es relevante ahora porque el repositorio libera código de pre-entrenamiento y post-entrenamiento, pesos de los tres modelos base, el tokenizador RVQ de acciones y el benchmark Paidex-Instruction Following. El tamaño del repositorio es de 117,7 GB en formato safetensors. La licencia figura como no disponible en la información de Hugging Face.
+Es relevante porque publica pesos, codigo de entrenamiento completo (incluido RL para robots reales) y evaluaciones abiertas de seguimiento de instrucciones, algo poco comun en el ambito VLA. El repo ocupa 169,3 GB y esta asociado al articulo arXiv:2612.44304.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action; no se detalla la arquitectura interna (transformer, MoE o híbrida) en la información disponible |
-| Parametros totales | Tres variantes: 2B, 4B y 9B (Paidex-2B, Paidex-4B, Paidex-9B) |
+| Arquitectura | vision-language-action (VLA); detalles internos no disponibles |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en safetensors |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (existe un archivo THIRD_PARTY.md en el repo de Primotion) |
+| Licencia | no disponible (model card referencia THIRD_PARTY.md) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+Paidex es una familia de modelos VLA que combina percepcion visual en primera persona, lenguaje (dense interaction captions) y generacion de acciones (trayectorias de mano). La senal de entrenamiento principal son videos de demostraciones humanas con trayectorias de mano anotadas: los captions densos describen escena, accion de cada mano y objetivo, y se alinean con el movimiento para separar acciones en la misma escena y generalizar habilidades entre escenas distintas.
 
-Paidex combina percepción visual y predicción de acciones para manipulacion diestra. El pre-entrenamiento se realiza con predicción de acciones discretas y flow matching continuo, usando acciones tokenizadas mediante un codebook RVQ entrenado o cargado específicamente. El pipeline de datos filtra demostraciones, empaqueta ventanas de acciones de 32 frames y reetiqueta videos con un modelo de captioning (Qwen3.8-27B según la model card) para generar descripciones de la escena y de cada mano que después se alinean con las acciones.
-
-No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El post-entrenamiento se hace mediante fine-tuning de Paidex-4B con configuración YAML por benchmark, y la model card indica que el código de reinforcement learning para robots reales está pendiente de publicación.
+El ecosistema incluye tres modelos base, un tokenizador RVQ (vectores residuales cuantizados) y checkpoints derivados para cinco benchmarks de simulacion, ademas de adaptadores de postentrenamiento. Se menciona un prior conjunto aprendido para cinematica inversa de cuerpo completo (RoboCasa-GR1) y un flujo de RL guiado por "Yuheng" para robots reales. No se detallan numero de tokens de entrenamiento, composicion del dataset completo ni uso de RLHF/DPO.
 
 ## Capacidades
-
-- Generacion de acciones de manipulacion diestra a partir de entrada visual e instrucciones.
-- Vision-language-action integrado: interpreta la escena y lo que hace cada mano.
-- Prediccion de acciones discretas mediante tokenizacion RVQ.
-- Prediccion continua de trayectorias mediante flow matching.
-- Alineacion de dense interaction captions con movimiento para distinguir acciones y reconocer habilidades entre escenas.
-- Adaptacion a distintas morfologias de mano (DexJoCo-X evalua siete disenos de mano).
-- Seguimiento de instrucciones: benchmark Paidex-Instruction Following con pares de instrucciones que cambian la mano actuante o el objeto objetivo manteniendo imagen y pose inicial fijas.
-- Soporte de fine-tuning por benchmark con interfaz de inferencia común.
-- Capacidades multilingues: no disponible.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible.
+- Generacion de acciones de manipulacion diestra a partir de observaciones visuales (pipeline `robotics`).
+- Aprendizaje desde demostraciones humanas en video (primera persona) emparejadas con trayectorias de mano.
+- Seguimiento de instrucciones en lenguaje natural, evaluado con el dataset Paidex-Instruction Following (1.000 observaciones de Apple EgoDex + 2.000 instrucciones emparejadas).
+- Control de cuerpo completo en entornos simulados (RoboCasa-GR1: dos manos diestras y cintura movil).
+- Adaptacion a multiples disenos de mano (DexJoCo-X cubre siete disenos).
+- Postentrenamiento por fine-tuning de demostraciones y RL guiado (Yuheng) para robots reales.
+- No se documentan capacidades generales de chat, codigo, matematicas, vision abierta ni tool calling fuera del ambito de robotica.
 
 ## Casos de uso
-
-- Control de brazos roboticos en entornos de laboratorio: el modelo traduce observaciones visuales en ventanas de 32 frames en acciones discretas y trayectorias continuas, adecuado para tareas de manipulacion repetitivas donde se dispone de demostraciones humanas en video.
-- Adaptacion a manos roboticas heterogeneas: las evaluaciones en DexJoCo-X cubren siete disenos de mano, por lo que el modelo puede fine-tunearse para un hardware concreto de garra o mano antropomorfa.
-- Imitacion de demostraciones humanas en primera persona: el pipeline de reetiquetado con captions densos permite convertir videos EgoDex en datos de entrenamiento para nuevas tareas.
-- Generacion de instrucciones de referencia para evaluacion offline: el benchmark Paidex-Instruction Following (1.000 observaciones y 2.000 instrucciones emparejadas) permite medir la capacidad del modelo de distinguir mano actuante y objeto objetivo sin bucle cerrado.
-- Investigacion en alineacion accion-lenguaje: los pares caption-accion generados servenn para estudiar cómo el lenguaje estructurado mejora la discriminacion de acciones en vision-language-action.
-- Prototipado de pipelines de manipulacion diestra en entornos simulados: el código de evaluación y los checkpoints HandsOn, DexJoCo-X y Bench2Dex permiten reproducir resultados antes de pasar a robot real.
-- Desarrollo de agentes fisicos con instrucciones en lenguaje natural: el modelo acepta instrucciones que especifican mano y objeto, lo que facilita interfaces de control hablado o escrito para tareas acotadas.
+- Manipulacion diestra en laboratorio: usar los checkpoints de HandsOn/DexJoCo2 para tareas de manipulacion en simulacion antes de trasladar politicas a un robot real, aprovechando que todos los checkpoints comparten la misma interfaz de inferencia.
+- Transferencia de video humano a robot: explotar las dense interaction captions para mapear demostraciones en primera persona a trayectorias de mano y reducir el coste de recopilar datos teleoperados.
+- Control de torso y brazos en humanoides: emplear RoboCasa-GR1 con el prior conjunto de cinematica inversa para tareas de mesa con dos manos y cintura movil (86,17% de exito medio en 24 tareas).
+- Politicas multi-mano para hardware heterogeneo: usar DexJoCo-X para entrenar politicas que generalicen a siete disenos de mano distintos.
+- Postentrenamiento con refuerzo en robot real: aplicar el flujo de RL (Yuheng) y fine-tuning de demostraciones para adaptar una politica base al hardware propio.
+- Evaluacion reproducible de instrucciones: utilizar Paidex-Instruction Following y el codigo de evaluacion para medir sensibilidad a cambios de objeto o de mano con la misma imagen y pose inicial.
+- Investigacion academica: reutilizar el codigo de preentrenamiento y postentrenamiento para probar variantes de captions, tokenizador RVQ o funciones de recompensa.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Metrica | Paidex |
 |---|---|---|
-| HandsOn Core-50 | Tasa de exito (mayor es mejor) | 50,3% |
-| DexJoCo-X Training v1 | Tasa de exito media en siete manos (mayor es mejor) | 70,67% |
-| Bench2Dex | Puntuacion compuesta (mayor es mejor) | 72,32 |
-| Bench2Dex (Full) | Tasa de exito (mayor es mejor) | 61,62% |
+| HandsOn Core-50 | Success rate (mayor es mejor) | 50,3% |
+| DexJoCo-X Training v1 | Mean success rate en siete manos | 70,67% |
+| DexJoCo2 Full (Sync, Vision) | Overall success rate | 45,52% |
+| RoboCasa-GR1 Tabletop | Mean success rate en 24 tareas | 86,17% |
+| Bench2Dex | Composite score | 72,32 |
+| Bench2Dex (Full) | Success rate | 61,62% |
 
-Cada benchmark emplea un checkpoint y una configuracion dedicados con la misma interfaz de inferencia. No se han publicado en la información disponible resultados comparativos con modelos similares.
+Cada benchmark utiliza un checkpoint y una configuracion dedicados con la misma interfaz de inferencia. No se han publicado comparativas directas frente a otros modelos VLA en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita. Como referencia orientativa segun el tamano de pesos en safetensors, un modelo de 2B en fp16 requiere aproximadamente 4-6 GB, uno de 4B unos 8-10 GB y uno de 9B unos 18-22 GB, más el coste de los módulos de visión y del codebook RVQ.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamano, las variantes 2B y 4B podrían caber en GPU de consumo como RTX 4090, 3090 o 4080; la variante 9B requeriría A100, H100 o GPUs de 24 GB o más.
-- Cabe en GPU de consumo: probablemente para 2B y 4B; no confirmado en la información disponible.
-- Opciones de despliegue: no se especifica vLLM, llama.cpp, Ollama ni TGI. El repositorio indica Linux con Python 3.11, CUDA Toolkit y compilador C++, con instalación mediante `requirements.txt` y ejecución desde la raíz del repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repo completo ocupa 169,3 GB, por lo que se recomienda seleccionar un unico checkpoint (HandsOn, DexJoCo-X, DexJoCo2, RoboCasa-GR1 o Bench2Dex).
+- GPUs recomendadas: no disponible; por el tamano del despliegue probablemente se requieran GPUs de centro de datos (A100/H100) o similares, aunque el dato no esta publicado.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: el proyecto publica codigo de inferencia propio en el repositorio de Hugging Face y en GitHub; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible.
+- Entorno de simulacion: los benchmarks se ejecutan en los simuladores de cada benchmark (HandsOn, DexJoCo, RoboCasa, Bench2Dex), no como inferencia generica de texto.
 
 ## Comparativa con modelos similares
+No se ha proporcionado informacion de modelos comparables, por lo que la comparativa esta no disponible.
 
-No disponible. La información proporcionada no incluye modelos alternativos de vision-language-action con los que comparar parámetros, contexto, rendimiento, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Paidex | no disponible | no disponible | 50,3% HandsOn / 86,17% RoboCasa-GR1 | no disponible | safetensors en HF, 169,3 GB |
+| Alternativa A | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- La licencia figura como no disponible en la información de Hugging Face; no es posible confirmar si el uso comercial está permitido. El repo original incluye un archivo THIRD_PARTY.md con licencias de terceros que convendría revisar.
-- Los idiomas soportados no están documentados; no se puede asumir un comportamiento multilingue.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones de contexto.
-- La información disponible no detalla la arquitectura interna ni la longitud de contexto, lo que dificulta estimar el comportamiento en secuencias largas.
-- El código de reinforcement learning para robots reales está marcado como pendiente de publicación en la model card, por lo que el despliegue en robot físico puede requerir trabajo adicional.
-- Los benchmarks reportados son de simulación y evaluación offline; su traslado a robot real no está garantizado en la información disponible.
-- El identificador de Hugging Face (lsy2021/Paidex) difiere del repositorio citado en la model card (primotion-ai/Paidex); conviene verificar la procedencia y el mantenimiento del paquete antes de usarlo en producción.
+- Licencia no disponible en la ficha de Hugging Face: la model card remite a THIRD_PARTY.md, por lo que el uso comercial debe revisarse antes de adoptarlo.
+- Sesgos no documentados; el entrenamiento se apoya en videos humanos en primera persona y trayectorias de mano, lo que puede introducir sesgos de dominio en escena, objeto y anatomia.
+- Riesgo de alucinacion: no documentado; al ser un modelo generativo de acciones, errores en la captura visual pueden propagarse a trayectos fisicamente invalidos.
+- Idiomas soportados: no disponibles; las instrucciones de evaluacion estan escritas para Paidex y no se especifica cobertura multilingue.
+- Longitud de contexto no especificada: no hay garantias para tareas de horizonte largo fuera de los benchmarks evaluados.
+- Resultados de DexJoCo2 (45,52%) y Bench2Dex (61,62%) dejan margen significativo frente a los mejores resultados de RoboCasa-GR1 (86,17%): el rendimiento varia considerablemente segun entorno.
+- Cada benchmark exige checkpoint y configuracion propios; un mismo peso no debe asumirse valido para todos los entornos.
+- Repositorio grande (169,3 GB): conviene descargar solo el checkpoint necesario.
+- El proyecto no esta verificado en el repositorio principal (autor lsy2021, 0 descargas, 3 likes); el repo canonico referenciado es primotion-ai/Paidex.
 
 ## Enlaces
-
-- Hugging Face (copia del usuario): https://huggingface.co/lsy2021/Paidex
-- Hugging Face (repositorio citado en la model card): https://huggingface.co/primotion-ai/Paidex
-- Página del proyecto: https://primotion-ai.github.io/Paidex/
-- Paper: https://primotion-ai.github.io/Paidex/Paidex.pdf
+- Hugging Face: https://huggingface.co/lsy2021/Paidex
+- Repo de referencia: https://huggingface.co/primotion-ai/Paidex
+- Paper (arXiv): https://arxiv.org/abs/2612.44304
+- HF Paper: https://huggingface.co/papers/2612.44304
+- Project page: https://primotion-ai.github.io/Paidex/
+- PDF: https://primotion-ai.github.io/Paidex/Paidex.pdf
+- GitHub: https://github.com/primotion-ai/Paidex
+- Dataset Paidex-Human100K-Dense: https://huggingface.co/primotion-ai/Paidex/tree/main/datasets/Paidex-Human100K-Dense
+- Dataset Paidex-Instruction-Following: https://huggingface.co/primotion-ai/Paidex/tree/main/datasets/Paidex-Instruction-Following
 - Licencias de terceros: https://huggingface.co/primotion-ai/Paidex/blob/main/THIRD_PARTY.md
-- Benchmarks: https://huggingface.co/primotion-ai/Paidex/tree/main/benchmark
-- Pesos: https://huggingface.co/primotion-ai/Paidex/tree/main/weights
-- Checkpoint HandsOn: https://huggingface.co/primotion-ai/Paidex/tree/main/weights/handson
-- Checkpoint DexJoCo-X: https://huggingface.co/primotion-ai/Paidex/tree/main/weights/dexjoco-x
-- Checkpoint Bench2Dex: https://huggingface.co/primotion-ai/Paidex/tree/main/weights/bench2dex
-- Instruct Following (ZIP): https://huggingface.co/primotion-ai/Paidex/resolve/main/benchmark/Paidex-Instruction%20Following.zip
-- Dataset de referencia Apple EgoDex: https://github.com/apple-aiml-research/ml-egodex
+- Postentrenamiento RoboCasa-GR1: https://github.com/primotion-ai/Paidex/blob/main/posttrain/README.md#robocasa-gr1
+- Postentrenamiento DexJoCo2: https://github.com/primotion-ai/Paidex/blob/main/posttrain/README.md#dexjoco2
+- Adaptador de robot real: https://huggingface.co/primotion-ai/Paidex/blob/main/posttrain/adapters/robot/README.md
+- Codigo de preentrenamiento: https://huggingface.co/primotion-ai/Paidex/tree/main/pretrain
+- Apple EgoDex: https://github.com/apple-aiml-research/ml-egodex

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Eliahumiz/bazman-oido",
+  "slug": "eliahumiz-bazman-oido",
+  "author": "Eliahumiz",
+  "url": "https://huggingface.co/Eliahumiz/bazman-oido",
+  "created_at": "2026-12-30T22:10:26.000Z",
+  "updated_at": "2026-12-30T22:10:40.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "onnx",
+    "fastconformer",
+    "ctc",
+    "int4",
+    "automatic-speech-recognition",
+    "es",
+    "base_model:nvidia/stt_es_fastconformer_hybrid_large_pc",
+    "base_model:quantized:nvidia/stt_es_fastconformer_hybrid_large_pc",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "nvidia/stt_es_fastconformer_hybrid_large_pc",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

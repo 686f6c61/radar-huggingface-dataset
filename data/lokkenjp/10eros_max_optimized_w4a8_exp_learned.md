@@ -2,111 +2,107 @@
 
 ## Resumen
 
-10Eros_Max_optimized_w4a8_exp_learned es una cuantizacion del transformer de video de TenStrip/10Eros-Max, un modelo de generacion de video condicionada por texto e imagen (pipeline image-text-to-video) basado en la arquitectura MiniMax-H3. El autor, LokkenJP, ha ajustado cuatro variantes de precision reducida (W3/W4/W5/W6 combinadas con activaciones INT8) para reproducir las salidas por capa del modelo original en BF16, manteniendo el comportamiento de Turbo en 8 pasos de la finetune base ErosMax v1 Ref2VA Orthfix.
+10Eros_Max_optimized_w4a8_exp_learned es una cuantización de precisión mixta del modelo de generación de vídeo-audio TenStrip/10Eros-Max (familia MiniMax H3), publicada por el usuario LokkenJP. El modelo base es un transformer de difusión de la variante Ref2VA (referencia a vídeo y audio) con comportamiento Turbo de ocho pasos, capaz de generar vídeo y audio a partir de texto, una imagen inicial o medios de referencia.
 
-La relevancia practica reside en la reduccion de huella: los checkpoints van de 9,995 GB (Micro) a 22,89 GB (Ultra), frente al BF16 original, lo que permite ejecutar generacion de video con audio en ComfyUI sobre GPUs de consumo y estaciones de trabajo. El repositorio acumula 382.416 descargas y 189 likes, lo que indica una adopcion amplia en la comunidad de difusion.
+La aportación de esta ficha no es la arquitectura original, sino el proceso de cuantización: el autor ajustó los pesos empaquetados (W4/W6/W3 + activaciones INT8, con refinador de tokens) para reproducir las salidas de capa del modelo BF16 original, mediante un método "activation-aware" con rotación de convoluciones. Se ofrecen cuatro niveles de compresión (Micro, Compact, HQ y Ultra) que cubren desde 9,995 GB hasta 22,89 GB en disco, lo que permite ajustar el compromiso entre fidelidad y VRAM disponible.
 
-El modelo esta etiquetado como not-for-all-audiences y, segun la model card, puede generar contenido adulto explicito. La licencia es la MiniMax-H3 Community License Agreement, no una licencia permisiva estandar.
+Es relevante ahora por su adopción masiva (más de 314.000 descargas y 207 me gusta) y por incluir flujos de trabajo de ComfyUI y encoders de texto Qwen3-VL complementarios, lo que facilita el despliegue local frente al modelo original en BF16. El contenido es explícitamente para adultos y la licencia es la MiniMax H3 Community License.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion para video (familia MiniMax-H3) con refiner de tokens |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (condicionado por el text encoder Qwen3-VL, no por el transformer) |
-| Tipos de cuantizacion | W3A8, W4A8, W5A8, W6A8, INT8 con activaciones INT8, cuantizacion activation-aware con ajuste learned |
+| Arquitectura | Transformer de difusion (familia MiniMax H3, variante Ref2VA) para generacion de video y audio |
+| Parametros totales | no disponible (el autor no publica el recuento; el repo completo ocupa 486 GB) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Precisio mixta: W3, W4, W5, W6 e INT8 con activaciones INT8 y refinador de tokens; mapa de cuantizacion JSON incluido |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement (license: other) |
-| Formato de pesos | safetensors (checkpoints empaquetados para ComfyUI) |
+| Licencia | minimax-h3-community-license-agreement (etiqueta "other") |
+| Formato de pesos | safetensors (checkpoints individuales por nivel: Micro, Compact, HQ, Ultra) |
 
-Variantes publicadas en el repositorio:
+Niveles disponibles (tamano decimal en disco):
 
-| Variante | Tamano en disco | Precision |
-|---|---:|---|
-| HQ (recomendada) | 17,92 GB | W6 e INT8 con refiner INT8 |
-| Ultra | 22,89 GB | INT8 learned en bloques centrales, BF16 en extremos y refiner |
-| Compact | 13,99 GB | W4, W6 e INT8, comparte refiner con HQ |
-| Micro | 9,995 GB | W3, W4 y W5 con refiner W5 |
-
-El repo completo ocupa 471,5 GB porque aloja las cuatro variantes junto con sus ficheros SHA-256 y mapas de cuantizacion JSON; para inferencia solo se necesita un checkpoint.
+| Nivel | Tamano | Precision | Refinador |
+|---|---:|---|---|
+| Micro | 9,995 GB | W3, W4, W5 | W5 |
+| Compact | 13,99 GB | W4, W6, INT8 | Compartido con HQ |
+| HQ (recomendado) | 17,92 GB | W6 e INT8 | INT8 |
+| Ultra | 22,89 GB | INT8 aprendido en bloques centrales, BF16 en extremos | BF16 |
 
 ## Arquitectura y entrenamiento
 
-El transformer cuantizado deriva de TenStrip/10Eros-Max (finetune ErosMax v1 Ref2VA Orthfix sobre MiniMax-H3), un modelo de difusion para generacion de video condicionada por texto, imagen inicial y medios de referencia, con capacidad de generar audio junto al video. El pipeline declarado es image-text-to-video, con soporte de text-to-video e image-to-video. La model card menciona un componente adicional de "token refiner" integrado en el checkpoint, cuantizado de forma independiente en cada variante.
+El modelo es un transformer de difusion perteneciente a la familia MiniMax H3, en su variante Ref2VA (referencia a vídeo y audio) con la modificación "Orthfix" de TenStrip sobre ErosMax v1. Genera vídeo y audio simultáneamente condicionado por un texto, una imagen inicial o material de referencia, y conserva el comportamiento Turbo de ocho pasos del modelo base. La cadena completa requiere un encoder de texto Qwen3-VL, VAE y un upscaler latente, todos descargados por separado.
 
-El proceso de cuantizacion es el elemento tecnico diferenciador: LokkenJP ajusta los pesos empaquetados (W3 a W6 en pesos, INT8 en activaciones) para aproximar las salidas por capa del transformer BF16 original, en lugar de aplicar una cuantizacion post-entrenamiento generica. Los ficheros `.quantization.json` documentan la precision de cada matriz cuantizada. Se mantiene el regimen Turbo de 8 pasos de la finetune base. No se dispone de datos sobre volumen de tokens, composicion del dataset ni uso de RLHF o DPO en el modelo original.
+El trabajo de LokkenJP consistió en cuantizar el transformer BF16 para ComfyUI y ajustar los pesos empaquetados para reproducir las salidas de capa del original, empleando un método activation-aware con rotación de convoluciones (tag "convrot"). Hay cuatro variantes con distinto reparto de precisión por bloque: Ultra conserva BF16 en los extremos y en el refinador con INT8 aprendido en los bloques intermedios (menor error medido); Micro aplica W3/W4/W5 con refinador W5 y mayor pérdida de calidad. No se publican datos sobre el dataset de entrenamiento del modelo base ni sobre uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video) con audio asociado.
-- Generacion de video a partir de una imagen inicial (image-to-video).
-- Generacion condicionada por medios de referencia (ref2va), incluida la continuacion de clips.
-- Ejecucion en 8 pasos (Turbo), lo que reduce el coste de muestreo frente a schedules de 20-50 pasos.
-- Integracion nativa en ComfyUI mediante grafos de nodos y la extension Lokken VideoTools (version 2.0.1 o superior).
-- Uso combinable con text encoders Qwen3-VL optimizados del mismo autor, con niveles Compact y HQ intercambiables.
-- Reescalado latente mediante nodos externos (LBH upscaler para MiniMax-H3).
-- Generacion de contenido adulto explicito (capacidad declarada, con etiqueta not-for-all-audiences).
-- No se documentan capacidades de tool calling, agentes o razonamiento multi-paso: es un modelo generativo de video, no un LLM conversacional.
+- Generacion de video a partir de texto (text-to-video).
+- Generacion de video a partir de imagen (image-to-video) y de imagen + texto (image-text-to-video).
+- Generacion guiada por medios de referencia (Ref2VA): imagenes o clips de referencia.
+- Generacion simultanea de audio junto con el video.
+- Continuacion de clips (clip continuation).
+- Comportamiento Turbo de ocho pasos, adecuado para inferencia rapida en ComfyUI.
+- Compatibilidad con encoders de texto Qwen3-VL (tiers Compact y HQ) mezclables con los del transformer.
+- Contenido explicito para adultos (etiqueta "not-for-all-audiences").
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, razonamiento multi-paso ni multilingues especificas.
 
 ## Casos de uso
 
-- Produccion de clips cortos en estaciones de trabajo con GPU de consumo: la variante Micro (9,995 GB) o Compact (13,99 GB) permite cargar el transformer junto al text encoder Qwen3-VL en GPUs de 16-24 GB usando offloading, manteniendo el regimen de 8 pasos.
-- Iteracion rapida de guiones visuales: con HQ (17,92 GB) y el encoder Compact se pueden generar borradores de escenas a partir de prompts de texto antes de pasar a una version de mayor fidelidad.
-- Continuacion de clips existentes: la capacidad ref2va permite extender tomas previas manteniendo coherencia de personaje y estilo, util en postproduccion y animatica.
-- Generacion condicionada por imagen de referencia: para storyboards o fichas de personaje, se usa image-to-video con la imagen como ancla y el prompt para describir accion y camara.
-- Prototipado de anuncios y piezas de video corto con audio: el pipeline genera video y audio en la misma pasada, lo que evita una etapa separada de sonorizacion en pruebas de concepto.
-- Evaluacion comparativa de cuantizaciones: los cuatro niveles publicados (Micro, Compact, HQ, Ultra) permiten medir el compromiso calidad/VRAM en un mismo flujo de ComfyUI antes de fijar un checkpoint para produccion.
-- Flujos de investigacion sobre cuantizacion activation-aware: los mapas JSON por matriz y los checksums publicados hacen del repo una referencia reproducible para estudiar el ajuste learned de pesos empaquetados.
+- Generacion de escenas de video con audio en pipelines creativos locales: el modelo produce video y audio en ocho pasos Turbo, por lo que se integra en flujos de ComfyUI con el checkpoint HQ (17,92 GB) en una GPU de 24 GB.
+- Continuacion de clips existentes: la capacidad de clip continuation permite extender tomas sin volver a generar desde cero, util en edicion de video generativo.
+- Video guiado por imagen de referencia: image-to-video con una imagen inicial permite animar storyboards o fotos fijas para prototipado de escenas.
+- Generacion con referencias visuales multiples: la variante Ref2VA admite material de referencia y el encoder Qwen3-VL HQ para prompts complejos con varias referencias.
+- Despliegue con VRAM reducida: el tier Micro (9,995 GB) y Compact (13,99 GB) permiten ejecutar el modelo en GPUs de 12-16 GB, a cambio de mayor error de reconstruccion.
+- Prototipado rapido en investigacion de difusion de video: los mapas de cuantizacion JSON y checkpoints SHA-256 permiten auditar la precision por matriz y reproducir experimentos de cuantizacion.
+- Integracion en nodos de ComfyUI para automatizacion de contenido: los flujos JSON de ejemplo y el nodo Lokken VideoTools (2.0.1+) permiten montar grafos reproducibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica cualitativamente que Ultra presenta el "menor error medido" y que Micro implica el mayor compromiso de calidad, sin cifras de PSNR, SSIM, FVD ni metricas de audio.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo menciona cualitativamente el error de reconstruccion (Ultra con menor error medido, HQ como punto de partida recomendado, Micro con mayor compromiso de calidad) sin cifras publicadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el transformer: aproximadamente el tamano del checkpoint mas overhead de activaciones, latentes y text encoder. Como referencia, Micro parte de unos 10 GB de pesos y Ultra de unos 23 GB; el consumo real depende de resolucion, duracion del clip, offloading y modelos auxiliares cargados.
-- El repositorio incluye VAEs, text encoder Qwen3-VL y upscaler como descargas separadas, que suman VRAM adicional.
-- GPU recomendadas: H100 o A100 de 80 GB para Ultra sin offloading y resoluciones altas; RTX 4090 (24 GB) para HQ con offloading parcial; GPUs de 16 GB para Compact o Micro con offloading.
-- Cabe en GPU de consumo: si, con Micro (9,995 GB) en tarjetas de 12-16 GB y con Compact en 16-24 GB, asumiendo offloading del text encoder.
-- Opciones de despliegue: ComfyUI con Lokken VideoTools >= 2.0.1 y nodos LBH upscaler; no se documentan rutas vLLM, llama.cpp, Ollama ni TGI, que no aplican a un transformer de difusion de video.
-- Latencia y throughput: no disponibles. El modelo esta disenado para 8 pasos de muestreo, lo que reduce el numero de evaluaciones del transformer frente a schedules largos.
+- VRAM en disco por checkpoint: Micro 9,995 GB, Compact 13,99 GB, HQ 17,92 GB y Ultra 22,89 GB; la VRAM real depende de resolucion, duracion, offloading y otros modelos cargados.
+- Encoder de texto Qwen3-VL, VAE y upscaler latente LBH son descargas adicionales que suman requisitos de memoria.
+- GPU de gama alta (24 GB o mas, como RTX 4090) recomendadas para HQ y Ultra; GPUs de 12-16 GB pueden usar Micro o Compact con offloading.
+- Opciones de despliegue: ComfyUI (entorno principal soportado, con Comfy Kitchen actualizado), nodo Lokken VideoTools 2.0.1+, nodos LBH de upscaler latente. No se mencionan vLLM, llama.cpp u Ollama (no aplicables a un diffusion transformer).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano en disco | Pasos | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| 10Eros_Max Micro | Cuantizacion W3/W4/W5 | 9,995 GB | 8 (Turbo) | MiniMax-H3 Community | Hugging Face, ComfyUI |
-| 10Eros_Max Compact | Cuantizacion W4/W6/INT8 | 13,99 GB | 8 (Turbo) | MiniMax-H3 Community | Hugging Face, ComfyUI |
-| 10Eros_Max HQ | Cuantizacion W6/INT8 | 17,92 GB | 8 (Turbo) | MiniMax-H3 Community | Hugging Face, ComfyUI |
-| 10Eros_Max Ultra | INT8 learned + BF16 | 22,89 GB | 8 (Turbo) | MiniMax-H3 Community | Hugging Face, ComfyUI |
-| TenStrip/10Eros-Max (base) | BF16 original | no disponible | 8 (Turbo) | MiniMax-H3 Community | Hugging Face |
+| Modelo | Tipo | Tamano en disco | Contexto / pasos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| 10Eros_Max_optimized_w4a8_exp_learned | Cuantizacion W3-W6/INT8 de MiniMax H3 Ref2VA | 9,995-22,89 GB | Turbo de 8 pasos | MiniMax H3 Community License | Hugging Face (314.001 descargas) |
+| TenStrip/10Eros-Max (base) | Transformer BF16 original | no disponible | Turbo de 8 pasos | no disponible | Hugging Face |
+| TenStrip/10Eros-Max variantes Orthfix | Subvariantes BF16 | no disponible | Turbo de 8 pasos | no disponible | Hugging Face |
+| No disponible | - | - | - | - | - |
 
-La comparativa natural es entre las cuatro variantes del propio repo y su base BF16. No se dispone de datos de benchmarks ni de modelos de terceros comparables en la informacion proporcionada.
+No se dispone de datos comparativos de benchmarks ni de otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido adulto: el modelo esta marcado como not-for-all-audiences y puede generar material explicito; no es apto para despliegues sin moderacion ni para entornos con requisitos de contenido.
-- Licencia restrictiva: MiniMax-H3 Community License Agreement no es una licencia permisiva; hay que revisar los terminos antes de cualquier uso comercial o redistribucion.
-- Perdida de calidad por cuantizacion: Micro (W3/W4/W5) y Compact (W4) introducen degradacion medible frente a HQ y Ultra; la model card no cuantifica el error.
-- Dependencia de ecosistema: la inferencia documentada pasa por ComfyUI y nodos de terceros (Lokken VideoTools, LBH upscaler), lo que anade fragilidad de versiones.
-- Sin datos de idiomas ni de sesgos: no hay informacion sobre cobertura linguistica de los prompts ni sobre sesgos del modelo base.
-- Riesgo de alucinacion visual y artefactos: como todo modelo de difusion de video, puede producir incoherencias temporales, anatomias incorrectas y sincronizacion de audio deficiente; no se aportan metricas que lo cuantifiquen.
-- Consumo de disco elevado: el repo completo ocupa 471,5 GB, aunque solo se necesite un checkpoint para inferir.
-- Parametros y arquitectura interna no documentados: no se publican numero de parametros, capas ni dimensiones, lo que dificulta estimar coste computacional a priori.
+- El modelo genera contenido explicito para adultos; etiqueta "not-for-all-audiences".
+- La licencia MiniMax H3 Community License Agreement impone restricciones de uso que deben revisarse antes de cualquier despliegue comercial.
+- El modelo es una cuantizacion: existen perdidas frente al BF16 original, especialmente en Micro (W3/W4/W5) y Compact (W4/W6), por lo que puede haber artefactos o degradacion de fidelidad.
+- Los pesos estan modificados respecto al modelo base y requieren encoders Qwen3-VL, VAE y upscaler compatibles para funcionar.
+- No se documentan idiomas soportados ni sesgos conocidos en la informacion disponible.
+- Requiere ComfyUI actualizado con Comfy Kitchen correspondiente; versiones desactualizadas pueden fallar al cargar nodos.
+- Riesgo de alucinacion visual y de audio propio de los modelos de difusion: no se han publicado evaluaciones cuantitativas.
+- El repo completo ocupa 486 GB, aunque solo se necesita un checkpoint transformer.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/LokkenJP/10Eros_Max_optimized_w4a8_exp_learned
+- Hugging Face: https://huggingface.co/LokkenJP/10Eros_Max_optimized_w4a8_exp_learned
 - Modelo base: https://huggingface.co/TenStrip/10Eros-Max
-- Checkpoint BF16 original: https://huggingface.co/TenStrip/10Eros-Max/blob/main/10Eros_Max_8stepTurbo_v1.0_ref2va_orthfix.safetensors
-- Text encoders Qwen3-VL optimizados: https://huggingface.co/LokkenJP/Qwen3-VL-H3_optimized_learned
-- Vision general tecnica: https://huggingface.co/LokkenJP/10Eros_Max_optimized_learned/blob/main/H3_EROSMAX_V1_REF2VA_ORTHFIX_V2D_TECHNICAL_OVERVIEW.md
-- Checkpoint HQ: https://huggingface.co/LokkenJP/TenEros_Max_optimized_learned/resolve/main/10Eros_Max_8stepTurbo_v1.0_ref2va_orthfix_activation_learned_HQ_v2d.safetensors
-- Checkpoint Ultra: https://huggingface.co/LokkenJP/TenEros_Max_optimized_learned/resolve/main/10Eros_Max_8stepTurbo_v1.0_ref2va_orthfix_activation_learned_Ultra_v2d.safetensors
-- Checkpoint Compact: https://huggingface.co/LokkenJP/TenEros_Max_optimized_learned/resolve/main/10Eros_Max_8stepTurbo_v1.0_ref2va_orthfix_activation_learned_Compact_v2d.safetensors
-- Checkpoint Micro: https://huggingface.co/LokkenJP/TenEros_Max_optimized_learned/resolve/main/10Eros_Max_8stepTurbo_v1.0_ref2va_orthfix_activation_learned_Micro_v2d.safetensors
-- Nodos Lokken VideoTools: https://registry.comfy.org/nodes/lokken-videotools
-- Nodos LBH upscaler: https://github.com/LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler
-- Licencia MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Pesos Orthfix del base: https://huggingface.co/TenStrip/10Eros-Max/blob/main/10Eros_Max_8stepTurbo_v1.0_ref2va_orthfix.safetensors
+- Encoders Qwen3-VL: https://huggingface.co/LokkenJP/Qwen3-VL-H3_optimized_learned
+- Descarga HQ: https://huggingface.co/LokkenJP/TenEros_Max_optimized_learned/resolve/main/10Eros_Max_8stepTurbo_v1.0_ref2va_orthfix_activation_learned_HQ_v2d.safetensors
+- Descarga Ultra: https://huggingface.co/LokkenJP/TenEros_Max_optimized_learned/resolve/main/10Eros_Max_8stepTurbo_v1.0_ref2va_orthfix_activation_learned_Ultra_v2d.safetensors
+- Descarga Compact: https://huggingface.co/LokkenJP/TenEros_Max_optimized_learned/resolve/main/10Eros_Max_8stepTurbo_v1.0_ref2va_orthfix_activation_learned_Compact_v2d.safetensors
+- Descarga Micro: https://huggingface.co/LokkenJP/TenEros_Max_optimized_learned/resolve/main/10Eros_Max_8stepTurbo_v1.0_ref2va_orthfix_activation_learned_Micro_v2d.safetensors
+- Resumen tecnico: https://huggingface.co/LokkenJP/10Eros_Max_optimized_w4a8_exp_learned/blob/main/H3_EROSMAX_V1_REF2VA_ORTHFIX_V2D_TECHNICAL_OVERVIEW.md
+- Nodo ComfyUI Lokken VideoTools: https://registry.comfy.org/nodes/lokken-videotools
+- Nodos upscaler LBH: https://github.com/LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler
+- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE

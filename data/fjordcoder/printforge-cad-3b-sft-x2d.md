@@ -1,82 +1,90 @@
 # fjordcoder/printforge-cad-3b-sft-x2d
 
 ## Resumen
-printforge-cad-3b-sft-x2d es un fine-tuning mediante SFT (supervised fine-tuning) del modelo Qwen/Qwen2.5-Coder-3B-Instruct, publicado por el usuario fjordcoder bajo el proyecto PrintForge, orientado aparentemente a tareas de código aplicadas a CAD e impresión 3D (según el nombre del repositorio). Se distribuye en formato transformers y safetensors, con un tamaño de repositorio de aproximadamente 0,1 GB.
 
-El modelo hereda la arquitectura y el tamaño de Qwen2.5-Coder-3B-Instruct (aproximadamente 3 000 millones de parámetros, contexto nativo de 32 768 tokens), aunque la model card no documenta detalles del dataset de entrenamiento, hiperparámetros, duración de entrenamiento ni evaluaciones. La información disponible se limita a las etiquetas de la model card, la referencia al modelo base y los entornos de entrenamiento empleados (TRL 1.20.0, Transformers 5.27.1, PyTorch 2.16.0).
+printforge-cad-3b-sft-x2d es un modelo de lenguaje de 3.000 millones de parámetros obtenido mediante ajuste fino supervisado (SFT) sobre Qwen/Qwen2.5-Coder-3B-Instruct. Lo publica el usuario fjordcoder en Hugging Face y su nombre sugiere que está orientado a tareas de CAD e impresión 3D, aunque la model card no documenta el conjunto de datos de entrenamiento ni el objetivo declarado. El repositorio se creó el 27 de diciembre de 2026 y ocupa 0,4 GB.
 
-Es relevante como ejemplo de ajuste reciente de un modelo de código pequeño (3B) para un dominio vertical concreto (generación de código para CAD y fabricación aditiva), ejecutado con Hugging Face Jobs sobre hardware A100-large. Al ser un repositorio de reciente creación, con cero descargas y cero likes, no dispone aún de validación comunitaria ni de benchmarks públicos.
+El modelo se ha entrenado con TRL 1.20.0 sobre hardware a100-large mediante Hugging Face Jobs, lo que confirma un ajuste fino de una sola etapa (SFT) sobre el checkpoint instructivo de la familia Qwen2.5-Coder. Al heredar la arquitectura de Qwen2.5, se espera que mantenga las capacidades de generación de código y seguir instrucciones del modelo base, pero no hay información verificable sobre la composición de su dataset ni sobre su rendimiento en tareas específicas.
+
+Es relevante ahora por su carácter de experimento ciudadano de ajuste fino en un nicho muy concreto (diseño asistido por ordenador), publicado de forma abierta con los pesos completos en safetensors. Al carecer de benchmarks, licencia explícita y documentación detallada, debe tratarse como un artefacto experimental y no como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-3B-Instruct) |
-| Parámetros totales | ~3 000 millones (modelo base Qwen2.5-Coder-3B-Instruct) |
-| Parámetros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32 768 tokens (capacidad nativa del modelo base; no documentada explícitamente en la model card) |
-| Tipos de cuantización | no disponible (el repo referencia safetensors; no se documentan GGUF ni AWQ/GPTQ) |
-| Idiomas soportados | no disponibles (el modelo base soporta inglés y varios idiomas, pero no está documentado en este repo) |
-| Licencia | no disponible (la model card contiene "licence: license" sin especificar licencia concreta) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-3B-Instruct); no disponible el detalle de cambios por SFT |
+| Parametros totales | 3.000 millones (identificador con sufijo 3b; no confirmado en la model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card (la del modelo base no se documenta aquí) |
+| Tipos de cuantizacion | no disponible (el repo solo publica safetensors; no hay GGUF publicado) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible (la model card declara un campo "licence: license" sin concretar) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 0,4 GB |
+| Modelo base | Qwen/Qwen2.5-Coder-3B-Instruct |
+| Tecnica de ajuste | SFT con TRL 1.20.0 |
+| Framework | Transformers 5.27.1, PyTorch 2.16.0, Datasets 5.2.0, Tokenizers 0.23.3 |
+| Hardware de entrenamiento | Hugging Face Jobs, a100-large |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen2.5-Coder-3B-Instruct, un transformer decoder-only con atención de contexto completo, entrenado originalmente por Alibaba/Qwen con datos masivos de código, matemáticas e instrucciones. Sobre esa base se aplicó un SFT adicional (supervised fine-tuning) con la librería TRL (versión 1.20.0), frameworks Transformers 5.27.1, PyTorch 2.16.0, Datasets 5.2.0 y Tokenizers 0.23.3, ejecutado mediante Hugging Face Jobs en hardware a100-large.
 
-No se documenta el número de tokens de entrenamiento, la composición del dataset, si hubo etapas de RLHF, DPO, RLAIF o preferencia, ni si se aplicó algún tipo de destilación. Tampoco se documentan técnicas específicas como decodificación especulativa, atención lineal o innovaciones propias. El entrenamiento se describe como SFT pura, y el nombre del modelo ("printforge-cad-3b-sft-x2d") sugiere que los datos podrían estar relacionados con CAD o impresión 3D/x2d, aunque esto no se confirma en la model card.
+La model card no describe cambios de arquitectura: el modelo es un ajuste fino SFT del checkpoint Qwen/Qwen2.5-Coder-3B-Instruct, por lo que hereda la arquitectura transformer decoder-only con atención causal de Qwen2.5. No se documentan innovaciones técnicas como decodificación especulativa, atención lineal o mezcla de expertos; el tamaño del repo (0,4 GB) es coherente con un checkpoint denso de 3B en bf16.
+
+No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si existió una etapa de RLHF o DPO adicional. Solo se indica que se usó SFT (supervisión directa de respuestas) con TRL y que el entrenamiento se ejecutó en Hugging Face Jobs sobre a100-large. La etiqueta "x2d" del nombre, junto con "cad" y "printforge", apunta a un corpus orientado a CAD o impresión 3D, pero es una inferencia del nombre, no un dato confirmado por la model card.
 
 ## Capacidades
-- Generación de texto y código, heredadas del modelo base Qwen2.5-Coder-3B-Instruct.
-- Razonamiento de programación, generación y reparación de código en Python y otros lenguajes comúnmente representados en Qwen2.5-Coder.
-- Capacidad de chat multi-turno (el snippet de la model card utiliza el pipeline con mensajes estilo chat).
-- Soporte de instrucciones (instruction following), aunque no se documenta explícitamente tool calling ni function calling en este repo.
-- Capacidad multilingüe limitada, no documentada; el modelo base soporta inglés y otros idiomas, pero el SFT específico puede haber sesgado la distribución.
-- No se documentan capacidades de visión, audio, thinking mode (etiquetas think) ni agentes autónomos.
-- No se documenta el dominio CAD/impresión 3D en la model card, aunque el nombre del proyecto lo sugiere.
+
+- Generación de texto y de código heredada del modelo base Qwen2.5-Coder: en principio puede producir código en lenguajes habituales (Python, C++, JavaScript, etc.), aunque no hay evaluación publicada.
+- Seguimiento de instrucciones por chat: la model card incluye un ejemplo de `pipeline` con formato de mensajes conversacionales.
+- Posible especialización en tareas de CAD e impresión 3D (sugerida por el nombre "printforge-cad-3b-sft-x2d"), no confirmada experimentalmente.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (es una capacidad esperable del base, no verificada en este ajuste).
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
-- Generación de scripts de Python para CAD (por ejemplo, FreeCAD, CadQuery): el modelo puede producir código paramétrico a partir de descripciones de piezas, aprovechando su especialización en código y la posible impronta del dominio CAD del SFT.
-- Automatización de pipelines de impresión 3D: generación de configuraciones, scripts de slicing (CuraEngine, PrusaSlicer CLI) o transformaciones de mallas mediante código Python.
-- Asistente de desarrollo de scripts de modelado procedimental para OpenSCAD: conversión de especificaciones textuales en código OpenSCAD y corrección de errores mediante iteraciones cortas de chat.
-- Extracción y transformación de metadatos de archivos STL/OBJ: escritura de utilidades Python y revisión de código en un pipeline de CI/CD con tests.
-- Educación técnica y tutoriales: generación de ejemplos guiados de código para impresión 3D y modelado paramétrico.
-- Prototipado rápido de herramientas internas: pequeño asistente de código auto-hospedado en un entorno con GPU consumer, dado que el tamaño de 3B permite inferencia local.
-- Generación de documentación técnica de APIs de librerías CAD: docstrings, comentarios y guías basadas en firmas de funciones.
+
+- Asistencia a la programación en código de ingeniería: si el corpus de ajuste está bien construido, el modelo puede usarse para sugerir fragmentos de código numérico o de manipulación de mallas y geometrías en entornos como OpenSCAD, CadQuery o scripts de FreeCAD. Adecuado por el bajo coste computacional de un modelo de 3B, no por rendimiento demostrado.
+- Generación de scripts paramétricos para impresión 3D: el modelo podría traducir descripciones en lenguaje natural a parámetros de impresión o a scripts de slicing, gracias a la base Coder; conviene validar la salida con un pipeline determinista.
+- Laboratorio de investigación sobre ajuste fino SFT: el repo sirve como referencia reproducible de un pipeline TRL completo (versiones, hardware, script de uso) para que otros desarrolladores reproduzcan experimentos de doma de dominio con 3B en una A100.
+- Prototipado académico en nichos técnicos: para investigadores que quieren comprobar hasta qué punto un SFT pequeño sobre un coder de 3B mejora el modelado de dominios como CAD, sin necesidad de un modelo de 70B.
+- Integración en endpoints compatible con OpenAI: la etiqueta "endpoints_compatible" permite desplegarlo con un contrato de API estándar, útil para hacer pruebas de concepto en servicios internos con coste mínimo.
+- Asistente conversacional de bajo coste en local: con cuantización int4/GGUF (a generar por el usuario a partir de los safetensors), puede correr en una GPU de consumo y servir como chat de apoyo sobre temas técnicos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni evaluaciones específicas de CAD o impresión 3D.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia (3B en fp16/bf16): ~6-7 GB; en 8-bit: ~3,5 GB; en 4-bit: ~2 GB, más overhead de contexto.
-- GPU recomendadas: A100, H100, L40S, RTX 4090, RTX 3090 para fp16; RTX 3060 12 GB, RTX 4070 12 GB, RTX 4080 para cuantización 4-bit/8-bit.
-- Cabe en GPU consumer: sí, en RTX 4090, RTX 4080, RTX 3090, RTX 4070 y similares con 8+ GB en 4-bit; en GPUs de 12 GB también en fp16 con contexto moderado.
-- Opciones de despliegue: vLLM, TGI, llama.cpp (pendiente de conversión a GGUF), Ollama (pendiente de conversión), transformers con device_map="auto" y pipeline de texto/chat.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Para un modelo 3B en RTX 4090 con vLLM suelen observarse decenas de tokens por segundo, pero no hay datos publicados para esta variante concreta.
-- Entrenamiento original: ejecutado en a100-large en Hugging Face Jobs (según la model card).
+
+- VRAM estimada para inferencia: ~6-8 GB en bf16 para pesos + overrides de KV cache (un modelo de 3B en bf16 ocupa ~6 GB de pesos). En fp8/int8 ~3,5 GB. En cuantización 4 bits (nativa no disponible en el repo, requiere convertir a GGUF) ~2-2,5 GB.
+- GPU recomendadas: NVIDIA A100/H100 (adecuadas para servir con vLLM/TGI en producción experimental); NVIDIA RTX 4090, RTX 3090 o L40S en bf16; RTX 3060 Ti / L4 en int8.
+- Cabe en GPU de consumo: sí, en GPUs con 8 GB o más mediante GGUF Q4/Q5 (RTX 3070, RTX 4060, Apple Silicon M1 8 GB o superior).
+- Opciones de despliegue: `transformers` con `pipeline` (tal como muestra la model card), Hugging Face Inference Endpoints (etiqueta endpoints_compatible), vLLM, TGI y llama.cpp/Ollama tras convertir a GGUF (no hay GGUF publicado).
+- Latencia y throughput estimados: no disponibles; no hay mediciones publicadas. Esperable, a título orientativo a partir del tamaño, decenas de tokens por segundo en una RTX 4090 con bf16 en generación de un solo stream.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Base | Licencia | Notas |
-|---|---|---|---|---|---|
-| printforge-cad-3b-sft-x2d (este) | ~3B | 32 768 (heredado) | Qwen2.5-Coder-3B-Instruct | no disponible | SFT reciente, sin benchmarks públicos |
-| Qwen/Qwen2.5-Coder-3B-Instruct | ~3B | 32 768 | Qwen2.5 | Apache 2.0 (según repo original) | Modelo base, con benchmarks públicos |
-| Qwen/Qwen2.5-Coder-7B-Instruct | ~7B | 32 768 | Qwen2.5 | Apache 2.0 (según repo original) | Alternativa con más parámetros para código |
-| DeepSeek-Coder-V2-Lite-Instruct | ~16B MoE (2,4B activos) | 128 000 | DeepSeek | MIT (según repo original) | Alternativa de dominio código |
-| StarCoder2-3B | ~3B | 16 384 | BigCode | BigCode OpenRAIL-M | Opción de ~3B con contexto menor |
-
-La comparativa es informativa y se basa en las características conocidas de los modelos citados; no se dispone de evaluaciones comparativas realizadas para printforge-cad-3b-sft-x2d.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento | Notas |
+|---|---|---|---|---|---|---|
+| fjordcoder/printforge-cad-3b-sft-x2d | 3B | no disponible | no disponible | Hugging Face (safetensors) | sin benchmarks | SFT específico de CAD sugerido por el nombre |
+| Qwen/Qwen2.5-Coder-3B-Instruct (base) | 3B | 32.768 tokens (según documentación pública de Qwen2.5) | Apache 2.0 (según documentación pública) | Hugging Face | benchmarks oficiales publicados por Qwen | Modelo base sobre el que se ajusta; más documentado |
+| DeepSeek-Coder-1.3B-Instruct | 1,3B | 16.384 tokens (según documentación pública) | modelo abierto (según DeepSeek) | Hugging Face | benchmarks publicados | Alternativa más pequeña para código |
+| Codestral-22B | 22B | 32.000 tokens (según documentación pública) | licencia propia no comercial/limitada | Hugging Face | benchmarks publicados | Alternativa de mayor tamaño y mayor calidad de código |
 
 ## Limitaciones y advertencias
-- El repositorio no documenta licencia específica (aparece "licence: license" en la model card), por lo que el uso comercial no está claramente autorizado sin consultar al autor y al modelo base.
-- No hay información sobre el dataset de entrenamiento, número de pasos, learning rate ni evaluación; el riesgo de oscilación y de olvido catastrófico de las capacidades generales del modelo base es desconocido.
-- Riesgo de alucinación de APIs y librerías CAD/impresión 3D en ausencia de benchmarks y de documentación de datos.
-- La capacidad multilingüe no se ha verificado; el modelo base soporta varios idiomas, pero el SFT puede haber sesgado la salida hacia inglés o hacia el dominio.
-- El prompt de ejemplo de la model card es genérico ("If you had a time machine…"), lo que sugiere que el autor no ha publicado una guía específica de uso para el dominio CAD.
-- Al ser un checkpoint de SFT sin validación comunitaria (0 descargas, 0 likes), no hay evidencia empírica de calidad en producción.
-- Persistencia de sesgos heredados del modelo base Qwen2.5-Coder-3B-Instruct, no específicamente auditados.
-- La longitud máxima de contexto efectiva en inferencia depende de la configuración de RoPE y de las herramientas utilizadas; no se documenta si el SFT preservó los 32 768 tokens del modelo base.
+
+- Documentación mínima: no hay licencia explícita (solo "licence: license"), ni idiomas, ni tamaño de dataset, ni número de epochs. No se debe asumir uso comercial sin consultar al autor.
+- Riesgo de alucinación heredado del base: sin evaluación posterior al SFT, no hay evidencia de que haya mejorado la fidelidad factual; los scripts generados (por ejemplo, de CAD o impresoras 3D) deben revisarse antes de ejecutarse.
+- Sesgos desconocidos: al no documentarse la composición del dataset, no se pueden identificar sesgos específicos introducidos por el fine-tuning.
+- Contexto e idiomas no documentados: conviene validar la ventana de contexto real del base antes de usarlo en casos con contexto largo.
+- Posible sobreajuste o degradación del modelo base: un SFT de un solo dominio puede reducir capacidades generales si el dataset es muy estrecho; no hay evaluación en benchmarks para comprobarlo.
+- Estado experimental: 0 descargas y 0 likes en el momento de la consulta; repo creado hace pocos días (27/12/2026) y actualizado un día después. No está validado por la comunidad.
+- No hay versiones GGUF publicadas: para usar en llama.cpp/Ollama será necesario convertir y cuantizar los safetensors a partir de la librería `transformers` o de scripts de conversión, con los errores de fidelidad que eso conlleva.
+- Los avisos de hardware de A100 para entrenamiento no implican requisitos de inferencia: para inferencia el modelo es de 3B y puede ejecutarse en GPUs de consumo tras cuantizar.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/fjordcoder/printforge-cad-3b-sft-x2d
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
-- Repositorio TRL: https://github.com/huggingface/trl
+- TRL (framework de entrenamiento): https://github.com/huggingface/trl

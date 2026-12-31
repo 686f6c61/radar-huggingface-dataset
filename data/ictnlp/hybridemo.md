@@ -1,86 +1,80 @@
 # ICTNLP/HybridEmo
 
 ## Resumen
+HybridEmo es un modelo de síntesis de voz (text-to-speech) con seguimiento de instrucciones y modelado multiemoción, desarrollado por ICTNLP. Se obtiene mediante post-entrenamiento de Fun-CosyVoice3-0.5B-2512, un modelo base de aproximadamente 0,5 millones de parámetros activos en su configuracion original (0.5B), orientado a voz neuronal y alineado con la arquitectura de CosyVoice 3. Su propuesta principal es permitir trayectorias emocionales secuenciales y mezcla simultánea de emociones dentro de una misma locucion, algo que los modelos TTS convencionales abordan de forma limitada.
 
-HybridEmo es un modelo de conversion texto-a-voz (TTS) con control emocional instruccional, desarrollado por el grupo ICTNLP mediante post-entrenamiento sobre CosyVoice 3 (FunAudioLLM/Fun-CosyVoice3-0.5B-2512). Su aportacion principal es modelar emociones de forma hibrida: permite tanto trayectorias emocionales secuenciales dentro de una misma locucion (por ejemplo, empezar neutro y derivar hacia enfado) como mezclas simultaneas de varias emociones en un mismo fragmento de audio.
-
-El modelo hereda la arquitectura de CosyVoice 3, un TTS de aproximadamente 0,5B de parametros, y anade capacidades de seguimiento de instrucciones emocionales en lenguaje natural. Se distribuye en Hugging Face con pesos en safetensors y ONNX bajo licencia Apache 2.0, con un repositorio de 8,7 GB. El proyecto incluye paper (arXiv 2608.30325, aceptado en AAAI 2027), repositorio de codigo y demo de audio publica.
-
-Su relevancia actual radica en que cubre un caso poco resuelto en TTS expresivo: el control fino y dinamico de la emocion a lo largo del tiempo, algo necesario para doblaje, agentes conversacionales y contenido narrativo donde la emocion no es estatica.
+El modelo responde a instrucciones en lenguaje natural para controlar la emocion a lo largo del audio, lo que lo hace relevante para aplicaciones de doblaje, agentes conversacionales y generacion de contenido donde la expresividad secuencial importa. El repositorio pesa 8,7 GB e incluye pesos en formato ONNX y safetensors, además de una licencia Apache 2.0.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS basado en CosyVoice 3 (modelo base Fun-CosyVoice3-0.5B-2512), con post-entrenamiento para control emocional instruccional |
-| Parametros totales | ~0,5B (segun el modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos en safetensors y ONNX) |
-| Idiomas soportados | ingles (segun la model card y los tags) |
+| Arquitectura | TTS neuronal basada en CosyVoice 3 (modelo base Fun-CosyVoice3-0.5B-2512); post-entrenamiento con control instruccional de emociones. Detalle arquitectonico completo no disponible |
+| Parametros totales | Aproximadamente 0,5B (heredados del modelo base; distribucion exacta no disponible) |
+| Parametros activos | No aplica (no se describe como MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Incluye versiones cuantizadas derivadas del modelo base (tag quantized). Niveles exactos (INT8, INT4, etc.) no disponibles |
+| Idiomas soportados | Ingles (en) segun la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors y ONNX |
+| Formato de pesos | ONNX y safetensors |
+| Tamano del repositorio | 8,7 GB |
+| Tarea | Text-to-speech (speech) |
+| Modelo base | FunAudioLLM/Fun-CosyVoice3-0.5B-2512 |
 
 ## Arquitectura y entrenamiento
+HybridEmo parte del modelo Fun-CosyVoice3-0.5B-2512 de FunAudioLLM y se obtiene mediante post-entrenamiento orientado a instrucciones emocionales. La innovacion central es el modelado hibrido de emociones: el modelo admite trayectorias emocionales secuenciales dentro de una locucion y la mezcla simultanea de varias emociones en el mismo fragmento de audio, guiado por instrucciones en lenguaje natural. El numero exacto de tokens o horas de audio empleados en el entrenamiento y la composicion del dataset no estan disponibles en la informacion proporcionada.
 
-HybridEmo se construye mediante post-entrenamiento del modelo CosyVoice 3 de 0,5B de parametros (FunAudioLLM/Fun-CosyVoice3-0.5B-2512). La innovacion tecnica declarada es el modelado hibrido de emociones: el modelo acepta instrucciones que especifican trayectorias emocionales secuenciales (cambios de emocion a lo largo de una locucion) y mezclas simultaneas de emociones (varias emociones combinadas en el mismo tramo). Esto se enmarca en el paradigma de TTS con seguimiento de instrucciones (instruction-following TTS).
-
-No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones concretas de decodificacion. El paper asociado (arXiv 2608.30325, "HybridEmo: Multi-Emotion Modeling for Instruction-Following TTS", Zhou, Hong y Feng, AAAI 2027) es la referencia para esos detalles.
+La model card no detalla las tecnicas concretas de entrenamiento (RLHF, DPO u otras) ni hiperparametros. El material disponible remite al paper (arXiv:2608.30325) para el detalle metodologico.
 
 ## Capacidades
-
-- Sintesis de voz (text-to-speech) a partir de texto en ingles.
-- Control emocional instruccional: el usuario especifica la emocion deseada mediante instrucciones en lenguaje natural.
-- Trayectorias emocionales secuenciales: la emocion puede evolucionar dentro de una misma locucion.
-- Mezcla simultanea de emociones: combinacion de varias emociones en un mismo fragmento.
-- Seguimiento de instrucciones (instruction-following) aplicado al estilo emocional de la voz.
-- Distribucion en formatos safetensors y ONNX, lo que facilita despliegue en entornos con y sin GPU.
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso; es un modelo especificamente de TTS.
+- Sintesis de voz (text-to-speech) en ingles a partir de texto.
+- Seguimiento de instrucciones en lenguaje natural para controlar la emocion.
+- Trayectorias emocionales secuenciales: transiciones de emocion dentro de una misma locucion.
+- Mezcla simultanea de emociones (emotion blending) en un mismo fragmento de audio.
+- Pipeline de text-to-speech con exportaciones en ONNX y safetensors.
+- Posibilidad de ejecutar versiones cuantizadas derivadas del modelo base.
+- Capacidades de vision, tool calling, agentes o audio a texto no disponibles.
 
 ## Casos de uso
-
-- Doblaje y localizacion de contenido audiovisual: el modelo permite generar locuciones donde la emocion cambia a lo largo de una frase (por ejemplo, una frase que empieza calmada y termina irritada), algo util para doblar actuaciones con arco emocional.
-- Agentes conversacionales de voz: un asistente puede modular la emocion de sus respuestas segun el estado de la conversacion, usando instrucciones emocionales en cada turno.
-- Audiolibros y narracion: la trayectoria emocional secuencial permite narrar dialogos y escenas con transiciones emocionales dentro de un mismo parrafo sin fragmentar la sintesis.
-- Publicidad y locucion expresiva: la mezcla simultanea de emociones (por ejemplo, entusiasmo con ternura) permite generar tonos matizados dificiles de obtener con etiquetas emocionales discretas.
-- Prototipado de experiencias de voz en videojuegos: con ~0,5B de parametros y exportacion ONNX, el modelo es ligero enough para integrarse en pipelines de generacion de voces de personajes con estados emocionales dinamicos.
-- Investigacion en TTS expresivo: el modelo sirve como linea base reproducible (licencia Apache 2.0, paper y demo publicos) para estudiar control emocional continuo y mezcla de emociones.
+- Doblaje y localizacion: generar voces en ingles con transiciones emocionales controladas para escenas que pasan de calma a tension, usando las trayectorias emocionales secuenciales del modelo.
+- Agentes conversacionales de voz: producir respuestas habladas donde el tono cambia segun el contexto (por ejemplo, empatia y luego urgencia) mediante instrucciones de emocion por turno o por frase.
+- Audiolibros y narracion: asignar mezclas de emociones (por ejemplo, nostalgia con optimismo) en pasajes concretos aprovechando el emotion blending simultaneo.
+- Prototipado rapido de interacciones naturales: evaluar interfaces de voz con distintas trayectorias emocionales antes de invertir en grabacion humana.
+- Publicidad y contenido creativo: iterar variantes de locucion emocional con un solo modelo y pesos ligeros (aproximadamente 0,5B) para pruebas A/B.
+- Integracion en pipelines on-device o edge: desplegar las exportaciones ONNX o las variantes cuantizadas en entornos con presupuesto de memoria reducido (tamano total del repo 8,7 GB).
+- Investigacion en TTS emocional: reproducir y comparar experimentos frente a CosyVoice 3 base usando los mismos recursos y la licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; con ~0,5B de parametros, la inferencia en precision completa (fp32) rondaria los 2 GB de pesos, y en fp16/bf16 aproximadamente 1 GB, sin contar el vocoder ni los buffers de audio.
-- GPU recomendadas: no disponible. Por tamano, el modelo deberia ejecutarse en GPU consumer (RTX 3060, RTX 4090) y en GPU de datacenter (A100, H100); no hay datos oficiales que lo confirmen.
-- Cabe en GPU consumer: si, previsiblemente, dado el tamano de ~0,5B, aunque no se especifican requisitos oficiales.
-- Opciones de despliegue: el repositorio incluye pesos en safetensors y ONNX; la model card remite al repositorio de GitHub para instrucciones de entorno e inferencia. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma exacta. Con un modelo base de aproximadamente 0,5B de parametros, la inferencia en precision completa requiere varios GB; las versiones cuantizadas reducen el requisito, pero los niveles concretos no se especifican. El repo completo pesa 8,7 GB (incluye varias exportaciones, no solo una copia de pesos).
+- GPUs recomendadas: no disponibles en la informacion proporcionada. Por tamano del modelo base (0,5B) es razonable esperar ejecucion en GPUs de consumo, aunque no hay datos confirmados.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible.
+- Opciones de despliegue: exportaciones ONNX y safetensors; el repositorio GitHub de HybridEmo-TTS documenta la configuracion del entorno y las instrucciones de inferencia. Soporte concreto para vLLM, llama.cpp, Ollama o TGI no disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Emociones secuenciales | Mezcla simultanea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| HybridEmo (ICTNLP) | ~0,5B (base) | No disponible | Si (segun model card) | Si (segun model card) | Apache 2.0 | Hugging Face, ONNX y safetensors |
+| Fun-CosyVoice3-0.5B-2512 (FunAudioLLM) | ~0,5B | No disponible | No disponible | No disponible | No disponible en la informacion | Hugging Face (modelo base) |
+| Otros TTS comparables | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HybridEmo (ICTNLP) | ~0,5B (base CosyVoice 3) | no disponible | TTS con emociones secuenciales y mezcla | Apache 2.0 | Hugging Face, safetensors/ONNX |
-| CosyVoice 3 0.5B (FunAudioLLM) | ~0,5B | no disponible | TTS multilingue base | no disponible en la informacion | Hugging Face |
-| Otros TTS expresivos | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa se limita al modelo base CosyVoice 3, del que HybridEmo deriva; no se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de otras comparativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan en la informacion disponible; al derivar de un modelo base de TTS, puede heredar los sesgos acusticos y de voces del mismo.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto factual, pero si existe riesgo de prosodia o emocion no fiel a la instruccion, no cuantificado en la informacion disponible.
-- Limitaciones de contexto o idioma: solo se declara soporte de ingles; no hay datos sobre longitud maxima de texto por inferencia.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base CosyVoice 3, cuya licencia no se detalla en la informacion disponible.
-- Caveats para produccion: el modelo tiene 0 descargas y 4 likes en el momento de la consulta, lo que sugiere que es reciente y poco validado por la comunidad; no hay benchmarks publicados en la informacion disponible; las instrucciones de despliegue remiten al repositorio de GitHub, sin integraciones documentadas con servidores de inferencia estandar.
+- Idiomas: la model card indica ingles (en); el soporte multilingue no esta confirmado.
+- Riesgo de alucinacion o artefactos en el audio: no se reportan evaluaciones de calidad ni de robustez en la informacion disponible.
+- Sesgos de voz y emociones: no se documentan analisis de sesgo demografico o cultural en la model card.
+- Longitud de contexto y duracion maxima de locucion: no disponibles; puede afectar a trayectorias emocionales largas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones heredadas del modelo base Fun-CosyVoice3-0.5B-2512 antes de produccion.
+- Modelo con 0 descargas y 4 likes en el momento de la consulta: ecosistema de comunidad y soporte limitados.
+- Uso responsable: al generar voz sintetica con emociones, considerar riesgo de suplantacion y cumplir normativa de etiquetado de contenido sintetico.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/ICTNLP/HybridEmo
-- Modelo base: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512
 - Paper: https://arxiv.org/abs/2608.30325
-- Repositorio GitHub: https://github.com/ictnlp/HybridEmo
+- Repositorio GitHub: https://github.com/ictnlp/HybridEmo-TTS
 - Demo de audio: https://zhouyan19.github.io/HybridEmo-demo/
 - Coleccion en Hugging Face: https://huggingface.co/collections/ICTNLP/hybridemo
+- Modelo base: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512

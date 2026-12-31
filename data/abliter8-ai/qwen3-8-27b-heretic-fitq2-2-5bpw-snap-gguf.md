@@ -2,96 +2,111 @@
 
 ## Resumen
 
-`abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-SNAP-GGUF` es una exportación GGUF cuantizada en formato Q8_0, en 8 shards, de un checkpoint de Qwen 3.8 de 27,36 mil millones de parámetros con edición de rechazo aplicada mediante ablación direccional (proyecto Heretic de Umranz). El modelo original acepta texto e imagen como entrada y declara una ventana de contexto de 262.144 tokens. El autor, abliter8-ai, publica este repositorio como artefacto de despliegue específico para el motor snapFIT sobre máquinas Snapdragon X con Linux ARM64.
+Qwen3.8-27B-Heretic-FITQ2-2.5bpw-SNAP-GGUF es un empaquetado en formato GGUF de los pesos FITQ 2.0 (2,5 bits por peso) del modelo Qwen 3.8 27B, con la edición Heretic de eliminación de rechazos aplicada por Umranz sobre el modelo base de Qwen (27.360 millones de parámetros, entrada de texto e imagen, ventana de contexto de 262.144 tokens). El paquete lo publica abliter8-ai y está específicamente construido para el motor snapFIT, una bifurcación de llama.cpp con kernels nativos para cuantización FITQ 2.0 orientada a máquinas con procesador Snapdragon X de Qualcomm.
 
-La relevancia práctica de esta ficha no está en el modelo base, sino en el empaquetado: se parte de un trazado FITQ 2.0 a 2,5 bits por peso (PPL 5,5481 frente a 5,3747 en BF16 de referencia, KLD medio 0,1057 sobre 400 matrices) y se deriva una exportación de texto en Q8_0 de 29,05 GB repartida en 8 ficheros. El objetivo declarado es ejecutar un modelo de 27B con 262K de contexto dentro de una GPU de 16 GB y, como caso extremo, sobre memoria unificada de 32 GB en un SoC Snapdragon X.
+El problema que resuelve es el despliegue de un modelo de 27B en hardware ARM con memoria unificada limitada: mediante una asignación de 2,5 bpw, el archivo de pesos ocupa 10,90 GB (10,15 GiB) y cabe en un equipo Snapdragon X con 32 GB de memoria compartida, con una línea base medida de 12,08 tokens por segundo con modelo borrador y 5,35 tokens por segundo sin él. Es relevante ahora porque demuestra inferencia local de un modelo de clase 27B con contexto largo en portátiles ARM sin GPU dedicada.
 
-El repositorio tiene 934 descargas y 0 likes, se actualizó el 26 de diciembre de 2026 y la licencia declarada es Apache-2.0. La verificación publicada se reduce a una carga correcta de los 8 shards en CPU x86-64 y una comprobación greedy aritmética (`37 + 25 → 62`).
+La contrapartida clave es que no funciona en llama.cpp estándar: requiere los kernels FITQ 2.0 de snapFIT. Además, aunque el modelo base es multimodal (texto e imagen), este GGUF concreto es solo de texto. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Gated DeltaNet + atención, identificada en GGUF como `qwen35`; el pipeline del Hub es `image-text-to-text` |
-| Parametros totales | 27.320.697.856 (27,36B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (declarada en la model card); 24.576 tokens en la ejecución registrada |
-| Tipos de cuantizacion | Exportación derivada en Q8_0 (360 tensores F32 y 410 tensores Q8_0); padre FITQ 2.0 a 2,5 bpw |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF en 8 shards (29,05 GB / 27,05 GiB en total; 18 ficheros en el repo) |
+| Arquitectura | Híbrida Gated DeltaNet + atención (identificador `qwen35` en el GGUF) con cuantización FITQ 2.0 |
+| Parametros totales | 27.360.697.856 (27,36B) |
+| Parametros activos | No disponible (no se declara que sea MoE) |
+| Longitud de contexto | 262.144 tokens en el modelo base; 24.576 tokens usados en la ejecución grabada |
+| Tipos de cuantizacion | FITQ 2.0 a 2,5 bits por peso (409 tensores FITQ 2.0, 360 tensores F32, 49 tensores Q8_0); embeddings y tensores auxiliares en 8 bits |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (un archivo, 10,90 GB / 10,15 GiB), con LFS |
+
+Datos adicionales del paquete: 11 archivos en el repositorio, tamaño total del repo 39,9 GB (incluye revisiones y artefactos), 1.042 descargas y 0 me gusta en el momento de la consulta. Revisión de referencia: `8d28bce87012`.
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida Gated DeltaNet más atención, según la propia model card, con 27,36B de parámetros y entrada multimodal de texto e imagen. Antes de esta exportación se aplicó una edición de rechazo por ablación direccional («Heretic») realizada por Umranz, que modifica los pesos para reducir los rechazos del modelo; no es un reentrenamiento, sino una edición posterior sobre el checkpoint.
+El modelo base Qwen 3.8 27B emplea una arquitectura híbrida que combina capas Gated DeltaNet (un mecanismo de atención lineal recurrente) con capas de atención convencional, según la model card del paquete. La edición Heretic de Umranz consiste en una abliteración direccional aplicada sobre el modelo original de Qwen para reducir los comportamientos de rechazo; se realizó aguas arriba de esta publicación y no forma parte del proceso de cuantización.
 
-Sobre ese checkpoint se aplicó una cuantización FITQ 2.0 a 2,5 bits por peso, cuyos datos de calidad son los únicos publicados: perplejidad 5,5481 frente a 5,3747 de la referencia BF16 y divergencia KL media de 0,1057 (mediana 0,0538, p90 0,2564) evaluada sobre 400 matrices. Este repositorio no sirve los pesos a 2,5 bpw, sino una exportación derivada en Q8_0 de la variante textual, con 360 tensores en F32 y 410 en Q8_0, enlazada por hash al trazado del padre FITQ 2.0. No se ofrece información sobre volumen o composición de los datos de entrenamiento, ni sobre si hubo RLHF o DPO.
+Sobre esa edición se aplica una cuantización FITQ 2.0 a 2,5 bpw en 400 matrices, con los pesos nativos preservados en el GGUF y el resto de tensores (embeddings y auxiliares) en 8 bits. Las métricas publicadas de la cuantización son: perplejidad 5,5481 frente a 5,3747 de la referencia BF16, KLD media de 0,1057, KLD mediana de 0,0538 y percentil 90 de 0,2564. El empaquetador comparó las capas del archivo con una copia de 8 bits de los mismos pesos (similitud coseno superior a 0,999) y cuatro respuestas cortas en Snapdragon coincidieron con la decodificación normal. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Conversación multimodal de entrada: texto e imagen, con salida solo de texto (pipeline `image-text-to-text`).
-- Ventana de contexto declarada de 262.144 tokens, adecuada para documentos largos y sesiones extensas; en la única ejecución medida se usó un contexto de 24.576 tokens.
-- Conformidad de exportación verificada en CPU x86-64: carga de los 8 shards y respuesta greedy correcta a una pregunta aritmética.
-- Su comportamiento sin rechazos se debe a la edición Heretic aplicada al modelo base.
-- Soporte de tool calling, function calling, agentes, razonamiento multietapa, capacidades multilingües o modo thinking: no disponible (la model card no documenta estas capacidades para esta exportación).
-- Ejecución en `llama.cpp` sobre ARM64 Linux con aceleración Vulkan; el autor remite a `AGENTS.md` para la configuración.
+- Generación de texto conversacional multiturno, con la etiqueta `conversational` del repositorio.
+- Razonamiento y generación de código heredados de Qwen 3.8 27B, aunque sin benchmarks publicados en esta ficha.
+- Ventana de contexto nativa de 262.144 tokens en el modelo base, lo que habilita tareas de documentos largos.
+- Descodificación especulativa: el rendimiento medido pasa de 5,35 a 12,08 tokens por segundo cuando se usa un modelo borrador.
+- Capacidad multimodal (texto e imagen) en el modelo base, pero desactivada en este GGUF concreto, que es solo de texto.
+- No se documenta soporte de tool calling, function calling ni razonamiento agente en esta información.
+- No se documenta modo de pensamiento, entrada de audio ni etiquetas think.
 
 ## Casos de uso
 
-- Ejecución local en portátiles Snapdragon X: el repositorio está construido para `llama.cpp` en ARM64 Linux con memoria unificada de 32 GB y la ejecución registrada alcanzó 21,92 GB de pico con contexto de 24.576, por lo que modelos de 27B pueden servir sin GPU dedicada.
-- Asistente de imagen a texto en el borde: la entrada multimodal permite transcribir o describir capturas y documentos escaneados y generar texto de seguimiento sin salir del dispositivo.
-- Procesamiento de documentos extensos: la ventana declarada de 262K reduce la necesidad de trocear manualmente contratos, informes o registros, siempre que la memoria disponible permita el KV cache correspondiente.
-- Despliegue sin censura para pruebas de red teaming: la edición de rechazo por ablación direccional hace de esta variante un candidato para evaluar la robustez de salvaguardas y estudiar sesgos residuales en modelos abiertos.
-- Integración en pipelines de llama.cpp: el GGUF de 8 shards con `SHA256SUMS` permite verificación offline de integridad antes de servir y sustituir un checkpoint en producción sin cambiar la capa de inferencia.
-- Experimentación académica con arquitecturas híbridas Gated DeltaNet + atención: disponible como peso abierto a 29 GB para comparar el rendimiento de un híbrido de 27B frente a transformers puros bajo cuantizaciones agresivas.
+- Asistentes locales en portátiles ARM: el archivo de 10,90 GB cabe en equipos Snapdragon X con 16–32 GB de memoria unificada, permitiendo un asistente de 27B sin GPU dedicada y con 5–12 tokens por segundo según se use o no borrador.
+- Procesamiento de documentos largos en local: la ventana nativa de 262.144 tokens del modelo base permite resumir o consultar contratos y manuales extensos sin trocear el contexto, aunque en la ejecución grabada se limitó a 24.576 tokens por memoria.
+- Experimentación en seguridad y evaluación de modelos abliterados: la edición Heretic elimina los mecanismos de rechazo, y este paquete permite comparar respuestas con la versión original en el mismo hardware.
+- Desarrollo de pipelines offline y confidenciales: con una licencia Apache 2.0 y ejecución íntegramente local, encaja en entornos con requisitos de soberanía del dato, por ejemplo generación de borradores internos con 24.576 tokens de memoria.
+- Investigación sobre cuantización extrema: el paquete documenta métricas KLD y perplejidad de la cuantización FITQ 2.0 frente a BF16, lo que permite reproducir el análisis de degradación de un 27B a 2,5 bpw.
+- Prototipado de decodificación especulativa en ARM: los datos de 12,08 frente a 5,35 tokens por segundo sirven como referencia para validar configuraciones de borrador en el motor snapFIT.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos métricos publicados son de cuantización y verificación:
+No se han publicado resultados de benchmarks de razonamiento o código en la información disponible. Los únicos datos cuantitativos son de fidelidad de la cuantización y de rendimiento medido:
 
-| Metrica | Valor |
-|---|---|
-| Perplejidad del padre FITQ 2.0 | 5,5481 (BF16 de referencia: 5,3747) |
-| KLD media / mediana / p90 | 0,1057 / 0,0538 / 0,2564 (400 matrices) |
-| Comprobación greedy (x86-64) | «37 + 25» → «62» |
-| Memoria pico registrada | 21,92 GB (Snapdragon X X1-26-100 Oryon, 32 GB unificados) |
+| Metrica | Valor | Referencia |
+|---|---|---|
+| Perplejidad | 5,5481 | 5,3747 (BF16) |
+| KLD media | 0,1057 | — |
+| KLD mediana | 0,0538 | — |
+| KLD percentil 90 | 0,2564 | — |
+| Matrices evaluadas | 400 | — |
+| Similitud coseno frente a copia de 8 bits | > 0,999 | — |
+| Velocidad con modelo borrador | 12,08 tok/s | Snapdragon X X1-26-100, 32 GB |
+| Velocidad sin modelo borrador | 5,35 tok/s | Snapdragon X X1-26-100, 32 GB |
+| Memoria pico | 21,92 GB | Snapdragon X X1-26-100 |
 
 ## Requisitos de hardware
 
-- Descarga: 29,05 GB (27,05 GiB) repartidos en 8 shards; la memoria necesaria es superior por el KV cache (contexto de 262.144 tokens) y los búferes del motor.
-- Inferencia en memoria unificada: registrada con 21,92 GB de pico en Snapdragon X X1-26-100 Oryon con 32 GB y contexto de 24.576 tokens.
-- Configuración prevista por el autor: una única GPU de 16 GB o menos para el padre a 2,5 bpw; esta exportación Q8_0, al estar en 8 bits, consume más memoria que el padre y no cabe en una GPU de 16 GB sin cuantizar de nuevo.
-- CPU x86-64: verificada la carga de los 8 shards en CPU y la respuesta greedy; no se ha publicado rendimiento ni latencia por token.
-- Despliegue: `llama.cpp` (arquitectura `qwen35`) bajo el motor snapFIT; la model card solo documenta la combinación Snapdragon X + `snapfit-build12-vk (llama.cpp 1.2.0-dev, Vulkan)`, y no trata otro hardware como no soportado, sino como «no probado».
-- Latencia y throughput: no disponibles.
+- Espacio en disco: 10,15 GiB para descargar el archivo de pesos; la memoria necesaria es mayor porque se suman la caché de contexto y los buffers del motor.
+- Memoria pico medida: 21,92 GB en Qualcomm Snapdragon X X1-26-100 Oryon con 32 GB de memoria unificada y contexto de 24.576 tokens.
+- GPU orientada: el diseño busca caber en una GPU de 16 GB y en máquinas Snapdragon X; en la información disponible no hay ejecuciones grabadas en NVIDIA, AMD ni Apple, y el fabricante indica que el hardware no listado está sin probar, no necesariamente sin soporte.
+- Motor obligatorio: snapFIT (bifurcación de llama.cpp con kernels FITQ 2.0). llama.cpp estándar no puede ejecutar este archivo.
+- Versión de motor de la ejecución grabada: `snapfit-build12-vk`, llama.cpp 1.2.0-dev, ARMv8.6-A+oryon-1+i8mm+dotprod+nosve+nosme, con reparcheo de CPU filtrado por prioridad y comprobación de KV en Vulkan.
+- Sistema de la ejecución grabada: Ubuntu 26.04.1 LTS, kernel 7.3.6-omarchy-usb4 con CDSP NPU remoteproc activo.
+- Latencia y throughput: 12,08 tok/s con borrador y 5,35 tok/s sin él, un único registro, un solo dispositivo.
+- No hay datos de despliegue en vLLM, TGI ni Ollama para este formato.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / tamanio | Licencia | Observaciones |
-|---|---|---|---|---|---|
-| `abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-SNAP-GGUF` (esta ficha) | 27,36B | 262.144 | GGUF Q8_0, 29,05 GB en 8 shards | Apache-2.0 | Exportación para snapFIT y Snapdragon X; cifras de benchmark no disponibles |
-| `abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw` | 27,36B | 262.144 | FITQ 2.0 a 2,5 bpw | Apache-2.0 | Modelo padre, pensado para caber en 16 GB de GPU; brinda las cifras de PPL y KLD |
-| `Umranz/Qwen3.8-27B-heretic` | 27,36B | 262.144 | Peso completo (según card) | no disponible | Modelo de partida con edición Heretic; licencia y formato no detallados en la información disponible |
-| Qwen 3.8 27B original (según card) | 27,36B | 262.144 | BF16 de referencia | no disponible | Referencia con PPL 5,3747 |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Ejecucion | Notas |
+|---|---|---|---|---|---|---|
+| Qwen3.8-27B-Heretic-FITQ2-2.5bpw-SNAP-GGUF | 27,36B | 262.144 (base); 24.576 medido | FITQ 2.0 2,5 bpw | Apache 2.0 | Solo snapFIT | 10,90 GB; 12,08 tok/s con borrador en Snapdragon X |
+| Umranz/Qwen3.8-27B-heretic | 27,36B | 262.144 | No disponible | No disponible | llama.cpp estándar | Modelo de partida con edición Heretic, multimodal |
+| abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw | 27,36B | 262.144 | FITQ 2.0 2,5 bpw | Apache 2.0 | Depende del formato | Modelo padre de este GGUF, sin empaquetar para snapFIT |
+
+No se dispone de resultados de benchmarks que permitan comparar el rendimiento frente a modelos de 27B convencionales como Gemma o Llama; no disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no hay información sobre sesgos evaluados ni sobre el efecto de la ablación direccional en sesgos o seguridad.
-- Alucinación: los datos de PPL y KLD del padre indican degradación respecto a BF16 (KLD medio 0,1057, p90 0,2564), pero no se ha medido comportamiento de alucinación específicamente.
-- Efecto Heretic: el modelo está editado para reducir rechazos, por lo que puede generar contenido sensible; conviene evaluar su comportamiento en cada despliegue.
-- Licencia: apache-2.0 en este repositorio; la licencia del modelo base de Qwen no se detalla en la información disponible y debería comprobarse antes de uso comercial.
-- Idiomas y capacidades no declarados: no hay datos de idiomas soportados ni de tool calling, agentes o razonamiento multietapa.
-- Memoria: el repositorio es Q8_0 (29,05 GB) derivado de un padre de 2,5 bpw, por lo que no cumple la promesa de caber en 16 GB si no se re-cuantiza; además, el contexto de 262K exige memoria adicional muy superior a la de los pesos.
-- Verificación: solo una ejecución registrada, en un único dispositivo y motor; la compatibilidad con GPU dedicada, vLLM, TGI o Ollama no está documentada.
-- Contexto efectivo: solo se ha probado a 24.576 tokens, no a la longitud máxima declarada.
-- Pipeline: el Hub declara `image-text-to-text`, pero este repositorio es una exportación de texto; las capacidades de visión en esta variante GGUF no están verificadas.
+- No es compatible con llama.cpp estándar: sin los kernels FITQ 2.0 de snapFIT el archivo no arranca.
+- Solo un experimento grabado, en un solo dispositivo; los 12,08 y 5,35 tokens por segundo no son extrapolables a otra hardware.
+- Aunque el modelo base es multimodal (texto e imagen), este GGUF es solo de texto; las capacidades de visión no están disponibles.
+- La cuantización a 2,5 bpw introduce degradación medible: perplejidad 5,5481 frente a 5,3747 BF16 y KLD p90 de 0,2564.
+- Al estar abliterado (edición Heretic), se han removido los comportamientos de rechazo, lo que puede producir respuestas a peticiones que otros modelos declinarían; conviene evaluar en producción con filtros propios.
+- Riesgo de alucinación no cuantificado en la documentación; no hay benchmarks de fiabilidad.
+- Idiomas soportados no declarados; no hay evidencia sobre el rendimiento en castellano.
+- La memoria pico (21,92 GB) con contexto de 24.576 tokens deja margen estrecho en equipos de 24 GB y puede requerir reducing el contexto.
+- Licencia Apache 2.0 declarada en el Hub, pero el estado de licencia del modelo de partida Umranz/Qwen3.8-27B-heretic no figura en la información disponible; conviene verificarlo antes de un uso comercial.
+- El tamaño del repositorio (39,9 GB) incluye artefactos y revisiones; solo el GGUF son 10,15 GiB.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-SNAP-GGUF
-- Ficheros y revisión: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-SNAP-GGUF/tree/d26e25b96aea733fdcb35cde5e27c6ea99a59c02
-- Modelo padre FITQ 2.0: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw
+- Repositorio Hugging Face: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-SNAP-GGUF
+- Archivo GGUF: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-SNAP-GGUF/blob/8d28bce8701251a40cd50d43890c4d8213c31456/qwen3.8-27b-heretic-fitq2-2.5bpw-snap.gguf
+- Revision concreta: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-SNAP-GGUF/tree/8d28bce87012
 - Modelo de partida (Heretic): https://huggingface.co/Umranz/Qwen3.8-27B-heretic
 - Motor snapFIT: https://github.com/abliter8-ai/snapFIT
-- Colección FITQ2: https://huggingface.co/collections/abliter8-ai/fitq2-qwen-38-and-inkling-2-6b2e6164acf6dcaacef2426a
-- Documentación de agentes del repositorio: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-SNAP-GGUF/blob/main/AGENTS.md
+- Colección FITQ2, Qwen 3.8 e Inkling 2: https://huggingface.co/collections/abliter8-ai/fitq2-qwen-38-and-inkling-2-6b2e6164acf6dcaacef2426a
+- Instrucciones de configuración: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-SNAP-GGUF/blob/main/AGENTS.md
+- Metadatos de la tarjeta: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-SNAP-GGUF/blob/main/card.json
+- Modelo padre FITQ2 2,5 bpw: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw
+- Miniaturas de la tarjeta: https://artifacts.abliter8.ai/a8-github/fitq2-card-qwen38.png
